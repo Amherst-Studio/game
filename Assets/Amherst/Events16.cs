@@ -1368,6 +1368,11 @@ namespace Amherst
             }else if(p.kind==2){
                 Events16Put(events16Wallet,events16Dark,Matrix4x4.TRS(foot+Vector3.up*.03f,turn,Vector3.one));
             }else if(p.kind==5){
+                int thief=Events16FindFolk(1);
+                if(thief>=0&&!events16Folk[thief].down&&
+                    events16Game.Events20CastHand(thief,false,0,out var bag,out var facing,out _,19)){
+                    foot=bag;turn=facing;
+                }
                 var pose=Matrix4x4.TRS(foot,turn,Vector3.one);
                 Events16Put(events16Bag,events16Leather,pose,0);
                 Events16Put(events16Bag,events16Strap,pose,1);

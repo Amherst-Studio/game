@@ -163,29 +163,6 @@ namespace Amherst
         void Guns27Mark(Vector3 at)=>guns27Mark[guns27MarkAt++%Guns27Marks]=new Vector4(at.x,at.y,at.z,Guns27MarkTime);
 
         // ------------------------------------------------------------ holding it
-        // Both arms out towards 'aim', on top of whatever the body is doing.
-        static void Guns27Pose(CastRig rig,Vector3 aim){
-            var body=rig.body;var right=body.right;
-            float scale=rig.WorldSize;
-            var goal=body.position+Vector3.up*(1.34f*scale)+aim*(.46f*scale)+right*(.07f*scale);
-            Reach(rig.right.upper,rig.right.lower,rig.right.wrist,goal,right-Vector3.up*1.2f);
-            Reach(rig.left.upper,rig.left.lower,rig.left.wrist,goal-right*.04f-aim*.025f-Vector3.up*.025f,-right-Vector3.up*1.2f);
-        }
-        void Guns27InHand(CastRig rig,Vector3 aim){
-            var hand=rig.right;var wrist=hand.wrist.position;
-            var knuckle=hand.digits[2,0];
-            var palm=knuckle!=null?Vector3.Lerp(wrist,knuckle.position,.75f):wrist+aim*.06f;
-            // Fingers round the grip.
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(index!=null&&little!=null&&(index.position-little.position).sqrMagnitude>1e-6f&&!Valley.Paused){
-                var across=(index.position-little.position).normalized;
-                for(int i=2;i<=4;i++){
-                    var curl=Quaternion.AngleAxis(-48,across);
-                    for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
-                }
-            }
-            Guns27Put(Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
-        }
         void Guns27Put(Matrix4x4 pose)=>guns27Props.Put(guns27Mesh,guns27Steel,pose,guns27Grip,cast:true);
 
         // ------------------------------------------------------------ each frame, after the bodies are posed
@@ -206,22 +183,25 @@ namespace Amherst
                 var forward=o.rag==null?body.forward:hips.up;
                 var side=o.rag==null?body.right:hips.forward;
                 var up=o.rag==null?Vector3.up:hips.right;
-                if(o.guns27Drawn&&o.rag==null&&dt>0){Guns27Pose(o.rig,forward);Guns27InHand(o.rig,forward);}
+                o.draw77=Mathf.MoveTowards(o.draw77,o.guns27Drawn?1:0,dt*5);
+                if(o.rag==null&&!o.guns27Dead&&(o.guns27Drawn||o.draw77>0))
+                    Guns27Put(Arms29HoldShort(o.rig,7,forward,0,Mathf.SmoothStep(0,1,o.draw77),0));
                 var at=hips.position+(side*.175f-up*.06f)*o.rig.stature;
                 var belt=Quaternion.LookRotation(forward,up);
                 guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(at-up*.035f,belt,new Vector3(.05f,.15f,.075f)),cast:true);
-                if(!o.guns27Drawn&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));
+                if(!o.guns27Drawn&&o.draw77==0&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));
             }
             // The armed townsperson, only once it is out.
-            if((guns27Shooter.state==2||guns27Shooter.state==3)&&dt>0){
+            if(guns27Shooter.state==2||guns27Shooter.state==3){
                 var f=folks[guns27Shooter.slot];
                 if(f.alive&&f.id==guns27Shooter.id&&f.near>=0&&f.rag==null){
                     var rig=folkPool[f.near];
                     var aim=rig.body.forward;
-                    Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+                    float draw=guns27Shooter.state==2?Mathf.SmoothStep(0,1,guns27Shooter.clock/Guns27DrawTime):1;
+                    Guns27Put(Arms29HoldShort(rig,7,aim,0,draw,0));
                 }
             }
-            if(!Coop29OwnCrowd&&folkReady&&dt>0&&coop29Folk.stamp==coop16FolkStamp){
+            if(!Coop29OwnCrowd&&folkReady&&coop29Folk.stamp==coop16FolkStamp){
                 for(int k=0;k<coop29Folk.n;k++){
                     var sample=coop29Folk.people[k];
                     if((sample.state&16)==0)continue;
@@ -229,7 +209,7 @@ namespace Amherst
                     if(!f.alive||(f.id&65535)!=sample.id||f.near<0||f.rag!=null||Guns27Dead(f))continue;
                     var rig=folkPool[f.near];
                     var aim=rig.body.forward;
-                    Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+                    Guns27Put(Arms29HoldShort(rig,7,aim,0,1,0));
                 }
             }
             // Lying on the ground, with the knife's glint.

@@ -57,7 +57,7 @@ namespace Amherst
                 if(poseRow70==row&&(guns27Aiming&&arms29Aimed>=.99f||onFootView))return arms29Pose;
                 var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
-                var grip=shoulder+turn*(row>8?-stock70[row]:Vector3.forward*.48f)*PlayerSize;
+                var grip=shoulder+turn*(row>8?-grips77[row].butt77:Vector3.forward*.48f-grips77[row].right77)*PlayerSize;
                 return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
             }
         }
@@ -293,7 +293,7 @@ namespace Amherst
                 walker.gameObject.SetActive(true);
             }
             view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w));
-            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes?gun.eyeFov:gun.fov,w);
+            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes&&(!gun.scope||scoped)?gun.eyeFov:gun.fov,w);
         }
     }
 }

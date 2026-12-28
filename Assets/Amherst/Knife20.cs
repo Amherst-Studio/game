@@ -14,6 +14,7 @@ namespace Amherst
     internal sealed class Street20Props
     {
         readonly List<(MeshFilter filter,MeshRenderer renderer,Material first,Material second)> slots=new();
+        readonly List<Material> materials77=new(2);
         int used,visible;
 
         internal void Put(Mesh mesh,Material first,Matrix4x4 pose,Material second=null,bool cast=false,bool receive=true){
@@ -25,7 +26,11 @@ namespace Amherst
             var slot=slots[used];
             if(slot.filter.sharedMesh!=mesh)slot.filter.sharedMesh=mesh;
             if(slot.first!=first||slot.second!=second){
-                slot.renderer.sharedMaterials=second?new[]{first,second}:new[]{first};
+                // A changing draw order can swap slots every frame.
+                materials77.Clear();
+                materials77.Add(first);
+                if(second)materials77.Add(second);
+                slot.renderer.SetSharedMaterials(materials77);
                 slots[used]=(slot.filter,slot.renderer,first,second);
             }
             slot.renderer.shadowCastingMode=cast?ShadowCastingMode.On:ShadowCastingMode.Off;
@@ -674,52 +679,6 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ posing & rendering
-        // Tight diagonal slash pose for right arm (t: 0..1).
-        static void Knife20PoseSlash(CastRig rig,float t){
-            if(rig==null||rig.body==null||rig.right==null)return;
-            var body=rig.body;
-            Vector3 f=body.forward,r=body.right,u=Vector3.up;
-            float w=Mathf.Sin(Mathf.PI*Mathf.Clamp01(t));
-            float reach=Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.12f)*2.1f));
-            var upper=Vector3.Slerp(r*.95f+f*.15f+u*.18f,-r*.45f+f*.95f-u*.12f,reach);
-            var fore=Vector3.Slerp(r*.6f+f*.7f+u*.35f,-r*.85f+f*.85f-u*.08f,reach);
-            Street13Bend(rig.right.upper,rig.right.lower,upper,w);
-            Street13Bend(rig.right.lower,rig.right.wrist,fore,w);
-        }
-
-        // Draws the folding knife in any character's right hand (player, mugger, co-op partner).
-        void Knife20DrawInRig(Street20Props props,CastRig rig,bool slashing,float slashT,bool glint=false){
-            if(!knife20Ready)Knife20Start();
-            if(rig==null||rig.right==null||rig.right.wrist==null||knife20Mesh==null)return;
-            var hand=rig.right;
-            Vector3 wrist=hand.wrist.position;
-            Vector3 handDir;
-            var knuckle=hand.digits[2,0];
-            if(knuckle!=null&&(knuckle.position-wrist).sqrMagnitude>1e-5f)
-                handDir=(knuckle.position-wrist).normalized;
-            else if(hand.lower!=null&&(wrist-hand.lower.position).sqrMagnitude>1e-5f)
-                handDir=(wrist-hand.lower.position).normalized;
-            else handDir=rig.body!=null?rig.body.forward:Vector3.forward;
-            // A fist round the handle: across the palm, the blade up and forward, the edge ahead.
-            Vector3 across=rig.body!=null?rig.body.up:Vector3.up,grip=wrist+handDir*.055f;
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(index!=null&&little!=null&&(index.position-little.position).sqrMagnitude>1e-6f){
-                across=(index.position-little.position).normalized;
-                grip+=Vector3.Cross(handDir,across).normalized*.022f;
-                if(Valley.Dt>0&&!Valley.Paused)for(int i=1;i<=4;i++){
-                    var curl=Quaternion.AngleAxis(-52,across);
-                    for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
-                }
-            }
-            Vector3 along=(across*.8f+handDir*.6f).normalized;
-            Quaternion rot=Quaternion.LookRotation(along,-handDir);
-            if(slashing){
-                float sweep=Mathf.Sin(Mathf.Clamp01(slashT)*Mathf.PI);
-                rot=Quaternion.LookRotation(Vector3.Slerp(along,handDir,sweep),-across);
-            }
-            Knife20RenderMesh(props,Matrix4x4.TRS(grip-rot*new Vector3(0,0,.045f),rot,Vector3.one),glint);
-        }
-
         internal void Knife20RenderMesh(Street20Props props,Matrix4x4 pose,bool glint){
             if(!knife20Ready)Knife20Start();
             if(knife20Mesh==null)return;
@@ -741,22 +700,8 @@ namespace Amherst
                 car.SetPositionAndRotation(new Vector3(tilted.m03,tilted.m13,tilted.m23),
                     Quaternion.LookRotation(new Vector3(tilted.m02,tilted.m12,tilted.m22),new Vector3(tilted.m01,tilted.m11,tilted.m21)));
             }
-            // Player's drawn knife. In first person the body stays on, without its head, so that the
-            // hand and forearm holding the knife are its own.
+            // Restore the head before the equipped row sets the eye view.
             if(knife20NoHead){knife20NoHead.localScale=Vector3.one;knife20NoHead=null;}
-            bool mine=Knife20Drawn&&Feet13&&!Move10Limp;
-            if(mine&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null){
-                bool slash=street13Swing>=0;
-                float t=slash?Mathf.Clamp01(street13Swing/Knife20SlashTime):0;
-                if(onFootView&&lens!=null&&activePerson.head&&activePerson.right!=null){
-                    var cam=lens.transform;var arm=activePerson.right;
-                    float sw=slash?Mathf.Sin(t*Mathf.PI):0;
-                    knife20NoHead=activePerson.head;knife20NoHead.localScale=Vector3.one*.001f;
-                    var goal=cam.TransformPoint(new Vector3(.17f-.3f*sw,-.21f+.08f*sw,.45f+.07f*sw));
-                    Reach(arm.upper,arm.lower,arm.wrist,goal,cam.right-cam.up*.7f);
-                }else if(dt>0&&slash)Knife20PoseSlash(activePerson,t);
-                Knife20DrawInRig(knife20Props,activePerson,slash,t,false);
-            }
             // Puff particles (dark red slash puffs, orange pumpkin puffs, pale tire hiss).
             if(knife20PuffMesh!=null){
                 for(int i=0;i<knife20Puffs.Length;i++){

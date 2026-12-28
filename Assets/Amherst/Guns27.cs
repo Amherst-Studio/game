@@ -22,6 +22,7 @@ namespace Amherst
         sealed partial class Folk { public int guns27HurtId,guns27DeadId;public float guns27Hurt,guns27DiedAt; }
         sealed partial class Street13Officer {
             public float guns27Hurt,guns27DiedAt,guns27Cool;
+            internal float draw77;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
         struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }

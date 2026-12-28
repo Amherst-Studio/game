@@ -71,30 +71,32 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ hands
-        static Vector3 Shelter28Palm(BodySide hand){
-            var knuckle=hand.digits[2,0];
-            return knuckle!=null?Vector3.Lerp(hand.wrist.position,knuckle.position,.75f):hand.wrist.position;
-        }
+        static Vector3 Shelter28Palm(BodySide hand)=>Center77(hand,grips77[13].radius77);
         // The palm to 'goal': the wrist stops a palm's length short of it.
         static void Shelter28Reach(BodySide arm,Vector3 goal,Vector3 bend){
             var short_=(goal-arm.upper.position).normalized*.065f;
             Reach(arm.upper,arm.lower,arm.wrist,goal-short_,bend);
         }
-        static void Shelter28Curl(BodySide hand,float dt){
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(dt<=0||index==null||little==null||(index.position-little.position).sqrMagnitude<1e-6f)return;
-            var curl=Quaternion.AngleAxis(-48,(index.position-little.position).normalized);
-            for(int i=1;i<=4;i++)for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
-        }
         // The exported tools stand along +Y. Unity reverses FBX X, so the cutting edge
         // is on -X. The centre of the grip is off the centre of the head (props.py).
-        static readonly Vector3 Shelter28AxeGrip=new Vector3(.029f,-.233f,0);
         static readonly Vector3 Shelter28Blade=new Vector3(-.124f,.31147f,0);
-        static readonly Vector3 Shelter28HammerGrip=new Vector3(-.011f,-.107f,0);
+        static Vector3 Shelter28HammerGrip=>grips77[13].right77;
         static Quaternion Shelter28Turn(Vector3 up,Vector3 edge)=>Quaternion.LookRotation(Vector3.Cross(up,edge),up);
-        static void Shelter28Hold(GameObject tool,Vector3 grip,Vector3 local,Vector3 up,Vector3 edge){
-            var turn=Shelter28Turn(up,edge);
-            tool.transform.SetPositionAndRotation(grip-turn*Vector3.Scale(local,tool.transform.localScale),turn);
+        static void ShelterHold77(CastRig rig,GameObject tool,int row,Vector3 target,Quaternion turn,bool both=false){
+            ref readonly var grip=ref grips77[row];
+            var axis=turn*grip.axis77;
+            var r=rig.body.right;
+            var u=Vector3.up;
+            var f=rig.body.forward;
+            // Keep the knuckles ahead of the wrist, even when the shaft crosses horizontal.
+            var along=row==14?turn*Vector3.forward:Vector3.Cross(r,axis);
+            if(along.sqrMagnitude<.05f)along=Vector3.ProjectOnPlane(f-u,axis);
+            Grip77(rig.right,target,r*.8f-u,along,axis,grip.radius77);
+            var palm=Center77(rig.right,grip.radius77);
+            tool.transform.SetPositionAndRotation(palm-turn*grip.right77,turn);
+            if(!both)return;
+            var support=palm+turn*(grip.left77-grip.right77);
+            Grip77(rig.left,support,-r*.8f-u,along,axis,grip.leftRadius77);
         }
         Vector3 shelter28Contact;
 
@@ -119,24 +121,21 @@ namespace Amherst {
             (Vector3 at,Vector3 way) ready=(hips+u*.2f+f*.3f,(r*.55f+u*.75f+f*.3f).normalized);
             (Vector3 at,Vector3 way) wind=flat?(hips+u*.3f+r*.2f+f*.18f,(r*.75f-f*.45f+u*.4f).normalized):(hips+u*.55f+f*.18f+r*.04f,(u-f*.3f+r*.12f).normalized);
             var way=(f+r*.09f-u*.13f).normalized;
-            var grip=contact-Shelter28Turn(way,-r)*(Shelter28Blade-Shelter28AxeGrip);
+            var grip=contact-Shelter28Turn(way,-r)*(Shelter28Blade-grips77[12].right77);
             (Vector3 at,Vector3 way) hit=flat?(grip,way):(hips+u*.02f+f*.4f,(f*.75f-u*.65f).normalized);
             (Vector3 at,Vector3 way) Mix((Vector3 at,Vector3 way) a,(Vector3 at,Vector3 way) b,float t){
                 t=Mathf.Clamp01(t);
                 return (Vector3.Lerp(a.at,b.at,t),Vector3.Slerp(a.way,b.way,t));
             }
             var now=p<.22f?Mix(ready,wind,p/.22f):p<.4f?Mix(wind,hit,(p-.22f)/.18f):p<.65f?hit:Mix(hit,ready,(p-.65f)/.35f);
-            float lean=(flat?8:22)*Mathf.Clamp01(1-Mathf.Abs(p-.5f)*2.5f);
+            float lean=(flat?22:28)*Mathf.SmoothStep(0,1,Mathf.Min(p/.4f,(1-p)/.35f));
             if(dt>0&&lean>0&&rig.spine)rig.spine.rotation=Quaternion.AngleAxis(lean,r)*rig.spine.rotation;
-            Shelter28Reach(rig.right,now.at+now.way*.1f,r*.8f-u);
-            Shelter28Reach(rig.left,now.at-now.way*.1f,-r*.8f-u);
-            Shelter28Curl(rig.right,dt);Shelter28Curl(rig.left,dt);
-            Shelter28Hold(axe,now.at,Shelter28AxeGrip,now.way,flat?-r:-u);
+            ShelterHold77(rig,axe,12,now.at,Shelter28Turn(now.way,flat?-r:-u),true);
         }
         void Shelter28AxeAtSide(float dt,CastRig rig,GameObject axe){
             var f=rig.body.forward;
-            Shelter28Curl(rig.right,dt);
-            Shelter28Hold(axe,Shelter28Palm(rig.right),Shelter28AxeGrip,(f*.55f-Vector3.up*.83f).normalized,f);
+            var goal=rig.right.thigh.position+rig.body.right*.19f+f*.15f;
+            ShelterHold77(rig,axe,12,goal,Shelter28Turn((f*.86f-Vector3.up*.4f).normalized,f));
         }
 
         // ------------------------------------------------------------ the saw
@@ -152,11 +151,9 @@ namespace Amherst {
 
             var blade=(f-u*.5f).normalized;
             var cut=horse+along*.14f+u*(thick*.8f);
-            Shelter28Reach(rig.right,cut-blade*(.3f-stroke*.11f),r*.8f-u*.3f-f*.4f);
             Shelter28Reach(rig.left,horse-along*.3f+u*(thick+.02f)-f*.03f,-r-u*.4f);
-            Shelter28Curl(rig.right,dt);
-            var palm=Shelter28Palm(rig.right);
-            saw.transform.SetPositionAndRotation(palm,Quaternion.LookRotation(blade,u));
+            var turn=Quaternion.LookRotation(blade,u);
+            ShelterHold77(rig,saw,14,cut-blade*(.3f-stroke*.11f)+turn*grips77[14].right77,turn);
         }
 
         // ------------------------------------------------------------ the hammer
@@ -173,11 +170,9 @@ namespace Amherst {
             var dir=Toward(rig.right.upper.position);
             float back=p<.35f?p/.35f:p<.55f?1-(p-.35f)/.2f:0;
             var hand=rig.right.upper.position+dir*(.4f-.14f*back)+u*(.16f*back-.04f)+r*.03f;
-            Shelter28Reach(rig.right,hand,r*.8f-u);
             Shelter28Reach(rig.left,rig.left.upper.position+Toward(rig.left.upper.position)*.42f,-r*.8f-u);
-            Shelter28Curl(rig.right,dt);
             var head=Vector3.Slerp((u*.6f+dir*.8f).normalized,(u-dir*.55f).normalized,Mathf.Clamp01(back));
-            Shelter28Hold(hammer,Shelter28Palm(rig.right),Shelter28HammerGrip,head,dir);
+            ShelterHold77(rig,hammer,13,hand,Shelter28Turn(head,dir));
         }
 
         // Same landmarks as the seated townspeople in StreetPose. Anchor the pelvis

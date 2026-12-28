@@ -138,20 +138,26 @@ namespace Amherst
                 streetKit.Add(StreetKit.Item.Straps,f.trim,Matrix4x4.TRS(top+Vector3.up*.012f+ahead*((chestward-who.back)*.5f*f.wide),facing,new Vector3(f.wide,.36f*f.scale,deep*f.wide)));
             }
             if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
-            if(Has(f,StreetKit.Item.Tote)&&!sitting&&!Has(f,StreetKit.Item.Umbrella)&&frame!=FolkLooks.FirstPhone)Put(StreetKit.Item.Tote,hand,f.coat+3);
+            bool umbrella=Has(f,StreetKit.Item.Umbrella);
+            bool tote=Has(f,StreetKit.Item.Tote)&&!sitting&&!umbrella&&frame!=FolkLooks.FirstPhone;
+            if(rig!=null&&(umbrella||tote)){
+                ref readonly var grip=ref grips77[umbrella?15:16];
+                float radius=grip.radius77*f.wide;
+                var goal=hand+(umbrella?facing*Vector3.forward*.07f:Vector3.down*.07f+facing*Vector3.right*.055f)*f.scale;
+                var along=umbrella?facing*Vector3.forward:Vector3.down;
+                Grip77(rig.right,goal,facing*Vector3.right-Vector3.up,along,facing*grip.axis77,radius);
+                hand=Center77(rig.right,radius)-facing*Vector3.Scale(grip.right77,size);
+            }
+            if(tote)Put(StreetKit.Item.Tote,hand,f.coat+3);
             if(Has(f,StreetKit.Item.Scarf))Put(StreetKit.Item.Scarf,head+Vector3.down*.015f,f.coat);
             if(Has(f,StreetKit.Item.Beanie))Put(StreetKit.Item.Beanie,head,f.coat+5);
             if(Has(f,StreetKit.Item.Hood))Put(StreetKit.Item.Hood,head,f.coat);
-            if(Has(f,StreetKit.Item.Umbrella))Put(StreetKit.Item.Umbrella,hand,f.trim);
+            if(umbrella)Put(StreetKit.Item.Umbrella,hand,f.trim);
             else {
                 // Held in the fingers and turned with the hand; too small to matter further off.
                 if(rig!=null&&f.act==Doing.Phone&&f.pace<.3f){
-                    var finger=rig.right.digits[2,0].position;var thumb=rig.right.digits[0,1].position;
-                    var along=finger-hand;var across=rig.right.digits[1,0].position-rig.right.digits[4,0].position;
-                    var normal=Vector3.Cross(along,across).normalized;
-                    var turn=Quaternion.LookRotation(normal,along.normalized);
-                    var grip=Vector3.Lerp(Vector3.Lerp(hand,finger,.9f),thumb,.3f);
-                    streetKit.Add(StreetKit.Item.Phone,0,Matrix4x4.TRS(grip-turn*new Vector3(0,.035f,.035f),turn,Vector3.one));
+                    var phone=PhonePose77(rig.right,.0055f);
+                    streetKit.Add(StreetKit.Item.Phone,0,Matrix4x4.TRS(phone.position-phone.rotation*new Vector3(0,.035f,.035f),phone.rotation,Vector3.one));
                 }
             }
         }

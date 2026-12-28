@@ -270,7 +270,6 @@ namespace Amherst
         }
         Vector3 Palm22(Folk f,Vector3 at,Quaternion yaw)
         {
-            if (f.near>=0) return folkPool[f.near].right.wrist.position;
             int frame=f.pace<.3f ? FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames) : f.jogger ?
                 FolkLooks.FirstRun+(int)(f.phase*FolkLooks.RunFrames)%FolkLooks.RunFrames :
                 (int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
@@ -312,11 +311,11 @@ namespace Amherst
                 float size=Range22(Valley.CamDistance2(at));
                 if (size<=0) continue;
                 var yaw=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
-                var hand=Palm22(f,at,yaw);
                 if ((f.wear & Parcel22)!=0)
                 {
                     var delivery=rounds22[3];
-                    Vector3 pos=hand+yaw*new Vector3(.14f,-.21f,.07f);
+                    Vector3 pos=f.near>=0?BoxCarry77(folkPool[f.near],.12f):
+                        Palm22(f,at,yaw)+yaw*new Vector3(.14f,-.21f,.07f);
                     float down=delivery.worker==f && delivery.leg==0 && (delivery.stop.first-f.map).sqrMagnitude<.01f ?
                         Mathf.SmoothStep(0,1,delivery.pause/.92f) : 0;
                     if (down>0) pos=Vector3.Lerp(pos,data.World(delivery.stop.box,Lift22(delivery.stop.box)),down);

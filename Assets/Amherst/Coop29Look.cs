@@ -158,14 +158,7 @@ namespace Amherst
                 }
             }
             if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
-            else if(Guns27Out){
-                p.held=2;p.pose=guns27Reload>0?7:Valley.Time-guns27FiredAt<.15f?6:5;
-                p.phase=Coop29Phase(1-guns27Reload/Guns27ReloadTime);
-                if(lens&&guns27Aiming)p.aim=90+Mathf.RoundToInt(Mathf.Asin(lens.transform.forward.y)*Mathf.Rad2Deg);
-            }else if(street13Swing>=0){
-                p.pose=Knife20Drawn?4:street13Bat?3:street13Combo==3?2:1;
-                p.phase=Coop29Phase(street13Swing/(Knife20Drawn?Knife20SlashTime:Street13PunchTime+(street13Bat?.16f:0)));
-            }else if(up14){p.pose=8;p.held=4;p.phase=Coop29Phase(hold14);}
+            else if(up14){p.pose=8;p.held=4;p.phase=Coop29Phase(hold14);}
             else if(PondAiming||PondThrowTime>=0&&PondThrowTime<.6f){
                 p.pose=19;p.held=PondThrowTime<StoneRelease?7:0;p.phase=Coop29Phase(PondThrowTime/.6f);
             }else if(Hoops21Host.hoops21Live!=null){
@@ -194,17 +187,9 @@ namespace Amherst
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
-            if(Coop29WeaponPeer(p,rig,g.coop29Id))return;
+            if(Coop29WeaponPeer(p,rig,g.coop29Id,g,dt))return;
             switch(p.pose){
-                case 1:case 2:case 3:Street13Arm(rig,p.pose==1?1:p.pose==2?3:4,t);break;
-                case 4:Knife20PoseSlash(rig,t);break;
-                case 5:case 6:case 7:
-                    var aim=Quaternion.AngleAxis(90-p.aim+(p.pose==7?35*Mathf.Sin(t*Mathf.PI):p.pose==6?-7:0),r)*f;
-                    float share=p.pose==5?coop29Aimed[g.coop29Id]:1;
-                    Arms29Raise(rig,aim,share);
-                    aim=Vector3.Slerp((f*.55f-u*.83f).normalized,aim,share);
-                    if(guns27Mesh&&guns27Steel)Guns27InHand(rig,aim);
-                    break;
+                case 1:case 2:Street13Arm(rig,p.pose==1?1:3,t);break;
                 case 8:
                     if(!slab14)break;
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
@@ -225,7 +210,6 @@ namespace Amherst
                     Hoops21Arm(rig,wrist,1,default,0);
                     if(p.held==7)Coop29Stone(rig.right.wrist.position+f*.06f);break;
             }
-            if(p.held==1)Knife20DrawInRig(coop16KnifeProps,rig,p.pose==4,t,false);
         }
     }
 }
