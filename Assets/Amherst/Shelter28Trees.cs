@@ -26,6 +26,9 @@ namespace Amherst {
             foreach(var block in active.Values)n+=Shelter28Clear(block,gone);
             return n;
         }
+        // Reuse the current target while the player is in range. A swing can retain
+        // the previous shape, so never rewrite an existing shape to describe another stem.
+        Solid8Shape shelter28Nearest;
         // The nearest tree worth an axe within 'reach' of its bark: not brush, not a sapling.
         internal bool Shelter28Nearest(Vector2 from,float reach,out Solid8Shape found){
             found=null;
@@ -44,10 +47,26 @@ namespace Amherst {
                     if(height<4.6f||r<.05f)continue;
                     if(far-r>=best)continue;
                     best=far-r;
-                    found=new Solid8Shape{circle=true,c=p,r=r,y0=m.m13-.4f,y1=m.m13+height,walk=.24f,source=Solid8Source.Tree,cell=key,element=tree.species,pose=m};
+                    found=shelter28Nearest!=null&&shelter28Nearest.pose==m?shelter28Nearest:
+                        new Solid8Shape{circle=true,c=p,r=r,y0=m.m13-.4f,y1=m.m13+height,walk=.24f,source=Solid8Source.Tree,cell=key,element=tree.species,pose=m};
                 }
             }
+            if(found!=null)shelter28Nearest=found;
             return found!=null;
+        }
+        // Use the same prefab, rotation and nonuniform scale as Tree18, including when the cell
+        // has loaded but the standing object has not been instantiated yet.
+        internal Mesh Shelter28Wood(Solid8Shape stem,out Matrix4x4 pose,out int kind){
+            pose=stem.pose;kind=-1;
+            if(!active.TryGetValue(stem.cell,out var block))return null;
+            foreach(var tree in block.grove){
+                if(tree.pose.m03!=pose.m03||tree.pose.m23!=pose.m23)continue;
+                if(tree.model13==0||!plants13||kinds18==null)return models[highResWood+tree.species];
+                kind=Which18(tree.model13);
+                pose=Pose18(kind,tree.species,tree.treeWell,tree.pose,out _);
+                return kinds18[kind].prefab.transform.Find("Wood_LOD0").GetComponent<MeshFilter>().sharedMesh;
+            }
+            return null;
         }
         // How many trees stand where 'here' says so: for the checks.
         internal int Shelter28Count(System.Func<Vector2,bool> here){

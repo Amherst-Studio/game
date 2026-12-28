@@ -79,6 +79,7 @@ namespace Amherst
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
         static readonly string[] events23={
             "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
+            "door/shop_bell","bike/freewheel",
             "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
         float[][][] samples23=new float[T.Bank.Expected23][][];
         AudioClip[][] clips23;
@@ -113,12 +114,12 @@ namespace Amherst
             if(pool23!=null)foreach(var source in pool23)source.Stop();
         }
         float Volume23(int i)=>gains23[i]*(buses23[i]==0?engine23:ambient23);
-        internal void Level23(bool muted){
-            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume)return;
-            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume;
+        internal void Level23(bool muted,float distance){
+            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume*distance)return;
+            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume*distance;
             for(int i=0;i<pool23.Length;i++){pool23[i].mute=muted;pool23[i].volume=Volume23(i);}
         }
-        bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1){
+        bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1,float pitch=1){
             if(pool23==null||Valley.Muted)return false;
             int id=d.bank.Id(name);
             var s=d.bank.Sounds[id];
@@ -127,6 +128,7 @@ namespace Amherst
                 int i=next23;next23=(i+1)%pool23.Length;
                 var source=pool23[i];if(source.isPlaying)continue;
                 source.transform.position=position;
+                source.pitch=pitch;
                 source.minDistance=s.Near;source.maxDistance=s.Reach;
                 source.clip=clips23[id][variant>=0?variant:d.bank.Draw(id,ref draw23)];
                 gains23[i]=.9f*T.Dsp.Db(s.Level-s.Lufs+gain)*s.Ref/s.Near;
@@ -142,7 +144,6 @@ namespace Amherst
         }
 #if AMHERST_TESTS
         internal int Landings23,Steps23,Starts23;
-        internal T.Director Director23=>d;
 #endif
         internal void Landing23(Vector3 at,bool road,bool run,int foot){
             string name=road?(run?"step/asphalt/run":"step/asphalt/walk"):(run?"step/concrete/run":"step/concrete/walk");
@@ -157,6 +158,7 @@ namespace Amherst
             Play23(heavy?"car/open_truck":old?"car/open_old":"car/open_car",at,open);
             Play23(heavy?"car/shut_truck":old?"car/shut_old":"car/shut_car",at,shut);
         }
+        internal T.Director Director23=>d;
         public void BusStop(Vector3 door,bool opening){
             if(opening)Play23("bus/air",door);
             Play23("bus/door",door,opening?.25f:0,0,opening?0:1);

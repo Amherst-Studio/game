@@ -62,11 +62,24 @@ namespace Amherst
         partial void CandidoProbeStart();
         // A game from before the lock: whoever had done one of his jobs, or was him, keeps him.
         void CandidoLoaded(){
-            if(!candidoLocked)return;
+            if(!candidoLocked||U4Save.Get(CandidoKey)!=null)return;
             bool had=traveler==3;
             for(int i=0;i<missions13Book.Activities.Length;i++)
                 had|=missions13.Times[i]>0&&missions13Book.Activities[i].Id.StartsWith("vega_",System.StringComparison.Ordinal);
             if(had)CandidoOpen();
+        }
+        // Message 1, ride bit 7. Borrow only the permission, never the save.
+        bool Coop29HasCandido=>!candidoLocked;
+        void Coop29Candido(bool session){
+            if(!candidoLocked||missions13==null||coop16Client)return;
+            bool available=false;
+            if(session)for(int i=1;i<coop16Guests.Length;i++){
+                var g=coop16Guests[i];
+                if(g.here&&g.heard&&(g.ride&128)!=0){available=true;break;}
+            }
+            if(available){
+                if(missions13.Can.Add("candido")&&CandidoSaves&&U4Save.Get(CandidoKey)==null)CandidoSave(0);
+            }else missions13.Can.Remove("candido");
         }
         void CandidoOpen(){
             candidoLocked=false;
@@ -286,7 +299,7 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Burning);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
-                    Tell(Pad16.Text("Candido unlocked  /  N   TRAVELER  /  he'll phone"),9);
+                    Tell(Pad16.Text("Candido unlocked  /  N   HOLD TO CHOOSE  /  he'll phone"),9);
                 }break;
                 case CandidoBeat.Burning:
                     if(CandidoTalking)break;

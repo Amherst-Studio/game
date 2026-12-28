@@ -12,8 +12,8 @@ namespace Amherst
         const float SheetWide14=PhoneWide14-2*Rim14,SheetHigh14=PhoneHigh14-2*Rim14;
         static readonly Color Ground14=new Color(.045f,.055f,.075f),Card14=new Color(.115f,.135f,.17f),Lit14=new Color(.20f,.235f,.29f),
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
-        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market"};
-        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f)};
+        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers"};
+        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f)};
         static readonly string[] RingName14={"Lantern","Two notes","Creek"};
         Rect glass14;
         double hudCost14;long hudHeap14;int hudRuns14;
@@ -132,7 +132,7 @@ namespace Amherst
                 var A=Phone14ComputeAppLayout(i);
                 Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
                 Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
-                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:Icons14.Market;
+                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:Icons14.Wheel;
                 Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
                 Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter);
                 int fresh=i==1?Unread14(-1):0;
@@ -296,6 +296,7 @@ namespace Amherst
             var from=fine?new Vector2(-4608,-5184):new Vector2(-10800,-9300);var size=fine?new Vector2(10240,10240):new Vector2(32768,23440);
             var a=Put(from);var b=Put(from+size);
             var map=fine?central:atlas;
+            if(low.y<Lake27Data.Seam&&Lake27MapPicture()){a=Put(Lake27MapFrom);b=Put(Lake27MapFrom+Lake27MapSize);Block14(a.x,a.y,b.x-a.x,b.y-a.y,0,Color.white,Lake27MapPicture());a=Put(from);b=Put(from+size);}
             if(map)Block14(a.x,a.y,b.x-a.x,b.y-a.y,0,Color.white,map);
             else if(!i5bMissingMap){
                 Debug.LogError("Missing phone map texture in Resources: "+(fine?"Central":"PioneerValley"));
@@ -311,6 +312,15 @@ namespace Amherst
                 if(!roam14){var g=Put(track14.goal);Dot14(g,7,Color.white);Dot14(g,5,friend14.tint);}
             }
             if(meetAt14!=null){var g=Put(meet14);Dot14(g,8,Color.white);Dot14(g,6,Red14);}
+            for(int yard=0;yard<2;yard++){
+                if(!Factions28Known(yard))continue;
+                var g=Put(Factions28Page.Centre[yard]);
+                if(g.x>0&&g.y>0&&g.x<SheetWide14&&g.y<high-Head){Dot14(g,6,Color.white);Dot14(g,4.6f,Factions28Colour(yard));}
+            }
+            if(coop16On)for(int seat=0;seat<coop16Guests.Length;seat++){
+                if(!Coop16Player(seat,out var peerMap,out var colour))continue;
+                var dot=Put(peerMap);Dot14(dot,7,Color.white);Dot14(dot,5,colour);
+            }
             if(target>=0){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
             if(!aboard14){
                 var g=Put(player);Dot14(g,8,new Color(1,1,1,.95f));Dot14(g,5.6f,Blue14);

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 // -events20Probe: verifies The Protest and all 8 new street encounters:
 // every kind starts, both/all outcomes, ignored endings, police stars suppression,
-// co-op guest suppression, 12-figure cap & 1-per-frame build, signs & meshes,
+// co-op server suppression, 12-figure cap & 1-per-frame build, signs & meshes,
 // 1-hour repeat cooldown, and that figures are never inside walls or vehicle lanes.
 // -events20Only pictures|mugger runs that part alone (the whole probe takes ten minutes).
 namespace Amherst
@@ -103,9 +103,9 @@ namespace Amherst
             yield return ProbeProphet(game,host,Line);
             yield return ProbeMuggerAndKnife(game,host,Line);
 
-            // Police stars & co-op guest checks.
+            // Police stars & co-op server checks.
             yield return ProbePoliceStars(game,host,Line);
-            yield return ProbeCoopGuest(game,host,Line);
+            yield return ProbeCoopServer(game,host,Line);
             yield return ProbePictures(game,host,Line);
             yield return ProbeLeaks(host,Line);
 
@@ -305,6 +305,7 @@ namespace Amherst
             yield return ProbeWait(1.2f);
             yield return ProbeLook(game,"protest",common+new Vector2(-13f,4f),2.4f,common,1.2f);
             yield return ProbeLook(game,"protest_near",host.Events16FolkAt(0)+new Vector2(-3.2f,1.6f),1.7f,host.Events16FolkAt(0),1.3f);
+            for(float t=0;t<4&&host.Events20BubbleLiveCount==0;t+=Time.unscaledDeltaTime)yield return null;     // the chants come and go
             line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
 
             // Driving past 2.2 m from a protester at 8 m/s with no contact must not start a fight (F3).
@@ -610,6 +611,7 @@ namespace Amherst
             yield return null;yield return null;
 
             // A. Live director path (force:false), cooldown, holdup E beside a shop (F4/F7), save & refund (F5).
+            game.Events20ProbeOfferDrop();        // nobody is robbed while somebody is on the line
             bool eligLive=host.Mugger20Eligible(game);
             bool liveBegan=host.Mugger20DirectorTry(game,0);
             yield return null;
@@ -648,13 +650,19 @@ namespace Amherst
             yield return null;
             line(began&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger&&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
                 "mugger forced start joined",(began?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
+            // A mission is on offer when he steps up, and another call comes in while he waits: 1 answers him, and only him.
+            bool offered=game.Events20ProbeOffer(false);
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
+            game.Events20ProbeOffer(true);
             game.Events20CastClear();
             game.Events20CastTap(Key.Digit1);
             yield return null;yield return null;
             game.Events20CastClear();
             line(host.Mugger20StateNow==Events16Host.Mugger20Flee&&game.StreetCash==0,"mugger flees after digit 1",host.Mugger20StateNow+" "+game.StreetCash);
+            line(offered&&!game.Events16MissionBusy&&game.Events20ProbeWaits,"mission offered during the holdup waits and does not start",
+                (offered?1:0)+" "+(game.Events16MissionBusy?1:0)+" "+(game.Events20ProbeWaits?1:0));
+            game.Events20ProbeOfferDrop();
 
             float chaseStart=events20ProbeClock;
             while(host.Events16Active&&host.Mugger20StateNow!=Events16Host.Mugger20Down&&events20ProbeClock-chaseStart<6f){
@@ -910,13 +918,13 @@ namespace Amherst
             line(eligBefore&&mugOff&&knifeBefore&&knifeOff&&Events16Host.Mugger20ForceSwitch=="-forceMugger20",
                 "mugger and knife switches",(eligBefore?1:0)+" "+(mugOff?1:0)+" "+(knifeBefore?1:0)+" "+(knifeOff?1:0)+kept);
 
-            // Co-op guest gets no mugger event.
-            bool guestBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
-            game.events20ProbeGuest=true;
-            bool guestIneligible=!host.Mugger20Eligible(game);
+            // Co-op server gets no mugger event.
+            bool serverBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            game.events20ProbeServer=true;
+            bool serverIneligible=!host.Mugger20Eligible(game);
             yield return null;yield return null;
-            line(guestBegan&&guestIneligible&&!host.Events16Active,"mugger guest gets no event",(guestBegan?1:0)+" "+(guestIneligible?1:0)+" "+(host.Events16Active?1:0));
-            game.events20ProbeGuest=false;
+            line(serverBegan&&serverIneligible&&!host.Events16Active,"mugger server gets no event",(serverBegan?1:0)+" "+(serverIneligible?1:0)+" "+(host.Events16Active?1:0));
+            game.events20ProbeServer=false;
 
             // Restore bank balance & clean state.
             Shops15Host.Mugger20SetBankForProbe(bankBefore);
@@ -924,7 +932,7 @@ namespace Amherst
             yield return null;
         }
 
-        // ------------------------------------------------------------ police stars & co-op guest & leaks
+        // ------------------------------------------------------------ police stars & co-op server & leaks
         IEnumerator ProbePoliceStars(Homecoming game,Events16Host host,Action<bool,string,string> line){
             yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"stars");
             game.StreetSetStars(2);
@@ -934,14 +942,14 @@ namespace Amherst
             yield return null;
         }
 
-        IEnumerator ProbeCoopGuest(Homecoming game,Events16Host host,Action<bool,string,string> line){
-            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"coop guest");
-            game.events20ProbeGuest=true;
+        IEnumerator ProbeCoopServer(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"coop server");
+            game.events20ProbeServer=true;
             yield return null;yield return null;
             Events16Host.Events16Marks(events20ProbeMarks);
             line(!host.Events16Active&&host.Events16BodiesShown==0&&events20ProbeMarks.Count==0,
-                "co-op guest clears encounter, bodies and markers",(host.Events16Active?1:0)+" "+host.Events16BodiesShown+" "+events20ProbeMarks.Count);
-            game.events20ProbeGuest=false;
+                "co-op server clears encounter, bodies and markers",(host.Events16Active?1:0)+" "+host.Events16BodiesShown+" "+events20ProbeMarks.Count);
+            game.events20ProbeServer=false;
             yield return null;
         }
 
@@ -964,6 +972,19 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal void Events20CastClear()=>castTaps.Clear();
+        // An open mission is offered: as the card already on screen, or as a call that comes in now.
+        internal bool Events20ProbeOffer(bool call){
+            if(missions13==null)return false;
+            for(int i=0;i<missions13HasStart.Length;i++){
+                if(!Missions13Waiting(i))continue;
+                if(call){var e=new Activities.Event{Kind=Activities.EventKind.Message,A=i};Missions13Event(in e);}
+                else Missions13Ask(i);
+                return true;
+            }
+            return false;
+        }
+        internal bool Events20ProbeWaits=>missions13Offer<0&&missions13Later>=0;
+        internal void Events20ProbeOfferDrop()=>missions13Offer=missions13Later=-1;
         internal void Events20CastTap(Key key)=>castTaps.Add(key);
         // The way a player runs after somebody: W and Shift held, turned towards them.
         internal void Events20RunAt(Vector2 at,bool run){

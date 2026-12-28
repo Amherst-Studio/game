@@ -13,10 +13,16 @@ namespace Amherst
     public sealed partial class Homecoming
     {
 #if AMHERST_TESTS
-        internal bool events20ProbeGuest;
+        internal bool events20ProbeServer;
 #endif
         internal bool Events20PunchedNow=>street13Swing>=0&&street13Swing<.16f;
-        internal void Events20CallPolice(int minStars){if(street13Stars<minStars)StreetSetStars(minStars);}
+        internal void Events20CallPolice(int minStars){
+            if(coop16Client){
+                var w=Coop16Begin16(C16Crime);
+                new Coop29Crime{seat=Coop16Me,least=Mathf.Max(2,minStars),victim=65535,bits=1}.Write(w);
+                Coop16Send(w);
+            }else if(street13Stars<minStars)StreetSetStars(minStars);
+        }
         internal void Events20Heal(float amount){if(street13On)street13Health=Mathf.Min(Street13MaxHealth,street13Health+amount);}
         internal void Events20PlayHorn(){if(Rag10On)Rag10Horn();}
         internal void Events20CrashSound(Vector2 at){if(On(Valley.Sys.Audio)&&chassis!=null)Rag10Thump(data.World(at,.9f),7f);}
@@ -51,23 +57,24 @@ namespace Amherst
             if(rig==null||rig.root==null||!rig.root.activeSelf)return false;
             var root=rig.root.transform;
             handRot=root.rotation;
+            float size=rig.held is CastRig person?person.WorldSize:root.lossyScale.y;
             if(rig.held is CastRig cr&&cr.body!=null&&cr.right!=null&&cr.right.wrist!=null){
                 if(raiseSign){
                     Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-                    Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
+                    Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
                     Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
                 }
                 handPos=cr.right.wrist.position;
-                headPos=cr.head!=null?cr.head.position+Vector3.up*.34f:root.position+Vector3.up*1.92f;
+                headPos=cr.head!=null?cr.head.position+Vector3.up*.34f:root.position+Vector3.up*(1.92f*size);
                 return true;
             }
-            handPos=root.position+Vector3.up*(raiseSign?1.44f+bob:1.05f)+root.forward*.26f+root.right*.23f;
-            headPos=root.position+Vector3.up*1.92f;
+            handPos=root.position+(Vector3.up*(raiseSign?1.44f:1.05f)+root.forward*.26f+root.right*.23f)*size+Vector3.up*(raiseSign?bob:0);
+            headPos=root.position+Vector3.up*(1.92f*size);
             return true;
         }
 
         // Where a sign is held: below the chin, or a short person has the pole across the face.
-        static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f,cr.head.position.y-cr.body.position.y-.24f):1.3f;
+        static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f*cr.WorldSize,cr.head.position.y-cr.body.position.y-.24f*cr.WorldSize):1.3f*cr.WorldSize;
 
         // Pose the player's right hand when marching in the protest with a sign.
         internal bool Events20PlayerSign(float bob,out Vector3 handPos,out Quaternion handRot){
@@ -76,7 +83,7 @@ namespace Amherst
             if(Move10Limp||aboard14)return false;
             var cr=activePerson;
             Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-            Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
+            Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
             Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
             handPos=cr.right.wrist.position;
             handRot=walker.rotation;

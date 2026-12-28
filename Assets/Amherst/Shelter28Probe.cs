@@ -30,7 +30,7 @@ namespace Amherst
         int shelter28Fails,shelter28Picture;
         Gamepad shelter28Pad;
         void Shelter28Check(bool ok,string what,string numbers){
-            if(!ok)shelter28Fails++;
+            if(!ok){shelter28Fails++;if(Valley.Has("-shelter28Coop"))coop16Fails++;}
             Debug.Log((ok?"PROBE PASS shelter28 ":"PROBE FAIL shelter28 ")+what+" "+numbers);
         }
         static IEnumerator Shelter28Wait(float seconds){
@@ -80,7 +80,7 @@ namespace Amherst
             }
             int in_=town.Shelter28Count(p=>shelter28Site.Cleared(p));
             Shelter28Check(in_==0,"cleared ground, "+when,"trees="+in_);
-            foreach(var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)){
+            foreach(var r in FindObjectsByType<Renderer>()){
                 var b=r.bounds;if(b.size.y<4||b.size.x>30)continue;
                 var l=shelter28Site.Local(new Vector2(r.transform.position.x,-r.transform.position.z));
                 if(l.z>-1&&l.z<12&&Mathf.Abs(l.x)<5)Debug.Log(FormattableString.Invariant($"PROBE shelter28 {when}: object {r.name} at x={l.x:F2} z={l.z:F2} tall={b.size.y:F1}"));
@@ -97,6 +97,7 @@ namespace Amherst
                 shotCamera=true;shotEye=eye;shotFov=58;
                 shotRotation=Quaternion.LookRotation(shelter28Site.origin+shelter28Site.turn*to[i]-eye);
                 yield return Shelter28Wait(.7f);
+                if(name=="finished"&&i==1)yield return Shelter28Corner();
                 yield return Shelter28Shot(name+"-"+views[i]);
             }
             shotCamera=false;
@@ -173,6 +174,90 @@ namespace Amherst
             shelter28Pad=InputSystem.AddDevice<Gamepad>();
             host.pad16Virtual=shelter28Pad;
         }
+        // Use the live third-person camera. Test the segment independently of the clearing rule.
+        IEnumerator Shelter28SawCamera(){
+            shotCamera=false;yield return Shelter28Wait(.3f);
+            var eye=lens.transform.position;var head=activePerson.head.position;
+            var a=new Vector2(eye.x,-eye.z);var d=new Vector2(head.x,-head.z)-a;
+            int trees=town.Shelter28Count(p=>{
+                float t=Mathf.Clamp01(Vector2.Dot(p-a,d)/Mathf.Max(.001f,d.sqrMagnitude));
+                return (p-a-d*t).sqrMagnitude<.45f*.45f;
+            });
+            string obstacle="";
+            foreach(var hit in Physics.RaycastAll(eye,head-eye,(head-eye).magnitude,~0,QueryTriggerInteraction.Ignore)){
+                if(hit.transform.IsChildOf(walker)||hit.transform.IsChildOf(shelter28SawHeld.transform))continue;
+                obstacle=hit.transform.name;break;
+            }
+            Shelter28Check(trees==0&&obstacle==""&&shelter28Doing==Shelter28Job.Saw,"saw camera clear",$"stems={trees} hit={obstacle} lens={eye}");
+            yield return Shelter28Shot("saw-normal-camera");
+        }
+        IEnumerator Shelter28Corner(){
+            Renderer nearest=null;float best=float.PositiveInfinity;
+            var blocked=new List<Renderer>();
+            foreach(var r in FindObjectsByType<Renderer>()){
+                if(!r.enabled||r.forceRenderingOff||r.bounds.size.sqrMagnitude>900)continue;
+                float distance=r.bounds.SqrDistance(shotEye);
+                if(distance<best){nearest=r;best=distance;}
+                if(distance<2.25f&&r.transform.root.name=="Doe")blocked.Add(r);
+            }
+            if(nearest)Debug.Log($"PROBE shelter28 finished-corner nearest={nearest.transform.root.name}/{nearest.name} metres={Mathf.Sqrt(best):F3}");
+            if(blocked.Count==0)yield break;
+            yield return Shelter28Shot("finished-corner-before");
+            foreach(var r in blocked)if(r)r.forceRenderingOff=true;
+            yield return Shelter28Shot("finished-corner-clear");
+            foreach(var r in blocked)if(r)r.forceRenderingOff=false;
+        }
+        IEnumerator Shelter28HitView(Solid8Shape tree,Vector2 side,string distance){
+            // Wait for a real button-driven impact. Sample the posed tool after LateUpdate.
+            for(float t=0;t<.5f&&shelter28Chopped<.2f;t+=Time.deltaTime)yield return null;
+            yield return new WaitForEndOfFrame();
+            bool measured=Shelter28Bark(tree,side,out var bark,out float width,out var turn);
+            float gap=Vector3.Distance(shelter28AxeHeld.transform.TransformPoint(Shelter28Blade),bark);
+            Shelter28Check(measured&&shelter28AxeHeld.activeInHierarchy&&gap<.025f,"edge at bark "+distance,$"gap={gap:F3} phase={shelter28Chopped:F3}");
+            var right=turn*Vector3.right;
+            shotCamera=true;shotFov=44;shotEye=bark+right*2.7f+turn*Vector3.forward*.6f+Vector3.up*.33f;
+            shotRotation=Quaternion.LookRotation(bark+turn*Vector3.forward*.45f-shotEye);
+            yield return Shelter28Shot("chop-hit-"+distance);
+            yield return Shelter28Wait(.08f);
+            town.Shelter28Wood(tree,out _,out int kind);
+            string species=kind==1?"pine":kind==0?"broadleaf":"other";
+            var mark=shelter28Marks.Find(m=>m.go.activeInHierarchy&&(m.bark-bark).sqrMagnitude<.02f);
+            float cut=mark==null?999:Vector3.Distance(mark.go.transform.TransformPoint(mark.vertices[13]),bark);
+            float span=mark==null?999:mark.wedge.bounds.size.x;
+            Shelter28Check(measured&&cut<.015f&&span<=width&&span>0,"notch "+species,$"gap={cut:F3} notch={span:F3} wood={width:F3}");
+            shotEye=bark+turn*new Vector3(.38f,.19f,.54f);shotRotation=Quaternion.LookRotation(bark-shotEye);
+            yield return Shelter28Shot("notch-"+species);shotCamera=false;
+        }
+        IEnumerator Shelter28CheckHammer(){
+            float worst=0;bool held=true;int frames=0;
+            shelter28Since=0;
+            do{
+                yield return null;yield return new WaitForEndOfFrame();
+                held&=shelter28HammerHeld.activeInHierarchy;
+                var grip=shelter28HammerHeld.transform.TransformPoint(Shelter28HammerGrip);
+                worst=Mathf.Max(worst,Vector3.Distance(grip,Shelter28Palm(activePerson.right)));frames++;
+            }while(shelter28Since<Shelter28Swing&&frames<120);
+            Shelter28Check(held&&worst<.03f&&shelter28Since>=Shelter28Swing,"hammer stays in palm",$"frames={frames} worst={worst:F3}");
+        }
+        IEnumerator Shelter28SeatedViews(){
+            int original=traveler;
+            foreach(bool female in new[]{false,true}){
+                int index=Array.FindIndex(travelers,r=>r.person.female==female);
+                string who=female?"woman":"man";
+                if(index<0){Shelter28Check(false,"sitting "+who,"missing rig");continue;}
+                ChooseTraveler(index);yield return Shelter28Wait(.4f);yield return new WaitForEndOfFrame();
+                float floorY=shelter28Site.origin.y;
+                float Sole(BodySide s)=>Mathf.Min(s.ankle.position.y-s.heelHeight,s.toe.position.y-s.toeHeight)-floorY;
+                float left=Sole(activePerson.left),right=Sole(activePerson.right),hips=activePerson.pelvis.position.y-floorY;
+                Shelter28Check(shelter28Doing==Shelter28Job.Sit&&Mathf.Abs(left)<.035f&&Mathf.Abs(right)<.035f&&hips>.51f&&hips<.63f,
+                    "seated "+who,$"left={left:F3} right={right:F3} hips={hips:F3}");
+                var seat=activePerson.pelvis.position;
+                shotCamera=true;shotFov=47;shotEye=seat+shelter28Site.turn*new Vector3(1.4f,.24f,1.65f);
+                shotRotation=Quaternion.LookRotation(seat+Vector3.up*.1f-shotEye);
+                yield return Shelter28Shot("sitting-"+who);shotCamera=false;
+            }
+            ChooseTraveler(original);
+        }
         IEnumerator Shelter28Probe(){
             Shelter28PadUp();
             page=0;
@@ -194,6 +279,8 @@ namespace Amherst
                 $"floor={floorY:F2} front={front:F2} back={back:F2} facing=({normal.x:F2} east,{normal.z:F2} north) slope={(back-front)/Shelter28Site.Deep*100:F0}%"));
             int inside=town.Shelter28Count(p=>shelter28Site.Cleared(p));
             Shelter28Trunks("first sight");
+            int sawTrees=town.Shelter28Count(q=>(q-Shelter28Horse).sqrMagnitude<9||(q-Shelter28SawSpot).sqrMagnitude<9);
+            Shelter28Check(sawTrees==0,"three metres round sawing","trees="+sawTrees);
             var near=new List<Vector2>();town.Shelter28List(centre,75,near);
             Shelter28Check(inside==0&&near.Count>=8,"trees",$"inside={inside} within75m={near.Count}");
 
@@ -224,16 +311,44 @@ namespace Amherst
             for(int tries=0;felled<trees&&tries<trees*3;tries++){
                 town.Shelter28List(centre,70,near);
                 Vector2 stem=default;bool have=false;
-                foreach(var p in near)if(!shelter28Site.Inside(p,4)&&!gone.Contains(p)){stem=p;have=true;break;}
+                int wantKind=felled==0?1:felled==1?0:-1;
+                foreach(var p in near){
+                    if(shelter28Site.Inside(p,4)||gone.Contains(p)||!town.Shelter28Nearest(p,.3f,out var candidate))continue;
+                    if(wantKind>=0){
+                        town.Shelter28Wood(candidate,out _,out int kind);
+                        if(kind!=wantKind)continue;
+                    }
+                    var approach=p+(centre-p).normalized*(candidate.r+(felled==0?.32f:felled==1?1.28f:.75f));
+                    if(!town.Shelter28Nearest(approach,1.3f,out var selected)||selected.c!=p)continue;
+                    stem=p;have=true;break;
+                }
                 if(!have)break;
                 gone.Add(stem);
                 var side=(centre-stem).normalized;
                 if(!town.Shelter28Nearest(stem,.3f,out var tree))continue;
-                yield return Shelter28Go(stem+side*(tree.r+.75f),stem);
+                yield return Shelter28Go(stem+side*(tree.r+(felled==0?.32f:felled==1?1.28f:.75f)),stem);
+                if(felled==0){
+                    int own=arms29Own;
+                    for(int row=1;row<Arms29.Count;row++){
+                        arms29Own|=1<<row;Arms29Draw(row);
+                        yield return Shelter28Press(GamepadButton.West);
+                        yield return Shelter28Wait(.25f);
+                        Shelter28Check(arms29Held==row&&!Shelter28Hands&&!shelter28AxeHeld.activeSelf&&shelter28State.notches.Count==0&&shelter28Strike==0,
+                            "no chopping with "+Arms29.Rows[row].name,$"held={arms29Held} points={shelter28Points}");
+                    }
+                    Arms29Draw(0);arms29Own=own;yield return Shelter28Wait(.5f);
+                }
                 int had=shelter28State.stumps.Count;
                 float points=0;
                 for(int i=0;i<10&&shelter28State.stumps.Count==had;i++){
+                    if(i==1&&felled<2){
+                        player=lastPose=stem+side*(tree.r+(felled==0?.32f:1.28f));
+                        yield return null;
+                        float start=(player-stem).magnitude-tree.r;
+                        Shelter28Check(Mathf.Abs(start-(felled==0?.32f:1.28f))<.06f,"strike start","metres="+start);
+                    }
                     yield return Shelter28Press(GamepadButton.West);presses++;
+                    if(i==1&&felled<2)yield return Shelter28HitView(tree,side,felled==0?"near":"far");
                     if(i==1)points=Shelter28Notched;
                     if(i==1&&felled==0){
                         yield return Shelter28HangUp();yield return Shelter28Shot("felling-notch");
@@ -276,6 +391,10 @@ namespace Amherst
                     shotCamera=true;shotFov=62;shotEye=data.World(mid+new Vector2(-dir.y,dir.x)*6,3);
                     shotRotation=Quaternion.LookRotation(data.World(mid,.5f)-shotEye);
                     yield return Shelter28Shot("felling-lying");
+                    shotEye=trunk.foot+Vector3.Cross(Vector3.up,trunk.dir)*1.6f-trunk.dir*1.2f+Vector3.up*.73f;
+                    shotRotation=Quaternion.LookRotation(trunk.foot+trunk.dir*.42f-shotEye);shotFov=47;
+                    yield return Shelter28Shot("stump-end");
+                    Shelter28Check(trunk.cuts!=null&&trunk.cuts.Count>0,"wood clipped and capped","meshes="+trunk.cuts?.Count);
                     shotCamera=false;
                 }
                 int logs=shelter28State.logs.Count;
@@ -319,6 +438,7 @@ namespace Amherst
                     Shelter28Stick(new Vector2(i%2==0?-1:1,0));
                     yield return Shelter28Wait(.3f);
                     if(sawn==0&&i==3){
+                        yield return Shelter28SawCamera();
                         var eye=data.World(Shelter28Horse,1.7f)+shelter28Site.turn*new Vector3(2.4f,0,2.2f);
                         shotCamera=true;shotFov=60;shotEye=eye;shotRotation=Quaternion.LookRotation(data.World(Shelter28Horse,.9f)-eye);
                         yield return Shelter28Shot("sawing");
@@ -355,7 +475,8 @@ namespace Amherst
                     yield return Shelter28Person("hammer-side",1.6f,3);
                     shelter28Since=0;
                     for(float t=0;t<.1f;t+=Time.deltaTime)yield return null;
-                    yield return Shelter28Person("hammer-back",-1.6f,3);
+                    yield return Shelter28Person("hammer-back",1.6f,3);
+                    yield return Shelter28CheckHammer();
                 }
                 yield return Shelter28Nails(done!=0);
                 if(done==0){
@@ -434,6 +555,7 @@ namespace Amherst
                 yield return Shelter28Shot("sitting");
                 shotCamera=false;
             }
+            yield return Shelter28SeatedViews();
             Shelter28Stick(new Vector2(0,1));yield return Shelter28Wait(.3f);Shelter28Stick(default);
             Shelter28Check(shelter28Doing==Shelter28Job.None,"and gets up",$"doing={shelter28Doing}");
             yield return Shelter28Go(shelter28Site.Map(0,18),shelter28Site.centre);
@@ -448,7 +570,7 @@ namespace Amherst
         }
         // Three blows at the middle of the swing, or three at its end.
         IEnumerator Shelter28Nails(bool good){
-            for(int i=0;i<3&&shelter28Doing==Shelter28Job.Hammer;i++){
+            for(int i=0,tries=0;i<3&&tries++<8&&shelter28Doing==Shelter28Job.Hammer;i++){
                 yield return Shelter28Wait(.4f);
                 int struck=shelter28Struck;
                 for(float t=0;t<4&&shelter28Doing==Shelter28Job.Hammer;t+=Time.deltaTime){
@@ -481,8 +603,8 @@ namespace Amherst
             Pad16.Host.Swim21PadOwn();
             shelter28Keyboard=InputSystem.AddDevice<Keyboard>("shelter28 keys");
             shelter28Mouse=InputSystem.AddDevice<Mouse>("shelter28 mouse");
-            // The computer's own mouse rests somewhere with a larger position than ours, and the Pointer action follows
-            // the larger one: a drag of ours would read as a click.
+            // The real mouse may have won the Pointer binding in the first failed run.
+            // That log did not record the winning device. Isolate the scripted mouse here.
             foreach(var device in InputSystem.devices.ToArray())if(device is Mouse&&device!=shelter28Mouse)InputSystem.RemoveDevice(device);
             page=0;mute=true;
             Shelter28Dispose();shelter28State=new Shelter28State();U4Save.Set(Shelter28Key,null);
@@ -492,6 +614,10 @@ namespace Amherst
             yield return Shelter28Go(Shelter28AxeSpot+(Shelter28AxeSpot-centre).normalized*1.1f,Shelter28AxeSpot);
             yield return Shelter28Key28(Key.E);yield return Shelter28Wait(.3f);
             Shelter28Check(shelter28State.axe,"keys: E takes the axe","prompt='"+shelter28Prompt+"'");
+            yield return Shelter28Go(shelter28Site.Map(0,4),centre);
+            yield return Shelter28Click(0);
+            Shelter28Check(!Shelter28Hands&&street13Swing>=0,"mouse: punch outside work reach",$"swing={street13Swing}");
+            yield return Shelter28Wait(.6f);
             var near=new List<Vector2>();town.Shelter28List(centre,70,near);
             Vector2 stem=default;Solid8Shape tree=null;
             foreach(var p in near)if(!shelter28Site.Cleared(p)&&town.Shelter28Nearest(p,.3f,out tree)){stem=p;break;}
@@ -528,7 +654,7 @@ namespace Amherst
             yield return Shelter28Go(shelter28Site.Map(0,1.7f),centre);
             yield return Shelter28Key28(Key.E);yield return Shelter28Wait(.2f);
             Shelter28Check(shelter28Doing==Shelter28Job.Hammer,"keys: E places a part","prompt='"+shelter28Prompt+"'");
-            for(int i=0;i<3&&shelter28Doing==Shelter28Job.Hammer;i++){
+            for(int i=0,tries=0;i<3&&tries++<8&&shelter28Doing==Shelter28Job.Hammer;i++){
                 for(float t=0;t<4;t+=Time.deltaTime){
                     if(Mathf.Abs(Mathf.PingPong((shelter28Clock+4*Time.deltaTime)/Shelter28Sweep,1)-.5f)<.07f)break;
                     yield return null;
@@ -563,7 +689,7 @@ namespace Amherst
             yield return Shelter28Wait(.5f);
             int had=shelter28State.stumps.Count;
             for(int i=0;i<10&&shelter28State.stumps.Count==had;i++){yield return Shelter28Press(GamepadButton.West);yield return Shelter28Wait(.6f);}
-            yield return Shelter28Wait(8);
+            yield return Coop16Until(()=>shelter28Trunks.Exists(t=>t.down&&!t.stump.cut&&(new Vector2(t.stump.x,-t.stump.z)-shelter28Stem).sqrMagnitude<.01f),10);
         }
         // Cuts up the trunk of the stem felled last.
         IEnumerator Shelter28CutOne(Vector2 stem){
@@ -594,7 +720,7 @@ namespace Amherst
         void Shelter28CoopSetup(){
             Shelter28PadUp();page=0;
             if(Shelter28Kit.Load()==null)Shelter28Kit.Made=Shelter28Boxes();
-            U4Save.Set(Shelter28Key+".paid",null);
+            if(!Valley.Has("-shelter28Again"))U4Save.Set(Shelter28Key+".paid",null);
         }
         IEnumerator Shelter28Rejoin(){
             coop16PeerStage=-1;
@@ -604,45 +730,78 @@ namespace Amherst
             yield return Shelter28Wait(2);
             while(town.Queued>0)yield return null;
         }
+        bool Shelter28PartMatches(int task,bool crooked){
+            foreach(int i in shelter28Tasks[task].parts){
+                var name=shelter28Kit.parts[i].name;
+                if(!shelter28State.placed.Contains(name)||shelter28State.crooked.Contains(name)!=crooked)return false;
+            }
+            return true;
+        }
+        IEnumerator Shelter28ButtonJob(int task,bool redo,bool good){
+            if(redo){
+                var w=shelter28View.root.transform.TransformPoint(shelter28View.Box(shelter28Tasks[task].parts[0]).center);
+                var p=new Vector2(w.x,-w.z);
+                yield return Shelter28Go(p+(shelter28Site.Map(0,2)-shelter28Site.centre).normalized*.5f,p);
+            }
+            string prompt=shelter28Prompt;
+            yield return Shelter28Press(GamepadButton.DpadRight);
+            yield return Shelter28Wait(.15f);
+            bool began=shelter28Doing==Shelter28Job.Hammer&&shelter28Task28==task&&shelter28Redo==redo;
+            Shelter28Check(began,"guest button "+(redo?"straighten":"place"),$"job={task} prompt={prompt}");
+            if(!began)yield break;
+            yield return Shelter28Nails(good);
+            yield return Coop16Until(()=>Shelter28PartMatches(task,!good),6);
+            Shelter28Check(coop16Waited&&shelter28Struck==3,"guest three blows",$"job={task} hits={shelter28Struck} crooked={shelter28State.crooked.Count}");
+        }
+        IEnumerator Shelter28WatchTool(int slot,string name){
+            yield return Coop16Until(()=>shelter28Tools[1,slot]&&shelter28Tools[1,slot].activeInHierarchy&&
+                (slot!=0||shelter28Marks.Exists(m=>m.go.activeInHierarchy)),30);
+            Shelter28Check(coop16Waited,"host sees guest "+name,"held="+coop16Guests[1].pose.held);
+            if(!coop16Waited)yield break;
+            var g=coop16Guests[1];var along=Direction(g.heading+1.35f);
+            shotCamera=true;shotEye=g.at+new Vector3(along.x,.45f,-along.y)*2.8f;shotFov=47;
+            shotRotation=Quaternion.LookRotation(g.at+Vector3.up-shotEye);
+            yield return Shelter28Shot("coop-guest-"+name);shotCamera=false;
+        }
         IEnumerator Shelter28CoopRun(bool host){
             Shelter28CoopSetup();
             if(host){Shelter28Dispose();shelter28State=new Shelter28State();U4Save.Set(Shelter28Key,null);Shelter28Setup();}
             var site=shelter28Site;
             yield return Shelter28Go(site.Map(host?-1:1,6),site.centre);
             yield return Shelter28Wait(3);
-            yield return Shelter28Both();                                   // 21
+            yield return Shelter28Both();
             if(!host)Shelter28Check(shelter28Heard,"coop: the guest has the host's state","heard="+shelter28Heard);
             if(!host){
                 yield return Shelter28TakeAxe();
                 Shelter28Check(shelter28State.axe&&toast.StartsWith("One axe"),"coop: the guest takes the axe","toast='"+toast+"'");
             }
-            yield return Shelter28Both();                                   // 22
+            yield return Shelter28Both();
             if(host){yield return Shelter28Wait(1);Shelter28Check(shelter28State.axe,"coop: host sees the axe gone","");}
             // Both fell a tree, one after the other so that they are two trees.
             if(host)yield return Shelter28FellOne();
-            yield return Shelter28Both();                                   // 23
-            if(!host)yield return Shelter28FellOne();
-            yield return Shelter28Both();                                   // 24
+            yield return Shelter28Both();
+            if(!host)yield return Shelter28FellOne();else yield return Shelter28WatchTool(0,"axe-notch");
+            yield return Shelter28Both();
             yield return Shelter28Wait(2);
             Shelter28Check(shelter28State.stumps.Count==2&&shelter28Trunks.Count==2,"coop: two trees down for both",$"stumps={shelter28State.stumps.Count} trunks={shelter28Trunks.Count}");
             Shelter28Check(Shelter28Heard10>0,"coop: hears the other at work","sounds="+Shelter28Heard10);
             if(host)yield return Shelter28CutOne(shelter28Stem);
-            yield return Shelter28Both();                                   // 25
+            yield return Shelter28Both();
             if(!host)yield return Shelter28CutOne(shelter28Stem);
-            yield return Shelter28Both();                                   // 26
+            yield return Shelter28Both();
             yield return Shelter28Wait(2);
             Shelter28Check(shelter28State.logs.Count==4,"coop: four logs for both","logs="+shelter28State.logs.Count);
             // Both reach for the same log.
             int first=shelter28State.logs.Count>0?shelter28State.logs[0].id:0;
             yield return Shelter28ToLog(first,host?.7f:-.7f);
-            yield return Shelter28Both();                                   // 27
+            yield return Shelter28Both();
             yield return Shelter28Press(GamepadButton.DpadRight);
             yield return Shelter28Wait(3);
             {
                 var log=Shelter28FindLog(first);
                 Shelter28Check(log!=null&&log.by>=0&&(shelter28Carry==first)==(log.by==Coop16Me),"coop: one log, one carrier",$"by={log?.by} me={Coop16Me} carry={shelter28Carry}");
             }
-            yield return Shelter28Both();                                   // 28
+            yield return Shelter28Both();
             if(shelter28Carry>=0){Shelter28Put(player+Direction(bodyAngle)*.9f);}
             yield return Shelter28Wait(2);
             // The guest carries, the host watches.
@@ -653,7 +812,7 @@ namespace Amherst
                 yield return Shelter28Wait(.5f);
                 yield return Shelter28Walk(site.Map(0,7),.6f,60);
             }
-            yield return Shelter28Both();                                   // 29
+            yield return Shelter28Both();
             if(host){
                 yield return Shelter28Wait(2);
                 var log=shelter28State.logs.Find(q=>q.by>0);
@@ -664,25 +823,32 @@ namespace Amherst
                 yield return Shelter28Shot("coop-guest-carries");
                 shotCamera=false;
             }else yield return Shelter28Wait(5);
-            yield return Shelter28Both();                                   // 30
+            yield return Shelter28Both();
             int boards=shelter28State.boards;
-            if(!host)yield return Shelter28SawOne();
-            yield return Shelter28Both();                                   // 31
+            if(!host)yield return Shelter28SawOne();else yield return Shelter28WatchTool(1,"saw");
+            yield return Shelter28Both();
             yield return Shelter28Wait(2);
             Shelter28Check(shelter28State.boards==shelter28PerLog,"coop: the guest's boards for both",$"boards={shelter28State.boards} a_log={shelter28PerLog} before={boards}");
-            // Both place the same job.
-            if(host){
-                yield return Shelter28Wait(2);                              // the guest has looked at the sawn boards first
-                shelter28State.boards=40;shelter28Version++;
-            }
+            // Pay from the guest's actual first log. Both sides inspect the same part names
+            // before the guest is allowed to straighten the crooked job.
             yield return Shelter28Go(site.Map(host?-.6f:.6f,1.7f),site.centre);
-            yield return Shelter28Wait(2);
-            yield return Shelter28Both();                                   // 32
-            Shelter28Do(7,0,0,0);
-            yield return Shelter28Wait(3);
-            Shelter28Check(shelter28State.boards==40-shelter28Tasks[0].wood&&shelter28State.placed.Count==shelter28Tasks[0].parts.Count,"coop: a part paid for once",
-                $"boards={shelter28State.boards} wood={shelter28Tasks[0].wood} parts={shelter28State.placed.Count}");
-            yield return Shelter28Both();                                   // 33
+            yield return Shelter28Both();
+            if(!host)yield return Shelter28ButtonJob(0,false,false);
+            else yield return Shelter28WatchTool(2,"hammer");
+            yield return Shelter28Both();
+            int leftBoards=shelter28PerLog-shelter28Tasks[0].wood;
+            Shelter28Check(Shelter28PartMatches(0,true)&&shelter28State.boards==leftBoards&&shelter28State.crooked.Count==shelter28Tasks[0].parts.Count,
+                "coop: crooked on both",$"boards={shelter28State.boards} crooked={shelter28State.crooked.Count}");
+            yield return Shelter28Both();
+            if(!host)yield return Shelter28ButtonJob(0,true,true);
+            yield return Shelter28Both();
+            // Replay the placement to check idempotence only after the button-driven job.
+            if(host)Shelter28Do(7,0,0,0);
+            yield return Shelter28Wait(1);
+            Shelter28Check(Shelter28PartMatches(0,false)&&shelter28State.crooked.Count==0&&shelter28State.boards==leftBoards&&
+                shelter28State.placed.Count==shelter28Tasks[0].parts.Count,"coop: straight on both, paid once",
+                $"boards={shelter28State.boards} parts={shelter28State.placed.Count}");
+            yield return Shelter28Both();
             // The guest leaves with a log on the shoulder.
             var spot=site.Map(3,9);
             if(!host){
@@ -699,7 +865,7 @@ namespace Amherst
                 yield return Coop16Until(()=>shelter28State.logs.Exists(q=>q.by>0),90);
                 left=shelter28State.logs.Find(q=>q.by>0)?.id??-1;
             }
-            yield return Shelter28Both();                                   // 34
+            yield return Shelter28Both();
             if(host){
                 yield return Coop16Until(()=>coop16.Count==1,40);
                 yield return Shelter28Wait(1);
@@ -720,7 +886,7 @@ namespace Amherst
                 yield return Shelter28Wait(45);
                 yield return Shelter28Rejoin();
             }
-            yield return Shelter28Both();                                   // 35
+            yield return Shelter28Both();
             Shelter28Check(shelter28State.stumps.Count==3&&shelter28Trunks.Exists(t=>!t.stump.cut&&t.down),"coop: a late joiner finds the lying trunk",
                 $"stumps={shelter28State.stumps.Count} trunks={shelter28Trunks.Count}");
             if(!host){
@@ -735,7 +901,7 @@ namespace Amherst
                 yield return Shelter28Wait(1);
                 Shelter28Check(shelter28State.logs.Count==logs+2,"coop: and cuts it up",$"logs={shelter28State.logs.Count} before={logs}");
             }
-            yield return Shelter28Both();                                   // 36
+            yield return Shelter28Both();
             // All but the last job by the host; the guest places the last.
             if(host){
                 shelter28State.boards=999;shelter28Version++;
@@ -744,12 +910,26 @@ namespace Amherst
             yield return Shelter28Go(site.Map(host?-.6f:.6f,1.7f),site.centre);
             yield return Shelter28Wait(3);
             int money=StreetCash;
-            yield return Shelter28Both();                                   // 37
-            if(!host)Shelter28Do(7,shelter28Tasks.Count-1,0,0);
+            yield return Shelter28Both();
+            if(!host)yield return Shelter28ButtonJob(shelter28Tasks.Count-1,false,true);
+            yield return Shelter28Both();
             yield return Shelter28Wait(4);
             Shelter28Check(Shelter28Built&&StreetCash==money+Shelter28Pay,"coop: paid once when it is finished",$"before={money} after={StreetCash} built={Shelter28Built}");
             yield return Shelter28Shot(host?"coop-host-finished":"coop-guest-finished");
-            yield return Shelter28Both();                                   // 38
+            yield return Shelter28Both();
+            if(!host){
+                yield return Shelter28Go(Shelter28SeatMap(1)+(site.Map(0,1)-site.centre).normalized*.8f,Shelter28SeatMap(1));
+                yield return Shelter28Press(GamepadButton.DpadRight);
+                yield return Shelter28Wait(1);
+                Shelter28Check(shelter28Doing==Shelter28Job.Sit,"coop: guest sits",shelter28Prompt);
+            }else{
+                yield return Coop16Until(()=>coop16Guests[1].pose.pose==16,10);
+                Shelter28Check(coop16Waited,"coop: host sees sitting pose","pose="+coop16Guests[1].pose.pose);
+                shotCamera=true;shotEye=site.World(-.4f,1.35f,-1);shotFov=48;
+                shotRotation=Quaternion.LookRotation(site.World(-.8f,.7f,-3.7f)-shotEye);
+                yield return Shelter28Shot("coop-guest-sitting");shotCamera=false;
+            }
+            yield return Shelter28Both();
             if(host){
                 yield return Coop16Until(()=>coop16.Count==1,40);
                 yield return Coop16Until(()=>coop16.Count==2&&coop16Guests[1].heard,60);
@@ -763,11 +943,14 @@ namespace Amherst
                 yield return Shelter28Wait(4);
                 Shelter28Check(Shelter28Built&&StreetCash==money,"coop: no pay for finding it finished",$"before={money} after={StreetCash}");
             }
-            yield return Shelter28Both();                                   // 39
+            yield return Shelter28Both();
             yield return Shelter28Wait(host?3:0);
             Debug.Log($"PROBE shelter28 fails={shelter28Fails}");
         }
         // One guest at a dedicated server (-shelter28Server; -shelter28Again after the server was started anew).
+        int shelter28JoinCash;
+        // The first run earns the boards with the actual axe, carrying and saw buttons.
+        // No server-side seed of stock or parts. The second process reads the saved world.
         IEnumerator Shelter28ServerRun(){
             Shelter28CoopSetup();
             yield return Coop16Until(()=>shelter28Heard,60);
@@ -775,32 +958,57 @@ namespace Amherst
             var site=shelter28Site;
             yield return Shelter28Go(site.Map(1,6),site.centre);
             yield return Shelter28Wait(3);
+            int needed=0;foreach(var job in shelter28Tasks)needed+=job.wood;
+            int trees=Mathf.CeilToInt(needed/(2f*shelter28PerLog));
             if(Valley.Has("-shelter28Again")){
-                Shelter28Check(shelter28State.axe&&shelter28State.stumps.Count==1&&shelter28State.boards==shelter28PerLog,"server: saved and loaded",Shelter28Json());
+                Shelter28Check(Shelter28Built&&shelter28State.paid&&shelter28State.stumps.Count==trees&&shelter28State.boards==trees*2*shelter28PerLog-needed,
+                    "server: restored finished shelter",Shelter28Json());
+                yield return Shelter28Shot("server-restored");
+                yield return Shelter28Wait(3);
+                Shelter28Check(StreetCash==shelter28JoinCash,"server: no second pay after restart",$"before={shelter28JoinCash} now={StreetCash}");
                 yield break;
             }
             yield return Shelter28TakeAxe();
             Shelter28Check(shelter28State.axe,"server: the axe is taken","");
-            yield return Shelter28FellOne();
-            Shelter28Check(shelter28State.stumps.Count==1,"server: a tree falls","stumps="+shelter28State.stumps.Count);
-            yield return Shelter28CutOne(shelter28Stem);
-            Shelter28Check(shelter28State.logs.Count==2,"server: two logs","logs="+shelter28State.logs.Count);
-            if(shelter28State.logs.Count>0){
-                yield return Shelter28ToLog(shelter28State.logs[0].id,0);
-                yield return Shelter28Press(GamepadButton.DpadRight);
-                yield return Shelter28Wait(1);
-                Shelter28Check(shelter28Carry>=0&&Shelter28FindLog(shelter28Carry)?.by==Coop16Me,"server: a log on the shoulder","log="+shelter28Carry);
-                yield return Shelter28SawOne();
-                Shelter28Check(shelter28State.boards==shelter28PerLog,"server: boards","boards="+shelter28State.boards);
+            for(int i=0;i<trees;i++){
+                yield return Shelter28FellOne();
+                bool felled=shelter28State.stumps.Count==i+1;
+                Shelter28Check(felled,"server: tree falls","stumps="+shelter28State.stumps.Count);
+                if(!felled)yield break;
+                yield return Shelter28CutOne(shelter28Stem);
+                Shelter28Check(shelter28State.logs.Count==2,"server: two logs","logs="+shelter28State.logs.Count);
+                for(int k=0;k<2;k++){
+                    if(shelter28State.logs.Count==0)yield break;
+                    int id=shelter28State.logs[0].id;
+                    yield return Shelter28ToLog(id,0);
+                    yield return Shelter28Press(GamepadButton.DpadRight);
+                    yield return Coop16Until(()=>Shelter28FindLog(id)?.by==Coop16Me,5);
+                    Shelter28Check(coop16Waited&&shelter28Carry==id,"server: log on shoulder","log="+shelter28Carry);
+                    if(!coop16Waited)yield break;
+                    yield return Shelter28SawOne();
+                    int want=(2*i+k+1)*shelter28PerLog;
+                    Shelter28Check(shelter28State.boards==want,"server: boards",$"boards={shelter28State.boards} expected={want}");
+                    if(shelter28State.boards!=want)yield break;
+                }
             }
-            yield return Shelter28Shot("server-guest");
+            int before=StreetCash;
+            yield return Shelter28Go(site.Map(0,1.7f),site.centre);
+            for(int i=0;i<shelter28Tasks.Count;i++){
+                yield return Shelter28ButtonJob(i,false,true);
+                if(!Shelter28Done(i))yield break;
+            }
+            yield return Coop16Until(()=>Shelter28Built&&shelter28State.paid&&StreetCash==before+Shelter28Pay,8);
+            int paid=StreetCash;
+            Shelter28Check(coop16Waited&&Shelter28PaidHere,"server: paid once",$"before={before} now={paid} parts={shelter28State.placed.Count}");
+            yield return Shelter28Shot("server-finished");
             string there=Shelter28Json();
-            Coop16Stop();
-            yield return Shelter28Wait(4);
+            Coop16Stop();yield return Shelter28Wait(4);
             Shelter28Check(!shelter28State.axe&&shelter28State.boards==0,"server: one's own shelter is back",Shelter28Json());
             yield return Shelter28Rejoin();
-            Shelter28Check(shelter28State.axe&&shelter28State.boards==shelter28PerLog&&shelter28State.stumps.Count==1,"server: it is still as left",Shelter28Json()+" was "+there);
-            yield return Shelter28Wait(65);                            // the server writes its world each minute
+            Shelter28Check(Shelter28Built&&shelter28State.paid&&Shelter28Json()==there&&StreetCash==paid,"server: finished on rejoin, no second pay",$"paid={paid} now={StreetCash}");
+            // The server saves each minute and on clean shutdown in shelter-server.sh.
+            yield return Shelter28Wait(65);
+            Shelter28Check(StreetCash==paid,"server: no repeat on later snapshots","cash="+StreetCash);
         }
 
         // ------------------------------------------------------------ a shelter of boxes, for runs without the model

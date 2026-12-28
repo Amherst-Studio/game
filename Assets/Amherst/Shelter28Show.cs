@@ -10,6 +10,7 @@ using Amherst.Net16;
 namespace Amherst {
     public sealed partial class Homecoming {
         sealed class Shelter28Falling{
+            public List<Mesh> cuts;
             public Shelter28Stump stump;public GameObject go;public Rigidbody body;
             public Vector3 foot,dir;public float height,rest,age;public bool down,knocked;
         }
@@ -17,8 +18,8 @@ namespace Amherst {
         readonly Dictionary<Shelter28Stump,GameObject> shelter28Cuts=new Dictionary<Shelter28Stump,GameObject>();
         readonly Dictionary<int,GameObject> shelter28LogViews=new Dictionary<int,GameObject>();
         readonly List<GameObject> shelter28Planks=new List<GameObject>();
-        GameObject shelter28Root,shelter28AxeThere,shelter28AxeHeld,shelter28HammerHeld,shelter28NotchGo;
-        Mesh shelter28Wedge;Material shelter28Pale;
+        GameObject shelter28Root,shelter28AxeThere,shelter28AxeHeld,shelter28HammerHeld;
+        Material shelter28Pale;
         AudioSource shelter28Speaker;AudioClip[] shelter28Clips;
         bool shelter28Painting;
 
@@ -133,8 +134,15 @@ namespace Amherst {
             // Felled before we came, or in woods that were not loaded: the trunk lies there already, to be cut up.
             foreach(var stump in shelter28State.stumps)if(!stump.cut&&!shelter28Trunks.Exists(t=>t.stump==stump))Shelter28StandIn(stump);
             // Cut into logs: the lying trunk goes.
-            for(int i=shelter28Trunks.Count-1;i>=0;i--)if(shelter28Trunks[i].stump.cut){Destroy(shelter28Trunks[i].go);shelter28Trunks.RemoveAt(i);}
-            if(shelter28NotchGo)shelter28NotchGo.SetActive(false);
+            for(int i=shelter28Trunks.Count-1;i>=0;i--)if(shelter28Trunks[i].stump.cut){Shelter28Release(shelter28Trunks[i]);shelter28Trunks.RemoveAt(i);}
+            foreach(var mark in shelter28Marks)mark.go.SetActive(false);
+            int index=0;
+            foreach(var hit in shelter28State.notches){
+                var map=new Vector2(hit.x,-hit.z);
+                if(!town.Shelter28Nearest(map,.2f,out var stem)||(stem.c-map).sqrMagnitude>.003f)continue;
+                Shelter28Notch(index,stem,new Vector2(-Mathf.Sin(hit.dir),-Mathf.Cos(hit.dir)),hit.points/(float)Shelter28Blows);
+                if(index<shelter28Marks.Count)index++;
+            }
         }
         // A lying trunk made of two logs, where the cut will leave them (Shelter28Apply, 4).
         void Shelter28StandIn(Shelter28Stump stump){
@@ -169,6 +177,13 @@ namespace Amherst {
                 for(int i=0;i<all.Length;i++)all[i]=paint;
                 renderer.sharedMaterials=all;
             }
+            var cuts=new List<Mesh>();
+            foreach(var filter in shape.GetComponentsInChildren<MeshFilter>(true)){
+                bool wood=whole?filter.name.StartsWith("Wood_",StringComparison.Ordinal):filter.sharedMesh==mesh;
+                if(!wood)continue;
+                var local=filter.transform.InverseTransformPoint(Shelter28Ground(tree.c,.85f));
+                Shelter28Slice(filter,local.y,cuts);
+            }
             float h=Mathf.Max(3,tree.y1-tree.y0-.4f);
             var dir=new Vector3(Mathf.Sin(stump.dir),0,-Mathf.Cos(stump.dir));
             // It comes to rest where the slope under its upper half is.
@@ -183,7 +198,7 @@ namespace Amherst {
             var hinge=go.AddComponent<HingeJoint>();
             hinge.anchor=Vector3.zero;hinge.axis=Vector3.Cross(Vector3.up,dir).normalized;
             body.angularVelocity=hinge.axis*.22f;
-            shelter28Trunks.Add(new Shelter28Falling{stump=stump,go=go,body=body,foot=foot,dir=dir,height=h,rest=rest});
+            shelter28Trunks.Add(new Shelter28Falling{stump=stump,go=go,cuts=cuts,body=body,foot=foot,dir=dir,height=h,rest=rest});
             Shelter28Play(6,foot+Vector3.up);
         }
         void Shelter28Fall(float dt){
@@ -216,35 +231,171 @@ namespace Amherst {
             }
             return null;
         }
-        // The notch: a pale wedge in the bark on the side the blows come from, deeper with each.
-        void Shelter28Notch(Solid8Shape tree,float part){
-            if(!shelter28NotchGo){
-                shelter28Wedge=new Mesh{name="Notch",
-                    vertices=new[]{new Vector3(-.5f,0,0),new Vector3(.5f,0,0),new Vector3(-.3f,.5f,.25f),new Vector3(.3f,.5f,.25f),new Vector3(-.3f,-.5f,.25f),new Vector3(.3f,-.5f,.25f)},
-                    triangles=new[]{0,2,1,1,2,3,0,1,4,1,5,4,0,4,2,1,3,5}};
-                shelter28Wedge.RecalculateNormals();
+        static void Shelter28Release(Shelter28Falling t){
+            if(t.cuts!=null)foreach(var mesh in t.cuts)Destroy(mesh);
+            if(t.go)Destroy(t.go);
+        }
+        Material Shelter28EndGrain(){
+            if(!shelter28Pale){
                 shelter28Pale=Valley.NewMaterial("Lit");
-                if(shelter28Pale){shelter28Pale.SetColor("_BaseColor",new Color(.78f,.6f,.36f));shelter28Pale.SetFloat("_Smoothness",.1f);shelter28Pale.SetFloat("_Cull",0);}
-                shelter28NotchGo=new GameObject("Notch");shelter28NotchGo.transform.SetParent(shelter28Root.transform,false);
-                shelter28NotchGo.AddComponent<MeshFilter>().sharedMesh=shelter28Wedge;
-                shelter28NotchGo.AddComponent<MeshRenderer>().sharedMaterial=shelter28Pale;
+                shelter28Pale.SetColor("_BaseColor",new Color(.78f,.6f,.36f));
+                shelter28Pale.SetFloat("_Smoothness",.1f);
             }
-            var toward=(player-tree.c).normalized;
-            var d=new Vector3(toward.x,0,-toward.y);
-            var t=shelter28NotchGo.transform;
-            t.SetPositionAndRotation(Shelter28Ground(tree.c,.85f)+d*(tree.r*1.04f),Quaternion.LookRotation(-d,Vector3.up));
-            t.localScale=new Vector3(tree.r*1.5f,.06f+.18f*Mathf.Clamp01(part),Mathf.Max(.04f,tree.r*Mathf.Clamp01(part)));
-            shelter28NotchGo.SetActive(true);
+            return shelter28Pale;
+        }
+        // Cut only the falling instance, including every wood LOD and its shadow caster.
+        // Keep the bark UVs across the cut and give the fresh end its own flat normals.
+        void Shelter28Slice(MeshFilter filter,float y,List<Mesh> cuts){
+            var source=filter.sharedMesh;
+            if(source.bounds.min.y>=y)return;
+            if(!source.isReadable){Debug.LogError("Shelter28: reimport unreadable wood "+source.name);return;}
+            var v=new List<Vector3>();var uv=new List<Vector2>();var n=new List<Vector3>();var tangent=new List<Vector4>();
+            source.GetVertices(v);source.GetUVs(0,uv);source.GetNormals(n);source.GetTangents(tangent);
+            int groups=source.subMeshCount;
+            var faces=new List<int>[groups+1];var rim=new List<int>();var poly=new int[4];
+            int Cross(int a,int b){
+                float t=(y-v[a].y)/(v[b].y-v[a].y);
+                if(uv.Count!=0)uv.Add(Vector2.Lerp(uv[a],uv[b],t));
+                if(n.Count!=0)n.Add(Vector3.Lerp(n[a],n[b],t).normalized);
+                if(tangent.Count!=0)tangent.Add(Vector4.Lerp(tangent[a],tangent[b],t));
+                v.Add(Vector3.Lerp(v[a],v[b],t));return v.Count-1;
+            }
+            for(int j=0;j<groups;j++){
+                var tri=source.GetTriangles(j);var dst=faces[j]=new List<int>(tri.Length);
+                for(int i=0;i<tri.Length;i+=3){
+                    int count=0,a=tri[i+2];
+                    for(int k=0;k<3;k++){
+                        int b=tri[i+k];
+                        if((v[a].y>=y)!=(v[b].y>=y)){
+                            int edge=Cross(a,b);poly[count++]=edge;rim.Add(edge);
+                        }
+                        if(v[b].y>=y)poly[count++]=b;
+                        a=b;
+                    }
+                    for(int k=2;k<count;k++){dst.Add(poly[0]);dst.Add(poly[k-1]);dst.Add(poly[k]);}
+                }
+            }
+            if(rim.Count==0){if(source.bounds.max.y<=y)filter.gameObject.SetActive(false);return;}
+            var centre=Vector3.zero;foreach(int index in rim)centre+=v[index];centre/=rim.Count;
+            var cap=faces[groups]=new List<int>();
+            int End(Vector3 point){
+                if(uv.Count!=0)uv.Add(new Vector2(point.x,point.z));
+                if(n.Count!=0)n.Add(Vector3.down);
+                if(tangent.Count!=0)tangent.Add(new Vector4(1,0,0,1));
+                v.Add(point);return v.Count-1;
+            }
+            int hub=End(centre);
+            for(int i=0;i<rim.Count;i+=2){
+                int a=End(v[rim[i]]),b=End(v[rim[i+1]]);
+                if(Vector3.Cross(v[a]-centre,v[b]-centre).y>0)(a,b)=(b,a);
+                cap.Add(hub);cap.Add(a);cap.Add(b);
+            }
+            var cut=new Mesh{name="Felled "+source.name,indexFormat=v.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            cuts.Add(cut);cut.SetVertices(v);
+            if(n.Count!=0)cut.SetNormals(n);
+            if(uv.Count!=0)cut.SetUVs(0,uv);
+            if(tangent.Count!=0)cut.SetTangents(tangent);
+            cut.subMeshCount=groups+1;
+            for(int i=0;i<=groups;i++)cut.SetTriangles(faces[i],i,false);
+            cut.RecalculateBounds();filter.sharedMesh=cut;
+            var renderer=filter.GetComponent<MeshRenderer>();var paints=renderer.sharedMaterials;
+            Array.Resize(ref paints,groups+1);paints[groups]=Shelter28EndGrain();renderer.sharedMaterials=paints;
+        }
+
+        // A horizontal section of the actual near wood, in metres facing the worker.
+        // Interpolate the near intersection at each column of the notch, including on leaning stems.
+        readonly List<Vector2> shelter28Section=new List<Vector2>();
+        readonly List<Vector3> shelter28Vertices=new List<Vector3>();
+        readonly List<int> shelter28Indices=new List<int>();
+        Mesh shelter28WoodMesh;
+        bool Shelter28Bark(Solid8Shape tree,Vector2 toward,out Vector3 contact,out float width,out Quaternion turn){
+            var mesh=town.Shelter28Wood(tree,out var pose,out _);
+            var root=Shelter28Ground(tree.c,.85f);
+            contact=root;width=0;
+            turn=Quaternion.LookRotation(new Vector3(toward.x,0,-toward.y),Vector3.up);
+            if(!mesh||!mesh.isReadable)return false;
+            if(shelter28WoodMesh!=mesh){
+                mesh.GetVertices(shelter28Vertices);mesh.GetTriangles(shelter28Indices,0);
+                shelter28WoodMesh=mesh;
+            }
+            float y=pose.inverse.MultiplyPoint3x4(root).y;
+            var toFace=Matrix4x4.TRS(root,turn,Vector3.one).inverse*pose;
+            var section=shelter28Section;section.Clear();
+            float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
+            var tri=shelter28Indices;
+            for(int i=0;i<tri.Count;i+=3){
+                var a=shelter28Vertices[tri[i+2]];
+                for(int k=0;k<3;k++){
+                    var b=shelter28Vertices[tri[i+k]];
+                    if((a.y<y)!=(b.y<y)){
+                        var q=toFace.MultiplyPoint3x4(Vector3.Lerp(a,b,(y-a.y)/(b.y-a.y)));
+                        section.Add(new Vector2(q.x,q.z));lo=Mathf.Min(lo,q.x);hi=Mathf.Max(hi,q.x);
+                    }
+                    a=b;
+                }
+            }
+            if(section.Count==0)return false;
+            float x=(lo+hi)*.5f,z=Shelter28Surface(x);
+            if(float.IsNegativeInfinity(z))return false;
+            width=hi-lo;
+            contact=root+turn*new Vector3(x,0,z);return true;
+        }
+        float Shelter28Surface(float x){
+            float z=float.NegativeInfinity;
+            for(int i=0;i<shelter28Section.Count;i+=2){
+                var a=shelter28Section[i];var b=shelter28Section[i+1];
+                if((a.x<x)==(b.x<x))continue;
+                z=Mathf.Max(z,Mathf.Lerp(a.y,b.y,(x-a.x)/(b.x-a.x)));
+            }
+            return z;
+        }
+
+        sealed class Shelter28Mark {
+            public GameObject go;public Mesh wedge;public Vector3 bark;public float width;
+            public readonly Vector3[] vertices=new Vector3[27];
+        }
+        readonly List<Shelter28Mark> shelter28Marks=new List<Shelter28Mark>();
+        void Shelter28Notch(int index,Solid8Shape tree,Vector2 toward,float part){
+            if(!Shelter28Bark(tree,toward,out var contact,out float width,out var turn))return;
+            if(index==shelter28Marks.Count){
+                var go=new GameObject("Notch");go.transform.SetParent(shelter28Root.transform,false);
+                var mesh=new Mesh{name="Bark cut"};
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial=Shelter28EndGrain();
+                var made=new Shelter28Mark{go=go,wedge=mesh};shelter28Marks.Add(made);
+                mesh.vertices=made.vertices;
+                var triangles=new List<int>();
+                for(int i=0;i<8;i++)for(int j=0;j<2;j++){
+                    int k=i*3+j;triangles.AddRange(new[]{k,k+3,k+1,k+1,k+3,k+4});
+                }
+                mesh.SetTriangles(triangles,0);
+            }
+            var mark=shelter28Marks[index];
+            mark.go.transform.SetPositionAndRotation(contact,turn);mark.bark=contact;mark.width=width;
+            var mid=Quaternion.Inverse(turn)*(contact-Shelter28Ground(tree.c,.85f));
+            for(int i=0;i<=8;i++){
+                float t=(i-4)*.25f,x=t*width*(.21f+.16f*part);
+                float z=Shelter28Surface(mid.x+x)-mid.z;
+                if(float.IsNegativeInfinity(z))z=-.02f;
+                float h=(.034f+.075f*part)*(1-.8f*t*t);
+                mark.vertices[3*i]=new Vector3(x,-h,z-.005f);
+                mark.vertices[3*i+1]=new Vector3(x,0,z+.006f-.009f*t*t*t*t);
+                mark.vertices[3*i+2]=new Vector3(x,h,z-.005f);
+            }
+            mark.wedge.vertices=mark.vertices;mark.wedge.RecalculateBounds();mark.wedge.RecalculateNormals();
+            mark.go.SetActive(true);
         }
 
         void Shelter28Unshow(){
             if(shelter28Painting){Hud.Paint-=Shelter28Paint;shelter28Painting=false;}
-            foreach(var t in shelter28Trunks)if(t.go)Destroy(t.go);
+            foreach(var t in shelter28Trunks)Shelter28Release(t);
             shelter28Trunks.Clear();shelter28Cuts.Clear();shelter28LogViews.Clear();shelter28Planks.Clear();shelter28Sizes.Clear();
+            Array.Clear(shelter28Tools,0,shelter28Tools.Length);
             Shelter28DropSaw();
             if(shelter28Root)Destroy(shelter28Root);
-            shelter28NotchGo=null;
-            if(shelter28Wedge)Destroy(shelter28Wedge);if(shelter28Pale)Destroy(shelter28Pale);
+            foreach(var mark in shelter28Marks)Destroy(mark.wedge);
+            shelter28Marks.Clear();
+            if(shelter28Pale)Destroy(shelter28Pale);
             if(shelter28Clips!=null)foreach(var c in shelter28Clips)Destroy(c);
             shelter28Clips=null;
         }
@@ -359,6 +510,7 @@ namespace Amherst {
                 if(!r.Ok)return;
                 var read=JsonUtility.FromJson<Shelter28State>(Encoding.UTF8.GetString(bytes));
                 if(read?.placed==null)return;
+                read.notches??=new List<Shelter28Notching>();
                 if(!shelter28Heard){
                     // The host's woods, not ours: everything is set up afresh, with no falling for what was felled before.
                     shelter28Heard=true;
@@ -415,7 +567,7 @@ namespace Amherst {
         void Shelter28Join(){
             var log=Shelter28FindLog(shelter28Carry);
             if(log!=null){log.by=-1;log.x=player.x;log.z=player.y;shelter28Version++;}
-            shelter28Carry=-1;shelter28Pace=1;shelter28Doing=Shelter28Job.None;shelter28Aim=null;shelter28Points=0;shelter28Seat=-1;
+            shelter28Strike=0;shelter28Chopped=9;shelter28Carry=-1;shelter28Pace=1;shelter28Doing=Shelter28Job.None;shelter28Aim=null;shelter28Points=0;shelter28Seat=-1;
             shelter28Met=shelter28Busy=shelter28Heard=false;
             if(shelter28View==null)return;
             Shelter28Save();
@@ -464,7 +616,7 @@ namespace Amherst {
             if(read?.placed==null)return;
             Shelter28Setup();
             if(shelter28View==null)return;
-            shelter28State=read;
+            shelter28State=read;read.notches??=new List<Shelter28Notching>();
             foreach(var log in read.logs)log.by=-1;
             foreach(var stump in read.stumps.ToArray())if(!stump.cut)Shelter28Apply(4,0,stump.x,stump.z,0);
             town.Shelter28ClearAll(Shelter28Gone);

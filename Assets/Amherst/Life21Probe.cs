@@ -740,7 +740,7 @@ namespace Amherst
                     var p=centre+Life21Right(dir)*((j-1)*1.65f);
                     cast[j]=Life21Make(p,Heading(-dir),4,24);
                     if(!Life21Has(cast[j],out var f)){audit.Check(false,"pose body "+(row+j));continue;}
-                    f.rig=row+j;f.wear=1<<(int)(j==0?StreetKit.Item.Tote:j==1?StreetKit.Item.Shoulder:StreetKit.Item.Backpack);
+                    FolkChangeBody(f,row+j);f.wear=1<<(int)(j==0?StreetKit.Item.Tote:j==1?StreetKit.Item.Shoulder:StreetKit.Item.Backpack);
                 }
                 if(row==0){
                     Life21Pose_(cast[0],Life21Pose.Speak);Life21Pose_(cast[1],Life21Pose.Film);

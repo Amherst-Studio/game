@@ -16,7 +16,8 @@ namespace Amherst {
         const int Side=WorldData.Size/6;
         readonly Dictionary<Vector2Int,byte[]> fields=new();
         readonly bool[] dirt;
-        readonly float[][] tracks;
+        const float TrailHalf=1.6f;
+        readonly Dictionary<Vector2Int,List<(Vector2 a,Vector2 b)>> trails=new();
         static readonly Vector2[] across=Directions();
         static Vector2[] Directions(){
             var directions=new Vector2[181];
@@ -28,7 +29,32 @@ namespace Amherst {
         }
         internal RuralGround(string root,int roadCount,short[][] grading){
             var data=JsonConvert.DeserializeObject<Survey>(File.ReadAllText(Path.Combine(root,"rural.json")));
-            tracks=data.tracks;
+            // The same strip may reach across both borders of a tile.
+            // Include the one-metre feather plus a conservative half-metre
+            // margin so exact border samples on either side see the same trail.
+            var pad=Vector2.one*(TrailHalf+1.5f);
+            foreach(var trail in data.tracks){
+                if(trail==null||trail.Length<4||trail.Length%2!=0)
+                    throw new InvalidDataException("Bad field track");
+                var a=Point(0);
+                for(int i=2;i<trail.Length;i+=2){
+                    var b=Point(i);
+                    var lo=WorldData.Cell(Vector2.Min(a,b)-pad);
+                    var hi=WorldData.Cell(Vector2.Max(a,b)+pad);
+                    for(int y=lo.y;y<=hi.y;y++)for(int x=lo.x;x<=hi.x;x++){
+                        var cell=new Vector2Int(x,y);
+                        if(!trails.TryGetValue(cell,out var list))trails[cell]=list=new();
+                        list.Add((a,b));
+                    }
+                    a=b;
+                }
+                Vector2 Point(int i){
+                    float x=trail[i],y=trail[i+1];
+                    if(!(x>=-10368&&x<=21024&&y>=-8496&&y<=13104))
+                        throw new InvalidDataException("Field track outside the map");
+                    return new Vector2(x,y);
+                }
+            }
             dirt=new bool[roadCount];
             foreach(int id in data.dirt)dirt[id]=true;
             foreach(var run in data.fields){
@@ -56,6 +82,8 @@ namespace Amherst {
             }
             Debug.Log($"AMHERST rural: {fields.Count} field cells, {data.dirt.Length} loose roads, {data.adjustments.Length} grade corrections");
         }
+        // A gravel lane of the lake: the same loose surface as the town's dirt roads.
+        internal void Lake27Loose(int road)=>dirt[road]=true;
         internal byte[] Fields(Vector2Int cell)=>fields.TryGetValue(cell,out var page)?page:null;
         // OSM park ring containing (-9219,5472) in src/map.json, in decimetres.
         // Its enclosing river used to paint over woodland and meadow alike.
@@ -119,9 +147,8 @@ namespace Amherst {
                     Stamp(road.points[i-1],road.points[i],w,false);
                 }
             }
-            foreach(var trail in tracks)
-                for(int i=2;i<trail.Length;i+=2)
-                    Stamp(new Vector2(trail[i-2],trail[i-1]),new Vector2(trail[i],trail[i+1]),1.6f,true);
+            if(trails.TryGetValue(tile.cell,out var nearby))
+                foreach(var segment in nearby)Stamp(segment.a,segment.b,TrailHalf,true);
 
             void Stamp(Vector2 a,Vector2 b,float width,bool trail){
                 var ab=b-a;
@@ -164,6 +191,20 @@ namespace Amherst {
                 }
             }
         }
+        // A field track isn't a road in Nearest. Leave room beyond its edge
+        // for the trunk, even on the next tile or at a bend in the track.
+        internal bool TrackRoot(WorldData.Tile tile,Vector2 p){
+            const float limit=TrailHalf+.7f;
+            if(tile.loose==null||!trails.TryGetValue(tile.cell,out var nearby))return false;
+            foreach(var (a,b) in nearby){
+                var ab=b-a;
+                float length=ab.sqrMagnitude;
+                if(length<.001f)continue;
+                var d=p-a;
+                if((d-ab*Mathf.Clamp01(Vector2.Dot(d,ab)/length)).sqrMagnitude<=limit*limit)return true;
+            }
+            return false;
+        }
         internal static bool IsLoose(WorldData.Tile tile,Vector2 local,float margin=0){
             if(tile?.loose==null)return false;
             int i=Mathf.RoundToInt(local.x*2),j=Mathf.RoundToInt(local.y*2);
@@ -174,7 +215,9 @@ namespace Amherst {
 
         // The authored area alone may contain woodland, water or houses.
         // Only the original ochre farm fill on cultivated land grows rows.
-        internal static bool Cultivated(Color32 c)=>c.a==6&&c.r==184&&c.g==162&&c.b==80;
+        static bool FarmFill(Color32 c)=>c.r==184&&c.g==162&&c.b==80;
+        internal static bool Cultivated(Color32 c)=>c.a==6&&FarmFill(c);
+        internal static bool Pasture(Color32 c)=>(c.a==7||c.a==8)&&FarmFill(c);
         internal static float Row(byte[] page,Vector2 local,Vector2 map){
             if(page==null)return -1;
             int x=Mathf.Clamp((int)(local.x/6),0,Side-1),y=Mathf.Clamp((int)(local.y/6),0,Side-1);

@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
@@ -9,26 +8,12 @@ namespace Amherst
     {
         const int Crash8Sparky=0,Crash8Dusty=1,Crash8Glassy=2,Crash8Steamy=3,Crash8Kinds=4,Crash8Pool=96;
         readonly Matrix4x4[] crash8Poses=new Matrix4x4[Crash8Pool];
-        Mesh s4HazardMesh;
-        Material s4HazardInk;
         readonly Collider[] crash8Near=new Collider[8];
         float crash8Steam,crash8SteamNext;
         Vector3 crash8SteamAt;
         int crash8Seed;
         long crash8FrameTicks,crash8FrameWorst;int crash8FrameCount;
 
-        static Mesh Crash8Tetra(string name,Vector3 a,Vector3 b,Vector3 c,Vector3 d){
-            var mesh=new Mesh{name=name,vertices=new[]{a,b,c, a,d,b, a,c,d, b,d,c},triangles=new[]{0,1,2,3,4,5,6,7,8,9,10,11}};
-            mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
-        }
-        void Crash8FxBuild(){
-            if(Valley.Headless)return;
-            s4HazardMesh=Crash8Tetra("Hazard",new Vector3(0,.6f,0),new Vector3(.8f,-.3f,.25f),new Vector3(-.8f,-.3f,.25f),new Vector3(0,-.1f,-.6f));
-            s4HazardInk=Valley.NewMaterial("Unlit");
-            if(!s4HazardInk){Debug.LogError("AMHERST missing Unlit hazard material");return;}
-            s4HazardInk.SetColor("_BaseColor",new Color(4.5f,1.7f,.04f));
-            s4HazardInk.enableInstancing=true;
-        }
         static Mesh Crash8Chips(){
             const int chips=6;
             var points=new Vector3[chips*5];var indices=new int[chips*9];var up=new Vector3[chips*5];
@@ -105,7 +90,7 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
-            if(!paused){
+            if(!paused&&!coop16ServerOn){
                 Crash8CarsTick(dt);
             }
             if(Valley.Headless)return;
@@ -129,7 +114,7 @@ namespace Amherst
         EffectCards crash8Blinker;
         void Crash8Hazards(){
             if(Valley.Headless||Mathf.Repeat(Valley.Time*1.5f,1)>.55f)return;
-            bool glow=lampReady;
+            if(!lampReady)return;
             int n=0;
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
@@ -137,29 +122,19 @@ namespace Amherst
                 var pose=s.go.transform.localToWorldMatrix;
                 var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
                 for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
-                    var one=Vector3.one*(glow?1:.17f);
-                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((front.x+.12f)*side,front.y,front.z-.02f),Quaternion.Euler(0,glow?35*side:0,0),one);
-                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((rear.x+.08f)*side,rear.y-.05f,rear.z-.03f),Quaternion.Euler(0,180-(glow?35*side:0),0),one);
+                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((front.x+.12f)*side,front.y,front.z-.02f),Quaternion.Euler(0,35*side,0),Vector3.one);
+                    crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((rear.x+.08f)*side,rear.y-.05f,rear.z-.03f),Quaternion.Euler(0,180-35*side,0),Vector3.one);
                 }
             }
             if(n==0)return;
-            if(glow){
-                crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
-                crash8Blinker.Begin(lens);
-                var tint=new Color(1,.42f,.01f)*Mathf.Lerp(2.6f,5,Valley.Night);
-                for(int i=0;i<n;i++)crash8Blinker.Car(crash8Poses[i],.3f,tint);
-                crash8Blinker.Draw(lens);
-                return;
-            }
-            if(!s4HazardInk)return;
-            var rp=new RenderParams(s4HazardInk){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                worldBounds=new Bounds(lens.transform.position,Vector3.one*800)};
-            Graphics.RenderMeshInstanced(rp,s4HazardMesh,0,crash8Poses,n);
+            crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
+            crash8Blinker.Begin(lens);
+            var tint=new Color(1,.42f,.01f)*Mathf.Lerp(2.6f,5,Valley.Night);
+            for(int i=0;i<n;i++)crash8Blinker.Car(crash8Poses[i],.3f,tint);
+            crash8Blinker.Draw(lens);
         }
         void Crash8Dispose(){
             Crash8CarsDispose();Crash8DamageDispose();DisposeSpray18();
-            if(s4HazardMesh)Destroy(s4HazardMesh);
-            if(s4HazardInk)Destroy(s4HazardInk);
             if(crash8Skin)Destroy(crash8Skin);
             crash8Blinker?.Release();crash8Blinker=null;
         }

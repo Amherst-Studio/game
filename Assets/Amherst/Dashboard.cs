@@ -63,6 +63,7 @@ namespace Amherst
             i4Dark=0;
             if(auditTarget!=null||cleanFrame)return;
             if(!ready){
+                if(intro30Under)return;
                 I4On("loading");
                 Fill(0,0,W,H,Ink);
                 Center("Amherst",0,H*.5f-109,W,118,92,Gold,script);
@@ -105,7 +106,7 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(target>=0&&!rally){
+            if(target>=0&&!rally&&!Switch30Strip){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
@@ -132,13 +133,13 @@ namespace Amherst
             else WalkPrompt();
             Hoops21Host.hoops21Live?.Hoops21DrawHud(i4Layer);
             I4On("pond");Swim21Hud();DrawPondSkips();
-            I4On("bike");TriumphHud();
+            I4On("bike");TriumphHud();Lake27Hud();
             HudHooks();
             I4On("players");Coop16Hud();
             I4On("messages");
             if(memory22!=null)try{TalkPrompt22();}catch(System.Exception e){TalkFault22(e);}
-            string hint=Hint14??(rooms19Room!=null?"O   PHONE     C   VIEW     M   MAP":walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
-                !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
+            string hint=Hint14??(rooms19Room!=null?"O   PHONE     C   VIEW     M   MAP":walking?live14?"F   CAR     O   PHONE     N   SWITCH     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   SWITCH     TAB   INSPECT     C   VIEW     M   MAP":
+                !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   SWITCH     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
             Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
             if(Time.unscaledTime<toastUntil){

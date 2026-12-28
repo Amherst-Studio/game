@@ -21,15 +21,13 @@ namespace Amherst
         const float Street13TakeSpeed=3,Street13TakeReach=1.4f;
         const float Street13PunchReach=1.7f,Street13PunchTime=.34f,Street13PunchAt=.13f,Street13ComboWindow=.8f;
         const float Street13WitnessPerson=40,Street13WitnessPolice=80;
-        const float Street13HeatPunch=.5f,Street13HeatRunOver=.7f,Street13HeatTake=.5f,Street13HeatRam=1,Street13HeatOfficer=1;
-        const float Street13Sight=150,Street13SearchBase=15,Street13SearchPerStar=8;
-        const float Street13SpawnLeast=120,Street13SpawnMost=250,Street13CopSpeed=16,Street13CopSpeedPerStar=2;
-        const float Street13ExitReach=16,Street13ArrestReach=1.5f,Street13ArrestTime=2,Street13OfficerRun=4.3f;
+        const float Street13HeatPunch=.5f,Street13HeatRunOver=.7f,Street13HeatTake=.5f,Street13HeatRam=.34f,Street13HeatOfficer=1;
+        // How many police, how fast, how far they see and how long they look: Police30.cs.
+        const float Street13ExitReach=16,Street13ExitFar=45,Street13ArrestReach=1.5f,Street13ArrestTime=2,Street13OfficerFar=70;
         const float Street13MoveAt=1.6f,Street13OutcomeTime=3.8f;
         // Fixed public places (map metres): where people wake up, and where the bat lies.
         static readonly Vector2[] street13Clinics={new Vector2(-1100,-120),new Vector2(-330,1520)};
         static readonly Vector2[] street13Stations={new Vector2(-230,1610),new Vector2(-1000,260)};
-        static readonly Vector2[] street13BatSpots={new Vector2(662,-1000),new Vector2(-380,1560),new Vector2(-1155,83)};
 
         // ------------------------------------------------------------ state
         bool street13On,street13WasWalking,street13Aboard,street13Probing;
@@ -78,11 +76,13 @@ namespace Amherst
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();
+            Factions28Start();
             street13WasWalking=walking;
             Street13Watch();
-            Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
+            Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers");
             if(street13Probing)Street13ProbeBegin();
             Rage27ProbeBegin();
+            Factions28ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
             Shelter28Load();
@@ -93,6 +93,7 @@ namespace Amherst
             Knife20Load(store);
             Guns27Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
+            Factions28Load(store);
         }
         partial void PlaySave(Valley.Store store){
             Shelter28Save();
@@ -104,30 +105,36 @@ namespace Amherst
             Guns27Save(store);
             Street13SaveOwnCar(store);
             Heat21Save();
+            Factions28Save(store);
         }
         partial void PlayTick(float dt){
-            if(dt>0){if(!aboard14)Shelter28Tick(dt);else Shelter28Aboard(dt);}
+            Coop29Tick(dt);
+            if(dt>0&&aboard14)Shelter28Aboard(dt);
             if(!street13On||dt<=0)return;
             Rage27Tick(dt);
+            Factions28Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
-                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
-                Coop28ChaseWhileAboard(dt);
+                if(!street13Aboard){
+                    street13Aboard=true;
+                    Street13PoliceClear();
+                    Street13FightClear(coop16On);Guns27Clear();
+                }
                 street13WasWalking=false;return;
             }
             if(street13Aboard){street13Aboard=false;Street13Watch();}
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
-                Street13PoliceSubmit();
+                if(!coop16On)Street13PoliceSubmit();
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);
             Knife20Tick(dt);
             Guns27Tick(dt);
+            Shelter28Tick(dt); // after Arms29 selects a weapon, before fight input
             Street13FightTick(dt);
-            Street13PoliceTick(dt);
-            Heat21Tick(dt);
+            if(!coop16On){Street13PoliceTick(dt);Heat21Tick(dt);}
             Street13Damage(dt);
             street13WasWalking=walking;
         }
@@ -135,12 +142,13 @@ namespace Amherst
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
             Shelter28Late(dt);
-            if(!street13On||aboard14){knife20Props.Finish();guns27Props.Finish();return;}
+            if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
             Knife20Late(dt);
             knife20Props.Finish();
             Street13PoliceLate(dt);
+            Factions28Late(dt);
             Guns27Late(dt);
             Street13HudClock(dt);
         }
@@ -153,11 +161,11 @@ namespace Amherst
         partial void PlayReset(){
             Shelter28Reset();
             if(!street13On)return;
-            Rage27Reset();
-            // Any teleport: whoever was around is gone. The wanted level stays.
+            if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
             Street13PoliceClear();
-            Street13FightClear();
+            Street13FightClear(coop16On);
             Guns27Clear();
+            Factions28Reset();
             street13LastSeen=player;
             Heat21Reset();          // after it: a report delivered now keeps the place of the crime
             Street13Watch();
@@ -173,6 +181,7 @@ namespace Amherst
             Street13PoliceDispose();
             Heat21Dispose();
             Street13HudDispose();
+            Factions28Dispose();
             street13On=false;
         }
 
@@ -212,12 +221,12 @@ namespace Amherst
 
         // ------------------------------------------------------------ crimes
         bool Street13Witnessed(Vector2 at,int victim){
-            if(Street13PoliceWithin(at,Street13WitnessPolice))return true;
+            if(Heat21OfficerSees(at))return true;
             const float near=Street13WitnessPerson*Street13WitnessPerson;
             if(folkReady){
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
+                    if(f.alive&&(f.id&65535)!=victim&&f.rag==null&&f.coop29Down<=0&&!Guns27Dead(f)&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
                 }
                 return false;
             }
@@ -226,7 +235,9 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
+            if(coop29Quiet)return;
             if(Feet13&&victim>=0&&Rage27Pursuer(victim))return;
+            if(victim>=0)victim&=65535;
             if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim)||Heat21Report(weight,least,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
@@ -242,7 +253,7 @@ namespace Amherst
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
-            if(outcome==1)street13KnockOuts++;else street13Arrests++;
+            if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else{street13Arrests++;if(coop16Client)Coop29SendOutcome(2);}
             if(!walking){speed=0;cruise=false;ParkPhysics();}
         }
         void Street13OutcomeStep(float dt){
@@ -257,8 +268,10 @@ namespace Amherst
                 }else{
                     StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");
                     Street13Wake(Street13Nearest(street13Stations));
+                    bool gaveUp=heat21Gave;          // Heat21Woke clears it
                     Heat21Woke();
                     Guns27Arrested();
+                    if(!gaveUp)Arms29Take(2,Arms29.FirstGun-1);
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);

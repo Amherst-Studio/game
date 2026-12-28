@@ -57,7 +57,7 @@ namespace Amherst
                 Chime(ul,ur,n);
                 float e=gEngine,t=gTyre,a=gAir,u=gUi,m=master;
                 gEngine+=(EngineVolume-gEngine)*k;gTyre+=(TyreVolume-gTyre)*k;
-                gAir+=(AmbienceVolume-gAir)*k;gUi+=(UiVolume-gUi)*k;
+                gAir+=(AmbienceVolume*(1-.9f*state.Switch30Air)-gAir)*k;gUi+=(UiVolume-gUi)*k;
                 master+=(state.master-master)*k;
                 if(state.master<=0&&master<.0002f)master=0;
                 float inv=1f/n;
@@ -126,6 +126,7 @@ namespace Amherst
         public float rpm=850,load,throttle,engineOn,cylinders=8;
         public int starts;
         // road
+        public float Switch30Air;
         public float speed,looseLeft,looseRight,hardLeft=1,hardRight=1,wood,water,skid,skidLoose,wet,roofRain,openTop=1,windNoise,rolling;
         public int thuds;
         public float thudStrength;

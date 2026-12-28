@@ -39,7 +39,7 @@ namespace Amherst
         bool Life21Partner(Folk f,out Vector2 at){
             at=default;
             if(f.life21==0)return false;
-            if(!coop16Client){
+            if(Coop29OwnCrowd){
                 for(int i=0;i<life21Cast.Length;i++){
                     ref var a=ref life21Cast[i];
                     if(!a.facing||a.id!=f.id||a.scene!=f.life21||!Life21Has(i,out var person)||person!=f)continue;
@@ -71,14 +71,14 @@ namespace Amherst
             if(f.life21!=0||f.act==Doing.Phone||f.act==Doing.SitPhone)return;
             if(n.focus==Life21Focus.Player&&f.life21LookFor>0){f.life21LookAt=player;return;}
             bool kerb=f.state==FolkState.Waiting;
-            if(kerb&&!coop16Client&&n.focus!=Life21Focus.Kerb&&f.clock>0&&f.think>0){
+            if(kerb&&Coop29OwnCrowd&&n.focus!=Life21Focus.Kerb&&f.clock>0&&f.think>0){
                 // The existing road-clear test still decides when it is safe to go.
                 if(n.kerbRest<=life21Age){
                     f.clock=Mathf.Max(f.clock,1.12f);
                     n.kerbRest=life21Age+28;
                 }
             }
-            bool armed=walking&&street13Bat;
+            bool armed=walking&&Arms29Tool;
             var you=player-f.map;var forward=Direction(f.heading);
             if(!kerb&&looking<3&&f.life21LookRest<0&&(walking||Mathf.Abs(speed)>6)&&
                 you.sqrMagnitude<(armed?196:walking?25:144)&&Vector2.Dot(you,forward)>0&&
@@ -126,7 +126,7 @@ namespace Amherst
                 n.wave=1.1f;n.waveRest=15;
             }
             // Bias the existing steering early. FolkStep still owns collision, gait and right of way.
-            if(!coop16Client&&best>6.76f&&best<20&&f.think<.19f){
+            if(Coop29OwnCrowd&&best>6.76f&&best<20&&f.think<.19f){
                 var right=Life21Right(forward);
                 float sign=Vector2.Dot(other.map-f.map,right)>.22f?-1:1;
                 var p=f.map+forward*1.4f+right*(sign*.48f);
@@ -187,7 +187,7 @@ namespace Amherst
             if(!choose)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.near<0||f.rag!=null||f.pinned||!coop16Client&&Life21Claimed(i,f.id))continue;
+                if(!f.alive||f.near<0||f.rag!=null||f.pinned||Coop29OwnCrowd&&Life21Claimed(i,f.id))continue;
                 Life21Pick(i,f,ref looking);
             }
         }

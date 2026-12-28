@@ -192,12 +192,12 @@ namespace Amherst
             yield return Heat21Punch(9);
             Heat21Check(street13Stars>=1&&Heat21Count()==0&&!Heat21Hollow,"an officer sees it: star at once, solid",Heat21State());
 
-            // 5. LOOK: another traveler does not clear it, a new haircut does.
+            // 5. LOOK: the traveler switch is locked, a new haircut does.
             yield return Heat21Reported();
             int before=traveler;
             yield return Street13Tap(Key.N);
             yield return Street13Wait(.5f);
-            Heat21Check(traveler!=before&&heat21LookTrue,"switching traveler keeps LOOK",Heat21State()+$" traveler={before}>{traveler}");
+            Heat21Check(traveler==before&&heat21LookTrue,"wanted blocks a traveler switch",Heat21State()+$" traveler={before}>{traveler}");
             bool shops=Shops15Host.Heat21ProbeHair(traveler);
             yield return Street13Wait(.5f);
             Heat21Check(shops&&!heat21LookTrue,"a barber puts LOOK out",Heat21State()+" shops="+shops);
@@ -294,7 +294,7 @@ namespace Amherst
             street13Stars=3;street13Heat=3;
             yield return Street13Wait(.2f);
             yield return Heat21RunOut();
-            Heat21Check(street13Stars==0&&heat21Circle&&heat21CircleLevel==2&&Heat21CircleOn,"the circle after losing them",Heat21State()+" level="+heat21CircleLevel);
+            Heat21Check(street13Stars==0&&heat21Circle&&heat21CircleLevel==1&&Heat21CircleOn,"the circle after losing them",Heat21State()+" level="+heat21CircleLevel);
             yield return Street13Tap(Key.M);
             for(int n=0;n<30;n++)yield return null;        // the game stands still behind the map: no seconds pass
             yield return Heat21Shot("circle-map");
@@ -303,16 +303,18 @@ namespace Amherst
             for(t=0;t<25&&!street13Cops[0].on&&heat21Circle;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Heat21Check(street13Cops[0].on||!heat21Circle,"a patrol comes round",Heat21State());
             if(heat21Circle)Heat21PoliceAt(player+heat21Along*20);
-            yield return Street13Wait(.6f);
-            Heat21Check(street13Stars==2&&!heat21Circle,"seen inside it: one star fewer comes back",Heat21State());
+            yield return Street13Wait(Heat21Stare+.6f);
+            Heat21Check(street13Stars==1&&!heat21Circle,"seen inside it: two stars fewer come back",Heat21State());
 
             yield return Heat21Reported();
+            street13Stars=2;street13Heat=2;yield return Street13Wait(.2f);      // one star leaves no circle
             yield return Heat21RunOut();
             bool round1=heat21Circle;
             Shops15Host.Heat21ProbeHair(traveler);
             yield return Street13Wait(.5f);
             Heat21Check(round1&&!heat21Circle,"clearing the clue ends the circle",Heat21State()+" before="+round1);
             yield return Heat21Reported();
+            street13Stars=2;street13Heat=2;yield return Street13Wait(.2f);      // one star leaves no circle
             yield return Heat21RunOut();
             bool round2=heat21Circle;
             heat21CircleLeft=.3f;

@@ -86,22 +86,17 @@ namespace Amherst {
             var curl=Quaternion.AngleAxis(-48,(index.position-little.position).normalized);
             for(int i=1;i<=4;i++)for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
         }
-        // Puts the point 'along' the handle of a tool (0 the butt, 1 the head's end) at 'grip', the handle towards
-        // 'up' and the head's working side towards 'edge'. The handle is the model's longest side.
-        void Shelter28Hold(GameObject tool,Vector3 grip,float along,Vector3 up,Vector3 edge){
-            var b=Shelter28Size(tool);
-            var scale=tool.transform.localScale;
-            var size=Vector3.Scale(b.size,scale);var mid=Vector3.Scale(b.center,scale);
-            int l=size.x>=size.y&&size.x>=size.z?0:size.y>=size.z?1:2;
-            int a=(l+1)%3,c=(l+2)%3,w=size[a]>=size[c]?a:c;
-            var handle=Vector3.zero;handle[l]=1;
-            var wide=Vector3.zero;wide[w]=mid[w]<0?-1:1;
-            var across=Vector3.ProjectOnPlane(edge,up).normalized;
-            if(across.sqrMagnitude<.5f)across=Vector3.ProjectOnPlane(Vector3.up,up).normalized;
-            var turn=Quaternion.LookRotation(Vector3.Cross(across,up),up)*Quaternion.Inverse(Quaternion.LookRotation(Vector3.Cross(wide,handle),handle));
-            var point=handle*(mid[l]+(along-.5f)*size[l]);
-            tool.transform.SetPositionAndRotation(grip-turn*point,turn);
+        // The exported tools stand along +Y. Unity reverses FBX X, so the cutting edge
+        // is on -X. The centre of the grip is off the centre of the head (props.py).
+        static readonly Vector3 Shelter28AxeGrip=new Vector3(.029f,-.233f,0);
+        static readonly Vector3 Shelter28Blade=new Vector3(-.124f,.31147f,0);
+        static readonly Vector3 Shelter28HammerGrip=new Vector3(-.011f,-.107f,0);
+        static Quaternion Shelter28Turn(Vector3 up,Vector3 edge)=>Quaternion.LookRotation(Vector3.Cross(up,edge),up);
+        static void Shelter28Hold(GameObject tool,Vector3 grip,Vector3 local,Vector3 up,Vector3 edge){
+            var turn=Shelter28Turn(up,edge);
+            tool.transform.SetPositionAndRotation(grip-turn*Vector3.Scale(local,tool.transform.localScale),turn);
         }
+        Vector3 shelter28Contact;
 
         // ------------------------------------------------------------ the log on the shoulder
         // Beside the neck on the right shoulder, the right hand under it; the left arm goes on swinging.
@@ -117,14 +112,15 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ the axe
-        void Shelter28ChopPose(float dt){
-            var rig=activePerson;var body=rig.body;
+        void Shelter28ChopPose(float dt,CastRig rig,GameObject axe,float p,bool flat,Vector3 contact){
+            var body=rig.body;
             Vector3 f=body.forward,r=body.right,u=Vector3.up,hips=rig.pelvis.position;
-            bool flat=shelter28Flat;
+
             (Vector3 at,Vector3 way) ready=(hips+u*.2f+f*.3f,(r*.55f+u*.75f+f*.3f).normalized);
             (Vector3 at,Vector3 way) wind=flat?(hips+u*.3f+r*.2f+f*.18f,(r*.75f-f*.45f+u*.4f).normalized):(hips+u*.55f+f*.18f+r*.04f,(u-f*.3f+r*.12f).normalized);
-            (Vector3 at,Vector3 way) hit=flat?(hips+u*.08f+f*.42f,(f*.9f-r*.35f-u*.12f).normalized):(hips+u*.02f+f*.4f,(f*.75f-u*.65f).normalized);
-            float p=shelter28Chopped/.5f;
+            var way=(f+r*.09f-u*.13f).normalized;
+            var grip=contact-Shelter28Turn(way,-r)*(Shelter28Blade-Shelter28AxeGrip);
+            (Vector3 at,Vector3 way) hit=flat?(grip,way):(hips+u*.02f+f*.4f,(f*.75f-u*.65f).normalized);
             (Vector3 at,Vector3 way) Mix((Vector3 at,Vector3 way) a,(Vector3 at,Vector3 way) b,float t){
                 t=Mathf.Clamp01(t);
                 return (Vector3.Lerp(a.at,b.at,t),Vector3.Slerp(a.way,b.way,t));
@@ -135,43 +131,39 @@ namespace Amherst {
             Shelter28Reach(rig.right,now.at+now.way*.1f,r*.8f-u);
             Shelter28Reach(rig.left,now.at-now.way*.1f,-r*.8f-u);
             Shelter28Curl(rig.right,dt);Shelter28Curl(rig.left,dt);
-            // The haft lies through both palms, wherever the arms got to.
-            Vector3 right=Shelter28Palm(rig.right),left=Shelter28Palm(rig.left);
-            var line=(right-left).magnitude>.07f?(right-left).normalized:now.way;
-            Shelter28Hold(shelter28AxeHeld,(right+left)*.5f,.2f,line,flat?-r:-u);
+            Shelter28Hold(axe,now.at,Shelter28AxeGrip,now.way,flat?-r:-u);
         }
-        // Between trees: in the right hand, head down.
-        void Shelter28AxeAtSide(float dt){
-            var rig=activePerson;var f=rig.body.forward;
+        void Shelter28AxeAtSide(float dt,CastRig rig,GameObject axe){
+            var f=rig.body.forward;
             Shelter28Curl(rig.right,dt);
-            Shelter28Hold(shelter28AxeHeld,Shelter28Palm(rig.right),.32f,(f*.55f-Vector3.up*.83f).normalized,f);
+            Shelter28Hold(axe,Shelter28Palm(rig.right),Shelter28AxeGrip,(f*.55f-Vector3.up*.83f).normalized,f);
         }
 
         // ------------------------------------------------------------ the saw
         Vector2 Shelter28SawSpot=>shelter28Site.Map(Shelter28Site.Half+1.95f,1.2f);
         // The right hand works the saw across the log, the left one holds the log down.
-        void Shelter28SawPose(float dt,GameObject log){
-            var rig=activePerson;var body=rig.body;
+        void Shelter28SawPose(float dt,CastRig rig,GameObject saw,GameObject log,float stroke){
+            var body=rig.body;
             Vector3 f=body.forward,r=body.right,u=Vector3.up;
             var along=shelter28Site.turn*Vector3.forward;                  // the way the log lies on the horse
             var horse=Shelter28Ground(Shelter28Horse)+u*.97f;
             float thick=log?Shelter28Thick(log)*.5f:.12f;
             if(dt>0&&rig.spine)rig.spine.rotation=Quaternion.AngleAxis(20,r)*rig.spine.rotation;
-            shelter28SawAt=Mathf.MoveTowards(shelter28SawAt,shelter28Side,dt*9);
+
             var blade=(f-u*.5f).normalized;
             var cut=horse+along*.14f+u*(thick*.8f);
-            Shelter28Reach(rig.right,cut-blade*(.3f-shelter28SawAt*.11f),r*.8f-u*.3f-f*.4f);
+            Shelter28Reach(rig.right,cut-blade*(.3f-stroke*.11f),r*.8f-u*.3f-f*.4f);
             Shelter28Reach(rig.left,horse-along*.3f+u*(thick+.02f)-f*.03f,-r-u*.4f);
             Shelter28Curl(rig.right,dt);
             var palm=Shelter28Palm(rig.right);
-            shelter28SawHeld.transform.SetPositionAndRotation(palm,Quaternion.LookRotation(blade,u));
+            saw.transform.SetPositionAndRotation(palm,Quaternion.LookRotation(blade,u));
         }
 
         // ------------------------------------------------------------ the hammer
-        void Shelter28HammerPose(float dt){
-            var rig=activePerson;var body=rig.body;
+        void Shelter28HammerPose(float dt,CastRig rig,GameObject hammer,float p,int task){
+            var body=rig.body;
             Vector3 f=body.forward,r=body.right,u=Vector3.up;
-            var nail=shelter28View.root.transform.TransformPoint(shelter28View.Box(shelter28Tasks[shelter28Task28].parts[0]).center);
+            var nail=shelter28View.root.transform.TransformPoint(shelter28View.Box(shelter28Tasks[task].parts[0]).center);
             Vector3 Toward(Vector3 from){
                 var to=nail-from;
                 var flat=new Vector3(to.x,0,to.z);
@@ -179,34 +171,42 @@ namespace Amherst {
                 return (flat+u*Mathf.Clamp(to.y/Mathf.Max(.4f,new Vector2(to.x,to.z).magnitude),-.6f,.8f)).normalized;
             }
             var dir=Toward(rig.right.upper.position);
-            float p=shelter28Since/Shelter28Swing;
             float back=p<.35f?p/.35f:p<.55f?1-(p-.35f)/.2f:0;
             var hand=rig.right.upper.position+dir*(.4f-.14f*back)+u*(.16f*back-.04f)+r*.03f;
             Shelter28Reach(rig.right,hand,r*.8f-u);
             Shelter28Reach(rig.left,rig.left.upper.position+Toward(rig.left.upper.position)*.42f,-r*.8f-u);
             Shelter28Curl(rig.right,dt);
             var head=Vector3.Slerp((u*.6f+dir*.8f).normalized,(u-dir*.55f).normalized,Mathf.Clamp01(back));
-            Shelter28Hold(shelter28HammerHeld,Shelter28Palm(rig.right),.2f,head,dir);
+            Shelter28Hold(hammer,Shelter28Palm(rig.right),Shelter28HammerGrip,head,dir);
         }
 
+        // Same landmarks as the seated townspeople in StreetPose. Anchor the pelvis
+        // above the .46 m bench, then solve each leg to its own shoe's standing height.
+        void Shelter28Sit(CastRig rig,int index,float phase){
+            var seat=shelter28Site.World(shelter28Seats[index],0,-Shelter28Site.Deep+.42f);
+            var turn=shelter28Site.turn;
+            rig.body.SetPositionAndRotation(seat,turn);
+            rig.seat.Apply(phase);
+            var forward=turn*Vector3.forward;
+            rig.pelvis.position=seat+Vector3.up*(.46f+.11f*rig.WorldSize)-forward*.05f;
+            void Foot(BodySide side){
+                var at=seat+forward*.4f+turn*Vector3.right*(side.sign*.12f);
+                Reach(side.thigh,side.knee,side.ankle,at+Vector3.up*side.heelHeight,forward+Vector3.up);
+                side.ankle.rotation=turn*side.restFoot;
+            }
+            Foot(rig.left);Foot(rig.right);
+        }
+        bool Shelter28AxeUp=>arms29Held==0&&shelter28State.axe&&shelter28Carry<0&&shelter28Doing==Shelter28Job.None&&
+            Shelter28NextTask()>=0&&(shelter28Busy||shelter28Chopped<3);
         // ------------------------------------------------------------ the player, after the camera
         void Shelter28Late(float dt){
             if(shelter28View==null||!shelter28Near)return;
-            var s=shelter28State;
-            if(dt>0)shelter28Chopped+=dt;
-            bool shown=Shelter28Afoot&&walker&&walker.gameObject.activeSelf&&!Move10Limp&&activePerson!=null;
+            bool shown=arms29Held==0&&Shelter28Afoot&&walker&&walker.gameObject.activeSelf&&!Move10Limp&&activePerson!=null;
             bool sit=shelter28Doing==Shelter28Job.Sit;
-            if(shown&&sit&&folk9Library!=null&&folk9Travelers[traveler]!=null){
-                var seat=shelter28Site.World(shelter28Seats[shelter28Seat],0,-Shelter28Site.Deep+.42f);
-                walker.SetPositionAndRotation(seat,shelter28Site.turn);
-                var body=folk9Travelers[traveler];
-                var clip=folk9Library.sets[body.gender]["sit_chair_idle_look_around"];
-                folk9Me.Begin();folk9Me.Add(clip,Mathf.Repeat(shelter28Clock/clip.length,1),1);folk9Me.Apply(body);
-            }
+            if(shown&&sit)Shelter28Sit(activePerson,shelter28Seat,Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));
             bool carrying=shelter28Carry>=0;
             bool sawing=shelter28Doing==Shelter28Job.Saw,hammering=shelter28Doing==Shelter28Job.Hammer;
-            bool holdAxe=shown&&s.axe&&!carrying&&!sit&&!sawing&&!hammering&&!Guns27Out&&!Knife20Drawn&&
-                Shelter28NextTask()>=0&&(shelter28Busy||shelter28Chopped<3);
+            bool holdAxe=shown&&Shelter28AxeUp;
             shelter28AxeHeld.SetActive(holdAxe);
             shelter28HammerHeld.SetActive(shown&&hammering);
             if(shelter28SawHeld)shelter28SawHeld.SetActive(shown&&sawing);
@@ -221,21 +221,83 @@ namespace Amherst {
                 else log.SetActive(false);
             }
             if(shown){
-                if(holdAxe){if(shelter28Chopped<1.6f)Shelter28ChopPose(dt);else Shelter28AxeAtSide(dt);}
-                if(hammering)Shelter28HammerPose(dt);
-                if(sawing&&shelter28SawHeld)Shelter28SawPose(dt,log);
+                if(holdAxe){
+                    if(shelter28Chopped<1.6f)Shelter28ChopPose(dt,activePerson,shelter28AxeHeld,shelter28Chopped/.5f,shelter28Flat,shelter28Contact);
+                    else Shelter28AxeAtSide(dt,activePerson,shelter28AxeHeld);
+                }
+                if(hammering)Shelter28HammerPose(dt,activePerson,shelter28HammerHeld,shelter28Since/Shelter28Swing,shelter28Task28);
+                if(sawing&&shelter28SawHeld){
+                    shelter28SawAt=Mathf.MoveTowards(shelter28SawAt,shelter28Side,dt*9);
+                    Shelter28SawPose(dt,activePerson,shelter28SawHeld,log,shelter28SawAt);
+                }
             }
             if(sit&&lens&&!walker.gameObject.activeSelf)lens.transform.position+=Vector3.down*.45f;
         }
-        // Another player, after their walk has been laid on: a log they carry is on their shoulder. rig null: not shown.
-        void Shelter28Guest(Coop16Guest guest,CastRig rig){
-            if(shelter28View==null||!coop16On)return;
-            int id=Array.IndexOf(coop16Guests,guest);
+        // Player message 1, as reserved by coop29. Progress and the cut itself travel in C16Shelter.
+        void Shelter28SendPose(ref Coop29Pose p){
+            if(shelter28View==null||!shelter28Near||arms29Held!=0)return;
+            switch(shelter28Doing){
+                case Shelter28Job.Sit:p.pose=16;p.phase=Coop29Phase(Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));return;
+                case Shelter28Job.Saw:p.pose=25;p.held=12;p.phase=Coop29Phase((shelter28SawAt+1)*.5f);return;
+                case Shelter28Job.Hammer:p.pose=26;p.held=13;p.phase=Coop29Phase(shelter28Since/Shelter28Swing);return;
+            }
+            if(shelter28Carry>=0){p.pose=23;p.held=10;}
+            else if(Shelter28AxeUp){
+                p.held=11;
+                if(shelter28Chopped<1.6f){p.pose=24;p.phase=Coop29Phase(shelter28Chopped/.5f);}
+            }
+        }
+        bool Shelter28GuestSeat(Coop16Guest g,CastRig rig,float phase){
+            if(!Shelter28Built)return false;
+            for(int i=0;i<shelter28Seats.Length;i++)if((g.map-Shelter28SeatMap(i)).sqrMagnitude<.25f){
+                Shelter28Sit(rig,i,phase);return true;
+            }
+            return false;
+        }
+        readonly GameObject[,] shelter28Tools=new GameObject[Net16.Net16Session.MaxPeers,3];
+        void Shelter28Guest(Coop16Guest guest,CastRig rig,float dt=0){
+            if(shelter28View==null)return;
+            int id=guest.coop29Id;
+            var p=guest.pose;float phase=p.phase/255f;
+            int tool=rig!=null&&coop16On&&shelter28Near?p.held-11:-1;
+            GameObject held=null;
+            for(int i=0;i<3;i++){
+                var copy=shelter28Tools[id,i];
+                if(i==tool){
+                    if(!copy){
+                        var original=i==0?shelter28AxeHeld:i==1?shelter28SawHeld:shelter28HammerHeld;
+                        shelter28Tools[id,i]=copy=Instantiate(original,shelter28Root.transform,false);
+                    }
+                    held=copy;
+                }
+                if(copy&&copy.activeSelf!=(tool==i))copy.SetActive(tool==i);
+            }
+            GameObject logView=null;
             foreach(var log in shelter28State.logs){
-                if(log.by!=id||log.id==shelter28Carry||!shelter28LogViews.TryGetValue(log.id,out var view))continue;
-                view.SetActive(rig!=null);
-                if(rig!=null)Shelter28CarryPose(rig,view);
-                return;
+                if(log.by!=id||log.id==shelter28Carry||!shelter28LogViews.TryGetValue(log.id,out logView))continue;
+                logView.SetActive(rig!=null&&shelter28Near);
+                if(!logView.activeSelf)break;
+                if(tool==1)Shelter28Lay(logView,Shelter28Ground(Shelter28Horse,.97f),shelter28Site.turn*Vector3.forward);
+                else Shelter28CarryPose(rig,logView);
+                break;
+            }
+            if(!held)return;
+            if(tool==0){
+                if(p.pose!=24){Shelter28AxeAtSide(dt,rig,held);return;}
+                var goal=rig.body.position+rig.body.forward*.91f;
+                float best=.45f*.45f;bool flat=false;var expected=goal;
+                foreach(var mark in shelter28Marks){
+                    if(!mark.go.activeSelf)continue;
+                    var d=mark.bark-expected;d.y=0;
+                    if(d.sqrMagnitude>=best)continue;
+                    flat=true;best=d.sqrMagnitude;goal=mark.bark;
+                }
+                Shelter28ChopPose(dt,rig,held,phase,flat,goal);
+            }else if(tool==1)Shelter28SawPose(dt,rig,held,logView,phase*2-1);
+            else{
+                int next=Shelter28NextTask();
+                if(next>=0)Shelter28HammerPose(dt,rig,held,phase,next);
+                else held.SetActive(false);
             }
         }
 

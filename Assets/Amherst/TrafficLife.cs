@@ -78,7 +78,7 @@ namespace Amherst
             Debug.Log($"AMHERST traffic ready: {roadNodes.Length} road nodes, {junctions} junctions, {traffic.Count} cars, target {trafficTarget}");
             if(Valley.Probe("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
         }
-        partial void TrafficReset(){ if(Living){SolidClear();FillStreets();SolidPlace();} }
+        partial void TrafficReset(){ if(Living){SolidClear(coop16On);FillStreets();SolidPlace();} }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
 
         void BuildRoadGraph(){
@@ -261,7 +261,7 @@ namespace Amherst
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
-            if(Rally21Closed(car.lane,6))return null;
+            if(data.boltwood?.Opening(car.lane,3)==true||Rally21Closed(car.lane,6))return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;
@@ -273,7 +273,7 @@ namespace Amherst
         // After a teleport the streets are already busy.
         void FillStreets(){
             try{ResetManners22();}catch(System.Exception e){MannersFault22(e);}
-            traffic.Clear();town.passing.Clear();
+            ResetTraffic();
             spawnClock=densityClock=0;
             streamClock=0;
             TraceStream();
@@ -293,10 +293,13 @@ namespace Amherst
                 if(car.ride14||car.life21!=0)continue;
                 float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=d<520*520&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
-                if(!seen&&(car.gone||d>300*300||car.stuck>35&&d>30*30)){
+                // The host's frustum says nothing about a guest's street.
+                // Finished routes and stuck cars still turn over normally.
+                bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
+                if(!seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
-                if(!seen&&d>60*60&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
+                if(!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
             }
             if(spare>=0&&spare<traffic.Count&&traffic.Count>trafficTarget){traffic.RemoveAt(spare);retiredCars++;}
         }
@@ -702,20 +705,29 @@ namespace Amherst
             }
             // The player's car, or the player on foot in the lane.
             car.playerAhead=false;
-            if(level==floor&&!aboard14&&!Coop16Riding&&!coop16ServerOn&&!Passing22(car,PlayerPass22)&&
+            if(!BoltwoodBelow&&level==floor&&!aboard14&&!Coop16Riding&&!coop16ServerOn&&!Passing22(car,PlayerPass22)&&
                (walking||car.meeting.first!=OwnUid16)){
                 var rel=player-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
-                    following=Mathf.Min(following,QueueSpeed(ahead+(walking?1.5f:0),0));
+                    float rider=Bike29Riding?Mathf.Max(0,Bike29Core.U*Vector2.Dot(dir,Direction(Bike29Bearing))):0;
+                    following=Mathf.Min(following,QueueSpeed(ahead+(Bike29Riding?-.9f:walking?1.5f:0),rider));
                     if(ahead<9){wait=true;car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
                 }
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             Collide16Traffic(car,lane,dir,level,ref following,ref wait);
             Rally21Yield(lane,at,ref following,ref wait);
+            if(data.boltwood!=null&&Mathf.Abs(lane.x+309.4f)<50&&Mathf.Abs(lane.y-1480)<60){
+                for(int k=1;k<PathSteps;k++)if(data.boltwood.Opening(pathPoint[at+k],1.5f)){
+                    float room=Mathf.Max(0,k*PathStep-BodyLength(car)*.5f-2);
+                    following=Mathf.Min(following,Mathf.Sqrt(6*room));
+                    if(room==0)car.gone=true;
+                    break;
+                }
+            }
             // A car left standing by someone on foot is still an obstacle.
-            if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
+            if(walking&&!boltwoodParked&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f)following=Mathf.Min(following,QueueSpeed(ahead,0));
@@ -806,6 +818,12 @@ namespace Amherst
             if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
                 car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
+            if(data.boltwood!=null&&meters>0){
+                var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
+                if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){
+                    car.gone=car.braking=true;car.speed=0;return;
+                }
+            }
             MoveCar(car,meters);
             PoseCar(car);
             if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}

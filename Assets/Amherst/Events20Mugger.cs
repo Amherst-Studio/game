@@ -84,9 +84,10 @@ namespace Amherst
                 var p=new Vector3(Vector3.Dot(d,body.right),Vector3.Dot(d,body.up),Vector3.Dot(d,body.forward));
                 points.Add(p);top=Mathf.Max(top,p.y);
             }
-            var centre=new Vector3(0,top-.11f,0);
+            float size=cr.WorldSize;
+            var centre=new Vector3(0,top-.11f*size,0);
             float low=float.MaxValue,high=float.MinValue;
-            foreach(var p in points)if(Mathf.Abs(p.y-centre.y-.03f)<.02f){low=Mathf.Min(low,p.z);high=Mathf.Max(high,p.z);}
+            foreach(var p in points)if(Mathf.Abs(p.y-centre.y-.03f*size)<.02f*size){low=Mathf.Min(low,p.z);high=Mathf.Max(high,p.z);}
             if(high>low)centre.z=(low+high)*.5f;
             for(int i=0;i<points.Count;i++)points[i]-=centre;
             const int round=40,rings=12;
@@ -97,12 +98,12 @@ namespace Amherst
                 return new Vector3(Mathf.Sin(down)*Mathf.Sin(turn),Mathf.Cos(down),Mathf.Sin(down)*Mathf.Cos(turn));
             }
             for(int ring=0;ring<=rings;ring++)for(int step=0;step<round;step++){
-                var way=Toward(ring,step);float far=.085f;
+                var way=Toward(ring,step);float far=.085f*size;
                 foreach(var p in points){
                     float along=Vector3.Dot(p,way);
                     if(along>far&&along*along>.955f*p.sqrMagnitude)far=along;
                 }
-                radius[ring,step]=Mathf.Min(far,.135f);
+                radius[ring,step]=Mathf.Min(far,.135f*size);
             }
             // Smoothed without ever going inside what was measured.
             for(int pass=0;pass<3;pass++){
@@ -194,7 +195,7 @@ namespace Amherst
         internal const float Mugger20StabInterval=1.6f;
         internal const float Mugger20WindupTime=.4f;
         internal const float Mugger20StabReach=1.75f;
-        internal const int Mugger20MaxHp=5;
+        internal const int Mugger20MaxHp=9;
         internal const int Mugger20RepeatCash=12;
 #if AMHERST_TESTS
         internal const string Mugger20ForceSwitch="-forceMugger20";
@@ -296,7 +297,7 @@ namespace Amherst
         // ------------------------------------------------------------ gating & rarity (~1 in 25, mostly night)
         internal bool Mugger20Eligible(Homecoming game){
             if(Mugger20Disabled||game==null)return false;
-            if(!game.Events16Afoot||game.Events16Guest)return false;
+            if(!game.Events16Afoot||game.Events16Server)return false;
             if(game.Events16MissionBusy||Side15Host.Events16SideBusy)return false;
             if(Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp)return false;
             if(game.Mugger20InConversation||game.Mugger20InWater)return false;
@@ -313,7 +314,7 @@ namespace Amherst
 #if AMHERST_TESTS
         bool Mugger20Force(Homecoming game){
             if(mugger20ForcedDone||!Valley.Probe(Mugger20ForceSwitch)||Mugger20Disabled||
-                !game.Events16Afoot||game.Events16Guest||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
+                !game.Events16Afoot||game.Events16Server||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
             if(!Mugger20FindSpotBehind(game,out var spot,out float facing))return false;
             mugger20ForcedDone=true;
             return Events16Begin(game,Events20Mugger,spot,facing,true);
@@ -533,6 +534,7 @@ namespace Amherst
             if(rel.sqrMagnitude>reach*reach)return false;
             if(rel.sqrMagnitude>.09f&&Vector2.Dot(rel.normalized,dir)<.1f)return false;
             hitAt=at;
+            if(coop29Mirror>=0){game.Coop29Assist(coop29Mirror,5,isKnife?1:damage>1?2:0);return true;}
             // Interrupting the visible 0.4 s wind-up cancels the stab and staggers him.
             if(mugger20State==Mugger20Fight&&mugger20Windup>0){
                 mugger20Windup=0;

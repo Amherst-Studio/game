@@ -66,8 +66,8 @@ namespace Amherst
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.position=data.spans.Position(player,floor,.018f);
-            chassis.rotation=data.spans.Rotation(player,heading,floor);
+            chassis.position=BoltwoodPosition(player,floor,.018f);
+            chassis.rotation=BoltwoodRotation(player,heading,floor);
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
             P1ProbeDriving();
@@ -95,10 +95,8 @@ namespace Amherst
             var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
-            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
-            // At speed the lock above ends well short of what the tyres hold: let the wheels turn further.
-            limit=Mathf.Min(limit*Mathf.Lerp(1,drive10Turn,Mathf.SmoothStep(0,1,(v-12)/20)),tune18.SteerMax);
-            steerDegrees=limit*steering;
+            float limit=Drive10Lock(v);
+            steerDegrees=Drive10Follow(limit*steering);
             Drive10Assist(limit);
 
             // Ackermann geometry. Both projected front axles intersect the
@@ -151,7 +149,11 @@ namespace Amherst
         // crossing and return along the actual approach, without an impact.
         Vector2 valleyReturn;
         bool valleyEntry, valleyOnFoot, valleyNotice;
-        static float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(p.y+8390,13095-p.y));
+        // In the narrow lake strip the notice distances count threefold.
+        // Return with 4.5 m left, before the nose (1.92 m ahead) reaches
+        // Lake27Out's 2 m safety band and Crash8Judge pushes the car back.
+        float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(
+            data.lake27==null?p.y+8390:p.y< -8390?(data.lake27.Rim(p)-2.5f)*3:data.lake27.Gate(p),13095-p.y));
         bool ValleyExit(Vector2 p){
             float margin=ValleyMargin(p);
             if(margin>105){valleyEntry=valleyNotice=false;return false;}
@@ -221,12 +223,13 @@ namespace Amherst
             p1ResumeScale=0;
         }
         void FixedUpdate(){
-            if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
-            p1Driving=motoring;
+            if(!ready||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            if(!coop16ServerOn)Bike29Fixed();
+            p1Driving=!coop16ServerOn&&motoring;
             if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){
                 p1Idle=true;
-                if(crash8Built)Crash8CarsStep(false);
+                if(crash8Built||coop16ServerOn&&crash8Cars[0]!=null)Crash8CarsStep(false);
                 Rag10PreStep();
             }
         }
@@ -275,7 +278,10 @@ namespace Amherst
                 TorqueDrive21(handbrake,ref torque);
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
-                if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
+                // Stability control. The two sports cars have none in town, where they may slide on the throttle; from 60 km/h on, and
+                // on loose ground, they have it like the others, or gas and a held key alone would swing the tail right out.
+                float calm=row.Stability>0?row.Stability:row.Rally?0:Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
+                if(calm>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
                 SetServiceSteps(service&&!Drive10On);
@@ -285,7 +291,7 @@ namespace Amherst
                     var pos=chassis.position+rot*tire.transform.localPosition;
                     var patch=town.Tile(new Vector2(pos.x,-pos.z));
                     Color32 c=patch?.At(new Vector2(pos.x,-pos.z))??default;
-                    bool loose=floor==null&&LooseGround(new Vector2(pos.x,-pos.z),c);
+                    bool loose=floor==null&&!BoltwoodAt(new Vector2(pos.x,-pos.z),out _)&&LooseGround(new Vector2(pos.x,-pos.z),c);
                     var lateral=tire.sidewaysFriction;var longitudinal=tire.forwardFriction;
                     lateral.stiffness=(1-.105f*rain)*(loose?.59f:1f)*(handbrake&&!front?.29f:1f);
                     longitudinal.stiffness=(loose?.6f:1f)*(1-.12f*rain);
@@ -306,6 +312,7 @@ namespace Amherst
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
+                if(!BoltwoodStep(candidate,out var nextSite)&&!drive10OnPad){Recover();return;}
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.
                 if(drive10OnPad){
@@ -314,17 +321,17 @@ namespace Amherst
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
                     if(ValleyExit(candidate))return;
-                    int verdict=Crash8Judge(candidate,nose,u);
+                    int verdict=BoltwoodAt(candidate,out _)?0:Crash8Judge(candidate,nose,u);
                     if(verdict==1)return;
                     if(verdict==2){
                         TellImpact(candidate,nose,u);
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
                 }
-                if(p.y<data.Height(candidate)-1.2f){
+                if(p.y<(BoltwoodAt(candidate,out var site)?site.Height:data.Height(candidate))-1.2f){
                     Recover();return;
                 }
-                player=candidate;heading=nose;Layer();
+                boltwoodPose=nextSite;player=candidate;heading=nose;Layer();BoltwoodRemember(p.y);
                 speed=Vector3.Dot(chassis.linearVelocity,dir);
                 StepHooks();
         }

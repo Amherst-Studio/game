@@ -43,7 +43,7 @@ namespace Amherst
         static string ButtonName(string which){
             Cmd action=which switch {
                 "Menu"=>Cmd.Menu,"View"=>Cmd.OpenMap,"D-up"=>Cmd.Raise,"D-right"=>Cmd.Talk,
-                "A"=>i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
+                "A"=>Valley.Page==1?Cmd.Click:i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
                 "B"=>i1Bike?Cmd.BikeView:Cmd.View,
                 "X"=>Valley.Page==1?Cmd.Pin:Cmd.Punch,
                 "Y"=>i1Bike?Cmd.Dismount:Cmd.Board,_=>Cmd.None
@@ -91,7 +91,8 @@ namespace Amherst
                 made=Word(made,"H SHEATH",knife+" SHEATH");
                 made=Word(made,"H to draw",knife+" to draw");
             }
-            made=Word(made,"N   TRAVELER","LB   TRAVELER");
+            made=made.Replace("N   HOLD TO CHOOSE","Hold LB on Switch");
+            made=Word(made,"N   SWITCH","LB   SWITCH");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Actions.Label(Cmd.LeaveInspect,Name("B"))+"   BACK");
             made=Word(made,"C   VIEW",foot?"LB   VIEW":ButtonName("B")+"   VIEW");      // on foot B is the menu
@@ -126,11 +127,11 @@ namespace Amherst
         // Whole messages and parts of them, longest first where one holds another. {Y} is the button's own name.
         static readonly string[,] pad16Phrases={
             {"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in","Left stick Walk  /  {A} Run  /  LB + stick: Jump  /  {Y} Get in"},
-            {"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Traveler    /    {Y}   Get in"},
+            {"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Switch / hold to choose    /    {Y}   Get in"},
             {"WASD Drive  /  F Step out","{RT} Drive  /  Left stick Steer  /  {Y} Step out"},
             {"W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",
                 "{RT} Throttle / {LT} Brake / Left stick Lean / {A} Rear brake / LB Push / {B} View / {Y} Get off"},
-            {"N   Traveler    /    B   Car    /    K   Paint","LB + stick: Traveler, Swap car, Paint"},
+            {"N   Switch / hold to choose    /    B   Car    /    K   Paint","LB + stick: Switch / hold to choose, Swap car, Paint"},
             {"F   Step out","{Y}   Step out"},{"F   ENTER","{Y}   ENTER"},{"F   STEP OUT","{Y}   STEP OUT"},
             {"press F to pick it up","press {Y} to pick it up"},{"press F to step out","press {Y} to step out"},
             {"Press F to step out","Press {Y} to step out"},{"Press F to get out","Press {Y} to get out"},{"Step out with F.","Step out with {Y}."},
@@ -152,8 +153,8 @@ namespace Amherst
             {"M opens","{View} opens"},{"O  phone","{D-up}  phone"},
             {"I     All activities","LB + stick: Activities"},
             {"0  /  ESC   CLOSE","{Menu}   CLOSE"},
-            {"Drag to pan    /    Scroll to zoom    /    Right-click to pin","Left stick to move    /    Triggers to zoom    /    {X} to pin"},
-            {"Right-click the map to move the pin","On the map, {X} moves the pin"},
+            {"Drag to pan    /    Scroll to zoom    /    Right-click to pin","Left stick to move    /    Triggers to zoom    /    {A} to pin"},
+            {"Right-click the map to move the pin","On the map, {A} moves the pin"},
             {"Click to swing","{X} to swing"},
             {"Hold 5 again to stop the fare shift","Hold Taxi on the LB wheel again to stop the fare shift"},
             {"Hold 6 again to stop the supper run","Hold Supper on the LB wheel again to stop the supper run"},

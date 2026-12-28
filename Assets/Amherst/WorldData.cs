@@ -86,7 +86,7 @@ namespace Amherst
             // houses without the arches, barriers and cars beside a rally stage: what makes a street residential.
             internal int Homes{get{
                 int n=houses.Count;
-                if(Rally21.In(cell)!=null)foreach(var f in houses)if(f.rally)n--;
+                if(Rally21.In(cell)!=null||Lake27Data.In(cell))foreach(var f in houses)if(f.rally)n--;
                 return n;
             }}
             public JArray instances, signs;
@@ -121,6 +121,7 @@ namespace Amherst
         internal readonly Aprons aprons;
         internal readonly WalkFields walks;
         internal readonly Groundwork groundwork;
+        internal readonly Lake27Data lake27;      // the land north of the old map, null without its files
         internal readonly RuralGround rural;
         // Full width lookup for Groundwork: half width of a road without its own table.
         internal static float HalfRoad(Road road,int i,float t)=>HalfWidth(road,i,t);
@@ -217,6 +218,7 @@ namespace Amherst
             for(int i=0;i<points.Length;i++)points[i]=new Vector2(a[i*2],a[i*2+1]);
             return points;
         }
+        internal readonly BoltwoodGarage boltwood;
         public WorldData(string root,string rules)
         {
             Site13.data=this;
@@ -227,6 +229,8 @@ namespace Amherst
             aprons=new Aprons(root);
             walks=new WalkFields(root);Campus10.Load(root);
             groundwork=Groundwork.Load(root);
+            lake27=Lake27Data.Load(root);
+            if(lake27!=null)groundwork?.Lake27Add(root);
             gardens=new Gardens(root);
             landings=new Landings(root);
             var dirs=JsonConvert.DeserializeObject<Dictionary<string,int[]>>(File.ReadAllText(Path.Combine(root,"index.bin")));
@@ -250,6 +254,7 @@ namespace Amherst
                 }
             }
             var map=JObject.Parse(File.ReadAllText(Path.Combine(root,"routes.bin")));
+            lake27?.AddRoads(map,controls);
             var roadData=(JArray)map["roads"];
             roads=new Road[roadData.Count];
             for(int i=0;i<roads.Length;i++){
@@ -259,6 +264,7 @@ namespace Amherst
                     throw new InvalidDataException("Pavement profile mismatch at road "+i);
             }
             rural=new RuralGround(root,roads.Length,grading);
+            if(lake27!=null)for(int i=lake27.FirstRoad;i<roads.Length;i++)if(lake27.Loose(i))rural.Lake27Loose(i);
             spans=new Overpasses(root,this,grading);
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
@@ -315,6 +321,7 @@ namespace Amherst
                 stops[i]=new Stop{position=new Vector2((float)s[0],(float)s[1]),heading=(float)s[2],
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
+            boltwood=BoltwoodGarage.Load(root,this);
             parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));
@@ -338,7 +345,20 @@ namespace Amherst
             int x=i*3-10800,z=j*3-9300;
             return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
         }
-        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
+        float Vertex(int i,int j){
+            if(j<=300&&lake27!=null){
+                if(lake27.Ground(i,j,out float y))return y;
+                // Beside the lake's ground and north of the old one: the old edge carried on, bent to meet the new.
+                if(j<0){
+                    int side=Mathf.Clamp(i,Lake27Data.I0,Lake27Data.I0+Lake27Data.Wide-1);
+                    lake27.Ground(side,Mathf.Max(j,Lake27Data.J0),out y);
+                    return y+Lake27Old(i,0)-Lake27Old(side,0);
+                }
+            }
+            return Lake27Old(i,Mathf.Max(0,j));
+        }
+        // The old map's own ground.
+        float Lake27Old(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
         // Height() as it was before Site13 cut the corner block, for the paving baked on it.
         internal float Uncut(Vector2 p){
             float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
@@ -350,8 +370,8 @@ namespace Amherst
         // Use the same diagonal as Neighborhood.Attach and road paint. This is
         // also the plane the car tires touch. Grid nodes are the hot path.
         public float Height(Vector2 p){
-            float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
-            int i=(int)x,j=(int)z;float u=x-i,v=z-j;
+            float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,lake27==null?0:Lake27Data.J0,7797.99f);
+            int i=(int)x,j=Mathf.FloorToInt(z);float u=x-i,v=z-j;
             if(u==0&&v==0)return Vertex(i,j);
             float a=Vertex(i+1,j),b=Vertex(i,j+1);
             return u+v<=1?a*u+b*v+Vertex(i,j)*(1-u-v):a*(1-v)+b*(1-u)+Vertex(i+1,j+1)*(u+v-1);
@@ -368,7 +388,7 @@ namespace Amherst
             byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
-            if(!directory.TryGetValue(cell,out var spec))return tile;
+            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage);return tile;}
             using(var file=new FileStream(Path.Combine(folder,"world.bin"),FileMode.Open,FileAccess.Read,FileShare.Read))
             {
                 file.Seek(spec[0]+2,SeekOrigin.Begin); // Skip RFC 1950 CMF/FLG for the raw DeflateStream.
@@ -441,6 +461,15 @@ namespace Amherst
                     }
                 }
             }
+            if(boltwood!=null&&cell==BoltwoodGarage.Cell){
+                tile.paint=boltwood.CutPaint(tile.paint);
+                if(tile.surfaces!=null)boltwood.CutOverlay(tile.surfaces);
+                for(int j=tile.instances.Count-1;j>=0;j--){
+                    var it=tile.instances[j];int model=(int)it[0];
+                    if(model>=44&&model<50&&boltwood.Opening(new Vector2((float)it[1],(float)it[3]),2.6f))
+                        tile.instances.RemoveAt(j);
+                }
+            }
             if(cell.x==-9&&cell.y==-1){
                 // The dedicated garage occupies the existing mapped footprint.
                 for(int j=tile.instances.Count-1;j>=0;j--){
@@ -465,6 +494,7 @@ namespace Amherst
                     tile.pixels[k]=128;tile.pixels[k+1]=142;tile.pixels[k+2]=76;
                 }
             }
+            lake27?.Fill(tile,this,reuse,groundPage);
             tile.bridges=spans.Prepare(tile);
             return tile;
         }

@@ -43,7 +43,7 @@ namespace Amherst {
             internal Bounds bounds;
             internal bool nearAsked,farAsked,nearShown;
             internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
-            internal FabricCell18Kits small18;    // the small kit pieces as objects (null: drawn by hand)
+            internal FabricCell18Kits small18;    // the small kit pieces as objects (null: it has none)
         }
         readonly Dictionary<Vector2Int,FabricLive> fabricLive=new Dictionary<Vector2Int,FabricLive>();
         readonly List<Vector2Int> fabricDrop=new List<Vector2Int>(64);
@@ -55,7 +55,7 @@ namespace Amherst {
         int fabricHurry=90;
         readonly Stopwatch fabricClock=new Stopwatch();
         double fabricSum,fabricWorst,fabricUploadWorst;
-        int fabricFrames,fabricPieces,fabricCalls,fabricCollections;
+        int fabricFrames,fabricCollections;
         double fabricStreamWorst;
         bool fabricLog,fabricNight;
 
@@ -94,9 +94,53 @@ namespace Amherst {
             m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);
             return m;
         }
-        static float FabricSmooth(string slot)=>slot switch{"paint"=>.36f,"clapboard"=>.3f,"wall_shingle"=>.14f,"board_batten"=>.28f,
-            "brick"=>.17f,"stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
-            "roof_asphalt"=>.11f,"roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
+        static float FabricSmooth(string slot)=>slot switch{"paint"=>.32f,"wall_shingle"=>.14f,"board_batten"=>.28f,
+            "stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
+            "roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
+        // These slots already carry tiled UVs and a palette index in the packed map.
+        static bool ScannedSlot(string slot)=>slot=="brick"||slot=="clapboard"||slot=="roof_asphalt";
+        sealed class FabricFinish {
+            readonly Texture2D gain,normal,mask;
+            readonly float metres,gainScale;
+            static Texture2D Map(string name){
+                var map=Resources.Load<Texture2D>("Fabric/"+name);
+                if(!map)throw new InvalidDataException("Missing Fabric/"+name);
+                return map;
+            }
+            internal FabricFinish(string name,float metres,float gainScale=2.5f,string profile=null){
+                this.metres=metres;
+                this.gainScale=gainScale; // scans average .4, boards .8
+                gain=Map(name+"_base");
+                normal=Map((profile??name)+"_normal");
+                mask=Map((profile??name)+"_mask");
+            }
+            internal Material Make(Color32 paint,float period,bool brick){
+                var m=Valley.NewMaterial("FabricBrick");
+                // The packed UV already divides metres by the slot period.
+                var scale=Vector2.one*(period/metres);
+                m.SetTexture("_BaseMap",gain);m.SetTextureScale("_BaseMap",scale);
+                m.SetTexture("_BumpMap",normal);m.SetTextureScale("_BumpMap",scale);
+                m.SetTexture("_Finish",mask);m.SetTextureScale("_Finish",scale);
+                var c=((Color)paint).linear*gainScale;
+                float y=.2126f*c.r+.7152f*c.g+.0722f*c.b;
+                var face=new Vector4(c.r,c.g,c.b,1);
+                m.SetVector("_Clay",face);
+                m.SetVector("_Mortar",brick?new Vector4(1.08f*y,y,.78f*y,1):face);
+                m.SetFloat("_Age",1);
+                return m;
+            }
+        }
+        FabricFinish fabricRedBrick,fabricBrownBrick,fabricBuffBrick,fabricBoards,fabricAsphalt;
+        FabricFinish FinishFor(string slot,Color32 paint){
+            if(slot=="clapboard")return fabricBoards;
+            if(slot=="roof_asphalt")return fabricAsphalt;
+            // Choose the scan in recorded sRGB. The palette still supplies the exact paint.
+            var rgb=new Vector3(paint.r,paint.g,paint.b);
+            float red=(rgb-new Vector3(165,98,68)).sqrMagnitude;
+            float brown=(rgb-new Vector3(111,74,64)).sqrMagnitude;
+            float buff=(rgb-new Vector3(149,124,102)).sqrMagnitude;
+            return red<=brown&&red<=buff?fabricRedBrick:brown<=buff?fabricBrownBrick:fabricBuffBrick;
+        }
         static float FabricMetal(string slot)=>slot=="metal"?.55f:slot=="roof_seam"?.35f:slot=="metal_panel"?.2f:0;
         void FabricMaterials(){
             var pixels=new Color32[256*128];
@@ -112,22 +156,28 @@ namespace Amherst {
             fabricDark.SetTexture("_BaseMap",fabricPanes);
             fabricDark.SetColor("_BaseColor",new Color(.55f,.56f,.6f));
             fabricDark.SetFloat("_Metallic",.32f);
+            fabricRedBrick=new FabricFinish("trial_red",3f);
+            fabricBrownBrick=new FabricFinish("trial_brown",1.07f);
+            fabricBuffBrick=new FabricFinish("trial_buff",1.24f);
+            fabricBoards=new FabricFinish("trial_lap",3f,WallGain,"clapboard");
+            fabricAsphalt=new FabricFinish("trial_roof",2.24f);
             int n=fabric.slots.Length;
             fabricMats=new Material[n];fabricShade=new Texture2D[n];fabricRelief=new Texture2D[n];
             for(int i=0;i<n;i++){
                 string slot=fabric.slots[i];
                 bool glow=slot=="lit_glass",glass=glow||slot=="glass";
-                if(fabric.periods[i]>0&&!glass){
+                bool scanned=ScannedSlot(slot);
+                if(!scanned&&fabric.periods[i]>0&&!glass){
                     fabricShade[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_base");
                     fabricRelief[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_normal");
                 }
-                if(!fabricShade[i]||!fabricRelief[i])fabric.periods[i]=0;
+                if(!scanned&&(!fabricShade[i]||!fabricRelief[i]))fabric.periods[i]=0;
                 var m=Valley.NewMaterial(glass?"HomeGlass":"FabricPlain");
                 m.name="Fabric "+slot;
                 m.SetTexture("_BaseMap",glass?fabricPanes:fabricPalette);
                 if(glass)m.SetTexture("_EmissionMap",fabricMask);
                 m.SetColor("_BaseColor",glass?new Color(.55f,.56f,.6f):Color.white);
-                m.SetFloat("_Smoothness",glass?fabricDark.GetFloat("_Smoothness"):FabricSmooth(slot));
+                m.SetFloat("_Smoothness",glass?fabricDark.GetFloat("_Smoothness"):FabricSmooth(scanned?"paint":slot));
                 m.SetFloat("_Metallic",glass?.32f:FabricMetal(slot));
                 fabricMats[i]=m;
                 if(glow)fabricGlow=m;
@@ -142,7 +192,9 @@ namespace Amherst {
             int key=slot<<16|paint;
             if(fabricPaints.TryGetValue(key,out var m))return m;
             string kind=fabric.slots[slot];
-            m=WallMaterial(fabricShade[slot],fabricRelief[slot],.9f,fabric.palette[Mathf.Min(paint,fabric.palette.Length-1)],FabricSmooth(kind),FabricMetal(kind));
+            var recorded=fabric.palette[Mathf.Min(paint,fabric.palette.Length-1)];
+            m=ScannedSlot(kind)?FinishFor(kind,recorded).Make(recorded,fabric.periods[slot],kind=="brick"):
+                WallMaterial(fabricShade[slot],fabricRelief[slot],.9f,recorded,FabricSmooth(kind),FabricMetal(kind));
             m.name="Fabric "+kind+" "+paint;
             return fabricPaints[key]=m;
         }
@@ -205,26 +257,32 @@ namespace Amherst {
             }
             if(Solid18.New)FabricStand18(live);
         }
-        // ---- Issue 118: the small kit pieces of a near cell as ordinary renderers, made a few each frame (Solid18). The by-hand
-        // drawing in FabricDraw covers those not made yet. Unity's LODGroup gives the two shapes the same metres as before;
-        // the sinking into the wall over the last 12 m is left out, a renderer's shape cannot follow the distance.
+        // ---- Issue 118: the small kit pieces of a near cell as ordinary renderers, taken from a pool a few each frame,
+        // nearest cell first. Unity's LODGroup gives the two shapes their distances; there is no sinking into the wall
+        // over the last metres, a renderer's shape cannot follow the distance.
+        const int FabricSpare18=6000;                                      // pieces kept for the next cell
         readonly List<FabricCell18Kits> fabricSmall18=new List<FabricCell18Kits>();
-        readonly List<Transform> fabricOld18=new List<Transform>();      // roots of unloaded cells, still being taken down
+        readonly List<FabricCell18Kits> fabricOld18=new List<FabricCell18Kits>();      // unloaded, still being handed back
+        // By kit piece and whether it has a far shape: only those have the same LODGroup.
+        readonly Dictionary<int,Stack<FabricSmall18>> fabricPool18=new Dictionary<int,Stack<FabricSmall18>>();
+        Transform fabricKitRoot18;
+        int fabricPooled18,fabricStanding18;
+        float fabricPoolNear18;
         int fabricStamp18=1,fabricCell18At,fabricPiece18At;
         bool fabricHomes18;
         void FabricStand18(FabricLive live){
-            var groups=live.groups;int count=0;
-            foreach(var group in groups)if(!group.stands){group.first=count;count+=group.poses.Length;}
+            int count=0;
+            foreach(var group in live.groups)if(!group.stands)count+=group.poses.Length;
             if(count==0)return;
-            var cell=new FabricCell18Kits{made=new FabricSmall18[count]};
-            // A root of its own, not under the shell: hiding the shell would switch thousands of objects at once, and
-            // whenever it is hidden these are past their range anyway.
-            cell.part=Solid18.Load(fabricRoot,"Fabric kit pieces",count,(home,i)=>FabricMake18(cell,groups,home,i));
-            live.small18=cell;fabricSmall18.Add(cell);
+            // Not under the shell: hiding the shell would switch thousands of objects at once, and whenever it is hidden
+            // these are past their range anyway.
+            if(!fabricKitRoot18){fabricKitRoot18=new GameObject("Fabric kit pieces").transform;fabricKitRoot18.SetParent(fabricRoot,false);}
+            live.small18=new FabricCell18Kits{groups=live.groups,bounds=live.bounds,made=new FabricSmall18[count]};
+            fabricSmall18.Add(live.small18);
         }
-        GameObject FabricMake18(FabricCell18Kits cell,FabricGroup[] groups,Transform home,int i){
-            FabricGroup group=null;
-            foreach(var g in groups)if(!g.stands&&i>=g.first&&i<g.first+g.poses.Length){group=g;break;}
+        void FabricMake18(FabricCell18Kits cell){
+            while(cell.groups[cell.group].stands||cell.index>=cell.groups[cell.group].poses.Length){cell.group++;cell.index=0;}
+            var group=cell.groups[cell.group];
             var kit=fabric.kits[group.kit];
             float range=FabricRange13(kit),full=FabricFull13(kit);
             var a=kit.Batch(group.scheme,group.lit,0)??FabricMake(kit,group.scheme,group.lit,0);
@@ -233,24 +291,59 @@ namespace Amherst {
                 b=kit.Batch(group.scheme,group.lit,1)??FabricMake(kit,group.scheme,group.lit,1);
                 if(b.slots.Length==0)b=null;
             }
-            var piece=new FabricSmall18{group=group,index=i-group.first,close=a,distant=b};
-            piece.near=Solid18.Stand(home,kit.name,a.mesh,fabricMats[0],group.poses[piece.index],ShadowCastingMode.On);
-            if(b!=null){
-                piece.far=Solid18.Stand(piece.near.transform,"Far",b.mesh,fabricMats[0],Matrix4x4.identity,ShadowCastingMode.Off);
-                var t=piece.far.transform;t.localPosition=Vector3.zero;t.localRotation=Quaternion.identity;
+            var pose=group.poses[cell.index];
+            int pool=group.kit*2+(b==null?0:1);
+            FabricSmall18 piece;
+            if(fabricPool18.TryGetValue(pool,out var spare)&&spare.Count>0){
+                piece=spare.Pop();fabricPooled18--;
+                var t=piece.near.transform;var size=pose.lossyScale;
+                t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=size;
+                piece.reach.size=1/Mathf.Max(Mathf.Abs(size.x),Mathf.Abs(size.y),Mathf.Abs(size.z));     // one metre in the world
+                piece.near.GetComponent<MeshFilter>().sharedMesh=a.mesh;
+                if(piece.far)piece.far.GetComponent<MeshFilter>().sharedMesh=b.mesh;
+                piece.near.gameObject.SetActive(true);
+            }else{
+                piece=new FabricSmall18{near=Solid18.Stand(fabricKitRoot18,kit.name,a.mesh,fabricMats[0],pose,ShadowCastingMode.On)};
+                if(b!=null){
+                    piece.far=Solid18.Stand(piece.near.transform,"Far",b.mesh,fabricMats[0],Matrix4x4.identity,ShadowCastingMode.Off);
+                    var t=piece.far.transform;t.localPosition=Vector3.zero;t.localRotation=Quaternion.identity;
+                }
+                piece.reach=Solid18.Reach(piece.near.gameObject,Vector3.zero,full<range?full:range,piece.near,range,piece.far);
             }
-            Solid18.Reach(piece.near.gameObject,Vector3.zero,full<range?full:range,piece.near,range,piece.far);
+            piece.group=group;piece.index=cell.index;piece.pool=pool;piece.close=a;piece.distant=b;
             piece.glazed=FabricGlazed18(a)||b!=null&&FabricGlazed18(b);
             FabricWear18(ref piece,FabricLit18(piece));
-            cell.made[i]=piece;
-            return piece.near.gameObject;
+            cell.made[cell.count++]=piece;cell.index++;fabricStanding18++;
+        }
+        // Once a frame. More time after a jump and at the start, when the screen is settling anyway.
+        void FabricFill18(){
+            // The distances of the pooled ones are those of the old setting.
+            if(fabricPoolNear18!=gfx15Near){
+                fabricPoolNear18=gfx15Near;
+                foreach(var spare in fabricPool18.Values)while(spare.Count>0)Destroy(spare.Pop().near.gameObject);
+                fabricPooled18=0;
+            }
+            double until=fabricClock.Elapsed.TotalMilliseconds+(fabricHurry>0?4:.8);
+            while(true){
+                FabricCell18Kits next=null;float best=float.PositiveInfinity;
+                foreach(var cell in fabricSmall18){
+                    if(cell.count>=cell.made.Length)continue;
+                    float d=cell.bounds.SqrDistance(fabricEye);
+                    if(d<best){best=d;next=cell;}
+                }
+                if(next==null)return;
+                while(next.count<next.made.Length){
+                    FabricMake18(next);
+                    if(fabricClock.Elapsed.TotalMilliseconds>=until)return;
+                }
+            }
         }
         bool FabricGlazed18(FabricBatch batch){
             foreach(int slot in batch.slots)if(fabric.slots[slot].EndsWith("glass"))return true;
             return false;
         }
         bool FabricLit18(in FabricSmall18 p)=>fabricNight&&(!homesOn||p.group.rank!=null&&HomeHours.Lit(p.group.rank[p.index],homeShare));
-        // The same choice of materials as FabricFlush. Shared by all pieces of one kind, remade when the glass changes.
+        // Shared by all pieces of one kind, remade when the glass changes.
         Material[] FabricCoat18(FabricBatch batch,bool lit){
             if(batch.stamp18!=fabricStamp18){batch.stamp18=fabricStamp18;batch.plain18=batch.lit18=null;}
             var mats=lit?batch.lit18:batch.plain18;
@@ -270,35 +363,38 @@ namespace Amherst {
             p.near.sharedMaterials=FabricCoat18(p.close,lit);
             if(p.far)p.far.sharedMaterials=FabricCoat18(p.distant,lit);
         }
-        // Once a frame: windows go on and off in a sweep, a few hundred pieces looked at each time, and unloaded cells
-        // go a few objects at a time: some thousand at once would be a freeze.
+        // Once a frame: windows go on and off in a sweep, a few hundred pieces looked at each time, and the pieces of
+        // unloaded cells go back to the pool a few at a time: some thousand at once would be a freeze.
         void FabricTend18(){
             if(homesOn!=fabricHomes18){fabricHomes18=homesOn;fabricStamp18++;}
             for(int looked=0,cells=0;looked<400&&cells<=fabricSmall18.Count&&fabricSmall18.Count>0;){
                 if(fabricCell18At>=fabricSmall18.Count)fabricCell18At=0;
                 var cell=fabricSmall18[fabricCell18At];
-                if(fabricPiece18At>=cell.part.Made){fabricCell18At++;fabricPiece18At=0;cells++;continue;}
+                if(fabricPiece18At>=cell.count){fabricCell18At++;fabricPiece18At=0;cells++;continue;}
                 ref var p=ref cell.made[fabricPiece18At++];looked++;
                 if(!p.glazed)continue;                  // walls and trim look the same at every hour
                 bool lit=FabricLit18(p);
                 if(p.worn!=(fabricStamp18<<1|(lit?1:0)))FabricWear18(ref p,lit);
             }
-            for(int left=48;left>0&&fabricOld18.Count>0;){
+            for(int left=fabricHurry>0?256:48;left>0&&fabricOld18.Count>0;left--){
                 var old=fabricOld18[fabricOld18.Count-1];
-                int n=old.childCount,take=Mathf.Min(n,left);
-                for(int i=n-1;i>=n-take;i--)Destroy(old.GetChild(i).gameObject);
-                left-=take;
-                if(take<n)break;
-                Destroy(old.gameObject);fabricOld18.RemoveAt(fabricOld18.Count-1);
+                var piece=old.made[--old.count];fabricStanding18--;
+                if(fabricPooled18<FabricSpare18){
+                    piece.near.gameObject.SetActive(false);
+                    if(!fabricPool18.TryGetValue(piece.pool,out var spare))fabricPool18[piece.pool]=spare=new Stack<FabricSmall18>();
+                    spare.Push(piece);fabricPooled18++;
+                }else Destroy(piece.near.gameObject);
+                if(old.count==0)fabricOld18.RemoveAt(fabricOld18.Count-1);
             }
+            FabricFill18();
         }
         void FabricRetire18(FabricLive live){
             live.front22=null;
             var cell=live.small18;
             if(cell==null)return;
             live.small18=null;
-            cell.part.Grow(cell.part.Made);             // nothing more is made
-            fabricSmall18.Remove(cell);fabricOld18.Add(cell.part.root.transform);
+            fabricSmall18.Remove(cell);
+            if(cell.count>0)fabricOld18.Add(cell);
         }
         void FabricDress(FabricPiece piece){
             var batch=piece.batch;var mats=new Material[batch.slots.Length];
@@ -435,6 +531,8 @@ namespace Amherst {
             foreach(int i in list){
                 var b=set.buildings[i];
                 if(b.cell!=tile.cell||b.left)continue;
+                // Keep the surveyed roof outline for replacement and seating above.
+                if(b.solids!=null){tile.houses.AddRange(b.solids);continue;}
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
             }
         }
@@ -591,8 +689,7 @@ namespace Amherst {
             if(fabric==null)return;
             fabricClock.Start();
             double from=fabricClock.Elapsed.TotalMilliseconds;
-            var t=cam.transform;
-            Vector3 eye=t.position,forward=t.forward;
+            Vector3 eye=cam.transform.position;
             FabricGlassHour();
             long s13=Load13.Begin();FabricStream(eye);Load13.End(Load13.FabricStream,s13);
             Shops12Frame(cam);
@@ -602,88 +699,15 @@ namespace Amherst {
             fabricNight=night>.04f;
             FabricWindowLights(night);
             FabricTend18();
-            bool homes=homesOn&&fabricNight;
-            int made=0,pieces=0,calls=0;
-            foreach(var pair in fabricLive){
-                var live=pair.Value;
-                if(!live.nearShown||live.groups==null)continue;
-                var stood=live.small18?.part;
-                if(stood!=null&&stood.Done)continue;
-                if(!GeometryUtility.TestPlanesAABB(planes,live.bounds))continue;
-                float near2=live.bounds.SqrDistance(eye);
-                if(near2>FabricKitDistant*FabricKitDistant)continue;
-                foreach(var group in live.groups){
-                    var kit=fabric.kits[group.kit];
-                    if(group.stands)continue;
-                    float range=group.stands?FabricOut18:FabricRange13(kit),full=group.stands?range:FabricFull13(kit);
-                    if(near2>range*range)continue;
-                    var poses=group.poses;
-                    for(int i=stood==null?0:Mathf.Clamp(stood.Made-group.first,0,poses.Length);i<poses.Length;i++){
-                        float dx=poses[i].m03-eye.x,dy=poses[i].m13-eye.y,dz=poses[i].m23-eye.z;
-                        float d2=dx*dx+dy*dy+dz*dz;
-                        if(d2>range*range)continue;
-                        if(d2>144&&dx*forward.x+dy*forward.y+dz*forward.z< -6)continue;
-                        int lod=d2<full*full?0:1;
-                        var batch=kit.Batch(group.scheme,group.lit,lod);
-                        if(batch==null){
-                            // A new piece and colour: build a few per frame, the painted window covers the wait.
-                            if(made>=(fabricHurry>0?64:6))continue;
-                            long k13=Load13.Begin();batch=FabricMake(kit,group.scheme,group.lit,lod);Load13.End(Load13.FabricKit,k13);made++;
-                        }
-                        var m=poses[i];
-                        float sink=range-12;
-                        if(!group.stands&&kit.wall&&!kit.distant&&d2>sink*sink){
-                            // Sink the depth of a wall piece into the wall before it goes.
-                            float f=Mathf.Lerp(1,.4f,(Mathf.Sqrt(d2)-sink)/(range-sink));
-                            m.m02*=f;m.m12*=f;m.m22*=f;
-                        }
-                        int index=batch.count++;
-                        if(homes&&group.rank!=null&&HomeHours.Lit(group.rank[i],homeShare)){
-                            batch.poses[index]=batch.poses[batch.litCount];
-                            index=batch.litCount++;
-                        }
-                        batch.poses[index]=m;pieces++;
-                        if(batch.count==batch.poses.Length){
-                            if(batch.poses.Length<1023){Array.Resize(ref batch.poses,Math.Min(1023,batch.poses.Length*2));}
-                            else calls+=FabricFlush(batch);
-                        }
-                    }
-                }
-            }
-            foreach(var kit in fabric.kits){
-                foreach(var batch in kit.used)calls+=FabricFlush(batch);
-            }
-            fabricPieces=pieces;fabricCalls=calls;
             double spent=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricClock.Stop();
             fabricSum+=spent;fabricFrames++;fabricWorst=Math.Max(fabricWorst,spent);
             if(fabricLog&&fabricFrames==240){
                 int near=0,far=0;
                 foreach(var live in fabricLive.Values){if(live.nearShown)near++;else if(live.far)far++;}
-                Debug.Log($"AMHERST fabric cpu mean {fabricSum/fabricFrames:F3} ms worst {fabricWorst:F2} ms, worst stream {fabricStreamWorst:F2} ms, worst upload {fabricUploadWorst:F2} ms, collections {GC.CollectionCount(0)-fabricCollections}, cells near {near} far {far}, pieces {fabricPieces} in {fabricCalls} draws");
+                Debug.Log($"AMHERST fabric cpu mean {fabricSum/fabricFrames:F3} ms worst {fabricWorst:F2} ms, worst stream {fabricStreamWorst:F2} ms, worst upload {fabricUploadWorst:F2} ms, collections {GC.CollectionCount(0)-fabricCollections}, cells near {near} far {far}, small pieces {fabricStanding18} standing {fabricPooled18} spare");
                 fabricSum=fabricWorst=fabricUploadWorst=fabricStreamWorst=0;fabricFrames=0;fabricCollections=GC.CollectionCount(0);
             }
-        }
-        int FabricFlush(FabricBatch batch){
-            if(batch.count==0&&batch.litCount==0)return 0;
-            var args=new RenderParams(fabricMats[0]){shadowCastingMode=batch.lod==0?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
-            if(batch.count>0)for(int s=0;s<batch.slots.Length;s++){
-                int slot=batch.slots[s];
-                int lit=0;
-                bool pane=fabric.slots[slot].EndsWith("glass");
-                if(pane)lit=homesOn?batch.litCount:(batch.lit||fabric.slots[slot]=="lit_glass")&&fabricNight?batch.count:0;
-                if(lit>0){
-                    args.material=fabricKitLight;
-                    Graphics.RenderMeshInstanced(args,batch.mesh,s,batch.poses,lit);
-                }
-                if(lit<batch.count){
-                    args.material=pane&&fabricShown==fabricMats?fabricDark:FabricMaterial(slot,batch.paints[s]);
-                    Graphics.RenderMeshInstanced(args,batch.mesh,s,batch.poses,batch.count-lit,lit);
-                }
-            }
-            batch.litCount=0;
-            batch.count=0;
-            return batch.slots.Length;
         }
         FabricBatch FabricMake(FabricKit kit,int scheme,bool lit,int lod){
             var shape=kit.lods[lod];
@@ -724,9 +748,8 @@ namespace Amherst {
                 mesh.UploadMeshData(true);
                 kit.meshes[lod*12+colour]=mesh;
             }
-            var batch=new FabricBatch{mesh=mesh,slots=kit.slots[lod*12+colour],paints=kit.paints[lod*12+colour],lit=lit,lod=lod,poses=new Matrix4x4[32]};
+            var batch=new FabricBatch{mesh=mesh,slots=kit.slots[lod*12+colour],paints=kit.paints[lod*12+colour],lit=lit};
             kit.batches[FabricKit.Key(scheme,lit,lod)]=batch;
-            kit.used.Add(batch);
             return batch;
         }
     }
@@ -774,6 +797,7 @@ namespace Amherst {
     }
     sealed class FabricBuilding {
         internal Vector2[] ring,anchors;
+        internal WorldData.Footprint[] solids;
         internal Vector2 lo,hi;
         internal Vector2Int cell;
         internal float datum=float.NaN;
@@ -819,15 +843,14 @@ namespace Amherst {
     }
     struct FabricPiece {internal int rank;internal MeshRenderer view;internal FabricBatch batch;}
     // A small kit piece as objects (issue 118): the near shape, and the far one under it.
-    struct FabricSmall18 {internal FabricGroup group;internal int index,worn;internal bool glazed;internal MeshRenderer near,far;internal FabricBatch close,distant;}
-    sealed class FabricCell18Kits {internal Solid18.Part part;internal FabricSmall18[] made;}
+    struct FabricSmall18 {internal FabricGroup group;internal int index,worn,pool;internal bool glazed;internal LODGroup reach;internal MeshRenderer near,far;internal FabricBatch close,distant;}
+    // The small pieces of one near cell: the first "count" of "made" stand; "group" and "index" point at the next one.
+    sealed class FabricCell18Kits {internal FabricGroup[] groups;internal Bounds bounds;internal FabricSmall18[] made;internal int count,group,index;}
+    // One shape of a kit piece in one colour scheme, shared by every piece that shows it.
     sealed class FabricBatch {
         internal Mesh mesh;
         internal int[] slots,paints;
         internal bool lit;
-        internal int lod,count;
-        internal Matrix4x4[] poses;
-        internal int litCount;
         internal Material[] plain18,lit18;     // for the objects: by day or unlit, and lit
         internal int stamp18;
     }
@@ -849,7 +872,6 @@ namespace Amherst {
         internal readonly Mesh[] meshes=new Mesh[24];
         internal readonly int[][] slots=new int[24][],paints=new int[24][];     // of every sub-mesh
         internal readonly FabricBatch[] batches=new FabricBatch[48];
-        internal readonly List<FabricBatch> used=new List<FabricBatch>();
         internal static int Key(int scheme,bool lit,int lod)=>scheme*4+(lit?2:0)+lod;
         internal FabricBatch Batch(int scheme,bool lit,int lod)=>batches[Key(scheme,lit,lod)];
         internal void Release(){foreach(var m in meshes)if(m)UnityEngine.Object.Destroy(m);}
@@ -859,13 +881,12 @@ namespace Amherst {
         internal bool lit;
         internal Matrix4x4[] poses;
         internal bool stands;    // large pieces: objects of their own (FabricStand)
-        internal int first;      // small pieces: number of the first one among the cell's small ones (FabricStand18)
         internal byte[] rank;    // glazed pieces: which of them are lit at what hour (HomeHours.Lit)
     }
-    struct FabricCell {internal int first,count;internal uint nearAt,nearPacked,nearRaw,farAt,farPacked,farRaw;}
+    struct FabricCell {internal Lake27Pages lake27;internal int first,count;internal uint nearAt,nearPacked,nearRaw,farAt,farPacked,farRaw;}
 
     // Everything read at start. Immutable afterwards (the datum cache writes the same value from any thread).
-    sealed class FabricData {
+    sealed partial class FabricData {
         internal readonly string path;
         internal Color32[] palette;
         internal string[] slots;
@@ -935,22 +956,52 @@ namespace Amherst {
                             nearAt=d.ReadUInt32(),nearPacked=d.ReadUInt32(),nearRaw=d.ReadUInt32(),
                             farAt=d.ReadUInt32(),farPacked=d.ReadUInt32(),farRaw=d.ReadUInt32()});
                     }
+                    if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
                 }
             }
-            ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
+            kits=ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
+            Lake27Add(Path.Combine(Path.GetDirectoryName(file),"lake"));
             var towers=Path.Combine(Path.GetDirectoryName(file),"fabrictall.txt");
             if(File.Exists(towers))foreach(var line in File.ReadAllLines(towers)){
                 var part=line.Split(' ');
                 if(part.Length==2)tall.Add(new Vector2Int(int.Parse(part[0]),int.Parse(part[1])));
             }
         }
-        void ReadKit(string file){
+        // Optional COL1 section after the cell table, with map-space polygons.
+        void ReadSolids(BinaryReader d){
+            if(d.ReadUInt32()!=0x314c4f43)throw new InvalidDataException("Expected COL1");
+            int count=d.ReadInt32();
+            if(count<0||count>buildings.Length)throw new InvalidDataException("Invalid solid count");
+            for(int i=0;i<count;i++){
+                int index=d.ReadInt32(),parts=d.ReadByte();
+                if((uint)index>=(uint)buildings.Length||parts==0||buildings[index].solids!=null)
+                    throw new InvalidDataException("Invalid building solids");
+                var polygons=new WorldData.Footprint[parts];
+                for(int j=0;j<parts;j++){
+                    int low=d.ReadByte(),n=d.ReadUInt16();
+                    if(low>1||n<3||n>1024)throw new InvalidDataException("Invalid solid polygon");
+                    var points=new Vector2[n];
+                    for(int k=0;k<n;k++){
+                        var p=new Vector2(d.ReadSingle(),d.ReadSingle());
+                        if(!float.IsFinite(p.x)||!float.IsFinite(p.y)||!buildings[index].Holds(p,3))
+                            throw new InvalidDataException("Solid outside building vicinity");
+                        points[k]=p;
+                    }
+                    var shape=new FabricBuilding(points);
+                    polygons[j]=new WorldData.Footprint{center=(shape.lo+shape.hi)*.5f,half=(shape.hi-shape.lo)*.5f,
+                        cos=1,sin=0,poly=points,radiusAware=true,low=low!=0};
+                }
+                buildings[index].solids=polygons;
+            }
+            if(d.BaseStream.Position!=d.BaseStream.Length)throw new InvalidDataException("Trailing solid data");
+        }
+        static FabricKit[] ReadKit(string file){
             var all=File.ReadAllBytes(file);
             if(BitConverter.ToUInt32(all,0)!=0x31544b46)throw new InvalidDataException("Expected FKT1");
             int raw=BitConverter.ToInt32(all,4);
             var packed=new byte[all.Length-8];Buffer.BlockCopy(all,8,packed,0,packed.Length);
             using(var r=new BinaryReader(new MemoryStream(Inflate(packed,packed.Length,new byte[raw],raw)))){
-                kits=new FabricKit[r.ReadUInt16()];
+                var kits=new FabricKit[r.ReadUInt16()];
                 for(int i=0;i<kits.Length;i++){
                     var kit=kits[i]=new FabricKit{name=System.Text.Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())),
                         width=r.ReadSingle(),height=r.ReadSingle()};
@@ -972,6 +1023,7 @@ namespace Amherst {
                         shape.position=pos.ToArray();shape.normal=nrm.ToArray();shape.colour=col.ToArray();shape.uv=uv.ToArray();shape.index=idx.ToArray();
                     }
                 }
+                return kits;
             }
         }
     }
@@ -1002,7 +1054,7 @@ namespace Amherst {
             int packedLength=(int)(near?cell.nearPacked:cell.farPacked),rawLength=(int)(near?cell.nearRaw:cell.farRaw);
             if(packed.Length<packedLength)packed=new byte[packedLength*2];
             if(raw.Length<rawLength)raw=new byte[rawLength*2];
-            using(var file=new FileStream(set.path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            using(var file=new FileStream(cell.lake27?.path??set.path,FileMode.Open,FileAccess.Read,FileShare.Read)){
                 file.Position=near?cell.nearAt:cell.farAt;
                 for(int at=0;at<packedLength;){
                     int n=file.Read(packed,at,packedLength-at);
@@ -1024,6 +1076,7 @@ namespace Amherst {
             built.vertexCount=nv;built.indexCount=ni;
             built.vertices=new NativeArray<FabricVertex>(nv,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
             built.indices=new NativeArray<uint>(ni,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            int paint=cell.lake27?.paint??0;
             var datum=new float[cell.count];
             for(int b=0;b<cell.count;b++)datum[b]=set.buildings[cell.first+b].Datum(data);
             Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
@@ -1051,7 +1104,7 @@ namespace Amherst {
                         var p=new Vector3(BitConverter.ToInt16(raw,pos+v*6)*step,BitConverter.ToInt16(raw,pos+v*6+2)*step+ground,BitConverter.ToInt16(raw,pos+v*6+4)*step);
                         lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
                         outVerts[vertex++]=FabricVertex.Make(p,(sbyte)raw[nrm+v*3],(sbyte)raw[nrm+v*3+1],(sbyte)raw[nrm+v*3+2],
-                            BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
+                            paint+BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
                     }
                     if(near&&FrontSite22.Reading)try{FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);}catch(System.Exception e){FrontSite22.Fail(e);}
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
@@ -1086,7 +1139,9 @@ namespace Amherst {
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
                     var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,BitConverter.ToUInt16(raw,yaw+i*2)*(360f/65536),0),
                         new Vector3(BitConverter.ToUInt16(raw,sx+i*2)*.001f,BitConverter.ToUInt16(raw,sz+i*2)*.001f,1));
-                    int code=BitConverter.ToUInt16(raw,kit+i*2)*32+raw[scheme+i]*2+raw[lit+i];
+                    int number=BitConverter.ToUInt16(raw,kit+i*2);
+                    if(cell.lake27!=null)number=cell.lake27.kits[number];
+                    int code=number*32+raw[scheme+i]*2+raw[lit+i];
                     if(!groups.TryGetValue(code,out var list))groups[code]=list=new List<Matrix4x4>();
                     list.Add(pose);
                     if(!near)continue;

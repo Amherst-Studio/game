@@ -103,9 +103,98 @@ namespace Amherst {
             heading=WorldData.Heading(dir);pitch=onFootView?-.52f:.12f;
             return true;
         }
+        struct Coop29Flight{
+            public Coop29Throw shot;public float age;
+            public Rigidbody body;public GameObject view;
+        }
+        readonly Coop29Flight[] coop29Flights=new Coop29Flight[Net16.Net16Session.MaxPeers];
+        bool coop29StoneSent;
+        internal void Coop29Launch(int what,Vector3 at,Vector3 velocity,int extra){
+            if(!coop16On||coop16ServerOn)return;
+            var shot=new Coop29Throw{seat=Coop16Me,stamp=Coop16Stamp,what=what,x=at.x,y=at.y,z=at.z,
+                vx=velocity.x,vy=velocity.y,vz=velocity.z,extra=extra};
+            if(coop16Client){var w=Coop16Begin16(C29Throw);shot.Write(w);Coop16Send(w);}
+            else Coop29HearThrow(Coop16Me,shot);
+        }
+        partial void Coop29HearThrow(int from,in Coop29Throw thrown){
+            var map=new Vector2(thrown.x,-thrown.z);
+            var v=new Vector3(thrown.vx,thrown.vy,thrown.vz);
+            if(thrown.what>2||v.sqrMagnitude>80*80)return;
+            if(Coop29Host){
+                if(from!=Coop16Me&&(!coop16Guests[from].heard||(coop16Guests[from].map-map).sqrMagnitude>144))return;
+                var w=Coop16Begin16(C29Throw);thrown.Write(w);
+                for(int i=1;i<coop16Guests.Length;i++)if(i!=from&&coop16Guests[i].heard&&(coop16Guests[i].map-map).sqrMagnitude<=150*150)
+                    coop16.Send(i,w.Data,w.Length,true);
+            }
+            if(coop16ServerOn||thrown.seat==Coop16Me||(map-player).sqrMagnitude>150*150)return;
+            ref var flight=ref coop29Flights[thrown.seat];
+            if(flight.shot.what!=0&&!Coop16Newer(thrown.stamp,flight.shot.stamp))return;
+            flight.shot=thrown;flight.age=0;
+            if(flight.body)flight.body.gameObject.SetActive(false);
+            if(thrown.what==1&&Hoops21Host.hoops21Live!=null)
+                flight.body=Hoops21Host.hoops21Live.Coop29Shoot(thrown.seat,new Vector3(thrown.x,thrown.y,thrown.z),v);
+        }
+        void Coop29ForgetFlight(int seat){
+            ref var flight=ref coop29Flights[seat];
+            if(flight.body)flight.body.gameObject.SetActive(false);
+            if(flight.view)Destroy(flight.view);flight=default;
+        }
+        void Coop29ClearVisuals(){
+            for(int i=0;i<coop29Flights.Length;i++)Coop29ForgetFlight(i);
+            System.Array.Clear(coop29Solids,0,coop29Solids.Length);coop29SolidCount=0;
+            System.Array.Clear(coop29Looks,0,coop29Looks.Length);
+            System.Array.Clear(coop29BumpRates,0,coop29BumpRates.Length);
+            System.Array.Clear(coop29Bumped,0,coop29Bumped.Length);
+        }
+        void Coop29Ball(int seat,Vector3 pos){
+            ref var f=ref coop29Flights[seat];
+            if(!f.view&&Hoops21Host.hoops21Live!=null)f.view=Hoops21Host.hoops21Live.Coop29BallArt();
+            if(!f.view)return;
+            f.view.SetActive(true);f.view.transform.position=pos;
+        }
+        void Coop29Flights(float dt){
+            for(int i=0;i<coop29Flights.Length;i++){
+                ref var f=ref coop29Flights[i];var shot=f.shot;
+                if(f.view&&f.view.activeSelf)f.view.SetActive(false);
+                if(shot.what==0)continue;
+                f.age+=dt;
+                if(shot.what==1){
+                    if(!f.body||f.age>8||f.age>.35f&&coop16Guests[i].pose.held==5){
+                        if(f.body)f.body.gameObject.SetActive(false);f.shot=default;continue;
+                    }
+                    Coop29Ball(i,f.body.position);if(f.view)f.view.transform.rotation=f.body.rotation;
+                }else{
+                    var at=new Vector3(shot.x,shot.y,shot.z);var velocity=new Vector3(shot.vx,shot.vy,shot.vz);
+                    float span=(velocity.y+Mathf.Sqrt(Mathf.Max(0,velocity.y*velocity.y+19.62f*(at.y-PondY))))/9.81f;
+                    float age=f.age;velocity.y=0;
+                    int count=shot.extra;
+                    if(span<=0||span>1||count>7){f.shot=default;continue;}
+                    for(int n=0;age>=span;n++){
+                        if(n>=count){f.shot=default;break;}
+                        at+=velocity*span;at.y=PondY;age-=span;
+                        span=SkipRound.Hit(n+1)-SkipRound.Hit(n);
+                        velocity=velocity.normalized*((SkipRange(n+1)-SkipRange(n))/span);
+                    }
+                    if(f.shot.what==0)continue;
+                    at.y=Mathf.Lerp(at.y,PondY,age/span)+4.905f*age*(span-age);
+                    Coop29Stone(at+velocity*age);
+                }
+            }
+        }
+        void Coop29Stone(Vector3 at){
+            if(street13BoxMesh&&street13Wood)coop16KnifeProps.Put(street13BoxMesh,street13Wood,
+                Matrix4x4.TRS(at,Quaternion.identity,new Vector3(.085f,.035f,.075f)));
+        }
         void TickPondSkips(){
             bool inThrow=PondAiming||PondThrowTime>=0;
             AdvancePondSkips();
+            if(PondThrowTime<0)coop29StoneSent=false;
+            if(!coop29StoneSent&&PondThrowTime>=StoneRelease&&(handLaunched||onFootView||PondThrowTime>StoneRelease+.07f)){
+                coop29StoneSent=true;
+                float span=SkipRound.Hit(0)-releaseTime;
+                var v=(throwFrom+stoneDir*firstTouch-releaseFrom)/span;
+                Coop29Launch(2,new Vector3(releaseFrom.x,castHeight,-releaseFrom.y),new Vector3(v.x,(PondY-castHeight)/span+4.905f*span,-v.y),stone.count);
+            }
             // Give the right hand and splashes a clear line beside the player.
             // Normal camera smoothing also eases the return to walking.
             if(PondAiming||PondThrowTime>=0)gaze=onFootView?0:-.26f;

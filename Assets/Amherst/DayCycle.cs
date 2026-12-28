@@ -27,6 +27,7 @@ namespace Amherst
         Material starMaterial,moonMaterial;
         Texture townSky;
         Mesh starMesh,moonMesh;
+        MeshRenderer starView,moonView;
         static readonly int FadeId=Shader.PropertyToID("_Fade"),CycleId=Shader.PropertyToID("_ValleyCycle");
 
         partial void LightRig(){
@@ -37,6 +38,8 @@ namespace Amherst
             starMesh=StarField(2600);
             moonMesh=SkyQuads("Amherst moon",1);
             MoonMesh();
+            starView=SkyObject("Night stars",starMesh,starMaterial);
+            moonView=SkyObject("Night moon",moonMesh,moonMaterial);
             dayClearSeen=clearDay;
             dayRate=Valley.Testing?0:HoursPerSecond;
             Valley.ClockOwned=true;
@@ -53,7 +56,7 @@ namespace Amherst
             DayStep(0);
         }
         partial void LightSave(Valley.Store store){
-            if(dayReady)store.SetFloat("light.hour",hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
+            if(dayReady)store.SetFloat("light.hour",coop16Client?coop28Hour:hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
         }
         partial void LightPreset(ref bool handled){
             if(!dayReady)return;
@@ -80,6 +83,8 @@ namespace Amherst
             Shader.SetGlobalFloat(CycleId,0);
             Valley.ClockOwned=false;dayReady=false;
             if(rig!=null)Destroy(rig.gameObject);
+            if(starView!=null)Destroy(starView.gameObject);
+            if(moonView!=null)Destroy(moonView.gameObject);
             if(starMaterial!=null)Destroy(starMaterial);
             if(moonMaterial!=null)Destroy(moonMaterial);
             if(starMesh!=null)Destroy(starMesh);
@@ -191,29 +196,32 @@ namespace Amherst
             }
             moonMesh.vertices=p;moonMesh.uv=uv;moonMesh.uv2=size;moonMesh.colors=col;
             moonMesh.triangles=new[]{0,1,2,0,2,3};
-            moonMesh.bounds=new Bounds(Vector3.zero,Vector3.one*200);
+            moonMesh.bounds=new Bounds(Vector3.zero,Vector3.one*400);          // the moon's card hangs about its object's own place
+        }
+        // Seen only by the player's eye: the reflection probes end at 220 m, the sky hangs 5200 m out.
+        MeshRenderer SkyObject(string title,Mesh mesh,Material material){
+            var view=Solid18.Stand(transform,title,mesh,material,Matrix4x4.identity,ShadowCastingMode.Off);
+            view.receiveShadows=false;view.enabled=false;
+            return view;
         }
         void DrawNightSky(){
-            if(lens==null)return;
+            if(lens==null||starView==null)return;
             float clear=skyMix.x*(1-Mathf.Clamp01(rain*3));
             float stars=Ramp(-5,-12,sunElevation)*clear;
             var eye=lens.transform.position;
+            if(starView.enabled!=stars>.002f)starView.enabled=stars>.002f;
             if(stars>.002f){
                 starMaterial.SetFloat(FadeId,stars);
                 // The sky turns about the pole, due north at the latitude's height.
                 var pole=new Vector3(0,Mathf.Sin(Latitude),Mathf.Cos(Latitude));
-                var args=new RenderParams(starMaterial){camera=lens,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                    worldBounds=new Bounds(eye,Vector3.one*SkyRadius*2.1f)};
-                Graphics.RenderMesh(args,starMesh,0,Matrix4x4.TRS(eye,Quaternion.AngleAxis(-dayHour*15.04f,pole),Vector3.one));
+                starView.transform.SetPositionAndRotation(eye,Quaternion.AngleAxis(-dayHour*15.04f,pole));
             }
             var moonAt=MoonVector();
             float moon=Ramp(1,-5,sunElevation)*Mathf.Clamp01(clear+skyMix.y*.06f)*Ramp(-.01f,.05f,moonAt.y);
+            if(moonView.enabled!=moon>.002f)moonView.enabled=moon>.002f;
             if(moon>.002f){
                 moonMaterial.SetFloat(FadeId,moon);
-                var at=eye+moonAt*SkyRadius;
-                var args=new RenderParams(moonMaterial){camera=lens,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                    worldBounds=new Bounds(at,Vector3.one*400)};
-                Graphics.RenderMesh(args,moonMesh,0,Matrix4x4.Translate(at));
+                moonView.transform.position=eye+moonAt*SkyRadius;
             }
         }
 

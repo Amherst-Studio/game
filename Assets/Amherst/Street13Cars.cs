@@ -15,7 +15,14 @@ namespace Amherst
         internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
         // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
         readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
-        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*10),Mathf.RoundToInt(p.y*10));
+        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(Mathf.Round(p.x*100)*.1f),Mathf.RoundToInt(Mathf.Round(p.y*100)*.1f));
+        readonly HashSet<Vector2Int> coop29PrivateMap=new HashSet<Vector2Int>();
+        internal void Coop29KeepMap(){
+            coop29PrivateMap.Clear();coop29PrivateMap.UnionWith(street13Taken);
+        }
+        internal void Coop29RestoreMap(){
+            street13Taken.Clear();street13Taken.UnionWith(coop29PrivateMap);coop29PrivateMap.Clear();
+        }
         internal bool Street13Gone(Vector2 center)=>street13Taken.Contains(Street13Key(center));
         // The nearest one within 'gap' metres of a point.
         internal bool Street13MapCar(Vector2 p,float[] length,float[] width,ref float gap,out int type,out int paint,out Matrix4x4 pose){
@@ -85,6 +92,7 @@ namespace Amherst
         }
         Street13Find Street13Nearby(){
             var best=new Street13Find{gap=Street13TakeReach};
+            if(BoltwoodBelow||boltwoodParked)return best;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if(c.ride14||c.speed>Street13TakeSpeed||c.road==null||(c.lane-player).sqrMagnitude>36)continue;
@@ -125,11 +133,11 @@ namespace Amherst
 
         void Street13CarsTick(float dt){
             // Stepped out of a taken car (the stock F key did it).
-            if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
+            if(street13Other&&walking&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(Feet13&&rooms19Room==null&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
+            if(!Coop16Riding&&Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
         }
         // The taken car, in place of the player's own body. After Pose: handed over before it, the car was
         // drawn where it stood one picture ago, behind a camera that had already moved on.
@@ -158,17 +166,20 @@ namespace Amherst
             }else if(found.kind==2){
                 var s=found.slot;
                 at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
+                if(coop16On)return Coop29Claim(found,at,facing,type,paint);
                 Street13Unlist(s.map);
                 for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-s.map).sqrMagnitude<.01f)street13Left.RemoveAt(i);
                 Street13Unsolid(s.map);
             }else if(found.kind==4){
                 at=new Vector2(found.pose.m03,-found.pose.m23);facing=Heading(new Vector2(found.pose.m02,-found.pose.m22));
                 deck=null;type=found.type;paint=found.paint;
-                town.Street13RemoveMapCar(found.pose);Coop16TookMap(new Vector3(found.pose.m03,found.pose.m13,found.pose.m23));
+                if(coop16On)return Coop29Claim(found,at,facing,type,paint);
+                town.Street13RemoveMapCar(found.pose);
                 Street13Unsolid(at);
             }else{
                 var lot=found.lot;
                 at=lot.map;facing=Heading(lot.forward);deck=null;type=lot.type;paint=lot.paint;
+                if(coop16On)return Coop29Claim(found,at,facing,type,paint);
                 Street13Unsolid(lot.map);
                 lot.gone=true;town.lots10.gone.Add(lot.id);
             }
@@ -199,16 +210,20 @@ namespace Amherst
             var slot=new ParkedSlot{map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
                 length=Valley.CarLength[street13Type],width=Valley.CarWidth[street13Type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
-            if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
-            street13Left.Add(slot);
-            var key=WorldData.Cell(at);
-            if(!parkedCells.TryGetValue(key,out var list))parkedCells[key]=list=new List<ParkedSlot>();
-            list.Add(slot);
-            parkedNear.Add(slot);
+            if(coop16On)Coop29ReturnCar(at,facing,Coop29Paint(slot.type,slot.paint),slot.pose.m13-data.Height(at));
+            else{
+                if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
+                street13Left.Add(slot);Coop29List(slot);
+            }
             parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
             street13Other=false;
             Street13Show();
             Street13BoxRestore();
+        }
+        void Coop29List(ParkedSlot slot){
+            var key=WorldData.Cell(slot.map);
+            if(!parkedCells.TryGetValue(key,out var list))parkedCells[key]=list=new List<ParkedSlot>();
+            list.Add(slot);parkedNear.Add(slot);
         }
         void Street13Unlist(Vector2 at){
             if(parkedCells.TryGetValue(WorldData.Cell(at),out var list))
@@ -275,24 +290,5 @@ namespace Amherst
             box.size=street13BoxSize;box.center=street13BoxCentre;street13BoxKept=false;
         }
 
-        // ---- the driver who was in it
-        int street13LastDriver=-1;
-        void Street13Driver(Vector2 at,Vector2 carAt){
-            street13LastDriver=-1;
-            if(!folkReady)return;
-            if(town.InBuilding(at))at=carAt+(carAt-at);
-            int slot=FolkSlot();
-            if(slot<0){
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&!Protected22(i,folks[i])&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
-                if(slot<0)return;
-            }
-            var away=(at-carAt).normalized;
-            var f=FolkMake(slot,at,Heading(away));
-            f.jogger=false;
-            street13LastDriver=f.id;
-            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f);
-            else Street13Flee(f,away,carAt);
-            Guns27Robbed(slot);
-        }
     }
 }

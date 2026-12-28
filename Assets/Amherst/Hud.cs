@@ -13,6 +13,21 @@ namespace Amherst
         static readonly Dictionary<string,ScreenLayer> layers=new Dictionary<string,ScreenLayer>();
         static Label ruler,heavyRuler;
         UIDocument document;
+        // 0 hides every layer but "switch", the name shown while flying to another character.
+        static readonly List<VisualElement> faded=new List<VisualElement>();
+        static float fade=1;
+        internal static float Fade{
+            get=>fade;
+            set{fade=value;foreach(var layer in faded)layer.style.opacity=value;}
+        }
+#if AMHERST_TESTS
+        internal static bool Hidden{
+            get{
+                foreach(var layer in faded)if(layer.style.opacity.value>0)return false;
+                return fade<=0&&faded.Count>0;
+            }
+        }
+#endif
         internal static event Action Paint;
         internal static float Scale{get;private set;}=1;
         internal static float W=>Screen.width/Scale;
@@ -27,7 +42,7 @@ namespace Amherst
         }
 
         void Awake(){
-            layers.Clear();
+            layers.Clear();faded.Clear();fade=1;
             var panel=Resources.Load<PanelSettings>("AmherstPanel");
             var layout=Resources.Load<VisualTreeAsset>("Hud");
             var styles=Resources.Load<StyleSheet>("HudStyles");
@@ -46,7 +61,10 @@ namespace Amherst
             host.SetActive(true);
             var root=document.rootVisualElement;
             root.styleSheets.Add(styles);
-            root.Query(className:"layer").ForEach(layer=>layers.Add(layer.name,new ScreenLayer(layer)));
+            root.Query(className:"layer").ForEach(layer=>{
+                layers.Add(layer.name,new ScreenLayer(layer));
+                if(layer.name!="switch")faded.Add(layer);
+            });
             ruler=root.Q<Label>("ruler");
             heavyRuler=root.Q<Label>("heavy-ruler");
         }

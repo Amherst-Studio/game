@@ -89,7 +89,9 @@ namespace Amherst {
         internal bool Cleared(Vector2 map){
             var l=Local(map);
             return Mathf.Abs(l.x)<=Half+ClearSide&&l.z<=ClearFront&&l.z>=-Deep-ClearSide
-                ||Mathf.Abs(l.x)<=Half&&l.z>0&&l.z<=ClearView;
+                ||Mathf.Abs(l.x)<=Half&&l.z>0&&l.z<=ClearView
+                // Three metres of working room plus bark, along the horse and the sawyer's stance.
+                ||new Vector2(l.x-Mathf.Clamp(l.x,Half+1.4f,Half+1.95f),l.z-1.2f).sqrMagnitude<3.4f*3.4f;
         }
     }
 

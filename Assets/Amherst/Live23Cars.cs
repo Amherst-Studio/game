@@ -237,6 +237,8 @@ namespace Amherst
                 }
             }
             int Wanted(Car c){
+                if(Coop29Remote&&race!=null&&race==coop29Copy)
+                    return c.slot<0?(int)Mode.Bay:race.Over?(int)Mode.Home:race.Time<0?(int)Mode.Slot:(int)Mode.Run;
                 if(Now==State.Count)return c.slot>=0?(int)Mode.Slot:(int)Mode.Bay;
                 if(Now==State.Run||Now==State.Results)return Timed?(int)Mode.Bay:c.slot>=0&&!race.Over?(int)Mode.Run:(int)Mode.Home;
                 if(alone)return c.slot<0?(int)Mode.Bay:race.Over?(int)Mode.Home:(int)Mode.Run;
@@ -407,7 +409,7 @@ namespace Amherst
                 float room=Circuit23.Half-.9f;
                 float aim=Mathf.Clamp(side>0?side-2.8f:side+2.8f,-room,room);
                 for(int i=0;i<Cars;i++){
-                    if(raceOwn&&i==Me)continue;
+                    if(race.Cars[i].driver<0)continue;
                     ref var c=ref race.Cars[i];
                     float ahead=Apart(at-c.along);
                     if(ahead<-4||ahead>18+c.speed*c.speed/10||!round[i]&&Mathf.Abs(c.across-side)>=2.8f){round[i]=false;continue;}

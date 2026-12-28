@@ -105,7 +105,7 @@ namespace Amherst {
             LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,glow,EffectCards.Shape.Lamp);
             LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,pool,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
-            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(16,.32f);
+            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(24,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
@@ -157,21 +157,20 @@ namespace Amherst {
                 float r=Mathf.Min(reach,dir.y<-.001f?LampHeight/-dir.y:reach);
                 var flat=new Vector2(dir.x,dir.z);
                 flat=flat.sqrMagnitude>1e-8f?flat.normalized:Vector2.up;
-                float along=flat.y*r,across=flat.x*r;
-                if(dir.y<-.001f&&LampHeight/-dir.y>reach){
-                    // Beyond the reach of the peak the same ray keeps lighting farther road.
-                    along=flat.y*LampHeight/-dir.y;across=flat.x*LampHeight/-dir.y;
-                }
+                // Beyond the reach of the peak the same ray keeps lighting farther road. From 42 m up to the cutoff the beam
+                // stays the same: it ended there before, and every wall showed a black stripe with a bright wedge above it.
+                float meets=dir.y<-.001f?Mathf.Min(LampHeight/-dir.y,42):42;
+                float along=flat.y*meets,across=flat.x*meets;
                 float wide=2.4f+along*.17f;
                 float off=(across-.4f)/wide;
-                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*(1-Mathf.SmoothStep(0,1,(along-42)/28))*Mathf.Exp(-off*off*1.1f);
+                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*Mathf.Exp(-off*off*1.1f);
                 float candela=road*r*r*r/LampHeight;
                 candela*=Mathf.Min(1,LampFacingCap*LampHeight/Mathf.Max(r,.1f));
                 // Soft low beam cutoff, kicked up a little toward the right kerb.
                 float edge=-.35f+Mathf.SmoothStep(0,1,(side-1)/7)*1.7f;
                 float below=1-Mathf.SmoothStep(0,1,(up-edge+.5f)/1.1f);
                 float spill=420*(.68f/LampHeight)*Mathf.Exp(-side*side/900)*(1-Mathf.SmoothStep(0,1,(up-1)/9));
-                candela=candela*below+spill*(1-below);
+                candela=Mathf.Max(candela*below,spill);
                 values[j*size+i]=candela;
                 if(candela>peak)peak=candela;
             }
@@ -295,6 +294,7 @@ namespace Amherst {
             if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
             lampGlare=shine;
+            if(coop16On)Coop29Lamps();
             TrafficLamps(night,foul,camera);
             Ride14Hazards();
 
@@ -349,6 +349,30 @@ namespace Amherst {
                 last=next;
             }
         }
+        void Coop29Lamps(){
+            foreach(var g in coop16Guests){
+                if(!g.here||!g.heard||(g.map-player).sqrMagnitude>300*300||
+                    (g.flags&(F16Walking|F16Triumph|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
+                int bits=g.pose.lamps;
+                bool fleet=(g.flags&F16Other)!=0||Coop29Phone(g);
+                var h=fleet?lampFleetHead[g.type]:new Vector3(.72f,.58f,2.09f);
+                var t=fleet?lampFleetTail[g.type]:new Vector3(.72f,.66f,-2.04f);
+                var q=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
+                var back=q*Quaternion.Euler(0,180,0);
+                for(int side=-1;side<=1;side+=2){
+                    var front=g.at+q*new Vector3(side*h.x,h.y,h.z);
+                    var rear=g.at+q*new Vector3(side*t.x,t.y,t.z);
+                    if((bits&1)!=0)lampGlowHead.Add(Matrix4x4.TRS(front,q,Vector3.one*((bits&2)!=0?1.3f:1)));
+                    if((g.flags&F16Braking)!=0)lampGlowBrake.Add(Matrix4x4.TRS(rear,back,Vector3.one));
+                    else if((bits&1)!=0)lampGlowTail.Add(Matrix4x4.TRS(rear,back,Vector3.one));
+                    if((bits&(side<0?4:8))!=0&&Mathf.Repeat(Valley.Time*1.5f,1)<.55f){
+                        lampGlowAmber.Add(Matrix4x4.TRS(front+q*Vector3.right*(side*.12f),q,Vector3.one));
+                        lampGlowAmber.Add(Matrix4x4.TRS(rear+q*Vector3.right*(side*.1f),back,Vector3.one));
+                    }
+                }
+                if((bits&1)!=0)LampPoolAt(lampPoolAhead,g.at,q*Vector3.forward,h.z+.2f,h.z+((bits&2)!=0?32:17),6.2f,1,false,4);
+            }
+        }
         void TrafficLamps(float night,bool foul,Camera camera){
             lampTrafficDrawn=0;lampCulled=0;
             float level=Mathf.Max(night,foul?.45f:0);
@@ -357,6 +381,7 @@ namespace Amherst {
             if(level>.01f){
                 for(int i=0;i<cars.Count;i++){
                     var item=cars[i];
+                    if(item.paint>=11004&&item.paint<12000)continue;
                     int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
                     var pose=item.pose;
                     Vector3 pos=pose.GetColumn(3);

@@ -59,11 +59,14 @@ namespace Amherst
                 glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
             if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,700,Valley.Night));
-            float w=hold14*hold14*(3-2*hold14);
+            Coop29HoldPhone(rig,walker,slab14,hold14,show);
+        }
+        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show){
+            float w=weight*weight*(3-2*weight);
             var arm=rig.right;
-            Vector3 right=walker.right,up=Vector3.up,ahead=walker.forward;
+            Vector3 right=frame.right,up=Vector3.up,ahead=frame.forward;
             Quaternion a=arm.upper.rotation,b=arm.lower.rotation,c=arm.wrist.rotation;
-            float size=rig.body.lossyScale.y;
+            float size=rig.WorldSize;
             // The face first, so that the phone lies on the line of sight.
             rig.head.rotation=Quaternion.AngleAxis(20*w,right)*rig.head.rotation;
             var goal=rig.head.position+(ahead*.30f-up*.36f+right*.055f)*Mathf.Clamp(size,.8f,1.2f);
@@ -80,7 +83,7 @@ namespace Amherst
             // The glass faces the head; the slab lies on the palm.
             Vector3 centre=arm.wrist.position+arm.wrist.rotation*Quaternion.Inverse(flat)*(fingers*.105f+tilt*-ahead*.024f+tilt*up*.02f);
             var look=arm.wrist.rotation*Quaternion.Inverse(flat)*Quaternion.LookRotation(tilt*ahead,tilt*up);
-            slab14.SetPositionAndRotation(centre,look);
+            slab.SetPositionAndRotation(centre,look);
         }
     }
 }

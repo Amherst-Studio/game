@@ -100,7 +100,7 @@ namespace Amherst
             finally{life21Costs[0]+=System.Diagnostics.Stopwatch.GetTimestamp()-start;}
         }
         bool Life21Move(Folk f,float dt){
-            if(coop16Client||dt<=0)return false;
+            if(!Coop29OwnCrowd||dt<=0)return false;
             if(f.flee>0||f.bump>0){
                 f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
                 Life21SlideDrop(f);
@@ -248,7 +248,7 @@ namespace Amherst
             if(!sweep)return;
             for(int slot=0;slot<folks.Length;slot++){
                 var f=folks[slot];
-                if(!f.alive||f.life21==0)continue;
+                if(!f.alive||f.life21==0||Factions28Member(f))continue;
                 bool owned=false;
                 foreach(var a in life21Cast)if(a.scene==f.life21&&a.slot==slot&&a.id==f.id){owned=true;break;}
                 if(!owned&&!Life21Claimed(slot,f.id)){f.Life21Fresh();f.act=Doing.None;}

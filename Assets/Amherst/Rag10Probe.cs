@@ -68,7 +68,7 @@ namespace Amherst
         Folk Rag10Person(float along,float side,float bearing,int rig,bool pinned){
             int slot=FolkSlot();
             var f=FolkMake(slot,Crash8At(along,side),bearing);
-            f.rig=rig%folk9Bodies;f.gawk=rig%folk9Looks;f.state=FolkState.Standing;f.act=Doing.Bus;f.clock=1e6f;f.pace=0;
+            FolkChangeBody(f,rig%folk9Bodies);f.gawk=rig%folk9Looks;f.state=FolkState.Standing;f.act=Doing.Bus;f.clock=1e6f;f.pace=0;
             f.jogger=false;f.lead=-1;f.face=f.map+Direction(bearing);f.pinned=pinned;f.partner=-1;
             return f;
         }

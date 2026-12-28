@@ -7,6 +7,12 @@ namespace Amherst.Activities {
     public sealed partial class Engine {
         const int Coop16Marks=24;
 
+        // The single-player engine only checks Busted during a wanted step.
+        // Co-op has already selected the responsible seat, even on a quiet job.
+        internal void Coop29Taken(){
+            if(State==State.Running&&In.Busted&&!Hot())Fail("The job ended when the crew went down.");
+        }
+
         /// <summary>Conditions that mean somebody walked off. While someone has not, their hold stays empty.</summary>
         public void Coop16Spare(Func<Condition,bool> someoneStays){
             if(State!=State.Running||Now==null)return;

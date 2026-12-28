@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="cinema">
+        <ui:Image name="picture" />
+        <ui:Label name="studio" text="AMHERST STUDIO" />
+        <ui:VisualElement name="skip">
+            <ui:VisualElement name="mouse">
+                <ui:VisualElement name="left" />
+                <ui:VisualElement name="middle" />
+                <ui:VisualElement name="right" />
+            </ui:VisualElement>
+            <ui:Label name="button" />
+            <ui:Label text="Skip" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

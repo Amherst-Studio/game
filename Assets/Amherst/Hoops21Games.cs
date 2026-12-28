@@ -22,6 +22,7 @@ namespace Amherst
                 Hoops21Arm((CastRig)rig.held,ball+right*.1f,raise,ball-right*.1f,raise);
             }
         }
+        internal static float Hoops21PersonSize(Events16Rig rig)=>rig?.held is CastRig cast?cast.stature:1;
         internal static void Hoops21PersonDrop(Events16Rig rig)=>Events16CastDrop(rig);
     }
 
@@ -324,12 +325,13 @@ namespace Amherst
             hoops21State=Hoops21Ball.Theirs;
             var toward=(rim.map-hoops21OppAt).normalized;
             float t=Mathf.Clamp01(hoops21OppAim/.9f);
-            var ball=Hoops21World(hoops21OppAt+toward*.28f,hoops21Game.Hoops21Ground(hoops21OppAt)+Mathf.Lerp(1.15f,2.05f,t));
+            float size=Homecoming.Hoops21PersonSize(hoops21Rig);
+            var ball=Hoops21World(hoops21OppAt+toward*.28f,hoops21Game.Hoops21Ground(hoops21OppAt)+Mathf.Lerp(1.15f,2.05f,t)*size);
             Hoops21Still(ball);
             if(hoops21OppAim<1.1f)return;
             float d=Vector2.Distance(hoops21OppAt,rim.map);
             hoops21OppShot=true;hoops21OppAim=0;
-            Hoops21Shoot(rim,hoops21OppAt,0,false,Hoops21Skill(hoops21Teacher,d),2.2f);
+            Hoops21Shoot(rim,hoops21OppAt,0,false,Hoops21Skill(hoops21Teacher,d),2.2f*size);
         }
         internal static float Hoops21Skill(bool teacher,float d){
             float far=Mathf.Clamp01((d-Hoops21Line-.3f)/(Hoops21Arc-Hoops21Line-.3f));
@@ -446,7 +448,7 @@ namespace Amherst
             if(!posed||!hoops21Game.Events16FolkReady)return;
             if(hoops21Body21<0)hoops21Body21=hoops21Game.Events16Body(hoops21Teacher?2154:874,!hoops21Teacher&&(hoops21At&1)==0);
             var at=hoops21State==Hoops21Ball.Theirs&&hoops21Body!=null?hoops21Body.position:
-                Hoops21World(hoops21OppAt,hoops21Game.Hoops21Ground(hoops21OppAt)+2);
+                Hoops21World(hoops21OppAt,hoops21Game.Hoops21Ground(hoops21OppAt)+2*Homecoming.Hoops21PersonSize(hoops21Rig));
             hoops21Game.Hoops21PersonShow(hoops21Rig,hoops21Body21,hoops21Teacher?new Color(.5f,.1f,.1f):new Color(.1f,.3f,.6f),
                 hoops21OppAt,hoops21OppFace,hoops21OppSpeed,hoops21OppRaise,at,Valley.Dt);
         }

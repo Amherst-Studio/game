@@ -34,7 +34,7 @@ namespace Amherst {
             var tile=block.tile;
             var local=p-WorldData.Origin(cell);
             Color32 c=tile.At(p);
-            if(c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f)return false;
+            if(c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p))return false;
             if(YardPaved(tile,p,local,margin,road)||YardHouse(p,margin+.02f))return false;
             if(host!=null&&host.Shelter28Covers(p,margin+.45f))return false;     // no grass or ferns up through its floor
             foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<t.girth*t.girth)return false;
@@ -61,6 +61,11 @@ namespace Amherst {
                 float gap=Verge17(tile,p);bool kept=homely||!open;
                 if(gap<(kept?.12f:2.2f)+wander*(kept?.3f:2.2f))return Grass9Verge;
             }
+            // The field can straddle a district boundary. Follow the original
+            // half-metre farm fill and C-CAP cover, keeping the verge, lawns,
+            // near-house buffer and maintained playing fields clear.
+            if(!homely&&tile.fields!=null&&(RuralGround.Cultivated(c)||RuralGround.Pasture(c))&&!MownField(p))
+                return Grass9Field;
             // Open country is meadow, in broad stands with rough grass between.
             if(open&&!MownField(p))return Mathf.PerlinNoise(p.x*.045f+61,p.y*.045f+23)>.22f?Grass9Field:Grass9Verge;
             // A rough strip where nobody lives near.
@@ -131,7 +136,13 @@ namespace Amherst {
             float high=edge?(kind==Grass9Field?.3f:.55f):1;
             // Tallest right behind the curb, where no mower gets: the street ends at a soft wall.
             if(road&&kind==Grass9Verge)high*=1+.55f*Mathf.Clamp01(1.4f-Verge17(patch.tile,p));
-            if(kind==Grass9Field)high*=.55f+.9f*Mathf.PerlinNoise(p.x*.13f+27,p.y*.13f+1);
+            if(kind==Grass9Field){
+                high*=.55f+.9f*Mathf.PerlinNoise(p.x*.13f+27,p.y*.13f+1);
+                // Long, irregular stands in grassland, away from clipped verges.
+                // Sample in map metres so the pattern continues across cells.
+                if(!edge&&RuralGround.Pasture(patch.tile.At(p)))
+                    high*=1.08f+.46f*Mathf.SmoothStep(0,1,Mathf.PerlinNoise(p.x*.046f+72,p.y*.037f+11));
+            }
             var m=Matrix4x4.TRS(at,Quaternion.Euler(0,90*(hash/24),0),new Vector3(1,high,1));
             // Sheared to the slope, so blades stay upright with their roots on the ground.
             float gx=-normal.x/normal.y,gz=-normal.z/normal.y;

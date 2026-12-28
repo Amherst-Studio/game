@@ -132,6 +132,7 @@ namespace Amherst
             slot=new ParkedSlot{forward=forward,type=space.type,paint=space.paint,roll=Mathf.Max(.001f,space.roll),parking17Street=true,
                 length=Valley.CarLength[space.type],width=Valley.CarWidth[space.type]};
             var p=space.point+space.along*space.nudge+side*(space.half-space.gap-slot.width*.5f);
+            if(data.boltwood?.Opening(p,3)==true)return Parking17No(0);
             slot.map=p;
             if(space.half*2-space.gap-slot.width<Parking17Plan.Free)return Parking17No(0);
             float l=slot.length*.5f-.25f,w=slot.width*.5f-.1f;
@@ -205,6 +206,7 @@ namespace Amherst
             return false;
         }
         bool ParkedClear(Vector2 p,Vector2 forward,List<ParkedSlot> made){
+            if(data.boltwood?.Opening(p,3)==true)return false;
             var side=new Vector2(-forward.y,forward.x);
             // Asphalt under the whole body, off every building and bridge.
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j+=2){
@@ -276,6 +278,7 @@ namespace Amherst
                 if(!parkedCells.TryGetValue(centre+new Vector2Int(i,j),out var list))continue;
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
+                    if(coop16On&&coop29Kerb.Contains(Coop16CarKey(s.map)))continue;
                     float far=(s.map-player).sqrMagnitude;
                     // popin21: in at 230 m, out at 260, both further on the better presets.
                     float cut=(s.parking17Drawn?260:230)*Neighborhood.gfx15Near;
@@ -305,6 +308,7 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
+            if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
             foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose)});
         }
         bool ParkedAt(Vector2 p,float margin){

@@ -45,9 +45,9 @@ namespace Amherst
         // What the frame began with, to take the car's F back.
         Vector2 triumphFrom,triumphSeat;float triumphFacing;Overpasses.Deck triumphDeck;bool triumphView;
         // For the other systems: the rider counts as driving, and the F of this frame is the bike's.
-        internal bool TriumphRiding=>triumphState==TriumphState.Riding;
-        internal float TriumphSpeed=>TriumphRiding?triumphBike.Speed:0;    // m/s
-        internal bool TriumphDoor()=>triumphClaim;
+        internal bool TriumphRiding=>Coop29Guest!=null?((Coop29Guest.flags&F16Triumph)!=0):triumphState==TriumphState.Riding;
+        internal float TriumphSpeed=>Coop29Guest!=null?(TriumphRiding?Coop29Guest.speed:0):TriumphRiding?triumphBike.Speed:0;    // m/s
+        internal bool TriumphDoor()=>triumphClaim||Bike29Claim||Bike29Riding;
         // Read and written by the probe.
         bool triumphScripted;float triumphLastHit;int triumphHits;
 
@@ -204,7 +204,7 @@ namespace Amherst
         // On foot, within reach, and nearer the bike than the own car, a friend's waiting car or any stopped car.
         bool TriumphNearest(){
             var at=TriumphBikeMap;
-            if(!walking||rooms19Room!=null||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
+            if(Bike29Riding||!walking||rooms19Room!=null||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);
@@ -274,6 +274,7 @@ namespace Amherst
             foreach(var offset in tries){
                 var p=at+offset;
                 if(!TriumphStandable(p,.3f)||Mathf.Abs(data.Height(p)+town.WalkLift(p)-ground)>.6f)continue;
+                Coop29ParkMount(0,at,h);
                 triumphState=TriumphState.Parked;
                 triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
                 TriumphGiveMove10();
@@ -285,6 +286,7 @@ namespace Amherst
             return false;
         }
         void TriumphThrow(){
+            Coop29ParkMount(0,TriumphBikeMap,triumphBike.Heading);
             var b=triumphBike;
             float s=Mathf.Sin(b.Heading),c=Mathf.Cos(b.Heading);
             var speedNow=new Vector3(b.U*s+b.V*c,0,b.U*c-b.V*s);
@@ -313,6 +315,8 @@ namespace Amherst
             if(!TriumphReady)return;
             TriumphFind();
             if(triumphModel==null)return;
+            if(Coop29Remote(0)){triumphModel.gameObject.SetActive(false);return;}
+            if(!triumphPlaced&&coop29Mounts[0].number!=0)TriumphParkAt(Coop29At(coop29Mounts[0]),coop29Mounts[0].yaw);
             if(!triumphPlaced){TriumphHome();if(!triumphPlaced)return;}
             triumphOnFootBefore=walking;
             triumphFrom=player;triumphFacing=heading;triumphDeck=floor;triumphView=onFootView;
@@ -369,6 +373,7 @@ namespace Amherst
         }
         // R, a map jump or a load took the player away: leave the bike standing where it was.
         void TriumphAbandon(){
+            Coop29ParkMount(0,TriumphBikeMap,triumphBike.Heading);
             triumphState=TriumphState.Parked;
             triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
             TriumphGiveMove10();onFootView=false;ReleaseCamera();
@@ -391,14 +396,15 @@ namespace Amherst
                         if(triumphBike.Speed>1.5f)Tell("Stop to get off",2);
                         else TriumphDismount();
                     }
-                }else if(triumphClaim&&walking&&triumphOnFootBefore){
+                }else if(triumphClaim&&walking&&triumphOnFootBefore&&!Bike29Riding&&!Bike29Claim){
                     toast="";
                     if(triumphState==TriumphState.Down){
                         if(triumphBike.Speed<.5f){
                             triumphBike.Reset();triumphState=TriumphState.Parked;triumphWas=triumphNow=TriumphTake();
                             Tell("Bike picked up  /  F to get on",3);
                         }
-                    }else TriumphMount();
+                    }else if(coop16On)Coop29RequestMount(0,TriumphBikeMap,triumphBike.Heading);
+                    else TriumphMount();
                 }
             }
             // The doll has got up again.
@@ -471,7 +477,7 @@ namespace Amherst
             triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
-                var eye=p.at+turn*new Vector3(0,1.5f,-.18f);
+                var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
                 HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }

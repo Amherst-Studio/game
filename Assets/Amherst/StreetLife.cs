@@ -158,6 +158,7 @@ namespace Amherst
         bool StreetRoom(Vector2 p)=>StreetClear(p)&&FolkFree(p,.6f);
         // The same place without asking who stands there at this moment.
         bool StreetClear(Vector2 p){
+            if(data.boltwood?.Opening(p,.65f)==true)return false;
             if(folkWalks.Kind(p)==FolkWalks.None||FolkOnRoad(p)&&folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.25f))return false;
             propScratch.Clear();KerbsideProps.Near(p,.25f,propScratch);
             benchScratch.Clear();KerbsideProps.Benches(p,1.3f,benchScratch);
@@ -176,7 +177,7 @@ namespace Amherst
                 var ahead=Direction(bearing);right=new Vector2(-ahead.y,ahead.x);
                 foreach(float way in new[]{1f,-1f}){
                     var q=p+right*(way*.68f);
-                    if(folkAlive>=folkTarget||!StreetRoom(q))continue;
+                    if(folkAlive-Factions28Bodies>=folkTarget||!StreetRoom(q))continue;
                     int other=FolkSlot();if(other<0)return;
                     var g=FolkMake(other,q,bearing);
                     g.jogger=false;g.lead=slot;g.leadId=f.id;g.beside=way*.68f;g.speed=f.speed;g.phase=Mathf.Repeat(f.phase+.37f,1);
@@ -185,7 +186,7 @@ namespace Amherst
             }else if(roll<(.31f)){
                 // Two to four talking, facing in.
                 float pick=Valley.Hash01(f.id,32);
-                int size=Mathf.Min(pick<.55f?2:pick<.85f?3:4,folkTarget-folkAlive+1);
+                int size=Mathf.Min(pick<.55f?2:pick<.85f?3:4,folkTarget-(folkAlive-Factions28Bodies)+1);
                 size=Mathf.Min(size,pick<.8f?2:3);
                 if(size<2)return;
                 float radius=(size==2?.52f:size==3?.66f:.78f)*(1.18f),turn=bearing;

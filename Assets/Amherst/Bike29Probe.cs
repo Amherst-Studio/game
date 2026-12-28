@@ -1,0 +1,437 @@
+#if AMHERST_TESTS
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using static Amherst.WorldData;
+using A13 = Amherst.Activities;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        int Bike29Failures;
+        Gamepad Bike29Pad;
+        void Bike29Check(bool pass,string what)
+        {
+            if (!pass) Bike29Failures++;
+            Debug.Log("PROBE "+(pass?"PASS":"FAIL")+" bike29 "+what);
+        }
+
+        IEnumerator Bike29Probe()
+        {
+            Directory.CreateDirectory(TestFolder);
+            float capture = Time.captureDeltaTime;
+            var background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Time.captureDeltaTime = .02f;
+            var stack = new Stack<IEnumerator>();
+            stack.Push(Bike29Run());
+            while (stack.Count>0) {
+                object item;
+                try {
+                    if (!stack.Peek().MoveNext()) { stack.Pop(); continue; }
+                    item = stack.Peek().Current;
+                } catch (Exception e) {
+                    Bike29Check(false,e.GetType().Name+" "+e.Message.Replace('\n',' ').Replace('\r',' '));
+                    break;
+                }
+                if (item is IEnumerator sub) stack.Push(sub);
+                else yield return item;
+            }
+            castHeld.Clear(); castTaps.Clear();
+            if (Bike29Pad!=null) {
+                Pad16.Host.pad16Virtual=null;
+                Pad16.Host.pad16Probe=false;
+                InputSystem.RemoveDevice(Bike29Pad);
+            }
+            m10HasBlock=false;
+            triumphScripted=false;
+            Time.captureDeltaTime=capture;
+            InputSystem.settings.backgroundBehavior=background;
+            Debug.Log("PROBE bike29 done");
+            Application.Quit(Bike29Failures==0?0:3);
+        }
+
+        // A known grade and square kerb exercise the same tyre, load and fall code
+        // as the road test, independently of the map's street furniture.
+        sealed class Bike29Course : IGround
+        {
+            internal float Bike29Grade, Bike29Kerb;
+            public void At(float x,float z,out float height,out Vec normal,out Ground surface)
+            {
+                height = z*Bike29Grade+(z>=5?Bike29Kerb:0);
+                normal = new Vec(0,1,-Bike29Grade).Unit;
+                surface = Ground.Asphalt;
+            }
+        }
+
+        void Bike29Measure()
+        {
+            var ground = new Bike29Course();
+            var b = new Bike(VehicleTables.BikeTown,ground);
+            for (int i=0;i<3500;i++) b.Step(Bike29Pedal(1,false,b.U),0,false,false);
+            float easy = b.U*3.6f;
+            var sprint = new Bike(VehicleTables.BikeTown,ground);
+            float top=0;
+            for (int i=0;i<10500;i++) {
+                sprint.Step(Bike29Pedal(1,true,sprint.U),0,false,true);
+                top=Mathf.Max(top,sprint.U*3.6f);
+            }
+            float tired=sprint.Stamina;
+            for (int i=0;i<1500;i++) sprint.Step(0,0,false,false);
+            Bike29Check(top>=29 && top<=33 && tired<.12f && sprint.Stamina>tired && sprint.Down==Fall.None,
+                $"flat top {top:F2} km/h reserve {tired:P0} after coasting {sprint.Stamina:P0}");
+            ground.Bike29Grade=.05f;
+            b.Reset();
+            for (int i=0;i<3500;i++) b.Step(Bike29Pedal(1,false,b.U),0,false,false);
+            Bike29Check(easy>=15 && easy<21 && b.U>2 && b.U*3.6f<easy-2,
+                $"cruise {easy:F2} km/h uphill 5% {b.U*3.6f:F2} km/h");
+            ground.Bike29Grade=0;
+            b = new Bike(VehicleTables.BikeTown,ground);
+            b.Reset(3);
+            for (int i=0;i<250;i++) b.Step(.35f,1,false,false);
+            float start=b.Heading, turn=0, length=0, peak=0;
+            for (int i=0;i<1800 && turn<2*Mathf.PI && b.Down==Fall.None;i++) {
+                b.Step(.35f,1,false,false);
+                turn=b.Heading-start;
+                length+=b.Speed*Bike.Dt;
+                peak=Mathf.Max(peak,b.Lean*Mathf.Rad2Deg);
+            }
+            float diameter=2*length/turn;
+            Bike29Check(turn>=2*Mathf.PI && diameter>1 && diameter<16 && peak>5 && b.Down==Fall.None,
+                $"turning circle {diameter:F2} m lean {peak:F1} deg");
+            ground.Bike29Kerb=.04f;
+            b = new Bike(VehicleTables.BikeTown,ground);
+            b.Reset(4);
+            for (int i=0;i<240;i++) b.Step(1,0,false,false);
+            Bike29Check(b.Z>7 && b.Down==Fall.None && b.Place.Y>.039f,$"over 40 mm kerb z={b.Z:F2} {b.Down}");
+        }
+
+        void Bike29Controls(float gas=0,float steer=0,bool sprint=false,Cmd tap=Cmd.None)
+        {
+            castHeld.Clear(); castTaps.Clear();
+            if (Bike29Pad==null) {
+                if (tap!=Cmd.None) castTaps.Add(Actions.Legacy(tap));
+                if (gas!=0) castHeld.Add(Actions.Legacy(gas>0?Cmd.Forward:Cmd.ReverseDrop));
+                if (steer!=0) castHeld.Add(Actions.Legacy(steer>0?Cmd.Right:Cmd.Left));
+                if (sprint) castHeld.Add(Actions.Legacy(Cmd.Run));
+                return;
+            }
+            var state = new GamepadState();
+            if (tap==Cmd.EnterExit) state=state.WithButton(GamepadButton.North);
+            if (tap==Cmd.Interact) state=state.WithButton(GamepadButton.DpadRight);
+            if (tap==Cmd.Answer1 || tap==Cmd.Answer2) {
+                state=state.WithButton(GamepadButton.LeftShoulder);
+                float angle=2*Mathf.PI*(tap==Cmd.Answer1?8.5f:9.5f)/(Pad16.Skills?13:12);
+                state.rightStick=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
+            }
+            if (sprint) state=state.WithButton(GamepadButton.RightShoulder);
+            if (Bike29Riding) {
+                state.rightTrigger=Mathf.Max(0,gas);
+                state.leftTrigger=Mathf.Max(0,-gas);
+                if (steer!=0) {
+                    float dead=Pad16.Host.pad16Dead;
+                    float stick=dead+(1-dead)*Mathf.Pow(Mathf.Abs(steer),1/Pad16.Host.pad16Curve);
+                    var settings=InputSystem.settings;
+                    state.leftStick.x=Mathf.Sign(steer)*Mathf.Lerp(settings.defaultDeadzoneMin,settings.defaultDeadzoneMax,stick);
+                }
+            } else if (gas!=0) state.leftStick=Vector2.up;
+            if (Pad16.Host.pad16Southpaw) (state.leftStick,state.rightStick)=(state.rightStick,state.leftStick);
+            InputSystem.QueueStateEvent(Bike29Pad,state);
+        }
+
+        IEnumerator Bike29Press(Cmd cmd)
+        {
+            Bike29Controls(tap:cmd);
+            yield return null;
+            Bike29Controls();
+            for (int n=0;n<4;n++) yield return null;
+        }
+
+        IEnumerator Bike29Picture(string title,Vector3 offset)
+        {
+            var t=Bike29Local.Bike29Root;
+            var eye=t.TransformPoint(offset);
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(t.TransformPoint(0,.91f,0)-eye));
+            yield return new WaitForEndOfFrame();
+            var picture=CaptureView();
+            bool ok=picture!=null;
+            if (picture!=null) {
+                float low=1,high=0;
+                for (int x=5;x<picture.width;x+=18) for (int y=5;y<picture.height;y+=18) {
+                    float v=picture.GetPixel(x,y).grayscale;
+                    low=Mathf.Min(v,low); high=Mathf.Max(v,high);
+                }
+                ok=high-low>.035f;
+                File.WriteAllBytes(Path.Combine(TestFolder,"bike29-"+title+".png"),picture.EncodeToPNG());
+                Destroy(picture);
+            }
+            Bike29Check(ok,"picture "+title);
+        }
+
+        // Exercise accepted peer state without starting a socket or yielding to the session loop.
+        void Bike29PeerChecks()
+        {
+            var old=coop16Guests[1];
+            var here=player;
+            var peer=new Coop16Guest{here=true,heard=true,flags=F16Triumph,map=Bike29Home+Vector2.right*150,heading=.7f};
+            Bike29Check(Bike29Type==12 && !Bike29Peer(peer),"motorcycle type zero");
+            peer.type=Bike29Type;
+            coop16Guests[1]=peer;
+            coop16On=coop16Client=true;
+            try {
+                player=Bike29Home;
+                Bike29Update(0);
+                // A final riding packet and a dismount can arrive in the same frame.
+                peer.map+=Vector2.right;
+                var packet=new Net16.Net16Writer(80);
+                new Coop29Player{seat=1,stamp=1,flags=F16Walking}.Write(packet);
+                Coop16HearPlayer(0,new Net16.Net16Reader().Set(packet.Data,0,packet.Length));
+                Bike29Update(0);
+                Bike29Check(Bike29At==Bike29Home+Vector2.right*151 && Bike29Bearing==.7f,"client retains last free ride near home");
+                peer.flags=F16Triumph;
+                peer.map=here;
+                peer.Bike29PoseFailures=1;
+                Bike29ShowPeer(peer,true,Quaternion.identity,0);
+                Bike29Check(peer.Bike29Cycle!=null && peer.Bike29PoseFailures==0,"remote pose retried");
+                Bike29ShowPeer(peer,false,Quaternion.identity,0);
+                peer.Bike29PoseFailures=2;
+                Bike29Update(0);
+                Bike29Check(Bike29Body.gameObject.activeSelf && Bike29At==here,"remote rider still has a bicycle");
+                peer.flags=F16Walking;
+                Bike29ShowPeer(peer,false,Quaternion.identity,0);
+                Bike29Check(peer.Bike29PoseFailures==0,"new ride clears remote faults");
+            } finally {
+                if (peer.Bike29Cycle?.Bike29Root) Destroy(peer.Bike29Cycle.Bike29Root.gameObject);
+                coop16On=coop16Client=false;
+                coop16Guests[1]=old;
+                player=here;
+            }
+        }
+
+        void Bike29CheckpointChecks()
+        {
+            int k=Bike29Loan;
+            var at=Bike29At;
+            float turn=Bike29Bearing;
+            var old=coop16Guests[1];
+            var peer=new Coop16Guest{here=true,heard=true,flags=F16Triumph,type=Bike29Type,loan=k,map=at+Vector2.right*3,heading=turn};
+            try {
+                Bike29Retry(k,at,turn,1);
+                Bike29Check(!Bike29Riding && walking && Bike29At==at,"companion leaves checkpoint bike to requester");
+                coop16Guests[1]=peer;
+                coop16On=coop16ServerOn=true;
+                var actor=missions13Actors[k];
+                Missions13Act(actor,k,0);
+                Bike29Check(actor.at==peer.map && Coop16Read(1,out var who) && who.driving && who.car==k &&
+                    who.vehicle==Bike29Type && who.map==peer.map,"dedicated guest actor and gate input");
+                Bike29Retry(k,at,turn,1);
+                Bike29Check(actor.at==at && !Bike29Riding,"server resets actor without mounting");
+            } finally {
+                coop16On=coop16ServerOn=false;
+                coop16Guests[1]=old;
+            }
+            var w=new Net16.Net16Writer(64);
+            w.Byte((int)A13.EventKind.PutPlayer);w.I32(Bike29Type);w.I32(k);w.I32(Coop16Me);
+            w.F32(at.x);w.F32(at.y);w.F32(turn*Mathf.Rad2Deg);w.F32(0);w.Byte(0);w.U16(0);w.U16(0);
+            Coop16HearEvent(new Net16.Net16Reader().Set(w.Data,0,w.Length));
+            Bike29Check(Bike29Loan==k && player==at,"retry event mounts designated rider");
+        }
+
+        IEnumerator Bike29Run()
+        {
+            for (int i=0;i<30;i++) yield return null;
+            Bike29Check(Bike29Local!=null && Bike29Body.GetComponent<LODGroup>().lodCount==3,"prefab and LOD group");
+            if (Bike29Local==null) yield break;
+            Bike29Measure();
+            move10Known=true;move10On=true;
+            triumphScripted=true;
+            bool clear=false;
+            Vector2 road=default,dir=default;
+            yield return TriumphRoad((ok,a,f)=>{clear=ok;road=a;dir=f;});
+            Bike29Check(clear,"clear 70 m road");
+            if (clear) {
+                Missions13StepOut();
+                Bike29PeerChecks();
+                float bearing=Heading(dir);
+                Bike29Park(road+dir*9,bearing);
+                player=lastPose=Bike29At+new Vector2(-dir.y,dir.x);
+                move10Live=false;
+                yield return null;
+                yield return Bike29Press(Cmd.EnterExit);
+                Bike29Check(Bike29Riding && walking && !TriumphRiding && missions13LoanActor<0,"one tap mounts only bicycle");
+                if (Bike29Riding) {
+                    player-=dir*3;
+                    Bike29Update(0);
+                    Bike29Input(0,0,0);
+                    Bike29Check(Bike29Riding && player==Bike29At,"hitch keeps rider");
+                    Bike29Controls(tap:Cmd.EnterExit);
+                    up14=true;Bike29Update(0);up14=false;
+                    Bike29Check(Bike29Riding,"phone blocks dismount");
+                    window16=true;Bike29Update(0);window16=false;
+                    Bike29Check(Bike29Riding,"window blocks dismount");
+                    Bike29Controls();
+                    var from=Bike29At;
+                    float began=Time.fixedTime,to20=-1,top=0;
+                    Bike29Controls(1,0,true);
+                    for (int i=0;i<600 && Bike29Riding && (Bike29At-from).magnitude<44;i++) {
+                        yield return null;
+                        float v=Bike29Core.Speed*3.6f;
+                        if (v>=20 && to20<0) to20=Time.fixedTime-began;
+                        top=Mathf.Max(v,top);
+                        if (i==95) {
+                            yield return Bike29Picture("side",new Vector3(3.1f,1.08f,0));
+                            yield return null;
+                            yield return Bike29Picture("behind",new Vector3(0,1.36f,-3.3f));
+                            yield return null;
+                            yield return Bike29Picture("front",new Vector3(.4f,1.2f,3.2f));
+                        }
+                    }
+                    Bike29Check(Bike29Riding && to20>0 && to20<8,$"0 to 20 km/h {to20:F2} s");
+                    Bike29Check(top>=26 && top<=36,$"road sprint over 44 m {top:F2} km/h");
+                    Bike29Controls();
+                    float phase=Bike29Core.Crank;
+                    for (int i=0;i<14;i++) yield return null;
+                    Bike29Check(Bike29Core.Speed>3 && Bike29Core.Crank-phase<1.5f,"coast");
+                    var brake=Bike29At;
+                    Bike29Controls(-1);
+                    for (int i=0;i<220 && Bike29Riding && Bike29Core.Speed>.4f;i++) yield return null;
+                    Bike29Controls();
+                    float stop=(Bike29At-brake).magnitude;
+                    Bike29Check(Bike29Riding && Bike29Core.Speed<.6f && stop>.5f && stop<15,$"braking {stop:F2} m");
+                    yield return Bike29Press(Cmd.EnterExit);
+                    Bike29Check(walking && !Bike29Riding,"dismount");
+                    if (!Bike29Riding) yield return Bike29Press(Cmd.EnterExit);
+                    var wall=road+dir*29;
+                    float y=data.Height(wall);
+                    m10Block=new Solid8Shape{source=Solid8Source.Rail,c=wall,axis=new Vector2(-dir.y,dir.x),
+                        hx=4,hz=.05f,y0=y-1,y1=y+2,walk=.24f};
+                    m10HasBlock=true;
+                    Bike29SetCore(road+dir*10,bearing);
+                    player=lastPose=Bike29At;
+                    Bike29Controls(1,0,true);
+                    for (int i=0;i<350 && Bike29Riding;i++) yield return null;
+                    Bike29Controls();
+                    m10HasBlock=false;
+                    float gap=Vector2.Dot(wall-Bike29At,dir);
+                    Bike29Check(Bike29Down && walking && gap>.65f && gap<1.5f,$"wall and tumble gap {gap:F2} m");
+                    for (int i=0;i<450 && Move10Limp;i++) yield return null;
+                }
+            }
+            triumphScripted=false;
+            yield return Bike29MissionRun();
+            var host=Pad16.Host;
+            host.pad16ProbeStarted=true;
+            host.pad16Probe=true;
+            host.pad16Virtual=Bike29Pad=InputSystem.AddDevice<Gamepad>();
+            yield return Bike29MissionRun();
+        }
+
+        IEnumerator Bike29MissionRun()
+        {
+            bool pad=Bike29Pad!=null;
+            string mode=pad?"controller":"keyboard";
+            var e=missions13;
+            if (e.State!=A13.State.Idle) { e.Quit(); Missions13Drain(); }
+            int id=missions13Book.Find("railtrail");
+            int before=e.Times[id];
+            missions13Day+=2;
+            Valley.RequestHour(9,true);
+            ChangeWeather(0);
+            Vector2 flag=missions13Starts[id];
+            float face=Heading(Bike29Home-flag);
+            Teleport(flag-Direction(face)*14,face);
+            Missions13StepOut();
+            player=lastPose=flag+Direction(face)*1.4f;
+            heading=bodyAngle=yaw=face;
+            move10Live=false;
+            for (int i=0;i<100;i++) yield return null;
+            if (missions13Offer>=0 && missions13Offer!=id) yield return Bike29Press(Cmd.Answer2);
+            if (missions13Offer!=id) yield return Bike29Press(Cmd.Interact);
+            if (missions13Offer==id) yield return Bike29Press(Cmd.Answer1);
+            bool started=e.State==A13.State.Running && e.Now.Index==id && Bike29Actor>=0;
+            Bike29Check(started,mode+" accepted railtrail");
+            if (!started) yield break;
+            for (int i=0;i<320 && (player-Bike29At).magnitude>1.1f;i++) {
+                Bike29Controls(1);
+                yield return null;
+            }
+            yield return Bike29Press(Cmd.EnterExit);
+            Bike29Check(Bike29Riding && Bike29Loan>=0,mode+" took the start bicycle");
+            if (!Bike29Riding) yield break;
+            for (int i=0;i<1800 && e.State==A13.State.Running && e.StepIndex<2;i++) yield return null;
+
+            if (!pad && Bike29Loan>=0 && e.StepIndex==2) {
+                Bike29CheckpointChecks();
+                yield return Bike29Press(Cmd.EnterExit);
+                for (int i=0;i<700 && e.State==A13.State.Running;i++) yield return null;
+                Bike29Check(e.State==A13.State.Stopped,"ten seconds away fails railtrail");
+                yield return Bike29Press(Cmd.Answer1);
+                Bike29Check(e.State==A13.State.Running && e.StepIndex==2 && Bike29Loan>=0,"retry resumes railtrail mounted");
+                if (!Bike29Riding) yield break;
+                Bike29Core.Crank=float.NaN;
+                Bike29Fixed();
+                Bike29Check(Bike29Riding && Bike29Loan>=0 && float.IsFinite(Bike29Core.Crank) &&
+                    Bike29Core.Down==Fall.None && e.Can.Contains("bicycle"),"bad mission frame recovers upright");
+            }
+
+            // The authored gates lie on the longest named trail segment. Follow
+            // its bends continuously, without setting vehicle positions or gates.
+            Vector2[] line=null;
+            float longest=0;
+            foreach (var road in data.roads) {
+                if (road.name!="Norwottuck Rail Trail") continue;
+                float metres=0;
+                for (int j=1;j<road.points.Length;j++) metres+=Vector2.Distance(road.points[j-1],road.points[j]);
+                if (metres>longest) { longest=metres;line=road.points; }
+            }
+            var end=missions13Book.Places[missions13Book.FindPlace("trail_end")];
+            var goal=new Vector2(end.X,end.Y);
+            int next=0;
+            float pulses=0,metresRidden=0;
+            bool west=false;
+            for (int i=0;i<27000 && e.State==A13.State.Running && Bike29Riding;i++) {
+                var p=Bike29At;
+                var start=next==0?Bike29Home:line[next-1];
+                var d=line[next]-start;
+                float along=Vector2.Dot(p-start,d.normalized);
+                if (along>d.magnitude-2 && next+1<line.Length) {
+                    start=line[next++];d=line[next]-start;along=0;
+                }
+                float reach=along+16;
+                var aim=start+d.normalized*Mathf.Min(d.magnitude,reach);
+                if (reach>d.magnitude && next+1<line.Length)
+                    aim+=(line[next+1]-line[next]).normalized*(reach-d.magnitude);
+                float left=(p-goal).magnitude;
+                if (left<18) aim=goal;
+                var b=Bike29Core;
+                float way=Mathf.Clamp(.56f*(Angle(b.Heading,Heading(aim-p))-.5f*b.TurnRate),-1,1);
+                if (!pad) { pulses+=way;way=Mathf.Round(pulses);pulses-=way; }
+                bool push=b.Stamina>.1f && b.U<6.7f && left>20;
+                if (e.StepIndex==3) west=true;
+                if (e.StepIndex==4 && left<3.4f && b.Speed<.6f) break;
+                Bike29Controls(left<b.U*b.U/7+2 ? (b.Speed>.45f?-1:0) : 1,way,push);
+                yield return null;
+                metresRidden+=(Bike29At-p).magnitude;
+            }
+            Bike29Controls();
+            Bike29Check(west && e.StepIndex==4 && metresRidden>2400,
+                $"{mode} six gates {metresRidden:F1} m step {e.StepIndex} at {player} {e.Why}");
+            if (Bike29Riding && Bike29Core.Speed<1.5f) yield return Bike29Press(Cmd.EnterExit);
+            if (e.StepIndex==4) {
+                int giver=e.Now.Steps[4].Need[0].Actor;
+                Bike29Check(Missions13Listener()==giver && Vector2.Distance(missions13Actors[giver].at,goal)<3,
+                    mode+" Rufus in reach at Hadley");
+                yield return Bike29Press(Cmd.Interact);
+            }
+            for (int i=0;i<900 && e.State==A13.State.Running;i++) yield return null;
+            Bike29Check(e.State==A13.State.Idle && e.Times[id]==before+1 && missions13LastDone==id,
+                $"{mode} railtrail complete {e.Last.Seconds:F1} s");
+        }
+    }
+}
+#endif

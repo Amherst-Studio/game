@@ -25,7 +25,7 @@ namespace Amherst
             public GameObject prefab;
             public float back;           // from the chest bone to the surface of the back, in metres
             public float front,shoulder; // to the chest and to the top of the shoulders where a strap lies
-            public Material[] looks;         // outfits; the last one is the police uniform
+            public Material[] looks;         // civilian outfits
         }
         public Clip[] clips;
         public Person hero;

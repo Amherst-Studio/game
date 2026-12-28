@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
 using Rebind = UnityEngine.InputSystem.InputActionRebindingExtensions.RebindingOperation;
 
 namespace Amherst
@@ -17,7 +18,7 @@ namespace Amherst
         BikeView, Dismount, Phone, Up, Down, Previous, Next, Select, Back, Raise, Accept,
         Return, DownStep, UpStep, LeftStep, RightStep, Pause, Map, Journal, Stats, Skills,
         Menu, OpenMap, Click, Close, Pin, InspectZoom, LeaveInspect, Primary, Secondary, Motion,
-        Pointer, Scroll, Mark, Greet, Insult, PadGreet, PadInsult, DriveTalk, Dive, Knife, PadKnife, Aim, Fire, Reload, PadAim, PadFire, PadReload
+        Pointer, Scroll, Mark, Greet, Insult, PadGreet, PadInsult, DriveTalk, Dive, Knife, PadKnife, Aim, Fire, Reload, PadAim, PadFire, PadReload, Stomp
     }
 
     internal static class Actions
@@ -60,6 +61,12 @@ namespace Amherst
             Revision++;
         }
 
+        internal static IDisposable Intro30Listen(Action<InputControl> press)=>InputSystem.onAnyButtonPress.Call(press);
+        internal static void Intro30Gameplay(bool enabled){
+            if(asset==null)return;
+            if(enabled){finished=Time.frameCount;asset.Enable();}
+            else asset.Disable();
+        }
         internal static void Stop(){
             Cancel();
             if(asset!=null){asset.Disable();UnityEngine.Object.Destroy(asset);}

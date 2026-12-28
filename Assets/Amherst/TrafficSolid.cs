@@ -47,9 +47,12 @@ namespace Amherst
             }
             solidLive=true;
         }
-        void SolidClear(){
-            Crash8CarsClear();
-            Collide16Reset();
+        void SolidClear(bool travelling=false){
+            if(!travelling){Crash8CarsClear();Collide16Reset();}
+            else for(int i=0;i<Crash8Slots;i++){
+                var s=crash8Cars[i];
+                if(s!=null&&s.active&&!Coop29Keeps(SolidMap(s.body.position)))Crash8Release(i);
+            }
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s==null||s.go==null)continue;
@@ -145,7 +148,7 @@ namespace Amherst
         }
         // A traffic car will not roll into the player's car.
         bool SolidBlocks(Neighbor c,Vector2 next,Vector2 dir,Overpasses.Deck level){
-            if(!solidLive||level!=(walking?parkFloor:floor))return false;
+            if(BoltwoodCarBelow||!solidLive||level!=(walking?parkFloor:floor))return false;
             if((next-shellMap).sqrMagnitude>8*8)return false;
             // Only a step that closes the gap: a car touching along its flank may slide past.
             float then=BoxGap(next,dir,BodyLength(c),BodyWidth(c),shellMap,shellForward,shellLength,shellWidth,out _);

@@ -1,0 +1,239 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Amherst.WorldData;
+
+namespace Amherst {
+    public sealed partial class Homecoming {
+        [Serializable] sealed class Switch30Life {
+            public Vector2 map,car;
+            public float yaw,bearing;
+            public int layer,deck,paint,scene=-1,last=-1;
+            public bool coupe,onFoot,first;
+            [NonSerialized] public float away;
+        }
+        Switch30Life[] Switch30Lives;
+        int Switch30Previous;
+        // Use the library's actual roster, including private outfit replacements.
+        string Switch30Name(int id)=>id==3?"Candido":id==0?people20.source.hero.name:
+            people20.source.people[People20Body(id*7+1,id==1)].name;
+
+        Switch30Life Switch30Home(int i){
+            // Public approaches from Downtown.cs. Resolve the last few metres against
+            // the streamed walk and building data, never synchronously open a tile.
+            Front site=i switch {0=>fronts[0],1=>waterside[0],2=>libraries[1],_=>fronts[7]};
+            var inward=(site.door-site.lane).normalized;
+            var curb=site.lane+inward*3;
+            return new Switch30Life{car=curb,bearing=Heading(site.direction),map=curb+inward*5,
+                yaw=Heading(-inward),layer=-1,deck=-1,paint=(i+1)%finishes.Length,
+                coupe=i%2==0,onFoot=true,first=true};
+        }
+        bool Switch30Valid(Switch30Life s)=>s!=null&&float.IsFinite(s.map.sqrMagnitude+s.car.sqrMagnitude+s.bearing+s.yaw)
+            &&(uint)s.paint<finishes.Length;
+        void Switch30PlaceSave(Progress save){
+            var current=save.lives!=null&&traveler<save.lives.Length?save.lives[traveler]:null;
+            // Place streams the initial cell before StartHooks. Load the walker's cell,
+            // even when the garage car is parked on the other side of town.
+            if(Switch30Valid(current)&&current.onFoot){
+                Place(current.map,current.yaw,current.layer);
+                Switch30RestoreFoot(current);
+            }else Place(new Vector2(save.x,save.z),save.heading,save.layer);
+        }
+        void Switch30RestoreFoot(Switch30Life s){
+            parked=s.car;parkedHeading=s.bearing;
+            parkFloor=s.deck>0?data.spans.At(parked):null;
+            Switch30Stand(s);
+            boltwoodParked=s.deck==BoltwoodLayer;
+            Pose(1);
+        }
+        void Switch30Load(Progress save){
+            Switch30Lives=new Switch30Life[travelers.Length];
+            for(int i=0;i<Switch30Lives.Length;i++){
+                var s=save?.lives!=null&&i<save.lives.Length?save.lives[i]:null;
+                if(!Switch30Valid(s)){
+                    s=Switch30Home(i);
+                    if(i==traveler)Switch30Remember(s);
+                }
+                Switch30Lives[i]=s;
+            }
+            Switch30Previous=save!=null&&save.previous>=0&&save.previous<CandidoRoster&&save.previous!=traveler
+                ?save.previous:(traveler+1)%CandidoRoster;
+            var current=Switch30Lives[traveler];
+            if(current.onFoot&&!Events16MissionBusy&&!street13Other&&(!walking||player!=current.map))Switch30RestoreFoot(current);
+        }
+        void Switch30Stand(Switch30Life s){
+            walking=true;inspecting=cruise=hood=onFootView=move10Live=false;
+            lastPose=player=s.map;bodyAngle=heading=yaw=s.yaw;
+            floor=s.layer>0?data.spans.At(player):null;
+            BoltwoodPlace(player,s.layer==BoltwoodLayer);
+            speed=steering=gaze=pitch=pace=runWeight=0;
+            street=town.Street(player,floor);
+        }
+        void Switch30Remember(Switch30Life s){
+            s.first=false;s.coupe=touring;s.paint=enamel;
+            s.car=street13Other?street13OwnMap:walking?parked:player;
+            s.bearing=street13Other?street13OwnHeading:walking?parkedHeading:heading;
+            s.deck=BoltwoodCarBelow?BoltwoodLayer:(street13Other?street13OwnDeck:walking?parkFloor:floor)==null?-1:1;
+            s.onFoot=walking&&!aboard14&&!Coop16Riding&&!Lake27Mounted&&rooms19Room==null&&!Swim21Swimming&&!Move10Busy&&!Move10Limp;
+            s.map=s.onFoot?player:s.car;s.yaw=s.onFoot?heading:s.bearing;
+            s.layer=s.onFoot?(BoltwoodBelow?BoltwoodLayer:floor==null?-1:1):s.deck;
+        }
+        void Switch30Save(Progress save){
+            if(Switch30Lives==null)return;
+            Switch30Remember(Switch30Lives[traveler]);
+            save.lives=Switch30Lives;save.previous=Switch30Previous;
+        }
+
+        enum Switch30Block { Free, Mission, Race, Wanted, Chased, Fight, Holdup, Falling, Swimming, Limp,
+            Passenger, Room, Car, Motorcycle, Bicycle, Boat, Carry, Menu, Boarding, Locked, Hurt, Current }
+        static readonly string[] Switch30Reasons={null,"Mission in progress","Race in progress","Wanted","In pursuit",
+            "In a fight","Hold-up","In the air","Swimming","Recovering","Riding with someone","Inside a room",
+            "Stop the car","Stop the motorcycle","Stop the bicycle","Stop the boat","Hands full","Close the menu",
+            "Getting in or out","Locked","Recovering","Playing now"};
+        // Capture only the facts. The strip and the release check use the same priority.
+        struct Switch30Conditions {
+            internal bool menu,passenger,room,limp,swimming,falling,boarding,race,wanted,chased,holdup,fight,carry,mission,allowed;
+            internal float motorcycle,bicycle,boat,car;
+            internal Switch30Block Reason(){
+                if(menu)return Switch30Block.Menu;
+                if(passenger)return Switch30Block.Passenger;
+                if(room)return Switch30Block.Room;
+                if(limp)return Switch30Block.Limp;
+                if(swimming)return Switch30Block.Swimming;
+                if(falling)return Switch30Block.Falling;
+                if(boarding)return Switch30Block.Boarding;
+                if(race)return Switch30Block.Race;
+                if(wanted)return Switch30Block.Wanted;
+                if(chased)return Switch30Block.Chased;
+                if(holdup)return Switch30Block.Holdup;
+                if(fight)return Switch30Block.Fight;
+                if(carry)return Switch30Block.Carry;
+                if(mission&&!allowed)return Switch30Block.Mission;
+                if(Mathf.Abs(motorcycle)>.2f)return Switch30Block.Motorcycle;
+                if(Mathf.Abs(bicycle)>.2f)return Switch30Block.Bicycle;
+                if(Mathf.Abs(boat)>.2f)return Switch30Block.Boat;
+                if(Mathf.Abs(car)>.2f)return Switch30Block.Car;
+                return Switch30Block.Free;
+            }
+        }
+        Switch30Block Switch30Busy(){
+            var events=Events16Host.Live;
+            bool pursued=rage27Guest==null&&(rage27Stage==Rage27Stage.Chase||rage27Stage==Rage27Stage.Door);
+            bool fighting=(guns27Shooter.state>=1&&guns27Shooter.state<=3)||rage27Guest==null&&rage27Stage==Rage27Stage.Fight||street13Swing>=0||street13SinceSwing<1||events!=null&&events.Switch30Fight;
+            foreach(var person in street13People)if(person.mode==3)fighting=true;
+            return new Switch30Conditions{
+                menu=window16||page!=0||typing||Pad16.OverMenu||cleanFrame,
+                passenger=aboard14||Coop16Riding,room=rooms19Room!=null||BoltwoodBelow,
+                limp=Move10Limp||street13Outcome!=0,swimming=Swim21Swimming,
+                falling=Move10Busy&&!Lake27Mounted,boarding=Board18Busy,
+                race=RaceBusy23||Side15Host.Score17Racing||Coop16RaceJoining||missions13?.Now?.Kind=="race",
+                wanted=StreetStars>0,chased=chase14||pursued||street13Searching,
+                holdup=events!=null&&events.Switch30Holdup,fight=fighting,
+                carry=Guns27HandsFull||Side15Host.Switch30Carrying||missions13!=null&&missions13.Cargo>=0,
+                mission=Events16MissionBusy||Side15Host.Events16SideBusy,
+                allowed=missions13?.Now?.Switch30Allowed==true&&!Side15Host.Events16SideBusy,
+                motorcycle=TriumphRiding?TriumphSpeed:0,bicycle=Bike29Riding?Bike29Core.Speed:0,
+                boat=lake27Riding?Lake27Speed:0,car=walking||Lake27Mounted?0:cruise?1:speed
+            }.Reason();
+        }
+        Switch30Block Switch30Gate(int id,Switch30Block busy){
+            if(id>=CandidoRoster)return Switch30Block.Locked;
+            if(id==traveler)return Switch30Block.Current;
+            return Switch30Lives[id].away>Valley.Time?Switch30Block.Hurt:busy;
+        }
+        const float Switch30Hold=.28f;
+        float Switch30Down;
+        int Switch30Pick,Switch30Axis,Switch30Opened;
+        bool Switch30Pressed,Switch30Wheel,Switch30Phone;
+        int Switch30Consumed=-1;
+        readonly I3Menu Switch30Menu=new I3Menu();
+        readonly Button[] Switch30Cards=new Button[4];
+        readonly Label[] Switch30Labels=new Label[4];
+        readonly Switch30Block[] Switch30Status=new Switch30Block[4];
+        internal bool Switch30Transition=>Switch30Flying||Switch30Locked;
+        internal bool Switch30Strip=>Switch30Open;
+        // Calls wait from the start of a flight, or a load, until the character's own little scene is over.
+        bool Switch30Scene=>Switch30Flying||Switch30Pending||Switch30ResumeLeft>0;
+        bool Switch30Open=>Switch30Menu.Root!=null;
+        bool Switch30Locked=>Switch30Flying&&!Switch30Near||Switch30ResumeLeft>0;
+        bool Switch30Mask=>Switch30Locked||Switch30Open||Switch30Consumed==Time.frameCount;
+        bool Switch30Tap(Cmd cmd)=>testing?castTaps.Contains(Actions.Legacy(cmd)):Actions.Tap(cmd);
+        bool Switch30Held(Cmd cmd)=>testing?castHeld.Contains(Actions.Legacy(cmd)):Actions.Held(cmd);
+        void Switch30Show(bool phone){
+            Switch30Phone=phone;Switch30Opened=Time.frameCount;Switch30Axis=0;
+            Switch30Pick=Switch30Previous;
+            string hint=phone?Pad16.UsingPad?Pad16Hints.Name("A")+"   SWITCH     "+Pad16Hints.Name("B")+"   BACK":"ENTER   SWITCH     ESC   BACK":
+                Switch30Wheel?"LEFT STICK    /    RELEASE "+Pad16Hints.Name("LB")+" TO SWITCH":
+                "LEFT / RIGHT    OR    1 - 4      /      RELEASE "+Actions.Label(Cmd.Traveler,"N")+" TO SWITCH";
+            if(!Switch30Menu.Open(transform,"Switch30",hint))return;
+            var root=Switch30Menu.Root;
+            root.Q<Label>("local").style.display=Coop16Runs?DisplayStyle.Flex:DisplayStyle.None;
+            for(int i=0;i<travelers.Length;i++){
+                int id=i;
+                var card=Switch30Cards[i]=root.Q<Button>("slot"+i);
+                card.Q<Label>("name").text=(i+1)+"    "+Switch30Name(i);
+                card.Q<Label>("range").text=i>=CandidoRoster?"":i==traveler?"Here":DistanceText((Switch30Lives[i].map-player).magnitude);
+                Switch30Labels[i]=card.Q<Label>("scene");
+                Switch30Status[i]=(Switch30Block)255;
+                card.clicked+=()=>{if(Switch30Open)Switch30Finish(id);};
+            }
+            if(travelers.Length<4)root.Q<Button>("slot3").style.display=DisplayStyle.None;
+            Switch30Menu.Sync();Switch30Refresh();
+        }
+        void Switch30Refresh(){
+            var busy=Switch30Busy();
+            for(int i=0;i<travelers.Length;i++){
+                var card=Switch30Cards[i];
+                card.EnableInClassList("picked",Switch30Pick==i);
+                var gate=Switch30Gate(i,busy);
+                if(gate==Switch30Status[i])continue;
+                Switch30Status[i]=gate;
+                card.EnableInClassList("unavailable",gate!=Switch30Block.Free);
+                Switch30Labels[i].text=Switch30Reasons[(int)gate]??Switch30Doing(i);
+            }
+        }
+        void Switch30Finish(int id){
+            if(Switch30Open){Switch30Menu.Close();Switch30Consumed=Time.frameCount;}
+            Switch30Wheel=Switch30Phone=Switch30Pressed=false;
+            if(id<0||id==traveler)return;
+            string reason=Switch30Reasons[(int)Switch30Gate(id,Switch30Busy())];
+            if(reason!=null){Tell(reason);return;}
+            Switch30Start(id);
+            if(Switch30Near&&Switch30Flying)Switch30Consumed=-1;
+        }
+        Vector2 Switch30Stick=>Pad16.On?Pad16.Host.Switch30Stick:Actions.Vector(Cmd.Move);
+        void Switch30Input(){
+            if(Switch30Flying||Switch30ResumeLeft>0||Switch30Intro||typing)return;
+            if(Switch30Wheel&&!Pad16.On){Switch30Finish(-1);return;}
+            bool wheel=Pad16.On&&Pad16.Host.Pad16WheelAim()==Cmd.Traveler;
+            bool down=Switch30Held(Cmd.Traveler);
+            if(!Switch30Pressed&&!Switch30Open){
+                if(up14||!wheel&&!Switch30Tap(Cmd.Traveler)&&!Pad16.Tap(Actions.Legacy(Cmd.Traveler)))return;
+                Switch30Wheel=wheel;Switch30Pressed=true;Switch30Down=Time.unscaledTime;
+            }
+            if(Switch30Wheel&&!wheel&&Actions.Held(Cmd.Wheel)&&!Switch30Open){Switch30Finish(-1);return;}
+            bool release=!Switch30Phone&&!(Switch30Wheel?Actions.Held(Cmd.Wheel):down);
+            if(!Switch30Open&&Time.unscaledTime-Switch30Down>=Switch30Hold)Switch30Show(false);
+            if(Switch30Open){
+                if(Switch30Tap(Cmd.Pause)||Switch30Tap(Cmd.Cancel)||Switch30Tap(Cmd.Return)||Switch30Tap(Cmd.Back)){Switch30Finish(-1);return;}
+                float x=Switch30Stick.x;
+                int axis=x>.55f?1:x<-.55f?-1:0;
+                int step=Switch30Tap(Cmd.Left)||Switch30Tap(Cmd.Previous)?-1:Switch30Tap(Cmd.Right)||Switch30Tap(Cmd.Next)?1:axis!=Switch30Axis?axis:0;
+                Switch30Axis=axis;
+                Switch30Pick=(Switch30Pick+step+travelers.Length)%travelers.Length;
+                for(int i=0;i<travelers.Length;i++)if(Switch30Tap(Cmd.Answer1+i))Switch30Pick=i;
+                Switch30Refresh();
+                if(Switch30Phone&&Time.frameCount!=Switch30Opened&&(Switch30Tap(Cmd.Select)||Switch30Tap(Cmd.Accept)||Switch30Tap(Cmd.Sprint)))release=true;
+            }
+            if(release)Switch30Finish(Switch30Open?Switch30Pick:Switch30Previous);
+        }
+    }
+
+    public sealed partial class Events16Host {
+        internal bool Switch30Holdup=>Mugger20IsAsking();
+        internal bool Switch30Fight=>events16LiveOn&&events16Kind==Events20Mugger&&mugger20State==Mugger20Fight;
+    }
+    public sealed partial class Side15Host {
+        internal static bool Switch30Carrying=>side15Live!=null&&side15Live.side15JobOn&&side15Live.side15JobCarry;
+    }
+}

@@ -157,29 +157,40 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-bike29Probe",
             "-candidoProbe",
             "-collide16Probe",
             "-danny27Probe",
             "-drivers23Probe",
             "-manners22Probe",
             "-coop16Probe",
+            "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
             "-coop28Extra",
             "-events16Probe",
             "-events20Probe",
+            "-factions28Probe",
             "-front22Probe",
             "-guns27Probe",
+            "-arms30Probe",
             "-heat21Probe",
+            "-height27Probe",
+            "-heist29Crew",
+            "-heist29Lot",
+            "-heist29Probe",
             "-live23Probe",
             "-rally21Probe",
+            "-dirt29Probe",
             "-homes16Probe",
             "-life21Probe",
             "-hoops21Probe",
+            "-lake27Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-pad16Probe","-senseProbe",
+            "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
+            "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",
@@ -196,15 +207,20 @@ namespace Amherst
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
+            "triumphProbe",
             "-umass23Probe",
             "-dash22Probe",
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
+            if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
+            if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
+            if(Valley.Has("-openingProbe")||Valley.Has("-intro30Probe")){yield return ShotGuard(OpeningProbe());yield break;}
             if(Valley.Has("-dayProbe")){yield return DayProbe();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}
@@ -213,6 +229,7 @@ namespace Amherst
             if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-steer30Probe")){yield return ShotGuard(Steer30Probe());Application.Quit();yield break;}
             if(Valley.Has("-course18Probe")){yield return ShotGuard(Course18Probe());Application.Quit();yield break;}
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
@@ -236,7 +253,7 @@ namespace Amherst
             if(routeTrace!=null){yield return CaptureRouteStates();Application.Quit();yield break;}
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
-                " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe" +
+                " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
                 " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
