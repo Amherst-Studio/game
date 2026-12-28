@@ -13,7 +13,7 @@ namespace Amherst
     {
         const float Fight30StompReach=1.2f,Fight30StompTime=.9f,Fight30StompAt=.45f,Fight30StompHarm=34,
             Fight30Heals=120,Fight30Away=40,Fight30Lying=.5f;
-        const byte C16Fight=7;                      // a C16Act: kind, folk number
+        const byte C16Fight=8;                      // 7 is the heist's C16Paid. A C16Act: kind, folk number
         const int F16Stomp=8192,Fight30Gone=64;     // a player's flag; the dead bit in a person's state byte
         const int Fight30Jab=0,Fight30Third=1,Fight30Bat=2,Fight30Kick=3;
 
