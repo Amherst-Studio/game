@@ -471,7 +471,7 @@ namespace Amherst
             triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
-                var eye=p.at+turn*new Vector3(0,1.5f,-.18f);
+                var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
                 HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }

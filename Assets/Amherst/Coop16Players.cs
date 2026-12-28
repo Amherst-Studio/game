@@ -312,6 +312,7 @@ namespace Amherst
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
                 bool gt=!riding&&(g.flags&(F16Coupe|F16Other))==0;
                 var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
+                if(!triumph&&!riding)seat+=Stature27.SeatShift(rig.stature);
                 if(!triumph)rig.body.localScale=Vector3.one*(gt?.85f:.9f);
                 rig.body.SetPositionAndRotation(at,facing);
                 rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
@@ -322,7 +323,7 @@ namespace Amherst
             g.idle=Mathf.Repeat(g.idle+dt,rig.idle.duration);
             float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
             // between two snapshots the step carries on at its own pace
-            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint),1);
+            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/(Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint)*rig.stature),1);
             if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
             if(drive>0){
                 float running=drive*sprint;
@@ -391,7 +392,7 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(!g.here||!g.heard||id==Coop16Me||(g.map-player).sqrMagnitude>40*40)continue;
-                var head=g.at+Vector3.up*((g.flags&F16Walking)!=0?2.1f:1.9f);
+                var head=g.at+Vector3.up*((g.flags&F16Walking)!=0?2.1f*(g.rig?.stature??1):1.9f);
                 var p=lens.WorldToScreenPoint(head);
                 if(p.z<=0)continue;
                 float x=p.x/scale,y=H-p.y/scale;

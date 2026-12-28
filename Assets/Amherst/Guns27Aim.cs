@@ -99,19 +99,19 @@ namespace Amherst
             public int index;public bool head,flatable;
             public float distance;public Vector3 point;
         }
-        Vector3 Guns27Muzzle=>walker.position+Vector3.up*1.38f+walker.forward*.62f;
+        Vector3 Guns27Muzzle=>walker.position+(Vector3.up*1.38f+walker.forward*.62f)*PlayerSize;
         void Guns27Shoot(){
             guns27Mag--;guns27Rounds--;guns27Shots++;guns27Cool=Guns27Cadence;guns27Clicking=false;
             var muzzle=Guns27Muzzle;
             var from=muzzle;var dir=walker.forward;float least=0;
             if(guns27Aiming){
                 from=lens.transform.position;dir=lens.transform.forward;
-                least=Mathf.Max(0,Vector3.Dot(walker.position+Vector3.up*1.4f-from,dir));     // nothing behind the shooter
+                least=Mathf.Max(0,Vector3.Dot(walker.position+Vector3.up*(1.4f*PlayerSize)-from,dir));     // nothing behind the shooter
             }
             var hit=Guns27Trace(from,dir,least,Guns27Range);
             // The camera looks past a corner that the gun is still behind.
             if(hit.kind!=0){
-                var chest=walker.position+Vector3.up*1.38f;var line=hit.point-chest;
+                var chest=walker.position+Vector3.up*(1.38f*PlayerSize);var line=hit.point-chest;
                 // A person must be open to the gun itself; a wall stops every shot.
                 var near=Guns27Block(chest,line.normalized,Mathf.Max(0,line.magnitude-.05f),hit.kind==1||hit.kind==2);
                 if(near.kind!=0)hit=near;
@@ -164,7 +164,7 @@ namespace Amherst
             var line=b-a;float length=line.magnitude;
             return length<.1f||Guns27Block(a,line/length,length,true).kind==0;
         }
-        Vector3 Guns27Chest(Vector2 map)=>data.World(map,town.WalkLift(map)+1.38f);
+        Vector3 Guns27Chest(Vector2 map,float size)=>data.World(map,town.WalkLift(map)+1.38f*size);
         static bool Guns27Ball(Vector3 from,Vector3 dir,Vector3 centre,float radius,float least,ref float best){
             var to=centre-from;float along=Vector3.Dot(to,dir);
             float off=to.sqrMagnitude-along*along;
@@ -208,23 +208,24 @@ namespace Amherst
                 var f=folks[i];
                 if(!f.alive||Guns27Dead(f)||(f.map-player).sqrMagnitude>range*range)continue;
                 if(f.rag!=null){
-                    if(Guns27Ball(from,dir,f.rag.doll.hips.position,.45f,least,ref best))hit=new Guns27Hit{kind=1,index=i};
+                    if(Guns27Ball(from,dir,f.rag.doll.hips.position,.45f*f.scale,least,ref best))hit=new Guns27Hit{kind=1,index=i};
                     continue;
                 }
                 var foot=data.World(f.map,f.lift);float s=f.scale;
-                bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.62f*s),.17f,least,ref best);
-                if(head||Guns27Post(from,dir,foot,.28f,1.5f*s,least,ref best))hit=new Guns27Hit{kind=1,index=i,head=head};
+                bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.62f*s),.17f*s,least,ref best);
+                if(head||Guns27Post(from,dir,foot,.28f*f.wide,1.5f*s,least,ref best))hit=new Guns27Hit{kind=1,index=i,head=head};
             }
             for(int i=0;i<street13Officers.Length;i++){
                 var o=street13Officers[i];
                 if(o==null||!o.on||o.guns27Dead)continue;
                 if(o.rag!=null){
-                    if(Guns27Ball(from,dir,o.rag.doll.hips.position,.45f,least,ref best))hit=new Guns27Hit{kind=2,index=i};
+                    if(Guns27Ball(from,dir,o.rag.doll.hips.position,.45f*o.rig.stature,least,ref best))hit=new Guns27Hit{kind=2,index=i};
                     continue;
                 }
                 var foot=data.World(o.map,town.WalkLift(o.map));
-                bool head=Guns27Ball(from,dir,foot+Vector3.up*1.64f,.17f,least,ref best);
-                if(head||Guns27Post(from,dir,foot,.28f,1.52f,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
+                float s=o.rig.stature;
+                bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.64f*s),.17f*s,least,ref best);
+                if(head||Guns27Post(from,dir,foot,.28f*s,1.52f*s,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
             }
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             if(hit.kind==0)return hit;
@@ -305,7 +306,7 @@ namespace Amherst
             var view=lens.transform;
             var at=view.position;
             if(!eyes){
-                var shoulder=walker.position+Vector3.up*Guns27CamUp+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
+                var shoulder=walker.position+Vector3.up*(Guns27CamUp*PlayerSize)+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
                 var goal=shoulder;
                 for(float back=Guns27CamBack;back>.2f;back-=.2f){
                     goal=shoulder-turn*Vector3.forward*back;

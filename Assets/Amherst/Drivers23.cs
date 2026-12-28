@@ -90,6 +90,7 @@ namespace Amherst
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
+            if(seat==Seat23.Driver)hips+=Stature27.SeatShift(Stature27.Of(folk9Prefabs[body].name));
             if(seat==Seat23.Back){
                 hips+=new Vector3(-.02f,0,-.82f);
                 // Cabs have no second row.
@@ -116,7 +117,7 @@ namespace Amherst
         void Drivers23StepOut(Neighbor car,Folk f){
             car.away23=car.uid;
             if(!folk9On||f==null)return;
-            f.rig=Drivers23Rig(car.uid,Seat23.Driver);f.look=Mathf.Min(Drivers23Look(car.uid,Seat23.Driver,false),FolkLooks.PerRig-1);
+            FolkChangeBody(f,Drivers23Rig(car.uid,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(car.uid,Seat23.Driver,false),FolkLooks.PerRig-1);
         }
 
         // ------------------------------------------------------------ which cars move
@@ -361,9 +362,10 @@ namespace Amherst
             }
             // Feet on the floor, not through it; knees apart but inside the door.
             var car=shapes23[type];
+            var feet=seat==Seat23.Driver?hips-Stature27.SeatShift(rig.stature):hips;
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
-                var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,hips.y-.50f),hips.z+(seat==Seat23.Back?.40f:.56f));
+                var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,feet.y-.50f),feet.z+(seat==Seat23.Back?.40f:.56f));
                 // Where the body has no side, as in a wheel arch, the foot comes back.
                 float outer=Mathf.Sign(hips.x);
                 for(int k=0;k<6&&seat!=Seat23.Back;k++){
@@ -432,8 +434,8 @@ namespace Amherst
             // The hand comes off the wheel, up beside the face, and goes back.
             float t=Mathf.Clamp01(Mathf.Min(Wave23-mind.wave,mind.wave)*4);
             var held=arm.wrist.position;
-            Drivers23Seat(r.type,g.seat,g.body,out var hips,out float size);
-            var raised=r.at+r.turn*(hips+new Vector3(.17f+.07f*Mathf.Sin(mind.wave*14),.46f*size,.34f));
+            Drivers23Seat(r.type,g.seat,g.body,out var hips,out _);
+            var raised=r.at+r.turn*(hips+new Vector3(.17f+.07f*Mathf.Sin(mind.wave*14),.46f,.34f)*rig.WorldSize);
             Reach(arm.upper,arm.lower,arm.wrist,Vector3.Lerp(held,raised,t*t*(3-2*t)),r.turn*new Vector3(.6f,-1,-.2f));
             var fingers=arm.digits[2,0].position-arm.wrist.position;
             arm.wrist.rotation=Quaternion.Slerp(arm.wrist.rotation,Quaternion.FromToRotation(fingers,up)*arm.wrist.rotation,t);
@@ -684,7 +686,7 @@ namespace Amherst
         void Drivers23Match(int key){
             if(!folk9On)return;
             foreach(var f in folks)if(f!=null&&f.alive&&f.id==street13LastDriver){
-                f.rig=Drivers23Rig(key,Seat23.Driver);f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
+                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
             }
         }
     }

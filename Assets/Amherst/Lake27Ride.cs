@@ -181,7 +181,7 @@ namespace Amherst
         void Lake27Camera(Lake27Boat boat){
             var t=boat.body.transform;float speed=Mathf.Abs(boat.hull.Speed);
             if(onFootView){
-                var eye=t.TransformPoint(T.Seat+new Vector3(0,.78f,.12f));
+                var eye=t.TransformPoint(T.Seat+new Vector3(0,.78f,.12f)*PlayerSize);
                 HoldCamera(eye,eye+Quaternion.Euler(5,heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }

@@ -39,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -378,7 +378,7 @@ namespace Amherst
             runWeight=Mathf.MoveTowards(runWeight,moving&&m10Speed>2.4f?1:0,dt*6);
             if(metres>0){
                 float walk=traveler==1?1.597f:1.496f,run=traveler==1?2.632f:2.357f;
-                stride=Mathf.Repeat(stride+metres*(2*Mathf.PI)/Mathf.Lerp(walk,run,runWeight),2*Mathf.PI);
+                stride=Mathf.Repeat(stride+metres*(2*Mathf.PI)/(Mathf.Lerp(walk,run,runWeight)*PlayerSize),2*Mathf.PI);
                 folk9Metres+=metres;
             }
             m10Last=player;

@@ -11,7 +11,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Swim21Float=1.2f,Swim21Stand=1.05f,Swim21Body=1.35f;
+        const float Swim21Float=1.2f,Swim21Stand=1.05f;
+        float Swim21Body=>1.35f*PlayerSize;
         const float Swim21Slow=1.3f,Swim21Fast=2.1f,Swim21Under=1f;
         const float Swim21Lungs=25,Swim21Complain=90,Swim21Hurting=180,Swim21Ledge=1.2f;
         struct Swim21Ring { public Vector2 at;public float level,born; }

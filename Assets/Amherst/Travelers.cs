@@ -84,10 +84,15 @@ namespace Amherst {
             public readonly Dictionary<string,Transform> named=new Dictionary<string,Transform>();
             public readonly BodySide left,right;
             public readonly People20Rig person;
-            public CastRig(GameObject prefab,Transform store,int id){
+            // Cameron's bones were resized at import. Crowd variation is already on the outer transform.
+            public readonly float stature;
+            public float WorldSize=>stature*body.lossyScale.y;
+            public CastRig(GameObject prefab,Transform store,int id,bool crowd=false){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
                 body.gameObject.SetActive(false);
                 person=body.GetComponent<People20Rig>();
+                if(!crowd)Stature27.Fit(person,prefab.name);
+                stature=prefab.name==people20.source.hero.name?Stature27.HeroImport:Stature27.Worn(person);
                 person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
@@ -137,6 +142,7 @@ namespace Amherst {
             activePerson.body.gameObject.SetActive(true);
         }
         void NextTraveler()=>ChooseTraveler((traveler+1)%CandidoRoster);
+        internal float PlayerSize=>activePerson?.stature??1;
         void AdvanceStride(float amount,bool running){
             // Per-cycle horizontal travel, measured from the original FBX
             // hips. A rejected movement never advances the gait.
@@ -145,7 +151,7 @@ namespace Amherst {
             // location. Resuming mid-step keeps the current phase.
             if(pace==0&&gaitBlend==0)stride=-(traveler==1?.05f:.068f)*(2*Mathf.PI);
             float cycle=Mathf.Lerp(walk,run,running?Mathf.Max(runWeight,.5f):Mathf.Min(runWeight,.5f));
-            stride=Mathf.Repeat(stride+amount*(2*Mathf.PI)/cycle,2*Mathf.PI);
+            stride=Mathf.Repeat(stride+amount*(2*Mathf.PI)/(cycle*PlayerSize),2*Mathf.PI);
             folk9Metres+=amount;
         }
         void PosePerson(float dt){
@@ -339,6 +345,9 @@ namespace Amherst {
             float turn=CabinSteer/66f;
             float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn-(Taken18?Lean18:0);
             driver.localScale=Vector3.one*size;
+            // The pedals stay; the driver moves up to them and to the wheel by what this body lost (Stature27).
+            var pedals=seat;
+            seat+=Stature27.SeatShift(rig.stature);
             driver.SetLocalPositionAndRotation(seat,Quaternion.Euler(pitch,0,0));
             // Retain the breathing and gaze, attenuate large sideways
             // gestures from the original freely seated chair performance.
@@ -355,7 +364,7 @@ namespace Amherst {
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
             PlaceArm(rig.left,leftGrip,frame);PlaceArm(rig.right,rightGrip,frame);
-            Pedal(rig.left,seat);Pedal(rig.right,seat);
+            Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
         void PlaceArm(BodySide side,Vector3 grip,Quaternion frame){
             var hand=side.wrist;
@@ -390,7 +399,7 @@ namespace Amherst {
         Transform TravelerBone(string name)=>activePerson.named[name];
         Vector3 TravelerGrip(bool left)=>left?leftGrip:rightGrip;
         // From the head joint to the top of the hair.
-        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f)*driver.localScale.y;
+        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f)*PlayerSize*driver.localScale.y;
         float TravelerHeadroom(){
             float crown=car.InverseTransformPoint(activePerson.head.position).y+TravelerCrown;
             return (Taken18?Body18.roofInside:touring?1.14f:1.023f)-crown;

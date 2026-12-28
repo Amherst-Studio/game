@@ -2810,9 +2810,9 @@ MonoBehaviour:
     name: Cameron
     female: 0
     prefab: {fileID: 5427101845011799910, guid: 76d9e67ef3a8d4a688272bb40f632bce, type: 3}
-    back: 0.14839566
-    front: 0.09591591
-    shoulder: 0.4062593
+    back: 0.14386943
+    front: 0.09299037
+    shoulder: 0.39386794
     looks: []
   people:
   - name: Vivian

@@ -235,7 +235,7 @@ namespace Amherst
                 body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
                 var own=body.rig;
                 if(body.move<.5f)own.idle.Apply(Mathf.Repeat(body.clock/own.idle.duration,1));
-                else{body.phase=Mathf.Repeat(body.phase+speed*dt/1.5f,1);own.walk.Apply(body.phase);}
+                else{body.phase=Mathf.Repeat(body.phase+speed*dt/(1.5f*own.stature),1);own.walk.Apply(body.phase);}
                 // He talks with his whole head.
                 if(talking)own.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
                 return;

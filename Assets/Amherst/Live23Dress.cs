@@ -442,7 +442,7 @@ namespace Amherst
             public int Bubbles;                 // lines said in the town's own speech bubbles, for the probe
             void Aside(Person p,string name,string text){
                 var talk=Talk16Host.Instance;
-                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*(p.danny?Danny27Bubble:1.85f),text)){Bubbles++;return;}
+                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*(p.danny?Danny27Bubble:1.85f*p.rig.stature),text)){Bubbles++;return;}
                 Say(name,text);
             }
             static readonly string[] DannyLines={"Yo. You took one off me. I've been practicing.","There's the one who beat me. Once. Enjoy it, bro.",

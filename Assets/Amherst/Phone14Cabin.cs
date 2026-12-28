@@ -172,7 +172,9 @@ namespace Amherst
                 else{
                     // The body gives a little when the car brakes, and the road is felt.
                     float sway=.0035f*Mathf.Sin(rideCar14.traveled*.9f)*Mathf.Clamp01(rideCar14.speed/9);
-                    eye14=pose.MultiplyPoint3x4((rear14?body14.rearEye:body14.frontEye)+new Vector3(Mathf.Abs(look14)>1.5f?-.10f:0,sway,0));
+                    var passenger=rear14?body14.rearEye:body14.frontEye;
+                    passenger.y+=(passenger.y-(rear14?body14.rearSeat:body14.frontSeat).y)*(PlayerSize-1);
+                    eye14=pose.MultiplyPoint3x4(passenger+new Vector3(Mathf.Abs(look14)>1.5f?-.10f:0,sway,0));
                     var turn=pose.rotation*Quaternion.Euler((rear14?4:7)-pitch*12,look14*Mathf.Rad2Deg,0);
                     aim14=eye14+turn*Vector3.forward*8;fov14=64;
                 }
@@ -306,12 +308,12 @@ namespace Amherst
             var pose=CarPose14(c);var turn=pose.rotation;
             Vector3 right=turn*Vector3.right,up=turn*Vector3.up,ahead=turn*Vector3.forward;
             driverSeat14.localScale=danny?Vector3.one:Vector3.one*body14.driverSize;
-            driverSeat14.SetPositionAndRotation(pose.MultiplyPoint3x4(body14.driverSeat),turn*Quaternion.Euler(danny?Danny27Recline:-6,0,0));
+            driverSeat14.SetPositionAndRotation(pose.MultiplyPoint3x4(body14.driverSeat+Stature27.SeatShift(rig.stature)),turn*Quaternion.Euler(danny?Danny27Recline:-6,0,0));
             driverTime14=Mathf.Repeat(driverTime14+dt,rig.seat.duration);
             rig.body.localPosition=Vector3.zero;
             rig.seat.Apply(driverTime14/rig.seat.duration,1,.32f);
             rig.body.position+=driverSeat14.position-rig.pelvis.position;
-            if(!danny&&body14.roof18>0)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,.24f*body14.driverSize,body14.roof18);
+            if(!danny&&body14.roof18>0)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,.24f*body14.driverSize*rig.stature,body14.roof18);
             // Eyes on the road; a glance across when there is something to say.
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);

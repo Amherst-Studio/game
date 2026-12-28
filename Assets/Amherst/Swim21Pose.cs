@@ -33,7 +33,7 @@ namespace Amherst
             var along=turn*U;      // hips to head
             var belly=turn*F;      // where the chest faces
             rig.body.RotateAround(rig.pelvis.position,R,pitch);
-            float hip=Mathf.Lerp(swim21Surf-.44f,swim21Surf-.14f,prone)-swim21Dive+Mathf.Sin(m10Time*2.1f)*.025f*(1-prone);
+            float hip=swim21Surf-Mathf.Lerp(.44f,.14f,prone)*body.ratio-swim21Dive+Mathf.Sin(m10Time*2.1f)*.025f*(1-prone);
             hip=Mathf.Max(hip,m10Y+.22f);
             float stand=walker.position.y+.94f*body.ratio;
             swim21Lift=(hip-stand)*enter;

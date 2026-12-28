@@ -94,7 +94,7 @@ namespace Amherst
                 for(int i=0;i<street13People.Length;i++)
                     if(street13People[i].mode!=0&&street13People[i].slot==s.slot&&street13People[i].id==s.id)street13People[i]=default;
                 Rag10Free(f);
-                Guns27Play(guns27ClickClip,data.World(f.map,1.2f),.8f);
+                Guns27Play(guns27ClickClip,data.World(f.map,f.lift+1.2f*f.scale),.8f);
             }
             if(d>Guns27ArmedFar||!Feet13||street13Outcome!=0||Guns27NoDraw(f.map)){Guns27RunsOff(f,to);return;}
             f.pinned=true;f.flee=f.gawk=0;f.pace=0;f.vel=default;f.act=Doing.None;f.state=FolkState.Standing;
@@ -102,9 +102,9 @@ namespace Amherst
             if(s.state==2){if(s.clock>=Guns27DrawTime){s.state=3;s.clock=Guns27ShotGap;}return;}
             if(s.clock<Guns27ShotGap)return;
             // No shot through a house or a car; kept from the player too long, they give it up.
-            if(!Guns27Sight(data.World(f.map,f.lift+1.38f),Guns27Chest(player))){if(s.clock>Guns27ArmedWaits)Guns27RunsOff(f,to);return;}
+            if(!Guns27Sight(data.World(f.map,f.lift+1.38f*f.scale),Guns27Chest(player,PlayerSize))){if(s.clock>Guns27ArmedWaits)Guns27RunsOff(f,to);return;}
             s.clock=0;s.shots--;guns27ArmedShots++;
-            Guns27Fired(data.World(f.map,f.lift+1.38f),f.map,Guns27ArmedChance*Mathf.Lerp(1.2f,.4f,d/Guns27ArmedFar),Guns27ArmedHarm);
+            Guns27Fired(data.World(f.map,f.lift+1.38f*f.scale),f.map,Guns27ArmedChance*Mathf.Lerp(1.2f,.4f,d/Guns27ArmedFar),Guns27ArmedHarm);
             if(s.shots<=0)Guns27RunsOff(f,to);
         }
         void Guns27RunsOff(Folk f,Vector2 toPlayer){
@@ -128,13 +128,13 @@ namespace Amherst
             // Somebody else is shooting: that comes first.
             if(guns27Shooter.state==3){
                 var f=folks[guns27Shooter.slot];var at=f.map-o.map;
-                if(f.alive&&f.id==guns27Shooter.id&&f.rag==null&&at.sqrMagnitude<Guns27CopFar*Guns27CopFar&&Guns27Sight(Guns27Chest(o.map),Guns27Chest(f.map))){
+                if(f.alive&&f.id==guns27Shooter.id&&f.rag==null&&at.sqrMagnitude<Guns27CopFar*Guns27CopFar&&Guns27Sight(Guns27Chest(o.map,o.rig.stature),data.World(f.map,f.lift+1.38f*f.scale))){
                     o.guns27Drawn=true;o.arrest=0;
                     o.heading=FolkTurn(o.heading,Heading(at),8*dt);
                     Street13Stand(o,0);
                     if(o.guns27Cool<=0){
                         o.guns27Cool=Guns27CopEvery;guns27CopShots++;
-                        var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f);
+                        var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature);
                         Guns27Flash(muzzle);Guns27Play(guns27ShotClip,muzzle,1);
                         if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default);
                     }
@@ -146,7 +146,7 @@ namespace Amherst
                 o.guns27Drawn=o.guns27Warned=false;return false;
             }
             o.guns27Drawn=true;
-            if(d<Guns27CopNear||d>Guns27CopFar||!Guns27Sight(Guns27Chest(o.map),Guns27Chest(player)))return false;
+            if(d<Guns27CopNear||d>Guns27CopFar||!Guns27Sight(Guns27Chest(o.map,o.rig.stature),Guns27Chest(player,PlayerSize)))return false;
             o.arrest=0;
             o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             Street13Stand(o,0);
@@ -155,7 +155,7 @@ namespace Amherst
                 Tell(Guns27Out?"Officer: \"Police! Drop the gun!\"":"Officer: \"Police! Get down or I shoot!\"",2.5f);
             }else if(o.guns27Cool<=0){
                 o.guns27Cool=Guns27CopEvery*(.85f+.3f*Valley.Hash01(++guns27Serial,2731));guns27CopShots++;
-                Guns27Fired(data.World(o.map,town.WalkLift(o.map)+1.4f),o.map,
+                Guns27Fired(data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature),o.map,
                     Mathf.Lerp(Guns27CopChanceNear,Guns27CopChanceFar,Mathf.InverseLerp(Guns27CopNear,Guns27CopFar,d)),Guns27CopHarm);
             }
             return true;

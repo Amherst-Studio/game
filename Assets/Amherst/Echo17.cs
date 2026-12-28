@@ -248,7 +248,7 @@ namespace Amherst
         // The walking camera of a player at 'player' who looks towards 'at': about 3 m behind, 2 m up.
         internal static Vector3 Eye(Homecoming game,Vector2 player,Vector2 at){
             var back=player+(player-at).normalized*3.1f;
-            return new Vector3(back.x,Mathf.Max(game.Echo17Ground0(player)+1.85f,game.Echo17Ground0(back)+1.53f),back.y);
+            return new Vector3(back.x,Mathf.Max(game.Echo17Ground0(player)+1.85f*game.PlayerSize,game.Echo17Ground0(back)+1.53f*game.PlayerSize),back.y);
         }
         // eye: x and z are the map point, y the world height.
         internal static float Share(Homecoming game,Vector3 eye,Vector2 at,List<Echo17Block> blocks){
@@ -270,7 +270,7 @@ namespace Amherst
             int clear=0;
             for(int h=0;h<High.Length;h++)for(int side=-1;side<=1;side+=2){
                 var to=at+across*side;
-                float height=feet+High[h];
+                float height=feet+High[h]*game.PlayerSize;
                 bool hidden=false;
                 for(int i=1;i<samples&&!hidden;i++){
                     float t=(float)i/samples;
@@ -297,9 +297,10 @@ namespace Amherst
                 var d=at+across*(side*.11f)-from;
                 float along=Vector2.Dot(d,ahead);
                 if(along<=near){clear++;continue;}
-                float t=near/along,off=Mathf.Abs(ahead.x*d.y-ahead.y*d.x)*t,up=Mathf.Lerp(eye.y,feet+High[h],t)-stands;
+                float t=near/along,off=Mathf.Abs(ahead.x*d.y-ahead.y*d.x)*t,up=Mathf.Lerp(eye.y,feet+High[h]*game.PlayerSize,t)-stands;
+                up/=game.PlayerSize;
                 float half=up<0?0:up<.9f?.24f:up<1.55f?.35f:up<1.85f?.14f:0;
-                if(off>=half)clear++;
+                if(off>=half*game.PlayerSize)clear++;
             }
             return clear/30f;
         }
@@ -882,8 +883,8 @@ namespace Amherst
             bool on=level>.01f;
             keyLight.enabled=on;rimLight.enabled=on;
             if(!on)return;
-            keyLight.transform.position=feet+to*1.2f+side*1f+Vector3.up*1.7f;
-            rimLight.transform.position=feet-to*.8f-side*.9f+Vector3.up*1.9f;
+            keyLight.transform.position=feet+to*1.2f+side*1f+Vector3.up*(1.7f*game.PlayerSize);
+            rimLight.transform.position=feet-to*.8f-side*.9f+Vector3.up*(1.9f*game.PlayerSize);
             if(probeDark){keyLight.enabled=false;rimLight.enabled=false;}
             keyLight.intensity=Homecoming.LampLight(KeyCandela)*level;
             rimLight.intensity=Homecoming.LampLight(RimCandela)*level;
@@ -1272,7 +1273,7 @@ namespace Amherst
             LastSound=sound;copy=theirs;
             clip=AudioClip.Create("Echo17",sound.Length,1,Echo17Sound.Rate,false);
             clip.SetData(sound,0);
-            voice.transform.position=game.TownData.World(at,1.6f);
+            voice.transform.position=game.TownData.World(at,1.6f*game.PlayerSize);
             voice.clip=clip;
             voice.mute=Valley.Muted;
             voice.Play();
@@ -1403,7 +1404,7 @@ namespace Amherst
             var at=data.World(figureAt,game.Echo17Lift(figureAt)+.009f);
             figureRoot.SetPositionAndRotation(at,Quaternion.Euler(0,(stage==Echo17Stage.Waiting?backFace:figureFace)*Mathf.Rad2Deg,0));
             idle+=dt;
-            stride=Mathf.Repeat(stride+moveSpeed*dt/1.5f,1);
+            stride=Mathf.Repeat(stride+moveSpeed*dt/(1.5f*game.PlayerSize),1);
             float walking=Mathf.Clamp01(moveSpeed/1.1f),running=Mathf.Clamp01((moveSpeed-2.2f)/1.2f);
             game.Echo17Pose(idle,stride,walking,running);
             Glow(at);
@@ -1447,7 +1448,7 @@ namespace Amherst
             var cam=Valley.Cam;
             if(FigureShown&&cam!=null){
                 var feet=cam.WorldToScreenPoint(figureRoot.position);
-                var head=cam.WorldToScreenPoint(figureRoot.position+Vector3.up*1.85f);
+                var head=cam.WorldToScreenPoint(figureRoot.position+Vector3.up*(1.85f*game.PlayerSize));
                 float side=feet.x/scale;
                 bool Over(float y)=>feet.z>0&&side>x-20&&side<x+600&&H-head.y/scale<y+high+8&&H-feet.y/scale>y-8;
                 if(Over(captionDown?bottom:top)&&!Over(captionDown?top:bottom))captionDown=!captionDown;

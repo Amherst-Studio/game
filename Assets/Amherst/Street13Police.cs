@@ -342,7 +342,7 @@ namespace Amherst
             var rig=o.rig;
             rig.body.localScale=Vector3.one;
             rig.body.SetPositionAndRotation(data.spans.Position(o.map,null,town.WalkLift(o.map)+.009f),Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0));
-            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/rig.run.stride,1);rig.run.Apply(o.phase);}
+            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/(rig.run.stride*rig.stature),1);rig.run.Apply(o.phase);}
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){
