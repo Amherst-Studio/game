@@ -282,7 +282,7 @@ namespace Amherst
                 var keep=GUI.matrix;
                 GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
                 if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean&&!game.Intro30Covers)
+                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean&&!game.Intro30Covers&&Hud.Fade>0)
                     Radar15Draw(game);
                 GUI.matrix=keep;
             }catch(Exception e){Radar15Fail(e);}
@@ -339,7 +339,7 @@ namespace Amherst
 
         void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
             if(!radar15Baked||radar15View==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
-            GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,Color.white,Vector4.zero,Vector4.one*Radar15Corner);
+            GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,new Color(1,1,1,Hud.Fade),Vector4.zero,Vector4.one*Radar15Corner);
         }
 
         bool radar15Baked;
@@ -619,10 +619,12 @@ namespace Amherst
         }
 
         void Radar15Fill(float x,float y,float w,float h,Color c,float corner){
+            c.a*=Hud.Fade;
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,Vector4.zero,Vector4.one*corner);
         }
 
         void Radar15Blit(Vector2 p,float r,Color c,Texture2D tex){
+            c.a*=Hud.Fade;
             GUI.color=c;
             GUI.DrawTexture(new Rect(p.x-r,p.y-r,r*2,r*2),tex!=null?tex:Texture2D.whiteTexture);
             GUI.color=Color.white;
@@ -632,6 +634,7 @@ namespace Amherst
             radar15Label.font=font??radar15Normal;
             radar15Label.fontSize=size;
             radar15Label.alignment=align;
+            color.a*=Hud.Fade;
             radar15Label.normal.textColor=color;
             radar15Label.wordWrap=false;
             GUI.Label(new Rect(x,y,w,h),s,radar15Label);
