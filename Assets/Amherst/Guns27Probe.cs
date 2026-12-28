@@ -167,39 +167,36 @@ namespace Amherst
             Guns27Empty();
 
             // ---- 1. an officer and three blows with the bat
-            Guns27Arrested();
+            Arms29Take(1,Arms29.Count-1);
+            Arms29Give(2,0);
             var cop=Guns27Cop(0,player+guns27Along*1.9f);
-            street13Bat=true;
             yield return Guns27Wait(.3f);
             Guns27View(cop.map,-2.2f,.5f,1.3f,35);      // the right hip
             yield return Guns27Wait(.2f);
             yield return Guns27Picture("holster");
             ReleaseCamera();
             int blows=0;
-            var stood=cop.map;
-            for(int i=0;i<6&&!cop.guns27Dead;i++){
+            for(int i=0;i<3&&cop.on&&!cop.guns27Dead;i++){
                 for(t=0;t<14&&cop.rag!=null;t+=Mathf.Min(.066f,Time.deltaTime)){
                     street13Stars=1;Guns27NoCars();cop.arrest=0;yield return null;
                 }
-                Guns27Stand();street13Bat=true;stood=player+guns27Along*1.5f;
+                Guns27Stand();var stood=player+guns27Along*1.5f;
                 for(int k=0;k<20;k++){street13Stars=1;Guns27NoCars();cop.arrest=0;if(cop.rag==null){cop.map=stood;Street13Stand(cop,0);}yield return null;}
-                castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
-                yield return Guns27Wait(.6f);
+                if(!street13Bat)yield return Guns27Key(Key.H);
+                float before=cop.guns27Hurt;
+                yield return Fight30Punch();
+                for(t=0;t<.6f&&!cop.guns27Dead;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
                 blows++;
+                Guns27Check(cop.on&&street13Bat&&cop.guns27Hurt-before==Arms29.Rows[2].harm,"bat blow "+blows,
+                    $"on={cop.on} held={arms29Held} hurt={before:F0}->{cop.guns27Hurt:F0}");
             }
             bool dropped=false;foreach(var d in guns27Drops)dropped|=d.on;
             Guns27Check(cop.guns27Dead&&blows==3,"an officer dies at the third bat blow",$"blows={blows} dead={cop.guns27Dead} hurt={cop.guns27Hurt:F0}");
-            Guns27Check(dropped||guns27Owned,"the pistol is on the ground",$"drop={dropped} owned={guns27Owned}");
-            if(!dropped){       // picked up at once: lay one a few steps off for the picture
-                Guns27DropAt(player+guns27Along*5,Guns27OfficerRounds);
-                Vector2 shown=default;foreach(var d in guns27Drops)if(d.on)shown=d.map;
-                Guns27Down(shown);
-                yield return Guns27Wait(.3f);
-                yield return Guns27Picture("ground");
-                ReleaseCamera();
-                for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
-            }else{
+            Guns27Check(dropped&&!guns27Owned,"the pistol is on the ground",$"drop={dropped} owned={guns27Owned}");
+            if(dropped){
                 Vector2 lies=default;foreach(var d in guns27Drops)if(d.on)lies=d.map;
+                // Step back before the next pickup tick so the picture shows the actual drop.
+                player=lastPose=lies-guns27Along*3;
                 Guns27Down(lies);
                 yield return Guns27Wait(.3f);
                 yield return Guns27Picture("ground");
@@ -229,14 +226,14 @@ namespace Amherst
             Guns27Empty();Guns27Stand();
 
             // ---- keyboard: H draws, the right button aims, the left fires, R reloads
-            // H goes by kind, hand weapons first: put away the bat the blows above left in the hand.
-            arms29Held=0;arms29Own=1<<7;
+            // Keep only what the officer actually dropped.
+            Arms29Take(1,Arms29.FirstGun-1);
             yield return Guns27Key(Key.H);
-            Guns27Check(Guns27Out&&TalkFirearm22,"H draws the pistol",$"out={Guns27Out} talk={TalkFirearm22}");
-            Guns27Give(60);
+            Guns27Check(arms29Held==7&&Guns27Out&&TalkFirearm22,"H draws the pistol",$"owned={guns27Owned} held={arms29Held} talk={TalkFirearm22}");
             Guns27Buttons(true,false);
             yield return Guns27Wait(.6f);
             Guns27Check(guns27Aiming&&guns27AimW>.9f,"the right button aims",$"aiming={guns27Aiming} w={guns27AimW:F2}");
+            Guns27Give(60);
 
             // ---- 3. ten shots at people 5, 12 and 25 m away
             foreach(float range in new[]{5f,12f,25f}){
@@ -531,6 +528,21 @@ namespace Amherst
                 Guns27Save(store);Guns27Load(store);
                 int left=0;foreach(var d in guns27Drops)if(d.on)left++;
                 Guns27Check(guns27Rounds==29&&left==0,"a load neither loses rounds nor leaves them to be taken twice",$"rounds={guns27Rounds} drops={left}");
+            }
+            // ---- floored by a fist, the officer gets up again and keeps the damage
+            {
+                Guns27Empty();Guns27Stand();
+                var o=Guns27Cop(0,player+guns27Along*1.5f);
+                street13Stars=1;Guns27NoCars();
+                Coop29StrikeOfficer(o,0,Fight30Third,guns27Along);
+                bool fell=o.rag!=null||o.coop29Down>0;
+                float hurt=o.guns27Hurt;
+                for(t=0;t<20&&(o.rag!=null||o.coop29Down>0);t+=Mathf.Min(.066f,Time.deltaTime)){
+                    street13Stars=1;Guns27NoCars();o.arrest=0;Guns27Stand();yield return null;
+                }
+                for(int k=0;k<30;k++){street13Stars=1;Guns27NoCars();o.arrest=0;yield return null;}
+                Guns27Check(fell&&o.on&&hurt>0&&o.guns27Hurt>=hurt,"an officer floored by a fist gets up, still there and still hurt",$"fell={fell} on={o.on} hurt={o.guns27Hurt:F0} of {hurt:F0}");
+                StreetSetStars(0);
             }
             // ---- reused slots
             {

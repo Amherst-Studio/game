@@ -80,6 +80,66 @@ namespace Amherst
             }
         }
 
+        IEnumerator Fight30Hits32(){
+            Guns27Empty();Guns27Stand();
+            for(int run=0;run<2;run++)for(int side=0;side<4;side++){
+                if(run!=0){castHeld.Add(Key.W);castHeld.Add(Key.LeftShift);}
+                yield return Guns27Wait(run==0?.3f:.65f);
+                castHeld.Clear();
+                float speedBefore=m10Vel.magnitude,hp=street13Health;
+                var start=player;
+                var away=Direction(bodyAngle+side*Mathf.PI*.5f);
+                Street13Blow32(Street13FighterPunch,Heading(away));
+                bool hit=m10State==M10.Stagger&&Mathf.Abs(m10Length-.26f)<.001f&&
+                    Vector2.Dot(m10Vel.normalized,away)>.99f;
+                yield return Guns27Wait(.32f);
+                float push=Vector2.Dot(player-start,away);
+                Fight30Check(hit&&push>.03f&&(run==0?speedBefore<.2f:speedBefore>2)&&
+                    Mathf.Abs(hp-street13Health-Street13FighterPunch*Street13Tough)<.001f,
+                    "one directional stagger",$"run={run} side={side} speed={speedBefore:F2} push={push:F3} cost={hp-street13Health:F2}");
+            }
+            for(int pass=0;pass<3;pass++){
+                bool arrest=pass!=0,skip=pass==2;
+                Teleport(guns27Spot,Heading(guns27Along));
+                Guns27Empty();Guns27Stand();
+                yield return Guns27Wait(.4f);
+                int count=arrest?street13Arrests:street13KnockOuts;
+                if(arrest){StreetSetStars(1);Street13Begin(2);}
+                else{street13Health=1;Street13Blow32(Street13FighterPunch,bodyAngle);}
+                yield return null;
+                float deadline=Time.realtimeSinceStartup+16,firstBlack=-1,moved=-1;
+                bool framed=false,still=true,pressed=false,down=Move10Limp;
+                float narrowest=58;
+                var eye=shotEye;var rotation=shotRotation;
+                float elapsed=0;
+                while(street13Outcome!=0&&Time.realtimeSinceStartup<deadline){
+                    float t=street13OutcomeClock;
+                    elapsed+=ride19Dt;
+                    if(t<1.5f)narrowest=Mathf.Min(narrowest,lens.fieldOfView);
+                    if(Street13Dark32>0&&firstBlack<0)firstBlack=t;
+                    if(street13Moved&&moved<0)moved=t;
+                    if(arrest&&t>.1f&&t<2){
+                        var rig=activePerson;
+                        still&=shotCamera&&arrestShot32&&(lens.transform.position-eye).sqrMagnitude<.0001f&&
+                            Quaternion.Angle(lens.transform.rotation,rotation)<.1f;
+                        framed|=t>.8f&&arrestOfficer32!=null&&
+                            Vector3.Dot(arrestOfficer32.rig.body.position-walker.position,walker.forward)<-.4f&&
+                            rig.left.wrist.position.y>rig.left.upper.position.y&&rig.right.wrist.position.y>rig.right.upper.position.y;
+                    }
+                    if(skip&&!pressed&&t>1.05f){pressed=true;yield return CastKey(Actions.Legacy(Cmd.JumpBrake));}
+                    else yield return null;
+                }
+                Fight30Check(firstBlack>=(arrest?2:1.4f)&&firstBlack<(skip?4:arrest?2.15f:1.55f)&&
+                    (arrest?framed&&still:down&&Mathf.Abs(narrowest-46)<.1f)&&moved>=2.8f&&(skip?pressed&&elapsed<3:elapsed>=4.8f&&moved<2.95f)&&
+                    (arrest?street13Arrests:street13KnockOuts)==count+1,
+                    "outcome scene",$"arrest={arrest} skip={skip} black={firstBlack:F2} moved={moved:F2} elapsed={elapsed:F2} framed={framed} still={still} down={down} lens={narrowest:F1}");
+                var before=player;
+                castHeld.Add(Key.W);yield return Guns27Wait(.45f);castHeld.Clear();
+                Fight30Check(street13Outcome==0&&!shotCamera&&!Move10Limp&&walking&&street13Stars==0&&street13Health>0&&
+                    (player-before).sqrMagnitude>.01f,"controls return",$"pass={pass} distance={(player-before).magnitude:F2}");
+            }
+        }
+
         IEnumerator Fight30Probe(){
             float t;
             yield return null;
@@ -236,6 +296,7 @@ namespace Amherst
                 Fight30Check(stayed&&f.alive&&f.guns27Hurt==0,"a wound stays near, and is gone after two minutes away",$"stayed={stayed} alive={f.alive} hurt={f.guns27Hurt:F0}");
                 player=lastPose=home;
             }
+            yield return Fight30Hits32();
             Debug.Log($"AMHERST fight30 probe done, {fight30Fails} failed");
             Application.Quit(fight30Fails==0?0:3);
         }

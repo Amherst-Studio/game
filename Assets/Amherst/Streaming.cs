@@ -29,8 +29,8 @@ namespace Amherst {
         // the horizon nor a trip's starting gate waits for speculative I/O.
         const int MaxReads=3;
         const int Window=(NearCells*2+1)*(NearCells*2+1);
-        readonly List<Vector2Int> retiring=new List<Vector2Int>(16);
-        readonly List<Vector2Int> discard=new List<Vector2Int>(MaxReads);
+        readonly List<Vector2Int> retiring=new List<Vector2Int>(Window);
+        readonly List<Vector2Int> discard=new List<Vector2Int>(Intro32Readers);
         readonly Vector2[] gridUV=new Vector2[49*49];
         readonly int[] gridIndices=new int[48*48*6];
         int unfilled;
@@ -54,7 +54,7 @@ namespace Amherst {
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
         }
-        readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(MaxReads+1);
+        readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
         // Only the main thread lends storage. Jump requests may bypass the
         // pool if all readers are busy, but they cannot wait for a loan.
@@ -136,7 +136,7 @@ namespace Amherst {
             packet.planted=false;
             packet.stand.Clear();
             packet.understory.Clear();
-            if(packets.Count<=MaxReads)packets.Push(packet);
+            if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
         }
         Vector2 samplePosition,velocityHint;
         public int StreamEvents{get;private set;}
@@ -159,6 +159,7 @@ namespace Amherst {
             }
         }
         void ReleaseStream(){
+            Intro32Release();
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
         }
@@ -262,7 +263,7 @@ namespace Amherst {
             bool scheduled=false;
             foreach(var item in u2Pending){
                 float gap=item.Gap(player);
-                item.urgent=gap<=60*60;
+                item.urgent=gap<=60*60||Intro32On&&item.Gap(intro32Foot)<=60*60;
                 bool soon=item.urgent||Mathf.Min(gap,item.Gap(ahead))<=185*185;
                 if(!item.urgent)for(int i=0;i<u2Cars.Count;i++){
                     if(i>=loosely&&(soon||item.started))break;
@@ -282,7 +283,7 @@ namespace Amherst {
             for(int i=u2Pending.Count-1;i>=0;i--){
                 var item=u2Pending[i];
                 // With the simulation parked under the opening, poll even the landing surfaces.
-                if(covered&&item.urgent&&!item.job.IsCompleted){ready=false;continue;}
+                if((covered||Intro32On)&&item.urgent&&!item.job.IsCompleted){ready=false;continue;}
                 // At most two a frame that nobody is waiting for.
                 if(!item.started||(!item.urgent&&(taken>1||!item.job.IsCompleted)))continue;
                 if(!item.urgent)taken++;
@@ -372,13 +373,14 @@ namespace Amherst {
             // Each slot owns one decoded packet, even while waiting for upload.
             // Distance to the tile edge, with a small lead in the travel direction.
             var focus=radius==1?player:player+velocityHint*58;
-            while(jobs.Count<MaxReads){
+            int limit=Intro32On?Mathf.Min(Intro32Limit,unfilled-intro32Held):MaxReads;
+            while(jobs.Count<limit){
                 float best=float.PositiveInfinity;var next=target;
                 for(int i=-radius;i<=radius;i++)for(int j=-radius;j<=radius;j++){
                     var k=target+new Vector2Int(i,j);
                     if(ahead&&Distance(k,previous)<=NearCells)continue;
                     if(active.ContainsKey(k)||jobs.ContainsKey(k))continue;
-                    float d=Gap2(k,focus);
+                    float d=Intro32On?Intro32Order(k):Gap2(k,focus);
                     if(d<best){best=d;next=k;}
                 }
                 if(float.IsInfinity(best))break;
@@ -394,10 +396,22 @@ namespace Amherst {
             if(!StreamRing(at,WorldData.Cell(at),false,true))return false;
             return Fill18(until);
         }
+        bool Intro32Baking(Block block){
+            foreach(var item in u2Pending)
+                if(item.owner==block&&item.started&&!item.job.IsCompleted)return true;
+            return false;
+        }
         bool StreamRing(Vector2 player,Vector2Int center,bool jump,bool covered=false){
+            if(Intro32On&&!covered){
+                Intro32Step();
+                return true;
+            }
+            return StreamRingCore(player,center,jump,covered);
+        }
+        bool StreamRingCore(Vector2 player,Vector2Int center,bool jump,bool covered){
             StreamEvents=0;
             var delta=player-samplePosition;samplePosition=player;
-            if(jump||covered)velocityHint=Vector2.zero;
+            if(jump||covered||Intro32On)velocityHint=Vector2.zero;
             else if(delta.sqrMagnitude>.000001f)velocityHint=delta.normalized;
             bool move=jump||center!=previous;
             if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
@@ -410,11 +424,11 @@ namespace Amherst {
             foreach(var entry in jobs){
                 if(!entry.Value.IsCompleted)continue;
                 if(entry.Value.IsFaulted)throw entry.Value.Exception.GetBaseException();
-                if(Distance(entry.Key,center)>NearCells){
-                    if(unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
+                if(Distance(entry.Key,center)>NearCells||Intro32On&&unfilled==intro32Held){
+                    if(Intro32On||unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
                     continue;
                 }
-                float d=Gap2(entry.Key,player);
+                float d=Intro32On?Intro32Order(entry.Key):Gap2(entry.Key,player);
                 if(d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
@@ -435,10 +449,7 @@ namespace Amherst {
                 do{
                     int last=retiring.Count-1;
                     var key=retiring[last];
-                    bool baking=false;
-                    foreach(var item in u2Pending)
-                        if(item.owner==active[key]&&item.started&&!item.job.IsCompleted){baking=true;break;}
-                    if(baking)break;
+                    if(Intro32Baking(active[key]))break;
                     Retire(key);retiring.RemoveAt(last);
                 }while(retiring.Count>0&&Time.realtimeSinceStartupAsDouble<until);
             }else if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
@@ -446,6 +457,7 @@ namespace Amherst {
                 float furthest=-1;
                 for(int i=0;i<retiring.Count;i++){
                     if(Switch30Keep(retiring[i]))continue;
+                    if(Intro32On&&Intro32Baking(active[retiring[i]]))continue;
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
@@ -466,7 +478,7 @@ namespace Amherst {
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump,covered);Load13.End(Load13.Horizon,h13);
             if(covered)return contacts&&retiring.Count==0&&pendingRidge==null&&Switch30Ground(player);
-            return true;
+            return contacts;
         }
     }
 }

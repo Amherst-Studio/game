@@ -106,6 +106,8 @@ namespace Amherst
             return bounds;
         }
         bool ridgePublished31;
+        Vector2Int intro32PublishedCell;
+        Task<Bounds> StartHorizon(Vector2Int cell)=>Task.Run(()=>Mountains(cell));
         void UpdateHorizon(Vector2Int cell,bool move,bool jump,bool covered){
             if(!move&&pendingRidge==null)return;
             // Place immediately follows a covered load. Its horizon is already on the GPU.
@@ -117,10 +119,15 @@ namespace Amherst
             }
             if(pendingRidge==null){
                 ridgeCell=cell;
-                pendingRidge=Task.Run(()=>Mountains(cell));
+                pendingRidge=StartHorizon(cell);
             }
+            // The worker can finish under the old sky. Swap land, trees and paint together on the cut.
+            if(Intro32Waiting)return;
             // Do not make the final tile pay for the horizon as well.
             if(!jump&&(!pendingRidge.IsCompleted||(!covered&&Queued>0)||StreamEvents!=0))return;
+            PublishHorizon(cell);
+        }
+        void PublishHorizon(Vector2Int cell){
             var bounds=pendingRidge.GetAwaiter().GetResult();
             pendingRidge=null;
             ridge.SetVertexBufferData(samples,0,0,samples.Length,0,MeshUpdateFlags.DontRecalculateBounds);
@@ -129,6 +136,7 @@ namespace Amherst
             PublishApproachPaint();
             PublishRidgeLot(cell);
             forest=preparedForest;preparedForest=null;
+            intro32PublishedCell=cell;
             ridgePublished31=true;
             StreamEvents|=32;
         }

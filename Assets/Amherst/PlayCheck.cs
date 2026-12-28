@@ -219,6 +219,7 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-intro32SquareProbe")){yield return ShotGuard(Intro32SquareProbe());yield break;}
             if(Valley.Has("-markers31Probe")){yield return ShotGuard(Markers31Probe());Application.Quit();yield break;}
             if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
             if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
@@ -254,7 +255,7 @@ namespace Amherst
             if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
             if(Valley.Has("-woods30Probe")){yield return ShotGuard(Woods30Probe());Application.Quit();yield break;}
-            if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
+            if(Valley.Has("-popin21Probe")||Valley.Has("-measure32")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
             if(Valley.Has("-burst21Probe")){yield return ShotGuard(Burst21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
             if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
@@ -270,7 +271,7 @@ namespace Amherst
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
-                " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
+                " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
 #endif

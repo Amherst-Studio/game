@@ -296,7 +296,12 @@ namespace Amherst
                 slot=Coop29Victim(index);
                 if(slot<0)return false;
                 foot=data.World(folks[slot].map,folks[slot].lift);
-            }else if(!Coop29Where(kind,index,ray.seen,out foot,out _))return false;
+            }else if(!Coop29Where(kind,index,ray.seen,out foot,out _)){
+#if AMHERST_TESTS
+                if(testing)Debug.Log($"AMHERST coop29 shot refused: kind {kind} seen {Coop16Stamp-ray.seen} ms ago, frame {Time.unscaledDeltaTime*1000:F0} ms");
+#endif
+                return false;
+            }
             bool down=false;
             if(kind==1){
                 if(!local)slot=Coop29Victim(index);
@@ -567,7 +572,7 @@ namespace Amherst
             }
             return m10Doll!=null&&!m10Doll.rising&&m10LastKnock=="blow"&&street13Health>0&&street13Outcome==0&&
                 page==0&&!typing&&!Shops15Host.Pad16MenuUp&&!window16&&!coop16Menu&&!cleanFrame&&rooms19Room==null&&!aboard14&&
-                !Heist29Fades()&&missions13FadeLeft<=0&&(Events16Host.Live==null||!Events16Host.Live.Events16Active);
+                !Heist29Fades()&&missions13FadeLeft<=0&&(Events16Host.Live==null||!Events16Host.Live.Events16TakesPart);
         }
         void Coop29WeaponPose(ref Coop29Pose p){
             if(Coop29Prone(Coop16Me)){p.pose=Coop29PronePose;p.held=0;return;}
@@ -577,25 +582,38 @@ namespace Amherst
             if(fight30Stomp>=0)return;
             if(Guns27Out){
                 p.pose=guns27Reload>0?7:Valley.Time-guns27FiredAt<.15f?6:5;
-                p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(1-guns27Reload/Arms29.Rows[row].reload));
+                // Reloading: how far. Else how it is held: 255 aimed, 128 running, 0 lowered.
+                p.phase=guns27Reload>0?Mathf.RoundToInt(255*Mathf.Clamp01(1-guns27Reload/Arms29.Rows[row].reload))
+                    :guns27Aiming?255:guns27Speed>2.8f?128:0;
+                p.aim=90;
                 if(lens&&guns27Aiming)p.aim=90+Mathf.RoundToInt(Mathf.Asin(lens.transform.forward.y)*Mathf.Rad2Deg);
             }else if(street13Swing>=0){
                 p.pose=Knife20Drawn?4:Arms29Tool?3:street13Combo==3?2:1;
                 p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(street13Swing/(Knife20Drawn?Knife20SlashTime:Arms29SwingTime)));
             }else if(m10State==M10.Stagger){p.pose=28;p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(m10Time/.26f));}
         }
-        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig){
-            if(p.held<32||p.held>39||p.pose==Fight30StompPose||p.pose==28)return false;
+        readonly float[] coop29Aimed=new float[Net16Session.MaxPeers],coop29Ran=new float[Net16Session.MaxPeers];
+        // A friend's hold goes from one to the other in the time one's own does.
+        void Coop29Ready(in Coop29Pose p,int seat,out float aimed,out float run){
+            bool gun=p.pose>=5&&p.pose<=7,shown=p.pose==5||p.pose==6;
+            coop29Aimed[seat]=Mathf.MoveTowards(coop29Aimed[seat],gun&&shown&&p.phase>=192?1:0,Time.deltaTime*6);
+            coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],shown&&p.phase>=64&&p.phase<192?1:0,Time.deltaTime*4);
+            aimed=coop29Aimed[seat];run=coop29Ran[seat];
+        }
+        // Bat (wire 3) and the weapons of wires 32 to 39, as their owner holds them.
+        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat){
+            Coop29Ready(p,seat,out float aimed,out float run);
+            if(p.held!=3&&(p.held<32||p.held>39)||p.pose==Fight30StompPose||p.pose==28)return false;
             int row=Arms29.OfWire(p.held);
             float reload=p.pose==7?p.phase/255f:0;
             Matrix4x4 pose;
             if(row<Arms29.FirstGun){
-                if(p.pose==3)Street13Arm(rig,row==3?3:4,p.phase/255f);
-                pose=Arms29HoldTool(rig,row,p.pose==3);
+                if(p.pose==3&&row==3)Street13Arm(rig,3,p.phase/255f);
+                pose=Arms29HoldTool(rig,row,p.pose==3?p.phase/255f:-1);
             }else{
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
                 float kick=p.pose==6?1:0;
-                pose=row==8?Arms29HoldShort(rig,row,aim,reload,true,kick):Arms29HoldLong(rig,row,aim,1,0,reload,kick);
+                pose=row==8?Arms29HoldShort(rig,row,aim,reload,aimed,kick):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
             }
             Arms29Put(arms29Props,row,pose,reload,false);
             return true;

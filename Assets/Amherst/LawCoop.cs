@@ -176,11 +176,10 @@ namespace Amherst
                     Coop16Check(Coop29Keeper(1)==Coop29Keeper(2)&&coop29Serials[1]==coop29Serials[2],"both far guests share one keeper");
                 Coop29LawSet(first,1);Coop29LawSet(second,2);
                 bool a=false,b=false;
-                double end=Coop16Now+60;
-                while(Coop16Now<end&&!(a&&b)){
+                yield return Coop16Until(()=>{
                     a|=Coop29LawCar(first,60)>=0;b|=Coop29LawCar(second,60)>=0;
-                    yield return null;
-                }
+                    return a&&b;
+                },60);
                 Coop16Check(a&&b,"police arrive within 60 m for both players in 60 s",$"first {a} second {b}");
                 // All in one frame: the next packet would put the flags back.
                 var lying=coop16Guests[second];int stood=lying.flags,had=0,has=0;
@@ -199,7 +198,7 @@ namespace Amherst
                 Coop16Check(coop16Waited&&street13Stars==(Coop16Me==first?1:2),"own star count received",Heat21State());
                 yield return Coop29LawPhoto("law-wanted");
             }
-            yield return Coop16Stage(64,90);
+            yield return Coop16Stage(64);
             if(Coop29Host){
                 yield return Coop16Until(()=>Coop29Stars(first)==0,26);
                 Coop16Check(coop16Waited&&Coop29Stars(second)==2,"one star clears before two");
@@ -213,7 +212,7 @@ namespace Amherst
                 Coop16Check(coop16Waited,"guest sees escape");
             }
             if(!coop16ServerOn&&first==0)yield return Coop29LawFar(first,second);
-            yield return Coop16Stage(65,150);
+            yield return Coop16Stage(65);
             if(coop16ServerOn||coop16Duo>0){
                 if(!coop16ServerOn)Coop16OnRoad(coop16Town,Coop16Me*9);
                 yield return Coop16Stage(66);

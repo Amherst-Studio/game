@@ -126,7 +126,7 @@ namespace Amherst
             chance/=1+guns27Speed*Guns27CopSpeedMiss;
             if(Valley.Hash01(++guns27Serial,2713)<chance){
                 if(coop16On)Coop29HurtPlayer(Coop29Actor,harm,5,255,Heading(player-from),false);
-                else Street13Hurt(harm/Street13Tough);
+                else Street13Blow32(harm/Street13Tough,Heading(player-from));
                 return;
             }
             if(coop16ServerOn)return;

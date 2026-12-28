@@ -13,6 +13,24 @@ namespace Amherst
     {
         const int Action30Start=19,Action30Stomped=20,Action30Officer=21,Action30InCar=22,Action30Gone=23;
         static readonly Vector2 action30Road=new Vector2(-2114,358);       // a country start of Police30Probe
+        bool action30Watching33;
+        int action30Kicks33;
+        Folk action30Hit33;
+
+        void Action30Blow33(in Coop29Blow blow,int slot,float before,double next){
+            var g=coop16Guests[blow.seat];
+            var f=slot<0?null:folks[slot];
+            bool found=Coop29Where(1,blow.index,blow.seen,out var at,out _);
+            var rel=found?Move10Map(at)-g.map:default;
+            float delta=f==null?0:f.guns27Hurt-before;
+            if(delta>0&&action30Hit33==null)action30Hit33=f;
+            if(f==action30Hit33&&blow.how==Fight30Kick&&delta==Fight30StompHarm)action30Kicks33++;
+            bool clear=found&&Guns27Sight(Guns27Chest(g.map,1),at+Vector3.up*1.25f);
+            Debug.Log($"PROBE NOTE coop16 action30 host id={blow.index} how={blow.how} seen={blow.seen} ageMs={Coop16Stamp-blow.seen} "+
+                $"guest={g.map} poseAgeMs={(Coop16Now-g.last)*1000:F0} flags={g.flags} held={g.pose.held} rateMs={System.Math.Max(0,next-Coop16Now)*1000:F0} "+
+                $"rewind={found} distance={rel.magnitude:F2} dot={Vector2.Dot(rel,Direction(blow.yaw)):F2} clear={clear} "+
+                $"down={f?.rag!=null||f?.coop29Down>0} rising={f?.rag?.rising} hurt={before}+{delta}");
+        }
 
         IEnumerator Action30Shot(string name){
             yield return new WaitForEndOfFrame();
@@ -37,32 +55,39 @@ namespace Amherst
             }
             Coop16Check(victim!=null,"action30 somebody to hit");
             if(victim!=null){
-                for(int swing=0;swing<6&&victim.rag==null;swing++){
-                    var dir=Direction(victim.heading);
-                    player=lastPose=victim.map-dir*.8f;
-                    heading=bodyAngle=yaw=Heading(dir);
-                    yield return Coop16Wait(.3f);
-                    bodyAngle=heading=Heading(victim.map-player);
+                int id=victim.id;
+                var track=coop16FolkTracks[System.Array.IndexOf(folks,victim)];
+                for(int swing=0;swing<6&&victim.alive&&victim.id==id&&victim.rag==null;swing++){
+                    // Approach from the side so a jogger stays in reach through the windup.
+                    Fight30Face(victim.map+Direction(victim.heading+Mathf.PI*.5f)*.8f,victim.map);
+                    yield return Coop16Wait(.1f);
                     yield return Missions13Press(Key.Z);
-                    Debug.Log($"PROBE NOTE coop16 action30 swing {swing} at {(victim.map-player).magnitude:F1} m, swinging {street13Swing>=0} combo {street13Combo} officer on {street13Officers[0].on} person {(victim.id&65535)}");
+                    while(street13Swing>=0&&!street13Landed)yield return null;
+                    Debug.Log($"PROBE NOTE coop16 action30 swing {swing} id={victim.id&65535} seen={Coop29Shown(track)} guest={player} target={victim.map} "+
+                        $"distance={(victim.map-player).magnitude:F2} reach={Arms29Reach:F2} combo={street13Combo} landed={street13Landed} officer={street13Officers[0].on}");
                     yield return Coop16Wait(.6f);
+                    if(swing==0)Coop16Check(victim.rag!=null,"action30 the first punch floors the target");
                 }
                 Coop16Check(victim.rag!=null,"action30 the guest's punch floors them here",
                     $"walking {walking} limp {Move10Limp} busy {Move10Busy} metres {(victim.map-player).magnitude:F1} alive {victim.alive} own crowd {Coop29OwnCrowd}");
                 int stomps=0;
-                for(int k=0;k<5&&victim.alive&&!Guns27Dead(victim);k++){
-                    yield return Coop16Until(()=>victim.rag!=null&&Fight30Lies(victim.rag),8);
-                    if(victim.rag==null)break;
-                    yield return Coop16Wait(1.5f);
+                for(int k=0;k<5&&victim.alive&&victim.id==id&&!Guns27Dead(victim);k++){
+                    // Use the settled body before it starts to get up.
+                    yield return Coop16Until(()=>victim.rag==null||victim.rag.rising||victim.rag.frozen&&Fight30Lies(victim.rag),8);
+                    if(!coop16Waited||!Fight30Lies(victim.rag)||Guns27Dead(victim))break;
                     Fight30Beside(victim.rag,.8f);
-                    yield return Coop16Wait(.6f);
+                    yield return null;
                     int before=fight30Stomps;
-                    yield return Missions13Press(Key.Z);
-                    if(fight30Stomps>before)stomps++;
-                    yield return Coop16Wait(1.6f);
+                    yield return Missions13Press(Key.Semicolon);
+                    while(fight30Stomp>=0&&!fight30Landed)yield return null;
+                    bool started=fight30Stomps>before;
+                    if(started&&fight30Landed&&fight30Id==victim.id&&fight30Gap>=0&&fight30Gap<=.15f)stomps++;
+                    Debug.Log($"PROBE NOTE coop16 action30 stomp {k} id={victim.id&65535} seen={Coop29Shown(track)} guest={player} target={victim.map} "+
+                        $"began={started} landed={started&&fight30Landed} gap={fight30Gap:F3} rising={victim.rag?.rising}");
+                    while(fight30Stomp>=0)yield return null;
                 }
                 yield return Coop16Until(()=>Guns27Dead(victim),5);
-                Coop16Check(stomps>=2&&Guns27Dead(victim),"action30 the guest stomps them dead",$"stomps {stomps} dead {Guns27Dead(victim)}");
+                Coop16Check(stomps>=2&&victim.id==id&&Guns27Dead(victim),"action30 the guest stomps them dead",$"stomps {stomps} dead {Guns27Dead(victim)}");
                 yield return Action30Shot("guest-after");
             }
             yield return Coop16Stage(Action30Stomped,90);
@@ -99,9 +124,9 @@ namespace Amherst
             yield return Coop16Stage(Action30Start,90);
             Missions13StepOut();
             var g=coop16Guests[1];
-            Folk hit=null;bool posed=false,shot=false;float worst=0,began=Time.realtimeSinceStartup;
+            action30Hit33=null;action30Kicks33=0;action30Watching33=true;
+            bool posed=false,shot=false;float began=Time.realtimeSinceStartup;
             while(coop16PeerStage<Action30Stomped&&Time.realtimeSinceStartup-began<150){
-                foreach(var f in folks)if(f.alive&&f.guns27Hurt>worst&&(f.map-g.map).sqrMagnitude<6*6){worst=f.guns27Hurt;hit=f;}
                 bool stomping=g.pose.pose==Fight30StompPose;
                 posed|=stomping;
                 // Stand by so that the figure and the body are in this game too.
@@ -116,8 +141,10 @@ namespace Amherst
                 }
                 yield return null;
             }
+            action30Watching33=false;
             Coop16Check(posed,"action30 the host sees the guest stomp");
-            Coop16Check(hit!=null&&Guns27Dead(hit),"action30 the host counts the guest's blows to death",$"hurt {worst:F0}");
+            Coop16Check(action30Kicks33>=2&&action30Hit33!=null&&Guns27Dead(action30Hit33),"action30 the host counts the guest's blows to death",
+                $"hurt {action30Hit33?.guns27Hurt:F0} stomps at 34 each {action30Kicks33}");
             yield return Coop16Stage(Action30Stomped,30);
 
             // An officer of the guest's own car, put beside him.

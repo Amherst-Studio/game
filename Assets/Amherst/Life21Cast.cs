@@ -153,14 +153,74 @@ namespace Amherst
             for(int i=0;i<life21Cast.Length;i++)if(life21Cast[i].scene!=0&&life21Cast[i].id==f.id)life21Cast[i].slide=0;
         }
         void Life21Slide(ref Life21Actor a,Folk f,float dt){
+            // Board18 can show one moving door. Let the other driver finish first.
+            if(a.slide>0&&a.slid==0||a.slide<0&&a.slid==1){
+                for(int i=0;i<life21Cast.Length;i++){
+                    ref var other=ref life21Cast[i];
+                    if(other.slide!=0&&other.slid>0&&other.slid<1&&other.id!=f.id){
+                        f.vel=default;f.pace=0;
+                        return;
+                    }
+                }
+            }
             a.slid=Mathf.MoveTowards(a.slid,a.slide>0?1:0,dt/1.15f);
             var before=f.map;
-            f.map=Vector2.Lerp(a.seat,a.door,Mathf.SmoothStep(0,1,a.slid));
+            // Clear the sill before straightening. Reverse the same path on entry.
+            float cross=Mathf.SmoothStep(0,1,(a.slid-.18f)/.42f);
+            f.map=Vector2.Lerp(a.seat,a.door,cross);
             f.vel=(f.map-before)/dt;f.pace=0;
             float ground=folkWalks.Kind(a.door)!=FolkWalks.None?folkWalks.Lift(a.door):0;
-            f.lift=Mathf.Lerp(Life21SeatLift,ground,Mathf.SmoothStep(0,1,(a.slid-.2f)/.7f));
+            f.lift=Mathf.Lerp(Life21SeatLift,ground,Mathf.SmoothStep(0,1,(a.slid-.6f)/.32f));
             f.heading=FolkTurn(f.heading,Heading(a.door-a.seat),dt*5);
             if(a.slide>0&&a.slid>=1)a.slide=0;
+        }
+        // The crowd has already posed the legs relative to the lowered seat.
+        void Life21SlideLate32(){
+            if(!Life21On||life21Stage==Life21Stage.Idle)return;
+            Life21DoorLate32();
+            for(int i=0;i<life21Cast.Length;i++){
+                ref var a=ref life21Cast[i];
+                if(a.slide==0||!Life21Has(i,out var f)||!Life21Rig(f,out var rig))continue;
+                float lift=folkWalks.Kind(a.door)!=FolkWalks.None?folkWalks.Lift(a.door):0;
+                var road=data.World(f.map,lift+.004f);
+                float reach=Mathf.Lerp(.34f,0,Mathf.SmoothStep(0,1,(a.slid-.6f)/.32f));
+                var feet=road+rig.body.forward*(reach*f.scale);
+                Life21Foot32(rig,rig.left,feet,f.scale);
+                Life21Foot32(rig,rig.right,feet,f.scale);
+            }
+        }
+        // Board18 resets the shared near-car pose before each draw. Boarding takes priority.
+        void Life21DoorLate32(){
+            var open=Neighborhood.Player18;
+            if(Board18Busy||life21Stage!=Life21Stage.Out&&life21Stage!=Life21Stage.Back)return;
+            for(int i=0;i<life21Pair.Length;i++){
+                ref var d=ref life21Pair[i];
+                if(!Life21Has(d.actor,out _)||!Life21Valid(d.car,d.uid))continue;
+                ref var a=ref life21Cast[d.actor];
+                if(a.slide==0||a.slid<=0||a.slid>=1||Life21Loose(d.car)==null)continue;
+                var at=Crash8Pose(d.car).GetPosition();
+                var parts=Cars18.Body(Cars18.Have21(d.car.type)).pieces;
+                string panel=d.side<0?"door_fl":"door_fr";
+                for(int j=0;j<parts.Length&&j<open.door.Length;j++){
+                    if(parts[j].part!=panel)continue;
+                    for(int k=0;k<town.passing.Count;k++){
+                        var car=town.passing[k];
+                        if(car.type!=d.car.type||(car.pose.GetPosition()-at).sqrMagnitude>.01f)continue;
+                        // Only the intact shell has separate panels. A dent that vanishes for a second looks worse than a shut door.
+                        if(car.dent!=null)return;
+                        open.on=true;open.at=at;open.steer=0;
+                        System.Array.Clear(open.door,0,open.door.Length);
+                        open.door[j]=Mathf.SmoothStep(0,1,Mathf.Min(a.slid,1-a.slid)/.18f);
+                        return;
+                    }
+                }
+            }
+        }
+        static void Life21Foot32(CastRig rig,BodySide leg,Vector3 feet,float scale){
+            var side=rig.body.right*leg.sign;
+            var goal=feet+(side*.115f+Vector3.up*leg.heelHeight)*scale;
+            Reach(leg.thigh,leg.knee,leg.ankle,goal,rig.body.forward+Vector3.up+side*.15f);
+            leg.ankle.rotation=rig.body.rotation*leg.restFoot;
         }
         void Life21Release(int i,Folk f,bool remove){
             int slot=life21Cast[i].slot;

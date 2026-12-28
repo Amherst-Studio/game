@@ -70,12 +70,15 @@ namespace Amherst
             if(folk9Dt>0){metres=folk9Metres;folk9Metres=0;}
             float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
             bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
+            // A reversal uses the same stop and start as lifting and pressing the stick.
+            if(Move10Active&&mover33.Braking)wants=false;
+            bool started=actual>.1f||Move10Active&&freeStep33&&m10Vel.sqrMagnitude>.01f;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
             float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move?metres:0,size,folk9Dt),into=0;
             switch(step20){
                 case Step20.Rest:
-                    if(wants&&actual>.1f)Walk23Go(set,fast,rig);
+                    if(wants&&started)Walk23Go(set,fast,rig);
                     else if(!wants&&actual>.8f)Step20Go(Step20.Move,null);      // carried along (a landing, a script)
                     break;
                 case Step20.Start:
@@ -100,7 +103,7 @@ namespace Amherst
                     float beat=folk9Dt/step20Clip.length;
                     if(actual>.05f)step20Phase+=Mathf.Clamp(step20Clip.PhaseAt(step20Metres)-step20Phase,beat*.4f,beat*Walk23Rush);
                     else step20Phase+=beat;
-                    if(wants&&actual>.1f){
+                    if(wants&&started){
                         if(actual>1){folk9Gait.phase=Mathf.Repeat(step20Clip.StrideAt(step20Phase),60);Step20Go(Step20.Move,null);}
                         else Walk23Go(set,fast,rig);
                     }else if(step20Phase>=.97f&&actual<.05f)Step20Go(Step20.Rest,null);
@@ -157,7 +160,8 @@ namespace Amherst
         // Epic's stops cover less than half a metre: until then the running legs carry the braking.
         const float Step20Room=.5f;
         // Metres until standing, at the rate the mover brakes (Move10Brake): evenly at a walk and at a run, ever harder in between.
-        static float Step20Left(float speed){
+        float Step20Left(float speed){
+            if(Move10Active&&freeStep33)return speed*speed/(2*Move33.Brake);
             const float walk=M10WalkSpeed,run=M10JogSpeed,slow=5,hard=9,k=(hard-slow)/(run-walk);
             float metres=0;
             if(speed>run){metres=(speed*speed-run*run)/(2*hard);speed=run;}

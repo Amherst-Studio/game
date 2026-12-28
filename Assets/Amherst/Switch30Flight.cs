@@ -9,7 +9,7 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         // The ring can lend its far blocks to the destination immediately. Keep
         // the departure cell until the close-up is over, even at high frame rates.
-        internal bool Switch30Keep(Vector2Int key)=>host!=null&&host.Switch30Keep(key);
+        internal bool Switch30Keep(Vector2Int key)=>Intro32Keep(key)||host!=null&&host.Switch30Keep(key);
         // The destination stands when its cell and the eight around it do.
         internal bool Switch30Ground(Vector2 p){
             var cell=Cell(p);

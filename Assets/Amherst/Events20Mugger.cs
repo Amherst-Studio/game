@@ -39,8 +39,8 @@ namespace Amherst
             return n;
         }
 
-        internal void Mugger20StabPlayer(int damage){
-            Street13Hurt(damage);
+        internal void Mugger20StabPlayer(int damage,float bearing){
+            Street13Blow32(damage,bearing);
             Street13Thump(player);
         }
 
@@ -720,7 +720,7 @@ namespace Amherst
                             if(dist<=Mugger20StabReach&&game.Events16Afoot){
                                 int dmg=20+Valley.HashInt(Valley.Frame*23+mugger20Stabs*13+5,6);
                                 mugger20Stabs++;
-                                game.Mugger20StabPlayer(dmg);
+                                game.Mugger20StabPlayer(dmg,m.face);
                                 if(game.Mugger20PlayerHealth<=0){
                                     // Losing the fight: normal clinic outcome handles KO; any cash already taken stays lost.
                                     Events16Say("Mugger","Should've just handed it over.",3.4f);

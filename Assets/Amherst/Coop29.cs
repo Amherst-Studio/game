@@ -239,7 +239,8 @@ namespace Amherst
             }
             street13Stars=g.stars;street13Heat=coop16Heat[seat];
             player=g.map;heading=g.heading;speed=g.speed;walking=(g.flags&F16Walking)!=0;
-            floor=data.spans.At(player);// Out means knocked out or arrested (the guest says so), not merely knocked over. A keeper only has the flags.
+            floor=data.spans.At(player);
+            // Out means knocked out or arrested (the guest says so), not merely knocked over. A keeper only has the flags.
             street13Outcome=(coop16Client?(g.flags&F16Down)!=0:Coop16Now<coop29OutUntil[seat])?1:0;
             var dir=Direction(heading);Valley.PlayerForward=new Vector3(dir.x,0,-dir.y);
             street13Other=(g.flags&F16Other)!=0;touring=(g.flags&F16Coupe)!=0;
@@ -302,7 +303,7 @@ namespace Amherst
             if(coop29Away)return coop29HomeSafe;
             if(Switch30Protected)return true;
             return street13Outcome!=0||page!=0||typing||Shops15Host.Pad16MenuUp||window16||coop16Menu||cleanFrame||rooms19Room!=null||aboard14||Move10Limp||
-                Heist29Fades()||missions13FadeLeft>0||Events16Host.Live!=null&&Events16Host.Live.Events16Active;
+                Heist29Fades()||missions13FadeLeft>0||Events16Host.Live!=null&&Events16Host.Live.Events16TakesPart;
         }
 
         // Using the same track for local samples and relayed positions keeps the
@@ -552,7 +553,16 @@ namespace Amherst
                     if(!coop16Client&&blow.serial!=coop29Serials[from])return;
                     if(coop16Client&&(!Coop29OwnCrowd||!Coop29InGroup(blow.seat)||blow.serial!=coop29Serial))return;
                     if(!coop16Client&&blow.how!=4)coop29SwungAt[blow.seat]=Valley.Time;
-                    Coop29HearBlow(from,blow);return;
+#if AMHERST_TESTS
+                    var watched=action30Watching33&&blow.target==1?Coop29Victim(blow.index):-1;
+                    float hurt=watched>=0?folks[watched].guns27Hurt:0;
+                    double next=fight30Next[blow.seat];
+#endif
+                    Coop29HearBlow(from,blow);
+#if AMHERST_TESTS
+                    if(action30Watching33&&blow.target==1)Action30Blow33(blow,watched,hurt,next);
+#endif
+                    return;
                 case C16Crime:
                     Coop29Crime crime=default;
                     if(!crime.Read(r,from))return;

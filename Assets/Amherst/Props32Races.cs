@@ -135,6 +135,30 @@ namespace Amherst
                     scene.turn * Quaternion.Euler(0, angle, 0), Vector3.one), surface);
             }
 
+            // Lit by night: the two places that are only there after dark.
+            void Lantern(Vector3 lamp)
+            {
+                if (!props32Glass)
+                {
+                    props32Glass = Valley.NewMaterial("LitTransparent");
+                    if (props32Glass)
+                    {
+                        props32Glass.SetColor("_BaseColor", new Color(.92f, .78f, .49f, .21f));
+                        props32Glass.SetFloat("_Smoothness", .87f);
+                    }
+                }
+                if (!props32Wick)
+                {
+                    props32Wick = Valley.NewMaterial("LitEmissive");
+                    if (props32Wick) LitGlow.Set(props32Wick, new Color(1, .39f, .064f) * 450);
+                }
+                var lampPose = Matrix4x4.TRS(lamp, scene.turn, Vector3.one);
+                place.Add(Props32Load("Lantern"), lampPose);
+                if (props32Glass) place.Add(Props32Load("Lantern_Glass", "Lantern"), lampPose, props32Glass, false);
+                if (props32Wick) place.Add(Props32Load("Lantern_Wick", "Lantern"), lampPose, props32Wick, false);
+                place.Lamp(lamp + Vector3.up * .14f);
+            }
+
             // Support top is authored at one meter. Sink its base to the lowest sampled
             // corner, keeping the pickup surface level at the original clamped height.
             float baseY = id switch
@@ -184,26 +208,7 @@ namespace Amherst
                 case "G04": Ground("Stand", 0, 1.43f, 180); break;
                 case "G05": Ground("Wagon", 0, 0); break;
                 case "G06":
-                    if (!props32Glass)
-                    {
-                        props32Glass = Valley.NewMaterial("LitTransparent");
-                        if (props32Glass)
-                        {
-                            props32Glass.SetColor("_BaseColor", new Color(.92f, .78f, .49f, .21f));
-                            props32Glass.SetFloat("_Smoothness", .87f);
-                        }
-                    }
-                    if (!props32Wick)
-                    {
-                        props32Wick = Valley.NewMaterial("LitEmissive");
-                        if (props32Wick) LitGlow.Set(props32Wick, new Color(1, .39f, .064f) * 450);
-                    }
-                    var lamp = scene.top + Vector3.left * .54f;
-                    var lampPose = Matrix4x4.TRS(lamp, scene.turn, Vector3.one);
-                    place.Add(Props32Load("Lantern"), lampPose);
-                    if (props32Glass) place.Add(Props32Load("Lantern_Glass", "Lantern"), lampPose, props32Glass, false);
-                    if (props32Wick) place.Add(Props32Load("Lantern_Wick", "Lantern"), lampPose, props32Wick, false);
-                    place.Lamp(lamp + Vector3.up * .14f);
+                    Lantern(scene.top + Vector3.left * .54f);
                     break;
                 case "G07":
                     Ground("Blind", 0, 1);
@@ -212,6 +217,7 @@ namespace Amherst
                 case "G08":
                     place.Add(Props32Load("Raft"), Matrix4x4.TRS(new Vector3(scene.at.x, floor, -scene.at.y),
                         scene.turn, Vector3.one));
+                    Lantern(new Vector3(scene.at.x, floor, -scene.at.y) + scene.turn * new Vector3(.95f, .185f, -.458f));
                     break;
                 case "T14": Ground("Granite", -1.3f, 1); break;
                 case "T16": Ground("Gravel", -1.3f, 1); break;

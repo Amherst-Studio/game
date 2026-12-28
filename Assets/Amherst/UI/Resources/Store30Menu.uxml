@@ -7,6 +7,7 @@
             <ui:Label name="said" />
             <ui:VisualElement name="rows" />
             <ui:Label name="note" />
+            <ui:Label name="keys" />
             <ui:Button name="close" text="CLOSE" />
         </ui:VisualElement>
     </ui:VisualElement>

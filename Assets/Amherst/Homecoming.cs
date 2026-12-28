@@ -607,6 +607,7 @@ namespace Amherst
                 maximum=GalleryRange(player,-offset,range,maximum);
                 maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
                 maximum=Neighborhood.EastRange(player,-offset,range,maximum);
+                maximum=Store30.CameraRange(pivot,-offset,maximum);
                 footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
                 range=footDistance;
             }
@@ -629,6 +630,7 @@ namespace Amherst
             if(walking){eye.y+=floorLift;aim.y+=floorLift;}
             if(walking)OverShoulder(dt,range,tight,ref eye);
             if(walking)eye=Shelter28Eye(dt,eye);
+            if(walking)Store30.CameraOut(player,ref eye);
             var roof=data.spans.At(camAt);
             if(roof!=null&&floor==null&&Mathf.Abs(roof.Along(camAt))<roof.end-6&&Mathf.Abs(Vector2.Dot(offset,roof.Axis))<.83f)
                 eye.y=Mathf.Min(eye.y,roof.Height(roof.Along(camAt))-1.37f);
@@ -796,7 +798,7 @@ namespace Amherst
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             Switch30ParkedCars();
             double startStream=Time.realtimeSinceStartupAsDouble;
-            long m13=Load13.Begin();town.Stream(Switch30Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
+            long m13=Load13.Begin();town.Stream(Intro32Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
             long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
