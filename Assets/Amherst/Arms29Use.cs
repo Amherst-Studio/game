@@ -157,13 +157,6 @@ namespace Amherst
                 if(guns27Rounds>0)Guns27Reloading();else{Guns27Play(guns27ClickClip,walker.position,.4f);Tell("Out of rounds",2);}
                 return;
             }
-            // Never combine two trigger pulls (or two weapons) in one ray set.
-            // The automatic can keep adding bullets while a batch waits.
-            if(coop16Client&&Coop16Now<coop29SendAt&&
-                (!r.automatic||coop29BatchShot.n>=4||coop29BatchShot.n>0&&coop29BatchShot.weapon!=r.wire)){
-                if(!guns27Aiming)arms29Burst=Mathf.Max(1,arms29Burst);
-                return;
-            }
             Guns27Shoot(dt);
         }
         void Guns27Reloading(){
@@ -249,7 +242,7 @@ namespace Amherst
             guns27FiredAt=Valley.Time;
             if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}
             Factions28Shot(from,dir,central);
-            if(coop16Client&&(r.wire!=39||Coop16Now>=coop29SendAt))Coop29FlushShots();
+            if(coop16Client)Coop29FlushShots();
             if(coop16On&&Coop29Host)coop29Sequence=(coop29Sequence+1)&255;
             var fired=new Coop29Fired{index=Coop16Me,weapon=r.wire,seq=coop29Sequence,x=muzzle.x,y=muzzle.y,z=muzzle.z,
                 yaw=Coop29Azimuth(dir),pitch=Coop29Elevation(dir),distance=Mathf.RoundToInt(central*100)};

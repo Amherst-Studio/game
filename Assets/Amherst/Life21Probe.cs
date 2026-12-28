@@ -498,10 +498,17 @@ namespace Amherst
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
             if(!Life21ForceRoad(road,to,false)){a.Check(false,"shoved fixture");yield break;}
             StreetSetStars(0);
-            for(int i=0;i<1800&&!(life21Pair[0].exited&&life21Pair[1].exited)&&life21Stage!=Life21Stage.Idle;i++)yield return null;
+            // Exited is set when the door opens. Both drivers must be clear of their seats.
+            bool outside=false;
+            for(int i=0;i<1800&&life21Stage!=Life21Stage.Idle;i++){
+                var first=life21Pair[0];var second=life21Pair[1];
+                if(first.exited&&second.exited&&Life21Has(first.actor,out _)&&Life21Has(second.actor,out _)&&
+                   life21Cast[first.actor].slide==0&&life21Cast[second.actor].slide==0){outside=true;break;}
+                yield return null;
+            }
             var front=life21Pair[0];
             var loose=front.car==null?null:Life21Loose(front.car);
-            if(!life21Pair[0].exited||!life21Pair[1].exited||loose==null){a.Check(false,"shoved: drivers not out, stage "+life21Stage);yield break;}
+            if(!outside||loose==null){a.Check(false,"shoved: drivers not out, stage "+life21Stage);yield break;}
             var car=front.car;
             var other=life21Pair[1].car;
             // Neither too badly hurt to drive: that dice roll is not what is tested here.
@@ -590,6 +597,7 @@ namespace Amherst
             page=0;
             var at=new Vector2(place.x,place.z);
             var look=(new Vector2(place.tx,place.tz)-at).normalized;
+            ReleaseCamera(); // The walk raster follows the camera, which may still be at the crash.
             Place(at,Heading(look));
             yield return Settle(6);
             walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;

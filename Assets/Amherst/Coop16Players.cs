@@ -20,16 +20,29 @@ namespace Amherst
         sealed class Coop16Track {
             const int Keep=16;
             readonly int[] ids=new int[Keep];
+            readonly byte[] armed34=new byte[Keep];
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
             public void Clear(){count=head=0;Shown=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1){
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0){
                 if(count>0&&ids[head]!=id)Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
                 double sample=now-t;
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
+                armed34[head]=(byte)weapon;
+            }
+            // What the shooter was at the moment of firing: the pose before it, at most four ticks old. Never search past a down or disarmed pose.
+            public bool Shooter34(int stamp,int weapon,double now,Vector3 muzzle){
+                double t=stamp*.001;
+                if(count<2||Math.Abs(now-offset-t)>.5)return false;      // a lost packet and its second try take longer than .2 s
+                for(int k=0;k<count;k++){
+                    int i=(head-k+Keep)%Keep;
+                    if(when[i]>t)continue;
+                    return t-when[i]<=.2&&armed34[i]==weapon&&(muzzle-at[i]).sqrMagnitude<=9;
+                }
+                return false;
             }
             public bool Coop29At(int id,int stamp,double now,out Vector3 p,out float yaw){
                 p=default;yaw=0;
@@ -88,6 +101,7 @@ namespace Amherst
             public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
+            public int shotId34=-1,shotStamp34,shotWeapon34;
             public double passedAt;public float moves=40,news=30,scenes=15,crowds=15;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
@@ -128,7 +142,7 @@ namespace Amherst
         void Coop16PlayersBegin(){
             coop16Root=new GameObject("Coop16").transform;
             for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest{coop29Id=i};
-            coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();
+            coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();lastPoseStamp34=-1;
         }
         void Coop16PlayersEnd(){
             coop16KnifeProps.Dispose();
@@ -155,7 +169,8 @@ namespace Amherst
 
         // ------------------------------------------------------------ sending
         float coop16MyStride;
-        void Coop16SendPlayers(){
+        int lastPoseStamp34=-1;
+        void Coop16SendPlayers(bool firing=false){
             if(Coop16Me<0)return;
             bool triumph=TriumphRiding||Bike29Riding,riding=Coop16Riding,phone=aboard14&&rideCar14!=null;
             bool foot=walking&&!triumph&&!phone&&!lake27Riding&&bus30Seat==null;
@@ -215,8 +230,14 @@ namespace Amherst
             // At rest the sprung offset is visual only. Send the same body origin as at speed.
             if(!motoring&&!walking&&!triumph&&!riding&&!phone&&!lake27Riding)at+=car.up*Upgrades20Lift;
             var own=street13Other?street13OwnMap:parked;
+            // A shot and a holster can share a millisecond. Preserve their order on the guest clock.
+            int stamp=Coop16Stamp;
+            if(coop16Client){
+                if(lastPoseStamp34>=0&&!Coop16Newer(stamp,lastPoseStamp34))stamp=(lastPoseStamp34+1)&int.MaxValue;
+                lastPoseStamp34=stamp;
+            }
             var p=new Coop29Player{
-                seat=Coop16Me,stamp=Coop16Stamp,flags=flags,person=traveler,finish=enamel,type=type,paint=paint,
+                seat=Coop16Me,stamp=stamp,flags=flags,person=traveler,finish=enamel,type=type,paint=paint,
                 loan=(Bike29Riding?Bike29Loan:missions13LoanActor)+1,ride=(coop16Seat+1)|(phone?64:0)|(riding?Coop29SeatNumber(coop16Seat)<<4:0)|(candidoLocked?0:128),x=at.x,y=at.y,z=at.z,mapX=map.x,mapY=map.y,
                 yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?Swim21Swimming?m10Vel.magnitude:pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
                 steer=Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:lake27Riding?lake27Steer:steering,
@@ -235,7 +256,7 @@ namespace Amherst
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
             var w=Coop16Begin16(C16Player);p.Write(w);
-            Coop16Send(w,false);
+            Coop16Send(w,firing);
         }
         void Coop16HearPlayer(int from,Net16Reader r){
             int start=r.At-1;
@@ -248,6 +269,14 @@ namespace Amherst
             float yaw=p.yaw,pitchNow=p.pitch,rollNow=p.roll,speedNow=p.speed,steer=p.steer,parkYaw=p.parkYaw;
             float paceNow=p.pace/255f,runNow=p.run/255f,strideNow=p.stride/255f,lean=p.lean/255f*2;
             var g=coop16Guests[id];
+            int weapon=(flags&(F16Walking|F16Riding|F16Down|F16Indoors))==F16Walking?p.pose.held:0;
+            if(!coop16Client&&coop16.ReliableId>=0){
+                // The firing pose dates the next reliable shot. It cannot rewrite movement history.
+                g.shotId34=(ushort)(coop16.ReliableId+1);
+                g.shotStamp34=stamp;
+                g.shotWeapon34=weapon;
+                return;
+            }
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
             if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
             // A claimed mission car would move the actor and redirect damage to it.
@@ -288,7 +317,7 @@ namespace Amherst
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id);
+            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){

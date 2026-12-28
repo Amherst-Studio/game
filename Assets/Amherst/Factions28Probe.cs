@@ -524,17 +524,26 @@ namespace Amherst
             if(n==21){yield return Factions28Bands();yield break;}
             if(n==22){
                 Factions28Drive(c,Vector2.up,0);Factions28Players();
-                Factions28Strike(0,Faction28Hit.Car);Factions28Strike(1,Faction28Hit.Car);
+                // The crew rotates places. Approach the person in the open aisle, away from the chairs and fire.
+                var aisle=c-Factions28Across(0)*3.5f;
+                var target=factions28Members[0];
+                for(int i=1;i<6;i++)
+                    if((factions28Members[i].map-aisle).sqrMagnitude<(target.map-aisle).sqrMagnitude)target=factions28Members[i];
+                for(int i=0,hits=0;hits<2;i++){
+                    if(i==target.index||Factions28FightGun(i))continue;
+                    Factions28Strike(i,Faction28Hit.Car);hits++;
+                }
                 bool gun=false,pulled=false,aside=false;
-                var target=factions28Members[3];var start=target.map;
+                float stopped=0;var start=target.map;
                 var dir=(start-c).normalized;Factions28Drive(start-dir*6,dir,4);
                 for(float t=0;t<60;t+=Mathf.Min(.1f,Time.deltaTime)){
                     if(t<1.2f)aside|=Mathf.Abs(Vector2.Dot(target.map-start,new Vector2(dir.y,-dir.x)))>.5f;
-                    if(t>=1.2f&&!walking)castHeld.Add(Key.Space);
+                    if(t>=1.2f&&!walking)castHeld.Add(Actions.Legacy(Cmd.JumpBrake));
+                    stopped=Mathf.Max(stopped,factions28FightStand[Factions28Me]);
                     gun|=Factions28Armed();pulled|=walking&&street13Outcome==0;
                     street13Health=Street13MaxHealth;yield return null;
                 }
-                Factions28Expect(gun&&pulled&&aside,$"sidestep={aside} pull={pulled} gun={gun}","all true over 60s");yield break;
+                Factions28Expect(gun&&pulled&&aside,$"sidestep={aside} pull={pulled} gun={gun} stopped={stopped:F1}s","all true over 60s");yield break;
             }
             if(n==23){
                 int clean=0;
@@ -604,7 +613,9 @@ namespace Amherst
             var road=data.Snap(Factions28Centre(0));
             for(int mode=0;mode<4;mode++)for(int run=0;run<20;run++){
                 yield return Factions28Restart();
-                street13Bat=mode==1;Factions28Trespass();
+                if(mode==1)Arms29Give(2,0);
+                Arms29Draw(mode==1?2:0);
+                Factions28Trespass();
                 bool joined=false,hit=false;
                 for(int frame=0;frame<3600;frame++){
                     if(frame%30==0)Factions28Watch();
@@ -624,7 +635,9 @@ namespace Amherst
                         if(Factions28Road(player,0)){wins[2]++;break;}
                     }
                     if(mode==3&&frame>=300&&hit){wins[3]++;break;}
-                    if(mode<2&&near<4){bodyAngle=heading=Heading(aim);castTaps.Add(Key.Z);}
+                    if(mode<2&&near<Arms29Reach*Arms29Reach){bodyAngle=heading=Heading(aim);castTaps.Add(Key.Z);}
+                    Arms29ChooseTick(dt);
+                    if(arms29Held!=(mode==1?2:0))throw new InvalidOperationException("unexpected weapon "+arms29Held+" in mode "+mode);
                     Street13FightTick(dt);castTaps.Clear();
                     Factions28Tick(dt);
                 }

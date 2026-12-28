@@ -50,6 +50,11 @@ public static class Props32Wheels
 sealed class Props32WheelsAssets:AssetPostprocessor{
     bool Ours=>assetPath.StartsWith(Props32Wheels.Home,System.StringComparison.Ordinal);
     void OnPreprocessTexture(){
+        // The parked club bikes share this color sheet. Keep the rider's detail map intact.
+        if(assetPath=="Assets/Resources/Factions28/bike.png"){
+            ((TextureImporter)assetImporter).maxTextureSize=1024;
+            return;
+        }
         if(!Ours)return;
         var t=(TextureImporter)assetImporter;
         bool normal=assetPath.Contains("_Normal"),mask=assetPath.Contains("_Mask");

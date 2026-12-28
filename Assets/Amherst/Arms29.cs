@@ -24,7 +24,7 @@ namespace Amherst
             public float range,harm,thirdHarm,near,middle,midHarm,farHarm,head,headScale;
             public int pellets,magazine,most,hipBurst,wallPuffs;
             public float aimDelay,drawDelay,rate,reload,spread,spreadMore,spreadMax,hip,kick,kickCm,heard,fov,eyeFov;
-            public bool automatic,scope;
+            public bool scope;
             public float scopeSpeed;
             public int scopePixels;
             // Swings use range for reach and heard for metal/glass (including a box).
@@ -88,7 +88,7 @@ namespace Amherst
                 hipBurst=1,wallPuffs=1,pickup=10,box=5,ownBox=10,breaks=250,tire=true,window=true},
             new Row {name="Old submachine gun",hud="SUBMACHINE GUN",art="smg",kind=3,wire=39,how=39,hands=Grip.Apart,
                 harm=22,near=20,middle=50,midHarm=13,farHarm=9,headScale=2,pellets=1,range=100,
-                drawDelay=.25f,rate=9,automatic=true,magazine=30,most=120,reload=1.9f,spread=.35f,spreadMore=.28f,spreadMax=1.6f,hip=3,
+                drawDelay=.25f,rate=9,magazine=30,most=120,reload=1.9f,spread=.35f,spreadMore=.28f,spreadMax=1.6f,hip=3,
                 kick=1.2f,kickCm=1,heard=130,fov=48,eyeFov=50,hipBurst=3,wallPuffs=1,
                 pickup=60,box=30,ownBox=60,breaks=100,tire=true,window=true}
         };
@@ -147,7 +147,9 @@ namespace Amherst
             }
         }
         // Common gate, with the gun-specific check made against the destination before drawing.
-        bool Arms29CanHold=>rooms19Room==null&&Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!aboard14&&!Coop16Riding
+        // A stagger delays the next swing without putting away the tool in hand.
+        bool Arms29CanHold=>rooms19Room==null&&Feet13&&!Move10Limp&&(!Move10Busy||Arms29Tool&&m10State==M10.Stagger)
+            &&!inspecting&&!aboard14&&!Coop16Riding
             &&!up14&&Valley.Page==0&&!cleanFrame&&street13Outcome==0&&!Pad16.OverMenu
             &&!Skills16InWater&&Valley.OnSurface!=Valley.Ground.Water&&!Guns27HandsFull
             &&(arms29Held<Arms29.FirstGun||Guns27Live);

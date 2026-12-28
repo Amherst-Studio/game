@@ -172,8 +172,9 @@ namespace Amherst
                 }
             }
             Cable(left,front,0);Cable(front,right,1);Cable(right,back,0);Cable(back,left,2);
-            factions28Shop[yard]=metal.Make("Yard workshop");
-            factions28Glow[yard]=glow.Make("Yard bulbs and coals");
+            // Neither the paint nor the lights use a normal map.
+            factions28Shop[yard]=metal.Make("Yard workshop",tangents:false);
+            factions28Glow[yard]=glow.Make("Yard bulbs and coals",tangents:false);
             factions28Made.Add(factions28Shop[yard]);factions28Made.Add(factions28Glow[yard]);
         }
 

@@ -153,9 +153,9 @@ namespace Amherst
             street13SinceSwing+=dt;
             bool can=Feet13&&!Coop16Riding&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
             bool punch=Street13PunchPressed(),boot=Fight30StompKey();
-            // Somebody lying at the feet: the same button stomps (Fight30.cs).
+            // Keep swinging at a standing attacker over a fallen one. An explicit stomp still wins.
             bool free=(punch||boot)&&can&&street13Swing<0&&fight30Stomp<0;
-            if(free&&Fight30Begin())punch=false;
+            if(free&&(boot||Knife20Drawn||!Street13Threat34(Street13Target(Direction(bodyAngle))))&&Fight30Begin())punch=false;
             if(punch&&can&&street13Swing<0&&fight30Stomp<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
@@ -173,25 +173,29 @@ namespace Amherst
             Street13RunOvers();
             Street13GroundTick(dt);
         }
-        int Street13Target(Vector2 dir,bool bat){
+        bool Street13Threat34(int slot)=>Factions28Whose(slot) is {role:Faction28Role.Attack,down:false,outOfFight:false};
+        int Street13Target(Vector2 dir){
             if(!folkReady)return -1;
-            float reach=Arms29Reach,best=reach*reach;int found=-1;
+            float reach=Arms29Reach,best=reach*reach,standing=best;int found=-1,attacker=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 // Standing, falling or lying; not the dead, and never a child.
                 if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0)continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
-                if(d<best&&Vector2.Dot(rel.normalized,dir)>.2f){best=d;found=i;}
+                if(d>=standing||Vector2.Dot(rel.normalized,dir)<=.2f)continue;
+                if(d<best){best=d;found=i;}
+                if(Street13Threat34(i)){standing=d;attacker=i;}
             }
+            if(attacker>=0&&Factions28Whose(found) is {outOfFight:true})return attacker;
             return found;
         }
         void Street13FaceTarget(){
             var evHost=Events16Host.Live;
             if(evHost!=null&&evHost.Mugger20AimAt(player,out var mugAt)){bodyAngle=Heading(mugAt-player);return;}
             var dir=Direction(bodyAngle);
-            int i=Knife20Drawn?Knife20Target(dir):Street13Target(dir,street13Bat);
-            if(i<0)i=Knife20Drawn?Knife20Target(Direction(heading)):Street13Target(Direction(heading),street13Bat);
+            int i=Knife20Drawn?Knife20Target(dir):Street13Target(dir);
+            if(i<0)i=Knife20Drawn?Knife20Target(Direction(heading)):Street13Target(Direction(heading));
             if(i>=0)bodyAngle=Heading(folks[i].map-player);
         }
         void Street13Land(){
@@ -205,7 +209,7 @@ namespace Amherst
             int kind=w==0&&street13Combo==3?Fight30Third:blowRow.how;
             if(Street13PunchOfficer(dir,w,kind))return;
             var hitKind=w==0?street13Combo==3?Faction28Hit.ThirdFist:Faction28Hit.Fist:w==5||w==6?Faction28Hit.Knife:Faction28Hit.Bat;
-            int i=Street13Target(dir,w!=0);
+            int i=Street13Target(dir);
             if(Coop29Swing(dir,kind,Arms29Reach,i))return;
             if(i<0){
                 if(Factions28Miss(dir))return;

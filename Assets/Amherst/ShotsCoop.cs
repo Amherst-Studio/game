@@ -26,6 +26,16 @@ namespace Amherst
         // All peers, including a headless authority, use the same barriers. A
         // third player observes from the side and must never receive the harm.
         IEnumerator Coop29ShotsProbe(bool lead){
+            // A later pose can overtake reliable fire, even when both land in one frame.
+            var history=new Coop16Track();
+            history.Add(1000,5,default,0,1,39);
+            history.Add(1050,5.05,default,0,1,39);
+            history.Add(1100,5.10,default,0,1,0);
+            history.Add(1150,5.15,default,0,1,2);
+            Coop16Check(history.Shooter34(1075,39,5.2,Vector3.up)&&
+                !history.Shooter34(1100,39,5.2,Vector3.up)&&!history.Shooter34(1125,2,5.2,Vector3.up)&&
+                !history.Shooter34(1150,39,5.2,Vector3.up)&&!history.Shooter34(1075,39,5.3,Vector3.up)&&
+                !history.Shooter34(1075,39,5.2,Vector3.up*3.1f),"only shots before the fall, in time and in reach");
             bool body=!coop16ServerOn;
             bool victim=body&&!lead&&(coop16Duo>0||Coop16Me<2);
             int other=body?Coop16Other():-1;
@@ -111,7 +121,13 @@ namespace Amherst
                 signs=coop29TestSigns;knocked=street13KnockOuts;
                 if(lead){
                     Coop16Check(arms29Held==row,"draw "+Arms29.Rows[row].name);
-                    if(arms29Held==row)Coop29TestAim(other,false);
+                    if(arms29Held==row){
+                        Coop29TestAim(other,false);
+                        if(row==11){
+                            Coop16Check(coop29BatchShot.n==0,"automatic sent on the firing frame");
+                            Arms29Choose(0);
+                        }
+                    }
                 }
                 yield return Coop16Wait(.8f);
                 if(lead)Coop16Check(coop29TestSigns==signs+1,"one verdict for "+Arms29.Rows[row].name,

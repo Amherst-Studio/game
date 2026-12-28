@@ -826,9 +826,10 @@ namespace Amherst
                 if(meters>0&&Collide16Blocks(car,next,dir)){meters=car.speed=0;car.braking=true;}
             }
             if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
-            car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
             if(meters>0)meters=Street13Limit(car,meters);
+            // A hard stop can cancel every attempt to start. Count that time toward backing up.
+            car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
                 car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
