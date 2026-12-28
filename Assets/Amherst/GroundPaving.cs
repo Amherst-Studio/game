@@ -36,11 +36,71 @@ namespace Amherst
         internal readonly List<Neighborhood.StreetPoint> points=new List<Neighborhood.StreetPoint>(16384);
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
         internal bool beach;
+        internal List<Color32> wear39;
+        List<Streets.Approach> bars39;
+
+        // Interpolate across the whole road. Folding at each lane here would
+        // lose both tire paths inside a single three-meter triangle.
+        Color32 Lane39(WorldData data,WorldData.Tile tile,Vector3 vertex){
+            var p=new Vector2(vertex.x,-vertex.z);
+            var road=data.Nearest(tile,p);
+            if(road.distance>road.width+4)return new Color32(128,1,0,0);
+            int lanes=Mathf.Max(1,data.controls.lanes[road.id]);
+            float pitch=Mathf.Clamp((road.width*2-.9f)/lanes,2.65f,3.54f);
+            float side=Vector2.Dot(p-road.point,new Vector2(Mathf.Cos(road.heading),Mathf.Sin(road.heading)));
+            float phase=side/pitch+((lanes&1)==0?.5f:0);
+            float brake=0;
+            foreach(var bar in bars39){
+                var delta=bar.point-p;
+                float ahead=Vector2.Dot(delta,bar.forward);
+                if(ahead< -6||ahead>26)continue;
+                float across=Mathf.Abs(delta.x*bar.forward.y-delta.y*bar.forward.x);
+                float near=Step(26,4,ahead)*Step(-6,-1,ahead)*Step(bar.width+4,bar.width,across);
+                brake=Mathf.Max(brake,near);
+            }
+            float use=road.type==0?.19f:road.type==1?.42f:.76f;
+            // Speed limits distinguish through highways from downtown stretches of the same route.
+            bool highway=data.controls.limit[road.id]>=40||road.type==4||
+                (road.type>=3&&tile.fields!=null&&data.controls.limit[road.id]==0);
+            float newer=highway?.3f:1;
+            float edge=Step(lanes*.5f*pitch+1,lanes*.5f*pitch-.55f,road.distance);
+            float strength=Mathf.Lerp(use,road.type<=1?.68f:1,brake)*newer*edge;
+            return new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(128+phase*32),0,255),
+                (byte)Mathf.RoundToInt(pitch*64),(byte)Mathf.RoundToInt(255*strength),
+                (byte)Mathf.RoundToInt(255*newer*Step(road.width+.8f,road.width-.6f,road.distance)));
+        }
+
+        internal void Wear39(WorldData data,WorldData.Tile tile,Vector2 origin){
+            wear39??=new List<Color32>(16384);
+            bars39??=new List<Streets.Approach>(32);
+            wear39.Clear();
+            bars39.Clear();
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                var district=data.controls.Get(tile.cell+new Vector2Int(i,j));
+                if(district==null)continue;
+                foreach(var bar in district.bars){
+                    var d=bar.point-origin;
+                    if(d.x>=-32&&d.x<=176&&d.y>=-32&&d.y<=176)bars39.Add(bar);
+                }
+            }
+            var paint=tile.paint;
+            if(paint!=null){
+                if(paint.wear39==null)paint.wear39=new Color32[paint.p.Length];
+                for(int i=0;i<paint.count;i++)paint.wear39[i]=Lane39(data,tile,paint.p[i]);
+            }
+            for(int i=0;i<points.Count;i++)wear39.Add(default);
+            foreach(int v in faces[(int)Kind.Asphalt]){
+                if(wear39[v].g!=0)continue;
+                wear39[v]=Lane39(data,tile,points[v].p);
+            }
+        }
         internal readonly SubMeshDescriptor[] ranges36=new SubMeshDescriptor[4];
         internal int indexCount36,parts36;
 
         // After the garage cut, each material has its final index span.
         internal void Collect36(){
+            // The garage can append clipped vertices after the road survey.
+            while(wear39!=null&&wear39.Count<points.Count)wear39.Add(default);
             indexCount36=parts36=0;
             foreach(var list in faces){
                 if(list.Count==0)continue;
@@ -513,15 +573,24 @@ namespace Amherst
             packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
                 mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
+            packet.cut.Wear39(Data,tile,origin);
         }
+        static readonly VertexAttributeDescriptor[] pavingLayout39={
+            new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.Tangent,VertexAttributeFormat.Float32,4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
+            new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4,1)
+        };
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
             ShadeRoots(cut.cover);
             long start=Load13.Begin();
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            mesh.SetVertexBufferParams(cut.points.Count,groundLayout);
+            mesh.SetVertexBufferParams(cut.points.Count,pavingLayout39);
             mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count,0,flags);
+            mesh.SetVertexBufferData(cut.wear39,0,0,cut.points.Count,1,flags);
             // One allocation for the entire buffer instead of resizing after each material.
             mesh.SetIndexBufferParams(cut.indexCount36,IndexFormat.UInt32);
             var looks=new Material[cut.parts36];
@@ -562,6 +631,31 @@ namespace Amherst
                 w.r=(byte)(w.r*keep/255);w.g=(byte)(w.g*keep/255);w.a=(byte)(w.a*keep/255);w.b=(byte)(255-w.r-w.g-w.a);
             }
         }
+        Texture2D scars39;
+        Shader walkShader39;
+        static readonly int[] walks39={12,22,30};
+        int level39=-1;
+
+        void Finish39(Material material,Shader graph,string label){
+            material.shader=graph;
+            material.name="Road39"+label;
+            material.SetTexture("_ScarsMap",scars39);
+            material.SetFloat("_Visible",QualitySettings.GetQualityLevel()==0?0:1);
+        }
+
+        // Raised walks load after the ground. Their materials also serve the far meshes.
+        void Quality39(){
+            if(Valley.Headless)return;
+            int level=QualitySettings.GetQualityLevel();
+            if(level39==level)return;
+            if(level39<0)foreach(int k in walks39)Finish39(fronts[k],walkShader39,"Walk"+k);
+            level39=level;
+            float visible=level==0?0:1;
+            paving32[1].SetFloat("_Visible",visible);
+            paving32[2].SetFloat("_Visible",visible);
+            foreach(int k in walks39)fronts[k].SetFloat("_Visible",visible);
+        }
+
         // The four open layers, as a Terrain hands them to its shader.
         void InitGround(){
             ReadBendEdge();
@@ -573,6 +667,12 @@ namespace Amherst
                 groundLooks[k]=new Material(dry);
                 // The garage shell and Mill Street mesh keep their own rain response.
                 paving32[k]=k==1||k==2?new Material(dry):groundLooks[k];
+            }
+            if(!Valley.Headless){
+                scars39=Resources.Load<Texture2D>("GroundLayers/Scars39");
+                walkShader39=Resources.Load<Shader>("GroundLayers/Walk39");
+                Finish39(paving32[1],Resources.Load<Shader>("GroundLayers/Road39"),"Asphalt");
+                Finish39(paving32[2],Resources.Load<Shader>("GroundLayers/Slab39"),"Concrete");
             }
             Texture2D grass=Resources.Load<Texture2D>("leafy_grass"),bumps=Resources.Load<Texture2D>("GroundLayers/turf_normal");
             groundSoil=groundSand=Resources.Load<Texture2D>("forest_ground_04");
@@ -595,6 +695,7 @@ namespace Amherst
         }
         // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
+            if(stripes39)stripes39.SetFloat("_Smoothness",.31f+wet*.32f);
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
             for(int k=1;k<4;k++){
                 var dry=dryGround32[k];

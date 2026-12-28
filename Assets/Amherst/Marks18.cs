@@ -284,6 +284,7 @@ namespace Amherst
         bool triedMarks18;
         // Once a frame, from Lots10Draw.
         void FollowMarks18(Vector3 eye){
+            Quality39();
             if(!triedMarks18){triedMarks18=true;Marks18.Begin(transform,Data,Lots10Data());}
             Marks18.Follow(eye,stripeFinish.GetFloat("_Smoothness"),asphaltWork.GetFloat("_Smoothness"),asphaltWork.GetColor("_BaseColor"));
         }
