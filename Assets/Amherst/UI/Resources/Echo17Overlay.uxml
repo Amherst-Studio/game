@@ -1,0 +1,28 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="echo-sign" class="echo" picking-mode="Ignore">
+        <ui:VisualElement name="echo-capsule" picking-mode="Ignore" />
+        <ui:VisualElement name="echo-left" picking-mode="Ignore" />
+        <ui:VisualElement name="echo-right" picking-mode="Ignore" />
+        <ui:VisualElement name="echo-bar" picking-mode="Ignore" />
+        <ui:VisualElement name="echo-stem" picking-mode="Ignore" />
+        <ui:VisualElement name="echo-foot" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="echo-caption" class="echo" picking-mode="Ignore">
+        <ui:Label name="echo-speaker" picking-mode="Ignore" />
+        <ui:Label name="echo-words" picking-mode="Ignore" />
+        <ui:Label name="echo-tip" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="echo-card" class="echo" picking-mode="Ignore">
+        <ui:Label name="echo-title" text="The Echo" picking-mode="Ignore" />
+        <ui:Label name="echo-first" picking-mode="Ignore" />
+        <ui:Label name="echo-second" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="echo-question" class="echo">
+        <ui:Label name="echo-heading" text="The Echo" picking-mode="Ignore" />
+        <ui:Label name="echo-prompt" text="Let the Echo use your microphone? It keeps a few seconds in memory while you play. Nothing is saved or sent." picking-mode="Ignore" />
+        <ui:Label name="echo-yes" picking-mode="Ignore" />
+        <ui:Label name="echo-no" picking-mode="Ignore" />
+        <ui:Label name="echo-pad" text="LB + stick: Answer 1 or 2" picking-mode="Ignore" />
+        <ui:Label name="echo-help" text="It can be changed under the pause card at any time." picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

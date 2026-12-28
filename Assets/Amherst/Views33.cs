@@ -21,7 +21,7 @@ namespace Amherst {
         void NextView33(){
             if(walking){
                 // On the motorcycle and inside a room there is one outside view.
-                if(triumphState==TriumphState.Riding||rooms19Room!=null){onFootView=!onFootView;return;}
+                if(triumphState==TriumphState.Riding||lake27Riding||rooms19Room!=null){onFootView=!onFootView;return;}
                 SetView33((View33+1)%footViews.Length);
             }else SetView33((View33+1)%driveViews.Length);
             Tell("Camera   "+(walking?footViews:driveViews)[View33],1.6f);

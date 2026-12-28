@@ -46,7 +46,8 @@ namespace Amherst {
             var mats=new Material[built.slots.Length];
             for(int k=0;k<mats.Length;k++){
                 string slot=fabric.slots[built.slots[k]];
-                mats[k]=slot=="glass"||slot=="lit_glass"||slot=="shopfront"||slot.StartsWith("sign_")?fabricWearNone:slot.StartsWith("roof")?fabricWearRoof:fabricWearWall;
+                // No wash over the new finishes or palette-painted trim.
+                mats[k]=ScannedSlot(slot)||slot=="paint"||slot=="glass"||slot=="lit_glass"||slot=="shopfront"||slot.StartsWith("sign_")?fabricWearNone:slot.StartsWith("roof")?fabricWearRoof:fabricWearWall;
             }
             FabricWearChild(near,mesh,mats);
             if(built.sillPosition==null||built.sillPosition.Length==0)return;

@@ -33,11 +33,13 @@ namespace Amherst {
             readonly Parts[] parts=new Parts[Levels*Shapes*2];
             // Moving cars: full detail, middle detail and shadow reach in metres.
             const float MovingNear=24,MovingMiddle=68,MovingShadow=36;
-            // Cost probe only: draw moving cars by the old rules.
-            public bool legacyMoving;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
-            // Cars with their own dented shell are drawn one by one.
-            readonly List<(Mesh shell,Material paint,int state,Matrix4x4 pose,Matrix4x4 was)> dented=new List<(Mesh,Material,int,Matrix4x4,Matrix4x4)>(8);
+            // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
+            Transform home18;
+            Transform Home18=>home18?home18:home18=new GameObject("Street cars").transform;
+            sealed class Dented18 { public Mesh shell;public int finish=-1,state=-1;public bool wanted;public MeshRenderer view; }
+            readonly List<(Mesh shell,int finish,int state,Matrix4x4 pose)> dented=new List<(Mesh,int,int,Matrix4x4)>(8);
+            readonly List<Dented18> dents18=new List<Dented18>(8);
             public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
@@ -203,17 +205,16 @@ namespace Amherst {
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
                 if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
                 float adjust=Mathf.Repeat(color*3.73f,8);
-                bool slim=moving&&!legacyMoving;
-                float close=(slim?MovingNear:34)+adjust,middling=(slim?MovingMiddle:89)+adjust;
+                float close=(moving?MovingNear:34)+adjust,middling=(moving?MovingMiddle:89)+adjust;
                 int lod=d<close*close?0:d<middling*middling?1:2;
                 if(car10Level>=0)lod=car10Level;
-                bool far2cast=slim&&d>MovingShadow*MovingShadow;
+                bool far2cast=moving&&d>MovingShadow*MovingShadow;
                 if(lod==0)near++;else if(lod==1)middle++;else far++;
                 if(moving)rolling++;
                 if(braking)lit++;
@@ -227,9 +228,9 @@ namespace Amherst {
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
                 bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
-                if(pieces)opened18.Add((id,colors[finish],state,body,bodyWas));
+                if(pieces)opened18.Add((id,finish,state,body));
                 else{
-                    if(dent!=null)dented.Add((dent,colors[finish],state,body,bodyWas));
+                    if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     q.panes.Add(at);
                 }
@@ -242,8 +243,11 @@ namespace Amherst {
                     var center=new Vector3(right?size.track:-size.track,size.radius,wheel<2?-size.front:-size.back);
                     var spin=right?rotation:rotation*Quaternion.Euler(0,180,0);
                     var turned=right?before:before*Quaternion.Euler(0,180,0);
-                    q.tires.Add(new Car10Pose{objectToWorld=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one),
-                        prevObjectToWorld=was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one)});
+                    var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
+                    // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
+                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(spin);
+                    q.tires.Add(new Car10Pose{objectToWorld=tire,
+                        prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
             }
             void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
@@ -265,10 +269,38 @@ namespace Amherst {
                     Graphics.RenderMeshInstanced(rp,mesh,part,poses,count);
                 }
             }
-            public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was,int state=0){
-                for(int part=0;part<shell.subMeshCount&&part<2;part++)
-                    Graphics.RenderMesh(new RenderParams(part==0?paint:trims[state]){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                        motionVectorMode=MotionVectorGenerationMode.Object},shell,part,now,was);
+            // The shell of a struck car as an object, in one of the town's finishes.
+            public MeshRenderer Dented(Transform home,Mesh shell,int finish,int state){
+                var view=Doors18.Stand(home,shell,ShadowCastingMode.On);
+                Wear18(view,shell,finish,state);return view;
+            }
+            void Wear18(MeshRenderer view,Mesh shell,int finish,int state)=>
+                view.sharedMaterials=shell.subMeshCount>1?new[]{colors[finish],trims[state]}:new[]{colors[finish]};
+            void Dented18Pose(){
+                foreach(var d in dents18)d.wanted=false;
+                foreach(var car in dented){
+                    Car10Count(car.shell,1);
+                    Dented18 d=null;
+                    foreach(var one in dents18)if(one.shell==car.shell){d=one;break;}
+                    if(d==null){
+                        dents18.Add(d=new Dented18{shell=car.shell});
+                        d.view=Dented(Home18,car.shell,car.finish,car.state);
+                        d.view.gameObject.SetActive(false);d.finish=car.finish;d.state=car.state;
+                    }
+                    d.wanted=true;
+                    var view=d.view;
+                    if(d.finish!=car.finish||d.state!=car.state)Wear18(view,car.shell,d.finish=car.finish,d.state=car.state);
+                    bool first=!view.gameObject.activeSelf;
+                    Doors18.Moves(view,!first);
+                    view.transform.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
+                    if(first)view.gameObject.SetActive(true);
+                }
+                for(int i=dents18.Count-1;i>=0;i--){
+                    var d=dents18[i];if(d.wanted)continue;
+                    if(d.view.gameObject.activeSelf)d.view.gameObject.SetActive(false);
+                    // Its dents went with the wreck.
+                    if(!d.shell){Object.Destroy(d.view.gameObject);dents18.RemoveAt(i);}
+                }
             }
             public void Draw(Matrix4x4 playerContact){
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
@@ -282,15 +314,15 @@ namespace Amherst {
                     Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
-                foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}
-                Pieces18();
-                // Weaker while URP's ambient occlusion does part of the work (the volume profile inside the URP asset of the quality level).
+                Dented18Pose();
+                Open18Pose();
+                // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
-                float painted=UniversalRenderPipeline.asset.volumeProfile.TryGet(out ScreenSpaceAmbientOcclusionVolumeOverride meeting)&&meeting.IsActive()?.7f:1;
+                float painted=Homecoming.ao28On?.7f:1;
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }
-            public void Release(){foreach(var obj in owned)Object.Destroy(obj);}
+            public void Release(){if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
         }
         public struct PassingCar {
             public int type,paint;
@@ -298,6 +330,7 @@ namespace Amherst {
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;
             public Mesh dent;
+            public byte flat;             // slashed tires: bit 0 front left, 1 front right, 2 and 3 behind (Knife20.cs)
         }
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;
@@ -308,7 +341,6 @@ namespace Amherst {
         internal Material Rival18Paint(Color paint,bool braking)=>fleet.Coat18(paint,braking);
         internal void Rival18(int body,out Mesh pane,out Mesh wheel)=>fleet.Lots10Parts(body,0,out _,out pane,out wheel);
         internal void FleetSizes(float[] length,float[] width)=>fleet.Sizes(length,width);
-        internal void TrafficLegacyDraw(bool legacy)=>fleet.legacyMoving=legacy;
         void Parked(int id,Matrix4x4 pose,Vector3 eye)=>fleet.Add(Cars18.Stand(pose),pose,Cars18.StandPaint(id,pose),false,false,0,eye,planes);
     }
 }

@@ -23,7 +23,7 @@ namespace Amherst
             var spare=new List<UnityEngine.Object>();
             var loose=new List<Transform>();
             var carAt=car.position;
-            Mesh bent=null;Vector3 at=default;
+            Vector3 at=default;
             try{
                 // The rigidbody takes its settings only while it is awake.
                 bool asleep=!chassis.gameObject.activeSelf;
@@ -37,7 +37,10 @@ namespace Amherst
                 crash8Blows.Enqueue(new Crash8Blow{which=touring?1:0,centre=new Vector3(.6f,.55f,2.2f),inward=Vector3.back,dv=16});
                 var shell=town.Crash8FleetShell(0);
                 if(shell!=null){
-                    spare.Add(bent=Instantiate(shell));
+                    var bent=Instantiate(shell);spare.Add(bent);
+                    var view=town.Crash16Fleet(bent).gameObject;
+                    view.transform.position=at;view.transform.localScale=Vector3.one*.02f;
+                    spare.Add(view);loose.Add(view.transform);
                     crash8Folds.Enqueue(new Crash8Fold{mesh=bent,slot=0,rest=shell.vertices,verts=shell.vertices,normals=shell.normals,triangles=shell.triangles,
                         centre=new Vector3(0,.8f,2),inward=Vector3.back,push=.15f,seed=1});
                 }
@@ -70,7 +73,6 @@ namespace Amherst
                 crash8Blinker.Begin(lens);
                 crash8Blinker.Quad(at,lens.transform.right*.03f,lens.transform.up*.03f,Color.white);
                 crash8Blinker.Draw(lens);
-                if(bent!=null)town.Crash16Fleet(bent,Matrix4x4.TRS(at+step,Quaternion.identity,Vector3.one*.02f),Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*.02f));
                 yield return null;
                 if(Application.isBatchMode)lens.Render();      // no window: nothing is drawn by itself
             }
@@ -99,6 +101,6 @@ namespace Amherst
                 if(seen.Add(k.leaf))Add(k.leaves,k.leaf);
             }
         }
-        internal void Crash16Fleet(Mesh shell,Matrix4x4 now,Matrix4x4 was)=>fleet.Dented(shell,fleet.Paints[0],now,was);
+        internal MeshRenderer Crash16Fleet(Mesh shell)=>fleet.Dented(null,shell,0,0);
     }
 }

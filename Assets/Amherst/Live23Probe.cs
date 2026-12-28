@@ -11,6 +11,7 @@ namespace Amherst
     {
         int fails23,picture23;
         float gap23,jump23;int heard23;
+        readonly float[] since23=new float[Race23.Most];
         readonly Vector2[] last23=new Vector2[Race23.Most];
         readonly bool[] seen23=new bool[Race23.Most];
         readonly double[] when23=new double[Race23.Most],whenReal23=new double[Race23.Most];
@@ -43,8 +44,10 @@ namespace Amherst
                     // Valley.Dt is what the town clock, and so the race, moved on by: the frame pacing hands out whole beats,
                     // which in one frame can be two or three where Time.deltaTime says one.
                     float since=Mathf.Min(.5f,Mathf.Max(Valley.Dt,(float)System.Math.Max(Time.timeAsDouble-when23[i],Time.unscaledTimeAsDouble-whenReal23[i])));
-                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*since;
-                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s (game "+Valley.Dt.ToString("0.000")+" s) at "+c.speed.ToString("0.0")+" m/s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
+                    // The town clock can be a frame behind: a short frame after a long one still brings the long one's way.
+                    float allowed=Mathf.Max(since,since23[i]);since23[i]=since;
+                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*allowed;
+                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s, before "+allowed.ToString("0.000")+" s (game "+Valley.Dt.ToString("0.000")+" s) at "+c.speed.ToString("0.0")+" m/s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
                     jump23=Mathf.Max(jump23,far);
                 }
                 last23[i]=c.map;seen23[i]=true;when23[i]=Time.timeAsDouble;whenReal23[i]=Time.unscaledTimeAsDouble;
@@ -64,6 +67,34 @@ namespace Amherst
         void OnFoot23(Vector2 at,float facing){
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;}
             player=at;heading=bodyAngle=facing;
+        }
+        // The next meet: the player leaves in the middle of the race, and the others drive theirs to the end.
+        IEnumerator LeaveEarly23(Live23 e,Pad16Host pad){
+            SetPlace21(e.StartSpot,WorldData.Heading(e.Way(e.L-15)));
+            yield return Meet23At(e,pad,320,2);
+            for(int i=0;i<3;i++){pad.Drive21(0,0,true,false,0);yield return null;}
+            for(float t=0;t<20&&e.Now!=Live23.State.Run;t+=Time.deltaTime){pad.Drive21(0,0,false,false,0);yield return Drawn23;Watch23(e);}
+            Line23(e.Now==Live23.State.Run,"second race started",e.Now.ToString());
+            if(e.Now!=Live23.State.Run)yield break;
+            // Off to the side of the start, out of everybody's way.
+            yield return Watched23(e,pad,12);
+            var race=e.race;int points=0;foreach(int p in e.Points)points+=p;
+            var before=new float[Race23.Most-1];
+            for(int i=0;i<before.Length;i++)before[i]=race.Cars[i].along;
+            float left=race.Time;
+            e.Stop("You left the race");
+            Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"the player is free after leaving",e.Now.ToString());
+            yield return Watched23(e,pad,10);
+            int driving=0;
+            for(int i=0;i<before.Length;i++)if(race.Cars[i].along>before[i]+60)driving++;
+            Line23(e.race==race&&driving>=before.Length-1&&race.Time-left>8&&race.Time-left<13,"the others race on",
+                driving+" of "+before.Length+" cars, race clock +"+(race.Time-left).ToString("0.0")+" s in 10 s");
+            Shot23("race-goes-on");
+            for(float t=0;t<300&&!race.Over;t+=Time.deltaTime){yield return Drawn23;Watch23(e);}
+            yield return Watched23(e,pad,2);
+            int after=0,home=0;foreach(int p in e.Points)after+=p;
+            for(int i=0;i<before.Length;i++)if(race.Cars[i].finish>0)home++;
+            Line23(race.Over&&home>=before.Length-1&&after>points,"it ends with a result",home+" cars finished, points +"+(after-points)+", race "+race.Time.ToString("0")+" s");
         }
         // Mean frame time with the race drawn and with all of it switched off, at the same spot.
         IEnumerator Frames23(Live23 e,Pad16Host pad){
@@ -308,6 +339,8 @@ namespace Amherst
             yield return Watched23(e,pad,3);
             Line23(e.Longest<=12,"no long frame on leaving the results",e.Longest.ToString("0.0")+" ms in the race's own code, limit 12");
             Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"left the results",e.Now.ToString());
+
+            yield return LeaveEarly23(e,pad);
 
             Line23(gap23<.04f,"cars on the ground",(gap23*100).ToString("0.0")+" cm");
             Line23(jump23<.4f,"no jump",jump23.ToString("0.00")+" m beyond speed x frame time, limit 0.40 m");

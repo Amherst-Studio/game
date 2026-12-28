@@ -86,7 +86,7 @@ namespace Amherst
             // houses without the arches, barriers and cars beside a rally stage: what makes a street residential.
             internal int Homes{get{
                 int n=houses.Count;
-                if(Rally21.In(cell)!=null)foreach(var f in houses)if(f.rally)n--;
+                if(Rally21.In(cell)!=null||Lake27Data.In(cell))foreach(var f in houses)if(f.rally)n--;
                 return n;
             }}
             public JArray instances, signs;
@@ -121,6 +121,7 @@ namespace Amherst
         internal readonly Aprons aprons;
         internal readonly WalkFields walks;
         internal readonly Groundwork groundwork;
+        internal readonly Lake27Data lake27;      // the land north of the old map, null without its files
         internal readonly RuralGround rural;
         // Full width lookup for Groundwork: half width of a road without its own table.
         internal static float HalfRoad(Road road,int i,float t)=>HalfWidth(road,i,t);
@@ -217,6 +218,7 @@ namespace Amherst
             for(int i=0;i<points.Length;i++)points[i]=new Vector2(a[i*2],a[i*2+1]);
             return points;
         }
+        internal readonly BoltwoodGarage boltwood;
         public WorldData(string root,string rules)
         {
             Site13.data=this;
@@ -227,6 +229,8 @@ namespace Amherst
             aprons=new Aprons(root);
             walks=new WalkFields(root);Campus10.Load(root);
             groundwork=Groundwork.Load(root);
+            lake27=Lake27Data.Load(root);
+            if(lake27!=null)groundwork?.Lake27Add(root);
             gardens=new Gardens(root);
             landings=new Landings(root);
             var dirs=JsonConvert.DeserializeObject<Dictionary<string,int[]>>(File.ReadAllText(Path.Combine(root,"index.bin")));
@@ -250,6 +254,7 @@ namespace Amherst
                 }
             }
             var map=JObject.Parse(File.ReadAllText(Path.Combine(root,"routes.bin")));
+            lake27?.AddRoads(map,controls);
             var roadData=(JArray)map["roads"];
             roads=new Road[roadData.Count];
             for(int i=0;i<roads.Length;i++){
@@ -259,6 +264,7 @@ namespace Amherst
                     throw new InvalidDataException("Pavement profile mismatch at road "+i);
             }
             rural=new RuralGround(root,roads.Length,grading);
+            if(lake27!=null)for(int i=lake27.FirstRoad;i<roads.Length;i++)if(lake27.Loose(i))rural.Lake27Loose(i);
             spans=new Overpasses(root,this,grading);
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
@@ -315,6 +321,7 @@ namespace Amherst
                 stops[i]=new Stop{position=new Vector2((float)s[0],(float)s[1]),heading=(float)s[2],
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
+            boltwood=BoltwoodGarage.Load(root,this);
             parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));
@@ -338,7 +345,20 @@ namespace Amherst
             int x=i*3-10800,z=j*3-9300;
             return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
         }
-        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
+        float Vertex(int i,int j){
+            if(j<=300&&lake27!=null){
+                if(lake27.Ground(i,j,out float y))return y;
+                // Beside the lake's ground and north of the old one: the old edge carried on, bent to meet the new.
+                if(j<0){
+                    int side=Mathf.Clamp(i,Lake27Data.I0,Lake27Data.I0+Lake27Data.Wide-1);
+                    lake27.Ground(side,Mathf.Max(j,Lake27Data.J0),out y);
+                    return y+Lake27Old(i,0)-Lake27Old(side,0);
+                }
+            }
+            return Lake27Old(i,Mathf.Max(0,j));
+        }
+        // The old map's own ground.
+        float Lake27Old(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
         // Height() as it was before Site13 cut the corner block, for the paving baked on it.
         internal float Uncut(Vector2 p){
             float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
@@ -350,8 +370,8 @@ namespace Amherst
         // Use the same diagonal as Neighborhood.Attach and road paint. This is
         // also the plane the car tires touch. Grid nodes are the hot path.
         public float Height(Vector2 p){
-            float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
-            int i=(int)x,j=(int)z;float u=x-i,v=z-j;
+            float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,lake27==null?0:Lake27Data.J0,7797.99f);
+            int i=(int)x,j=Mathf.FloorToInt(z);float u=x-i,v=z-j;
             if(u==0&&v==0)return Vertex(i,j);
             float a=Vertex(i+1,j),b=Vertex(i,j+1);
             return u+v<=1?a*u+b*v+Vertex(i,j)*(1-u-v):a*(1-v)+b*(1-u)+Vertex(i+1,j+1)*(u+v-1);
@@ -368,7 +388,7 @@ namespace Amherst
             byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
-            if(!directory.TryGetValue(cell,out var spec))return tile;
+            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage);return tile;}
             using(var file=new FileStream(Path.Combine(folder,"world.bin"),FileMode.Open,FileAccess.Read,FileShare.Read))
             {
                 file.Seek(spec[0]+2,SeekOrigin.Begin); // Skip RFC 1950 CMF/FLG for the raw DeflateStream.
@@ -441,6 +461,15 @@ namespace Amherst
                     }
                 }
             }
+            if(boltwood!=null&&cell==BoltwoodGarage.Cell){
+                tile.paint=boltwood.CutPaint(tile.paint);
+                if(tile.surfaces!=null)boltwood.CutOverlay(tile.surfaces);
+                for(int j=tile.instances.Count-1;j>=0;j--){
+                    var it=tile.instances[j];int model=(int)it[0];
+                    if(model>=44&&model<50&&boltwood.Opening(new Vector2((float)it[1],(float)it[3]),2.6f))
+                        tile.instances.RemoveAt(j);
+                }
+            }
             if(cell.x==-9&&cell.y==-1){
                 // The dedicated garage occupies the existing mapped footprint.
                 for(int j=tile.instances.Count-1;j>=0;j--){
@@ -465,6 +494,7 @@ namespace Amherst
                     tile.pixels[k]=128;tile.pixels[k+1]=142;tile.pixels[k+2]=76;
                 }
             }
+            lake27?.Fill(tile,this,reuse,groundPage);
             tile.bridges=spans.Prepare(tile);
             return tile;
         }
@@ -581,7 +611,8 @@ namespace Amherst
             for(int i=start;i<path.Count;i++){distance+=Vector2.Distance(from,path[i]);from=path[i];}
             return distance;
         }
-        public Stop Pin(Vector2 point,string name){
+        public Stop Pin(Vector2 point,string name)=>Pin(point,name,new Stop());
+        internal Stop Pin(Vector2 point,string name,Stop pin){
             int a=NearestNode(point),b=a;
             Vector2 result=nodes[a];
             float best=float.PositiveInfinity;
@@ -608,12 +639,23 @@ namespace Amherst
                 }
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
-            return new Stop{position=result,name=name,area="Map pin",heading=Heading(nodes[b]-nodes[a]),a=a,b=b,
-                note="This stop follows the nearest connected road. Right-click the map to move the pin."};
+            pin.position=result;pin.name=name;pin.area="Map pin";pin.heading=Heading(nodes[b]-nodes[a]);pin.a=a;pin.b=b;
+            pin.note="This stop follows the nearest connected road. Right-click the map to move the pin.";
+            return pin;
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.
         public List<Vector2> Route(Vector2 p,int dest)=>Route(p,stops[dest]);
-        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)
+        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)=>Route(p,goal,upper,null);
+        // A short, repeatedly replanned pursuit can reuse its search and path storage.
+        internal sealed class RouteWork {
+            internal const int Limit=256;
+            internal readonly Stop pin=new Stop();
+            internal readonly Dictionary<int,float> cost=new(Limit);
+            internal readonly Dictionary<int,int> parent=new(Limit);
+            internal readonly List<(float f,int n)> queue=new(Limit);
+            internal readonly List<Vector2> path=new(Limit),bends=new(Limit);
+        }
+        internal List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper,RouteWork work)
         {
             // A shop pin stays on the street centerline. End the trip in
             // the right-hand travel lane of the edge actually used by A*.
@@ -626,13 +668,22 @@ namespace Amherst
                 Vector2 dir=(nodes[to]-nodes[from]).normalized;
                 return LanePoint(road,goal.position,dir);
             }
-            var cost=new Dictionary<int,float>();
-            var parent=new Dictionary<int,int>();
-            var pending=new SortedSet<(float f,int n)>();
+            var cost=work?.cost??new Dictionary<int,float>();
+            var parent=work?.parent??new Dictionary<int,int>();
+            var pending=work==null?new SortedSet<(float f,int n)>():null;
+            var queue=work?.queue;
+            var path=work?.path??new List<Vector2>();
+            cost.Clear();parent.Clear();queue?.Clear();path.Clear();
             void Push(int n,float g,int via){
                 if(cost.TryGetValue(n,out var old)&&old<=g)return;
+                if(work!=null&&(cost.Count>=RouteWork.Limit||queue.Count>=RouteWork.Limit))return;
                 cost[n]=g;parent[n]=via;
-                pending.Add((g+Vector2.Distance(nodes[n],goal.position),n));
+                var key=(g+Vector2.Distance(nodes[n],goal.position),n);
+                if(queue==null)pending.Add(key);
+                else{
+                    int at=queue.BinarySearch(key);
+                    if(at<0)queue.Insert(~at,key);
+                }
             }
             int start=NearestNode(p),u=start,v=start;
             float best=float.PositiveInfinity;
@@ -653,18 +704,19 @@ namespace Amherst
                 bool along=Vector2.Dot(goal.position-point,nodes[v]-nodes[u])>=0;
                 if(!banned.Contains(along?(u,v):(v,u))){
                     var last=along?EndPoint(u,v):EndPoint(v,u);
-                    if(goal.laneStop||courtPin)return new List<Vector2>{last};
-                    return new List<Vector2>{point,last};
+                    if(!goal.laneStop&&!courtPin)path.Add(point);
+                    path.Add(last);return path;
                 }
             }
             if(!banned.Contains((v,u))||Vector2.Distance(point,nodes[u])<.1f)Push(u,Vector2.Distance(point,nodes[u]),-1);
             if(!banned.Contains((u,v))||Vector2.Distance(point,nodes[v])<.1f)Push(v,Vector2.Distance(point,nodes[v]),-1);
-            while(pending.Count>0){
-                var head=pending.Min;pending.Remove(head);
+            while((queue?.Count??pending.Count)>0){
+                var head=queue==null?pending.Min:queue[0];
+                if(queue==null)pending.Remove(head);else queue.RemoveAt(0);
                 int id=head.n;
                 if(id==goal.a&&!banned.Contains((goal.a,goal.b))||id==goal.b&&!banned.Contains((goal.b,goal.a))){
                     var last=EndPoint(id,id==goal.a?goal.b:goal.a);
-                    var path=new List<Vector2>{last};
+                    path.Add(last);
                     // Offset the guided path into the travel lane. The road
                     // database and the selected destination stay on centerlines.
                     int end=id==goal.a?goal.b:goal.a;
@@ -686,7 +738,7 @@ namespace Amherst
                         end=id;id=from;
                     }
                     if((p-point).sqrMagnitude>12)path.Add(point);
-                    path.Reverse();parking17?.Bend(path);return path;
+                    path.Reverse();parking17?.Bend(path,work?.bends);return path;
                 }
                 foreach(int next in links[id]){
                     if(banned.Contains((id,next)))continue;
@@ -699,7 +751,7 @@ namespace Amherst
                     Push(next,cost[id]+Vector2.Distance(nodes[id],nodes[next])+penalty,id);
                 }
             }
-            return new List<Vector2>();
+            return path;
         }
     }
 }

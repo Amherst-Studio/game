@@ -92,6 +92,7 @@ namespace Amherst
             if(o.mode>0&&Gfx15Temporal(active))Row("Anti-aliasing",active==Dlss?"Set by DLSS":active==MetalTemporal?"Set by MetalFX":"Set by STP",true);
             else Own(ref o.aa,Row("Anti-aliasing",Gfx15AA[o.aa]),Gfx15AA.Length);
             Own(ref o.gi,Row("Global illumination",new[]{"Off","On","High"}[o.gi]),3);
+            Own(ref o.ao,Row("Ambient occlusion",new[]{"Off","Standard","GTAO"}[o.ao]),3);
             Own(ref o.reflect,Row("Reflections",new[]{"Off","On","High"}[o.reflect]),3);
             Own(ref o.shadow,Row("Shadows",new[]{"Low","Medium","High","Ultra"}[o.shadow]),4);
             Own(ref o.plants,Row("Vegetation density",new[]{"Low","Medium","High"}[o.plants]),3);

@@ -21,7 +21,7 @@ namespace Amherst
             public Vector3 at;public Quaternion turn;
             public Motion18 motion;
         }
-        sealed class Street13Officer {
+        sealed partial class Street13Officer {
             public bool on;
             public CastRig rig;public Rag10Body rag;
             public Vector2 map;
@@ -88,6 +88,7 @@ namespace Amherst
         void Street13PoliceDispose(){
             Street13PoliceClear();
             if(street13Root)Destroy(street13Root.gameObject);
+            if(street13Worn)Destroy(street13Worn.gameObject);
             Material[] mine={street13Red,street13Blue};
             foreach(var m in mine)if(m)Destroy(m);
             if(street13Wail)Destroy(street13Wail);
@@ -110,7 +111,7 @@ namespace Amherst
         bool Street13PoliceWithin(Vector2 at,float metres){
             float r=metres*metres;
             foreach(var c in street13Cops)if(c!=null&&c.on&&(c.map-at).sqrMagnitude<r)return true;
-            foreach(var o in street13Officers)if(o!=null&&o.on&&o.rag==null&&(o.map-at).sqrMagnitude<r)return true;
+            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&o.rag==null&&(o.map-at).sqrMagnitude<r)return true;
             return false;
         }
         // Nothing but air between, sampled every five metres.
@@ -231,7 +232,8 @@ namespace Amherst
         }
         void Street13Plan(Street13Cop c){
             c.repath=2.5f+Valley.Hash01(++street13Serial,619);
-            c.route=data.Route(c.map,data.Pin(c.goal,"Street13"));
+            c.route=c==rage27Pilot?data.Route(c.map,data.Pin(c.goal,"Street13",rage27Route.pin),null,rage27Route):
+                data.Route(c.map,data.Pin(c.goal,"Street13"));
             c.next=0;
         }
         void Street13Place(Street13Cop c){
@@ -243,12 +245,14 @@ namespace Amherst
             if(c.go.activeSelf!=close)c.go.SetActive(close);
             if(close){c.body.position=c.at;c.body.rotation=c.turn;}
         }
-        void Street13Drive(Street13Cop c,int index,float dt,ref bool planned){
+        void Street13Drive(Street13Cop c,int index,float dt,ref bool planned,Neighbor pursuer=null){
+            bool civilian=pursuer!=null;
             c.rammed-=dt;
             // Knocked loose: the body has it until it is back on its wheels (Collide16.cs).
-            if(Collide16Down(index))return;
-            float d=(player-c.map).magnitude;
-            if(street13Searching){
+            if(!civilian&&Collide16Down(index))return;
+            float d=((civilian?Rage27Target:player)-c.map).magnitude;
+            if(civilian)c.goal=rage27SeenAt;
+            else if(street13Searching){
                 // Looking: to where they were last seen, then round about it.
                 if((c.goal-c.map).sqrMagnitude<20*20||(c.goal-street13LastSeen).sqrMagnitude>150*150){
                     int serial=++street13Serial;
@@ -259,9 +263,9 @@ namespace Amherst
             c.repath-=dt;
             if(c.repath<=0&&!planned){planned=true;Street13Plan(c);}
             while(c.route!=null&&c.next<c.route.Count&&(c.route[c.next]-c.map).sqrMagnitude<5*5)c.next++;
-            bool direct=!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
-            bool ram=direct&&!Feet13&&street13Stars>=3;
-            var target=direct?player:c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
+            bool direct=civilian?rage27Sight&&d<Rage27Open:!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
+            bool ram=!civilian&&direct&&!Feet13&&street13Stars>=3;
+            var target=direct?(civilian?Rage27Target:player):c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
             var ahead=Direction(heading);
             if(ram&&d>7){
                 // Each takes a side, so that together they close the way.
@@ -271,7 +275,8 @@ namespace Amherst
             float want=Street13CopSpeed+Street13CopSpeedPerStar*street13Stars;
             if(street13Searching)want*=.6f;
             else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
-            if(c.sent)want=0;
+            if(civilian)want=Rage27Speed(pursuer,d,direct,ref target);
+            else if(c.sent)want=0;
             else if(Collide16Live&&want>0)Collide16Steer(index,c.map,c.forward,c.speed,Collide16CopLength,Collide16CopWidth,false,20,ref want,ref target);
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
@@ -279,6 +284,10 @@ namespace Amherst
             c.speed=Mathf.MoveTowards(c.speed,want,(want<c.speed?24:9)*dt);
             if(c.speed>.3f){float rate=Mathf.Lerp(3.6f,1.8f,c.speed/28)*dt;facing+=Mathf.Clamp(turn,-rate,rate);}
             c.forward=Direction(facing);
+            if(civilian){
+                Rage27Advance(pursuer,dt);
+                return;
+            }
             // Not through each other.
             foreach(var o in street13Cops){
                 if(Collide16Live||o==c||!o.on)continue;
@@ -320,7 +329,9 @@ namespace Amherst
             }
         }
         void Street13Dismiss(Street13Officer o){
-            if(!o.on)return;
+            if(!o.on||o.guns27Dead&&!guns27Bury)return;      // a body stays (Guns27.cs)
+            o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
+            if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
             o.on=false;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
@@ -335,6 +346,7 @@ namespace Amherst
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){
+            if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
@@ -348,12 +360,15 @@ namespace Amherst
             var to=player-o.map;
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
+                if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13))return;
                 Street13Floor(o,Valley.PlayerForward*Pace13);
+                TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatOfficer,2);
                 return;
             }
             if(Heat21Walk(o,dt))return;
             if(d>40||!Feet13&&d>20){Street13Dismiss(o);return;}
+            if(Guns27Officer(o,dt,to,d))return;
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
                 float step=Mathf.Min(d-1.05f,Street13OfficerRun*dt);
@@ -377,7 +392,9 @@ namespace Amherst
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
                 o.hits++;o.arrest=0;
+                TalkDeed22(TalkWord22.punched);
                 Street13Thump(o.map);
+                if(Guns27HarmOfficer(o,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,new Vector3(dir.x,0,-dir.y)*3))return true;
                 if(finisher||o.hits>=3)Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
                 Street13Crime(Street13HeatOfficer,2);
                 return true;
@@ -412,9 +429,10 @@ namespace Amherst
             if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
         }
-        static void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
+        void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            if(!street13Worn)street13Worn=Shown18.New("Police things",transform);
+            street13Worn.Put(mesh,material,pose);
         }
     }
 }

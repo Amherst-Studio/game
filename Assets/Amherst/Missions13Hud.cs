@@ -66,6 +66,7 @@ namespace Amherst
             missions13Faint=Column(new Color(.14f,.14f,.16f));
         }
         void Missions13HudDispose(){
+            if(missions13Shown)Object.Destroy(missions13Shown.gameObject);
             Object.Destroy(missions13Tube);Object.Destroy(missions13Fall);
             Object.Destroy(missions13Warm);Object.Destroy(missions13Cool);Object.Destroy(missions13Faint);
         }
@@ -78,7 +79,8 @@ namespace Amherst
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<25*25))near=true;
             }
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=seconds;
-            missions13Heading1=near?who:who+"   /   on the phone";
+            string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
+            missions13Heading1=near?shown:shown+"   /   on the phone";
         }
         bool Missions13Speaking(string name)=>missions13SaidLeft>0&&missions13Speaker==name;
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
@@ -117,6 +119,7 @@ namespace Amherst
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
+            CandidoLate(dt);
             if(page!=0||cleanFrame)return;
 
             // The one place to make for.
@@ -147,6 +150,7 @@ namespace Amherst
             Missions13Columns();
         }
         MaterialPropertyBlock missions13Ink;
+        Shown18 missions13Shown;
         void Missions13Column(Material ink,Vector2 at,float lift,float radius,float height){
             var foot=data.World(at,lift);
             float far=Valley.CamDistance2(foot);
@@ -156,8 +160,9 @@ namespace Amherst
             if(near<=0)return;
             missions13Ink??=new MaterialPropertyBlock();
             missions13Ink.SetColor("_BaseColor",ink.GetColor("_BaseColor")*(.6f*near));
-            var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,matProps=missions13Ink};
-            Graphics.RenderMesh(rp,missions13Tube,0,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)));
+            if(!missions13Shown)missions13Shown=Shown18.New("Activity columns",transform);
+            var view=missions13Shown.Put(missions13Tube,ink,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)),0,ShadowCastingMode.Off);
+            view.receiveShadows=false;view.SetPropertyBlock(missions13Ink);
         }
         void Missions13Columns(){
             var e=missions13;
@@ -184,6 +189,8 @@ namespace Amherst
         partial void MissionsHud(){
             if(missions13==null)return;
             var e=missions13;
+            Missions13SignHud();
+            CandidoHud();
             float y=90;
             // The phone's ride writes its pills and the friend's words along the bottom.
             float low=aboard14||sayTime14<sayLong14?H-82:H;

@@ -114,7 +114,7 @@ namespace Amherst
                 else PlantStandTrees(tile,origin,expected);
                 if(list.Count!=expected.Count)throw new System.InvalidOperationException("Plant count changed at "+tile.cell);
                 for(int i=0;i<list.Count;i++){
-                    if(list[i].species!=expected[i].species||!list[i].pose.Equals(expected[i].pose))
+                    if(list[i].species!=expected[i].species||list[i].model13!=expected[i].model13||!list[i].pose.Equals(expected[i].pose))
                         throw new System.InvalidOperationException("Plant moved at "+tile.cell+" #"+i);
                 }
                 checkedPlants+=list.Count;
@@ -124,6 +124,9 @@ namespace Amherst
         }
         void PlantStandTrees(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             var cell=tile.cell;
+            // The lake's cells have their own list of trees; the old map's last row keeps its own beside it.
+            bool lakeside=Data.lake27!=null&&Data.lake27.Strip(cell);
+            if(lakeside){Lake27Stand(cell,items);if(cell.y< -59)return;}
             bool reservoir=tile.bank!=null&&tile.bank[0].y>0;
             var random=new System.Random(cell.x*319489+cell.y*9541);
             float R()=>(float)random.NextDouble();
@@ -135,7 +138,7 @@ namespace Amherst
                 int offset=(j*20+i)*3;
                 float measured=peaks==null?0:peaks[offset+2]*.2f;
                 if(measured>0)point=origin+new Vector2(peaks[offset]+.5f,peaks[offset+1]+.5f);
-                if(reservoir&&Data.lakes.Distance(point)>-1.7f)continue;
+                if(reservoir&&Data.lakes.Distance(point)>-1.7f||lakeside&&point.y<Lake27Data.Settled)continue;
                 Color32 c=tile.At(point);
                 bool meadow=c.r==146&&c.g==155&&c.b==67;
                 bool woods=c.a==9||c.a==10||c.a==13;
@@ -230,7 +233,21 @@ namespace Amherst
                     spin=Quaternion.Euler(0,.159379128f*Mathf.Rad2Deg,0);
                 }
                 var pose=Matrix4x4.TRS(Data.World(point,-.13f),spin,new Vector3(breadth,h,breadth));
-                if(clear&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point))items.Add(new Tree(6+variety,pose,trim:trim));
+                // Suppress only the generated plant, after its random draws.
+                // Check its offshoot separately so other roots stay put.
+                if(clear&&!Data.rural.TrackRoot(tile,point)&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    var tree=new Tree(6+variety,pose,trim:trim);
+                    // Conifers in unbuilt C-CAP evergreen stands share their
+                    // distant crown's form. Never change seeds, trunk geometry,
+                    // surveyed peaks, trained branches or planted street trees.
+                    if(c.a==10&&meadow&&measured==0&&setback>=12&&trim==0&&tile.houses.Count==0&&
+                       (tree.model13==7||tree.model13==8)){
+                        int x=(int)(point.x+10368)/12,z=Mathf.FloorToInt((point.y+8496)/12f);
+                        int form=WoodlandProfile(x,z,true);
+                        tree=new Tree(tree,(byte)(form+1));
+                    }
+                    items.Add(tree);
+                }
                 if(woods&&R()<.39f){
                     var p=point+new Vector2(R()-.5f,R()-.5f)*4.6f;
                     var coverAtPlant=tile.At(p);
@@ -239,7 +256,7 @@ namespace Amherst
                         int sapling=6+random.Next(4);
                         var low=Matrix4x4.TRS(Data.World(p,-.2f),Quaternion.Euler(0,360*R(),0),
                             new Vector3(spread,spread*(.32f+.4f*R()),spread));
-                        if(clear&&setback>4.2f&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p))items.Add(new Tree(sapling,low));
+                        if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p))items.Add(new Tree(sapling,low));
                     }
                 }
             }
@@ -281,8 +298,9 @@ namespace Amherst
                     var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
                     int variant=24+(cane?3:0)+rng.Next(3);
                     // A share of the canes at the wood's edge stand bare.
-                    items.Add(new Tree(variant,Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R()))),
-                        shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
+                    var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R())));
+                    if(!Data.rural.TrackRoot(tile,p))
+                        items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
                 }
             }
         }

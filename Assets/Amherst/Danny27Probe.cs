@@ -135,7 +135,7 @@ namespace Amherst
             int want=friend14.drives.driver;
             var deltas=new double[Danny27Trials];
             try{
-                int old=(traveler+1)%travelers.Length;
+                int old=(traveler+1)%CandidoRoster;
                 for(int i=0;i<Danny27Trials;i++){
                     var baseline=Danny27Cost(old);
                     Danny27Check(driverId14==old,"explicit driver override");
@@ -148,7 +148,7 @@ namespace Amherst
             Danny27Check(delta<Danny27Budget,$"median additional Driver14 CPU {delta:F4} ms");
             var pose=CarPose14(rideCar14);
             float gap=float.MaxValue,ankle=0;
-            gripWorst14=gripTurn14=0;
+            gripWorst14=gripTurn14=sillWorst14=0;
             foreach(float turn in new[]{-Danny27Turn,0,Danny27Turn}){
                 wheelTurn14=turn;Driver14(0);Grip14();
                 Danny27Span(driver14,pose.rotation*Vector3.up,pose.GetPosition(),out _,out float high);
@@ -159,9 +159,10 @@ namespace Amherst
                 }
             }
             wheelTurn14=0;Driver14(0);
-            Danny27Check(driverId14==Danny27Driver&&driverSeat14.localScale==Vector3.one,"full-size Highlander driver");
+            Danny27Check(driverId14==Danny14&&driverSeat14.localScale==Vector3.one,"full-size Highlander driver");
             Danny27Check(gap>=0,$"minimum headroom {gap:F4} m");
-            Danny27Check(gripTurn14>=Danny27Turn&&gripWorst14<=Danny27Grip,$"worst rim gap {gripWorst14:F4} m");
+            Danny27Check(gripTurn14>=Danny27Turn&&gripWorst14<=Danny27Grip,$"right hand, worst rim gap {gripWorst14:F4} m");
+            Danny27Check(sillWorst14<=Danny27Grip,$"left wrist on the window sill, off by {sillWorst14:F4} m");
             Danny27Check(ankle<=Danny27Grip,$"worst pedal target error {ankle:F4} m");
         }
         IEnumerator Danny27Ride(){
@@ -178,7 +179,7 @@ namespace Amherst
             var outside=pose.MultiplyPoint3x4(Danny27Outside);
             HoldCamera(outside,pose.MultiplyPoint3x4(body14.driverSeat),Danny27CarFov);
             yield return Still14(Danny27Settle);
-            if(!Danny27Check(driver14!=null&&driverId14==Danny27Driver&&driverSeat14.gameObject.activeInHierarchy,"driver visible"))yield break;
+            if(!Danny27Check(driver14!=null&&driverId14==Danny14&&driverSeat14.gameObject.activeInHierarchy,"driver visible"))yield break;
             Danny27Measure();
             for(int pass=0;pass<2;pass++){
                 string tag=pass==0?"noon-":"night-";

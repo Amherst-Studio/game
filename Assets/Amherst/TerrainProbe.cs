@@ -73,7 +73,8 @@ namespace Amherst
             Move10Put(a,Heading(dir));
             int resets=m10Resets,blocked=0,water=0,rail=0,houses=0,wet=0;
             float step=0,side=0,travel=0;
-            string obstacle="clear";
+            string obstacle="clear",nearest="none";
+            float gap=2; // Signed clearance capped at the query radius, in metres.
             int samples=Mathf.CeilToInt(length*4);
             for(int k=0;k<=samples;k++){
                 var p=Vector2.Lerp(a,b,(float)k/samples);
@@ -84,11 +85,13 @@ namespace Amherst
                 if(BridgeBarrier(p,.94f))rail++;
                 float ground=data.Height(p);
                 int n=solid8.Query(p,2,solid8Found);
+                bool found=false;
                 for(int i=0;i<n;i++){
                     var s=solid8Found[i];
-                    if(s.y1>ground+.1f&&s.y0<ground+2&&s.Distance(p,out _)<=.95f){
-                        obstacle=s.source.ToString();break;
-                    }
+                    if(s.y1<=ground+.1f||s.y0>=ground+2)continue;
+                    float distance=s.Distance(p,out _);
+                    if(distance<gap){gap=distance;nearest=s.source.ToString();}
+                    if(!found&&distance<=.95f){obstacle=s.source.ToString();found=true;}
                 }
             }
             m10InDir=dir;
@@ -103,7 +106,7 @@ namespace Amherst
                 if(side>1||m10Resets!=resets)break;
             }
             m10InDir=default;
-            Debug.Log(FormattableString.Invariant($"AMHERST terrain leg {name} {sign} travel={travel:F3} side={side:F3} step={step:F3} reset={m10Resets-resets} state={m10State} rise={data.Height(b)-data.Height(a):F3} blocked={blocked} water={water} rail={rail} house={houses} solid={obstacle} wet={wet}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST terrain leg {name} {sign} travel={travel:F3} side={side:F3} step={step:F3} reset={m10Resets-resets} state={m10State} rise={data.Height(b)-data.Height(a):F3} blocked={blocked} water={water} rail={rail} house={houses} solid={obstacle} wet={wet} gap={gap:F3} nearest={nearest}"));
         }
 
         IEnumerator TerrainCoast(ShotRow r){

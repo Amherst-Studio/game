@@ -149,7 +149,7 @@ namespace Amherst
         void Side15RaceBegin(Homecoming game,int race){
             game.Side15ClearRivals();
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
-            if(side15RaceNight[race])Valley.RequestHour(21.4f,true);
+            if(side15RaceNight[race]&&!game.Coop28Guest)Valley.RequestHour(21.4f,true);
             var path=side15RacePath[race];
             Side15BuildPathCum(path);
             Side15LayGates(race);
@@ -488,6 +488,7 @@ namespace Amherst
             int full=pay;pay=Mathf.Max(full-side15RacePaid[race],full/4);
             side15RacePaid[race]=Mathf.Max(side15RacePaid[race],full);
             Side15Pay(game,pay,"race");
+            if(place==1)game.TalkDeed22(TalkWord22.racewin);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
             Side15ChimePlay(side15RaceClip,.6f);
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));
