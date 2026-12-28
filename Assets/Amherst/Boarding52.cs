@@ -26,8 +26,28 @@ namespace Amherst
             Quaternion startTurn,seatTurn;
             float angle,startSize,seatSize,phase;
             internal bool settling;
-            bool planted,nearSet,farSet;
+#if AMHERST_TESTS
+            internal bool limited53;
+            internal Vector3 palmBefore53,palmAfter53,nearBefore53,farBefore53,nearAfter53,farAfter53;
+            internal bool crossingNear53,crossingFar53;
+            Vector3 Support53(BodySide leg){
+                var soles=rig.steps48.soles;
+                return approaching&&(leg.sign<0?soles.left:soles.right).OnToe?leg.toe.position:leg.ankle.position;
+            }
+#endif
+            bool planted,farSet;
             Vector3 nearFrom,farFrom;
+            Anchor53 nearAnchor53,farAnchor53;
+            struct Anchor53 {
+                bool loaded53,tip53;
+                Vector3 point53;
+                internal Vector3 Goal53(BodySide leg,bool down,bool toe,Vector3 mark){
+                    var support=toe?leg.toe.position:leg.ankle.position;
+                    if(!loaded53||toe!=tip53)point53=mark;
+                    loaded53=down;tip53=toe;
+                    return leg.ankle.position+(point53-support);
+                }
+            }
             const float Close=Open18Long+Climb18Long,End=Close+Shut18Long;
             static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             internal Vector3 Local(Vector3 p)=>Quaternion.Inverse(frame)*(p-origin);
@@ -43,7 +63,8 @@ namespace Amherst
                 leftFoot=rig.left.ankle.position;rightFoot=rig.right.ankle.position;
             }
             internal void Begin(bool into,Cars18Body body,bool touring,Transform shell,Vector3 at,Quaternion turn,Vector3 outside){
-                entering=into;origin=at;frame=turn;planted=nearSet=farSet=false;drawnRoot=null;
+                entering=into;origin=at;frame=turn;planted=farSet=false;drawnRoot=null;
+                nearAnchor53=farAnchor53=default;
                 side=Local(outside).x<0?-1:1;
                 outer=side<0?rig.left:rig.right;inner=side<0?rig.right:rig.left;
                 model=body==null?shell:null;door=-1;piece=null;
@@ -60,7 +81,7 @@ namespace Amherst
                 stand.x=side*Mathf.Abs(stand.x);
                 var delta=World(stand)-outside;delta.y=0;
                 // Preserve the control lock time even when the grip sits farther aft.
-                if(panel.box.size.z>.1f)stand.z=panel.grip.z-.09f;
+                if(panel.box.size.z>.1f)stand.z=panel.grip.z+.14f;
                 walk=into?Mathf.Min(1.4f,delta.magnitude/Pace18):0;
                 if(!into){
                     // Leaving a borrowed car reparents the driver before the first pose.
@@ -81,7 +102,16 @@ namespace Amherst
                 first=Local(inner.ankle.position);second=Local(outer.ankle.position);
             }
             // Reserve the first and last frames for taking and releasing the grip.
-            internal float Swing(float t)=>Ease(.12f,Open18Long,t)*(1-Ease(Close,End-.115f,t));
+            static float Sweep53(float k){
+                // Short ramps leave more time for the long doors to travel at steady speed.
+                const float r=.18f;
+                k=Mathf.Clamp01(k);
+                if(k<r)return k*k/(2*r*(1-r));
+                if(k>1-r)return 1-(1-k)*(1-k)/(2*r*(1-r));
+                return (k-r*.5f)/(1-r);
+            }
+            internal float Swing(float t)=>Sweep53((t-.12f)/(Open18Long-.12f))*
+                (1-Sweep53((t-Close)/(Shut18Long-.10f)));
             internal void ReadPanel(Neighborhood.Open18 open){
                 if(open.shown52==null||door<0||door>=open.shown52.Length||!open.shown52[door])return;
                 var root=open.shown52[door].parent;
@@ -115,6 +145,9 @@ namespace Amherst
             void Scale(float size)=>rig.body.localScale=Vector3.one*(size/(rig.body.parent?rig.body.parent.lossyScale.y:1));
             internal void Pose(Homecoming game,Vector3 at,Quaternion turn,float time,float dt){
                 origin=at;frame=turn;
+#if AMHERST_TESTS
+                limited53=crossingNear53=crossingFar53=false;
+#endif
                 float t=time-walk;
                 float u=Mathf.Clamp01((t-Open18Long)/Climb18Long);
                 float inside=entering?u:1-u;
@@ -143,9 +176,9 @@ namespace Amherst
                     planted=true;
                 }
                 var street=ground;
-                float leave=entering?0:Ease(1.08f,End,t);
-                approaching=entering&&t<-.14f;
-                if(entering&&t<.105f){
+                float leave=entering?0:Ease(1.12f,End,t);
+                approaching=entering&&t<-.18f;
+                if(entering&&t<.10f){
                     float k=walk>.001f?Mathf.Clamp01(time/walk):1;
                     k+=.18f*k*(1-k);
                     var way=street-startRoot;way.y=0;
@@ -155,34 +188,43 @@ namespace Amherst
                     rig.body.SetPositionAndRotation(Vector3.Lerp(startRoot,street,k),direction);
                     game.FolkSteps48(rig,time,dt,walk>.001f?way.magnitude/walk:0,
                         stride:phase,brake:t>-.18f,boarding52:true);
-                    float blend=Ease(0,.12f,time);
+                    // Fade out the stop clip before the fixed stance takes over.
+                    if(t>-.18f)rig.idle.Apply(0,Ease(-.18f,.10f,t));
+                    float blend=Ease(0,.19f,time);
                     for(int i=0;i<bones.Count;i++)bones[i].localRotation=Quaternion.Slerp(source[i],bones[i].localRotation,blend);
                     rig.body.position+=Vector3.Lerp(start,rig.pelvis.position,blend)-rig.pelvis.position;
                     var steps=rig.steps48;
-                    game.Folk9Stand(rig,ref steps.soles,steps.gait,Mathf.Lerp(startRoot.y,street.y,k),size,dt);
+                    if(approaching)game.Folk9Stand(rig,ref steps.soles,steps.gait,Mathf.Lerp(startRoot.y,street.y,k),size,dt);
                 }else{
                     Scale(size);
                     rig.body.SetPositionAndRotation(street,facing);
                     rig.idle.Apply(0);
                 }
-                float settle=entering?Ease(Mathf.Max(-walk,-.14f),.10f,t):1-leave;
-                if(entering&&!farSet&&t>=-.14f){
-                    nearFrom=inner.ankle.position;farFrom=outer.ankle.position;
+                float settle=entering?Ease(Mathf.Max(-walk,-.18f),.10f,t):1-leave;
+                if(entering&&!farSet&&t>=-.18f){
+                    if(time<=dt||walk<=.18f){
+                        nearFrom=inner.ankle.position;farFrom=outer.ankle.position;
+                    }
                     if(walk<dt){
                         nearFrom=side<0?rightFoot:leftFoot;
                         farFrom=side<0?leftFoot:rightFoot;
                     }
-                    var soles=rig.steps48.soles;
-                    // Keep the last supporting heel where the shared walk put it.
-                    nearSet=(side<0?soles.right:soles.left).Planted&&(nearFrom-nearPlant).sqrMagnitude<.10f;
-                    if(nearSet)nearPlant=nearFrom;
+                    // Finish the stride before transferring weight to the two door marks.
+                    nearFrom=Outside53(nearFrom);
+                    farFrom=Outside53(farFrom);
                     farSet=true;
                 }
-                var standing=street+Vector3.up*(.92f*size*rig.stature);
-                var hip=Vector3.Lerp(rig.pelvis.position,standing,settle);
+                var standing=street+Vector3.up*(.98f*size*rig.stature);
+                var uprightHip53=rig.pelvis.position;
+                if(entering&&farSet){
+                    var center53=Vector3.Lerp(startRoot,street,walk>0?time/walk:1);
+                    uprightHip53.y=Mathf.Lerp(uprightHip53.y,center53.y+standing.y-street.y,Ease(-.18f,-.04f,t));
+                }
+                var hip=Vector3.Lerp(uprightHip53,standing,settle);
                 var rotation=Quaternion.Slerp(rig.body.rotation,facing,settle);
                 if(!entering){
-                    hip=Vector3.Lerp(standing,end,leave);
+                    // The walker may already be running. Keep the shoulder by the latch until release.
+                    hip=Vector3.Lerp(standing,end,Ease(1.19f,End,t));
                     rotation=Quaternion.Slerp(facing,endTurn,leave);
                 }
                 float sit=Ease(.12f,.94f,inside);
@@ -197,14 +239,17 @@ namespace Amherst
                 float load=Ease(.16f,.34f,t)*(1-Ease(.04f,.34f,inside))*(1-Ease(.94f,1.12f,t));
                 hip+=frame*Vector3.right*(side*.085f*load);
                 // Slide along the bench if boarding through the far door.
-                float open=Ease(0,.115f,time)*Ease(-.1f,.115f,t)*(1-Ease(.34f,.55f,t));
-                float close=Ease(.85f,Close,t)*(1-Ease(End-.115f,End,t));
+                float open=Ease(entering?Mathf.Max(-walk,-.25f):0,.12f,t)*(1-Ease(.36f,.61f,t));
+                float close=Ease(.76f,Close,t)*(1-Ease(End-.083f,End,t));
                 float within=entering?close:open,outside=entering?open:close;
+                float swing53=Swing(t);
+                var pull53=Local(Handle(false,swing53));
                 var bench=seat;
-                float lateral=Mathf.Max(0,width-.40f-side*seat.x);
-                float slide=entering?Ease(.52f,.93f,t)*(1-Ease(1.16f,End,t)):
-                    Ease(0,.19f,t)*(1-Ease(.43f,.85f,t));
-                bench.x+=side*lateral*slide;
+                // Move across the bench before the inside hand takes the pull.
+                float slide=entering?Ease(.48f,.99f,t)*(1-Ease(1.18f,End,t)):
+                    Ease(0,.12f,t)*(1-Ease(.42f,.88f,t));
+                bench.x=Mathf.Lerp(seat.x,side*Mathf.Min(width-.12f,side*pull53.x-.34f),slide);
+                bench.z+=slide*Mathf.Clamp(pull53.z-seat.z-.27f,0,.24f);
                 var cushion=World(bench);
                 Vector3 down=Vector3.Lerp(hip,cushion,Ease(.075f,.435f,inside));
                 hip=Vector3.Lerp(hip,cushion,Ease(.25f,.91f,inside));
@@ -217,16 +262,20 @@ namespace Amherst
                 if(outside>.001f)Lean(inner,Handle(true,Swing(t)),outside);
                 if(within>0)Lean(outer,Handle(false,Swing(t)),within);
                 float crown=(rig==game.activePerson?game.TravelerCrown/game.driver.localScale.y:.239f*rig.stature)*rig.body.lossyScale.y;
-                float edge=Local(rig.head.position).x*side-width;
+                float edge=Mathf.Abs(Local(rig.head.position).x*side-width);
                 float drop=Mathf.Max(0,Local(rig.head.position).y+crown-roof+.035f);
-                rig.body.position-=frame*Vector3.up*(drop*(1-Ease(.16f,.43f,edge))*Mathf.Max(settle,inside)*(1-Ease(.90f,1,inside)));
+                rig.body.position-=frame*Vector3.up*(drop*(1-Ease(.16f,.32f,edge))*Ease(0,.21f,inside)*(1-Ease(.90f,1,inside)));
                 outerDown=innerDown=false;
                 if(settle>0||entering&&farSet){
-                    float lead=Ease(.055f,.67f,inside),trail=Ease(.44f,.985f,inside);
+                    float lead=Mathf.InverseLerp(.035f,.70f,inside),trail=Mathf.InverseLerp(.37f,.99f,inside);
+#if AMHERST_TESTS
+                    crossingNear53=lead>0&&lead<1;
+                    crossingFar53=trail>0&&trail<1;
+#endif
                     var near=Foot(Local(nearPlant),first,lead,inner,size);
                     var far=Foot(Local(farPlant),second,trail,outer,size);
-                    float plant=entering?nearSet?1:Ease(Mathf.Max(-walk,-.14f),.012f,t):1-Ease(1.14f,End,t);
-                    float weight=entering?Ease(Mathf.Max(-walk,-.065f),.115f,t):1-Ease(1.06f,1.285f,t);
+                    float plant=entering?Ease(Mathf.Max(-walk,-.18f),.034f,t):1-Ease(1.18f,End,t);
+                    float weight=entering?Ease(Mathf.Max(-walk,-.095f),.115f,t):1-Ease(1.10f,1.31f,t);
                     innerDown=plant>=1&&lead==0;outerDown=weight>=1&&trail==0;
                     // The last shoe clears the pavement on its way to the loaded stance.
                     if(entering){
@@ -240,17 +289,55 @@ namespace Amherst
                     }
                     float sink=Mathf.Max(Folk9Drop(inner,near)*plant*(1-lead),Folk9Drop(outer,far)*weight*(1-trail));
                     rig.body.position-=Vector3.up*sink;
-                    Leg(inner,near,entering?1:plant,lead,facing);
-                    Leg(outer,far,entering?1:weight,trail,facing);
+                    float land53=Ease(-.18f,-.05f,t);
+                    Leg(inner,near,entering?land53:plant,lead,facing);
+                    Leg(outer,far,entering?land53:weight,trail,facing);
                 }
-                if(entering&&farSet&&t<-.065f)outerDown=true;
+
+                var nearGoal53=nearPlant;var farGoal53=farPlant;
+                bool nearTip53=false,farTip53=false;
                 if(approaching){
+                    nearFrom=inner.ankle.position;farFrom=outer.ankle.position;
                     var soles=rig.steps48.soles;
+                    nearTip53=(side<0?soles.right:soles.left).OnToe;
+                    farTip53=(side<0?soles.left:soles.right).OnToe;
+                    nearGoal53=nearTip53?inner.toe.position:nearFrom;
+                    farGoal53=farTip53?outer.toe.position:farFrom;
                     innerDown=(side<0?soles.right:soles.left).Planted;
                     outerDown=(side<0?soles.left:soles.right).Planted;
                 }
+                nearGoal53=nearAnchor53.Goal53(inner,innerDown,nearTip53,nearGoal53);
+                farGoal53=farAnchor53.Goal53(outer,outerDown,farTip53,farGoal53);
+                var nearTurn53=inner.ankle.rotation;var farTurn53=outer.ankle.rotation;
+                if(approaching&&innerDown)Plant53(inner,nearGoal53,nearTurn53);
+                if(approaching&&outerDown)Plant53(outer,farGoal53,farTurn53);
                 Hands(t,outside,within);
+#if AMHERST_TESTS
+                var hand53=outside>within?inner:outer;
+                palmBefore53=Arms29Palm(hand53);
+                nearBefore53=Support53(inner);farBefore53=Support53(outer);
+#endif
                 Limit(dt);
+#if AMHERST_TESTS
+                limited53=settling;
+                palmAfter53=Arms29Palm(hand53);
+                nearAfter53=Support53(inner);farAfter53=Support53(outer);
+#endif
+                // Keep the limited bend plane and correct only the remaining contact error.
+                if(innerDown)Plant53(inner,nearGoal53,nearTurn53);
+                if(outerDown)Plant53(outer,farGoal53,farTurn53);
+                if(outside>.7f)Hold53(inner,Handle(true,swing53),outside);
+                if(within>.7f)Hold53(outer,Handle(false,swing53),within);
+                for(int i=0;i<bones.Count;i++)last[i]=bones[i].localRotation;
+            }
+            static void Plant53(BodySide leg,Vector3 goal,Quaternion rotation){
+                Reach(leg.thigh,leg.knee,leg.ankle,goal,leg.knee.position-leg.thigh.position);
+                leg.ankle.rotation=rotation;
+            }
+            static void Hold53(BodySide arm,Vector3 goal,float weight){
+                goal=Vector3.Lerp(Arms29Palm(arm),goal,Ease(.7f,1,weight));
+                var pole=arm.lower.position-arm.upper.position;
+                Arms29Grab(arm,goal,pole);
             }
             // Keep the rate bound across the first unassisted walking or wheel pose too.
             internal void Limit(float dt){
@@ -272,48 +359,59 @@ namespace Amherst
                 float over=line.magnitude-reach;
                 if(over<=0)return;
                 var axis=Vector3.Cross(shoulder-rig.spine.position,line);
-                rig.spine.rotation=Quaternion.AngleAxis(Mathf.Min(40,over*170)*weight,axis)*rig.spine.rotation;
+                float arc=Vector3.Angle(shoulder-rig.spine.position,point-rig.spine.position);
+                float lean=Mathf.Min(arc,Mathf.Min(44,over*230));
+                rig.spine.rotation=Quaternion.AngleAxis(lean*weight,axis)*rig.spine.rotation;
                 Arms29Collar(rig,arm,point-arm.upper.position,weight*Mathf.Min(22,over*110));
+                // Follow the long arc with the hips before solving the legs.
+                line=point-arm.upper.position;
+                rig.body.position+=line.normalized*(weight*Mathf.Clamp(line.magnitude-reach,0,.23f));
+            }
+            Vector3 Outside53(Vector3 point){
+                var p=Local(point);
+                p.x=side*Mathf.Max(width+.24f,p.x*side);
+                return World(p);
             }
             Vector3 Foot(Vector3 outside,Vector3 pedal,float k,BodySide leg,float size){
-                var crossing=new Vector3(side*width,sill+.14f+leg.heelHeight*size,stand.z+.16f);
-                // Lift before crossing, then extend toward the pedal.
-                var p=Vector3.Lerp(outside,crossing,Ease(0,.5f,k));
-                p=Vector3.Lerp(p,pedal,Ease(.5f,1,k));
-                p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,.39f,k));
-                p.y=Mathf.Lerp(p.y,pedal.y,Ease(.62f,1,k));
+                // Keep the shoe forward of the hip while the knee folds over the sill.
+                var crossing=new Vector3(side*width,sill+.105f+leg.heelHeight*size,stand.z+.34f);
+                var p=Vector3.Lerp(outside,crossing,Ease(.19f,.55f,k));
+                p=Vector3.Lerp(p,pedal,Ease(.55f,.98f,k));
+                p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,.36f,k));
+                p.y=Mathf.Lerp(p.y,pedal.y,Ease(.69f,1,k));
                 return World(p);
             }
             void Leg(BodySide leg,Vector3 target,float weight,float swing,Quaternion facing){
                 var ankle=leg.ankle;
-                var rotation=Quaternion.Slerp(ankle.rotation,facing*leg.restFoot,weight*(1-swing));
-                var bend=rig.body.forward+rig.body.right*(leg.sign*.18f);
+                var flat53=Quaternion.Slerp(facing,frame,Ease(0,.43f,swing))*leg.restFoot;
+                var rotation=Quaternion.Slerp(ankle.rotation,flat53,weight*(1-Ease(.58f,1,swing)));
+                var bend=Vector3.Slerp(rig.body.forward,rig.body.up,Ease(0,.56f,swing))+rig.body.right*(leg.sign*.18f);
                 if(weight<1) bend=Vector3.Slerp(leg.knee.position-leg.thigh.position,bend,weight);
-                if(swing<1)Reach(leg.thigh,leg.knee,ankle,Vector3.Lerp(ankle.position,target,weight),bend);
+                float pedal53=Ease(.84f,1,swing);
+                bend=Vector3.Slerp(bend,leg.knee.position-leg.thigh.position,pedal53);
+                if(swing<1)Reach(leg.thigh,leg.knee,ankle,Vector3.Lerp(ankle.position,target,weight*(1-pedal53)),bend);
                 ankle.rotation=rotation;
             }
             void Hands(float t,float outside,float within){
-                float brace=Ease(.34f,.55f,t)*(1-Ease(.85f,Close,t));
-                var edge=World(new Vector3(side*width,roof-.035f,stand.z+.20f));
-                Grip(inner,Vector3.Lerp(Handle(true,Swing(t)),edge,brace),Mathf.Min(1,outside+brace));
+                // Support the turn on the seat bolster only while the elbow can stay bent.
+                var bolster=World(new Vector3(side*(width-.24f),seat.y+.09f,seat.z+.19f));
+                float span=Vector3.Distance(inner.upper.position,inner.lower.position)+
+                    Vector3.Distance(inner.lower.position,inner.wrist.position);
+                float brace=Ease(.36f,.62f,t)*(1-Ease(.76f,1.04f,t))*
+                    (1-Ease(span-.025f,span+.045f,Vector3.Distance(inner.upper.position,bolster)));
+                Grip(inner,Vector3.Lerp(Handle(true,Swing(t)),bolster,brace),Mathf.Max(outside,brace));
                 Grip(outer,Handle(false,Swing(t)),within);
             }
             void Grip(BodySide arm,Vector3 point,float weight){
                 if(weight<=0)return;
-                var a=arm.upper.localRotation;var b=arm.lower.localRotation;var c=arm.wrist.localRotation;
-                Vector3 line=point-arm.upper.position;
-                var pole=frame*new Vector3(arm.sign*.48f,-1,-.42f);
-                // Keep the palm roll stable as the handle passes below the shoulder.
-                var up=frame*Vector3.up;
-                var along=Vector3.ProjectOnPlane(line,up)+frame*Vector3.forward*.14f;
-                var direction=Vector3.Slerp(line.normalized,along.normalized,.36f);
-                Arms29Grip(arm,point,pole,direction,up);
-                var hold=arm.wrist.rotation;
-                Reach(arm.upper,arm.lower,arm.wrist,point-(Arms29Palm(arm)-arm.wrist.position),pole);
-                arm.wrist.rotation=hold;
-                arm.upper.localRotation=Quaternion.Slerp(a,arm.upper.localRotation,weight);
-                arm.lower.localRotation=Quaternion.Slerp(b,arm.lower.localRotation,weight);
-                arm.wrist.localRotation=Quaternion.Slerp(c,arm.wrist.localRotation,weight);
+                var a=arm.upper.localRotation;var b=arm.lower.localRotation;
+                var pole=frame*new Vector3(arm.sign*.68f,-1,-.62f);
+                // Keep the wrist in the clip's roll as the hand passes below the shoulder.
+                var goal=Vector3.Lerp(Arms29Palm(arm),point,weight);
+                Arms29Grab(arm,goal,pole);
+                float bend53=Ease(0,.65f,weight);
+                arm.upper.localRotation=Quaternion.Slerp(a,arm.upper.localRotation,bend53);
+                arm.lower.localRotation=Quaternion.Slerp(b,arm.lower.localRotation,bend53);
                 Arms29Curl(arm,1,32*weight);
             }
         }
