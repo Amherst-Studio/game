@@ -1,7 +1,7 @@
 """The sporting goods store at the Hampshire Mall: the walk-in room 'dicks' and its street front 'dicks_front'.
 Built with the same room builder as the other ten (town/interiors of the workspace repository), then packed with pack.py.
 
-    uv run -q --no-project --with numpy --with shapely --with pillow python tools/rooms19/dicks.py <town/interiors> <work>
+    uv run -q --no-project --with numpy --with shapely --with pillow --with fonttools python tools/rooms19/dicks.py <town/interiors> <work>
     blender -b --factory-startup -P <work>/interiors/render.py -- bake dicks
     uv run -q --no-project --with numpy --with pillow python tools/rooms19/pack.py <work>/interiors <work>/geo --only dicks
 
@@ -36,42 +36,74 @@ def prepare(source, work):
     sys.path.insert(0, f'{work}/interiors')
 
 
-# Letters of our own on a grid 4 wide and 6 tall: strokes from point to point.
-GLYPHS = {
-    'A': '00-04-15-35-44-40 02-42', 'B': '00-06-36-45-44-33-03 33-42-41-30-00', 'C': '45-36-16-05-01-10-30-41',
-    'D': '00-06-26-44-42-20-00', 'E': '46-06-00-40 03-33', 'F': '46-06-00 03-33', 'G': '45-36-16-05-01-10-30-41-43-23',
-    'H': '00-06 40-46 03-43', 'I': '10-30 16-36 20-26', 'K': '00-06 46-02 13-40', 'L': '06-00-40', 'M': '00-06-23-46-40',
-    'N': '00-06-40-46', 'O': '01-05-16-36-45-41-30-10-01', 'P': '00-06-36-45-44-33-03', 'R': '00-06-36-45-44-33-03 23-40',
-    'S': '45-36-16-05-04-13-33-42-41-30-10-01', 'T': '06-46 26-20', 'U': '06-01-10-30-41-46', 'W': '06-10-23-30-46',
-    'Y': '06-23-46 23-20', "'": '26-24',
-}
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', 'Resources', 'barlow800.ttf')
+_font, _glyphs = None, {}
 
 
-def letters(m, text, x, z, height, y, color, slot='paint', depth=.03, weight=.17):
+def glyph(c):
+    """One letter of the game's own heavy face: (filled shapes, advance), in units of its cap height."""
+    global _font
+    if c not in _glyphs:
+        from fontTools.pens.basePen import BasePen
+        from fontTools.ttLib import TTFont
+        from shapely.geometry import Polygon
+        from shapely.geometry.polygon import orient
+        _font = _font or TTFont(FONT)
+        glyphs, name = _font.getGlyphSet(), _font.getBestCmap()[ord(c)]
+
+        class Flat(BasePen):
+            rings, ring = [], []
+
+            def _moveTo(self, p):
+                self.ring = [p]
+
+            def _lineTo(self, p):
+                self.ring.append(p)
+
+            def _curveToOne(self, p1, p2, p3):
+                p0 = self._getCurrentPoint()
+                for t in (.25, .5, .75, 1):
+                    self.ring.append(tuple((1 - t) ** 3 * p0[i] + 3 * (1 - t) ** 2 * t * p1[i] + 3 * (1 - t) * t * t * p2[i]
+                                           + t ** 3 * p3[i] for i in (0, 1)))
+
+            def _closePath(self):
+                self.rings.append(self.ring)
+
+            _endPath = _closePath
+
+        pen = Flat(glyphs)
+        pen.rings = []
+        glyphs[name].draw(pen)
+        cap = _font['OS/2'].sCapHeight
+        shape = Polygon()
+        for ring in pen.rings:
+            if len(ring) > 2:
+                shape = shape.symmetric_difference(Polygon(np.array(ring) / cap).buffer(0))
+        parts = [orient(p, 1.0) for p in getattr(shape, 'geoms', [shape]) if not p.is_empty]
+        _glyphs[c] = parts, _font['hmtx'][name][0] / cap
+    return _glyphs[c]
+
+
+def letters(m, text, x, z, height, y, color, slot='paint', depth=.03, weight=None):
     """Upright on a wall that faces -Y, the middle of the line at x, the foot at z. Returns the width."""
-    cell = height / 6
-    advance = lambda c: 3 if c == ' ' else 3.2 if c == "'" else 5.6
-    wide = sum(advance(c) for c in text) - 1.6
-    u = x - wide * cell / 2
-    t = height * weight / 2
+    from shapely import constrained_delaunay_triangles
+    from shapely.geometry.polygon import orient
+    track = .06
+    wide = (sum(glyph(c)[1] + track for c in text) - track) * height
+    u = x - wide / 2
+    front = y - depth
+    at = lambda p, d: (u + p[0] * height, d, z + p[1] * height)
     for c in text:
-        shift = -1.6 if c == "'" else 0
-        for n, stroke in enumerate(GLYPHS.get(c, '').split()):
-            points = [(u + (int(p[0]) + shift) * cell, z + int(p[1]) * cell) for p in stroke.split('-')]
-            for k, (a, b) in enumerate(zip(points, points[1:])):
-                d = np.array(b) - a
-                d = d / np.linalg.norm(d)
-                side = np.array([-d[1], d[0]]) * t
-                p = np.array(a) - d * t * .9
-                q = np.array(b) + d * t * .9
-                ring = [p - side, q - side, q + side, p + side]
-                front = y - depth - .0006 * ((n * 7 + k) % 5)     # crossing strokes never share a plane
-                m.poly([(r[0], front, r[1]) for r in ring], slot, color)
-                for i in range(4):
-                    a_, b_ = ring[i], ring[(i + 1) % 4]
-                    m.poly([(a_[0], y, a_[1]), (b_[0], y, b_[1]), (b_[0], front, b_[1]), (a_[0], front, a_[1])], slot, color)
-        u += advance(c) * cell
-    return wide * cell
+        parts, advance = glyph(c)
+        for part in parts:
+            for t in constrained_delaunay_triangles(part).geoms:
+                m.poly([at(p, front) for p in list(orient(t, 1.0).exterior.coords)[:3]], slot, color)
+            for ring in [part.exterior, *part.interiors]:
+                points = list(ring.coords)
+                for a, b in zip(points, points[1:]):
+                    m.poly([at(a, y), at(b, y), at(b, front), at(a, front)], slot, color)
+        u += (advance + track) * height
+    return wide
 
 
 CLOTH = ['#2f5f8a', '#a8342a', '#d8d2c0', '#2f6a4a', '#23262e', '#c9822a', '#6a3f6e', '#8a8f94', '#1f4a5a', '#b8b04a']
@@ -290,7 +322,7 @@ def gun_counter(r, Mesh, wall):
     m.quad(a, b, .84, 1.064, f + .02, 'pane', '#dfe8e6')
     m.poly([(a, f, 1.086), (b, f, 1.086), (b, k, 1.086), (a, k, 1.086)], 'pane', '#dfe8e6')
     r.m.add(m)
-    r.block(a, b, f, k, 0, 1.1, 'counter')
+    r.block(a, b, f, k, 0, 1.1, 'case')          # not 'counter': no cup rings and crumbs on the glass
     # the board behind, in the room's own frame: it stands on the back wall
     n = Mesh()
     n.box(-6.0, 3.0, Y1 - .06, Y1, .95, 2.95, 'boards', '#9a7c58')
@@ -302,9 +334,13 @@ def gun_counter(r, Mesh, wall):
     x = -5.85
     while x < 2.75:
         w = g.uniform(.12, .2)
+        card = g.choice(['#77694c', '#595e4c', '#6b4b3e', '#4b535e'])       # dull cartons, each with its label
         for level in range(g.randint(1, 3)):
-            n.box(x, x + w, Y1 - .3, Y1 - .1, .95 + level * .085, 1.03 + level * .085, 'paint',
-                  g.choice(['#8a6a2a', '#4a5a3a', '#7a2f24', '#2f4a6a']), b=.006)
+            z = .95 + level * .085
+            n.box(x, x + w, Y1 - .3, Y1 - .1, z, z + .08, 'paint', card, b=.006)
+            n.quad(x + w * .14, x + w * .86, z + .018, z + .062, Y1 - .3015, 'paint', '#cfc8b4')
+            n.quad(x + w * .22, x + w * .7, z + .042, z + .05, Y1 - .303, 'paint', '#2a2926')
+            n.quad(x + w * .22, x + w * .55, z + .028, z + .034, Y1 - .303, 'paint', '#6a675e')
         x += w + .05
     n.box(-6.0, 3.0, Y1 - .06, Y1, 0, .92, 'grain', wood)
     n.box(-4.2, 1.2, Y1 - .09, Y1, 3.15, 3.85, 'paint', '#1f4a36', skip='b')
@@ -396,13 +432,17 @@ def room(lib):
     for x, y, lm in ((-10.5, 4.5, 2300), (-3.0, 4.5, 2300), (5.0, 4.5, 2300), (-10.5, 11.0, 2300), (-3.0, 11.0, 2300),
                      (5.0, 11.0, 2300), (-9.0, 15.8, 1900), (-1.5, 16.2, 1700)):
         r.light(x, y, 3.9, 4200, lm, .3, 10, of='ceiling lamps')
+    # the clerk's face, and the board behind him
+    r.light(-1.5, 15.3, 2.7, 4000, 900, .25, 5, of='counter lamps')
+    for x in (-4.2, 1.2):
+        r.light(x, 16.9, 3.5, 4000, 700, .25, 6, of='counter lamps')
     r.info['spawn'] = dict(x=0, y=1.4, yaw=180)
     r.spot('stand', -1.5, 16.7, 0, 'staff', does='till')
     r.spot('stand', 6.3, 3.35, 0, 'staff', does='till')
     r.spot('stand', -4.9, 5.5, 180, does='browse')
     r.spot('stand', -11.6, 9.6, 90, does='browse')
     r.spot('stand', 3.4, 5.7, -90, does='browse')
-    r.act('buy', -1.5, 14.45, 180, 'talk to the clerk', service='guns')
+    r.act('buy', -1.5, 14.45, 180, 'buy at the gun counter', service='guns')
     r.story('Tents, pitched indoors, where it never rains on them.', -11.4, 13.6, 1.2)
     r.view('door', (.6, .8, 1.8), (-3.0, 10.0, 1.3), 84)
     r.view('floor', (4.0, 12.6, 2.6), (-8.0, 5.0, .9), 80)
