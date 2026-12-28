@@ -88,6 +88,7 @@ namespace Amherst
             for(int i=0;i<street13Drops.Length;i++)street13Drops[i].on=false;
             System.Array.Clear(street13Counted,0,street13Counted.Length);
             street13Swing=-1;street13Pressed=false;
+            Fight30Clear();
         }
         bool Street13Alive(in Street13Person p,out Folk f){
             f=folkReady&&p.slot<folks.Length?folks[p.slot]:null;
@@ -132,7 +133,11 @@ namespace Amherst
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
             bool can=!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out;
-            if(Street13PunchPressed()&&can&&street13Swing<0){
+            bool punch=Street13PunchPressed(),boot=Fight30StompKey();
+            // Somebody lying at the feet: the same button stomps (Fight30.cs).
+            bool free=(punch||boot)&&!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&street13Swing<0&&fight30Stomp<0;
+            if(free&&Fight30Begin())punch=false;
+            if(punch&&can&&street13Swing<0&&fight30Stomp<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
                 Street13FaceTarget();
@@ -144,6 +149,7 @@ namespace Amherst
                 if(!street13Landed&&street13Swing>=hitAt){street13Landed=true;if(Feet13)Street13Land();}
                 if(street13Swing>=swingEnd){street13Swing=-1;street13SinceSwing=0;}
             }
+            Fight30Tick(dt);
             Street13PeopleTick(dt);
             Street13RunOvers();
             Street13GroundTick(dt);
@@ -153,7 +159,8 @@ namespace Amherst
             float reach=Street13PunchReach+(street13Bat?.4f:0),best=reach*reach;int found=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting)continue;
+                // Standing, falling or lying; not the dead, and never a child.
+                if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0)continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
                 if(d<best&&Vector2.Dot(rel.normalized,dir)>.2f){best=d;found=i;}
@@ -173,13 +180,25 @@ namespace Amherst
             if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
             var evHost=Events16Host.Live;
-            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,street13Bat?2:1,out var mugAt)){Street13Thump(mugAt);return;}
+            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,street13Bat?3:1,out var mugAt)){Street13Thump(mugAt);return;}
             bool finisher=street13Bat||street13Combo==3;
-            if(Street13PunchOfficer(dir,finisher))return;
+            fight30Bare=true;
+            bool officer=Street13PunchOfficer(dir,finisher);
+            fight30Bare=false;
+            if(officer||Fight30PunchFloored(dir)||Fight30Tell(dir))return;
             int i=Street13Target(dir);
             if(i<0)return;
             var f=folks[i];
-            if(Rage27ReportHit(f))return;
+            if(f.rag!=null){
+                bool rising=f.rag.rising;
+                street13Counted[i]=f.id;
+                Street13Thump(f.map);
+                TalkDeed22(TalkWord22.punched);
+                int id=f.id;
+                if(Fight30Blow(i,Fight30Damage(Fight30Kind),new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f,rising,true))Street13Leaves(f.map,i);
+                else Street13Crime(Street13HeatPunch,1,id);
+                return;
+            }
             int r=Street13Record(i,f);
             if(r<0)return;
             var p=street13People[r];
@@ -190,7 +209,7 @@ namespace Amherst
             Street13Thump(f.map);
             TalkDeed22(TalkWord22.punched);
             var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
-            if(Guns27Harm(i,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,blow)){Street13Leaves(f.map,i);return;}
+            if(Fight30Harm(i,Fight30Damage(Fight30Kind),true,blow)){Street13Leaves(f.map,i);return;}
             if(down){
                 var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)*Skills16.PunchBoost+Vector3.up*.8f;
                 f.pinned=false;
@@ -321,6 +340,7 @@ namespace Amherst
             bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
             if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn)
                 Street13Arm(activePerson,street13Bat?4:street13Combo,street13Swing/(Street13PunchTime+(street13Bat?.16f:0)));
+            Fight30Late(dt);
             if(dt>0&&folkReady)Rage27KnockPose();
             if(dt>0&&folkReady)for(int i=0;i<street13People.Length;i++){
                 var p=street13People[i];
