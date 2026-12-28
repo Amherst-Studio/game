@@ -229,6 +229,7 @@ namespace Amherst
             // Keep only what the officer actually dropped.
             Arms29Take(1,Arms29.FirstGun-1);
             yield return Guns27Key(Key.H);
+            yield return Guns27Wait(.2f);     // a tap counts when the key comes up
             Guns27Check(arms29Held==7&&Guns27Out&&TalkFirearm22,"H draws the pistol",$"owned={guns27Owned} held={arms29Held} talk={TalkFirearm22}");
             Guns27Buttons(true,false);
             yield return Guns27Wait(.6f);
