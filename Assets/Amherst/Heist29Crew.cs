@@ -93,6 +93,27 @@ namespace Amherst
             yield return null;
             if(pad!=null)pad.pad16UsingPad=used;
 
+            // He falls off the back: the machine must still ride there.
+            yield return Missions13Frames(15);
+            crew.aboard=false;crew.fallen=6;
+            yield return Missions13Frames(20);
+            Missions13Check(crew.order==A13.Order.Bed&&!crew.aboard&&heist29Load&&heist29Load.activeInHierarchy,"machine stays without Candido");
+            Missions13Picture13("heist29-fallen");
+            yield return null;
+            crew.fallen=0;
+
+            // What the machine calls the road, on the lot, at the gate and where the drive meets the road.
+            var was=truck.at;
+            var spots=new[]{Heist29Page.Centre,Heist29Page.At(-15,15),Heist29Page.At(-15,27),was};
+            foreach(var spot in spots){
+                truck.at=spot;
+                var said=Heist29Words("I am on <road>.");
+                Missions13Check(said.IndexOf("Rifle",System.StringComparison.OrdinalIgnoreCase)<0&&said.IndexOf("Univ",System.StringComparison.OrdinalIgnoreCase)<0
+                    &&said.IndexOf("UMass",System.StringComparison.OrdinalIgnoreCase)<0&&!said.Contains("<"),"road name at "+spot,said);
+                Debug.Log("PROBE NOTE machine says at "+spot+": "+said);
+            }
+            truck.at=was;
+
             var h=missions13Actors[heist29Hattie];
             Teleport(h.at+Vector2.up*10,0);
             e.TestEnter(Heist29Step("held"));Missions13Drain();Heist29Tick(0);
