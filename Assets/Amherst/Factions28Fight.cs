@@ -21,7 +21,7 @@ namespace Amherst
             // on a player: Street13Hurt takes .4 of these. Pistol and car thump are what arrives.
             public const float PlayerFist=10,PlayerBat=16,PlayerPistol=7,PlayerThump=1;
             // They hit harder back: on somebody with a weapon in hand, or who has just struck one of them.
-            public const float AgainstArmed=2.9f,AgainstFighter=2.3f,FighterFor=4;
+            public const float AgainstArmed=2.3f,AgainstFighter=2.5f,FighterFor=4;
             public const float WindUp=.45f,Every=1.4f,HitGap=.45f,Stagger=.4f,StartReach=1.4f,Reach=1.5f,Close=1.15f,SeenFor=2;
             public const float JoinReach=30,Ring=3.75f,PlaceFor=.5f,Back=15;
             public const float HurtUnder=25;

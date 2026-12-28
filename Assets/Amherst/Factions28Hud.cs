@@ -91,7 +91,7 @@ namespace Amherst
             var mood=factions28Mood[yard,Factions28Me];
             bool warned=(mood.state==Faction28State.First||mood.state==Faction28State.Last)&&
                 !Valley.Paused&&page==0&&!cleanFrame&&!window16&&!Pad16.OverMenu;
-            int speaker=TalkHidden22||Valley.Paused?-1:Factions28Speaker(yard,mood);
+            int speaker=TalkHidden22||Valley.Paused||mood.state==Faction28State.Hostile||mood.state==Faction28State.Searching?-1:Factions28Speaker(yard,mood);
             factions28Offering=speaker>=0;
             if(!warned&&!factions28Offering){Factions28HudHide();return;}
             if(!Factions28HudOpen())return;
