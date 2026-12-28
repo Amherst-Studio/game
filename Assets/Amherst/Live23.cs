@@ -376,6 +376,7 @@ namespace Amherst
             }
             bool InReach()=>(phase==Meet23.Phase.Gather||phase==Meet23.Phase.Grid)&&(g.player-StartSpot).sqrMagnitude<GridReach*GridReach;
             void Card(){
+                if(coop29Asking)return;
                 if(act!=0||swapped)return;                              // the screen is going black, or the car is moved already
                 if(g.walking||!InReach()||Mathf.Abs(g.speed)>3||g.Busy21()!=null){Now=State.Idle;return;}
                 if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;CardStamp++;}
@@ -421,7 +422,11 @@ namespace Amherst
             // The player into the grid place, in their own car or one on loan.
             bool Swap(){
                 if(Now!=State.Card||g.walking){Now=State.Idle;return false;}
-                float along=Timed?-8:-6-Coop29Me*3.5f,across=Timed?0:(Coop29Me%2==0?-1.6f:1.6f);
+                float along=Timed?-8:-6-Me*3.5f,across=Timed?0:(Me%2==0?-1.6f:1.6f);
+                if(!Timed&&coop29Grid>=0){
+                    along=SlotAlong(coop29Grid)-L;
+                    across=SlotAcross(coop29Grid);
+                }
                 Vector2 at=Beside(along,across);float bearing=WorldData.Heading(Way(along));
                 loaned=Choice>0;
                 if(loaned){

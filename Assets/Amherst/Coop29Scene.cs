@@ -57,8 +57,7 @@ namespace Amherst
         readonly double[] coop29Reuse=new double[256];
         int coop29SerialScene,coop29Watching=-1;
         Coop29Lease coop29Bay;
-        internal bool Coop29SceneLeader(int seat)=>Coop29Seat(seat)&&coop29Leases[seat]?.number>0;
-        internal bool Coop29ServerOnly=>coop16ServerOn;
+        internal bool Coop29SceneLeader(int seat)=>Coop29Seat(seat)&&coop29Leases[seat]?.number>0&&coop29Leases[seat]!=coop29Bay;
         partial void Coop29SceneBegin(bool client){
             for(int i=0;i<coop29Leases.Length;i++)coop29Leases[i]??=new Coop29Lease{leader=i};
             Events16Host.Live?.Events16Clear("fresh");
@@ -84,7 +83,7 @@ namespace Amherst
                     if(i!=seat&&Coop29Position(i,out _)){coop29Starter=i;break;}
             }
             foreach(var run in coop29Runs){
-                run.finished&=~(1<<seat);run.active&=~(1<<seat);
+                run.members&=~(1<<seat);run.finished&=~(1<<seat);run.active&=~(1<<seat);
                 if(run.starter==seat)for(int i=0;i<coop16Guests.Length;i++)
                     if((run.active&(1<<i))!=0){run.starter=i;break;}
             }
@@ -114,7 +113,7 @@ namespace Amherst
             }
             if(!Coop29Position(seat,out var here)||Events16MissionBusy)return;
             if(request.sub==Coop29Night){
-                if(request.index!=2||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
+                if(request.index!=2||!Side15Host.Coop29AtGate(2,here)||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
                 Valley.RequestHour(21.4f,true);yes=true;return;
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
@@ -123,7 +122,7 @@ namespace Amherst
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>160*160)return;
             if(bay&&coop29Bay!=null){
                 a=coop29Bay;
-                if(a.frame.stamp>=5200||a.Grid(seat)>=0)return;
+                if((a.frame.part==6&&a.frame.stamp>=5200)||a.Grid(seat)>=0)return;
                 for(int i=4;i>=2;i--)if(a.Seat(i)<0){
                     a.roster|=(seat+1)<<(i*3);Coop29Roster(a);
                     value=a.number|(a.leader<<8)|(i<<12);yes=true;return;
@@ -177,6 +176,26 @@ namespace Amherst
             if(coop29Watching==a.leader){coop29Watching=-1;Events16Host.Live?.Events16Clear("fresh");}
             if(a.leader==Coop16Me&&!bay)Events16Host.Live?.Coop29Lost(number);
         }
+        static bool Coop29InReach(Coop29Lease a,in Coop29Scene help,Vector2 here){
+            ref var f=ref a.frame;
+            if(f.part!=1)return false;
+            bool hit=help.key==5;
+            if(hit!=(a.kind==Events16Host.Events20Mugger))return false;
+            // Allow for one picture in transit. The leader checks the exact
+            // distance and action again against its current encounter.
+            if(!hit)for(int i=0;i<f.marks;i++)
+                if((here-new Vector2(f.points[i].x,f.points[i].y)).sqrMagnitude<35*35)return true;
+            for(int i=0;i<f.n;i++){
+                var p=f.pictures[i];
+                if((p.pose&1)==0||hit&&p.body!=Events16Host.Events20RoleMugger)continue;
+                if((here-new Vector2(p.x,p.y)).sqrMagnitude<(hit?6*6:35*35))return true;
+            }
+            for(int i=0;!hit&&i<f.props;i++){
+                var p=f.pictures[12+i];
+                if((here-new Vector2(p.x,p.y)).sqrMagnitude<25*25)return true;
+            }
+            return false;
+        }
         void Coop29Publish(Coop29Lease a,in Coop29Scene s){
             if(coop16Client)Coop29SendScene(s);
             else Coop29HearScene(Coop16Me,s);
@@ -195,6 +214,7 @@ namespace Amherst
                 if(Coop29Host){
                     if(!Coop29Position(s.seat,out var here)||(here-new Vector2(s.x,s.y)).sqrMagnitude>6*6||
                         (here-a.at).sqrMagnitude>150*150)return;
+                    if(!Coop29InReach(a,s,here))return;
                     a.helpers|=1<<s.seat;
                     if(a.leader!=Coop16Me){Coop29SendScene(s,a.leader);return;}
                 }
@@ -217,6 +237,10 @@ namespace Amherst
                 if(a==coop29Bay){
                     if(!Coop29ReadBoard(a,s.text))return;
                     a.board=s.text;
+                    // The last UDP picture can be lost. The reliable result
+                    // still settles an observer's most recent field.
+                    if(s.text[1]=='1'&&a.frame.part==6&&a.leader!=Coop16Me)
+                        live23?.Coop29Field(a);
                 }else{
                     if(s.text.Length==0||s.text[0]!='!')return;
                     a.text=s.text;
@@ -447,10 +471,11 @@ namespace Amherst
                 if(now<a.next)continue;
                 a.next=now+.1;
                 ref var s=ref a.frame;
-                s.leader=a.leader;s.number=a.number;s.stamp=Coop16Stamp;
+                s.leader=a.leader;s.number=a.number;
                 if(a==coop29Bay){
                     if(live23==null||!live23.Coop29Picture(a))continue;
                 }else{
+                    s.stamp=Coop16Stamp;
                     var host=Events16Host.Live;
                     if(host==null||!host.Coop29Picture(new Coop29View(this,a.leader),out var line))continue;
                     if(line!=a.text){
@@ -546,13 +571,20 @@ namespace Amherst
         }
         int coop29MirrorNumber;
         void Coop29Input(Homecoming game,float dt){
-            if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger)return;
+            if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
+                events16HoldArmed=false;return;
+            }
             if(Events16Asking){
                 for(int i=0;i<3;i++)if(game.Events16Tap(Cmd.Answer1+i)){game.Coop29Assist(coop29Mirror,2+i,0);return;}
                 return;
             }
-            if(Events16KeyTaken(game))return;
-            if(Events16TapUse(game)){events16HoldArmed=true;events16Hold=0;}
+            if(Events16KeyTaken(game)){events16HoldArmed=false;return;}
+            if(Events16TapUse(game)){
+                if(!Events16HasAlt()){
+                    game.Coop29Assist(coop29Mirror,0,game.Events16Walking?0:1);return;
+                }
+                events16HoldArmed=true;events16Hold=0;
+            }
             if(!events16HoldArmed)return;
             if(Events16HeldUse(game)){
                 events16Hold+=dt;

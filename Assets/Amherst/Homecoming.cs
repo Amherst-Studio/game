@@ -67,7 +67,10 @@ namespace Amherst
         bool I1Held(Cmd action,Key key)=>!Switch30Mask&&!openingOn&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-        void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
+        void Tell(string message,float seconds=3){
+            if(coop29Away){Coop29Tell(coop16PoliceFor,message,seconds);return;}
+            toast=message;toastUntil=Time.unscaledTime+seconds;
+        }
         [Serializable] class Progress {
             public Switch30Life[] lives;
             public int previous;

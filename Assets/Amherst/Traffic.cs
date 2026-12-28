@@ -22,7 +22,10 @@ namespace Amherst
         }
         readonly List<Neighbor> traffic=new List<Neighbor>();
         void ResetTraffic(){
-            traffic.Clear();town.passing.Clear();
+            if(!coop16On)traffic.Clear();
+            else for(int i=traffic.Count-1;i>=0;i--)
+                if(traffic[i].ride14||!Coop29Keeps(traffic[i].lane))traffic.RemoveAt(i);
+            town.passing.Clear();
         }
         // Integrate a short length of the actual polyline on either side of
         // the axle. Work relative to the axle for precision far from the origin.

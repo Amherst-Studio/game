@@ -15,6 +15,10 @@ namespace Amherst
         }
         // Line up for a race somebody else started. False when not at the gate in a car.
         internal static Vector2 Coop16Gate(int race)=>side15Live==null?default:side15Live.side15RaceStart[race];
+        internal static bool Coop29AtGate(int race,Vector2 at){
+            var s=side15Live;
+            return s==null||!s.side15RaceBuilt||(at-s.side15RaceStart[race]).sqrMagnitude<=65*65;
+        }
         internal static bool Coop16LineUp(Homecoming game,int race,bool joining=true){
             var s=side15Live;
             if(s==null||!s.side15Ready||s.side15RaceOn||s.side15JobOn||game.Side15Walking||race<0||race>=Side15RaceCount)return false;
@@ -35,10 +39,12 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         sealed class Coop29Run {
-            public int starter=-1,active,finished;
+            public int starter=-1,active,finished,members;
+            public int shown=-1;
+            public string line;
             public double start,last;
             public readonly float[] time=new float[Net16Session.MaxPeers];
-            public void Clear(){starter=-1;active=finished=0;start=last=0;}
+            public void Clear(){starter=-1;active=finished=members=0;shown=-1;line=null;start=last=0;}
         }
         readonly Coop29Run[] coop29Runs={new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run(),new Coop29Run()};
         bool Coop29RaceBusy{
@@ -58,12 +64,12 @@ namespace Amherst
             return false;
         }
         void Coop29RaceStart(int race,int starter){
-            var run=coop29Runs[race];run.Clear();run.starter=starter;run.start=run.last=Coop16Now;
+            var run=coop29Runs[race];run.Clear();run.starter=starter;run.members=1<<starter;run.start=run.last=Coop16Now;
         }
         void Coop29RaceFinish(int race,int seat,float clock){
             var run=coop29Runs[race];
             if(run.starter<0||(run.finished&(1<<seat))!=0)return;
-            run.finished|=1<<seat;run.time[seat]=clock;run.last=Coop16Now;
+            run.shown=-1;run.finished|=1<<seat;run.time[seat]=clock;run.last=Coop16Now;
             if(race==coop16Race&&seat!=Coop16Me){coop16Finished|=1<<seat;coop16Time[seat]=clock;}
             if(Coop29Host)Coop29RaceSync(-1,race);
         }
@@ -80,9 +86,23 @@ namespace Amherst
         }
         partial void Coop29HearRunning(in Coop29Race race){
             var run=coop29Runs[race.race];
-            run.starter=race.starter;run.start=Coop16Now-race.seconds-3.2;run.last=Coop16Now;run.finished=0;
+            run.shown=-1;run.starter=race.starter;run.start=Coop16Now-race.seconds-3.2;run.last=Coop16Now;run.finished=0;
             if(coop16Race==race.race)coop16Finished=0;
             for(int i=0;i<race.n;i++)Coop29RaceFinish(race.race,race.finishers[i].seat,race.finishers[i].time);
+        }
+        internal string Coop29RunningLine(int race){
+            if(!coop16On||race<0||race>=coop29Runs.Length)return null;
+            var run=coop29Runs[race];if(run.starter<0)return null;
+            int seconds=(int)System.Math.Max(0,Coop16Now-run.start-3.2);
+            if(run.shown==seconds)return run.line;
+            run.shown=seconds;
+            var line=new System.Text.StringBuilder("Running");
+            for(int i=0;i<coop16Guests.Length;i++){
+                if(((run.active|run.finished)&(1<<i))==0)continue;
+                line.Append("   ").Append(i==Coop16Me?"You":coop16Guests[i].name).Append(' ');
+                line.Append(Side15Host.Side15Clock((run.finished&(1<<i))!=0?run.time[i]:seconds));
+            }
+            return run.line=line.ToString();
         }
         void Coop29RaceTick(){
             int mine=Side15Host.Coop16Race(out _);
@@ -93,7 +113,7 @@ namespace Amherst
                     var g=coop16Guests[i];
                     if(i!=Coop16Me&&g.here&&g.heard&&g.race==race)active|=1<<i;
                 }
-                if(active!=run.active){run.active=active;if(Coop29Host)Coop29RaceSync(-1,race);}
+                if(active!=run.active){run.active=active;run.members|=active;run.shown=-1;if(Coop29Host)Coop29RaceSync(-1,race);}
                 if(active!=0)run.last=Coop16Now;
                 else if(Coop16Now-run.last>2)run.Clear();
             }
@@ -158,8 +178,9 @@ namespace Amherst
             if(sub==2){Coop29HearRunning(coop29Race);return;}
             if(!coop16Client){
                 if(!Coop16MayPassOn(from,Coop29Channel.News))return;
-                if(sub==0&&coop29Runs[race].starter>=0)return;
-                if(sub==1&&(coop29Runs[race].active&(1<<who))==0)return;
+                if(sub==0&&(coop29Runs[race].starter>=0||!Coop29Position(from,out var here)||
+                    !Side15Host.Coop29AtGate(race,here)))return;
+                if(sub==1&&(coop29Runs[race].members&(1<<who))==0)return;
                 var w=Coop16Begin16(C16Race);coop29Race.Write(w);coop16.SendAll(w.Data,w.Length,true,from);
             }
             if(sub==1){Coop29RaceFinish(race,who,clock);return;}

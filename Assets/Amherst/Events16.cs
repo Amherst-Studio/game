@@ -26,9 +26,9 @@ namespace Amherst
         internal float Events16Heading=>heading;
         internal int Events16Impacts=>crash8Impacts;
         internal float Events16LastDv=>crash8LastDv;
-        internal bool Events16Guest=>coop16ServerOn
+        internal bool Events16Server=>coop16ServerOn
 #if AMHERST_TESTS
-            ||events20ProbeGuest
+            ||events20ProbeServer
 #endif
             ;
         internal bool Events16MissionBusy=>missions13!=null&&missions13.State!=Activities.State.Idle;
@@ -358,16 +358,12 @@ namespace Amherst
             }
             if(events16Game!=game){events16Game=game;events16Ready=false;}
             if(!ReferenceEquals(events16Owner,null)&&!ReferenceEquals(events16Owner,game))Events16Unload();
-            if(game.Coop29ServerOnly){
+            if(game.Events16Server){
                 if(events16LiveOn)Events16Clear("server");
                 return;
             }
             if(!events16Ready){Events16Start(game);return;}
             if(Valley.Failed("events"))return;
-            if(game.Events16Guest){
-                if(events16LiveOn)Events16Clear("guest");
-                return;
-            }
             if(coop29Mirror>=0){
                 if(!Valley.Paused)Coop29Input(game,Valley.Dt);
                 return;
@@ -817,7 +813,7 @@ namespace Amherst
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
             events16Marks.Clear();
             // The closing line outlives the encounter. It goes only when the scene it was said in does.
-            if(why=="unload"||why=="guest"||why=="fault"||why=="fresh"||why=="left the place"){events16Say="";events16Who="";events16SayLeft=0;}
+            if(why=="unload"||why=="server"||why=="fault"||why=="fresh"||why=="left the place"){events16Say="";events16Who="";events16SayLeft=0;}
             events16HoldArmed=false;events16Hold=0;events16HoldFired=false;
             if(events16Game!=null)events16Game.Events16CastHide();
         }
@@ -877,14 +873,14 @@ namespace Amherst
             spots.Clear();
             var host=events16Live;
             if(host==null||!host.events16Ready||!host.events16LiveOn||!host.events16MarkOn)return;
-            if(host.events16Game!=null&&host.events16Game.Events16Guest)return;
+            if(host.events16Game!=null&&host.events16Game.Events16Server)return;
             spots.Add(host.events16Mark);
             if((host.events16Goal-host.events16Mark).sqrMagnitude>16f)spots.Add(host.events16Goal);
         }
 
         void Events16DrawWorld(){
             if(!events16Ready||events16Game==null||Valley.Failed("events"))return;
-            if(events16Game.Events16Clean||events16Game.Events16Guest){events16Game.Events16CastHide();return;}
+            if(events16Game.Events16Clean||events16Game.Events16Server){events16Game.Events16CastHide();return;}
             if(!events16LiveOn){events16Game.Events16CastHide();return;}
             var data=events16Game.TownData;
             if(data==null)return;
@@ -988,7 +984,7 @@ namespace Amherst
         }
 
         void Events16DrawHud(){
-            if(events16Game==null||events16Game.Events16Clean||events16Game.Events16Guest)return;
+            if(events16Game==null||events16Game.Events16Clean||events16Game.Events16Server)return;
             if(Valley.Failed("events"))return;
             if(Valley.Page==0){Events20DrawBubbles();Events16DrawPlay();}
         }

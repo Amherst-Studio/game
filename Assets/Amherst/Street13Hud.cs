@@ -77,6 +77,7 @@ namespace Amherst
             if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text("F   TAKE CAR"),W*.5f-90,H-92,180,26,15,Gold,bold);
             Heat21Hud(x,y);
+            Fight30Hud();
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
             float dark=Mathf.Clamp01(t/1.2f)*Mathf.Clamp01((Street13OutcomeTime-t)/1.2f);

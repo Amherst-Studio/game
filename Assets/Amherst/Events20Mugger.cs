@@ -195,7 +195,7 @@ namespace Amherst
         internal const float Mugger20StabInterval=1.6f;
         internal const float Mugger20WindupTime=.4f;
         internal const float Mugger20StabReach=1.75f;
-        internal const int Mugger20MaxHp=5;
+        internal const int Mugger20MaxHp=9;
         internal const int Mugger20RepeatCash=12;
 #if AMHERST_TESTS
         internal const string Mugger20ForceSwitch="-forceMugger20";
@@ -297,7 +297,7 @@ namespace Amherst
         // ------------------------------------------------------------ gating & rarity (~1 in 25, mostly night)
         internal bool Mugger20Eligible(Homecoming game){
             if(Mugger20Disabled||game==null)return false;
-            if(!game.Events16Afoot||game.Events16Guest)return false;
+            if(!game.Events16Afoot||game.Events16Server)return false;
             if(game.Events16MissionBusy||Side15Host.Events16SideBusy)return false;
             if(Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp)return false;
             if(game.Mugger20InConversation||game.Mugger20InWater)return false;
@@ -314,7 +314,7 @@ namespace Amherst
 #if AMHERST_TESTS
         bool Mugger20Force(Homecoming game){
             if(mugger20ForcedDone||!Valley.Probe(Mugger20ForceSwitch)||Mugger20Disabled||
-                !game.Events16Afoot||game.Events16Guest||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
+                !game.Events16Afoot||game.Events16Server||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
             if(!Mugger20FindSpotBehind(game,out var spot,out float facing))return false;
             mugger20ForcedDone=true;
             return Events16Begin(game,Events20Mugger,spot,facing,true);

@@ -13,7 +13,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
 #if AMHERST_TESTS
-        internal bool events20ProbeGuest;
+        internal bool events20ProbeServer;
 #endif
         internal bool Events20PunchedNow=>street13Swing>=0&&street13Swing<.16f;
         internal void Events20CallPolice(int minStars){

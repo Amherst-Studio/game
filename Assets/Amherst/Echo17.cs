@@ -553,7 +553,7 @@ namespace Amherst
             }
             if(game!=now){End("left");game=now;Warm();}
             var events=Events16Host.Live;
-            if(events==null||game.Coop29ServerOnly){End("server");Release();ears.Clear();return;}
+            if(events==null||game.Events16Server){End("server");Release();ears.Clear();return;}
             WatchNight();
             game.Echo17Overhear();
             Record();
