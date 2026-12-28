@@ -13,7 +13,7 @@ namespace Amherst
             public float delay,noise,wait,next,rest,wave,waveRest,shake,passRest;
             public float rainDue,firstHorn,secondHorn,kerbRest;
             public int weather;
-            public bool watching;
+            public bool watching,event49;
         }
         partial class Folk {
             public Life21Attention life21Attention;
@@ -137,13 +137,20 @@ namespace Amherst
         }
         partial void Life21NoticeTick(float dt){
             if(!Life21On||!folkReady||folks==null||Life21Dedicated||Valley.Testing&&!life21ProbeMode)return;
+            Audience49(dt);
             life21Choose-=dt;
             bool choose=life21Choose<=0;
             if(choose)life21Choose+=.2f;
             int looking=0;
-            foreach(var f in folks){
+            for(int slot=0;slot<folks.Length;slot++){
+                var f=folks[slot];
                 if(!f.alive)continue;
                 ref var n=ref Life21Mind(f);
+                if(n.event49&&(n.noise<=0||n.sound!=f.life21LookAt||!Free49(slot,f))){
+                    n.event49=false;
+                    if(n.watching&&f.gawkAt==f.life21LookAt){n.watching=false;f.gawk=0;}
+                    if(n.sound==f.life21LookAt){n.noise=f.life21LookFor=0;n.focus=Life21Focus.None;}
+                }
                 if(f.life21LookRest>0){
                     f.life21LookRest-=dt;
                     if(f.life21LookRest<=0)f.life21LookRest=-1;
@@ -198,7 +205,7 @@ namespace Amherst
                 var delta=f.life21LookAt-f.map;
                 if(delta.sqrMagnitude>.04f){
                     float angle=Angle(f.heading,Heading(delta))*Mathf.Rad2Deg;
-                    if(Mathf.Abs(angle)<128)goal=angle;
+                    if(n.event49||Mathf.Abs(angle)<128)goal=angle;
                 }
             }else if(f.state==FolkState.Waiting)goal=46*Mathf.Sin(f.look2*3.8f);
             if(n.shake>0)goal+=16*Mathf.Sin(n.shake*15)*Mathf.Sin(n.shake*Mathf.PI/.85f);

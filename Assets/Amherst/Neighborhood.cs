@@ -753,17 +753,50 @@ namespace Amherst
             new WorldData.Footprint{low=true,center=center,half=new Vector2((float)entry[5],(id==47?2.53f:2.43f)*(float)entry[7]),
                         cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=Array.Empty<Vector2>()};
 
-        void Attach(WorldData.Tile tile,Vector2 player){
-            long t21=Load13.Begin();
+        Block building49;
+        int phase49,orchardStart49,orchardEnd49;
 #if AMHERST_TESTS
-            Hitch36.Current?.Tile(tile.cell);
-            long attachClock=System.Diagnostics.Stopwatch.GetTimestamp();
+        long attachClock49;
 #endif
-            Vector2Int cell=tile.cell;
-            var block=new Block{tile=tile,grove=TakeGrove(),root=new GameObject("Neighborhood "+cell)};
-            active.Add(cell,block);block.root.transform.SetParent(transform,false);
+        // Keep the packet reserved and the root hidden until collision and paint agree.
+        bool Attach(WorldData.Tile tile,Vector2 player,bool slice=false){
+            long t21=Load13.Begin();
+            var cell=tile.cell;
             var origin=WorldData.Origin(cell);
-            block.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
+            if(building49==null){
+#if AMHERST_TESTS
+                Hitch36.Current?.Tile(cell);
+                attachClock49=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                building49=new Block{tile=tile,grove=TakeGrove(),root=new GameObject("Neighborhood "+cell)};
+                building49.root.transform.SetParent(transform,false);
+                if(slice)building49.root.SetActive(false);
+                building49.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
+                phase49=0;
+            }
+            var block=building49;
+            // The steps look up walks and neighbors by cell. Between two pictures nobody may find a half block.
+            active.Add(cell,block);
+            double until=slice?Time.realtimeSinceStartupAsDouble+.0015:double.PositiveInfinity;
+            do{
+                switch(phase49++){
+                    case 0:Ground49(block,origin,player,ref t21);break;
+                    case 1:Things49(block,origin,ref t21);break;
+                    case 2:Trees49(block,origin,ref t21);break;
+                    case 3:Pages49(block,origin,ref t21);break;
+                    default:
+                        building49=null;
+                        if(!block.root.activeSelf)block.root.SetActive(true);
+                        FinishBlock49(block,origin,ref t21);
+                        return true;
+                }
+            }while(Time.realtimeSinceStartupAsDouble<until);
+            active.Remove(cell);
+            return false;
+        }
+        void Ground49(Block block,Vector2 origin,Vector2 player,ref long t21){
+            var tile=block.tile;
+            var cell=tile.cell;
             BankPlants(block,origin);PlantGreen(block);PlantNorth(block);
             var depths=tile.bank;
             var vertices=tile.scratch.terrain;
@@ -806,6 +839,11 @@ namespace Amherst
             U2Dispatch31(firstContact,player);
             AttachRoads(block);AttachPavement(block);
             Load13.Next(Load13.AttachRoads,ref t21);
+        }
+        void Things49(Block block,Vector2 origin,ref long t21){
+            var tile=block.tile;
+            var cell=tile.cell;
+            bool reservoir=tile.bank!=null&&tile.bank[0].y>0;
             var pits=tile.scratch.pits44;
             CoverPits44(tile,pits);
             if(tile.surfaces!=null){
@@ -891,11 +929,15 @@ namespace Amherst
             // Keep just transforms, compiled footprints and the road IDs.
             tile.instances=null;tile.signs=null;
             Load13.Next(Load13.AttachThings,ref t21);
+        }
+        void Trees49(Block block,Vector2 origin,ref long t21){
+            var tile=block.tile;
+            var pits=tile.scratch.pits44;
             PitStage(block,pits,null);
             CollectStand(block,origin,false);
-            int orchardStart=tile.houses.Count;
+            orchardStart49=tile.houses.Count;
             OuterTrees(block);
-            int orchardEnd=tile.houses.Count;
+            orchardEnd49=tile.houses.Count;
             PlantCollege(block);
             CollectStand(block,origin,true);KeepWalkOpen(block);ClearPondTrail(block);BeachLot(block);
             SetAprons(block,origin);PitStage(block,pits,"apron mask");
@@ -903,6 +945,10 @@ namespace Amherst
             FitGarden(block);
             RestoreTreePits(block,pits);
             Load13.Next(Load13.AttachTrees,ref t21);
+        }
+        void Pages49(Block block,Vector2 origin,ref long t21){
+            var tile=block.tile;
+            var pits=tile.scratch.pits44;
             PlaceWayside(block);PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
             StampRoots(block,origin);PitStage(block,pits,"curb margin mask");
@@ -912,7 +958,7 @@ namespace Amherst
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
-            for(int i=orchardEnd-1;i>=orchardStart;--i){
+            for(int i=orchardEnd49-1;i>=orchardStart49;--i){
                 var p=tile.houses[i].center;
 
                 var local=(p-origin)*2;
@@ -928,6 +974,10 @@ namespace Amherst
             }
             IndexCollisions(block);
             if(host)foreach(var g in host.gone30)if(g.cell==tile.cell)Footings30(block,g,false);
+        }
+        void FinishBlock49(Block block,Vector2 origin,ref long t21){
+            var tile=block.tile;
+            var cell=tile.cell;
             if(Valley.Headless){
                 ReturnPacket(tile);
                 AttachHooks(block);
@@ -942,7 +992,7 @@ namespace Amherst
             Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
 #if AMHERST_TESTS
-            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
+            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock49)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
 #endif
         }
         // Issue 118: the small kit of a block (mailboxes, door steps and their footings) as ordinary renderers under the
@@ -1007,7 +1057,10 @@ namespace Amherst
                 }
                 if(sites[j].activeSelf!=nearby)sites[j].SetActive(nearby);
             }
-            bool onLoop=(player-new Vector2(674,-1075)).sqrMagnitude<795*795;
+            // The stream jumps to the landing while the camera still sees Cherry Lane.
+            var loop=new Vector2(674,-1075);
+            bool onLoop=(player-loop).sqrMagnitude<795*795||
+                host!=null&&host.Flying44&&(host.Eye44-loop).sqrMagnitude<795*795;
             if(cherry.activeSelf!=onLoop)cherry.SetActive(onLoop);
             Vector2Int center=WorldData.Cell(player);
             StreamRing(player,center,immediate);
@@ -1187,7 +1240,7 @@ namespace Amherst
             ReleaseRoads();ReleaseHorizon();ReleaseHomes();foreach(var mesh in silhouette)Destroy(mesh);
             foreach(var block in ridgeBlocks)Destroy(block.Value);
             foreach(var scatter in wild)if(scatter!=null){Destroy(scatter.mat);Destroy(scatter.mesh);}
-            foreach(var b in active.Values)b.Release();
+            building49?.Release();foreach(var b in active.Values)b.Release();
             foreach(var m in models)Destroy(m);
             foreach(var m in hiker)Destroy(m);
             foreach(var m in collegeMeshes)Destroy(m);

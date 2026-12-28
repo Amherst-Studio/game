@@ -286,7 +286,7 @@ namespace Amherst {
             for(int i=u2Pending.Count-1;i>=0;i--){
                 var item=u2Pending[i];
                 // With the simulation parked under the opening, poll even the landing surfaces.
-                if((covered||Intro32On)&&item.urgent&&!item.job.IsCompleted){ready=false;continue;}
+                if((covered||Intro32On||host!=null&&host.Switch30Landing31&&!host.Coop16Runs)&&item.urgent&&!item.job.IsCompleted){ready=false;continue;}
                 // At most two a frame that nobody is waiting for.
                 if(!item.started||(!item.urgent&&(taken>1||!item.job.IsCompleted)))continue;
                 if(!item.urgent)taken++;
@@ -418,12 +418,22 @@ namespace Amherst {
             }
             return StreamRingCore(player,center,jump,covered);
         }
+        void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
+            long start=Load13.Begin();
+            bool done=Attach(jobs[key].GetAwaiter().GetResult(),player,slice);
+            Load13.End(Load13.Attach,start);
+            if(!done)return;
+            jobs.Remove(key);unfilled--;
+            if(Distance(previous,key)>1)EnableContact(active[key]);
+            StreamEvents|=2;
+        }
         bool StreamRingCore(Vector2 player,Vector2Int center,bool jump,bool covered){
             StreamEvents=0;
             var delta=player-samplePosition;samplePosition=player;
             if(jump||covered||Intro32On)velocityHint=Vector2.zero;
             else if(delta.sqrMagnitude>.000001f)velocityHint=delta.normalized;
             bool move=jump||center!=previous;
+            if(move&&building49!=null)PublishBlock49(building49.tile.cell,player,false);
             if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
             if(covered)delayed=0;
             var look=WorldData.Cell(player+velocityHint*38);
@@ -433,6 +443,7 @@ namespace Amherst {
             discard.Clear();
             Vector2Int next=default;float best=float.PositiveInfinity;
             foreach(var entry in jobs){
+                if(building49!=null&&entry.Key==building49.tile.cell)continue;
                 if(!entry.Value.IsCompleted)continue;
                 if(entry.Value.IsFaulted)throw entry.Value.Exception.GetBaseException();
                 if(Distance(entry.Key,center)>(landing44?1:NearCells)||Intro32On&&unfilled==intro32Held){
@@ -455,7 +466,9 @@ namespace Amherst {
             // Keep the old blocks until a completed packet is ready. Lend
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
-            if(covered&&retiring.Count>0){
+            if(building49!=null){
+                PublishBlock49(building49.tile.cell,player,!covered);
+            }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
                     int last=retiring.Count-1;
@@ -471,7 +484,7 @@ namespace Amherst {
                     if(Switch30Keep(retiring[i])){
                         // A reversed trip may already own outer destination cells. Give up only the
                         // farthest padding if all other slots are in use and a landing tile is ready.
-                        if(landing44&&!Intro32On){
+                        if(landing44&&!Intro32On&&!InTakeoff49(retiring[i])){
                             float d=Gap2(retiring[i],host.Eye44);
                             if(d>gap44){edge44=i;gap44=d;}
                         }
@@ -483,11 +496,7 @@ namespace Amherst {
                 if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
                 if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
             }else if(!float.IsInfinity(best)){
-                var ready=jobs[next];jobs.Remove(next);
-                long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;
-                // Attach itself registers the inner 3x3, including jump destinations.
-                if(Distance(previous,next)>1)EnableContact(active[next]);
-                StreamEvents|=2;
+                PublishBlock49(next,player,!covered&&host!=null&&host.Flying44);
             }
             bool contacts=U2Refresh(player,covered);
             if(unfilled>0){

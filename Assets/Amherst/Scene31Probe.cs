@@ -11,6 +11,10 @@ namespace Amherst
             life21Due[1]=life21Due[2]=10000;
             var dir=WorldData.Direction(heading);
             var at=player+dir*9;
+            if(town.InBuilding(at)||ParkedAt(at,.5f)){
+                if(!ProbePavement22(at,out at,out float bearing)){host.Check45(false,"no clear downtown pavement");yield break;}
+                dir=WorldData.Direction(bearing);
+            }
             Life21Extras(at,dir);
             Life21Extras(at+dir*6,dir);
             Life21Extras(at-dir*6,dir);
@@ -20,6 +24,11 @@ namespace Amherst
             float longest=0,elapsed=0;
             double deadline=Time.realtimeSinceStartupAsDouble+35;
             Life21Camera(at,dir,12);
+            // Let the camera and rig pool catch up with the new walkers.
+            yield return null;
+            var seen=new bool[folks.Length];
+            int eligible=0,started=0;bool staggered=true;
+            for(int i=0;i<folks.Length;i++)if(Sees49(i,folks[i],at))eligible++;
             host.pulses45=0;
             host.CrowdSignal45(at,0);
             while(elapsed<18&&Time.realtimeSinceStartupAsDouble<deadline){
@@ -27,7 +36,7 @@ namespace Amherst
                 float dt=Valley.Dt;
                 elapsed+=dt;
                 stars=Mathf.Max(stars,street13Stars);
-                int looking=0,running=0,stopped=0;
+                int running=0,stopped=0,reacting=0;
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
                     if(!f.alive)continue;
@@ -38,15 +47,20 @@ namespace Amherst
                         held[i]+=dt;
                         longest=Mathf.Max(longest,held[i]);
                     }else held[i]=0;
-                    if(f.life21LookFor>0&&f.life21LookAt==at&&f.near>=0&&
-                        Vector2.Dot(WorldData.Direction(f.heading+f.life21Yaw*Mathf.Deg2Rad),(at-f.map).normalized)>.8f)looking++;
+                    if(f.life21Attention.event49&&f.life21LookAt==at)reacting++;
+                    if(elapsed<=2&&!seen[i]&&f.life21Attention.event49&&f.life21LookFor>0&&f.life21LookAt==at&&f.near>=0&&
+                        Vector2.Dot(WorldData.Direction(f.heading+f.life21Yaw*Mathf.Deg2Rad),(at-f.map).normalized)>.8f){seen[i]=true;looks++;}
                 }
-                if(elapsed<=2){looks=Mathf.Max(looks,looking);stops=Mathf.Max(stops,stopped);}
+                if(elapsed<=2){
+                    staggered&=reacting<=started+1;
+                    started=Mathf.Max(started,reacting);
+                    stops=Mathf.Max(stops,stopped);
+                }
                 fled=Mathf.Max(fled,running);
             }
             host.CrowdSignal45(at,2);
             host.Check45(host.pulses45==1,$"15 s crowd repeats={host.pulses45} in {elapsed:F2} s");
-            host.Check45(Life21Local&&Valley.Hour>=6&&Valley.Hour<18&&looks>=3&&stops>0,$"downtown hour={Valley.Hour:F1} looking in 2 s={looks} stopped={stops}");
+            host.Check45(Life21Local&&Valley.Hour>=6&&Valley.Hour<18&&staggered&&eligible>0&&looks>=Mathf.Min(3,eligible)&&stops>=1&&stops<=2,$"downtown hour={Valley.Hour:F1} looking in 2 s={looks} stopped={stops} eligible={eligible} staggered={staggered}");
             host.Check45(elapsed>=18&&longest<=12,$"longest hold={longest:F2} s over {elapsed:F2} s");
             host.Check45(stars==0&&fled==0,$"stars={stars} fleeing={fled}");
         }
@@ -83,7 +97,17 @@ namespace Amherst
         }
 
         bool probing42,forced42;
+        long[] slices49;
+        int count49,over49;
         long peak42;
+        void Sample49(long start){
+            if(slices49==null)return;
+            long ticks=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+            peak42=System.Math.Max(peak42,ticks);
+            if(ticks*10000>3*System.Diagnostics.Stopwatch.Frequency)over49++;
+            if(count49<slices49.Length)slices49[count49++]=ticks;
+        }
+        double Percentile49(int p)=>count49==0?0:1000.0*slices49[(count49*p-1)/100]/System.Diagnostics.Stopwatch.Frequency;
         int expected42,starts42,ends42,seen42,fail42,driving42;
         float closest42;
         readonly int[] begins42=new int[Events20TotalKinds],finishes42=new int[Events20TotalKinds],joins42=new int[Events20TotalKinds];
@@ -278,12 +302,14 @@ namespace Amherst
                 yield return null;
             }
             var g=events16Game;
+            slices49=new long[131072];
             Scene31+=Signal42;
             double deadline=Time.realtimeSinceStartupAsDouble+435;
             events16Wait=20;
             float elapsed=0;
             int samples=0,old=0,current=0,next=0,attempt=0,seed=0;
             bool before=false,after=false;
+            Search49 comparison=default;
             Vector2 at=g.Events16Player;
             var route=new System.Collections.Generic.List<Vector2>();
             while(elapsed<300&&Time.realtimeSinceStartupAsDouble<deadline){
@@ -308,11 +334,15 @@ namespace Amherst
                 }
                 g.SceneStep42(at,angle,foot);
                 yield return null;
-                // Compare one pair per frame at the same pose. Neither search starts an event.
+                // Start each pair at the same pose. Neither search starts an event.
                 if(elapsed>=samples){
-                    if(attempt==0){seed=Valley.Frame;before=after=false;}
-                    if(!before)before=OldSpot42(g,seed+attempt);
-                    if(!after)after=TrySpot42(g,Events16Visitor,attempt,out _,out _);
+                    if(attempt==0&&comparison.stage==0){seed=Valley.Frame;before=after=false;}
+                    if(!before&&comparison.stage==0)before=OldSpot42(g,seed+attempt);
+                    if(!after){
+                        var hit=TrySpot49(g,Events16Visitor,attempt,ref comparison);
+                        if(!hit.HasValue){elapsed+=dt;continue;}
+                        comparison=default;after=hit.Value;
+                    }
                     if(++attempt==Attempts42||before&&after){
                         if(before)old++;
                         if(after)current++;
@@ -323,7 +353,8 @@ namespace Amherst
             }
             Debug.Log($"scene31 seconds with a place old={old}/{samples} ({100f*old/samples:F1}%) new={current}/{samples} ({100f*current/samples:F1}%) starts={starts42} driving={driving42}");
             double peak=1000.0*peak42/System.Diagnostics.Stopwatch.Frequency;
-            Debug.Log($"scene31 peak search slice={peak:F3} ms");
+            System.Array.Sort(slices49,0,count49);
+            Debug.Log($"scene31 search slices={count49} p50={Percentile49(50):F4} p99={Percentile49(99):F4} worst={peak:F4} ms over .3={over49}");
             Check42(peak<=.3,$"search peak={peak:F4} ms");
             Events16Clear("probe");
             Check42(samples==300&&starts42>=6&&driving42>0&&ends42==starts42,$"samples={samples} starts={starts42} driving={driving42} ends={ends42}");
