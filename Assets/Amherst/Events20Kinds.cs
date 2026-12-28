@@ -109,18 +109,18 @@ namespace Amherst
             }
         }
 
-        bool Events20FindProtestSpot(Homecoming game,out Vector2 spot,out float face){
-            spot=Events20ProtestSpots[0];face=0;
-            var me=game.Events16Player;
-            int pick=Valley.HashInt(Valley.Frame+events16Rep+11,Events20ProtestSpots.Length);
-            for(int k=0;k<Events20ProtestSpots.Length;k++){
-                var c=Events20ProtestSpots[(pick+k)%Events20ProtestSpots.Length];
-                float d=Vector2.Distance(me,c);
-                if(d<45f||d>240f)continue;
-                if(!game.Events16Resident(c))continue;
-                if(!Events20SafeFootSpot(game,c,c,out var safe))continue;
-                spot=safe;face=WorldData.Heading(me-safe);
-                return true;
+        bool? ProtestSpot49(Homecoming game,ref Search49 q,long until){
+            if(q.protest==0)q.protest=1+Valley.HashInt(Valley.Frame+events16Rep+11,Events20ProtestSpots.Length);
+            while(q.tried<Events20ProtestSpots.Length){
+                var c=Events20ProtestSpots[(q.protest-1+q.tried)%Events20ProtestSpots.Length];
+                float d=Vector2.Distance(q.here,c);
+                if(d>=45&&d<=240&&game.Events16Resident(c)){
+                    var result=SafeFoot49(game,c,c,ref q.foot,until,out q.at);
+                    if(!result.HasValue)return null;
+                    if(result.Value){q.face=WorldData.Heading(q.here-q.at);return true;}
+                }
+                q.foot=default;q.tried++;
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)return null;
             }
             return false;
         }

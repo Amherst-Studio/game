@@ -223,32 +223,47 @@ namespace Amherst
             if(game==null||!game.Events16Resident(p)||!game.Events16Clear(p))return false;
             return !Events20OnRoad(game,p);
         }
+        struct FootSearch49 {
+            internal int stage,side,ring,k;
+            internal float offset;
+            internal WorldData.Match road;
+            internal Vector2 normal;
+        }
         internal bool Events20SafeFootSpot(Homecoming game,Vector2 want,Vector2 fallback,out Vector2 safe){
+            FootSearch49 cursor=default;
+            return SafeFoot49(game,want,fallback,ref cursor,long.MaxValue,out safe)==true;
+        }
+        bool? SafeFoot49(Homecoming game,Vector2 want,Vector2 fallback,ref FootSearch49 q,long until,out Vector2 safe){
             safe=fallback;
             if(game==null)return false;
-            if(Events20FootSafe(game,want)){safe=want;return true;}
-            if(game.SidewalkNear(want,out var walk)&&Events20FootSafe(game,walk)){safe=walk;return true;}
-            if(game.RoadNear(want,out var road)){
-                var axis=WorldData.Direction(road.heading);
-                var n=new Vector2(-axis.y,axis.x);
-                if(Vector2.Dot(n,want-road.point)<0)n=-n;
-                for(int side=0;side<2;side++){
-                    var dir=side==0?n:-n;
-                    for(float d=road.width+1.3f;d<=road.width+6.5f;d+=.9f){
-                        var p=road.point+dir*d;
-                        if(Events20FootSafe(game,p)){safe=p;return true;}
+            do{
+                Vector2 p;
+                if(q.stage==0){
+                    q.stage=1;p=want;
+                }else if(q.stage==1){
+                    q.stage=2;
+                    if(!game.SidewalkNear(want,out p))continue;
+                }else if(q.stage==2){
+                    q.stage=3;q.ring=1;
+                    if(!game.RoadNear(want,out q.road)){q.side=2;continue;}
+                    var axis=WorldData.Direction(q.road.heading);
+                    q.normal=new Vector2(-axis.y,axis.x);
+                    if(Vector2.Dot(q.normal,want-q.road.point)<0)q.normal=-q.normal;
+                    q.offset=q.road.width+1.3f;
+                    continue;
+                }else if(q.side<2){
+                    p=q.road.point+q.normal*q.offset;
+                    q.offset+=.9f;
+                    if(q.offset>q.road.width+6.5f){
+                        q.side++;q.normal=-q.normal;q.offset=q.road.width+1.3f;
                     }
-                }
-            }
-            for(int ring=1;ring<=5;ring++){
-                float rad=ring*1.8f;
-                for(int k=0;k<12;k++){
-                    var p=want+WorldData.Direction(k*(Mathf.PI*2f/12f))*rad;
-                    if(Events20FootSafe(game,p)){safe=p;return true;}
-                }
-            }
-            if(Events20FootSafe(game,fallback)){safe=fallback;return true;}
-            return false;
+                }else if(q.ring<=5){
+                    p=want+WorldData.Direction(q.k*(Mathf.PI*2f/12f))*(q.ring*1.8f);
+                    if(++q.k==12){q.k=0;q.ring++;}
+                }else return Events20FootSafe(game,fallback);
+                if(Events20FootSafe(game,p)){safe=p;return true;}
+            }while(until==long.MaxValue||System.Diagnostics.Stopwatch.GetTimestamp()<until);
+            return null;
         }
         // Walk while avoiding buildings and (unless allowRoad) vehicle lanes.
         internal bool Events20WalkFoot(Homecoming game,ref Vector2 at,ref float face,Vector2 to,float pace,float dt,bool allowRoad=false){

@@ -780,6 +780,8 @@ namespace Amherst
                 Vector3 at=data.World(f.map,f.lift);
                 float distance=Mathf.Sqrt(Valley.CamDistance2(at));
                 float d=Life21RigDistance(f,distance);
+                // A baked walk frame cannot turn its head.
+                if(f.life21Attention.event49&&distance<=40&&Valley.Visible(at+Vector3.up,1))d-=40;
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;
                 if(f.near>=0)d-=3;else if(d>FolkNearRange)continue;
                 if(f.faction28!=0&&distance<=15&&InView48(at)){wanted=7;d-=32;}
