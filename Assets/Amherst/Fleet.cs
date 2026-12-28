@@ -238,7 +238,10 @@ namespace Amherst {
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
-                bool pieces=lod==0&&Player18.on&&(dent==null||Player18.Wide>0)&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
+                bool pieces=lod==0&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
+                // A dented car is cut while somebody walks up to it, not when the door already swings. Shut, it is drawn
+                // whole: its dents may still change.
+                if(pieces&&dent!=null&&Player18.Wide<=0){pieces=false;Prepare38(id,dent)?.root.gameObject.SetActive(false);}
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
