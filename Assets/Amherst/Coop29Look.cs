@@ -17,6 +17,9 @@ namespace Amherst
             int seat=Coop16Me;if(!Coop29Seat(seat))return;
             Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint);
             ref var prev=ref coop29Looks[seat];
+#if AMHERST_TESTS
+            if(coop29ProbeOutfit>=0)outfit=coop29ProbeOutfit;
+#endif
             uint dents=coop29Dents[touring?1:0];
             if(Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
@@ -24,6 +27,11 @@ namespace Amherst
                 pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,dents=dents};
             coop29Dressed[seat]=true;Coop29SendLook(prev);
         }
+#if AMHERST_TESTS
+        int coop29ProbeOutfit=-1;
+#endif
+        // All zero is a traveler nobody has dressed: the own figure is then left as it was made, and so is the friend's.
+        static bool Coop29Plain(in Coop29Look l)=>(l.hair|l.coat|l.trousers|l.band|l.pin)==0;
         void Coop29SendLook(Coop29Look l,int to=-1){
             var w=Coop16Begin16(C29Look);l.Write(w);
             if(to>=0)coop16.Send(to,w.Data,w.Length,true);
@@ -36,7 +44,11 @@ namespace Amherst
             if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
                 g.shellFinish=-1;
             if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band)
+            {
                 g.coop29Style=false;
+                // Back to their own clothes: the colors come only with a fresh figure.
+                if(Coop29Plain(look)&&!Coop29Plain(old)){Coop29DropDoll(g);g.coop29Motion=null;g.rigPerson=-1;}
+            }
             coop29Looks[id]=look;coop29Dressed[id]=true;
             if(Coop29Host)Coop29SendLook(look);
         }
@@ -169,7 +181,7 @@ namespace Amherst
         partial void Coop29Dress(Coop16Guest g,CastRig rig,float dt){
             if(!g.coop29Style&&coop29Dressed[g.coop29Id]){
                 var l=coop29Looks[g.coop29Id];
-                Shops15Host.Coop29Wear(rig.body,l.hair,l.coat,l.trousers,l.band,l.pin);
+                if(!Coop29Plain(l))Shops15Host.Coop29Wear(rig.body,l.hair,l.coat,l.trousers,l.band,l.pin);
                 g.coop29Style=true;
             }
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
