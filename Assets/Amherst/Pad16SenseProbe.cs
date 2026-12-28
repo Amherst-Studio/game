@@ -83,8 +83,8 @@ namespace Amherst
                 Is(Mathf.Abs(pad.leftTrigger.ReadValue()-.5f)<.05f&&pad.rightTrigger.ReadValue()>.95f,"triggers");
                 Line(ok,kind.name+" buttons, d-pad, sticks, triggers",bad);
                 yield return null;
-                // The first pad arrives while the game still starts, and a touch of the mouse takes over for a moment.
-                for(float t=0;t<1&&!Pad16.UsingPad;t+=Time.unscaledDeltaTime){Send(pad,air,lx:t%.2f<.1f?(byte)255:(byte)0,ly:128,rx:128,ry:128);yield return null;}
+                // The first pad arrives while the game still starts, and a touch of the mouse takes over for a moment. Count frames too: they are long then.
+                for((float t,int n)=(0,0);(t<1||n<90)&&!Pad16.UsingPad;t+=Time.unscaledDeltaTime,n++){Send(pad,air,lx:t%.2f<.1f?(byte)255:(byte)0,ly:128,rx:128,ry:128);yield return null;}
                 Line(Pad16.UsingPad,kind.name+" drives the game",Pad16.UsingPad);
                 string[] hints={"Menu","OpenMap","Board","Wheel","Tune","Brake","Gas"},pictures={"ps_options","ps_create","ps_triangle","ps_l1","ps_r1","ps_l2","ps_r2"};
                 string wrong="";

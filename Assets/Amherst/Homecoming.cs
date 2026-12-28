@@ -751,6 +751,7 @@ namespace Amherst
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
                 var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
                 // Let the first stick movement cancel recentering in this frame.
+                TiltView70();
                 bool chaseLook=ChaseLook32&&speed>=-1;
                 if(chaseLook)Pad16.Look(this,dt);
                 else look32=0;
@@ -760,7 +761,7 @@ namespace Amherst
                     if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
                     if(walking)heading+=d.x*.005f*Arms29LookScale;
                     else gaze+=d.x*.005f;
-                    pitch=Mathf.Clamp(pitch+d.y*.009f*Arms29LookScale,hood?-.86f:-4f,4);
+                    Tilt70(d.y*.009f*Arms29LookScale);
                 }else if(!walking&&Mathf.Abs(speed)>1){
                     look32=Mathf.Max(0,look32-dt);
                     if(look32==0){

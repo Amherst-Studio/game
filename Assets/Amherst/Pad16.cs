@@ -513,8 +513,8 @@ namespace Amherst
             if(game==null||dt<=0)return;
             if(Mathf.Abs(pad16LookYaw)<.01f&&Mathf.Abs(pad16LookPitch)<.01f)return;
             float yaw=pad16LookYaw*pad16LookX*dt;
-            float pitch=pad16LookPitch*pad16LookY*dt*(pad16Invert?1:-1);
-            game.Pad16Look(yaw,pitch);
+            float up=pad16LookPitch*pad16LookY*dt*(pad16Invert?-1:1);
+            game.Pad16Look(yaw,up);
         }
         internal void ApplyOrbit(Homecoming game,float dt){
             Pad16Sample();
@@ -722,13 +722,22 @@ namespace Amherst
             }
         }
         internal bool Pad16SirenNear=>street13Stars>0&&street13Searching;
-        internal void Pad16Look(float yaw,float pitch){
+        internal void Pad16Look(float yaw,float up){
             if(inspecting)return;
-            yaw*=Arms29LookScale;pitch*=Arms29LookScale;
-            if(ChaseLook32&&speed>=-1&&(yaw!=0||pitch!=0))look32=1.2f;
+            yaw*=Arms29LookScale;up*=Arms29LookScale;
+            if(ChaseLook32&&speed>=-1&&(yaw!=0||up!=0))look32=1.2f;
             if(walking)heading+=yaw;else gaze+=yaw;
-            this.pitch=Mathf.Clamp(this.pitch+pitch,hood?-.86f:-4f,4);
+            Tilt70(up);
         }
+        // From the eyes and over the gun a larger pitch looks up; behind the back it lifts the camera, which looks down.
+        // One place turns "up" into either, so the stick and the mouse mean the same in every view.
+        bool tiltUp70;
+        bool TiltUp70=>walking?onFootView||guns27Aiming:hood;
+        void TiltView70(){
+            if(TiltUp70==tiltUp70)return;
+            tiltUp70=!tiltUp70;pitch=-pitch;
+        }
+        void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,4);
         internal void Pad16Orbit(float yaw,float tiltAdd,float zoom){
             if(!inspecting)return;
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);
