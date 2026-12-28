@@ -21,7 +21,7 @@ namespace Amherst
         int breakaway30Blockers;
         bool Break30Find(byte give,bool lot){
             float flat=.8f;
-            int n=solid8.Query(SolidMap(chassis.position),90,solid8Found),kind=0,level=0,least=int.MaxValue;
+            int n=solid8.Query(player,90,solid8Found),kind=0,level=0,least=int.MaxValue;
             var all=new Solid8Shape[n];System.Array.Copy(solid8Found,all,n);
             string why="";
             foreach(var s in all){
@@ -43,13 +43,13 @@ namespace Amherst
                         if(++in_<=3)names+=$" [{o.source} {(o.circle?o.r:o.hx):F2}x{(o.circle?o.r:o.hz):F2} at {Vector2.Dot(o.c-s.c,dir):F1} along, {(o.c-s.c).magnitude:F1} away]";
                     }
                     if(in_<least){least=in_;why=names;}
-                    if(in_<breakaway30Blockers){breakaway30Blockers=in_;breakaway30Near=s.c;breakaway30NearDir=dir;breakaway30NearAt=SolidMap(chassis.position);}
+                    if(in_<breakaway30Blockers){breakaway30Blockers=in_;breakaway30Near=s.c;breakaway30NearDir=dir;breakaway30NearAt=player;}
                     if(in_>0)continue;
                     breakaway30Target=s;breakaway30Dir=dir;breakaway30Used.Add(s.c);
                     return true;
                 }
             }
-            Debug.Log($"AMHERST breakaway30 seek {give} at {SolidMap(chassis.position).x:F0},{SolidMap(chassis.position).y:F0}: {n} shapes, {kind} of the kind, {level} level runs, least in the way {(least==int.MaxValue?-1:least)}{why}");
+            Debug.Log($"AMHERST breakaway30 seek {give} at {player.x:F0},{player.y:F0}: {n} shapes, {kind} of the kind, {level} level runs, least in the way {(least==int.MaxValue?-1:least)}{why}");
             return false;
         }
         // A lamp of the town, as against one of a parking lot.
