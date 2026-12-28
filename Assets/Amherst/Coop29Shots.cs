@@ -209,6 +209,7 @@ namespace Amherst
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Spared(slot,f);
                     if(!Rag10Hit(slot,default,impact))return;
+                    PatrolImpact76(seat,true);
                     if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
                 }

@@ -118,6 +118,7 @@ namespace Amherst
             }
             if(dt>0&&aboard14)Shelter28Aboard(dt);
             if(!street13On||dt<=0)return;
+            CabinTick76();
             Wreck31Tick(dt);
             if(!coop16On&&(aboard14||street13Outcome!=0))TickHeli73(dt);
             Rage27Tick(dt);
