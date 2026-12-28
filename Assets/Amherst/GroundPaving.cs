@@ -36,6 +36,26 @@ namespace Amherst
         internal readonly List<Neighborhood.StreetPoint> points=new List<Neighborhood.StreetPoint>(16384);
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
         internal bool beach;
+        internal readonly SubMeshDescriptor[] ranges36=new SubMeshDescriptor[4];
+        internal int indexCount36,parts36;
+
+        // After the garage cut, each material has its final index span.
+        internal void Collect36(){
+            indexCount36=parts36=0;
+            foreach(var list in faces){
+                if(list.Count==0)continue;
+                int first=points.Count,last=0;
+                Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
+                foreach(int i in list){
+                    var p=points[i].p;
+                    first=Math.Min(first,i);last=Math.Max(last,i);
+                    lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
+                }
+                var box=new Bounds();box.SetMinMax(lo,hi);
+                ranges36[parts36++]=new SubMeshDescriptor(indexCount36,list.Count){firstVertex=first,vertexCount=last-first+1,bounds=box};
+                indexCount36+=list.Count;
+            }
+        }
         internal float took;
         readonly Neighborhood.StreetPoint[] grid=new Neighborhood.StreetPoint[49*49];
 
@@ -54,14 +74,14 @@ namespace Amherst
             internal Vector2[] bank;
         }
         internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
-            var clock=System.Diagnostics.Stopwatch.StartNew();
+            long clock=System.Diagnostics.Stopwatch.GetTimestamp();
             Array.Copy(from,grid,grid.Length);
             town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             if(hasLots32)TrimLots32(town.Data,origin);
             Cut();
             AsphaltUV(origin);
-            took=(float)clock.Elapsed.TotalMilliseconds;
+            took=(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000f/System.Diagnostics.Stopwatch.Frequency;
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
@@ -497,28 +517,37 @@ namespace Amherst
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
             ShadeRoots(cut.cover);
+            long start=Load13.Begin();
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             mesh.SetVertexBufferParams(cut.points.Count,groundLayout);
             mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count,0,flags);
-            int parts=0;foreach(var f in cut.faces)if(f.Count>0)parts++;
-            mesh.subMeshCount=parts;
-            var looks=new Material[parts];parts=0;
-            for(int k=0;k<4;k++)if(cut.faces[k].Count>0){mesh.SetTriangles(cut.faces[k],parts,false);looks[parts++]=paving32[k];}
+            // One allocation for the entire buffer instead of resizing after each material.
+            mesh.SetIndexBufferParams(cut.indexCount36,IndexFormat.UInt32);
+            var looks=new Material[cut.parts36];
+            for(int k=0,part=0;k<cut.faces.Length;k++){
+                var faces=cut.faces[k];
+                if(faces.Count==0)continue;
+                mesh.SetIndexBufferData(faces,0,cut.ranges36[part].indexStart,faces.Count,flags);
+                looks[part++]=paving32[k];
+            }
+            mesh.SetSubMeshes(cut.ranges36,0,cut.parts36,flags);
             mesh.bounds=packet.gridBounds;
             var view=Make(block.root.transform,"Ground",mesh,looks[0]).GetComponent<MeshRenderer>();
             view.sharedMaterials=looks;view.shadowCastingMode=ShadowCastingMode.Off;
 
+            Load13.Next(Load13.GroundMesh,ref start);
             block.tint=new Texture2D(288,288,TextureFormat.RGBA32,true,false){name="Ground tint",wrapMode=TextureWrapMode.Clamp};
-            block.tint.SetPixels32(cut.tint);block.tint.Apply(true,true);
+            block.tint.SetPixelData(cut.tint,0);block.tint.Apply(true,true);
             if(cut.faces[0].Count>0){
                 block.cover=new Texture2D(GroundCut.Side,GroundCut.Side,TextureFormat.RGBA32,true,true){name="Ground control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-                block.cover.SetPixels32(cut.cover);block.cover.Apply(true,true);
+                block.cover.SetPixelData(cut.cover,0);block.cover.Apply(true,true);
                 groundLayers.SetTexture("_Control",block.cover);
                 groundLayers.SetTexture("_Splat3",cut.beach?groundSand:groundSoil);
                 groundLayers.SetVector("_DiffuseRemapScale3",(cut.beach?new Vector4(2.4f,2.7f,3.2f,1):new Vector4(.74f,.76f,.83f,1)));
                 view.SetPropertyBlock(groundLayers,0);
             }
+            Load13.End(Load13.GroundMaps,start);
             groundWorst=Mathf.Max(groundWorst,cut.took);groundTotal+=cut.took;
             if(++groundSquares%49==0)Debug.Log(FormattableString.Invariant(
                 $"AMHERST ground {groundSquares} squares cut off the main thread, mean {groundTotal/groundSquares:F1} ms, worst {groundWorst:F1} ms, last {cut.points.Count} points"));

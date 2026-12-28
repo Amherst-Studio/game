@@ -78,8 +78,13 @@ namespace Amherst
             }
             return toastDisplay;
         }
+        readonly Queue<(string message,float seconds,string literal)> notices36=new Queue<(string,float,string)>(16);
         void Tell(string message,float seconds=3,string literal=null){
             if(coop29Away){Coop29Tell(coop16PoliceFor,literal==null?message:literal+message,seconds);return;}
+            if(HoldNotices36){
+                notices36.Enqueue((message,seconds,literal));
+                return;
+            }
             toastLiteral=literal;toastDisplay=null;
             toast=message;toastUntil=Time.unscaledTime+seconds;
         }
@@ -191,6 +196,10 @@ namespace Amherst
             yield return Load13.Slices31("town",town.Initialize(data,buildings,(Texture2D)distant.asset));
             // No streaming, lamps or clearance queries until the complete directory is published.
             yield return town.Street20Finish();
+            if(!coop16ServerOn&&!Valley.Headless){
+                yield return town.LakeWarm36();
+                yield return Rooms19Look.Warm36();
+            }
             LightingPreset();
             yield return null;
             BuildGarage();
@@ -236,6 +245,7 @@ namespace Amherst
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             yield return StartHooks();
+            if(!coop16ServerOn)yield return town.FabricWarm36(player);
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);
@@ -564,7 +574,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Arms29InHand)&&!aboard14);     // the knife needs its own hand
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Arms29InHand||ShoulderVisible36)&&!aboard14);     // the knife needs its own hand
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -691,6 +701,10 @@ namespace Amherst
             Switch30ResumeTick(dt);
             Switch30Input();
             Switch30Advance(elapsed);
+            if(notices36.Count>0&&!HoldNotices36&&page==0&&Time.unscaledTime>=toastUntil){
+                var note=notices36.Dequeue();
+                Tell(note.message,note.seconds,note.literal);
+            }
             bool coop16Typed=typing&&Coop16Runs;
             if(page!=1)CloseSearch();
             if(typing){

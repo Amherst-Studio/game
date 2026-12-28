@@ -335,6 +335,7 @@ namespace Amherst {
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
+            if(!Valley.Headless)packet.cut.Collect36();
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;
@@ -364,6 +365,9 @@ namespace Amherst {
             }
         }
         void Request(Vector2Int key){
+#if AMHERST_TESTS
+            Hitch36.Current?.Read(key);
+#endif
             var data=Data;
             var packet=ForCell(key);
             var pixels=TakePixels();

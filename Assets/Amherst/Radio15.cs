@@ -401,6 +401,9 @@ namespace Amherst
 
         static UnityWebRequest Radio15OpenClip(string uri,AudioType type){
             var req=UnityWebRequestMultimedia.GetAudioClip(uri,type);
+#if AMHERST_TESTS
+            Hitch36.Current?.Sound(uri);
+#endif
             ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio=true;
             return req;
         }

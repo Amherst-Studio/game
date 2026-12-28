@@ -13,8 +13,8 @@ namespace Amherst
         public WorldData Data {get; private set;}
         public int LiveCount=>active.Count;
         public int Queued=>unfilled+retiring.Count;
-        readonly Dictionary<Vector2Int,Block> active=new Dictionary<Vector2Int,Block>();
-        readonly Dictionary<Vector2Int,Task<WorldData.Tile>> jobs=new Dictionary<Vector2Int,Task<WorldData.Tile>>();
+        readonly Dictionary<Vector2Int,Block> active=new Dictionary<Vector2Int,Block>(Window);
+        readonly Dictionary<Vector2Int,Task<WorldData.Tile>> jobs=new Dictionary<Vector2Int,Task<WorldData.Tile>>(Intro32Readers);
 
         readonly Dictionary<int,List<Matrix4x4>> visible=new Dictionary<int,List<Matrix4x4>>();
         // Compact entrance variants use the original house siding.
@@ -756,7 +756,8 @@ namespace Amherst
         void Attach(WorldData.Tile tile,Vector2 player){
             long t21=Load13.Begin();
 #if AMHERST_TESTS
-            var attachClock=System.Diagnostics.Stopwatch.StartNew();
+            Hitch36.Current?.Tile(tile.cell);
+            long attachClock=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             Vector2Int cell=tile.cell;
             var block=new Block{tile=tile,grove=TakeGrove(),root=new GameObject("Neighborhood "+cell)};
@@ -940,7 +941,7 @@ namespace Amherst
             Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
 #if AMHERST_TESTS
-            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+attachClock.Elapsed.TotalMilliseconds.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
+            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+((System.Diagnostics.Stopwatch.GetTimestamp()-attachClock)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
 #endif
         }
         // Issue 118: the small kit of a block (mailboxes, door steps and their footings) as ordinary renderers under the
@@ -1007,7 +1008,9 @@ namespace Amherst
             if(cherry.activeSelf!=onLoop)cherry.SetActive(onLoop);
             Vector2Int center=WorldData.Cell(player);
             StreamRing(player,center,immediate);
+            long lake36=Load13.Begin();
             Lake27Tick(player);
+            Load13.End(Load13.Lake,lake36);
             if(immediate)Fill18();
             UpdateEast();
             UpdatePorch();
