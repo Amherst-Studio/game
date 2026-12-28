@@ -37,6 +37,7 @@ namespace Amherst
                     item = stack.Peek().Current;
                 } catch (Exception e) {
                     Bike29Check(false,e.GetType().Name+" "+e.Message.Replace('\n',' ').Replace('\r',' '));
+                    Debug.Log("AMHERST bike29 probe stopped at "+e.StackTrace);
                     break;
                 }
                 if (item is IEnumerator sub) stack.Push(sub);
@@ -152,9 +153,8 @@ namespace Amherst
             for (int n=0;n<4;n++) yield return null;
         }
 
-        IEnumerator Bike29Picture(string title,Vector3 offset)
+        IEnumerator Bike29Picture(string title,Transform t,Vector3 offset)
         {
-            var t=Bike29Local.Bike29Root;
             var eye=t.TransformPoint(offset);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(t.TransformPoint(0,.91f,0)-eye));
             yield return new WaitForEndOfFrame();
@@ -171,6 +171,81 @@ namespace Amherst
                 Destroy(picture);
             }
             Bike29Check(ok,"picture "+title);
+        }
+
+        // Two games (pair.sh with -bike29Coop): each takes the one town bicycle in turn and the other
+        // looks at what is drawn. The guest takes it from where the host left it.
+        IEnumerator Bike29Coop()
+        {
+            Directory.CreateDirectory(TestFolder);
+            if (!LaneNear(coop16Town,coop16Town+Vector2.up*30,out var lane,out float bearing)) { lane=coop16Town; bearing=0; }
+            var dir=Direction(bearing);
+            var side=new Vector2(-dir.y,dir.x);
+            bool host=!coop16Client;
+            Coop16OnRoad(coop16Town,host?9:17);
+            Missions13StepOut();
+            yield return Coop16Stage(1);
+            if (host) {
+                Bike29Park(lane,bearing);
+                yield return Bike29CoopRide(2,side);
+                Teleport(lane-dir*9,bearing);
+                Missions13StepOut();
+                yield return Bike29CoopWatch(5,"guest");
+            } else {
+                yield return Bike29CoopWatch(2,"host");
+                yield return Bike29CoopRide(5,side);
+            }
+            yield return Coop16Stage(8);
+            castHeld.Clear(); castTaps.Clear();
+            yield return Coop16Wait(host?1:0);
+        }
+
+        IEnumerator Bike29CoopRide(int stage,Vector2 side)
+        {
+            yield return Coop16Stage(stage-1);
+            player=lastPose=Bike29At+side;
+            move10Live=false;
+            yield return Coop16Wait(1);
+            yield return Bike29Press(Cmd.EnterExit);
+            Coop16Check(Bike29Riding,"bike: mounts in a game of two");
+            var from=Bike29At;
+            Bike29Controls(.6f);
+            yield return Coop16Wait(2.5f);
+            Bike29Controls(-1);
+            yield return Coop16Until(()=>!Bike29Riding || Bike29Core.Speed<.3f,8);
+            Bike29Controls();
+            Coop16Check(Bike29Riding && (Bike29At-from).magnitude>3,"bike: rides and stops",$"{(Bike29At-from).magnitude:F1} m");
+            yield return Coop16Stage(stage);
+            yield return Coop16Stage(stage+1);
+            yield return Bike29Press(Cmd.EnterExit);
+            Coop16Check(!Bike29Riding && walking,"bike: gets off");
+            yield return Coop16Stage(stage+2);
+        }
+
+        IEnumerator Bike29CoopWatch(int stage,string who)
+        {
+            var home=Bike29At;
+            yield return Coop16Stage(stage);
+            yield return Coop16Wait(1.5f);
+            var g=coop16Guests[Coop16Other()];
+            var cycle=g.Bike29Cycle;
+            bool drawn=Bike29Peer(g) && cycle!=null && cycle.Bike29Root.gameObject.activeSelf && g.Bike29PoseFailures==0;
+            float off=drawn?Vector2.Distance(new Vector2(cycle.Bike29Root.position.x,-cycle.Bike29Root.position.z),g.map):-1;
+            Coop16Check(drawn && off<1 && (g.map-home).magnitude>3,$"bike: the {who}'s bicycle is drawn where they ride",
+                $"off {off:F2} m, peer {Bike29Peer(g)} failures {g.Bike29PoseFailures}");
+            float seat=drawn && g.rig!=null && g.rig.body.gameObject.activeSelf?
+                Vector3.Distance(g.rig.pelvis.position,cycle.Bike29Root.TransformPoint(0,1.01f,-.34f)):-1;
+            Coop16Check(seat>=0 && seat<.25f,$"bike: the {who} sits on it",$"pelvis {seat:F2} m from the saddle");
+            Coop16Check(!Bike29Body.gameObject.activeSelf,$"bike: no second bicycle while the {who} rides");
+            var left=g.map;
+            if (drawn) yield return Bike29Picture("coop-"+who+"-rides",cycle.Bike29Root,new Vector3(3.1f,1.08f,0));
+            yield return Coop16Stage(stage+1);
+            yield return Coop16Stage(stage+2);
+            yield return Coop16Wait(1.5f);
+            bool stands=Bike29Body.gameObject.activeSelf && (cycle==null || !cycle.Bike29Root || !cycle.Bike29Root.gameObject.activeSelf);
+            Coop16Check(stands && (Bike29At-left).magnitude<1,$"bike: it stands where the {who} left it",
+                $"{(Bike29At-left).magnitude:F2} m");
+            if (stands) yield return Bike29Picture("coop-"+who+"-left",Bike29Local.Bike29Root,new Vector3(3.1f,1.08f,0));
         }
 
         // Exercise accepted peer state without starting a socket or yielding to the session loop.
@@ -194,7 +269,9 @@ namespace Amherst
                 Coop16HearPlayer(0,new Net16.Net16Reader().Set(packet.Data,0,packet.Length));
                 Bike29Update(0);
                 Bike29Check(Bike29At==Bike29Home+Vector2.right*151 && Bike29Bearing==.7f,"client retains last free ride near home");
+                // The packet said on foot, with no vehicle. They get on again.
                 peer.flags=F16Triumph;
+                peer.type=Bike29Type;
                 peer.map=here;
                 peer.Bike29PoseFailures=1;
                 Bike29ShowPeer(peer,true,Quaternion.identity,0);
@@ -285,11 +362,11 @@ namespace Amherst
                         if (v>=20 && to20<0) to20=Time.fixedTime-began;
                         top=Mathf.Max(v,top);
                         if (i==95) {
-                            yield return Bike29Picture("side",new Vector3(3.1f,1.08f,0));
+                            yield return Bike29Picture("side",Bike29Local.Bike29Root,new Vector3(3.1f,1.08f,0));
                             yield return null;
-                            yield return Bike29Picture("behind",new Vector3(0,1.36f,-3.3f));
+                            yield return Bike29Picture("behind",Bike29Local.Bike29Root,new Vector3(0,1.36f,-3.3f));
                             yield return null;
-                            yield return Bike29Picture("front",new Vector3(.4f,1.2f,3.2f));
+                            yield return Bike29Picture("front",Bike29Local.Bike29Root,new Vector3(.4f,1.2f,3.2f));
                         }
                     }
                     Bike29Check(Bike29Riding && to20>0 && to20<8,$"0 to 20 km/h {to20:F2} s");
@@ -331,6 +408,15 @@ namespace Amherst
             host.pad16Virtual=Bike29Pad=InputSystem.AddDevice<Gamepad>();
             yield return Bike29MissionRun();
         }
+
+        // The trail's centre line from Snell Street to Hadley, from the source map: the game's
+        // road table holds only roads for cars. The mission's gates lie on this line.
+        static readonly Vector2[] Bike29Trail = {
+            new(-1138.1f,2670.3f), new(-1239.4f,2924.1f), new(-1269.4f,2995.3f), new(-1290.2f,3032.2f),
+            new(-1315.4f,3069.0f), new(-1462.1f,3274.4f), new(-1630.5f,3505.1f), new(-1694.8f,3590.7f),
+            new(-1740.6f,3642.8f), new(-1782.9f,3677.0f), new(-1826.1f,3706.5f), new(-1872.0f,3732.3f),
+            new(-1920.5f,3755.3f), new(-1953.9f,3766.9f), new(-2544.6f,3947.0f), new(-2989.3f,4083.5f)
+        };
 
         IEnumerator Bike29MissionRun()
         {
@@ -380,16 +466,9 @@ namespace Amherst
                     Bike29Core.Down==Fall.None && e.Can.Contains("bicycle"),"bad mission frame recovers upright");
             }
 
-            // The authored gates lie on the longest named trail segment. Follow
-            // its bends continuously, without setting vehicle positions or gates.
-            Vector2[] line=null;
-            float longest=0;
-            foreach (var road in data.roads) {
-                if (road.name!="Norwottuck Rail Trail") continue;
-                float metres=0;
-                for (int j=1;j<road.points.Length;j++) metres+=Vector2.Distance(road.points[j-1],road.points[j]);
-                if (metres>longest) { longest=metres;line=road.points; }
-            }
+            // The gates lie on this line. Follow its bends continuously, without setting
+            // vehicle positions or gates.
+            var line=Bike29Trail;
             var end=missions13Book.Places[missions13Book.FindPlace("trail_end")];
             var goal=new Vector2(end.X,end.Y);
             int next=0;
