@@ -52,7 +52,7 @@ namespace Amherst
             Missions13Check(error<10&&w.at==start&&w.pathAt==cursor,"turn in two seconds",error.ToString());
             Missions13Check(min>=A13.LookDef.Reach,"crew clear throughout turn",min.ToString());
             yield return null;
-            Missions13Check(missions13SignText=="HE IS TURNING ROUND"&&missions13SignLeft>0,"turn sign");
+            Missions13Check(missions13SignText!="HE IS TURNING ROUND","one warning when he turns, not two");
             Missions13Picture13("heist29-turn");
             yield return null;
             e.TestSet(0,3,0,-1);
@@ -136,7 +136,11 @@ namespace Amherst
 
             // The garage: the machine on the ground pays out. For the picture.
             e.TestEnter(Heist29Step("open"));Missions13Drain();
+            // Candido left far behind with a friend (here: the player) beside him.
+            crew.aboard=false;crew.fallen=0;crew.at=heist29Garage+Vector2.right*300;
+            Teleport(crew.at+Vector2.up*10,0);
             yield return Missions13Frames(10);
+            Missions13Check(Vector2.Distance(crew.at,heist29Garage)<3,"Candido at the garage for the opening",Vector2.Distance(crew.at,heist29Garage).ToString("F1"));
             e.TestEnter(Heist29Step("coins"));Missions13Drain();
             Missions13StepOut();
             var paid=missions13Actors[box];
@@ -146,7 +150,57 @@ namespace Amherst
             Missions13Check(paid.here&&heist29Coins>30,"quarters pour at the garage",heist29Coins.ToString());
             Missions13Picture13("heist29-coins");
             yield return null;
-            e.Quit();Missions13Drain();
+            // The host ends co-op with a chase still open: a friend's who left, then a friend's own.
+            e.TestEnter(Heist29Step("lose"));Missions13Drain();
+            var friend=coop16Guests[1];
+            for(int kind=0;kind<2;kind++){
+                StreetSetStars(0);
+                if(kind==0)heist29Pending=3;
+                else{coop16Guests[1]=new Coop16Guest{stars=3};missions13HotGuest=1;}
+                Coop16MissionEnd(false);
+                Missions13Check(StreetStars==3&&heist29Pending==0&&missions13HotGuest==0,"co-op closed, chase "+kind+" is the host's",
+                    $"{StreetStars} stars, pending {heist29Pending}, guest {missions13HotGuest}");
+                coop16Guests[1]=friend;
+            }
+            yield return Missions13Frames(5);
+            Missions13Check(e.In.Wanted==3,"the job hears the host's stars",e.In.Wanted.ToString());
+            Missions13TakeWheel(heist29TruckId);StreetSetStars(0);
+            int lose=e.StepIndex;
+            yield return Missions13Wait(8);
+            Missions13Check(e.State==A13.State.Running&&e.StepIndex>lose,"police lost after co-op closed",$"{e.State} step {e.StepIndex}");
+            // And a solo arrest in a chase still ends the job.
+            e.TestEnter(lose);Missions13Drain();StreetSetStars(2);
+            yield return Missions13Frames(5);
+            street13Arrests++;
+            yield return Missions13Frames(5);
+            Missions13Check(e.State==A13.State.Stopped&&e.Why.StartsWith("Busted"),"solo arrest fails the job",$"{e.State} {e.Why}");
+            e.Quit();Missions13Drain();StreetSetStars(0);
+
+            // The Egg Timer: over the finish at full speed, through Rufus.
+            int trail=missions13Book.Find("railtrail");
+            Missions13Unlock(trail);
+            if(Missions13Begin(trail)){
+                e.TestEnter(e.Now.Steps.Length-1);Missions13Drain();
+                var from=missions13Book.Places[missions13Book.FindPlace("gate_5")];
+                var to=missions13Book.Places[missions13Book.FindPlace("trail_end")];
+                var along=(new Vector2(to.X,to.Y)-new Vector2(from.X,from.Y)).normalized;
+                Teleport(new Vector2(to.StandX,to.StandY)-along*30,WorldData.Heading(along));
+                yield return Missions13Frames(60);
+                var rufus=missions13Actors[0];var target=rufus.at;
+                Bike29At=target-along*18;Bike29Bearing=WorldData.Heading(along);
+                Bike29Mount();Bike29Core.U=8;
+                float near=100,fast=0,until=Time.time+10;
+                while(Vector2.Dot(player-target,along)<4&&Time.time<until){
+                    Bike29Controls(1,0,true);
+                    yield return null;
+                    float d=Vector2.Distance(player,rufus.at);
+                    if(d<near){near=d;fast=Bike29Core.Speed;}
+                }
+                Bike29Controls();
+                Missions13Check(rufus.here&&near<1.3f&&fast>4,"the bicycle reaches Rufus at speed",$"{near:F2} m at {fast:F1} m/s");
+                Missions13Check(!rufus.down&&e.State==A13.State.Running,"nobody run over by the bicycle",$"down {rufus.down}, {e.State} {e.Why}");
+                e.Quit();Missions13Drain();
+            }else Missions13Check(false,"railtrail start");
             Debug.Log("AMHERST heist29Crew failures "+missions13ProbeFails);
             Application.Quit(missions13ProbeFails==0?0:3);
         }
