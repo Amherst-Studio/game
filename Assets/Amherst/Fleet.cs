@@ -161,6 +161,7 @@ namespace Amherst {
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
                     Load21();
+                    Tailor64(template);
                 }
                 Car10Motion();
                 glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
@@ -246,9 +247,13 @@ namespace Amherst {
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
-                else if(pieces&&Prepare38(id,dent) is Pieces18 ready)opened18.Add((id,finish,state,body,ready,open52));
+                else if(pieces&&Prepare38(id,dent) is Pieces18 ready){
+                    opened18.Add((id,finish,state,body,ready,open52));
+                    if(open52.Wide<=0)Queue64(id,finish,at,open52==Player18);
+                }
                 else{
                     if(pieces)open52.preparing38=true;
+                    if(d<196||open52!=null)Queue64(id,finish,at,open52==Player18);
                     if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     q.panes.Add(at);
@@ -343,6 +348,13 @@ namespace Amherst {
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 Dented18Pose();
+#if AMHERST_TESTS
+                long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                Draw64();
+#if AMHERST_TESTS
+                ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
+#endif
                 Open18Pose();
                 // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.

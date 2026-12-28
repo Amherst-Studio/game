@@ -168,6 +168,18 @@ namespace Amherst
                 }
             }
         }
+        // Solve reach from the actual bone lengths so short arms never lock straight.
+        static float Reach64(BodySide arm,float flex){
+            float a=Vector3.Distance(arm.upper.position,arm.lower.position);
+            float b=Vector3.Distance(arm.lower.position,arm.wrist.position);
+            return Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(flex*Mathf.Deg2Rad));
+        }
+        static void Palm64(BodySide arm,Vector3 fingers,Vector3 normal){
+            var along=Life21Knuckle(arm)-arm.wrist.position;
+            var across=arm.digits[1,0].position-arm.digits[4,0].position;
+            var from=Quaternion.LookRotation(along,Vector3.Cross(along,across)*arm.sign);
+            arm.wrist.rotation=Quaternion.LookRotation(fingers,normal)*Quaternion.Inverse(from)*arm.wrist.rotation;
+        }
         static void Life21Gesture(CastRig rig,BodySide arm,Life21Pose pose,float size,float beat){
             bool right=arm.sign>0;
             var outwards=rig.body.right*arm.sign;var u=Vector3.up;var f=rig.body.forward;
@@ -193,7 +205,10 @@ namespace Amherst
                 case Life21Pose.Palms:
                     offset=f*.36f-u*(.18f+.05f*beat)+outwards*.07f;break;
                 case Life21Pose.Arms:
-                    offset=f*.21f-u*(.11f+.06f*beat)+outwards*.44f;break;
+                    var direction=(f*.32f-u*(.17f+.035f*beat)+outwards*.25f).normalized;
+                    ArmTo(arm,arm.upper.position+direction*Reach64(arm,70+beat*4),outwards-u*2-f);
+                    Palm64(arm,f+outwards*.48f+u*.12f,u);
+                    return;
                 case Life21Pose.Hips:
                     ArmTo(arm,arm.thigh.position+(outwards*.11f+u*.09f+f*.06f)*size,outwards-f);return;
                 default:return;
@@ -203,7 +218,7 @@ namespace Amherst
             var along=Life21Knuckle(arm)-arm.wrist.position;
             if(pose==Life21Pose.Point||pose==Life21Pose.HandsUp||pose==Life21Pose.Shove||pose==Life21Pose.Film)
                 arm.wrist.rotation=Quaternion.FromToRotation(along,pose==Life21Pose.Point?f:u)*arm.wrist.rotation;
-            if(pose==Life21Pose.Palms||pose==Life21Pose.Arms)
+            if(pose==Life21Pose.Palms)
                 arm.wrist.rotation=Quaternion.AngleAxis(-arm.sign*95,arm.wrist.position-arm.lower.position)*arm.wrist.rotation;
         }
 

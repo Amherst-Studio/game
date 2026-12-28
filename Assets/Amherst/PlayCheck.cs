@@ -158,7 +158,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-bike29Probe",
-            "-board52Probe",
+            "-board52Probe", "-cabin64Probe",
             "-candidoProbe",
             "-collide16Probe",
             "-danny27Probe",
@@ -225,6 +225,10 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-cabin64Probe")){
+                yield return ShotGuard(CabinProbe64());
+                Application.Quit(passed64?0:3);yield break;
+            }
             if(Valley.Has("-board52Probe")){
                 yield return ShotGuard(BoardProbe52());
                 Application.Quit(passed52?0:3);yield break;
