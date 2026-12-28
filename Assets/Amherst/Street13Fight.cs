@@ -262,9 +262,9 @@ namespace Amherst
                 if(street13Drops[i].on)continue;
                 var spot=at+Direction(Valley.Hash01(++street13Serial,431)*Mathf.PI*2)*.6f;
                 if(town.InBuilding(spot))spot=at;
-                street13Drops[i]=new Street13Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.04f),
-                    amount=Street13DropLeast+Valley.HashInt(street13Serial*31+slot,Street13DropMost-Street13DropLeast+1)};
-                if(coop16On)street13Drops[i].number=Coop29ThingAdd(7,spot,town.WalkLift(spot)+.04f,0,street13Drops[i].amount);
+                int amount=Street13DropLeast+Valley.HashInt(street13Serial*31+slot,Street13DropMost-Street13DropLeast+1);
+                if(coop16On)Coop29Drop(7,spot,town.WalkLift(spot)+.04f,0,amount);
+                else street13Drops[i]=new Street13Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.04f),amount=amount};
                 return;
             }
         }

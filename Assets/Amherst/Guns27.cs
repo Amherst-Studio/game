@@ -117,13 +117,16 @@ namespace Amherst
                 var q=at+Direction(turn+k*Mathf.PI/6)*(k<6?.85f:.5f);
                 if(Guns27Dry(q)&&Guns27Dry((q+at)*.5f)){spot=q;break;}
             }
+            if(coop16On){
+                Coop29Drop(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,7));
+                return;
+            }
             int slot=0;
             for(int i=0;i<guns27Drops.Length;i++){
                 if(!guns27Drops[i].on){slot=i;break;}
                 if(guns27Drops[i].age>guns27Drops[slot].age)slot=i;
             }
             guns27Drops[slot]=new Guns27Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.025f),rounds=rounds,yaw=turn*Mathf.Rad2Deg};
-            if(coop16On)guns27Drops[slot].number=Coop29ThingAdd(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,7));
         }
         void Guns27DropTick(float dt){
             for(int i=0;i<guns27Drops.Length;i++){

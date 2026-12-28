@@ -136,10 +136,11 @@ namespace Amherst
         }
         void Coop29ReportGun(Vector3 muzzle,Vector2 to,int shooter,int index){
             if(!coop16On||coop16Client){
-                Guns27Flash(muzzle);Guns27Play(guns27ShotClip,muzzle,1);return;
+                Guns27Flash(muzzle);Guns27Play(guns27ShotClip,muzzle,1);
+                if(!coop16Client||shooter!=2||coop29Keeper!=Coop16Me)return;
             }
             var line=Guns27Chest(to,1)-muzzle;
-            Coop29Broadcast(new Coop29Fired{shooter=shooter,index=index,weapon=2,x=muzzle.x,y=muzzle.y,z=muzzle.z,
+            Coop29Broadcast(new Coop29Fired{shooter=shooter,index=index,weapon=2,seq=coop16Client?coop29Serial:0,x=muzzle.x,y=muzzle.y,z=muzzle.z,
                 yaw=Coop29Azimuth(line),pitch=Coop29Elevation(line),distance=Mathf.RoundToInt(line.magnitude*100)});
         }
         // An officer on foot (Street13Walk). True: they stand and use the pistol, nothing else this frame.

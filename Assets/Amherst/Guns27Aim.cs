@@ -164,8 +164,7 @@ namespace Amherst
                 var lot=town.lots10Near[i];
                 if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
             }
-            if(coop16On)for(int i=0;i<coop29SolidCount;i++){
-                ref var box=ref coop29Solids[i];
+            if(coop16On)for(int i=0;Coop29CarAt(i,out var box);i++){
                 if(standing&&Mathf.Abs(box.speed)>=.5f)continue;
                 if(box.size.x<1){
                     // A bike stops a low round. Its rider remains exposed.

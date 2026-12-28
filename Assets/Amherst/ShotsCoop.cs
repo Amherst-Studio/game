@@ -60,7 +60,7 @@ namespace Amherst
                 yield return Coop16Stage(stage++);
                 if(lead)Coop16Check(coop29TestSigns==signs+i,"confirmed body shot "+i,"signs "+(coop29TestSigns-signs));
                 if(victim){
-                    Coop16Check(i<3?Mathf.Abs(street13Health-(100-i*40))<1:street13KnockOuts==knocked+1,
+                    Coop16Check(i<3?Mathf.Abs(street13Health-(100-i*40))<1:street13KnockOuts==knocked+1&&coop29KnockedBy==other,
                         "pistol health after "+i,street13Health.ToString("F1"));
                     Coop16Check(coop29TestFlashes>=flashes+i,"remote flash "+i);
                 }else if(body)Coop16Check(street13Health==100,"no collateral damage");

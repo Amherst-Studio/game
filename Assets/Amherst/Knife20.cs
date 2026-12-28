@@ -296,7 +296,7 @@ namespace Amherst
             float best=Knife20Reach*Knife20Reach;int found=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
+                if(!f.alive||Guns27Dead(f)||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
                 if(d<best&&Vector2.Dot(rel.normalized,dir)>.15f){best=d;found=i;}
@@ -320,9 +320,9 @@ namespace Amherst
                 if(o==null||!o.on||o.rag!=null)continue;
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f)continue;
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 if(Fight30ReportOfficer(o,3,dir))return;
                 Coop29StrikeOfficer(o,1,3,dir);
-                Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 return;
             }
             // 3. Passer-by or fighter within 1.5 m.
@@ -331,6 +331,7 @@ namespace Amherst
             if(idx>=0){
                 var f=folks[idx];
                 if(Factions28Blow(idx,Faction28Hit.Knife,dir))return;
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
                 if(Coop29Melee(f,3,dir))return;
                 Coop29Knife(idx,dir);
                 return;
@@ -350,7 +351,6 @@ namespace Amherst
                 p.hits+=Knife20Strength;
                 street13Counted[idx]=f.id;
                 Street13Thump(f.map);
-                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
                 var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
                 if(Guns27Harm(idx,Guns27Knife,true,push))return;
                 f.pinned=false;

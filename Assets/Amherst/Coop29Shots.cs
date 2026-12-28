@@ -9,6 +9,13 @@ namespace Amherst
     {
         double coop29SignUntil,coop29SendAt,coop29ThreatAt,coop29ScareAt;
         int coop29Sequence;
+        // Retain the first lethal hit through the clinic fade, even when the
+        // victim was already prone. Scene consumes the friend flag separately.
+        int coop29KnockedBy=255;
+        void Coop29Knockout(int by){
+            if(street13Health>0||coop29KnockedBy!=255||by==255)return;
+            coop29KnockedBy=by;coop29FriendDown=true;
+        }
         struct Coop29Burst {
             public int last,left;
             public double next,automaticAt;
@@ -21,11 +28,12 @@ namespace Amherst
         readonly float[] coop29Damage=new float[8];
 
         partial void Coop29ShotsBegin(bool client){
-            coop29BatchShot.n=coop29Sequence=0;
+            coop29BatchShot.n=coop29Sequence=0;coop29KnockedBy=255;
             coop29SignUntil=coop29SendAt=coop29ThreatAt=coop29ScareAt=0;
             for(int i=0;i<coop29HeardAt.Length;i++)Coop29ShotsJoined(i);
         }
         partial void Coop29ShotsJoined(int seat){
+            coop29DropRate[seat]=default;coop29NpcFlashAt[seat]=0;
             coop29HeardAt[seat]=fight30Next[seat]=0;
             coop29Bursts[seat]=new Coop29Burst{last=-1,automaticAt=-1};
         }
@@ -37,9 +45,10 @@ namespace Amherst
             coop29BatchShot.n=coop29Sequence=0;coop29SignUntil=0;
             Guns27Release();
             Coop29ClearDrops();
-            Coop29ForgetStandalone();
+            coop29DropHead=coop29DropCount=0;coop29KnockedBy=255;
         }
         partial void Coop29ShotsTick(float dt){
+            if(street13Health>0&&street13Outcome==0)coop29KnockedBy=255;
             if(coop29BatchShot.n>0&&Coop16Now>=coop29SendAt)Coop29FlushShots();
             if(dt<=0||!street13On)return;
             for(int seat=0;seat<coop29Bursts.Length;seat++){
@@ -111,6 +120,7 @@ namespace Amherst
             return true;
         }
         partial void Coop29Felt(in Coop29Hurt h){
+            if(h.amount>0&&coop29FriendDown)Coop29Knockout(h.by);
             if(h.amount<=0||!Move10Active||!Feet13||Move10Limp||street13Outcome!=0)return;
             var d=Direction(h.yaw);
             if(((h.bits&1)!=0||street13Health<=0)&&Rag10On&&
@@ -186,9 +196,11 @@ namespace Amherst
             var dir=Direction(blow.yaw);
             if(rel.sqrMagnitude>(carHit?36:3.2f*3.2f)||!carHit&&!kick&&Vector2.Dot(rel,dir)<-.25f)return;
             if(!carHit&&!Guns27Sight(Guns27Chest(g.map,1),at+Vector3.up*1.25f))return;
-            if(!carHit)fight30Next[seat]=Coop16Now+(kick?.65:Arms29.Rows[row].swing*.7);
+            double next=carHit?0:Coop16Now+(kick?.65:Arms29.Rows[row].swing*.7);
             if(blow.target==5){
-                if(!carHit&&(!kick||Coop29Prone(blow.index)))Coop29PlayerBlow(blow.index,kind,seat,blow.yaw);
+                if(carHit||seat==blow.index||(kick?!Coop29Prone(blow.index):!Coop29Exposed(blow.index)))return;
+                fight30Next[seat]=next;
+                Coop29PlayerBlow(blow.index,kind,seat,blow.yaw);
                 return;
             }
             var kept=Coop29As(seat);
@@ -197,21 +209,34 @@ namespace Amherst
                 if(blow.target==2){
                     var o=street13Officers[blow.index];
                     if(carHit||o==null||!o.on||o.guns27Dead||kick&&(o.rag==null||o.rag.rising)&&o.coop29Down<=0)return;
+                    fight30Next[seat]=next;
                     Coop29StrikeOfficer(o,row,kind,dir);
                     return;
                 }
                 int slot=Coop29Victim(blow.index);
                 if(slot<0)return;
                 var f=folks[slot];
-                if(Fight30Held(slot,f)||(f.wear&Child22)!=0||kick&&(f.rag==null||f.rag.rising)&&f.coop29Down<=0)return;
+                if(Guns27Dead(f))return;
                 if(carHit){
                     float impact=Mathf.Min(blow.speed*.2f,Mathf.Abs(g.speed)+3);
                     if(impact<=Rag10HitSpeed||f.rag!=null||f.coop29Down>0)return;
                     street13Counted[slot]=f.id;
-                    Rag10Hit(slot,default,impact);
-                    if(!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
-                }else if(kind==3)Coop29Knife(slot,dir);
-                else Coop29Strike(slot,row,kind,dir);
+                    // Rag10Free clears the current activity. Check protection before the fall.
+                    bool spared=Guns27Spared(slot,f);
+                    if(!Rag10Hit(slot,default,impact))return;
+                    if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
+                    return;
+                }
+                if(kind==3){
+                    if(f.rag!=null||f.coop29Down>0)return;
+                    fight30Next[seat]=next;
+                    Coop29Knife(slot,dir);
+                    return;
+                }
+                // A scene protects health through Guns27Spared. It does not prevent a fall.
+                if((f.wear&Child22)!=0||kick&&(f.rag==null||f.rag.rising)&&f.coop29Down<=0)return;
+                fight30Next[seat]=next;
+                Coop29Strike(slot,row,kind,dir);
             }finally{Coop29Back(kept);}
         }
 
@@ -373,7 +398,7 @@ namespace Amherst
             if(verdict<=result.verdict)return;
             result.what=hit.kind;result.hit=id;result.verdict=verdict;result.distance=Mathf.RoundToInt(hit.distance*100);
         }
-        void Coop29Broadcast(in Coop29Fired fired){
+        void Coop29Broadcast(in Coop29Fired fired,int except=-1){
             if(!coop16On)return;
             var w=Coop16Begin16(C29Fired);fired.Write(w);
             if(coop16Client){Coop16Send(w);return;}
@@ -381,7 +406,7 @@ namespace Amherst
             bool silent=fired.weapon==0;
             for(int i=1;i<coop16Guests.Length;i++){
                 var g=coop16Guests[i];
-                if(g.here&&g.heard&&(fired.shooter==0&&i==fired.index||!silent&&(g.map-at).sqrMagnitude<=250*250))
+                if(i!=except&&g.here&&g.heard&&(fired.shooter==0&&i==fired.index||!silent&&(g.map-at).sqrMagnitude<=250*250))
                     coop16.Send(i,w.Data,w.Length,true);
             }
             if(!coop16ServerOn&&(fired.shooter==0&&fired.index==Coop16Me||!silent&&(Coop29Home-at).sqrMagnitude<=250*250))
@@ -412,46 +437,76 @@ namespace Amherst
 #endif
         }
 
-        // Seen owns these slots on the joined branch. In Coop29Look call
-        // Coop29WeaponPose(ref p) before the test pose override, and
-        // if(Coop29WeaponPeer(p,rig))return; before the pose switch.
-        #region Standalone Shots worktree - remove this region when joining Seen
-        partial void Coop29ForgetStandalone(){coop29SolidCount=coop29Count=0;}
-        partial void Coop29SendPose(ref Coop29Pose p)=>Coop29WeaponPose(ref p);
-        partial void Coop29Dress(Coop16Guest g,CastRig rig,float dt){
-            if(dt<=0||(g.flags&F16Down)!=0||Coop29WeaponPeer(g.pose,rig))return;
-            if(g.pose.held==2){
-                var aim=Quaternion.AngleAxis(90-g.pose.aim,rig.body.right)*rig.body.forward;
-                Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+        // Seen supplies its live car poses and Thing list. Shots owns no parallel
+        // list and cannot grant an item before the host publishes it.
+        struct Coop29ShotCar {
+            public Vector2 map,forward;
+            public Vector3 at,size;
+            public float speed;
+            public int seat;
+        }
+        partial void Coop29ReadCar(int index,ref Coop29ShotCar car,ref bool found);
+        bool Coop29CarAt(int index,out Coop29ShotCar car){
+            car=default;bool found=false;
+            Coop29ReadCar(index,ref car,ref found);
+            return found;
+        }
+        partial void Coop29ReadThings(ref Coop29Item[] items,ref int count);
+        partial void Coop29AddDrop(in Coop29Item item,ref int number);
+        partial void Coop29ExpireDrop(int number);
+
+        // A keeper requests publication through 35. Sub 13 already serializes
+        // world placements. Kinds 5 and 7 carry the keeper generation in index.
+        readonly Coop29Item[] coop29DropsWaiting=new Coop29Item[32];
+        int coop29DropHead,coop29DropCount;
+        readonly Coop29Rate[] coop29DropRate=new Coop29Rate[Net16Session.MaxPeers];
+        readonly double[] coop29NpcFlashAt=new double[Net16Session.MaxPeers];
+        void Coop29Drop(int kind,Vector2 at,float lift,float turn,int value){
+            var item=new Coop29Item{kind=kind,x=at.x,y=at.y,lift=lift,yaw=turn,data=value};
+            if(Coop29Host){int number=0;Coop29AddDrop(item,ref number);return;}
+            if(coop29Keeper!=Coop16Me||coop29DropCount==coop29DropsWaiting.Length)return;
+            item.number=coop29Serial;
+            coop29DropsWaiting[(coop29DropHead+coop29DropCount++)%coop29DropsWaiting.Length]=item;
+        }
+        void Coop29SendDrops(){
+            if(!coop16Client||coop29Pending[Coop29LeaveCar].open)return;
+            while(coop29DropCount>0){
+                var t=coop29DropsWaiting[coop29DropHead];
+                bool current=coop29Keeper==Coop16Me&&coop29Serial==t.number;
+                if(current&&!Coop29Ask(Coop29LeaveCar,t.kind,t.number,new Vector2(t.x,t.y),t.data,null))return;
+                coop29DropHead=(coop29DropHead+1)%coop29DropsWaiting.Length;coop29DropCount--;
+                if(current)return;
             }
         }
-        struct Coop29Solid {public Vector2 map,forward;public Vector3 at,size;public float speed;public int seat;}
-        readonly Coop29Solid[] coop29Solids=new Coop29Solid[Net16Session.MaxPeers*2];
-        int coop29SolidCount,coop29Count,coop29Number;
-        readonly Coop29Item[] coop29Things=new Coop29Item[256];
-        int Coop29ThingAdd(int kind,Vector2 at,float lift,float yaw,int data){
-            if(!Coop29Host||coop29Count==coop29Things.Length)return 0;
-            coop29Things[coop29Count++]=new Coop29Item{number=++coop29Number,kind=kind,x=at.x,y=at.y,lift=lift,yaw=yaw,data=data};
-            return coop29Number;
-        }
-        void Coop29ThingGone(int number){
-            for(int i=0;i<coop29Count;i++)if(coop29Things[i].number==number){coop29Things[i]=coop29Things[--coop29Count];return;}
-        }
-        partial void Coop29ShotBoxes(){
-            coop29SolidCount=0;
-            for(int i=0;i<coop16Guests.Length;i++){
+        bool Coop29NearKeeper(int seat,int serial,Vector2 point,float radius){
+            if(!Coop29Host||!Coop29IsKeeper(seat)||coop29Serials[seat]!=serial)return false;
+            for(int i=1;i<coop16Guests.Length;i++){
                 var g=coop16Guests[i];
-                if(i==Coop16Me||!g.here||!g.heard)continue;
-                if((g.flags&F16Parked)!=0)coop29Solids[coop29SolidCount++]=new Coop29Solid{map=g.parkedMap,at=data.World(g.parkedMap,0),
-                    forward=Direction(g.parkedHeading),seat=i,size=new Vector3(1.95f,1,4.2f)};
-                if((g.flags&(F16Walking|F16Triumph|F16Riding))==0)
-                    coop29Solids[coop29SolidCount++]=new Coop29Solid{map=g.map,at=data.World(g.map,0),forward=Direction(g.heading),
-                        seat=i,speed=g.speed,size=new Vector3(1.95f,1,4.2f)};
+                if(g.here&&g.heard&&Coop29Keeper(i)==seat&&(g.map-point).sqrMagnitude<=radius*radius)return true;
             }
+            return false;
         }
-        #endregion
-        partial void Coop29ForgetStandalone();
-        partial void Coop29ShotBoxes();
+        bool Coop29KeeperDrop(in Coop29Request q){
+            var at=new Vector2(q.x,q.y);
+            if(q.sub!=Coop29LeaveCar||!Coop29NearKeeper(q.seat,q.index,at,135))return false;
+            bool gun=q.kind==5;
+            if(gun?q.value!=Coop29Item.Gun(Guns27FolkRounds,7):
+                q.kind!=7||q.value<Street13DropLeast||q.value>Street13DropMost)return false;
+            if(!coop29DropRate[q.seat].Take(Coop16Now))return false;
+            int number=0;
+            Coop29AddDrop(new Coop29Item{kind=q.kind,x=q.x,y=q.y,lift=town.WalkLift(at)+(gun?.025f:.04f),data=q.value},ref number);
+            return number!=0;
+        }
+        // NPC flashes have no player shot to match. Their seq carries the
+        // keeper generation. They never carry damage or a hit verdict.
+        bool Coop29KeeperFlash(int from,in Coop29Fired shot){
+            if(shot.shooter!=2||shot.weapon!=2||shot.verdict!=0||shot.what!=0||shot.hit!=0||
+                !Coop29NearKeeper(from,shot.seq,new Vector2(shot.x,-shot.z),50))return false;
+            if(Coop16Now<coop29NpcFlashAt[from]||!Coop16MayPassOn(from,Coop29Channel.News))return true;
+            coop29NpcFlashAt[from]=Coop16Now+.25;
+            Coop29Broadcast(shot,from);
+            return true;
+        }
         readonly double[] coop29Expiry=new double[256];
         readonly int[] coop29DropNumber=new int[256];
         double coop29DropAt;
@@ -461,21 +516,23 @@ namespace Amherst
             Array.Clear(coop29DropNumber,0,coop29DropNumber.Length);coop29DropAt=0;
         }
         void Coop29WorldTick(){
-            Coop29ShotBoxes();
+            Coop29SendDrops();
             if(Coop16Now<coop29DropAt)return;
             coop29DropAt=Coop16Now+.1;
             for(int i=0;i<guns27Drops.Length;i++)if(guns27Drops[i].number!=0)guns27Drops[i].on=false;
             for(int i=0;i<street13Drops.Length;i++)if(street13Drops[i].number!=0)street13Drops[i].on=false;
-            int gun=0,cash=0;
-            for(int i=0;i<coop29Count;i++){
-                ref var t=ref coop29Things[i];
+            int gun=0,cash=0,count=0;
+            Coop29Item[] items=null;
+            Coop29ReadThings(ref items,ref count);
+            for(int i=0;i<count;i++){
+                ref var t=ref items[i];
                 if(t.kind!=5&&t.kind!=7&&t.kind!=3)continue;
                 if(t.kind!=3&&Coop29Host){
                     int slot=t.number&255;
                     if(coop29DropNumber[slot]!=t.number){
                         coop29DropNumber[slot]=t.number;
                         coop29Expiry[slot]=Coop16Now+(t.kind==5?Guns27DropStays:60);
-                    }else if(Coop16Now>=coop29Expiry[slot]){Coop29ThingGone(t.number);i--;continue;}
+                    }else if(Coop16Now>=coop29Expiry[slot]){Coop29ExpireDrop(t.number);count--;i--;continue;}
                 }
                 var map=new Vector2(t.x,t.y);
                 float d=(map-Coop29Home).sqrMagnitude;
