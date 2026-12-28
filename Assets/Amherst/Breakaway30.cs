@@ -351,8 +351,6 @@ namespace Amherst
         internal const float Give30Speed=5.4f;             // m/s, about 20 km/h
         const float Give30Away=400,Give30Hours=24;
         const int Give30Lying=24,Give30Fountains=4;
-        // The share of its speed a 1.5 t car loses at 50 km/h.
-        static readonly float[] Give30Share={0,.15f,.10f,.03f,.03f};
         static readonly float[] Give30Mass={0,90,60,14,22};
 
         // Round once at the same centimetre precision as messages 39 and 42.
@@ -505,7 +503,9 @@ namespace Amherst
                 if(s.give==Give30None||s.dead||!Solid8RectHit(s,mid,forward,halfLong+ahead*.5f,halfWide+.02f))continue;
                 if(!float.IsNaN(height)&&(s.y1<height-.5f||s.y0>height+2))continue;
                 if(!Break30(s.c,s.source,s,velocity,tell))continue;
-                pay+=Give30Share[s.give]*13.9f*Mathf.Clamp(1500/mass,.4f,1.5f);
+                // The bolts shear. Transfer horizontal momentum to the loose post.
+                float kg=Give30Mass[s.give];
+                pay+=(pace-pay)*kg/(mass+kg);
             }
             return pay;
         }
@@ -627,7 +627,10 @@ namespace Amherst
             var root=new GameObject("Stump");root.transform.SetParent(solid8Root,false);root.transform.position=gone.foot;
             void Peg(Vector3 at,float wide,float tall){
                 var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(go.GetComponent<Collider>());
+                // Destroy runs after physics. The sheared bolts must never catch a wheel.
+                var collider=go.GetComponent<Collider>();
+                collider.enabled=false;
+                Destroy(collider);
                 go.transform.SetParent(root.transform,false);
                 go.transform.localPosition=at+Vector3.up*(tall*.5f);
                 go.transform.localScale=new Vector3(wide,tall*.5f,wide);

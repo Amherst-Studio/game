@@ -178,7 +178,7 @@ namespace Amherst
             {
                 ref var stall=ref market22[i];
                 if (!stall.open && !saturday) continue;
-                var p=new Vector2(-354,1642+i*4);
+                var p=stall.open?stall.map:new Vector2(-354,1642+i*4);
                 float d=(p-FolkEye).sqrMagnitude;
                 if (stall.open)
                 {
@@ -193,9 +193,17 @@ namespace Amherst
                 if (!check || marketCheck22!=i || !saturday || d>185*185 || !town.Resident(Cell(p))) continue;
                 if (!stall.open)
                 {
-                    bool hidden=Hidden22(p,3);
-                    if (!hidden && d<65*65 || !Pitch22(p,out float height)) continue;
-                    stall=new Stall22{map=p,height=height,growth=hidden?1:0,open=true};
+                    // Keep the four-meter spacing. Trees and picnic tables can occupy the center pitch.
+                    for (int j=0;j<3;j++)
+                    {
+                        var site=p+Vector2.right*(j==0?0:j==1?2:-2);
+                        bool hidden=Hidden22(site,3);
+                        if (!hidden && (site-FolkEye).sqrMagnitude<65*65 || !Pitch22(site,out float height)) continue;
+                        stall=new Stall22{map=site,height=height,growth=hidden?1:0,open=true};
+                        p=site;
+                        break;
+                    }
+                    if (!stall.open) continue;
                 }
                 if (coop16Client || d>88*88) continue;
                 if (!AtStall22(stall.vendor,stall.seller,p))

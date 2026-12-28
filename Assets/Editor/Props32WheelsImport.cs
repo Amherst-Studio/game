@@ -48,6 +48,7 @@ public static class Props32Wheels
     }
 }
 sealed class Props32WheelsAssets:AssetPostprocessor{
+    public override uint GetVersion()=>1; // Reimport cached club sheets at the parking lot resolution.
     bool Ours=>assetPath.StartsWith(Props32Wheels.Home,System.StringComparison.Ordinal);
     void OnPreprocessTexture(){
         // The parked club bikes share this color sheet. Keep the rider's detail map intact.
