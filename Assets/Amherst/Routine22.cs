@@ -47,7 +47,10 @@ namespace Amherst
             }
         }
         internal bool CpuKerbs22 => RoutineOn22 && (coop16ServerOn || Valley.Headless);
-        static float Range22(float d2) => d2<78*78 ? 1 : Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-78)/17);
+        float Range22(float d2){
+            float start=Crowd71?103:78;
+            return d2<start*start?1:Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-start)/17);
+        }
         int routineGuestDay22, routineFallbackDay22;
         float routineLastHour22 = -1;
         int RoutineDay22 => coop16Client ? routineGuestDay22 :
@@ -120,8 +123,10 @@ namespace Amherst
             if (t.Night) return Mathf.Min(2,normal);
             var d = DistrictOf(p);
             if (Campus22(d) && t.At(450,1080))
-                return t.Change ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.18f)) :
+                return t.Change ? Mathf.Min(FolkCapacity-16-Factions28Bodies, Mathf.RoundToInt(normal * (Crowd71?1.30f:1.18f))) :
                     Mathf.RoundToInt(normal * .52f);
+            if (Crowd71 && d == Valley.District.Downtown)
+                return t.Market || t.Lunch ? Mathf.RoundToInt(normal * 1.04f) : normal;
             if (d == Valley.District.Downtown && t.At(570,990))
                 return t.Market || t.Lunch ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.12f)) :
                     Mathf.RoundToInt(normal * .68f);
@@ -154,6 +159,16 @@ namespace Amherst
                 f.speed = 1.48f + roll * .42f;
                 return true;
             }
+            if (Crowd71 && district==Valley.District.Downtown){
+                if(t.At(465,1140)&&roll<.14f){
+                    f.wear=(f.wear&~Kit22)|Pack22|Student22;
+                    return false;
+                }
+                if(!t.wet && t.Lunch && roll>.90f && DogStart22(f)){
+                    f.wear=Dog22;f.speed=1.12f;return true;
+                }
+                if(t.At(480,1440)&&roll>.54f&&ShopAim71(f))return true;
+            }
             if (district == Valley.District.Downtown && t.Lunch && roll < .57f)
             {
                 f.wear = (f.wear & ~Kit22) | Lunch22 | (roll < .26f ? Bag22 : 1 << (int)StreetKit.Item.Tote);
@@ -183,6 +198,22 @@ namespace Amherst
                 return true;
             }
             return false;
+        }
+
+        // Use the actual facades. Stay on the walk even when a door is recessed.
+        bool ShopAim71(Folk f){
+            float best=9*9;
+            int pick=-1;
+            for(int i=0;i<fronts.Length;i++){
+                if(!ShopOpen71(i))continue;
+                float d=(fronts[i].door-f.map).sqrMagnitude;
+                if(d<best){best=d;pick=i;}
+            }
+            if(pick<0)return false;
+            f.face=fronts[pick].door;
+            f.visit71=8;
+            f.think=0;
+            return true;
         }
 
         // Dog poses follow the last valid patch of path. Never place a dog in the

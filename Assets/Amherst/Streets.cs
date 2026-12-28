@@ -212,8 +212,12 @@ namespace Amherst
         public sealed class Driver {
             Approach passed,waiting;
             float dwell;
-            public void Reset(){passed=waiting=null;dwell=0;}
+            internal float reaction71,green71,yellow71;
+            internal bool rolls71;
+            internal void Fresh71(){reaction71=0;rolls71=false;Reset();}
+            public void Reset(){passed=waiting=null;dwell=green71=yellow71=0;}
             public float Limit(Streets network,Vector2 p,Vector2 f,float speed,float clock,float dt,Vector2? walker=null){
+                yellow71=Mathf.Max(0,yellow71-dt);
                 if(passed!=null&&(passed.point-p).sqrMagnitude>24*24)passed=null;
                 // Recheck just after release only while the car can still
                 // brake before the line, with 2.55 m reserved for its nose.
@@ -233,16 +237,24 @@ namespace Amherst
                         first=b;ahead=dist;
                     }
                 }
-                if(first!=waiting){waiting=first;dwell=0;}
+                if(first!=waiting){waiting=first;dwell=green71=0;}
                 if(first==null)return float.PositiveInfinity;
                 var aspect=first.Aspect(clock);
-                if(aspect==2)return float.PositiveInfinity;
-                if(aspect==1&&ahead<3+speed*speed/10){passed=first;return float.PositiveInfinity;}
+                if(aspect==2){
+                    if(green71<0)green71=-green71;
+                    if(green71>0&&(green71-=dt)>0)return 0;
+                    green71=0;
+                    return float.PositiveInfinity;
+                }
+                // Only the stopped front car has to notice the light change.
+                if(first.kind==3&&ahead<6&&speed<.25f)green71=-reaction71;
+                if(aspect==1&&ahead<3+speed*speed/10){passed=first;yellow71=1.6f;return float.PositiveInfinity;}
                 if(first.kind==2)return 4.3f;
-                if(first.kind==1&&ahead<4.2f&&speed<.4f){
+                if(first.kind==1&&ahead<4.2f&&speed<(rolls71?1.35f:.4f)){
                     // Keep the approach stopped until the crossing and
                     // its lips clear. Never arrest a committed vehicle.
                     if(walker.HasValue&&first.Occupied(walker.Value)){dwell=0;return 0;}
+                    if(rolls71&&ahead<=3.3f){passed=first;return float.PositiveInfinity;}
                     dwell+=dt;
                     if(dwell>1.45f){passed=first;return float.PositiveInfinity;}
                 }
