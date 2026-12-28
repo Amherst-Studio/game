@@ -559,7 +559,8 @@ namespace Amherst
                     Coop29Hurt h=default;
                     if(!h.Read(r))return;
                     if(!coop16Client){
-                        if(!Coop29IsKeeper(from)||!Coop29Speaks(from,h.seat))break;
+                        if(!Coop29IsKeeper(from)||!Coop29Speaks(from,h.seat)||
+                            h.by!=255&&!Coop29Speaks(from,h.by))break;
                         if(h.seat!=0){
                             if(Coop16MayPassOn(from,Coop29Channel.News)){
                                 var w=Coop16Begin16(C16Hurt);h.Write(w);coop16.Send(h.seat,w.Data,w.Length,true);
@@ -603,6 +604,9 @@ namespace Amherst
                     if(ask.answer){
                         if(coop16Client){
                             if(ask.seat!=Coop16Me)break;
+                            // Scene grants encode grid and leader only for circuit entrants.
+                            if(ask.yes&&ask.sub==Coop29StartScene&&
+                                (coop29Pending[ask.sub].request.kind==Coop29Circuit)!=(ask.value>255))break;
                             Coop29Complete(ask);
                         }else{
                             if(!Coop29KeeperAnswer(from,ask))break;
@@ -624,6 +628,9 @@ namespace Amherst
                     if(!coop29Scene.Read(r))return;
                     if(!Coop29PlayerSeat(coop29Scene.leader))break;
                     if(!coop16Client&&(coop29Scene.part==3?coop29Scene.seat:coop29Scene.leader)!=from)break;
+                    // Don't let a leader end or advance the clock of a number it never leased.
+                    if(!coop16Client&&coop29Leases[coop29Scene.leader].number!=coop29Scene.number)return;
+                    if(coop29Scene.part==4&&(coop29Scene.reward>0)!=coop16Client)break;
                     if(!coop29Scenes[coop29Scene.number].Accept(coop29Scene,Coop16Now))return;
                     if(coop16Client||Coop16MayPassOn(from,coop29Scene.part==1||coop29Scene.part==6?Coop29Channel.Scene:Coop29Channel.News))
                         Coop29HearScene(from,coop29Scene);

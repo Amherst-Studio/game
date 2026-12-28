@@ -1040,16 +1040,23 @@ namespace Amherst
         // ---------------------------------------------------------------- giving way
         struct Solid8Loose{public Rigidbody body;public float age;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
+        Solid8Shape Coop29Breakable(Vector2 at,int source){
+            if(solid8==null)return null;
+            int count=solid8.Query(at,.5f,solid8Found);
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(s.strength>0&&(int)s.source==source&&(s.c-at).sqrMagnitude<=.001f)return s;
+            }
+            return null;
+        }
         void Coop29Broken(in Coop29Item t,bool add){
             if(solid8==null)return;
             var at=Coop29At(t);
             long key=((long)Mathf.RoundToInt(at.x*10)<<32)^(uint)Mathf.RoundToInt(at.y*10)^((long)t.data<<56);
             if(!add){if(!coop29PrivateBreaks.Contains(key))solid8.broken.Remove(key);return;}
             if(solid8.broken.Contains(key))return;
-            int count=solid8.Query(at,.5f,solid8Found);
-            for(int i=0;i<count;i++){
-                var s=solid8Found[i];
-                if(s.strength<=0||(int)s.source!=t.data||(s.c-at).sqrMagnitude>.001f)continue;
+            var s=Coop29Breakable(at,t.data);
+            if(s!=null){
                 var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
                 Coop29BreakShape(s,slot?.breakable,data.World(at,.45f),new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*180);
                 return;

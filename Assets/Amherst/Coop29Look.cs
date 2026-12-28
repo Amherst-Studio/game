@@ -60,7 +60,7 @@ namespace Amherst
         }
         void Coop29FinishCar(Coop16Guest g,Transform model,bool coupeNow){
             var look=coop29Looks[g.coop29Id];
-            if(look.paint>0&&look.paint<=Shops15Places.Paints){
+            if(look.paint>0){
                 g.coat.SetColor("_BaseColor",Shops15Places.Paint[look.paint-1]);
                 g.coat.SetFloat("_Smoothness",look.finish==0?.3f:.5f);
                 g.coat.SetFloat("_Metallic",look.finish==2?.25f:0);
@@ -68,7 +68,7 @@ namespace Amherst
             }
             if(windshield){
                 g.coop29Glass=new Material(windshield);
-                if(look.glass>0)g.coop29Glass.SetColor("_BaseColor",new Color(.04f,.05f,.06f,.18f+Mathf.Min(3,look.glass)*.18f));
+                if(look.glass>0)g.coop29Glass.SetColor("_BaseColor",new Color(.04f,.05f,.06f,.18f+look.glass*.18f));
                 foreach(var renderer in model.GetComponentsInChildren<MeshRenderer>(true)){
                     var mats=renderer.sharedMaterials;
                     for(int i=0;i<mats.Length;i++)if(mats[i]==windshield||mats[i]&&mats[i].name.Contains("LitTransparent"))
@@ -80,7 +80,7 @@ namespace Amherst
                 if(!r.sharedMaterial)continue;
                 if(!g.coop29Wheel){
                     g.coop29Wheel=new Material(r.sharedMaterial);
-                    g.coop29Wheel.SetColor("_BaseColor",Shops15Places.Cloth[look.wheels%Shops15Places.Cloth.Length]);
+                    g.coop29Wheel.SetColor("_BaseColor",Shops15Places.Cloth[look.wheels]);
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }

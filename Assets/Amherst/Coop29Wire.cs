@@ -63,7 +63,9 @@ namespace Amherst
                 pace=r.Byte();run=r.Byte();stride=r.Byte();parkX=r.Fixed32(200,Coop16Edge);parkY=r.Fixed32(200,Coop16Edge);
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
                 pose=default;if(r.Left>0)pose.Read(r);
-                return Coop29Done(r,Coop29Seat(seat)&&stamp>=0&&paint<12&&(ride&15)<=Net16Session.MaxPeers&&
+                return Coop29Done(r,Coop29Seat(seat)&&stamp>=0&&paint<12&&
+                    (type<Cars18.Loaded||type==Bike29Type&&(flags&(F16Triumph|F16Other))==F16Triumph&&(ride&64)==0)&&
+                    loan<=Activities.Book.MaxActors&&(ride&15)<=Net16Session.MaxPeers&&
                     (ride&48)!=48&&race<=6&&Math.Abs(pitch)<=180&&Math.Abs(roll)<=180);
             }
         }
@@ -324,6 +326,14 @@ namespace Amherst
                 if(answer){int b=r.Byte();if(b>1)return r.Ok=false;yes=b!=0;}
                 else{kind=r.Byte();index=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);}
                 value=r.I32();
+                if(answer&&yes){
+                    if(sub==Coop29TakeCar&&!Coop29Fleet(value)||sub==Coop29Pickup&&(uint)value>65535)return r.Ok=false;
+                    if(sub==Coop29StartScene&&((value&255)==0||value>255&&
+                        (!Coop29Seat((value>>8)&15)||(value>>12)<2||(value>>12)>5)||value<0))return r.Ok=false;
+                }else if(!answer){
+                    if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
+                        sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;
+                }
                 return Coop29Done(r,op<=1&&Coop29Seat(seat)&&sub>=1&&sub<=Coop29TakeCar);
             }
         }
@@ -382,15 +392,25 @@ namespace Amherst
                         kind=r.Byte();phase=r.Byte();n=r.Byte();if(n>12)return r.Ok=false;
                         for(int i=0;i<n;i++)pictures[i].Read(r);
                         props=r.Byte();if(props>12)return r.Ok=false;
-                        for(int i=0;i<props;i++)pictures[12+i].Read(r);
-                        marks=r.Byte();if(marks>4)return r.Ok=false;
+                        for(int i=0;i<props;i++){
+                            ref var p=ref pictures[12+i];p.Read(r);
+                            if(p.pose==32?p.body>=Events16Host.Events20Causes.Length:
+                                (p.pose&8)!=0&&!Coop29Fleet(p.body|(p.tint<<8)))return r.Ok=false;
+                        }
+                        marks=r.Byte();if(kind>=Events16Host.Events20TotalKinds||marks!=4)return r.Ok=false;
                         for(int i=0;i<marks;i++){points[i].x=Coop29Coord(r);points[i].y=Coop29Coord(r);}
                         break;
-                    case 2:text=r.Text(255);break;
+                    case 2:
+                        text=r.Text(255);
+                        if(text.StartsWith("@",StringComparison.Ordinal)&&!Coop29ReadRoster(text,leader,out _))return r.Ok=false;
+                        break;
                     case 3:
                         seat=r.Byte();key=r.Byte();x=Coop29Coord(r);y=Coop29Coord(r);how=r.Byte();
-                        if(!Coop29Seat(seat)||key>5)r.Ok=false;break;
-                    case 4:reward=r.I32();if(reward<0)r.Ok=false;break;
+                        if(!Coop29Seat(seat)||key>5||how>2)r.Ok=false;break;
+                    case 4:
+                        reward=r.I32();
+                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>60)r.Ok=false;
+                        break;
                     case 5:break;
                     case 6:for(int i=0;i<6;i++){field[i].x=r.I16();field[i].y=r.I16();field[i].yaw=Coop29Angle(r);}break;
                     default:return r.Ok=false;
@@ -446,7 +466,10 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 kind=r.Byte();number=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);lift=r.Fixed16(100);yaw=Coop29Angle(r);data=r.U16();
-                if(kind<1||kind==6||kind>9)r.Ok=false;
+                if(number==0||kind<1||kind==6||kind>9||
+                    kind==1&&!Coop29Fleet(data)||
+                    kind==2&&!Coop29Fleet(data)&&((data>>8)<240||(data>>8)>242||(data&255)>Net16Session.MaxPeers)||
+                    kind==3&&data>255||kind==4&&data>(int)Solid8Source.Transit)r.Ok=false;
             }
         }
         struct Coop29Thing {
@@ -472,7 +495,9 @@ namespace Amherst
             public bool Read(Net16Reader r){
                 seat=r.Byte();hair=r.Byte();coat=r.Byte();trousers=r.Byte();band=r.Byte();pin=r.Byte();paint=r.Byte();
                 finish=r.Byte();glass=r.Byte();wheels=r.Byte();spare0=r.Byte();spare1=r.Byte();dents=r.U32();
-                return Coop29Done(r,Coop29Seat(seat));
+                return Coop29Done(r,Coop29Seat(seat)&&hair<Shops15Places.Hair.Length&&coat<Shops15Places.Cloth.Length&&
+                    trousers<Shops15Places.Cloth.Length&&band<Shops15Places.Cloth.Length&&pin<=1&&paint<=Shops15Places.Paints&&
+                    finish<=2&&glass<=3&&wheels<Shops15Places.Cloth.Length);
             }
         }
         struct Coop29Bump {

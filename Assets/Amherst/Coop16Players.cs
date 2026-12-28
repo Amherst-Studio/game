@@ -221,8 +221,7 @@ namespace Amherst
             if(!p.Read(r))return;
             int id=p.seat,stamp=p.stamp,flags=p.flags,person=p.person,finishNow=p.finish,type=p.type,paint=p.paint;
             int loan=p.loan-1,seat=(p.ride&15)-1,race=p.race-1,gate=p.gate;
-            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=finishes.Length||
-                (type>=Cars18.Loaded&&((flags&F16Triumph)==0||(flags&F16Other)!=0||type!=Bike29Type||(p.ride&64)!=0))||loan>=Activities.Book.MaxActors){r.Ok=false;return;}
+            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=finishes.Length){r.Ok=false;return;}
             var at=new Vector3(p.x,p.y,p.z);var map=new Vector2(p.mapX,p.mapY);var parkAt=new Vector2(p.parkX,p.parkY);
             float yaw=p.yaw,pitchNow=p.pitch,rollNow=p.roll,speedNow=p.speed,steer=p.steer,parkYaw=p.parkYaw;
             float paceNow=p.pace/255f,runNow=p.run/255f,strideNow=p.stride/255f,lean=p.lean/255f*2;

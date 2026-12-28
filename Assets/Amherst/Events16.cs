@@ -691,8 +691,7 @@ namespace Amherst
         internal bool Events16Pay(Homecoming game,int dollars,string why){
             if(game==null)return false;
             if(dollars<0&&(game.coop29Helper.HasValue||game.StreetCash<-dollars))return false;
-            if(dollars>0&&coop29Number!=0)game.Coop29PayHelpers(dollars);
-            else if(dollars!=0)game.StreetPay(dollars,why);
+            if(dollars!=0)game.StreetPay(dollars,why);
             return true;
         }
 
