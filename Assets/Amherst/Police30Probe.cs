@@ -171,7 +171,10 @@ namespace Amherst
                     foreach(var c in street13Cops)if(c.on){cars++;near=Mathf.Min(near,(c.map-player).magnitude);}
                     Debug.Log($"PROBE NOTE police30 drive {police30Clock-began:F0} s at {player} speed {speed:F1} wants {want:F1} m/s, {cars} cars, nearest {near:F0} m, seen {(street13Seen?1:0)}, stars {street13Stars}, earned {police30Earned:F1}");
                 }
-                float err=Angle(heading,Heading(path[next]-player));
+                // Towards a point well ahead: at the nearest one he weaves, and brakes for his own weaving.
+                int aim=next;
+                while(aim<path.Count-1&&Vector2.Distance(player,path[aim])<9+Mathf.Abs(speed)*.6f)aim++;
+                float err=Angle(heading,Heading(path[aim]-player));
                 if(Mathf.Abs(err)>.4f)want=Mathf.Min(want,8);
                 Police30Key(Key.W,speed<want);Police30Key(Key.Space,speed>want+2);
                 Police30Key(Key.D,err>.05f);Police30Key(Key.A,err<-.05f);
