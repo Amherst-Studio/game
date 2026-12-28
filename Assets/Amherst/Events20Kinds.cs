@@ -764,9 +764,10 @@ namespace Amherst
                 float left=to.magnitude;
                 float step=Mathf.Min(left,events20Cars[i].speed*dt);
                 if(left>.05f){
-                    events20Cars[i].at+=to/left*step;
-                    events20Cars[i].face=WorldData.Heading(to);
-                    events20Cars[i].travel+=step;
+                    ref var car=ref events20Cars[i];
+                    var f=WorldData.Direction(car.face);
+                    car.steer79.Lane79(ref car.at,ref f,car.at+to/left*step,to/left,step,car.type,dt,game);
+                    car.face=WorldData.Heading(f);car.travel=car.steer79.travel79;
                 }else events20Cars[i].speed=0;
             }
         }
@@ -1068,8 +1069,8 @@ namespace Amherst
                 if(events20SubStep==0&&events20Timer>=1.2f){events20SubStep=1;Events20BubbleSay(0,"THREE... TWO... ONE...",2.2f);}
                 if(sep<=5.5f||events20Timer>=3.8f){
                     events20Crashed=true;events20EndClock=2.4f;
-                    events20Cars[0].speed=0;events20Cars[0].parked=true;events20Cars[0].face+=.32f;
-                    events20Cars[1].speed=0;events20Cars[1].parked=true;events20Cars[1].face-=.28f;
+                    events20Cars[0].speed=0;events20Cars[0].parked=true;
+                    events20Cars[1].speed=0;events20Cars[1].parked=true;
                     game.Events20CrashSound(events20CrashAt);
                     Events20BubbleSay(0,"BEHOLD! THE TRAFFIC ORACLE NEVER MISSES!",3f);
                     if(events16Phase==1){

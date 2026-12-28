@@ -148,7 +148,7 @@ namespace Amherst
                             rage27Pace=Mathf.Abs(Rage27Velocity);rage27SeenAt=Rage27Target;
                             rage27Time=rage27Lost=rage27Scan=rage27Horn=0;
                             rage27Nudged=rage27Handled=false;
-                            rage27Pilot.repath=0;rage27Pilot.route=null;
+                            rage27Pilot.repath=0;rage27Pilot.route=null;rage27Pilot.steer79=default;
                             collide16PassKey[Collide16Movers]=0;
                             rage27Count=0;return;
                         }
@@ -188,6 +188,9 @@ namespace Amherst
                     if(loose==null||loose.wreck){Rage27Finish(false);return;}
                     if(loose.still<Rage27Wait)return;
                     if(!Crash8CanDrive(loose)){Rage27Finish(false);return;}
+                    c.lane=c.at18=SolidMap(loose.body.position);
+                    c.forward=c.facing18=SolidMap(loose.body.rotation*Vector3.forward).normalized;
+                    rage27Pilot.steer79=default;
                     Crash8Release(c.crash8-1);
                 }
                 c.life21=Rage27Held;
@@ -195,10 +198,10 @@ namespace Amherst
                 rage27Pace=Mathf.Lerp(rage27Pace,Mathf.Abs(Rage27Velocity),dt/Rage27Average);
                 if(rage27Sight)rage27SeenAt=Rage27Target;
                 var pilot=rage27Pilot;
-                pilot.map=c.lane;pilot.forward=c.forward;pilot.speed=c.speed;
+                pilot.map=c.lane;pilot.forward=c.Facing;pilot.speed=c.speed;pilot.travel=c.traveled;
                 bool planned=false;
                 Street13Drive(pilot,Collide16Movers,dt,ref planned,c);
-                if(rage27Sight&&d<=Rage27Exit&&c.speed<=Rage27Park&&(Rage27Feet||Mathf.Abs(Rage27Velocity)<Rage27Stop))
+                if(rage27Sight&&d<=Rage27Exit&&Mathf.Abs(c.speed)<=Rage27Park&&(Rage27Feet||Mathf.Abs(Rage27Velocity)<Rage27Stop))
                     Rage27StepOut(c);
             }finally{Rage27Measure(false);}
         }
@@ -222,10 +225,10 @@ namespace Amherst
                 Collide16Steer(Collide16Movers,c.lane,c.forward,c.speed,BodyLength(c),BodyWidth(c),false,Rage27Brake,ref want,ref target);
             return want;
         }
-        void Rage27Advance(Neighbor c,float dt){
+        void Rage27Advance(Neighbor c,float dt,Vector2 target,float want){
             var pilot=rage27Pilot;
             var dir=pilot.forward;
-            float pace=pilot.speed,half=BodyLength(c)*.5f,width=BodyWidth(c)*.5f;
+            float pace=want,half=BodyLength(c)*.5f,width=BodyWidth(c)*.5f;
             var right=Life21Right(dir);
             // Only the first approach squarely behind a rolling car may touch its bumper.
             SolidShell();
@@ -250,12 +253,9 @@ namespace Amherst
                 Rage27BrakeFor(walker.map,c.lane,dir,right,half,width,ref pace);
                 if(walker.vel!=default)Rage27BrakeFor(walker.map+walker.vel*Rage27Predict,c.lane,dir,right,half,width,ref pace);
             }
-            float move=Mathf.Min(Rage27Step,pace*dt);
-            var nose=c.lane+dir*(move+half);
-            if(town.InBuilding(nose)||Swim21Holds(nose)||ParkedHitsCar(c.lane+dir*move,dir,half*2,width*2)){
-                pace=move=0;pilot.repath=Mathf.Min(pilot.repath,Rage27Wait);
-            }
-            c.braking=pace<c.speed;c.speed=pace;c.forward=dir;c.lane+=dir*move;c.traveled+=move;
+            Pursue79(pilot,Collide16Movers,target,pace,dt,c);
+            c.braking=pilot.speed<c.speed;c.speed=pilot.speed;c.forward=c.facing18=pilot.forward;
+            c.lane=c.at18=pilot.map;c.traveled=pilot.travel;c.steer79=pilot.steer79;
         }
         static void Rage27BrakeFor(Vector2 at,Vector2 map,Vector2 dir,Vector2 right,float half,float width,ref float pace){
             var rel=at-map;

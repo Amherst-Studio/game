@@ -26,6 +26,10 @@ namespace Amherst
         public float relaxX=.11f,relaxY=.24f;   // m of rolling to build force
         public float restDamping=8000,restLoad=2000; // N per m/s of slip at this load, faded out by restFade m/s
         public float restFade=3;
+        internal static float Curve79(float shape,float n){
+            float b=Mathf.Tan(Mathf.PI/(2*shape));
+            return Mathf.Sin(shape*Mathf.Atan(b*n));
+        }
         public void Force(in Drive10Patch p,ref Drive10Slip s,float h,out float fx,out float fy){
             float slide=p.omega*p.radius-p.vx;
             // The deflection is carried away by whatever rolls or slides through the patch.
@@ -42,8 +46,7 @@ namespace Amherst
             float n=Mathf.Sqrt(nx*nx+ny*ny);
             fx=fy=0;
             if(n>1e-6f){
-                float b=Mathf.Tan(Mathf.PI/(2*p.shape));          // puts the peak at n=1
-                float g=(p.knob&&n>1?1-p.tail*(1-1/n)*(1-1/n):Mathf.Sin(p.shape*Mathf.Atan(b*n)))/n;
+                float g=(p.knob&&n>1?1-p.tail*(1-1/n)*(1-1/n):Curve79(p.shape,n))/n;
                 fx=p.muX*p.load*g*nx;fy=-p.muY*p.load*g*ny;
             }
             float rest=1-Mathf.Clamp01(transport/restFade);

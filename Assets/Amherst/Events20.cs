@@ -129,6 +129,7 @@ namespace Amherst
 
         internal struct Events20Car
         {
+            internal Homecoming.Steer79 steer79;
             public bool on,parked,braking;
             public int type,paint;
             public Vector2 at,goal;

@@ -182,8 +182,8 @@ namespace Amherst
                     w.Fixed16(turn.x,32000);w.Fixed16(turn.y,32000);w.Fixed16(turn.z,32000);w.Fixed16(turn.w,32000);
                 }else{
                     w.Fixed32(car.lane.x,100);w.Fixed32(car.lane.y,100);
-                    w.Fixed16(Coop16Wrap(Heading(car.forward)),10000);
-                    w.Byte(Mathf.Clamp(Mathf.RoundToInt(car.speed*10),0,255));
+                    w.Fixed16(Coop16Wrap(Heading(car.Facing)),10000);
+                    w.Byte(Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(car.speed)*10),0,255));
                 }
                 n++;
             }
@@ -213,10 +213,11 @@ namespace Amherst
                 if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
                 if((c.flags&2)==0){
                     if(!coop16CarTracks.TryGetValue(c.uid,out var track)){
-                        coop16CarTracks[c.uid]=track=coop16Spare.Count>0?coop16Spare.Pop():new Coop16Track();
+                        if(coop16Spare.Count==0){r.Ok=false;return;}
+                        coop16CarTracks[c.uid]=track=coop16Spare.Pop();
                     }
-                    track.Add(stamp,now,c.at,c.yaw);
-                }
+                    track.Add(stamp,now,c.at,c.yaw,arc79:1);
+                }else if(coop16CarTracks.TryGetValue(c.uid,out var loose79))loose79.Clear();
                 coop16Cars[count++]=c;
             }
             if(!r.Ok)return;
@@ -261,9 +262,12 @@ namespace Amherst
                 if((s.duty&16)!=0)car.horn23.Request23(Valley.Time,1);else car.horn23=default;
                 car.away23=(s.duty&32)!=0?car.uid:0;
                 car.type=s.type;car.color=s.color;car.road=data.roads[s.road];car.step=1;car.to=1;
-                car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
+                var map=new Vector2(p.x,p.z);var forward=Direction(yaw);
+                float roll=Roll79(map-car.lane,fresh||track.Shown==0?default:car.Facing,forward,s.type,dt,ref car.steer79);
+                car.lane=car.position=car.at18=map;car.forward=car.facing18=forward;
+                if(fresh||roll!=0||s.speed==0)car.backing79=roll<0;
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
-                car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
+                car.speed=car.startSpeed=car.backing79?-s.speed:s.speed;car.traveled+=roll;car.braking=(s.flags&1)!=0;
                 if(RoutineOn22)MirrorCar22(car,s.duty,fresh);
                 Mirror22(car,s.flags,dt);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
@@ -281,6 +285,7 @@ namespace Amherst
                 int slot=traffic.Count;traffic.Add(rideCar14);
                 rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
                 if(!Crash8Drive(rideCar14,dt)&&!Wreck31Dead(Wreck31Traffic(rideCar14)))Drive14(rideCar14,slot,dt);
+                Facing18(rideCar14,dt);
             }
             PublishCars();
             SubmitCars(dt);

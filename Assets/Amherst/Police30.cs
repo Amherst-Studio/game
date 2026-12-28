@@ -88,7 +88,6 @@ namespace Amherst
         }
         internal static float Before(float corner,float metres)=>Mathf.Sqrt(corner*corner+2*Brake*Mathf.Max(0,metres));
         internal static float Gain(float speed,int stars)=>Mathf.Min(Launch,Pull[stars]/Mathf.Max(1,speed));
-        internal static float Swing(float speed,int stars)=>Mathf.Min(3.2f,Hold[stars]*1.25f/Mathf.Max(.1f,speed));
 
         // ------------------------------------------------------------ who joins, and where
         // at: a place on a road. going: where the player is heading, or nothing. looked: somebody has been there to look.

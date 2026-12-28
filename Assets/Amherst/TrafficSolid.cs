@@ -328,12 +328,12 @@ namespace Amherst
                 p=Vector2.MoveTowards(p,line[from],step);
                 next=TrafficLane(c,p,to,out dir);
             }
-            Vector2 body=Vector3.RotateTowards(c.Facing,dir,step*Facing18Turn,0);
+            Vector2 body=c.Facing;
             if(step<=0||(next-c.lane).sqrMagnitude>4*step*step||Obstacle22(c,next,body)||
                ParkedHitsCar(next,body,BodyLength(c),BodyWidth(c))||town.Blocked(next-body*(BodyLength(c)*.5f),BodyWidth(c)*.5f))return;
             if(c.curving)c.along-=step;
             else{c.position=p;c.to=to;}
-            c.traveled-=step;m.back-=step;c.lane=next;c.forward=dir;c.facing18=body;c.at18=next;
+            c.traveled-=step;m.back-=step;c.lane=next;c.forward=dir;
         }
         float TrafficGuideLimit(float limit){
             guideWait.blocker=0;

@@ -32,6 +32,7 @@ namespace Amherst
             internal int uid,role;
             internal Matrix4x4 pose;
             internal float travel,door;
+            internal float steer79;
             internal Vehicle vehicle;
         }
         readonly Vehicle[] fleet=new Vehicle[Capacity];
@@ -114,10 +115,10 @@ namespace Amherst
             count=0;
             foreach(var v in fleet)v.used=false;
         }
-        internal void Add(int uid,int role,Matrix4x4 pose,float travel,float door){
+        internal void Add(int uid,int role,Matrix4x4 pose,float travel,float door,float steer79=0){
             if(count>=Capacity||(role!=2&&role!=5&&role!=6))return;
             ref var car=ref current[count++];
-            car=new Seen{uid=uid,role=role,pose=pose,travel=travel,door=Mathf.Clamp01(door)};
+            car=new Seen{uid=uid,role=role,pose=pose,travel=travel,door=Mathf.Clamp01(door),steer79=steer79};
             foreach(var v in fleet)if(v.visible&&!v.used&&v.uid==uid){
                 v.used=true;car.vehicle=v;break;
             }
@@ -180,6 +181,7 @@ namespace Amherst
         }
         void Axle(Mesh wheels,in Seen car,int first,float z,float x,float radius){
             var spin=Quaternion.AngleAxis(car.travel*Mathf.Rad2Deg/radius,Vector3.right);
+            if(first==1)spin=Quaternion.AngleAxis(car.steer79*Mathf.Rad2Deg,Vector3.up)*spin;
             var centre=new Vector3(x,radius,z);
             var right=car.pose*Matrix4x4.TRS(centre,spin,Vector3.one);
             TransitPart(car.vehicle.parts[first],wheels,right);

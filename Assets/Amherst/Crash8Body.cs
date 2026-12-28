@@ -8,10 +8,16 @@ namespace Amherst
     {
         internal int looseSlot=-1;
         void OnCollisionEnter(Collision hit){
+#if AMHERST_TESTS
+            if(looseSlot>=0)Homecoming.Game?.ProbeContact79(looseSlot,hit,true);
+#endif
             if(looseSlot<0)Homecoming.Game?.Crash8Contact(hit,true);
             else Homecoming.Game?.Wreck31LooseContact(looseSlot,hit);
         }
         void OnCollisionStay(Collision hit){
+#if AMHERST_TESTS
+            if(looseSlot>=0)Homecoming.Game?.ProbeContact79(looseSlot,hit,false);
+#endif
             if(looseSlot<0)Homecoming.Game?.Crash8Contact(hit,false);
         }
     }

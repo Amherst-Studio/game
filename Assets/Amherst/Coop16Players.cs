@@ -23,11 +23,15 @@ namespace Amherst
             readonly byte[] armed34=new byte[Keep];
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
-            public void Clear(){count=head=0;Shown=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0){
-                if(count>0&&ids[head]!=id)Clear();
+            int plane79;
+            public void Clear(){count=head=0;Shown=0;plane79=0;}
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
+                if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
+                // Car packets use map Y (+1) or world Z (-1). Keep the bearing while parked.
+                plane79=arc79;
+                if(arc79!=0&&count>0&&p.x==at[head].x&&p.z==at[head].z)yaw=turn[head];
                 double sample=now-t;
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
@@ -54,8 +58,7 @@ namespace Amherst
                     if(when[a]<=t){
                         float u=a==b?0:(float)((t-when[a])/(when[b]-when[a]));
                         if((at[b]-at[a]).sqrMagnitude>900)u=1;
-                        p=Vector3.Lerp(at[a],at[b],u);
-                        yaw=turn[a]+Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad*u;
+                        Between79(a,b,u,out p,out yaw);
                         return true;
                     }
                     b=a;
@@ -71,6 +74,23 @@ namespace Amherst
                 }
                 return false;
             }
+            // Advance position and bearing through the same fraction of a circular arc.
+            void Between79(int a,int b,float f,out Vector3 p,out float yaw){
+                float angle=Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+                p=Vector3.LerpUnclamped(at[a],at[b],f);
+                yaw=turn[a]+angle*f;
+                if(plane79==0||Mathf.Abs(angle)<.0001f)return;
+                var chord=at[b]-at[a];
+                float half=angle*.5f,offset=(2*f-1)*half;
+                float along=f,side=-half*f*(1-f);
+                if(Mathf.Abs(half)>.025f){
+                    float inv=.5f/Mathf.Sin(half);
+                    along=.5f+Mathf.Sin(offset)*inv;
+                    side=(Mathf.Cos(half)-Mathf.Cos(offset))*inv;
+                }
+                p.x=at[a].x+along*chord.x-side*plane79*chord.z;
+                p.z=at[a].z+along*chord.z+side*plane79*chord.x;
+            }
             // About 100 ms behind what was last heard.
             public bool Sample(double now,out Vector3 p,out float yaw){
                 p=default;yaw=0;if(count==0)return false;
@@ -84,8 +104,7 @@ namespace Amherst
                         Shown=t;
                         // a jump of this size is a teleport, not a movement
                         if((at[newer]-at[older]).sqrMagnitude>30*30){p=at[newer];yaw=turn[newer];return true;}
-                        p=Vector3.LerpUnclamped(at[older],at[newer],f);
-                        yaw=turn[older]+Mathf.DeltaAngle(turn[older]*Mathf.Rad2Deg,turn[newer]*Mathf.Rad2Deg)*Mathf.Deg2Rad*f;
+                        Between79(older,newer,f,out p,out yaw);
                         return true;
                     }
                     newer=older;
@@ -385,7 +404,7 @@ namespace Amherst
             guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon);
+            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -429,7 +448,12 @@ namespace Amherst
                 if(!g.here||!g.heard||id==Coop16Me)continue;
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
+                var previous79=g.at;
                 g.track.Sample(now,out g.at,out g.yaw);
+                if(Coop29Phone(g)){
+                    var delta=g.at-previous79;
+                    if(delta.sqrMagnitude<400)g.travel+=delta.magnitude*Mathf.Sign(Vector2.Dot(new Vector2(delta.x,-delta.z),Direction(g.yaw)));
+                }
                 if(g.elapsed52>=0){
                     if(g.elapsed52>=g.boarding52.walk+Open18Long+Climb18Long+Shut18Long||
                        (g.flags&(F16Down|F16Triumph|F16Riding))!=0||g.person!=g.rigPerson)g.Stop52();
@@ -453,7 +477,7 @@ namespace Amherst
             bool own=!foot&&!triumph&&!riding&&g.pose.pose!=Lake27BoatPose&&(g.flags&F16Other)==0;
             bool parked=!own&&(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
             if((!foot&&!triumph&&!riding&&!own&&g.pose.pose!=Lake27BoatPose||phone)&&near){
-                g.travel+=g.speed*dt;
+                if(!phone)g.travel+=g.speed*dt;
                 var pose=Matrix4x4.TRS(g.at,turn,Vector3.one);
                 // Their place already counts the height: the wheels go back down to the road.
                 if(!phone&&g.takenLift!=0){

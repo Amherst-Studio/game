@@ -105,8 +105,8 @@ namespace Amherst {
             LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,new Material(glow){enableInstancing=true},EffectCards.Shape.Lamp);
             LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,new Material(pool),shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
-            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(24,.32f);
-            lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
+            lampGlowReverse=Glow(LampGlowCap,.19f);lampGlowAmber=Glow(24,.32f);
+            lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(LampPoolCap,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
             lampCookie=LowBeamCookie(out lampBeamCandela);
@@ -297,6 +297,7 @@ namespace Amherst {
             lampGlare=shine;
             if(coop16On)Coop29Lamps();
             TrafficLamps(night,foul,camera);
+            SpecialReverse79(night);
             Ride14Hazards();
 
             float level=Mathf.Max(night,foul?.45f:0);
@@ -374,16 +375,60 @@ namespace Amherst {
                 if((bits&1)!=0)LampPoolAt(lampPoolAhead,g.at,q*Vector3.forward,h.z+.2f,h.z+((bits&2)!=0?32:17),6.2f,1,false,4);
             }
         }
+        void Reverse79(in Matrix4x4 pose,Vector3 tail,float night){
+            Vector3 at=pose.GetColumn(3);
+            if(Valley.CamDistance2(at)>150*150||!Valley.Visible(at,8))return;
+            var rear=pose.rotation*Quaternion.Euler(0,180,0);
+            for(int side=-1;side<=1;side+=2){
+                var lens=pose.MultiplyPoint3x4(new Vector3((tail.x-.12f)*side,tail.y-.08f,tail.z-.04f));
+                lampGlowReverse.Add(Matrix4x4.TRS(lens,rear,Vector3.one));
+            }
+            if(night>.01f&&Valley.CamDistance2(at)<70*70){
+                var map=new Vector2(at.x,-at.z);
+                bool deck=data.spans.At(map)!=null&&at.y>data.Height(map)+1;
+                LampPoolAt(lampPoolReverse,at,pose.GetColumn(2),tail.z,tail.z-6,4.6f,1,deck,3);
+            }
+        }
+        // Buses and race cars draw outside the street fleet.
+        void SpecialReverse79(float night){
+            for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
+                var c=traffic[i];
+                if(!c.backing79||c.crash8!=0)continue;
+                if(c.duty22==Duty22.Bus&&draw22!=null&&draw22.layers>0)
+                    Reverse79(c.routePose22,new Vector3(1.03f,.95f,-5.67f),night);
+                else if(!c.ride14&&mannersLive22&&c.manners22.Special&&vehicles22!=null){
+                    var tail=lampFleetTail[c.type];
+                    if(c.manners22.job==Job22.Tractor)tail.z=-2.49f;
+                    Reverse79(c.pose22,tail,night);
+                }
+            }
+            var side=Side15Host.Market15Live;
+            for(int m=6;m<Collide16Movers;m++){
+                if(collide16Slot[m]!=0)continue;
+                Vector2 map,forward;
+                float pace;
+                int shape;
+                if(m>=9){
+                    if(!Live23Rival(m-9,out map,out forward,out pace,out shape))continue;
+                }else if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out shape))continue;
+                if(pace>=0)continue;
+                var pose=m>=9?live23.cars[m-9].root.localToWorldMatrix:
+                    Matrix4x4.TRS(data.World(map,.02f),data.Orientation(map,Heading(forward)),Vector3.one);
+                Reverse79(pose,lampFleetTail[shape],night);
+            }
+        }
         void TrafficLamps(float night,bool foul,Camera camera){
             lampTrafficDrawn=0;lampCulled=0;
             float level=Mathf.Max(night,foul?.45f:0);
             var cars=town.passing;
             var eye=camera.transform.position;
-            if(level>.01f){
-                for(int i=0;i<cars.Count;i++){
-                    var item=cars[i];
+            for(int i=0;i<cars.Count;i++){
+                var item=cars[i];
+                if(level<=.01f&&!item.reverse79)continue;
+                int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
+                if(item.reverse79)Reverse79(item.pose,item.own?town.model14.tail:lampFleetTail[type],night);
+                if(level>.01f){
                     if(item.paint>=11004&&item.paint<12000)continue;
-                    int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
                     var pose=item.pose;
                     if(Wreck31Finish(pose.GetPosition()) is Wreck31Damage wreck&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
                     Vector3 pos=pose.GetColumn(3);
