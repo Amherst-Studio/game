@@ -52,7 +52,10 @@ namespace Amherst
             if(Guns27Spared(slot,f)||damage<=0)return false;
             if(f.guns27HurtId!=f.id){f.guns27HurtId=f.id;f.guns27Hurt=0;}
             f.guns27Hurt+=damage;
-            if(!Valley.Headless&&!Factions28Member(f)){
+            Voice76.StopCivilian76(100000+f.id);
+            // Words when they still can, otherwise a cry.
+            bool words76=f.guns27Hurt<Guns27Health&&f.guns27Hurt>=Guns27Health*.5f&&React76(slot,Hurt76);
+            if(!Valley.Headless&&!words76){
                 string reaction76=f.guns27Hurt>=Guns27Health?"dying":cause76??(damage>Guns27Fist?"hard":"light");
                 HitBody76(f.id,reaction76,f.rag!=null?f.rag.doll.hips.position:data.World(f.map,f.lift+1.4f*f.scale));
             }

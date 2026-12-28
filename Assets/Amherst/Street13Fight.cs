@@ -111,6 +111,7 @@ namespace Amherst
             street13People[i].foe=foe;street13People[i].mode=3;street13People[i].clock=1;
             f.pinned=true;f.flee=f.gawk=0;
             Rag10Free(f);
+            React76(slot,Fight76);
         }
 
         // ------------------------------------------------------------ input and swing

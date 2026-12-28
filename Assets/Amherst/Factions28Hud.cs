@@ -165,6 +165,12 @@ namespace Amherst
             if((uint)member>=12||string.IsNullOrEmpty(line))return;
             factions28SaidBy=member;factions28Said=line;
             factions28SaidAt=Valley.Time;factions28SaidFor=Mathf.Clamp(1.8f+line.Length*.055f,2.5f,4.5f);
+            var m=factions28Members[member];
+            if(Factions28Whose(m.slot)!=m)return;
+            var f=folks[m.slot];
+            bool female=folk9Female[f.rig]!=0;
+            int voice=member<6?(female?305:306+member%2):(!female?308:309+member%2);
+            factions28SaidFor=Named76(voice,line,factions28SaidFor,data.World(m.map,1.55f),false,f.id);
         }
         // Asked by DrawTalk22 (also twice a frame): no garbage.
         internal bool Factions28Bubble(out Vector3 head,out string line,out float alpha){

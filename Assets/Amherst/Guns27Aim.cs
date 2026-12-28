@@ -227,6 +227,10 @@ namespace Amherst
 
         // ------------------------------------------------------------ what a shot does to the street
         void Guns27ShotHeard(){
+            if(Coop29OwnCrowd&&Valley.Time>=nextShot76){
+                nextShot76=Valley.Time+2;
+                TalkDeed22(TalkWord22.shot);
+            }
             bool heard=Street13PoliceWithin(player,arms29Heard);
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
