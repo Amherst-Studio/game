@@ -141,6 +141,8 @@ namespace Amherst
             if(!coop16Client)return false;
             if(Rage27ReportHit(f,how,dir))return true;
             if(!Coop29ReportFolk(f,how,dir,0))return false;
+            // Each player's own notes until loot is shared (Things kind 7); then this line goes.
+            if(f.rag==null)Street13Leaves(f.map,System.Array.IndexOf(folks,f));
             // Until Shots judges crimes, keep the single existing report by 21.
             // Only message 6 starts the mirrored fall.
             Street13Thump(f.map,how==2);
