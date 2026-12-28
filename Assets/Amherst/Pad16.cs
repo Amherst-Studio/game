@@ -101,7 +101,9 @@ namespace Amherst
         // What the pad does in a full-screen page. UI Toolkit moves the focus and presses the buttons by itself.
         internal Vector2 pad16MenuStick;
         internal float pad16MenuZoom;
-        internal bool pad16MenuPin;
+        internal bool pad16MenuPin,pad30Center,pad30Ride,pad30Find;
+        internal int pad30Cycle;
+        internal Vector2 pad30Jump;
         internal Gamepad pad16Virtual;
         internal float pad16Dead=.18f,pad16Curve=1.35f,pad16LookX=2.4f,pad16LookY=1.8f;
         internal bool pad16Invert,pad16Rumble=true,pad16Southpaw;
@@ -133,7 +135,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Pad16Boot(){
             if(Pad16.Host!=null)return;
-            bool probe=Valley.Probe("-pad16Probe");
+            bool probe=Valley.Probe("-pad16Probe")||Valley.Probe("-padmap30Probe");
             var go=new GameObject("pad");
             DontDestroyOnLoad(go);
             Pad16.Host=go.AddComponent<Pad16Host>();
@@ -182,7 +184,8 @@ namespace Amherst
             pad16HeldCommands.Clear();
             pad16Punch=false;pad16Jog=false;pad16Radio=false;pad16RadioLeft=pad16RadioRight=false;
             pad16Gas=pad16Turn=0;pad16LookYaw=pad16LookPitch=0;pad16OrbitX=pad16OrbitY=pad16Zoom=0;
-            pad16MenuStick=Vector2.zero;pad16MenuZoom=0;pad16MenuPin=false;
+            pad16MenuStick=Vector2.zero;pad16MenuZoom=0;pad16MenuPin=pad30Center=pad30Ride=pad30Find=false;
+            pad30Cycle=0;pad30Jump=default;
             if(!pad16Live)return;
             if(Valley.Testing&&!pad16Probe)return;
             Pad16ReadDevices();
@@ -246,7 +249,7 @@ namespace Amherst
             bool walking=game!=null&&game.Pad16Walking;
             bool riding=game!=null&&game.Pad16Riding;
             bool aboard=game!=null&&game.Pad16Aboard;
-            bool phone=game!=null&&game.Pad16Phone;
+            bool phone=game!=null&&game.Pad16Phone&&Valley.Page==0;
             bool inspect=game!=null&&game.Pad16Inspect;
             int page=Valley.Page;
             bool menuPage=page!=0||Pad16.OverMenu;
@@ -267,14 +270,16 @@ namespace Amherst
             bool lb=Actions.Held(Cmd.Wheel),rb=Actions.Held(Cmd.Tune);
             bool ls=Actions.Held(foot?Cmd.Jump:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
             bool lsTap=ls&&!pad16LsWas;
-            bool dL=Actions.Held(phone?Cmd.LeftStep:Cmd.IndicateLeft);
-            bool dR=Actions.Held(phone?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
-            bool dU=Actions.Held(phone?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(phone?Cmd.DownStep:Cmd.PadKnife);
+            bool steps=phone||page==1;
+            bool dL=Actions.Held(steps?Cmd.LeftStep:Cmd.IndicateLeft);
+            bool dR=Actions.Held(steps?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
+            bool dU=Actions.Held(steps?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(steps?Cmd.DownStep:Cmd.PadKnife);
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
             if(view&&(!menuPage||page==1))Pad16Press(Cmd.Map);
             if(dU&&!pad16DpadUWas&&!menuPage&&!phone)Pad16Press(Cmd.Phone);      // in the phone, up only moves
+            bool upTap=dU&&!pad16DpadUWas;
             pad16DpadUWas=dU;
 
             if(phone){
@@ -288,8 +293,17 @@ namespace Amherst
             }
 
             if(menuPage){
-                pad16MenuStick=left;pad16MenuPin=westTap;
-                pad16MenuZoom=right.y>.4f?-1:right.y<-.4f?1:rt-lt;
+                if(page==1){
+                    pad16MenuStick=left;
+                    pad16MenuZoom=Mathf.Clamp(right.y+rt-lt,-1,1);
+                    pad16MenuPin=southTap;
+                    pad30Center=westTap;
+                    pad30Ride=northTap;
+                    pad30Find=lsTap;
+                    pad30Cycle=rb&&!pad16RbWas?1:lb&&!pad16LbWas?-1:0;
+                    pad30Jump=new Vector2(dR&&!pad16DpadRWas?1:dL&&!pad16DpadLWas?-1:0,
+                        dD&&!pad16DpadDWas?1:upTap?-1:0);
+                }
                 if(eastTap)Pad16Back();
                 pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
                 pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
@@ -699,9 +713,6 @@ namespace Amherst
         internal bool Pad16OnFootView=>onFootView;
         internal bool Pad16Typing{get=>typing;set=>typing=value;}
         internal string Pad16Query=>query;
-        internal void Pad16PinAt(Vector2 map){previewPin=data.Pin(map,"Custom stop");Select(PinId,false);pad16PinStamp=previewPin.position;}
-        internal bool Pad16Pinned=>pad16PinStamp.sqrMagnitude>0;
-        Vector2 pad16PinStamp;
         internal void Pad16Pan(Vector2 delta){mapCenter-=delta;mapCenter.x=Mathf.Clamp(mapCenter.x,-10600,21200);mapCenter.y=Mathf.Clamp(mapCenter.y,-9200,13600);}
         internal void Pad16ZoomBy(float wheel)=>zoom=Mathf.Clamp(zoom*Mathf.Pow(1.11f,-wheel),.019f,1.25f);
         internal bool Pad16PhoneUp=>up14;

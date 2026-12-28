@@ -182,7 +182,10 @@ namespace Amherst
                     switch(row){
                         case 0:Go14(Screen14.Contacts);break;
                         case 1:Go14(Screen14.Messages);break;
-                        case 2:Go14(Screen14.Map);break;
+                        case 2:
+                            if(Pad16.UsingPad&&!ride14.Wanted){Lower14();OpenMap();}
+                            else Go14(Screen14.Map);
+                            break;
                         case 3:up14=false;lift14=0;StartCoroutine(Postcard());break;
                         case 4:Go14(Screen14.Vehicles);break;
                         case 5:Go14(Screen14.Settings);break;

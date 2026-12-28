@@ -183,7 +183,7 @@ namespace Amherst
             "-lake27Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-pad16Probe","-senseProbe",
+            "-pad16Probe","-padmap30Probe","-senseProbe",
             "-parking17Probe",
             "-police28Probe",
             "-radar15Probe",
