@@ -571,6 +571,17 @@ namespace Amherst
         {
             var h = feed21;
             if (h == null) { feedBannerBody21 = null; return; }
+            // A mission accepted on the next frame must not discard the waiting post.
+            if (QueueBanners36)
+            {
+                if (h.feed21BannerPending)
+                {
+                    banners36.Enqueue((null, h.feed21BannerBody, h.feed21BannerHead, h.feed21BannerAuthor));
+                    h.feed21BannerPending = false;
+                }
+                if (!HoldNotices36) feedBannerLeft21 += Valley.Dt > 0 ? Valley.Dt : Valley.RealDt;
+                return;
+            }
             // Another banner, a wanted level or a mission: nothing starts, and one that is up slides out.
             bool other = banner14 != null && bannerTime14 <= 6.2f || market15BannerShown != null && market15BannerLeft <= 6.2f;
             bool quiet = StreetStars > 0 || FeedInMission21;

@@ -152,6 +152,8 @@ namespace Amherst
         MaterialPropertyBlock missions13Ink;
         Shown18 missions13Shown;
         void Missions13Column(Color tint,Vector2 at,float radius,float height,float fade){
+            // The column is a world mesh, outside the marker's UI layer.
+            fade*=Hud.GameOpacity36;
             if(fade<=0)return;
             var foot=data.World(at,0);
             missions13Ink??=new MaterialPropertyBlock();
@@ -204,7 +206,11 @@ namespace Amherst
                 Fill(left,top,wide,32,missions13Shade);Fill(left,top,3,32,Gold);
                 Center(missions13SignText,left,top,wide,32,15,Gold,bold);
             }
-            if(missions13SaidLeft>0&&missions13Offer<0){
+            if(InTalk36){
+                var caption=Hud.Layer("caption36");
+                caption.Word(introShotHeading,W*.5f-400,H-122,800,26,15,Mint,"heavy",TextAnchor.MiddleCenter);
+                caption.Word(missions13Said1,W*.5f-400,H-94,800,82,20,Milk,null,TextAnchor.UpperCenter,true);
+            }else if(missions13SaidLeft>0&&missions13Offer<0){
                 Fill(W*.5f-290,low-150,580,92,missions13Shade);
                 Text(missions13Heading1,W*.5f-274,low-146,548,22,13,Mint,bold);
                 Text(missions13Said1,W*.5f-274,low-124,548,62,17,Milk,normal,TextAnchor.UpperLeft,true);

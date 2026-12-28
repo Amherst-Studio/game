@@ -36,6 +36,31 @@ namespace Amherst
         sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float made;}
         readonly List<Message14> messages14=new List<Message14>(64);
         Message14 banner14;float bannerTime14=99;
+        // The three phone apps share one corner. Drain it in arrival order after the fade.
+        readonly Queue<(Message14 text,string body,string heading,int author)> banners36=
+            new Queue<(Message14,string,string,int)>(16);
+        bool replayBanner36;
+        bool QueueBanners36=>HoldNotices36||replayBanner36||banners36.Count>0;
+        void NextBanner36(){
+            if(up14||lift14>0||page!=0||Talk16BannerUp||market15BannerLeft<=6.2f||feedBannerLeft21<=6.2f)return;
+            replayBanner36=banners36.Count>0;
+            if(!replayBanner36)return;
+            var item=banners36.Dequeue();
+            if(item.text!=null){
+                banner14=item.text;
+                bannerTime14=0;
+                if(!silent14)voice14?.Chime(.8f);
+            }else if(item.heading!=null){
+                feedBannerHead21=item.heading;
+                feedBannerAuthor21=item.author;
+                feedBannerBody21=item.body;
+                feedBannerLeft21=0;
+                if(!silent14)voice14?.Chime(.55f);
+            }else{
+                market15BannerShown=item.body;
+                market15BannerLeft=0;
+            }
+        }
         string say14="",sayWho14="";float sayTime14=99,sayLong14;
         int sayDraw14;
         Phone14Sound voice14;
@@ -319,6 +344,11 @@ namespace Amherst
             if(messages14.Count>=60)messages14.RemoveAt(0);
             var m=new Message14{friend=friend,text=text,when=Clock14(),read=open,made=Time.unscaledTime};
             messages14.Add(m);
+            // Save the thread immediately. Only the banner and its chime wait.
+            if(!open&&QueueBanners36){
+                banners36.Enqueue((m,null,null,0));
+                return;
+            }
             if(!open){banner14=m;bannerTime14=0;}
             if(!silent14)voice14?.Chime(.8f);
         }
@@ -346,7 +376,11 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
             lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
-            bannerTime14+=dt;sayTime14+=dt;
+            if(!HoldNotices36){
+                bannerTime14+=dt;
+                if(replayBanner36||banners36.Count>0)NextBanner36();
+            }
+            sayTime14+=dt;
             // A heist he stays out of: a car on the way is called off, and whoever sits in it is let out.
             if(Heist29NoRide!=null){if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)CallOff14();else if(Riding14)LetOut14();}
             CarTick14(dt);
