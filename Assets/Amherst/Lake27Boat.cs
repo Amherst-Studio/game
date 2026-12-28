@@ -25,7 +25,6 @@ namespace Amherst
         internal int Bumps;internal float LastBump;
         Vector3 inertia;
         Homecoming game;
-        Lake27Model model;
         Transform motor,kick,screw,grip;
         Quaternion gripRest;
         readonly List<SpringJoint> ropes=new List<SpringJoint>();
@@ -62,8 +61,7 @@ namespace Amherst
             Untie();
             if(body)Destroy(body.gameObject);
             if(cord)Destroy(cord);
-            model?.Release();
-            model=null;body=null;cord=null;placed=false;Manned=coop29Replica=false;
+            body=null;cord=null;placed=false;Manned=coop29Replica=false;
         }
 
         // True while the boat is in the world. It lies at its berth until somebody takes it, stays where it is left, and
@@ -119,7 +117,7 @@ namespace Amherst
                 var b=go.AddComponent<BoxCollider>();b.center=new Vector3(x,y,z);b.size=new Vector3(wide,high,deep);b.sharedMaterial=skin;
             }
             Box(0,.3f,-.35f,1.34f,.52f,1.9f);Box(0,.29f,-1.72f,1.24f,.54f,.85f);Box(0,.34f,1.02f,1.06f,.56f,.86f);Box(0,.45f,1.78f,.5f,.6f,.62f);
-            model=Lake27Model.Load("boat");
+            var model=game.TownView.lakeBoat36;
             if(model!=null){
                 var found=new Dictionary<string,Transform>();
                 model.Make(go.transform,null,found);

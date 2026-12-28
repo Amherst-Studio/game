@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.LowLevel;
 
 // -popin21Probe (with -amherstTest -detail, add -batchmode for steady frame times): what appears, vanishes or changes its
 // form in view, and how far away, on a fixed route at 50 and 110 km/h. It reuses the watchers of -streamProbe
@@ -21,6 +22,137 @@ using UnityEngine;
 // What this does not see: objects drawn in batches by their own code (grass, the far instanced trees, the far Fabric shells beyond
 // 200 m, parked cars, lamps, skyline); those are listed from the code in the report, not measured.
 namespace Amherst {
+    // Drive samples refer to the preceding Unity frame. Squares measure between camera yields.
+    sealed class Hitch36 : ResourcesAPI, IDisposable {
+        internal static Hitch36 Current;
+        readonly PlayerLoopSystem original;
+        readonly ResourcesAPI previousAPI=ResourcesAPI.overrideAPI;
+        readonly HashSet<Vector2Int> tiles=new(2048);
+        readonly HashSet<int> vehicles=new(128);
+        readonly HashSet<string> rooms=new(32),sounds=new(256);
+        readonly List<(string kind,string path,int id,int y)> events=new(1024);
+        readonly int thread=Environment.CurrentManagedThreadId;
+        readonly bool drive;
+        int gc,frame;
+        long physicsStart;
+        double physics;
+        string place;
+        Vector2 position;
+        Vector3 lastEye;
+        bool haveEye;
+        float speed;
+
+        internal Hitch36(bool drive){
+            this.drive=drive;
+            original=PlayerLoop.GetCurrentPlayerLoop();
+            var loop=original;
+            var phases=(PlayerLoopSystem[])loop.subSystemList.Clone();
+            for(int i=0;i<phases.Length;i++){
+                var steps=phases[i].subSystemList;
+                if(steps==null)continue;
+                var timed=new List<PlayerLoopSystem>(steps.Length+4);
+                if(drive&&phases[i].type==typeof(UnityEngine.PlayerLoop.EarlyUpdate))
+                    timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=Previous});
+                foreach(var step in steps){
+                    // Release players can strip profiler markers. Include every fixed step.
+                    bool measure=step.type?.Name.StartsWith("Physics",StringComparison.Ordinal)==true;
+                    if(measure)timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=BeginPhysics});
+                    timed.Add(step);
+                    if(measure)timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=EndPhysics});
+                }
+                phases[i].subSystemList=timed.ToArray();
+            }
+            loop.subSystemList=phases;
+            PlayerLoop.SetPlayerLoop(loop);
+            Current=this;
+            ResourcesAPI.overrideAPI=this;
+            Load13.On=true;
+            Reset();
+        }
+        public void Dispose(){
+            Current=null;
+            ResourcesAPI.overrideAPI=previousAPI;
+            PlayerLoop.SetPlayerLoop(original);
+            Load13.On=false;
+            Reset();
+        }
+        void BeginPhysics()=>physicsStart=System.Diagnostics.Stopwatch.GetTimestamp();
+        void EndPhysics()=>physics+=(System.Diagnostics.Stopwatch.GetTimestamp()-physicsStart)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        internal void Lake(int step)=>events.Add(("lakeStep",null,step,0));
+        internal void Read(Vector2Int cell)=>events.Add(("read",null,cell.x,cell.y));
+        internal void Tile(Vector2Int cell)=>events.Add((tiles.Add(cell)?"tile":"reattach",null,cell.x,cell.y));
+        internal void Guest(int rig)=>events.Add(("guestRig",null,rig,0));
+        internal void Person(int id)=>events.Add(("person",null,id,0));
+        internal void Vehicle(int type){if(vehicles.Add(type))events.Add(("vehicle",null,type,0));}
+        internal void Sound(string path){if(sounds.Add(path))events.Add(("sound",path,0,0));}
+        internal void Room(string name)=>events.Add((rooms.Add(name)?"room":"room-reload",name,0,0));
+        protected override UnityEngine.Object Load(string path,Type type){
+            if(thread!=Environment.CurrentManagedThreadId)return base.Load(path,type);
+            events.Add(("Resources.Load",path,0,0));
+            if(type==typeof(AudioClip))Sound(path);
+            long start=Load13.Begin();
+            try{return base.Load(path,type);}
+            finally{Load13.End(Load13.Resource,start);}
+        }
+        protected override UnityEngine.Object[] LoadAll(string path,Type type){
+            if(thread!=Environment.CurrentManagedThreadId)return base.LoadAll(path,type);
+            events.Add(("Resources.LoadAll",path,0,0));
+            if(type==typeof(AudioClip))Sound(path);
+            long start=Load13.Begin();
+            try{return base.LoadAll(path,type);}
+            finally{Load13.End(Load13.Resource,start);}
+        }
+        protected override ResourceRequest LoadAsync(string path,Type type){
+            if(thread==Environment.CurrentManagedThreadId&&type==typeof(AudioClip))Sound(path);
+            return base.LoadAsync(path,type);
+        }
+        internal void Begin(string name,Vector2 at,float pace){
+            place=name;position=at;speed=pace;haveEye=false;
+            Reset();
+        }
+        internal void Stop()=>place=null;
+        void Previous(){
+            if(place!=null&&Time.frameCount!=frame)Sample(Time.unscaledDeltaTime*1000,false);
+            else Reset();
+        }
+        void Reset(){
+            Load13.Clear();
+            events.Clear();
+            physics=0;
+            gc=GC.CollectionCount(0);
+            frame=Time.frameCount;
+        }
+        internal void Move(Vector2 at)=>position=at;
+        internal void Square(double ms,bool cut,Vector3 eye){
+            // Ignore the distance across a cut.
+            speed=haveEye&&!cut&&ms>0?Vector3.Distance(lastEye,eye)*1000/(float)ms:0;
+            lastEye=eye;haveEye=true;
+            position=new Vector2(eye.x,-eye.z);
+            Sample(ms,cut);
+        }
+        void Sample(double ms,bool cut){
+            if(ms>25){
+                var inv=CultureInfo.InvariantCulture;
+                var line=new StringBuilder(1024);
+                line.AppendFormat(inv,"HITCH36 frame={0} t={1:F3} ms={2:F2} place={3} x={4:F1} y={5:F1} m/s={6:F1} cut={7} gc={8} physicsMs={9:F3} shaderPrograms/PSOs=not documented",
+                    drive?frame:Time.frameCount,Time.realtimeSinceStartupAsDouble,ms,place,position.x,position.y,speed,cut,GC.CollectionCount(0)-gc,physics);
+                for(int i=0;i<Load13.Count;i++){
+                    if(Load13.Calls[i]==0&&Load13.Ms[i]==0)continue;
+                    line.AppendFormat(inv," {0}={1:F3}",Load13.Names[i],Load13.Ms[i]);
+                    if(Load13.Calls[i]>1)line.AppendFormat(inv,"x{0}",Load13.Calls[i]);
+                }
+                foreach(var e in events){
+                    line.Append(' ').Append(e.kind).Append('=');
+                    if(e.path!=null)line.Append(e.path);
+                    else if(e.kind=="tile"||e.kind=="read"||e.kind=="reattach")line.Append(e.id).Append(',').Append(e.y);
+                    else line.Append(e.id);
+                }
+                Debug.Log(line.ToString());
+            }
+            Reset();
+        }
+    }
+
     public sealed partial class Homecoming {
         IEnumerator Popin21Probe(){
             if(coop16ServerOn||Valley.Headless)yield break;
@@ -34,6 +166,7 @@ namespace Amherst {
             bool strip=!timingOnly&&Valley.Has("-popinStrip");
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=0;
             clearDay=true;weather=0;rain=0;LightingPreset();Navigate(-1);
+            using var hitch=timingOnly?new Hitch36(true):null;
             yield return Stream13Settle(60);
             var route=Stream13Route(out var along,out var marks);
             float total=along[along.Length-1];
@@ -59,6 +192,7 @@ namespace Amherst {
                     float distance=0;
                     int n=0;
                     float nextStrip=s;
+                    hitch?.Begin(names[leg],player,speedMs);
                     while(s<stop){
                         float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
                         s=Mathf.Min(stop,s+speedMs*dt);
@@ -66,6 +200,7 @@ namespace Amherst {
                         var to=Stream13At(route,along,s+7)-p;
                         if(to.sqrMagnitude>.1f)face=WorldData.Heading(to);
                         player=p;heading=face;bodyAngle=face;speed=speedMs;gaze=pitch=0;
+                        hitch?.Move(p);
                         yield return end;
                         if(Application.isBatchMode)lens.Render();
                         distance+=Vector2.Distance(previous,player);previous=player;
@@ -81,6 +216,7 @@ namespace Amherst {
                             Popin21Save(Path.Combine(TestFolder,"popin_strip_"+((int)(s-start)).ToString("D3",CultureInfo.InvariantCulture)+".png"));
                         }
                     }
+                    hitch?.Stop();
                     float km=distance/1000f;
                     string details=FormattableString.Invariant($"speed={speedMs:F1} metres={distance:F1} over25={gfx15Frame.Count(x=>x>25)}");
                     var result=MeasureLine33(counters,names[leg],details);

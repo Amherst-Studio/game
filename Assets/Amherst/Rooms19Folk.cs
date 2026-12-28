@@ -63,11 +63,11 @@ namespace Amherst
             int at=live.seats[live.seats.Count-1];
             live.seats.RemoveAt(live.seats.Count-1);
 #if AMHERST_TESTS
-            var clock=System.Diagnostics.Stopwatch.StartNew();
+            long clock=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
             var guest=game.Rooms19MakeGuest(live,live.room.spots[at],at*7+live.room.name.Length*3+live.guests.Count*5);
 #if AMHERST_TESTS
-            guestWorst=System.Math.Max(guestWorst,clock.Elapsed.TotalMilliseconds);
+            guestWorst=System.Math.Max(guestWorst,(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000.0/System.Diagnostics.Stopwatch.Frequency);
 #endif
             if(guest!=null)live.guests.Add(guest);
         }
@@ -110,6 +110,9 @@ namespace Amherst
                 if(!used)break;
                 who=(who+1)%folk9Bodies;
             }
+#if AMHERST_TESTS
+            Hitch36.Current?.Guest(who);
+#endif
             var rig=new CastRig(folk9Prefabs[who],live.people,1900+live.guests.Count);
             var guest=new Rooms19Guest{spot=spot,rig=rig,body=rig.body.gameObject,clock=seed*.73f,
                 skeleton=new Folk9Body(folk9Library,folk9Female[who],rig.body,rig.named),clips=folk9Library.sets[folk9Female[who]],

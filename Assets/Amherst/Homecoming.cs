@@ -191,6 +191,10 @@ namespace Amherst
             yield return Load13.Slices31("town",town.Initialize(data,buildings,(Texture2D)distant.asset));
             // No streaming, lamps or clearance queries until the complete directory is published.
             yield return town.Street20Finish();
+            if(!coop16ServerOn&&!Valley.Headless){
+                yield return town.LakeWarm36();
+                yield return Rooms19Look.Warm36();
+            }
             LightingPreset();
             yield return null;
             BuildGarage();
@@ -236,6 +240,7 @@ namespace Amherst
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             yield return StartHooks();
+            if(!coop16ServerOn)yield return town.FabricWarm36(player);
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);

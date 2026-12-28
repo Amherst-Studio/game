@@ -268,6 +268,9 @@ namespace Amherst
             car.duty22=duty;
             if(!scheduled&&duty==Duty22.None)try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
             traffic.Add(car);spawnedCars++;
+#if AMHERST_TESTS
+            Hitch36.Current?.Vehicle(car.type);
+#endif
             if(mannersLive22)try{FarmLine22(car);}catch(System.Exception e){MannersFault22(e);}
             return car;
         }
