@@ -123,6 +123,39 @@ namespace Amherst
 
         internal static Hoops21Host hoops21Live;
         static bool hoops21Holding,hoops21Charging;
+        internal float Coop29Bounce=>Mathf.Repeat(hoops21Phase/(2*Mathf.PI),1);
+        // Remote balls share the court's rim, board and ground response but have no score state.
+        readonly Rigidbody[] coop29Balls=new Rigidbody[Net16.Net16Session.MaxPeers];
+        bool coop29Stepped;
+        internal GameObject Coop29BallArt()=>hoops21BallMesh?Hoops21View(hoops21BallMesh,hoops21Hide,hoops21Seam):null;
+        internal Rigidbody Coop29Shoot(int seat,Vector3 at,Vector3 velocity){
+            if(!hoops21Body||hoops21At<0)return null;
+            var body=coop29Balls[seat];
+            if(!body){
+                body=coop29Balls[seat]=Instantiate(hoops21Body,hoops21Root.transform);
+                Physics.IgnoreCollision(body.GetComponent<Collider>(),hoops21Body.GetComponent<Collider>());
+                for(int i=0;i<coop29Balls.Length;i++)if(i!=seat&&coop29Balls[i])
+                    Physics.IgnoreCollision(body.GetComponent<Collider>(),coop29Balls[i].GetComponent<Collider>());
+            }
+            body.gameObject.SetActive(true);body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            body.position=at;body.linearVelocity=velocity;
+            body.angularVelocity=Vector3.Cross(new Vector3(velocity.x,0,velocity.z).normalized,Vector3.up)*12;
+            return body;
+        }
+        void Coop29CourtStep(){
+            coop29Stepped=true;
+            hoops21CourtScene.Simulate(Hoops21Step);
+            foreach(var ball in coop29Balls){
+                if(!ball||!ball.gameObject.activeInHierarchy)continue;
+                var p=ball.position;float ground=hoops21Game.Hoops21Ground(new Vector2(p.x,-p.z));
+                if(p.y>=ground+Hoops21Radius)continue;
+                var v=ball.linearVelocity;p.y=ground+Hoops21Radius;
+                if(v.y<-.7f){v.y=-v.y*.74f;v.x*=.94f;v.z*=.94f;}
+                else{v.y=0;v.x*=1-.7f*Hoops21Step;v.z*=1-.7f*Hoops21Step;}
+                ball.position=p;ball.linearVelocity=v;
+                ball.angularVelocity=Vector3.Lerp(ball.angularVelocity,Vector3.Cross(Vector3.up,v)/Hoops21Radius,.2f);
+            }
+        }
         // The one-line hooks: no punching with a ball in your hands; a ball slows a sprint; a shot stands still.
         // The attack button is the ball's in the hands, through a game, and until a free shot has come down.
         internal static bool Hoops21Owns=>hoops21Live!=null&&(hoops21Holding||hoops21Live.hoops21GameOn||hoops21Live.hoops21Guard>0);
@@ -215,7 +248,14 @@ namespace Amherst
         // Only the ball lives in this local physics scene. Keep the town on its own clock.
         void FixedUpdate(){
             if(hoops21At<0||hoops21Fault||!hoops21Live3||Valley.Paused||Valley.Page!=0||hoops21Game==null)return;
-            try{Hoops21Physics3(Time.fixedDeltaTime);}
+            try{
+                coop29Stepped=false;Hoops21Physics3(Time.fixedDeltaTime);
+                if(!coop29Stepped)foreach(var ball in coop29Balls)if(ball&&ball.gameObject.activeInHierarchy){
+                    hoops21SimLeft=Mathf.Min(hoops21SimLeft+Time.fixedDeltaTime,.1f);
+                    while(hoops21SimLeft>=Hoops21Step){hoops21SimLeft-=Hoops21Step;Coop29CourtStep();}
+                    break;
+                }
+            }
             catch(Exception e){Hoops21Fail(e);}
         }
         void LateUpdate(){
@@ -596,7 +636,7 @@ namespace Amherst
             hoops21ShotFrom=release;hoops21PlayerShot=player;hoops21ShotRim=rim;hoops21Away=0;
             hoops21Holding=hoops21Charging=false;
             hoops21Guard=.5f;
-            if(player){hoops21Follow=.4f;hoops21Shots++;}
+            if(player){hoops21Follow=.4f;hoops21Shots++;hoops21Game.Coop29Launch(1,release,velocity,0);}
         }
         Hoops21Rim hoops21ShotRim;
 
@@ -605,7 +645,7 @@ namespace Amherst
         void Hoops21Solve(float ground){
             var before=hoops21Body.position;
             var velocity=hoops21Body.linearVelocity;
-            hoops21CourtScene.Simulate(Hoops21Step);
+            Coop29CourtStep();
             var at=hoops21Body.position;
             var v=hoops21Body.linearVelocity;
             if(!hoops21Resolved&&hoops21State==Hoops21Ball.Shot){

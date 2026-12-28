@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Amherst.Net16;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // Ordered by creation time. Only the authority allocates numbers. Zero means no grant.
+        readonly Coop29Item[] coop29Things=new Coop29Item[256];
+        int coop29Count,coop29Number;
+        readonly HashSet<Vector2Int> coop29Kerb=new HashSet<Vector2Int>();
+        readonly Coop29Thing coop29Batch=new Coop29Thing{items=new Coop29Item[58]};
+        readonly List<ParkedSlot> coop29PrivateCars=new List<ParkedSlot>();
+        readonly HashSet<int> coop29PrivateLots=new HashSet<int>();
+        readonly HashSet<long> coop29PrivateBreaks=new HashSet<long>();
+        readonly Coop29Item[] coop29Loans=new Coop29Item[Net16Session.MaxPeers];
+        readonly Coop29Item[] coop29Picks=new Coop29Item[Net16Session.MaxPeers];
+        readonly int[] coop29HeldCar=new int[Net16Session.MaxPeers];
+        static Vector2 Coop29At(in Coop29Item t)=>new Vector2(t.x,t.y);
+        static int Coop29Paint(int type,int paint)=>type|((paint%12+12)%12)<<8;
+        static bool Coop29Fleet(int data)=>data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
+        static bool Coop29Car(in Coop29Item t)=>t.kind==1||t.kind==2&&Coop29Fleet(t.data);
+        int Coop29Index(int number){
+            for(int i=0;i<coop29Count;i++)if(coop29Things[i].number==number)return i;
+            return -1;
+        }
+        int Coop29Find(int kind,Vector2 at){
+            for(int i=0;i<coop29Count;i++){
+                ref var t=ref coop29Things[i];
+                if((kind==0?Coop29Car(t):t.kind==kind)&&(Coop29At(t)-at).sqrMagnitude<.01f)return i;
+            }
+            return -1;
+        }
+        bool Coop29Room(){
+            if(coop29Count<coop29Things.Length)return true;
+            for(int pass=0;pass<2;pass++)for(int i=0;i<coop29Count;i++){
+                var t=coop29Things[i];
+                if(pass==0?t.kind==3||t.kind==4:
+                    (t.kind==8||t.kind==9||t.kind==2&&Coop29Fleet(t.data))&&Coop16Nearest2(Coop29At(t))>350*350){
+                    Coop29ThingGone(t.number);return true;
+                }
+            }
+            return false;
+        }
+        partial void Coop29ReadThings(ref Coop29Item[] items,ref int count){
+            items=coop29Things;count=coop29Count;
+        }
+        partial void Coop29AddDrop(in Coop29Item item,ref int number){
+            number=Coop29ThingAdd(item.kind,Coop29At(item),item.lift,item.yaw,item.data);
+        }
+        partial void Coop29ExpireDrop(int number)=>Coop29ThingGone(number);
+        int Coop29ThingAdd(int kind,Vector2 at,float lift,float yaw,int data){
+            if(!Coop29Host||kind<1||kind==6||kind>9||!Coop29Room())return 0;
+            do{coop29Number=coop29Number%65535+1;}while(Coop29Index(coop29Number)>=0);
+            var t=new Coop29Item{number=coop29Number,kind=kind,x=at.x,y=at.y,lift=lift,yaw=Coop29Yaw(yaw),data=data&65535};
+            Coop29Put(t);return t.number;
+        }
+        void Coop29Put(Coop29Item t){
+            int i=Coop29Index(t.number);
+            if(i<0){
+                if(coop29Count>=coop29Things.Length)return;
+                i=coop29Count++;
+            }else Coop29Apply(coop29Things[i],false);
+            coop29Things[i]=t;Coop29Apply(t,true);
+            if(Coop29Host){coop29Batch.items[0]=t;Coop29Publish(0,1);}
+        }
+        void Coop29ThingGone(int number){
+            int i=Coop29Index(number);if(i<0)return;
+            var t=coop29Things[i];
+            Coop29Apply(t,false);
+            --coop29Count;
+            Array.Copy(coop29Things,i+1,coop29Things,i,coop29Count-i);
+            if(Coop29Host){coop29Batch.items[0]=t;Coop29Publish(1,1);}
+        }
+        void Coop29Publish(int op,int count,int to=-1){
+            var batch=coop29Batch;batch.op=op;batch.n=count;
+            var w=Coop16Begin16(C29Thing);batch.Write(w);
+            if(to<0)Coop16Send(w);else coop16.Send(to,w.Data,w.Length,true);
+        }
+        partial void Coop29HearThing(in Coop29Thing thing){
+            if(thing.op==2)while(coop29Count>0)Coop29ThingGone(coop29Things[0].number);
+            for(int i=0;i<thing.n;i++){
+                var t=thing.items[i];
+                if(thing.op==1)Coop29ThingGone(t.number);else Coop29Put(t);
+            }
+#if AMHERST_TESTS
+            if(thing.op==2||thing.op==3)Coop29CheckReplay();
+#endif
+        }
+        void Coop29Apply(in Coop29Item t,bool add){
+            Vector2 at=Coop29At(t);
+            if(Coop29Car(t)){
+                if(add){
+                    int type=t.data&255;
+                    var slot=new ParkedSlot{map=at,forward=Direction(t.yaw),type=type,paint=t.data>>8,
+                        length=Valley.CarLength[type],width=Valley.CarWidth[type],
+                        pose=Matrix4x4.TRS(data.World(at,t.lift),data.Orientation(at,t.yaw),Vector3.one)};
+                    street13Left.Add(slot);
+                }else{
+                    for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-at).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+                    Coop29Unpark(at);
+                }
+            }else if(t.kind==2)Coop29ApplyMount(t,add);
+            else if(t.kind==8){
+                if(add){coop29Kerb.Add(Coop16CarKey(at));Coop29Unpark(at);}
+                else coop29Kerb.Remove(Coop16CarKey(at));
+            }
+            else if(t.kind==9){
+                town.Coop29Lot(at,t.data,add||coop29PrivateLots.Contains(t.data));
+                if(add)Street13Unsolid(at);
+            }else if(t.kind==4)Coop29Broken(t,add);
+        }
+        void Coop29Unpark(Vector2 at){
+            for(int i=parkedNear.Count-1;i>=0;i--)if((parkedNear[i].map-at).sqrMagnitude<.01f)parkedNear.RemoveAt(i);
+            Street13Unsolid(at);
+        }
+        partial void Coop29SeenBegin(bool client){
+            coop29Count=coop29Number=0;
+            coop29PrivateCars.Clear();coop29PrivateLots.Clear();coop29PrivateBreaks.Clear();
+            if(client){
+                town.Coop29KeepMap();coop29PrivateCars.AddRange(street13Left);
+                if(town.lots10!=null)coop29PrivateLots.UnionWith(town.lots10.gone);
+                if(solid8!=null)coop29PrivateBreaks.UnionWith(solid8.broken);
+            }
+            for(int i=street13Left.Count-1;i>=0;i--)Street13Unlist(street13Left[i].map);
+            if(!client)coop29PrivateCars.AddRange(street13Left);
+            street13Left.Clear();
+            if(!client){
+                foreach(var slot in coop29PrivateCars)
+                    Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint));
+                coop29PrivateCars.Clear();
+            }
+            Coop29StartMounts(client);
+        }
+        partial void Coop29SeenJoined(int seat){
+            int first=0;
+            do{
+                int n=Math.Min(58,coop29Count-first);
+                Array.Copy(coop29Things,first,coop29Batch.items,0,n);
+                Coop29Publish(first==0?2:3,n,seat);first+=n;
+            }while(first<coop29Count);
+            for(int i=0;i<coop16Guests.Length;i++)if(coop29Dressed[i])Coop29SendLook(coop29Looks[i],seat);
+        }
+        partial void Coop29SeenGone(int seat){
+            var g=coop16Guests[seat];
+            if(coop29HeldCar[seat]!=0&&g.heard)
+                Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1);
+            coop29HeldCar[seat]=0;coop29Loans[seat]=coop29Picks[seat]=default;
+            Coop29ReleaseMounts(seat,g);
+        }
+        partial void Coop29SeenEnd(bool guest){
+            if(guest){
+                for(int i=0;i<coop29Count;i++)Coop29Apply(coop29Things[i],false);
+                street13Left.Clear();street13Left.AddRange(coop29PrivateCars);
+                town.Coop29RestoreMap();
+            }else{
+                for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==8)Street13Unlist(Coop29At(coop29Things[i]));
+            }
+            foreach(var slot in street13Left)Coop29List(slot);
+            coop29Count=0;coop29PrivateCars.Clear();coop29PrivateLots.Clear();coop29PrivateBreaks.Clear();
+            Array.Clear(coop29Dressed,0,coop29Dressed.Length);
+            Array.Clear(coop29Loans,0,coop29Loans.Length);Array.Clear(coop29Picks,0,coop29Picks.Length);
+            Array.Clear(coop29HeldCar,0,coop29HeldCar.Length);
+            coop29Kerb.Clear();coop29Returns.Clear();Coop29StopMounts(guest);Coop29ClearVisuals();
+        }
+        partial void Coop29SeenTick(float dt){
+            Coop29RefreshBoxes();
+            if(coop16ServerOn)return;
+            Coop29UpdateLook();Coop29Flights(dt);Coop29FlushReturns();
+        }
+
+        // Only the host determines the appearance of the claimed car.
+        // The full lot id (or a numbered left car) travels in value.
+        static int Coop29CarCode(int type,int paint,float yaw)=>
+            (type&15)|((paint%12+12)%12)<<4|((Mathf.RoundToInt(yaw*128/Mathf.PI)&255)<<8);
+        static float Coop29CarYaw(int code)=>(code>>8)*(Mathf.PI/128);
+        bool Coop29Claim(Street13Find found,Vector2 at,float yaw,int type,int paint){
+            if(coop16Asked>=0)return true;
+            if(coop29Pending[Coop29TakeCar].open){
+                Coop29Ask(Coop29TakeCar,0,0,default,0,null);return true;
+            }
+            int i=Coop29Find(0,at);
+            int kind=i>=0?1:found.kind==3?9:found.kind==4?4:8;
+            int value=i>=0?coop29Things[i].number:kind==9?found.lot.id:0;
+            Coop29Ask(Coop29TakeCar,kind,Coop29CarCode(type,paint,yaw),at,value,(yes,result)=>{
+                if(!yes){Tell("That car is gone",2);return;}
+                if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
+                    Coop29ReturnCar(at,yaw,result);return;
+                }
+                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,result>>8);
+                Physics.SyncTransforms();
+            });
+            return true;
+        }
+        bool Coop29MapAt(Vector2 at,out Vector2 centre,out int paint){
+            centre=default;paint=0;
+            float gap=.1f;
+            if(!town.Street13MapCar(at,Valley.CarLength,Valley.CarWidth,ref gap,out var type,out var colour,out var pose))return false;
+            centre=new Vector2(pose.m03,-pose.m23);
+            if((centre-at).sqrMagnitude>=.01f||coop16MapCars.ContainsKey(Coop16CarKey(centre)))return false;
+            paint=Coop29Paint(type,colour);return true;
+        }
+        bool Coop29KerbAt(Vector2 at,out ParkedSlot found){
+            // parkedNear also contains numbered cars. Only their number can remove them.
+            found=default;
+            foreach(var slot in parkedNear){
+                if((slot.map-at).sqrMagnitude>=.01f||coop29Kerb.Contains(Coop16CarKey(slot.map))||Coop29Find(0,slot.map)>=0)continue;
+                found=slot;return true;
+            }
+            return false;
+        }
+        bool Coop29StandingAt(Vector2 at,out Vector2 centre){
+            int i=Coop29Find(0,at);
+            if(i>=0){centre=Coop29At(coop29Things[i]);return true;}
+            if(Coop29KerbAt(at,out var slot)){centre=slot.map;return true;}
+            foreach(var car in town.lots10Near)if(!car.gone&&(car.map-at).sqrMagnitude<.01f){centre=car.map;return true;}
+            return Coop29MapAt(at,out centre,out _);
+        }
+        bool Coop29RemoveStanding(in Coop29Request q,Vector2 at,out int paint){
+            paint=0;
+            if(q.kind==(q.sub==Coop29TakeCar?1:2)){
+                int i=Coop29Index(q.value);
+                if(i<0||!Coop29Car(coop29Things[i])||(Coop29At(coop29Things[i])-at).sqrMagnitude>.01f)return false;
+                paint=coop29Things[i].data;Coop29ThingGone(q.value);return true;
+            }
+            if(q.kind==4){
+                if(!Coop29MapAt(at,out var centre,out paint))return false;
+                Coop16TookMap(new Vector3(centre.x,0,-centre.y));return true;
+            }
+            if(q.kind==8){
+                if(!Coop29KerbAt(at,out var slot))return false;
+                paint=Coop29Paint(slot.type,slot.paint);
+                return Coop29ThingAdd(8,slot.map,0,0,0)!=0;
+            }
+            return q.kind==9&&town.Coop29LotExists(at,q.value,out paint)&&Coop29ThingAdd(9,at,0,0,q.value)!=0;
+        }
+        partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value){
+            if(!Coop29Host||!Coop29PlayerSeat(request.seat))return;
+            var q=request;int seat=q.seat;var g=coop16Guests[seat];
+            if(seat!=Coop16Me&&(!g.here||!g.heard))return;
+            var at=new Vector2(q.x,q.y);var here=seat==Coop16Me?Coop29Home:g.map;
+            float distance=(at-here).sqrMagnitude;
+            if(q.sub==Coop29LeaveCar&&(q.kind==5||q.kind==7)){
+                yes=Coop29KeeperDrop(q);return;
+            }
+            if(q.sub==Coop29LeaveCar&&q.kind==0){
+                ref var picked=ref coop29Picks[seat];
+                if(picked.number==0||picked.number!=q.index)return;
+                yes=Coop29RestorePickup(picked);if(yes)picked=default;return;
+            }
+            if(q.sub==Coop29Pickup){
+                int i=Coop29Index(q.index);
+                if(i<0||distance>25)return;
+                var t=coop29Things[i];
+                if((t.kind!=5&&t.kind!=7)||t.kind!=q.kind||(at-Coop29At(t)).sqrMagnitude>.01f)return;
+                coop29Picks[seat]=t;value=t.data;Coop29ThingGone(t.number);yes=true;return;
+            }
+            if(q.sub==Coop29Tyre||q.sub==Coop29Break){
+                if(distance>(q.sub==Coop29Tyre?130*130:25*25))return;
+                if(q.sub==Coop29Break){
+                    var shape=Coop29Breakable(at,q.value);
+                    if(shape!=null&&Coop29Find(4,shape.c)<0)
+                        yes=Coop29ThingAdd(4,shape.c,0,0,(int)shape.source)!=0;
+                    return;
+                }
+                if(!Coop29StandingAt(at,out var centre))return;
+                int i=Coop29Find(3,centre);
+                if(i<0)yes=Coop29ThingAdd(3,centre,0,0,q.value)!=0;
+                else{
+                    var t=coop29Things[i];
+                    if((t.data|q.value)!=t.data){t.data|=q.value;Coop29Put(t);}
+                    yes=true;
+                }
+                return;
+            }
+            if(q.kind>=10){Coop29MountAsk(q,at,distance,ref yes,ref value);return;}
+            if(q.sub==Coop29LeaveCar&&q.kind==1){
+                int carData=coop29HeldCar[seat]-1;
+                if(carData<0&&seat==Coop16Me)carData=q.value&65535;
+                if(carData<0||carData!=(q.value&65535))return;
+                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1)return;
+                yes=Coop29ThingAdd(1,at,(q.value>>16)*.01f,(short)q.index*.0001f,carData)!=0;
+                if(yes){coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
+            }
+            if(distance>81)return;
+            if(q.sub==Coop29TakeCar){
+                if(coop29HeldCar[seat]!=0||!Coop29RemoveStanding(q,at,out int appearance))return;
+                coop29Loans[seat]=new Coop29Item{kind=1,x=at.x,y=at.y,lift=.012f,yaw=Coop29CarYaw(q.index),data=appearance};
+                coop29HeldCar[seat]=appearance+1;yes=true;value=appearance;
+            }else if(q.sub==Coop29LeaveCar){
+                // Don't evict a real Thing for a claim before verifying it.
+                if(q.kind!=2&&coop29Count>coop29Things.Length-(q.kind==4?1:2))return;
+                if(!Coop29RemoveStanding(q,at,out int appearance))return;
+                Vector2 to=at+(at-here).normalized*1.2f;
+                yes=Coop29ThingAdd(2,to,.012f,Coop29CarYaw(q.index),appearance)!=0;
+            }
+        }
+        bool Coop29RestorePickup(Coop29Item t)=>Coop29ThingAdd(t.kind,Coop29At(t),t.lift,t.yaw,t.data)!=0;
+        partial void Coop29ReturnSeen(in Coop29Request request,int value){
+            if(request.kind>=10){Coop29ReturnMount(request);return;}
+            if(request.sub==Coop29Pickup){
+                if(Coop29Host){
+                    ref var t=ref coop29Picks[request.seat];
+                    if(t.number==request.index&&Coop29RestorePickup(t))t=default;
+                }else Coop29QueueReturn(0,request.index,default,0);
+            }else if(Coop29Host){
+                var t=coop29Loans[request.seat];
+                if(t.kind==1)Coop29RestorePickup(t);
+                coop29HeldCar[request.seat]=0;coop29Loans[request.seat]=default;
+            }else Coop29ReturnCar(new Vector2(request.x,request.y),Coop29CarYaw(request.index),value);
+        }
+        readonly Queue<Coop29Request> coop29Returns=new Queue<Coop29Request>(8);
+        void Coop29ReturnCar(Vector2 at,float yaw,int paint,float lift=.012f){
+            int h=Mathf.Clamp(Mathf.RoundToInt(lift*100),-32768,32767);
+            Coop29QueueReturn(1,Mathf.RoundToInt(Coop29Yaw(yaw)*10000)&65535,at,paint|(h<<16));
+        }
+        void Coop29QueueReturn(int kind,int index,Vector2 at,int value){
+            coop29Returns.Enqueue(new Coop29Request{kind=kind,index=index,x=at.x,y=at.y,value=value});
+            Coop29FlushReturns();
+        }
+        void Coop29FlushReturns(){
+            if(coop29Returns.Count==0||coop29Pending[Coop29LeaveCar].open)return;
+            var q=coop29Returns.Peek();
+            if(Coop29Ask(Coop29LeaveCar,q.kind,q.index,new Vector2(q.x,q.y),q.value,null))coop29Returns.Dequeue();
+        }
+    }
+}

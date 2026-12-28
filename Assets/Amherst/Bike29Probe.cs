@@ -189,8 +189,7 @@ namespace Amherst
                 // A final riding packet and a dismount can arrive in the same frame.
                 peer.map+=Vector2.right;
                 var packet=new Net16.Net16Writer(80);
-                packet.Byte(1);packet.I32(1);packet.U16(F16Walking);
-                while (packet.Length<60) packet.Byte(0);
+                new Coop29Player{seat=1,stamp=1,flags=F16Walking}.Write(packet);
                 Coop16HearPlayer(0,new Net16.Net16Reader().Set(packet.Data,0,packet.Length));
                 Bike29Update(0);
                 Bike29Check(Bike29At==Bike29Home+Vector2.right*151 && Bike29Bearing==.7f,"client retains last free ride near home");

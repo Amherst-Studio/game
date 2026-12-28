@@ -13,10 +13,16 @@ namespace Amherst
     public sealed partial class Homecoming
     {
 #if AMHERST_TESTS
-        internal bool events20ProbeGuest;
+        internal bool events20ProbeServer;
 #endif
         internal bool Events20PunchedNow=>street13Swing>=0&&street13Swing<.16f;
-        internal void Events20CallPolice(int minStars){if(street13Stars<minStars)StreetSetStars(minStars);}
+        internal void Events20CallPolice(int minStars){
+            if(coop16Client){
+                var w=Coop16Begin16(C16Crime);
+                new Coop29Crime{seat=Coop16Me,least=Mathf.Max(2,minStars),victim=65535,bits=1}.Write(w);
+                Coop16Send(w);
+            }else if(street13Stars<minStars)StreetSetStars(minStars);
+        }
         internal void Events20Heal(float amount){if(street13On)street13Health=Mathf.Min(Street13MaxHealth,street13Health+amount);}
         internal void Events20PlayHorn(){if(Rag10On)Rag10Horn();}
         internal void Events20CrashSound(Vector2 at){if(On(Valley.Sys.Audio)&&chassis!=null)Rag10Thump(data.World(at,.9f),7f);}

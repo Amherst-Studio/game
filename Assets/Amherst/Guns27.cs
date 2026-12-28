@@ -6,7 +6,6 @@ using static Amherst.WorldData;
 // This file: tuning, health, death, the ground pickups, saving and the tick.
 // Guns27Aim.cs is the player's pistol, Guns27Armed.cs the officers and the hidden guns,
 // Guns27Art.cs the models, sounds and poses, Guns27Probe.cs the test (-guns27Probe).
-// Off in a co-op session, as Heat21 is: the host and a guest must never disagree on who is dead.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -25,7 +24,7 @@ namespace Amherst
             public float guns27Hurt,guns27DiedAt,guns27Cool;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
-        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds;public float age,yaw; }
+        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }
         readonly Guns27Drop[] guns27Drops=new Guns27Drop[Guns27Drops];
         bool guns27Bury,guns27Raw;                  // raw: the test reads devices itself
         Vector2 guns27WasAt;float guns27Speed;
@@ -33,9 +32,7 @@ namespace Amherst
         double guns27Ms,guns27Worst;int guns27Frames;
         readonly Stopwatch guns27Watch=new Stopwatch();
 
-        bool Guns27Live=>street13On&&(fight30Bare||!Guns27Friend)&&!Valley.Failed("guns27");      // fists count with friends too (Fight30.cs)
-        bool Guns27Friend{get{bool friend=coop16On;Guns27TestFriend(ref friend);return friend;}}
-        partial void Guns27TestFriend(ref bool friend);       // the probe's stand-in for a second player
+        bool Guns27Live=>street13On&&!Valley.Failed("guns27");
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
         bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||(fight30Bare?Fight30Held(slot,f):Protected22(slot,f));
@@ -64,9 +61,9 @@ namespace Amherst
             for(int i=0;i<street13People.Length;i++)
                 if(street13People[i].mode!=0&&street13People[i].slot==slot&&street13People[i].id==id)street13People[i]=default;
             street13Counted[slot]=id;
-            if(f.rag==null&&Rag10On&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
+            if(f.rag==null&&f.coop29Down<=0&&(Rag10On||coop16ServerOn)&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
             if(mine)Street13Crime(Guns27KillWeight,Guns27FolkStars,id);
-            if(f.alive&&f.id==id&&f.rag==null)FolkRemove(slot);      // nothing to lie down with
+            if(f.alive&&f.id==id&&f.rag==null&&f.coop29Down<=0)FolkRemove(slot);      // nothing to lie down with
         }
         bool Guns27HarmOfficer(Street13Officer o,float damage,bool mine,Vector3 push){
             if(!Guns27Live||!o.on)return false;
@@ -98,7 +95,7 @@ namespace Amherst
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
-            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-player).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
+            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-Coop29Nearest(new Vector2(at.x,-at.z))).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
 
         void Guns27Bury(Street13Officer o){guns27Bury=true;Street13Dismiss(o);guns27Bury=false;}
         void Guns27Corpses(){
@@ -120,6 +117,10 @@ namespace Amherst
                 var q=at+Direction(turn+k*Mathf.PI/6)*(k<6?.85f:.5f);
                 if(Guns27Dry(q)&&Guns27Dry((q+at)*.5f)){spot=q;break;}
             }
+            if(coop16On){
+                Coop29Drop(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,7));
+                return;
+            }
             int slot=0;
             for(int i=0;i<guns27Drops.Length;i++){
                 if(!guns27Drops[i].on){slot=i;break;}
@@ -129,11 +130,11 @@ namespace Amherst
         }
         void Guns27DropTick(float dt){
             for(int i=0;i<guns27Drops.Length;i++){
-                if(!guns27Drops[i].on)continue;
+                if(!guns27Drops[i].on||guns27Drops[i].number!=0)continue;
                 guns27Drops[i].age+=dt;
                 if(guns27Drops[i].age>Guns27DropStays){guns27Drops[i].on=false;continue;}
                 if(!Guns27Live||!Feet13||Move10Limp||(guns27Drops[i].map-player).sqrMagnitude>Guns27DropReach*Guns27DropReach)continue;
-                if(guns27Owned&&guns27Rounds>=Guns27Most)continue;
+                if(guns27Owned&&arms29Rounds[7]>=Guns27Most)continue;
                 guns27Drops[i].on=false;
                 Guns27Give(guns27Drops[i].rounds);
             }
@@ -142,27 +143,29 @@ namespace Amherst
         // ------------------------------------------------------------ saving and losing
         void Guns27Save(Valley.Store store){
             store.SetBool("guns27.v1.owned",guns27Owned);
-            store.SetInt("guns27.v1.rounds",guns27Rounds);
+            store.SetInt("guns27.v1.rounds",arms29Rounds[7]);
+            Arms29SaveTo(store);
         }
         void Guns27Load(Valley.Store store){
             guns27Owned=store.GetBool("guns27.v1.owned",false);
-            guns27Rounds=guns27Owned?Mathf.Clamp(store.GetInt("guns27.v1.rounds",0),0,Guns27Most):0;
-            guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);
+            arms29Rounds[7]=guns27Owned?Mathf.Clamp(store.GetInt("guns27.v1.rounds",0),0,Guns27Most):0;
+            arms29Mag[7]=Mathf.Min(Guns27Magazine,arms29Rounds[7]);
             for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
             Guns27Holster();
+            Arms29LoadFrom(store);
         }
         // Arrested: the pistol is taken. Knocked out: it is still in the jacket.
         void Guns27Arrested(){
-            guns27Owned=false;guns27Rounds=guns27Mag=0;
             Guns27Holster();
+            Arms29Take(Arms29.FirstGun,Arms29.Count-1);
         }
 
         // ------------------------------------------------------------ frame
-        void Guns27Start(){Guns27ArtStart();guns27WasAt=player;}
-        void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();}
+        void Guns27Start(){Guns27ArtStart();guns27WasAt=player;Arms29ArtStart();}
+        void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();Arms29Dispose();}
         // A new place, or the end: nobody is aiming at anybody. Bodies and guns stay where they are.
         void Guns27Clear(){
-            Guns27Release();
+            if(!coop16On||guns27Shooter.foe==Coop16Me)Guns27Release();
             Guns27Holster();
             guns27WasAt=player;
         }
@@ -170,16 +173,16 @@ namespace Amherst
             guns27Watch.Restart();
             guns27Speed=Mathf.Min(12,(player-guns27WasAt).magnitude/dt);guns27WasAt=player;
             Guns27Weapon(dt);
-            if(Guns27Live){Guns27Corpses();Guns27DropTick(dt);Guns27ShooterTick(dt);}
+            if(Guns27Live){if(!coop16On){Guns27Corpses();Guns27ShooterTick(dt);}Guns27DropTick(dt);}
             else Guns27Withdraw();
             guns27Watch.Stop();
             guns27Ms=guns27Watch.Elapsed.TotalMilliseconds;
+            Arms29Tick(dt);
         }
-        // A friend is in the game: the bodies go, nobody stays wounded or held.
+        // The system is disabled: the bodies go, nobody stays wounded or held.
         // Guns on the ground are kept, unseen and not ageing, and lie there again afterwards.
         void Guns27Withdraw(){
             Guns27Release();
-            if(coop16On)return;      // wounds and bodies are from fists here, and they stay (Fight30.cs)
             foreach(var o in street13Officers){
                 if(o==null)continue;
                 if(o.on&&o.guns27Dead)Guns27Bury(o);
@@ -190,9 +193,11 @@ namespace Amherst
         void Guns27Late(float dt){
             guns27Watch.Restart();
             Guns27Draw(dt);
+            Arms29HandLate(dt);
             guns27Watch.Stop();
             double ms=guns27Ms+guns27Watch.Elapsed.TotalMilliseconds;guns27Ms=0;
             guns27Frames++;guns27CostSum+=ms;if(ms>guns27Worst)guns27Worst=ms;
+            Arms29PlacesLate(dt);
         }
         double guns27CostSum;
     }

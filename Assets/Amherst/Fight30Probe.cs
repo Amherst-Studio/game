@@ -148,7 +148,7 @@ namespace Amherst
                     added&=Mathf.Abs(f.guns27Hurt-had-Fight30StompHarm)<.1f;
                 }
                 Fight30Check(Guns27Dead(f)&&stomps==3&&added,"three stomps finish them, 34 each",$"stomps={stomps} hurt={f.guns27Hurt:F0} dead={Guns27Dead(f)}");
-                Fight30Check(worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
+                Fight30Check(stomps>0&&worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
                 Fight30Check(hinted&&!string.IsNullOrEmpty(fight30HintText),"the hint",$"'{fight30HintText}'");
             }
             // ---- 3. walking off breaks it off

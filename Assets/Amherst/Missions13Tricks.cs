@@ -37,11 +37,18 @@ namespace Amherst
             int stars=StreetStars;
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard)stars=Mathf.Max(stars,g.stars);}
             // Set on a friend: theirs are the ones to lose.
-            if(missions13HotGuest>0)stars=coop16Guests[missions13HotGuest].stars;
+            if(coop16On&&missions13.State==A13.State.Running)stars=missions13HotGuest>0?coop16Guests[missions13HotGuest].stars:StreetStars;
             if(Valley.Failed("wanted"))stars=0;
             w.Wanted=stars;
             int arrests=street13Arrests+street13KnockOuts;
-            if(arrests!=missions13Arrested){w.Busted=true;missions13Arrested=arrests;}
+            // The host's own arrest or knock-out ends no job whose stars were set on a friend.
+            if(arrests!=missions13Arrested){
+                if(missions13HotGuest==0&&!coop29FriendDown)w.Busted=true;
+                coop29FriendDown=false;missions13Arrested=arrests;
+            }
+            if(coop16On&&missions13.State==A13.State.Running&&Coop29EveryoneDown())w.Busted=true;
+            if(heist29Taken){w.Busted=true;heist29Taken=false;}
+            if(coop16On)missions13.Coop29Taken();
             float landed=Missions13AirSense(dt);
             if(landed>0)w.Air=landed;else if(missions13Landed>0)w.Air=missions13Landed;
             missions13Landed=0;
@@ -64,17 +71,44 @@ namespace Amherst
             return was>.2f?was:0;
         }
 
+        // ---------------------------------------------------------------- the police a step asks for
+        // In a method of their own: a dedicated server has no sign, cargo or fire to show, but it has police.
+        A13.Activity missions13StarAct;
+        A13.State missions13StarState;
+        int missions13StarStep=-1;
+        void Missions13Stars(){
+            var e=missions13;
+            var now=e.State==A13.State.Idle?null:e.Now;
+            if(e.State==A13.State.Running&&(e.StepIndex!=missions13StarStep||now!=missions13StarAct||missions13StarState!=A13.State.Running)){
+                bool again=now!=missions13StarAct||missions13StarState!=A13.State.Running;
+                missions13StarAct=now;missions13StarStep=e.StepIndex;
+                if(!coop16Client&&!Valley.Failed("wanted")){
+                    var steps=now.Steps;int at=e.StepIndex;var step=steps[at];
+                    int wanted=e.WantedNow(step);
+                    if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=e.WantedNow(steps[i]);
+                    if(wanted>=0){Missions13Heat(wanted);missions13HotStars=wanted>0;}
+                    // "ease": at most so many stars from here on, never more than now.
+                    if(step.Ease>=0&&Missions13Stars13()>step.Ease){Missions13Heat(step.Ease);missions13HotStars=step.Ease>0;}
+                }
+            }else if(e.State!=A13.State.Running&&(missions13StarState==A13.State.Running||now==null&&missions13StarState!=A13.State.Idle)){
+                // Lost, left or done: the police go.
+                if(missions13HotStars&&!coop16Client){Missions13Heat(0);missions13HotStars=false;}
+                if(now==null){missions13StarAct=null;missions13StarStep=-1;}
+            }
+            missions13StarState=e.State;
+        }
+
         // ---------------------------------------------------------------- each frame, host and guest
         void Missions13TricksTick(float dt){
             var e=missions13;
+            Missions13Stars();
             var now=e.State==A13.State.Idle?null:e.Now;
             if(e.State==A13.State.Running&&(e.StepIndex!=missions13TrickStep||now!=missions13TrickAct||missions13TrickState!=A13.State.Running)){
                 bool again=now!=missions13TrickAct||missions13TrickState!=A13.State.Running;
                 missions13TrickAct=now;missions13TrickStep=e.StepIndex;
                 Missions13TrickEnter(again);
             }else if(e.State!=A13.State.Running&&(missions13TrickState==A13.State.Running||now==null&&missions13TrickState!=A13.State.Idle)){
-                // Lost, left or done: the police go; once nothing is left to retry, the sign and the fires too.
-                if(missions13HotStars&&!coop16Client){Missions13Heat(0);missions13HotStars=false;}
+                // Lost, left or done: once nothing is left to retry, the sign and the fires go.
                 missions13MirrorOn=false;
                 if(now==null){missions13SignWords="";missions13TrickAct=null;missions13TrickStep=-1;missions13Fires.Clear();missions13Bits.Clear();}
             }
@@ -92,22 +126,36 @@ namespace Amherst
             for(int i=0;i<=at;i++)if(steps[i].Sign!=null)missions13SignWords=steps[i].Sign;
             missions13MirrorOn=step.Mirror&&!Valley.Failed("mirror");
             if(step.Cargo>0){missions13Tossed=false;missions13CargoShown=0;}
-            int wanted=step.Wanted;
-            if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=steps[i].Wanted;
-            if(wanted>=0&&!coop16Client&&!Valley.Failed("wanted")){
-                Missions13Heat(wanted);missions13HotStars=wanted>0;
-            }
             if(step.Toss)Missions13Toss();
             if(step.Fire!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
             if(step.Bang!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
         }
         // The police, on whoever is doing the job: in co-op that may be a friend.
+        // Coop16Taken compares this seat on receipt of outcomes 1 and 2.
+        // Until the mission assigns heat it is the starter, never the transient subject.
         int missions13HotGuest;
+        bool Coop29EveryoneDown(){
+            if(!coop16ServerOn&&street13Outcome==0&&!Move10Limp)return false;
+            int players=coop16ServerOn?0:1;
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(!g.here||!g.heard)continue;
+                if((g.flags&F16Down)==0)return false;
+                players++;
+            }
+            return players>0;
+        }
+        // The stars of whoever Missions13Heat would set them on.
+        int Missions13Stars13(){
+            int guest=coop16On?missions13HotStars?missions13HotGuest:coop16Subject:0;
+            return guest>0?coop16Guests[guest].stars:StreetStars;
+        }
         void Missions13Heat(int stars){
-            int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
+            int guest=coop16On?missions13HotStars?missions13HotGuest:coop16Subject:0;
+            if(coop16ServerOn&&guest<=0)guest=Coop16ServerFirst();
+            missions13HotGuest=stars>0?guest:coop29Starter;
             if(guest>0){
                 coop16Guests[guest].stars=stars;coop16Heat[guest]=stars;
-                missions13HotGuest=stars>0?guest:0;
                 return;
             }
             StreetSetStars(stars);
@@ -206,13 +254,13 @@ namespace Amherst
             Missions13T(1.33f,-.25f,.94f,1.4f,.93f,-1.8f),      // muscle
             Missions13T(1.52f,-.5f,1.04f,1.5f,1.49f,-1.45f),    // suv
             Missions13T(1.91f,0,1.25f,2.15f,1.91f,-1.5f)};      // van
-        Missions13Top Missions13On{get{
-            int kind=Missions13Kind;
+        Missions13Top Missions13On=>Missions13Of(Missions13Kind);
+        Missions13Top Missions13Of(int kind){
             if(kind<0)return missions13CoupeTop;
             if(kind<missions13Tops.Length)return missions13Tops[kind];
             var b=Cars18.Body(kind);
             return Missions13T(b.height,0,b.height*.6f,b.length-.8f,b.height,-b.length+.8f);
-        }}
+        }
         static readonly Color missions13Cardboard=new Color(.38f,.25f,.11f);
 
         static int Missions13Pieces(string show)=>show=="beet"?24:show=="pie"?6:show=="firework"?16:show=="pumpkin"?14:12;
@@ -385,11 +433,14 @@ namespace Amherst
             if(!a.aboard||!A13.Engine.Perched(a.order))return false;
             if(!body.root.activeSelf)body.root.SetActive(true);
             var root=body.root.transform;
-            Vector3 at;Quaternion turn;int shape=Missions13Shape13;
-            bool mine=!coop16On||coop16Carrier[a.id]==0&&!coop16Client||coop16Client&&(a.at-(walking?parked:player)).sqrMagnitude<9;
-            if(mine&&car!=null){at=car.position;turn=car.rotation;}
-            else{at=data.World(a.at,.02f);turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);shape=0;}
-            var on=mine&&car!=null?Missions13On:missions13CoupeTop;
+            Missions13Top on;
+            // The vehicle that carries them, where it is drawn here; else our own, or a coupe.
+            if(Heist29Carrier(a.id,out Vector3 at,out Quaternion turn,out int shape))on=Missions13Of(shape);
+            else{
+                bool mine=!coop16On||coop16Carrier[a.id]==0&&!coop16Client||coop16Client&&(a.at-(walking?parked:player)).sqrMagnitude<9;
+                if(mine&&car!=null){at=car.position;turn=car.rotation;on=Missions13On;}
+                else{at=data.World(a.at,.02f);turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);on=missions13CoupeTop;}
+            }
             bool sits=a.order!=A13.Order.Bed;
             // Sitting, the hips are a hand above what they sit on; standing, the soles are on it.
             Vector3 spot=a.order==A13.Order.Roof?new Vector3(0,on.roof+.11f,on.roofZ):

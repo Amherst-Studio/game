@@ -39,11 +39,11 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-fight30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-swim30Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-fight30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-swim30Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
-        bool Move10Busy=>Move10Active&&m10State!=M10.Ground;
+        bool Move10Busy=>Coop29Guest!=null?(Move10Limp||Coop29Guest.pose.pose>=9&&Coop29Guest.pose.pose<=15):Move10Active&&m10State!=M10.Ground;
 
         // ---------------------------------------------------------------- shapes near the player
         readonly Solid8Shape[] m10Near=new Solid8Shape[768];
@@ -89,6 +89,7 @@ namespace Amherst
             }
             // The probe's own wall, where the town offers none of the height asked for.
             if(m10HasBlock&&m10Count<m10Near.Length)m10Near[m10Count++]=m10Block;
+            m10Count=Factions28Shapes(p,reach,m10Near,m10Count);
             // The player's own car, and cars on the road.
             Move10ParkedCar(p,reach);
             if(Valley.Cars!=null)for(int i=0;i<Valley.CarCount&&m10MobileCount<m10Mobile.Length&&m10Count<m10Near.Length;i++){

@@ -67,7 +67,10 @@ namespace Amherst
         bool I1Held(Cmd action,Key key)=>!Switch30Mask&&!openingOn&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-        void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
+        void Tell(string message,float seconds=3){
+            if(coop29Away){Coop29Tell(coop16PoliceFor,message,seconds);return;}
+            toast=message;toastUntil=Time.unscaledTime+seconds;
+        }
         [Serializable] class Progress {
             public Switch30Life[] lives;
             public int previous;
@@ -201,19 +204,16 @@ namespace Amherst
             StartHooks();
             yield return Crash16Warm();
             if(!coop16ServerOn)Switch30Load(save);
-            if(Intro30Playing){
-                intro30Town=true;
+            // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
+            if(Intro30Playing&&!intro30Fresh){
+                intro30Under=true;
                 while(Intro30Playing){
                     town.Stream(player);town.Draw(lens);
                     yield return null;
                 }
             }
-#if AMHERST_TESTS
-            if(intro30File!=null)yield return Intro30SkipTest();
-#endif
             ready=true;
-            Intro30Handover();
-            Switch30Resume(true);
+            if(!intro30Fresh){Intro30Handover();Switch30Resume(true);}
             Coop16Boot();
             OpeningStart(save);
             if(testing)PlayTests(lightCheck);
@@ -227,7 +227,7 @@ namespace Amherst
         void Save(){
             if(!ready||coop16ServerOn||openingOn)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather,opening=openingSeen};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
@@ -236,7 +236,7 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){Intro30Dispose();Hud.Paint-=I4Paint;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
@@ -506,7 +506,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&(Knife20Drawn||Guns27Out))&&!aboard14);     // the knife needs its own hand
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Arms29InHand)&&!aboard14);     // the knife needs its own hand
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -665,9 +665,9 @@ namespace Amherst
                 if(inspecting)OrbitInput(mouse,dt);
                 else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
                     Vector2 d=Actions.Vector(Cmd.Motion);
-                    if(walking)heading+=d.x*.005f;
+                    if(walking)heading+=d.x*.005f*Arms29LookScale;
                     else gaze+=d.x*.005f;
-                    pitch=Mathf.Clamp(pitch+d.y*.009f,hood?-.86f:-4f,4);
+                    pitch=Mathf.Clamp(pitch+d.y*.009f*Arms29LookScale,hood?-.86f:-4f,4);
                 }else if(!walking&&Mathf.Abs(speed)>1){
                     gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
                     pitch=Mathf.Lerp(pitch,0,dt*3);

@@ -278,6 +278,7 @@ namespace Amherst
                 if(!parkedCells.TryGetValue(centre+new Vector2Int(i,j),out var list))continue;
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
+                    if(coop16On&&coop29Kerb.Contains(Coop16CarKey(s.map)))continue;
                     float far=(s.map-player).sqrMagnitude;
                     // popin21: in at 230 m, out at 260, both further on the better presets.
                     float cut=(s.parking17Drawn?260:230)*Neighborhood.gfx15Near;
@@ -307,6 +308,7 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
+            if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
             foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose)});
         }
         bool ParkedAt(Vector2 p,float margin){

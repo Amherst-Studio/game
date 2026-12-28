@@ -286,7 +286,7 @@ namespace Amherst
                 var keep=GUI.matrix;
                 GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
                 if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
+                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean&&!game.Switch30Strip&&!game.Intro30Covers&&Hud.Fade>0)
                     Radar15Draw(game);
                 GUI.matrix=keep;
             }catch(Exception e){Radar15Fail(e);}
@@ -343,7 +343,7 @@ namespace Amherst
 
         void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
             if(!radar15Baked||radar15View==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
-            GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,Color.white,Vector4.zero,Vector4.one*Radar15Corner);
+            GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,new Color(1,1,1,Hud.Fade),Vector4.zero,Vector4.one*Radar15Corner);
         }
 
         bool radar15Baked;
@@ -571,7 +571,13 @@ namespace Amherst
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
             for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
+            if(game.Live23Mark)Radar15Mark(Homecoming.Organizer30At,player,heading,x,y,w,h,Homecoming.Organizer30Gold,5,false);
             if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
+            for(int yard=0;yard<2;yard++){           // the four corners of a yard the player knows, within 120 m
+                if(!game.Factions28Known(yard)||(Factions28Page.Centre[yard]-player).sqrMagnitude>120*120)continue;
+                var colour=game.Factions28Colour(yard);
+                for(int k=0;k<4;k++)Radar15Mark(Homecoming.Factions28Corner(yard,k),player,heading,x,y,w,h,colour,2.4f,false);
+            }
             Events16Host.Events16Marks(radar15Events);
             for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
             if(hasSideJob)Radar15Mark(sideJobMark,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,5.5f,true);
@@ -662,10 +668,12 @@ namespace Amherst
         }
 
         void Radar15Fill(float x,float y,float w,float h,Color c,float corner){
+            c.a*=Hud.Fade;
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,Vector4.zero,Vector4.one*corner);
         }
 
         void Radar15Blit(Vector2 p,float r,Color c,Texture2D tex){
+            c.a*=Hud.Fade;
             GUI.color=c;
             GUI.DrawTexture(new Rect(p.x-r,p.y-r,r*2,r*2),tex!=null?tex:Texture2D.whiteTexture);
             GUI.color=Color.white;
@@ -675,6 +683,7 @@ namespace Amherst
             radar15Label.font=font??radar15Normal;
             radar15Label.fontSize=size;
             radar15Label.alignment=align;
+            color.a*=Hud.Fade;
             radar15Label.normal.textColor=color;
             radar15Label.wordWrap=false;
             GUI.Label(new Rect(x,y,w,h),s,radar15Label);
@@ -699,7 +708,7 @@ namespace Amherst
             for(int y=0;y<s;y++)for(int x=0;x<s;x++){
                 float u=(x+.5f)/s,v=(y+.5f)/s;
                 float dx=Mathf.Abs(u-.5f);
-                bool draw=dx<(v-.12f)*.55f&&v>.18f&&v<.92f;
+                bool draw=dx<(.92f-v)*.55f&&v>.18f&&v<.86f;      // the tip is up: v grows upwards
                 tex.SetPixel(x,y,draw?Color.white:Color.clear);
             }
             tex.Apply(false,true);

@@ -5,7 +5,7 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // The opening: the film, then the school bus. It plays once for every saved game. A new game goes on at the
+    // The opening: the film (Intro30.cs), then the school bus. It plays once for every saved game. A new game goes on at the
     // school, a saved one returns to its place. The pause menu can play it again (Opening.cs).
     // Test builds: -amherstTest -shotTour -afterSchool, with -schoolCheck, -schoolFilm or -schoolSkip.
     public sealed partial class Homecoming
@@ -43,7 +43,6 @@ namespace Amherst
                 panel.Word("Amherst Regional High School",x,y+10,616,41,31,new Color(1,.98f,.9f,a),"heavy");
                 panel.Word("AMHERST, MA     /     4:18 PM",x+1,y+55,520,19,13,new Color(1,.99f,.94f,a),"heavy");
             }
-            OpeningHint(panel);
         }
 
         // Keep the wheel contact patches on the road, including the gentle approach grade.
@@ -239,13 +238,14 @@ namespace Amherst
                     yield return null;
                 }
                 Debug.Log($"AMHERST school opening ready. Bay {parked}, curb {SchoolPath(SchoolLength)}, hour {Valley.Hour:F2}");
-                if(!film&&!fast&&!OpeningFilmOff)yield return SquadIntro(check);
+                intro30Under=true;                  // the bus stands: the film or logo may go
+                while(Intro30Covers)yield return null;
                 int frame=0,oldShot=-1;
                 float last=-1;
                 Vector3 door=SchoolRoad(0)+SchoolSlope(0)*new Vector3(1.2f,1,2.01f);
                 while(schoolTime<SchoolLength){
                     float t=schoolTime;
-                    if(fast||(!check&&Actions.Tap(Cmd.JumpBrake)))break;
+                    if(fast||(!check&&Intro30Skipped))break;
                     int shot=t<5.04f?0:t<7.22f?1:t<10.36f?2:3;
                     if(shot!=oldShot){CutCamera();oldShot=shot;}
                     SchoolBusAt(bus,t);
@@ -270,7 +270,6 @@ namespace Amherst
                     schoolTime=check?frame/24f:t+Mathf.Min(.08f,Time.unscaledDeltaTime);
                 }
                 bool skipped=schoolTime<SchoolLength;
-                SquadStop();
                 if(back!=null){
                     // A saved game goes on exactly where it was.
                     openingDark=1;
@@ -343,7 +342,7 @@ namespace Amherst
 #if AMHERST_TESTS
         void SchoolFrame(int frame){
             var image=ScreenCapture.CaptureScreenshotAsTexture();
-            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+".jpg"),image.EncodeToJPG(94));}
+            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+(Intro30Covers&&intro30Studio==null?"-film":"")+".jpg"),image.EncodeToJPG(94));}
             finally{Destroy(image);}
         }
 #endif

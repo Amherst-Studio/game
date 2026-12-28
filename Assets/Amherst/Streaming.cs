@@ -307,6 +307,8 @@ namespace Amherst {
             data.rural.Prepare(data,tile);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Heist29Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
@@ -417,6 +419,7 @@ namespace Amherst {
             if(unfilled>0)FillJobs(player,center,false);
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump);Load13.End(Load13.Horizon,h13);
+            PondFarSync();
         }
     }
 }

@@ -184,7 +184,8 @@ namespace Amherst
             var s=new Rally21Surface{grip=1,peak=1,shape=1.35f,rolling=.013f};
             if(soil==Rally21Soil.Mud)s=new Rally21Surface{grip=Mathf.Lerp(.52f,.40f,wet),peak=3,shape=1.6f,tail=.02f,rolling=Mathf.Lerp(.06f,.085f,wet),plough=.12f};
             else if(soil==Rally21Soil.Gravel)s=Is(body)?
-                new Rally21Surface{grip=Mathf.Lerp(.72f,.60f,loose)*(1-.06f*wet),peak=Mathf.Lerp(2,2.8f,loose),shape=1.65f,
+                new Rally21Surface{grip=Mathf.Lerp(.72f,.60f,loose)*(1-.06f*wet),// The pickup keeps the wide peak: its slide is held on the throttle, and with the narrow one it was not.
+                    peak=body==Quabbin?Mathf.Lerp(2,2.8f,loose):Mathf.Lerp(1.7f,2.3f,loose),shape=1.65f,
                     tail=Mathf.Lerp(.12f,.04f,loose),rolling=Mathf.Lerp(.025f,.045f,loose),plough=.14f*loose}:
                 new Rally21Surface{grip=Mathf.Lerp(.66f,.6f,wet),peak=2.2f,shape=1.22f,rolling=.035f};
             return s;

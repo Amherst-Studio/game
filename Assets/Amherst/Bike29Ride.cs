@@ -123,6 +123,7 @@ namespace Amherst
 
         void Bike29Leave()
         {
+            Coop29ParkMount(1,Bike29At,Bike29Bearing);
             Bike29Prompt = Bike29Riding = Bike29Sprint = Bike29RearBrake = false;
             Bike29Gas = Bike29Way = 0;
             onFootView = Bike29View;
@@ -180,6 +181,10 @@ namespace Amherst
                 if (Bike29Actor>=0 && (Bike29Actor>=missions13.CastCount || !missions13Actors[Bike29Actor].here ||
                     missions13Actors[Bike29Actor].model!="bicycle")) Bike29Actor=-1;
                 if (Bike29Elsewhere()) return;
+                if (Coop29Remote(1) && Bike29Actor<0) {
+                    if (Bike29Body.gameObject.activeSelf) Bike29Body.gameObject.SetActive(false);
+                    return;
+                }
                 if (!Bike29Riding) {
                     if (Bike29Actor>=0 && coop16Client) {
                         var a = missions13Actors[Bike29Actor];
@@ -207,7 +212,8 @@ namespace Amherst
                     Bike29Prompt = near;
                     if (!near || !I1Tap(Cmd.EnterExit)) return;
                     Bike29Claim = true;
-                    Bike29Mount();
+                    if (coop16On && Bike29Actor<0) Coop29RequestMount(1,Bike29At,Bike29Bearing);
+                    else Bike29Mount();
                 } else if (Bike29Core.Down!=Fall.None) {
                     Bike29Off(true);
                 } else if (Bike29Live && I1Tap(Cmd.EnterExit)) {

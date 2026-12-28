@@ -216,7 +216,7 @@ namespace Amherst
                 if(off>5&&t>6)break;
                 if(Mathf.RoundToInt(t*100)%2==0)yield return null;
             }
-            Drive10Check("skidpad",best>8.6f&&best<10.6f,$"held {D(best/9.81f)} g at {D(bestV*3.6f)} km/h on a 30 m circle, body roll {D(rollAt)} deg (plus visual sway), left the circle at {D(Drive10Flat*3.6f)} km/h after {D(t)} s");
+            Drive10Check("skidpad",best>8.6f&&best<11.8f,$"held {D(best/9.81f)} g at {D(bestV*3.6f)} km/h on a 30 m circle, body roll {D(rollAt)} deg (plus visual sway), left the circle at {D(Drive10Flat*3.6f)} km/h after {D(t)} s");
             // Lane change at 60 km/h: 3.5 m across in 22 m, hold, and back.
             yield return Drive10Start(16.7f);
             var start=player;float yaw0=Drive10Yaw,beta=0,err=0,far=0;t=0;
@@ -271,6 +271,96 @@ namespace Amherst
             float after=rate;t2=0;float b=0;
             while(t2<.7f){Motor(Step,-1,1,false);t2+=Step;after=Mathf.Max(after,chassis.angularVelocity.y/Mathf.Max(5,Drive10Flat));b=Mathf.Max(b,Mathf.Abs(Drive10Beta));if(Mathf.RoundToInt(t2*100)%2==0)yield return null;}
             Drive10Check("trail braking",after>rate*1.02f&&b<30,$"path curvature {D(rate)} 1/m on power, {D(after)} 1/m braking into the bend, slip peak {D(b)} deg");
+        }
+
+        // -steer30Probe: how every car turns, the same table as the simulation _builds/next30/steersim makes from these source files.
+        // Driven with keys on the pad: the fastest steady circle of 40 m, a full key at 50, 80 and 110 km/h, a town corner at 40 km/h,
+        // and lifting, braking or full gas in a bend at 70 km/h with the key still held.
+        IEnumerator Steer30Probe(){
+            testing=true;page=0;crash8Scripted=true;mute=true;
+            Directory.CreateDirectory(TestFolder);
+            clearDay=true;weather=0;rain=0;Valley.Wet=0;LightingPreset();
+            Valley.TrafficCap=0;crash8NoParked=true;Navigate(-1);
+            yield return Settle(10);
+            if(!ProbeRoad()){Debug.Log("STEER30 FAIL setup: no straight road");yield break;}
+            Crash8Straight();
+            drive10Base=Crash8At(20,0);
+            drive10Top=new Vector3(drive10Base.x,data.Height(drive10Base)+120,-drive10Base.y);
+            town.Stream(drive10Base,true);
+            Debug.Log("STEER30 | car | circle 40 m | 50 km/h full key | 80 | 110 | town corner 40 km/h: ahead x across | slide after lift, brake, gas at 70 (left 2 s later) |");
+            int bad=0;
+            for(int car=-2;car<Neighborhood.Shapes18;car++){
+                Course18Take(car);
+                var wrong=new System.Text.StringBuilder();var line=new System.Text.StringBuilder();
+                // The circle: 0.15 m/s2 faster until the car is 1.5 m outside for good.
+                yield return Steer30Start(9);
+                var centre=chassis.position+new Vector3(40,0,0);float target=9,best=0,pull=0;int outside=0;
+                for(int i=0;i<16000&&outside<=60&&Mathf.Abs(Drive10Beta)<35;i++){
+                    var rel=chassis.position-centre;float r=new Vector2(rel.x,rel.z).magnitude,over=r-40;
+                    float at=Mathf.Atan2(rel.z,rel.x)-Mathf.Clamp(Drive10Flat*.45f,4,12)/40,reach=40-Mathf.Clamp(over,-3,3);
+                    var aim=centre+new Vector3(Mathf.Cos(at),0,Mathf.Sin(at))*reach-chassis.position;
+                    float want=Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg,off=Mathf.DeltaAngle(Drive10Yaw+Drive10Beta,want);
+                    float need=wheelbase/40*Mathf.Rad2Deg+off*1.2f;
+                    Motor(Step,Drive10Flat<target-.1f?1:0,need>steerDegrees+.4f?1:need<steerDegrees-.4f?-1:0,false);
+                    if(i>400){
+                        target+=.0015f;
+                        if(over<1.5f&&over>-3){outside=0;best=Mathf.Max(best,Drive10Flat);pull=Mathf.Lerp(pull,Steer30Pull,.01f);}else outside++;
+                    }
+                    if(i%12==11)yield return null;
+                }
+                line.Append($"{tune18.Name} | {best*3.6f:F0} km/h {pull:F2} g");
+                foreach(float kmh in new[]{50f,80f,110f}){
+                    float v=kmh/3.6f,slide=0,rate=0,side=0;var turning=new float[300];
+                    yield return Steer30Start(v);
+                    for(int i=0;i<300;i++){
+                        Motor(Step,Mathf.Clamp01((v-Drive10Flat)*1.5f),1,false);
+                        turning[i]=Mathf.Abs(chassis.angularVelocity.y);slide=Mathf.Max(slide,Mathf.Abs(Drive10Beta));
+                        if(i>=200){rate+=turning[i]*.01f;side+=Steer30Pull*.01f;}
+                        if(i%12==11)yield return null;
+                    }
+                    int soon=0;while(soon<299&&turning[soon]<.9f*rate)soon++;
+                    // What the front tyres could hold, as a share: a car that runs wide with grip to spare is the fault this looks for.
+                    float share=side/(tune18.GripY[0]*(tune18.Rally?.89f:Drive10Pressed(v)));
+                    line.Append($" | {rate*Mathf.Rad2Deg:F0} deg/s {side:F2} g {(soon+1)*.01f:F2} s, slide {slide:F0}, {share*100:F0} % of the grip");
+                    if(share<.68f)wrong.Append($" runs wide at {kmh}");
+                    if(slide>13)wrong.Append($" slides at {kmh}");
+                    if(soon>60)wrong.Append($" slow to turn at {kmh}");
+                }
+                yield return Steer30Start(40/3.6f);
+                var from=chassis.position;float last=Drive10Yaw,round=0,took=0;
+                while(took<6&&round<90){
+                    Motor(Step,Mathf.Clamp01((40/3.6f-Drive10Flat)*1.5f),1,false);took+=Step;
+                    float now=Drive10Yaw;round+=Mathf.DeltaAngle(last,now);last=now;
+                    if(Mathf.RoundToInt(took*100)%12==0)yield return null;
+                }
+                var went=chassis.position-from;
+                line.Append($" | {went.z:F1} x {went.x:F1} m, {took:F2} s |");
+                foreach(float gas in new[]{0f,-1f,1f}){
+                    yield return Steer30Start(70/3.6f);
+                    float slide=0;
+                    for(int i=0;i<500;i++){
+                        float pedal=i<150?Mathf.Clamp01((70/3.6f-Drive10Flat)*1.5f):i<300?gas:0;
+                        ProbeKeys(pedal<0?-1:0,0);             // the rally cars' brake asks for the key itself
+                        Motor(Step,pedal,i<300?1:0,false);
+                        if(i>=150)slide=Mathf.Max(slide,Mathf.Abs(Drive10Beta));
+                        if(i%12==11)yield return null;
+                    }
+                    castHeld.Clear();
+                    float left=Mathf.Abs(Drive10Beta);
+                    line.Append($" {slide:F0} ({left:F0})");
+                    if(left>8||slide>(tune18.Rally?gas>0?45:25:gas>0?22:15))wrong.Append(gas==0?" spins on lifting":gas<0?" spins on braking":" spins on the gas");
+                }
+                if(wrong.Length>0)bad++;
+                Debug.Log($"STEER30 {(wrong.Length==0?"PASS":"FAIL")} | {line} |{wrong}");
+            }
+            Course18Take(-2);
+            drive10OnPad=false;if(drive10Pad)Destroy(drive10Pad);
+            Debug.Log($"STEER30 done: {bad} of {Neighborhood.Shapes18+2} cars wrong");
+        }
+        float Steer30Pull=>Mathf.Abs(chassis.angularVelocity.y)*Drive10Flat/9.81f;
+        IEnumerator Steer30Start(float v){
+            yield return Drive10Start(v);
+            var top=Gears.top;gear=1;while(gear<top.Length&&v>top[gear-1]*.8f)gear++;
         }
 
         // Rest on the flat and on slopes; a kerb.

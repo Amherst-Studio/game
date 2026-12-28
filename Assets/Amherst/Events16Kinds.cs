@@ -302,7 +302,7 @@ namespace Amherst
             if(events16Kind>=Events16KindCount){Events20KindTick(game,dt);return;}
             switch(events16Kind){
                 case Events16Bag:Events16TickBag(game,dt);break;
-                case Events16Stranded:Events16TickRide(game,dt,Events16NearestYard(game.Events16Player),Events16Tip(28),"yard");break;
+                case Events16Stranded:Events16TickRide(game,dt,Events16NearestYard(game.Events16Player));break;
                 case Events16Visitor:break;
                 case Events16Dog:Events16TickDog(game,dt);break;
                 case Events16Wallet:Events16TickWallet(game);break;
@@ -332,8 +332,51 @@ namespace Amherst
             Events16Clear(why);
         }
 
-        void Events16Finish(Homecoming game,int pay,int rep,string why){
-            if(pay!=0)Events16Pay(game,pay,why);
+        // The leader reports an outcome. Only solo play or the authority prices it.
+        internal enum Prize {
+            None,Complete,Keep,Heckle,Brawl,Blame,HelpThief,SideWithTow,Kick,
+            Answer0,Answer1,Answer2,Answer3,Crate1,Crate2,Crate3,Crate4,Crate5
+        }
+        static int Events16WalletCash(int number)=>12+Valley.HashInt(number==0?Valley.Frame:number,19);
+        internal static int Events16Reward(int kind,Prize result,int number,Events16Host host){
+            int Tip(int amount)=>host==null?amount:host.Events16Tip(amount);
+            return (kind,result) switch {
+                (Events16Bag,Prize.Complete)=>Tip(24),
+                (Events16Bag,Prize.Keep)=>Tip(36),
+                (Events16Stranded,Prize.Complete)=>Tip(28),
+                (Events16Visitor,var answers) when answers>=Prize.Answer0&&answers<=Prize.Answer3=>Tip(10+(result-Prize.Answer0)*8),
+                (Events16Dog,Prize.Complete)=>Tip(18),
+                (Events16Wallet,Prize.Complete)=>Tip(12),
+                (Events16Wallet,Prize.Keep)=>number==0?host.events16Stake:Events16WalletCash(number),
+                (Events16Sprint,Prize.Complete)=>20,
+                (Events16Crates,Prize.Complete)=>Tip(22),
+                (Events16Crates,var crates) when crates>=Prize.Crate1&&crates<=Prize.Crate5=>(result-Prize.Crate1+1)*2,
+                (Events16Student,Prize.Complete)=>Tip(26),
+                (Events16Taxi,Prize.Complete)=>Tip(16),
+                (Events20Protest,Prize.Heckle)=>10,
+                (Events20Protest,Prize.Complete)=>60,
+                (Events20Dent,Prize.Brawl)=>25,
+                (Events20Dent,Prize.Blame)=>20,
+                (Events20Dent,Prize.Complete)=>15,
+                (Events20Influencer,Prize.Complete)=>Tip(45),
+                (Events20Turkey,Prize.Keep)=>20,
+                (Events20Turkey,Prize.HelpThief)=>12,
+                (Events20Turkey,Prize.Complete)=>Tip(30),
+                (Events20Tow,Prize.SideWithTow)=>25,
+                (Events20Tow,Prize.Complete)=>Tip(30),
+                (Events20LostStudent,Prize.Kick)=>10,
+                (Events20LostStudent,Prize.Complete)=>Tip(40),
+                (Events20Cousin,Prize.Complete)=>20,
+                (Events20Proposal,Prize.Complete)=>Tip(50),
+                (Events20Prophet,Prize.Complete)=>40,
+                _=>0
+            };
+        }
+        void Events16Finish(Homecoming game,Prize result,int rep,string why){
+            if(result!=Prize.None){
+                if(coop29Number!=0)game.Coop29PayHelpers(result);
+                else Events16Pay(game,Events16Reward(events16Kind,result,0,this),why);
+            }
             if(rep!=0)Events16AddRep(rep);
             Events16Clear(why);
         }
@@ -378,23 +421,21 @@ namespace Amherst
             int victim=Events16FindFolk(0);
             var at=victim>=0?events16Folk[victim].at:events16Home;
             if((game.Events16Player-at).sqrMagnitude>5.5f*5.5f){Events16Say("Passer-by","Over here! Don't run off with it too!",2f);return;}
-            int pay=Events16Tip(24);
             Events16Say("Passer-by",events16Rep>=20?"You're a lifesaver. Seriously, take this.":"Oh thank god. Here, grab yourself lunch.",2.8f);
-            Events16Finish(game,pay,8,"bag");
+            Events16Finish(game,Prize.Complete,8,"bag");
         }
 
         void Events16KeepBag(Homecoming game){
-            int cash=Events16Tip(36);
             Events16Say("Passer-by","Are you shitting me?! I'm right here!",2.4f);
-            Events16Finish(game,cash,-12,"kept bag");
+            Events16Finish(game,Prize.Keep,-12,"kept bag");
         }
 
-        void Events16TickRide(Homecoming game,float dt,Vector2 yard,int pay,string why){
+        void Events16TickRide(Homecoming game,float dt,Vector2 yard){
             if(!events16Joined||events16Phase<1)return;
             events16Goal=yard;events16Mark=yard;
             if(!game.Events16Walking&&(game.Events16Player-yard).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.2f){
                 Events16Say("Driver",events16Rep>=15?"Damn good driving. Appreciate the save.":"Finally! Here's cash. Burn that car for me.",2.8f);
-                Events16Finish(game,pay,7,why);
+                Events16Finish(game,Prize.Complete,7,"yard");
                 return;
             }
             if(events16Play>events16Limit)Events16FailKind(game,"ride late");
@@ -403,9 +444,8 @@ namespace Amherst
         void Events16AskNext(Homecoming game){
             var data=game.TownData;
             if(data==null||data.stops==null||events16Ask>=3){
-                int pay=Events16Tip(10+events16AskRight*8);
                 Events16Say("Visitor",events16AskRight>=2?"You actually know this town. Coffee's on me.":"Cool, I'll just wander into traffic. Thanks.",2.8f);
-                Events16Finish(game,pay,events16AskRight>=2?7:2,"visitor");
+                Events16Finish(game,Prize.Answer0+events16AskRight,events16AskRight>=2?7:2,"visitor");
                 return;
             }
             int want=events16Stop[events16Ask];
@@ -469,7 +509,7 @@ namespace Amherst
                 if(owner>=0&&(events16Folk[dog].at-events16Folk[owner].at).sqrMagnitude<4.5f*4.5f
                     &&(game.Events16Player-events16Folk[owner].at).sqrMagnitude<8f*8f){
                     Events16Say("Owner",events16Rep>=10?"Look at that, he likes you better than me!":"Biscuit, you little shit! Thanks, take this.",2.8f);
-                    Events16Finish(game,Events16Tip(18),7,"dog");
+                    Events16Finish(game,Prize.Complete,7,"dog");
                 }
             }
             if(events16Joined&&events16Play>80f)Events16FailKind(game,"dog gone");
@@ -490,7 +530,7 @@ namespace Amherst
         void Events16TakeWallet(Homecoming game){
             for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==2)Events16PropDrop(i);
             events16Phase=2;
-            events16Stake=12+Valley.HashInt(Valley.Frame,19);
+            events16Stake=Events16WalletCash(coop29Number);
             events16Mark=events16Goal;
             events16GoalLine="Address on the ID";
             Events16Say("Note","Door's nearby. Got $"+events16Stake+" in crisp bills.",3.2f);
@@ -507,12 +547,12 @@ namespace Amherst
                 Events16Say("Note","Not even close to the door yet, chief.",2.2f);return;
             }
             Events16Say("Resident",events16Rep>=20?"No way—you again? Best person in Amherst.":"Holy crap, you returned it! Take a cut!",2.8f);
-            Events16Finish(game,Events16Tip(12),8,"wallet");
+            Events16Finish(game,Prize.Complete,8,"wallet");
         }
 
         void Events16KeepWallet(Homecoming game){
             Events16Say("Note","Finders keepers. Sorry, whoever Kevin is.",2.4f);
-            Events16Finish(game,events16Stake,-10,"kept wallet");
+            Events16Finish(game,Prize.Keep,-10,"kept wallet");
         }
 
         void Events16TipMusic(Homecoming game){
@@ -565,7 +605,7 @@ namespace Amherst
             bool theyThere=me>=0&&(events16Folk[me].at-events16Corner).sqrMagnitude<4.5f*4.5f;
             if(playerThere&&!theyThere){
                 Events16Say("Runner","Damn, okay! Fast legs. Here's your twenty.",2.4f);
-                Events16Finish(game,events16Stake*2,5,"sprint");
+                Events16Finish(game,Prize.Complete,5,"sprint");
                 return;
             }
             if(theyThere){
@@ -612,12 +652,12 @@ namespace Amherst
             for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==1)left++;
             if(events16Got>=6){
                 Events16Say("Farmer",events16Rep>=10?"Fast hands! Ever need orchard work, call me.":"All six! Saved my ass. Here's your cut.",2.8f);
-                Events16Finish(game,Events16Tip(22),7,"crates");
+                Events16Finish(game,Prize.Complete,7,"crates");
                 return;
             }
             if(left==0&&events16Got<6){
                 Events16Say("Farmer","Traffic turned my apples into cider. Damn it.",2.4f);
-                Events16Finish(game,events16Got*2,-2,"crates lost");
+                Events16Finish(game,events16Got>0?Prize.Crate1+(events16Got-1):Prize.None,-2,"crates lost");
                 return;
             }
             if(events16Play>55f)Events16FailKind(game,"crates late");
@@ -636,7 +676,7 @@ namespace Amherst
             if(!game.Events16Walking&&(game.Events16Player-events16Goal).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.4f){
                 if(events16Play<=events16Limit){
                     Events16Say("Student","Made it! You're in my speech, legend!",2.6f);
-                    Events16Finish(game,Events16Tip(26),6,"exam");
+                    Events16Finish(game,Prize.Complete,6,"exam");
                 }else{
                     Events16Say("Student","Doors are shut. Guess I'm selling art.",2.4f);
                     Events16Finish(game,0,-2,"late");
@@ -669,7 +709,7 @@ namespace Amherst
                 if(events16Beat>1.5f&&(game.Events16Walking||Mathf.Abs(game.Events16Speed)<2f)&&(game.Events16Player-events16Folk[fare].at).sqrMagnitude<reach*reach){
                     events16Folk[fare].pace=0;events16Folk[fare].down=true;
                     Events16Say("Fare","Ow, alright! Here's your stupid sixteen bucks!",2.2f);
-                    Events16Finish(game,Events16Tip(16),4,"fare");
+                    Events16Finish(game,Prize.Complete,4,"fare");
                     return;
                 }
                 if(events16Play>55f){

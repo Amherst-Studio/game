@@ -66,8 +66,14 @@ namespace Amherst {
         string Switch30Doing(int id){
             if(Switch30Night)return "At home";
             var s=Switch30Lives[id];
-            if((uint)s.scene>=Switch30Clips.Length)Switch30ChooseScene(id);
+            // Two cards never tell the same story: the later one takes another.
+            if((uint)s.scene>=Switch30Clips.Length||Switch30Taken(id,s.scene,id))Switch30ChooseScene(id);
             return Switch30Titles[s.scene];
+        }
+        // Is one of the first `upto` characters, not this one and not the one played, already doing this?
+        bool Switch30Taken(int id,int scene,int upto){
+            for(int i=0;i<upto;i++)if(i!=id&&i!=traveler&&Switch30Lives[i].scene==scene)return true;
+            return false;
         }
         bool Switch30Occupied(Vector2 p){
             if(folkReady)foreach(var f in folks)if(f.alive&&(f.map-p).sqrMagnitude<.31f)return true;
@@ -111,6 +117,7 @@ namespace Amherst {
                 else if(seed%5==0)next=11;
             }
             if(next==s.last)next=(next+1+id)%8;
+            for(int k=0;k<8&&(next==s.last||Switch30Taken(id,next,travelers.Length));k++)next=(next+1)%8;
             s.scene=next;
         }
         void Switch30Prepare(int id){

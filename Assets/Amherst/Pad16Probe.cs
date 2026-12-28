@@ -35,6 +35,7 @@ namespace Amherst
             }
             Pad16Line(game.Pad16Ready&&game.Pad16Queued==0&&game.Pad16Resident(game.Pad16Player),"streets loaded",game.Pad16Queued,load);
 
+            if(Valley.Probe("-padmap30Probe")){yield return Pad30Probe(game);yield break;}
             if(!game.Pad16Walking){
                 yield return Pad16Tap(north:true);
                 yield return Pad16WaitSec(.35f);
@@ -256,9 +257,9 @@ namespace Amherst
             yield return Pad16HoldStick(new Vector2(.8f,0),Vector2.zero,0,0,.4f);
             float moved=(game.i4Cursor-cursor0).magnitude;
             Pad16Line(moved>8f,"move cursor",moved,game.i4Cursor.x);
-            yield return Pad16Tap(west:true);
+            yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(game.Pad16Pinned,"set pin",game.Pad16Page,moved);
+            Pad16Line(game.Pad30Target>=0,"set pin",game.Pad16Page,moved);
 
             game.I5aFocusFinder();
             yield return Pad16Tap(south:true);
@@ -554,6 +555,58 @@ namespace Amherst
             InputSystem.RemoveDevice(pad16Virtual);pad16Virtual=null;
 
             Pad16Line(pad16ProbeFails==0,"pad probe",pad16ProbeFails,0);
+            Application.Quit();
+        }
+
+        IEnumerator Pad30Probe(Homecoming game){
+            game.Pad16Page=0;
+            yield return Pad16WaitSec(.25f);
+            int goal=game.Pad30Setup();
+            yield return Pad16WaitSec(.4f);
+            yield return Pad16View();
+            yield return Pad16WaitSec(.35f);
+            float distance=game.Pad30Distance(goal);
+            Pad16Line(game.Pad16Page==1&&game.Pad30Centered,"padmap30 opens centered",game.Pad16Page,distance);
+            yield return Pad16Shot("padmap30-open");
+            float start=Time.realtimeSinceStartup;
+            int frames=0;
+            while(game.Pad16Page==1&&Time.realtimeSinceStartup-start<4.75f){
+                Vector2 delta=game.Pad30Delta(goal);
+                if(delta.sqrMagnitude<.01f)break;
+                Vector2 stick=new Vector2(delta.x,-delta.y).normalized*Mathf.Clamp(delta.magnitude/40,.52f,1);
+                Pad16Queue(stick,Vector2.zero,0,0,false,false,false,false,false,false,0,0);
+                frames++;
+                yield return null;
+            }
+            Pad16Queue(default,default,0,0,false,false,false,false,false,false,0,0);
+            yield return null;
+            bool snapped=game.Pad30Delta(goal).sqrMagnitude<.01f;
+            yield return Pad16Tap(south:true);
+            float elapsed=Time.realtimeSinceStartup-start;
+            Debug.Log($"PADMAP30 distance={distance:F1}m seconds={elapsed:F3} frames={frames} stop={goal} target={game.Pad30Target}");
+            Pad16Line(frames>0&&snapped&&distance>=2000&&distance<2050&&elapsed<5&&game.Pad30Target==goal&&game.Pad16Page==1,
+                "padmap30 stick to 2 km marker and route in under 5 s",distance,elapsed);
+            yield return Pad16Shot("padmap30-waypoint");
+            float before=game.Pad30Scale;
+            yield return Pad16HoldStick(default,default,0,.6f,.22f);
+            float after=game.Pad30Scale;
+            Pad16Line(after>before&&game.Pad30Delta(goal).magnitude<1,"padmap30 zoom anchored",before,after);
+            yield return Pad16Tap(south:true);
+            Pad16Line(game.Pad30Target<0,"padmap30 clear waypoint",game.Pad30Target,goal);
+            yield return Pad16HoldStick(default,default,0,0,.12f,rb:true);
+            Vector2 jumpFrom=game.Pad30Point;
+            yield return Pad16Dpad(-1,0);
+            if(game.Pad30Point==jumpFrom)yield return Pad16Dpad(1,0);
+            Pad16Line(game.Pad30Places&&game.Pad30Point!=jumpFrom,"padmap30 group and directional jump",jumpFrom.x,game.Pad30Point.x);
+            yield return Pad16Shot("padmap30-group");
+            yield return Pad16Tap(west:true);
+            Pad16Line(game.Pad30Centered,"padmap30 center",0,0);
+            yield return Pad16Tap(east:true);
+            Pad16Line(game.Pad16Page==0,"padmap30 close",game.Pad16Page,0);
+            yield return Pad16View();
+            yield return Pad16WaitSec(.3f);
+            Pad16Line(game.Pad30Centered&&Mathf.Approximately(after,game.Pad30Scale),"padmap30 remember zoom",after,game.Pad30Scale);
+            Pad16Line(pad16ProbeFails==0,"padmap30 probe",pad16ProbeFails,0);
             Application.Quit();
         }
 
@@ -1089,6 +1142,29 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        // Start on a road just over 2 km from a real numbered stop. Only the virtual pad drives the map.
+        internal int Pad30Setup(){
+            Navigate(-1);
+            for(int i=0;i<data.stops.Length;i++){
+                var end=data.stops[i].position;
+                for(int j=0;j<16;j++){
+                    var road=data.Pin(end+WorldData.Direction(j*Mathf.PI/8)*2025,"Start");
+                    float d=Vector2.Distance(road.position,end);
+                    if(d<2005||d>2045||data.Route(road.position,data.stops[i]).Count==0)continue;
+                    Pad16JumpTo(road.position,road.heading);
+                    return i;
+                }
+            }
+            return 0;
+        }
+        internal Vector2 Pad30Point=>mapCenter+(i4Cursor-i5aViewport.layout.center)/zoom;
+        internal bool Pad30Places=>pad30Group==1;
+        internal float Pad30Scale=>zoom;
+        internal bool Pad30Centered=>page==1&&pad30Active&&Vector2.Distance(player,mapCenter)<1&&
+            Vector2.Distance(pad30Aim,i5aViewport.layout.center)<1;
+        internal float Pad30Distance(int goal)=>Vector2.Distance(data.stops[goal].position,player);
+        internal Vector2 Pad30Delta(int goal)=>i5aViewport.layout.center+(data.stops[goal].position-mapCenter)*zoom-i4Cursor;
+        internal int Pad30Target=>target;
         internal void I5aFocusFinder()=>i5aFinder.Focus();
         internal bool I4PadKeysShown=>i2Page==3&&i2Root.Q("shortcuts")[0].Q<Label>(null,"key").text==i4PadKeys?[0];
         internal Vector2 I4ScreenPoint(string name){

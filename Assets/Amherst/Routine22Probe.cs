@@ -313,7 +313,7 @@ namespace Amherst
                     }
                     success=stopped && (bus ? queued && visible && (Valley.Headless || blinkMask22==3 && drawnBuses22>0) :
                         refuse ? pickupStops22>collections && CollectionDay22(data.Nearest(town.Tile(stop.target),stop.target))==RoutineDay22 :
-                        mail ? mailboxVisits22-visits>=2 && r.leg>=2 :
+                        mail ? mailboxVisits22-visits>=(stop.first==stop.second?1:2) && r.leg>=2 :
                         deliveries22>parcels && ran && (drops22[(nextDrop22+drops22.Length-1)%drops22.Length].map-stop.box).sqrMagnitude<.01f);
                     if (success) break;
                     yield return null;

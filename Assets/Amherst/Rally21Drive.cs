@@ -64,16 +64,29 @@ namespace Amherst
             for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
         }
+        // Some wheelspin raises the revs, no more: a box that took spinning wheels for road speed went up into fourth at
+        // 30 km/h in mud and left the engine without revs when the tyres gripped again.
+        const float SpinShift21=8;
         void ShiftDrive21(ref float v,ref float wait){
             if(!RallyDrive21)return;
-            v=Mathf.Max(v,DrivenDrive21(v));wait=tune18.ShiftGap;
+            float driven=DrivenDrive21(v);
+            // Rear drive holds its slide on spinning wheels: its box goes by them as before.
+            v=Mathf.Max(v,tune18.Drive[0]>0?Mathf.Min(driven,v+SpinShift21):driven);wait=tune18.ShiftGap;
+        }
+        // On loose ground the turbo is kept turning off the throttle (anti-lag), so it pulls out of a bend at once. In a
+        // slide it gives that up again, from 10 degrees and wholly at 30: more engine there pushed the car off the road.
+        const float AntiLag21=.85f,AntiLagUp21=.5f;
+        bool LooseDrive21(){
+            for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&(drive10Wheels[i].surface==Drive10Surface.Gravel||drive10Wheels[i].surface==Drive10Surface.Mud))return true;
+            return false;
         }
         void TorqueDrive21(bool handbrake,ref float torque){
             var row=tune18;
             if(!RallyDrive21){boostDrive21=0;return;}
             if(row.TurboShare>0){
-                float to=Mathf.Clamp01(throttle)*Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline);
-                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?row.TurboUp:row.TurboDown));
+                float revs=Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline),to=Mathf.Clamp01(throttle)*revs,up=row.TurboUp;
+                if(LooseDrive21()){to=Mathf.Max(to,AntiLag21*revs*(1-Mathf.InverseLerp(10,30,Mathf.Abs(Drive10Slide()))));up*=AntiLagUp21;}
+                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?up:row.TurboDown));
                 if(torque>0)torque*=1-row.TurboShare*(1-boostDrive21);
             }
             var top=Gears.top;
@@ -154,7 +167,8 @@ namespace Amherst
             surface=Drive10Surface.Gravel;
 #if AMHERST_TESTS
             // The probe lays a soil on a straight paved road, the same stretch for every surface.
-            if(Dirt29.Soil!=Rally21Soil.None){
+            if(Dirt29.Laid){
+                if(Dirt29.Soil==Rally21Soil.None){underDrive21=default;underDrive21.stage=-1;surface=Drive10Surface.Asphalt;return true;}
                 underDrive21=new Rally21Ground{soil=Dirt29.Soil,loose=.4f,stage=-2};
                 if(Dirt29.Soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
                 return true;
