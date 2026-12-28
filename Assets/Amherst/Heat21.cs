@@ -2,11 +2,12 @@ using UnityEngine;
 using static Amherst.WorldData;
 
 // What the police know, on top of the wanted level (Street13*.cs):
-//  - an officer who only has the report knows you from 70 m, not from 150;
+//  - an officer who only has the report knows you from 70 m, not from 90;
 //  - with no officer watching, a witness phones it in; reach them first and there is no star;
 //  - a report holds two clues, LOOK and CAR, which go out when they stop being true;
 //  - on foot the CAR only gives you away beside it;
-//  - stars that run out with a clue still true leave a red circle where you were last seen;
+//  - two stars or more that run out with a clue still true leave a red circle where you were last seen, for two
+//    minutes; a patrol that has a good look at you in it brings back two stars fewer;
 //  - hold the context button (E, D-pad right) beside an officer to give up for half the fine.
 // Stars set by anything else (StreetSetStars) have no clues and behave as before.
 // In a co-op session all of this is off.  Probe: -heat21Probe.
@@ -15,7 +16,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Heat21CallTime=6,Heat21TalkReach=2.2f,Heat21CircleRadius=150,Heat21CircleTime=360,Heat21PatrolSight=70,Heat21CarReach=15;
+        const float Heat21CallTime=6,Heat21TalkReach=2.2f,Heat21CircleRadius=150,Heat21CircleTime=120,Heat21Stare=1,Heat21PatrolSight=70,Heat21CarReach=15;
         const float Heat21GiveReach=8,Heat21GiveHold=.7f,Heat21CuffTime=2,Heat21NoPunch=3;
         const int Heat21Mashes=5;
         const string Heat21Key="amherst.heat21.v1";
@@ -37,7 +38,7 @@ namespace Amherst
         // the circle
         bool heat21Circle;
         Vector2 heat21CircleAt;
-        float heat21CircleLeft,heat21PatrolWait,heat21LookClock;
+        float heat21CircleLeft,heat21PatrolWait,heat21LookClock,heat21Stared;
         int heat21CircleLevel;
         // giving up
         int heat21Give,heat21Mash;
@@ -188,7 +189,10 @@ namespace Amherst
                 if(heat21LookWas[i]<0)heat21LookWas[i]=now;
                 else if(now!=heat21LookWas[i])look=false;
             }
-            if(!look)heat21LookKnown=false;           // once changed it stays changed
+            if(!look){
+                if(heat21LookKnown&&street13Stars>0&&!street13Seen)street13Changed=true;      // other clothes, unseen: as another car
+                heat21LookKnown=false;                // once changed it stays changed
+            }
             heat21LookTrue=look;
             heat21CarTrue=heat21CarKnown&&heat21CarLast==heat21CarWas;
         }
@@ -202,7 +206,7 @@ namespace Amherst
             const float near=Street13WitnessPolice*Street13WitnessPolice;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(c!=null&&c.on&&!Collide16Wrecked(i)&&(c.map-at).sqrMagnitude<near&&Street13Line(c.map,at))return true;
+                if(c!=null&&c.on&&!Collide16Wrecked(i)&&!Police30Empty(i)&&Police30.Looks(c.map,c.forward,at,Street13WitnessPolice)&&Police30Line(c.map,at))return true;
             }
             // One who has just been floored by it saw it too.
             foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&(o.map-at).sqrMagnitude<near&&Street13Line(o.map,at))return true;
@@ -358,9 +362,10 @@ namespace Amherst
             }
             // A report has been read out, not a face seen: they have to come nearer to know who it was.
             if(seen&&!heat21Sighted&&!Street13PoliceWithin(player,Heat21PatrolSight))seen=false;
-            if(seen)Heat21SeeNow();
             return seen;
         }
+        // They had a proper look, not a glimpse.
+        void Heat21Met(){if(Heat21Live&&heat21Tracked)Heat21SeeNow();}
         // An officer on foot. True: nothing more for them to do this frame.
         bool Heat21Walk(Street13Officer o,float dt){
             if(!Heat21Live)return false;
@@ -375,7 +380,7 @@ namespace Amherst
             float d=to.magnitude;
             if(d<2.4f){Street13Dismiss(o);return true;}
             var dir=to/d;
-            float step=Mathf.Min(d,Street13OfficerRun*dt);
+            float step=Mathf.Min(d,Police30.Run[street13Stars]*dt);
             var next=o.map+dir*step;
             for(int k=1;k<4&&town.InBuilding(next);k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
             if(town.InBuilding(next)){Street13Dismiss(o);return true;}
@@ -389,9 +394,10 @@ namespace Amherst
         void Heat21Lost(){
             if(!Heat21Live||!heat21Tracked)return;
             Heat21Clues();
-            if(!heat21LookTrue&&!heat21CarTrue){Heat21Forget();return;}
-            heat21Circle=true;heat21CircleAt=street13LastSeen;heat21CircleLeft=Heat21CircleTime;
-            heat21CircleLevel=Mathf.Max(1,heat21Peak-1);heat21PatrolWait=2;heat21Peak=0;
+            // A small matter is over when it is over.
+            if(heat21Peak<=1||!heat21LookTrue&&!heat21CarTrue){Heat21Forget();return;}
+            heat21Circle=true;heat21Stared=0;heat21CircleAt=street13LastSeen;heat21CircleLeft=Heat21CircleTime;
+            heat21CircleLevel=Mathf.Max(1,heat21Peak-2);heat21PatrolWait=2;heat21Peak=0;
             Tell("They lost you. They have not forgotten you.",4);
         }
         // One car goes round the circle while you are anywhere near it.
@@ -415,8 +421,10 @@ namespace Amherst
             if(!c.on)return;
             Street13PoliceSubmit();
             if(c.go.activeSelf)Physics.SyncTransforms();
-            if(Heat21Known&&!Collide16Wrecked(0)&&(player-heat21CircleAt).sqrMagnitude<Heat21CircleRadius*Heat21CircleRadius
-                &&(c.map-player).sqrMagnitude<Heat21PatrolSight*Heat21PatrolSight&&Street13Line(c.map,player))Heat21Recognised();
+            bool look=Heat21Known&&!Collide16Wrecked(0)&&(player-heat21CircleAt).sqrMagnitude<Heat21CircleRadius*Heat21CircleRadius
+                &&Police30.Looks(c.map,c.forward,player,Mathf.Min(Heat21PatrolSight,Police30Range))&&Police30Line(c.map,player);
+            heat21Stared=look?heat21Stared+dt:Mathf.Max(0,heat21Stared-dt);
+            if(heat21Stared>=Heat21Stare)Heat21Recognised();
         }
         void Heat21Recognised(){
             int level=heat21CircleLevel;
