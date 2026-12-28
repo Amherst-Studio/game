@@ -158,10 +158,32 @@ namespace Amherst
 #endif
         }
 
+        // A sight line walks through walls, trees and cars, so each marker keeps its answer for a fifth of a second
+        // and at most two are looked up in one frame. A marker nobody has looked at yet stays hidden until its turn.
+        readonly Dictionary<Vector3Int,(float until,bool clear)> sight31=new Dictionary<Vector3Int,(float,bool)>(64);
+        int sights31;
+        bool Clear31(in Mark31 m,Vector3 world,float height){
+            var key=new Vector3Int(Mathf.RoundToInt(m.at.x),Mathf.RoundToInt(m.at.y),(int)m.kind);
+            bool known=sight31.TryGetValue(key,out var last);
+            if(known&&Time.unscaledTime<last.until||sights31>=2)return known&&last.clear;
+            sights31++;
+            bool clear=Guns27Sight(Valley.CamPos,world)&&(height<=2.5f||Guns27Sight(Valley.CamPos,data.World(m.at,1.7f)))&&
+                !Physics.Linecast(Valley.CamPos,world,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(!known&&sight31.Count>=256)sight31.Clear();
+            sight31[key]=(Time.unscaledTime+.2f,clear);
+            return clear;
+        }
+        static void Collected31(long start){
+#if AMHERST_TESTS
+            if(start!=0)collected31+=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+#endif
+        }
         internal void World31(){
             long start=Begin31();
             Collect31();
             Notices31();
+            Collected31(start);
+            sights31=0;
             var canvas=Hud.Layer("world31").Element<Symbols31>(0,0,Hud.W,Hud.H);
             canvas.Begin();
             if(lens!=null&&!window16&&!inspecting&&!openingOn&&!up14){
@@ -180,9 +202,7 @@ namespace Amherst
                     var p=new Vector2(spot.x/Hud.Scale,Hud.H-spot.y/Hud.Scale);
                     if(p.x<16||p.x>Hud.W-16||p.y<26||p.y>Hud.H-34||p.x<255&&p.y>Hud.H-190)continue;
                     // Check the giver as well as the high tip, so it cannot float above a close wall.
-                    if((distance<55||(Valley.CamPos-world).sqrMagnitude<55*55)&&(!Guns27Sight(Valley.CamPos,world)||
-                        height>2.5f&&!Guns27Sight(Valley.CamPos,data.World(m.at,1.7f))||
-                        Physics.Linecast(Valley.CamPos,world,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)))continue;
+                    if((distance<55||(Valley.CamPos-world).sqrMagnitude<55*55)&&!Clear31(m,world,height))continue;
                     if(beam)Missions13Column(m.Color,m.at,.24f,height,fade*Mathf.InverseLerp(4,17,distance));
                     if(!m.person)fade*=Mathf.InverseLerp(1.5f,5,distance);
                     if(fade<=0)continue;

@@ -24,8 +24,8 @@ namespace Amherst
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
-        readonly int[] focus14=new int[12];
-        readonly float[] scroll14=new float[12];
+        readonly int[] focus14=new int[(int)Screen14.Journal+1];
+        readonly float[] scroll14=new float[(int)Screen14.Journal+1];
         int chosen14;                       // friend on the Friend, Call and Thread screens
         bool asking14;                      // the call is about a ride from the start
         Goal14 wish14;bool wished14;        // where to, chosen before he picked up

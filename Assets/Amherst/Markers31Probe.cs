@@ -9,7 +9,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         static bool measure31;
-        static long elapsed31;
+        static long elapsed31,collected31;
         readonly Dictionary<(int,Kind31,string,Vector2),int> emitted31=new Dictionary<(int,Kind31,string,Vector2),int>();
         readonly HashSet<(Kind31,string,int)>[] coverage31={
             new HashSet<(Kind31,string,int)>(),new HashSet<(Kind31,string,int)>(),new HashSet<(Kind31,string,int)>()};
@@ -117,7 +117,7 @@ namespace Amherst
             foreach(var m in offers)if(m.Story){focus=m.at;break;}
             Vector2 eye=focus+Vector2.up*22;
             Place(eye,0);yield return Settle(10);
-            elapsed31=0;measure31=true;
+            elapsed31=collected31=0;measure31=true;
             const int frames=120;
             for(int i=0;i<frames;i++){
                 HoldCamera(data.World(eye,4),data.World(focus,2.5f),55);
@@ -125,7 +125,7 @@ namespace Amherst
             }
             measure31=false;
             double ms=elapsed31*1000.0/System.Diagnostics.Stopwatch.Frequency/frames;
-            Check(ms<.2,$"HUD collection + projection + symbols {ms:F4} ms/frame ({frames} frames)");
+            Check(ms<.2,$"HUD collection + projection + symbols {ms:F4} ms/frame, of it collecting {collected31*1000.0/System.Diagnostics.Stopwatch.Frequency/frames:F4} ({frames} frames)");
             var old=new Vector2Int(Screen.width,Screen.height);
             foreach(var size in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080),new Vector2Int(3840,2160),new Vector2Int(3440,1440)}){
                 Screen.SetResolution(size.x,size.y,false);
