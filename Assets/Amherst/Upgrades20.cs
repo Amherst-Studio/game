@@ -10,8 +10,8 @@ namespace Amherst
     // such a car also stays where it was left from one visit to the next. Saved with the rest of the progress.
     [Serializable] public sealed class Car20
     {
-        public int own=-1;               // 0 the coupe, 1 the GT, -1 any other car
-        public int type,paint;
+        public int own=-1;               // 0 coupe, 1 GT, 2 V8, 3 hatch, -1 street
+        public int type,paint,coat78;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
         public string wreck;                // cold mechanical state of a kept street car
         public int spent;                // dollars paid, for selling back
@@ -176,7 +176,8 @@ namespace Amherst
             if(upgrades20Forced!=null)return upgrades20Forced;
             if(missions13Lent||street13Other&&!walking&&Rally21.Is(Body21))return null;      // rally cars are as entered
             if(street13Other&&!walking)return upgrades20Taken;
-            int which=touring?0:1;
+            if(loaned78)return null;
+            int which=OwnSlot78;
             if(upgrades20Book!=null)foreach(var c in upgrades20Book.cars)if(c.own==which)return c;
             return null;
         }}

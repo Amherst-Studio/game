@@ -67,13 +67,13 @@ namespace Amherst
             var t=new Coop29Item{number=coop29Number,kind=kind,x=at.x,y=at.y,lift=lift,yaw=Coop29Yaw(yaw),data=data&65535,build=build,garage=garage};
             Coop29Put(t);return t.number;
         }
-        void Coop29Put(Coop29Item t){
+        void Coop29Put(Coop29Item t,bool impact76=true){
             int i=Coop29Index(t.number);
             if(i<0){
                 if(coop29Count>=coop29Things.Length)return;
                 i=coop29Count++;
             }else Coop29Apply(coop29Things[i],false);
-            coop29Things[i]=t;Coop29Apply(t,true);
+            coop29Things[i]=t;Coop29Apply(t,true,impact76);
             if(Coop29Host){coop29Batch.items[0]=t;Coop29Publish(0,1);}
         }
         void Coop29ThingGone(int number){
@@ -93,13 +93,13 @@ namespace Amherst
             if(thing.op==2)while(coop29Count>0)Coop29ThingGone(coop29Things[0].number);
             for(int i=0;i<thing.n;i++){
                 var t=thing.items[i];
-                if(thing.op==1)Coop29ThingGone(t.number);else Coop29Put(t);
+                if(thing.op==1)Coop29ThingGone(t.number);else Coop29Put(t,thing.op==0);
             }
 #if AMHERST_TESTS
             if(thing.op==2||thing.op==3)Coop29CheckReplay();
 #endif
         }
-        void Coop29Apply(in Coop29Item t,bool add){
+        void Coop29Apply(in Coop29Item t,bool add,bool impact76=false){
             Vector2 at=Coop29At(t);
             if(Coop29Car(t)){
                 if(add){
@@ -123,7 +123,7 @@ namespace Amherst
                 if(add)Street13Unsolid(at);
             }else if(t.kind==4){
                 if(Coop29Post(t.data))Coop29ApplyPost(t,add);
-                else Coop29Broken(t,add);
+                else Coop29Broken(t,add,impact76);
             }
         }
         void Coop29Unpark(Vector2 at){
@@ -131,6 +131,7 @@ namespace Amherst
             Street13Unsolid(at);
         }
         partial void Coop29SeenBegin(bool client){
+            RareClear78();
             coop29Count=coop29Number=0;
             coop29PrivateCars.Clear();coop29PrivateLots.Clear();coop29PrivateBreaks.Clear();
             if(client){
@@ -222,6 +223,7 @@ namespace Amherst
                 if(coop29Loans[j].garage!=0&&coop29Loans[j].garage>>13==seat)coop29Loans[j].garage=65535;
         }
         partial void Coop29SeenEnd(bool guest){
+            if(!guest)RareClear78();
             if(guest){
                 for(int i=0;i<coop29Count;i++)Coop29Apply(coop29Things[i],false);
                 street13Left.Clear();street13Left.AddRange(coop29PrivateCars);

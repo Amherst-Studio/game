@@ -830,7 +830,7 @@ namespace Amherst
             return Talk16Category.Calm;
         }
 
-        internal bool Life21Speak(int slot, int id, string line)
+        internal bool Life21Speak(int slot, int id, string line,float seconds76=0)
         {
             var game = talk16Game;
             if (game == null || talk16Active || string.IsNullOrEmpty(line) || Talk16TooFast(game)
@@ -844,7 +844,7 @@ namespace Amherst
             talk16ActiveRaw = line;
             talk16ActiveWrapped = Talk16Wrap(line, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
-            talk16Duration = Talk16DurationFor(line.Length);
+            talk16Duration = seconds76>0?seconds76:Talk16DurationFor(line.Length);
             talk16HeadWorld = head;
             talk16BubbleSerial++;
             talk16TotalSpoken++;
@@ -872,7 +872,7 @@ namespace Amherst
         }
 
         // A line of someone who is not of the town crowd (the circuit's drivers), above a head that stands still.
-        internal bool Talk23(Vector3 head, string text)
+        internal bool Talk23(Vector3 head, string text,int voice76)
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return false;
             talk16Active = true;
@@ -882,7 +882,7 @@ namespace Amherst
             talk16ActiveRaw = text;
             talk16ActiveWrapped = Talk16Wrap(text, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
-            talk16Duration = 4.5f;
+            talk16Duration = Homecoming.Named76(voice76,text,4.5f,head);
             talk16HeadWorld = head;
             talk16BubbleSerial++;
             talk16TotalSpoken++;
@@ -1047,6 +1047,9 @@ namespace Amherst
             }
 
             screen.Word(words, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
+#if AMHERST_TESTS
+            game.Drawn76(words,head,box);
+#endif
 
             LastDrawnFrame = Time.frameCount;
             LastDrawnRect = box;

@@ -655,7 +655,7 @@ namespace Amherst
                     if((new Vector2(cross.x,-cross.z)-rim.map).sqrMagnitude<.16f*.16f)Hoops21Resolve(true);
                 }
                 // A sharp change of course up at the ring: the net hears about it.
-                if(Mathf.Abs(at.y-rim.y)<.25f&&(v-velocity).sqrMagnitude>.6f&&!hoops21RimHit){hoops21RimHit=true;Hoops21NetKick(.5f);}
+                if(Mathf.Abs(at.y-rim.y)<.25f&&(v-velocity).sqrMagnitude>.6f&&!hoops21RimHit){hoops21RimHit=true;Hoops21NetKick(.5f);Homecoming.Fx76("rim",at,Mathf.Clamp01((v-velocity).magnitude/5));}
             }
             if(at.y<ground+Hoops21Radius){
                 at.y=ground+Hoops21Radius;
@@ -674,7 +674,7 @@ namespace Amherst
         }
         void Hoops21Resolve(bool made){
             hoops21Resolved=true;hoops21Made=made;
-            if(made){Hoops21NetKick(1);if(hoops21PlayerShot)hoops21Hits++;}
+            if(made){Homecoming.Fx76("net",hoops21Body.position);Hoops21NetKick(1);if(hoops21PlayerShot)hoops21Hits++;}
             Hoops21ShotDone(made,hoops21PlayerShot,new Vector2(hoops21ShotFrom.x,-hoops21ShotFrom.z),hoops21ShotRim);
         }
         void Hoops21Physics3(float dt){

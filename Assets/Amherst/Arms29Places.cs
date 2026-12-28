@@ -143,6 +143,7 @@ namespace Amherst
                 var delta=s.box-from;
                 if(delta.sqrMagnitude>tool.range*tool.range||Vector2.Dot(delta,dir)<.65f*delta.magnitude*dir.magnitude)continue;
                 hit=true;
+                Fx76(row==4?"safe":"wood",data.World(s.box,.5f));
                 // Six units per lid so a change of tool keeps the work already done.
                 arms29Blows[s.slot]+=(byte)(6/tool.boxBlows);
                 if(arms29Blows[s.slot]<6)return;

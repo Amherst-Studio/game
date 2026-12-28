@@ -263,8 +263,8 @@ namespace Amherst {
             Vector3 rear=touring?new Vector3(.765f,.870f,-1.91f):new Vector3(.66f,.718f,-1.93f);
             Vector3 white=touring?new Vector3(.325f,.560f,-2.09f):new Vector3(.32f,.705f,-1.99f);
             // A street car: its own lamps. After dark TrafficLamps lights it with the others.
-            bool street=street13Other&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
-            if(street){front=lampFleetHead[street13Type];rear=lampFleetTail[street13Type];white=rear-new Vector3(.12f,.08f,0);}
+            bool street=Taken18&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
+            if(street){front=lampFleetHead[DrivenShape56];rear=lampFleetTail[DrivenShape56];white=rear-new Vector3(.12f,.08f,0);}
             var ahead=rotation;var behind=rotation*Quaternion.Euler(0,180,0);
             bool drawn=car.gameObject.activeInHierarchy;
             for(int s=-1;s<=1&&drawn;s+=2){
@@ -355,7 +355,7 @@ namespace Amherst {
                 if(!g.here||!g.heard||(g.map-player).sqrMagnitude>300*300||
                     (g.flags&(F16Walking|F16Triumph|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 int bits=g.pose.lamps;
-                bool fleet=(g.flags&F16Other)!=0||Coop29Phone(g);
+                bool fleet=(g.flags&F16Other)!=0||g.shape78>=0||Coop29Phone(g);
                 var h=fleet?lampFleetHead[g.type]:new Vector3(.72f,.58f,2.09f);
                 var t=fleet?lampFleetTail[g.type]:new Vector3(.72f,.66f,-2.04f);
                 var q=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);

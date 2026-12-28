@@ -51,7 +51,7 @@ namespace Amherst
         public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
             WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
-        static readonly int[] Share={16,8,14,12,2,24,4,1,0,14,1,4,0},Resting={17,8,17,7,2,28,3,0,0,18,0,0,0},
+        static readonly int[] Share={18,8,14,12,0,24,4,1,0,14,1,4,0},Resting={19,8,17,7,0,28,3,0,0,18,0,0,0},
         // In the marked places of the map, which are 4.86 m long and so too short for the long ones.
             Marked={24,0,24,0,0,32,0,0,0,20,0,0,0};
         static int Draw(int[] share,int seed){

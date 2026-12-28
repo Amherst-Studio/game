@@ -155,6 +155,7 @@ namespace Amherst
             town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose,lift=Upgrades20Body});
         }
         bool Street13Take(){
+            if(dealerBlockedFrame78==Time.frameCount)return true;
             var found=Street13Nearby();
             if(found.kind==0)return false;
             long wreckKey=found.kind==1?Wreck31Traffic(found.car):Wreck31Park(found.kind==2?found.slot.map:
@@ -195,7 +196,7 @@ namespace Amherst
             Street13Enter(at,facing,deck,type,paint);
             bus30Taken=found.kind==1?found.car.manners22.job==Job22.Bus:found.kind==2&&found.slot.bus30;
             if(occupied){
-                Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
+                Street13Driver(at-side*1.9f,at,type==Cars18.Muscle);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
             }else Tell(Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Drive  /  {EnterExit} Step out","{Gas} Drive  /  {Move} Steer  /  {Board} Step out"),3);
@@ -259,6 +260,7 @@ namespace Amherst
             list.Add(slot);parkedNear.Add(slot);
         }
         void Street13Unlist(Vector2 at){
+            RareTaken78(at);
             if(parkedCells.TryGetValue(WorldData.Cell(at),out var list))
                 for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(at))list.RemoveAt(i);
             for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);

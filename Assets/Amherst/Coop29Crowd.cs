@@ -188,6 +188,10 @@ namespace Amherst
                 bool mine=h.until>0&&h.slot==slot&&h.id==f.id;
                 if(!mine&&Coop29Held(slot))return;
                 if(q.sub==Coop29Hold&&d<=9){
+                    if(mine&&q.value is 1 or 2){
+                        React76(slot,q.value==1?"people.greet.calm":"people.insult.angry");
+                        yes=true;return;
+                    }
                     h=new Coop29Conversation{slot=slot,id=f.id,until=Coop16Now+90};yes=true;
                 }else if(q.sub==Coop29Insult){
                     h=default;Coop29Confront(slot,Mathf.Clamp(q.value,-4,3));yes=true;

@@ -10,7 +10,7 @@ namespace Amherst
         Texture2D street13Star;
         float street13Flash,street13TickClock;
         string street13CashText="$0",street13TickText="";
-        int street13TickSum;
+        int street13TickSum,shownStars76;
 
         void Street13HudStart(){
             const int size=48;
@@ -44,15 +44,21 @@ namespace Amherst
             if(street13Star)Destroy(street13Star);
         }
         void Street13CashChanged(int moved,string why){
+            Earned78(moved,why);
             street13CashText="$"+StreetCash;
             if(moved!=0)Street13Ticker(moved,why);
         }
         void Street13Ticker(int moved,string why){
+            // The register plays at the till itself.
+            if(why!="till")Ui76(moved>0?"income":"expense");
             street13TickSum=street13TickClock>0&&(moved>0)==(street13TickSum>0)?street13TickSum+moved:moved;
             street13TickText=(street13TickSum>0?"+$":"-$")+Mathf.Abs(street13TickSum)+(string.IsNullOrEmpty(why)?"":"  "+why);
             street13TickClock=2.5f;
         }
         void Street13HudClock(float dt){
+            if(street13Stars>shownStars76)Ui76("wanted");
+            else if(shownStars76>0&&street13Stars==0)Ui76("clear");
+            shownStars76=street13Stars;
             street13TickClock-=dt;street13Flash-=dt;
         }
         internal bool InDefeat36=>street13Outcome!=0&&street13OutcomeClock<Street13OutcomeTime-.6f;

@@ -77,7 +77,7 @@ namespace Amherst
         }
         Street13Officer Guns27Cop(int index,Vector2 at){
             var o=street13Officers[index];
-            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;
+            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;o.guns27Drawn=o.guns27Warned=false;
             o.rig.body.gameObject.SetActive(true);
             Street13Stand(o,0);
             return o;
@@ -229,6 +229,7 @@ namespace Amherst
             // Keep only what the officer actually dropped.
             Arms29Take(1,Arms29.FirstGun-1);
             yield return Guns27Key(Key.H);
+            yield return Guns27Wait(.2f);     // a tap counts when the key comes up
             Guns27Check(arms29Held==7&&Guns27Out&&TalkFirearm22,"H draws the pistol",$"owned={guns27Owned} held={arms29Held} talk={TalkFirearm22}");
             Guns27Buttons(true,false);
             yield return Guns27Wait(.6f);

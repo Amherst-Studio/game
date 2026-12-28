@@ -33,7 +33,7 @@ namespace Amherst
             int held=arms29Held;
             if(!Arms29Give(7,rounds))return;
             if(held==0)arms29Held=0;
-            Guns27Play(guns27ClickClip,data.World(player,1),.7f);
+            Fx76("slide",data.World(player,1),.7f);
             Tell(Pad16.Text($"Pistol, {rounds} rounds   /   H to draw"),3);
             if(!Valley.Testing)Save();
         }
@@ -46,7 +46,7 @@ namespace Amherst
         struct Guns27Hit {
             public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter
             public int part73;
-            public int index;public bool head,flatable;
+            public int index;public bool head,flatable,built76;
             public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
         }
@@ -81,7 +81,7 @@ namespace Amherst
                 hit=new Guns27Hit{kind=4,distance=t,point=from+dir*(t-.2f)};range=t;
             }
             float built=town.Guns27Built(from,dir,least,range);
-            if(built<range)hit=new Guns27Hit{kind=4,distance=built,point=from+dir*Mathf.Max(0,built-.05f)};
+            if(built<range)hit=new Guns27Hit{kind=4,built76=true,distance=built,point=from+dir*Mathf.Max(0,built-.05f)};
             return hit;
         }
         // The one sight test, for the player, the officers and the hidden guns alike.
@@ -177,6 +177,11 @@ namespace Amherst
                 return Guns27Box(from,dir,new Vector3(map.x,y,-map.y),forward,length,width,least,ref nearest);
             }
             Guns27Hit Vehicle(Wreck31Car target,bool flat=false)=>new Guns27Hit{kind=3,flatable=flat,wreck31Car=target};
+            if((eye-DealerLot78.Center78).sqrMagnitude<(range+15)*(range+15)&&town.DealerFound78)
+                for(int i=0;i<(DealerOpen78?3:2);i++){
+                    var display=DisplayTarget78(i);
+                    if(Car(display.Map,display.Way,display.length,display.width,display.at.y))found=Vehicle(display);
+                }
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if((!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=Vehicle(Wreck31Lane(c));
@@ -227,6 +232,10 @@ namespace Amherst
 
         // ------------------------------------------------------------ what a shot does to the street
         void Guns27ShotHeard(){
+            if(Coop29OwnCrowd&&Valley.Time>=nextShot76){
+                nextShot76=Valley.Time+2;
+                TalkDeed22(TalkWord22.shot);
+            }
             bool heard=Street13PoliceWithin(player,arms29Heard);
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];

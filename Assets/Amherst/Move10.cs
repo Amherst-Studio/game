@@ -73,7 +73,7 @@ namespace Amherst
             if(BoltwoodBelow!=boltwoodParked&&!BoltwoodApproach.AcrossMouth(boltwoodPose.Surface,pose.Surface))return;
             var nose=Direction(parkedHeading);
             var own=MissionBus56?Move10Car(parked,nose,Valley.CarWidth[DrivenShape56],Valley.CarLength[DrivenShape56]):
-                Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
+                Move10Car(parked+nose*OwnOffset78,nose,OwnWidth78,OwnLength78);
             if(onSite){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
             m10Near[m10Count++]=own;
         }
@@ -332,7 +332,7 @@ namespace Amherst
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
-            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;m10TurnSpeed=0;
+            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=sprintSeconds76=0;m10Impact=0;m10TurnSpeed=0;
             ResetStep33();
         }
         void Move10Restore(string why){
@@ -384,6 +384,52 @@ namespace Amherst
                 Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
             }
         }
+        float sprintSeconds76;
+        // Read contacts from the pose drawn here, never the arrival time of a packet.
+        void PeerSteps76(Coop16Guest g,CastRig rig,float dt){
+            int frame=Time.frameCount;
+            if(dt<=0||g.footFrame76==frame)return;
+            int pose=g.pose.pose,down=rig.steps48.gait.contact;
+            bool fresh=g.footFrame76!=frame-1||g.movePerson76!=g.person;
+            int contact=down&~g.footMask76;
+            int was=g.movePose76,phase=g.movePhase76;
+            g.footFrame76=frame;g.footMask76=down;g.movePose76=pose;g.movePhase76=g.pose.phase;g.movePerson76=g.person;
+            float y=g.at.y,prior=g.lastHeight76;g.lastHeight76=y;
+            if(fresh){g.peak76=y;g.runSeconds76=0;return;}
+            string effort=null;
+            if(pose==9){
+                if(was!=9)g.peak76=prior;
+                g.peak76=Mathf.Max(g.peak76,y);
+                if(was!=9&&y>prior+.01f)effort="jump";
+                if(g.peak76-prior<3&&g.peak76-y>=3)effort="falling";
+            }else if(pose==11&&g.pose.phase>=64&&(was!=11||phase<64))effort="climb";
+            else if(was==9&&(pose==0||pose==28)&&g.peak76-y>1.65f)effort="landing";
+            float speed=Mathf.Abs(g.speed);
+            if(pose==0&&speed>M10JogSpeed+.4f)g.runSeconds76+=dt;
+            else{
+                if(pose==0&&g.runSeconds76>=9)effort??="breath";
+                g.runSeconds76=0;
+            }
+            if(effort!=null)RemoteBody76(g.coop29Id,g.person,rig.person.female,effort,g.at);
+            if(contact==0||speed<.3f||pose is >=9 and <=16||pose==27||pose==Coop29PronePose)return;
+            var foot=(contact&1)!=0?rig.left:rig.right;
+            var point=foot.ankle.position;
+            if((point-Valley.CamPos).sqrMagnitude>32*32)return;
+            var map=new Vector2(point.x,-point.z);
+            var ground=FrontDeck(map)>.02f||Neighborhood.AtFootbridge(map)?Valley.Ground.Wood:GroundKind(map);
+            StepSound76(ground,point,speed>=2.4f,.52f);
+        }
+        internal static void StepSound76(Valley.Ground ground,Vector3 at,bool run,float gain){
+            string key=ground switch{
+                Valley.Ground.Grass or Valley.Ground.Sand=>run?"run_grass":"walk_grass",
+                Valley.Ground.Forest=>run?"run_leaves":"walk_leaves",
+                Valley.Ground.Dirt=>run?"run_gravel":"walk_gravel",
+                Valley.Ground.Water=>run?"run_water":"walk_water",
+                Valley.Ground.Wood=>run?"run_wood":"walk_wood",
+                _=>run?"run_asphalt":"walk_asphalt"};
+            Fx76(key,at,gain);
+        }
+
         void Move10Step10(float dt){
             if(m10State!=M10.Ground)ResetStep33();
             if(m10State==M10.Limp){Move10Gather(player,4);Move10LimpStep(dt);m10InJump=false;return;}
@@ -420,6 +466,11 @@ namespace Amherst
             // Animation drivers, as the old walk fed them.
             m10Speed=(player-was).magnitude/dt;
             bool moving=(m10State==M10.Ground||Move10Running)&&m10Speed>.15f;   // a rolled landing runs straight on
+            if(moving&&m10Speed>M10JogSpeed+.4f)sprintSeconds76+=dt;
+            else if(m10State==M10.Ground){
+                if(sprintSeconds76>=9&&walker)PlayerBody76("breath",walker.position);
+                sprintSeconds76=0;
+            }
             pace=Mathf.MoveTowards(pace,moving?1:0,dt*9);
             runWeight=Mathf.MoveTowards(runWeight,moving&&m10Speed>2.4f?1:0,dt*6);
             if(metres>0){
@@ -540,6 +591,7 @@ namespace Amherst
             m10Vy=Mathf.Sqrt(2*M10Gravity*height);
             if(speed>M10SprintSpeed*.93f)m10Vel*=M10SprintSpeed*.93f/speed;
             m10State=M10.Air;m10Time=0;m10Peak=m10Y;m10Coyote=0;m10Jumps++;m10Fall=0;
+            if(walker)PlayerBody76("jump",walker.position);
         }
         void Move10Airborne(float dt){
             if(m10Buffer>0&&m10Coyote>0){m10Buffer=0;Move10Takeoff();}
@@ -560,6 +612,7 @@ namespace Amherst
                 // Caught a ledge on the way: Space held near a climbable edge grabs it.
             }
             if(Swim21Plunge())return;
+            if(m10Peak-from<3&&m10Peak-m10Y>=3&&walker)PlayerBody76("falling",walker.position);
             if(m10Vy<=0){
                 float under=Move10Top(player,from,from+.12f,.1f);
                 if(m10Y<=under){
@@ -600,7 +653,10 @@ namespace Amherst
                 if(speed<2)m10Vel*=.6f;
             }
             m10LastLandKind=m10State==M10.Ground?M10.Land:m10State;   // a run-on counts as a landing
-            if(walker!=null)Footfall(-1,walker.position);
+            if(walker!=null){
+                Footfall(-1,walker.position);
+                if(fall>1.65f&&fall<=Street13FallFree)PlayerBody76("landing",walker.position);
+            }
         }
         // Held up only by something narrower than a quarter of a metre: a rail, a fence, a picket top.
         bool Move10Thin(Vector2 p,float y){
@@ -762,6 +818,8 @@ namespace Amherst
         // Where the feet are along the set piece; the pose is laid over this.
         void Move10Scripted(float dt){
             float t=Mathf.Clamp01(m10Time/m10Length);
+            // The hands take the weight a quarter of the way up.
+            if(m10State==M10.Mantle&&t>=.25f&&m10Time-dt<.25f*m10Length&&walker)PlayerBody76("climb",walker.position);
             var face=m10Edge;var edge=new Vector2(face.x,-face.z);
             bodyAngle+=Angle(bodyAngle,Heading(m10Dir))*Mathf.Min(1,dt*18);
             if(m10State==M10.Vault){

@@ -1093,7 +1093,7 @@ namespace Amherst
             }
             return null;
         }
-        void Coop29Broken(in Coop29Item t,bool add){
+        void Coop29Broken(in Coop29Item t,bool add,bool impact76=false){
             if(solid8==null)return;
             var at=Coop29At(t);
             long key=Solid8Shape.KeyAt(at,t.data);
@@ -1104,7 +1104,7 @@ namespace Amherst
                 if(t.lift>0&&!Street20IsBin(s.element))return;
                 var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
                 float impulse=t.lift>0?t.lift*Mathf.Clamp(s.strength*.03f,4,45):180;
-                Coop29BreakShape(s,slot?.breakable,new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*impulse);
+                Coop29BreakShape(s,slot?.breakable,new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*impulse,impact76);
                 return;
             }
             if(t.data!=(int)Solid8Source.Prop)solid8.broken.Add(key);
@@ -1125,8 +1125,14 @@ namespace Amherst
             }
             Coop29BreakShape(s,b,impulse);
         }
-        bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse){
+        bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse,bool impact76=true){
             if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
+            if(impact76&&impulse.sqrMagnitude>0){
+                string sound76=s.source==Solid8Source.Mailbox?"mailbox":s.source==Solid8Source.Tree?"tree":
+                    s.source!=Solid8Source.Prop?null:(Kind)s.element switch{
+                        Kind.Mailbox=>"mailbox",Kind.BinBlue or Kind.BinGrey or Kind.LitterBin=>"trash",Kind.Crate=>"crate",_=>null};
+                if(sound76!=null)Fx76(sound76,drawn.GetColumn(3),Mathf.Clamp(impulse.magnitude/250,.35f,1));
+            }
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);

@@ -183,7 +183,9 @@ namespace Amherst
                 // Passing under the nose or doubling back can put the suspect behind the crew.
                 var forward=h.rot73*Vector3.forward;
                 bool behind=delta.x*forward.x+delta.z*forward.z< -10;
-                if(inside||delta.sqrMagnitude>220*220||behind||h.dark73>=4||Covered73(lamp,target)){
+                // A fast car is out of the crew's sight sooner than somebody running over a field.
+                float sight=Feet13?220:140;
+                if(inside||delta.sqrMagnitude>sight*sight||behind||h.dark73>=4||Covered73(lamp,target)){
                     h.search73=20;h.seeing73=false;target=h.last73;
                     if(!coop29Away)Tell("Air patrol: Lost visual. Checking the area.");
                 }else{
@@ -208,7 +210,7 @@ namespace Amherst
             float ground=data.Height(Flat73(h.pos73));
             float altitude=Mathf.Max(ground+Mathf.Lerp(36,46,Mathf.InverseLerp(18,62,distance)),data.Height(ahead)+36);
             desired.y=Mathf.Clamp((altitude-h.pos73.y)*1.3f,-7,10);
-            var v=Vector3.MoveTowards(h.velocity73,Vector3.ClampMagnitude(desired,37.5f),10*dt);
+            var v=Vector3.MoveTowards(h.velocity73,Vector3.ClampMagnitude(desired,h.leaving73||Feet13?37.5f:26),10*dt);
             var next=h.pos73+v*dt;
             if(!ClearFlight73(next)||Physics.SphereCast(h.pos73,7,v.normalized,out _,v.magnitude*dt+2,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
                 v=Vector3.up*8;

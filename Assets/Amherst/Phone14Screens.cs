@@ -14,7 +14,7 @@ namespace Amherst
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
         static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Quests"};
         static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f),new Color(.20f,.28f,.38f)};
-        static readonly string[] RingName14={"Lantern","Two notes","Creek"};
+        static readonly string[] RingName14={"Single","Double","Triple"};
         Rect glass14;
         double hudCost14;long hudHeap14;int hudRuns14;
 
@@ -419,17 +419,16 @@ namespace Amherst
                 Word14(Friends14.trouble,22,350,SheetWide14-44,64,11,White14,false,TextAnchor.UpperLeft,true);
             }
         }
-        // My vehicles: the two cars of now. A motorcycle would be one more row (Rows14, Vehicles14).
         void Vehicles14(){
             Head14("My vehicles");
             int f=focus14[(int)Screen14.Vehicles];
-            for(int i=0;i<2;i++){
+            for(int i=0;i<OwnCount78;i++){
                 float y=74+i*64;
                 Row14(i,y,58,f==i);
-                Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
+                Block14(20,y+10,38,38,10,OwnRow78==i?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
-                Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(touring!=(i==0)?"Switch to this car":walking?"Route to parked car":"Currently driving",68,y+29,150,18,11.5f,Dim14);
+                Word14(NameOf78(ModelAt78(i)),68,y+10,150,20,14,White14,true);
+                Word14(OwnRow78!=i?"Switch to this car":walking||street13Other?"Route to parked car":"Currently driving",68,y+29,150,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.

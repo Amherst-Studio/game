@@ -78,10 +78,15 @@ namespace Amherst
         }
         bool DrawTalk22()
         {
-            if (!owner22.Coop29Bubble(out var head,out string words,out float fade)
-                && !owner22.Factions28Bubble(out head,out words,out fade)
-                && !owner22.TalkBubble22(out head,out words,out fade)) return false;
-            return Talk16DrawBubble(owner22,head,words,fade);
+            bool shown=false;
+            if(owner22.Coop29Bubble(out var head,out string words,out float fade)
+                ||owner22.Factions28Bubble(out head,out words,out fade)
+                ||owner22.TalkBubble22(out head,out words,out fade))
+                shown=Talk16DrawBubble(owner22,head,words,fade);
+            for(int i=0;i<3;i++)
+                if(owner22.ReactionBubble76(i,out head,out words,out fade))
+                    shown|=Talk16DrawBubble(owner22,head,words,fade);
+            return shown;
         }
     }
 
@@ -112,6 +117,7 @@ namespace Amherst
         }
         internal void TalkStop22()
         {
+            StopTalk76();
             memory22=null; book22=null; current22=interrupted22=default; prompt22=-1;
         }
 
@@ -382,7 +388,7 @@ namespace Amherst
             if (mutedView22 || !Pad16.On) downTarget22=-1;
             if (dt<=0 || coop16ServerOn || World16Frozen) return;
             TalkTrack22(now);
-            if (mutedView22) { scanFrom22=player; return; }
+            if (mutedView22) { if(current22.record76!=null)TalkSuspend22(now);scanFrom22=player; return; }
             TalkAdvance22(now,dt);
             prompt22=Events16Host.Events16Offers||Factions28Offers?-1:TalkTarget22(now);      // one prompt at a time; the talk around goes on
             if (walking || prompt22!=downTarget22) downTarget22=-1;
@@ -419,7 +425,7 @@ namespace Amherst
             if (scanIn22>0) return;
             float elapsed=Mathf.Min(.3f,.16f-scanIn22);
             scanIn22=.16f;
-            TalkScan22(now,elapsed);
+            if(Coop29OwnCrowd)TalkScan22(now,elapsed);
         }
     }
 }

@@ -620,6 +620,8 @@ namespace Amherst
         // Only the panel triangles survive upload. Check adjacent cells near a
         // seam because the owning tile is determined by the curb midpoint.
         public float WalkLift(Vector2 p){
+            if(Approach78(p)&&DealerFound78)return Mathf.Max(0,ApronHeight78((p.y-2728.9f)*.5f)-Data.Height(p));
+            if(DealerLot78.Inside78(p)&&DealerFound78)return Mathf.Max(0,Floor78-Data.Height(p));
             if(p.y>=-2859.7f&&p.y<=-2833.5f){
                 float d=p.x-MillX(p.y);
                 if(d>=1.89f&&d<=4.53f||d<=-1.33f&&d>=-2.44f)
@@ -685,6 +687,7 @@ namespace Amherst
             return false;
         }
         public bool Blocked(Vector2 p,float margin){
+            if(DealerLot78.Blocked78(p,margin,leaving78)&&DealerFound78)return true;
             if(Campus10.Blocked(Data,p,margin))return true;
             if(YardBarrier(p,margin)||TransitBlocked(p,margin)||Winsor.Barrier(p,margin)||RiverBlocked(p,margin)&&!(swim21Pass&&Swim21Riverside(p))||NorthBlocked(p,margin)||FieldBlocked(p,margin)||ShoreObstacle(p,margin))return true;
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
@@ -895,7 +898,7 @@ namespace Amherst
                 if(id>=44&&id<50){
                     float a=(float)entry[4];
                     var center=new Vector2((float)entry[1],(float)entry[3]);
-                    if(Street13Gone(center))continue;   // taken (Street13Cars.cs)
+                    if(DealerLot78.Reserved78(center)||Street13Gone(center))continue;   // taken (Street13Cars.cs)
                     tile.houses.Add(CarFootprint(entry,id,center,a));
                     var carSeat=Data.World(center,.012f);
                     // The 3528 lot packs four-tire fits on its sloped asphalt.
@@ -907,7 +910,7 @@ namespace Amherst
                     var parkedPose=Matrix4x4.TRS(carSeat,Data.Orientation(center,a),new Vector3((float)entry[5],(float)entry[6],(float)entry[7]));
                     if(entry is Newtonsoft.Json.Linq.JArray parked&&parked.Count==9){
                         block.fixedCars??=new List<(int,Matrix4x4,int)>(5);
-                        block.fixedCars.Add((id-44,parkedPose,(int)parked[8]));
+                        block.fixedCars.Add((Cars18.Ordinary78(id-44),parkedPose,(int)parked[8]));
                     }else block.Add(id,parkedPose);
                     continue;
                 }
@@ -1185,6 +1188,7 @@ namespace Amherst
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();
+            if(lotCar78.m33!=0)fleet.Add(Cars18.Muscle,lotCar78,Homecoming.BodyPaint78(lotPaint78),false,false,0,eye,planes);
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}

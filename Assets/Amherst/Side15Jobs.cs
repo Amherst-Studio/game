@@ -85,7 +85,7 @@ namespace Amherst
                     side15JobLeft=side15JobLimit;
                     side15JobClock=0;side15JobHits=0;side15JobSmooth=0;
                     Side15JobText();
-                    Side15ChimePlay(side15Chime,.45f);
+                    Homecoming.Ui76("step");
                     game.Side15Tell(side15JobFood?"Order aboard":"Passenger aboard");
                 }
             }else if((here-side15JobDrop).sqrMagnitude<9*9&&pace<2.4f){
@@ -181,7 +181,7 @@ namespace Amherst
             Side15Pay(game,pay,side15JobFood?"supper":"fare");
             if(side15JobFood){side15Foods++;side15FoodStreak++;}
             else{side15Fares++;side15TaxiStreak++;}
-            Side15ChimePlay(side15Chime,.55f);
+            Homecoming.Ui76("step");
             game.Side15Tell((side15JobFood?"Supper paid  $":"Fare paid  $")+pay+(streak>0?"   streak "+(streak+1):""));
         }
 

@@ -362,6 +362,7 @@ namespace Amherst
         {
             if(homes16Sleeping)return;
             homes16Sleeping=true;
+            Homecoming.Fx76("house",homes16Game.StandingPoint(homes16Game.Homes16Player,1));
             homes16SleepTo=hour;
             homes16Fade=0f;
             Homes16Close();
@@ -486,6 +487,7 @@ namespace Amherst
             homes16Till[index]=0;
             homes16Taken[index]+=n;
             homes16Game.StreetPay(n,"till");
+            Homecoming.Fx76("register",homes16Game.StandingPoint(Homes16Places.All[index].door,1),.7f);
             Homes16Store();
             homes16Game.Homes16Tell("Collected $"+n);
             return n;

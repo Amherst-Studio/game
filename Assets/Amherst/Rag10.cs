@@ -46,7 +46,7 @@ namespace Amherst
             public GameObject holder;
         }
         sealed class Rag10Body{
-            public bool used,loose,rising,risen,frozen,hard,thumped;
+            public bool used,loose,rising,risen,frozen,hard,thumped,landed76;
             public Rag10Doll doll;
             public Folk folk;
             public int folkId,female;
@@ -247,7 +247,7 @@ namespace Amherst
                 bool over=Physics.ComputePenetration(a,d.body[i].position,d.body[i].rotation,b,d.body[k].position,d.body[k].rotation,out _,out _);
                 Physics.IgnoreCollision(a,b,over||(i>=4&&k>=4&&i<10&&k<10&&(i&1)==(k&1)));
             }
-            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=false;r.female=female;
+            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=r.landed76=false;r.female=female;
             r.age=r.still=r.down=r.rise=r.restedAt=0;r.from=d.now[0];r.thrown=0;
             r.head=d.bone[3];
             r.leftHand=d.end[12];r.rightHand=d.end[13];
@@ -344,6 +344,12 @@ namespace Amherst
                     if(float.IsNaN(p.x+p.y+p.z+v.x+v.y+v.z)){bad=true;break;}
                     if(v.sqrMagnitude>cap*cap){v=v.normalized*cap;body.linearVelocity=v;rag10Capped++;}
                     float ground=Rag10Ground(p),low=Rag10Lowest(body,d.shape[i]);
+                    // Feet often touch down before the body falls.
+                    if(i<=2&&!r.landed76&&low<=ground+.025f&&dt>0){
+                        r.landed76=true;
+                        float speed76=Mathf.Max(-v.y,(d.now[i].y-p.y)/dt);
+                        if(!Valley.Headless&&speed76>.7f)FallSound76(p,speed76);
+                    }
                     if(low<ground-.022f){
                         // The streamed road may be missing, and kerbs are only paint here.
                         p.y+=ground-.018f-low;body.position=p;

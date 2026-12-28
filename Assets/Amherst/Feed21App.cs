@@ -593,7 +593,7 @@ namespace Amherst
                 feedBannerHead21 = h.feed21BannerHead;
                 feedBannerBody21 = h.feed21BannerBody;
                 feedBannerLeft21 = 0f;
-                if (!silent14) voice14?.Chime(.55f);
+                if (!silent14) voice14?.Chime();
             }
             if ((other || quiet) && feedBannerLeft21 < 5.95f) feedBannerLeft21 = 5.95f;
             feedBannerLeft21 += Valley.Dt > 0 ? Valley.Dt : Valley.RealDt;

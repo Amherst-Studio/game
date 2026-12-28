@@ -111,6 +111,7 @@ namespace Amherst
             if(s==null)return false;
             s.wreck31Key=Wreck31Park(slot.map);s.parked=true;s.wreck=true;s.color=slot.paint;
             s.kept=Upgrades20Woken(in slot);
+            RareTaken78(slot.map);
             var key=WorldData.Cell(slot.map);
             if(parkedCells.TryGetValue(key,out var list))
                 for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(slot.map))list.RemoveAt(i);

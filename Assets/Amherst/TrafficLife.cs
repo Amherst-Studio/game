@@ -74,6 +74,7 @@ namespace Amherst
             traffic.Capacity=Mathf.Max(traffic.Capacity,64);
             town.passing.Capacity=Mathf.Max(town.passing.Capacity,64);
             town.FleetSizes(Valley.CarLength,Valley.CarWidth);
+            rareSchedule78.Start78(System.Environment.TickCount);
             trafficLive=true;Valley.CarsOwned=true;
             SolidStart();
             Bus30Start();
@@ -292,6 +293,7 @@ namespace Amherst
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;
             if(!scheduled&&duty==Duty22.None)try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
+            if(!scheduled&&duty==Duty22.None&&rareDriveDue78)RareDrive78(car,rel);
             traffic.Add(car);spawnedCars++;
 #if AMHERST_TESTS
             Hitch36.Current?.Vehicle(car.type);
@@ -692,6 +694,7 @@ namespace Amherst
             TrafficTimed();
             trafficClock+=dt;
             if(frozenTraffic){SubmitCars(0);return;}
+            if(!coop16Client&&dt>0)RareTick78(dt);
             if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());if(coop16On){Coop16CountCars();trafficTarget=Mathf.Min(PoolCars-2,trafficTarget+coop16FarWant);}Valley.TrafficCap=trafficTarget;}
             Mark(0);
             if((retireClock-=dt)<=0){retireClock=.4f;RetireCars();}
