@@ -1,120 +1,77 @@
-using System.Collections.Generic;
 using UnityEngine;
-using Object=UnityEngine.Object;
 
-// The nine found weapons as they are seen: our own shapes (Arms29Models), or the Asset Store art where
-// somebody has restored it to Resources/Arms29 (never in Git). Lying, on a rack, and in the hand.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        struct Arms29Piece { public Mesh mesh;public Material first,second;public Matrix4x4 local;public string name; }
-
-        readonly Arms29Piece[][] arms29Pieces=new Arms29Piece[Arms29.Count*2][];   // near, far
-        readonly List<Object> arms29Made=new();
-        readonly Material[] arms29Paints=new Material[6];
-        readonly Material[] arms29PackMats=new Material[Arms29.Count];
-
         partial void Arms29ArtStart(){}
-        partial void Arms29ArtDispose(){
-            foreach(var o in arms29Made)if(o)Destroy(o);
-            arms29Made.Clear();
-            System.Array.Clear(arms29Pieces,0,arms29Pieces.Length);
-            System.Array.Clear(arms29Paints,0,arms29Paints.Length);
-            System.Array.Clear(arms29PackMats,0,arms29PackMats.Length);
-        }
+        partial void Arms29ArtDispose()=>Wheels32Clear();
 
-        // 'at' is the pose of the right hand: muzzle or head along its forward, top along its up.
-        // 'work' 0..1: the share of a reload that is gone, 0 at rest. The parts are out from .2 to .8.
-        partial void Arms29ArtPut(Street20Props into,int row,Matrix4x4 at,float work,bool far){
+        // Store30 places its rack once at entry, while the camera is still across the room.
+        partial void Arms29ArtPut(Street20Props into,int row,Matrix4x4 at,float work,bool far)=>
+            Wheels32Put(into,row,at,work,far?2:0);
+
+        void Wheels32Put(Street20Props into,int row,Matrix4x4 at,float work,int level){
+            bool far=level==2;
+            if(Valley.Headless)return;
             if(row==1){if(knife20Mesh)into.Put(knife20Mesh,knife20Brass,at,knife20Steel,cast:!far);return;}
             if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:!far);return;}
             if(row<=0||row>=Arms29.Count)return;
-            var pieces=arms29Pieces[row*2+(far?1:0)]??Arms29Load(row,far);
+            var levels=Wheels32Load(Arms29.Rows[row].art);
+            if(levels==null)return;
             float open=Mathf.Clamp01((Mathf.Min(work,1-work)-.1f)*10);
-            for(int i=0;i<pieces.Length;i++){
-                ref readonly var p=ref pieces[i];
-                var pose=open>0&&p.name!="Body"?at*Arms29Moved(row,p.name,open)*p.local:at*p.local;
-                into.Put(p.mesh,p.first,pose,p.second,cast:!far);
+            foreach(var p in levels[level]){
+                var pose=open>0&&p.part!="Body"?at*Arms29Moved(row,p.part,open)*p.local:at*p.local;
+                into.Put(p.mesh,wheels32Found,pose,cast:level!=2&&p.mesh.bounds.size.sqrMagnitude>=.0225f);
             }
         }
 
         static Matrix4x4 Arms29Moved(int row,string part,float work){
-            var hinge=Arms29Models.Of[row].hinge;
+            Vector3 hinge=row switch{
+                8=>new Vector3(0,.027f,.105f),
+                9=>new Vector3(0,.005f,.190f),
+                10=>new Vector3(0,.074f,.120f),
+                _=>Vector3.zero
+            };
             Matrix4x4 About(Quaternion turn)=>Matrix4x4.Translate(hinge)*Matrix4x4.Rotate(turn)*Matrix4x4.Translate(-hinge);
             switch(part){
                 case "Barrels":return About(Quaternion.Euler(35*work,0,0));
                 case "Cylinder":return About(Quaternion.Euler(0,0,80*work));
                 case "Magazine":return Matrix4x4.Translate(new Vector3(0,-.2f*work,0));
                 case "Bolt":
-                    // The rifle's turns up first, then comes back. The other one only slides.
                     return row==10?Matrix4x4.Translate(new Vector3(0,0,-.08f*Mathf.Clamp01(work*2-1)))*About(Quaternion.Euler(0,0,60*Mathf.Clamp01(work*2)))
                         :Matrix4x4.Translate(new Vector3(0,0,-.045f*work));
                 default:return Matrix4x4.identity;
             }
         }
+    }
+}
 
-        Arms29Piece[] Arms29Load(int row,bool far){
-            var found=Arms29Pack(row,far);
-            bool pack=found!=null;
-            if(!pack)found=Arms29Own(row,far);
-            if(!far)Debug.Log($"AMHERST arms29 art: {Arms29.Rows[row].art} {(pack?"from Resources/Arms29":"own shape")}");
-            return arms29Pieces[row*2+(far?1:0)]=found;
+#if AMHERST_TESTS
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        partial void Wheels32HandViews(string name,ref System.Collections.IEnumerator views){
+            for(int row=2;row<Arms29.Count;row++)
+                if(Arms29.Rows[row].art==name)views=Wheels32Display(row,name);
         }
-
-        Material Arms29Paint(Arms29Models.Paint paint){
-            int i=(int)paint;
-            if(arms29Paints[i])return arms29Paints[i];
-            var c=Arms29Models.Paints[i];
-            var m=Street13Paint(new Color(c[0],c[1],c[2]),c[4]);
-            if(m){m.SetFloat("_Metallic",c[3]);arms29Made.Add(m);}
-            return arms29Paints[i]=m;
-        }
-
-        Arms29Piece[] Arms29Own(int row,bool far){
-            var parts=Arms29Models.Make(row,far);
-            if(parts==null)return System.Array.Empty<Arms29Piece>();
-            var list=new Arms29Piece[parts.Count];
-            for(int i=0;i<parts.Count;i++){
-                var part=parts[i];
-                var mesh=new Mesh{name="Arms29 "+Arms29.Rows[row].art+" "+part.name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                mesh.SetVertices(part.v);mesh.subMeshCount=2;mesh.SetTriangles(part.a,0);mesh.SetTriangles(part.b,1);
-                mesh.RecalculateNormals();mesh.RecalculateBounds();
-                arms29Made.Add(mesh);
-                list[i]=new Arms29Piece{mesh=mesh,name=part.name,local=Matrix4x4.identity,
-                    first=Arms29Paint(Arms29Models.Of[row].a),second=Arms29Paint(Arms29Models.Of[row].b)};
-            }
-            return list;
-        }
-
-        // Null where the restored art is not there.
-        Arms29Piece[] Arms29Pack(int row,bool far){
-            string name="Arms29/arms29_"+Arms29.Rows[row].art;
-            var model=Resources.Load<GameObject>(far?name+"_far":name);
-            var color=model?Resources.Load<Texture2D>(name+"_color"):null;
-            if(!color)return null;
-            var material=arms29PackMats[row];
-            if(!material){
-                material=Valley.NewMaterial("Lit");
-                if(!material)return null;
-                arms29Made.Add(material);arms29PackMats[row]=material;
-                material.SetColor("_BaseColor",Color.white);material.SetTexture("_BaseMap",color);
-                var normal=Resources.Load<Texture2D>(name+"_normal");
-                if(normal){material.SetTexture("_BumpMap",normal);material.EnableKeyword("_NORMALMAP");}
-                var mask=Resources.Load<Texture2D>(name+"_mask");   // R metal, G occlusion, A smoothness
-                if(mask){
-                    material.SetTexture("_MetallicGlossMap",mask);material.EnableKeyword("_METALLICSPECGLOSSMAP");
-                    material.SetTexture("_OcclusionMap",mask);material.EnableKeyword("_OCCLUSIONMAP");
-                    material.SetFloat("_Smoothness",1);
-                }
-            }
-            var root=model.transform.worldToLocalMatrix;
-            var filters=model.GetComponentsInChildren<MeshFilter>(true);
-            var list=new Arms29Piece[filters.Length];
-            for(int i=0;i<filters.Length;i++)
-                list[i]=new Arms29Piece{mesh=filters[i].sharedMesh,first=material,
-                    name=far?"Body":filters[i].name,local=root*filters[i].transform.localToWorldMatrix};
-            return list;
+        System.Collections.IEnumerator Wheels32Display(int row,string name){
+            Arms29Give(row,Arms29.Rows[row].most);
+            if(arms29Held!=row)Arms29Draw(row);
+            yield return Guns27Wait(.8f);
+            Wheels32Check(arms29Held==row&&activePerson!=null&&arms29Pose!=Matrix4x4.identity,name+" drawn");
+            Vector3 grip=arms29Pose.GetColumn(3);
+            HoldCamera(grip+arms29Pose.rotation*Vector3.right,grip,65);
+            yield return Guns27Wait(.25f);
+            yield return Wheels32Picture(name+"-hand");
+            ReleaseCamera();
+            onFootView=true;
+            yield return Guns27Wait(.6f);
+            yield return Wheels32Picture(name+"-eyes");
+            onFootView=false;
+            Arms29Draw(0);
         }
     }
 }
+#endif

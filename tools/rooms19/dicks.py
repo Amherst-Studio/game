@@ -2,7 +2,7 @@
 Built with the same room builder as the other ten (town/interiors of the workspace repository), then packed with pack.py.
 
     uv run -q --no-project --with numpy --with shapely --with pillow python tools/rooms19/dicks.py <town/interiors> <work>
-    blender -b --factory-startup -P <work>/interiors/render.py -- bake dicks
+    blender -b --factory-startup -t 3 --python-exit-code 1 -P <work>/interiors/render.py -- bake dicks
     uv run -q --no-project --with numpy --with pillow python tools/rooms19/pack.py <work>/interiors <work>/geo --only dicks
 
 The builder and what it needs are copied into <work>, so the workspace is not written to. Everything here is our own
@@ -30,9 +30,8 @@ def prepare(source, work):
         if name.startswith('ma-113698'):
             shutil.copy(f'{geo}/out/landmarks/{name}', f'{work}/geo/out/landmarks/{name}')
     os.makedirs(f'{work}/interiors/out')
-    from PIL import Image
-    Image.new('RGB', (8, 8), 'white').save(f'{work}/interiors/tex/sign_dicks.png')
-    json.dump({'_size': [8, 8]}, open(f'{work}/interiors/tex/sign_dicks.json', 'w'))
+    shutil.copyfile(os.path.join(os.path.dirname(__file__), '..', '..', 'Assets', 'Resources', 'Rooms19', 'sign_dicks.png'), f'{work}/interiors/tex/sign_dicks.png')
+    json.dump({'_size': [512, 2048]}, open(f'{work}/interiors/tex/sign_dicks.json', 'w'))
     sys.path.insert(0, f'{work}/interiors')
 
 
@@ -47,7 +46,7 @@ GLYPHS = {
 }
 
 
-def letters(m, text, x, z, height, y, color, slot='paint', depth=.03, weight=.17):
+def front_letters(m, text, x, z, height, y, color, slot='paint', depth=.03, weight=.17):
     """Upright on a wall that faces -Y, the middle of the line at x, the foot at z. Returns the width."""
     cell = height / 6
     advance = lambda c: 3 if c == ' ' else 3.2 if c == "'" else 5.6
@@ -77,16 +76,41 @@ def letters(m, text, x, z, height, y, color, slot='paint', depth=.03, weight=.17
 CLOTH = ['#2f5f8a', '#a8342a', '#d8d2c0', '#2f6a4a', '#23262e', '#c9822a', '#6a3f6e', '#8a8f94', '#1f4a5a', '#b8b04a']
 
 
-def garment(Mesh, color):
-    """A shirt on its hanger, seen edge on along X: the outline of a shirt, a little thick."""
+def letters(m, text, x, z, height, y, color, depth=.012):
+    """Barlow outlines triangulated by department.py. A board covers the back."""
+    with open(os.path.join(os.path.dirname(__file__), 'departments.json')) as source:
+        width, vertices, faces = json.load(source)[text]
+    p = [(x + u * height, y - w * depth, z + v * height) for u, v, w in vertices]
+    for face in faces:
+        m.poly([p[i] for i in face], 'paint', color)
+    return width * height
+
+
+def garment(Mesh, color, cut):
     m = Mesh()
-    ring = [(-.2, -.72), (.2, -.72), (.2, -.22), (.3, -.3), (.34, -.2), (.2, -.04), (.07, 0), (-.07, 0), (-.2, -.04),
-            (-.34, -.2), (-.3, -.3), (-.2, -.22)]
-    m.poly([(-.022, y, z) for y, z in ring][::-1], 'weave', color)
-    m.poly([(.022, y, z) for y, z in ring], 'weave', color)
-    for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
-        m.poly([(-.022, a, b), (-.022, c, d), (.022, c, d), (.022, a, b)], 'weave', color)
-    m.tube((0, 0, 0), (0, 0, .08), .006, slot='metal', color='#9a9ea2', n=4)
+    hem, cuff, spread = [(.67,.25,.311),(.74,.54,.276),(.62,.17,.276)][cut]
+    rows = []
+    for z, half, bulk in [(0,.073,.024),(-.047,.204,.03),(-.18,.21,.026),(-.42,.184,.019),(-hem,.207,.022)]:
+        ring = [(bulk*(1+.43*math.cos(10*u+3*z)),half*u,z+.009*math.sin(6*u)+.014*abs(u)) for u in (-1,-.54,-.08,.40,1)]
+        rows.append(ring+[(-a,b,c) for a,b,c in reversed(ring)])
+    for section,(a,b) in enumerate(zip(rows,rows[1:])):
+        for j in range(len(a)):
+            m.poly([a[j-1],b[j-1],b[j],a[j]],'weave','#e2dcca' if cut==2 and section==0 else color,True)
+    m.poly(rows[0],'weave','#24282e')
+    m.pipe([(.029,-.078,.011),(.032,-.038,-.023),(.032,.038,-.023),(.028,.078,.012)],.007,3,'weave',
+           '#ddd7c6' if cut==2 else '#373b40')
+    for d in (-1,1):
+        sleeve = [(0,d*.17,-.109),(0,d*(spread-.025),-.16 if cut!=2 else -.12),(0,d*spread,-cuff)]
+        m.pipe(sleeve,.039 if cut==1 else .044,5,'weave',color)
+        m.tube(sleeve[-1],(0,d*(spread+.005),-.017-cuff),.04 if cut==1 else .045,n=5,slot='weave',
+               color='#dbd7cc' if cut==2 else color,caps='b')
+        m.tube((0,0,.022),(0,d*.2,-.052),.005,n=3,slot='chrome',caps='')
+    m.pipe([(0,0,0),(0,-.025,.076),(0,-.015,.103),(0,.016,.103),(0,.026,.078)],.004,3,'chrome','#999691')
+    # Piped cuff and a folded patch pocket. Three cuts share the same wire hanger.
+    if cut != 2:
+        m.poly([(.031,.034,-.226),(.034,.116,-.208),(.029,.119,-.122),(.028,.037,-.13)],'weave',color)
+        m.tube((.029,.033,-.129),(.029,.12,-.121),.002,n=3,slot='weave',color='#d1c8ad',caps='')
+    assert m.tris<=240
     return m
 
 
@@ -100,17 +124,38 @@ def rack(r, Mesh, x, y, length, seed):
     m.tube((a, 0, 1.48), (b, 0, 1.48), .018, slot='chrome', color='#c4c8cc', n=6)
     base = g.choice(range(len(CLOTH)))
     for i in range(int((length - .16) / .1)):
-        m.add(garment(Mesh, CLOTH[(base + i // 4) % len(CLOTH)]), (a + .12 + i * .1, g.uniform(-.015, .015), 1.4), g.uniform(-6, 6))
+        m.add(garment(Mesh, CLOTH[(base + i // 4) % len(CLOTH)], (seed + i // 5) % 3), (a + .12 + i * .1, g.uniform(-.015, .015), 1.4), g.uniform(-6, 6))
     r.m.add(m, (x, y, 0))
     r.block(x + a - .05, x + b + .05, y - .36, y + .36, 0, 1.5, 'rack')
 
 
-def shoe(Mesh, color, sole):
+def shoe(Mesh, color, sole, style):
+    """Trail high-top, court shoe and trainer. Heel at -Y."""
     m = Mesh()
-    m.box(-.055, .055, -.14, .14, 0, .028, 'gloss', sole, b=.008)
-    m.box(-.052, .052, -.13, .04, .028, .085, 'paint', color, skip='d', b=.02)
-    m.box(-.05, .05, .02, .132, .028, .06, 'paint', color, skip='d', b=.018)
-    m.box(-.02, .02, -.02, .07, .06, .074, 'paint', '#e8e4da', skip='d')
+    h = [.129,.091,.102][style]
+    rows = []
+    for y, width, top, rise in [(-.139,.017,h-.029,.004),(-.118,.044,h,.002),(-.062,.048,h-.014,0),
+                                (-.021,.044,.094,0),(.052,.056,.064,0),(.106,.05,.052,.004),(.136,.027,.046,.012),(.14,.009,.038,.019)]:
+        skirt = .025 if style else .031
+        rows.append([(x*width,y,z+rise) for x,z in [(-.87,0),(-1,.007),(-1,skirt),(-.92,skirt+.005),
+                     (-.69,top*.92),(-.39,top),(.39,top),(.69,top*.92),(.92,skirt+.005),(1,skirt),(1,.007),(.87,0)]])
+    for i,(a,b) in enumerate(zip(rows,rows[1:])):
+        for j in range(12):
+            c = '#272a2e' if j in (0,1,11) else sole if j in (2,3,9,10) else '#242633' if j==6 and i in (1,2) else color
+            m.poly([a[j-1],a[j],b[j],b[j-1]],'weave' if j in range(4,9) else 'paint',c,True)
+    m.poly(rows[0][::-1],'weave',color)
+    m.poly(rows[-1],'paint',sole)
+    m.poly([(-.018,-.032,.109),(.018,-.032,.109),(.018,.049,.065),(-.018,.049,.065)][::-1],'weave',color)
+    m.pipe([(-.021,-.048,.092),(-.023,-.11,h-.004),(0,-.125,h),(.023,-.11,h-.004),(.021,-.048,.092)],
+           .006,5,'weave','#38383a')
+    for t in (.06,.28,.50,.72,.94):
+        y,z = -.021+.073*t,.097-.032*t
+        m.tube((-.024,y-.004,z+.001),(.024,y+.004,z-.004),.0028,n=4,slot='weave',color='#dedbcf',caps='')
+    for d in (-1,1):
+        m.poly([(d*.045,-.12,.036),(d*.05,-.06,.03),(d*.048,-.08,h*.59),(d*.044,-.119,h*.68)][::d],
+               'paint','#45484a')
+        m.tube((d*.05,-.079,.04),(d*.045,-.028,.077),.003,n=3,slot='weave',color=sole,caps='')
+    assert m.tris<=300
     return m
 
 
@@ -123,25 +168,51 @@ def shoe_wall(r, Mesh, wall, u0, bays):
             m.box(-.92, .92, -.34, -.04, z - .025, z, 'boards', '#b08a5c', skip='b')
             for i in range(5):
                 c = g.choice(CLOTH)
-                m.add(shoe(Mesh, c, g.choice(['#ece8de', '#2a2c30', '#c9b08a'])), (-.72 + i * .36, -.2, z), g.choice((70, 90, 112)))
+                m.add(shoe(Mesh, c, g.choice(['#ece8de', '#2a2c30', '#c9b08a']), (i + k + b) % 3), (-.72 + i * .36, -.2, z), g.choice((70, 90, 112)))
         m.box(-.95, .95, -.34, 0, 0, .1, 'paint', '#1f2326', skip='b')
         wall.add(m, u0 + b * 1.96)
         p = wall.at(u0 + b * 1.96, .18)
         r.block(p[0] - .19, p[0] + .19, p[1] - .97, p[1] + .97, 0, 2.45, 'shoes')
 
 
-def ball(m, x, y, z, rad, color, slot='paint'):
-    prof = [(rad * math.sin(a), z - rad * math.cos(a)) for a in np.linspace(0, math.pi, 6)]
-    m.lathe(prof, 9, (x, y), slot, color)
+def ball(m, x, y, z, rad, kind):
+    """Four bins. The second mixes white panel balls and two-tone volleyballs."""
+    # The seam artwork is on the lower five strips of sign_dicks.
+    roll = math.sin(x*63+y*146+z*35)*1.38
+    c,s = math.cos(roll),math.sin(roll)
+    def vertex(i,j):
+        u,v = i/14,j/10
+        a,b = math.tau*u,math.pi*(v-.5)
+        xx,yy,zz = math.cos(a)*math.cos(b),math.sin(a)*math.cos(b),math.sin(b)
+        if kind==3:
+            xx,yy,zz = xx,yy*.63,zz*.63
+        p = (x+rad*xx,y+rad*(yy*c-zz*s),z+rad*(yy*s+zz*c))
+        return p, ((6+500*u)/512,1-(640+272*(kind-1)+266-260*v)/2048)
+    for i in range(14):
+        for j in range(10):
+            face = [vertex(i,j),vertex(i+1,j),vertex(i+1,j+1),vertex(i,j+1)]
+            if j==0:
+                face.pop(0)
+            if j==9:
+                face.pop()
+            pts,uv = zip(*face)
+            m.poly(pts,'sign','#e6e6e6',True,uv)
 
 
-def ball_bin(r, Mesh, x, y, color, rad, seed):
+def ball_bin(r, Mesh, x, y, rad, seed):
     g = random.Random(seed)
     m = Mesh()
     for u in (-.55, .55):
         for v in (-.4, .4):
             m.tube((u, v, 0), (u, v, .85), .014, slot='metal', color='#3a3d41', n=5)
-    for z in (.2, .5, .85):
+    for d in (-1,1):
+        for k in range(1,14):
+            u = -.55 + k*1.1/14
+            m.tube((u,d*.4,.2),(u,d*.4,.85),.003,n=4,caps='')
+        for k in range(1,10):
+            v = -.4 + k*.08
+            m.tube((d*.55,v,.2),(d*.55,v,.85),.003,n=4,caps='')
+    for z in (.2, .35, .5, .67, .85):
         m.pipe([(-.55, -.4, z), (.55, -.4, z), (.55, .4, z), (-.55, .4, z), (-.55, -.4, z)], .009, 4, 'metal', '#3a3d41')
     m.box(-.55, .55, -.4, .4, .2, .23, 'metal', '#3a3d41')
     for layer in range(3):
@@ -150,8 +221,8 @@ def ball_bin(r, Mesh, x, y, color, rad, seed):
             for j in range(ny):
                 if layer == 2 and g.random() < .5:
                     continue
-                ball(m, -.5 + rad + i * 2 * rad + g.uniform(-.015, .015), -.37 + rad + j * 2 * rad + g.uniform(-.015, .015),
-                     .23 + rad + layer * rad * 1.75, rad * .96, color)
+                ball(m, -.5 + rad + i * 2 * rad + g.uniform(-.005, .005), -.37 + rad + j * 2 * rad + g.uniform(-.005, .005),
+                     .23 + rad * (.63 if seed==3 else 1) * (1+layer*1.90), rad * .98, 5 if seed==2 and (i+j+layer)%2 else seed)
     r.m.add(m, (x, y, 0))
     r.block(x - .57, x + .57, y - .42, y + .42, 0, 1.0, 'balls')
 
@@ -161,10 +232,16 @@ def bike(Mesh, color):
     m = Mesh()
     R = .34
     for cx in (-.54, .54):
-        circle = lambda rad: [(cx + rad * math.cos(a), 0, R + rad * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 19)]
-        m.pipe(circle(R - .025), .026, 5, 'paint', '#1d1e20')
+        circle = lambda rad: [(cx + rad * math.cos(a), 0, R + rad * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)]
+        m.pipe(circle(R - .025), .026, 10, 'paint', '#27282a')
+        m.pipe(circle(R - .051), .011, 6, 'metal', '#686e72')
+        m.tube((cx,-.046,R),(cx,.046,R),.026,n=10,slot='metal',color='#45494b')
+        for i,a in enumerate(np.linspace(0, math.tau, 49)[:-1]):
+            p = np.array([cx+.339*math.cos(a),0,R+.339*math.sin(a)])
+            d = np.array([-.005*math.sin(a),.012*(-1)**i,.005*math.cos(a)])
+            m.tube(p-d,p+d,.004,n=4,slot='paint',color='#38393c',caps='')
         m.pipe(circle(R - .07), .009, 4, 'chrome', '#c4c8cc')
-        for a in np.linspace(0, math.pi, 4)[:-1]:
+        for a in np.linspace(0, math.pi, 11)[:-1]:
             d = (R - .07) * np.array([math.cos(a), 0, math.sin(a)])
             m.tube(np.array([cx, 0, R]) - d, np.array([cx, 0, R]) + d, .004, slot='chrome', color='#aeb2b6', n=4)
     rear, front, crank, seat, head, neck = (-.54, 0, R), (.54, 0, R), (-.08, 0, .3), (-.22, 0, .76), (.34, 0, .78), (.38, 0, .62)
@@ -176,7 +253,26 @@ def bike(Mesh, color):
     for s in (-1, 1):
         m.tube((.31, s * .27, .95), (.31, s * .17, .95), .022, slot='paint', color='#1d1e20', n=6)
     m.tube(seat, (-.25, 0, .87), .012, slot='chrome', color='#c4c8cc', n=5)
-    m.box(-.36, -.14, -.06, .06, .87, .915, 'paint', '#1d1e20', b=.02)
+    # A broad shallow saddle tapering down to its rounded nose.
+    rings=[]
+    for u,w,h in [(-.36,.028,.904),(-.34,.064,.903),(-.297,.071,.899),(-.256,.048,.893),
+                  (-.216,.022,.892),(-.155,.018,.889),(-.142,.005,.883)]:
+        rings.append([(u,w*math.cos(a),h+.018*math.sin(a)) for a in np.arange(12)*math.pi/6])
+    for a,b in zip(rings,rings[1:]):
+        for j in range(12):
+            m.poly([a[j-1],a[j],b[j],b[j-1]],'paint','#29292a',True)
+    m.poly(rings[0][::-1],'paint','#29292a')
+    m.poly(rings[-1],'paint','#29292a')
+    # Pressed guard with rolled lip, chain, pedals and Bowden cables.
+    m.tube((-.08,-.077,.3),(-.08,-.068,.3),.098,n=24,slot='metal',color='#36383b')
+    m.tube((-.08,-.08,.3),(-.08,-.077,.3),.071,n=20,slot='chrome',color='#adb1ae')
+    m.pipe([(-.54,-.07,.379),(-.08,-.07,.395),(.01,-.07,.325),(-.08,-.07,.206),(-.54,-.07,.302),(-.54,-.07,.379)],.006,5,'metal','#434446')
+    m.box(-.574,-.05,-.08,-.06,.358,.405,'gloss',color,b=.009)
+    for d in (-1,1):
+        m.tube((-.08,d*.093,.3),(-.08,d*.093,.3+d*.15),.011,n=6,slot='chrome')
+        m.box(-.128,-.032,d*.09,d*.174,.288+d*.15,.312+d*.15,'paint','#262828',b=.006)
+        m.pipe([(.31,d*.14,.95),(.394,d*.126,.91),(.453,d*.078,.822),(.437,d*.033,.772),
+                (.383,d*.033,.735),(.354,d*.021,.691)],.004,5,'paint','#202328')
     m.tube((-.08, -.11, .3), (-.08, .11, .3), .02, slot='metal', color='#3a3d41', n=6)
     return m
 
@@ -213,13 +309,23 @@ def weights(r, Mesh, x, y):
             rad = .05 + i * .009
             for s in (-1, 1):
                 m.tube((dumbbell_x, v + s * .06, z + rad), (dumbbell_x, v + s * .14, z + rad), rad, slot='metal', color='#2a2c30', n=8)
+                m.tube((dumbbell_x,v+s*.14,z+rad),(dumbbell_x,v+s*.147,z+rad),rad*.71,rad*.65,n=12,slot='metal',color='#585b5d')
+                m.tube((dumbbell_x,v+s*.147,z+rad),(dumbbell_x,v+s*.15,z+rad),.013,n=10,slot='chrome',color='#b6b7b2')
             m.tube((dumbbell_x, v - .06, z + rad), (dumbbell_x, v + .06, z + rad), .016, slot='chrome', color='#c4c8cc', n=5)
     r.m.add(m, (x, y, 0))
     r.block(x - 1.15, x + 1.15, y - .36, y + .36, 0, 1.0, 'weights')
     # a bench and a plate tree beside it
     b = Mesh()
     b.box(-.18, .18, -.65, .65, .42, .5, 'paint', '#7a1f1c', b=.03)
+    b.box(-.164,.164,-.637,.637,.492,.515,'weave','#8a332b',b=.011)
+    b.box(-.063,.063,-.58,.58,.336,.42,'metal','#66676a',b=.012)
+    for z in (.437,.489):
+        b.pipe([(-.18,-.617,z),(-.151,-.648,z),(.151,-.648,z),(.18,-.617,z),(.18,.617,z),(.151,.648,z),
+                (-.151,.648,z),(-.18,.617,z),(-.18,-.617,z)],.0035,5,'weave','#c78567')
     for v in (-.5, .5):
+        for d in (-1,1):
+            b.box(d*.149,d*.23,v-.053,v+.053,0,.07,'paint','#26272b',b=.008)
+        b.tube((0,v,.127),(0,v*.54,.38),.031,n=8,slot='metal',color='#4a4e52')
         b.box(-.22, .22, v - .04, v + .04, 0, .06, 'metal', '#3a3d41')
         b.box(-.04, .04, v - .04, v + .04, .06, .42, 'metal', '#3a3d41')
     r.m.add(b, (x - 1.9, y + .2, 0))
@@ -229,20 +335,49 @@ def weights(r, Mesh, x, y):
     t.box(-.3, .3, -.3, .3, 0, .05, 'metal', '#3a3d41')
     for i, (z, rad) in enumerate(((.3, .22), (.6, .18), (.88, .14))):
         for s in (-1, 1):
-            t.tube((s * .05, 0, z), (s * .16, 0, z), rad, slot='metal', color='#1f2124', n=12)
+            t.tube((0,0,z),(s*.21,0,z),.015,n=12,slot='chrome',color='#aab3b6')
+            disc = Mesh()
+            for offset in (.066,.118):
+                outline = [(.029,0),(rad-.009,0),(rad,.007),(rad,.036),(rad-.008,.044),
+                           (rad-.025,.044),(rad-.03,.036),(.044,.036),(.039,.044),(.029,.044),(.029,0)]
+                disc.lathe([(u,offset+v) for u,v in outline],24,slot='metal',color='#36383a')
+                disc.lathe([(.04,offset+.045),(.027,offset+.045)],24,slot='chrome',color='#a2a5a6')
+            t.add(disc,(0,0,z),yaw=s*90,tilt=90)
     r.m.add(t, (x + 1.75, y, 0))
     r.block(x + 1.44, x + 2.06, y - .31, y + .31, 0, 1.2, 'plates')
 
 
 def tent(r, Mesh, x, y, color, yaw):
     m = Mesh()
-    prof = [(1.05 * math.cos(a), 1.2 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 6)]
-    prof[-1] = (0.001, 1.2)
-    m.lathe(prof, 8, (0, 0), 'weave', color, smooth=False)
-    m.poly([(-.34, -.99, .02), (.34, -.99, .02), (0, -.78, .78)], 'paint', '#1d2428')
-    for a in (22.5, 112.5, 202.5, 292.5):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        m.pipe([(rad * c * 1.015, rad * s * 1.015, z + .008) for rad, z in prof], .012, 4, 'metal', '#c9ccd0')
+    # Four tensioned panels, two crossing poles, a recessed screen and rolled fly.
+    def panel(i,j,extra=0):
+        a = math.pi * i / 16
+        h = math.pi * j / 22
+        radius = (.92 + .075*math.cos(4*(a-math.pi/4))-.012*math.sin(8*a+3*h))*math.cos(h)+extra
+        return (radius*math.cos(a),radius*math.sin(a),.016+1.17*math.sin(h))
+    for i in range(32):
+        for j in range(11):
+            opening = 20 <= i < 28 and j < (6 if i in (20,27) else 7)
+            c = '#273037' if opening else '#353b3e' if j==0 else '#c1bca2' if j>=9 else color
+            face=[panel(i,j),panel(i+1,j),panel(i+1,j+1),panel(i,j+1)]
+            m.poly(face if j<10 else face[:3], 'weave', c, True)
+        if i%8==4:
+            m.pipe([panel(i,j,.013) for j in range(12)],.012,6,'metal','#d5cfb9')
+            m.tube(panel(i,0,.119),panel(i,0,.17),.011,n=6,slot='metal')
+    for side in (4,12,20,28):
+        # Hooks and a guy line within the original square footprint.
+        a = side*math.pi/16
+        anchor = (1.32*math.cos(a),1.32*math.sin(a),.014)
+        m.tube(panel(side,5,.015),anchor,.003,n=5,slot='weave',color='#d9ac65')
+        m.tube(anchor,(anchor[0],anchor[1],.085),.007,n=6,slot='metal',color='#9a9c99')
+    m.pipe([panel(20,j,.01) for j in range(7)]+[panel(i,7,.01) for i in range(21,28)]+
+           [panel(28,j,.01) for j in reversed(range(7))],.009,6,'weave','#dbd7b9')
+    for side in (20,28):
+        d = 1 if side==20 else -1
+        m.pipe([panel(side,j,.055) for j in range(7)],.041,8,'weave',color)
+        for j in range(6):
+            m.poly([panel(side,j,.036),panel(side+d,j,.024),panel(side+d,j+1,.024),panel(side,j+1,.036)][::d],'weave',color)
+        m.tube(panel(side,2,.055),panel(side,2.32,.055),.043,n=10,slot='paint',color='#333637')
     r.m.add(m, (x, y, 0), yaw)
     r.block(x - 1.0, x + 1.0, y - 1.0, y + 1.0, 0, 1.1, 'tent')
 
@@ -280,7 +415,12 @@ def gun_counter(r, Mesh, wall):
     m.box(a, b, f, k, 0, .82, 'grain', wood, b=.02)
     for x in np.arange(a + .2, b - .9, 1.45):
         m.box(x, x + 1.2, f - .015, f, .14, .7, 'grain', '#4a3624', skip='b')
-    m.box(a, b, f + .03, k - .03, .82, .84, 'paint', '#c9c4b4')                     # the bed of the case
+    m.box(a, b, f + .03, k - .03, .82, .84, 'weave', '#385b4a')
+    for x, price in zip((-4.5,-2.8,-.9,.9),('$150','$320','$25','$30')):
+        card = Mesh()
+        card.box(-.075,.075,-.003,.003,0,.071,'paint','#e6dfc9')
+        letters(card,price,0,.018,.035,-.0032,'#282626',.0005)
+        m.add(card,(x,f+.123,.842),tilt=-48)
     m.box(a + .04, b - .04, f + .05, f + .08, .845, .857, 'glow', '#8f8a7a')        # the strip that lights it
     for x in np.linspace(a, b, 7):
         for y in (f + .02, k - .02):
@@ -299,13 +439,16 @@ def gun_counter(r, Mesh, wall):
             n.box(x - .008, x + .008, Y1 - .068, Y1 - .06, z - .008, z + .008, 'paint', '#1d1a18', skip='b')
     n.box(-6.0, 3.0, Y1 - .36, Y1 - .06, .92, .95, 'grain', wood)
     g = random.Random(11)
-    x = -5.85
-    while x < 2.75:
-        w = g.uniform(.12, .2)
-        for level in range(g.randint(1, 3)):
-            n.box(x, x + w, Y1 - .3, Y1 - .1, .95 + level * .085, 1.03 + level * .085, 'paint',
-                  g.choice(['#8a6a2a', '#4a5a3a', '#7a2f24', '#2f4a6a']), b=.006)
-        x += w + .05
+    for i in range(59):
+        x = -5.85 + i*.146
+        design = i//3 % 5
+        for level in range(g.randint(1,3)):
+            z = .95 + .0601*level
+            face = Y1 - .303
+            tint = ['#763629','#394f4a','#8e703e','#414961','#76472f'][design]
+            n.box(x,x+.13,face,face+.07,z,z+.06,'paint',tint,b=.002)
+            n.quad(x+.002,x+.128,z+.002,z+.058,face-.0003,'sign','#e6e6e6',
+                   (.005,1-(125+design*128)/2048,.995,1-(3+design*128)/2048))
     n.box(-6.0, 3.0, Y1 - .06, Y1, 0, .92, 'grain', wood)
     n.box(-4.2, 1.2, Y1 - .09, Y1, 3.15, 3.85, 'paint', '#1f4a36', skip='b')
     letters(n, 'GUN COUNTER', -1.5, 3.32, .36, Y1 - .09, '#f0c46a')
@@ -354,10 +497,10 @@ def room(lib):
         r.block(-12.62, -12.18, y - .75, y + .75, 0, .47, 'bench')
     hanging(r, Mesh, 'SHOES', -12.2, 3.4, 3.45)
     # balls
-    ball_bin(r, Mesh, .5, 6.6, '#c4681f', .12, 1)
-    ball_bin(r, Mesh, .5, 9.0, '#e4e0d4', .11, 2)
-    ball_bin(r, Mesh, -10.0, 13.8, '#6a3f22', .095, 3)
-    ball_bin(r, Mesh, -8.3, 13.8, '#b8c42a', .08, 4)
+    ball_bin(r, Mesh, .5, 6.6, .12, 1)
+    ball_bin(r, Mesh, .5, 9.0, .11, 2)
+    ball_bin(r, Mesh, -10.0, 13.8, .095, 3)
+    ball_bin(r, Mesh, -8.3, 13.8, .08, 4)
     # bikes on their stand, along the right
     for i, c in enumerate(('#a8342a', '#2f5f8a', '#2f6a4a', '#c9822a', '#23262e')):
         x, y = 5.2, 3.4 + i * 1.15
@@ -419,7 +562,7 @@ def front(lib):
     m.box(MIDDLE - 10.6, MIDDLE + 10.6, -.42, -.27, 5.55, 7.45, 'paint', green)
     m.box(MIDDLE - 10.75, MIDDLE + 10.75, -.45, -.25, 7.45, 7.6, 'paint', milk)
     m.box(MIDDLE - 10.75, MIDDLE + 10.75, -.45, -.25, 5.4, 5.55, 'paint', milk)
-    letters(m, "DICK'S SPORTING GOODS", MIDDLE, 5.95, 1.1, -.42, '#fffaf0', 'glow', .05)
+    front_letters(m, "DICK'S SPORTING GOODS", MIDDLE, 5.95, 1.1, -.42, '#fffaf0', 'glow', .05)
     # the doors: two leaves with frames before dark glass, a canopy above. In the game the mall's window wall stands
     # .85 m before the outline, so they are set out from it by D or nothing of them is seen.
     D = -.9
@@ -435,7 +578,7 @@ def front(lib):
     m.box(-1.9, 1.9, -1.7, -.02, 2.9, 3.08, 'paint', green)
     m.box(-1.8, 1.8, -1.6, -1.1, 2.885, 2.9, 'glow', '#d8d0b8')
     m.box(-1.3, 1.3, D - .1, D - .05, 2.55, 2.86, 'paint', green, skip='b')
-    letters(m, 'SPORTING GOODS', 0, 2.64, .14, D - .1, milk, depth=.012)
+    front_letters(m, 'SPORTING GOODS', 0, 2.64, .14, D - .1, milk, depth=.012)
     return m
 
 
@@ -444,6 +587,15 @@ def main(source, work):
     import lib
     lib.load_props = lambda: None
     r = room(lib)
+    # Run the normal wear pass once, then keep dirt off the display bed.
+    r.wear(r.info.pop('wear'))
+    r.info['wear'] = 0
+    def in_case(face):
+        if face[1] != 'decal':
+            return False
+        x, y, z = np.mean([r.m.v[i] for i in face[0]], axis=0)
+        return -6 <= x <= 3 and 14.9 <= y <= 15.65 and z > .81
+    r.m.f[:] = [face for face in r.m.f if not in_case(face)]
     d = r.save()
     f = front(lib)
     np.savez_compressed(f'{lib.OUT}/dicks_front.npz', **{k + '0': v for k, v in f.arrays().items()},

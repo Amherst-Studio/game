@@ -120,7 +120,7 @@ namespace Amherst
                         Put22(red?Lens22.Red:Lens22.Blue,pose,Cars18.V(lens.at),new Vector3(.21f,.085f,.274f)*scale);
                     }
                 }else if(m.job==Job22.Fire){
-                    Put22(red?Lens22.Red:Lens22.Blue,pose,new Vector3(red?-.48f:.48f,2.94f,1.92f),new Vector3(.42f,.12f,.31f)*scale);
+                    vehicles22.FireFlash(signals22,pose,red,lamps22[(int)(red?Lens22.Red:Lens22.White)]);
                     Put22(Lens22.Red,pose,new Vector3(red?.77f:-.77f,2.08f,-2.764f),new Vector3(.18f,.13f,.064f)*scale);
                 }else{
                     Put22(red?Lens22.Red:Lens22.White,pose,new Vector3(red?-.62f:.62f,2.237f,.28f),new Vector3(.34f,.117f,.27f)*scale);
