@@ -65,6 +65,7 @@ namespace Amherst
             if(intro30Fader!=null){StopCoroutine(intro30Fader);intro30Fader=null;}
             if(intro30Enabler!=null){StopCoroutine(intro30Enabler);intro30Enabler=null;}
             string path=Intro30Film(intro30Root??Application.streamingAssetsPath,fresh);
+            intro30Last=null;
             intro30Fresh=fresh;
             intro30Host=new GameObject("Intro30");
             intro30Host.transform.SetParent(transform,false);
@@ -184,9 +185,8 @@ namespace Amherst
             var pad=input.device as Gamepad;
             var mouse=input.device as Mouse;
             if(pad==null&&mouse==null&&!(input.device is Keyboard))return;
-            intro30Last=button;
             double now=Time.realtimeSinceStartupAsDouble;
-            if(now<intro30HintUntil){intro30Skip=true;return;}
+            if(now<intro30HintUntil){intro30Last=button;intro30Skip=true;return;}
             intro30HintUntil=now+2;
             intro30Hint.style.display=DisplayStyle.Flex;
             intro30Button.EnableInClassList("pad",pad!=null);
@@ -275,9 +275,13 @@ namespace Amherst
         }
         IEnumerator Intro30Enable(){
             yield return null;
-            while(intro30Last!=null&&intro30Last.device.added&&intro30Last.isPressed)yield return null;
-            intro30Last=null;
             Actions.Intro30Gameplay(true);
+            if(intro30Last!=null&&intro30Last.device.added&&intro30Last.isPressed){
+                var held=Actions.Intro30SkipButton(intro30Last);
+                while(intro30Last.device.added&&intro30Last.isPressed)yield return null;
+                foreach(var action in held)action.Enable();
+            }
+            intro30Last=null;
             intro30Enabler=null;
         }
         void Intro30Handover(){

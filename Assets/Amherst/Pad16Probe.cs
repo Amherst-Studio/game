@@ -144,6 +144,20 @@ namespace Amherst
             yield return Pad16WaitSec(.2f);
 
             int who=game.Pad16Traveler;
+            var switchAim=Pad16Aim(4,8,false);
+            for(float t=0;t<2&&!game.Switch30Strip;t+=Time.unscaledDeltaTime){
+                Pad16Queue(Vector2.zero,switchAim,0,0,false,false,false,false,false,false,0,0,true);
+                yield return null;
+            }
+            Pad16Line(game.Switch30Strip,"selector before cancel",game.Switch30Strip?1:0,1);
+            Pad16Queue(Vector2.zero,switchAim,0,0,false,true,false,false,false,false,0,0,true);
+            yield return null;
+            Pad16Queue(Vector2.zero,switchAim,0,0,false,false,false,false,false,false,0,0,true);
+            yield return null;
+            Pad16Queue(Vector2.zero,Vector2.zero,0,0,false,false,false,false,false,false,0,0);
+            yield return Pad16WaitSec(.2f);
+            Pad16Line(!game.Switch30Strip&&!game.Switch30Transition&&game.Pad16Traveler==who,
+                "B consumes switch until LB is up",game.Pad16Traveler,who);
             yield return Pad16WheelAt(Pad16Aim(4,8,false),.35f);
             float switchEnd=Time.realtimeSinceStartup+14;
             while(game.Switch30Transition&&Time.realtimeSinceStartup<switchEnd)yield return null;

@@ -239,6 +239,10 @@ namespace Amherst
             if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
             // The phone rang during a stage or race: the card comes once the result is closed.
             // The same key would answer both: 1 gave the mugger the wallet and took the mission, which ended the robbery.
+            if(Switch30Scene){
+                if(missions13Offer>=0&&missions13Book.Activities[missions13Offer].By=="person")missions13Offer=-1;
+                if(missions13Later>=0&&missions13Book.Activities[missions13Later].By=="person")missions13Later=-1;
+            }
             if(missions13Offer>=0&&(Events16First||Switch30Scene)){missions13Later=missions13Offer;missions13Offer=-1;}
             if(missions13Later>=0&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
             if(missions13Offer>=0){

@@ -67,6 +67,8 @@ namespace Amherst
             for(int round=0;round<3;round++){
                 bool saved=round==0,film=round!=1&&haveFilm,skip=round==2;
                 intro30Root=film?intro30With:intro30Without;intro30Peak=0;openingSeen=false;page=0;
+                if(saved&&!walking)ToggleCar();
+                var onFoot=player;
                 float hour=Valley.Hour;var before=walking?parked:player;int stage=0,picture=0;float next=0,began=Time.realtimeSinceStartup;
                 bool early=false,skippedFilm=false,skippedBus=false,tail=false;double length=0;
                 Save();
@@ -113,7 +115,10 @@ namespace Amherst
                     Line(skippedBus&&schoolTime<SchoolLength,"skip 3, during the bus: hand-over",$"at {schoolTime:F1} s of the bus");
                 }
                 if(saved){
-                    Line(!walking&&Vector2.Distance(player,before)<3,"returns to the saved place",$"{Vector2.Distance(player,before):F2} m off");
+                    var restored=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey)).lives[traveler];
+                    Line(walking&&Vector2.Distance(player,onFoot)<1&&Vector2.Distance(parked,before)<1&&
+                         restored.onFoot&&Vector2.Distance(restored.map,onFoot)<1&&Vector2.Distance(restored.car,before)<1,
+                         "replay preserves walker and parked car in the next save");
                     Line(Mathf.Abs(Mathf.DeltaAngle(Valley.Hour*15,hour*15))<6,"returns to the saved hour",$"{hour:F2} and {Valley.Hour:F2}");
                 }else Line(walking&&Vector2.Distance(parked,SchoolBay)<1&&!town.Blocked(player,.24f),"new game goes on at the school");
                 Line(JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey)).opening,"will not play again by itself");

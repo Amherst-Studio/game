@@ -109,6 +109,19 @@ namespace Amherst {
             for(int i=0;i<10||town.Queued>0&&Time.realtimeSinceStartup<Switch30Deadline;i++)yield return null;
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
             Switch30ReasonsProbe();
+            if(walking)Place(parked,parkedHeading);
+            p1Gas.Sample(1,false);p1Turn.Sample(1,false);throttle=1;
+            Switch30Show(true);
+            yield return null;
+            Switch30Check(Switch30Open&&p1Gas.Take()==0&&p1Turn.Take()==0&&throttle==0&&p1Hand.Take()==0,
+                "selector discards queued throttle and steering and coasts");
+            var brakeKey=Actions.Legacy(Cmd.ReverseDrop);
+            castHeld.Add(brakeKey);
+            yield return null;
+            Switch30Check(p1MenuBrake>0&&p1Gas.Take()==0,"selector keeps service brake without reverse");
+            castHeld.Remove(brakeKey);
+            Switch30Finish(-1);
+            yield return null;
             Switch30Check(Switch30Glide(29.99f,true)&&!Switch30Glide(30,true)&&!Switch30Glide(12,false),"30 m sight boundary");
             Switch30Check(Switch30Up+Switch30Travel(0)+Switch30DownTime==4&&
                 Switch30Up+Switch30Travel(12000)+Switch30DownTime==6&&Switch30Travel(12000)==2.5f,"flight bounds");
@@ -116,6 +129,25 @@ namespace Amherst {
             if(!walking)ToggleCar();
             yield return null;
             Switch30Check(walking&&Switch30Busy()==0,"free on foot "+Switch30Busy());
+            float health=street13Health,calm=street13Calm,flash=street13Flash;
+            Switch30Show(true);
+            Street13Hurt(1);
+            Switch30Check(Switch30Open&&street13Health==health,"selector blocks damage");
+            switch30SafeUntil-=10;
+            Street13Hurt(1);
+            Switch30Check(street13Health<health,"selector safety expires after ten seconds");
+            street13Health=health;street13Calm=calm;street13Flash=flash;
+            Switch30Finish(-1);
+            var since=street13SinceSwing;
+            street13SinceSwing=0;Switch30Show(true);
+            street13SinceSwing=since;
+            Switch30Check(!Switch30Protected,"opening mid-fight cannot grant safety");
+            Switch30Finish(-1);
+            bool searching=street13Searching;
+            street13Searching=true;Switch30Show(true);street13Searching=searching;
+            Switch30Check(!Switch30Protected,"opening in pursuit cannot grant safety");
+            Switch30Finish(-1);
+            yield return null;
             int start=traveler;
             int near=(start+1)%3;
             Switch30Previous=near;

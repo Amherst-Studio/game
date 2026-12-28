@@ -384,7 +384,7 @@ namespace Amherst
             TalkTrack22(now);
             if (mutedView22) { scanFrom22=player; return; }
             TalkAdvance22(now,dt);
-            prompt22=Events16Host.Events16Offers?-1:TalkTarget22(now);      // one prompt at a time; the talk around goes on
+            prompt22=Events16Host.Events16Offers||Factions28Offers?-1:TalkTarget22(now);      // one prompt at a time; the talk around goes on
             if (walking || prompt22!=downTarget22) downTarget22=-1;
             if (prompt22>=0)
             {

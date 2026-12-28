@@ -194,7 +194,7 @@ namespace Amherst
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
         void Street13Hurt(float amount){
-            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0)return;
+            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
             street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
             street13Calm=0;street13Flash=.5f;
         }

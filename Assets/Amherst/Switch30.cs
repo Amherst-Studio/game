@@ -40,6 +40,7 @@ namespace Amherst {
                 Place(current.map,current.yaw,current.layer);
                 Switch30RestoreFoot(current);
             }else Place(new Vector2(save.x,save.z),save.heading,save.layer);
+            RestorePin31(save);
         }
         void Switch30RestoreFoot(Switch30Life s){
             parked=s.car;parkedHeading=s.bearing;
@@ -118,11 +119,30 @@ namespace Amherst {
                 return Switch30Block.Free;
             }
         }
+        double switch30SafeUntil;
+        bool Switch30Danger(out bool pursued,out bool fighting){
+            var events=Events16Host.Live;
+            pursued=rage27Guest==null&&(rage27Stage==Rage27Stage.Chase||rage27Stage==Rage27Stage.Door);
+            fighting=(guns27Shooter.state>=1&&guns27Shooter.state<=3)||rage27Guest==null&&rage27Stage==Rage27Stage.Fight||street13Swing>=0||street13SinceSwing<1||events!=null&&events.Switch30Fight;
+            foreach(var person in street13People)if(person.mode==3)fighting=true;
+            fighting|=fight30Stomp>=0||!Factions28FightOff&&(Factions28FightHot(0,Factions28Me)||Factions28FightHot(1,Factions28Me));
+            return fighting||pursued||StreetStars>0||street13Searching||chase14||street13Calm<1||events!=null&&events.Switch30Holdup;
+        }
+        void Switch30BeginSafety(){
+            // One real-time budget for the cards, flight and arrival, including quick swaps.
+            switch30SafeUntil=Switch30Danger(out _,out _)?0:Coop16Now+10;
+        }
+        bool Switch30Protected{
+            get{
+                if(!(Switch30Open||Switch30Locked)||Coop16Now>=switch30SafeUntil)return false;
+                if(!Switch30Danger(out _,out _))return true;
+                switch30SafeUntil=0;
+                return false;
+            }
+        }
         Switch30Block Switch30Busy(){
             var events=Events16Host.Live;
-            bool pursued=rage27Guest==null&&(rage27Stage==Rage27Stage.Chase||rage27Stage==Rage27Stage.Door);
-            bool fighting=(guns27Shooter.state>=1&&guns27Shooter.state<=3)||rage27Guest==null&&rage27Stage==Rage27Stage.Fight||street13Swing>=0||street13SinceSwing<1||events!=null&&events.Switch30Fight;
-            foreach(var person in street13People)if(person.mode==3)fighting=true;
+            Switch30Danger(out bool pursued,out bool fighting);
             return new Switch30Conditions{
                 menu=window16||page!=0||typing||Pad16.OverMenu||cleanFrame,
                 passenger=aboard14||Coop16Riding,room=rooms19Room!=null||BoltwoodBelow,
@@ -168,6 +188,7 @@ namespace Amherst {
                 Switch30Wheel?"LEFT STICK    /    RELEASE "+Pad16Hints.Name("LB")+" TO SWITCH":
                 "LEFT / RIGHT    OR    1 - 4      /      RELEASE "+Actions.Label(Cmd.Traveler,"N")+" TO SWITCH";
             if(!Switch30Menu.Open(transform,"Switch30",hint))return;
+            Switch30BeginSafety();
             var root=Switch30Menu.Root;
             root.Q<Label>("local").style.display=Coop16Runs?DisplayStyle.Flex:DisplayStyle.None;
             for(int i=0;i<travelers.Length;i++){
@@ -194,12 +215,18 @@ namespace Amherst {
                 Switch30Labels[i].text=Switch30Reasons[(int)gate]??Switch30Doing(i);
             }
         }
+        internal void Switch30PadLost(){
+            if(Switch30Wheel)Switch30Finish(-1);
+        }
         void Switch30Finish(int id){
+            bool fromStrip=Switch30Open;
+            if(Switch30Wheel&&Switch30Open&&Pad16.On)Pad16.Host.Pad16ConsumeWheel();
             if(Switch30Open){Switch30Menu.Close();Switch30Consumed=Time.frameCount;}
             Switch30Wheel=Switch30Phone=Switch30Pressed=false;
             if(id<0||id==traveler)return;
             string reason=Switch30Reasons[(int)Switch30Gate(id,Switch30Busy())];
             if(reason!=null){Tell(reason);return;}
+            if(!fromStrip)Switch30BeginSafety();
             Switch30Start(id);
             if(Switch30Near&&Switch30Flying)Switch30Consumed=-1;
         }
@@ -217,7 +244,8 @@ namespace Amherst {
             bool release=!Switch30Phone&&!(Switch30Wheel?Actions.Held(Cmd.Wheel):down);
             if(!Switch30Open&&Time.unscaledTime-Switch30Down>=Switch30Hold)Switch30Show(false);
             if(Switch30Open){
-                if(Switch30Tap(Cmd.Pause)||Switch30Tap(Cmd.Cancel)||Switch30Tap(Cmd.Return)||Switch30Tap(Cmd.Back)){Switch30Finish(-1);return;}
+                if(Switch30Tap(Cmd.Pause)||Switch30Tap(Cmd.Cancel)||Switch30Tap(Cmd.Return)||Switch30Tap(Cmd.Back)||
+                    Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){Switch30Finish(-1);return;}
                 float x=Switch30Stick.x;
                 int axis=x>.55f?1:x<-.55f?-1:0;
                 int step=Switch30Tap(Cmd.Left)||Switch30Tap(Cmd.Previous)?-1:Switch30Tap(Cmd.Right)||Switch30Tap(Cmd.Next)?1:axis!=Switch30Axis?axis:0;

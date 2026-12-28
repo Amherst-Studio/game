@@ -1034,6 +1034,10 @@ namespace Amherst
             int cars=traffic.Count,people=folkAlive;
             yield return Coop16Stage(2,20);
             if(coop16Client){
+                Switch30Show(true);
+                Coop16Check(Switch30Protected&&Coop29Safe(Coop16Me),"guest selector advertises safety",Switch30Busy().ToString());
+                Switch30Finish(-1);
+                yield return null;
                 Switch30Previous=traveler==1?2:1;
                 var life=Switch30Lives[Switch30Previous]=Switch30Home(Switch30Previous);
                 yield return CastKey(Actions.Legacy(Cmd.Traveler));

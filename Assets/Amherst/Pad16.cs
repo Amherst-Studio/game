@@ -313,8 +313,9 @@ namespace Amherst
             }
 
             Pad20Shoulders(game,ref lb,ref rb,Actions.Held(Cmd.PadShiftDown),Actions.Held(Cmd.PadShiftUp),right);
+            if(!lb)pad16WheelConsumed=false;
             if(lb&&!pad16LbWas)pad16WheelPick=-1;
-            pad16Wheel=lb&&!inspect;
+            pad16Wheel=lb&&!inspect&&!pad16WheelConsumed;
             if(pad16Wheel&&!(pad16Game!=null&&pad16Game.Switch30Strip)){
                 Pad16FillWheel(walking,riding,aboard);
                 float ax=right.x,ay=right.y;
@@ -413,8 +414,16 @@ namespace Amherst
             pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;
         }
 
+        bool pad16WheelConsumed;
+        internal void Pad16ConsumeWheel(){
+            pad16WheelConsumed=Actions.Held(Cmd.Wheel);
+            pad16WheelPick=-1;
+        }
+
         // A pad that has gone releases nothing: whatever it held is dropped, not fired.
         void Pad16LetGo(){
+            if(pad16Game!=null)pad16Game.Switch30PadLost();
+            pad16WheelConsumed=false;
             pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Cmd.None;
             pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
