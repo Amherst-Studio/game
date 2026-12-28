@@ -386,10 +386,10 @@ namespace Amherst
         }
         public Tile Read(Vector2Int cell,byte[] reuse=null)=>Read(cell,reuse,null);
         internal Tile Read(Vector2Int cell,byte[] reuse,Neighborhood.MeshStaging staging,
-            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null)
+            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null,bool flight41=false)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
-            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage);return tile;}
+            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage,flight41);return tile;}
             using(var file=new FileStream(Path.Combine(folder,"world.bin"),FileMode.Open,FileAccess.Read,FileShare.Read))
             {
                 file.Seek(spec[0]+2,SeekOrigin.Begin); // Skip RFC 1950 CMF/FLG for the raw DeflateStream.
@@ -398,13 +398,18 @@ namespace Amherst
                 {
                     int len=br.ReadInt32();
                     var meta=JArray.Parse(Encoding.UTF8.GetString(br.ReadBytes(len)));
-                    tile.repairs=pavement.Load(cell,this);
-                    tile.aprons=aprons.Read(cell,apronPage);
+                    // Flight pages need just the land cover, footprints and paving.
+                    if(!flight41){
+                        tile.repairs=pavement.Load(cell,this);
+                        tile.aprons=aprons.Read(cell,apronPage);
+                    }
                     tile.walkField=walks.Read(cell,walkPage);
                     tile.ground=groundwork?.Read(cell,groundPage);
-                    tile.garden=gardens.Read(cell);
-                    tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
-                        packet?.stripes,packet?.terrain);
+                    if(!flight41){
+                        tile.garden=gardens.Read(cell);
+                        tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
+                            packet?.stripes,packet?.terrain);
+                    }
                     tile.instances=(JArray)meta[0];tile.signs=(JArray)meta[2];tile.roadIds=meta[3].ToObject<int[]>();Campus10.Seat(tile.instances);
                     foreach(var item in meta[1]){
                         var center=new Vector2((float)item[0],(float)item[1]);
@@ -447,6 +452,10 @@ namespace Amherst
                         int n=br.Read(tile.pixels,pos,pitch-pos);
                         if(n==0)throw new EndOfStreamException("Truncated tile page");
                         pos+=n;
+                    }
+                    if(flight41){
+                        lake27?.Fill(tile,this,reuse,groundPage);
+                        return tile;
                     }
                     if(groundSurvey)return tile;
                     int size=spec[2]-len-4-tile.pixels.Length;
