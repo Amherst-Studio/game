@@ -117,7 +117,7 @@ namespace Amherst
             if(Switch30Open)Switch30Finish(-1);
             if(Switch30Locked)return;
             if(!r.warned){
-                Tell(r.damage.Burning?"Fire! Get out and run!":"Engine dead. Pull over.",5);r.warned=true;
+                Tell(r.damage.Burning?"The engine is on fire! Get out and run!":"Engine dead. Pull over.",5);r.warned=true;
             }
             cruise=false;
             if(Mathf.Abs(speed)<=3&&!Board18Busy&&rooms19Room==null){
@@ -141,7 +141,7 @@ namespace Amherst
                     if(!present)continue;
                     r.stored=false;Wreck31Send(r);
                 }
-                if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&d.overheat<=0&&r.missing>3){Wreck31Forget(r.car.key);continue;}
+                if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
                 if(!coop16Client&&present&&(c.key<=-21&&!GarageKey78(c.key)||c.key>0)&&!d.Dead){
                     float up=(c.turn*Vector3.up).y;
@@ -149,7 +149,7 @@ namespace Amherst
                     if(up>.6f)r.rolled=false;
                 }
                 // The other personal body is in storage. Its wreck must not block the selected car.
-                if(!present&&GarageKey78(c.key)&&!d.Burning&&d.overheat<=0){
+                if(!present&&GarageKey78(c.key)&&!d.Burning){
                     if(d.exploded)d.Advance(dt,false);
                     if(r.solid)r.solid.enabled=false;
                     continue;
@@ -165,14 +165,13 @@ namespace Amherst
                         if(d.Burning&&(r.alarm-=dt)<=0){r.alarm=.5f;Wreck31Flee(c.Map);}
                     }
                 }
-                bool lit=d.Burning;
                 // Give the full fuse after the warning. A remote rider's exit is confirmed by their pose.
-                bool hold=lit&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
+                bool hold=d.Burning&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
                     Bus30Find((int)(-1000-c.key)) is Neighbor bus&&Bus30Occupied(bus);
                 if(d.Advance(hold?0:dt,!coop16Client)){
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
-                }else if(!lit&&d.Burning){r.warned=false;Wreck31Send(r);}
+                }
                 if(d.exploded)Wreck31Solid(r);
                 if(!present&&(c.key< -20||r.looseParked)&&c.type>=0&&!coop16ServerOn&&(d.exploded||d.Burning)&&(c.Map-player).sqrMagnitude<400*400)
                     town.passing.Add(new Neighborhood.PassingCar{type=c.type,parked=true,pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});

@@ -10,9 +10,9 @@ namespace Amherst
         public enum Step { Sound, Rattle, Steam, Smoke, Dead, Fire, Wreck }
         public float engine,cooling,fuel,left,right,steeringOffset;
         public readonly float[] wheel=new float[4];
-        public float fire,ash,cycle,overheat;
+        public float fire,ash,cycle;
         public bool exploded;
-        public const float Fuse=10;
+        public const float Fuse=15,Breakdown=.8f;
         public bool Burning=>fire>0&&!exploded;
         public bool Repairable=>!Burning&&!exploded;
         public bool Empty=>!exploded&&engine+cooling+fuel+left+right+Math.Abs(steeringOffset)+wheel[0]+wheel[1]+wheel[2]+wheel[3]==0;
@@ -20,9 +20,10 @@ namespace Amherst
         public bool GarageSave=>fire==0&&ash==0&&cycle==0&&(!exploded||engine==1&&Flats==15);
         public void Cool(){
             if(Burning)engine=Math.Max(.8f,Math.Min(.95f,engine));
-            fire=ash=cycle=overheat=0;
+            fire=ash=cycle=0;
         }
-        public bool Dead=>exploded||Burning||engine>=.8f;
+        // Damage alone always ends in fire. Only water, or a fire that was saved, leaves a dead car cold.
+        public bool Dead=>exploded||Burning||engine>=Breakdown;
         public bool Stalled=>!Dead&&engine>=.58f&&cycle>=4;
         public float Power=>Dead||Stalled?0:engine>=.58f?(cycle%1<.16f?.07f:.48f):
             Stage>=Step.Steam?.72f:1;
@@ -64,9 +65,8 @@ namespace Amherst
             }
             if(zone!=Zone.Water)steeringOffset=Math.Max(-2.5f,Math.Min(2.5f,steeringOffset+bend*(zone==Zone.Wheel?5:2)));
             engine=Clamp(engine);cooling=Clamp(cooling);fuel=Clamp(fuel);left=Clamp(left);right=Clamp(right);
-            if(engine>=.99999f||fuel>=.99999f&&zone==Zone.Rear){fire=Fuse;overheat=0;}
-            else if(zone==Zone.Water)overheat=0;
-            else if(!shot&&zone==Zone.Front&&engine>=.8f&&cooling>=.95f&&overheat<=0)overheat=4;
+            // The engine breaks down and catches fire in the same moment. The explosion follows after Fuse.
+            if(zone!=Zone.Water&&(engine>=Breakdown-.00001f||fuel>=.99999f&&zone==Zone.Rear))fire=Fuse;
         }
         public void Blast(float distance)=>Impact(Zone.Front,0,Pressure(distance)*1.55f);
         // Only the authority crosses the fuse boundary.
@@ -74,7 +74,6 @@ namespace Amherst
             if(exploded){ash=Math.Max(0,ash-dt);return false;}
             if(!Burning){
                 if(engine>=.58f&&!Dead)cycle=(cycle+dt)%6;
-                if(authority&&overheat>0&&(overheat-=dt)<=0){overheat=0;fire=Fuse;}
                 return false;
             }
             fire-=dt;
