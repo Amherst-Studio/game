@@ -238,6 +238,7 @@ namespace Amherst
                 }
                 if(f.rag!=null){
                     var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
+                    coop16FolkTracks[i].Sample(now,out _,out _);      // a blow says which moment it saw (Coop29ReportFolk)
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
