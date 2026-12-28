@@ -249,7 +249,7 @@ namespace Amherst
                 Fill(x+284,top+166,264,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look}: Answer 2    Leave it")),x+284,top+166,264,44,16,Milk,bold);
             }
             if(missions13DoneUp){
-                float x=W*.5f-300,top=120;
+                float x=W*.5f-300,top=138;   // under the money label
                 Fill(x,top,600,312,Ink);Fill(x,top,600,3,Gold);
                 Center(missions13CardTitle,x,top+14,600,44,30,Gold,bold);
                 for(int i=0;i<3;i++){

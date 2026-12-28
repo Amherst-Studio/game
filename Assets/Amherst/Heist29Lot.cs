@@ -196,9 +196,10 @@ namespace Amherst
         }
         void Heist29Spill(Transform box,int count,float size=.055f,float life=1.5f){
             Vector3 at=box.TransformPoint(0,.68f,.33f);
+            bool bright=size>.1f;   // the payout shows in the dark
             for(int i=0;i<count;i++){
                 Vector3 v=box.forward*2+Vector3.up*1.65f+Missions13Scatter()*1.45f;
-                Missions13Bit13(at,v,size,life+Missions13Rand(),new Color(.83f,.87f,.92f),false,9.81f);
+                Missions13Bit13(at,v,size,life+Missions13Rand(),bright?new Color(.6f,.63f,.68f):new Color(.83f,.87f,.92f),bright,9.81f);
             }
         }
         void Heist29Box(Missions13Actor a,A13.Step step,bool speaks,float dt){
@@ -237,12 +238,12 @@ namespace Amherst
             if(!heist29Glow){
                 var lamp=new GameObject("Change payout light");lamp.transform.SetParent(missions13Root,false);
                 heist29Glow=lamp.AddComponent<Light>();heist29Glow.type=LightType.Point;heist29Glow.shadows=LightShadows.None;
-                heist29Glow.range=7;heist29Glow.color=new Color(1,.86f,.6f);heist29Glow.intensity=LampLight(700);
+                heist29Glow.range=11;heist29Glow.color=new Color(1,.86f,.6f);heist29Glow.intensity=LampLight(8000);
             }
             var front=new Vector2(Mathf.Sin(a.facing),Mathf.Cos(a.facing));
             heist29Glow.transform.position=data.World(a.at+front,2.3f);heist29Glow.enabled=true;
             var v=a.at-player;
-            if(walking&&v.sqrMagnitude<20*20&&v.sqrMagnitude>1){heading=bodyAngle=WorldData.Heading(v);gaze=0;}
+            if(walking&&v.sqrMagnitude<20*20&&v.sqrMagnitude>1){heading=bodyAngle=WorldData.Heading(v)+.3f;gaze=0;}
         }
         void Heist29Bed(bool loaded,bool speaks,float dt){
             // Ask for the same rider as Missions13ShowRider, including when a guest has the wheel.
