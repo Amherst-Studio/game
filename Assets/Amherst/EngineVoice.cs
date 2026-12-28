@@ -12,7 +12,10 @@ namespace Amherst
         // Bound simultaneous decoders and release the temporary Unity clips behind the loading card.
         internal IEnumerator LoadCars75(){
             string path=Path.Combine(folder,"cars");
-            var list=Json.List(Json.Map(Json.Read(File.ReadAllText(Path.Combine(path,"cars.json"))))["sounds"]);
+            string book=Path.Combine(path,"cars.json");
+            // Without the list the pulse model drives alone. Better than a loading screen that never ends.
+            var list=File.Exists(book)?Json.List(Json.Map(Json.Read(File.ReadAllText(book)))["sounds"]):new System.Collections.Generic.List<object>();
+            if(list.Count==0)Debug.LogError("AMHERST car sounds are missing: "+path);
             var requests=new UnityWebRequest[6];
             var cars=new Cars75();
             try{
