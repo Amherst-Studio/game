@@ -17,6 +17,7 @@ namespace Amherst
     {
         // Message kinds. S: from the host only. C: from a guest only.
         const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
+            C16Faction=10,C16FactionSay=11,C16FactionHit=12,C16FactionAsk=13,C16FactionMe=14,
             C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
         const float Coop16Edge=40000,Coop16Full=350;
 
@@ -232,6 +233,8 @@ namespace Amherst
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            Factions28Left(id);
+            Heist29Left(id);
             Coop16Forget(id);coop16RosterClock=0;
         }
         Net16Writer Coop16Begin16(byte kind){var w=coop16Out.Reset();w.Byte(kind);return w;}
@@ -258,7 +261,10 @@ namespace Amherst
                     case C16Event:if(fromHost)Coop16HearEvent(r);break;
                     case C16Punch:if(!fromHost)Coop16HearPunch(from,r);break;
                     case C16Crime:if(!fromHost)Coop16HearCrime(from,r);break;
-                    case C16Outcome:if(!fromHost)coop16Guests[from].stars=0;break;
+                    case C16Outcome:if(!fromHost){
+                        int what=r.Byte();            // 0: their stars are gone. 1: they have been knocked out
+                        if(r.Ok&&what==0)coop16Guests[from].stars=0;else if(r.Ok&&what==1)Coop16Taken(from);else r.Ok=false;
+                    }break;
                     case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
@@ -266,6 +272,9 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
+                    case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
+                    case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
+                    case C16FactionAsk:Factions28Hear(kind,from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
 #endif
@@ -323,6 +332,7 @@ namespace Amherst
                     coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick++;
                     Coop16SendPlayers();
                     if(!coop16Client){Coop16SendRoster();Coop16SendWorld();Coop16SendMission();}
+                    Factions28Send();
                 }
                 Coop16ProbeFrame();
             }

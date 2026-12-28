@@ -4,22 +4,28 @@ using System;
 using System.Collections.Generic;
 namespace Amherst.Activities {
     /// <summary>Kinds of condition. DATA.md explains each with its fields.</summary>
-    public enum Is:byte{At,Away,Time,Speed,Lean,In,Drive,Foot,Near,Arrived,Aboard,Talk,Photo,Cargo,Hits,Weather,Hour,Heard,Answer,Collect,Search,Wanted,Air}
+    public enum Is:byte{At,Away,Time,Speed,Lean,In,Drive,Foot,Near,Arrived,Aboard,Talk,Photo,Cargo,Hits,Weather,Hour,Heard,Answer,Collect,Search,Wanted,Air,Posts}
     /// <summary>What an actor is told to do. The game carries it out.</summary>
     public enum Order:byte{Gone,Stand,Ride,Follow,Walk,Drive,Roof,Hood,Bed,Push}
     public enum Stuff:byte{Person,Vehicle,Thing}
-    public enum Bark:byte{Hit,Lean,Late,Again,Wrong,Found,Fell}
+    public enum Bark:byte{Hit,Lean,Late,Again,Wrong,Found,Fell,Look,Caught,Shout,Paid,Through,Round,Shortcut}
     public sealed class Place{public string Id,Label,Kind;public float X,Y,Heading,StandX,StandY,Room;public bool OnFoot=>Kind=="foot"||Kind=="sight";}
     /// <summary>A line to walk along, in map metres: x0, y0, x1, y1 ...</summary>
     public sealed class Way{public string Id;public float[] Points;}
     public sealed class Person{public string Id,Name,Look,About;}
     public sealed class ActorDef{public string Id,Model,Wear;public Stuff Is;public int Who=-1,Place=-1,OnlyAfter=-1;public Order First=Order.Stand;}
-    public sealed class Line{public int Who,Text,OnlyAfter=-1;public float After=-1;}
+    public sealed class Line{
+        public int Who,Text,OnlyAfter=-1;public float After=-1;
+        public int OnlyBefore=-1;                                                 // "!id": only while that job is not ready
+    }
     public struct Command{public int Actor,Place,Way;public Order Order;public float Pace;}
     public sealed class Condition{
         public Is Is;public bool Not,Stop,Total,Ordered,Keep,Photo;
         public int Place=int.MinValue,Actor=-1,Count,Right=-1,Text=-1,Warn=-1,Since;
         public float Radius,Hold,Min=float.NegativeInfinity,Max=float.PositiveInfinity,Hint=-1;
+        // Posts (hold a side of a thing): Actor and Hold as always.
+        public float Together=1;public int Crew=-1,Label=-1;
+        public const float PostSide=.9f,PostRadius=1.3f;
         public int[] Places,Options;public uint Types;public int Weather;          // Types and Weather are bit sets
         internal bool OneShot=>Is==Is.Talk||Is==Is.Photo||Is==Is.Answer||Is==Is.Collect||Is==Is.Search||Is==Is.Air;
     }
@@ -28,6 +34,20 @@ namespace Amherst.Activities {
         public Condition[] Need,Fail;public Line[] Lines;public Command[] Commands;
         // What the game shows or does on entering (Missions13Tricks.cs). Wanted: stars, -1 leaves them. Sign: "" takes it off.
         public int Wanted=-1;public string Sign,Fire,Bang;public bool Toss,Mirror;
+        // The heists. Only, Unless, WantedIf: activities. Open, Pour: actors.
+        public int Only=-1,Unless=-1,WantedIf=-1,WantedThen=-1,Ease=-1,Open=-1,Pour=-1;
+        public LookDef Looks;public ShoutDef Shout;
+    }
+    /// <summary>"looks": somebody turns round. By and At are actors (who turns, what must not be touched). Warn, Watch and Text are texts: turning, looking, the third time.</summary>
+    public sealed class LookDef{
+        public int By=-1,At=-1,Warn,Watch,Text;
+        public float[] Times;public float Vary=3;
+        public const float Turning=2,Looking=3.5f,Reach=2.2f,Drop=14,Friend=5;public const int Most=3;
+    }
+    /// <summary>"shout": what is carried speaks every so often. Warn is a text.</summary>
+    public sealed class ShoutDef{
+        public float Every;public int Warn;
+        public const float Quiet=20,Soon=10;
     }
     public sealed class CargoDef{public string Id,Show;public bool Roof;public int Name;public float BumpFrom,BumpCost,LeanFrom,LeanCost,Cooling;}
     public sealed class Bonus{public int Text;public float Seconds=-1,Cargo=-1;public int Hits=-1,Fails=-1;}
@@ -39,10 +59,12 @@ namespace Amherst.Activities {
         public string[] Needs;public ActorDef[] Actors;public CargoDef Cargo;public Step[] Steps;public Condition[] Always;public Line[][] Barks;
         public Bonus[] Bonus;public Pick[] Picks;public int PickCount;public int Cash,Tip;public string[] Unlock;public string[] Texts;
         public Line[] Ending;
+        public int Plan=-1,FirstPay;            // Plan: the heist this job prepares. FirstPay: already times MissionPay13
     }
     public sealed class Book {
         public const int MaxActors=12,MaxConditions=8,MaxPlaces=16,MaxPicks=12,MaxSteps=48;
         public const int MissionPay13=5;
+        public const int BarkCount=14;
         public static readonly string[] Vehicles={"coupe","roadster","sedan","hatchback","suv","pickup","van","taxi","police","ambulance","fire_engine","bus","bicycle","motorcycle","scooter"};
         public static readonly string[] Skies={"fair","overcast","rain","fog"};
         const uint Cars=(1u<<12)-1-(1u<<11);
@@ -222,7 +244,7 @@ namespace Amherst.Activities {
                     A.Cargo.BumpFrom=(float)bump[0].Number;A.Cargo.BumpCost=(float)bump[1].Number;A.Cargo.LeanFrom=(float)lean[0].Number;A.Cargo.LeanCost=(float)lean[1].Number;
                 }
                 A.Always=Conds(root,"always",true,true);
-                A.Barks=new Line[7][];for(int i=0;i<7;i++)A.Barks[i]=new Line[0];
+                A.Barks=new Line[BarkCount][];for(int i=0;i<BarkCount;i++)A.Barks[i]=new Line[0];
                 if(root["barks"]!=null)foreach(var kv in Object(root["barks"],where+" barks").Map){int i=Array.IndexOf(new[]{"hit","lean","late","again","wrong","found","fell"},kv.Key);if(i<0)throw Bad(kv.Value,"unknown bark \""+kv.Key+"\"");A.Barks[i]=Lines(kv.Value.List);foreach(var l in A.Barks[i])if(l.After>=0)throw Bad(kv.Value,"barks have no seconds");}
                 var steps=L(root,"steps");if(steps.Count<2||steps.Count>MaxSteps)throw Bad(root,"2 to "+MaxSteps+" steps");A.Steps=new Step[steps.Count];
                 bool timer=false,loaded=false,moving=false;var seen=new HashSet<string>();

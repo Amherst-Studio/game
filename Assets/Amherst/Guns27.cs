@@ -143,6 +143,7 @@ namespace Amherst
         void Guns27Save(Valley.Store store){
             store.SetBool("guns27.v1.owned",guns27Owned);
             store.SetInt("guns27.v1.rounds",guns27Rounds);
+            Arms29SaveTo(store);
         }
         void Guns27Load(Valley.Store store){
             guns27Owned=store.GetBool("guns27.v1.owned",false);
@@ -150,6 +151,7 @@ namespace Amherst
             guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);
             for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
             Guns27Holster();
+            Arms29LoadFrom(store);
         }
         // Arrested: the pistol is taken. Knocked out: it is still in the jacket.
         void Guns27Arrested(){
@@ -158,8 +160,8 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ frame
-        void Guns27Start(){Guns27ArtStart();guns27WasAt=player;}
-        void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();}
+        void Guns27Start(){Guns27ArtStart();guns27WasAt=player;Arms29ArtStart();}
+        void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();Arms29Dispose();}
         // A new place, or the end: nobody is aiming at anybody. Bodies and guns stay where they are.
         void Guns27Clear(){
             Guns27Release();
@@ -174,6 +176,7 @@ namespace Amherst
             else Guns27Withdraw();
             guns27Watch.Stop();
             guns27Ms=guns27Watch.Elapsed.TotalMilliseconds;
+            Arms29Tick(dt);
         }
         // A friend is in the game: the bodies go, nobody stays wounded or held.
         // Guns on the ground are kept, unseen and not ageing, and lie there again afterwards.
@@ -192,6 +195,7 @@ namespace Amherst
             guns27Watch.Stop();
             double ms=guns27Ms+guns27Watch.Elapsed.TotalMilliseconds;guns27Ms=0;
             guns27Frames++;guns27CostSum+=ms;if(ms>guns27Worst)guns27Worst=ms;
+            Arms29PlacesLate(dt);
         }
         double guns27CostSum;
     }

@@ -248,7 +248,7 @@ namespace Amherst
             if(!sweep)return;
             for(int slot=0;slot<folks.Length;slot++){
                 var f=folks[slot];
-                if(!f.alive||f.life21==0)continue;
+                if(!f.alive||f.life21==0||Factions28Member(f))continue;
                 bool owned=false;
                 foreach(var a in life21Cast)if(a.scene==f.life21&&a.slot==slot&&a.id==f.id){owned=true;break;}
                 if(!owned&&!Life21Claimed(slot,f.id)){f.Life21Fresh();f.act=Doing.None;}

@@ -89,6 +89,7 @@ namespace Amherst
             }
             // The probe's own wall, where the town offers none of the height asked for.
             if(m10HasBlock&&m10Count<m10Near.Length)m10Near[m10Count++]=m10Block;
+            m10Count=Factions28Shapes(p,reach,m10Near,m10Count);
             // The player's own car, and cars on the road.
             Move10ParkedCar(p,reach);
             if(Valley.Cars!=null)for(int i=0;i<Valley.CarCount&&m10MobileCount<m10Mobile.Length&&m10Count<m10Near.Length;i++){

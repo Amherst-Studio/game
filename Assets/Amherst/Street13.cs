@@ -77,11 +77,13 @@ namespace Amherst
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();
+            Factions28Start();
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
             if(street13Probing)Street13ProbeBegin();
             Rage27ProbeBegin();
+            Factions28ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
@@ -91,6 +93,7 @@ namespace Amherst
             Knife20Load(store);
             Guns27Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
+            Factions28Load(store);
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
@@ -101,10 +104,12 @@ namespace Amherst
             Guns27Save(store);
             Street13SaveOwnCar(store);
             Heat21Save();
+            Factions28Save(store);
         }
         partial void PlayTick(float dt){
             if(!street13On||dt<=0)return;
             Rage27Tick(dt);
+            Factions28Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
                 if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();Guns27Clear();}
@@ -130,12 +135,13 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
-            if(!street13On||aboard14){knife20Props.Finish();guns27Props.Finish();return;}
+            if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
             Knife20Late(dt);
             knife20Props.Finish();
             Street13PoliceLate(dt);
+            Factions28Late(dt);
             Guns27Late(dt);
             Street13HudClock(dt);
         }
@@ -151,6 +157,7 @@ namespace Amherst
             Street13PoliceClear();
             Street13FightClear();
             Guns27Clear();
+            Factions28Reset();
             street13LastSeen=player;
             Heat21Reset();          // after it: a report delivered now keeps the place of the crime
             Street13Watch();
@@ -165,6 +172,7 @@ namespace Amherst
             Street13PoliceDispose();
             Heat21Dispose();
             Street13HudDispose();
+            Factions28Dispose();
             street13On=false;
         }
 
@@ -209,7 +217,7 @@ namespace Amherst
             if(folkReady){
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
+                    if(f.alive&&f.id!=victim&&f.rag==null&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
                 }
                 return false;
             }
@@ -234,7 +242,7 @@ namespace Amherst
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
-            if(outcome==1)street13KnockOuts++;else street13Arrests++;
+            if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else street13Arrests++;
             if(!walking){speed=0;cruise=false;ParkPhysics();}
         }
         void Street13OutcomeStep(float dt){

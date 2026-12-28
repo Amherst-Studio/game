@@ -73,10 +73,10 @@ namespace Amherst
 
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
-            bool near=false;
+            bool near=who=="The machine";                  // a voice without a body, and never on the phone
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<25*25))near=true;
+                if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=seconds;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
@@ -114,6 +114,7 @@ namespace Amherst
             var e=missions13;
             // Before the town draws, and after the car has its pose for this frame.
             Missions13Cars();
+            Heist29LotLate(dt);
             if(!typing&&!cleanFrame&&(page==0||page==Valley.PageMissions)&&Tap(missions13ListKey)){
                 if(page==0){Missions13FillList();page=Valley.PageMissions;}else page=0;
             }
@@ -208,9 +209,11 @@ namespace Amherst
                     Right(missions13Clocked,70,y,96,34,21,e.TimeLeft<30?Gold:Milk,bold);
                     y+=38;
                 }
-                if(e.Cargo>=0)y=Missions13Bar(y,e.CargoName,e.Cargo,e.Cargo<.4f?Gold:Mint);
-                if(e.Holding>0)y=Missions13Bar(y,"Wait",e.Holding,Mint);
+                if(e.Cargo>=0)y=Missions13Bar(y,Heist29Take(e.CargoName),e.Cargo,e.Cargo<.4f?Gold:Mint);
+                if(e.Holding>0)y=Missions13Bar(y,Heist29Bar("Wait"),e.Holding,Mint);
                 if(e.Warn>0)y=Missions13Bar(y,e.WarnText,e.Warn,Gold);
+                // A row of its own: the prompt "E     Talk" is drawn only while nobody speaks.
+                if(Heist29CanPay){Fill(26,y,330,30,missions13Shade);Text(Pad16.Text("1     Pay it a dollar"),38,y,306,30,13,e.Warn>0?Gold:Milk,bold);y+=34;}
             }else if(e.State==A13.State.Idle&&missions13Tracked>=0&&missions13Aiming){
                 Fill(26,y,330,30,missions13Shade);
                 Text(missions13Rows[missions13Tracked],42,y,306,30,15,Gold,bold);
@@ -307,7 +310,8 @@ namespace Amherst
                 string state;
                 if(!Missions13Offered(i))state="Not in town yet";
                 else if(e.Now!=null&&e.Now.Index==i)state="Under way";
-                else if(e.CanStart(i)||e.State!=A13.State.Idle&&e.Times[i]==0&&e.Open[i])state="Open";
+                else if((coop16Client?e.Open[i]:e.CanStart(i))||e.State!=A13.State.Idle&&e.Times[i]==0&&e.Open[i])state="Open";
+                else if(a.Plan>=0&&e.Times[i]>0&&!e.Open[i])state="Ready";
                 else if(e.Times[i]>0)state=a.Again>=0?"Again later":"Done";
                 else{
                     state="Later";
@@ -353,7 +357,7 @@ namespace Amherst
                 row.Add(new UiButton(()=>{
                     int i=missions13ListPage*Missions13PerPage+offset;
                     if(page!=Valley.PageMissions||i>=missions13HasStart.Length||!missions13HasStart[i]||
-                        missions13.State!=A13.State.Idle||!missions13.CanStart(i))return;
+                        missions13.State!=A13.State.Idle||!(coop16Client?missions13.Open[i]:missions13.CanStart(i)))return;
                     missions13Tracked=i;missions13RouteDirty=true;page=0;
                 }){text="SHOW WAY"});
                 i5aActivities.Add(row);
@@ -374,7 +378,7 @@ namespace Amherst
                 bool present=i<missions13Book.Activities.Length;
                 I5aShow(row,present);
                 if(!present)continue;
-                bool open=e.State==A13.State.Idle&&e.CanStart(i);
+                bool open=e.State==A13.State.Idle&&(coop16Client?e.Open[i]:e.CanStart(i));
                 row.EnableInClassList("open",open);
                 row.EnableInClassList("tracked",missions13Tracked==i);
                 I5aText((Label)row[0],missions13Rows[i]);
