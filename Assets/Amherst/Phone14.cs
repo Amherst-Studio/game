@@ -237,6 +237,7 @@ namespace Amherst
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
                 case Screen14.Messages:
                     int calls=Calls47();
+                    if(row>=calls+Friends14.All.Count)break;
                     if(row<calls){giver47=CallAt47(row);Go14(Screen14.Giver);}
                     else{Pick14(row-calls);Go14(Screen14.Thread);}
                     break;
