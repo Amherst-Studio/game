@@ -9,8 +9,8 @@ using UnityEngine.Video;
 
 namespace Amherst
 {
-    // The one film player and the one skip hint. A returning player gets the studio logo or our film, then the
-    // game. A new one gets the film (or the logo) over the loading, and the school bus of OpeningSchool.cs stands
+    // The one film player and the one skip hint. A returning player gets the studio logo or our film, or with
+    // "Intro movie" off neither, then the game. A new one gets the film (or the logo) over the loading, and the school bus of OpeningSchool.cs stands
     // ready under it: the picture drops, the sound carries on, and the same hint skips the bus.
     public sealed partial class Homecoming
     {
@@ -38,14 +38,16 @@ namespace Amherst
         float intro30Volume;
 
         // One film, never two: ours, and for a new game without it the friends' film. null shows the studio logo.
-        static string Intro30Film(string root,bool fresh,bool off){
+        static string Intro30Film(string root,bool fresh){
             string ours=Path.Combine(root,"Private","intro.mp4"),theirs=Path.Combine(root,"Amherst","Squad.mp4");
-            if(File.Exists(ours)&&(fresh||!off))return ours;
+            if(File.Exists(ours))return ours;
             return fresh&&File.Exists(theirs)?theirs:null;
         }
         // A new game, and a game saved before there was an opening. Never with friends.
         static bool OpeningDue(Progress save,Func<string,bool> has)=>
             !has("-coop16Join")&&!has("-coop16Host")&&(save==null||!save.opening);
+        // "Intro movie: Off" leaves a returning player with neither film nor logo. A new game keeps its opening.
+        static bool Intro30Shown(bool fresh,bool off)=>fresh||!off;
         bool OpeningBusThere=>File.Exists(Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin"));
 
         void Intro30Begin(){
@@ -53,7 +55,8 @@ namespace Amherst
             if(coop16ServerOn||Valley.Headless||Valley.Has("-coop16Join")||
                 (Valley.Has("-amherstTest")&&!Valley.Probe("-intro30Probe")))return;
             string json=U4Save.Get(SaveKey);
-            Intro30Open(!testing&&OpeningBusThere&&OpeningDue(json==null?null:JsonUtility.FromJson<Progress>(json),Valley.Has));
+            bool fresh=!testing&&OpeningBusThere&&OpeningDue(json==null?null:JsonUtility.FromJson<Progress>(json),Valley.Has);
+            if(Intro30Shown(fresh,!testing&&Gfx15Read().intro30Off))Intro30Open(fresh);
 #endif
         }
 
@@ -61,7 +64,7 @@ namespace Amherst
             if(Intro30Playing)Intro30Close();
             if(intro30Fader!=null){StopCoroutine(intro30Fader);intro30Fader=null;}
             if(intro30Enabler!=null){StopCoroutine(intro30Enabler);intro30Enabler=null;}
-            string path=Intro30Film(intro30Root??Application.streamingAssetsPath,fresh,!testing&&Gfx15Read().intro30Off);
+            string path=Intro30Film(intro30Root??Application.streamingAssetsPath,fresh);
             intro30Fresh=fresh;
             intro30Host=new GameObject("Intro30");
             intro30Host.transform.SetParent(transform,false);

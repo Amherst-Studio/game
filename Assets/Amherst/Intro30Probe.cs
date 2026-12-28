@@ -41,7 +41,7 @@ namespace Amherst
             Directory.CreateDirectory(intro30Without);
             string movie=Environment.GetEnvironmentVariable("INTRO30_TEST_MOVIE");
             if(!File.Exists(movie))movie=Path.Combine(TestFolder,"intro30-test.mp4");
-            if(!File.Exists(movie))movie=Intro30Film(Application.streamingAssetsPath,true,false);
+            if(!File.Exists(movie))movie=Intro30Film(Application.streamingAssetsPath,true);
             if(movie==null)return false;
             File.Copy(movie,Path.Combine(intro30With,"Private","intro.mp4"),true);
             return true;
@@ -72,11 +72,11 @@ namespace Amherst
             string theirs=Path.Combine(intro30Without,"Amherst","Squad.mp4");
             Directory.CreateDirectory(Path.GetDirectoryName(theirs));
             File.WriteAllText(theirs,"");
-            line(Intro30Film(intro30Without,true,false)==theirs&&Intro30Film(intro30Without,false,false)==null,
+            line(Intro30Film(intro30Without,true)==theirs&&Intro30Film(intro30Without,false)==null,
                 "the friends' film is for a new game only");
             File.Delete(theirs);
-            if(haveFilm)line(Intro30Film(intro30With,false,true)==null&&Intro30Film(intro30With,true,true)!=null,
-                "switched off: a returning player gets the logo");
+            line(!Intro30Shown(false,true)&&Intro30Shown(true,true)&&Intro30Shown(false,false),
+                "switched off: nothing for a returning player, the opening for a new one");
 
             // Without a film: the whole studio logo.
             intro30Root=intro30Without;
