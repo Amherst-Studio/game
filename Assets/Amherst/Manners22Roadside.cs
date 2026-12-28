@@ -53,7 +53,7 @@ namespace Amherst
             }
             return true;
         }
-        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir){
+        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false){
             // A null driver is the guided player checking its own next step.
             var level=c==null?floor:c.deck;
             float length=(c==null?shellLength:BodyLength(c))+.32f,width=(c==null?shellWidth:BodyWidth(c))+.28f;
@@ -71,7 +71,17 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
                 if(o!=c && o.deck==level && (o.lane-p).sqrMagnitude<144 &&
-                    Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o)))return true;
+                    Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o))){
+                    // A follower can enter the safety margin while we pass.
+                    // Let the lead car open the gap without cutting back into it.
+                    if(rolling62&&Vector2.Dot(c.lane-o.lane,c.forward)>0&&Vector2.Dot(c.forward,o.forward)>.9f){
+                        float gap=BoxGap(c.lane,dir,BodyLength(c),BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o),out _);
+                        float next=BoxGap(p,dir,BodyLength(c),BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o),out _);
+                        if(next>=.05f&&next>=gap)continue;
+                    }
+                    if(rolling62){c.waitUid62=o.uid;c.waitReason62="merge clearance";}
+                    return true;
+                }
             }
             // The stock limit tests the straight step, before our lateral shift.
             if(level==null)for(int i=0;i<Collide16Movers;i++)
@@ -175,8 +185,13 @@ namespace Amherst
                 float a=Vector2.Dot(v,f);
                 if(Mathf.Abs(Vector2.Dot(v,r))>2.15f || a>7 || a< -Mathf.Max(7,o.speed*2.6f+6))continue;
                 // A stationary queue cannot back up to grant a larger gap.
-                if(a<0 && o.speed<.45f && Vector2.Dot(f,o.forward)>.9f &&
-                    !Overlap(at,f,BodyLength(c)+.4f,BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o)))continue;
+                if(a<0 && o.speed<.45f && Vector2.Dot(f,o.forward)>.9f){
+                    // The car rolls forward while merging. Check where it can
+                    // reach the lane, not a sideways jump at its current nose.
+                    var join=at+f*Mathf.Min(3,Mathf.Abs(c.manners22.shift)/.34f);
+                    if(!Overlap(join,f,BodyLength(c)+.4f,BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o)))continue;
+                }
+                c.waitUid62=o.uid;c.waitReason62="merge gap";
                 return false;
             }
             return !Obstacle22(c,at+f*3,f);
@@ -396,8 +411,16 @@ namespace Amherst
             if(Mathf.Abs(error-change)<.007f && Mathf.Abs(error)<metres*.5f)change=error;
             float along=Mathf.Sqrt(Mathf.Max(0,metres*metres-change*change));
             var next=c.lane+c.forward*along+Right22(c.forward)*change;
-            if((change!=0 || m.shift!=0) && (Obstacle22(c,next,c.Facing) || ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c)) ||
+            if((change!=0 || m.shift!=0) && (Obstacle22(c,next,c.Facing,true) || ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c)) ||
                 m.move!=Move22.Return && m.sample==.22f && !Surface22(c,next,c.Facing,m.driveway))){
+                if(c.waitUid62==0)c.waitReason62="roadside obstacle";
+                // Finish passing straight before steering back across a bumper.
+                if(m.move==Move22.Return && change!=0){
+                    var straight=c.lane+c.forward*metres;
+                    if(!Obstacle22(c,straight,c.Facing,true)&&Surface22(c,straight,c.Facing,m.driveway)){
+                        m.rate=0;c.lane-=m.offset;return;
+                    }
+                }
                 // A shuttle all but in its bay stops where it is instead of giving the stop up.
                 if(m.job==Job22.Bus && m.move==Move22.Approach && m.left<5 && !Obstacle22(c,next,c.Facing)){
                     m.stop=c.lane;metres=c.speed=0;c.braking=true;m.rate=0;return;

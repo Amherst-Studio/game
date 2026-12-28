@@ -32,10 +32,18 @@ namespace Amherst
         void Update(){
             events20ProbeClock+=Valley.Dt>0?Valley.Dt:Time.unscaledDeltaTime;
             if(events20ProbeDone)return;
-            events20ProbeWait+=Time.unscaledDeltaTime;
             var game=Homecoming.Game;
             var host=Events16Host.Live;
-            if((game==null||!game.Events16Alive||host==null||!host.Events16ReadyNow)&&events20ProbeWait<24f)return;
+            // Start the setup budget once the game can actually load events.
+            if(game==null||!game.Events16Alive)return;
+            if(host==null||!host.Events16ReadyNow||!host.Events16FolkReadyNow){
+                events20ProbeWait+=Time.unscaledDeltaTime;
+                if(events20ProbeWait<24f)return;
+                events20ProbeDone=true;
+                Debug.Log("PROBE FAIL events20 host or folk bodies unavailable after startup");
+                Application.Quit(3);
+                return;
+            }
             events20ProbeDone=true;
             StartCoroutine(Events20ProbeRun(game,host));
         }

@@ -308,7 +308,7 @@ namespace Amherst
                 if(second%15==0)for(int i=0;i<traffic.Count;i++){
                     var c=traffic[i];
                     if(c.stuck>25&&(c.lane-centre).sqrMagnitude<80*80)
-                        Debug.Log(FormattableString.Invariant($"AMHERST traffic probe stuck {c.stuck:F0}s uid {c.uid} at {c.lane.x-centre.x:F1} {c.lane.y-centre.y:F1} dir {c.forward.x:F2} {c.forward.y:F2} holding {c.holding} want {c.want} gone {c.gone} curving {c.curving}"));
+                        Debug.Log(FormattableString.Invariant($"AMHERST traffic probe stuck {c.stuck:F0}s uid {c.uid} at {c.lane.x-centre.x:F1} {c.lane.y-centre.y:F1} dir {c.forward.x:F2} {c.forward.y:F2} holding {c.holding} want {c.want} gone {c.gone} curving {c.curving} waits {c.waitReason62} uid {c.waitUid62} move {c.manners22.move} shift {c.manners22.shift:F2} duty {c.duty22} passing {c.manners22.passing}"));
                 }
             }
             Debug.Log(FormattableString.Invariant($"AMHERST traffic probe summary {name} node {centre.x:F1} {centre.y:F1} seconds {seconds} within300 mean {sumCars/seconds:F1} max {maxCars} mingap {worstGap:F2} overlapframes {overlapFrames} worstpairs {worstOverlap} snaps {snaps} stopped mean {sumStopped/seconds:F1} speed {sumSpeed/seconds:F1} straight {wentStraight} left {wentLeft} right {wentRight} approachingframes {approaching}/{frames} spawned {spawnedCars} retired {retiredCars}"));
