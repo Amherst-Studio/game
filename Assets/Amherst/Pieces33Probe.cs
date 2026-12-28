@@ -32,6 +32,7 @@ namespace Amherst
         }
         Vector3 P33At(Vector2 map,float lift)=>data.World(map,lift);
         IEnumerator P33Shot(string name){
+            P33Quiet();
             for(int i=0;i<6;i++)yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(TestFolder,name+".png"));
             for(int i=0;i<3;i++)yield return null;
@@ -56,19 +57,22 @@ namespace Amherst
             }
             return best<float.MaxValue;
         }
-        // Where most new poles stand within 120 m, at this distance from the middle of town.
-        Vector2 P33Residential(){
+        // The homes spot with most new poles within 200 m; 'away' keeps a second one apart from the first.
+        Vector2 P33Residential(Vector2? away=null){
             var town0=new Vector2(-380,1560);Vector2 best=default;int most=0;
-            for(int i=0;i<Pieces33Added.Count;i+=7){
+            for(int i=0;i<Pieces33Added.Count;i+=5){
                 var p=Pieces33Added[i];float d=(p-town0).magnitude;
-                if(d<700||d>2200)continue;
+                if(d<1200||d>3200||KerbsideProps.Urban(p)||away!=null&&(p-away.Value).magnitude<700)continue;
+                var district=DistrictOf(p);
+                if(district==Valley.District.Downtown||district==Valley.District.Campus||district==Valley.District.College||district==Valley.District.Commercial)continue;
                 int n=0;
-                foreach(var q in Pieces33Added)if((q-p).sqrMagnitude<120*120)n++;
+                foreach(var q in Pieces33Added)if((q-p).sqrMagnitude<200*200)n++;
                 if(n>most){most=n;best=p;}
             }
-            P33Say($"residential spot ({best.x:F0},{best.y:F0}) with {most} new poles within 120 m, {Pieces33Added.Count} new in all");
+            P33Say($"homes spot ({best.x:F0},{best.y:F0}) with {most} new poles within 200 m, {Pieces33Added.Count} new in all");
             return best;
         }
+        void P33Quiet(){missions13Offer=missions13Later=-1;}
 
         IEnumerator P33Frames(string what){
             yield return P33Wait(4);
@@ -106,7 +110,7 @@ namespace Amherst
             yield return P33Look("lines-home-street-"+tag,on-along*4,1.7f,on+along*40,4,60);
             yield return P33Frames("residential street "+tag+" lines");
             yield return P33Look("lines-home-above-"+tag,on-along*45,26,on+along*30,2,55);
-            P33Road(spot+along*300,null,out var on2,out var along2);
+            P33Road(P33Residential(spot),null,out var on2,out var along2);
             yield return P33Go(on2,Heading(along2));
             yield return P33Look("lines-second-street-"+tag,on2-along2*4,1.7f,on2+along2*40,4,60);
             yield return P33Frames("second street "+tag+" lines");
@@ -191,17 +195,16 @@ namespace Amherst
                 P33(body.IsSleeping()&&!body.isKinematic&&high>-.3f&&high<1.2f,"the kicked bin rests asleep on the ground",$"asleep {body.IsSleeping()}, kinematic {body.isKinematic}, {high:F2} m over the ground");
             }
             ReleaseCamera();
+            if(body){
+                var lying=body.position;var at=new Vector2(lying.x,-lying.z);
+                yield return P33Car("lying",at,at+(pick[0].road-at).normalized*8,"bins-lying-hit");
+                P33(body&&Vector3.Distance(body.position,lying)>.5f,"a lying bin can be hit again",body?$"moved {Vector3.Distance(body.position,lying):F1} m, car came to {p33Nearest:F1} m":"gone");
+            }
             // By car, from the street.
             yield return P33Car("standing",pick[1].bin,From(1,9),"bins-car");
-            body=P33LastBin();
-            if(body){
-                yield return P33Wait(10);
-                var rest=body.position;var map=new Vector2(rest.x,-rest.z);
-                yield return P33Car("lying",map,map+(pick[1].road-map).normalized*8,null);
-                P33(body&&Vector3.Distance(body.position,rest)>.5f,"a lying bin can be hit again",body?$"moved {Vector3.Distance(body.position,rest):F1} m":"gone");
-            }
             move10Scripted=false;
         }
+        float p33Nearest;
         IEnumerator P33Car(string what,Vector2 bin,Vector2 from,string shot){
             ReleaseCamera();
             var dir=(bin-from).normalized;
@@ -210,11 +213,12 @@ namespace Amherst
             yield return P33Wait(1);
             int loose=P33Loose();
             chassis.linearVelocity=chassis.rotation*Vector3.forward*9;speed=9;
-            bool taken=false;
+            bool taken=false;p33Nearest=1e9f;
             for(int i=0;i<240;i++){
                 Motor(Step,.5f,0,false);
+                p33Nearest=Mathf.Min(p33Nearest,Vector2.Distance(new Vector2(chassis.position.x,-chassis.position.z),bin));
                 if(i%2==1)yield return null;
-                if(!taken&&shot!=null&&P33Loose()>loose){
+                if(!taken&&shot!=null&&(what=="standing"?P33Loose()>loose:p33Nearest<2.2f)){
                     taken=true;
                     var side=new Vector2(-dir.y,dir.x);
                     HoldCamera(P33At(bin+side*6-dir*2,2.4f),P33At(bin+dir*2,.6f),55);
@@ -228,10 +232,9 @@ namespace Amherst
         }
 
         IEnumerator P33Planes(){
-            var spot=P33Residential();
-            P33Road(spot,null,out var on,out var along);
-            yield return P33Go(on,Heading(along));
-            var eye=P33At(on,1.7f);
+            var lawn=new Vector2(-365,1630);
+            yield return P33Go(lawn,0);
+            var eye=P33At(lawn+new Vector2(12,-12),9);
             P33Say($"scream clip {(wilhelm20Clip?wilhelm20Clip.length.ToString("F2")+" s":"MISSING")}");
             P33(wilhelm20Clip,"the scream clip is in the build",wilhelm20Clip?"loaded":"missing");
             foreach(var (name,kind,height,runway,pace,hour) in new[]{("jet",0,2800f,8400f,215f,13),("prop",1,420f,2950f,62f,13),("transports",2,1050f,5700f,155f,13),("prop-night",1,420f,2950f,62f,23)}){
@@ -347,7 +350,7 @@ namespace Amherst
                     if(i%2==1)yield return null;
                     if(!taken&&autumn21.P33Smashed>smashed){
                         taken=true;
-                        HoldCamera(P33At(target+new Vector2(6,-3),2.2f),P33At(target,.4f),50);
+                        HoldCamera(P33At(target+new Vector2(2.5f,-2),4.5f),P33At(target+new Vector2(0,1),.2f),55);
                         for(int k=0;k<3;k++)yield return null;
                         ScreenCapture.CaptureScreenshot(Path.Combine(TestFolder,"pumpkin-smashed.png"));
                         yield return null;ReleaseCamera();
