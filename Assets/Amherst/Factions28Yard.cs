@@ -543,11 +543,28 @@ namespace Amherst
             if(!folkReady)return;
             for(int i=yard*6;i<yard*6+6;i++){
                 var m=factions28Members[i];
-                if(m.arm==Faction28Arm.None||(uint)m.slot>=(uint)folks.Length||m.down||m.dead)continue;
+                if((uint)m.slot>=(uint)folks.Length||m.down||m.dead)continue;
                 var f=folks[m.slot];
                 if(!f.alive||f.rag!=null||f.near<0||f.faction28!=i+1)continue;
                 var rig=folkPool[f.near];
                 var ahead=rig.body.forward;
+                var steps=rig.steps48;
+                bool pistol=m.arm==Faction28Arm.Pistol;
+                if(steps.visible48&&dt>0&&(pistol||steps.aim48>0)){
+                    // Let the arms come down even after the prop is gone.
+                    if(pistol){
+                        var aim=ahead;
+                        if((uint)m.target<(uint)factions28Who.Length){
+                            var to=data.World(factions28Who[m.target].map,1.2f)-(rig.body.position+Vector3.up*1.34f);
+                            if(to.sqrMagnitude>.04f)aim=to.normalized;
+                        }
+                        steps.target48=steps.aim48==0?aim:Vector3.RotateTowards(steps.target48,aim,9*dt,0);
+                    }
+                    steps.aim48=Mathf.MoveTowards(steps.aim48,pistol?1:0,dt*5);
+                    Life21Upper arms=default;arms.Capture(rig);
+                    Guns27Pose(rig,steps.target48);
+                    arms.Blend(rig,Mathf.SmoothStep(0,1,steps.aim48));
+                }
                 if(m.arm==Faction28Arm.Bat){
                     if(!street13BatMesh||!street13Wood)continue;
                     var hand=rig.right;
@@ -555,13 +572,9 @@ namespace Amherst
                     var axis=fore.y>-.6f?(fore+ahead*.25f).normalized:(ahead*.8f-Vector3.up*.45f).normalized;
                     factions28Props.Put(street13BatMesh,street13Wood,Matrix4x4.TRS(hand.wrist.position+fore*.06f-axis*.08f,
                         Quaternion.FromToRotation(Vector3.up,axis),Vector3.one),cast:true,receive:true);
-                }else{
-                    var aim=ahead;
-                    if((uint)m.target<(uint)factions28Who.Length){
-                        var to=data.World(factions28Who[m.target].map,1.2f)-(rig.body.position+Vector3.up*1.34f);
-                        if(to.sqrMagnitude>.04f)aim=to.normalized;
-                    }
-                    if(dt>0)Guns27Pose(rig,aim);
+                }else if(pistol){
+                    var aim=steps.aim48>0?steps.target48:ahead;
+                    if(!steps.visible48&&dt>0)Guns27Pose(rig,aim);
                     Guns27InHand(rig,aim);
                 }
             }

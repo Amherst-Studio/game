@@ -86,6 +86,8 @@ namespace Amherst {
             public readonly People20Rig person;
             // Cameron's bones were resized at import. Crowd variation is already on the outer transform.
             public readonly float stature;
+            public readonly Folk9State steps48=new Folk9State();
+            public readonly float boneScale48,stepSize48;
             public float WorldSize=>stature*body.lossyScale.y;
             public CastRig(GameObject prefab,Transform store,int id,bool crowd=false){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
@@ -97,7 +99,12 @@ namespace Amherst {
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
+                // Centimeter rigs carry a scale of 100 below the body. Measure it once in bind pose.
+                boneScale48=pelvis.lossyScale.y/body.lossyScale.y;
+                stepSize48=Mathf.Clamp(person.animator.avatar.isHuman?person.animator.humanScale/people20.source.humanScale:1,.8f,1.2f)*
+                    Mathf.Clamp(stature,.8f,1.2f);
                 var set=people20.sets[person.female?1:0];
+                steps48.gait.Prepare48(set);
                 idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
                 run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 Cull(body,pelvis);
@@ -273,20 +280,41 @@ namespace Amherst {
             public readonly Vector3 goal;
             public readonly Quaternion rotation;
             public readonly float bodyRise,settle;
-            public FootTarget(Homecoming game,BodySide side){
+            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt){
                 Vector3 a=side.ankle.position,b=side.toe.position;
-                float baseY=game.walker.position.y;
-                float lift=game.landingSide==side.sign?game.landingLift:0;
-                var pin=game.Folk9Pin(side,a,ref b,baseY,out lift,out var turn);
-                a+=pin;b+=pin;
-                float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
+                float baseY=guest==null?game.walker.position.y:guest.body.position.y;
+                float lift,grip,floor,toeFloor;
+                bool onToe;
+                Quaternion turn;
+                Vector3 pin;
+                if(guest==null){
+                    pin=game.Folk9Pin(side,a,ref b,baseY,out lift,out turn);
+                    grip=game.Folk9Grip(side);onToe=game.Folk9OnToe(side);
+                    a+=pin;b+=pin;
+                    floor=game.FootSurface(a);toeFloor=game.FootSurface(b);
+                }else{
+                    // A guest can be on a different floor. Use their own contacts and height.
+                    var s=guest.steps48;
+                    bool left=side.sign<0;
+                    ref var foot=ref (left?ref s.soles.left:ref s.soles.right);
+                    bool down=(s.gait.contact&(left?1:2))!=0;
+                    bool free=left?!s.soles.right.Stepping:!s.soles.left.Stepping;
+                    float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
+                    b=foot.Turn(a,b,Mathf.Min(heel,toe),down,dt);
+                    turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
+                    pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,guest.body.forward),
+                        down,s.gait.move>.5f?.24f:.12f,free,dt);
+                    lift=foot.lift;grip=foot.Grip;onToe=foot.OnToe;
+                    a+=pin;b+=pin;
+                    floor=game.GuestFloor48(a,baseY);toeFloor=game.GuestFloor48(b,baseY);
+                }
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
                 // Tilt planted feet onto ramps. On discontinuous stair risers
                 // lift the foot to the higher tread instead of tipping it 90°.
                 float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
                 float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
                 // A shoe the clip has down is put right down.
-                settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
+                settle=clearance>0?Folk9Foot.Settle(clearance,grip):0;
                 a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
@@ -295,7 +323,7 @@ namespace Amherst {
                     tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
                 // It turns about the toe when that is what stands.
-                if(game.Folk9OnToe(side)){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
+                if(onToe){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
                 rotation=tilt*turn*side.ankle.rotation;
                 float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.
@@ -303,7 +331,7 @@ namespace Amherst {
                 if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));
                 bodyRise=lift>0?0:raise;
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
-                if(game.floor==null){
+                if(guest==null&&game.floor==null){
                     var placed=goal;
                     var mount=game.walker;
                     float weight=game.town.HawthornSole(mount.position,mount.forward,side.sign,
@@ -316,24 +344,34 @@ namespace Amherst {
                 }
             }
         }
-        void SetFoot(BodySide side,FootTarget target){
-            var pole=walker.forward+walker.right*(side.sign*.084f);
+        float GuestFloor48(Vector3 point,float height){
+            var p=new Vector2(point.x,-point.z);
+            if(folkWalks==null||folkWalks.Kind(p)==FolkWalks.None)return height;
+            float y=data.Height(p)+folkWalks.Lift(p);
+            return Mathf.Abs(y-height)<.22f?y:height;
+        }
+        static void SetFoot(BodySide side,FootTarget target,Transform mount){
+            var pole=mount.forward+mount.right*(side.sign*.084f);
             Reach(side.thigh,side.knee,side.ankle,target.goal,pole);
             side.ankle.rotation=target.rotation;
         }
-        void PlantFeet(CastRig rig,float dt){
-            var left=new FootTarget(this,rig.left);
-            var right=new FootTarget(this,rig.right);
+        void PlantFeet(CastRig rig,float dt,bool guest=false){
+            var left=new FootTarget(this,rig.left,guest?rig:null,dt);
+            var right=new FootTarget(this,rig.right,guest?rig:null,dt);
             // The lower planted foot limits how far down the hips can sit
             // before reaching the leg extension limit.
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
             float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
-            walk23Sink=Folk9Foot.Sink(walk23Sink,ref walk23SinkSpeed,Mathf.Max(left.settle,right.settle),dt);
+            ref float sink=ref (guest?ref rig.steps48.soles.sink:ref walk23Sink);
+            ref float rate=ref (guest?ref rig.steps48.soles.sinkSpeed:ref walk23SinkSpeed);
+            sink=Folk9Foot.Sink(sink,ref rate,Mathf.Max(left.settle,right.settle),dt);
             rig.body.position+=Vector3.up*rise;
-            rig.pelvis.position+=Vector3.down*walk23Sink;
+            rig.pelvis.position+=Vector3.down*sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
-            SetFoot(rig.left,left);SetFoot(rig.right,right);FootHooks(rig);
+            var mount=guest?rig.body:walker;
+            SetFoot(rig.left,left,mount);SetFoot(rig.right,right,mount);
+            if(!guest)FootHooks(rig);
         }
 
         Vector3 leftGrip,rightGrip;

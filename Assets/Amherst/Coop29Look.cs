@@ -55,7 +55,7 @@ namespace Amherst
             {
                 g.coop29Style=false;
                 // Back to their own clothes: the colors come only with a fresh figure.
-                if(Coop29Plain(look)&&!Coop29Plain(old)){Coop29DropDoll(g);g.coop29Motion=null;g.rigPerson=-1;}
+                if(Coop29Plain(look)&&!Coop29Plain(old)){Coop29DropDoll(g);g.rigPerson=-1;}
             }
             coop29Looks[id]=look;coop29Dressed[id]=true;
             if(coop16On&&Coop29Host)Coop29SendLook(look);
@@ -209,11 +209,6 @@ namespace Amherst
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
                     g.coop29Phone.gameObject.SetActive(true);
                     Coop29HoldPhone(rig,rig.body,g.coop29Phone,t,true);break;
-                case 9:case 10:case 28:
-                    g.coop29Motion??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
-                    var set=folk9Library.sets[g.coop29Motion.gender];
-                    var clip=set[p.pose==9?"jump":p.pose==10?"vault":"hit"];
-                    folk9Me.Begin(true);folk9Me.Add(clip,Mathf.Min(.98f,t),1);folk9Me.Apply(g.coop29Motion);break;
                 case 11:case 12:case 13:case 27:
                     float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
                     var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);

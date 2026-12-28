@@ -427,11 +427,21 @@ namespace Amherst
             var rig=body.rig;
             if(rig==null)return true;
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
-            if(sits||body.candido){
-                var track=sits?rig.seat:rig.idle;
-                track.Apply(Mathf.Repeat(body.clock/track.duration,1));
-                if(sits)rig.body.position+=root.position-rig.pelvis.position;
-            }else Missions13Pose(body,0,Missions13Speaking(a.name),dt);
+            // The truck moves under both feet. Blend the rider in seat space.
+            var set=folk9Library.sets[rig.person.female?1:0];
+            var rest=set[sits?"sit_chair_idle_neutral_01":Missions13Speaking(a.name)?"gestic_talk_neutral_01":"idle_neutral_01"];
+            var state=rig.steps48;
+            bool close=InView48(root.position);
+            if(!close||Time.frameCount-state.frame48>1)state.Clear48();
+            if(rest!=state.idle){state.idle=rest;state.key48++;}
+            state.frame48=Time.frameCount;state.visible48=close;
+            state.soles.Clear();state.moving48=false;state.edge48=null;
+            state.at48=root.position;state.facing48=lean;
+            var pose=folk9Blend;pose.Begin();pose.Add(rest,body.clock/rest.length,1);
+            if(close)state.fade48.Blend(pose,state.key48,.23f,dt);
+            pose.Apply(rig.person);
+            if(sits)rig.body.position+=root.position-rig.pelvis.position;
+            body.outfit?.Hold(rig);
             return true;
         }
         void Missions13Unflop(Missions13Body body){
