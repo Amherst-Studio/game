@@ -161,7 +161,7 @@ namespace Amherst
                 var eye=lens.transform.position;int now=0;
                 for(int i=0;i<town.passing.Count;i++){
                     var c=town.passing[i];
-                    if(c.parked||c.own||c.paint>=11004&&c.paint<12000)continue;
+                    if(c.parked||c.own||c.paint>=11004&&c.paint<12000||c.paint>=BodyPaint78(0)&&c.paint<11000)continue;   // friends and the player seat themselves
                     Vector3 p=c.pose.GetColumn(3);
                     if((p-eye).magnitude>Far23-.5f)continue;
                     if(rideCar14!=null&&(data.spans.Position(rideCar14.lane,rideCar14.deck,0)-p).sqrMagnitude<4)continue;
