@@ -185,6 +185,8 @@ namespace Amherst
                 body.AddForce(-right*Mathf.Clamp(across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
                 var spin=body.angularVelocity;
                 spin.y*=1-1.6f*Step;
+                // Four tires scrub a standing car's turn to a stop. In a fast slide they are busy with the slide.
+                spin.y=Mathf.MoveTowards(spin.y,0,(eased?1.2f:5.5f/(1+v.magnitude/6))*Step);
                 body.angularVelocity=spin;
             }
         }

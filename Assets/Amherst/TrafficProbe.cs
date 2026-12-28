@@ -72,7 +72,7 @@ namespace Amherst
             var mid=(old.way79+way).normalized;
             float v=delta.magnitude/dt,yaw=Mathf.Abs(turn)/dt,side=Mathf.Abs(Vector2.Dot(delta,Life21Right(mid)))/dt;
             old=new Sample79{at79=at,way79=way,id79=id,frame79=frames79,hit79=impact};
-            bool recent=Valley.Time-impact<=.5f;
+            bool recent=Valley.Time-impact<=.9f;         // a hard hit turns a car this long before its tires hold
             bool sliding=Mathf.Abs(slide)>.01f;
             bool valid=continuous&&ground&&!recent;
             float ratio=valid?Mathf.Max(yaw/(v/3.7f+.03f),sliding?0:side/1.2f):0;

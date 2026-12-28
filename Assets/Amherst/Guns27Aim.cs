@@ -8,7 +8,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Guns27Cadence=1f/3,Guns27ReloadTime=1.2f,Guns27Range=90,Guns27AimBlend=6,Guns27AimFov=45,Guns27AimEyeFov=48;
-        const float Guns27CamUp=1.72f,Guns27CamSide=.55f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=78;
+        const float Guns27CamUp=1.68f,Guns27CamSide=.50f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=78;
         const float Guns27RushTime=12,Guns27RunTime=8;
 
         bool guns27Aiming,guns27Clicking;
@@ -54,7 +54,7 @@ namespace Amherst
         Matrix4x4 ShotPose70{
             get{
                 int row=Arms29Gun;
-                if(poseRow70==row&&(guns27Aiming&&arms29Aimed>=.99f||onFootView))return arms29Pose;
+                if(poseRow70==row&&guns27Aiming&&arms29Aimed>=.99f)return arms29Pose;
                 var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
                 var grip=shoulder+turn*(row>8?-grips77[row].butt77:Vector3.forward*.48f-grips77[row].right77)*PlayerSize;
@@ -275,6 +275,11 @@ namespace Amherst
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
         void Guns27Camera(float dt,bool eyes){
             guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
+            // Sight from the stock pocket so the butt stays clear of the chest.
+            if(eyes&&onFootView&&arms29Held>0&&walking){
+                var offset=arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f;
+                lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*offset*PlayerSize;
+            }
             if(guns27AimW<=0||!walking)return;
             float elevation=Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost);
             var turn=Quaternion.Euler(-elevation,yaw*Mathf.Rad2Deg,0);
