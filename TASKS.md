@@ -33,6 +33,8 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #201 churchill201 | Codex | `Assets/Amherst/TreePits.cs` | In progress |
 | #201 frame201 | Codex | `Assets/Amherst/BlockUpload.cs` | In progress |
 | #125 arrival199 | Codex | `Assets/Amherst/Journeys.cs` | In progress |
+| #221 downtown-pack | Codex | `Assets/StreamingAssets/Rooms19/rooms.json`, `Assets/StreamingAssets/Rooms19/cvs.bin`, `Assets/StreamingAssets/Rooms19/cvs.bin.meta`, `Assets/Resources/Rooms19/sign_cvs.png`, `Assets/Resources/Rooms19/sign_cvs.png.meta` | In progress |
+
 
 ## Grok-Build
 
