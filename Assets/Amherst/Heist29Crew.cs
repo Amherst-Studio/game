@@ -112,6 +112,16 @@ namespace Amherst
                     &&said.IndexOf("UMass",System.StringComparison.OrdinalIgnoreCase)<0&&!said.Contains("<"),"road name at "+spot,said);
                 Debug.Log("PROBE NOTE machine says at "+spot+": "+said);
             }
+            // All the shouted lines at the gate, through the same way as in play.
+            truck.at=Heist29Page.At(-15,27);
+            var roads=0;
+            for(int n=0;n<12;n++){
+                e.Remark(A13.Bark.Shout);Missions13Drain();
+                var said=missions13Said1;
+                if(said.Contains("a very small road"))roads++;
+                Missions13Check(!said.Contains("<")&&said.IndexOf("Rifle",System.StringComparison.OrdinalIgnoreCase)<0,"shouted line "+n,said);
+            }
+            Missions13Check(roads>=3,"lines that name the road",roads.ToString());
             truck.at=was;
 
             var h=missions13Actors[heist29Hattie];
@@ -132,7 +142,7 @@ namespace Amherst
             var paid=missions13Actors[box];
             var front=new Vector2(Mathf.Sin(paid.facing),Mathf.Cos(paid.facing));
             Teleport(paid.at+front*4,WorldData.Heading(-front));
-            yield return Missions13Wait(2);
+            yield return Missions13Frames(150);
             Missions13Check(paid.here&&heist29Coins>30,"quarters pour at the garage",heist29Coins.ToString());
             Missions13Picture13("heist29-coins");
             yield return null;
