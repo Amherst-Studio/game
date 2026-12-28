@@ -18,7 +18,7 @@ namespace Amherst
         // Message kinds. S: from the host only. C: from a guest only.
         const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
             C16Faction=10,C16FactionSay=11,C16FactionHit=12,C16FactionAsk=13,C16FactionMe=14,
-            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
+            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31,C16Broke30=42;
         const byte C16Shelter=43;
         const float Coop16Edge=40000,Coop16Full=350;
 
@@ -291,6 +291,7 @@ namespace Amherst
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
+                    case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:{
                         int sender=r.Byte();

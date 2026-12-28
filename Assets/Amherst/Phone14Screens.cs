@@ -128,6 +128,7 @@ namespace Amherst
                 Word14(friend14.nickname,H.rideName.x,H.rideName.y,H.rideName.width,H.rideName.height,13,White14,true);
                 Word14(Eta14(),H.rideEta.x,H.rideEta.y,H.rideEta.width,H.rideEta.height,11.5f,Dim14);
             }
+            else Bus30Card();
             int f=focus14[0];
             for(int i=0;i<Apps14;i++){
                 var A=Phone14ComputeAppLayout(i);

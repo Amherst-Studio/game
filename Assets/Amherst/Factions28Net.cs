@@ -76,7 +76,7 @@ namespace Amherst
                 h=new Hit{yard=Flag(r,2),target=Flag(r,3),index=r.Byte(),how=Flag(r,9)};
                 h.heading=r.Fixed16(10000);h.speed=Within(r.U16()*.01f,60);h.fault=Flag(r,2)!=0;
                 if(h.heading<-Turn||h.heading>Turn)r.Ok=false;
-                if(r.Left>0)h.harm=r.Byte();
+                h.harm=r.Byte();
                 if(r.Left!=0)r.Ok=false;
                 if(h.target==Member?h.index>=12||h.index/6!=h.yard:h.target==Bike?h.yard!=1||h.index>=4:h.index!=0)r.Ok=false;
                 return r.Ok;
@@ -233,7 +233,7 @@ namespace Amherst
             factions28NetWalking=walking;
             w.foot=Feet13&&!aboard14&&!Coop16Riding;
             w.saddle=TriumphRiding&&TriumphSpeed<Factions28Brawl.Saddle;
-            w.armed=w.foot&&(street13Bat||Knife20Drawn||Guns27Out);
+            w.armed=w.foot&&(Arms29Tool||Knife20Drawn||Guns27Out);
             w.busy=Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy||aboard14||Coop16Riding;
             w.held=Factions28NetHeld;
             w.down=Move10Limp||street13Outcome!=0;
@@ -259,7 +259,7 @@ namespace Amherst
             int bits=fresh?factions28NetBits[p]:0;
             w.foot=(g.flags&F16Walking)!=0&&(g.flags&F16Riding)==0;
             w.saddle=(g.flags&F16Triumph)!=0&&Mathf.Abs(g.speed)<Factions28Brawl.Saddle;
-            w.armed=w.foot&&((g.flags&F16Knife)!=0||(bits&(Factions28Wire.Bat|Factions28Wire.Knife))!=0);
+            w.armed=w.foot&&(Arms29.OfWire(g.pose.held)!=0||(g.flags&F16Knife)!=0||(bits&(Factions28Wire.Bat|Factions28Wire.Knife))!=0);
             w.busy=(g.flags&(Rage27Occupied|F16Riding))!=0||g.loan>=0||g.race>=0;
             w.held=(bits&Factions28Wire.Held)!=0;
             w.down=(g.flags&F16Down)!=0;
@@ -346,7 +346,16 @@ namespace Amherst
                     Factions28NetFresh(factions28Mood[y,who]);factions28Case[y,who]=new Faction28Case();
                     factions28NetPaid[y,who]=factions28NetVisit[y,who]=factions28NetBlood[y,who]=-1;
                     factions28FightDeadly[y*Factions28Seats+who]=factions28FightFelled[y*Factions28Seats+who]=false;factions28FightRanDown[y*Factions28Seats+who]=0;
+                    var fight=factions28Brawls[y];
+                    if(!fight.on)continue;
+                    bool hot=false;
+                    for(int p=0;p<Factions28Seats;p++)if(p!=who&&Factions28FightHot(y,p))hot=true;
+                    if(hot)continue;
+                    Factions28FightRelease(y);
+                    factions28Brawls[y]=new Factions28Brawling{dirty=fight.dirty,serial=fight.serial};
                 }
+                factions28FightStruckAt[who]=-999;
+                factions28NetRingAt[who]=-1;factions28NetBits[who]=0;factions28NetHits[who]=12;factions28NetTokens[who]=4;
                 factions28Who[who].here=false;factions28FightKnocked[who]=false;
                 factions28FightNextLand[who]=factions28FightStand[who]=factions28FightPullIn[who]=0;factions28FightBumpAt[who]=-999;
                 factions28NetSeen[who]=false;factions28NetImmune[who]=0;factions28NetToldAt[who]=factions28NetPolice[who]=-99;
@@ -615,6 +624,8 @@ namespace Amherst
             if(h.target==Factions28Wire.Nobody)return;
             var at=h.target==Factions28Wire.Bike?factions28Bikes[h.index].map:factions28Members[h.index].map;
             bool bullet=h.how==(int)Faction28Hit.Bullet||h.how==(int)Faction28Hit.Head;
+            if(h.how<=(int)Faction28Hit.Knife&&h.target==Factions28Wire.Member&&
+               (g.flags&(F16Walking|F16Riding|F16Indoors))!=F16Walking)return;
             if(bullet&&(!Guns27Live||!g.pose.Gun||h.target!=Factions28Wire.Member))return;
             // A car has moved on while the word travelled. Bullets use the held gun's range.
             float reach=bullet?Coop29GunRange(g.pose.held):Factions28NetHitReach+Mathf.Min(60,Mathf.Abs(g.speed))*.15f;

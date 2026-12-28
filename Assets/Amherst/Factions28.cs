@@ -262,7 +262,9 @@ namespace Amherst
             int i=m.index;
             f.faction28=(byte)(i+1);f.id=0x10000+i;f.guns27DeadId=f.guns27HurtId=0;
             f.rig=Factions28Rig(i);f.look=0;f.scale=f.wide=factions28Scale[i];
-            f.wear=0;f.jogger=false;f.pinned=true;f.life21=6;f.speed=1.1f;f.pace=0;f.act=Doing.None;
+            f.wear=i is 0 or 3 or 6 or 9?1<<(int)StreetKit.Item.Beanie:0;
+            f.coat=i<6?5:4;
+            f.jogger=false;f.pinned=true;f.life21=6;f.speed=1.1f;f.pace=0;f.act=Doing.None;
             f.state=FolkState.Standing;
             street13Counted[slot]=f.id;
             m.slot=slot;

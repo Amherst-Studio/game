@@ -49,7 +49,7 @@ namespace Amherst {
             // groundedge.bin ends with a 16 byte stamp.
             if(cursor!=source.Length&&cursor+16!=source.Length)throw new InvalidDataException("Incomplete ground index");
         }
-        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null||lake27!=null&&lake27.directory.ContainsKey(cell)||Heist29Page.Touches(cell);
+        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null||lake27!=null&&lake27.directory.ContainsKey(cell)||Heist29Page.Touches(cell)||Factions28Page.Touches(cell);
         // The pages of the lake north of the map, from a file of their own.
         Groundwork lake27;
         internal void Lake27Add(string root){

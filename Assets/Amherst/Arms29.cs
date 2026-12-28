@@ -42,10 +42,10 @@ namespace Amherst
 
         internal static readonly Row[] Rows={
             new Row {name="-",hud="-",kind=0,wire=0,how=0,thirdHow=1,
-                harm=12,thirdHarm=25,swing=.34f,lands=.13f,range=1.7f,falls=3,push=2.8f,gangHarm=12,
+                harm=12,thirdHarm=25,swing=.34f,lands=.13f,range=1.7f,falls=3,push=2.8f,gangHarm=13,
                 weight=.5f,stars=1,officerWeight=1,officerStars=2},
             new Row {name="Knife",hud="KNIFE",kind=1,wire=1,how=3,hands=Grip.One,
-                harm=50,swing=.24f,lands=.09f,range=1.5f,falls=1,push=3.8f,gangHarm=45,
+                harm=50,swing=.24f,lands=.09f,range=1.5f,falls=1,push=3.8f,gangHarm=13,
                 weight=1.5f,stars=2,officerWeight=2,officerStars=3,scare=9.5f,breaks=40,tire=true},
             new Row {name="Bat",hud="BAT",art="bat",kind=1,wire=3,how=2,hands=Grip.Two,
                 harm=34,swing=.50f,lands=.13f,range=2.1f,falls=1,push=4.5f,gangHarm=30,

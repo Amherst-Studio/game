@@ -13,7 +13,7 @@ namespace Amherst
         const int F16Safe=8192,F16Smoke1=16384,F16Smoke2=32768;
         const int Coop29Pickup=1,Coop29Call=2,Coop29GiveUp=3,Coop29Escape=4,Coop29Hold=5,Coop29Release=6,
             Coop29Insult=7,Coop29Night=8,Coop29StartScene=9,Coop29FinishScene=10,Coop29Tyre=11,Coop29Break=12,
-            Coop29LeaveCar=13,Coop29TakeCar=14;
+            Coop29LeaveCar=13,Coop29TakeCar=14,Coop29BoardBus=15,Coop29AskCount=Coop29BoardBus;
         static bool Coop29Done(Net16Reader r,bool valid=true)=>r.Ok=r.Ok&&valid&&r.Left==0;
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
@@ -355,7 +355,7 @@ namespace Amherst
                     if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
                         sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;
                 }
-                return Coop29Done(r,op<=1&&Coop29Seat(seat)&&sub>=1&&sub<=Coop29TakeCar);
+                return Coop29Done(r,op<=1&&Coop29Seat(seat)&&sub>=1&&sub<=Coop29AskCount);
             }
         }
         struct Coop29Say {
@@ -416,7 +416,7 @@ namespace Amherst
                         for(int i=0;i<props;i++){
                             ref var p=ref pictures[12+i];p.Read(r);
                             if(p.pose==32?p.body>=Events16Host.Events20Causes.Length:
-                                (p.pose&8)!=0&&!Coop29Fleet(p.body|(p.tint<<8)))return r.Ok=false;
+                                (p.pose&8)!=0&&(p.tint>=12||!Coop29Fleet(p.body|(p.tint<<8))))return r.Ok=false;
                         }
                         marks=r.Byte();if(kind>=Events16Host.Events20TotalKinds||marks!=4)return r.Ok=false;
                         for(int i=0;i<marks;i++){points[i].x=Coop29Coord(r);points[i].y=Coop29Coord(r);}
@@ -499,7 +499,7 @@ namespace Amherst
                 if(number==0||kind<1||kind==6||kind>9||
                     kind==1&&!Coop29Fleet(data)||
                     kind==2&&!Coop29Fleet(data)&&((data>>8)<240||(data>>8)>242||(data&255)>Net16Session.MaxPeers)||
-                    kind==3&&data>255||kind==4&&data>(int)Solid8Source.Transit)r.Ok=false;
+                    kind==3&&data>255||kind==4&&data>(int)Solid8Source.Transit&&!Coop29Post(data))r.Ok=false;
             }
         }
         struct Coop29Thing {
@@ -565,11 +565,11 @@ namespace Amherst
             public int value;
             public ushort until;
         }
-        readonly Coop29Pending[] coop29Pending=new Coop29Pending[Coop29TakeCar+1];
-        readonly Coop29Request[] coop29Answers=new Coop29Request[Coop29TakeCar*Net16Session.MaxPeers];
+        readonly Coop29Pending[] coop29Pending=new Coop29Pending[Coop29AskCount+1];
+        readonly Coop29Request[] coop29Answers=new Coop29Request[Coop29AskCount*Net16Session.MaxPeers];
         // A receipt is separate from the last answer for each seat and sub-code.
-        readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29TakeCar];
-        readonly byte[] coop29Seq=new byte[Coop29TakeCar+1];
+        readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29AskCount];
+        readonly byte[] coop29Seq=new byte[Coop29AskCount+1];
         partial void Coop29RemoteBin(in Coop29Request q,Vector2 at,float distance,ref bool yes);
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29AskLaw(in Coop29Request request,ref bool yes,ref int value);
@@ -579,7 +579,7 @@ namespace Amherst
         partial void Coop29ReturnSeen(in Coop29Request request,int value);
         bool Coop29Waiting(int sub)=>coop29Pending[sub].open&&Coop16Now-coop29Pending[sub].sent<2;
         bool Coop29Ask(int sub,int kind,int index,Vector2 at,int value,Action<bool,int> done){
-            if(!coop16On||coop16ServerOn||sub<1||sub>Coop29TakeCar||Coop29Waiting(sub))return false;
+            if(!coop16On||coop16ServerOn||sub<1||sub>Coop29AskCount||Coop29Waiting(sub))return false;
             if(!Coop29Host&&!coop29Asking.Take(Coop16Now))return false;
             ref var p=ref coop29Pending[sub];
             if(!p.open){
@@ -595,7 +595,7 @@ namespace Amherst
         }
         void Coop29Decide(Coop29Request request){
             int seat=request.seat;
-            int slot=seat*Coop29TakeCar+request.sub-1;
+            int slot=seat*Coop29AskCount+request.sub-1;
             var old=coop29Answers[slot];
             if(old.answer&&old.seq==request.seq){Coop29Reply(old);return;}
             bool yes=false;int value=0;
@@ -603,7 +603,8 @@ namespace Amherst
             if(testing&&coop29Testing&&request.kind==254&&request.sub==7){yes=true;value=++coop29GrantsTest;}
             else
 #endif
-            if(request.sub==1||request.sub>=11)Coop29AskSeen(request,ref yes,ref value);
+            if(request.sub==Coop29BoardBus)yes=Bus30Approve(request);
+            else if(request.sub==1||request.sub>=11)Coop29AskSeen(request,ref yes,ref value);
             else if(request.sub<=7)Coop29AskLaw(request,ref yes,ref value);
             else Coop29AskScene(request,ref yes,ref value);
             var reply=request;reply.answer=true;reply.yes=yes;reply.value=value;
@@ -629,11 +630,11 @@ namespace Amherst
             done?.Invoke(reply.yes,reply.value);
         }
         void Coop29ForgetAnswers(int seat){
-            Array.Clear(coop29Answers,seat*Coop29TakeCar,Coop29TakeCar);
-            Array.Clear(coop29Grants,seat*Coop29TakeCar,Coop29TakeCar);
+            Array.Clear(coop29Answers,seat*Coop29AskCount,Coop29AskCount);
+            Array.Clear(coop29Grants,seat*Coop29AskCount,Coop29AskCount);
         }
         void Coop29Reap(int seat,Net16Session.Peer peer,bool leaving){
-            for(int i=seat*Coop29TakeCar;i<(seat+1)*Coop29TakeCar;i++){
+            for(int i=seat*Coop29AskCount;i<(seat+1)*Coop29AskCount;i++){
                 ref var g=ref coop29Grants[i];
                 if(g.request.sub==0)continue;
                 if(unchecked((short)(peer.sendBase-g.until))>=0)g=default;

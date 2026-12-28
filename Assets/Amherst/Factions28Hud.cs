@@ -91,7 +91,7 @@ namespace Amherst
             var mood=factions28Mood[yard,Factions28Me];
             bool warned=(mood.state==Faction28State.First||mood.state==Faction28State.Last)&&
                 !Valley.Paused&&page==0&&!cleanFrame&&!window16&&!Pad16.OverMenu;
-            int speaker=TalkHidden22||Valley.Paused?-1:Factions28Speaker(yard,mood);
+            int speaker=TalkHidden22||Valley.Paused||mood.state==Faction28State.Hostile||mood.state==Faction28State.Searching?-1:Factions28Speaker(yard,mood);
             factions28Offering=speaker>=0;
             if(!warned&&!factions28Offering){Factions28HudHide();return;}
             if(!Factions28HudOpen())return;
@@ -190,6 +190,15 @@ namespace Amherst
         static readonly string[] factions28MapNames={"The Overdues","Loose Gravel"};
         static readonly Color[] factions28MapColours={new Color(.27f,.72f,.70f),new Color(.87f,.84f,.74f)};
         static readonly Color factions28MapRed=new Color(1,.33f,.27f);
+        static readonly string[] factions28States=System.Enum.GetNames(typeof(Faction28State));
+        // Iterate from zero until false. State belongs to the local player.
+        internal bool Factions28Marker(int yard,out Vector2 centre,out string name,out string state){
+            centre=default;name=state=null;
+            if((uint)yard>=factions28MapNames.Length||Valley.Failed("factions28"))return false;
+            centre=Factions28Page.Centre[yard];name=factions28MapNames[yard];
+            state=factions28States[(int)(factions28Mood[yard,Factions28Me]?.state??Faction28State.Unaware)];
+            return true;
+        }
         internal bool Factions28Known(int yard)=>(factions28MapSeen[yard]||factions28Seen[yard])&&!Valley.Failed("factions28");   // seen: saved
         internal Color Factions28Colour(int yard)=>factions28Mood[yard,Factions28Me]?.state==Faction28State.Hostile?
             factions28MapRed:factions28MapColours[yard];

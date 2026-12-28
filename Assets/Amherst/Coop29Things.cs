@@ -15,13 +15,19 @@ namespace Amherst
         readonly Coop29Thing coop29Batch=new Coop29Thing{items=new Coop29Item[58]};
         readonly List<ParkedSlot> coop29PrivateCars=new List<ParkedSlot>();
         readonly HashSet<int> coop29PrivateLots=new HashSet<int>();
+        readonly List<Gone30> coop29PrivatePosts=new();
         readonly HashSet<long> coop29PrivateBreaks=new HashSet<long>();
         readonly Coop29Item[] coop29Loans=new Coop29Item[Net16Session.MaxPeers];
         readonly Coop29Item[] coop29Picks=new Coop29Item[Net16Session.MaxPeers];
         readonly int[] coop29HeldCar=new int[Net16Session.MaxPeers];
         static Vector2 Coop29At(in Coop29Item t)=>new Vector2(t.x,t.y);
-        static int Coop29Paint(int type,int paint)=>type|((paint%12+12)%12)<<8;
-        static bool Coop29Fleet(int data)=>data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
+        // Appearance 12 is reserved only for the shuttle on the box truck chassis.
+        // Decode it before using the normal 0..11 fleet paint palette.
+        const int Bus30Appearance=Cars18.BoxTruck|(12<<8);
+        static int Coop29Paint(int type,int paint,bool bus=false)=>bus&&type==Cars18.BoxTruck?
+            Bus30Appearance:type|((paint%12+12)%12)<<8;
+        static int Coop29Colour(int data)=>data==Bus30Appearance?6:data>>8;
+        static bool Coop29Fleet(int data)=>data==Bus30Appearance||data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
         static bool Coop29Car(in Coop29Item t)=>t.kind==1||t.kind==2&&Coop29Fleet(t.data);
         int Coop29Index(int number){
             for(int i=0;i<coop29Count;i++)if(coop29Things[i].number==number)return i;
@@ -39,7 +45,7 @@ namespace Amherst
             if(coop29Count<coop29Things.Length)return true;
             for(int pass=0;pass<2;pass++)for(int i=0;i<coop29Count;i++){
                 var t=coop29Things[i];
-                if(pass==0?t.kind==3||t.kind==4:
+                if(pass==0?t.kind==3||t.kind==4&&!Coop29Post(t.data):
                     (t.kind==8||t.kind==9||t.kind==2&&t.garage==0&&Coop29Fleet(t.data))&&Coop16Nearest2(Coop29At(t))>350*350){
                     Coop29ThingGone(t.number);return true;
                 }
@@ -97,7 +103,7 @@ namespace Amherst
                 if(add){
                     int type=t.data&255;
                     Coop29ParkBuild(t);
-                    var slot=new ParkedSlot{garage=t.garage,build=t.build,map=at,forward=Direction(t.yaw),type=type,paint=t.data>>8,
+                    var slot=new ParkedSlot{garage=t.garage,build=t.build,map=at,forward=Direction(t.yaw),type=type,paint=Coop29Colour(t.data),bus30=t.data==Bus30Appearance,
                         length=Valley.CarLength[type],width=Valley.CarWidth[type],
                         pose=Matrix4x4.TRS(data.World(at,t.lift),data.Orientation(at,t.yaw),Vector3.one)};
                     street13Left.Add(slot);
@@ -113,7 +119,10 @@ namespace Amherst
             else if(t.kind==9){
                 town.Coop29Lot(at,t.data,add||coop29PrivateLots.Contains(t.data));
                 if(add)Street13Unsolid(at);
-            }else if(t.kind==4)Coop29Broken(t,add);
+            }else if(t.kind==4){
+                if(Coop29Post(t.data))Coop29ApplyPost(t,add);
+                else Coop29Broken(t,add);
+            }
         }
         void Coop29Unpark(Vector2 at){
             for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);
@@ -125,6 +134,9 @@ namespace Amherst
             if(client){
                 town.Coop29KeepMap();coop29PrivateCars.AddRange(street13Left);
                 if(town.lots10!=null)coop29PrivateLots.UnionWith(town.lots10.gone);
+                // A visitor's own broken hydrant must not override the host's street.
+                coop29PrivatePosts.AddRange(gone30);
+                for(int i=gone30.Count-1;i>=0;i--)Stand30(i);
                 if(solid8!=null)coop29PrivateBreaks.UnionWith(solid8.broken);
             }
             for(int i=street13Left.Count-1;i>=0;i--)Street13Unlist(street13Left[i].map);
@@ -154,8 +166,10 @@ namespace Amherst
             }
             if(!client){
                 foreach(var slot in coop29PrivateCars)
-                    Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint));
+                    Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint,slot.bus30));
                 coop29PrivateCars.Clear();
+                foreach(var post in gone30)
+                    Coop29ThingAdd(4,post.map,-Post30WaterLeft(post),0,(int)post.source|(post.give<<8));
             }
             Coop29StartMounts(client);
         }
@@ -170,6 +184,15 @@ namespace Amherst
             do{
                 int n=Math.Min(47,coop29Count-first); // 47 x 21 bytes even if all are cars
                 Array.Copy(coop29Things,first,coop29Batch.items,0,n);
+                // A snapshot carries seconds of water left, never a second impact.
+                for(int i=0;i<n;i++){
+                    ref var t=ref coop29Batch.items[i];
+                    if(t.kind!=4||!Coop29Post(t.data))continue;
+                    t.lift=0;
+                    foreach(var post in gone30)if(post.key==Key30(Coop29At(t),(Solid8Source)(t.data&255))){
+                        t.lift=-Post30WaterLeft(post);break;
+                    }
+                }
                 Coop29Publish(first==0?2:3,n,seat);first+=n;
             }while(first<coop29Count);
             for(int i=0;i<coop16Guests.Length;i++)if(coop29Dressed[i])Coop29SendLook(coop29Looks[i],seat);
@@ -197,6 +220,13 @@ namespace Amherst
                 for(int i=0;i<coop29Count;i++)Coop29Apply(coop29Things[i],false);
                 street13Left.Clear();street13Left.AddRange(coop29PrivateCars);
                 town.Coop29RestoreMap();
+                Post30Timeout(true);
+                foreach(var post in coop29PrivatePosts){
+                    Coop29ApplyPost(new Coop29Item{x=post.map.x,y=post.map.y,lift=-Post30WaterLeft(post),
+                        data=(int)post.source|(post.give<<8)},true);
+                    if(gone30.Count>0&&gone30[^1].key==post.key)gone30[^1].away=post.away;
+                }
+                coop29PrivatePosts.Clear();
             }else{
                 for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==8)Street13Unlist(Coop29At(coop29Things[i]));
             }
@@ -236,11 +266,12 @@ namespace Amherst
                 if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
                     Coop29ReturnCar(at,yaw,result&65535);return;
                 }
-                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,(result>>8)&255);
+                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,Coop29Colour(result&65535));
                 // Only the garage owner uses a saved record. Everyone else fits a session copy.
                 var saved=Coop29LocalCar(garage,result&65535);
                 upgrades20Taken=saved??Coop29Unpack(result>>16,street13Type,street13Paint);
                 Upgrades20Refit();
+                bus30Taken=(result&65535)==Bus30Appearance;
                 Physics.SyncTransforms();
             });
             return true;
@@ -329,7 +360,7 @@ namespace Amherst
                 if(q.sub==Coop29Break){
                     var shape=Coop29Breakable(at,q.value);
                     if(shape==null)Coop29RemoteBin(q,at,distance,ref yes);
-                    else if(Coop29Find(4,shape.c)<0)
+                    else if(shape.give==Give30None&&Coop29Find(4,shape.c)<0)
                         yes=Coop29ThingAdd(4,shape.c,0,(short)q.index*.0001f,(int)shape.source)!=0;
                     return;
                 }

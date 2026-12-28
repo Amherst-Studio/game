@@ -102,7 +102,7 @@ namespace Amherst
             for(int j=seat*2;j<seat*2+2;j++){Coop29Unpin(coop29Phones[j]);coop29Phones[j]=default;}
             for(int sub=Coop29Call;sub<=Coop29Insult;sub++){
                 if(!Coop29CrowdAsk(sub))continue;
-                int slot=seat*Coop29TakeCar+sub-1;
+                int slot=seat*Coop29AskCount+sub-1;
                 coop29Answers[slot]=default;
                 ref var waiting=ref coop29Forward[slot];
                 if(waiting.sub==0)continue;
@@ -126,7 +126,7 @@ namespace Amherst
                 if(Coop29Ask(Coop29Release,1,coop29Talking,player,0,null))coop29Talking=-1;
             }
         }
-        readonly Coop29Request[] coop29Forward=new Coop29Request[Net16Session.MaxPeers*Coop29TakeCar];
+        readonly Coop29Request[] coop29Forward=new Coop29Request[Net16Session.MaxPeers*Coop29AskCount];
         bool Coop29RouteAsk(Coop29Request q){
             if(!Coop29CrowdAsk(q.sub))return false;
             if(coop16Client){
@@ -136,7 +136,7 @@ namespace Amherst
             int keeper=Coop29Keeper(q.seat);
             if(q.serial!=coop29Serials[q.seat]){q.answer=true;Coop29Reply(q);return true;}
             if(keeper==255)return false;
-            int slot=q.seat*Coop29TakeCar+q.sub-1;
+            int slot=q.seat*Coop29AskCount+q.sub-1;
             var old=coop29Answers[slot];
             if(old.answer&&old.seq==q.seq&&old.serial==q.serial){Coop29Reply(old);return true;}
             coop29Forward[slot]=q;
@@ -146,7 +146,7 @@ namespace Amherst
             if(reply.sub==Coop29Call&&reply.yes&&reply.value>0&&reply.value<=65536){
                 Coop29StopCalling(reply.seat,reply.value-1);return;
             }
-            int slot=reply.seat*Coop29TakeCar+reply.sub-1;
+            int slot=reply.seat*Coop29AskCount+reply.sub-1;
             var q=coop29Forward[slot];
             if(q.sub==0||q.seq!=reply.seq||q.serial!=reply.serial)return;
             coop29Forward[slot]=default;

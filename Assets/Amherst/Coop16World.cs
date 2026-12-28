@@ -34,6 +34,7 @@ namespace Amherst
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
+            if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
@@ -49,6 +50,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            if(guest&&bus30Seat!=null)Bus30Leave(false);
             Coop16ChaseOver();
             coop16Chasing=false;
             coop16PoliceFor=-1;coop16FarCars=coop16FarWant=coop16FarFolk=0;
@@ -336,6 +338,36 @@ namespace Amherst
         }
         bool Coop29PoliceLine(int kind,int number,Vector2 eye)=>coop29Away&&Coop29Keeper(Coop29Quarry)!=255?
             Coop29Clear(Coop29Quarry,kind,number):Police30Line(eye,player);
+
+        // ------------------------------------------------------------ broken lamps, signs, meters and hydrants
+        // 42 is a guest's impact claim. Only the host publishes state (Thing 4).
+        static bool Coop29Post(int code){
+            var source=(Solid8Source)(code&255);
+            return (code>>8) switch {
+                Give30Lamp=>source==Solid8Source.Pole,
+                Give30Sign=>source==Solid8Source.Post,
+                Give30Hydrant or Give30Meter=>source==Solid8Source.Prop,
+                _=>false
+            };
+        }
+        void Coop16HearBroke30(int from,Net16Reader r){
+            var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
+            int code=r.U16();
+            var velocity=new Vector2(r.Fixed16(100),r.Fixed16(100));
+            if(!Coop29Done(r,!coop16Client&&Coop29Post(code)))return;
+            var g=coop16Guests[from];
+            if(!g.here||!g.heard||solid8==null||(g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=0||
+               (g.map-map).sqrMagnitude>25*25||velocity.magnitude<Give30Speed-.01f||
+               velocity.magnitude>Mathf.Abs(g.speed)+18||!Coop16MayPassOn(from,Coop29Channel.News))return;
+            var s=Coop29Breakable(map,code&255);
+            // A distant driver's cell may not be streamed on the server.
+            if(s==null?solid8.cells.ContainsKey(WorldData.Cell(map)):s.give!=(code>>8))return;
+            Coop29PostHit(s?.c??map,code,velocity);
+        }
+        bool Coop29PostHit(Vector2 map,int code,Vector2 velocity){
+            if(Coop29Find(4,map)>=0)return false;
+            return Coop29ThingAdd(4,map,velocity.magnitude,Mathf.Atan2(velocity.x,velocity.y),code)!=0;
+        }
 
         // ------------------------------------------------------------ people, host
         void Coop16FolkAround(){

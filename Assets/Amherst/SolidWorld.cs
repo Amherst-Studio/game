@@ -44,6 +44,7 @@ namespace Amherst
         public float hx,hz,r;           // box half extents, or circle radius when circle
         public float y0,y1,walk;        // vertical extent (world) and the walker's body radius against it
         public bool circle,dead;
+        public byte give;               // Homecoming.Give30...: breaks off under a vehicle (Breakaway30.cs)
         public Solid8Source source;
         public float strength;          // >0: breakable
         public int slot=-1,stamp;
@@ -57,7 +58,7 @@ namespace Amherst
             int x=Mathf.RoundToInt(at.x*100),y=Mathf.RoundToInt(at.y*100);
             return ((long)Mathf.RoundToInt(x*.1f)<<32)^(uint)Mathf.RoundToInt(y*.1f)^((long)source<<56);
         }
-        public long Key=>KeyAt(c,(int)source);
+        public long Key=>give!=0?Homecoming.Key30(c,source):KeyAt(c,(int)source);
         public float Reach=>circle?r:Mathf.Sqrt(hx*hx+hz*hz);
         // Signed distance from p to the surface, and the outward direction there.
         public float Distance(Vector2 p,out Vector2 n){
@@ -423,7 +424,7 @@ namespace Amherst
         static float Solid8Prop(Kind kind){
             switch(kind){
                 case Kind.Mailbox:return 700;case Kind.BinGrey:case Kind.BinBlue:return 250;case Kind.Crate:return 80;
-                case Kind.LitterBin:return 600;case Kind.Meter:return 2500;case Kind.Bollard:return 4000;
+                case Kind.LitterBin:return 600;case Kind.Bollard:return 4000;
                 case Kind.NewsRed:case Kind.NewsYellow:return 200;case Kind.CafeSet:return 150;case Kind.AFrame:return 40;
                 case Kind.Pumpkins:return 30;case Kind.CornStalks:return 30;case Kind.HoseReel:return 60;case Kind.LawnChair:return 50;
                 default:return 0;
@@ -478,8 +479,10 @@ namespace Amherst
                     if(post){
                         if(ex>.3f||ez>.3f)continue;
                         float r=Mathf.Max(.045f,Mathf.Min(ex,ez));
-                        float strength=r<.07f?1400:0;
-                        var s=new Solid8Shape{circle=true,c=p,r=r,y0=centre.y-ey,y1=centre.y+ey,walk=.2f,source=Solid8Source.Post,strength=strength,cell=key,element=id,pose=m};
+                        bool sign=r<.07f&&(id==-1||id==-2);
+                        float strength=sign?Homecoming.Give30Strength:r<.07f?1400:0;
+                        var s=new Solid8Shape{circle=true,c=p,r=r,y0=centre.y-ey,y1=centre.y+ey,walk=.2f,source=Solid8Source.Post,strength=strength,cell=key,element=id,pose=m,
+                            give=sign?Homecoming.Give30Sign:Homecoming.Give30None};
                         if(strength>0&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);continue;}
                         w.Add(into,s);
                     }else{
@@ -501,17 +504,27 @@ namespace Amherst
                     var mesh=kerb.field.Near((int)p.kind);
                     var b=mesh.bounds;
                     float y=Data.Height(p.position)+p.lift;
-                    float strength=Solid8Prop(p.kind);
+                    byte give=p.kind==Kind.Hydrant?Homecoming.Give30Hydrant:p.kind==Kind.Meter?Homecoming.Give30Meter:Homecoming.Give30None;
+                    float strength=give!=0?Homecoming.Give30Strength:Solid8Prop(p.kind);
                     var forward=p.forward.normalized;
                     var side=new Vector2(forward.y,-forward.x);   // local +x in map space
                     var centre=p.position+side*b.center.x+forward*b.center.z;
                     bool round=p.kind==Kind.Hydrant||p.kind==Kind.Bollard||p.kind==Kind.Meter||p.kind==Kind.LitterBin||p.kind==Kind.Pumpkins||p.kind==Kind.HoseReel||p.kind==Kind.CornStalks;
                     var s=new Solid8Shape{circle=round,c=centre,axis=side,r=Mathf.Max(.08f,Mathf.Min(b.extents.x,b.extents.z)),hx=b.extents.x,hz=b.extents.z,
-                        y0=y-.1f,y1=y+Mathf.Max(.55f,b.max.y),walk=.22f,source=Solid8Source.Prop,strength=strength,cell=key,element=(int)p.kind,
+                        y0=y-.1f,y1=y+Mathf.Max(.55f,b.max.y),walk=.22f,source=Solid8Source.Prop,strength=strength,give=give,cell=key,element=(int)p.kind,
                         pose=Matrix4x4.TRS(Data.World(p.position,p.lift-.005f),Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one)};
                     if(strength>0&&w.broken.Contains(s.Key)){Solid8Unprop(kerb,key,p.position);i--;continue;}
                     w.Add(into,s);
                 }
+            }
+            // Lamp posts cut out of the drawn town (Breakaway30.cs).
+            if(tile.posts30!=null)for(int i=0;i<tile.posts30.Count;i++){
+                var post=tile.posts30[i];
+                stems.Add(post.map);
+                var s=new Solid8Shape{circle=true,c=post.map,r=post.radius,y0=post.foot.y-.4f,y1=post.foot.y+post.height,walk=.2f,
+                    source=Solid8Source.Pole,strength=Homecoming.Give30Strength,give=Homecoming.Give30Lamp,cell=key,element=i};
+                if(w.broken.Contains(s.Key)){tile.houses.RemoveAll(f=>(f.center-post.map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);continue;}
+                w.Add(into,s);
             }
             // Buildings, cars and the other outlines the game already stops people with.
             var solid=new List<WorldData.Footprint>();
@@ -842,6 +855,8 @@ namespace Amherst
             float height=Mathf.Clamp(s.y1-s.y0,.3f,6),y=Mathf.Max(s.y0,s.y1-30)+height*.5f;
             slot.shape=s;
             if(slot.breakable!=null){slot.breakable.shape=s;slot.breakable.strength=s.strength;slot.breakable.broken=false;}
+            // A thing that gives way is never softened: below its speed it stops a car like any post.
+            if(slot.breakable!=null){if(slot.box!=null)slot.box.hasModifiableContacts=s.give==0;else slot.capsule.hasModifiableContacts=s.give==0;}
             if(slot.box!=null){
                 slot.t.SetPositionAndRotation(new Vector3(s.c.x,y,-s.c.y),Quaternion.LookRotation(new Vector3(-s.axis.y,0,-s.axis.x),Vector3.up));
                 slot.box.size=new Vector3(Mathf.Max(.06f,s.hx*2),height,Mathf.Max(.06f,s.hz*2));
@@ -929,7 +944,10 @@ namespace Amherst
         }
         internal void Solid8Frame(){
             if(!ready||town==null||data==null)return;
-            if(solid8==null)Solid8Init();
+            if(solid8==null){
+                Solid8Init();
+                for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==4)Coop29Apply(coop29Things[i],true);
+            }
             solid8Watch.Restart();
             var at=walking?parked:player;
             float moved=(at-solid8Centre).magnitude;
@@ -956,6 +974,7 @@ namespace Amherst
                 solid8Sum+=ms;solid8Worst=Math.Max(solid8Worst,ms);solid8Frames++;
             }
             Solid8Debris();
+            Break30Frame();
             if(solid8Show)Solid8Draw();
         }
 
@@ -1080,6 +1099,8 @@ namespace Amherst
         }
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
+            // Give-way posts have a velocity sweep and an authoritative break of their own.
+            if(s.give!=Give30None){b.broken=false;return;}
             if(coop16On){
                 if(coop16Client){
                     b.broken=false;
@@ -1209,6 +1230,12 @@ namespace Amherst
             if(game==null||failed)return;
             long t21=Load13.Begin();
             try{game.Solid8Frame();Load13.End(Load13.SolidFrame,t21);}
+            catch(Exception e){failed=true;Debug.LogException(e);Debug.Log("AMHERST solid disabled: "+e.Message);game.Solid8End();}
+        }
+        void FixedUpdate(){
+            var game=Homecoming.Game;
+            if(game==null||failed)return;
+            try{game.Break30Step();}
             catch(Exception e){failed=true;Debug.LogException(e);Debug.Log("AMHERST solid disabled: "+e.Message);game.Solid8End();}
         }
         void OnDestroy(){if(Homecoming.Game!=null)Homecoming.Game.Solid8End();}

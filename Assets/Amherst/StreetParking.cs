@@ -22,6 +22,7 @@ namespace Amherst
             public int garage,build;  // session only, never an entry in somebody else's book
             public float roll,length,width;
             public Matrix4x4 pose;
+            public bool bus30;
             // Set while drawing: a space fills or empties only where nobody sees it happen.
             public bool parking17Street,parking17Shown,parking17Known,parking17Drawn;
         }
@@ -319,7 +320,7 @@ namespace Amherst
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
             if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
-            foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
+            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){

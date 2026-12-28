@@ -73,16 +73,6 @@ namespace Amherst
             return town.Tile(c.lane)!=null && DistrictOf(c.lane)==Valley.District.Rural &&
                 (c.lane.y>4200 || c.lane.y< -2200 || c.lane.x>2100 || c.lane.x< -3300);
         }
-        bool Route22(Neighbor c){
-            if(c.road.type<2 || Valley.Hour<6 || Valley.Hour>23)return false;
-            for(int i=0;i<lifeStops.Count;i++){
-                var delta=lifeStops[i].pole-c.lane;
-                if(delta.sqrMagnitude>220*220 || Vector2.Dot(delta,c.forward)<12)continue;
-                float side=Vector2.Dot(delta,Right22(c.forward));
-                if(side>1 && side<16)return true;
-            }
-            return false;
-        }
         bool formingLine22;
         // Spend up to two ordinary spawn slots on the same farm road. Never
         // manufacture a queue on camera, across a junction, or over the budget.
@@ -124,12 +114,11 @@ namespace Amherst
             m.sample=Valley.Hash01(m.seed,82)*.2f;
             m.next=Valley.Hash01(m.seed,36)*20;
             m.seeking=!formingLine22 && Valley.Hash01(m.seed,17)<.28f;
-            int buses=0,vans=0;bool call=false,tractor=false;
+            int vans=0;bool call=false,tractor=false;
             for(int i=0;i<traffic.Count;i++){
                 var other=traffic[i];
                 if((other.lane-c.lane).sqrMagnitude>460*460)continue;
                 ref var o=ref other.manners22;
-                if(o.job==Job22.Bus)buses++;
                 if(o.job==Job22.Delivery)vans++;
                 call|=o.Priority;tractor|=o.job==Job22.Tractor;
             }
@@ -142,8 +131,6 @@ namespace Amherst
                     m.job=c.type==Cars18.Ambulance?Job22.Ambulance:
                         Valley.Hash01(m.seed,95)<.5f?Job22.Police:Job22.Fire;
                     c.type=m.job==Job22.Police?Cars18.Police:m.job==Job22.Fire?Cars18.BoxTruck:Cars18.Ambulance;
-                }else if(buses<2 && job<.21f && Route22(c)){
-                    m.job=Job22.Bus;c.type=Cars18.BoxTruck;m.next=0;
                 }else if(vans<2 && Valley.Hour>=7 && Valley.Hour<20 && (c.type==Cars18.Van || job>.966f)){
                     m.job=Job22.Delivery;c.type=Cars18.Van;
                 }else if(m.driver==Driver22.Student && c.type!=Cars18.Taxi && c.type!=Cars18.Ambulance){

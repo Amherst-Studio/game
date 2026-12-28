@@ -11,7 +11,8 @@
     color: var(--milk);
 }
 
-#warning { position: absolute; left: 50%; margin-left: -170px; top: 92px; width: 340px; height: 112px; background-color: var(--ink); border-top-width: 3px; border-top-color: var(--gold); }
+/* At the left, under the mission card: in the middle it lay over the speaker's bubble. */
+#warning { position: absolute; left: 24px; top: 124px; width: 340px; height: 112px; background-color: var(--ink); border-top-width: 3px; border-top-color: var(--gold); }
 #warning.last { border-top-color: rgb(255, 84, 69); }
 #factions28 #title { left: 0; width: 340px; top: 8px; height: 30px; font-size: 23px; color: var(--gold); -unity-font: var(--heavy); }
 #factions28 #warning.last #title { color: rgb(255, 84, 69); }

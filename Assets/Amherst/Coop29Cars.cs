@@ -159,8 +159,11 @@ namespace Amherst
             int countAt=w.Length,n=0;w.Byte(0);
             // Append duties after the original records so either peer can opt out.
             bool roles=RoutineOn22;
+            // A full snapshot must never drop the vehicle carrying a passenger.
+            for(int pass=0;pass<2;pass++)
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
+                if((car.bus30Leg>=0)!=(pass==0))continue;
                 if(car.ride14&&aboard14)continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
@@ -282,6 +285,7 @@ namespace Amherst
             if(!coop16Client)return false;
             if(!coop16CarsHeard||coop29Pending[Coop29TakeCar].open)return true;
             if(coop16Asked>=0)return true;
+            bus30GuestTaken=c.manners22.job==Job22.Bus;
             coop16Asked=c.uid&0xffff;coop16AskedAt=c.lane;coop16AskedFacing=Heading(c.forward);
             coop16AskedDeck=c.deck;coop16AskedType=c.type;coop16AskedPaint=c.color<0?3:c.color;
             var w=Coop16Begin16(C16TookCar);w.U16(coop16Asked);Coop16Send(w);
@@ -295,10 +299,11 @@ namespace Amherst
             for(int i=traffic.Count-1;i>=0;i--)if((traffic[i].uid&0xffff)==uid)Coop16RemoveCar(i);
             for(int i=0;i<coop16CarCount;i++)if(coop16Cars[i].uid==uid){coop16Cars[i]=coop16Cars[--coop16CarCount];break;}
             if(!Feet13||Move10Limp||street13Outcome!=0||Coop16Riding||aboard14){
-                Coop29ReturnCar(coop16AskedAt,coop16AskedFacing,Coop29Paint(coop16AskedType,coop16AskedPaint));return;
+                Coop29ReturnCar(coop16AskedAt,coop16AskedFacing,Coop29Paint(coop16AskedType,coop16AskedPaint,bus30GuestTaken));return;
             }
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
+            bus30Taken=bus30GuestTaken;
             if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at);Drivers23Match(uid);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
@@ -318,9 +323,9 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.uid&0xffff)!=uid||car.ride14||(car.lane-g.map).sqrMagnitude>12*12)continue;     // the host's friend is not for taking
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
-                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Wreck31Dead(Wreck31Traffic(car)))break;
+                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Bus30Occupied(car)||Wreck31Dead(Wreck31Traffic(car)))break;
                 Wreck31Move(Wreck31Traffic(car),Wreck31Taken(from));
-                coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color)+1;
+                coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color,car.manners22.job==Job22.Bus)+1;
                 bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);
                 if(!own21&&!DriverOut23(car)){

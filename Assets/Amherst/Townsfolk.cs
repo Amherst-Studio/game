@@ -812,7 +812,11 @@ namespace Amherst
             folkPoolUser[s]=index;f.near=s;
             var person=folkPool[s];
             int look=f.faction28!=0?Factions28LookKey(f):f.rig*FolkLooks.PerRig+f.look;
-            if(folkPoolLook[s]!=look){folkPoolLook[s]=look;folkSkins[s].sharedMaterials=f.faction28!=0?Factions28Set(f):folkLooks.materials[look];}
+            if(folkPoolLook[s]!=look){
+                if(look>=1000||folkPoolLook[s]>=1000)Factions28Fit(f,folkSkins[s]);
+                else folkSkins[s].sharedMaterials=folkLooks.materials[look];
+                folkPoolLook[s]=look;
+            }
             person.left.planted=person.right.planted=false;
             person.body.localScale=new Vector3(f.wide,f.scale,f.wide);
             person.body.gameObject.SetActive(true);
