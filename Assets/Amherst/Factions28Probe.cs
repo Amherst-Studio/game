@@ -908,6 +908,8 @@ namespace Amherst
                     $"fight={fighting} grudge={mood.grudge} state={mood.state}","fight before leave, no fight/grudge on rejoin");
             }else if(n==34){
                 int changed=0,duplicates=0;var took=(int[])factions28Accepted.Clone();
+                // The bike first: after the blows the yard is up and somebody stands in the way of the car.
+                if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
                 // The host's answer may come after the next blow on a slow line, so count when all are in.
                 var hurt=new byte[5];
                 for(int k=0;k<5;k++)hurt[k]=factions28Members[6+k].hurt;
@@ -928,7 +930,6 @@ namespace Amherst
                     var seen=factions28Members[6+k];
                     Debug.Log($"PROBE NOTE Factions28 34 {(guest?"guest":"host")} blow {k} hurt {hurt[k]} to {seen.hurt} present {seen.present} down {seen.down} out {seen.outOfFight} dead {seen.dead} harm {seen.harm:F0} held {(guest?arms29Held:coop16Guests[who].pose.held)} metres {(seen.map-(guest?player:coop16Guests[who].map)).magnitude:F1}");
                 }
-                if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
                 yield return Factions28Wait(.5f);
                 if(!guest){
                     for(int i=0;i<took.Length;i++)took[i]=factions28Accepted[i]-took[i];
