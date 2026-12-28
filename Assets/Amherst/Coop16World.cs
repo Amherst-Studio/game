@@ -22,13 +22,12 @@ namespace Amherst
         readonly List<int> coop16Gone=new List<int>(64);
         readonly bool[] coop16Used=new bool[PoolCars];
 
-        struct Coop16Person { public bool on,dead;public int id,rig,look,state,act,flags,wear,coat,trim;public float heading,pace,phase,scale,wide,lift;public Vector2 map; }
+        struct Coop16Person { public bool on,dead,held,drawn;public int id,rig,look,state,act,flags,wear,coat,trim;public float heading,pace,phase,scale,wide,lift;public Vector2 map; }
         readonly Coop16Person[] coop16Folk=new Coop16Person[FolkCapacity];
         readonly Coop16Track[] coop16FolkTracks=new Coop16Track[FolkCapacity];
         readonly int[] coop16Reported=new int[FolkCapacity];
         bool coop16FolkHeard,coop16FolkLocal=true;double coop16FolkLast;
 
-        double coop16ClearedAt;
         int coop16PoliceFor=-1,coop16FarCars,coop16FarWant,coop16FarFolk,coop16Turn;
         bool coop16Chasing;         // host: the police are out after a guest
         int coop16ClockStamp,coop16CarsNewest,coop16FolkStamp,coop16PoliceStamp;     // guest: the newest heard of each
@@ -41,7 +40,6 @@ namespace Amherst
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=-1;}
             coop16Asked=-1;
             coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
-            coop28Chased=false;
             coop16ClockStamp=coop16CarsNewest=coop16FolkStamp=coop16PoliceStamp=-1;
         }
         // What was overtaken on the way is old news, and would make things flicker.
@@ -62,26 +60,20 @@ namespace Amherst
             Coop28HoldDays();
             foreach(var o in street13Officers)if(o!=null&&o.on&&o.guns27Dead)Guns27Bury(o);
             StreetSetStars(0);
+            if(heat21On&&!Valley.Testing)Heat21Load();
             if(folkReady){FolkClear();folkPrefill=2;}
             if(trafficLive){traffic.Clear();TrafficReset();}
         }
 
         // Coming into another world's clock, or back out of it, is not a night gone by: no rent, takings,
         // dividends or new daily limit for it. Held a moment, until the new hour has arrived.
-        float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day,coop28Chased;
+        float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day;
         internal bool Coop28Guest=>coop16Client;
         void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;}
         void Coop28Days(){
             if(Time.unscaledTime>coop28HoldUntil)return;
             Homes16Host.Coop28ForgetHour();Shops15Host.Coop28ForgetHour();Side15Host.Coop28ForgetHour();Market15Host.Coop28ForgetHour();
         }
-        // The host is in a friend's car, where no police run for themselves: a wanted guest is still chased.
-        void Coop28ChaseWhileAboard(float dt){
-            if(!coop16On||coop16Client)return;
-            if(Coop16Police(dt))coop28Chased=true;
-            else if(coop28Chased){coop28Chased=false;Street13PoliceClear();}
-        }
-
         // ------------------------------------------------------------ where the players are
         // Use the same real seats even in shoes or between server centre changes.
         float Coop16Nearest2(Vector2 p)=>(p-Coop29Nearest(p)).sqrMagnitude;
@@ -116,16 +108,22 @@ namespace Amherst
         Coop29Police coop29Police=new Coop29Police{cars=new Coop29Unit[Street13CopCount],officers=new Coop29Unit[Street13OfficerCount]};
         void Coop16SendFolk(int id,Vector2 map){
             if(!folkReady)return;
-            bool local=(map-player).sqrMagnitude>Coop16Full*Coop16Full;
+            int keeper=coop16Client?Coop16Me:Coop29Keeper(id);
+            bool local=!coop16Client&&keeper==id;
+            if(!coop16Client&&!local&&keeper!=255)return; // the keeper sends the snapshot
+            int group=coop16Client?coop29Group:coop29Groups[id];
             ref var m=ref coop29Folk;
-            m.stamp=Coop16Stamp;m.local=local;m.n=0;m.keeper=Coop29Keeper(id);m.serial=coop29Serials[id];
+            m.stamp=Coop16Stamp;m.local=local;m.n=0;m.keeper=keeper;m.serial=coop16Client?coop29Serial:coop29Serials[id];m.group=group;
             for(int ring=0;ring<2&&!local;ring++)for(int i=0;i<folks.Length&&m.n<Coop29FolkLimit;i++){
                 var f=folks[i];
                 if(!f.alive||Factions28Member(f))continue;
                 float d=(f.map-map).sqrMagnitude;
+                if(coop16Client)for(int j=1;j<coop16Guests.Length;j++)
+                    if(j!=Coop16Me&&Coop29InGroup(j)&&Coop29Present(j))d=Mathf.Min(d,(f.map-coop16Guests[j].map).sqrMagnitude);
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
                 m.people[m.n++]=new Coop29Person{
-                    slot=i,id=f.id&65535,rig=f.rig,look=f.look,state=(int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?Fight30Gone:0),
+                    slot=i,id=f.id&65535,rig=f.rig,look=f.look,state=(int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?8:0)|
+                        (guns27Shooter.slot==i&&guns27Shooter.id==f.id&&guns27Shooter.state>=2?16:0)|(Coop29Held(i)?32:0),
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
                     x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=(int)(Mathf.Clamp01(f.pace)*255),
                     phase=(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
@@ -137,10 +135,13 @@ namespace Amherst
         void Coop16SendPolice(int id,Vector2 map){
             if(!street13On)return;
             ref var m=ref coop29Police;
-            m.stamp=Coop16Stamp;m.stars=coop16Guests[id].stars;m.mask=m.men=0;m.heat=default;
+            int seat=Coop29Driver(id);
+            var record=seat==0?Coop29SaveRecord():coop29Records[seat];
+            m.stamp=Coop16Stamp;m.stars=Coop29Stars(seat);m.mask=m.men=0;m.heat=Coop29HeatOf(record);
             for(int i=0;i<Street13CopCount;i++){
                 var c=street13Cops[i];
                 if(c==null||!c.on||(c.map-map).sqrMagnitude>=300*300)continue;
+                if(c.who==seat)m.heat.own|=1<<i;
                 m.mask|=1<<i;m.cars[i]=new Coop29Unit{x=c.map.x,y=c.map.y,yaw=Coop16Wrap(Heading(c.forward))};
             }
             for(int i=0;i<Street13OfficerCount;i++){
@@ -160,7 +161,7 @@ namespace Amherst
             if(!r.Ok||sky>3)return;
             Valley.RequestHour(hour,true);weather=sky;rain=wet;LightingPreset();
             Coop28HoldDays();
-            Tell("Street encounters happen to the host only. The clock and the sky are the host's: sleeping does not pass time for you.",9);
+            Tell("The clock and the sky are the host's: sleeping does not pass time for you.",9);
             if(!walking){speed=0;cruise=false;}
             var side=Direction(bearing+Mathf.PI*.5f)*(3f*Coop16Me);
             var at=new Vector2(x,y)+side;
@@ -191,31 +192,28 @@ namespace Amherst
             ref var m=ref coop29Folk;
             if(!m.Read(r))return;
             if(!coop16Client){
-                if(!Coop29IsKeeper(from)){r.Ok=false;return;}
+                if(!Coop29IsKeeper(from))return;
                 if(Coop16MayPassOn(from,Coop29Channel.Crowd))Coop29HearKeeper(from,m);
                 return;
             }
-            if(Coop16Overtaken(ref coop16FolkStamp,m.stamp))return;
+            if(!Coop29AcceptCrowd(m)||Coop16Overtaken(ref coop16FolkStamp,m.stamp))return;
             int pursuer=-1;
             double now=Coop16Now;
             for(int i=0;i<FolkCapacity;i++)coop16Folk[i].on=false;
             for(int k=0;k<m.n;k++){
                 var q=m.people[k];
                 if((q.state&Rage27Remote)!=0)pursuer=q.id;
-                var p=new Coop16Person{on=true,id=q.id,rig=q.rig,look=q.look,state=q.state&7,act=q.act,flags=q.flags,dead=(q.state&Fight30Gone)!=0,
+                var p=new Coop16Person{on=true,id=q.id,rig=q.rig,look=q.look,state=q.state&7,act=q.act,flags=q.flags,dead=(q.state&8)!=0,held=(q.state&32)!=0,drawn=(q.state&16)!=0,
                     map=new Vector2(q.x,q.y),heading=q.yaw,pace=q.pace/255f,phase=q.phase/255f,scale=q.scale*.01f,
                     wide=q.wide*.01f,lift=q.lift,wear=q.wear,coat=q.coat,trim=q.trim};
                 coop16Folk[q.slot]=p;
                 coop16FolkTracks[q.slot].Add(m.stamp,now,new Vector3(p.map.x,p.lift,p.map.y),p.heading,p.id);
             }
             rage27Mirror=pursuer;coop16FolkHeard=true;coop16FolkLocal=m.local;coop16FolkLast=now;
-            coop29Keeper=m.local?Coop16Me:m.keeper;coop29Serial=m.serial;
-            Coop29HearKeeper(from,m);
         }
         // In place of the guest's own crowd. False: run the ordinary one.
         bool Coop16MirrorFolk(float dt){
-            bool local=!coop16FolkHeard||coop16FolkLocal||Coop16Now-coop16FolkLast>3;
-            if(local)return false;
+            if(Coop29OwnCrowd)return false;
             double now=Coop16Now;
             FolkCells(FolkEye,false);
             folkCentre=FolkEye;folkPrefill=0;
@@ -225,11 +223,12 @@ namespace Amherst
                 if(f.alive&&(!s.on||f.id!=s.id||f.rig!=s.rig||f.look!=s.look)){FolkRemove(i);coop16Reported[i]=-1;}
                 if(!s.on)continue;
                 if(!f.alive){
-                    f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
+                    f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.speed=1.35f;f.clock=f.think=0;f.hidden=0;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
                     f.lead=-1;f.leadId=0;f.group=0;f.beside=0;f.vel=default;coop16Reported[i]=-1;
                 }
+                folkSerial=Mathf.Max(folkSerial,f.id);
                 f.look2+=dt;
-                f.jogger=(s.flags&1)!=0;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
+                f.jogger=(s.flags&1)!=0;f.speed=f.jogger?2.8f:1.35f;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
                 Life21Hear(f,s.flags,dt,i);
                 if(s.dead&&!Guns27Dead(f)){
                     f.guns27DeadId=f.id;f.guns27DiedAt=Valley.Time;
@@ -247,7 +246,7 @@ namespace Amherst
                     if(f.vel.sqrMagnitude>36)f.vel=default;
                     f.map=map;f.from=f.goal=map;f.lift=p.y;f.heading=f.want=yaw;
                 }
-                f.pace=s.pace;
+                f.pace=now-coop16FolkLast>.3?0:s.pace;
                 f.phase=Mathf.Abs(Mathf.DeltaAngle(f.phase*360,s.phase*360))>60?s.phase:Mathf.Repeat(f.phase+f.vel.magnitude*dt/(f.jogger?2.36f:1.5f),1);
                 if((s.flags&2)==0&&!s.dead)coop16Reported[i]=-1;
                 else if(coop16Reported[i]!=f.id){
@@ -261,44 +260,89 @@ namespace Amherst
         void Coop16HearPolice(Net16Reader r){
             ref var m=ref coop29Police;
             if(!m.Read(r)||Coop16Overtaken(ref coop16PoliceStamp,m.stamp)||!street13On)return;
-            int stars=m.stars,mask=m.mask,men=m.men;
-            Coop29HearHeat(m.heat);
+            if(street13Outcome==0){
+                street13Stars=m.stars;street13Heat=m.stars;
+                Coop29HearHeat(m.heat);
+            }
+            double now=Coop16Now;
             for(int i=0;i<Street13CopCount;i++){
-                var c=street13Cops[i];
-                if((mask>>i&1)==0){if(c.on){c.on=false;c.go.SetActive(false);}continue;}
-                var q=m.cars[i];var map=new Vector2(q.x,q.y);float yaw=q.yaw;
-                if(c.on&&(map-c.map).sqrMagnitude<400){c.travel+=(map-c.map).magnitude;c.speed=(map-c.map).magnitude*10;}
-                c.on=true;c.map=map;c.forward=Direction(yaw);
+                var c=street13Cops[i];var t=coop29CarsTrack[i];
+                if((m.mask>>i&1)==0){t.Clear();if(c.on){c.on=false;c.go.SetActive(false);}continue;}
+                var q=m.cars[i];
+                c.who=(m.heat.own>>i&1)!=0?Coop16Me:-1;
+                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,c.who);
+            }
+            for(int i=0;i<Street13OfficerCount;i++){
+                var o=street13Officers[i];var t=coop29MenTrack[i];
+                if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
+                var q=m.officers[i];
+                o.cop=q.cop&7;
+                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,o.cop);
+                bool down=(q.cop&48)!=0;
+                o.guns27Dead=(q.cop&32)!=0;o.guns27Drawn=(q.cop&8)!=0;
+                o.coop29Down=down?1:0;
+                if(o.rag!=null&&!down){Rag10End(o.rag);o.rag=null;}
+            }
+        }
+        readonly Coop16Track[] coop29CarsTrack=new Coop16Track[Street13CopCount],coop29MenTrack=new Coop16Track[Street13OfficerCount];
+        void Coop29PoliceSample(float dt){
+            double now=Coop16Now;
+            for(int i=0;i<Street13CopCount;i++){
+                if(!coop29CarsTrack[i].Sample(now,out var p,out float yaw))continue;
+                var c=street13Cops[i];var map=new Vector2(p.x,p.z);
+                float moved=c.on?(map-c.map).magnitude:0;
+                if(moved>20)moved=0;
+                c.speed=moved/dt;c.travel+=moved;c.on=true;c.map=map;c.forward=Direction(yaw);
                 Street13Place(c);
             }
             for(int i=0;i<Street13OfficerCount;i++){
-                var o=street13Officers[i];
-                if((men>>i&1)==0){if(o.on)Guns27Bury(o);continue;}
-                var q=m.officers[i];var map=new Vector2(q.x,q.y);float yaw=q.yaw;
-                o.cop=q.cop&7;
+                if(!coop29MenTrack[i].Sample(now,out var p,out float yaw))continue;
+                var o=street13Officers[i];var map=new Vector2(p.x,p.z);
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
-                if(!o.on){o.on=true;o.rig.body.gameObject.SetActive(true);o.rag=null;o.phase=o.clock=0;}
-                o.map=map;o.heading=yaw;o.clock+=.1f;
-                bool down=(q.cop&48)!=0;
-                o.guns27Dead=(q.cop&32)!=0;
-                o.guns27Drawn=(q.cop&8)!=0;
-                // Message 7 owns the officer's fall and recovery on a guest.
-                if(o.rag!=null&&!down){Rag10End(o.rag);o.rag=null;}
+                if(!o.on){o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
+                o.map=map;o.heading=yaw;o.clock+=dt;
                 if(o.rag==null){
                     Street13Stand(o,moved);
-                    if(down)Street13Floor(o,default);
+                    if(o.coop29Down>0)Street13Floor(o,default);
                 }
             }
-            if(Coop16Now-coop16ClearedAt>1.5&&street13Outcome==0){street13Stars=stars;if(stars>street13Heat||stars==0)street13Heat=stars;}
         }
-
+        // The shooter and the police use the same officer indices and guest walls.
+        int coop29CarsClear,coop29MenClear;
+        double coop29SightAt;
+        partial struct Coop29Player {
+            partial void Coop29LocalSight(){
+                var game=Homecoming.Game;
+                if(game==null||!game.coop16Client||seat!=game.Coop16Me)return;
+                pose.carsClear=game.coop29CarsClear;pose.menClear=game.coop29MenClear;
+            }
+        }
+        void Coop29Sight(){
+            if(Coop16Now<coop29SightAt)return;
+            coop29SightAt=Coop16Now+.25;coop29CarsClear=coop29MenClear=0;
+            for(int i=0;i<Street13CopCount;i++){
+                var c=street13Cops[i];
+                if(c.on&&(c.map-player).sqrMagnitude<=150*150&&Police30Line(c.map,player))coop29CarsClear|=1<<i;
+            }
+            for(int i=0;i<Street13OfficerCount;i++){
+                var o=street13Officers[i];
+                if(o.on&&(o.map-player).sqrMagnitude<=60*60&&Police30Line(o.map,player))coop29MenClear|=1<<i;
+            }
+        }
+        bool Coop29Clear(int seat,int kind,int number){
+            if(!coop16On||coop16Client||seat<=0||Coop29Keeper(seat)==255)return true;
+            var pose=coop16Guests[seat].pose;
+            return (((kind==2?pose.menClear:pose.carsClear)>>number)&1)!=0;
+        }
+        bool Coop29PoliceLine(int kind,int number,Vector2 eye)=>coop29Away&&Coop29Keeper(Coop29Quarry)!=255?
+            Coop29Clear(Coop29Quarry,kind,number):Police30Line(eye,player);
 
         // ------------------------------------------------------------ people, host
         void Coop16FolkAround(){
             coop16FarFolk=0;
             foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
             for(int id=1;id<coop16Guests.Length;id++){
-                if(!Coop16Away(id,out var map)||(map-player).sqrMagnitude>Coop16Full*Coop16Full)continue;
+                if(!Coop16Away(id,out var map)||(coop16Client?!Coop29InGroup(id):Coop29Keeper(id)!=255))continue;
                 FolkCells(map,false);
                 int near=0;
                 foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-map).sqrMagnitude<90*90)near++;

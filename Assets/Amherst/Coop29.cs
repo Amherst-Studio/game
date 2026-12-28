@@ -34,7 +34,7 @@ namespace Amherst
         // The ordinary fields are live while a seat is in use. Copy the small
         // Heat21 arrays by value, so no two seats can share a call or a clue.
         struct Coop29Record {
-            // The force has one current quarry. Each player keeps their own search progress.
+            // Each player keeps their own search progress.
             public Vector2 police30Going;
             public int police30Key;
             public float police30Earned,police30Unseen,police30Glimpse,heat21Stared;
@@ -195,7 +195,6 @@ namespace Amherst
             coop29Keepers[seat]=(byte)keeper;coop29Serials[seat]=(byte)serial;
         }
         bool Coop29PlayerSeat(int seat)=>Coop29Seat(seat)&&(!coop16ServerOn||seat!=0);
-        bool Coop29Clear(int seat,int kind,int number)=>true;
         Coop16Guest Coop29Guest=>coop29Away?coop16Guests[coop16PoliceFor]:null;
         Coop29Kept Coop29As(int seat){
             if(coop16PoliceFor>=0){
@@ -234,6 +233,7 @@ namespace Amherst
             if(!coop16Client&&!coop16ServerOn)coop29Records[0]=k.record;
             ref var record=ref coop29Records[seat];
             Coop29LoadRecord(record);
+            if(g.stars==0&&street13Stars>0){Street13PoliceClear();Heat21Set(0);}
             if(g.stars>0&&street13Stars==0){
                 Police30Fresh();street13LastSeen=g.map;street13Seen=street13Changed=false;police30Key=0;
             }
@@ -257,7 +257,7 @@ namespace Amherst
             if(!coop29Away)return;
             coop29Away=false;
             coop16Guests[seat].stars=street13Stars;coop16Heat[seat]=street13Heat;
-            Coop29LoadRecord(k.record);
+            Coop29LoadRecord(!coop16Client&&!coop16ServerOn?coop29Records[0]:k.record);
             player=k.player;
             parked=k.parked;
             street13OwnMap=k.street13OwnMap;
@@ -365,12 +365,14 @@ namespace Amherst
         partial void Coop29LawTick(float dt);
         partial void Coop29SeenTick(float dt);
         partial void Coop29SceneTick(float dt);
+        // Time of the last reported swing, even when a distant keeper judges the contact.
+        readonly float[] coop29SwungAt=new float[Net16Session.MaxPeers];
         void Coop29ResetSeat(int seat,bool joining){
             coop29Records[seat]=coop16ServerOn&&seat==0?default:new Coop29Record{street13Alert=Police30.Dispatch,street13LastDriver=-1,heat21Near=-1,heat21Claim=-9,
                 guns27FiredAt=-99,heat21On=heat21On};
             Coop29AssignKeeper(seat,255,0);coop29Cadence[seat]=default;
             coop29Grace[seat]=joining&&Coop29PlayerSeat(seat)?Coop16Now+3:0;coop29DownLast[seat]=false;
-            coop16Heat[seat]=0;fight30Next[seat]=0;
+            coop16Heat[seat]=0;coop29SwungAt[seat]=-Heat21NoPunch;
             coop29SayAt[seat]=0;coop29SayNext[seat]=default;Coop29ForgetAnswers(seat);
         }
         void Coop29Begin(bool client){
@@ -414,7 +416,6 @@ namespace Amherst
         void Coop29Gone(int seat){
             Coop29Reap(seat,coop16.Peers[seat],true);
             Coop29ShotsGone(seat);Coop29LawGone(seat);Coop29SeenGone(seat);Coop29SceneGone(seat);
-            for(int i=1;i<coop29Keepers.Length;i++)if(Coop29Keeper(i)==seat)Coop29AssignKeeper(i,255,0);
             Coop29FreeFoes(seat);Coop29ResetSeat(seat,false);
         }
         void Coop29Tick(float dt){
@@ -542,17 +543,19 @@ namespace Amherst
                     if(!blow.Read(r))return;
                     if((!coop16Client&&blow.seat!=from)||(blow.target==5&&!Coop29PlayerSeat(blow.index)))break;
                     if(!coop16Client&&blow.serial!=coop29Serials[from])return;
+                    if(coop16Client&&(!Coop29OwnCrowd||!Coop29InGroup(blow.seat)||blow.serial!=coop29Serial))return;
+                    if(!coop16Client&&blow.how!=4)coop29SwungAt[blow.seat]=Valley.Time;
                     Coop29HearBlow(from,blow);return;
                 case C16Crime:
                     Coop29Crime crime=default;
                     if(!crime.Read(r,from))return;
-                    if(coop16Client||!Coop29Speaks(from,crime.seat))break;
+                    if(!coop16Client&&!Coop29Speaks(from,crime.seat))return;
                     Coop29HearCrime(from,crime);return;
                 case C16Outcome:
                     Coop29Outcome outcome=default;
                     if(!outcome.Read(r))return;
                     if(coop16Client)break;
-                    if(outcome.what==0){coop16Guests[from].stars=coop29Records[from].street13Stars=0;coop16Heat[from]=0;}
+                    if(outcome.what==0)Coop29ClearGuest(from);
                     else if(outcome.what!=3)Coop16Taken(from);
                     return;
                 case C16Hurt:
@@ -576,7 +579,7 @@ namespace Amherst
                     Coop29Arrest arrest=default;
                     if(!arrest.Read(r))return;
                     if(!coop16Client)break;
-                    if((arrest.bits&1)!=0)heat21Gave=true;
+                    heat21Gave=(arrest.bits&1)!=0;heat21HadBat=street13Bat;
                     Street13Begin(2);return;
                 case C29Shot:
                     if(!coop29Shot.Read(r))return;
@@ -605,18 +608,18 @@ namespace Amherst
                             if(ask.seat!=Coop16Me)break;
                             Coop29Complete(ask);
                         }else{
-                            if(!Coop29KeeperAnswer(from,ask))break;
-                            Coop29Reply(ask);
+                            if(!Coop29KeeperAnswer(from,ask))return;
+                            Coop29KeeperReply(ask);
                         }
                     }else{
                         if(!coop16Client&&ask.seat!=from)break;
-                        Coop29Decide(ask);
+                        if(!Coop29RouteAsk(ask))Coop29Decide(ask);
                     }
                     return;
                 case C29Say:
                     Coop29Say say=default;
                     if(!say.Read(r))return;
-                    if(!coop16Client&&(!Coop29IsKeeper(from)||say.speaker==3&&!Coop29Speaks(from,say.index)))break;
+                    if(!coop16Client&&(!Coop29IsKeeper(from)||say.speaker==3&&!Coop29Speaks(from,say.index)))return;
                     if(say.speaker==0&&coop16Client)Tell(say.text,say.tenths*.1f);
                     else Coop29HearSay(from,say);
                     return;
@@ -642,7 +645,10 @@ namespace Amherst
                     Coop29Look look=default;
                     if(!look.Read(r))return;
                     if(!coop16Client&&look.seat!=from)break;
-                    if(coop16Client||Coop16MayPassOn(from,Coop29Channel.News))Coop29HearLook(from,look);
+                    if(coop16Client||Coop16MayPassOn(from,Coop29Channel.News)){
+                        coop29Description[look.seat]=look.hair|look.coat<<6|look.trousers<<12|look.band<<18|look.pin<<24;
+                        Coop29HearLook(from,look);
+                    }
                     return;
                 case C29Bump:
                     Coop29Bump bump=default;

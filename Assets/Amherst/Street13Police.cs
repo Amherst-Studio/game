@@ -18,7 +18,7 @@ namespace Amherst
             public Vector2 map,forward,goal;
             public float speed,travel,repath,stuck,rammed;
             public List<Vector2> route;
-            public int next;
+            public int next,who;
             public GameObject go;public Rigidbody body;
             public Vector3 at;public Quaternion turn;
             public Motion18 motion;
@@ -39,7 +39,7 @@ namespace Amherst
         float street13Hidden,street13Look_,street13Spawn,street13Alert;
         Vector2 street13LastSeen,police30Going;
         float police30Earned,police30Unseen,police30Glimpse;
-        int police30For,police30Key;
+        int police30Key;
 
         void Street13PoliceStart(){
             street13Root=new GameObject("Street13 police").transform;
@@ -78,16 +78,24 @@ namespace Amherst
             street13Siren=go.AddComponent<AudioSource>();
             street13Siren.clip=street13Wail;street13Siren.loop=true;street13Siren.playOnAwake=false;street13Siren.spatialBlend=0;street13Siren.volume=0;
         }
+        int Coop29Quarry=>coop16PoliceFor>=0?coop16PoliceFor:Coop16Me;
         void Street13PoliceClear(){
-            for(int i=0;i<street13Officers.Length;i++)if(street13Officers[i]!=null)Street13Dismiss(street13Officers[i]);
+            if(!coop16Client)Street13PoliceClear(coop16On?Coop29Quarry:-1);
+            street13Seen=false;street13Spawn=street13Look_=0;Police30Fresh();
+        }
+        void Street13PoliceClear(int seat){
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(c==null)continue;
-                c.on=c.sent=false;c.route=null;
-                if(c.go!=null)c.go.SetActive(false);
+                if(c!=null&&(seat<0||c.who==seat))Coop29Retire(i);
             }
-            if(street13Siren!=null)street13Siren.Stop();
-            street13Seen=false;street13Spawn=0;Police30Fresh();
+            if(seat<0&&street13Siren!=null)street13Siren.Stop();
+        }
+        void Coop29Retire(int i){
+            foreach(var o in street13Officers)if(o!=null&&o.on&&o.cop==i)Street13Dismiss(o);
+            var c=street13Cops[i];
+            if(c.on)Collide16Drop(i);
+            c.on=c.sent=false;c.route=null;
+            if(c.go!=null)c.go.SetActive(false);
         }
         // Nobody has had a look yet.
         void Police30Fresh(){
@@ -151,13 +159,10 @@ namespace Amherst
             }
             return Street13Line(from,to);
         }
-        // No lamps on foot. How a friend's car is lit is not known here: it counts as lit, for him as well.
-        float Police30Range=>Police30.Range(Valley.Night,!Feet13&&(coop16On||lampHeadOn));
+        float Police30Range=>Police30.Range(Valley.Night,!Feet13&&(coop29Away?(Coop29Guest.pose.lamps&1)!=0:lampHeadOn));
         // The officer has got out: nobody looks out of the car.
         bool Police30Empty(int car){
-            if(street13Cops[car].sent)return true;
-            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&o.cop==car)return true;
-            return false;
+            return street13Cops[car].sent||Coop29Deployed(car);
         }
         // Whether any officer has a clear view of the player now, and from close by.
         bool Police30Watched(out bool near){
@@ -165,50 +170,52 @@ namespace Amherst
             bool seen=near=false;
             for(int i=0;i<street13Cops.Length&&!near;i++){
                 var c=street13Cops[i];
-                if(c==null||!c.on||Collide16Wrecked(i)||Police30Empty(i))continue;
-                Police30Eye(c.map,c.forward,range,ref seen,ref near);
+                if(c==null||!c.on||c.who!=Coop29Quarry||Collide16Wrecked(i)||Police30Empty(i))continue;
+                Police30Eye(3,i,c.map,c.forward,range,ref seen,ref near);
             }
             for(int i=0;i<street13Officers.Length&&!near;i++){
                 var o=street13Officers[i];
-                if(o==null||!o.on||o.guns27Dead||o.rag!=null||o.coop29Down>0)continue;
-                Police30Eye(o.map,Direction(o.heading),range,ref seen,ref near);
+                if(o==null||!o.on||street13Cops[o.cop].who!=Coop29Quarry||o.guns27Dead||o.rag!=null||o.coop29Down>0)continue;
+                Police30Eye(2,i,o.map,Direction(o.heading),range,ref seen,ref near);
             }
             return seen;
         }
-        void Police30Eye(Vector2 eye,Vector2 forward,float range,ref bool seen,ref bool near){
+        void Police30Eye(int kind,int index,Vector2 eye,Vector2 forward,float range,ref bool seen,ref bool near){
             if(!Police30.Looks(eye,forward,player,range))return;
             bool close=(eye-player).sqrMagnitude<Police30.Near*Police30.Near;
-            if(seen&&!close||!Police30Line(eye,player))return;
+            if(seen&&!close||!Coop29PoliceLine(kind,index,eye))return;
             seen=true;near=close;
         }
 
         void Street13PoliceTick(float dt){
-            if(coop16On&&coop16Client)Police30Mirror(dt);
-            if(coop16On&&Coop16Police(dt))return;
-            if(rooms19Room!=null&&coop16PoliceFor<0){if(coop16On)Street13PoliceClear();return;}     // the police wait while the player is indoors (Rooms19); a guest's own chase goes on
+            if(!coop29Away&&rooms19Room!=null)return;
             if(street13Stars==0){street13Alert=Police30.Dispatch;return;}
             Police30Quarry();
             int out_=0;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(!c.on)continue;
-                if(!Collide16Wrecked(i))out_++;       // a wreck is out of the chase
-                if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&!Valley.Visible(c.at,3)){c.on=c.sent=false;c.go.SetActive(false);}
+                if(!c.on||c.who!=Coop29Quarry)continue;
+                if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&(coop29Away||!Valley.Visible(c.at,3))){Coop29Retire(i);continue;}
+                if(!Collide16Wrecked(i))out_++;
             }
             street13Spawn-=dt;
-            if(street13Spawn<=0&&out_<Police30.Cars[street13Stars]){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
+            if(street13Spawn<=0&&out_<(coop16On?coop29Quota[Coop29Quarry]:Police30.Cars[street13Stars])){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
             Street13Evasion(dt);
             if(street13Stars==0)return;
             bool moved=false,planned=false;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(!c.on)continue;
+                if(!c.on||c.who!=Coop29Quarry)continue;
                 Street13Drive(c,i,dt,ref planned);
                 moved|=c.go.activeSelf;
             }
-            Street13PoliceSubmit();
+            if(!coop16On)Street13PoliceSubmit();
             if(moved)Physics.SyncTransforms();
-            for(int i=0;i<street13Officers.Length;i++)if(street13Officers[i].on)Street13Walk(street13Officers[i],dt);
+            for(int i=0;i<street13Officers.Length;i++){
+                var o=street13Officers[i];
+                if(o.on&&street13Cops[o.cop].who==Coop29Quarry)Street13Walk(o,dt);
+                if(street13Stars==0||street13Outcome!=0)break;
+            }
         }
         // The fleet draws the car; its flashing lights come on in PlayLate.
         void Street13PoliceSubmit(){
@@ -219,15 +226,11 @@ namespace Amherst
                 town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose});
             }
         }
-        // One force, one quarry (Coop16Police): somebody else now is a new chase. A friend who changes car unseen counts too.
+        // Changing seats on the authority never starts a new chase.
         void Police30Quarry(){
             int who=Mathf.Max(0,coop16PoliceFor),key=0;
             if(who>0){var g=coop16Guests[who];key=g.pose.pose==Lake27BoatPose?-1:(g.flags&F16Walking)!=0?police30Key:1+(g.flags&(F16Other|F16Triumph|F16Coupe))*4096+g.type*16+g.paint;}
-            if(who!=police30For){
-                police30For=who;police30Key=key;
-                street13Seen=street13Searching=street13Changed=false;street13LastSeen=player;
-                Police30Fresh();
-            }else if(key!=police30Key){
+            if(key!=police30Key){
                 if(police30Key!=0&&!street13Seen)street13Changed=true;
                 police30Key=key;
             }
@@ -240,7 +243,7 @@ namespace Amherst
             bool view=Heat21Seen(Police30Watched(out bool near)),arrived=false;
             if(street13Alert>0)for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                arrived|=c.on&&(c.map-street13LastSeen).sqrMagnitude<Police30.Arrive*Police30.Arrive;
+                arrived|=c.on&&c.who==Coop29Quarry&&(c.map-street13LastSeen).sqrMagnitude<Police30.Arrive*Police30.Arrive;
             }
             var chase=new Police30.Chase{Earned=police30Earned,Unseen=police30Unseen,Glimpse=police30Glimpse,
                 Wait=Mathf.Max(0,street13Alert),Seen=street13Seen,Searching=street13Searching};
@@ -263,13 +266,6 @@ namespace Amherst
             // All of them together.
             street13Stars=0;street13Heat=0;street13Hidden=0;street13Searching=street13Changed=false;
             Street13PoliceClear();Tell("They lost you",3);Heat21Lost();
-        }
-        // A guest: the host moves the police and keeps the stars. Whether they see him, for the blinking and the radar.
-        void Police30Mirror(float dt){
-            if(street13Stars==0){street13Searching=street13Seen=false;street13LastSeen=player;Police30Fresh();return;}
-            if((street13Look_-=dt)>0)return;
-            street13Look_=Police30Every;
-            Police30Step(Police30Every);
         }
         // Anywhere on a road, not only at its corners: a long rural road has no node for hundreds of metres.
         // Police need no streamed cell (roads and heights are always loaded), so residency is not asked.
@@ -295,7 +291,7 @@ namespace Amherst
                 float d=(q-player).magnitude;
                 if(patrol?d<80||d>Police30.Leave-30:!Police30.Joins(q,player,going,street13LastSeen,street13Seen,looked,street13Stars)){street13FarOff++;continue;}
                 if(town.InBuilding(q)){street13Indoors++;continue;}
-                if((!wide||d<180)&&Valley.Visible(data.World(q,1),3)&&Street13Line(player,q)){street13InView++;continue;}
+                if((!wide||d<180)&&(coop29Away?Vector2.Dot(Direction(heading),q-player)>0:Valley.Visible(data.World(q,1),3)&&Street13Line(player,q))){street13InView++;continue;}
                 bool taken=false;
                 foreach(var c in street13Cops)if(c.on&&(c.map-q).sqrMagnitude<100)taken=true;
                 // Nor on top of anything that drives here.
@@ -310,7 +306,7 @@ namespace Amherst
                     continue;
                 }
                 street13Dry=0;
-                free.on=true;free.sent=free.wood=false;free.speed=.6f*Police30.Pace[street13Stars];free.travel=free.stuck=free.rammed=0;
+                free.who=Coop29Quarry;free.on=true;free.sent=free.wood=false;free.speed=.6f*Police30.Pace[street13Stars];free.travel=free.stuck=free.rammed=0;
                 Collide16Drop(System.Array.IndexOf(street13Cops,free));
                 free.forward=(player-q).normalized;
                 if(free.route!=null&&free.route.Count>1&&(free.route[1]-q).sqrMagnitude>.01f)free.forward=(free.route[1]-q).normalized;
@@ -368,7 +364,7 @@ namespace Amherst
                 bool known=RoadNear(c.map,out var road);
                 small=known&&road.type<2;c.wood=known&&road.distance>6&&Police30Wood(c.map);
             }
-            bool direct=civilian?rage27Sight&&d<Rage27Open:street13Seen&&d<(ended?60:28)&&Street13Line(c.map,player);
+            bool direct=civilian?rage27Sight&&d<Rage27Open:street13Seen&&d<(ended?60:28)&&Coop29PoliceLine(3,index,c.map);
             bool ram=!civilian&&direct&&!Feet13&&street13Stars>=Police30.RamFrom;
             var target=direct?(civilian?Rage27Target:player):c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
             var ahead=Direction(heading);
@@ -444,6 +440,7 @@ namespace Amherst
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
+                Coop29Speak(2,System.Array.IndexOf(street13Officers,o),o.map,"Police! Stop right there!",3);
                 return;
             }
         }
@@ -455,7 +452,11 @@ namespace Amherst
             o.on=false;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
             var c=street13Cops[o.cop];
-            if(c!=null)c.sent=false;
+            if(c!=null&&!Coop29Deployed(o.cop))c.sent=false;
+        }
+        bool Coop29Deployed(int car){
+            foreach(var other in street13Officers)if(other!=null&&other.on&&other.cop==car&&!other.guns27Dead)return true;
+            return false;
         }
         void Street13Stand(Street13Officer o,float moved){
             var rig=o.rig;
@@ -489,7 +490,7 @@ namespace Amherst
             }
             if(Heat21Walk(o,dt))return;
             if(d>Street13OfficerFar||!Feet13&&d>20){Street13Dismiss(o);return;}
-            if(Guns27Officer(o,dt,to,d))return;
+            if(Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&Guns27Officer(o,dt,to,d))return;
             if(!street13Seen){
                 // To where they were last seen, and back to the car from there.
                 to=street13LastSeen-o.map;d=to.magnitude;
@@ -505,7 +506,7 @@ namespace Amherst
                 if(!town.InBuilding(next)&&!Swim21Holds(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
             Street13Stand(o,moved);
-            if(Feet13&&!Swim21Refuge&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
+            if(Feet13&&!Swim21Refuge&&Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);

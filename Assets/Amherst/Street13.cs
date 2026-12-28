@@ -114,25 +114,23 @@ namespace Amherst
             if(aboard14){
                 if(!street13Aboard){
                     street13Aboard=true;
-                    if(!coop16On||!coop16Chasing||!Coop16GuestWanted())Street13PoliceClear();
+                    Street13PoliceClear();
                     Street13FightClear(coop16On);Guns27Clear();
                 }
-                Coop28ChaseWhileAboard(dt);
                 street13WasWalking=false;return;
             }
             if(street13Aboard){street13Aboard=false;Street13Watch();}
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
-                Street13PoliceSubmit();
+                if(!coop16On)Street13PoliceSubmit();
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);
             Knife20Tick(dt);
             Guns27Tick(dt);
             Street13FightTick(dt);
-            Street13PoliceTick(dt);
-            Heat21Tick(dt);
+            if(!coop16On){Street13PoliceTick(dt);Heat21Tick(dt);}
             Street13Damage(dt);
             street13WasWalking=walking;
         }
@@ -157,7 +155,7 @@ namespace Amherst
         partial void PlayReset(){
             if(!street13On)return;
             if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
-            if(!coop16On||!coop16Chasing||!Coop16GuestWanted())Street13PoliceClear();
+            Street13PoliceClear();
             Street13FightClear(coop16On);
             Guns27Clear();
             Factions28Reset();
@@ -215,12 +213,12 @@ namespace Amherst
 
         // ------------------------------------------------------------ crimes
         bool Street13Witnessed(Vector2 at,int victim){
-            if(Street13PoliceWithin(at,Street13WitnessPolice))return true;
+            if(Heat21OfficerSees(at))return true;
             const float near=Street13WitnessPerson*Street13WitnessPerson;
             if(folkReady){
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(f.alive&&f.id!=victim&&f.rag==null&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
+                    if(f.alive&&(f.id&65535)!=victim&&f.rag==null&&f.coop29Down<=0&&!Guns27Dead(f)&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
                 }
                 return false;
             }
@@ -231,6 +229,7 @@ namespace Amherst
         void Street13Crime(float weight,float least,int victim=-1){
             if(coop29Quiet)return;
             if(Feet13&&victim>=0&&Rage27Pursuer(victim))return;
+            if(victim>=0)victim&=65535;
             if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim)||Heat21Report(weight,least,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));

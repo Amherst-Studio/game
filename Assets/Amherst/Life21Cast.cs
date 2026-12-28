@@ -100,7 +100,7 @@ namespace Amherst
             finally{life21Costs[0]+=System.Diagnostics.Stopwatch.GetTimestamp()-start;}
         }
         bool Life21Move(Folk f,float dt){
-            if(coop16Client||dt<=0)return false;
+            if(!Coop29OwnCrowd||dt<=0)return false;
             if(f.flee>0||f.bump>0){
                 f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
                 Life21SlideDrop(f);

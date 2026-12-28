@@ -357,8 +357,6 @@ namespace Amherst
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
             // A guest has no local rounds or door visits for mirrored actors.
-            if(mirroredCrowd22&&!TalkMirrored22){FolkClear();folkPrefill=1;}
-            mirroredCrowd22=TalkMirrored22&&(RoutineOn22||mannersLive22);
             if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
             folkWatch.Restart();
             if(coop16Client&&Coop16MirrorFolk(dt))return;
@@ -386,11 +384,11 @@ namespace Amherst
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
-                        if(Protected22(i,f)||Rage27Driver(f.id))continue;
-                        float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
+                        if(Protected22(i,f)||Rage27Driver(f.id)||Coop29Held(i)||Heat21OnPhone(f))continue;
+                        float d=coop16On&&Coop29OwnCrowd?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         // The guest can see the crowd we send even when the host
                         // looks away. Let people who walk out of range retire.
-                        bool seen=coop16On&&!coop16Client&&Coop29Keeps(f.map,Coop16FolkReach)||
+                        bool seen=coop16On&&Coop29OwnCrowd&&Coop29Keeps(f.map,Coop16FolkReach)||
                             d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
@@ -403,7 +401,7 @@ namespace Amherst
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
-            if(coop16On&&!coop16Client&&folkPrefill==0)Coop16FolkAround();
+            if(coop16On&&Coop29OwnCrowd&&folkPrefill==0)Coop16FolkAround();
             long r17=Load13.Begin();Rag10Tick(dt);Load13.End(Load13.FolkRag,r17);r17=Load13.Begin();
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkStep(i,folks[i],dt);
             Load13.End(Load13.FolkStep,r17);r17=Load13.Begin();
@@ -432,6 +430,7 @@ namespace Amherst
             if(Rag10On&&Rag10Step(f,dt)){f.seasonJump22=0;return;}
             if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
             if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
+            if(coop16On&&Coop29HoldStep(index,f,dt))return;
             if(RoutineOn22)try{if(RoutineFoot22(f,dt))return;}catch(System.Exception e){RoutineFault22(e);}
             if(memory22!=null)try{if(TalkStand22(index,f,dt))return;}catch(System.Exception e){TalkFault22(e);}
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}

@@ -344,6 +344,7 @@ namespace Amherst
                 if(coop16SendClock<=0){
                     coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick++;
                     Coop16SendPlayers();
+                    if(coop16Client&&coop16Tick%2==0&&coop29Keeper==Coop16Me&&(coop29Group&~(1<<Coop16Me))!=0)Coop16SendFolk(0,player);
                     if(!coop16Client){Coop16SendRoster();Coop16SendWorld();Coop16SendMission();}
                     Factions28Send();
                 }
