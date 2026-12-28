@@ -751,7 +751,7 @@ namespace Amherst
             if(s.wind>0){
                 s.wind-=dt;
                 if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
-                    Factions28FightHit(p,Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor));
+                    Factions28FightHit(p,Heading(to),Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor));
                     Factions28Thump(w.map);
                 }
             }
@@ -941,7 +941,7 @@ namespace Amherst
             if(stood>3&&s.rank==0&&factions28FightPullIn[p]<=0){Factions28FightPull(p);return;}
             if(w.silent||(s.thump-=dt)>0)return;
             s.thump=1.4f;m.swing++;
-            Factions28FightHit(p,Factions28Brawl.PlayerThump/Street13Tough);
+            Factions28FightHit(p,Heading(w.map-m.map),Factions28Brawl.PlayerThump/Street13Tough);
             Factions28Thump(w.map);
         }
         // Out of the car, or off the motorcycle. A guest is told, and does it on their own machine.
@@ -963,12 +963,12 @@ namespace Amherst
             Board18Ask();ToggleCar();
             return true;
         }
-        void Factions28FightHit(int p,float raw){
+        void Factions28FightHit(int p,float bearing,float raw){
             if(factions28Who[p].silent||coop16On&&Coop29Safe(p))return;
-            if(p==Factions28Me&&!coop16ServerOn){Street13Hurt(raw);return;}
+            if(p==Factions28Me&&!coop16ServerOn){Street13Blow32(raw,bearing);return;}
             if(!coop16On||p<=0)return;
             var w=Coop16Begin16(C16Hurt);
-            new Coop29Hurt{seat=p,amount=Coop29Amount(raw),by=255,how=6}.Write(w);
+            new Coop29Hurt{seat=p,yaw=bearing,amount=Coop29Amount(raw),by=255,how=6}.Write(w);
             coop16.Send(p,w.Data,w.Length,true);
             Factions28NetStruck(p);                              // for the sound, which C16Hurt has none of
         }
