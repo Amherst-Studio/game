@@ -215,12 +215,13 @@ namespace Amherst
         // True when p lies on a vehicle carriageway (not a mapped sidewalk).
         internal bool Events20OnRoad(Homecoming game,Vector2 p){
             if(game==null||game.TownView==null)return false;
+            using var timer=Time50(Query50.OnRoad);
             if(game.TownView.Paving(p)==2)return false;
-            if(!game.RoadNear(p,out var r))return false;
+            if(!Road50(game,p,out var r))return false;
             return r.distance<=r.width+.25f;
         }
         internal bool Events20FootSafe(Homecoming game,Vector2 p){
-            if(game==null||!game.Events16Resident(p)||!game.Events16Clear(p))return false;
+            if(game==null||!game.Events16Resident(p)||!Clear50(game,p))return false;
             return !Events20OnRoad(game,p);
         }
         struct FootSearch49 {
@@ -242,10 +243,10 @@ namespace Amherst
                     q.stage=1;p=want;
                 }else if(q.stage==1){
                     q.stage=2;
-                    if(!game.SidewalkNear(want,out p))continue;
+                    using(Time50(Query50.SidewalkNear))if(!game.SidewalkNear(want,out p))continue;
                 }else if(q.stage==2){
                     q.stage=3;q.ring=1;
-                    if(!game.RoadNear(want,out q.road)){q.side=2;continue;}
+                    if(!Road50(game,want,out q.road)){q.side=2;continue;}
                     var axis=WorldData.Direction(q.road.heading);
                     q.normal=new Vector2(-axis.y,axis.x);
                     if(Vector2.Dot(q.normal,want-q.road.point)<0)q.normal=-q.normal;

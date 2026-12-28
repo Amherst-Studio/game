@@ -9,26 +9,50 @@ namespace Amherst
         internal IEnumerator CrowdProbe45(Events16Host host){
             yield return Life21Stand(life21Places[0],12,0);
             life21Due[1]=life21Due[2]=10000;
-            var dir=WorldData.Direction(heading);
-            var at=player+dir*9;
-            if(town.InBuilding(at)||ParkedAt(at,.5f)){
-                if(!ProbePavement22(at,out at,out float bearing)){host.Check45(false,"no clear downtown pavement");yield break;}
-                dir=WorldData.Direction(bearing);
+            // Cross-street offsets can land entirely inside shops.
+            if(!ProbePavement22(player+WorldData.Direction(heading)*9,out var at,out float bearing)){
+                host.Check45(false,"no clear downtown pavement");yield break;
             }
-            Life21Extras(at,dir);
-            Life21Extras(at+dir*6,dir);
-            Life21Extras(at-dir*6,dir);
+            var dir=WorldData.Direction(bearing);
+            var pavement=at;
+            // Look across the walk so approaching people still have to turn their heads.
+            var side=Life21Right(dir);
+            for(int sign=1;sign>=-1;sign-=2){
+                var target=pavement+side*(sign*3);
+                if(town.InBuilding(target)||ParkedAt(target,.5f))continue;
+                bool clear=true;
+                for(int j=3;j<=15&&clear;j+=2)
+                    clear=Guns27Sight(Guns27Chest(pavement+dir*j,1),Guns27Chest(target,1));
+                if(clear){at=target;break;}
+            }
+            Life21Camera((pavement+at)*.5f,dir,6);
+            yield return null;
+            FolkClear();
+            int placed=0;
+            for(int k=0;k<=28&&placed<7;k++){
+                var p=pavement+dir*(2.5f+.5f*k);
+                if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetRoom(p)||!FolkFree(p,1.8f))continue;
+                int slot=FolkSlot();
+                if(slot<0)break;
+                var f=FolkMake(slot,p,WorldData.Heading(placed==0?dir:-dir));
+                f.speed=1.25f;f.jogger=false;f.think=1.25f;
+                if(!Sees49(slot,f,at)){FolkRemove(slot);continue;}
+                placed++;
+            }
             var held=new float[folks.Length];
             var ids=new int[folks.Length];
             int looks=0,fled=0,stars=street13Stars,stops=0;
             float longest=0,elapsed=0;
             double deadline=Time.realtimeSinceStartupAsDouble+35;
-            Life21Camera(at,dir,12);
+            var witnesses=new int[folks.Length];
             // Let the camera and rig pool catch up with the new walkers.
             yield return null;
             var seen=new bool[folks.Length];
-            int eligible=0,started=0;bool staggered=true;
-            for(int i=0;i<folks.Length;i++)if(Sees49(i,folks[i],at))eligible++;
+            var selected=new bool[folks.Length];
+            int eligible=0,started=0;bool staggered=true,faced=false;
+            for(int i=0;i<folks.Length;i++)if(Sees49(i,folks[i],at)&&InView48(data.World(folks[i].map,folks[i].lift))){
+                witnesses[i]=folks[i].id;eligible++;
+            }
             host.pulses45=0;
             host.CrowdSignal45(at,0);
             while(elapsed<18&&Time.realtimeSinceStartupAsDouble<deadline){
@@ -48,7 +72,12 @@ namespace Amherst
                         longest=Mathf.Max(longest,held[i]);
                     }else held[i]=0;
                     if(f.life21Attention.event49&&f.life21LookAt==at)reacting++;
-                    if(elapsed<=2&&!seen[i]&&f.life21Attention.event49&&f.life21LookFor>0&&f.life21LookAt==at&&f.near>=0&&
+                    if(elapsed<=2&&witnesses[i]==f.id&&f.life21Attention.event49){
+                        selected[i]=true;
+                        if(f.gawk>0&&f.gawkAt==at&&f.near>=0&&f.vel.sqrMagnitude<.01f&&
+                            Mathf.Abs(Angle(f.heading,WorldData.Heading(at-f.map)))<.05f)faced=true;
+                    }
+                    if(elapsed<=2&&witnesses[i]==f.id&&!seen[i]&&f.life21Attention.event49&&f.life21LookFor>0&&f.life21LookAt==at&&f.near>=0&&InView48(data.World(f.map,f.lift))&&
                         Vector2.Dot(WorldData.Direction(f.heading+f.life21Yaw*Mathf.Deg2Rad),(at-f.map).normalized)>.8f){seen[i]=true;looks++;}
                 }
                 if(elapsed<=2){
@@ -56,11 +85,24 @@ namespace Amherst
                     started=Mathf.Max(started,reacting);
                     stops=Mathf.Max(stops,stopped);
                 }
+                if(elapsed>=2&&elapsed-dt<2){
+                    for(int i=0;i<witnesses.Length;i++){
+                        if(witnesses[i]==0)continue;
+                        var f=folks[i];
+                        var n=f.life21Attention;
+                        float angle=Angle(f.heading,WorldData.Heading(at-f.map))*Mathf.Rad2Deg;
+                        string why=seen[i]?"counted":!f.alive||f.id!=witnesses[i]?"gone":
+                            !InView48(data.World(f.map,f.lift))?"off camera":f.near<0?"no rig":
+                            !selected[i]?"not selected":!n.event49?"interrupted":f.life21LookAt!=at?"other target":
+                            f.life21LookFor<=0?"expired":n.wait>0?"waiting":"outside cone";
+                        Debug.Log($"scene31 witness={witnesses[i]} angle={angle:F1} near={f.near} head={f.life21Yaw:F1} state={f.state} stopped={n.watching} focus={n.focus} wait={n.wait:F2} result={why}");
+                    }
+                }
                 fled=Mathf.Max(fled,running);
             }
             host.CrowdSignal45(at,2);
             host.Check45(host.pulses45==1,$"15 s crowd repeats={host.pulses45} in {elapsed:F2} s");
-            host.Check45(Life21Local&&Valley.Hour>=6&&Valley.Hour<18&&staggered&&eligible>0&&looks>=Mathf.Min(3,eligible)&&stops>=1&&stops<=2,$"downtown hour={Valley.Hour:F1} looking in 2 s={looks} stopped={stops} eligible={eligible} staggered={staggered}");
+            host.Check45(Life21Local&&Valley.Hour>=6&&Valley.Hour<18&&staggered&&faced&&eligible>=4&&looks>=3&&stops>=1&&stops<=2,$"downtown hour={Valley.Hour:F1} looking in 2 s={looks} stopped={stops} eligible={eligible} staggered={staggered} faced={faced}");
             host.Check45(elapsed>=18&&longest<=12,$"longest hold={longest:F2} s over {elapsed:F2} s");
             host.Check45(stars==0&&fled==0,$"stars={stars} fleeing={fled}");
         }
@@ -97,10 +139,14 @@ namespace Amherst
         }
 
         bool probing42,forced42;
+        readonly long[] worst50=new long[(int)Query50.CarPoint+1];
+        int layouts50,rejected50,short50,passed50;
+        bool measuring50;
         long[] slices49;
         int count49,over49;
         long peak42;
         void Sample49(long start){
+            measuring50=false;
             if(slices49==null)return;
             long ticks=System.Diagnostics.Stopwatch.GetTimestamp()-start;
             peak42=System.Math.Max(peak42,ticks);
@@ -302,6 +348,7 @@ namespace Amherst
                 yield return null;
             }
             var g=events16Game;
+            System.Array.Clear(worst50,0,worst50.Length);
             slices49=new long[131072];
             Scene31+=Signal42;
             double deadline=Time.realtimeSinceStartupAsDouble+435;
@@ -355,6 +402,9 @@ namespace Amherst
             double peak=1000.0*peak42/System.Diagnostics.Stopwatch.Frequency;
             System.Array.Sort(slices49,0,count49);
             Debug.Log($"scene31 search slices={count49} p50={Percentile49(50):F4} p99={Percentile49(99):F4} worst={peak:F4} ms over .3={over49}");
+            for(int i=0;i<worst50.Length;i++)
+                Debug.Log($"scene31 query={(Query50)i} worst={1000.0*worst50[i]/System.Diagnostics.Stopwatch.Frequency:F4} ms");
+            Debug.Log($"scene31 layouts={layouts50} rejected={rejected50} short lead={short50} passed={passed50}");
             Check42(peak<=.3,$"search peak={peak:F4} ms");
             Events16Clear("probe");
             Check42(samples==300&&starts42>=6&&driving42>0&&ends42==starts42,$"samples={samples} starts={starts42} driving={driving42} ends={ends42}");
