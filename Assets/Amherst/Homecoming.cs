@@ -675,6 +675,7 @@ namespace Amherst
             if(On(Valley.Sys.Missions))Missions13MirrorInput(ref turn);
                 Board18Hold(ref gas,ref turn);
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
+                Manual20Input(ref gas);Burnout20Input();
                 if(coop16Menu)gas=turn=0;
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){

@@ -7,7 +7,7 @@ namespace Amherst
     // sharp, and three backgrounds after the ridges around the valley.
     public static class Icons14
     {
-        public static Texture2D Call,Chat,Pin,Camera,Gear,Car,Next,Prev,Down,Sun,Cloud,Rain,Fog,Moon,Disc,Shade,Glow,Wheel,Market;
+        public static Texture2D Call,Chat,Pin,Camera,Gear,Car,Next,Prev,Down,Sun,Cloud,Rain,Fog,Moon,Disc,Shade,Glow,Wheel,Market,Quad;
         public static readonly Texture2D[] Papers=new Texture2D[3];
         public static readonly string[] PaperNames={"Morning on the Notch","Evening on the river","Night over the hills"};
         const int N=128;
@@ -108,6 +108,13 @@ namespace Amherst
                 d=Mathf.Min(d,Bar(x,y,.18f,.28f,.62f,-.38f,.09f));
                 d=Mathf.Min(d,Bar(x,y,-.70f,.58f,.70f,.58f,.07f));
                 return d;
+            });
+            Quad=Draw("quad",(x,y)=>{
+                float a=Box(x+.34f,y-.34f,.24f,.24f,.08f);
+                float b=Box(x-.34f,y-.34f,.24f,.24f,.08f);
+                float c=Box(x+.34f,y+.34f,.24f,.24f,.08f);
+                float d=Len(x-.34f,y+.34f)-.24f;
+                return Mathf.Min(Mathf.Min(a,b),Mathf.Min(c,d));
             });
             // Light from above on tiles and cards.
             Shade=Ramp("shade",(t)=>new Color(1,1,1,1)*Mathf.Lerp(.80f,1.06f,t)+new Color(0,0,0,1));

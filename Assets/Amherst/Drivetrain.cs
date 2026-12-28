@@ -28,6 +28,7 @@ namespace Amherst {
             return Mathf.Max(.8f,set.peak-set.fall*x*x);
         }
         void GearboxStep(float step,float u,float pedal,bool brakes){
+            if(Burnout20Revs(step)||Manual20Step(step,u,pedal,brakes))return;
             var set=Gears;
             float v=Mathf.Abs(u),press=Mathf.Abs(pedal);
             float wait=ShiftGap;ShiftDrive21(ref v,ref wait);
@@ -80,12 +81,13 @@ namespace Amherst {
             Debug.Log($"AMHERST carfeel ready: {coupeGears.top.Length} coupe gears, {gtGears.top.Length} GT gears, 3 views, look back Q");
         }
         partial void CarFeelLoad(Valley.Store s){cockpit=s.GetBool("carfeel.cockpit");chase33=s.GetInt("view.drive");if(chase33<0||chase33>ViewLow&&chase33!=ViewCinema)chase33=0;stroll33=Mathf.Clamp(s.GetInt("view.foot"),0,2);}
-        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);s.SetInt("view.drive",chase33);s.SetInt("view.foot",stroll33);}
+        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);s.SetInt("view.drive",chase33);s.SetInt("view.foot",stroll33);Upgrades20Write();}
         partial void CarFeelTorque(float gas,float forwardSpeed,bool handbrake,ref float torque,ref float brake){
             if(!feelReady)return;
             var set=Gears;
             float v=Mathf.Abs(forwardSpeed);
-            if(torque>0&&gear>0){
+            if(Manual20Torque(v,ref torque)){}
+            else if(torque>0&&gear>0){
                 float pull=Curve(set,rpm);
                 pull*=Mathf.Lerp(set.launch,1,Mathf.Clamp01(v/7));
                 if(shiftCut>0)pull*=.3f;
@@ -100,13 +102,14 @@ namespace Amherst {
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             float u=Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward);
             GearboxStep(step,u,throttle,braking);
-            PublishEngine(throttle,braking);
+            PublishEngine(throttle,braking&&burnout20Mode==0);
             SwayStep(step,u,chassis.angularVelocity.y);
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
         }
         partial void CarFeelTick(float dt){
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
+            Upgrades20Tick(dt);
             Untilt();
             if(!motoring){
                 float pedal=cruise&&!walking?.3f:0;
@@ -129,6 +132,7 @@ namespace Amherst {
             Tilt();
             Doors18Late();
             SeatLate();
+            Burnout20Smoke(dt);
             Drive10Late(dt);
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
         }
