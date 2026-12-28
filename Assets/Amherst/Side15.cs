@@ -61,7 +61,7 @@ namespace Amherst
         AudioSource side15Voice;
         AudioClip side15Chime,side15FindClip,side15RaceClip;
         Material side15Glow,side15Body,side15WheelMat,side15Wood;
-        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike,side15Ramp,side15Arrow;
+        Mesh side15Wheel,side15Cube,side15Ramp,side15Arrow;
         readonly Material[] side15Paint=new Material[3];
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
@@ -299,8 +299,7 @@ namespace Amherst
         }
 
         void Side15MakeMeshes(){
-            side15Glow=Valley.NewMaterial("LitEmissive");
-            if(side15Glow!=null){side15Glow.SetColor("_BaseColor",new Color(.2f,.7f,.65f));LitGlow.Set(side15Glow,new Color(.25f,.85f,.75f)*1400);}
+            LoadFinds32();
             side15Body=Valley.NewMaterial("Lit");
             side15WheelMat=Valley.NewMaterial("Lit");
             if(side15WheelMat!=null){side15WheelMat.SetColor("_BaseColor",new Color(.04f,.04f,.045f));side15WheelMat.SetFloat("_Smoothness",.2f);}
@@ -311,11 +310,8 @@ namespace Amherst
             }
             side15Wood=Valley.NewMaterial("Lit");
             if(side15Wood!=null){side15Wood.SetColor("_BaseColor",new Color(.46f,.29f,.14f));side15Wood.SetFloat("_Smoothness",.22f);side15Wood.SetFloat("_Metallic",0);}
-            side15Arch=Side15ArchMesh();
             side15Wheel=Side15WheelMesh();
             side15Cube=Side15BoxMesh();
-            side15Ball=Side15BallMesh();
-            side15Spike=Side15SpikeMesh();
             side15Ramp=Side15RampMesh();
             side15Arrow=Side15ArrowMesh();
         }
@@ -344,9 +340,9 @@ namespace Amherst
             if(side15Shown){Object.Destroy(side15Shown.gameObject);side15Shown=null;}
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
-            Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
-            side15Ball=null; // Unity owns the shared sphere.
-            Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
+            Side15Drop(ref side15ArchMat);street32Loaded=false;
+            Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
+            Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
             if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
             if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
@@ -424,16 +420,6 @@ namespace Amherst
             tex.Apply(false,true);return tex;
         }
 
-        static Mesh Side15ArchMesh(){
-            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 arch"};
-            var v=new Vector3[24];
-            var t=new int[108];
-            Side15BoxInto(v,t,0,new Vector3(-3.4f,0,-.12f),new Vector3(-3.05f,4.2f,.12f));
-            Side15BoxInto(v,t,8,new Vector3(3.05f,0,-.12f),new Vector3(3.4f,4.2f,.12f));
-            Side15BoxInto(v,t,16,new Vector3(-3.4f,3.85f,-.12f),new Vector3(3.4f,4.25f,.12f));
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();
-            return m;
-        }
 
         static void Side15BoxInto(Vector3[] v,int[] t,int vo,Vector3 a,Vector3 b){
             v[vo]=new Vector3(a.x,a.y,a.z);v[vo+1]=new Vector3(b.x,a.y,a.z);v[vo+2]=new Vector3(b.x,b.y,a.z);v[vo+3]=new Vector3(a.x,b.y,a.z);
@@ -515,21 +501,6 @@ namespace Amherst
                 t[k]=i;t[k+1]=j;t[k+2]=i+n;t[k+3]=j;t[k+4]=j+n;t[k+5]=i+n;
             }
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
-        }
-
-        static Mesh Side15BallMesh(){
-            var src=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var mesh=src.GetComponent<MeshFilter>().sharedMesh;
-            src.SetActive(false);
-            Object.Destroy(src);
-            return mesh;
-        }
-
-        static Mesh Side15SpikeMesh(){
-            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 spike"};
-            m.vertices=new[]{new Vector3(0,.7f,0),new Vector3(.45f,-.3f,.45f),new Vector3(.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,.45f)};
-            m.triangles=new[]{0,1,2,0,2,3,0,3,4,0,4,1,1,4,3,1,3,2};
-            m.RecalculateNormals();m.RecalculateBounds();return m;
         }
 
         // Fair clock from route length and the posted limits, in seconds.
