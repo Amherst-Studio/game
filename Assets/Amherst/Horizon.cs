@@ -65,6 +65,9 @@ namespace Amherst
                 new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
                 new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3),
                 new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+            // The start draws frames before the first mountains are made. A new buffer holds whatever was in memory,
+            // and Unity drops a mesh whose points are not numbers.
+            ridge.SetVertexBufferData(samples,0,0,samples.Length,0,MeshUpdateFlags.DontRecalculateBounds);
             CreateBendRidge();
         }
         Bounds Mountains(Vector2Int cell){
