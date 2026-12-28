@@ -142,7 +142,7 @@ namespace Amherst
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
             Shelter28Late(dt);
-            if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();return;}
+            if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();arms29Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
             Knife20Late(dt);

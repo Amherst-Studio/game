@@ -343,6 +343,7 @@ namespace Amherst
 
         void Coop29Knife(int idx,Vector2 dir){
             var f=folks[idx];
+            if(Fight30Protected(idx,f,false))return;
             int r=Street13Record(idx,f);
             if(r>=0){
                 var p=street13People[r];
@@ -354,7 +355,7 @@ namespace Amherst
                 var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
                 if(Guns27Harm(idx,Guns27Knife,true,push))return;
                 f.pinned=false;
-                if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
+                if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx,f);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
                 street13People[r]=p;
                 // Armed attack: one star more than a punch. People attacking you do not count.

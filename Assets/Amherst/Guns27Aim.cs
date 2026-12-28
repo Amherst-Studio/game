@@ -39,7 +39,7 @@ namespace Amherst
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
-            if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14()||Pad16.On&&Pad16.Host.pad16Wheel)return false;
+            if(!GameOwnsInput||testing&&!guns27Raw)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);
         }
         // ------------------------------------------------------------ the shot

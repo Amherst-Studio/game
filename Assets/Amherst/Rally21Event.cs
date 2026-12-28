@@ -59,7 +59,7 @@ namespace Amherst
         internal Neighborhood Town21=>town;
         internal void Tell21(string message,float seconds=3)=>Tell(message,seconds);
         internal string Ride21=>Rally21.Is(Body21)?Rally21.Name(Body21):Radar15RideName();
-        bool GameInput21()=>page==0&&!typing&&!window16&&!up14&&!inspecting&&!Switch30Mask&&!openingOn&&!World16Frozen;
+        bool GameInput21()=>GameOwnsInput&&!inspecting;
         internal bool Tap21(Key key)=>GameInput21()&&Tap(key);
         // Keys that belong to the event for the moment (Masks): the rest of the game does not hear them.
         internal bool Hold21(Key key)=>GameInput21()&&RawHeld14(key);

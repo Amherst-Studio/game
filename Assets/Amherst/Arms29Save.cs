@@ -35,6 +35,7 @@ namespace Amherst
                     ref readonly var r=ref Arms29.Rows[i];
                     arms29Rounds[i]=Math.Clamp(Read(2+(i-8)*2),0,r.most);
                     arms29Mag[i]=Math.Clamp(Read(3+(i-8)*2),0,Math.Min(r.magazine,arms29Rounds[i]));
+                    if(arms29Mag[i]==0&&arms29Rounds[i]>0)arms29Refill|=1<<i;
                 }
             }
             var minutes=new int[Arms29.PlaceCount+Arms29.BoxCount];

@@ -60,7 +60,7 @@ namespace Amherst
                     return Turn.Sighted;
                 }
                 Seen=false;
-                Glimpse=Mathf.Max(0,Glimpse-dt*.5f);
+                Glimpse=0;
                 if(Wait>0){
                     // Nobody has had a look yet: they get the time to come.
                     Wait=arrived?0:Wait-dt;

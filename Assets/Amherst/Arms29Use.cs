@@ -37,7 +37,7 @@ namespace Amherst
         float Arms29LandTime=>Arms29Tool?Arms29.Rows[arms29Held].lands:Street13PunchAt;
         // Through the scope the hand moves slower (mouse and stick).
         internal float Arms29LookScale=>guns27Aiming&&Arms29.Rows[Arms29Gun].scope?Arms29.Rows[Arms29Gun].scopeSpeed:1;
-        bool Arms29Scoped=>guns27Aiming&&arms29Held>0&&Arms29.Rows[arms29Held].scope&&guns27AimW>.5f;
+        bool Arms29Scoped=>Guns27Out&&arms29Held>0&&Arms29.Rows[arms29Held].scope&&guns27AimW>.5f;
         // Arrested: the guns go. The tools go too unless the player gave up (Street13.cs).
         void Arms29Take(int first,int last){
             for(int i=first;i<=last;i++){
@@ -96,7 +96,7 @@ namespace Amherst
                 if(!Arms29CanHold||!Arms29Owns(arms29Held))Arms29Draw(0);
                 else{arms29Last[Arms29.Rows[arms29Held].kind]=arms29Held;arms29Recent=arms29Held;}
             }
-            if(Over14()){arms29Pending=false;return;}
+            if(!GameOwnsInput){arms29Pending=false;return;}
             // With empty hands the press draws at once. With something drawn the tap counts on
             // release, otherwise a hold would first jump to the next kind.
             if(Knife20Pressed()){
@@ -108,7 +108,7 @@ namespace Amherst
                     if(Time.unscaledTime>=arms29HoldAt){arms29HoldAt=Time.unscaledTime+Arms29HoldNext;arms29Stepped=true;Arms29SameKind();}
                 }else{arms29Pending=false;if(!arms29Stepped)Arms29NextKind();}
             }
-            if(walking&&Feet13&&Valley.Page==0&&!coop16Menu&&!Arms29Scoped&&(!testing||guns27Raw)&&Arms29Any){
+            if(walking&&Feet13&&!Arms29Scoped&&(!testing||guns27Raw)&&Arms29Any){
                 float wheel=Actions.Vector(Cmd.Scroll).y;
                 if(wheel!=0)Arms29Step(wheel>0?-1:1);
             }
@@ -127,6 +127,7 @@ namespace Amherst
             for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
             arms29Kick=Mathf.Max(0,arms29Kick-dt/.18f);
             if(Time.time-arms29ShotAt>Arms29.SpreadDelay)arms29Bloom=Mathf.Max(0,arms29Bloom-Arms29.SpreadRecovery*dt);
+            if(!GameOwnsInput){guns27Clicking=false;arms29Burst=0;}
             if(guns27Out&&!Guns27CanHold)Guns27Holster();
             if(!Guns27Out){guns27Aiming=false;TalkFirearm22=false;arms29AimTime=0;arms29Burst=0;return;}
             ref readonly var r=ref Arms29.Rows[arms29Held];
@@ -176,7 +177,7 @@ namespace Amherst
         // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
         bool Guns27Trigger(){
             if(guns27Aiming)return Guns27Input(Cmd.Fire,Cmd.PadFire,false);
-            if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14())return false;
+            if(!GameOwnsInput||testing&&!guns27Raw)return false;
             if(Actions.Held(Cmd.PadFire))return true;
             if(Actions.Tap(Cmd.Fire)){guns27Clicking=true;guns27ClickAt=Time.unscaledTime;guns27ClickPoint=Actions.Vector(Cmd.Pointer);}
             if(!guns27Clicking||!Actions.Released(Cmd.Fire))return false;

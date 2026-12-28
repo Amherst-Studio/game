@@ -132,8 +132,10 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ input and swing
+        internal bool GameOwnsInput=>page==0&&!typing&&i5aEditing==null&&!window16&&!coop16Menu&&!up14&&!cleanFrame
+            &&!openingOn&&!Switch30Mask&&!Actions.Blocked&&!Pad16.OverMenu&&!(Pad16.On&&Pad16.Host.pad16Wheel);
         bool Street13PunchPressed(){
-            if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
+            if(!GameOwnsInput||Hoops21Host.Hoops21Owns){street13Pressed=false;return false;}
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
             return Street13Clicked(ref street13Pressed,ref street13PressAt,ref street13PressPoint);
@@ -149,7 +151,7 @@ namespace Amherst
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
+            bool can=Feet13&&!Coop16Riding&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
             bool punch=Street13PunchPressed(),boot=Fight30StompKey();
             // Somebody lying at the feet: the same button stomps (Fight30.cs).
             bool free=(punch||boot)&&can&&street13Swing<0&&fight30Stomp<0;
@@ -218,6 +220,8 @@ namespace Amherst
             Coop29Strike(i,w,kind,dir);
         }
         void Coop29Strike(int i,int w,int kind,Vector2 dir){
+            // A refused hit must not clear an assignment via Rag10Free or pay out loot.
+            if(Fight30Protected(i,folks[i],w==0))return;
             var f=folks[i];
             ref readonly var blowRow=ref Arms29.Rows[w];
             bool bat=w!=0,finisher=kind==Fight30Third||blowRow.falls==1;
@@ -228,7 +232,7 @@ namespace Amherst
                 Street13Thump(f.map,bat);
                 int id=f.id;
                 var push=kind==Fight30Kick?Vector3.down*4:new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
-                if(Fight30Blow(i,harm,push,f.rag!=null&&f.rag.rising,true))Street13Leaves(f.map,i);
+                if(Fight30Blow(i,harm,push,f.rag!=null&&f.rag.rising,true))Street13Leaves(f.map,i,f);
                 else Street13Crime(blowRow.weight,blowRow.stars,id);
                 return;
             }
@@ -243,11 +247,11 @@ namespace Amherst
             street13Counted[i]=f.id;
             Street13Thump(f.map,bat);
             var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
-            if(w==0?Fight30Harm(i,harm,true,blow):Guns27Harm(i,harm,true,blow)){Street13Leaves(f.map,i);return;}
+            if(w==0?Fight30Harm(i,harm,true,blow):Guns27Harm(i,harm,true,blow)){Street13Leaves(f.map,i,f);return;}
             if(down){
                 var push=new Vector3(dir.x,0,-dir.y)*(w==0?2.8f:blowRow.push)*(coop29Away?1:Skills16.PunchBoost)+Vector3.up*.8f;
                 f.pinned=false;
-                if((Rag10On||coop16ServerOn)&&Rag10Hit(i,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,i);}
+                if((Rag10On||coop16ServerOn)&&Rag10Hit(i,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,i,f);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
             }else f.flinch=1;
             street13People[r]=p;
@@ -260,9 +264,13 @@ namespace Amherst
             if(!On(Valley.Sys.Audio)||chassis==null)return;
             Rag10Thump(data.World(at,1.3f),bat?8:4.5f);
         }
-        void Street13Leaves(Vector2 at,int slot){
+        sealed partial class Folk { public int street13LootId=-1; }
+        void Street13Leaves(Vector2 at,int slot,Folk source=null){
+            // Faction drops use a member index and their own daily limit.
+            if(source!=null&&source.street13LootId==source.id)return;
             for(int i=0;i<street13Drops.Length;i++){
                 if(street13Drops[i].on)continue;
+                if(source!=null)source.street13LootId=source.id;
                 var spot=at+Direction(Valley.Hash01(++street13Serial,431)*Mathf.PI*2)*.6f;
                 if(town.InBuilding(spot))spot=at;
                 int amount=Street13DropLeast+Valley.HashInt(street13Serial*31+slot,Street13DropMost-Street13DropLeast+1);

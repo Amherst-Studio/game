@@ -279,6 +279,23 @@ namespace Amherst
             yield return Guns27Key(Key.H);yield return Guns27Wait(.25f);
             Arms30Check(arms29Held==0,"one more tap: empty hands",$"held={arms29Held}");
 
+            // Switch on the release frame, before the second round of the hip burst.
+            Arms29Draw(11);arms29Cool[11]=0;
+            Guns27Buttons(false,true);yield return null;
+            Guns27Buttons(false,false);yield return null;
+            int queued=arms29Burst,rifle=arms29Mag[10];
+            Arms29Step(-1);
+            yield return Guns27Wait(.4f);
+            Arms30Check(queued==2&&arms29Held==10&&arms29Burst==0&&arms29Mag[10]==rifle,
+                "switching cancels the SMG burst",$"queued={queued} rifle={rifle}>{arms29Mag[10]}");
+
+            // A menu taking over between the press and release also cancels queued fire.
+            typing=true;guns27Clicking=true;arms29Burst=1;guns27Cool=0;
+            Guns27Weapon(.016f);
+            typing=false;
+            Arms30Check(!guns27Clicking&&arms29Burst==0&&arms29Mag[10]==rifle,
+                "text entry cancels pending fire",$"rifle={rifle}>{arms29Mag[10]}");
+
             // ---- a nailed box, opened with a swing of the crowbar
             Arms30Clear();
             var box=arms29Sites[0];
@@ -290,6 +307,11 @@ namespace Amherst
             yield return Guns27Wait(.6f);
             yield return Arms30Swing();
             Arms30Check(arms29Rounds[9]==Arms29.Rows[9].box,"one crowbar blow opens a box",$"shells={arms29Rounds[9]}");
+
+            var boxSave=new Valley.Store();
+            Guns27Save(boxSave);Guns27Load(boxSave);Arms29Draw(9);
+            Guns27Weapon(.016f);
+            Arms30Check(arms29Held==9&&guns27Reload>0,"box refill survives loading before draw",$"reload={guns27Reload}");
 
             // ---- saved and loaded
             Arms30Clear();
