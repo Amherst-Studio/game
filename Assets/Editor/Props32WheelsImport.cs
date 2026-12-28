@@ -40,6 +40,9 @@ public static class Props32Wheels
         m.SetFloat("_OcclusionStrength",1);
         if(emission){
             m.SetTexture("_EmissionMap",emission);
+            // A black emission makes Unity drop the keyword on saving, and the player then lacks the shader: LitGlow turns it on later.
+            m.SetColor("_EmissionColor",Color.white);
+            m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.BakedEmissive;
             m.EnableKeyword("_EMISSION");
         }
         if(create)AssetDatabase.CreateAsset(m,path+".mat");
@@ -48,7 +51,7 @@ public static class Props32Wheels
     }
 }
 sealed class Props32WheelsAssets:AssetPostprocessor{
-    public override uint GetVersion()=>1; // Reimport cached club sheets at the parking lot resolution.
+    public override uint GetVersion()=>2; // Reimport cached models and sheets when these settings change.
     bool Ours=>assetPath.StartsWith(Props32Wheels.Home,System.StringComparison.Ordinal);
     void OnPreprocessTexture(){
         // The parked club bikes share this color sheet. Keep the rider's detail map intact.
@@ -67,6 +70,8 @@ sealed class Props32WheelsAssets:AssetPostprocessor{
         if(!Ours)return;
         var m=(ModelImporter)assetImporter;
         m.materialImportMode=ModelImporterMaterialImportMode.None;m.importAnimation=false;m.animationType=ModelImporterAnimationType.None;
-        m.importCameras=m.importLights=false;m.isReadable=false;m.bakeAxisConversion=true;m.useFileScale=true;
+        m.importCameras=m.importLights=false;m.isReadable=false;m.useFileScale=true;
+        // The export already points muzzle and nose along +Z. Baking the axes again turns them around.
+        m.bakeAxisConversion=false;
     }
 }
