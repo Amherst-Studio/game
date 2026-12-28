@@ -17,12 +17,14 @@ namespace Amherst
         const float Drive=2.25f,DriveFrom=16,Corner=2.5f;
         // Metres along V to the middle of the road each drive ends on.
         static readonly float[] road={48.8f,49.25f};
-        // Two pairs of wheel lines per yard, from the road in to the van or the bikes: (a,b) of each bend.
+        // Wheel lines to the van or bikes and round to the workshop. Each bend is in yard metres.
         static readonly Vector2[][] ruts={
             new[]{new Vector2(0,50),new Vector2(0,14),new Vector2(1.6f,1),new Vector2(.6f,-5.6f)},
             new[]{new Vector2(0,14),new Vector2(-5,4),new Vector2(-6.6f,-2),new Vector2(-4.8f,-6)},
+            new[]{new Vector2(0,14),new Vector2(2,7),new Vector2(6,1),new Vector2(6.25f,-8)},
             new[]{new Vector2(0,50),new Vector2(0,19),new Vector2(-3,12),new Vector2(-3,8.6f)},
             new[]{new Vector2(0,19),new Vector2(3,12),new Vector2(3,8.6f)},
+            new[]{new Vector2(0,14),new Vector2(0,5),new Vector2(4,0),new Vector2(6.25f,-4),new Vector2(6.25f,-8)},
         };
 
         internal static bool Touches(Vector2Int cell){
@@ -66,10 +68,10 @@ namespace Amherst
         static float Rut(int yard,Vector2 p){
             var local=new Vector2(Vector2.Dot(p-Centre[yard],U[yard]),Vector2.Dot(p-Centre[yard],V[yard]));
             float rut=0;
-            for(int r=yard*2;r<yard*2+2;r++){
+            for(int r=yard*3;r<yard*3+3;r++){
                 float d=1e9f;
                 for(int i=1;i<ruts[r].Length;i++)d=Mathf.Min(d,Segment(local,ruts[r][i-1],ruts[r][i]));
-                rut=Mathf.Max(rut,Mathf.Clamp01((.4f-Mathf.Abs(d-.7f))*3));      // two lines 1.4 m apart
+                rut=Mathf.Max(rut,Mathf.Clamp01((.52f-Mathf.Abs(d-.7f))*2.5f));      // two lines 1.4 m apart
             }
             return rut;
         }
@@ -125,8 +127,8 @@ namespace Amherst
                     if(!owned){page[k]=page[k+1]=0;page[k+2]=gravel;}
                     else page[k+2]=(byte)Mathf.Max(page[k+2],gravel);
                     if(into>=0&&page[k]<128&&page[k+1]<128){
-                        // Faint wheel lines; loose stones along the edge.
-                        page[k]=(byte)(40*Rut(y,p));
+                        // Keep the compacted tracks below the 128 threshold for pavement.
+                        page[k]=(byte)(88*Rut(y,p));
                         page[k+1]=(byte)(50*Mathf.Clamp01(1-into));
                     }
                     page[k+3]=232;

@@ -224,7 +224,7 @@ namespace Amherst
             w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
-            Coop16SendMapCars(id);Coop16SendBroke30(id);Coop29Joined(id);
+            Coop16SendMapCars(id);Coop29Joined(id);
             coop16RosterClock=0;
         }
         void Coop16Left(int id,Net16Reason why){

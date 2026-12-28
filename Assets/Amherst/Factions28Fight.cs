@@ -14,8 +14,8 @@ namespace Amherst
         // factions28-brawl begin
         // Numbers and decisions of the fight, free of Unity objects: _builds/factions28/fight runs them.
         static class Factions28Brawl{
-            // a member has 90 points; Deadly counts bullets and cars only
-            public const float Full=90,Fist=12,ThirdFist=25,Bat=30,Knife=45,CarSoft=20,Bullet=40,Head=100,Deadly=100;
+            // 90 points to knock out. All blows count toward lethal damage.
+            public const float Full=90,Fist=13,ThirdFist=25,Bat=30,Knife=13,CarSoft=20,Bullet=40,Head=100,Deadly=100;
             public const float CarKnock=6;                               // m/s: faster knocks out
             public const float Block=.3f,BlockShare=.5f,SurrenderUnder=25,SurrenderShare=.4f;
             // on a player: Street13Hurt takes .4 of these. Pistol and car thump are what arrives.
@@ -249,7 +249,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ guns (hooks H12, H13)
         void Factions28Shot(Vector3 from,Vector3 dir,float distance){
-            if(Factions28FightOff||coop16Client||!Guns27Live)return;
+            if(Factions28FightOff||coop16Client||!Guns27Live||Coop29Actor<0)return;
             try{
                 var end=from+dir*distance;var landed=new Vector2(end.x,-end.z);
                 for(int y=0;y<2;y++){
@@ -419,16 +419,18 @@ namespace Amherst
                     Mathf.Min(bulletHarm,Mathf.CeilToInt(harmAtRange*pellets));
                 if(bulletHarm<=0)return;
             }
-            // Message 12 uses the optional harm byte for tool variants too.
+            // The gang hit message uses its harm byte for tool variants too.
             // Derive melee strength from the guest's held row.
             if(coop16On&&who!=Coop16Me&&(how==Faction28Hit.Bat||how==Faction28Hit.Knife)){
                 int row=Arms29.OfWire(coop16Guests[who].pose.held);
-                if(row>=3&&row<Arms29.FirstGun)bulletHarm=(int)Arms29.Rows[row].gangHarm;
-                else bulletHarm=0;
+                if(row==0||row>=Arms29.FirstGun||(how==Faction28Hit.Knife)!=(row==1||row==5||row==6))return;
+                bulletHarm=row>=3?(int)Arms29.Rows[row].gangHarm:0;
             }
             bool stomp=how==Faction28Hit.ThirdFist&&bulletHarm==(int)Fight30StompHarm;
-            if(how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
+            if(how==Faction28Hit.Car||how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
             if(stomp&&!m.down)return;
+            // A crowded bat swing has less room to accelerate. Tools supply their own damage.
+            if(how==Faction28Hit.Bat&&bulletHarm==0&&(m.map-factions28Who[who].map).sqrMagnitude<.9f*.9f)bulletHarm=24;
             if(how==Faction28Hit.Bat&&bulletHarm==(int)Arms29.Rows[3].gangHarm){
                 s.wind=0;s.stagger=Mathf.Max(s.stagger,Arms29.Rows[3].interrupt);
             }
@@ -506,7 +508,6 @@ namespace Amherst
             if(lying<Factions28Brawl.Lying||factions28FightSweeping)Factions28FightFloor(member,Factions28Brawl.Down,how,who,dir);
             else{m.downFor=Factions28Brawl.Down;m.seated=false;m.pose=Life21Pose.Crouch;}
             Factions28Knocked(member,who,false);
-            if(Factions28FightGun(member)&&Guns27Live&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             Factions28FightDrop(member,who);
         }
         void Factions28FightDie(int member,int who,Vector2 dir){
@@ -514,7 +515,6 @@ namespace Amherst
             m.health=0;m.dead=m.outOfFight=m.down=true;m.downFor=1e6f;m.role=Faction28Role.None;
             factions28Fighters[member].wind=0;factions28Fighters[member].floor=1e6f;
             factions28NetBlood[m.yard,who]=missions13Day;
-            if(Factions28FightGun(member)&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             m.arm=Faction28Arm.None;
             // Not ours as a crime: self-defense costs nothing, and Factions28FightStruck counts the rest.
             if(Factions28FightBody(m)!=null)Guns27Die(m.slot,false,new Vector3(dir.x,0,-dir.y)*2.5f);
@@ -531,6 +531,8 @@ namespace Amherst
         // The usual few dollars, on the machine of whoever did it.
         void Factions28FightDrop(int member,int who){
             if(!Factions28FightFirstLoot(member))return;
+            var m=factions28Members[member];
+            if(Factions28FightGun(member)&&Guns27Live&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             Street13Leaves(factions28Members[member].map,member);
         }
         void Factions28FightCrime(int who,float weight,float least){
@@ -964,7 +966,9 @@ namespace Amherst
             if(factions28Who[p].silent||coop16On&&Coop29Safe(p))return;
             if(p==Factions28Me&&!coop16ServerOn){Street13Hurt(raw);return;}
             if(!coop16On||p<=0)return;
-            var w=Coop16Begin16(C16Hurt);w.F32(Coop29Amount(raw));coop16.Send(p,w.Data,w.Length,true);
+            var w=Coop16Begin16(C16Hurt);
+            new Coop29Hurt{seat=p,amount=Coop29Amount(raw),by=255,how=6}.Write(w);
+            coop16.Send(p,w.Data,w.Length,true);
             Factions28NetStruck(p);                              // for the sound, which C16Hurt has none of
         }
         // The thump has no place of its own (it is the player's bump), so only for what happens close by.

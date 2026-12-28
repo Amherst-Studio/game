@@ -24,7 +24,7 @@ namespace Amherst
             ("lawnchair",.45f,80,true),("firewood",.7f,90,false)
         };
         const int Cols=8,Rows=4,TilePx=64;
-        enum Paint{
+        internal enum Paint{
             Red,Silver,Iron,Black,MailBlue,MailDark,FlagRed,Wood,OldWood,BinGreen,BinBlue,BinLid,Rubber,Concrete,Soil,Orange,
             Purple,Leaf,NewsRed,NewsYellow,Newsprint,Glass,Cabinet,Pumpkin,Straw,Hose,ChairTeal,White,Chalk,MeterFace,BikeRed,Bark
         }
@@ -76,12 +76,17 @@ namespace Amherst
             return tex;
         }
 
-        sealed class Builder{
+        internal sealed class Builder{
             readonly List<Vector3> v=new List<Vector3>(2048);
             readonly List<Vector3> n=new List<Vector3>(2048);
             readonly List<Vector2> uv=new List<Vector2>(2048);
             readonly List<int> tri=new List<int>(4096);
             public bool far;
+            // Assemble several pieces into a single draw while retaining each piece's local atlas UVs.
+            internal int VertexCount=>v.Count;
+            internal void PlaceFrom(int first,Vector3 at,Quaternion turn){
+                for(int i=first;i<v.Count;i++){v[i]=at+turn*v[i];n[i]=turn*n[i];}
+            }
             public int Sides(int near)=>far?Mathf.Max(4,near/2):near;
             static Vector2 UV(Paint paint,Vector3 p,Vector3 normal){
                 int t=(int)paint;

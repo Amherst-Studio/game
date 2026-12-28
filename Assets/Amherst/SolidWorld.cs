@@ -53,7 +53,7 @@ namespace Amherst
         public Vector2Int cell;
         public int element=int.MinValue;   // element id, or Kind for a street prop, or species for a tree
         public Matrix4x4 pose;
-        public long Key=>((long)Mathf.RoundToInt(c.x*10)<<32)^(uint)Mathf.RoundToInt(c.y*10)^((long)source<<56);
+        public long Key=>give!=0?Homecoming.Key30(c,source):((long)Mathf.RoundToInt(c.x*10)<<32)^(uint)Mathf.RoundToInt(c.y*10)^((long)source<<56);
         public float Reach=>circle?r:Mathf.Sqrt(hx*hx+hz*hz);
         // Signed distance from p to the surface, and the outward direction there.
         public float Distance(Vector2 p,out Vector2 n){
@@ -932,7 +932,10 @@ namespace Amherst
         }
         internal void Solid8Frame(){
             if(!ready||town==null||data==null)return;
-            if(solid8==null)Solid8Init();
+            if(solid8==null){
+                Solid8Init();
+                for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==4)Coop29Apply(coop29Things[i],true);
+            }
             solid8Watch.Restart();
             var at=walking?parked:player;
             float moved=(at-solid8Centre).magnitude;
@@ -1081,6 +1084,8 @@ namespace Amherst
         }
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
+            // Give-way posts have a velocity sweep and an authoritative break of their own.
+            if(s.give!=Give30None){b.broken=false;return;}
             if(coop16On){
                 if(coop16Client){
                     b.broken=false;

@@ -4,19 +4,17 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 
 // Factions28: clothes. Twelve outfits, made during loading: a copy of the body's first colour sheet with the group's
-// shirt (Resources/Factions28) over the shirt quarter and, for some, other trousers. The sheets are Epic's and stay out
+// shirt (Resources/Factions28) over the shirt quarter and work trousers. The sheets are Epic's and stay out
 // of Git; only the two shirts are ours. Until an outfit is there, a member wears what anybody wears.
 // The outfits have no alpha (half the memory): the sheet's own smoothness becomes one value for the whole body.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // The twelve, in the order of the roster: Overdues 0-5, Loose Gravel 6-11. Trousers: linear colour, a: 0 keeps.
-        static readonly string[] factions28Bodies={"Zuri","Jorge","Aoi","Omari","Bo","Jorge","Walter","Sunita","Vivian","Grace","Walter","Grace"};
-        static readonly Color[] factions28Trousers={
-            new Color(.022f,.023f,.027f),new Color(.022f,.023f,.027f),new Color(.14f,.145f,.155f),
-            new Color(.022f,.023f,.027f),new Color(.14f,.145f,.155f),new Color(.14f,.145f,.155f),
-            default,default,default,default,new Color(.012f,.012f,.013f),new Color(.16f,.11f,.055f)};
+        // The four existing cuts of the Patrol work trousers and boots, by roster slot.
+        static readonly int[] factions28Cut={0,3,0,3,3,3,1,0,0,2,1,2};
+        Mesh[] factions28Work;
+        Material[][] factions28Close;
         Material[][] factions28Outfits;
         readonly int[] factions28OutfitRig=new int[12];
         readonly List<Object> factions28Clothes=new List<Object>(24);
@@ -31,21 +29,32 @@ namespace Amherst
                 shirts[0]=Factions28Read("Factions28/overdues");
                 shirts[1]=Factions28Read("Factions28/gravel");
                 factions28Outfits=new Material[12][];
+                factions28Close=new Material[12][];
                 var people=people20.source.people;
+                factions28Work=new Mesh[people.Length];
+                var cuts=new SkinnedMeshRenderer[4];
+                for(int c=0;c<cuts.Length;c++)
+                    cuts[c]=Array.Find(Police28Prefab(c).GetComponentsInChildren<SkinnedMeshRenderer>(true),
+                        s=>s.name.EndsWith("_near_uniform",StringComparison.Ordinal));
                 string last=null;Color32[] sheet=null;Material source=null;
                 for(int m=0;m<12;m++){
                     factions28OutfitRig[m]=-1;
                     int rig=-1;
-                    for(int i=0;i<people.Length;i++)if(people[i].prefab.name==factions28Bodies[m]){rig=i;break;}
+                    for(int i=0;i<people.Length;i++)if(people[i].prefab.name==factions28Names[m]){rig=i;break;}
                     var shirt=shirts[m/6];
                     if(rig<0||shirt==null||people[rig].looks.Length==0)continue;
-                    if(last!=factions28Bodies[m]){
-                        last=factions28Bodies[m];source=people[rig].looks[0];
+                    if(last!=factions28Names[m]){
+                        last=factions28Names[m];source=people[rig].looks[0];
                         var map=source?source.GetTexture("_BaseMap"):null;
                         sheet=map?Factions28Pixels(map,factions28Sheet):null;
                     }
                     if(sheet==null)continue;
-                    var cloth=Factions28Dress(sheet,shirt,factions28Trousers[m]);
+                    var cut=cuts[factions28Cut[m]];
+                    if(!factions28Work[rig]){
+                        factions28Work[rig]=Factions28Tailor(people[rig].prefab.GetComponent<People20Rig>().skin,cut);
+                        factions28Clothes.Add(factions28Work[rig]);
+                    }
+                    var cloth=Factions28Dress(sheet,shirt);
                     cloth.name="Factions28 sheet "+m;
                     var material=new Material(source){name="Factions28 clothes "+m};
                     material.SetTexture("_BaseMap",cloth);
@@ -54,6 +63,7 @@ namespace Amherst
                     factions28Clothes.Add(cloth);factions28Clothes.Add(material);
                     var set=(Material[])folkLooks.materials[rig*FolkLooks.PerRig].Clone();
                     for(int s=0;s<set.Length;s++)set[s]=material;
+                    factions28Close[m]=new[]{material,cut.sharedMaterial};
                     factions28Outfits[m]=set;factions28OutfitRig[m]=rig;made++;
                 }
             }catch(Exception e){Debug.LogException(e);}
@@ -82,7 +92,71 @@ namespace Amherst
                 Object.Destroy(read);
             }
         }
-        static Texture2D Factions28Dress(Color32[] sheet,Color32[] shirt,Color trousers){
+        // Mirrored leg islands in People20's body quarter. Follow the gap below the hands.
+        static bool Factions28Leg(float u,float v){
+            float x=Mathf.Min(u,.5f-u);
+            return x>=0&&v<(x<.03f?.313f:x<.06f?.317f:x<.085f?.324f:x<.10f?.307f:.275f);
+        }
+        // Keep the civilian head, hands and shirt. Rebind only the trousers and boots
+        // to this person's skeleton, once per body. All four cuts use the same atlas.
+        static Mesh Factions28Tailor(SkinnedMeshRenderer body,SkinnedMeshRenderer cut){
+            var a=body.sharedMesh;var b=cut.sharedMesh;
+            var points=new List<Vector3>(a.vertices);var normals=new List<Vector3>(a.normals);
+            var tangents=new List<Vector4>(a.tangents);var uv=new List<Vector2>(a.uv);
+            var weights=new List<BoneWeight>(a.boneWeights);
+            var upper=new List<int>();var lower=new List<int>();
+            var tris=a.triangles;
+            for(int i=0;i<tris.Length;i+=3){
+                var p=uv[tris[i]];
+                if(Factions28Leg(p.x,p.y)||p.x>.5f&&p.x<.75f&&p.y>.25f&&p.y<.5f||p.x>.75f&&p.y<.25f)continue;
+                upper.Add(tris[i]);upper.Add(tris[i+1]);upper.Add(tris[i+2]);
+            }
+            var bones=body.bones;var src=cut.bones;
+            var bind=a.bindposes;var from=b.bindposes;
+            var map=new int[src.Length];var fit=new Matrix4x4[src.Length];
+            for(int i=0;i<src.Length;i++){
+                map[i]=Array.FindIndex(bones,t=>t.name==src[i].name);
+                if(map[i]>=0)fit[i]=bind[map[i]].inverse*from[i];
+            }
+            var v=b.vertices;var n=b.normals;var t=b.tangents;var u=b.uv;var w=b.boneWeights;
+            var used=new int[v.Length];
+            int Append(int i){
+                if(used[i]!=0)return used[i];
+                var bw=w[i];var at=Vector3.zero;
+                int Joint(int j,float weight){
+                    if(weight==0)return 0;
+                    if(map[j]<0)throw new InvalidOperationException("Missing workwear joint "+src[j].name);
+                    at+=fit[j].MultiplyPoint3x4(v[i])*weight;
+                    return map[j];
+                }
+                bw.boneIndex0=Joint(bw.boneIndex0,bw.weight0);bw.boneIndex1=Joint(bw.boneIndex1,bw.weight1);
+                bw.boneIndex2=Joint(bw.boneIndex2,bw.weight2);bw.boneIndex3=Joint(bw.boneIndex3,bw.weight3);
+                used[i]=points.Count;
+                points.Add(at);normals.Add(n[i]);tangents.Add(t[i]);uv.Add(u[i]);weights.Add(bw);
+                return used[i];
+            }
+            Vector3 JointAt(string name)=>from[Array.FindIndex(src,j=>j.name==name)].inverse.MultiplyPoint3x4(Vector3.zero);
+            var ankle=(JointAt("foot_l")+JointAt("foot_r"))*.5f;
+            var up=JointAt("pelvis")-ankle;
+            tris=b.triangles;
+            for(int i=0;i<tris.Length;i+=3){
+                int j=tris[i];
+                bool trousers=u[j].x>.5f&&u[j].y>.5f;
+                if(!trousers&&Vector3.Dot(v[j]-ankle,up)>.3f*up.sqrMagnitude)continue;
+                lower.Add(Append(j));lower.Add(Append(tris[i+1]));lower.Add(Append(tris[i+2]));
+            }
+            var mesh=new Mesh{name="Work clothes "+a.name};
+            mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetTangents(tangents);mesh.SetUVs(0,uv);
+            mesh.bindposes=bind;mesh.boneWeights=weights.ToArray();mesh.subMeshCount=2;
+            mesh.SetTriangles(upper,0);mesh.SetTriangles(lower,1);
+            return mesh;
+        }
+        void Factions28Fit(Folk f,SkinnedMeshRenderer skin){
+            bool dressed=Factions28Dressed(f);
+            skin.sharedMesh=dressed?factions28Work[f.rig]:folk9Prefabs[f.rig].GetComponent<People20Rig>().skin.sharedMesh;
+            skin.sharedMaterials=dressed?factions28Close[f.faction28-1]:Factions28Set(f);
+        }
+        static Texture2D Factions28Dress(Color32[] sheet,Color32[] shirt){
             const int size=factions28Sheet,half=size/2,quarter=size/4;
             var linear=new float[256];
             for(int i=0;i<256;i++)linear[i]=Mathf.GammaToLinearSpace(i/255f);
@@ -107,13 +181,15 @@ namespace Amherst
                 pixels[k]=new Color32(Back(linear[c.r]*fold*a+linear[s.r]*(1-a)),
                     Back(linear[c.g]*fold*a+linear[s.g]*(1-a)),Back(linear[c.b]*fold*a+linear[s.b]*(1-a)),s.a);
             }
-            if(trousers.a>0){
-                float worn=Mean(half+18,quarter+18,half+238,quarter+238);
-                for(int y=quarter;y<half;y++)for(int x=half;x<half+quarter;x++){
-                    int k=y*size+x;
-                    float fold=Mathf.Min(2.5f,Light(sheet[k])/worn);
-                    pixels[k]=new Color32(Back(trousers.r*fold),Back(trousers.g*fold),Back(trousers.b*fold),sheet[k].a);
-                }
+            // Distant baked poses share a single civilian mesh. Continue the cloth to the ankles.
+            float worn=Mean(half+18,quarter+18,half+238,quarter+238);
+            for(int y=0;y<half;y++)for(int x=0;x<size;x++){
+                int k=y*size+x;
+                bool shorts=x>=half&&x<half+quarter&&y>=quarter;
+                bool shoe=x>=half+quarter&&y<quarter;
+                if(!shorts&&!shoe&&!Factions28Leg((x+.5f)/size,(y+.5f)/size))continue;
+                float fold=shorts?Mathf.Clamp(Light(sheet[k])/worn,.5f,1.6f):shoe?.5f:1;
+                pixels[k]=new Color32(Back(.022f*fold),Back(.023f*fold),Back(.027f*fold),255);
             }
             var texture=new Texture2D(size,size,TextureFormat.RGB24,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
             texture.SetPixels32(pixels);
@@ -125,7 +201,7 @@ namespace Amherst
         void Factions28LooksReset(){}                                          // any teleport
         void Factions28LooksDispose(){                                         // free what Start made
             foreach(var made in factions28Clothes)if(made)Destroy(made);
-            factions28Clothes.Clear();factions28Outfits=null;
+            factions28Clothes.Clear();factions28Outfits=null;factions28Close=null;factions28Work=null;
         }
         // The member's own outfit, if there is one and it was cut for this body.
         bool Factions28Dressed(Folk f){

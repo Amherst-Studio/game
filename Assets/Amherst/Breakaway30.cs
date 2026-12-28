@@ -209,7 +209,9 @@ namespace Amherst
         static readonly float[] Give30Share={0,.15f,.10f,.03f,.03f};
         static readonly float[] Give30Mass={0,90,60,14,22};
 
-        internal static long Key30(Vector2 c,Solid8Source source)=>new Solid8Shape{c=c,source=source}.Key;
+        // Round once at the same centimetre precision as messages 39 and 42.
+        internal static long Key30(Vector2 c,Solid8Source source)=>
+            ((long)Math.Round(c.x*100)<<32)^(uint)(int)Math.Round(c.y*100)^((long)source<<56)^(1L<<55);
 
         internal sealed class Gone30{
             public Vector2 map;
@@ -219,7 +221,7 @@ namespace Amherst
             public Solid8Source source;
             public Vector3 foot;
             public GameObject body,stump;
-            public float away,lying;
+            public float away,lying,waterUntil;
         }
         internal readonly List<Gone30> gone30=new List<Gone30>(64);
         readonly Solid8Shape[] give30Found=new Solid8Shape[96];
@@ -237,10 +239,69 @@ namespace Amherst
         Fountain30[] fountains30;
         readonly Collider[] give30Near=new Collider[24];
 
+        static float Post30WaterLeft(Gone30 g)=>Mathf.Clamp(g.waterUntil-Valley.Time,0,60);
+        // Release just the local collider while waiting for confirmation, so a
+        // high speed hit never catches a rigid post for one network round trip.
+        readonly Dictionary<long,(Solid8Shape shape,double until)> post30Pending=new();
+        readonly List<long> post30Expired=new();
+        bool Post30Claim(Solid8Shape s,Vector2 velocity){
+            if(post30Pending.ContainsKey(s.Key))return false;
+            post30Pending[s.Key]=(s,Coop16Now+2);
+            if(s.slot>=0)solid8Pool[Solid8Kind(s)][s.slot].t.gameObject.SetActive(false);
+            var w=Coop16Begin16(C16Broke30);
+            w.Fixed32(s.c.x,100);w.Fixed32(s.c.y,100);w.U16((int)s.source|(s.give<<8));
+            w.Fixed16(velocity.x,100);w.Fixed16(velocity.y,100);Coop16Send(w);
+            return true;
+        }
+        void Post30Timeout(bool clear=false){
+            if(post30Pending.Count==0)return;
+            post30Expired.Clear();
+            foreach(var pair in post30Pending){
+                if(!clear&&coop16Client&&Coop16Now<pair.Value.until)continue;
+                var s=pair.Value.shape;
+                if(!s.dead&&s.slot>=0){
+                    var slot=solid8Pool[Solid8Kind(s)][s.slot];
+                    if(slot.shape==s)slot.t.gameObject.SetActive(true);
+                }
+                post30Expired.Add(pair.Key);
+            }
+            foreach(long key in post30Expired)post30Pending.Remove(key);
+        }
+        void Coop29ApplyPost(in Coop29Item t,bool add){
+            if(solid8==null)return;
+            var map=Coop29At(t);var source=(Solid8Source)(t.data&255);
+            long key=Key30(map,source);
+            post30Pending.Remove(key);
+            if(!add){
+                for(int i=gone30.Count-1;i>=0;i--)if(gone30[i].key==key){Stand30(i);break;}
+                return;
+            }
+            if(solid8.broken.Contains(key))return;
+            byte give=(byte)(t.data>>8);
+            float water=give!=Give30Hydrant?0:t.lift>0?60:Mathf.Min(60,-t.lift);
+            var s=Coop29Breakable(map,(int)source);
+            if(s!=null&&s.give==give&&s.Key==key){
+                var v=new Vector2(Mathf.Sin(t.yaw),Mathf.Cos(t.yaw))*Mathf.Max(0,t.lift);
+                Break30(s.c,source,s,v,false,water);
+                return;
+            }
+            // An unloaded cell consults broken when its geometry is gathered.
+            solid8.broken.Add(key);
+            var cell=WorldData.Cell(map);
+            var g=new Gone30{map=map,key=key,cell=cell,source=source,give=give,foot=data.World(map),waterUntil=Valley.Time+water};
+            gone30.Add(g);
+            if(source==Solid8Source.Pole){
+                var posts=town.Posts30At(cell);
+                if(posts!=null)foreach(var p in posts)if(Key30(p.map,source)==key){if(p.body)Destroy(p.body);Dark30(p.head);}
+                town.Lot30Redraw(Lots10.At(map));
+            }
+            if(water>0&&(map-player).sqrMagnitude<150*150)Fountain30Start(map,g.foot,water);
+        }
+
         // ------------------------------------------------------------ what hits
         internal void Break30Step(){
             if(!ready||solid8==null||town==null)return;
-            if(motoring&&!walking){
+            if(!coop16ServerOn&&motoring&&!walking){
                 var f=Collide16Flat(chassis.rotation,WorldData.Direction(heading));
                 var v=SolidMap(chassis.linearVelocity);
                 if(v.sqrMagnitude>Give30Speed*Give30Speed){
@@ -278,13 +339,13 @@ namespace Amherst
             var here=walking?parked:player;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
-                if(c.crash8!=0||c.speed<=Give30Speed||(c.lane-here).sqrMagnitude>60*60)continue;
+                if(c.crash8!=0||c.speed<=Give30Speed||(coop16On?Coop16Nearest2(c.lane):(c.lane-here).sqrMagnitude)>60*60)continue;
                 float dv=Break30Sweep(c.lane,float.NaN,c.forward,c.forward*c.speed,BodyLength(c)*.5f,BodyWidth(c)*.5f,1500,true);
                 if(dv>0)breakaway30Npc=c.speed=Mathf.Max(0,c.speed-dv);
             }
             for(int m=0;m<street13Cops.Length&&m<6;m++){
                 var c=street13Cops[m];
-                if(c==null||!c.on||collide16Slot[m]!=0||c.speed<=Give30Speed||(c.map-here).sqrMagnitude>60*60)continue;
+                if(c==null||!c.on||collide16Slot[m]!=0||c.speed<=Give30Speed||(coop16On?Coop16Nearest2(c.map):(c.map-here).sqrMagnitude)>60*60)continue;
                 float dv=Break30Sweep(c.map,float.NaN,c.forward,c.forward*c.speed,Collide16CopLength*.5f,Collide16CopWidth*.5f,1900,true);
                 if(dv>0)breakaway30Npc=c.speed=Mathf.Max(0,c.speed-dv);
             }
@@ -307,12 +368,11 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ giving way
-        // Takes one thing out of the world. 'shape' is null when a friend broke it where we have no shapes.
-        internal bool Break30(Vector2 map,Solid8Source source,Solid8Shape shape,Vector2 velocity,bool tell){
+        internal bool Break30(Vector2 map,Solid8Source source,Solid8Shape shape,Vector2 velocity,bool tell,float water=60){
             long key=Key30(map,source);
-            if(solid8==null||!solid8.broken.Add(key))return false;
-            if(tell)Coop16Broke30(map,source,velocity);
-            if(shape==null)return true;                // the cell will leave it out when it is made
+            if(solid8==null||solid8.broken.Contains(key))return false;
+            if(tell&&coop16On)return Coop29Host?Coop29PostHit(map,(int)source|(shape.give<<8),velocity):Post30Claim(shape,velocity);
+            solid8.broken.Add(key);
             // The map rules push out of small outlines too: the one at the foot goes with it.
             if(source==Solid8Source.Pole)town.Tile(map)?.houses.RemoveAll(f=>(f.center-map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);
             byte give=shape.give;
@@ -367,13 +427,19 @@ namespace Amherst
                 if(source==Solid8Source.Prop&&cell.props>0)cell.props--;
             }
             broke30++;
-            if(made!=null){
+            if(made!=null&&velocity.sqrMagnitude==0){
+                // A snapshot of an old break has no fall or new impact.
+                Destroy(made);gone.body=null;
+            }else if(made!=null){
                 made.transform.SetParent(solid8Root,true);
                 Fall30(made,gone,height,velocity);
             }
             Stump30(gone,shape.r);
-            Sound30(foot+Vector3.up*.7f,give);
-            if(give==Give30Hydrant)Fountain30Start(shape.c,foot);
+            if(velocity.sqrMagnitude>0)Sound30(foot+Vector3.up*.7f,give);
+            if(give==Give30Hydrant&&water>0){
+                gone.waterUntil=Valley.Time+water;
+                Fountain30Start(shape.c,foot,water);
+            }
             Lie30Cap();
             return true;
         }
@@ -532,12 +598,12 @@ namespace Amherst
                 f.hiss=Source30(f.root);f.hiss.loop=true;f.hiss.clip=give30Hiss;f.hiss.volume=.5f;
             }
         }
-        void Fountain30Start(Vector2 map,Vector3 foot){
+        void Fountain30Start(Vector2 map,Vector3 foot,float remaining){
             if(Valley.Headless||solid8Root==null)return;
             if(fountains30==null)Fountain30Init();
             var best=fountains30[0];
             foreach(var f in fountains30)if(f.left<best.left)best=f;
-            best.map=map;best.left=60;
+            best.map=map;best.left=remaining;
             best.root.transform.position=foot;
             best.root.SetActive(true);
             best.water.Clear(true);best.water.Play(true);
@@ -556,6 +622,7 @@ namespace Amherst
 #if AMHERST_TESTS
             if(!breakaway30Probed&&Valley.Has("-breakaway30Probe")){breakaway30Probed=true;StartCoroutine(Breakaway30Probe());}
 #endif
+            Post30Timeout();
             float dt=Valley.Paused?0:Time.deltaTime;
             if(fountains30!=null)foreach(var f in fountains30){
                 if(f.left<=0)continue;
@@ -566,6 +633,8 @@ namespace Amherst
             }
             for(int i=0;i<gone30.Count;i++){
                 var g=gone30[i];
+                if(!Valley.Headless&&g.waterUntil>Valley.Time&&(g.map-player).sqrMagnitude<100*100&&Fountains30(g.map)==0&&
+                   (fountains30==null||Array.Exists(fountains30,f=>f.left<=0)))Fountain30Start(g.map,g.foot,Post30WaterLeft(g));
                 if(!g.body||g.lying>9)continue;
                 g.lying+=dt;
                 var body=g.body.GetComponent<Rigidbody>();
@@ -576,7 +645,7 @@ namespace Amherst
                     if(box)box.enabled=false;      // it lies; nothing snags on it
                 }
             }
-            if((give30Tick+=dt)<1)return;
+            if(!Coop29Host||(give30Tick+=dt)<1)return;
             give30Tick=0;
             float passed=give30Hour<0?0:Mathf.Repeat(Valley.Hour-give30Hour,24);
             give30Hour=Valley.Hour;
@@ -587,11 +656,13 @@ namespace Amherst
                 g.away+=passed;
                 // Only when its block is not there: it is drawn afresh the next time, never in view.
                 if(g.away<Give30Hours||town.Resident30(g.cell))continue;
-                Stand30(i);
+                int item=coop16On?Coop29Find(4,g.map):-1;
+                if(item>=0&&Coop29Post(coop29Things[item].data))Coop29ThingGone(coop29Things[item].number);
+                else Stand30(i);
             }
         }
         bool Away30(Vector2 map){
-            if((player-map).sqrMagnitude<Give30Away*Give30Away)return false;
+            if(!coop16ServerOn&&(player-map).sqrMagnitude<Give30Away*Give30Away)return false;
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g!=null&&g.here&&(g.map-map).sqrMagnitude<Give30Away*Give30Away)return false;
@@ -601,6 +672,9 @@ namespace Amherst
         internal void Stand30(int i){
             var g=gone30[i];
             gone30.RemoveAt(i);
+            if(fountains30!=null)foreach(var f in fountains30)if(f.left>0&&(f.map-g.map).sqrMagnitude<.01f){
+                f.left=0;f.hiss.Stop();f.root.SetActive(false);
+            }
             solid8.broken.Remove(g.key);
             solid8BrokenAt.Remove(g.map);
             if(g.body)Destroy(g.body);
@@ -610,12 +684,12 @@ namespace Amherst
         }
         // The water shoves people on foot and light loose things.
         void Push30(Fountain30 f,float dt){
-            if(walking&&(player-f.map).sqrMagnitude<1.1f*1.1f){
+            if(!coop16ServerOn&&walking&&(player-f.map).sqrMagnitude<1.1f*1.1f){
                 var away=player-f.map;
                 away=away.sqrMagnitude>.01f?away.normalized:WorldData.Direction(heading+Mathf.PI);
                 player=Solid8Step(player,player+away*(dt*2.5f));
             }
-            foreach(var man in folks){
+            if(Coop29OwnCrowd)foreach(var man in folks){
                 if(!man.alive)continue;
                 var away=man.map-f.map;
                 if(away.sqrMagnitude<1&&away.sqrMagnitude>1e-4f)man.map+=away.normalized*(dt*1.5f);

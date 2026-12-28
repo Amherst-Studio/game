@@ -490,7 +490,7 @@ namespace Amherst
                 if(number==0||kind<1||kind==6||kind>9||
                     kind==1&&!Coop29Fleet(data)||
                     kind==2&&!Coop29Fleet(data)&&((data>>8)<240||(data>>8)>242||(data&255)>Net16Session.MaxPeers)||
-                    kind==3&&data>255||kind==4&&data>(int)Solid8Source.Transit)r.Ok=false;
+                    kind==3&&data>255||kind==4&&data>(int)Solid8Source.Transit&&!Coop29Post(data))r.Ok=false;
             }
         }
         struct Coop29Thing {
