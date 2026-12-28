@@ -476,7 +476,7 @@ namespace Amherst
 
             Place(Frat, 34,
                 "Found a massive wooden ramp on Stadium Drive. We are calling our afternoon jump session a lab.",
-                "Stadium Drive jump", new Vector2(-2053.7f, 1436.4f), -1, // Side15Stunts.cs: Side15JumpTable[4]
+                "Stadium Drive jump", new Vector2(-2052.5f, 1418.4f), -1, // Side15Stunts.cs: Side15JumpTable[4]
                 (Pembrook, "None of you are engineering majors."),
                 (Alerts, "We can hear the oil pans from here."));
 

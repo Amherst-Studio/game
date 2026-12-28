@@ -457,12 +457,13 @@ namespace Amherst
                     }
                     HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
                     castTaps.Add(Key.F);yield return null;castTaps.Remove(Key.F);
-                    bool started=Board18Busy;
-                    float open=0,left=0,most=0,time=0,limb=0,limbAt=0;int frames=0;Vector3 last=default;
+                    bool started=Playing55;
+                    float open=0,left=0,most=0,hipAt=0,time=0,limb=0,limbAt=0;int frames=0;Vector3 last=default;
                     var sides=new[]{activePerson.left,activePerson.right};var bent=new Quaternion[8];
-                    while(Board18Busy&&frames<120){
+                    while(Playing55&&frames<120){
                         var hips=activePerson.pelvis.position;
-                        if(frames>0)most=Mathf.Max(most,(hips-last).magnitude*30);
+                        float rate=frames>0?(hips-last).magnitude*30:0;
+                        if(rate>most){most=rate;hipAt=board18Time-board18Walk;}
                         last=hips;left=id<0?doors18.On?doors18Open:0:Neighborhood.Player18.Wide;open=Mathf.Max(open,left);
                         // An arm or a leg that takes on another pose at once: the largest turn of a joint in one step.
                         for(int j=0;j<8;j++){
@@ -476,9 +477,11 @@ namespace Amherst
                         }
                         frames++;yield return null;
                     }
+                    Course18Want(!Playing55,"animation timeout "+name);
+                    left=id<0?doors18.On?doors18Open:0:Neighborhood.Player18.Wide;
                     time=frames/30f;
                     float step=(activePerson.pelvis.position-last).magnitude;
-                    numbers+=$"{(way==0?"":"; ")}{name} {D(time)} s, door {D(open)}, left open {D(left)}, hips {D(most)} m/s, last step {D(step)} m, joint {D(limb)} deg a step at {D(limbAt)} s, walk {D(board18Walk)} s";
+                    numbers+=$"{(way==0?"":"; ")}{name} {D(time)} s, door {D(open)}, left open {D(left)}, hips {D(most)} m/s at {D(hipAt)} s relative to door reach, last step {D(step)} m, joint {D(limb)} deg a step at {D(limbAt)} s, walk {D(board18Walk)} s";
                     Course18Want(started,"no animation "+name);
                     Course18Want(open>.95f,"door stays shut "+name);
                     Course18Want(left<.1f,"door left open "+name);
