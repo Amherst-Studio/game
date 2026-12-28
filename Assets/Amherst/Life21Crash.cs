@@ -295,6 +295,8 @@ namespace Amherst
             float half=.5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,right))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,passing.forward)));
             return Vector2.Dot(c.lane-passing.lane,right)-half-BodyWidth(passing)*.5f-.45f;
         }
+        // Let the next driver look for a gap as soon as the wreck settles.
+        const float Life21Wait35=1;
         bool Life21Queue(out bool stuck){
             bool passing=false,beside=false,waiting=false;stuck=false;
             foreach(var c in traffic){
@@ -309,7 +311,7 @@ namespace Amherst
                     if(rear!=null&&Standing14(rear)){
                         float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
                         if(gap>0&&gap<=10.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
-                        if(gap>0&&gap<=13&&c.stuck>=3.5f)waiting=true;
+                        if(gap>0&&gap<=13&&c.stuck>=Life21Wait35)waiting=true;
                     }
                 }
                 if(c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
@@ -637,7 +639,10 @@ namespace Amherst
             }
             if(life21Pair[0].car==null&&life21Pair[1].car==null){Life21Finish("clear");return;}
             if(approach){
-                if(end||Life21Ride){Life21Finish("interrupted");return;}
+                if(end||Life21Ride){
+                    if(life21ProbeMode)Debug.Log($"LIFE21 approach gate={life21Why} event={Life21Event(life21At)} traffic={Living} ride={Life21Ride} nearby={rideCar14!=null&&(rideCar14.lane-life21At).sqrMagnitude<80*80} cars={life21Pair[0].car?.crash8}/{life21Pair[1].car?.crash8}");
+                    Life21Finish("interrupted");return;
+                }
                 if(life21Stage==Life21Stage.Approach)Life21Approach(dt);
                 else{
                     var b=life21Pair[1].car;

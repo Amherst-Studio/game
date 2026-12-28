@@ -429,8 +429,11 @@ namespace Amherst
             bool stomp=how==Faction28Hit.ThirdFist&&bulletHarm==(int)Fight30StompHarm;
             if(how==Faction28Hit.Car||how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
             if(stomp&&!m.down)return;
-            if(how==Faction28Hit.Bat&&bulletHarm==(int)Arms29.Rows[3].gangHarm){
-                s.wind=0;s.stagger=Mathf.Max(s.stagger,Arms29.Rows[3].interrupt);
+            // Only the bat and hammer interrupt a blow already in flight.
+            if(how==Faction28Hit.Bat){
+                float interrupt=bulletHarm==0?Arms29.Rows[2].interrupt:
+                    bulletHarm==(int)Arms29.Rows[3].gangHarm?Arms29.Rows[3].interrupt:0;
+                if(interrupt>0){s.wind=0;s.stagger=Mathf.Max(s.stagger,interrupt);}
             }
             if(m.down){
                 if(how==Faction28Hit.Car||!Guns27Live)return;

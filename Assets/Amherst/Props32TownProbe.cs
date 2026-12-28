@@ -233,15 +233,17 @@ namespace Amherst {
                 Props32TownCheck(n>f&&f>0&&n<=(i==3?150:5000)&&f<=600,$"market model {i} {n}/{f}");
             }
             yield return Visit22(new Vector2(-357,1630),5,9);
-            // Nearby stalls open out of sight. Turn around before counting draws.
+            // Look away until every pitch has had a chance to open off camera.
+            yield return RoutineWatch22(new Vector2(-357,1630),new Vector2(-357,1610));
+            int open=0;
             for(int i=0;i<300;i++){
-                int open=0;
+                open=0;
                 foreach(var stall in market22)if(stall.open)open++;
                 if(open==market22.Length)break;
                 yield return null;
             }
-            yield return RoutineWatch22(new Vector2(-365,1638),new Vector2(-354,1650));
-            Props32TownCheck(Now22.Market&&stallDrawn22==5,"Saturday row "+stallDrawn22);
+            yield return RoutineWatch22(new Vector2(-370,1650),new Vector2(-354,1650),3.5f);
+            Props32TownCheck(Now22.Market&&stallDrawn22==5,$"Saturday row {stallDrawn22} open {open}");
             if(stallDrawn22==0){ReleaseCamera();yield break;}
             for(int i=0;i<75;i++)yield return null;
             foreach(var stall in market22)if(stall.open){
@@ -250,7 +252,7 @@ namespace Amherst {
                 break;
             }
             var row=data.World(new Vector2(-354,1650),1.25f);
-            yield return Props32TownPhoto("row",row+new Vector3(-11,.37f,4.8f),row,58,9);
+            yield return Props32TownPhoto("row",row+new Vector3(-16,2.25f,0),row,58,9);
             ReleaseCamera();
         }
 

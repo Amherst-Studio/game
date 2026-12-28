@@ -1145,6 +1145,8 @@ namespace Amherst
                 foreach(var item in factions28Clothes){
                     if(item is Mesh)body+=Factions28Size(item);else cloth+=Factions28Size(item);
                 }
+                var bike=wheels32BikeAtlas;
+                if(bike)value+=$" bike={bike.width}x{bike.height} {Factions28Size(bike)/1048576.0:F2}MB";
                 value+=$" own={own/1048576.0:F1}MB sheets={cloth/1048576.0:F2} bodies={body/1048576.0:F2} yard={(own-cloth-body)/1048576.0:F2}";
                 Factions28Expect(active&&avg[0]<=.01&&avg[1]<=.12&&avg[2]<=.25&&peak<=1&&garbage==0&&own>0&&own<=15*1048576,value,want);
                 yield break;

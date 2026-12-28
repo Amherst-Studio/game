@@ -11,7 +11,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // ------------------------------------------------------------ tuning
-        const float Guns27Health=100,Guns27Fist=10,Guns27ThirdFist=14,Guns27Bat=34,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
+        const float Guns27Health=100,Guns27Fist=10,Guns27ThirdFist=14,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
         const float Guns27CarFrom=9,Guns27CarKills=18;              // m/s
         const float Guns27BodyStays=60,Guns27BodyFar=45;            // s, m
         const float Guns27DropStays=180,Guns27DropReach=1.3f;
@@ -35,7 +35,9 @@ namespace Amherst
         bool Guns27Live=>street13On&&!Valley.Failed("guns27");
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
-        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||(fight30Bare?Fight30Held(slot,f):Protected22(slot,f));
+        // The first punch breaks up a conversation without taking health. Rag10Free ends the talk.
+        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||
+            (fight30Bare?Fight30Held(slot,f)||Fight30Pair35(f):Protected22(slot,f));
         static float Guns27CarHarm(float speed)=>Mathf.Abs(speed)<Guns27CarFrom?0:
             Guns27Health*(Mathf.Abs(speed)-Guns27CarFrom)/(Guns27CarKills-Guns27CarFrom);
 

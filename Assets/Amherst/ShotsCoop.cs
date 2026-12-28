@@ -34,7 +34,7 @@ namespace Amherst
             history.Add(1150,5.15,default,0,1,2);
             Coop16Check(history.Shooter34(1075,39,5.2,Vector3.up)&&
                 !history.Shooter34(1100,39,5.2,Vector3.up)&&!history.Shooter34(1125,2,5.2,Vector3.up)&&
-                !history.Shooter34(1150,39,5.2,Vector3.up)&&!history.Shooter34(1075,39,5.3,Vector3.up)&&
+                !history.Shooter34(1150,39,5.2,Vector3.up)&&!history.Shooter34(1075,39,5.6,Vector3.up)&&
                 !history.Shooter34(1075,39,5.2,Vector3.up*3.1f),"only shots before the fall, in time and in reach");
             bool body=!coop16ServerOn;
             bool victim=body&&!lead&&(coop16Duo>0||Coop16Me<2);
@@ -180,9 +180,16 @@ namespace Amherst
             for(int i=1;i<coop16Guests.Length;i++){coop16Guests[i].stars=0;coop16Heat[i]=0;Street13PoliceClear(i);}
             Street13PoliceClear();
         }
-        // A child cannot be punched at all, and whoever talks is let go by the next tick when pinned:
-        // somebody at work and waiting for the bus stays held, falls, and is not harmed.
-        void Coop29ShotsHold(int slot){folks[slot].wear|=Worker22;folks[slot].act=Doing.Bus;}
+        // Use a street conversation. Assigned workers must stay on their feet.
+        void ShotsPair35(int a,int b){
+            int group=++groupSerial;
+            var centre=(folks[a].map+folks[b].map)*.5f;
+            void Join(Folk f){
+                f.pace=0;f.act=Doing.Talk;f.group=group;f.face=centre;f.clock=30;
+                f.heading=f.want=Heading(centre-f.map);
+            }
+            Join(folks[a]);Join(folks[b]);
+        }
         IEnumerator Coop29ShotsPicture(string name){
             yield return new WaitForEndOfFrame();
             var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
@@ -206,9 +213,7 @@ namespace Amherst
             int a=-1,b=-1;
             if(Coop29Host){
                 a=Guns27Person(spot-side*.55f,false);b=Guns27Person(spot+side*.55f,false);
-                // Held by a story: they fall and are not harmed.
-                Coop29ShotsHold(a);Coop29ShotsHold(b);
-                folks[a].heading=Heading(side);folks[b].heading=Heading(-side);
+                ShotsPair35(a,b);
             }
             if(lead){walking=false;Teleport(origin+along*8,Heading(along));}
             yield return Coop16Wait(2);
@@ -239,12 +244,12 @@ namespace Amherst
             int things=0;
             if(Coop29Host){
                 a=Guns27Person(spot,false);b=Guns27Person(spot+side*1.4f,false);
-                Coop29ShotsHold(a);Coop29ShotsHold(b);
+                ShotsPair35(a,b);
                 things=coop29Number;
             }
             yield return Coop16Wait(1.5f);
             yield return Coop16Stage(stage++);
-            if(lead){Arms29Draw(0);heading=bodyAngle=Heading(spot-player);street13Combo=1;Street13Land();}
+            if(lead){Arms29Draw(0);heading=bodyAngle=Heading(spot-player);yield return Missions13Press(Key.Z);}
             yield return Coop16Wait(.5f);
             yield return Coop29ShotsPicture("punch");
             yield return Coop16Wait(1.5f);

@@ -173,7 +173,9 @@ namespace Amherst
             lines.Add(line);
         }
         void Untie(){
-            foreach(var j in ropes)if(j)Destroy(j);
+            // Destroy waits for the end of the frame. Until then a physics step would pull a moved boat back to the old dock,
+            // and a rope stretched over kilometres throws it off the map.
+            foreach(var j in ropes)if(j){j.spring=j.damper=0;j.maxDistance=float.MaxValue;Destroy(j);}
             foreach(var l in lines)if(l)Destroy(l.gameObject);
             ropes.Clear();lines.Clear();
         }
@@ -206,6 +208,13 @@ namespace Amherst
         void FixedUpdate(){
             if(coop29Replica||failed||!placed||!body||!body.gameObject.activeInHierarchy||game==null||game.TownView==null)return;
             var at=body.position;var turn=body.rotation;
+            float sane=at.sqrMagnitude+body.linearVelocity.sqrMagnitude+turn.x+turn.w;
+            if(!(sane<1e12f)||at.y<-900){                 // not a number, or lost: back to the dock
+                var home=game.TownData.lake27?.Berth;
+                Debug.LogWarning("AMHERST lake boat was lost at "+at+", back to its dock");
+                if(home!=null)Moor(home);
+                return;
+            }
             float level=float.NegativeInfinity;
             Afloat=Water(Map(at),turn,ref level);Level=Afloat?level:-1e4f;
             var tip=at+turn*new Vector3(0,-.27f,-2.45f);

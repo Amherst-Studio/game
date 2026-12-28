@@ -72,8 +72,8 @@ namespace Amherst
                     $"walking {walking} limp {Move10Limp} busy {Move10Busy} metres {(victim.map-player).magnitude:F1} alive {victim.alive} own crowd {Coop29OwnCrowd}");
                 int stomps=0;
                 for(int k=0;k<5&&victim.alive&&victim.id==id&&!Guns27Dead(victim);k++){
-                    // Use the settled body before it starts to get up.
-                    yield return Coop16Until(()=>victim.rag==null||victim.rag.rising||victim.rag.frozen&&Fight30Lies(victim.rag),8);
+                    // A kick wakes the body. Follow up while it lies within reach.
+                    yield return Coop16Until(()=>victim.rag==null||victim.rag.rising||(stomps>0||victim.rag.frozen)&&Fight30Lies(victim.rag),8);
                     if(!coop16Waited||!Fight30Lies(victim.rag)||Guns27Dead(victim))break;
                     Fight30Beside(victim.rag,.8f);
                     yield return null;

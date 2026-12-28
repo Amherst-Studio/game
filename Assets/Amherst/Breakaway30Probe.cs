@@ -15,41 +15,42 @@ namespace Amherst
         Vector2 breakaway30Dir;
         readonly List<Vector2> breakaway30Used=new List<Vector2>();
 
-        // A thing of this kind near one of the places, with a clear straight run at it. Where none is clear, the one
-        // with the least in the way is remembered and what stands there is written to the log.
-        Vector2 breakaway30Near,breakaway30NearDir,breakaway30NearAt;
-        int breakaway30Blockers;
+        // Parked cars have their own collider pool outside the static buckets.
+        bool Break30Clear35(Solid8Shape target,Vector2 dir){
+            var mid=target.c-dir*7;
+            int n=solid8.Query(mid,13,solid8Found);
+            for(int i=0;i<n+solid8ParkedCount;i++){
+                var o=i<n?solid8Found[i]:solid8Parked[i-n];
+                if(o!=target&&!o.dead&&o.y1-o.y0>.3f&&Solid8RectHit(o,mid,dir,11,1.15f))return false;
+            }
+            return true;
+        }
         bool Break30Find(byte give,bool lot){
-            float flat=.8f;
-            int n=solid8.Query(player,90,solid8Found),kind=0,level=0,least=int.MaxValue;
+            int n=solid8.Query(player,90,solid8Found),kind=0,level=0;
             var all=new Solid8Shape[n];System.Array.Copy(solid8Found,all,n);
-            string why="";
             foreach(var s in all){
                 if(s.give!=give||s.dead||(give==Give30Lamp&&Break30Town(s)==lot))continue;
                 if(breakaway30Used.Exists(u=>(u-s.c).sqrMagnitude<4))continue;
                 kind++;
-                float ground=data.Height(s.c);
-                for(int a=0;a<16;a++){
-                    float turn=a*Mathf.PI/8;
+                for(int a=0;a<32;a++){
+                    float turn=a*Mathf.PI/16;
                     var dir=new Vector2(Mathf.Cos(turn),Mathf.Sin(turn));
+                    // Avoid launching off a grade or curb in the impact run.
                     bool even=true;
-                    for(float d=-18;d<=4&&even;d+=2)even=Mathf.Abs(data.Height(s.c+dir*d)-ground)<flat;
+                    float last=data.Height(s.c-dir*18);
+                    for(int d=-17;d<=9&&even;d++){
+                        float y=data.Height(s.c+dir*d);
+                        even=Mathf.Abs(y-last)<(d< -5?.05f:.03f);
+                        last=y;
+                    }
                     if(!even)continue;
                     level++;
-                    var mid=s.c-dir*7;
-                    int in_=0;string names="";
-                    foreach(var o in all){
-                        if(o==s||o.dead||o.y1-o.y0<=.3f||!Solid8RectHit(o,mid,dir,11,1.15f))continue;
-                        if(++in_<=3)names+=$" [{o.source} {(o.circle?o.r:o.hx):F2}x{(o.circle?o.r:o.hz):F2} at {Vector2.Dot(o.c-s.c,dir):F1} along, {(o.c-s.c).magnitude:F1} away]";
-                    }
-                    if(in_<least){least=in_;why=names;}
-                    if(in_<breakaway30Blockers){breakaway30Blockers=in_;breakaway30Near=s.c;breakaway30NearDir=dir;breakaway30NearAt=player;}
-                    if(in_>0)continue;
+                    if(!Break30Clear35(s,dir))continue;
                     breakaway30Target=s;breakaway30Dir=dir;breakaway30Used.Add(s.c);
                     return true;
                 }
             }
-            Debug.Log($"AMHERST breakaway30 seek {give} at {player.x:F0},{player.y:F0}: {n} shapes, {kind} of the kind, {level} level runs, least in the way {(least==int.MaxValue?-1:least)}{why}");
+            Debug.Log($"AMHERST breakaway30 seek {give} at {player.x:F0},{player.y:F0}: {n} shapes, {kind} of the kind, {level} level runs, none clear");
             return false;
         }
         // A lamp of the town, as against one of a parking lot.
@@ -63,19 +64,19 @@ namespace Amherst
             if(lot){
                 var lots=Lots10Seeds30();seeds.AddRange(lots);
             }else{
+                if(give==Give30Meter){
+                    seeds.Add(new Vector2(-399,1590));seeds.Add(new Vector2(-414,1480));
+                    seeds.Add(new Vector2(-397,1690));seeds.Add(new Vector2(-508,1590));
+                }
                 seeds.Add(new Vector2(-586,1186));seeds.Add(new Vector2(-694,1580));seeds.Add(new Vector2(-639,1172));
-                seeds.Add(new Vector2(-399,1590));seeds.Add(new Vector2(-500,1400));seeds.Add(new Vector2(-300,1100));
+                if(give!=Give30Meter)seeds.Add(new Vector2(-399,1590));
+                seeds.Add(new Vector2(-500,1400));seeds.Add(new Vector2(-300,1100));
             }
-            breakaway30Blockers=int.MaxValue;
             foreach(var seed in seeds){
                 var at=RoadNear(seed,out var road)?road.point:seed;
                 yield return Collide16Stage(at,Vector2.up);
                 if(Break30Find(give,lot))yield break;
             }
-            if(breakaway30Blockers==int.MaxValue)yield break;
-            yield return Collide16Stage(breakaway30NearAt,Vector2.up);
-            breakaway30Target=Break30Shape(breakaway30Near,give);
-            if(breakaway30Target!=null){breakaway30Dir=breakaway30NearDir;breakaway30Used.Add(breakaway30Near);}
         }
         List<Vector2> Lots10Seeds30(){
             var found=new List<Vector2>();
@@ -90,22 +91,26 @@ namespace Amherst
 
         IEnumerator Break30Hit(string name,byte give,bool lot,int kmh){
             string what=name+" at "+kmh+" km/h";
-            yield return Break30Seek(give,lot);
-            var s=breakaway30Target;
+            Solid8Shape s=null;
+            Vector2 dir=default;
+            for(int attempt=0;attempt<5;attempt++){
+                yield return Break30Seek(give,lot);
+                if(breakaway30Target==null)break;
+                dir=breakaway30Dir;
+                var at=breakaway30Target.c;
+                yield return Collide16Stage(at-dir*(kmh<20?8:kmh<40?10:15),dir);
+                // The jump streams in nearby furniture and parked cars.
+                var loaded=Break30Shape(at,give);
+                if(loaded!=null&&Break30Clear35(loaded,dir)){s=loaded;break;}
+            }
             if(s==null){Collide16Line(false,what,"no clear target found");yield break;}
             float pace=kmh/3.6f;
-            var dir=breakaway30Dir;
-            var start=s.c-dir*(kmh<20?8:kmh<40?10:15);
             var head=new Vector3(s.c.x,s.y0+8,-s.c.y);
-            yield return Collide16Stage(start,dir);
-            // The same thing, gathered again after the jump.
-            s=Break30Shape(s.c,give);
-            if(s==null){Collide16Line(false,what,"target gone after the jump");yield break;}
             if(give==Give30Lamp){
                 var posts=town.Posts30At(s.cell);
                 if(posts!=null)foreach(var p in posts)if((p.map-s.c).sqrMagnitude<.01f)head=p.head;
             }
-            int lit=Lamps30Near(head,1.2f),had=broke30;
+            int lit=Lamps30Near(head,1.2f);
             speed=pace;
             if(!motoring)Engage();
             chassis.linearVelocity=chassis.rotation*Vector3.forward*pace;
@@ -120,7 +125,7 @@ namespace Amherst
                 float ahead=Vector2.Dot(s.c-me,dir)-shellLength*.5f;
                 past=Mathf.Max(past,Vector2.Dot(me-s.c,dir));
                 if(since<0){
-                    bool hit=broke30>had||ahead<.05f;
+                    bool hit=solid8.broken.Contains(key)||ahead<.05f;
                     if(hit)since=0;
                     else{before=now;low=chassis.position.y;}
                 }else{
@@ -133,12 +138,12 @@ namespace Amherst
                 }
                 yield return null;
             }
-            bool broke=broke30>had;
+            bool broke=solid8.broken.Contains(key);
             float loss=before>.1f&&after>=0?1-after/before:1;
             var gone=gone30.Find(g=>g.key==key);
             float tilt=gone!=null&&gone.body?Vector3.Angle(gone.body.transform.up,Vector3.up):-1;
             int litAfter=Lamps30Near(head,1.2f);
-            string numbers=$"broke={broke} speed {before*3.6f:F0}->{after*3.6f:F0} km/h lost={loss*100:F0}% rise={rise:F2} m up={up:F2} m/s went past {past:F1} m";
+            string numbers=$"at {s.c} direction {dir} broke={broke} speed {before*3.6f:F0}->{after*3.6f:F0} km/h lost={loss*100:F0}% rise={rise:F2} m up={up:F2} m/s went past {past:F1} m";
             if(give==Give30Lamp)numbers+=$" lights {lit}->{litAfter}";
             if(broke)numbers+=$" tilt={tilt:F0} deg";
             // Where its middle ended up over the ground: under it, the post fell through the road.
@@ -150,7 +155,7 @@ namespace Amherst
             }
             if(give==Give30Hydrant&&broke)numbers+=$" fountains={Fountains30(s.c)}";
             bool pass;
-            if(kmh<20)pass=!broke&&past<0;
+            if(kmh<20)pass=!broke&&past<0&&past>=-shellLength*.5f-s.r-.5f;
             else{
                 pass=broke&&past>1&&rise<.12f&&up<.8f&&loss<.3f&&(give==Give30Hydrant||tilt>45);
                 if(give==Give30Lamp)pass&=lit>0&&litAfter==0;
@@ -256,6 +261,7 @@ namespace Amherst
             while(!ready)yield return null;
             yield return null;
             castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;collide16Fails=0;
+            if(!host)yield return Coop29Connect();
             yield return Pair30Until(()=>coop16On&&coop16Client!=host&&Pair30Friend(out _),200);
             if(!coop16On||!Pair30Friend(out _)){Collide16Line(false,"pair","no friend joined");Debug.Log("AMHERST breakaway30 probe done, 1 failed");Application.Quit();yield break;}
             yield return Collide16Settle(5);
@@ -299,8 +305,19 @@ namespace Amherst
                 yield return Collide16Settle(.5f);
                 ReleaseCamera();
                 var more=Pair30Things(1);
-                if(more.Count==1)Break30(more[0].c,more[0].source,more[0],new Vector2(0,8),true);
-                Collide16Line(more.Count==1,"the guest breaks one",more.Count.ToString());
+                if(more.Count==1){
+                    var post=more[0];
+                    // Let the host see the car in reach before reporting the impact.
+                    yield return Collide16Stage(post.c-Vector2.up*5,Vector2.up);
+                    post=Break30Shape(post.c,post.give);
+                    bool sent=post!=null&&!keys.Contains(post.Key)&&Break30(post.c,post.source,post,new Vector2(0,8),true);
+                    bool Confirmed(){
+                        foreach(var g in gone30)if(g.key==post.Key)return true;
+                        return false;
+                    }
+                    if(sent)yield return Pair30Until(Confirmed,10);
+                    Collide16Line(sent&&Confirmed(),"the guest breaks one",$"key {post?.Key} sent {sent}");
+                }else Collide16Line(false,"the guest breaks one","no standing post");
                 yield return Collide16Settle(4);
                 yield return Collide16Stage(Pair30Home,Vector2.up);
                 yield return Pair30Until(()=>gone30.Count==0,150);

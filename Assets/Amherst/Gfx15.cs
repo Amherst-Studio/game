@@ -97,6 +97,7 @@ namespace Amherst
         Volume gfx15Volume;
         ScreenSpaceReflectionVolumeSettings gfx15Mirror;
         MotionBlur gfx15Blur;
+        DepthOfField focusTalk32;
         ScreenSpaceAmbientOcclusionVolumeOverride gfx15Meet;
 
         void Gfx15PlayStart(){
@@ -116,6 +117,11 @@ namespace Amherst
             gfx15Blur.quality.Override(MotionBlurQuality.Medium);
             gfx15Blur.clamp.Override(.012f);
             gfx15Blur.active=false;
+            focusTalk32=profile.Add<DepthOfField>();
+            focusTalk32.active=false;
+            focusTalk32.mode.Override(DepthOfFieldMode.Bokeh);
+            focusTalk32.focalLength.Override(50);
+            focusTalk32.aperture.Override(4);
             gfx15On=true;
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
@@ -258,14 +264,26 @@ namespace Amherst
             governorOff=Valley.Has("-quality");
         }
         partial void PlayCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
-            if(!gfx15On||view>3||Mathf.Abs(gfx15.fov)<.5f)return;
-            fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
+            if(gfx15On&&view<=3&&Mathf.Abs(gfx15.fov)>=.5f){
+                fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
+            }
+            if(returningTalk32)ReturnTalk32(dt,ref eye,ref aim,ref fov,ref handled);
         }
         void Gfx15PlayLate(float dt){
+            if(introShotIndex>=0||returningTalk32)FrameTalk32(dt);
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
             Gfx15SpeedBlur();
+        }
+        void FocusTalk32(float distance,float weight){
+            if(!focusTalk32)return;
+            int quality=gfx15.preset==4?gfx15.shadow:gfx15.preset;
+            focusTalk32.active=weight>0&&quality>=1;
+            if(!focusTalk32.active)return;
+            focusTalk32.focusDistance.Override(distance);
+            // Scale the pupil, since changing volume weight would also fade reflections and AO.
+            focusTalk32.aperture.Override(4/weight);
         }
         // A sense of speed that is felt more than seen: nothing below 27 mph, then growing up to 85 mph. The strength is a time of
         // exposure, not a share of the frame, so that it looks the same at 60 and at 120 frames a second. Switched off it costs nothing.

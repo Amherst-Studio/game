@@ -237,8 +237,21 @@ namespace Amherst
                     if(f.rag==null)coop16Reported[i]=-1;
                 }
                 if(f.rag!=null){
-                    var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
-                    coop16FolkTracks[i].Sample(now,out _,out _);      // a blow says which moment it saw (Coop29ReportFolk)
+                    // Local physics can land meters away. Move the falling skeleton as one
+                    // to the same sample the host will check when a boot lands.
+                    var doll=f.rag.doll;
+                    if(coop16FolkTracks[i].Sample(now,out var shown,out _)&&!f.rag.rising&&(s.flags&2)!=0){
+                        var hips=doll.now[0];
+                        var shift=new Vector3(shown.x-hips.x,0,-shown.z-hips.z);
+                        if(shift.sqrMagnitude>.0004f){
+                            shift.y=Rag10Ground(hips+shift)-Rag10Ground(hips);
+                            for(int bone=0;bone<doll.count;bone++){
+                                doll.now[bone]+=shift;doll.was[bone]+=shift;
+                                doll.body[bone].position=doll.now[bone];
+                            }
+                        }
+                    }
+                    f.map=new Vector2(doll.now[0].x,-doll.now[0].z);f.pace=0;
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
