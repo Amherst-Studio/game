@@ -136,14 +136,14 @@ float oil = 1 - smoothstep(.12, .53, offset);
 base = """
 float2 st = UV.xy * 29;
 float3 grain = SAMPLE_TEXTURE2D(BaseMap.tex, BaseMap.samplerstate, st).rgb;
-float3 detail = SAMPLE_TEXTURE2D(DetailAlbedoMap.tex, DetailAlbedoMap.samplerstate, st * 6).rgb;
+float3 detail = SAMPLE_TEXTURE2D(DetailAlbedoMap.tex, DetailAlbedoMap.samplerstate, UV.xy * 6).rgb;
 OutBaseColor = BaseColor.rgb * grain * (detail * 2);
 OutNormalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(BumpMap.tex, BumpMap.samplerstate, st), BumpScale);
 OutSmoothness = Smoothness;
 """
 wear = """
 float amount = Survey.b * LaneWear;
-OutBaseColor *= 1 + amount * (.06 * tire - .08 * oil);
+OutBaseColor *= 1 + amount * (.10 * tire - .15 * oil);
 OutSmoothness = saturate(Smoothness + .1 * tire * amount);
 """
 from math import cos, sin, tau

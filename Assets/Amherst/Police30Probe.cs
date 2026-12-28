@@ -139,7 +139,7 @@ namespace Amherst
         IEnumerator Police30Drive(int stars,int route,int run){
             float top=route==0?24:45;
             var path=new List<Vector2>();int next=0,go=0;
-            float since=police30Clock,began=police30Clock;var was=player;
+            float since=police30Clock,began=police30Clock,said=0;var was=player;
             while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){
                 if(path.Count-next<2){
                     // Where to: eight directions, the one with the fewest police.
@@ -165,6 +165,11 @@ namespace Amherst
                     far+=Vector2.Distance(a,path[b]);
                     want=Mathf.Min(want,Police30.Before(Police30.Bend(a,path[b],path[after],6.5f),far*.7f));
                     a=path[b];b=after;
+                }
+                if(police30Clock>=said){
+                    said=police30Clock+5;float near=1e9f;int cars=0;
+                    foreach(var c in street13Cops)if(c.on){cars++;near=Mathf.Min(near,(c.map-player).magnitude);}
+                    Debug.Log($"PROBE NOTE police30 drive {police30Clock-began:F0} s at {player} speed {speed:F1} wants {want:F1} m/s, {cars} cars, nearest {near:F0} m, seen {(street13Seen?1:0)}, stars {street13Stars}, earned {police30Earned:F1}");
                 }
                 float err=Angle(heading,Heading(path[next]-player));
                 if(Mathf.Abs(err)>.4f)want=Mathf.Min(want,8);
