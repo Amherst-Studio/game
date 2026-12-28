@@ -891,6 +891,7 @@ namespace Amherst
             car.deck=data.spans.ForRoad(car.lane,car.road.id);
         }
         void SubmitCars(float dt){
+            carsFrame72=Time.frameCount;
             town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
             Crash8SubmitParked();Events16SubmitCars();

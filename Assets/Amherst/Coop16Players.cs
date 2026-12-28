@@ -222,7 +222,7 @@ namespace Amherst
                 }
                 if(Held(Key.E))flags|=F16Horn;
             }
-            if(Move10Limp||street13Outcome!=0)flags|=F16Down;
+            if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
             if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
@@ -257,7 +257,8 @@ namespace Amherst
                 pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
             };
             p.race=Coop16RaceNow(out p.gate)+1;
-            Coop29SendPose(ref p.pose);
+            if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
+            else Coop29SendPose(ref p.pose);
             if(bus30Seat!=null){
                 p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
                 p.speed=bus30Seat.speed;

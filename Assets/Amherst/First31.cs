@@ -20,7 +20,7 @@ namespace Amherst
         bool SceneLive46=>Events16Host.Live!=null&&Events16Host.Live.Events16Active;
         // An event somebody drives past must not take his goal off the display. One with a line of its own does.
         bool SceneBox46=>Events16Host.Live!=null&&Events16Host.Live.Box46;
-        bool Clear46=>coop16ServerOn?!Missions13OnJob&&!missions13.Speaking46:!openingOn&&!Intro30Covers&&!Missions13OnJob&&!RaceBusy23&&!Side15Host.Events16SideBusy&&
+        bool Clear46=>coop16ServerOn?!Missions13OnJob&&!missions13.Speaking46:!active72&&!openingOn&&!Intro30Covers&&!Missions13OnJob&&!RaceBusy23&&!Side15Host.Events16SideBusy&&
             StreetStars==0&&rooms19Room==null&&!InTalk36&&!window16&&!Events16First&&!Switch30Scene&&
             missions13Offer<0&&missions13Later<0&&missions13SaidLeft<=0&&!missions13DoneUp&&
             !(missions13?.Speaking46??false)&&!ride14.OnCall&&sayTime14>=sayLong14&&
@@ -74,7 +74,7 @@ namespace Amherst
                 if(id==0?(!walking||aboard14||Coop16Riding)&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted:
                     !who.walking&&who.vehicle!=Bike29Type)seated=true;
             }
-            if(!any||openingOn||Intro30Covers)return;
+            if(!any||active72||openingOn||Intro30Covers)return;
             elapsed46+=dt;
             if(stage46==Start46.Hattie){
                 w.Request46=hattie46;

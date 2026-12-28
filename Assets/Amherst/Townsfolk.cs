@@ -238,7 +238,7 @@ namespace Amherst
             float sky=Valley.Weather==2?.55f:Valley.Weather==3?.75f:Valley.Weather==1?.92f:1;
             return Mathf.Min(FolkCapacity-16-Factions28Bodies,Mathf.RoundToInt(peak*day*sky*Mathf.Lerp(.55f,1,Mathf.InverseLerp(.35f,1,Valley.Quality))*folkScale));
         }
-        Vector2 FolkEye=>new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
+        Vector2 FolkEye=>active72&&!bus72?player:new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
         // Build the walk raster around the camera, one cell a frame unless asked for all.
         void FolkCells(Vector2 eye,bool all){
             var mid=Cell(eye);
@@ -765,6 +765,7 @@ namespace Amherst
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
                 }
             }
+            folkFrame72=Time.frameCount;
             Rag10Late();
             streetKit?.Draw();
             if(RoutineOn22)try{RoutineLate22(dt);}catch(System.Exception e){RoutineFault22(e);}

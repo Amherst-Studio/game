@@ -134,6 +134,7 @@ namespace Amherst {
         }
         bool Switch30Protected{
             get{
+                if(active72&&!coop29Away)return true;
                 if(!(Switch30Open||Switch30Locked)||Coop16Now>=switch30SafeUntil)return false;
                 if(!Switch30Danger(out _,out _))return true;
                 switch30SafeUntil=0;
@@ -177,7 +178,7 @@ namespace Amherst {
         // Calls wait from the start of a flight, or a load, until the character's own little scene is over.
         bool Switch30Scene=>Switch30Flying||Switch30Pending||Switch30ResumeLeft>0;
         bool Switch30Open=>Switch30Menu.Root!=null;
-        bool Switch30Locked=>Switch30Flying&&!Switch30Near||Switch30ResumeLeft>0;
+        bool Switch30Locked=>active72||Switch30Flying&&!Switch30Near||Switch30ResumeLeft>0;
         bool Switch30Mask=>Switch30Locked||Switch30Open||Switch30Consumed==Time.frameCount;
         bool Switch30Tap(Cmd cmd)=>testing?castTaps.Contains(Actions.Legacy(cmd)):Actions.Tap(cmd);
         bool Switch30Held(Cmd cmd)=>testing?castHeld.Contains(Actions.Legacy(cmd)):Actions.Held(cmd);
@@ -241,7 +242,7 @@ namespace Amherst {
         }
         Vector2 Switch30Stick=>Pad16.On?Pad16.Host.Switch30Stick:Actions.Vector(Cmd.Move);
         void Switch30Input(){
-            if(Switch30Flying||Switch30ResumeLeft>0||Switch30Intro||typing)return;
+            if(active72||Switch30Flying||Switch30ResumeLeft>0||Switch30Intro||typing)return;
             if(Switch30Wheel&&!Pad16.On){Switch30Finish(-1);return;}
             bool wheel=Pad16.On&&Pad16.Host.Pad16WheelAim()==Cmd.Traveler;
             bool down=Switch30Held(Cmd.Traveler);

@@ -47,18 +47,18 @@ namespace Amherst
             return true;
         }
 
-        // Any button shows the hint, a second one within two seconds skips.
-        IEnumerator Intro30Twice(InputDevice device,Action<bool,string> line){
+        // A tap only shows the hint.
+        IEnumerator IntroHold72(InputDevice device,Action<bool,string> line){
             void Send(bool down){
-                if(device is Gamepad pad)InputSystem.QueueStateEvent(pad,down?new GamepadState(GamepadButton.South):new GamepadState());
+                if(device is Gamepad pad)InputSystem.QueueStateEvent(pad,down?new GamepadState(GamepadButton.East):new GamepadState());
                 else InputSystem.QueueStateEvent((Keyboard)device,down?new KeyboardState(Key.Escape):new KeyboardState());
             }
             Send(true);yield return null;
             line(Intro30Playing&&!intro30Skip&&intro30Hint.style.display.value==DisplayStyle.Flex,
                 "first "+device.layout+" press only shows the hint");
             Send(false);yield return null;
-            Send(true);yield return null;
-            Send(false);yield return null;
+            Send(true);yield return new WaitForSecondsRealtime(.91f);
+            Send(false);yield return new WaitForSecondsRealtime(.35f);
         }
 
         bool Intro30Back=>!Intro30Playing&&intro30Input==null&&!intro30OwnVolume&&!Actions.Tap(Cmd.Pause)&&
@@ -81,7 +81,7 @@ namespace Amherst
             // Without a film: the whole studio logo.
             intro30Root=intro30Without;
             intro30TitleSeen=intro30LogoFade=false;intro30FirstScale=intro30LastScale=0;
-            Intro30Open(false);intro30Under=true;
+            Intro30Open(false);
             float began=Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(3);
             yield return new WaitForEndOfFrame();
@@ -100,7 +100,7 @@ namespace Amherst
             // With the film, skipped while it plays.
             if(!haveFilm)yield break;
             intro30Root=intro30With;intro30Peak=0;
-            Intro30Open(false);intro30Under=true;
+            Intro30Open(false);
             began=Time.realtimeSinceStartup;
             while(Intro30Playing&&!intro30Started&&Time.realtimeSinceStartup-began<20)yield return null;
             yield return new WaitForSecondsRealtime(2);
@@ -108,7 +108,7 @@ namespace Amherst
             line(video&&video.isPlaying&&intro30Peak>.00001f,"returning with film: it plays with sound");
             yield return new WaitForEndOfFrame();
             SaveView("private-film.png");
-            yield return Intro30Twice(keys,line);
+            yield return IntroHold72(keys,line);
             yield return null;
             line(!video&&!picture&&!openingOn&&!Intro30Playing,"skip 1, during the film: gone at once, no bus");
             Intro30Handover();
