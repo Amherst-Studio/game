@@ -115,6 +115,15 @@ namespace Amherst
             }
             return true;
         }
+        static bool ShopPickup71(Vector2 goal,Vector2 right){
+            if(Valley.Hour<7||Valley.Hour>=22)return false;
+            foreach(var place in Shops15Places.All){
+                if(place.kind!=Shops15Places.Food&&place.kind!=Shops15Places.Look)continue;
+                var door=place.door-goal;
+                if(door.sqrMagnitude<20*20&&Vector2.Dot(door,right)>2)return true;
+            }
+            return false;
+        }
         bool FindStop22(Neighbor c,int at,float junction){
             ref var m=ref c.manners22;
             bool bus=m.job==Job22.Bus,van=m.job==Job22.Delivery;
@@ -145,13 +154,14 @@ namespace Amherst
             if(surveys22>=2)return false;
             surveys22++;
             bool driveway=false;
+            bool pickup=!bus&&!van&&c.speed<10&&Valley.Hash01(c.uid,719)<.35f&&ShopPickup71(goal,r);
             if(bus){
                 side=Mathf.Clamp(Mathf.Min(curb,side-2),0,1.45f);
                 if(!Pocket22(c,goal,side,false)){
                     side=0;
                     if(!Pocket22(c,goal,side,false))return false;
                 }
-            }else if(van){
+            }else if(van||pickup){
                 // Leave half a wheel's width at the right, the van still
                 // occupying the travel lane. A follower must actually go round.
                 side=Mathf.Min(curb,.52f);
@@ -169,6 +179,7 @@ namespace Amherst
                     if(side<2.24f || !Pocket22(c,goal,side,false))return false;
                 }
             }
+            m.pickup71=pickup;
             m.move=Move22.Approach;m.target=side;m.stop=goal;m.left=distance;
             m.driveway=driveway;m.dwell=0;m.delay=.62f;
             return true;
@@ -311,7 +322,7 @@ namespace Amherst
             bool available=!c.curving && c.deck==null && (c.holding<0 || c.holding==c.planNode && junction>15) && c.crash8Past==0 &&
                 c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
-                if(!available || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
+                if(!available || Mathf.Abs(c.shift71)>.5f || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
                 if(c.bus30Leg>=0 && m.job==Job22.Bus){
                     if(sample)Bus30Stop(c,junction);
                     return;
@@ -338,7 +349,7 @@ namespace Amherst
                         m.door=Mathf.Clamp01(Mathf.Min(m.dwell,12-m.dwell)*1.25f);
                         MannersBus22(c.uid,c.lane,c.Facing,m.pole,m.dwell);
                     }
-                    if(m.dwell>=(m.job==Job22.Bus?12:m.job==Job22.Delivery?14:7)){
+                    if(m.dwell>=(m.job==Job22.Bus?12:m.job==Job22.Delivery?14:m.pickup71?3:7)){
                         if(c.bus30Leg>=0 && m.job==Job22.Bus)c.bus30Next=Bus30Next(c.bus30Next);
                         m.move=Move22.Merge;m.door=0;m.delay=1.15f;
                     }
@@ -379,13 +390,9 @@ namespace Amherst
                     if(m.shift==0){m.move=Move22.Lane;m.rate=0;m.driveway=false;m.asked=false;}
                     break;
             }
-            // TracePath derives an unsigned lane offset on ordinary roads.
-            // Preserve the sign when passing across the road centre, and carry
-            // a pull-over into the lookahead on Parking17's adjusted lanes.
-            if(m.shift!=0){
-                float correction=data.parking17?.On(c.road.id)==true?m.shift:
-                    Vector2.Dot(c.lane-c.position,Right22(c.forward))-(c.lane-c.position).magnitude;
-                for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*correction;
+            // Parking strips use a surveyed guide instead of the car's signed offset.
+            if(m.shift!=0&&data.parking17?.On(c.road.id)==true){
+                for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*m.shift;
             }
         }
         partial void Shift22(Neighbor c,ref float metres){

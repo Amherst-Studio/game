@@ -94,6 +94,9 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal int bailKind70;
+            internal Vector2 bailMap70;
+            internal float bailYaw70,bailSpeed70,bailDoor70;
             internal readonly Boarding52 boarding52=new Boarding52();
             internal readonly Neighborhood.Open18 open52=new Neighborhood.Open18();
             internal readonly Doors18.Swing swing52=new Doors18.Swing();
@@ -222,7 +225,7 @@ namespace Amherst
                 }
                 if(Held(Key.E))flags|=F16Horn;
             }
-            if(Move10Limp||street13Outcome!=0)flags|=F16Down;
+            if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
             if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
@@ -257,7 +260,8 @@ namespace Amherst
                 pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
             };
             p.race=Coop16RaceNow(out p.gate)+1;
-            Coop29SendPose(ref p.pose);
+            if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
+            else Coop29SendPose(ref p.pose);
             if(bus30Seat!=null){
                 p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
                 p.speed=bus30Seat.speed;
@@ -265,6 +269,19 @@ namespace Amherst
             // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
+            // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
+            if(foot&&!riding){
+                if(Move10Limp&&m10LastKnock=="jump out"){
+                    p.speed=bailLaunch70.magnitude;
+                    p.yaw=Coop16Wrap(Mathf.Atan2(bailLaunch70.x,bailLaunch70.z));
+                }
+                if(bailRoll70){
+                    p.ride|=BailFleet70?32:16;p.steer=p1Along;p.pitch=bailSwing70;
+                    p.parkX=parked.x;p.parkY=parked.y;p.parkYaw=Coop16Wrap(parkedHeading);
+                    if(street13Other){p.type=street13Type;p.paint=(street13Paint%12+12)%12;}
+                    else if(missions13LoanActor>=0){p.type=missions13LoanShape;p.paint=3;}
+                }
+            }
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,firing);
         }
@@ -343,6 +360,21 @@ namespace Amherst
             g.rallyLoan31=rallyLoan;
             if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
+            int coast70=(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&
+                ((flags&F16Parked)!=0||loan>=0)?p.ride&48:0;
+            // A coasting car can only continue from a recent vehicle sample.
+            if(coast70!=0){
+                var from70=g.bailKind70!=0?g.bailMap70:g.map;
+                float span70=Mathf.Clamp((float)(Coop16Now-g.last),0,1.5f);
+                float max70=Mathf.Abs(g.bailKind70!=0?g.bailSpeed70:g.speed)+5;
+                if(!g.heard||g.bailKind70==0&&(g.flags&F16Walking)!=0||
+                    Mathf.Abs(steer)>max70||Vector2.Distance(from70,parkAt)>6+span70*max70)coast70=0;
+                else{
+                    g.bailMap70=parkAt;g.bailYaw70=parkYaw;g.bailSpeed70=steer;g.bailDoor70=Mathf.Clamp01(pitchNow);
+                    if(coast70==32&&loan<0){parkAt=g.parkedMap;parkYaw=g.parkedHeading;}
+                }
+            }
+            g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
@@ -429,6 +461,24 @@ namespace Amherst
                 if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
             }
             bool shell=own&&near||parked;
+            if(g.elapsed52<0&&g.open52.on&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
+            if(g.bailKind70!=0){
+                g.travel+=g.bailSpeed70*dt;
+                if(g.bailKind70==32&&(g.bailMap70-player).sqrMagnitude<400*400){
+                    var pose=Matrix4x4.TRS(data.World(g.bailMap70),data.Orientation(g.bailMap70,g.bailYaw70),Vector3.one);
+                    if(g.bailDoor70>0&&near){
+                        int door=BailPanel70(Cars18.Body(g.type));
+                        if(door>=0&&door<g.open52.door.Length){
+                            if(!g.open52.on){
+                                g.open52.on=true;Neighborhood.peers52.Add(g.open52);
+                                System.Array.Clear(g.open52.door,0,g.open52.door.Length);
+                            }
+                            g.open52.at=pose.GetPosition();g.open52.door[door]=g.bailDoor70;
+                        }
+                    }
+                    town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,pose=pose});
+                }
+            }
             if(shell){
                 Coop16Shell(g);
                 if(parked)g.shell.SetPositionAndRotation(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading));
@@ -440,7 +490,7 @@ namespace Amherst
                     var hub=g.hubHome[i]-Vector3.up*g.lift;
                     var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
                     var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
-                    var spin=parked?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
+                    var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
                     if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
                     if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
                 }
@@ -455,6 +505,8 @@ namespace Amherst
                     Wreck31Char(wreck31PeerPanels,burnt);g.wreck31Burnt=burnt;
                 }
             }
+            if(shell&&parked&&g.elapsed52<0&&(g.bailKind70==16||g.swing52.On))
+                g.swing52.Pose(g.shell.GetChild(0),g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,0,g.bailKind70==16?g.bailDoor70:0);
             if(g.shell&&g.shell.gameObject.activeSelf!=shell)g.shell.gameObject.SetActive(shell);
             Coop29Driver(g,phone&&near&&!Wreck31Dead(Wreck31Phone(g.coop29Id)),turn,dt);
             bool motorcycle=triumph&&!Bike29Peer(g);
@@ -627,7 +679,7 @@ namespace Amherst
             if(!coop16On)return false;
             if(Coop16Riding){
                 var d=coop16Guests[coop16Seat];
-                if(Mathf.Abs(d.speed)>3){Tell(d.pose.pose==Lake27BoatPose?"Wait until the boat stops":"Wait until the car stops");return true;}
+                if(Mathf.Abs(d.speed)>BailSpeed70){BailPassenger70(d);return true;}
                 Coop16GetOut(true);return true;
             }
             if(!walking||aboard14||Move10Busy&&!Swim21Swimming||Move10Limp||Lake27Mounted)return false;
@@ -667,6 +719,7 @@ namespace Amherst
         void Coop16RideAlong(){
             if(Wreck31Dead(Wreck31Peer(coop16Seat))){Coop16GetOut(true);return;}
             var d=coop16Guests[coop16Seat];
+            if(d.here&&d.bailKind70!=0){BailPassenger70(d);return;}
             if(!d.here||coop29OnBoat!=(d.pose.pose==Lake27BoatPose)||!Coop29Phone(d)&&(d.flags&(F16Walking|F16Triumph|F16Riding))!=0){Coop16GetOut(true);return;}
             if(Coop29Phone(d)){
                 int rank=0;

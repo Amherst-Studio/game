@@ -13,7 +13,7 @@ namespace Amherst
             FeatureFault22("manners22",error);
             ReleaseManners22();
         }
-        enum Driver22 { Local, Hurried, Careful, Student, Visitor }
+        enum Driver22 { Local, Hurried, Careful, Student, Visitor, Senior71 }
         enum Job22 { Car, Delivery, Bus, Police, Ambulance, Fire, Tractor }
         enum Move22 { Lane, Approach, Dwell, Merge, GiveWay, Pass, Return }
         struct Intent22 {
@@ -25,6 +25,9 @@ namespace Amherst
             public float shift, target, rate, left, dwell, next, delay, door, retry, offer, offerCap, relief, blockedStep;
             public Vector2 stop, pole, offset, obstacle;
             public bool driveway, asked, seeking;
+            public bool reckless71, forget71, pickup71, late71;
+            public int laneSignal71;
+            public float headway71, throttle71, brake71, acceleration71, impatient71, coast71;
             public bool Priority => job>=Job22.Police && job<=Job22.Fire;
             public bool Special => job==Job22.Bus || job==Job22.Fire || job==Job22.Tractor;
         }
@@ -58,13 +61,31 @@ namespace Amherst
         static Vector2 Right22(Vector2 f)=>new Vector2(-f.y,f.x);
         static float Gap22(Neighbor c,float lead){
             if(!mannersLive22 || c.duty22!=Duty22.None)return 0;
-            switch(c.manners22.driver){
-                case Driver22.Careful:return 1.1f+.34f*lead;
-                case Driver22.Student:return .42f+.14f*lead;
-                case Driver22.Visitor:return .8f+.23f*lead;
-                case Driver22.Hurried:return .04f*lead;
-                default:return .12f*lead;
-            }
+            // QueueSpeed already budgets .45 s and 7.25 m. Keep the leader in view.
+            float horizon=(PathSteps-1)*PathStep-9-.45f*lead;
+            return Mathf.Max(0,Mathf.Min(horizon,(c.manners22.headway71-.45f)*lead));
+        }
+        static float Cruise71(Neighbor c,int mph){
+            // Keep a full stop inside the 36 m path, including pedal travel.
+            float pace=(mph>0?mph*.44704f:10)*c.factor;
+            if(c.driver.yellow71>0&&!c.curving&&c.manners22.driver==Driver22.Hurried)pace*=1.1f;
+            return Mathf.Min(18,pace);
+        }
+        static void Accelerate71(Neighbor c,float desired,bool wait,float dt){
+            ref var m=ref c.manners22;
+            float error=desired-c.speed;
+            float brake=c.walk12Hit>0?Walk12Brake:wait?10:m.brake71>0?m.brake71:7;
+            float throttle=m.throttle71>0?m.throttle71:2.6f;
+            // Ease off the gas approaching cruise. Hard stops still override the pedal ramp.
+            float target=Mathf.Clamp(error*(error<0?11:4),-brake,throttle);
+            // Late brakers coast briefly before squeezing harder. Never delay an emergency.
+            m.coast71=error<0?m.coast71+dt:0;
+            if(m.late71&&m.coast71<.14f&&error<0&&error>-.58f&&c.speed>5&&m.acceleration71>=0)target=0;
+            m.acceleration71=Mathf.MoveTowards(m.acceleration71,target,dt*(error<0?30:9));
+            if(wait||c.walk12Hit>0||error< -2)m.acceleration71=-brake;
+            float rate=error<0?Mathf.Max(0,-m.acceleration71):Mathf.Max(0,m.acceleration71);
+            c.speed=Mathf.MoveTowards(c.speed,desired,rate*dt);
+            if(desired==0&&c.speed<.01f)c.speed=m.acceleration71=0;
         }
         bool Farm22(Neighbor c){
             if(c.road.type>3 || c.road.type<1 || Valley.Hour<6 || Valley.Hour>19)return false;
@@ -107,8 +128,8 @@ namespace Amherst
             m=default;
             m.seed=unchecked(Mathf.RoundToInt(c.position.x*4)*73856093 ^ Mathf.RoundToInt(c.position.y*4)*19349663 ^
                 c.road.id*997 ^ c.step*67 ^ Mathf.FloorToInt(Valley.Hour*4));
-            float pick=Valley.Hash01(m.seed,22);
-            m.driver=pick<.18f?Driver22.Hurried:pick<.42f?Driver22.Careful:
+            float pick=Valley.Hash01(c.uid,22);
+            m.driver=pick<.18f?Driver22.Hurried:pick<.34f?Driver22.Careful:pick<.42f?Driver22.Senior71:
                 pick<.56f?Driver22.Student:pick<.67f?Driver22.Visitor:Driver22.Local;
             m.contour=m.cap=float.PositiveInfinity;
             m.sample=Valley.Hash01(m.seed,82)*.2f;
@@ -138,8 +159,18 @@ namespace Amherst
                 }
             }
             if(m.job!=Job22.Car)m.driver=m.Priority?Driver22.Hurried:Driver22.Careful;
-            c.factor*=m.driver==Driver22.Hurried?1.075f:m.driver==Driver22.Careful?.91f:
-                m.driver==Driver22.Visitor?.88f:m.driver==Driver22.Student?.95f:1;
+            m.reckless71=m.job==Job22.Car&&Valley.Hash01(c.uid,713)<.025f;
+            if(m.reckless71)m.driver=Driver22.Hurried;
+            bool fast=m.driver==Driver22.Hurried,senior=m.driver==Driver22.Senior71;
+            float vigor=m.reckless71?1:Mathf.Lerp(fast?.69f:0,senior?.22f:m.driver==Driver22.Careful?.47f:1,Valley.Hash01(c.uid,31));
+            c.factor=.85f+.35f*vigor;
+            m.headway71=Mathf.Lerp(2.4f,.9f,.54f*vigor+.46f*Valley.Hash01(c.uid,714));
+            m.throttle71=1.55f+1.9f*vigor;
+            m.late71=fast||m.driver==Driver22.Student&&Valley.Hash01(c.uid,720)<.42f;
+            m.brake71=(m.late71?7.5f:6.4f)+Valley.Hash01(c.uid,715);
+            m.forget71=m.job==Job22.Car&&Valley.Hash01(c.uid,716)<1f/6;
+            c.driver.reaction71=.3f+2.2f*Valley.Hash01(c.uid,717);
+            c.driver.rolls71=m.job==Job22.Car&&(m.reckless71||fast&&Valley.Hash01(c.uid,718)<.55f);
             EndCost22(mark);
         }
 
@@ -169,7 +200,7 @@ namespace Amherst
         }
         static int Signal22(Neighbor c){
             ref var m=ref c.manners22;
-            if(m.move==Move22.Dwell && m.job==Job22.Delivery)return 3;
+            if(m.move==Move22.Dwell && (m.job==Job22.Delivery||m.pickup71))return 3;
             if(m.move==Move22.Merge || m.move==Move22.Pass && Mathf.Abs(m.target-m.shift)>.035f)return 1;
             if(m.move==Move22.Approach || m.move==Move22.GiveWay && Mathf.Abs(m.target-m.shift)>.035f)return 2;
             if(m.move==Move22.Return)return m.shift>0?1:2;
@@ -240,10 +271,12 @@ namespace Amherst
                 if(m.driver==Driver22.Visitor && junction<34)m.cap=Mathf.Min(m.cap,6.3f+junction*.095f);
                 Roadside22(c,i,dt,sample,junction);
                 int side=Signal22(c);
+                if(side==0&&m.move==Move22.Lane)side=m.laneSignal71;
                 float lead=m.driver==Driver22.Hurried?1.3f:m.driver==Driver22.Visitor?1.65f:m.driver==Driver22.Careful?3.5f:2.5f;
                 if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
+                if(side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,side,dt);
             }
             EndCost22(mark);
@@ -262,6 +295,12 @@ namespace Amherst
             // walker or queue limit, or overrides a pre-existing hard stop.
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
             desired=Mathf.Min(desired,Mathf.Max(m.cap,c.speed-dt*rate));
+            // Honk at a sleeping leader only after its light has turned green.
+            var leader=c.speed<.2f&&c.waitReason62=="following"&&c.hornIn<=0?ById22(c.waitUid62):null;
+            m.impatient71=leader!=null&&leader.driver.green71>0?m.impatient71+dt:0;
+            if(m.impatient71>(m.driver==Driver22.Hurried?.75f:1.6f)){
+                Sound(c,1,.75f);c.hornIn=9;
+            }
             if(c.blockedFor>0 && c.hornIn<=0 && !m.asked &&
                 c.blockedFor+dt>=(m.driver==Driver22.Hurried?1.25f:m.driver==Driver22.Student?2.1f:3.1f))
                 Complain22(c);
@@ -300,7 +339,7 @@ namespace Amherst
             if(c.speed<.1f || c.startSpeed-c.speed>dt*.65f)m.brake=.16f;
             else m.brake=Mathf.Max(0,m.brake-dt);
             c.braking=c.braking || m.brake>0;
-            if(c.curving && c.turnKind!=0 && m.blink!=c.turnKind)Indicate22(ref m,c.turnKind,dt);
+            if(c.curving && !m.forget71 && c.turnKind!=0 && m.blink!=c.turnKind)Indicate22(ref m,c.turnKind,dt);
             EndCost22(mark);
         }
         bool PoseManners22(Neighbor c,Matrix4x4 pose){

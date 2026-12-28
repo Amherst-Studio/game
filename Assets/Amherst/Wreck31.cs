@@ -38,7 +38,7 @@ namespace Amherst
         long Wreck31Peer(int seat){
             var g=coop16Guests[seat];
             if(Coop29Phone(g))return Wreck31Phone(seat);
-            return (g.flags&F16Other)==0?Wreck31Own(seat):
+            return (g.flags&F16Other)==0&&g.bailKind70!=32?Wreck31Own(seat):
                 missions13!=null&&g.loan>=0&&g.loan<missions13.CastCount?Wreck31Job(g.loan):g.rallyLoan31!=0?Wreck31Rally(seat):Wreck31Taken(seat);
         }
         internal struct Wreck31Car {

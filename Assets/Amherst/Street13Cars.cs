@@ -133,7 +133,7 @@ namespace Amherst
 
         void Street13CarsTick(float dt){
             // Stepped out of a taken car (the stock F key did it).
-            if(street13Other&&walking&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
+            if(street13Other&&walking&&!bailRoll70&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
             if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Manual20Near(Street13Nearby());}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
@@ -144,9 +144,9 @@ namespace Amherst
         // drawn where it stood one picture ago, behind a camera that had already moved on.
         Vector3 street13Drawn;Vector4 street13Lift;
         void Street13OtherSubmit(float dt){
-            if(!street13On||!street13Other||walking||aboard14||dt<=0)return;
+            if(!street13On||!street13Other||walking&&!bailRoll70||aboard14||dt<=0)return;
             if(street13Outcome!=0)dt=0;
-            street13Travel+=speed*dt;
+            street13Travel+=(bailRoll70?p1Along:speed)*dt;
             Street13BoxFit();
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;

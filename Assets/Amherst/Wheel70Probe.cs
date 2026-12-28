@@ -1,0 +1,99 @@
+#if AMHERST_TESTS
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        int wheelFails70,wheelSeen70;
+        void WheelCheck70(bool ok,string label,string numbers){
+            if(!ok)wheelFails70++;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} wheel70 {label} ({numbers})");
+        }
+
+        IEnumerator WheelAll70(){
+            wheelSeen70=0;
+            for(int slot=1;slot<=6;slot++){
+                float a=slot*Mathf.PI/4;
+                var aim=new GamepadState{rightStick=new Vector2(Mathf.Sin(a),Mathf.Cos(a))}.WithButton(GamepadButton.LeftShoulder);
+                int count=slot==1?5:slot==3?2:1;
+                for(int n=0;n<count;n++){
+                    InputSystem.QueueStateEvent(guns27Pad,aim);
+                    yield return new WaitForSecondsRealtime(.42f);
+                    if(n>0){
+                        InputSystem.QueueStateEvent(guns27Pad,aim.WithButton(GamepadButton.DpadRight));
+                        yield return null;yield return null;
+                    }
+                    InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
+                    yield return null;yield return null;
+                    wheelSeen70|=1<<arms29Held;
+                }
+            }
+        }
+
+        // Read the selected sector and the opposite sector in the finished frame.
+        IEnumerator WheelPicture70(string name,int slot){
+            yield return new WaitForEndOfFrame();
+            var shot=ScreenCapture.CaptureScreenshotAsTexture();
+            int gold=0,opposite=0,ink=0;
+            var mid=new Vector2(shot.width*.5f,shot.height*.5f);
+            float a=slot*Mathf.PI/4;
+            var axis=new Vector2(Mathf.Sin(a),Mathf.Cos(a));
+            for(int i=-8;i<=8;i++){
+                var p=(axis*244+new Vector2(axis.y,-axis.x)*i)*scale;
+                Color c=shot.GetPixel((int)(mid.x+p.x),(int)(mid.y+p.y));
+                Color other=shot.GetPixel((int)(mid.x-p.x),(int)(mid.y-p.y));
+                if(c.r>.8f&&c.g>.5f&&c.b<.48f)gold++;
+                if(other.r>.8f&&other.g>.5f&&other.b<.48f)opposite++;
+            }
+            var icon=mid+axis*(203*scale)+Vector2.up*(10*scale);
+            for(int x=-42;x<=42;x++)for(int y=-19;y<=19;y++){
+                Color pixel=shot.GetPixel((int)(icon.x+x*scale),(int)(icon.y+y*scale));
+                if(pixel.r<.4f&&pixel.g<.4f)ink++;
+            }
+            WheelCheck70(gold>=14&&opposite==0&&ink>30,name,$"sector={slot} gold={gold}/17 opposite={opposite} profile={ink}");
+            if(guns27Shots_!=null)File.WriteAllBytes(Path.Combine(guns27Shots_,name+".png"),shot.EncodeToPNG());
+            Destroy(shot);
+        }
+
+        IEnumerator WheelProbe70(){
+            Arms30Clear();
+            for(int row=1;row<Arms29.Count;row++)Arms29Give(row,Arms29.Rows[row].most);
+            Arms29Draw(0);
+            yield return null;
+            float facing=heading,up=pitch;
+            InputSystem.QueueStateEvent(guns27Keys,new KeyboardState(Key.H));
+            yield return new WaitForSecondsRealtime(.42f);
+            InputSystem.QueueStateEvent(guns27Mouse,new MouseState{delta=new Vector2(100,-100)});
+            yield return null;yield return null;
+            yield return WheelPicture70("wheel70-handgun",3);
+            InputSystem.QueueStateEvent(guns27Mouse,new MouseState{scroll=new Vector2(0,-120)});
+            yield return null;yield return null;
+            WheelCheck70(arms29Held==0&&wheelOpen70&&Time.timeScale==.25f,"hold before release",$"held={arms29Held} scale={Time.timeScale}");
+            InputSystem.QueueStateEvent(guns27Keys,new KeyboardState());
+            yield return null;yield return null;
+            WheelCheck70(arms29Held==8&&!wheelOpen70&&Time.timeScale==1,"release after scroll",$"held={arms29Held} scale={Time.timeScale}");
+            var pad=new GamepadState{rightStick=Vector2.left}.WithButton(GamepadButton.LeftShoulder);
+            InputSystem.QueueStateEvent(guns27Pad,pad);
+            yield return new WaitForSecondsRealtime(.42f);
+            yield return WheelPicture70("wheel70-smg",6);
+            float drift=Mathf.Abs(heading-facing)+Mathf.Abs(pitch-up);
+            WheelCheck70(drift<.01f&&!Pad16.Host.pad16Wheel,"camera and action wheel",$"drift={drift:F4} action={Pad16.Host.pad16Wheel}");
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
+            yield return null;yield return null;
+            int before=arms29Held;
+            yield return Guns27PadTap(GamepadButton.LeftShoulder);
+            WheelCheck70(before==11&&arms29Held==8,"tap restores last",$"before={before} after={arms29Held}");
+            yield return WheelAll70();
+            WheelCheck70(wheelSeen70==(1<<Arms29.Count)-2,"all weapons",$"mask={wheelSeen70}");
+            yield return CrossProbe70();
+            Arms30Clear();
+            yield return BailProbe70();
+        }
+    }
+}
+#endif

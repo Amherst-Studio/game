@@ -198,8 +198,7 @@ namespace Amherst
                         Tell("\"The boat stays. I go.\"",3);
                     }else if(lake27Claim){
                         toast="";
-                        if(Mathf.Abs(boat.hull.Speed)>2)Tell("Slow down to get out",2);
-                        else Lake27Out(boat,false);
+                        Lake27Out(boat,Mathf.Abs(boat.hull.Speed)>BailSpeed70);
                     }
                 }else if(lake27Claim&&walking){toast="";if(coop16On)Coop29RequestMount(2,TriumphMap(boat.body.position),boat.body.rotation.eulerAngles.y*Mathf.Deg2Rad);else Lake27In(boat);}
                 if(!lake27Riding&&boat.Over>6)boat.Righted();

@@ -11,6 +11,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         partial class Neighbor {
+            internal float shift71,drift71,rate71,review71,target71;
             public int uid;
             public int away23;             // the uid while the driver is out of the car (Drivers23.cs)
             // Chosen way through the next node ahead on this road.
@@ -28,7 +29,8 @@ namespace Amherst
             internal int waitUid62;
             public void Fresh(){
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
-                along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Reset();
+                along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Fresh71();
+                shift71=drift71=rate71=target71=review71=0;
                 StreamFresh();SolidFresh();
                 duty22=Duty22.None;flash22=false;pull22=0;grow22=1;
                 manners22=default;bus30Leg=-1;bus30Next=0;
@@ -85,10 +87,16 @@ namespace Amherst
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
 
         void BuildRoadGraph(){
+            lanes71=new Layout71[data.roads.Length];
+            streetClass=new Dictionary<string,int>();
             var lists=new List<List<RoadLink>>(48000);
             var points=new List<Vector2>(48000);
             foreach(var road in data.roads){
+                string name=road.name??"";
+                if(!streetClass.TryGetValue(name,out int high)||road.type>high)streetClass[name]=road.type;
                 if(road.type<1||road.points.Length<2||System.Array.IndexOf(data.spans.buried,road.id)>=0)continue;
+                lanes71[road.id]=LayoutFor71(road);
+                SideOffset(road);
                 for(int i=0;i<road.points.Length;i++){
                     var p=road.points[i];
                     if(!nodeIds.TryGetValue(p,out int id)){
@@ -182,7 +190,7 @@ namespace Amherst
                     var a=road.points[list[k].index-1];var b=road.points[list[k].index];
                     float d=((a+b)*.5f-player).sqrMagnitude;
                     if(d>far*far||d<near*near)continue;
-                    float w=ClassWeight(road.type);
+                    float w=ClassWeight(road.type)*Mathf.Max(1,lanes71[road.id].count71);
                     if(night&&road.type<3)w*=.35f;
                     total+=w*Vector2.Distance(a,b);
                     sites[n]=list[k];siteWeight[n++]=total;
@@ -216,18 +224,26 @@ namespace Amherst
             var road=data.roads[sites[lo].road];
             int end=sites[lo].index;
             int step=data.controls.direction[road.id];
-            if(step==0)step=Valley.Hash01(serial,104729)<.5f?1:-1;
+            if(step==0){
+                int balance=0;
+                for(int i=0;i<traffic.Count;i++){
+                    var c=traffic[i];
+                    if(c.road==road)balance+=c.step;
+                }
+                step=balance==0?(Valley.Hash01(serial,104729)<.5f?1:-1):balance>0?-1:1;
+            }
             int to=step>0?end:end-1,from=to-step;
             Vector2 a=road.points[from],b=road.points[to];
             float length=Vector2.Distance(a,b);
             if(length<1)return false;
             var p=Vector2.Lerp(a,b,.1f+.8f*Valley.Hash01(serial,611953));
-            return SpawnAt(road,step,to,p,prefill,false)!=null;
+            return SpawnAt(road,step,to,p,prefill,false)!=null||
+                data.controls.direction[road.id]==0&&SpawnAt(road,-step,from,p,prefill,false)!=null;
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
         Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false){
             // Scheduled buses bypass the density target on empty-road probes.
-            if(trafficNone)return null;
+            if(trafficNone||data.controls.direction[road.id]==-step)return null;
             int from=to-step;
             if(traffic.Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return null;
             Vector2 a=road.points[from],b=road.points[to];
@@ -245,7 +261,10 @@ namespace Amherst
             car.road=road;car.step=step;car.to=to;car.position=p;
             int seed=unchecked(road.id*8317+carSerial*2381)&int.MaxValue;
             car.type=Cars18.Pick(seed);car.color=(seed/23)%12;
-            car.factor=.9f+.17f*Valley.Hash01(carSerial,31);
+            car.factor=1;
+            var layout=lanes71[road.id];
+            if(!scheduled&&duty==Duty22.None&&layout.count71>1&&Valley.Hash01(car.uid,731)<.35f)
+                car.target71=car.shift71=layout.pitch71*(1+car.uid%(layout.count71-1));
             car.offset=SideOffset(road);
             car.stream=streamed;
             car.lane=TrafficLane(car,p,to,out car.forward);
@@ -261,7 +280,9 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var other=traffic[i];
                 var gap=other.lane-car.lane;
-                if(gap.sqrMagnitude<12*12)return null;
+                if(gap.sqrMagnitude<12*12&&(Mathf.Abs(Vector2.Dot(other.forward,car.forward))<.98f||
+                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<(BodyWidth(car)+BodyWidth(other))*.5f+.55f||
+                    Overlap(car.lane,car.forward,BodyLength(car)+1,BodyWidth(car)+.5f,other.lane,other.Facing,BodyLength(other),BodyWidth(other))))return null;
                 if(Vector2.Dot(other.forward,car.forward)>.7f&&gap.sqrMagnitude<28*28&&
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
@@ -363,6 +384,7 @@ namespace Amherst
                         float cross=incoming.x*dir.y-incoming.y*dir.x;
                         int kind=dot>.79f?0:cross>0?2:1;
                         float w=ClassWeight(road.type)*(kind==0?(road.name==car.road.name?car.stream?40:7:3.5f):1.25f);
+                        if(kind==0&&lanes71[road.id].count71>1)w*=1.5f;
                         choice[count]=link;choiceStep[count]=s;choiceKind[count]=kind;choiceWeight[count]=w;count++;
                     }
                 }
@@ -414,7 +436,9 @@ namespace Amherst
             }
             carProbe.road=road;carProbe.step=car.exitStep;carProbe.to=to;carProbe.position=p;
             carProbe.offset=SideOffset(road);
+            carProbe.shift71=ExitShift71(car,road);
             var lane=TrafficLane(carProbe,p,to,out var dir);
+            carProbe.shift71=0;
             var start=car.lane;
             float chord=Vector2.Distance(start,lane);
             if(chord<.3f)return false;
@@ -454,6 +478,7 @@ namespace Amherst
                 float length=car.arc[CurveSteps];
                 if(car.along+meters<length){car.along+=meters;return;}
                 meters=car.along+meters-length;
+                FinishLane71(car);
                 car.road=car.exit;car.step=car.exitStep;car.to=car.exitTo;car.position=car.exitPosition;
                 car.offset=SideOffset(car.road);
                 car.curving=car.planned=false;car.planAt=car.planNode=-1;car.exit=null;
@@ -469,6 +494,7 @@ namespace Amherst
                         car.lane=TrafficLane(car,car.position,car.to,out car.forward);
                         CountTurn(car);
                         if(StartCurve(car)){car.along=Mathf.Min(meters-before,car.arc[CurveSteps]);return;}
+                        FinishLane71(car);
                         car.road=car.exit;car.step=car.exitStep;car.to=car.exitTo+car.exitStep;
                         car.position=car.road.points[car.exitTo];car.offset=SideOffset(car.road);
                         car.planned=false;car.planAt=car.planNode=-1;car.exit=null;
@@ -509,7 +535,7 @@ namespace Amherst
             int to=car.to,step=car.step;
             var p=car.position;
             var parking=data.parking17;
-            float side=parking!=null&&parking.On(road.id)?data.RightLane(road.id,p,car.forward.x):(car.lane-car.position).magnitude;
+            float side=Vector2.Dot(car.lane-p,new Vector2(-car.forward.y,car.forward.x));
             float travelled=0,curveAt=car.along;
             bool curve=car.curving,turned=false;
             if(curve){road=car.exit;line=road.points;to=car.exitTo;step=car.exitStep;p=car.exitPosition;}
@@ -520,7 +546,7 @@ namespace Amherst
                         pathPoint[at+k]=OnCurve(car,curveAt,out pathDir[at+k]);continue;
                     }
                     curve=false;travelled=curveAt-car.arc[CurveSteps];
-                    side=data.controls.direction[road.id]!=0?(data.controls.lanes[road.id]>1?1.56f:0):data.controls.lanes[road.id]<2?SideOffset(road):1.7f;
+                    side=ExitSide71(car,road,p,car.c3.x-car.c2.x);
                 }else travelled=PathStep;
                 var dir=pathDir[at+k-1];
                 for(int guard=0;guard<24;guard++){
@@ -532,13 +558,15 @@ namespace Amherst
                     if(!turned&&car.planned&&!car.curving&&car.exit!=null&&road==car.road&&to==car.planAt){
                         turned=true;
                         road=car.exit;line=road.points;step=car.exitStep;p=line[car.exitTo];to=car.exitTo+step;
+                        if(road!=car.road)side=ExitSide71(car,road,p,line[to].x-p.x);
                         continue;
                     }
                     if(to+step<0||to+step>=line.Length){p+=dir*travelled;break;}
                     to+=step;
                 }
                 pathDir[at+k]=dir;
-                pathPoint[at+k]=parking!=null&&parking.On(road.id)?data.LanePoint(road.id,p,dir):p+new Vector2(-dir.y,dir.x)*side;
+                var right=new Vector2(-dir.y,dir.x);
+                pathPoint[at+k]=parking!=null&&parking.On(road.id)?data.LanePoint(road.id,p,dir)+right*car.drift71:p+right*side;
             }
         }
 
@@ -802,8 +830,7 @@ namespace Amherst
             // Streets.Driver's cap is sqrt(7.4*(distance to bar - 3.05)).
             car.held=!float.IsPositiveInfinity(signal)&&signal!=4.3f&&car.planned&&!car.curving&&
                 signal*signal/7.4f+3.05f<ToNode(car)+1;
-            float top=mph>=35?15.6f:12;
-            float free=StreamPace(car,(mph>0?Mathf.Min(top,mph*.44704f):10)*car.factor);
+            float free=StreamPace(car,Cruise71(car,mph));
             Guns27Rush(car,dt,ref free);    // shots nearby (Guns27Aim.cs)
             float desired=Mathf.Min(signal,free);
             float pace=Mathf.Min(following,car.curving?float.PositiveInfinity:BendLimit(car));
@@ -827,7 +854,7 @@ namespace Amherst
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
             if(damage!=null)desired*=damage.Power*(damage.Flats==0?1:.45f);
-            car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?10:desired<car.speed?7:2.6f));
+            Accelerate71(car,desired,wait,dt);
             float meters=car.speed*dt;
             if(meters>0){
                 // Never move closer into another body.
@@ -875,6 +902,7 @@ namespace Amherst
                     car.gone=car.braking=true;car.speed=0;return;
                 }
             }
+            LaneStep71(car,meters,dt);
             MoveCar(car,meters);
             PoseCar(car);
             if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}
@@ -891,6 +919,7 @@ namespace Amherst
             car.deck=data.spans.ForRoad(car.lane,car.road.id);
         }
         void SubmitCars(float dt){
+            carsFrame72=Time.frameCount;
             town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
             Crash8SubmitParked();Events16SubmitCars();

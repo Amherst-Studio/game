@@ -103,6 +103,7 @@ static class Props32Races
 
 sealed class Props32RacesAssets : AssetPostprocessor
 {
+    public override uint GetVersion()=>1; // Raise it when these settings change, so cached models import again.
     bool Ours => assetPath.StartsWith(Props32Races.Home, System.StringComparison.Ordinal);
 
     void OnPreprocessTexture()
@@ -128,7 +129,9 @@ sealed class Props32RacesAssets : AssetPostprocessor
         m.animationType = ModelImporterAnimationType.None;
         m.importCameras = m.importLights = false;
         m.isReadable = false;
-        m.bakeAxisConversion = m.useFileScale = true;
+        // The export already points every front along +Z. Baking the axes again turns it around.
+        m.bakeAxisConversion = false;
+        m.useFileScale = true;
     }
 }
 

@@ -389,8 +389,8 @@ namespace Amherst
             if (prompt22>=0)
             {
                 bool pad=!testing && Pad16.On;
-                bool greet=I1Tap(Cmd.Greet) || walking && pad && Actions.Tap(Cmd.PadGreet);
-                bool insult=I1Tap(Cmd.Insult);      // D-pad down is shared with the knife: Pad16.cs decides
+                bool greet=I1Tap(Cmd.Greet) || walking&&!wheelOpen70&&pad&&Actions.Tap(Cmd.PadGreet);
+                bool insult=I1Tap(Cmd.Insult);
                 if (!walking && pad)
                 {
                     int generation=TalkKnow22(prompt22).generation;

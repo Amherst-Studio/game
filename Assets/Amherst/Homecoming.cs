@@ -164,8 +164,13 @@ namespace Amherst
 #endif
             PrepareUI();
             SetLighting();
+            use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe"));
+            if(use72)Cover72();
+#if AMHERST_TESTS
+            if(testing&&Valley.Has("-start72Probe"))StartCoroutine(ShotGuard(Probe72()));
+#endif
             Intro30Begin();
-            while(Intro30Playing&&!intro30Started)yield return null;
+            while(Intro30Covers&&!intro30Started)yield return null;
             bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
             if(lightCheck||(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-offscreenTour")>=0)){
                 auditTarget=TestPicture(lightCheck?960:1920,lightCheck?540:1080);
@@ -187,7 +192,7 @@ namespace Amherst
             var people=Resources.LoadAsync<People20Library>("People20/library");
             while(!loader.IsCompleted)yield return null;
             if(loader.IsFaulted){
-                Intro30Dispose();
+                Dispose72();Intro30Dispose();
                 if(intro30Blocked){intro30Blocked=false;Actions.Intro30Gameplay(true);}
                 status="Could not read town data";Debug.LogException(loader.Exception);yield break;
             }
@@ -255,18 +260,16 @@ namespace Amherst
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);
-            // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
-            if(Intro30Playing&&!intro30Fresh){
-                intro30Under=true;
-                while(Intro30Playing){
-                    town.Stream(player);town.Draw(lens);
-                    yield return null;
-                }
-            }
             ready=true;
-            if(!intro30Fresh){Intro30Handover();Switch30Resume(true);}
             Coop16Boot();
             OpeningStart(save);
+            if(!openingOn){
+                if(use72)Begin72(false,coop16!=null&&Valley.Has("-coop16Join"));
+                else{
+                    while(Intro30Covers)yield return null;
+                    Intro30Handover();Switch30Resume(true);
+                }
+            }
             if(testing)PlayTests(lightCheck);
         }
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
@@ -276,7 +279,7 @@ namespace Amherst
             public bool concept;
         }
         void Save(){
-            if(!ready||coop16ServerOn||openingOn)return;
+            if(!ready||coop16ServerOn||openingOn||active72)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,first46=(int)stage46,elapsed46=elapsed46,tourOff46=tourOff46,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             if(target==PinId&&pin!=null){save.pinPoint=pin.position;save.pinName=pin.name;}
@@ -288,9 +291,9 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
-        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
+        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
         bool preparingPlace31;
         IEnumerator PreparePlace31(Vector2 at,string stage){
             preparingPlace31=true;
@@ -446,13 +449,14 @@ namespace Amherst
             }
             return false;
         }
-        void ToggleCar(){
+        void ToggleCar(bool jump70=false){
             if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
             if(!BoltwoodBelow&&(TriumphDoor()||Lake27Door()))return;               // the motorcycle (TriumphRide.cs), the boat (Lake27Ride.cs)
             if(!BoltwoodBelow&&Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
-            if(walking&&Move10Busy)return;
+            if(walking&&(Move10Busy||bailRoll70))return;
             if(!walking){
+                if(jump70&&BailDriver70()){BailOpen70();return;}
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
                 parkedHeading=heading;parked=player;parkFloor=floor;
                 Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
@@ -568,7 +572,7 @@ namespace Amherst
             LeafCutOff();
             steadyWas=steady;steady=false;
             if(!walking){move10Live=false;Move10Upright();}
-            if(walking&&!Move10Active&&!aboard14&&!Bike29Riding)PropPush();
+            if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
@@ -687,7 +691,8 @@ namespace Amherst
             // On a variable-refresh Mac display, Unity can report 8.33 ms
             // for minutes even when actual frames are 17–25 ms apart.
             // Sample while paused too, so a menu never accumulates travel.
-            if(Intro30Playing)Intro30Tick();
+            if(Intro30Playing||active72)Intro30Tick();
+            if(black72==1&&!Intro30Covers)waitRing72?.MarkDirtyRepaint();
             lastUpdate=updateStart;
             updateStart=Time.realtimeSinceStartupAsDouble;
             if(town!=null)town.Patches21Stop();
@@ -733,9 +738,9 @@ namespace Amherst
             if(play&&!Switch30Mask){
                 InspectControls();
                 GarageControls();BoltwoodLift();
-                Board18Tick(dt);
+                Board18Tick(dt);BailTick70(dt);
                 Bike29Update(dt);
-                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
+                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar(true);}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
                 if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -749,7 +754,7 @@ namespace Amherst
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
-                var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
+                var mouse=wheelOpen70||testing||coop16Menu||Over14()?null:Mouse.current;
                 // Let the first stick movement cancel recentering in this frame.
                 TiltView70();
                 bool chaseLook=ChaseLook32&&speed>=-1;
@@ -796,7 +801,7 @@ namespace Amherst
                 if(coop16Menu)gas=turn=0;
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){
-                    if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
+                    if(!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
@@ -812,6 +817,7 @@ namespace Amherst
             }
             Switch30Neighbors(dt);
             Switch30Camera();
+            if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}
             coop16Menu=false;
             Window16Watch();
             bool live=page==0||Coop16Runs;
