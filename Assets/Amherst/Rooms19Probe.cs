@@ -392,6 +392,12 @@ namespace Amherst
                 Shops15Host.Rooms19Close();
                 yield return Seconds(.3f);
                 Check(!Shops15Host.Pad16MenuUp&&inside==room,"window shut, still inside "+r.name);
+            }else if(r.actions[use].service=="guns"){
+                Check(Shops15Host.Pad16MenuUp&&Shops15Host.Rooms19Shown==r.title,"gun counter screen "+r.name,said);
+                yield return Shot(r.name+"-action");
+                Shops15Host.Rooms19Close();
+                yield return Seconds(.3f);
+                Check(!Shops15Host.Pad16MenuUp&&inside==room,"window shut, still inside "+r.name);
             }else{
                 Check(Card.Length>0,"card "+r.name,$"{Card.Length} letters");
                 yield return Shot(r.name+"-action");

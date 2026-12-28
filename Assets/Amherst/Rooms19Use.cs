@@ -135,6 +135,8 @@ namespace Amherst
             var r=inside.room;
             var a=r.actions[index];
             if(a.verb=="ride"){Leave();return;}
+            // The gun counter: a screen of its own, and a clerk who may say no.
+            if(a.service=="guns"){CloseCard();Shops15Host.Store30Open(r.title);return;}
             int shop=ShopOf(r,a);
             if(shop>=0&&Shops15Host.Rooms19Open(shop,r.title,a.service=="looks")){CloseCard();return;}
             if(Card.Length>0){CloseCard();return;}
