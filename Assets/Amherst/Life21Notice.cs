@@ -78,7 +78,7 @@ namespace Amherst
                     n.kerbRest=life21Age+28;
                 }
             }
-            bool armed=walking&&street13Bat;
+            bool armed=walking&&Arms29Tool;
             var you=player-f.map;var forward=Direction(f.heading);
             if(!kerb&&looking<3&&f.life21LookRest<0&&(walking||Mathf.Abs(speed)>6)&&
                 you.sqrMagnitude<(armed?196:walking?25:144)&&Vector2.Dot(you,forward)>0&&

@@ -11,13 +11,13 @@ namespace Amherst
         const float Guns27CamUp=1.72f,Guns27CamSide=.55f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=35;
         const float Guns27RushTime=12,Guns27RunTime=8;
 
-        bool guns27Owned,guns27Out,guns27Aiming,guns27Clicking;
-        int guns27Rounds,guns27Mag,guns27Shots;
-        float guns27Cool,guns27Reload,guns27AimW,guns27FiredAt=-99,guns27ClickAt,guns27ScareClock;
+        bool guns27Aiming,guns27Clicking;
+        int guns27Shots;
+        float guns27Reload,guns27AimW,guns27FiredAt=-99,guns27ClickAt,guns27ScareClock;
         Vector2 guns27ClickPoint;
 
         internal bool Guns27Owned=>guns27Owned&&Guns27Live;       // with a friend in the game there is none to see
-        internal bool Guns27Out=>guns27Out&&Guns27Owned;
+        internal bool Guns27Out=>guns27Out&&Arms29Owns(arms29Held)&&Guns27Live;
         bool Guns27HandsFull=>Hoops21Host.Hoops21Owns||PondAiming||PondThrowTime>=0
             ||Events16Host.Live!=null&&Events16Host.Live.Guns27HandsFull;
         bool Guns27CanHold=>Guns27Live&&Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!aboard14&&!Coop16Riding
@@ -28,71 +28,20 @@ namespace Amherst
             guns27Out=guns27Aiming=guns27Clicking=false;guns27Reload=0;
             TalkFirearm22=false;
         }
+        // A pistol taken from the dead: it is not drawn by itself.
         void Guns27Give(int rounds){
-            guns27Owned=true;
-            guns27Rounds=Mathf.Min(Guns27Most,guns27Rounds+rounds);
-            if(guns27Mag==0)guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);
+            int held=arms29Held;
+            if(!Arms29Give(7,rounds))return;
+            if(held==0)arms29Held=0;
             Guns27Play(guns27ClickClip,data.World(player,1),.7f);
             Tell(Pad16.Text($"Pistol, {rounds} rounds   /   H to draw"),3);
             if(!Valley.Testing)Save();
-        }
-        // The knife's key goes round: hands, knife, pistol.
-        void Guns27Cycle(){
-            int now=Guns27Out?2:Knife20Drawn?1:0;
-            bool knife=Knife20CanHold,gun=guns27Owned&&Guns27CanHold;
-            int next=now==0?knife?1:gun?2:0:now==1&&gun?2:0;
-            if(next==now)return;
-            var at=walker?walker.position:data.World(player,1.1f);
-            knife20Drawn=next==1;
-            guns27Out=next==2;
-            if(!guns27Out)Guns27Holster();
-            if(next!=0)street13Bat=false;
-            Guns27Play(next==2||now==2?guns27ClickClip:knife20ClickClip,at,next==0?.35f:.55f);
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
             if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14()||Pad16.On&&Pad16.Host.pad16Wheel)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);
         }
-        void Guns27Weapon(float dt){
-            guns27Cool-=dt;
-            if(Knife20Pressed()&&!Over14())Guns27Cycle();
-            if(Knife20Drawn||!Guns27CanHold)Guns27Holster();
-            if(!Guns27Out){guns27Aiming=false;TalkFirearm22=false;return;}
-            TalkFirearm22=true;
-            guns27Aiming=Guns27Input(Cmd.Aim,Cmd.PadAim,false);
-            if(guns27Aiming)bodyAngle=yaw;
-            if((guns27ScareClock-=dt)<=0){guns27ScareClock=.25f;Knife20ScareFolk();}
-            if(guns27Reload>0){
-                guns27Reload-=dt;
-                if(guns27Reload<=0){guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);Guns27Play(guns27ClickClip,walker.position,.6f);}
-                return;
-            }
-            if(Guns27Input(Cmd.Reload,Cmd.PadReload,true)){Guns27Reloading();return;}
-            if(!Guns27Trigger()||guns27Cool>0)return;
-            if(guns27Mag<=0){
-                guns27Cool=Guns27Cadence;
-                if(guns27Rounds>0)Guns27Reloading();else{Guns27Play(guns27ClickClip,walker.position,.4f);Tell("Out of rounds",2);}
-                return;
-            }
-            Guns27Shoot();
-        }
-        void Guns27Reloading(){
-            if(guns27Mag>=Guns27Magazine||guns27Rounds<=guns27Mag)return;
-            guns27Reload=Guns27ReloadTime;
-            Guns27Play(guns27ClickClip,walker.position,.5f);
-        }
-        // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
-        bool Guns27Trigger(){
-            if(guns27Aiming)return Guns27Input(Cmd.Fire,Cmd.PadFire,false);
-            if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14())return false;
-            if(Actions.Held(Cmd.PadFire))return true;
-            if(Actions.Tap(Cmd.Fire)){guns27Clicking=true;guns27ClickAt=Time.unscaledTime;guns27ClickPoint=Actions.Vector(Cmd.Pointer);}
-            if(!guns27Clicking||!Actions.Released(Cmd.Fire))return false;
-            guns27Clicking=false;
-            return Time.unscaledTime-guns27ClickAt<.3f&&(Actions.Vector(Cmd.Pointer)-guns27ClickPoint).sqrMagnitude<14*14;
-        }
-
         // ------------------------------------------------------------ the shot
         struct Guns27Hit {
             public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground
@@ -100,54 +49,10 @@ namespace Amherst
             public float distance;public Vector3 point;
         }
         Vector3 Guns27Muzzle=>walker.position+(Vector3.up*1.38f+walker.forward*.62f)*PlayerSize;
-        void Guns27Shoot(){
-            guns27Mag--;guns27Rounds--;guns27Shots++;guns27Cool=Guns27Cadence;guns27Clicking=false;
-            var muzzle=Guns27Muzzle;
-            var from=muzzle;var dir=walker.forward;float least=0;
-            if(guns27Aiming){
-                from=lens.transform.position;dir=lens.transform.forward;
-                least=Mathf.Max(0,Vector3.Dot(walker.position+Vector3.up*(1.4f*PlayerSize)-from,dir));     // nothing behind the shooter
-            }
-            var hit=Guns27Trace(from,dir,least,Guns27Range);
-            // The camera looks past a corner that the gun is still behind.
-            if(hit.kind!=0){
-                var chest=walker.position+Vector3.up*(1.38f*PlayerSize);var line=hit.point-chest;
-                // A person must be open to the gun itself; a wall stops every shot.
-                var near=Guns27Block(chest,line.normalized,Mathf.Max(0,line.magnitude-.05f),hit.kind==1||hit.kind==2);
-                if(near.kind!=0)hit=near;
-            }
-            Guns27Flash(muzzle);
-            Guns27Play(guns27ShotClip,muzzle,1);
-            Guns27ShotHeard();       // first: new stars drop phone calls, and a killing is phoned in
-            Factions28Shot(from,dir,hit.kind==0?Guns27Range:hit.distance);
-            if(!Switch30Hit(from,dir,least,hit.kind==0?Guns27Range:hit.distance))Guns27Land(hit,dir);
-        }
-        void Guns27Land(Guns27Hit hit,Vector3 dir){
-            var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;
-            var map=new Vector2(hit.point.x,-hit.point.z);
-            var along=new Vector2(dir.x,-dir.z).normalized;
-            float harm=hit.head?Guns27Head:Guns27Body;
-            if(hit.kind==1){
-                var f=folks[hit.index];
-                if(Factions28Bullet(hit.index,hit.head,dir))return;
-                if(Guns27Spared(hit.index,f)||Guns27Dead(f))return;
-                if(!Guns27Harm(hit.index,harm,true,push)&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
-                    Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;f.flinch=1;
-                }
-            }else if(hit.kind==2){
-                var o=street13Officers[hit.index];
-                TalkDeed22(TalkWord22.punched);
-                Guns27HarmOfficer(o,harm,true,push);
-            }else if(hit.kind==3){
-                if(hit.flatable&&Knife20TryFlatTireAt(map-along*.65f,along,1f))return;
-                Knife20EmitPuffs(hit.point,1,3);
-                if(hit.flatable)Guns27Mark(hit.point);
-            }else if(hit.kind==4)Knife20EmitPuffs(hit.point,2,4);
-        }
         // The ground, felt for every 35 cm, and what is built, met exactly.
         Guns27Hit Guns27Walls(Vector3 from,Vector3 dir,float least,float range){
             var hit=new Guns27Hit();
-            for(float t=Mathf.Max(.3f,least);t<range;t+=.35f){
+            for(float t=Mathf.Max(.3f,least);t<range;t+=t<Arms29WallStep?.35f:1){
                 var p=from+dir*t;var map=new Vector2(p.x,-p.z);
                 if(p.y<data.Height(map)+town.WalkLift(map)){hit=new Guns27Hit{kind=4,distance=t,point=from+dir*(t-.2f)};range=t;break;}
             }
@@ -266,18 +171,17 @@ namespace Amherst
 
         // ------------------------------------------------------------ what a shot does to the street
         void Guns27ShotHeard(){
-            guns27FiredAt=Valley.Time;
-            bool heard=Street13PoliceWithin(player,Guns27Heard);
+            bool heard=Street13PoliceWithin(player,arms29Heard);
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||Guns27Dead(f)||(f.map-player).sqrMagnitude>Guns27Heard*Guns27Heard)continue;
+                if(!f.alive||f.rag!=null||Guns27Dead(f)||(f.map-player).sqrMagnitude>arms29Heard*arms29Heard)continue;
                 if(Factions28Member(f))continue;
                 heard=true;
                 if(Guns27Spared(i,f)||guns27Shooter.slot==i||f.state==FolkState.Sitting||Knife20IsFighter(i,f.id))continue;
                 Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;
             }
             for(int i=0;i<traffic.Count;i++)
-                if((traffic[i].lane-player).sqrMagnitude<Guns27Heard*Guns27Heard)traffic[i].guns27Rush=Guns27RushTime;
+                if((traffic[i].lane-player).sqrMagnitude<arms29Heard*arms29Heard)traffic[i].guns27Rush=Guns27RushTime;
             // Nobody needs to phone this in.
             if(heard)Guns27Raise(Guns27ShotStars);
         }
@@ -309,7 +213,12 @@ namespace Amherst
             float w=Mathf.SmoothStep(0,1,guns27AimW);
             var view=lens.transform;
             var at=view.position;
-            if(!eyes){
+            ref readonly var gun=ref Arms29.Rows[Arms29Gun];
+            if(Arms29Scoped){
+                // Through the scope: from the eye, and the body out of the way.
+                at=walker.position+Vector3.up*(1.6f*PlayerSize)+walker.forward*.12f;
+                eyes=true;walker.gameObject.SetActive(false);
+            }else if(!eyes){
                 var shoulder=walker.position+Vector3.up*(Guns27CamUp*PlayerSize)+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
                 var goal=shoulder;
                 for(float back=Guns27CamBack;back>.2f;back-=.2f){
@@ -321,7 +230,7 @@ namespace Amherst
                 walker.gameObject.SetActive(true);
             }
             view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w));
-            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes?Guns27AimEyeFov:Guns27AimFov,w);
+            lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes?gun.eyeFov:gun.fov,w);
         }
     }
 }

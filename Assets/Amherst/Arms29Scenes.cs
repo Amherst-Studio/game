@@ -249,7 +249,7 @@ namespace Amherst
                 if(show){
                     int row=s.row;
                     var at=scene.top+Vector3.up*(arms29Width[row]*.5f)-scene.turn*Vector3.right*arms29Centre[row];
-                    Arms29ArtPut(scene.weapon,row,Matrix4x4.TRS(at,scene.turn*Quaternion.LookRotation(Vector3.right,Vector3.forward),Vector3.one),0,d>144);
+                    Arms29Put(scene.weapon,row,Matrix4x4.TRS(at,scene.turn*Quaternion.LookRotation(Vector3.right,Vector3.forward),Vector3.one),0,d>144);
                     float pulse=.75f+.45f*Mathf.Sin(Valley.Time*9);
                     scene.weapon.Put(knife20GlintMesh,knife20GlintMat,Matrix4x4.TRS(scene.top+Vector3.up*(arms29Width[row]+.015f),
                         Quaternion.Euler(Valley.Time*120,Valley.Time*180,0),Vector3.one*(.045f*pulse)),receive:false);
