@@ -41,12 +41,14 @@ namespace Amherst {
             Debug.Log($"PROBE switch30 done, pass {Switch30Passed}, fail {Switch30Failed}");
             Application.Quit(Switch30Failed==0?0:3);
         }
+        readonly List<UIDocument> switch31CheckPages=new List<UIDocument>();
         bool Switch30HudGone{
             get{
                 if(!Hud.Hidden)return false;
-                foreach(var page in GetComponentsInChildren<UIDocument>()){
+                GetComponentsInChildren(switch31CheckPages);
+                foreach(var page in switch31CheckPages){
                     var root=page.rootVisualElement;
-                    if(page.gameObject.name!="Hud"&&root!=null&&root.resolvedStyle.display!=DisplayStyle.None&&(root.style.opacity.keyword!=StyleKeyword.Undefined||root.style.opacity.value>0))return false;
+                    if(page!=switch30Hud&&root!=null&&root.resolvedStyle.display!=DisplayStyle.None&&(root.style.opacity.keyword!=StyleKeyword.Undefined||root.style.opacity.value>0))return false;
                 }
                 return true;
             }
@@ -159,12 +161,18 @@ namespace Amherst {
                     Switch30Check(!twice,"no two characters do the same: "+string.Join(", ",told));
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
+                    // One full frame before release, through the end of the landing frame.
+                    yield return Switch30Frame;
+                    Load13.Clear();Load13.On=true;
+                    switch31Release=Time.realtimeSinceStartupAsDouble;
+                    switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
                     castHeld.Remove(key);yield return null;
                     Switch30Check(Switch30Flying&&!Switch30Near&&Switch30Target==id,"release to choose "+Switch30Busy());
                     yield return Switch30Measure("flight"+n,false,pics);
                     Switch30Check(traveler==id&&walking&&!Switch30Mask&&!shotCamera,"control returned");
                 }
             }finally{
+                Load13.On=false;
                 foreach(var p in pics){p.Release();Destroy(p);}
                 Switch30Capture.Release();Destroy(Switch30Capture);
             }
@@ -197,19 +205,38 @@ namespace Amherst {
             Switch30Check(!Switch30Locked&&Switch30Weight>0,"early input blends back");
             Debug.Log("AMHERST switch30 seconds "+(330+Time.realtimeSinceStartup-Switch30Deadline));
         }
+        double switch31Release;
+        long switch31Bytes;
         RenderTexture Switch30Capture;
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
             int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
+            var worst=new double[Load13.Count];
+            long maxBytes=0,totalBytes=0;
+            int collections=GC.CollectionCount(0);
             var was=Switch30Eye;
             double now=Time.realtimeSinceStartupAsDouble;
             float range=Switch30Distance,up25=0,up90=0,top=0,down90=0,down25=0;
             double began=now-Switch30Clock;
-            while(Switch30Flying){
+            if(!glide)now=switch31Release;
+            while(true){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
-                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40){slow++;Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms");}}
-                now=end;var eye=lens.transform.position;
+                float ms=frames++==0&&glide?0:(float)(1000*(end-now));
+                peak=Mathf.Max(peak,ms);
+                if(ms>40){
+                    slow++;
+                    Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} GC={GC.CollectionCount(0)-collections}");
+                }
+                if(!glide){
+                    long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
+                    totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
+                    for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
+                    Load13.Clear();
+                }
+                now=end;
+                if(!Switch30Flying)break;
+                var eye=lens.transform.position;
                 jump=Mathf.Max(jump,(eye-was).magnitude);was=eye;
                 Vector2 map=new Vector2(eye.x,-eye.z);
                 float above=eye.y-data.Height(map);
@@ -217,8 +244,7 @@ namespace Amherst {
                 if(above<25&&town.InBuilding(map))inside++;
                 float t=Switch30Clock;
                 bool shown=false;int open=0;
-                // The last frame of a flight has already landed.
-                if(!glide&&Switch30Flying){
+                if(!glide){
                     shown=!Switch30HudGone;open=Switch30Holes();
                     if(shown)hud++;
                     holes+=open;
@@ -245,7 +271,17 @@ namespace Amherst {
                     count++;next+=.5f;
                 }
                 Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 deadline");
+                switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
                 yield return null;
+            }
+            if(!glide){
+                Load13.On=false;
+                Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
+                    $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+
+                    $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
+                    $"wait={worst[Load13.ContactWait]:F2} horizon={worst[Load13.Horizon]:F2} fabric={worst[Load13.FabricPublish]:F2} "+
+                    $"solid={worst[Load13.SolidCell]:F2} patches={worst[Load13.PatchWait]:F2} tick={worst[Load13.Tick]:F2} draw={worst[Load13.Draw]:F2} "+
+                    $"bytes/frame={totalBytes/Math.Max(1,frames)} maxBytes={maxBytes} GC={GC.CollectionCount(0)-collections}");
             }
             float duration=(float)(now-began)-Switch30Wait,wait=Switch30Wait,slop=Mathf.Max(.08f,peak*.001f+.02f);
             string stats=$"{name} wall={now-began:F3} steps={up25:F1}/{up90:F1}/{top:F1}/{down90:F1}/{down25:F1} range={range:F1}m t={duration:F3} wait={wait:F3} cross={Switch30Cross:F3} peak={peak:F1}ms over40={slow}/{frames} jump={jump:F2}m clearance={clearance:F2}m maxHeight={highest:F1}m inside={inside} shots={count}";

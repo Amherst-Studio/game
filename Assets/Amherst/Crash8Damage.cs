@@ -649,6 +649,7 @@ namespace Amherst
                 var body=crash8Bodies[b];
                 if(body==null)continue;
                 foreach(var part in body.parts){
+                    if(!part.dirty&&!part.moved&&!part.split)continue;
                     Array.Clear(part.scar,0,part.scar.Length);
                     part.dirty=part.split=false;
                     Array.Clear(part.off,0,part.off.Length);
@@ -662,7 +663,8 @@ namespace Amherst
                     part.filter.sharedMesh=part.stock;
                     part.view.sharedMaterials=part.materials;
                 }
-                foreach(var layer in new[]{body.scratch,body.screen,body.lamp}){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
+                static void ClearLayer(Crash8Layer layer){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
+                ClearLayer(body.scratch);ClearLayer(body.screen);ClearLayer(body.lamp);
                 Car10Clear(body);
                 body.deepest=0;body.hits=0;body.brokenLeft=body.brokenRight=body.screenBroken=false;
             }

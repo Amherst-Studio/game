@@ -35,15 +35,19 @@ namespace Amherst
             gameObject.AddComponent<Screens>().game=this;
             if(!Valley.Headless){gameObject.AddComponent<Hud>();Hud.Paint+=I4Paint;}
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
+            double start=Time.realtimeSinceStartupAsDouble;
             dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
+            if(testing)Debug.Log($"AMHERST icons31 work={(Time.realtimeSinceStartupAsDouble-start)*1000:F2}ms");
         }
         static Texture2D Icon(bool pointer,float angle=0){
             var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);
-            for(int x=0;x<64;x++)for(int y=0;y<64;y++){
-                float dx=Mathf.Abs((x-31.5f)*Mathf.Cos(angle)-(y-31.5f)*Mathf.Sin(angle));
-                float v=(x-31.5f)*Mathf.Sin(angle)+(y-31.5f)*Mathf.Cos(angle)+31.5f;
+            var pixels=tex.GetPixelData<Color32>(0);
+            float cos=Mathf.Cos(angle),sin=Mathf.Sin(angle);
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                float dx=Mathf.Abs((x-31.5f)*cos-(y-31.5f)*sin);
+                float v=(x-31.5f)*sin+(y-31.5f)*cos+31.5f;
                 bool draw=pointer?dx<(63-v)*.432f&&v>14-dx*.46f:dx*dx+(y-31.5f)*(y-31.5f)<966;
-                tex.SetPixel(x,y,draw?Color.white:Color.clear);
+                pixels[y*64+x]=draw?new Color32(255,255,255,255):default;
             }
             tex.Apply();return tex;
         }

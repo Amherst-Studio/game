@@ -45,9 +45,10 @@ namespace Amherst
         readonly System.Diagnostics.Stopwatch folkWatch=new System.Diagnostics.Stopwatch();
         double folkTickCost;
 
-        partial void FolkStart(){
-            if(activePerson==null)return;
+        IEnumerator<object> FolkStart(){
+            if(activePerson==null)yield break;
             float began=Time.realtimeSinceStartup;
+            double until=Time.realtimeSinceStartupAsDouble+.006;
             folkRoot=new GameObject("Townsfolk").transform;
             folkWalks=new FolkWalks(this);
             folks=new Folk[FolkCapacity];
@@ -55,25 +56,34 @@ namespace Amherst
             Folk9Sizes();
             int pooled=FolkLooks.Rigs*folkRigsPerPerson;
             folkPool=new CastRig[pooled];folkSkins=new SkinnedMeshRenderer[pooled];folkPoolUser=new int[pooled];folkPoolLook=new int[pooled];
-            Folk9Pool();
+            foreach(var step in Folk9Pool()){
+                if(Time.realtimeSinceStartupAsDouble<until)continue;
+                yield return null;
+                until=Time.realtimeSinceStartupAsDouble+.006;
+            }
             folkLooks=new FolkLooks();
             Folk9Materials();
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
-            FolkBake();
+            yield return null;
+            var baked=new Mesh();
+            try{foreach(var step in FolkBake(baked))yield return null;}
+            finally{Destroy(baked);}
             folkReady=true;folkPrefill=3;
             if(RoutineOn22)try{RoutineStart22();}catch(System.Exception e){RoutineFault22(e);}
             Rag10Init();
             Debug.Log($"AMHERST folk ready: {folkLooks.materials.Length} looks, {FolkLooks.Frames} poses x 2 tiers x {FolkLooks.Rigs} bodies ({folkLooks.Triangles0}/{folkLooks.Triangles1} tris), "+
                 $"{folkPool.Length} pooled rigs, setup {(Time.realtimeSinceStartup-began)*1000:F0} ms");
         }
-        void FolkBake(){
-            var baked=new Mesh();
+        System.Collections.IEnumerable FolkBake(Mesh baked){
+            double until=Time.realtimeSinceStartupAsDouble+.006;
             var vertices=new List<Vector3>(20000);var normals=new List<Vector3>(20000);var tangents=new List<Vector4>(20000);
             var uvs=new List<Vector2>(20000);
             for(int rig=0;rig<FolkLooks.Rigs;rig++){
                 var person=folkPool[rig*folkRigsPerPerson];
                 var skin=person.person.mid;
                 var shared=skin.sharedMesh;
+                // Both reductions consume the pose synchronously. Reuse its three arrays for every frame of this rig.
+                var v=new Vector3[shared.vertexCount];var n=new Vector3[v.Length];var t=new Vector4[v.Length];
                 shared.GetUVs(0,uvs);
                 var subs=new int[shared.subMeshCount][];
                 var coarse=new float[subs.Length];var rough=new float[subs.Length];
@@ -89,6 +99,12 @@ namespace Amherst
                 // Frame -1 is the standing pose that defines the clusters.
                 int frames=StreetLife?FolkLooks.Frames:FolkLooks.BaseFrames;
                 for(int f=-1;f<frames;f++){
+                    if(Time.realtimeSinceStartupAsDouble>=until){
+                        person.body.gameObject.SetActive(false);
+                        yield return null;
+                        until=Time.realtimeSinceStartupAsDouble+.006;
+                        person.body.gameObject.SetActive(true);
+                    }
                     if(f>=0&&Folk9Share(f)!=f){
                         int same=Folk9Share(f);
                         folkLooks.meshes[rig,0,f]=folkLooks.meshes[rig,0,same];folkLooks.meshes[rig,1,f]=folkLooks.meshes[rig,1,same];
@@ -100,7 +116,7 @@ namespace Amherst
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
                     var pose=skin.transform.localToWorldMatrix;
-                    var v=vertices.ToArray();var n=normals.ToArray();var t=tangents.ToArray();
+                    vertices.CopyTo(v);normals.CopyTo(n);tangents.CopyTo(t);
                     for(int i=0;i<v.Length;i++){
                         v[i]=pose.MultiplyPoint3x4(v[i]);
                         n[i]=pose.MultiplyVector(n[i]).normalized;
@@ -120,7 +136,6 @@ namespace Amherst
                 folkLooks.Triangles1=Mathf.Max(folkLooks.Triangles1,far.TriangleCount);
                 person.body.gameObject.SetActive(false);
             }
-            Destroy(baked);
         }
         partial void Rag10Tick(float dt);
         partial void FolkDispose(){

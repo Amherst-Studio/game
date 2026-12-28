@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Collections;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 using static Amherst.WorldData;
@@ -31,7 +32,12 @@ namespace Amherst {
             var along=switch30Along=length>1?(to-from)/length:Vector2.up;
             var across=new Vector2(along.y,-along.x);
             int wide=(int)(Switch30Half*2/Switch30Step)+1,rows=Mathf.CeilToInt((length+Switch30Half*2)/Switch30Step)+1;
-            var points=new Vector3[wide*rows];var uv=new Vector2[wide*rows];var order=new int[6*(wide-1)*(rows-1)];
+            // A long crossing used to leave three large managed arrays for the collector.
+            using var pointBuffer=new NativeArray<Vector3>(wide*rows,Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
+            using var uvBuffer=new NativeArray<Vector2>(pointBuffer.Length,Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
+            using var indexBuffer=new NativeArray<int>(6*(wide-1)*(rows-1),Allocator.TempJob,NativeArrayOptions.UninitializedMemory);
+            // The using declarations own the storage. Write through mutable views.
+            var points=pointBuffer;var uv=uvBuffer;var order=indexBuffer;
             float south=Data.lake27==null?-9300:Lake27Data.Y0;
             for(int j=0,n=0;j<rows;j++)for(int i=0;i<wide;i++){
                 int k=j*wide+i;
@@ -44,7 +50,7 @@ namespace Amherst {
                 order[n++]=k+wide;order[n++]=k+1;order[n++]=k+wide+1;
             }
             var mesh=new Mesh{name="Switch30 ground",indexFormat=IndexFormat.UInt32};
-            mesh.vertices=points;mesh.uv=uv;mesh.triangles=order;
+            mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetIndices(order,MeshTopology.Triangles,0,false);
             mesh.RecalculateNormals();mesh.RecalculateBounds();
             switch30Floor=Make(transform,"Switch30 ground",mesh,slope);
             var view=switch30Floor.GetComponent<MeshRenderer>().Unbounced();
@@ -81,6 +87,7 @@ namespace Amherst {
         float Switch30Clock,Switch30Wait,Switch30Cross,Switch30Wind,Switch30Fov;
         Vector3 Switch30Eye,Switch30From;
         Quaternion Switch30Facing;
+        internal bool Switch30Landing31=>Switch30Flying&&!Switch30Near&&traveler!=Switch30Target;
         Vector2 Switch30Stream=>Switch30Flying&&!Switch30Near?Switch30Lives[Switch30Target].map:player;
         float Switch30End=>Switch30Near?.7f:Switch30Up+Switch30Cross+Switch30DownTime;
         bool Switch30Park(){
@@ -94,6 +101,7 @@ namespace Amherst {
             return walking&&!Lake27Mounted;
         }
         void Switch30Start(int id){
+            long start31=Load13.Begin();
             Switch30Eye=lens.transform.position;Switch30Facing=lens.transform.rotation;Switch30Fov=lens.fieldOfView;
             if(!Switch30Park())return;
             var old=Switch30Lives[traveler];
@@ -113,14 +121,18 @@ namespace Amherst {
             Switch30Clock=Switch30Wait=0;Switch30Skipped=false;
             Switch30Target=id;Switch30Flying=true;
             if(!Switch30Near){
+                long floor31=Load13.Begin();
                 town.Switch30Floor(player,next.map);
+                Load13.End(Load13.FlightFloor,floor31);
                 Hud.Paint-=Switch30Caption;Hud.Paint+=Switch30Caption;
             }
             Switch30Cross=Switch30Travel(range);
             if(Switch30Near)Switch30Arrive();
             else Switch30Weight=1;
+            Load13.End(Load13.FlightStart,start31);
         }
         void Switch30Arrive(){
+            long start31=Load13.Begin();
             var s=Switch30Lives[Switch30Target];
             Switch30Prepare(Switch30Target);
             Switch30Previous=traveler;
@@ -136,10 +148,15 @@ namespace Amherst {
             Pose(1);
             // Coop16Nearest2 and the host's remote spawn rings keep serving
             // other streets. A full reset here would wipe out their populations.
-            ResetHooks(Coop16Runs);Crash8Repair();
+            long reset31=Load13.Begin();
+            ResetHooks(Coop16Runs);
+            Load13.Next(Load13.FlightReset,ref reset31);
+            Crash8Repair();
+            Load13.End(Load13.FlightRepair,reset31);
             if(Events16Host.Live!=null&&!coop16Client)Events16Host.Live.Events16Clear("left the place");
             if(target>=0)Navigate(target);
             lastActivity=Time.realtimeSinceStartupAsDouble;
+            Load13.End(Load13.FlightArrive,start31);
         }
         static float Switch30Ease(float start,float end,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
         static float Switch30Altitude(float t)=>25*Switch30Ease(0,.48f,t)+65*Switch30Ease(.56f,1.01f,t)+230*Switch30Ease(1.09f,1.61f,t);
@@ -149,14 +166,19 @@ namespace Amherst {
         }
         // A flight shows the world and one name. Everything else fades back in once it has landed.
         readonly List<UIDocument> Switch30Pages=new List<UIDocument>();
+        UIDocument switch30Hud;
         void Switch30Fade(float dt){
             float fade=Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
             if(fade>=1&&Hud.Fade>=1)return;
-            Hud.Fade=fade;
+            if(fade!=Hud.Fade)Hud.Fade=fade;
+            if(!switch30Hud&&TryGetComponent<Hud>(out var hud))switch30Hud=hud.Document;
             // Pages of their own beside the Hud: race cards, the phone. One may open during a flight.
             GetComponentsInChildren(Switch30Pages);
             foreach(var page in Switch30Pages)
-                if(page.gameObject.name!="Hud"&&page.rootVisualElement!=null)page.rootVisualElement.style.opacity=fade;
+                if(page!=switch30Hud&&page.rootVisualElement!=null){
+                    var opacity=page.rootVisualElement.style.opacity;
+                    if(opacity.keyword!=StyleKeyword.Undefined||opacity.value!=fade)page.rootVisualElement.style.opacity=fade;
+                }
         }
         void Switch30Caption(){
             if(!Switch30Flying){Hud.Paint-=Switch30Caption;return;}

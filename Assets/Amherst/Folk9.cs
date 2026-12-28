@@ -27,8 +27,8 @@ namespace Amherst
         Folk9State[] folk9States;
 
         // Called from CreateTravelers, before anything is posed.
-        void Folk9Load(){
-            people20=Folk9Library.Load();
+        void Folk9Load(People20Library source){
+            people20=Folk9Library.Load(source);
             if(people20==null)throw new System.IO.FileNotFoundException("The people are missing: Assets/Resources/People20 is not in Git. See PEOPLE.md.");
             var all=people20.source.people;
             folk9Bodies=all.Length;folk9Prefabs=new GameObject[all.Length];folk9Female=new int[all.Length];
@@ -55,7 +55,7 @@ namespace Amherst
             FolkLooks.PerRig=folk9Looks;
             folkRigsPerPerson=folk9PerBody;
         }
-        void Folk9Pool(){
+        System.Collections.IEnumerable Folk9Pool(){
             folk9States=new Folk9State[folkPool.Length];
             for(int i=0;i<folkPool.Length;i++){
                 int rig=i/folkRigsPerPerson;
@@ -63,6 +63,7 @@ namespace Amherst
                 folkSkins[i]=person.person.skin;
                 folkPoolUser[i]=-1;folkPoolLook[i]=-1;
                 folk9States[i]=new Folk9State{body=new Folk9Body(folk9Library,folk9Female[rig],person.body,person.named)};
+                yield return null;
             }
         }
         // Who turns up: whichever body and colour are rarest around that spot.

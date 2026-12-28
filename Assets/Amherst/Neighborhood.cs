@@ -337,9 +337,12 @@ namespace Amherst
                 Object.Destroy(ground);Object.Destroy(details);Object.Destroy(striping);Object.Destroy(water);Object.Destroy(root);
             }
         }
-        public void Initialize(WorldData geo)
+        internal System.Collections.IEnumerable Initialize(WorldData geo,Task<FabricData> buildings,Texture2D distantLand)
         {
-            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();PondSurfaces();Lake27Surfaces();
+            InitStream();Data=geo;FabricInit(buildings);yield return null;
+            HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();yield return null;
+            InitHorizon(distantLand);yield return null;
+            ReservoirSurfaces();PondSurfaces();Lake27Surfaces();yield return null;
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
             var palette=new Color32[256*128];
@@ -348,6 +351,7 @@ namespace Amherst
             swatches.SetPixels32(palette);swatches.Apply(false,true);
             walls=Lit(swatches,.23f);
             fleet=new StreetFleet();
+            yield return null;
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
             foreach(var data in geo.models){
@@ -357,18 +361,25 @@ namespace Amherst
                     var slots=shopSlots[id-40]=UsedSlots(shop.groups,shop.groupCount);
                     models.Add(UploadSurface(shop,id,slots));
                 }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id));
+                yield return null;
             }
             foliage=LeafMaterial();
             foreach(var tex in new[]{foliage.GetTexture("_BaseMap"),siding.GetTexture("_BaseMap"),enamel.GetTexture("_BaseMap")}){
                 if(tex==null)continue;
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
-            InitRoads();InitPavement();InitGround();
-            LoadHiker();LoadPlaces();MakeLoop();InitSkyline();LoadCollege();LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();LoadRiver();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();
+            InitRoads();InitPavement();InitGround();yield return null;
+            LoadHiker();LoadPlaces();yield return null;
+            MakeLoop();yield return null;
+            InitSkyline();yield return null;
+            LoadCollege();yield return null;
+            LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();yield return null;
+            LoadRiver();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
             LoadWayside();
             LoadTransit();
+            yield return null;
             highResWood=models.Count;highResLeaves=highResWood+18;
             for(int i=0;i<90;i++)models.Add(null);
             for(int i=0;i<18;i++){
@@ -759,6 +770,7 @@ namespace Amherst
             block.ground=ground;
             // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
             block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);
+            int firstContact=u2Pending.Count;
             if(Distance(previous,cell)<=1)EnableContact(block);
             Load13.Next(Load13.AttachGround,ref t21);
             bool reservoir=depths!=null&&depths[0].y>0;
@@ -769,7 +781,9 @@ namespace Amherst
                 if(block.water)PondFace(block.root.transform,origin,block.water);
             }
             Load13.Next(Load13.AttachShore,ref t21);
-            AttachOverpasses(block);AttachRoads(block);AttachPavement(block);
+            AttachOverpasses(block);
+            U2Dispatch31(firstContact,player);
+            AttachRoads(block);AttachPavement(block);
             Load13.Next(Load13.AttachRoads,ref t21);
             var pits=FindTreePits(tile); // before the landmark mesh is published
             if(tile.surfaces!=null){
@@ -934,14 +948,20 @@ namespace Amherst
         void PropGone18(Block block,int id,int index){
             if(block.solid18!=null&&block.solid18.TryGetValue(id,out var part))part.Remove(index);
         }
-        // After a jump or at the start the screen waits anyway: all the objects of the loaded blocks at once, not a few
-        // each frame.
-        void Fill18(){
-            static void All(Solid18.Part part){while(part!=null&&part.Alive&&!part.Done)part.Step();}
-            foreach(var block in active.Values){
-                All(block.wayside18);
-                if(block.solid18!=null)foreach(var part in block.solid18.Values)All(part);
+        // The opening can pause between objects. Immediate gameplay jumps still need the whole block.
+        bool Fill18(double until=double.PositiveInfinity){
+            bool All(Solid18.Part part){
+                while(part!=null&&part.Alive&&!part.Done){
+                    if(Time.realtimeSinceStartupAsDouble>=until)return false;
+                    part.Step();
+                }
+                return true;
             }
+            foreach(var block in active.Values){
+                if(!All(block.wayside18))return false;
+                if(block.solid18!=null)foreach(var part in block.solid18.Values)if(!All(part))return false;
+            }
+            return true;
         }
         // In long: "previous" is int.MinValue until the player has a cell.
         static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
