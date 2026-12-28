@@ -15,30 +15,41 @@ namespace Amherst
         Vector2 breakaway30Dir;
         readonly List<Vector2> breakaway30Used=new List<Vector2>();
 
-        // A thing of this kind near one of the places, with a clear straight run at it.
+        // A thing of this kind near one of the places, with a clear straight run at it. Where none is clear, the one
+        // with the least in the way is remembered and what stands there is written to the log.
+        Vector2 breakaway30Near,breakaway30NearDir,breakaway30NearAt;
+        int breakaway30Blockers;
         bool Break30Find(byte give,bool lot){
-            float flat=.6f;
-            int n=solid8.Query(SolidMap(chassis.position),90,solid8Found);
+            float flat=.8f;
+            int n=solid8.Query(player,90,solid8Found),kind=0,level=0,least=int.MaxValue;
             var all=new Solid8Shape[n];System.Array.Copy(solid8Found,all,n);
+            string why="";
             foreach(var s in all){
                 if(s.give!=give||s.dead||(give==Give30Lamp&&Break30Town(s)==lot))continue;
                 if(breakaway30Used.Exists(u=>(u-s.c).sqrMagnitude<4))continue;
+                kind++;
                 float ground=data.Height(s.c);
                 for(int a=0;a<16;a++){
                     float turn=a*Mathf.PI/8;
                     var dir=new Vector2(Mathf.Cos(turn),Mathf.Sin(turn));
-                    bool clear=true;
-                    for(float d=-18;d<=6&&clear;d+=2)clear=Mathf.Abs(data.Height(s.c+dir*d)-ground)<flat;
-                    var mid=s.c-dir*6;
+                    bool even=true;
+                    for(float d=-18;d<=4&&even;d+=2)even=Mathf.Abs(data.Height(s.c+dir*d)-ground)<flat;
+                    if(!even)continue;
+                    level++;
+                    var mid=s.c-dir*7;
+                    int in_=0;string names="";
                     foreach(var o in all){
-                        if(!clear)break;
-                        if(o!=s&&!o.dead&&o.y1-o.y0>.3f&&Solid8RectHit(o,mid,dir,13.5f,1.5f))clear=false;
+                        if(o==s||o.dead||o.y1-o.y0<=.3f||!Solid8RectHit(o,mid,dir,11,1.15f))continue;
+                        if(++in_<=3)names+=$" [{o.source} {(o.circle?o.r:o.hx):F2}x{(o.circle?o.r:o.hz):F2} at {Vector2.Dot(o.c-s.c,dir):F1} along, {(o.c-s.c).magnitude:F1} away]";
                     }
-                    if(!clear)continue;
+                    if(in_<least){least=in_;why=names;}
+                    if(in_<breakaway30Blockers){breakaway30Blockers=in_;breakaway30Near=s.c;breakaway30NearDir=dir;breakaway30NearAt=player;}
+                    if(in_>0)continue;
                     breakaway30Target=s;breakaway30Dir=dir;breakaway30Used.Add(s.c);
                     return true;
                 }
             }
+            Debug.Log($"AMHERST breakaway30 seek {give} at {player.x:F0},{player.y:F0}: {n} shapes, {kind} of the kind, {level} level runs, least in the way {(least==int.MaxValue?-1:least)}{why}");
             return false;
         }
         // A lamp of the town, as against one of a parking lot.
@@ -55,11 +66,16 @@ namespace Amherst
                 seeds.Add(new Vector2(-586,1186));seeds.Add(new Vector2(-694,1580));seeds.Add(new Vector2(-639,1172));
                 seeds.Add(new Vector2(-399,1590));seeds.Add(new Vector2(-500,1400));seeds.Add(new Vector2(-300,1100));
             }
+            breakaway30Blockers=int.MaxValue;
             foreach(var seed in seeds){
                 var at=RoadNear(seed,out var road)?road.point:seed;
                 yield return Collide16Stage(at,Vector2.up);
                 if(Break30Find(give,lot))yield break;
             }
+            if(breakaway30Blockers==int.MaxValue)yield break;
+            yield return Collide16Stage(breakaway30NearAt,Vector2.up);
+            breakaway30Target=Break30Shape(breakaway30Near,give);
+            if(breakaway30Target!=null){breakaway30Dir=breakaway30NearDir;breakaway30Used.Add(breakaway30Near);}
         }
         List<Vector2> Lots10Seeds30(){
             var found=new List<Vector2>();

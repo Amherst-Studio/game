@@ -430,6 +430,7 @@ namespace Amherst
             public int[] order;
             public List<int>[] groups;
             public int groupCount,vertexCount;
+            public int cut;   // points of triangles taken out of the groups (lamp posts), so no longer drawn
             public List<Vector3> walks;
         }
         // The world-to-Unity Z reflection changes winding from 012 to 021.

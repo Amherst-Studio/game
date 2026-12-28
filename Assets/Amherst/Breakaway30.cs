@@ -100,7 +100,7 @@ namespace Amherst
                 if(owner<0){index[keep++]=a;index[keep++]=b;index[keep++]=c;}
                 else{mine[owner].Add(a);mine[owner].Add(b);mine[owner].Add(c);}
             }
-            index.RemoveRange(keep,index.Count-keep);
+            s.cut+=index.Count-keep;index.RemoveRange(keep,index.Count-keep);
             for(int p=posts.Count-1;p>=0;p--){
                 var post=posts[p];var list=mine[p];
                 if(list.Count==0){posts.RemoveAt(p);continue;}
@@ -132,7 +132,7 @@ namespace Amherst
     }
 
     public sealed partial class Neighborhood{
-        Solid8World Broken30=>host.solid8;
+        Solid8World Broken30=>host?host.solid8:null;   // no host yet while a save is being loaded
         // A block is attached: its lamp posts stand as objects of their own, unless they lie broken somewhere.
         void Posts30Stand(Block b){
             var posts=b.tile.posts30;
@@ -374,7 +374,7 @@ namespace Amherst
             if(tell&&coop16On)return Coop29Host?Coop29PostHit(map,(int)source|(shape.give<<8),velocity):Post30Claim(shape,velocity);
             solid8.broken.Add(key);
             // The map rules push out of small outlines too: the one at the foot goes with it.
-            if(source==Solid8Source.Pole)town.Tile(map)?.houses.RemoveAll(f=>(f.center-map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);
+            town.Tile(map)?.houses.RemoveAll(f=>(f.center-map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);
             byte give=shape.give;
             Mesh mesh=null,crown;Material material=null,leaves;Matrix4x4 pose=default;GameObject whole,made=null;
             var foot=data.World(shape.c);
