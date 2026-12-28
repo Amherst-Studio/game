@@ -14,6 +14,7 @@ namespace Amherst
     internal static class Dirt29
     {
         public static Rally21Soil Soil;
+        public static bool Laid;                           // the soil (None: asphalt) lies under the car wherever it is
         public static float Drive,Brake,Side,Roll,Earth;   // N along the way the car goes, summed over physics steps
         public static void Wheel(Vector3 velocity,Vector3 forward,Vector3 right,float fx,float fy,float resist){
             var way=velocity.sqrMagnitude>1?velocity.normalized:forward;
@@ -35,13 +36,13 @@ namespace Amherst
         // The driver. line: a point every 2 m. Returns the throttle (negative: brake).
         float Drive29(Pad16Host pad,System.Func<float,Vector2> point,float along){
             float v=Mathf.Abs(speed);
-            var aim=point(along+5+v*.4f)-player;
+            var aim=point(along+4+v*.35f)-player;
             float angle=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,WorldData.Heading(aim)*Mathf.Rad2Deg)*Mathf.Deg2Rad;
             float want=60;
             for(float d=0;d<=120;d+=4){
                 Vector2 a=point(along+d-8),b=point(along+d),c=point(along+d+8);
                 float bend=Mathf.Abs(Vector2.SignedAngle(b-a,c-b))*Mathf.Deg2Rad/8;
-                want=Mathf.Min(want,Mathf.Sqrt(6/Mathf.Max(1e-4f,bend)+2*5*d));
+                want=Mathf.Min(want,Mathf.Sqrt(4.8f/Mathf.Max(1e-4f,bend)+2*3.5f*d));
             }
             float gas=v<want?Mathf.Clamp((want-v)*.6f,.3f,1):v>want+1.5f&&v>4?-Mathf.Clamp((v-want)*.25f,.3f,1):0;
             if(gas>0&&Mathf.Abs(Slide21)>30)gas=Mathf.Min(gas,.4f);
@@ -67,7 +68,7 @@ namespace Amherst
             yield return Wait29(pad,2);
             Say29("car "+Rally21.Cars[car-1].name+" lent "+lent+" weather "+Valley.Weather+" wet "+N29(Valley.Wet,"0.00"));
             if(!Valley.Has("-dirt29Short"))yield return Laps29(e,pad);
-            yield return Straight29(pad,Rally21.Cars[car-1].name);
+            yield return Straight29(e,pad,Rally21.Cars[car-1].name);
             Say29("probe done");
             Application.Quit();
         }
@@ -89,12 +90,19 @@ namespace Amherst
             int lap=0,hits=Impacts21,exits=0;bool passed=false,passed30=false;
             float sum=0,best=1e9f,next=0;
             var trace=new StringBuilder();
-            int weather=Valley.Weather;
+            float still=0;int resets=0;
             Dirt29.Zero();int samples=0;float mark=0;
             while(clock<400&&lap<4){
                 float last=along;
                 along=e.Project(player,along,30,out across);
                 float v=Mathf.Abs(speed);
+                // Stuck or far off: said, counted, and set back on the line.
+                still=v<1&&clock>4?still+Time.fixedDeltaTime:0;
+                if(still>3||Mathf.Abs(across)>10){
+                    resets++;still=0;
+                    Say29("set back at "+N29(e.Wrap(along),"0")+" m of lap "+lap+", "+N29(across)+" m beside the line, "+N29(v*3.6f,"0")+" km/h, damage hits "+(Impacts21-hits));
+                    SetPlace21(e.Point(along),WorldData.Heading(e.Way(along)));
+                }
                 float gas=Drive29(pad,a=>e.Point(a),along);
                 yield return new WaitForFixedUpdate();
                 clock+=Time.fixedDeltaTime;
@@ -124,7 +132,7 @@ namespace Amherst
             int laps=Mathf.Clamp(lap-1,0,3);
             Say29("RESULT laps "+laps+", mean lap "+N29(sum/Mathf.Max(1,laps),"0.00")+" s, best "+N29(best,"0.00")+" s, average "+N29(laps*L/Mathf.Max(1,sum)*3.6f)+
                 " km/h, top "+N29(top*3.6f)+" km/h, hairpin exit "+N29(exitSum/Mathf.Max(1,exits)*3.6f)+" km/h, 40 m on "+N29(exitAt30/Mathf.Max(1,exits)*3.6f)+
-                " km/h, mean slide "+N29(slideSum/Mathf.Max(1,n))+" deg, off road "+N29(off)+" s, widest "+N29(worstOff)+" m, hits "+(Impacts21-hits));
+                " km/h, mean slide "+N29(slideSum/Mathf.Max(1,n))+" deg, off road "+N29(off)+" s, widest "+N29(worstOff)+" m, hits "+(Impacts21-hits)+", set back "+resets);
             pad.Drive21(0,0,false,false,0);
         }
 
@@ -191,60 +199,40 @@ namespace Amherst
             yield return Wait29(pad,1);
         }
 
-        // The straightest 420 m of road within 2 km of the circuit.
-        bool Road29(out Vector2 from,out Vector2 way){
-            const float Long=420;
-            from=default;way=default;float least=1e9f;string name="";
-            foreach(var r in data.roads){
-                if((r.points[0]-Circuit23.View).sqrMagnitude>3000*3000)continue;
-                for(int i=0;i<r.points.Length;i++){
-                    var a=r.points[i];
-                    for(int j=i+1;j<r.points.Length;j++){
-                        float length=Vector2.Distance(a,r.points[j]);
-                        if(length<Long)continue;
-                        var d=(r.points[j]-a)/length;float wide=0,hill=0;
-                        for(int k=i+1;k<j;k++){var q=r.points[k]-a;wide=Mathf.Max(wide,Mathf.Abs(q.x*d.y-q.y*d.x));}
-                        float was=data.Height(a);
-                        for(float s=20;s<=Long;s+=20){float h=data.Height(a+d*s);hill=Mathf.Max(hill,Mathf.Abs(h-was));was=h;}
-                        float score=wide*4+hill*3;
-                        if(score<least){least=score;from=a;way=d;name=r.name+", bend "+N29(wide)+" m, rise "+N29(hill)+" m in 20 m";}
-                        break;
-                    }
-                }
-            }
-            Say29("straight road: "+name+" at "+from);
-            return least<1e9f;
-        }
-        IEnumerator Straight29(Pad16Host pad,string rallyCar){
-            if(!Road29(out var from,out var way)){Say29("no straight road");yield break;}
-            float bearing=WorldData.Heading(way);
-            SetPlace21(from,bearing);yield return Wait29(pad,4);
+        // 0 to 60 mph and the stop from it, on the circuit's longest straight (no kerb, car or post in the way), with
+        // each soil laid under the wheels: the same stretch of road for every surface and both cars.
+        const float From29=-22;
+        IEnumerator Straight29(Live23 e,Pad16Host pad,string rallyCar){
+            float bearing=WorldData.Heading(e.Way(From29));
+            SetPlace21(e.Point(From29),bearing);yield return Wait29(pad,3);
+            Dirt29.Laid=true;
             foreach(var soil in new[]{Rally21Soil.Gravel,Rally21Soil.Mud,Rally21Soil.None}){
                 Dirt29.Soil=soil;
-                yield return Sprint29(pad,from,way,bearing,rallyCar+" on "+(soil==Rally21Soil.None?"asphalt":soil.ToString().ToLowerInvariant()));
+                yield return Sprint29(e,pad,bearing,rallyCar+" on "+(soil==Rally21Soil.None?"asphalt":soil.ToString().ToLowerInvariant()));
             }
             Dirt29.Soil=Rally21Soil.None;
-            GiveBack21(from,bearing);yield return Wait29(pad,2);
-            yield return Sprint29(pad,from,way,bearing,"own car (street control) on asphalt");
+            GiveBack21(e.Point(From29),bearing);yield return Wait29(pad,2);
+            yield return Sprint29(e,pad,bearing,"own car (street control) on asphalt");
+            Dirt29.Laid=false;
         }
-        IEnumerator Sprint29(Pad16Host pad,Vector2 from,Vector2 way,float bearing,string what){
-            SetPlace21(from,bearing);yield return Wait29(pad,3);
-            float clock=0,sixty=0,braking=0,top=0;Vector2 began29=default;bool stopping=false;float at60=26.8224f;
+        IEnumerator Sprint29(Live23 e,Pad16Host pad,float bearing,string what){
+            SetPlace21(e.Point(From29),bearing);yield return Wait29(pad,3);
+            float clock=0,sixty=0,braking=0,fastest=0,along=From29;Vector2 began29=default;bool stopping=false;const float At60=26.8224f;
+            int hits=Impacts21;
             while(clock<30){
-                float v=Mathf.Abs(speed),along=Vector2.Dot(player-from,way);
-                var aim=from+way*(along+8+v*.5f)-player;
+                along=e.Project(player,along,20,out _);
+                float v=Mathf.Abs(speed);fastest=Mathf.Max(fastest,v);
+                var aim=e.Point(along+8+v*.5f)-player;
                 float angle=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,WorldData.Heading(aim)*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-                if(!stopping&&(v>=at60||along>260||clock>20)){
-                    stopping=true;if(v>=at60)sixty=clock;else top=v;began29=player;
-                }
+                if(!stopping&&(v>=At60||along>120||clock>20)){stopping=true;if(v>=At60)sixty=clock;began29=player;}
                 if(stopping&&v<.6f){braking=Vector2.Distance(player,began29);break;}
                 pad.Drive21(stopping?-1:1,Mathf.Clamp(angle*2,-1,1),false,false,0);
                 yield return new WaitForFixedUpdate();
                 clock+=Time.fixedDeltaTime;
             }
             pad.Drive21(0,0,false,false,0);
-            Say29("RESULT "+what+": "+(sixty>0?"0-60 mph "+N29(sixty,"0.00")+" s, braking 60-0 "+N29(braking)+" m":
-                "did not reach 60 mph, "+N29(top*3.6f)+" km/h after "+N29(clock)+" s, stop from there "+N29(braking)+" m"));
+            Say29("RESULT "+what+": "+(sixty>0?"0-60 mph "+N29(sixty,"0.00")+" s":"no 60 mph, "+N29(fastest*3.6f)+" km/h reached in "+N29(clock)+" s")+
+                ", braking from there "+N29(braking)+" m, hits "+(Impacts21-hits));
             yield return Wait29(pad,1);
         }
     }
