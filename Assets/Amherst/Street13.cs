@@ -391,8 +391,11 @@ namespace Amherst
             ReleaseCamera();
             arrestShot32=false;
         }
+        bool checkpoint72;
         void Street13Begin(int outcome){
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            if(active72&&!coop29Away)return;
+            checkpoint72=Missions13OnJob;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
             outcomeStart36=Coop16Now;outcomeSkip36=false;
@@ -429,6 +432,7 @@ namespace Amherst
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);
+                if(use72&&!coop29Away&&!checkpoint72&&!Missions13OnJob&&missions13FadeLeft<=0&&Time.unscaledTime>=heist29RetryAt)Begin72(false,false);
             }
             if(street13OutcomeClock>=Street13OutcomeTime)street13Outcome=0;
         }

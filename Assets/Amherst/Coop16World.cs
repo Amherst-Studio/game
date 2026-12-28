@@ -180,6 +180,7 @@ namespace Amherst
             var at=new Vector2(x,y)+side;
             if(town.Blocked(at,.3f))at=new Vector2(x,y)-Direction(bearing)*(6f*Coop16Me);
             Coop16Place(at,bearing);
+            if(use72)Begin72(false,false);
             Coop16Say("Joined the game");
         }
         // Beside somebody, in the own car.

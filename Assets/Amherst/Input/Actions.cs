@@ -61,6 +61,15 @@ namespace Amherst
             Revision++;
         }
 
+        internal static bool Skip72(InputControl button){
+            bool Bound72(Cmd cmd){
+                if(inputs.TryGetValue(cmd,out var action))
+                    foreach(var control in action.controls)if(control==button)return true;
+                return false;
+            }
+            return button.device is Gamepad?Bound72(Cmd.Cancel):
+                button.device is Keyboard&&(Bound72(Cmd.Select)||Bound72(Cmd.Pause)||Bound72(Cmd.JumpBrake));
+        }
         internal static IDisposable Intro30Listen(Action<InputControl> press)=>InputSystem.onAnyButtonPress.Call(press);
         internal static void Intro30Gameplay(bool enabled){
             if(asset==null)return;

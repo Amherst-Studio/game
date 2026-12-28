@@ -82,13 +82,13 @@ namespace Amherst
                         if(intro30Studio!=null)stage|=4;
                         if(skip&&!skippedFilm&&intro30Started&&Time.realtimeSinceStartup-began>1.5f){
                             skippedFilm=true;
-                            yield return Intro30Twice(keys,(pass,what)=>Line(pass,what));
+                            yield return IntroHold72(keys,(pass,what)=>Line(pass,what));
                         }
                     }else if(Intro30Playing&&intro30Sound&&intro30Sound.isPlaying)tail=true;
                     if(schoolTime>1)stage|=2;
                     if(skip&&!skippedBus&&schoolTime>4){
                         skippedBus=true;
-                        yield return Intro30Twice(pad,(pass,what)=>Line(pass,what));
+                        yield return IntroHold72(pad,(pass,what)=>Line(pass,what));
                     }
                     if(Time.realtimeSinceStartup>next){
                         next=Time.realtimeSinceStartup+(schoolTime>0?3:9);

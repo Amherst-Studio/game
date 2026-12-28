@@ -85,6 +85,7 @@ namespace Amherst
             float t=street13OutcomeClock;
             // Over everything: the rest of the display fades out for the scene.
             I4On("caption36");
+            if(active72)return;
             I4Black(Street13Dark32);
             string title=street13Outcome==1?"KNOCKED OUT":"ARRESTED";
             var tone=street13Outcome==1?new Color(.95f,.4f,.3f):new Color(.45f,.66f,1);

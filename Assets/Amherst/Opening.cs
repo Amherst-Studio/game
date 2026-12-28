@@ -33,6 +33,7 @@ namespace Amherst
                 openingSeen=true;
                 return;
             }
+            if(use72)Cover72();
             openingOn=true;openingDark=0;
             if(!Intro30Playing)Intro30Open(true);      // at the start of the game it is up already
             StartCoroutine(OpeningGuard(SchoolOpening(back)));
@@ -62,6 +63,7 @@ namespace Amherst
             for(int i=0;i<30||town.Queued>0&&left>0;i++){left-=Mathf.Min(.1f,Time.unscaledDeltaTime);yield return null;}
         }
         void OpeningDone(){
+            if(use72)Uncover72();
             openingOn=false;openingSeen=true;
             nextSave=Time.time+12;
             Save();

@@ -1,15 +1,12 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="cinema">
+        <ui:VisualElement name="loading72" />
         <ui:Image name="picture" />
         <ui:Label name="studio" text="AMHERST STUDIO" />
         <ui:VisualElement name="skip">
-            <ui:VisualElement name="mouse">
-                <ui:VisualElement name="left" />
-                <ui:VisualElement name="middle" />
-                <ui:VisualElement name="right" />
-            </ui:VisualElement>
+            <ui:VisualElement name="hold72" />
             <ui:Label name="button" />
-            <ui:Label text="Skip" />
+            <ui:Label text="Hold to skip" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

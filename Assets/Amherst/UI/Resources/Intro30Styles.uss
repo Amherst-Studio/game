@@ -40,19 +40,14 @@
     font-size: 17px;
 }
 #skip #button.pad { border-radius: 17px; }
-#skip #mouse {
-    flex-direction: row;
-    width: 28px; height: 38px;
-    padding: 3px;
+#hold72, #loading72 {
+    width: 26px;
+    height: 26px;
     margin-right: 10px;
-    border-radius: 12px;
-    background-color: rgb(255,244,214);
 }
-#mouse > VisualElement {
-    flex-grow: 1;
-    height: 15px;
-    border-radius: 4px;
-    background-color: rgb(41,59,66);
+#loading72 {
+    display: none;
+    position: absolute;
+    right: 5%;
+    bottom: 7%;
 }
-#mouse #middle { max-width: 5px; margin: 0 1px; }
-#mouse > VisualElement.pressed { background-color: rgb(255,173,20); }
