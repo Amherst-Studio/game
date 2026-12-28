@@ -154,7 +154,8 @@ namespace Amherst
             surface=Drive10Surface.Gravel;
 #if AMHERST_TESTS
             // The probe lays a soil on a straight paved road, the same stretch for every surface.
-            if(Dirt29.Soil!=Rally21Soil.None){
+            if(Dirt29.Laid){
+                if(Dirt29.Soil==Rally21Soil.None){underDrive21=default;underDrive21.stage=-1;surface=Drive10Surface.Asphalt;return true;}
                 underDrive21=new Rally21Ground{soil=Dirt29.Soil,loose=.4f,stage=-2};
                 if(Dirt29.Soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
                 return true;
