@@ -220,7 +220,7 @@ namespace Amherst
             yield return Seconds(2);
             eye=game.Rooms19Eye;lies=new Vector2(eye.x,-eye.z)-Store30.Door;
             clear=Vector2.Dot(lies,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a)));
-            Check(clear>1,"backed against the doors the camera stays out of them",clear.ToString("F2")+" m");
+            Check(clear>1,"backed against the doors the camera stays out of them",clear.ToString("F2")+" m, the player "+Vector2.Dot(game.Rooms19Player-Store30.Door,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))).ToString("F2")+" m out");
             yield return Shot("out-back");
 
             // Closed.

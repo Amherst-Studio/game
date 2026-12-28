@@ -262,7 +262,7 @@ namespace Amherst
             float turned=Mathf.Abs(Mathf.DeltaAngle(game.Rooms19Heading*Mathf.Rad2Deg,WorldData.Heading(away)*Mathf.Rad2Deg));
             yield return Seconds(.5f);
             float eye=Vector3.Distance(game.Rooms19Eye,game.Rooms19Feet+Vector3.up*1.6f);
-            Check(game.Rooms19Walking&&game.Rooms19Clear(game.Rooms19Player)&&game.Rooms19Lens.nearClipPlane>.1f&&far<=3.05f&&turned<5,
+            Check(game.Rooms19Walking&&game.Rooms19Clear(game.Rooms19Player)&&game.Rooms19Lens.nearClipPlane>.1f&&far<=(r.name==Store30.Room?4.7f:3.05f)&&turned<5,      // the store's front is built out
                 "stands outside on free ground "+r.name+" "+d,$"{far:F2} m from the door, turned {turned:F0} deg, camera {eye:F1} m from the head");
             yield return Shot(r.name+"-out"+d);
             var from=game.Rooms19Player;
