@@ -409,7 +409,8 @@ namespace Amherst
                         bool seen=coop16On&&Coop29OwnCrowd&&Coop29Keeps(f.map,Coop16FolkReach)||
                             d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
-                        if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
+                        // A pinned actor still has a job even when the crowd target drops.
+                        if(d>FolkRetire||(extra>0&&!seen&&!f.pinned&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
                     for(int n=0;n<(StreetLife?4:3)&&folkAlive-Factions28Bodies-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                     Load13.End(Load13.FolkCrowd,h17);

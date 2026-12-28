@@ -68,7 +68,16 @@ namespace Amherst
                 var box=boxes[row]=new Button{name="ammo-"+row};
                 box.AddToClassList("ammo");line.Add(box);
                 box.style.display=Store30.Gun(row)?DisplayStyle.Flex:DisplayStyle.None;
-                if(Store30.Gun(row))store30Menu.Bind(box,()=>Store30Deal(row,true));
+                if(Store30.Gun(row)){
+                    store30Menu.Bind(box,()=>Store30Deal(row,true));
+                    // Keep horizontal moves on this row as ammunition becomes available.
+                    line.RegisterCallback<NavigationMoveEvent>(ev=>{
+                        if(ev.direction==NavigationMoveEvent.Direction.Right&&ev.target==buy&&box.enabledInHierarchy)box.Focus();
+                        else if(ev.direction==NavigationMoveEvent.Direction.Left&&ev.target==box)buy.Focus();
+                        else return;
+                        ev.StopPropagation();
+                    });
+                }
                 line.RegisterCallback<FocusInEvent>(_=>{
                     foreach(var other in rows.Children())other.EnableInClassList("selected",other==line);
                 });

@@ -1682,6 +1682,19 @@ namespace Amherst
                 // Facing the ramp: a car behind the player's back is out of sight, and traffic takes it away again.
                 game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]+Mathf.PI);
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
+                var foot=side15JumpAt[k]-dir*Side15RampLen;
+                // The camera is farther from the foot than the normal collision radius.
+                game.Solid8Ensure(foot+dir*(Side15JumpLand*.5f),Side15JumpLand*.5f+Side15JumpWide*.5f);
+                int obstacles=0;
+                foreach(var cell in game.solid8.cells.Values)foreach(var s in cell.shapes){
+                    if(s.dead||(s.source!=Solid8Source.Pole&&s.source!=Solid8Source.Tree))continue;
+                    var off=s.c-foot;
+                    float along=Vector2.Dot(off,dir),aside=Mathf.Abs(off.x*dir.y-off.y*dir.x);
+                    if(along<0||along>Side15JumpLand||aside>Side15JumpWide*.5f)continue;
+                    Debug.Log($"AMHERST sidejobs {side15JumpName[k]} {s.source} {s.c} {along:F2} m from foot, {aside:F2} m off axis");
+                    obstacles++;
+                }
+                Debug.Log($"AMHERST sidejobs {side15JumpName[k]} poles and trees: {obstacles}");
                 if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
                 done++;float gap=99,past=-99;
                 for(float t=0;t<45&&past<12;t+=Time.deltaTime){

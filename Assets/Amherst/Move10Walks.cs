@@ -75,7 +75,12 @@ namespace Amherst
                 if(!active.TryGetValue(new Vector2Int(i,j),out var block)||block.walks==null)continue;
                 var list=block.walks;
                 g.block=new Vector2Int(i,j);
-                for(int k=0;k<list.Count;k+=3)if(!Move10Keep(g,list[k],list[k+1],list[k+2],0))return;
+                for(int k=0;k<list.Count;k+=3){
+                    var a=list[k];
+                    // Move10Walks ignores a triangle past 7 m from its first vertex.
+                    if(Mathf.Abs(a.x-m10GridAt.x)>Move10Grid.Side/2+7||Mathf.Abs(a.z+m10GridAt.y)>Move10Grid.Side/2+7)continue;
+                    if(!Move10Keep(g,a,list[k+1],list[k+2],0))return;
+                }
             }
             Move10Bins(g,0);
         }
@@ -86,7 +91,12 @@ namespace Amherst
             for(int i=first.x-1;i<=last.x+1;i++)for(int j=first.y-1;j<=last.y+1;j++){
                 if(!fabricLive.TryGetValue(new Vector2Int(i,j),out var live)||live.floors==null)continue;
                 var f=live.floors;
-                for(int k=0;k<f.Length;k+=3)if(!Move10Keep(g,f[k],f[k+1],f[k+2],.21f))return;
+                for(int k=0;k<f.Length;k+=3){
+                    var a=f[k];
+                    // The porch query uses a 14 m limit, even for its offset samples.
+                    if(Mathf.Abs(a.x-m10GridAt.x)>Move10Grid.Side/2+14||Mathf.Abs(a.z+m10GridAt.y)>Move10Grid.Side/2+14)continue;
+                    if(!Move10Keep(g,a,f[k+1],f[k+2],.21f))return;
+                }
             }
             Move10Bins(g,.21f);
         }

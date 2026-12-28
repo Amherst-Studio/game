@@ -57,10 +57,37 @@ namespace Amherst
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
         }
-        bool m10Warm;
+        bool m10Warm,m10WalkWarm56;
+#if ENABLE_MONO
+        // Ask Mono to compile the entry points without simulating a step or a collision.
+        static void Move10Compile56(Delegate method)=>method.Method.MethodHandle.GetFunctionPointer();
+#endif
         // The first doll and the first get-up cost several milliseconds (the code is
         // compiled then): pay for them on stepping out of the car, not on impact.
         void Move10Warm(){
+            if(!m10WalkWarm56){
+                m10WalkWarm56=true;
+#if ENABLE_MONO
+                Move10Compile56((Action<float>)Move10Step10);
+                Move10Compile56((Func<float,float>)Move10Grounded);
+                Move10Compile56((Func<float,bool>)Move10Cars);
+                Move10Compile56((Action<float>)Swim21Watch);
+                Move10Compile56((Func<Vector2,float,bool>)Move10House1);
+                if(walk12Hits&&Rag10On){
+                    Move10Compile56((Func<Vector2,Vector2,Vector2,float,float,float,float,Vector3,bool>)Walk12Knock);
+                    Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
+                }
+                Move10Travel(default,false,out _);
+                Move33 mover=default;
+                float speed=0,angle=0;
+                mover.Step(0,0,0,ref speed,ref angle,out _,out _);
+#endif
+                // Read each shell once before a driver can hit the walker.
+                if(walk12Hits&&Rag10On){
+                    if(!walk12Car)Walk12Build();
+                    if(walk12Hulls)for(int i=0;i<walk12Profile.Length;i++)Walk12Hull(i);
+                }
+            }
             if(m10Warm||m10Doll!=null||!Rag10On||activePerson==null)return;
             m10Warm=true;
             var rig=activePerson;var turn=rig.body.localRotation;
