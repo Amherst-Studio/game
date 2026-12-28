@@ -15,6 +15,9 @@ namespace Amherst
             if(StreetWallet.Cash>0)StreetWallet.TrySpend(StreetWallet.Cash,"test");
             if(cash>0)StreetPay(cash,"test");
         }
+        internal void Store30TestStand(Vector2 at,float way){
+            player=lastPose=at;floor=null;heading=bodyAngle=yaw=way;gaze=pitch=speed=0;footDistance=3.12f;ResetSlide();
+        }
         internal void Store30TestEmpty(){arms29Own=0;arms29Held=0;for(int i=0;i<Arms29.Count;i++)arms29Mag[i]=arms29Rounds[i]=0;}
         internal void Store30TestHold(int row)=>arms29Held=row;
         internal void Store30TestGuide(){
@@ -213,7 +216,7 @@ namespace Amherst
             Check(clear>1.1f,"the camera is before the doors",clear.ToString("F2")+" m");
             yield return Shot("out");
             // Back to the doors, the camera behind: it stops before them.
-            game.Teleport(Store30.Door-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*1.4f,a+Mathf.PI);
+            game.Store30TestStand(Store30.Door-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*1.4f,a+Mathf.PI);
             yield return Seconds(2);
             eye=game.Rooms19Eye;lies=new Vector2(eye.x,-eye.z)-Store30.Door;
             clear=Vector2.Dot(lies,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a)));

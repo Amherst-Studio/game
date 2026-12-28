@@ -230,7 +230,11 @@ namespace Amherst
             var view=lens.transform;
             var at=view.position;
             ref readonly var gun=ref Arms29.Rows[Arms29Gun];
-            if(Arms29Scoped){
+            bool scoped=Arms29Scoped;
+#if AMHERST_TESTS
+            scoped&=!arms30NoScope;     // pictures of the body from outside
+#endif
+            if(scoped){
                 // Through the scope: from the eye, and the body out of the way.
                 at=walker.position+Vector3.up*(1.6f*PlayerSize)+walker.forward*.12f;
                 eyes=true;walker.gameObject.SetActive(false);

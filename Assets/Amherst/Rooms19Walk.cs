@@ -104,13 +104,11 @@ namespace Amherst
             var at=door+outward*.8f;
             bool found=false;
             // Room for the camera first (some way from the wall, outside any footprint), then anywhere one can walk.
-            // Dick's has a front built out before the wall: farther out, so that the camera is not in its doors.
-            bool fronted=(door-Store30.Door).sqrMagnitude<1;
             for(int pass=0;pass<2&&!found;pass++)
-                foreach(float d in fronted?new[]{4.6f,4.4f,4.2f,3.2f,2.4f,1.8f,1.5f}:new[]{2.4f,2.7f,2.1f,1.8f,1.5f,1.2f,.9f,.7f}){
+                foreach(float d in new[]{2.4f,2.7f,2.1f,1.8f,1.5f,1.2f,.9f,.7f}){
                     if(found)break;
                     foreach(float side in new[]{0f,.4f,-.4f,.8f,-.8f,1.2f,-1.2f}){
-                        if(d*d+side*side>(fronted?25:9))continue;
+                        if(d*d+side*side>9)continue;
                         var p=door+outward*d+right*side;
                         if(!Rooms19Clear(p)||pass==0&&town.InBuilding(p))continue;
                         at=p;found=true;break;

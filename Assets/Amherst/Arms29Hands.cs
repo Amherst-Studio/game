@@ -252,6 +252,8 @@ namespace Amherst
                 // A shoulder stock ends behind the lens: barrel and sight are what one sees.
                 float out_=arms29Butt[row]<0?-arms29Butt[row]-.05f:.28f;
                 at=cam.position+cam.forward*out_-cam.up*(sight+.02f);
+                // Long guns sit lower, muzzle up to the crosshair, so the eye runs along the top of the barrel.
+                if(arms29Butt[row]<0){at-=cam.up*.035f;turn=cam.rotation*Quaternion.Euler(-3.5f,0,0);}
             }else if(!gun){
                 float swing=street13Swing>=0?Mathf.Sin(Mathf.PI*Mathf.Clamp01(street13Swing/Arms29SwingTime)):0;
                 turn=cam.rotation*Quaternion.Euler(-55+100*swing,-25*swing,0);
