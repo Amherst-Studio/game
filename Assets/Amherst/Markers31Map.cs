@@ -109,7 +109,7 @@ namespace Amherst
                 if(!MapVisible31(m))continue;
                 var p=MapPoint31(i);
                 if(!i5aView.Inside(p,-6))continue;
-                if(i!=hover31)map31.Add(m.kind,p,m.Rim?11:9,m.Alpha,0,m.active&&!m.faint,offset:Shift31(i),stack:m.count);
+                if(i!=hover31)map31.Add(m.kind,p,m.tracked74?17:m.Rim?11:9,m.Alpha,0,m.active&&!m.faint,offset:Shift31(i),stack:m.count);
                 if(m.kind==Kind31.Event)Events16MapDrawn++;
                 SeenSymbol46(m.kind);Drawn31(0,i);
             }
@@ -117,7 +117,7 @@ namespace Amherst
             if(hover31>=0){
                 var m=marks31[hover31];
                 var p=MapPoint31(hover31);
-                map31.Add(m.kind,p,12,m.Alpha,0,true,offset:Shift31(hover31),stack:m.count);
+                map31.Add(m.kind,p,m.tracked74?18:12,m.Alpha,0,true,offset:Shift31(hover31),stack:m.count);
                 if(titleKey31!=m.name||detailKey31!=m.description||rewardKey31!=m.reward||doneKey31!=m.done){
                     rewardKey31=m.reward;doneKey31=m.done;
                     titleKey31=m.name;detailKey31=m.description;
@@ -163,62 +163,167 @@ namespace Amherst
         string prompt31;
         readonly int[] metres31={-1,-1,-1,-1,-1,-1,-1};
         readonly string[] distances31=new string[7];
-        bool JournalAfter31(in Mark31 a,in Mark31 b){
-            bool first=Missed47(Index47(a)),second=Missed47(Index47(b));
-            return first==second?a.d2>b.d2:second;
+        static readonly string[] tabs74={"ACTIVE","FIND","DONE"};
+        static readonly string[] filters74={"All quests","Story","Race","Work","Police","Friends","New"};
+        static readonly string[] stars74={"0 / 3","1 / 3","2 / 3","3 / 3"};
+        static readonly string[] actions74={"Show on map","Set route","Call giver","Give up"};
+        int percent74=-1,step74=-1,total74=-1;
+        string complete74,steps74,routeHint74,trackHint74,filterHint74;
+        int hints74=-1;
+        readonly Dictionary<float,string> times74=new Dictionary<float,string>();
+        bool JournalAfter31(in Mark31 a,in Mark31 b)=>a.d2>b.d2;
+        bool Include74(in Mark31 m){
+            if(!m.open||m.objective||m.yard||m.kind==Kind31.Shop||m.kind==Kind31.Goal||m.kind==Kind31.Transit)return false;
+            if(m.kind==Kind31.Event&&m.d2>1000000)return false;
+            bool race=m.kind==Kind31.Race||m.kind==Kind31.Rally||m.category=="Race";
+            switch(filter74){
+                case 1:return m.Story&&!race&&m.category!="Job"&&m.category!="Favour";
+                case 2:return race;
+                case 3:return m.kind==Kind31.Job||m.category=="Job"||m.category=="Find";
+                case 4:
+                    int i=Index47(m);
+                    if(i>=0)foreach(var step in missions13Book.Activities[i].Steps)
+                        if(step.Wanted>0||step.WantedThen>0)return true;
+                    return m.name=="Mugging";
+                case 5:return m.category=="Favour"||m.kind==Kind31.Event||m.kind==Kind31.Game;
+                case 6:return !m.done&&(!m.Story||!seen31.Contains(m.id)||Missed47(Index47(m)));
+                default:return true;
+            }
         }
         int JournalCount31(){
-            if(journalFrame31!=Time.frameCount){
-                journalFrame31=Time.frameCount;
-                Collect31();
-                // On the move the rows change places. The focus stays on its job, not on its row.
-                ref int focus=ref focus14[(int)Screen14.Journal];
-                int first=places47?1:0,held=focus-first;
-                bool follow=held>=0&&held<journal31.Count;
-                var kept=follow?journal31[held]:default;
-                journal31.Clear();
-                foreach(var m in marks31){
-                    if(!m.open||Job47(m)==places47)continue;
-                    int i=journal31.Count;
-                    while(i>0&&JournalAfter31(journal31[i-1],m))i--;
-                    journal31.Insert(i,m);
-                }
-                if(follow)for(int k=0;k<journal31.Count;k++)if(Same47(journal31[k],kept)){focus=k+first;break;}
-#if AMHERST_TESTS
-                if(limit47>0&&journal31.Count>limit47)journal31.RemoveRange(limit47,journal31.Count-limit47);
-#endif
+            Collect31();
+            if(tab74==0)return Running74||SideRunning74||present74?(GiverIndex74()>=0?4:3):1;
+            if(journalFrame31==Time.frameCount)return journal31.Count;
+            journalFrame31=Time.frameCount;
+            ref int focus=ref focus14[(int)Screen14.Journal];
+            var kept=focus>=0&&focus<journal31.Count?journal31[focus]:default;
+            journal31.Clear();
+            int completed=0,total=0;
+            foreach(var entry in marks31){
+                var m=entry;
+                if(tab74==2){
+                    int i=Index47(m);
+                    if(i>=0)total++;
+                    if(!m.done)continue;
+                    if(i>=0){
+                        completed++;
+                        var a=missions13Book.Activities[i];
+                        m.name=a.Texts[a.Title];m.reward=Reward31(a);
+                        m.at=missions13Starts[i];m.d2=(m.at-player).sqrMagnitude;
+                    }else if(m.kind==Kind31.Shop||m.kind==Kind31.Goal)continue;
+                }else if(!Include74(m))continue;
+                int j=journal31.Count;
+                while(j>0&&JournalAfter31(journal31[j-1],m))j--;
+                journal31.Insert(j,m);
             }
-            return journal31.Count+(places47?1:0);
+            if(tab74==2){
+                int pct=100*completed/Mathf.Max(1,total);
+                if(pct!=percent74){percent74=pct;complete74=pct+"% of town missions complete";}
+            }
+#if AMHERST_TESTS
+            if(limit47>0&&journal31.Count>limit47)journal31.RemoveRange(limit47,journal31.Count-limit47);
+#endif
+            if(kept.name!=null)for(int k=0;k<journal31.Count;k++)if(Same47(journal31[k],kept)){focus=k;break;}
+            focus=Mathf.Clamp(focus,0,Mathf.Max(0,journal31.Count-1));
+            return journal31.Count;
+        }
+        // Keep scrolling and driving free of number formatting.
+        static readonly string[] feet74=MakeDistances74(51,true),miles74=MakeDistances74(501,false);
+        static string[] MakeDistances74(int count,bool feet){
+            var values=new string[count];
+            for(int i=0;i<count;i++)values[i]=feet?(i*10)+" ft":(i*.1f).ToString("0.0")+" mi";
+            return values;
+        }
+        string Distance74(int slot,float squared){
+            int d=Mathf.RoundToInt(Mathf.Sqrt(squared));
+            if(metres31[slot]!=d){
+                metres31[slot]=d;
+                int feet=Mathf.RoundToInt(d*.328084f);
+                distances31[slot]=d<152?feet74[feet]:miles74[Mathf.Clamp(Mathf.RoundToInt(d/160.9344f),1,miles74.Length-1)];
+            }
+            return distances31[slot];
+        }
+        readonly Dictionary<string,float> widths74=new Dictionary<string,float>();
+        float TitleSize74(string title,bool selected){
+            if(!widths74.TryGetValue(title,out float width))widths74[title]=width=Hud.Measure(title,14,true).x;
+            return width<175?(selected?14:12):width<230?(selected?10.5f:10):9.5f;
+        }
+        void Chip74(int key,string label,float x,float y,float w,bool selected){
+            Block14(x,y,w,29,10,selected?Green14:Card14);
+            Word14(label,x,y,w,29,selected?13:12,White14,true,TextAnchor.MiddleCenter);
+            Touch14(key,x,y,w,29);
         }
         void Journal31(){
-            Head14(places47?"Places":"Jobs");
-            Word14(places47?"< Jobs":"Places >",126,36,90,26,13,Green14,true,TextAnchor.MiddleRight);
-            Touch14(-1,121,33,103,32);
-            int count=JournalCount31();
-            int f=Mathf.Clamp(focus14[(int)Screen14.Journal],0,Mathf.Max(0,count-1));
-            int top=Mathf.Clamp(f-3,0,Mathf.Max(0,count-7));
-            bool clear=false;
-            for(int i=top;i<count&&i<top+7;i++){
-                int slot=i-top;
-                float y=72+slot*54;
-                Row14(i,y,49,i==f);
-                bool tourRow=places47&&i==0;
-                var m=tourRow?TourRow47():journal31[i-(places47?1:0)];
-                bool chosen=tourRow?TourChosen47:Chosen47(m);
-                if(i==f)clear=chosen;
-                if(!tourRow)SeenSymbol46(m.kind);
-                i5bSheet.Element<Symbols31>(17,y+12,24,24).Single(m.kind,24);
-                bool missed=Missed47(Index47(m));
-                Word14(m.name,46,y+4,169,21,m.name.Length>24?11.5f:13,chosen?Green14:White14,true,ellipsis:true);
-                int d=Mathf.RoundToInt(Mathf.Sqrt(m.d2));
-                if(metres31[slot]!=d){metres31[slot]=d;distances31[slot]=DistanceText(d);}
-                if(chosen)Mark14(Icons14.Pin,11,y+1,13,Green14);
-                if(missed)Mark14(Icons14.Call,31,y+32,12,Gold);
-                Word14(m.reward,46,y+25,101,18,11.5f,m.Color,ellipsis:true);
-                Word14(distances31[slot],148,y+25,67,18,11.5f,Dim14,false,TextAnchor.MiddleRight,ellipsis:true);
+            Head14("Quests");
+            Word14(Pad16.Text(Pad16Hints.Either("{Previous} {Next} Tabs","{Wheel} {Tune} Tabs")),114,36,106,26,11,Dim14,false,TextAnchor.MiddleRight);
+            if(hints74!=Pad16Hints.Stamp||routeHint74==null){
+                hints74=Pad16Hints.Stamp;
+                routeHint74=Pad16.Text(Pad16Hints.Either("{Activities} Set route","{Board} Set route"));
+                filterHint74=Pad16.Text(Pad16Hints.Either("{Answer4} Filter","{Pin} Filter"));
+                trackHint74=Pad16.Text(Pad16Hints.Either("{Select} Track","{Accept} Track"));
             }
-            if(count==0)Word14("No open jobs",10,212,216,24,13,Dim14,false,TextAnchor.MiddleCenter);
-            else if(!places47||f!=0||chapter<tour.Length)RouteHint47(clear);
+            for(int i=0;i<3;i++)Chip74(-1-i,tabs74[i],10+73*i,69,70,i==tab74);
+            int count=JournalCount31(),f=focus14[(int)Screen14.Journal];
+            if(tab74==0){Active74(count,f);return;}
+            if(tab74==1){
+                Chip74(-5,filterHint74,10,104,106,false);
+                Word14(filters74[filter74],120,104,106,29,13,Gold,true,TextAnchor.MiddleCenter);
+            }else Word14(complete74,10,104,216,29,13,Gold,true,TextAnchor.MiddleCenter);
+            if(count==0){Word14(tab74==1?"No matches nearby":"Finish a quest to see it here",10,215,216,48,13,Dim14,false,TextAnchor.MiddleCenter,true);return;}
+            int top=Mathf.Clamp(f-2,0,Mathf.Max(0,count-5));
+            for(int k=top;k<count&&k<top+5;k++){
+                int slot=k-top;
+                float y=138+slot*62;
+                var m=journal31[k];int i=Index47(m);
+                Row14(k,y,58,k==f);
+                i5bSheet.Element<Symbols31>(15,y+6,22,22).Single(m.kind,22);
+                Word14(m.name,41,y+1,178,24,TitleSize74(m.name,k==f),IsQuest74(m)?Green14:White14,true,wrap:true);
+                Word14(m.reward,18,y+23,125,17,11,m.Color,ellipsis:true);
+                Word14(Distance74(slot,m.d2),140,y+23,78,17,11,White14,false,TextAnchor.MiddleRight);
+                string time=m.kind==Kind31.Race||m.kind==Kind31.Rally?"~5 min":"~3 min";
+                float best=i>=0?missions13.Best[i]:m.best74;
+                int stars=i>=0?missions13.Stars[i]:m.stars74;
+                if(best>0){
+                    if(!times74.TryGetValue(best,out time))times74[best]=time=Missions13Minutes(best);
+                }else if(i>=0)time=missions13Book.Activities[i].Steps.Length>5?"~10 min":"~5 min";
+                Word14(stars>=0?"Stars":m.Category,18,y+39,65,17,11,Dim14);
+                if(stars>=0)Word14(stars74[Mathf.Clamp(stars,0,3)],80,y+39,52,17,11,Gold);
+                Word14(tab74==2&&best<=0?"Done":time,136,y+39,82,17,11,Dim14,false,TextAnchor.MiddleRight);
+            }
+            var selected=journal31[f];
+            bool replay=tab74==2&&Index47(selected)>=0;
+            if(selected.open){
+                Chip74(f,replay?"Replay":IsQuest74(selected)?"Untrack":trackHint74,10,454,102,true);
+                Chip74(-4,routeHint74,115,454,111,false);
+            }else Word14("Replay unavailable",10,454,216,29,13,Dim14,false,TextAnchor.MiddleCenter);
+        }
+        void Active74(int count,int f){
+            if(count==1){
+                Word14(HasQuest74?"Tracked quest unavailable":"No quest tracked",12,190,212,54,15,White14,true,TextAnchor.MiddleCenter,true);
+                Chip74(0,HasQuest74?"Untrack and find":"Find a quest",32,260,172,true);return;
+            }
+            var m=ActiveMark74();int giver=GiverIndex74();
+            if(giver>=0)GiverFace47(giver,108);
+            else if(m.giver!=null)Word14(m.giver,17,108,202,36,15,White14,true);
+            Word14(m.name,17,150,202,36,14,Gold,true,TextAnchor.MiddleLeft,true);
+            Word14(m.description,17,187,202,72,13,White14,false,TextAnchor.UpperLeft,true);
+            int done=Running74?Mathf.Max(0,missions13.StepIndex):0;
+            int total=Running74?missions13.Now.Steps.Length:1;
+            string timer=Running74&&missions13.TimeLeft>=0?missions13Clocked:"No timer";
+            if(SideRunning74){
+                Side15Host.Active74(out done,out total,out var sideTime);
+                timer=sideTime??"No timer";
+            }
+            if(step74!=done||total74!=total){step74=done;total74=total;steps74=done+" done   /   "+(total-done)+" left";}
+            Word14(steps74,17,260,134,23,12,White14,true);
+            Word14(timer,127,260,92,23,11,Dim14,false,TextAnchor.MiddleRight);
+            Word14(m.reward,17,284,122,23,13,Green14,true);
+            Word14(Running74&&missions13.MarkerCount==0?"Here":Distance74(6,m.d2),139,284,80,23,13,White14,false,TextAnchor.MiddleRight);
+            for(int k=0;k<count;k++){
+                int action=k==count-1?3:k;
+                string label=action!=3?actions74[action]:!Running74&&!SideRunning74?"Untrack":Time.unscaledTime<confirmUntil74?"Confirm give up":actions74[action];
+                Chip74(k,label,12,319+42*k,212,k==f);
+            }
         }
     }
 }

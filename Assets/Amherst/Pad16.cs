@@ -287,6 +287,10 @@ namespace Amherst
             if(phone){
                 Pad16PhoneMove(dU||left.y>.55f?1:dD||left.y<-.55f?3:dR||left.x>.55f?2:dL||left.x<-.55f?4:0);
                 if(southTap)Pad16Press(Cmd.Select);
+                if(lb&&!pad16LbWas)Pad16Press(Cmd.Previous);
+                if(rb&&!pad16RbWas)Pad16Press(Cmd.Next);
+                if(northTap)Pad16Press(Cmd.Activities);
+                if(westTap)Pad16Press(Cmd.Answer4);
                 if(eastTap)Pad16Press(Cmd.Back);
                 pad16DpadDWas=dD;pad16DpadLWas=dL;pad16DpadRWas=dR;
                 pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
@@ -544,7 +548,7 @@ namespace Amherst
                 Pad16WheelA("Jump",Cmd.JumpBrake);Pad16WheelA("Inspect",Cmd.Inspect);Pad16WheelA("View",Cmd.Camera);Pad16WheelA("Journal",Cmd.Journal);
                 Pad16WheelA("Switch",Cmd.Traveler);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Guided",Cmd.Guided);
                 Pad16WheelB("Time",Cmd.TimeOfDay);Pad16WheelB("Weather",Cmd.Weather);Pad16WheelB("Mute",Cmd.Mute);Pad16WheelB("Stones",Cmd.Stones);
-                Pad16WheelB("Activities",Cmd.Activities);Pad16WheelB("Crossing",Cmd.Crossing);Pad16WheelB("Stats",Cmd.Stats);Pad16WheelB("Drop",Cmd.ReverseDrop);
+                Pad16WheelB("Quests",Cmd.Activities);Pad16WheelB("Crossing",Cmd.Crossing);Pad16WheelB("Stats",Cmd.Stats);Pad16WheelB("Drop",Cmd.ReverseDrop);
                 Pad16WheelB("Answer 1",Cmd.Answer1);Pad16WheelB("Answer 2",Cmd.Answer2);Pad16WheelB("Answer 3",Cmd.Answer3);Pad16WheelB("Answer 4",Cmd.Answer4);
                 if(Pad16.Skills)Pad16WheelB("Skills",Cmd.Skills);
                 return;
@@ -553,7 +557,7 @@ namespace Amherst
             Pad16WheelA("Guided",Cmd.Guided);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Home",Cmd.Home);Pad16WheelA("Inspect",Cmd.Inspect);
             Pad16WheelA("Journal",Cmd.Journal);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Swap car",Cmd.SwapCar);Pad16WheelA("Paint",Cmd.Paint);
             Pad16WheelB("Time",Cmd.TimeOfDay);Pad16WheelB("Weather",Cmd.Weather);Pad16WheelB("Mute",Cmd.Mute);Pad16WheelB("Hazards",Cmd.Hazards);
-            Pad16WheelB("Activities",Cmd.Activities);Pad16WheelB("Switch",Cmd.Traveler);Pad16WheelB("Taxi",Cmd.Taxi);Pad16WheelB("Supper",Cmd.Supper);
+            Pad16WheelB("Quests",Cmd.Activities);Pad16WheelB("Switch",Cmd.Traveler);Pad16WheelB("Taxi",Cmd.Taxi);Pad16WheelB("Supper",Cmd.Supper);
             Pad16WheelB("Side stats",Cmd.SideStats);Pad16WheelB("Race",Cmd.Race);Pad16WheelB("Leave race",Cmd.LeaveRace);Pad16WheelB("Stats",Cmd.Stats);
             Pad16WheelB("Push",Cmd.Run);
             if(Pad16.Skills)Pad16WheelB("Skills",Cmd.Skills);
@@ -737,10 +741,13 @@ namespace Amherst
         bool tiltUp70;
         bool TiltUp70=>walking?onFootView||guns27Aiming:hood;
         void TiltView70(){
+            if(!guns27Aiming&&pitch>4)pitch=4;
             if(TiltUp70==tiltUp70)return;
             tiltUp70=!tiltUp70;pitch=-pitch;
         }
-        void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,4);
+        // Keep the same stick and mouse sensitivity when tracking an aircraft.
+        void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,
+            guns27Aiming?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
         internal void Pad16Orbit(float yaw,float tiltAdd,float zoom){
             if(!inspecting)return;
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);

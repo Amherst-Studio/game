@@ -1,11 +1,21 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="shade">
-        <ui:VisualElement name="around" class="card">
-            <ui:Label class="title" text="Around town" />
-            <ui:Label name="activity-hint" class="hint" />
-            <ui:Label name="cash" />
-            <ui:Button name="next-page" />
-            <ui:VisualElement name="activities" />
+        <ui:VisualElement name="settings74" class="card">
+            <ui:Label text="Options" class="title" />
+            <ui:Label name="help74" class="hint" />
+            <ui:Button name="graphics-link" text="Picture" style="top: 108px;" />
+            <ui:Label class="explain74" text="Choose image quality and frame rate for this computer." style="top: 108px;" />
+            <ui:Button name="sound74" text="Sound" style="top: 179px;" />
+            <ui:Label class="explain74" text="Turn game audio on or off." style="top: 179px;" />
+            <ui:Button name="input74" text="Controls" style="top: 250px;" />
+            <ui:Label class="explain74" text="Change keys, stick sensitivity, vibration and shifting." style="top: 250px;" />
+            <ui:Button name="game74" text="Game" style="top: 321px;" />
+            <ui:Label class="explain74" text="Choose how many markers appear around town." style="top: 321px;" />
+            <ui:Button name="friends74" text="Friends" style="top: 392px;" />
+            <ui:Label class="explain74" text="Host a game, join a friend or see who is playing." style="top: 392px;" />
+            <ui:Button name="return74" text="Back" />
+            <ui:Button name="reset74" text="Back to standard" />
+            <ui:Label name="note74" text="Restore picture, audio, controls, key bindings and markers." />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

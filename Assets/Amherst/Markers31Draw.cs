@@ -22,6 +22,13 @@ namespace Amherst
         struct Symbol {internal Kind31 kind;internal Vector2 p,bearing,offset;internal float r,alpha,height;internal bool focus;}
         readonly List<Symbol> symbols=new List<Symbol>(64);
         int count,badges;
+#if AMHERST_TESTS
+        internal float Radius74(Vector2 p){
+            float radius=0;
+            for(int i=0;i<count;i++)if((symbols[i].p-p).sqrMagnitude<1)radius=Mathf.Max(radius,symbols[i].r);
+            return radius;
+        }
+#endif
         Vector2 arrow,forward;
         float arrowSize;
         bool hasArrow;
@@ -214,7 +221,7 @@ namespace Amherst
                     if(beam)Missions13Column(m.Color,m.at,.24f,height,fade*Mathf.InverseLerp(4,17,distance));
                     if(!m.person)fade*=Mathf.InverseLerp(1.5f,5,distance);
                     if(fade<=0)continue;
-                    canvas.Add(m.kind,p,m.person&&distance<9?8:m.Rim?12:9,fade*m.Alpha,stack:m.count);
+                    canvas.Add(m.kind,p,m.tracked74?17:m.person&&distance<9?8:m.Rim?12:9,fade*m.Alpha,stack:m.count);
                     SeenSymbol46(m.kind);Drawn31(2,i);
                 }
             }
@@ -249,8 +256,8 @@ namespace Amherst
                 bool rim=p.x<x+10||p.x>x+width-10||p.y<y+10||p.y>y+height-10;
                 Vector2 bearing=default;
                 if(rim){
-                    if(!m.Rim||m.Story&&i!=nearest31&&i!=chosen31&&i!=newest31||
-                        m.kind==Kind31.Event&&i!=eventRim31)continue;
+                    if(!m.tracked74&&(!m.Rim||m.Story&&i!=nearest31&&i!=chosen31&&i!=newest31||
+                        m.kind==Kind31.Event&&i!=eventRim31))continue;
                     bearing=(p-origin).normalized;
                     p=radar.Project31(m.at,x,y,width,height,true);
                     p.x=Mathf.Clamp(p.x,x+11,x+width-11);p.y=Mathf.Clamp(p.y,y+11,y+height-11);
@@ -260,7 +267,7 @@ namespace Amherst
                 float r=i==nearest31?9:m.Rim?7.5f:6;
                 if(m.kind==Kind31.Event&&pulse31>Time.unscaledTime)r+=1.6f*(1+Mathf.Cos((pulse31-Time.unscaledTime)*8));
                 float dy=m.d2>160*160?0:data.Height(m.at)-feet;
-                canvas.Add(m.kind,p,r,m.Alpha,Mathf.Abs(dy)>4?Mathf.Sign(dy):0,i==nearest31||m.active,bearing,stack:m.count);
+                canvas.Add(m.kind,p,m.tracked74?r*1.6f:r,m.Alpha,Mathf.Abs(dy)>4?Mathf.Sign(dy):0,i==nearest31||m.active,bearing,stack:m.count);
                 SeenSymbol46(m.kind);Drawn31(1,i);
                 rim31.Add(p);
             }

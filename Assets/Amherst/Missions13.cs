@@ -18,7 +18,6 @@ namespace Amherst
         // The heists' test files implement these (Heist29Probe, Heist29Crew, Heist29LotCheck).
         partial void Heist29ProbeBegin();partial void Heist29CrewBegin();partial void Heist29LotCheckBegin();
 
-        const Key missions13ListKey=Key.I;
         static readonly Key[] missions13Digits={Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4};
         A13.Book missions13Book;
         A13.Engine missions13;

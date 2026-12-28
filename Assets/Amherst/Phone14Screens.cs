@@ -12,7 +12,7 @@ namespace Amherst
         const float SheetWide14=PhoneWide14-2*Rim14,SheetHigh14=PhoneHigh14-2*Rim14;
         static readonly Color Ground14=new Color(.045f,.055f,.075f),Card14=new Color(.115f,.135f,.17f),Lit14=new Color(.20f,.235f,.29f),
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
-        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Jobs"};
+        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Quests"};
         static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f),new Color(.20f,.28f,.38f)};
         static readonly string[] RingName14={"Lantern","Two notes","Creek"};
         Rect glass14;
@@ -138,9 +138,8 @@ namespace Amherst
                 Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
                 Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
                 var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:i==7?Icons14.Wheel:Icons14.Quad;
-                if(i==9)i5bSheet.Element<Symbols31>(A.icon.x,A.icon.y,A.icon.width,A.icon.width).Single(Kind31.Mission,A.icon.width);
-                else Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
-                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter,ellipsis:true);
+                Mark14(i==9?Icons14.Quests74:icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
+                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,f==i?11.5f:10.5f,White14,f==i,TextAnchor.MiddleCenter,ellipsis:true);
                 int fresh=i==1?Unread14(-1):i==9?MissedCount47():0;
                 if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
                 else if(i==8&&FeedUnread21()>0)Block14(A.badge.x+2,A.badge.y+2,12,12,6,Red14);
@@ -305,7 +304,7 @@ namespace Amherst
             }
             bool waypoint=target>=0||missions13Aiming;
             Vector2 goal=target==PinId?pin==pad30Placed?pad30PinAim:pin.position:
-                missions13Aiming?missions13RouteTo:target>=0?Destination(target).position:player;
+                missions13Aiming?present74&&!Running74?quest74.at:missions13RouteTo:target>=0?Destination(target).position:player;
             if(waypoint){
                 var delta=goal-centre;
                 zoom=Mathf.Min(zoom,(SheetWide14*.5f-14)/(Mathf.Abs(delta.x)+.01f));
@@ -355,9 +354,9 @@ namespace Amherst
             foreach(var m in marks31){
                 if(!Visible31(m))continue;
                 var pt=Put(m.at);
-                if(pt.x>0&&pt.x<SheetWide14&&pt.y>0&&pt.y<high-Head)symbols.Add(m.kind,pt,m.Rim?8:6,m.Alpha,stack:m.count);
+                if(pt.x>0&&pt.x<SheetWide14&&pt.y>0&&pt.y<high-Head)symbols.Add(m.kind,pt,m.tracked74?12:m.Rim?8:6,m.Alpha,stack:m.count);
             }
-            if(waypoint)symbols.Add(Kind31.Goal,Put(goal),10,focus:true);
+            if(waypoint&&(!present74||(goal-quest74.at).sqrMagnitude>4))symbols.Add(Kind31.Goal,Put(goal),10,focus:true);
             symbols.Player(Put(player),Facing31,9);symbols.Finish();
             I5bEndViewport();
             Head14("Map");
@@ -421,16 +420,8 @@ namespace Amherst
             }
         }
         // My vehicles: the two cars of now. A motorcycle would be one more row (Rows14, Vehicles14).
-        string[] vehicle14;float vehicleAt14=-99;
         void Vehicles14(){
             Head14("My vehicles");
-            if(vehicle14==null||Time.unscaledTime>vehicleAt14+1){
-                vehicle14??=new string[2];vehicleAt14=Time.unscaledTime;
-                for(int i=0;i<2;i++){
-                    bool here=touring==(i==0);
-                    vehicle14[i]=!here?Pad16Hints.Either("in the garage, {SwapCar} swaps","garaged, {Wheel}: Swap car"):walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
-                }
-            }
             int f=focus14[(int)Screen14.Vehicles];
             for(int i=0;i<2;i++){
                 float y=74+i*64;
@@ -438,7 +429,7 @@ namespace Amherst
                 Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
                 Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(Pad16.Text(vehicle14[i]),68,y+29,162,18,11.5f,Dim14);
+                Word14(touring!=(i==0)?"Switch to this car":walking?"Route to parked car":"Currently driving",68,y+29,150,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.

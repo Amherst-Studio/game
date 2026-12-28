@@ -3,21 +3,24 @@
         <ui:VisualElement name="pause" class="card">
             <ui:Label text="Amherst" class="title" />
             <ui:Label name="pause-hint" class="hint" />
-            <ui:Button name="graphics-link" text="GRAPHICS" />
+            <ui:Button name="resume" text="Resume" class="primary" />
+            <ui:Button name="map74" text="Map" />
+            <ui:Button name="quests74" text="Quests" />
+            <ui:Button name="save74" text="Save" />
+            <ui:Button name="options74" text="Options" />
+            <ui:Button name="quit" text="Quit" />
             <ui:Button name="coop-link" />
-            <ui:Button name="leave" text="LEAVE THE ACTIVITY" />
+            <ui:Button name="leave" text="Give up quest" />
             <ui:VisualElement name="shortcuts" />
-            <ui:Button name="resume" text="RESUME" class="primary" />
-            <ui:Button name="journal" text="JOURNAL" />
-            <ui:Button name="opening" text="WATCH THE OPENING" />
-            <ui:Button name="quit" text="SAVE AND QUIT" />
+            <ui:Button name="journal" text="Sightseeing" />
+            <ui:Button name="opening" text="Watch opening" />
             <ui:Label name="sources" class="credit" />
             <ui:Label name="models" class="credit" />
             <ui:Button name="echo-mic" />
-            <ui:Button name="controls" text="CONTROLS" />
+            <ui:Button name="controls" text="Controls" />
         </ui:VisualElement>
         <ui:VisualElement name="graphics" class="card">
-            <ui:Label text="Graphics" class="title" />
+            <ui:Label text="Picture" class="title" />
             <ui:Label name="graphics-hint" class="hint" />
             <ui:VisualElement name="options" />
             <ui:Label name="timings" />

@@ -161,8 +161,12 @@ namespace Amherst
             Coop29Allocate();
             coop16Chasing=Coop16GuestWanted();
             for(int i=0;i<coop16Guests.Length;i++){
-                if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
-                if(Coop29OutOfChase(i))continue;
+                if(!Coop29Present(i)||Coop29Driver(i)!=i){
+                    RetireHeli73(i,dt);continue;
+                }
+                if(Coop29OutOfChase(i)&&!(i==0?rooms19Room!=null:(coop16Guests[i].flags&F16Indoors)!=0)){
+                    RetireHeli73(i,dt);continue;
+                }
                 if(i==0){Street13PoliceTick(dt);if(street13Outcome==0)Heat21Tick(dt);continue;}
                 var k=Coop29As(i);
                 try{
@@ -199,6 +203,7 @@ namespace Amherst
             }
             if(coop16Client){
                 Coop29PoliceSample(dt);
+                SampleAir73(dt);
                 Coop29Sight();
                 if(heat21On&&street13Outcome==0&&!aboard14)Heat21Keys(dt);
             }else Coop16Police(dt);

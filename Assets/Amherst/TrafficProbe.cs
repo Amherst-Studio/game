@@ -197,7 +197,7 @@ namespace Amherst
             for(int i=0;i<roads.Count&&(i<10||tested<5);i++){
                 var site=roads[i];
                 var eye=site.center71+Life21Right(site.way71)*(site.half71+.85f);
-                Place(eye,Heading(site.way71));
+                Place(eye-site.way71*3,Heading(site.way71)); // Behind the camera, or it films the inside of the head.
                 walking=true;parked=eye-site.way71*350;
                 HoldCamera(data.World(eye,1.65f),data.World(site.center71+site.way71*35,1.2f),62);
                 int initialOwn=0,initialOpposing=0;

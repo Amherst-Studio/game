@@ -121,7 +121,7 @@ namespace Amherst
                 if(Showing14==Screen14.Home)Lower14();
                 else if(!ride14.OnCall)Go14(Screen14.Home);
             }else if(hit is I5bChoice choice&&choice.row<Rows14()){
-                focus14[(int)Showing14]=choice.row;
+                if(choice.row>=0)focus14[(int)Showing14]=choice.row;
                 Click14(.7f);
                 Press14(choice.row);
             }

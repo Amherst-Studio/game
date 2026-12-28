@@ -55,7 +55,7 @@ namespace Amherst
             Root.RegisterCallback<NavigationSubmitEvent>(Submit57,TrickleDown.TrickleDown);
             Root.RegisterCallback<NavigationMoveEvent>(Move57,TrickleDown.TrickleDown);
             hint=Root.Q<Label>("close-hint");
-            hintText=prompt??Pad16Hints.Either("{Pause} CLOSE","{Close} CLOSE");
+            hintText=prompt??Pad16Hints.Either("{Select} Choose   {Pause} Back","{Click} Choose   {Close} Back");
             stamp=-1;
             return true;
         }

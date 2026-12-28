@@ -727,7 +727,10 @@ namespace Amherst
                 if(!Coop16Runs){LateHooks(0);town.Draw(lens);return;}
             }
             if(!coop16Typed&&I1Tap(Cmd.Pause)){
-                if(inspecting)inspecting=false;else page=page==0?3:0;
+                if(inspecting)inspecting=false;
+                else if(page==0)page=3;
+                else if(Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){page=0;Lower14();}
+                else I4Back();
             }
             if(I1Tap(Cmd.Map)){if(page==1)page=0;else OpenMap();}
             if(I1Tap(Cmd.Journal))page=page==2?0:2;

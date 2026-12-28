@@ -14,6 +14,7 @@ namespace Amherst
         int shops15HourPick=8,shops15BankPick=20;
         byte shops15Kind;
 
+        int meal74,look74;
         void Shops15MenuOpen(int index)
         {
             if(!i3Shop.Open(transform,"Shops15Menu")){Shops15Close();return;}
@@ -61,7 +62,7 @@ namespace Amherst
                 row.EnableInClassList("selected",n==0);
                 meals.Add(row);
                 row.Add(new Label(Shops15Places.FoodName[slot]));
-                string fx=Shops15Places.FoodFx[slot]==1?"stride":Shops15Places.FoodFx[slot]==2?"calm":"";
+                string fx=Shops15Places.FoodFx[slot]==1?"Walk faster":Shops15Places.FoodFx[slot]==2?"Stay calm":"";
                 var effect=new Label(fx);
                 effect.AddToClassList("effect");
                 row.Add(effect);
@@ -72,10 +73,12 @@ namespace Amherst
                 buy.AddToClassList("primary");
                 row.Add(buy);
                 i3Shop.Bind(buy,()=>Shops15BuyFood(slot));
+                int choice74=n;
                 buy.RegisterCallback<FocusInEvent>(_=>{
+                    meal74=choice74;
                     for(int i=0;i<meals.childCount;i++)meals[i].EnableInClassList("selected",meals[i]==row);
                 });
-                if(n==0)I3Menu.FocusShown(buy);
+                if(n==meal74)I3Menu.FocusShown(buy);
                 int last=-1;
                 i3Shop.Refresh+=()=>{
                     int dollars=Skills16.ShopPrice(Shops15Places.FoodPrice[slot]);
@@ -144,7 +147,8 @@ namespace Amherst
             var next=new Button{name="look-"+index,text="NEXT"};
             row.Add(next);
             i3Shop.Bind(next,()=>Shops15LookAdvance(shops15Game.Shops15Traveler,index,true));
-            if(index==0)I3Menu.FocusShown(next);
+            next.RegisterCallback<FocusInEvent>(_=>look74=index);
+            if(index==look74)I3Menu.FocusShown(next);
             int last=-1,lastPrice=-1;
             i3Shop.Refresh+=()=>{
                 int value=values[Shops15WhoIndex(shops15Game.Shops15Traveler)];

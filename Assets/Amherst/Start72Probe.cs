@@ -63,7 +63,7 @@ namespace Amherst {
                 var pixels=small.GetRawTextureData<Color32>();
                 int peak=0;
                 for(int i=0;i<pixels.Length;i++){
-                    if(i%96>=82&&i/96<12)continue; // The waiting ring is allowed.
+                    if(i%96>=82&&(i/96<12||i/96>=42))continue; // The waiting ring is allowed, whichever way up the copy is.
                     var c=pixels[i];
                     peak=Mathf.Max(peak,Mathf.Max(c.r,Mathf.Max(c.g,c.b)));
                 }
@@ -122,7 +122,7 @@ namespace Amherst {
                         trace[frames++]=new Sample72{run72=run,time72=(float)(clock-start),black72=black72,
                             height72=cam?cam.position.y:0,wait72=(int)missing72,light72=light};
                         if(!seen&&!active72){
-                            if(run==0&&light>4)leaks++;
+                            if(run==0&&light>120)leaks++; // The loading screen is dim, the town is not.
                             if(run>0&&street13Outcome==0)break;
                             continue;
                         }

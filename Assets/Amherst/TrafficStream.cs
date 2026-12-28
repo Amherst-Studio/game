@@ -167,6 +167,8 @@ namespace Amherst
             return wanted==0?density:Mathf.Min(LiveCars,Mathf.Max(density,wanted+5));
         }
         // Which cars are on the traced road, and how far along it.
+        // Whoever stands still is caught up from behind: those cars are arriving, not left behind.
+        bool Standing71=>walking||Mathf.Abs(speed)<6;
         void SurveyStream(){
             streamOwn=streamOncoming=0;
             for(int i=0;i<traffic.Count;i++){
@@ -183,7 +185,7 @@ namespace Amherst
                     nearest=d;car.inStream=true;car.corridorAt=s.at+t*s.length;car.sameWay=Vector2.Dot(span,car.forward)>0;
                 }
                 if(!car.inStream)continue;
-                if(car.sameWay){if(car.corridorAt> -80&&car.corridorAt<290)streamOwn++;}
+                if(car.sameWay){if(car.corridorAt>(Standing71?-112:-80)&&car.corridorAt<290)streamOwn++;}
                 else if(car.corridorAt>-5&&car.corridorAt<StreamAhead)streamOncoming++;
             }
         }
@@ -230,7 +232,7 @@ namespace Amherst
             // or have passed and will not be seen again.
             for(int i=traffic.Count-1;i>=0&&traffic.Count+streamShort>trafficTarget;i--){
                 var car=traffic[i];
-                if(car.bus30Leg>=0||car.ride14||car.life21!=0||car.inStream&&!(car.corridorAt<-45))continue;
+                if(car.bus30Leg>=0||car.ride14||car.life21!=0||car.inStream&&!(car.corridorAt<(Standing71&&car.sameWay?-112:-45)))continue;
                 if((car.lane-player).sqrMagnitude<70*70||coop16On&&(Coop16Nearest2(car.lane)<290*290||Coop29Keeps(car.lane))||Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5))continue;
                 traffic.RemoveAt(i);retiredCars++;
             }
@@ -241,7 +243,7 @@ namespace Amherst
                 for(int attempt=0;attempt<8;attempt++){
                     // A straight road hides nothing short of the far distance.
                     float at=Mathf.Lerp(attempt<3?same?75:100:HiddenBeyond+3,StreamAhead-10,Valley.Hash01(++streamDraw,977));
-                    if(same&&attempt<4&&(walking||Mathf.Abs(speed)<6))at=-75-32*Valley.Hash01(streamDraw,978);
+                    if(same&&attempt<4&&Standing71)at=-75-32*Valley.Hash01(streamDraw,978);
                     if(StreamSpawn(at,same,false)!=null)break;
                 }
             }

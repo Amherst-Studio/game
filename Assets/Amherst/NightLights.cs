@@ -92,6 +92,8 @@ namespace Amherst
             if(up<=0||muted){Sleep();return;}
             clock.Restart();
             int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality),4,MaxLights);
+            want=Mathf.Max(0,want-Homecoming.ActiveLights73);
+            if(want==0){Sleep();return;}
             var flat=new Vector3(forward.x,0,forward.z);
             flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
             var focus=eye+flat*15;
@@ -140,7 +142,7 @@ namespace Amherst
                     float x=s.lamp.lens.x-eye.x,z=s.lamp.lens.z-eye.z;
                     level=s.weight*up*(1-Ramp(52,73,Mathf.Sqrt(x*x+z*z)));
                 }
-                bool on=level>.002f;
+                bool on=level>.002f&&activeLights<MaxLights-Homecoming.ActiveLights73;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
                 if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(200000)*level*s.lamp.power;}

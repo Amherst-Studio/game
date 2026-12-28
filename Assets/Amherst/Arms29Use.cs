@@ -182,6 +182,7 @@ namespace Amherst
             float spread=CrossSpread70();
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
             int struck=0,puffs=0;
+            Guns27Hit air73=default;
             var obstruction=CrossBarrel70(muzzle);
             float central=r.range;bool switched=false;
             for(int pellet=0;pellet<r.pellets;pellet++){
@@ -193,6 +194,7 @@ namespace Amherst
                 }
                 if(coop16Client)Coop29RayAt(row,muzzle,way,switched?default:hit);
                 else if(!switched&&hit.kind==3)Wreck31Shoot(hit,row,Coop16Me);
+                else if(!switched&&hit.kind==6&&Hit73(hit,row))air73=hit;
                 if(hit.kind==1||hit.kind==2||hit.kind==5){
                     float harm=Arms29.Harm(row,(hit.point-muzzle).magnitude,hit.head);
                     if(harm<=0)continue;
@@ -217,6 +219,7 @@ namespace Amherst
             if(coop16On&&Coop29Host)coop29Sequence=(coop29Sequence+1)&255;
             var fired=new Coop29Fired{index=Coop16Me,weapon=r.wire,seq=coop29Sequence,x=muzzle.x,y=muzzle.y,z=muzzle.z,
                 yaw=Coop29Azimuth(dir),pitch=Coop29Elevation(dir),distance=Mathf.RoundToInt(central*100)};
+            if(air73.kind==6)Coop29Confirm(ref fired,air73);
             for(int k=0;!switched&&k<struck;k++){
                 var hit=arms29Struck[k];
                 float harm=Mathf.Min(Arms29.ShotLimit,arms29StruckHarm[k]);

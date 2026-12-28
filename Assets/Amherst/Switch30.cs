@@ -255,7 +255,12 @@ namespace Amherst {
             if(!Switch30Open&&Time.unscaledTime-Switch30Down>=Switch30Hold)Switch30Show(false);
             if(Switch30Open){
                 if(Switch30Tap(Cmd.Pause)||Switch30Tap(Cmd.Cancel)||Switch30Tap(Cmd.Return)||Switch30Tap(Cmd.Back)||
-                    Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){Switch30Finish(-1);return;}
+                    Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){
+                    bool phone=Switch30Phone&&!Actions.Tap(Cmd.Menu);
+                    Switch30Finish(-1);
+                    if(phone&&CanHold14){returnFrame74=Time.frameCount;up14=true;Go14(Screen14.Home,true);focus14[0]=7;}
+                    return;
+                }
                 float x=Switch30Stick.x;
                 int axis=x>.55f?1:x<-.55f?-1:0;
                 int step=Switch30Tap(Cmd.Left)||Switch30Tap(Cmd.Previous)?-1:Switch30Tap(Cmd.Right)||Switch30Tap(Cmd.Next)?1:axis!=Switch30Axis?axis:0;
