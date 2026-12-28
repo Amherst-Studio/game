@@ -23,7 +23,7 @@ namespace Amherst
             @"\b(LB|RB|LT|RT|ZL|ZR|L1|R1|L2|R2|L3|R3|D-pad|D-up|D-right|L-stick|R-stick|ESC|SPACE|WASD)\b|\b(press|Press|hold|Hold|HOLD|MASH) [A-Z0-9]\b|(^|   )[A-Z0-9] {2,}[A-Za-z]|[{}\u0001-\u0003]"+
             // the names the owner read, and Unity's own names for the controls
             @"|\b(Triangle|Options|Button (North|South|East|West)|D-Pad|Left Stick|Right Stick|[Ll]eft stick|[Rr]ight stick|stick click|(Left|Right) (Shoulder|Trigger))\b"+
-            @"|\b([Pp]ress|[Hh]old) (Circle|Cross|Square|Create|Menu|View)\b|(^|   )(Circle|Cross|Square|Create|Menu|View) {2,}");
+            @"|\b([Pp]ress|[Hh]old) (Circle|Cross|Square|Create|Menu|View)\b|(^|(?<![/ ]) {3,})(Circle|Cross|Square|Create|Menu|View) {2,}");
         Gamepad[] icons29Pads;
         int icons29Fails;
 
@@ -102,6 +102,10 @@ namespace Amherst
             Shops15Host.Pad16Host().Pad16OpenAt(0);
             yield return Icons29Screen("shop",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
             Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
+            Go14(Screen14.Vehicles,true);
+            yield return Icons29Screen("vehicles",d=>new[]{d==0?"{SwapCar}":"{Wheel}: Swap car"});
+            Go14(Screen14.Home,false);yield return Icons29Wait(1);
+
             Shops15Host.Pad16Host().Pad16OpenAt(System.Array.FindIndex(Shops15Places.All,p=>p.kind==Shops15Places.Home));
             yield return Icons29Screen("home",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
             Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
@@ -116,10 +120,7 @@ namespace Amherst
             yield return Icons29Wait(5);
             missions13Offer=-1;toast="";toastUntil=0;
             yield return Icons29Screen("talk",d=>new[]{"{Use} Talk"});
-            Go14(Screen14.Vehicles,true);
-            yield return Icons29Screen("vehicles",d=>new string[0]);
-            Go14(Screen14.Home,false);yield return Icons29Wait(1);
-
+            Icons29NoOffer();
             yield return Icons29Rebound();
 
             Icons29Use(0);
@@ -128,6 +129,9 @@ namespace Amherst
             Debug.Log("AMHERST icons29 probe: "+icons29Fails+" failures");
             Debug.Log("AMHERST icons29 probe done");
         }
+
+        // A mission that rings or is offered would lie over the next screen.
+        void Icons29NoOffer(){missions13Offer=missions13Later=-1;}
 
         // Rebound controls, on the motorcycle and on the two race cards: the hints name the command the screen takes.
         IEnumerator Icons29Rebound(){
@@ -165,7 +169,7 @@ namespace Amherst
             Icons29Use(1);
             yield return Icons29Wait(.5f);
             Icons29Line(event21.Now==Rally21Event.State.Card&&Icons29Visible().Contains(G("xb_ls")+" car"),"the rally card shows the rebound indicator",event21.Now.ToString());
-            for(int d=0;d<4;d++){Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("rally",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-rally");}
+            for(int d=0;d<4;d++){Icons29NoOffer();Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("rally",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-rally");}
 
             var race=live23;
             SetPlace21(race.StartSpot,WorldData.Heading(race.Way(race.L-15)));
@@ -173,7 +177,7 @@ namespace Amherst
             Icons29Use(1);
             yield return Icons29Wait(.5f);
             Icons29Line(race.Now==Live23.State.Card&&Icons29Visible().Contains(G("xb_ls")+" "),"the live race card shows the rebound indicator",race.Now.ToString());
-            for(int d=0;d<4;d++){Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("live",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-live");}
+            for(int d=0;d<4;d++){Icons29NoOffer();Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("live",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-live");}
             Actions.Standard();
         }
 
