@@ -289,7 +289,7 @@ namespace Amherst
             town.Stream(drive10Base,true);
             Debug.Log("STEER30 | car | circle 40 m | 50 km/h full key | 80 | 110 | town corner 40 km/h: ahead x across | slide after lift, brake, gas at 70 (left 2 s later) |");
             int bad=0;
-            for(int car=-2;car<Neighborhood.Shapes18;car++){
+            for(int car=(int)Woods30Number("-steerFrom",-2);car<Neighborhood.Shapes18;car++){   // -steerFrom 13: the rally cars alone, within the time limit
                 Course18Take(car);
                 var wrong=new System.Text.StringBuilder();var line=new System.Text.StringBuilder();
                 // The circle: 0.15 m/s2 faster until the car is 1.5 m outside for good.
