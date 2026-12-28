@@ -21,10 +21,9 @@ namespace Amherst
         const float Street13TakeSpeed=3,Street13TakeReach=1.4f;
         const float Street13PunchReach=1.7f,Street13PunchTime=.34f,Street13PunchAt=.13f,Street13ComboWindow=.8f;
         const float Street13WitnessPerson=40,Street13WitnessPolice=80;
-        const float Street13HeatPunch=.5f,Street13HeatRunOver=.7f,Street13HeatTake=.5f,Street13HeatRam=1,Street13HeatOfficer=1;
-        const float Street13Sight=150,Street13SearchBase=15,Street13SearchPerStar=8;
-        const float Street13SpawnLeast=120,Street13SpawnMost=250,Street13CopSpeed=16,Street13CopSpeedPerStar=2;
-        const float Street13ExitReach=16,Street13ArrestReach=1.5f,Street13ArrestTime=2,Street13OfficerRun=4.3f;
+        const float Street13HeatPunch=.5f,Street13HeatRunOver=.7f,Street13HeatTake=.5f,Street13HeatRam=.34f,Street13HeatOfficer=1;
+        // How many police, how fast, how far they see and how long they look: Police30.cs.
+        const float Street13ExitReach=16,Street13ExitFar=45,Street13ArrestReach=1.5f,Street13ArrestTime=2,Street13OfficerFar=70;
         const float Street13MoveAt=1.6f,Street13OutcomeTime=3.8f;
         // Fixed public places (map metres): where people wake up, and where the bat lies.
         static readonly Vector2[] street13Clinics={new Vector2(-1100,-120),new Vector2(-330,1520)};

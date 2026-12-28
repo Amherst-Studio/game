@@ -30,7 +30,7 @@ namespace Amherst
         readonly List<Vector2> radar15Events=new List<Vector2>(4);
         GUIStyle radar15Label;
         Font radar15Normal,radar15Bold;
-        Texture2D radar15Dot,radar15Arrow;
+        Texture2D radar15Dot,radar15Arrow,police30Cone;
         RenderTexture radar15View;
         Material radar15Blit;
         Mesh radar15Quad;
@@ -62,6 +62,7 @@ namespace Amherst
             radar15Bold=Resources.Load<Font>("barlow800");
             radar15Dot=Radar15MakeDot();
             radar15Arrow=Radar15MakeArrow();
+            police30Cone=Police30MakeCone();
             radar15Blit=Radar15MakeBlit();
             radar15Quad=Radar15MakeQuad();
             Course29Make();
@@ -78,6 +79,7 @@ namespace Amherst
             radar15Map.Radar15Drop();
             Radar15DropView();
             if(radar15Dot){Object.Destroy(radar15Dot);radar15Dot=null;}
+            if(police30Cone){Object.Destroy(police30Cone);police30Cone=null;}
             if(radar15Arrow){Object.Destroy(radar15Arrow);radar15Arrow=null;}
             if(radar15Blit){Object.Destroy(radar15Blit);radar15Blit=null;}
             if(radar15Quad){Object.Destroy(radar15Quad);radar15Quad=null;}
@@ -414,11 +416,42 @@ namespace Amherst
             Course29 course=default;
             course29On=drew&&game!=null&&game.Radar15Course(out course);
             if(course29On)Course29Draw(in course,sx,rh);
+            if(drew&&game!=null)Police30Bake(game,sx,rh,pxPerM*sx);
             Radar15BakeArrow(pivotX*sx,(rh-pivotY*sy),sx);
             GL.PopMatrix();
             RenderTexture.active=prev;
             GL.InvalidateState();
             return drew;
+        }
+
+        // In the picture itself, under the marks: the area they search, and what each officer has in view.
+        void Police30Bake(Homecoming game,float sx,int rh,float perMetre){
+            if(!game.Radar15StreetOn||game.StreetStars==0)return;
+            Vector2 Pixel(Vector2 map){
+                var p=Radar15Project(map,Valley.PlayerMap,radar15ViewHeading,0,0,Radar15Wide,Radar15High,false);
+                return new Vector2(p.x*sx,rh-p.y*sx);
+            }
+            if(game.Radar15Searching){
+                var at=Pixel(game.Radar15LastSeen);
+                Radar15BakeSprite(radar15Dot,at.x,at.y,game.Police30Area*perMetre,0,new Color(.95f,.3f,.25f,.2f));
+            }
+            float reach=game.Police30Reach*perMetre;
+            for(int i=0,n=game.Police30Eyes;i<n;i++)if(game.Police30EyeAt(i,out var eye,out float facing)){
+                var at=Pixel(eye);
+                Radar15BakeSprite(police30Cone,at.x,at.y,reach,facing-radar15ViewHeading,new Color(.45f,.68f,1,.5f));
+            }
+        }
+        // 120 degrees, upwards from the middle, fading with the distance.
+        static Texture2D Police30MakeCone(){
+            const int s=64;
+            var tex=new Texture2D(s,s,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            for(int y=0;y<s;y++)for(int x=0;x<s;x++){
+                var p=new Vector2(x+.5f-s*.5f,y+.5f-s*.5f)/(s*.5f);
+                float d=p.magnitude,edge=p.y-Police30.ConeCos*d;
+                tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(edge*20)*Mathf.Clamp01((1-d)*16)*(1-.65f*d)));
+            }
+            tex.Apply(false,true);
+            return tex;
         }
 
         void Radar15BakeArrow(float px,float py,float scale){
@@ -550,9 +583,9 @@ namespace Amherst
         readonly List<Vector2> radar15Goals=new List<Vector2>(16);
 
         void Radar15Search(Vector2 centre,Vector2 player,float heading,float x,float y,float w,float h){
-            const float sight=150;
+            float area=Homecoming.Game.Police30Area;
             for(int i=0;i<32;i++){
-                var p=centre+WorldData.Direction(i*Mathf.PI/16)*sight;
+                var p=centre+WorldData.Direction(i*Mathf.PI/16)*area;
                 Radar15Mark(p,player,heading,x,y,w,h,new Color(.95f,.35f,.3f,.9f),2.2f,false);
             }
         }
@@ -810,6 +843,20 @@ namespace Amherst
         internal bool Radar15StreetOn=>street13On;
         internal bool Radar15Searching=>street13Searching;
         internal Vector2 Radar15LastSeen=>street13LastSeen;
+        internal float Police30Area=>Street13Sight;
+        internal float Police30Reach=>Police30Range;
+        internal int Police30Eyes=>street13Cops.Length+street13Officers.Length;
+        internal bool Police30EyeAt(int i,out Vector2 at,out float facing){
+            at=default;facing=0;
+            if(i<street13Cops.Length){
+                var c=street13Cops[i];
+                if(c==null||!c.on||Collide16Wrecked(i)||Police30Empty(i))return false;
+                at=c.map;facing=WorldData.Heading(c.forward);return true;
+            }
+            var o=street13Officers[i-street13Cops.Length];
+            if(o==null||!o.on||o.guns27Dead||o.rag!=null)return false;
+            at=o.map;facing=o.heading;return true;
+        }
         internal int Radar15CopCount=>street13Cops!=null?street13Cops.Length:0;
         internal bool Radar15MissionTalk=>
             missions13SaidLeft>0||missions13Offer>=0||missions13DoneUp||missions13SignLeft>0||
