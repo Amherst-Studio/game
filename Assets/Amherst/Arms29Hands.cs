@@ -216,7 +216,7 @@ namespace Amherst
                 Arms29Grip(rig.left,other,-body.right-Vector3.up,Vector3.ProjectOnPlane(other-rig.left.upper.position,axis),axis);
                 if(!Valley.Paused)Arms29Curl(rig.left,1,40);
             }
-            if(!Valley.Paused)Arms29Curl(hand,2,-48);
+            if(!Valley.Paused)Arms29Curl(hand,1,-48);
             return Matrix4x4.TRS(palm,turn,Vector3.one*rig.WorldSize);
         }
         // Seen from the eyes: the weapon placed from the lens, the hands brought to it.
@@ -249,7 +249,7 @@ namespace Amherst
                 if(arms29Left[row]!=default&&street13Swing>=0)
                     Arms29Grip(rig.left,at+turn*(arms29Left[row]*PlayerSize),otherElbow,Vector3.ProjectOnPlane(cam.forward,ahead),ahead);
             }
-            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
+            if(!Valley.Paused){Arms29Curl(rig.right,gun?2:1,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
             return Matrix4x4.TRS(at,turn,Vector3.one*PlayerSize);
         }
         partial void Arms29HandDispose(){
