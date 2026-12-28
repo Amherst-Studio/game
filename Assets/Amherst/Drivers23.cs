@@ -124,7 +124,7 @@ namespace Amherst
         void Drivers23Add(int key,int type,Vector3 at,Quaternion turn,float speed,Vector3 eye,bool police=false,bool driverOut=false){
             float away=(at-eye).magnitude;
             if(away>Far23+NearSlack23||rideCount23==Rides23)return;
-            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police||type==Street13PoliceType,driverOut=driverOut};
+            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police,driverOut=driverOut};
         }
         void Drivers23Cars(){
             rideCount23=0;
