@@ -221,7 +221,11 @@ namespace Amherst
             int old=missions13HotGuest;
             int count=heist29Pending>0?heist29Pending:old==0?StreetStars:Missions13Stars13();
             if(count<=0)return;
-            if(heist29Pending==0)Heist29Set(old,0);
+            if(heist29Pending==0){
+                // The host's own stars go by their fields: the setter would take the pursuing cars away.
+                if(old==0){street13Stars=0;street13Heat=0;street13Searching=street13Changed=false;}
+                else Heist29Set(old,0);
+            }
             Heist29Set(driver,count);heist29Pending=0;
         }
         void Heist29Left(int id){
