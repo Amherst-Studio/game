@@ -165,6 +165,7 @@ namespace Amherst
             "-drivers23Probe",
             "-manners22Probe",
             "-coop16Probe",
+            "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
             "-coop28Extra",

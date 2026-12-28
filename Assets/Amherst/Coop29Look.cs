@@ -76,11 +76,11 @@ namespace Amherst
                     renderer.sharedMaterials=mats;
                 }
             }
-            foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
+            if(look.paint>0)foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
                 if(!r.sharedMaterial)continue;
                 if(!g.coop29Wheel){
                     g.coop29Wheel=new Material(r.sharedMaterial);
-                    g.coop29Wheel.SetColor("_BaseColor",look.paint>0?Shops15Places.Cloth[look.wheels%Shops15Places.Cloth.Length]:Color.gray);
+                    g.coop29Wheel.SetColor("_BaseColor",Shops15Places.Cloth[look.wheels%Shops15Places.Cloth.Length]);
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }
@@ -110,7 +110,15 @@ namespace Amherst
         }
         void Coop29Driver(Coop16Guest g,bool visible,Quaternion turn,float dt){
             if(!visible){if(g.coop29Driver!=null)g.coop29Driver.body.gameObject.SetActive(false);return;}
-            var rig=g.coop29Driver??=new CastRig(0,coop16Root);
+            int id=g.pose.phase;
+            bool danny=id==Danny14&&danny27Model!=null;
+            if(!danny&&id>=CandidoRoster)id=(g.person+1)%CandidoRoster;
+            if(g.coop29Driver==null||g.coop29DriverId!=id){
+                if(g.coop29Driver!=null)Destroy(g.coop29Driver.body.gameObject);
+                g.coop29Driver=danny?new CastRig(danny27Model,coop16Root,id):new CastRig(id,coop16Root);
+                g.coop29DriverId=id;
+            }
+            var rig=g.coop29Driver;
             rig.body.gameObject.SetActive(true);rig.body.SetPositionAndRotation(g.at,turn);
             rig.body.localScale=Vector3.one*.9f;rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
             rig.body.position+=g.at+turn*new Vector3(-.36f,.39f,.11f)-rig.pelvis.position;
@@ -119,7 +127,7 @@ namespace Amherst
         partial void Coop29SendPose(ref Coop29Pose p){
             p.lamps=(lampHeadOn?1:0)|(lampHeadOn&&lampMode==LampOn?2:0)|
                 (lampHazards||lampTurn<0?4:0)|(lampHazards||lampTurn>0?8:0);
-            if(lake27Riding){p.pose=29;p.held=0;return;}
+            if(lake27Riding){p.pose=Lake27BoatPose;p.held=0;return;}
             if(!walking||TriumphRiding||Bike29Riding||aboard14||Coop16Riding){p.held=0;return;}
             if(Move10Active){
                 p.pose=m10State switch{M10.Air=>9,M10.Vault=>10,M10.Mantle=>11,M10.Hang=>12,M10.Lower=>13,
@@ -133,7 +141,8 @@ namespace Amherst
                     return;
                 }
             }
-            if(Guns27Out){
+            if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
+            else if(Guns27Out){
                 p.held=2;p.pose=guns27Reload>0?7:Valley.Time-guns27FiredAt<.15f?6:5;
                 p.phase=Coop29Phase(1-guns27Reload/Guns27ReloadTime);
                 if(lens&&guns27Aiming)p.aim=90+Mathf.RoundToInt(Mathf.Asin(lens.transform.forward.y)*Mathf.Rad2Deg);
@@ -156,12 +165,6 @@ namespace Amherst
             if(coop29ProbePose.pose!=0)p=coop29ProbePose;
 #endif
         }
-        partial void Coop29HearPose(int seat,in Coop29Pose pose){
-            if(!Coop29Host)return;
-            var g=coop16Guests[seat];
-            if((g.flags&F16Other)!=0&&g.loan<0&&g.seat<0&&!Coop29Phone(g))
-                coop29HeldCar[seat]=Coop29Paint(g.type,g.paint)+1;
-        }
         partial void Coop29Dress(Coop16Guest g,CastRig rig,float dt){
             if(!g.coop29Style&&coop29Dressed[g.coop29Id]){
                 var l=coop29Looks[g.coop29Id];
@@ -169,9 +172,10 @@ namespace Amherst
                 g.coop29Style=true;
             }
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
-            if(p.pose==29){Coop29BoatPose(rig,rig.body,g.steer);return;}
+            if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
             switch(p.pose){
+                case Fight30StompPose:Fight30Peer(rig,p.phase);break;
                 case 1:case 2:case 3:Street13Arm(rig,p.pose==1?1:p.pose==2?3:4,t);break;
                 case 4:Knife20PoseSlash(rig,t);break;
                 case 5:case 6:case 7:

@@ -13,7 +13,7 @@ namespace Amherst.Net16 {
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
     public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
     public sealed class Net16Session {
-        public const int Version=2,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=3,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=512,Window=32,BadLimit=24;
         // Long enough for a game that stands still to load or compile; then the other side is told.
@@ -230,12 +230,52 @@ namespace Amherst.Net16 {
             if(was)Left?.Invoke(0,why);
         }
 
+#if AMHERST_TESTS
+        // Delay whole datagrams before parsing, including handshakes, ACKs and resends.
+        struct Coop29Packet { public double due;public int length;public Net16Address from; }
+        Coop29Packet[] coop29Queue;
+        byte[] coop29Bytes;
+        int coop29Read,coop29Count;
+        public double Coop29Delay;
+        public void Coop29DelayBy(int ms){
+            Coop29Delay=Math.Max(0,ms)*.001;
+            if(Coop29Delay<=0)return;
+            Patience=Math.Max(Patience,6+Coop29Delay*2);
+            int capacity=(int)(Math.Min(15,Coop29Delay)*150*MaxPlayers)+512;
+            coop29Queue=new Coop29Packet[capacity];coop29Bytes=new byte[capacity*MaxDatagram];
+        }
+        void Coop29Collect(){
+            for(int k=0;k<256&&coop29Count<coop29Queue.Length;k++){
+                int n=link.Receive(inbox,out var from);
+                if(n<0)break;
+                if(n>MaxDatagram)continue;
+                int i=(coop29Read+coop29Count++)%coop29Queue.Length;
+                coop29Queue[i]=new Coop29Packet{due=Now+Coop29Delay,length=n,from=from};
+                Buffer.BlockCopy(inbox,0,coop29Bytes,i*MaxDatagram,n);
+            }
+        }
+        int Coop29Receive(out Net16Address from){
+            var q=coop29Queue[coop29Read];from=q.from;
+            if(coop29Count==0||q.due>Now)return -1;
+            Buffer.BlockCopy(coop29Bytes,coop29Read*MaxDatagram,inbox,0,q.length);
+            coop29Read=(coop29Read+1)%coop29Queue.Length;coop29Count--;
+            return q.length;
+        }
+#endif
         // ---------------------------------------------------------------- receiving
         public void Update(double now){
             Now=now;
             if(State==Net16State.Off||State==Net16State.Failed)return;
+#if AMHERST_TESTS
+            if(coop29Queue!=null)Coop29Collect();
+#endif
             for(int k=0;k<256;k++){
+#if AMHERST_TESTS
+                Net16Address from;
+                int n=coop29Queue==null?link.Receive(inbox,out from):Coop29Receive(out from);
+#else
                 int n=link.Receive(inbox,out var from);
+#endif
                 if(n<0)break;
                 if(n>MaxDatagram||n<5||inbox[0]!='A'||inbox[1]!='1'||inbox[2]!='6')continue;
                 Handle(from,n);

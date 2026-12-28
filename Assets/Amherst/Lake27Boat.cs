@@ -63,7 +63,7 @@ namespace Amherst
             if(body)Destroy(body.gameObject);
             if(cord)Destroy(cord);
             model?.Release();
-            model=null;body=null;cord=null;placed=false;Manned=false;
+            model=null;body=null;cord=null;placed=false;Manned=coop29Replica=false;
         }
 
         // True while the boat is in the world. It lies at its berth until somebody takes it, stays where it is left, and
@@ -97,7 +97,8 @@ namespace Amherst
                     Untie();body.collisionDetectionMode=CollisionDetectionMode.Discrete;
                     body.isKinematic=true;coop29Replica=true;
                 }
-                body.transform.SetPositionAndRotation(new Vector3(p.x,height,-p.y),q);
+                body.position=new Vector3(p.x,height,-p.y);body.rotation=q;
+                Afloat=Water(p,q,ref height);Level=height;
             }else if(coop29Replica)Coop29Park(moored,yaw);
             if(Manned)return true;
             bool near=away<Reach&&town.Tile(map)!=null;

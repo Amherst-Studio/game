@@ -99,7 +99,7 @@ namespace Amherst
         bool Crash8WakeParked(in ParkedSlot slot){
             if(coop16On){
                 int i=Coop29Find(0,slot.map);
-                return i<0?Coop29Shove(slot,8,0):Coop29Shove(slot,1,coop29Things[i].number);
+                return i<0?Coop29Shove(slot,8,0):Coop29Shove(slot,2,coop29Things[i].number);
             }
             var turn=slot.pose.rotation;
             var at=(Vector3)slot.pose.GetColumn(3)-Vector3.up*.012f;

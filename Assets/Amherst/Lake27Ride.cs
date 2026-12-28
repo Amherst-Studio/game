@@ -70,19 +70,19 @@ namespace Amherst
                 return;
             }
             if(q.sub!=Coop29TakeCar||driver>=0||distance>36)return;
-            if(t.number!=0&&(Coop29At(t)-at).sqrMagnitude>16&&k!=1)return;
+            if(t.number!=0&&(Coop29At(t)-at).sqrMagnitude>16)return;
             yes=Coop29SetMount(k,q.seat,at,(short)q.index*.0001f);value=k;
         }
         void Coop29RequestMount(int k,Vector2 at,float yaw){
-            if(coop29Pending[Coop29TakeCar].open||Coop16Riding||aboard14)return;
+            if(coop16Asked>=0||coop29Pending[Coop29TakeCar].open||Coop16Riding||aboard14)return;
             Coop29Ask(Coop29TakeCar,10+k,Mathf.RoundToInt(Coop29Yaw(yaw)*10000)&65535,at,0,(ok,kind)=>{
                 if(!ok)return;
                 if((player-at).sqrMagnitude>36||Coop16Riding||aboard14||Lake27Mounted||Move10Busy&&k!=2){
                     Coop29ParkMount(k,at,yaw);return;
                 }
-                if(k==0)TriumphMount();
-                else if(k==1)Bike29Mount();
-                else if(Lake27Boat.Live!=null&&Lake27Boat.Live.body)Lake27In(Lake27Boat.Live);
+                if(k==0&&triumphModel)TriumphMount();
+                else if(k==1&&Bike29Body)Bike29Mount();
+                else if(k==2&&Lake27Boat.Live!=null&&Lake27Boat.Live.body)Lake27In(Lake27Boat.Live);
                 else Coop29ParkMount(k,at,yaw);
             });
         }
@@ -97,7 +97,7 @@ namespace Amherst
         }
         void Coop29ReleaseMounts(int seat,Coop16Guest g){
             for(int k=0;k<3;k++)if(Coop29Pilot(k)==seat){
-                var t=coop29Mounts[k];bool riding=g.heard&&(k==2?g.pose.pose==29:(g.flags&F16Triumph)!=0);
+                var t=coop29Mounts[k];bool riding=g.heard&&(k==2?g.pose.pose==Lake27BoatPose:(g.flags&F16Triumph)!=0);
                 Coop29SetMount(k,-1,riding?g.map:Coop29At(t),riding?g.heading:t.yaw);
             }
         }
@@ -105,7 +105,7 @@ namespace Amherst
             var t=coop29Mounts[2];at=Coop29At(t);turn=Quaternion.Euler(0,t.yaw*Mathf.Rad2Deg,0);height=0;
             if(!Coop29Remote(2))return false;
             var g=coop16Guests[Coop29Pilot(2)];
-            if(g.heard&&g.pose.pose==29&&g.track.Sample(Coop16Now,out var pos,out var yaw)){
+            if(g.heard&&g.pose.pose==Lake27BoatPose&&g.track.Sample(Coop16Now,out var pos,out var yaw)){
                 at=TriumphMap(pos);turn=Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll);height=pos.y;
                 return true;
             }
@@ -243,13 +243,16 @@ namespace Amherst
             player=lastPose=to;bodyAngle=yaw=heading;
             if(Move10On){
                 Move10Begin();
-                if(swim&&Swim21On&&level-data.Height(to)>=Swim21Float){
-                    swim21Surf=level;Swim21Enter(.2f);swim21Rising=true;
-                    m10Y=m10ViewY=m10CamY=level-Swim21Body;
-                    Swim21Splash(to,level,18,.4f);
-                }
+                if(swim)Coop29EnterWater(to,level);
             }
             ReleaseCamera();
+        }
+        void Coop29EnterWater(Vector2 to,float level){
+            if(Swim21On&&level-data.Height(to)>=Swim21Float){
+                swim21Surf=level;Swim21Enter(.2f);swim21Rising=true;
+                m10Y=m10ViewY=m10CamY=level-Swim21Body;
+                Swim21Splash(to,level,18,.4f);
+            }
         }
         // A jump on the map, R or a load took the player away.
         void Lake27Abandon(Lake27Boat boat){
@@ -272,20 +275,20 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
             rig.seat.Apply(0);
             rig.pelvis.position=walker.TransformPoint(T.Seat+new Vector3(0,.1f,.02f));
-            Coop29BoatPose(rig,t,boat.order.steer);
+            Coop29BoatPose(rig,t,boat.order.steer,t.position);
         }
-        static void Coop29BoatPose(CastRig rig,Transform t,float steer){
+        static void Coop29BoatPose(CastRig rig,Transform t,float steer,Vector3 origin){
             // Upright against the lean of the boat, as people sit.
             var chest=rig.head.position-rig.pelvis.position;
             var want=(Vector3.up*1.6f+t.up+t.forward*.25f).normalized*chest.magnitude;
             rig.spine.rotation=Quaternion.FromToRotation(chest,want)*rig.spine.rotation;
             Vector3 up=t.up,right=t.right,ahead=t.forward;
             var handle=T.Pivot+Quaternion.AngleAxis(-steer,Vector3.up)*(new Vector3(.035f,.725f,-1.84f)-T.Pivot);
-            TriumphLimb(rig.left.upper,rig.left.lower,rig.left.wrist,t.TransformPoint(handle+new Vector3(0,.03f,-.03f)),-up-right*.5f+ahead*.2f);
-            TriumphLimb(rig.right.upper,rig.right.lower,rig.right.wrist,t.TransformPoint(new Vector3(.64f,.62f,-1.32f)),-up+right*.4f-ahead*.4f);
+            TriumphLimb(rig.left.upper,rig.left.lower,rig.left.wrist,origin+t.rotation*(handle+new Vector3(0,.03f,-.03f)),-up-right*.5f+ahead*.2f);
+            TriumphLimb(rig.right.upper,rig.right.lower,rig.right.wrist,origin+t.rotation*(new Vector3(.64f,.62f,-1.32f)),-up+right*.4f-ahead*.4f);
             for(int i=0;i<2;i++){
                 var side=i==0?rig.left:rig.right;
-                TriumphLimb(side.thigh,side.knee,side.ankle,t.TransformPoint(new Vector3(T.Seat.x+side.sign*.12f,.13f,-.98f)),ahead*.5f+up);
+                TriumphLimb(side.thigh,side.knee,side.ankle,origin+t.rotation*(new Vector3(T.Seat.x+side.sign*.12f,.13f,-.98f)),ahead*.5f+up);
                 side.ankle.rotation=t.rotation*side.restFoot;
             }
         }

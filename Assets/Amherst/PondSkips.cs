@@ -119,7 +119,7 @@ namespace Amherst {
         partial void Coop29HearThrow(int from,in Coop29Throw thrown){
             var map=new Vector2(thrown.x,-thrown.z);
             var v=new Vector3(thrown.vx,thrown.vy,thrown.vz);
-            if(v.sqrMagnitude>80*80)return;
+            if(thrown.what>2||v.sqrMagnitude>80*80)return;
             if(Coop29Host){
                 if(from!=Coop16Me&&(!coop16Guests[from].heard||(coop16Guests[from].map-map).sqrMagnitude>144))return;
                 var w=Coop16Begin16(C29Throw);thrown.Write(w);
@@ -165,7 +165,8 @@ namespace Amherst {
                     Coop29Ball(i,f.body.position);if(f.view)f.view.transform.rotation=f.body.rotation;
                 }else{
                     var at=new Vector3(shot.x,shot.y,shot.z);var velocity=new Vector3(shot.vx,shot.vy,shot.vz);
-                    float span=velocity.y,age=f.age;velocity.y=0;
+                    float span=(velocity.y+Mathf.Sqrt(Mathf.Max(0,velocity.y*velocity.y+19.62f*(at.y-PondY))))/9.81f;
+                    float age=f.age;velocity.y=0;
                     int count=shot.extra;
                     if(span<=0||span>1||count>7){f.shot=default;continue;}
                     for(int n=0;age>=span;n++){
@@ -192,7 +193,7 @@ namespace Amherst {
                 coop29StoneSent=true;
                 float span=SkipRound.Hit(0)-releaseTime;
                 var v=(throwFrom+stoneDir*firstTouch-releaseFrom)/span;
-                Coop29Launch(2,new Vector3(releaseFrom.x,castHeight,-releaseFrom.y),new Vector3(v.x,span,-v.y),stone.count);
+                Coop29Launch(2,new Vector3(releaseFrom.x,castHeight,-releaseFrom.y),new Vector3(v.x,(PondY-castHeight)/span+4.905f*span,-v.y),stone.count);
             }
             // Give the right hand and splashes a clear line beside the player.
             // Normal camera smoothing also eases the return to walking.

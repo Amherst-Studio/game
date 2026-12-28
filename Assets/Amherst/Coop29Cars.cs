@@ -56,7 +56,7 @@ namespace Amherst
                 var rel=g.map-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
-                    following=Mathf.Min(following,QueueSpeed(ahead+((g.flags&F16Walking)!=0?1.5f:0),0));
+                    following=Mathf.Min(following,QueueSpeed(ahead+1.5f,0));
                     if(ahead<9)wait=true;
                 }
             }
@@ -66,7 +66,7 @@ namespace Amherst
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead<=0||ahead>=30||Mathf.Abs(rel.x*dir.y-rel.y*dir.x)>box.size.x*.5f+.88f)continue;
                 if(Mathf.Abs(box.at.y-data.spans.Position(lane,level,0).y)>2.5f)continue;
-                following=Mathf.Min(following,QueueSpeed(ahead,Mathf.Max(0,box.speed*Vector2.Dot(dir,box.forward))));
+                following=Mathf.Min(following,QueueSpeed(ahead-(box.size.x<1?.9f:0),Mathf.Max(0,box.speed*Vector2.Dot(dir,box.forward))));
                 if(ahead<9)wait=true;
             }
         }
@@ -85,7 +85,7 @@ namespace Amherst
             box.map=new Vector2(at.x,-at.z);var f=turn*Vector3.forward;box.forward=new Vector2(f.x,-f.z).normalized;
             box.size=bike?new Vector3(.62f,1.08f,2.06f):type<0?new Vector3(1.93f,.76f,4.3f):
                 new Vector3(Valley.CarWidth[type],1.18f,Valley.CarLength[type]);
-            bool near=!coop16ServerOn&&(box.map-player).sqrMagnitude<85*85;
+            bool near=(coop16ServerOn?Coop16Nearest2(box.map):(box.map-player).sqrMagnitude)<85*85;
             if(near){
                 if(!box.collider){
                     var go=new GameObject("Co-op vehicle");
@@ -105,7 +105,7 @@ namespace Amherst
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0)
                     Coop29Box(data.World(g.parkedMap,-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id);
-                if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==29)continue;
+                if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 if(!g.track.Sample(Coop16Now,out var at,out float yaw))continue;
                 Coop29Box(at,Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll),
                     (g.flags&F16Other)!=0||Coop29Phone(g)?g.type:-1,id,g.speed,(g.flags&F16Triumph)!=0);
@@ -276,7 +276,7 @@ namespace Amherst
             if(!coop16CarsHeard||coop29Pending[Coop29TakeCar].open)return true;
             if(coop16Asked>=0)return true;
             coop16Asked=c.uid&0xffff;coop16AskedAt=c.lane;coop16AskedFacing=Heading(c.forward);
-            coop16AskedDeck=c.deck;coop16AskedType=c.type;coop16AskedPaint=c.color;
+            coop16AskedDeck=c.deck;coop16AskedType=c.type;coop16AskedPaint=c.color<0?3:c.color;
             var w=Coop16Begin16(C16TookCar);w.U16(coop16Asked);Coop16Send(w);
             return true;
         }
@@ -317,7 +317,7 @@ namespace Amherst
                 Coop16RemoveCar(i);
                 if(!own21&&!DriverOut23(car)){
                     var kept=Coop29As(from);
-                    try{Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);}
+                    try{if(kept.active){Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);}}
                     finally{Coop29Back(kept);}
                 }
                 yes=true;
@@ -332,7 +332,7 @@ namespace Amherst
             var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);Coop16Send(w);
         }
         // One entry to a square metre: cars stand further apart, and nobody can make the set grow past the town.
-        static Vector2Int Coop16CarKey(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x),Mathf.RoundToInt(p.y));
+        static Vector2Int Coop16CarKey(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(Mathf.Round(p.x*100)*.01f),Mathf.RoundToInt(Mathf.Round(p.y*100)*.01f));
         const int Coop16Chunk=128;
         // All of them, for somebody joining.
         void Coop16SendMapCars(int to){

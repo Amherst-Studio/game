@@ -352,7 +352,7 @@ namespace Amherst {
         void Coop29Lamps(){
             foreach(var g in coop16Guests){
                 if(!g.here||!g.heard||(g.map-player).sqrMagnitude>300*300||
-                    (g.flags&(F16Walking|F16Triumph|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==29)continue;
+                    (g.flags&(F16Walking|F16Triumph|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 int bits=g.pose.lamps;
                 bool fleet=(g.flags&F16Other)!=0||Coop29Phone(g);
                 var h=fleet?lampFleetHead[g.type]:new Vector3(.72f,.58f,2.09f);

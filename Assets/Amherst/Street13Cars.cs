@@ -15,7 +15,7 @@ namespace Amherst
         internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
         // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
         readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
-        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*10),Mathf.RoundToInt(p.y*10));
+        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(Mathf.Round(p.x*100)*.1f),Mathf.RoundToInt(Mathf.Round(p.y*100)*.1f));
         readonly HashSet<Vector2Int> coop29PrivateMap=new HashSet<Vector2Int>();
         internal void Coop29KeepMap(){
             coop29PrivateMap.Clear();coop29PrivateMap.UnionWith(street13Taken);

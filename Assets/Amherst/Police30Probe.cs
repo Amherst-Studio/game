@@ -1,0 +1,268 @@
+#if AMHERST_TESTS
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+
+// -police30Probe (with -amherstTest -detail): the chase of Police30.cs in the game itself.
+// First its rules one by one, then a scripted driver who runs from every star level, last somebody who just stands there.
+//   -police30Runs 10          runs for each star and route (default: one for each star, the routes in turn). With 10 the
+//                             shares are held against the goals; that takes hours, so use LONG=1 and one star at a time.
+//   -police30Stars 1,2,3      only these
+//   -police30Routes town,country,woods
+// "PROBE PASS police30 <what>" or "PROBE FAIL ...", "PROBE NOTE police30 run ..." for each run, then the player quits.
+// The console model with the same rules and roads: _builds/next30/police30-sim.
+namespace Amherst
+{
+    internal sealed class Police30Host:MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot(){
+            if(!Valley.Has("-police30Probe"))return;
+            var go=new GameObject("Police30Probe");
+            DontDestroyOnLoad(go);go.AddComponent<Police30Host>();
+        }
+        void Update(){
+            var game=Homecoming.Game;
+            if(!game||!game.Side15Alive||Valley.Frame<60)return;
+            enabled=false;game.Police30Start();
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        const float Police30Limit=180;
+        static readonly int[] police30Goal={0,9,9,7,5,3};
+        static readonly string[] police30Names={"town","country","woods"};
+        // On roads of the map, found by the console model: many houses about, few houses, trees on every side.
+        static readonly Vector2[][] police30Starts={
+            new Vector2[]{new(-304,1529),new(418,788),new(-1287,1032),new(-183,-2237),new(-364,947),new(776,359),new(-446,-2337),new(-497,522),new(122,-2382),new(443,813)},
+            new Vector2[]{new(932,2968),new(-2114,358),new(-2768,1235),new(4423,1365),new(-1636,648),new(-2069,-136),new(-2140,-1906),new(-2295,1826),new(-407,-809),new(-2705,579)},
+            new Vector2[]{new(-2705,579),new(3789,1967),new(900,-3507),new(3914,-3548),new(3087,-2582),new(4289,-3160),new(3866,-3511),new(4423,1365),new(-3593,2751),new(3919,-3554)}};
+        int police30Fails,police30Shots;
+        float police30Clock;
+        string police30Result;float police30Took;
+
+        internal void Police30Start()=>StartCoroutine(ShotGuard(Police30Probe()));
+        void Police30Check(bool ok,string what,string numbers){
+            if(!ok)police30Fails++;
+            Debug.Log((ok?"PROBE PASS police30 ":"PROBE FAIL police30 ")+what+" "+numbers);
+        }
+        static string Police30Value(string flag){
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.FindIndex(args,a=>string.Equals(a,flag,StringComparison.OrdinalIgnoreCase));
+            return i>=0&&i+1<args.Length?args[i+1]:null;
+        }
+        IEnumerator Police30Frame(){
+            yield return null;
+            police30Clock+=Mathf.Min(.066f,Time.deltaTime);
+            street13Health=Street13MaxHealth;
+        }
+        IEnumerator Police30Wait(float seconds){
+            for(float end=police30Clock+seconds;police30Clock<end;)yield return Police30Frame();
+        }
+        IEnumerator Police30Shot(string name){
+            string folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            if(string.IsNullOrEmpty(folder))yield break;
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(folder+"/police30-"+(police30Shots++)+"-"+name+".png");
+            yield return null;
+        }
+        string Police30State()=>$"stars={street13Stars} seen={street13Seen} searching={street13Searching} earned={police30Earned:F1} unseen={police30Unseen:F1} wait={street13Alert:F1} cars={street13Cops.Count(c=>c.on)}";
+
+        // Police car 0 stands there and looks that way for some seconds. No others come.
+        IEnumerator Police30Post(Vector2 at,Vector2 forward,float seconds){
+            var c=street13Cops[0];
+            for(float end=police30Clock+seconds;police30Clock<end;){
+                c.on=true;c.sent=false;c.map=at;c.forward=forward;c.speed=0;c.route=null;c.goal=at;c.repath=1e9f;c.stuck=0;
+                street13Spawn=1e9f;
+                Street13Place(c);
+                yield return Police30Frame();
+            }
+        }
+        IEnumerator Police30Alone(int stars,bool looked){
+            StreetSetStars(0);yield return Police30Frame();
+            StreetSetStars(stars);street13Spawn=1e9f;
+            if(looked)street13Alert=0;
+        }
+
+        IEnumerator Police30Rules(Vector2 lane,Vector2 along){
+            Teleport(lane,Heading(along));
+            yield return Police30Wait(3);
+            // 1. Which way they look.
+            yield return Police30Alone(3,true);
+            yield return Police30Post(player+along*60,along,1.5f);
+            Police30Check(!street13Seen,"a car 60 m off that looks away does not see",Police30State());
+            yield return Police30Post(player+along*60,-along,.3f);
+            bool glimpse=!street13Seen;
+            yield return Police30Post(player+along*60,-along,1.2f);
+            Police30Check(glimpse&&street13Seen,"looking this way it does, after half a second",$"glimpse={glimpse} "+Police30State());
+            yield return Police30Alone(3,true);
+            yield return Police30Post(player+along*130,-along,1.5f);
+            Police30Check(!street13Seen,"at 130 m nobody sees",Police30State());
+            yield return Police30Alone(3,true);
+            yield return Police30Post(player-along*18,-along,.6f);
+            Police30Check(street13Seen,"at 18 m they notice whichever way they look",Police30State());
+
+            // 2. A sighting takes half of what was earned.
+            yield return Police30Alone(3,true);
+            for(float end=police30Clock+20;police30Clock<end;){street13Spawn=1e9f;yield return Police30Frame();}
+            float earned=police30Earned;bool searched=street13Searching;
+            yield return Police30Post(player+along*50,-along,.9f);
+            Police30Check(searched&&earned>17&&street13Seen&&police30Earned>earned*.5f-1.5f&&police30Earned<=earned*.5f+.1f,"seen again: half the time is left",
+                $"before={earned:F1} "+Police30State());
+            var cop=street13Cops[0];
+            // 3. Gone while the car still stands near: 100 m off, looking away. All stars together.
+            yield return Police30Alone(2,true);
+            float began=police30Clock,search=-1;int least=2;
+            var spot=player+along*100;bool shot=false;
+            while(street13Stars>0&&police30Clock-began<40){
+                yield return Police30Post(spot,along,.1f);
+                if(search<0&&street13Searching)search=police30Clock-began;
+                if(street13Stars>0)least=Mathf.Min(least,street13Stars);
+                if(!shot&&police30Clock-began>8){shot=true;yield return Police30Shot("search");}
+            }
+            float took=police30Clock-began;
+            Police30Check(search>2.5f&&search<4,"the search begins with a police car near",$"after {search:F1} s");
+            Police30Check(street13Stars==0&&least==2&&took>24&&took<27,"two stars go out together after 25 s",$"took={took:F1} least={least} "+Police30State());
+            yield return Police30Wait(1);
+            StreetSetStars(0);Street13PoliceClear();street13Spawn=0;
+        }
+
+        // ------------------------------------------------------------ the driver
+        // Full gas down one road after another, away from the nearest police car, slower for the corners.
+        IEnumerator Police30Drive(int stars,int route,int run){
+            float top=route==0?24:45;
+            var path=new List<Vector2>();int next=0,go=0;
+            float since=police30Clock,began=police30Clock;var was=player;
+            while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){
+                if(path.Count-next<2){
+                    // Where to: eight directions, the one with the fewest police.
+                    float best=-1e9f;Vector2 to=player;
+                    for(int k=0;k<8;k++){
+                        var way=Direction(heading+k*Mathf.PI/4);
+                        float score=(k==0?.5f:k==4?-.6f:0)+Valley.Hash01(run*131+go*17+k,stars*7+route,3001);
+                        foreach(var c in street13Cops)if(c.on&&(c.map-player).sqrMagnitude<200*200)score-=Mathf.Max(0,Vector2.Dot((c.map-player).normalized,way));
+                        if(score>best){best=score;to=player+way*700;}
+                    }
+                    go++;path=RouteBetween(player,to);next=0;
+                }
+                while(next<path.Count-1&&(Vector2.Distance(player,path[next])<4+Mathf.Abs(speed)*.35f
+                    ||Vector2.Dot(path[next+1]-path[next],player-path[next])>0&&Vector2.Distance(player,path[next])<20))next++;
+                if(next>=path.Count){yield return Police30Frame();continue;}
+                float want=top,far=0;var a=player;
+                for(int k=next;k+1<path.Count&&k<next+8;k++){
+                    far+=Vector2.Distance(a,path[k]);
+                    want=Mathf.Min(want,Police30.Before(Police30.Bend(a,path[k],path[k+1],6.5f),far*.7f));
+                    a=path[k];
+                }
+                float err=Angle(heading,Heading(path[next]-player));
+                if(Mathf.Abs(err)>.4f)want=Mathf.Min(want,8);
+                Police30Key(Key.W,speed<want);Police30Key(Key.Space,speed>want+2);
+                Police30Key(Key.D,err>.05f);Police30Key(Key.A,err<-.05f);
+                yield return Police30Frame();
+                if(Vector2.Distance(player,was)>2){was=player;since=police30Clock;}
+                else if(police30Clock-since>2.5f){
+                    castHeld.Clear();castHeld.Add(Key.S);castHeld.Add(err>0?Key.A:Key.D);
+                    yield return Police30Wait(1.6f);
+                    castHeld.Clear();path.Clear();next=0;since=police30Clock;
+                }
+            }
+            castHeld.Clear();
+        }
+        void Police30Key(Key key,bool down){if(down)castHeld.Add(key);else castHeld.Remove(key);}
+        // Off the road to where the trees are, and on through them.
+        IEnumerator Police30Hike(){
+            float way=0,began=police30Clock,since=police30Clock;int most=-1;var was=player;
+            for(int k=0;k<24;k++){
+                int trees=0;
+                for(int m=20;m<140;m+=10)if(Police30Wood(player+Direction(k*Mathf.PI/12)*m))trees++;
+                if(trees>most){most=trees;way=k*Mathf.PI/12;}
+            }
+            Debug.Log($"PROBE NOTE police30 trees {most} of 12 towards {way:F1}");
+            while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){
+                heading=way;
+                Police30Key(Key.W,true);Police30Key(Key.LeftShift,true);
+                yield return Police30Frame();
+                if(Vector2.Distance(player,was)>1){was=player;since=police30Clock;}
+                else if(police30Clock-since>.6f){way+=.9f;since=police30Clock;}
+            }
+            castHeld.Clear();
+        }
+        IEnumerator Police30Run(int stars,int route,int run,bool still=false){
+            var start=police30Starts[route][run%police30Starts[route].Length];
+            StreetSetStars(0);
+            for(float t=0;t<8&&street13Outcome!=0;t+=.066f)yield return Police30Frame();
+            Teleport(start,0);
+            yield return Police30Wait(1.5f);
+            if(RoadNear(start,out var road))Teleport(data.LanePoint(road.id,road.point,Direction(road.heading)),road.heading);
+            if(route==2||still){ParkPhysics();parked=player;parkedHeading=heading;walking=true;lastPose=player;speed=0;}
+            yield return Police30Wait(.5f);
+            int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
+            StreetSetStars(stars);
+            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0)yield return Police30Frame();
+            else{
+                var act=route==2?Police30Hike():Police30Drive(stars,route,run);
+                while(act.MoveNext()){
+                    // The nested waits of the driver are his own; only frames come through here.
+                    if(act.Current is IEnumerator inner)while(inner.MoveNext())yield return inner.Current;else yield return act.Current;
+                    if(street13Seen)seen+=Mathf.Min(.066f,Time.deltaTime);
+                    foreach(var c in street13Cops)if(c.on)close=Mathf.Min(close,Vector2.Distance(c.map,player));
+                }
+            }
+            police30Took=police30Clock-began;
+            police30Result=street13Arrests>arrests||street13Outcome==2?"caught":street13Stars==0?"free":"still chased";
+            Debug.Log($"PROBE NOTE police30 run stars={stars} route={(still?"standing":police30Names[route])} start=({start.x:F0},{start.y:F0}) {police30Result} after {police30Took:F0} s, in view {seen:F0} s, closest {close:F0} m");
+            for(float t=0;t<8&&street13Outcome!=0;t+=.066f)yield return Police30Frame();
+        }
+
+        IEnumerator Police30Probe(){
+            while(!ready)yield return null;
+            yield return null;
+            castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;walking=false;
+            // The longest straight of a through road, as in Street13Probe.
+            Vector2 from=default,along=default;float longest=0;
+            foreach(var road in data.roads){
+                if(road.type<2)continue;
+                for(int i=1;i<road.points.Length;i++){
+                    Vector2 a=road.points[i-1],b=road.points[i];
+                    float length=Vector2.Distance(a,b);
+                    if(length<=longest||length>600||(a-new Vector2(0,500)).sqrMagnitude>2500*2500||data.spans.At((a+b)*.5f)!=null)continue;
+                    longest=length;from=a;along=(b-a)/length;
+                }
+            }
+            if(!Valley.Has("-police30Skip"))yield return Police30Rules(from+along*30+new Vector2(-along.y,along.x)*1.6f,along);
+
+            int runs=int.TryParse(Police30Value("-police30Runs"),out int n)?n:0;
+            var stars=(Police30Value("-police30Stars")??"1,2,3,4,5").Split(',').Select(int.Parse).ToArray();
+            var names=(Police30Value("-police30Routes")??"town,country,woods").Split(',');
+            var routes=Enumerable.Range(0,3).Where(r=>names.Contains(police30Names[r])).ToArray();
+            // Everything in the car first: whoever is arrested is on foot.
+            foreach(int foot in new[]{0,1})foreach(int s in stars)for(int k=0;k<routes.Length;k++){
+                int route=routes[k];
+                if((route==2?1:0)!=foot||runs==0&&k!=s%routes.Length)continue;
+                int free=0;var times=new List<float>();
+                for(int run=0;run<Mathf.Max(1,runs);run++){
+                    yield return Police30Run(s,route,runs==0?s:run);
+                    if(police30Result=="free"){free++;times.Add(police30Took);}
+                }
+                times.Sort();
+                string line=$"stars={s} route={police30Names[route]} free {free} of {Mathf.Max(1,runs)}, median {(times.Count>0?times[times.Count/2]:0):F0} s";
+                if(runs>=10)Police30Check(free*10>=police30Goal[s]*runs,"gets away often enough",line);
+                else Debug.Log("PROBE NOTE police30 "+line);
+            }
+            int caught=0,stood=runs==0?2:runs;
+            for(int i=0;i<stood;i++){
+                yield return Police30Run(runs==0?i+1:stars[i%stars.Length],i%2,i,true);
+                if(police30Result=="caught")caught++;
+            }
+            Police30Check(caught==stood,"whoever just stands there is arrested",$"{caught} of {stood}");
+            Debug.Log($"AMHERST police30 probe finished, {police30Fails} failed");
+            Application.Quit(police30Fails==0?0:3);
+        }
+    }
+}
+#endif

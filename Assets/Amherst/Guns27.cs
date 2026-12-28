@@ -12,7 +12,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // ------------------------------------------------------------ tuning
-        const float Guns27Health=100,Guns27Fist=12,Guns27ThirdFist=25,Guns27Bat=34,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
+        const float Guns27Health=100,Guns27Fist=10,Guns27ThirdFist=14,Guns27Bat=34,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
         const float Guns27CarFrom=9,Guns27CarKills=18;              // m/s
         const float Guns27BodyStays=60,Guns27BodyFar=45;            // s, m
         const float Guns27DropStays=180,Guns27DropReach=1.3f;
@@ -33,12 +33,12 @@ namespace Amherst
         double guns27Ms,guns27Worst;int guns27Frames;
         readonly Stopwatch guns27Watch=new Stopwatch();
 
-        bool Guns27Live=>street13On&&!Guns27Friend&&!Valley.Failed("guns27");
+        bool Guns27Live=>street13On&&(fight30Bare||!Guns27Friend)&&!Valley.Failed("guns27");      // fists count with friends too (Fight30.cs)
         bool Guns27Friend{get{bool friend=coop16On;Guns27TestFriend(ref friend);return friend;}}
         partial void Guns27TestFriend(ref bool friend);       // the probe's stand-in for a second player
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
-        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||Protected22(slot,f);
+        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||(fight30Bare?Fight30Held(slot,f):Protected22(slot,f));
         static float Guns27CarHarm(float speed)=>Mathf.Abs(speed)<Guns27CarFrom?0:
             Guns27Health*(Mathf.Abs(speed)-Guns27CarFrom)/(Guns27CarKills-Guns27CarFrom);
 
@@ -64,9 +64,9 @@ namespace Amherst
             for(int i=0;i<street13People.Length;i++)
                 if(street13People[i].mode!=0&&street13People[i].slot==slot&&street13People[i].id==id)street13People[i]=default;
             street13Counted[slot]=id;
-            if(f.rag==null&&Rag10On&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
+            if(f.rag==null&&f.coop29Down<=0&&(Rag10On||coop16ServerOn)&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
             if(mine)Street13Crime(Guns27KillWeight,Guns27FolkStars,id);
-            if(f.alive&&f.id==id&&f.rag==null)FolkRemove(slot);      // nothing to lie down with
+            if(f.alive&&f.id==id&&f.rag==null&&f.coop29Down<=0)FolkRemove(slot);      // nothing to lie down with
         }
         bool Guns27HarmOfficer(Street13Officer o,float damage,bool mine,Vector3 push){
             if(!Guns27Live||!o.on)return false;
@@ -98,7 +98,7 @@ namespace Amherst
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
-            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-player).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
+            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-Coop29Nearest(new Vector2(at.x,-at.z))).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
 
         void Guns27Bury(Street13Officer o){guns27Bury=true;Street13Dismiss(o);guns27Bury=false;}
         void Guns27Corpses(){
@@ -182,6 +182,7 @@ namespace Amherst
         // Guns on the ground are kept, unseen and not ageing, and lie there again afterwards.
         void Guns27Withdraw(){
             Guns27Release();
+            if(coop16On)return;      // wounds and bodies are from fists here, and they stay (Fight30.cs)
             foreach(var o in street13Officers){
                 if(o==null)continue;
                 if(o.on&&o.guns27Dead)Guns27Bury(o);

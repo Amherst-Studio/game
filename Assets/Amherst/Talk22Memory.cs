@@ -196,6 +196,7 @@ namespace Amherst
         // the crowd. Directed attention is private to the person being bothered.
         internal void TalkDeed22(Word deed,int directed=-1)
         {
+            if(coop16PoliceFor>0)return;
             if (memory22==null) return;
             try { RecordDeed22(deed,directed); }
             catch (Exception error) { TalkFault22(error); }

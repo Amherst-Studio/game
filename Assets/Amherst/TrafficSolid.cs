@@ -47,9 +47,12 @@ namespace Amherst
             }
             solidLive=true;
         }
-        void SolidClear(){
-            Crash8CarsClear();
-            Collide16Reset();
+        void SolidClear(bool travelling=false){
+            if(!travelling){Crash8CarsClear();Collide16Reset();}
+            else for(int i=0;i<Crash8Slots;i++){
+                var s=crash8Cars[i];
+                if(s!=null&&s.active&&!Coop29Keeps(SolidMap(s.body.position)))Crash8Release(i);
+            }
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s==null||s.go==null)continue;

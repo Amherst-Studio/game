@@ -278,7 +278,7 @@ namespace Amherst
                 if(!parkedCells.TryGetValue(centre+new Vector2Int(i,j),out var list))continue;
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
-                    if(coop16On&&Coop29Find(8,s.map)>=0)continue;
+                    if(coop16On&&coop29Kerb.Contains(Coop16CarKey(s.map)))continue;
                     float far=(s.map-player).sqrMagnitude;
                     // popin21: in at 230 m, out at 260, both further on the better presets.
                     float cut=(s.parking17Drawn?260:230)*Neighborhood.gfx15Near;
