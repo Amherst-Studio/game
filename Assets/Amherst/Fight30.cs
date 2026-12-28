@@ -100,8 +100,10 @@ namespace Amherst
             if(slot<0){
                 if(o==null||!o.on||o.guns27Dead)return;
             }else{
-                if((f.wear&Child22)!=0||Fight30Held(slot,f)){fall=false;return;}
+                if(Guns27Dead(f)){fall=false;return;}
                 if(kind==3||kind==4)return;
+                if((f.wear&Child22)!=0){fall=false;return;}
+                // Whoever a story holds goes down too, as from the host's own hand; Guns27Spared keeps them from harm.
             }
             fall=false;
             if(kind>3&&!kick||Valley.Time<fight30Next[seat]||(g.flags&(F16Walking|F16Down|F16Indoors|F16Riding))!=F16Walking||
