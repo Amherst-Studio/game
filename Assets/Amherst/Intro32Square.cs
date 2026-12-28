@@ -3,6 +3,7 @@
 // Intro32Cells counts destination cells. Keep pins the old 3x3 around that point and holds the skyline.
 // Intro32Ready includes ground and a prepared horizon. Intro32Full means all 49 cells stand.
 // Intro32Take() publishes on this cut. Only an optional stand moves the solo player and calls Place.
+// The lake's docks and boats only come in under its own view: load it under sky, without keep.
 // Poll Intro32End() on a skip or at the end. Pass true to stay at the last stand. Release input only on true.
 using Unity.Profiling;
 using UnityEngine;
@@ -19,8 +20,11 @@ namespace Amherst {
             get {
                 if(!town.Intro32On)return Switch30Stream;
                 if(Coop16Runs){
+                    bool away=intro32Moved;
                     town.Intro32Release();
                     Intro32Resume();
+                    // A friend came in while the player stood at a film location: they go home at once.
+                    if(away)Intro32Home();
                     return Switch30Stream;
                 }
                 return town.Intro32View;
@@ -65,14 +69,15 @@ namespace Amherst {
             }
             if(!town.Intro32Ready)return false;
             town.Intro32Cut();
-            if(intro32Moved){
-                Place(intro32Home.map,intro32Home.yaw,intro32Home.layer);
-                if(intro32Home.onFoot)Switch30RestoreFoot(intro32Home);
-            }
+            if(intro32Moved)Intro32Home();
             town.Intro32Release();
             CutHistory();
             Intro32Resume();
             return true;
+        }
+        void Intro32Home(){
+            Place(intro32Home.map,intro32Home.yaw,intro32Home.layer);
+            if(intro32Home.onFoot)Switch30RestoreFoot(intro32Home);
         }
         void Intro32Resume(){
             intro32Moved=false;
