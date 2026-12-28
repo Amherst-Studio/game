@@ -12,7 +12,8 @@ using static Amherst.WorldData;
 //   -police30Runs 10          runs for each star and route (default: one for each star, the routes in turn). With 10 the
 //                             shares are held against the goals; that takes hours, so use LONG=1 and one star at a time.
 //   -police30Stars 1,2,3      only these
-//   -police30Routes town,country,woods
+//   -police30Routes town,country,woods      (none: only the standing ones)
+//   -police30Standing 10
 // "PROBE PASS police30 <what>" or "PROBE FAIL ...", "PROBE NOTE police30 run ..." for each run, then the player quits.
 // The console model with the same rules and roads: _builds/next30/police30-sim.
 namespace Amherst
@@ -216,7 +217,9 @@ namespace Amherst
             Teleport(start,0);
             yield return Police30Wait(1.5f);
             if(RoadNear(start,out var road))Teleport(data.LanePoint(road.id,road.point,Direction(road.heading)),road.heading);
-            if(route==2||still){ParkPhysics();parked=player;parkedHeading=heading;walking=true;lastPose=player;speed=0;}
+            if(route==2||still){ParkPhysics();parkedHeading=heading;
+                // The car he got out of stands beside him: on top of it he could not take a step.
+                parked=player+Direction(heading-Mathf.PI/2)*3;walking=true;lastPose=player;speed=0;}
             yield return Police30Wait(.5f);
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
@@ -273,12 +276,13 @@ namespace Amherst
                 if(runs>=10)Police30Check(free*10>=police30Goal[s]*runs,"gets away often enough",line);
                 else Debug.Log("PROBE NOTE police30 "+line);
             }
-            int caught=0,stood=runs==0?2:runs;
+            // -police30Standing N: so many of those (a long series has to be cut to fit a test run).
+            int caught=0,stood=int.TryParse(Police30Value("-police30Standing"),out int still_)?still_:runs==0?2:runs;
             for(int i=0;i<stood;i++){
                 yield return Police30Run(runs==0?i+1:stars[i%stars.Length],i%2,i,true);
                 if(police30Result=="caught")caught++;
             }
-            Police30Check(caught==stood,"whoever just stands there is arrested",$"{caught} of {stood}");
+            if(stood>0)Police30Check(caught==stood,"whoever just stands there is arrested",$"{caught} of {stood}");
             Debug.Log($"AMHERST police30 probe finished, {police30Fails} failed");
             Application.Quit(police30Fails==0?0:3);
         }
