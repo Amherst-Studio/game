@@ -13,16 +13,16 @@ namespace Amherst
     {
         const float Full=2.2f,End=5;            // metres from the edge of the road
         const float High=.24f;                  // height above the ground from which nothing moves
-        const int Grid=16;                      // metres of a search square
+        internal const int Grid=16;             // metres of a search square
         static readonly object gate=new object();
         static WorldData known;
         static Dictionary<Vector2Int,List<(WorldData.Road road,int index)>> near;
         internal static int Lifted;internal static double Sum,Before;     // for the log of a test run
 
         // Every piece of road, in squares, once for the whole map. A tile's own list ends at its border and would leave a step there.
-        static void Index(WorldData data){
+        internal static Dictionary<Vector2Int,List<(WorldData.Road road,int index)>> Index(WorldData data){
             lock(gate){
-                if(known==data)return;
+                if(known==data)return near;
                 var made=new Dictionary<Vector2Int,List<(WorldData.Road,int)>>(32768);
                 foreach(var road in data.roads)for(int i=1;i<road.points.Length;i++){
                     Vector2 a=road.points[i-1],b=road.points[i];
@@ -39,9 +39,10 @@ namespace Amherst
                     }
                 }
                 near=made;known=data;
+                return made;
             }
         }
-        static float Away(Vector2 p,Vector2 a,Vector2 b,out float t){
+        internal static float Away(Vector2 p,Vector2 a,Vector2 b,out float t){
             var ab=b-a;
             t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(.0001f,ab.sqrMagnitude));
             return (a+ab*t-p).magnitude;
