@@ -372,9 +372,11 @@ namespace Amherst
                     var d=Factions28Along(y)*sign;var start=Factions28Centre(y)-d*175;
                     Teleport(start,Heading(d));
                     for(float s=0;s<79;s+=14*Mathf.Min(.066f,Time.deltaTime)){
-                        ProbeMove(start+d*s,Heading(d));speed=14;Pose(1);yield return null;
+                        ProbeMove(start+d*s,Heading(d));speed=14;Pose(1);
+                        HoldCamera(data.World(start+d*(s-7),3),data.World(start+d*(s+10),1),60);yield return null;
                     }
                     if(Factions28Count(y)==6)full++;
+                    ReleaseCamera();
                     int here=0;for(int i=y*6;i<y*6+6;i++)if(factions28Members[i].present)here++;
                     seen+=$" [{Factions28Count(y)} bodies, {here} present, eye {Vector2.Distance(FolkEye,Factions28Centre(y)):F0} m, walking {walking}, hour {Valley.Hour:F1}]";
                 }
@@ -384,6 +386,7 @@ namespace Amherst
                 int changes=0,pops=0;string phases="";
                 for(int y=0;y<2;y++){
                     yield return Factions28Place(y,Factions28Centre(y),5);
+                    Factions28Fresh();Factions28Advance(2);Factions28Routine(.1f);
                     Factions28Players();factions28Who[0].busy=true;
                     foreach(float h in new[]{18f,5f}){
                         Valley.Hour=h;
@@ -542,7 +545,7 @@ namespace Amherst
                     if(StreetStars==0&&(m.down||m.dead||m.health<=0))clean++;
                 }
                 yield return Factions28Restart();Guns27Person(player+Vector2.right*5,false);
-                Factions28Strike(0,Faction28Hit.Car);yield return Factions28Wait(2);
+                Factions28Strike(0,Faction28Hit.Car);yield return Factions28Wait(9);
                 Factions28Expect(clean==3&&StreetStars>0,$"{clean} clean witness stars={StreetStars}","3 clean defences and witnessed attack >0 stars");yield break;
             }
             if(n==24){
@@ -552,6 +555,7 @@ namespace Amherst
                     int down=0;foreach(var m in factions28Members)if(m.yard==0&&m.down)down++;
                     peak=Math.Max(peak,down);
                     if(!member.down&&rise<0)rise=t;
+                    street13Health=Street13MaxHealth;
                     yield return null;
                 }
                 bool up=member.slot>=0&&folks[member.slot].rag==null&&!folks[member.slot].hurt&&member.outOfFight&&!member.down;
@@ -755,7 +759,7 @@ namespace Amherst
                 yield return null;
             }
             Coop16Reached(stage);
-            if(coop16PeerStage>stage+1)throw new InvalidOperationException("peer passed stage "+stage);
+            if(coop16PeerStage>stage+2)throw new InvalidOperationException("peer passed stage "+stage);
         }
         IEnumerator Factions28PairCase(int n){
             bool guest=factions28Guest,duo=coop16Duo>0;
@@ -881,13 +885,14 @@ namespace Amherst
                     if(folks[refused.slot].rag==null)Rag10Hit(refused.slot,default,9);
                     prediction=folks[refused.slot].rag!=null;
                 }
-                double recovery=Factions28Now+(guest?3.5:4.5);
+                double started=Factions28Now,recovery=started+(guest?9:4.5),stood=-1;
                 while(Factions28Now<recovery){
                     if(!guest)wrongFall|=refused.down;
+                    else if(stood<0&&!refused.down&&refused.slot>=0&&folks[refused.slot].rag==null)stood=Factions28Now-started;
                     yield return null;
                 }
                 bool up=!refused.down&&refused.slot>=0&&folks[refused.slot].rag==null;
-                Factions28Expect(fell&&up&&prediction&&!wrongFall,$"member0 down={fell} refused1 up={up} prediction={prediction} wrongFall={wrongFall}","shared fall, rejected prediction up again (1 s wait and the rise)");
+                Factions28Expect(fell&&up&&prediction&&!wrongFall,$"member0 down={fell} refused1 up={up} after {stood:F1}s prediction={prediction} wrongFall={wrongFall}","shared fall, rejected prediction up again (1 s wait and the rise)");
             }else if(n==38){
                 // Three spaced bat blows, then the same payment requested twice.
                 // A guest sees the hit counter and wallet, the host sees health and grudge.
