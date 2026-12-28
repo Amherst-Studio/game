@@ -16,7 +16,7 @@ namespace Amherst
             "Orchard crest","Mill rise","Campus lip","River brow","East bank","South pitch",
             "Quarry lip","North saddle","Pond shoulder","College hump","Ridge step","Home rise"
         };
-        const float Side15JumpRun=80f,Side15JumpLand=50f,Side15JumpWide=5f,Side15JumpStep=2f;
+        const float Side15JumpLand=45f,Side15JumpWide=5f;
 
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];
@@ -54,6 +54,17 @@ namespace Amherst
             (-641.7f,4091.4f,28.7f,"East Hadley Road"),
             (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };
+        // The power grid is planned before the ramp objects exist.
+        internal static bool Side15Landing56(Vector2 p){
+            foreach(var jump in Side15JumpTable){
+                var off=p-new Vector2(jump.x,jump.y);
+                if(off.sqrMagnitude>Side15JumpLand*Side15JumpLand)continue;
+                var way=WorldData.Direction(jump.turn*Mathf.Deg2Rad);
+                float along=Vector2.Dot(off,way)+Side15RampLen;
+                if(along>=0&&along<=Side15JumpLand&&Mathf.Abs(off.x*way.y-off.y*way.x)<=Side15JumpWide*.5f)return true;
+            }
+            return false;
+        }
         // On the run-up, the ramp or the landing of a jump: no car may be parked there (Parking17Plan).
         internal static bool Side15OnRun(Vector2 p){
             foreach(var jump in Side15JumpTable){

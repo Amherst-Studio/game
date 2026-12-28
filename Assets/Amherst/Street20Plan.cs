@@ -216,7 +216,7 @@ namespace Amherst
             if(Street20Near(street20Lots,16,p,4))return false;
             if(Data.spans.At(p)!=null)return false;
             if(Data.lakes.Nearby(WorldData.Cell(p))&&Data.lakes.Distance(p)>-3)return false;
-            return true;
+            return !Side15Host.Side15Landing56(p);
         }
         // The wires of one span stay high enough over the ground and clear of roofs.
         bool Street20SpanFits(Vector2 a,Vector2 b){
