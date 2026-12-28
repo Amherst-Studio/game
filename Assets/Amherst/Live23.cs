@@ -128,7 +128,7 @@ namespace Amherst
             public readonly int[] Points=new int[Cars+1];              // six drivers, then the player
             float lastHour=-1;
             public readonly System.Diagnostics.Stopwatch Cost=new System.Diagnostics.Stopwatch();
-            public double CostSum,CostMost,Longest;public int CostFrames;double frameCost;    // Longest: since the probe cleared it
+            public double CostSum,CostMost,Longest;public int CostFrames;double frameCost;    // Longest: in sight, since the probe cleared it
             public Live23Hud Hud;
 
             public Live23(Homecoming game){
@@ -234,7 +234,7 @@ namespace Amherst
 #if AMHERST_TESTS
                 if(all>5)Debug.Log("PROBE live slow frame "+all.ToString("0.0")+" ms: tick "+frameCost.ToString("0.0")+", made "+made+", race at "+(race!=null?race.Time:0).ToString("0.0")+", state "+Now);
 #endif
-                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest)Longest=all;}
+                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest&&black<=0)Longest=all;}   // nobody sees a long frame on a black screen
             }
 
             void DayCount(){

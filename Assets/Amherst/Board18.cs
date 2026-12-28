@@ -52,6 +52,9 @@ namespace Amherst
                     temporary.Add(mesh);Player18.live38++;return mesh;
                 }
                 public Transform root;
+                internal MeshRenderer[] lining64;
+                internal int fabric64=-1;
+                internal bool shadow64,apart64;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
                 public Transform[] parts;                // in the order of Cars18Body.pieces
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
@@ -77,14 +80,23 @@ namespace Amherst
                 yield return true;
                 // The index lists hold the body and then every piece, in the paint, in the trim after it and in the glass.
                 int paint=0,trim=b.bodyIndices,pane=0;
+                made.lining64=new MeshRenderer[b.pieces.Length];
                 foreach(var p in b.pieces)trim+=p.shell;
+                var lengths64=shell.Cards64(made.id,b,trim);
+                var paint64=shell.Cards64(made.id,b,0,true);
+                int original64=trim,metal64=0;
                 for(int i=-1;i<b.pieces.Length;i++){
                     var p=i<0?null:b.pieces[i];
                     int coat=p==null?b.bodyIndices:p.shell,dress=p==null?b.trimIndices:p.trim,clear=p==null?b.glassIndices:p.glass;
                     if(i>=0&&i<made.panels52.Length&&coat>0)
-                        made.panels52[i]=made.source?shell.Panel(paint,coat,trim,dress):p.panel52;
+                        made.panels52[i]=made.source?shell.Panel(metal64,coat,original64,dress):p.panel52;
+                    original64+=dress;metal64+=coat;
+                    if(paint64!=null)coat=paint64[i+1];
+                    if(lengths64!=null)dress=lengths64[i+1];
                     var home=made.root;
                     if(p!=null){home=made.parts[i]=new GameObject(p.part).transform;home.SetParent(made.root,false);}
+                    if(i+1<made.lining64.Length)
+                        made.lining64[i+1]=Doors18.Stand(home,split64[made.id][i+1],ShadowCastingMode.Off,upholstery64[0]);
                     var mesh=shell.Take("Open "+b.name+" "+(p==null?"body":p.part),(paint,coat),(trim,dress));
                     if(mesh){made.solid.Add(Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.On));made.wears.Add((coat>0,dress>0));}
                     mesh=windows.Take("Open "+b.name+" glass "+(p==null?"body":p.part),(pane,clear));
@@ -143,7 +155,25 @@ namespace Amherst
                             made.solid[i].sharedMaterials=paint&&trim?new[]{colors[car.finish],trims[car.state]}:new[]{paint?colors[car.finish]:trims[car.state]};
                         }
                     }
+#if AMHERST_TESTS
+                    long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                    int fabric=Fabric64(car.id,car.finish);
+                    bool shadow=open==Player18;
+                    bool apart=open.Wide>0;
+                    if(made.fabric64!=fabric||made.shadow64!=shadow||made.apart64!=apart){
+                        made.apart64=apart;
+                        made.fabric64=fabric;made.shadow64=shadow;
+                        foreach(var view in made.lining64){
+                            view.enabled=apart;
+                            view.sharedMaterial=upholstery64[fabric];
+                            view.shadowCastingMode=shadow?ShadowCastingMode.On:ShadowCastingMode.Off;
+                        }
+                    }
                     bool first=!made.root.gameObject.activeSelf;
+#if AMHERST_TESTS
+                    ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
+#endif
                     foreach(var v in made.solid)Doors18.Moves(v,!first);
                     made.root.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
                     var b=Cars18.Body(car.id);
@@ -246,6 +276,9 @@ namespace Amherst
             if(!o.on)return;
             o.at=street?car.position:board18At;o.steer=street?CabinSteer:0;
             for(int i=0;i<o.door.Length;i++)o.door[i]=0;
+#if AMHERST_TESTS
+            if(probeDoor64>=0){o.door[probeDoor64]=1;return;}
+#endif
             if(!Playing55||board18Door<0)return;
             o.door[board18Door]=Board18Swing;
             // Parking was submitted before Street13Leave added the slot this frame.

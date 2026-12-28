@@ -45,6 +45,8 @@ namespace Amherst
         {
             public Vector2 target, centre, forward, wait, first, box;
             public int road, step, segment;
+            internal Vector2 projection62;
+            internal bool projected62;
             public Vector2Int source;
             public bool window;
             public float pull;
@@ -137,10 +139,10 @@ namespace Amherst
         static float CurbRoom22(Match road,Vector2 lane,Vector2 right,float halfWidth) =>
             Mathf.Max(0,road.width-Vector2.Dot(lane-road.point,right)-halfWidth-.23f);
 
-        bool Locate22(Vector2 p,Duty22 job,out Stop22 s)
+        bool Locate22(Vector2 p,Duty22 job,out Stop22 s,int requiredRoad62=-1)
         {
             s=default;
-            if (!RoadNear(p,out var r) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
+            if (!RoadNear(p,out var r) || (requiredRoad62>=0 && r.id!=requiredRoad62) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
                 r.distance < r.width-.25f || r.distance > r.width + (job == Duty22.Delivery ? 29 : 8) ||
                 data.spans.At(r.point) != null || job == Duty22.Refuse &&
                 (CollectionDay22(r) != RoutineDay22 || Collected22(p))) return false;
@@ -219,12 +221,13 @@ namespace Amherst
             if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) mailboxVisits22++;
         }
 
-        bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s)
+        bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s,int requiredRoad62=-1)
         {
             s=default;
-            if (deliveredMail22.Contains(p) || !Locate22(p,Duty22.Mail,out s)) return false;
+            if (deliveredMail22.Contains(p) || !Locate22(p,Duty22.Mail,out s,requiredRoad62)) return false;
             s.source=key;
-            s.segment=StopSegment22(s,out _);
+            s.segment=StopSegment22(s,out var projection62);
+            s.projection62=projection62; s.projected62=s.segment>=0;
             return s.segment>=0;
         }
 
@@ -271,7 +274,7 @@ namespace Amherst
 
         void MailSlice22()
         {
-            for (int budget=0;budget<4 && mailScanning22;budget++)
+            for (int budget=0;budget<2 && mailScanning22;budget++)
             {
                 if (mailIndex22<0)
                 {
@@ -291,8 +294,8 @@ namespace Amherst
                 }
                 var p=mailPosts22[mailIndex22++];
                 if ((p-mailFrom22.target).sqrMagnitude>160*160 ||
-                    !RoadNear(p,out var road) || road.id!=mailFrom22.road ||
-                    !MailStop22(p,mailCell22,out var candidate) || candidate.step!=mailFrom22.step) continue;
+                    p==mailFrom22.target ||
+                    !MailStop22(p,mailCell22,out var candidate,mailFrom22.road) || candidate.step!=mailFrom22.step) continue;
                 float distance=MailDistance22(mailFrom22.centre,mailFrom22.segment,candidate);
                 if (distance<2 || distance>=mailBest22) continue;
                 if (MailReach22(ref candidate))
@@ -406,7 +409,12 @@ namespace Amherst
         // or junction that could make the traffic planner turn before the call.
         bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
         {
-            to=StopSegment22(s,out start);
+            // The same mail stop is checked at selection and again at dispatch.
+            if(s.projected62)
+            {
+                to=s.segment; start=s.projection62;
+            }
+            else to=StopSegment22(s,out start);
             if (to<0) return false;
             var points=data.roads[s.road].points;
             for (int k=0;k<40;k++)

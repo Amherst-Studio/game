@@ -723,10 +723,13 @@ namespace Amherst
             host.probeHold=true;host.Forget();
         }
         IEnumerator RowHot(){
-            for(int i=0;i<16&&game.Echo17Hot!="ON"&&game.Echo17Hot!="OFF";i++){
-                float up=i%5<4?1:0,right=1-up;
-                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
+            // Journal lines up with the center column up through Graphics to the microphone.
+            for(int i=0;i<16&&game.I2FocusedMenuButton!="echo-mic";i++){
+                var from=game.I2FocusedMenuButton;
+                float right=from=="resume"?1:from=="quit"||from=="leave"||from=="opening"?-1:0;
+                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:right==0?1:0);yield return null;}
                 yield return Still(.12f);
+                if(from!=null&&game.I2FocusedMenuButton==from)break;
             }
         }
 
@@ -1099,14 +1102,10 @@ namespace Amherst
             yield return Still(.5f);
             Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
             Line(playing&&host.Voice.mute,"and the pause card silences a line that plays","playing "+playing+", muted "+host.Voice.mute);
-            for(int i=0;i<16&&game.Echo17Hot!="ON"&&game.Echo17Hot!="OFF";i++){
-                float up=i%5<4?1:0,right=1-up;
-                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
-                yield return Still(.12f);
-            }
+            yield return RowHot();
             yield return Picture("pause-row");
             bool onRow=game.Echo17Hot=="ON";
-            Line(onRow,"the pad reaches the Echo listens row",game.Echo17Hot);
+            Line(onRow,"the pad reaches the Echo listens row",game.I2FocusedMenuButton+" "+game.Echo17Hot);
             if(onRow){
                 for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
                 yield return Still(.3f);

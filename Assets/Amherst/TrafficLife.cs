@@ -24,6 +24,8 @@ namespace Amherst
             public int holding=-1,want=-1;
             public float wantSince;
             public TrafficWait meeting;
+            internal string waitReason62;
+            internal int waitUid62;
             public void Fresh(){
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
                 along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Reset();
@@ -564,7 +566,17 @@ namespace Amherst
         }
         // Who came to the crossing first goes first; together, the one from the right.
         static bool TrafficEarlier(Neighbor a,int slot,Neighbor b,int otherSlot){
+            // A follower can request the turn first while the leader pulls out.
+            if(a.want==b.want&&Vector2.Dot(a.forward,b.forward)>.9f){
+                var delta=a.lane-b.lane;
+                float ahead=Vector2.Dot(delta,a.forward+b.forward);
+                if(Mathf.Abs(ahead)>2&&Mathf.Abs(delta.x*(a.forward.y+b.forward.y)-delta.y*(a.forward.x+b.forward.x))<6)
+                    return ahead>0;
+            }
             float later=a.wantSince-b.wantSince;
+            // Break a circular right-hand tie by arrival, then stable identity.
+            if(a.waited>=20||b.waited>=20)
+                return later!=0?later<0:a.uid<b.uid;
             return Mathf.Abs(later)>.5f?later<0:TrafficFirst(false,a.forward,slot,false,b.forward,otherSlot);
         }
         // Returns the fastest speed at which the car may approach its node.
@@ -585,7 +597,7 @@ namespace Amherst
             if(distance<5.5f){car.holding=car.planNode;car.want=-1;return float.PositiveInfinity;}
             if(car.want!=car.planNode){car.want=car.planNode;car.wantSince=trafficClock;car.waited=0;}
             var node=roadNodes[car.planNode].point;
-            bool blocked=false,moving=false;
+            bool blocked=false;
             for(int j=0;j<traffic.Count&&!blocked;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=car.deck||car.meeting.first==other.uid)continue;
@@ -593,7 +605,8 @@ namespace Amherst
                 bool first=!holds&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
                     (roadNodes[other.want].point-node).sqrMagnitude<22*22;
                 if((holds||first)&&Crosses(slot,other,j,node)){
-                    blocked=true;moving=holds&&other.speed>.5f;
+                    blocked=true;
+                    if(approach<.2f){car.waitReason62=holds?"reserved":"priority";car.waitUid62=other.uid;}
                     if(approach<.2f)car.meeting.blocker=other.uid;
                 }
             }
@@ -605,16 +618,19 @@ namespace Amherst
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
                     if(other!=car&&other.deck==car.deck&&other.speed<.4f&&(other.lane-p).sqrMagnitude<2.2f*2.2f&&
-                       Vector2.Dot(other.forward,pathDir[slot*PathSteps+k])>.5f){blocked=true;break;}
+                       Vector2.Dot(other.forward,pathDir[slot*PathSteps+k])>.5f){
+                        blocked=true;
+                        if(approach<.2f){car.waitReason62="exit queue";car.waitUid62=other.uid;}
+                        break;
+                    }
                 }
             }
-            // Three or more can wait in a ring, which no rule between two solves: then the patience of one ends it.
-            if(!blocked||car.waited>9&&!moving){
+            if(!blocked){
                 // Announce the approach before reserving. A car 30 m away isn't in the crossing.
                 if(distance<=TurnEntry(car)+1){car.holding=car.planNode;car.want=-1;car.waited=0;}
                 return float.PositiveInfinity;
             }
-            if(car.speed<.5f)car.waited+=dt;
+            if(car.speed<.1f&&approach<.2f)car.waited+=dt;
             car.held=true;
             return approach;
         }
@@ -662,6 +678,7 @@ namespace Amherst
                 var car=traffic[i];
                 car.startSpeed=car.speed;
                 car.meeting.blocker=0;
+                car.waitReason62="driver";car.waitUid62=0;
                 if(!car.planned&&!car.curving&&!car.gone)PlanWay(car);
                 TracePath(car,i);
                 if(mannersLive22&&requestCount22<requests22.Length)RequestRoom22(car);
@@ -679,7 +696,7 @@ namespace Amherst
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;
             var damage=Wreck31At(Wreck31Traffic(car));
-            if(damage!=null&&damage.Dead){car.braking=true;car.speed=0;return;}
+            if(damage!=null&&damage.Dead){car.waitReason62="disabled";car.braking=true;car.speed=0;return;}
             if(Rage27Driving(car))return;
             if(car.ride14){Drive14(car,slot,dt);return;}
             if(car.life21!=0&&Life21Drives(car,dt))return;
@@ -707,13 +724,17 @@ namespace Amherst
                     float side=Mathf.Abs(rel.x*tangent.y-rel.y*tangent.x);
                     if(side>(Mathf.Abs(facing)>.8f?1.9f:2.3f))continue;
                     float gap=k*PathStep+along;
-                    if(facing<.5f&&(gap>14||car.stuck>12&&car.uid<other.uid))break;
+                    // Nose to flank, both standing: after 20 s one of the two goes, always the same one.
+                    if(facing<.5f&&(gap>14||car.stuck>20&&car.uid<other.uid))break;
                     float lead=Mathf.Max(0,other.speed*facing);
                     if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
                     // Keep steering room even after a driver abandons the wreck and Life21Queue ends.
                     float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
                     float queue=QueueSpeed(gap-space,lead);
-                    if(queue<following&&queue<.2f)car.meeting.blocker=other.uid;
+                    if(queue<following&&queue<.2f){
+                        car.meeting.blocker=car.waitUid62=other.uid;
+                        car.waitReason62=other.crash8!=0?"wreck":"following";
+                    }
                     following=Mathf.Min(following,queue);
                     if(gap<11&&car.speed*car.speed>lead*lead+14*Mathf.Max(0,gap-5.6f))wait=true;
                     break;
@@ -728,7 +749,7 @@ namespace Amherst
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
                     float rider=Bike29Riding?Mathf.Max(0,Bike29Core.U*Vector2.Dot(dir,Direction(Bike29Bearing))):0;
                     following=Mathf.Min(following,QueueSpeed(ahead+(Bike29Riding?-.9f:walking?1.5f:0),rider));
-                    if(ahead<9){wait=true;car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
+                    if(ahead<9){car.waitReason62="player";wait=true;car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
                 }
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
@@ -746,7 +767,7 @@ namespace Amherst
             if(walking&&!boltwoodParked&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
                 float ahead=Vector2.Dot(rel,dir);
-                if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f)following=Mathf.Min(following,QueueSpeed(ahead,0));
+                if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){following=Mathf.Min(following,QueueSpeed(ahead,0));if(following<.2f)car.waitReason62="parked player";}
             }
             // People on the carriageway ahead.
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length;w++){
@@ -761,7 +782,7 @@ namespace Amherst
                     float gap=k*PathStep+along;
                     following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
                     if(mannersLive22&&gap<12&&car.speed<3)Flash22(car);
-                    if(gap<7)wait=true;
+                    if(gap<7){wait=true;if(gap<=4.6f)car.waitReason62="walker";}
                     break;
                 }
             }
@@ -791,6 +812,10 @@ namespace Amherst
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
             if(car.meeting.first!=0)desired=Mathf.Min(1.25f,desired);
             try{LimitManners22(car,dt,ref desired);}catch(System.Exception e){MannersFault22(e);}
+            if(car.holdFor>0||car.walk12Hit>0)car.waitReason62="impact";
+            else if(signal<.2f){car.waitReason62="signal or stop";car.waitUid62=0;}
+            else if(desired<.2f&&car.manners22.cap<.2f&&pace>=.2f&&car.waitUid62==0)car.waitReason62="maneuver";
+            else if(car.duty22!=Duty22.None&&pace<.2f&&car.waitReason62=="driver")car.waitReason62="service";
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
             if(damage!=null)desired*=damage.Power*(damage.Flats==0?1:.45f);
@@ -812,7 +837,7 @@ namespace Amherst
                     if(Overlap(next,dir,BodyLength(car)+margin,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){
                         // Only the daylight is gone, not the last hand's width: brake for it.
                         if(margin>1&&car.speed>.3f&&!Overlap(next,dir,BodyLength(car)+.2f,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){soon=true;continue;}
-                        meters=car.speed=0;car.braking=true;car.meeting.blocker=other.uid;break;
+                        meters=car.speed=0;car.braking=true;car.waitReason62="body";car.meeting.blocker=car.waitUid62=other.uid;break;
                     }
                 }
                 if(soon&&meters>0){car.speed=Mathf.Max(0,car.speed-dt*10);meters=Mathf.Min(meters,car.speed*dt);car.braking=true;}
@@ -824,13 +849,13 @@ namespace Amherst
                     }
                 }
                 // Nor into the player's car, driven or parked.
-                if(meters>0&&SolidBlocks(car,next,dir,level)){meters=car.speed=0;car.braking=true;car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
+                if(meters>0&&SolidBlocks(car,next,dir,level)){meters=car.speed=0;car.braking=true;car.waitReason62="player body";car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
                 // Nor into a police car or an opponent: unless too fast to stop, when it is a crash.
-                if(meters>0&&Collide16Blocks(car,next,dir)){meters=car.speed=0;car.braking=true;}
+                if(meters>0&&Collide16Blocks(car,next,dir)){car.waitReason62="police or opponent";meters=car.speed=0;car.braking=true;}
             }
             if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
-            if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
-            if(meters>0)meters=Street13Limit(car,meters);
+            if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)car.waitReason62="wreck or ramp";}
+            if(meters>0){meters=Street13Limit(car,meters);if(meters<=0)car.waitReason62="police";}
             // A hard stop can cancel every attempt to start. Count that time toward backing up.
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)

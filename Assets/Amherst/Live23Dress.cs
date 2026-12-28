@@ -17,10 +17,26 @@ namespace Amherst
             if(state.cheer59<=0)return;
             Life21Upper under=default;
             under.Capture(rig);
-            float beat=Mathf.Sin(4*clock);
-            Life21Gesture(rig,rig.left,Life21Pose.Arms,rig.WorldSize,beat);
-            Life21Gesture(rig,rig.right,Life21Pose.Arms,rig.WorldSize,beat);
+            bool clap=Mathf.Repeat(at.x*3.1f+at.z*5.7f,3)<1;
+            Cheer64(rig,rig.left,clock,clap);
+            Cheer64(rig,rig.right,clock,clap);
             under.Blend(rig,Mathf.SmoothStep(0,1,state.cheer59));
+        }
+
+        static void Cheer64(CastRig rig,BodySide arm,float clock,bool clap){
+            var outwards=rig.body.right*arm.sign;var f=rig.body.forward;
+            float beat=Mathf.Sin(clock*4+arm.sign*.84f);
+            float reach=Reach64(arm,clap?54:40+15*beat);
+            var up=Vector3.up;
+            Vector3 goal;
+            if(clap){
+                float gap=(.022f+.076f*(1+Mathf.Cos(clock*8)))*rig.WorldSize;
+                var middle=(rig.left.upper.position+rig.right.upper.position)*.5f;
+                var offset=middle+gap*outwards-arm.upper.position;
+                goal=middle+gap*outwards+(up+f*.47f).normalized*Mathf.Sqrt(Mathf.Max(0,reach*reach-offset.sqrMagnitude));
+            }else goal=arm.upper.position+reach*(up+outwards*(.22f+.12f*beat)+f*(.23f-.11f*beat)).normalized;
+            ArmTo(arm,goal,outwards-f*.65f-up*.25f);
+            Palm64(arm,up+f*.16f,clap?-outwards:f);
         }
 
         sealed partial class Live23

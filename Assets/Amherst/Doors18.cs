@@ -115,6 +115,55 @@ namespace Amherst
             public Whole(Mesh from){
                 at=from.vertices;normals=from.normals;tangents=from.tangents;uv=from.uv;ids=from.triangles;place=new int[at.Length];
             }
+            // Some inner faces were packed with the fixed trim. Move only those
+            // indices in the display copy so grip and damage still use the original ranges.
+            int[] cards64,lower64;
+            int start64;
+            internal int[] Cards64(int id,Cars18Body body,int start,bool paint=false){
+                bool wagon=id==Cars18.Wagon;
+                if(paint&&!wagon)return null;
+                float inner=id switch{
+                    Cars18.Wagon=>.67f,
+                    Cars18.Sedan=>.58f,Cars18.Muscle=>.69f,Cars18.Police or Cars18.Sedan2=>.63f,
+                    Cars18.Van or Cars18.Ambulance=>.77f,Cars18.Taxi=>.73f,Cars18.Hatchback=>.62f,_=>0
+                };
+                if(inner==0)return null;
+                var left=body.pieces[0];
+                float rear=left.panel52.box.min.z,front=left.Pivot.z;
+                int fixedCount=paint?body.bodyIndices:body.trimIndices;
+                var group=new byte[fixedCount/3];
+                var lengths=new int[body.pieces.Length+1];
+                for(int i=0;i<group.Length;i++){
+                    int index=start+3*i;
+                    var a=at[ids[index]];var b=at[ids[index+1]];var c=at[ids[index+2]];
+                    var m=(a+b+c)/3;
+                    float x=Mathf.Abs(m.x);
+                    // The wagon cut includes only the belt rail. Keep the lower leaf with it.
+                    if(wagon?(x>inner&&m.z>rear&&m.z<front+.018f&&m.y>.345f&&m.y<.754f&&
+                        Mathf.Min(a.z,Mathf.Min(b.z,c.z))>rear-.035f&&Mathf.Max(a.z,Mathf.Max(b.z,c.z))<front+.065f):
+                       x>inner&&x<Mathf.Abs(left.Pivot.x)-.038f&&m.z>rear+.014f&&m.z<front-.025f&&
+                       m.y>body.floor-.048f&&m.y<body.Seat.y+.39f&&
+                       Mathf.Min(Mathf.Abs(a.x),Mathf.Min(Mathf.Abs(b.x),Mathf.Abs(c.x)))>inner-.045f&&
+                       Mathf.Min(a.z,Mathf.Min(b.z,c.z))>rear-.047f)
+                        group[i]=(byte)(m.x<0?1:2);
+                }
+                var copy=new int[paint?start64:ids.Length-start];
+                if(paint)lower64=copy;
+                else {start64=start;cards64=copy;}
+                int write=0,read=start+fixedCount;
+                for(int j=0;j<lengths.Length;j++){
+                    int before=write;
+                    if(j>0){
+                        int count=paint?body.pieces[j-1].shell:body.pieces[j-1].trim;
+                        System.Array.Copy(ids,read,copy,write,count);read+=count;write+=count;
+                    }
+                    if(j<3)for(int i=0;i<group.Length;i++)if(group[i]==j){
+                        System.Array.Copy(ids,start+i*3,copy,write,3);write+=3;
+                    }
+                    lengths[j]=write-before;
+                }
+                return lengths;
+            }
             internal Panel52 Panel(int index,int count,int trim=0,int trimCount=0)=>Measure52(at,ids,index,count,trim,trimCount);
             // The triangles of these stretches of the index list, with a submesh for each stretch that has any. Null: none has.
             public Mesh Take(string name,params (int first,int count)[] stretches){
@@ -123,7 +172,7 @@ namespace Amherst
                     if(count<=0)continue;
                     var mine=new int[count];
                     for(int i=0;i<count;i++){
-                        int v=ids[first+i];
+                        int v=cards64!=null&&first>=start64?cards64[first+i-start64]:(lower64??ids)[first+i];
                         if(place[v]==0){from.Add(v);place[v]=from.Count;}
                         mine[i]=place[v]-1;
                     }
