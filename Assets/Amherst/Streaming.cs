@@ -466,7 +466,6 @@ namespace Amherst {
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump,covered);Load13.End(Load13.Horizon,h13);
             if(covered)return contacts&&retiring.Count==0&&pendingRidge==null&&Switch30Ground(player);
-            PondFarSync();
             return true;
         }
     }
