@@ -21,11 +21,12 @@ namespace Amherst
         internal bool Events16Tap(Cmd command)=>I1Tap(command);
         internal bool Events16Held(Cmd command)=>I1Held(command);
         internal float Events16Speed=>speed;
-        internal Vector2 Events16Player=>player;
+        internal Vector2? coop29Helper;
+        internal Vector2 Events16Player=>coop29Helper??player;
         internal float Events16Heading=>heading;
         internal int Events16Impacts=>crash8Impacts;
         internal float Events16LastDv=>crash8LastDv;
-        internal bool Events16Guest=>coop16Client
+        internal bool Events16Guest=>coop16ServerOn
 #if AMHERST_TESTS
             ||events20ProbeGuest
 #endif
@@ -357,10 +358,18 @@ namespace Amherst
             }
             if(events16Game!=game){events16Game=game;events16Ready=false;}
             if(!ReferenceEquals(events16Owner,null)&&!ReferenceEquals(events16Owner,game))Events16Unload();
+            if(game.Coop29ServerOnly){
+                if(events16LiveOn)Events16Clear("server");
+                return;
+            }
             if(!events16Ready){Events16Start(game);return;}
             if(Valley.Failed("events"))return;
             if(game.Events16Guest){
                 if(events16LiveOn)Events16Clear("guest");
+                return;
+            }
+            if(coop29Mirror>=0){
+                if(!Valley.Paused)Coop29Input(game,Valley.Dt);
                 return;
             }
             Events16WatchPlace(game);
@@ -618,7 +627,21 @@ namespace Amherst
 
         internal bool Events16Begin(Homecoming game,int kind,Vector2 at,float face,bool force){
             if(Events16NeedsPeople(kind)&&!game.Events16FolkReady)return false;
+            if(game.Coop16Runs){
+                if(events16LiveOn)return false;
+                return game.Coop29Encounter(kind,at,(yes,n)=>{
+                    if(!yes)return;
+                    if(!game.Events16Alive||events16LiveOn||Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>160*160){
+                        game.Coop29ReleaseScene(n);return;
+                    }
+                    Coop29BeginLocal(game,kind,at,face,force,n);
+                });
+            }
+            return Coop29BeginLocal(game,kind,at,face,force,0);
+        }
+        bool Coop29BeginLocal(Homecoming game,int kind,Vector2 at,float face,bool force,int number){
             Events16Clear("fresh");
+            coop29Number=number;
             events16Kind=kind;events16Last=kind;events16LiveOn=true;events16Joined=false;
             events16Phase=0;events16Age=0;events16Play=0;events16Got=0;events16Hits=0;events16Ask=0;events16AskRight=0;events16Stake=0;
             events16At=at;events16Home=at;events16Mark=at;events16Goal=at;events16MarkOn=true;
@@ -671,8 +694,9 @@ namespace Amherst
         // False, and nothing moves, when the player has less than is asked for.
         internal bool Events16Pay(Homecoming game,int dollars,string why){
             if(game==null)return false;
-            if(dollars<0&&game.StreetCash<-dollars)return false;
-            if(dollars!=0)game.StreetPay(dollars,why);
+            if(dollars<0&&(game.coop29Helper.HasValue||game.StreetCash<-dollars))return false;
+            if(dollars>0&&coop29Number!=0)game.Coop29PayHelpers(dollars);
+            else if(dollars!=0)game.StreetPay(dollars,why);
             return true;
         }
 
@@ -781,6 +805,9 @@ namespace Amherst
         static float Events16Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
 
         internal void Events16Clear(string why){
+            int number=coop29Number;
+            coop29Number=0;coop29Mirror=-1;coop29Line=null;
+            if(number!=0&&events16Game!=null)events16Game.Coop29ReleaseScene(number);
             Events20Clear(why);
             for(int i=0;i<Events16FolkMax;i++)events16Folk[i]=default;
             for(int i=0;i<Events16PropMax;i++)events16Prop[i]=default;

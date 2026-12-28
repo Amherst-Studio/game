@@ -174,13 +174,13 @@ namespace Amherst
             missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
-        void Missions13Drain(int retryBy=0){
+        void Missions13Drain(int retryBy=-1){
             while(missions13.Take(out var happened)){
                 if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
                 // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
-                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy;
+                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy>=0?retryBy:coop29Starter;
                 // A borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
-                else if(happened.Kind==A13.EventKind.PutPlayer&&happened.A>=0&&happened.B>=0)happened.C=Coop16Wheel(happened.B);
+                else if(happened.Kind==A13.EventKind.PutPlayer&&happened.A>=0&&happened.B>=0)happened.C=Coop16Wheel(happened.B,retryBy);
                 Missions13Event(in happened);
             }
             for(int k=0;k<missions13.CastCount;k++)
@@ -265,12 +265,14 @@ namespace Amherst
             missions13Offer=i;missions13OfferLeft=30;
             Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
-        bool Missions13Begin(int i){
+        bool Missions13Begin(int i,int by=0){
             if(Coop16Ask(C16Begin,i)){missions13Offer=-1;return true;}
             if(!missions13.CanStart(i)){Tell("Not just now");return false;}
             // A borrowed vehicle still on loan goes back first.
             Missions13GiveBack();
             if(!missions13.Start(i)){Tell("Not just now");return false;}
+            coop29Starter=missions13HotGuest=by;
+            heist29Taken=false;
             missions13Offer=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
             System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             Missions13ClearGivers();
@@ -282,7 +284,7 @@ namespace Amherst
             if(Coop16Ask(C16Retry,0))return;
             // The fade of an arrest would move them to the station after the retry.
             if(Heist29Fades()){Missions13Sign("ONE MOMENT");return;}
-            if(missions13.Retry()){Missions13ClearCard();Missions13Drain(by);}
+            if(missions13.Retry()){heist29Taken=false;Missions13ClearCard();Missions13Drain(by);}
         }
         void Missions13Event(in A13.Event e){
             Coop16MissionEvent(in e);
@@ -327,6 +329,11 @@ namespace Amherst
         void Missions13PutPlayer(in A13.Event e){
             var at=new Vector2(e.X,e.Y);
             Missions13DropLoan();
+            if(coop16On&&e.A>=0&&e.B>=0&&e.C!=0){
+                var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*1.6f;
+                Teleport(town.Blocked(at+side,.3f)?at-side:at+side,e.Heading*Mathf.Deg2Rad);
+                Missions13StepOut();return;
+            }
             Teleport(at,e.Heading*Mathf.Deg2Rad);
             if(e.A>=0){
                 if(e.B>=0)Missions13TakeWheel(e.B);

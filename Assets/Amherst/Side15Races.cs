@@ -133,7 +133,7 @@ namespace Amherst
             int near=Side15NearestRace(game.Side15Player,22);
             if(near<0)return;
             if(Mathf.Abs(game.Side15Speed)>3.5f){game.Side15Tell("Stop at the gate to start");return;}
-            Side15RaceBegin(game,near);
+            if(game.Coop29TryRace(near,side15RaceNight[near]))Side15RaceBegin(game,near);
         }
 
         int Side15NearestRace(Vector2 map,float reach){
@@ -149,7 +149,7 @@ namespace Amherst
         void Side15RaceBegin(Homecoming game,int race){
             game.Side15ClearRivals();
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
-            if(side15RaceNight[race]&&!game.Coop28Guest)Valley.RequestHour(21.4f,true);
+            if(side15RaceNight[race]&&!game.Coop16Runs)Valley.RequestHour(21.4f,true);
             var path=side15RacePath[race];
             Side15BuildPathCum(path);
             Side15LayGates(race);

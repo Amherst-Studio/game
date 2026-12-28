@@ -227,7 +227,7 @@ namespace Amherst
         void Save(){
             if(!ready||coop16ServerOn||openingOn)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather,opening=openingSeen};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{

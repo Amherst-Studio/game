@@ -97,7 +97,7 @@ namespace Amherst
                     return;
                 }
                 if(e.race==null)return;
-                int p=e.race.Cars[Live23.Me].place,l=Mathf.Clamp(e.race.Cars[Live23.Me].lap,1,Race23.Laps);
+                int p=e.race.Cars[e.Coop29Me].place,l=Mathf.Clamp(e.race.Cars[e.Coop29Me].lap,1,Race23.Laps);
                 if(placeStamp!=p){placeStamp=p;place.text="P"+p+" / "+Live23.Cars;}
                 if(lapStamp!=l){lapStamp=l;lap.text="LAP "+l+" / "+Race23.Laps;}
                 int tenths=e.Now==Live23.State.Run?Mathf.RoundToInt(e.GapAhead()*10):0;
@@ -136,9 +136,9 @@ namespace Amherst
                     string text="";
                     if(!timed&&e.race!=null){
                         int k=e.race.Order[i];var c=e.race.Cars[k];int id=c.driver;
-                        string name=id<0?"You":Race23.Drivers[id].name;
+                        string name=id<0?e.Coop29Name(k):Race23.Drivers[id].name;
                         text=(i+1)+"   "+name+"     "+(c.finish>0?Rally21Hud.Time(c.finish):"lap "+c.lap)+
-                            (e.Settled?"     "+e.Points[id<0?Live23.Cars:id]+" pts":"");      // no totals before the last car is in
+                            (e.Settled&&(id>=0||k==e.Coop29Me)?"     "+e.Points[id<0?Live23.Cars:id]+" pts":"");      // no totals before the last car is in
                     }
                     rows[i].text=text;
                 }

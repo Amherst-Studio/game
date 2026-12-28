@@ -188,6 +188,15 @@ namespace Amherst
 
         readonly RaceTrack23 track;
         readonly int bots;
+        readonly int[] coop29Original=new int[Most];
+
+        // Human slots keep the same score and braking-distance rules as slot
+        // five. If a friend leaves, the original driver resumes in place.
+        public void Coop29Human(int slot,bool human)
+        {
+            if(slot<2||slot>=bots)return;
+            Cars[slot].driver=human?-1:coop29Original[slot];
+        }
         readonly float edge, hazard;
         readonly float[] limit, line;
         readonly Pilot[] plan = new Pilot[Most];
@@ -239,6 +248,7 @@ namespace Amherst
             for (int i = 0; i < Most; i++)
             {
                 int id = i < bots ? Order[i] : -1;
+                coop29Original[i]=id;
                 Cars[i] = new RaceCar23 { driver = id, along = -6 - i * 3.5f,
                     across = i % 2 == 0 ? -1.6f : 1.6f, place = i + 1 };
                 Order[i] = i;
@@ -326,12 +336,14 @@ namespace Amherst
 
             for (int i = 0; i < Most; i++) Prepare(i);
             for (int i = 0; i < bots; i++)
+                if(Cars[i].driver>=0)
                 for (int j = i + 1; j < (Retired && !inWay ? bots : Most); j++)
                     Traffic(i, j, Distance(Cars[j].along - Cars[i].along));
 
             for (int i = 0; i < bots; i++)
             {
                 ref RaceCar23 c = ref Cars[i];
+                if(c.driver<0)continue;
                 ref Pilot p = ref plan[i];
                 if (!p.avoiding) p.wait = 0;
                 else if (p.wait < YieldTime) p.wait = p.speed < .5f ? p.wait + Tick : 0;
@@ -363,7 +375,7 @@ namespace Amherst
             c.slew = Clamp(p.bend * 10, -.45f, .45f);
             // An excursion reserves its path back to the edge of the road.
             p.road = c.mood == RaceMood23.Off ? Clamp(c.across, -edge, edge) : c.across;
-            if (i == bots) return;
+            if (c.driver < 0) return;
 
             RaceDriver23 d = Drivers[c.driver];
             if (Time >= p.change)
@@ -475,8 +487,8 @@ namespace Amherst
             if (gap < 8) plan[i].blocked = plan[j].blocked = true;
 
             float reserve = 0;
-            bool stopping = (front == bots && b.speed == 0) || b.mood == RaceMood23.Spin;
-            if (stopping && rear != bots && a.mood != RaceMood23.Spin && gap < 18 + a.speed * 2)
+            bool stopping = (b.driver < 0 && b.speed == 0) || b.mood == RaceMood23.Spin;
+            if (stopping && a.driver >= 0 && a.mood != RaceMood23.Spin && gap < 18 + a.speed * 2)
             {
                 ref Pilot p = ref plan[rear];
                 // Keep an open lane. Otherwise aim for the wider side, even at close range.
@@ -490,7 +502,7 @@ namespace Amherst
                 if (width < Clearance && p.wait < YieldTime)
                     reserve = 2 * (Clearance - side * x);
             }
-            else if (j == bots)
+            else if (Cars[j].driver < 0)
             {
                 if (gap < 18 + Math.Max(0, closing) * 2)
                 {
@@ -509,13 +521,13 @@ namespace Amherst
             // Even if both brake flat out next tick, the follower can still stop short.
             float room = gap - Headway;
             if (room > 0 && closing < -.6f) return;
-            if (width < Clearance && rear != bots && room > 0)
+            if (width < Clearance && a.driver >= 0 && room > 0)
             {
                 float follow = Root(b.speed * b.speed + 12 * Math.Max(0, room - reserve)) - Brake * Tick;
                 float minimum = Math.Max(0, a.speed - Brake * Tick);
                 plan[rear].speed = Math.Min(plan[rear].speed, Math.Max(minimum, follow));
             }
-            float next = rear == bots ? a.speed : plan[rear].speed;
+            float next = a.driver < 0 ? a.speed : plan[rear].speed;
             float slow = Math.Max(0, b.speed - Brake * Tick);
             float remaining = room - (next - slow) * Tick;
             if (remaining > 0 && next * next <= slow * slow + 2 * Brake * remaining) return;
@@ -528,7 +540,7 @@ namespace Amherst
                 plan[left].right = Math.Min(plan[left].right, plan[left].road + slack);
                 plan[right].left = Math.Max(plan[right].left, plan[right].road - slack);
             }
-            else if (rear != bots)
+            else if (a.driver >= 0)
                 plan[rear].speed = Math.Max(0, a.speed - Brake * Tick);
         }
 

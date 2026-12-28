@@ -534,6 +534,7 @@ namespace Amherst
             if(rel.sqrMagnitude>reach*reach)return false;
             if(rel.sqrMagnitude>.09f&&Vector2.Dot(rel.normalized,dir)<.1f)return false;
             hitAt=at;
+            if(coop29Mirror>=0){game.Coop29Assist(coop29Mirror,5,isKnife?1:damage>1?2:0);return true;}
             // Interrupting the visible 0.4 s wind-up cancels the stab and staggers him.
             if(mugger20State==Mugger20Fight&&mugger20Windup>0){
                 mugger20Windup=0;
