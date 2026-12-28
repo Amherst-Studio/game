@@ -16,7 +16,7 @@ namespace Amherst
             var row=model==0?VehicleTables.Coupe:model==1?VehicleTables.Roadster:Tune18Row(Cars18.Muscle);
             var gears=model==0?coupeGears.top:model==1?gtGears.top:row.Gears;
             var figures=Upgrades20Figures(row,null);
-            return specs78[model]=$"Top {gears[gears.Length-1]*3.6f:F0} km/h   /   0-100 {figures.sprint:F1} s   /   Grip {row.GripY[0]:F2} g";
+            return specs78[model]=$"Top {gears[gears.Length-1]*2.237f:F0} mph   /   0-62 mph {figures.sprint:F1} s   /   Grip {row.GripY[0]:F2} g";
         }
         internal static readonly string[] SalesLines78={
             "The windows are free. Everything behind them costs extra.",
