@@ -32,9 +32,7 @@ void HairSurface_float(float3 world, float3 normalWS, float3 bitangentWS, float4
     alpha = strand.a;
     cutoff = .35;
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
-    float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
-    float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w, .0001) * _ScreenParams.xy), 0);
-    cutoff += (noise - .5) * .46;
+    // No noise in the cutoff: multisampling or the temporal filter softens the edge, noise only left dots on brows and hairlines.
     float3 v = GetWorldSpaceNormalizeViewDir(world);
     n *= dot(n, v) < 0 ? -1 : 1;
     Light sun = GetMainLight(TransformWorldToShadowCoord(world));
@@ -50,6 +48,9 @@ void HairSurface_float(float3 world, float3 normalWS, float3 bitangentWS, float4
     float3 glint = sqrt(albedo) * (.12 * lobes.x + .055 * lobes.y);
     sheen = light * (glint * facing * nh * (1 - .6 * root)
         + albedo * (.14 * rim * rim * (1 - strand.a)));
+    // The sky as a soft band across the strands: without it dark hair in the shade is a flat black shape.
+    float tv = dot(t, v) + .1;
+    sheen += max(0, SampleSH(n)) * (sqrt(albedo) * .1 + .008) * exp2(-tv * tv * 9);
 #endif
 }
 #endif
