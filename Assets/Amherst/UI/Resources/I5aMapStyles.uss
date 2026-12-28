@@ -46,4 +46,12 @@
 #route-to { right: 194px; top: 20px; width: 154px; height: 43px; }
 #go { right: 23px; top: 20px; width: 160px; height: 43px; }
 #ride { right: 23px; top: 73px; width: 325px; height: 42px; }
+#pad30-target, #pad30-controls {
+    position: absolute; left: 399px; right: 16px; background-color: var(--ink);
+    -unity-text-align: middle-center; -unity-font: var(--heavy);
+}
+#pad30-target { top: 14px; height: 38px; color: var(--mint); font-size: 18px; }
+#pad30-controls { bottom: 14px; height: 62px; font-size: 15px; white-space: normal; }
+#map.pad30 #instructions, #map.pad30 #details, #map.pad30 #fit, #map.pad30 #in, #map.pad30 #out { display: none; }
+#map.pad30 #cursor { border-width: 2px; border-color: var(--ink); }
 #cursor { position: absolute; width: 14px; height: 14px; background-color: var(--gold); border-radius: 7px; }

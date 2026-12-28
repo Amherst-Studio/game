@@ -43,7 +43,7 @@ namespace Amherst
         static string ButtonName(string which){
             Cmd action=which switch {
                 "Menu"=>Cmd.Menu,"View"=>Cmd.OpenMap,"D-up"=>Cmd.Raise,"D-right"=>Cmd.Talk,
-                "A"=>i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
+                "A"=>Valley.Page==1?Cmd.Click:i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
                 "B"=>i1Bike?Cmd.BikeView:Cmd.View,
                 "X"=>Valley.Page==1?Cmd.Pin:Cmd.Punch,
                 "Y"=>i1Bike?Cmd.Dismount:Cmd.Board,_=>Cmd.None
@@ -153,8 +153,8 @@ namespace Amherst
             {"M opens","{View} opens"},{"O  phone","{D-up}  phone"},
             {"I     All activities","LB + stick: Activities"},
             {"0  /  ESC   CLOSE","{Menu}   CLOSE"},
-            {"Drag to pan    /    Scroll to zoom    /    Right-click to pin","Left stick to move    /    Triggers to zoom    /    {X} to pin"},
-            {"Right-click the map to move the pin","On the map, {X} moves the pin"},
+            {"Drag to pan    /    Scroll to zoom    /    Right-click to pin","Left stick to move    /    Triggers to zoom    /    {A} to pin"},
+            {"Right-click the map to move the pin","On the map, {A} moves the pin"},
             {"Click to swing","{X} to swing"},
             {"Hold 5 again to stop the fare shift","Hold Taxi on the LB wheel again to stop the fare shift"},
             {"Hold 6 again to stop the supper run","Hold Supper on the LB wheel again to stop the supper run"},
