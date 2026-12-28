@@ -259,16 +259,17 @@ namespace Amherst
         }
         IEnumerator Coop29SwimCheck(bool lead,int leader){
             var pilot=coop16Guests[leader];
-            var berth=data.lake27.Berth;
+            // Lake Wyola has no bed to float over: the swim is in the reservoir. Both go there and get in.
+            var reservoir=new Vector2(2580,-3648);
             yield return Coop16Stage(55);
             float level=0;
-            if(lead){
-                float depth=Swim21Deepest(berth.at,30,out var deep);
-                // The dock is in the shallows: further out if need be.
-                if(depth<Swim21Float)depth=Swim21Deepest(berth.at,200,out deep);
+            yield return Swim21Visit(reservoir);
+            {
+                float depth=Swim21Deepest(reservoir,30,out var deep);
                 bool wet=depth>=Swim21Float&&town.Swim21Surface(deep,out level);
-                Coop16Check(wet,"deep water at the lake",depth.ToString("F2")+" m");
-                if(wet){Move10Put(deep,berth.heading);yield return null;Coop29EnterWater(deep,level);}
+                Coop16Check(wet,"deep water at the reservoir",depth.ToString("F2")+" m");
+                if(!lead)deep+=new Vector2(5,0);
+                if(wet){Move10Put(deep,0);yield return null;Coop29EnterWater(deep,level);}
             }
             yield return Coop16Until(()=>lead?Swim21Swimming:pilot.pose.pose==14,10);
             Coop16Check(coop16Waited,"swimming");
@@ -288,7 +289,7 @@ namespace Amherst
                 }
                 yield return Coop16Stage(56+stroke);
             }
-            if(lead){castHeld.Remove(Key.W);Swim21Reset();}
+            castHeld.Remove(Key.W);Swim21Reset();
         }
         IEnumerator Coop29RoadCheck(bool lead,int leader){
             var pilot=coop16Guests[leader];var other=coop16Guests[lead?(coop16Client?0:1):leader];
@@ -325,7 +326,7 @@ namespace Amherst
                 yield return Coop29Photo("lead-passenger",car.position+Vector3.up,car.rotation*new Vector3(2.6f,.8f,3.2f));
                 castHeld.Remove(Key.W);castHeld.Add(Key.Space);
             }else{
-                Coop16Check(Coop16Riding&&(player-from).magnitude>2&&(player-pilot.map).magnitude<2,"rides along",
+                Coop16Check(Coop16Riding&&(player-from).magnitude>2&&(player-new Vector2(pilot.at.x,-pilot.at.z)).magnitude<2,"rides along",
                     (player-from).magnitude.ToString("F1")+" m");
                 yield return Coop29Photo("follow-riding",pilot.at+Vector3.up,
                     Quaternion.Euler(0,pilot.yaw*Mathf.Rad2Deg,0)*new Vector3(2.6f,.8f,3.2f));

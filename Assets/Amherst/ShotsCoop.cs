@@ -184,6 +184,7 @@ namespace Amherst
             yield return Coop16Wait(2);
             yield return Coop16Stage(stage++);
             if(lead){
+                speed=0;Engage();                     // a car that was only put there is parked
                 crash8Along=along;Rag10Launch(8);     // the launch takes its direction from there
                 yield return Coop16Until(()=>Vector2.Dot(player-spot,along)>-1,6);
                 yield return Coop29ShotsPicture("drive");
@@ -233,8 +234,10 @@ namespace Amherst
             if(Coop29Host){
                 if(lead)StreetSetStars(1);else{coop16Guests[1].stars=1;coop16Heat[1]=1;}
                 cop=Guns27Cop(0,spot);
-                Street13Floor(cop,Vector3.up);
             }
+            // Put there from somewhere else: the others must have seen him stand here before he falls.
+            yield return Coop16Wait(1);
+            if(Coop29Host)Street13Floor(cop,Vector3.up);
             yield return Coop16Wait(1.5f);
             yield return Coop16Stage(stage++);
             if(lead){
