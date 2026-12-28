@@ -20,11 +20,8 @@ namespace Amherst
         readonly Street13Drop[] street13Drops=new Street13Drop[10];
         readonly int[] street13Counted=new int[FolkCapacity];
         float street13Swing=-1,street13SinceSwing=9,street13PressAt;
-        int street13Combo;bool street13Landed,street13Bat,street13Pressed;
+        int street13Combo;bool street13Landed,street13Pressed;
         Vector2 street13PressPoint;
-        readonly Vector2[] street13BatAt=new Vector2[3];
-        readonly bool[] street13BatSet=new bool[3];
-        readonly float[] street13BatAway=new float[3];
         Mesh street13BatMesh,street13BoxMesh;
         Shown18 street13Held,street13Worn;
         Material street13Wood,street13Green;
@@ -139,8 +136,8 @@ namespace Amherst
             }
             if(street13Swing>=0){
                 street13Swing+=dt;
-                float hitAt=Knife20Drawn?Knife20SlashAt:Street13PunchAt;
-                float swingEnd=Knife20Drawn?Knife20SlashTime:Street13PunchTime+(street13Bat?.16f:0);
+                float hitAt=Knife20Drawn?Knife20SlashAt:Arms29LandTime;
+                float swingEnd=Knife20Drawn?Knife20SlashTime:Arms29SwingTime;
                 if(!street13Landed&&street13Swing>=hitAt){street13Landed=true;if(Feet13)Street13Land();}
                 if(street13Swing>=swingEnd){street13Swing=-1;street13SinceSwing=0;}
             }
@@ -150,7 +147,7 @@ namespace Amherst
         }
         int Street13Target(Vector2 dir){
             if(!folkReady)return -1;
-            float reach=Street13PunchReach+(street13Bat?.4f:0),best=reach*reach;int found=-1;
+            float reach=Arms29Reach,best=reach*reach;int found=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
@@ -172,39 +169,51 @@ namespace Amherst
             var dir=Direction(bodyAngle);
             if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
+            int w=Arms29Tool?arms29Held:0;
+            ref readonly var blowRow=ref Arms29.Rows[w];
             var evHost=Events16Host.Live;
-            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,street13Bat?2:1,out var mugAt)){Street13Thump(mugAt);return;}
-            bool finisher=street13Bat||street13Combo==3;
+            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,w==0?1:Mathf.Max(1,Mathf.RoundToInt(blowRow.harm/Arms29.MuggerDivisor)),out var mugAt)){Street13Thump(mugAt);return;}
+            bool finisher=w==0?street13Combo==3:blowRow.falls==1;
             if(Street13PunchOfficer(dir,finisher))return;
+            float harm=w==0?street13Combo==3?blowRow.thirdHarm:blowRow.harm:blowRow.harm;
+            var hitKind=w==0?street13Combo==3?Faction28Hit.ThirdFist:Faction28Hit.Fist:w==5||w==6?Faction28Hit.Knife:Faction28Hit.Bat;
             int i=Street13Target(dir);
-            if(i<0){Factions28Miss(dir);return;}
+            if(i<0){
+                if(Factions28Miss(dir))return;
+                bool box=false;
+                Arms29BoxStruck(player,dir,w,ref box);
+                if(!box&&blowRow.tire)Knife20TryFlatTire(dir);
+                return;
+            }
             var f=folks[i];
-            if(Factions28Blow(i,street13Bat?Faction28Hit.Bat:street13Combo==3?Faction28Hit.ThirdFist:Faction28Hit.Fist,dir))return;
+            if(Factions28Blow(i,hitKind,dir))return;
             if(Rage27ReportHit(f))return;
             int r=Street13Record(i,f);
             if(r<0)return;
             var p=street13People[r];
             p.hits++;
+            // The hammer: whoever is hit loses the blow they had begun.
+            if(blowRow.interrupt>0){p.swing=0;p.clock=0;}
             // A passer-by goes down at once. Someone squaring up takes the whole combination.
-            bool down=p.mode!=3||finisher||p.hits>=3;
+            bool down=p.mode!=3||finisher||p.hits>=(w==0?3:blowRow.falls);
             street13Counted[i]=f.id;
             Street13Thump(f.map);
             TalkDeed22(TalkWord22.punched);
             var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
-            if(Guns27Harm(i,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,blow)){Street13Leaves(f.map,i);return;}
+            if(Guns27Harm(i,harm,true,blow)){Street13Leaves(f.map,i);return;}
             if(down){
-                var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)*Skills16.PunchBoost+Vector3.up*.8f;
+                var push=new Vector3(dir.x,0,-dir.y)*(w==0?2.8f:blowRow.push)*Skills16.PunchBoost+Vector3.up*.8f;
                 f.pinned=false;
                 if(Rag10On&&Rag10Hit(i,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,i);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
             }else f.flinch=1;
             street13People[r]=p;
-            Street13Crime(Street13HeatPunch,1,f.id);
+            Street13Crime(blowRow.weight,blowRow.stars,f.id);
         }
         // The stock thump, when the audio system is running.
         void Street13Thump(Vector2 at){
             if(!On(Valley.Sys.Audio)||chassis==null)return;
-            Rag10Thump(data.World(at,1.3f),street13Bat?8:4.5f);
+            Rag10Thump(data.World(at,1.3f),Arms29Tool?8:4.5f);
         }
         void Street13Leaves(Vector2 at,int slot){
             for(int i=0;i<street13Drops.Length;i++){
@@ -271,19 +280,6 @@ namespace Amherst
                     StreetPay(street13Drops[i].amount,"picked up");
                 }
             }
-            for(int i=0;i<street13BatSpots.Length;i++){
-                if(street13BatAway[i]>0){street13BatAway[i]-=dt;continue;}
-                var spot=street13BatSpots[i];
-                if(!street13BatSet[i]){
-                    if((spot-player).sqrMagnitude>130*130||!town.Resident(WorldData.Cell(spot)))continue;
-                    street13BatSet[i]=true;
-                    street13BatAt[i]=SidewalkNear(spot,out var walk)&&!town.Blocked(walk,.3f)?walk:spot;
-                }
-                if(Feet13&&!street13Bat&&!Move10Limp&&(street13BatAt[i]-player).sqrMagnitude<1.3f*1.3f){
-                    street13Bat=true;Knife20Sheath();street13BatAway[i]=90;
-                    Tell("You picked up a bat  /  Click to swing",3);
-                }
-            }
         }
 
         // ------------------------------------------------------------ posing and drawing
@@ -320,29 +316,16 @@ namespace Amherst
             }
             // Additive on a freshly posed skeleton: never while time stands still.
             bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
-            if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn)
-                Street13Arm(activePerson,street13Bat?4:street13Combo,street13Swing/(Street13PunchTime+(street13Bat?.16f:0)));
+            if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn){
+                // Both hands for the long ones, the hammer like a hook.
+                int kind=!Arms29Tool?street13Combo:arms29Held==3?3:4;
+                Street13Arm(activePerson,kind,street13Swing/Arms29SwingTime);
+            }
             if(dt>0&&folkReady)Rage27KnockPose();
             if(dt>0&&folkReady)for(int i=0;i<street13People.Length;i++){
                 var p=street13People[i];
                 if(p.mode!=3||p.swing<=0||!Street13Alive(p,out var f)||f.near<0||f.rag!=null)continue;
                 Street13Arm(folkPool[f.near],1,1-p.swing/Street13PunchTime);
-            }
-            if(street13Wood==null)return;
-            if(street13Bat&&mine){
-                var hand=activePerson.right;
-                var fore=(hand.wrist.position-hand.lower.position).normalized;
-                var axis=street13Swing>=0?(fore+walker.forward*.25f).normalized:(walker.forward*.8f-Vector3.up*.45f).normalized;
-                street13Held.Put(street13BatMesh,street13Wood,
-                    Matrix4x4.TRS(hand.wrist.position+fore*.06f-axis*.08f,Quaternion.FromToRotation(Vector3.up,axis),Vector3.one));
-            }
-            // Waiting to be picked up: standing, turning slowly.
-            for(int i=0;i<street13BatSpots.Length;i++){
-                if(!street13BatSet[i]||street13BatAway[i]>0)continue;
-                var at=data.World(street13BatAt[i],town.WalkLift(street13BatAt[i])+.2f);
-                if(!Valley.Visible(at,1))continue;
-                street13Held.Put(street13BatMesh,street13Wood,
-                    Matrix4x4.TRS(at,Quaternion.Euler(12,Valley.Time*70,0),Vector3.one));
             }
         }
     }

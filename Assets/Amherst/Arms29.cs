@@ -166,6 +166,7 @@ namespace Amherst
             int add=Math.Min(Math.Max(rounds,0),r.most-arms29Rounds[row]);
             if(!fresh&&add<=0)return false;
             arms29Own|=1<<row;
+            if(!fresh&&arms29Mag[row]<=0)arms29Refill|=1<<row;
             arms29Rounds[row]+=add;
             if(fresh){
                 arms29Mag[row]=Math.Min(r.magazine,arms29Rounds[row]);
@@ -191,7 +192,9 @@ namespace Amherst
         void Arms29Dispose(){
             Arms29PlacesDispose();
             Arms29ArtDispose();
+            Arms29HandDispose();
         }
+        partial void Arms29HandDispose();
         partial void Arms29ArtStart();
         partial void Arms29ArtDispose();
         partial void Arms29ArtPut(Street20Props into,int row,Matrix4x4 at,float work,bool far);

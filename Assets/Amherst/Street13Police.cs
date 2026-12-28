@@ -387,7 +387,8 @@ namespace Amherst
             }else o.arrest=0;
         }
         bool Street13PunchOfficer(Vector2 dir,bool finisher){
-            float reach=Street13PunchReach+(street13Bat?.4f:0);
+            float reach=Arms29Reach;
+            ref readonly var held=ref Arms29.Rows[Arms29Tool?arms29Held:0];
             foreach(var o in street13Officers){
                 if(o==null||!o.on||o.rag!=null)continue;
                 var rel=o.map-player;
@@ -395,9 +396,10 @@ namespace Amherst
                 o.hits++;o.arrest=0;
                 TalkDeed22(TalkWord22.punched);
                 Street13Thump(o.map);
-                if(Guns27HarmOfficer(o,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,new Vector3(dir.x,0,-dir.y)*3))return true;
-                if(finisher||o.hits>=3)Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
-                Street13Crime(Street13HeatOfficer,2);
+                if(Guns27HarmOfficer(o,!Arms29Tool&&street13Combo==3?held.thirdHarm:held.harm,true,new Vector3(dir.x,0,-dir.y)*3))return true;
+                if(finisher||o.hits>=(Arms29Tool?held.falls:3))Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
+                if(held.interrupt>0)o.cool=Mathf.Max(o.cool,held.interrupt);
+                Street13Crime(held.officerWeight,held.officerStars);
                 return true;
             }
             return false;

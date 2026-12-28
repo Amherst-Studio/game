@@ -66,10 +66,10 @@ namespace Amherst
 
         IEnumerator Arms29VisitAll(){
             var origin=player;float bearing=heading,hour=Valley.Hour;
-            bool oldBats=arms29Bats,oldView=onFootView;
+            bool oldView=onFootView;
             string folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")??Application.temporaryCachePath;
             Directory.CreateDirectory(folder);
-            arms29Bats=true;
+            
             move10Known=move10On=swim21Known=swim21Live=true;
             int boxes=0,taken=0;
             var saved=new int[Arms29.PlaceCount+Arms29.BoxCount];
@@ -166,7 +166,7 @@ namespace Amherst
             Arms29Expect(ms<=.02,"tick cost");
             Arms29Expect(arms29BuildWorst<=1,"build cost");
             Debug.Log($"PROBE arms29 places taken={taken} boxes={boxes} mean={ms:F5} ms buildMax={arms29BuildWorst:F4} ms shots={folder}");
-            arms29Bats=oldBats;onFootView=oldView;
+            onFootView=oldView;
             Valley.RequestHour(hour,true);Teleport(origin,bearing);
         }
     }

@@ -36,6 +36,7 @@ namespace Amherst
             if(used>=visible)slot.renderer.enabled=true;
             used++;
         }
+        internal int Pending=>used;
         internal void Finish(){
             for(int i=used;i<visible;i++)slots[i].renderer.enabled=false;
             visible=used;
@@ -66,7 +67,7 @@ namespace Amherst
 #if AMHERST_TESTS
         internal bool knife20ProbeOff;
 #endif
-        bool knife20Owned,knife20Drawn,knife20Ready;
+        bool knife20Ready;
         float knife20FearClock;
         Transform knife20NoHead;
         readonly Street20Props knife20Props=new();
@@ -182,7 +183,9 @@ namespace Amherst
         }
         internal void Knife20Give(){
             if(Knife20Off)return;
-            knife20Owned=true;
+            int held=arms29Held;
+            if(!Arms29Give(1,0))return;
+            if(held==0)arms29Held=0;          // taken, not drawn
             if(!Valley.Testing)Save();
         }
 #if AMHERST_TESTS
@@ -195,7 +198,7 @@ namespace Amherst
             if(knife20Drawn)street13Bat=false;
         }
 #endif
-        internal void Knife20Sheath(){knife20Drawn=false;Guns27Holster();}
+        internal void Knife20Sheath(){arms29Held=0;Guns27Holster();}
 #if AMHERST_TESTS
         internal float Knife20PunchDuration=>Street13PunchTime;
 
@@ -271,9 +274,9 @@ namespace Amherst
             return false;
         }
 
-        void Knife20ScareFolk(){
+        void Knife20ScareFolk(float radius=9.5f){
             if(!folkReady)return;
-            const float r2=9.5f*9.5f;
+            float r2=radius*radius;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>.5f||Factions28Member(f))continue;
