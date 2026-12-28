@@ -231,6 +231,8 @@ namespace Amherst
             Guns27Empty();Guns27Stand();
 
             // ---- keyboard: H draws, the right button aims, the left fires, R reloads
+            // H goes by kind, hand weapons first: put away the bat the blows above left in the hand.
+            arms29Held=0;arms29Own=1<<7;
             yield return Guns27Key(Key.H);
             Guns27Check(Guns27Out&&TalkFirearm22,"H draws the pistol",$"out={Guns27Out} talk={TalkFirearm22}");
             Guns27Give(60);
