@@ -509,7 +509,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&(Knife20Drawn||Guns27Out))&&!aboard14);     // the knife needs its own hand
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Arms29InHand)&&!aboard14);     // the knife needs its own hand
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -668,9 +668,9 @@ namespace Amherst
                 if(inspecting)OrbitInput(mouse,dt);
                 else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
                     Vector2 d=Actions.Vector(Cmd.Motion);
-                    if(walking)heading+=d.x*.005f;
+                    if(walking)heading+=d.x*.005f*Arms29LookScale;
                     else gaze+=d.x*.005f;
-                    pitch=Mathf.Clamp(pitch+d.y*.009f,hood?-.86f:-4f,4);
+                    pitch=Mathf.Clamp(pitch+d.y*.009f*Arms29LookScale,hood?-.86f:-4f,4);
                 }else if(!walking&&Mathf.Abs(speed)>1){
                     gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
                     pitch=Mathf.Lerp(pitch,0,dt*3);

@@ -196,6 +196,11 @@ namespace Amherst
                 }
             }
             walk12Striker=null;
+            if(coop16On&&!Coop29Safe(Coop16Me))for(int i=0;i<coop29SolidCount;i++){
+                ref var box=ref coop29Solids[i];
+                if(box.seat<0||Mathf.Abs(box.speed)<.3f||(box.map-player).sqrMagnitude>64)continue;
+                if(Move10Car(box.forward*box.speed,box.map,box.forward,box.size.z,box.size.x,box.at.y,dt,out bool knocked)&&knocked)return true;
+            }
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active)continue;

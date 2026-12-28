@@ -172,7 +172,7 @@ namespace Amherst
             return TalkSky22(Valley.Hour,Valley.Weather,Valley.Rain,day,gameDay) |
                 TalkPlayer22(Feet13,TriumphRiding,Mathf.Abs(speed)>18 || !street13Other && !touring,
                     Crash8Deepest>.08f,TalkBarefoot22,now<memory22.wetUntil,now<memory22.mudUntil,
-                    street13Bat || TalkFirearm22,StreetStars,StreetCash,traveler);
+                    Arms29Tool || TalkFirearm22,StreetStars,StreetCash,traveler);
         }
 
         bool TalkClear22(Vector2 from,Vector2 to)

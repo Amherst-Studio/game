@@ -28,7 +28,6 @@ namespace Amherst
         // Fixed public places (map metres): where people wake up, and where the bat lies.
         static readonly Vector2[] street13Clinics={new Vector2(-1100,-120),new Vector2(-330,1520)};
         static readonly Vector2[] street13Stations={new Vector2(-230,1610),new Vector2(-1000,260)};
-        static readonly Vector2[] street13BatSpots={new Vector2(662,-1000),new Vector2(-380,1560),new Vector2(-1155,83)};
 
         // ------------------------------------------------------------ state
         bool street13On,street13WasWalking,street13Aboard,street13Probing;
@@ -79,7 +78,7 @@ namespace Amherst
             Factions28Start();
             street13WasWalking=walking;
             Street13Watch();
-            Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
+            Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers");
             if(street13Probing)Street13ProbeBegin();
             Rage27ProbeBegin();
             Factions28ProbeBegin();
@@ -261,8 +260,10 @@ namespace Amherst
                 }else{
                     StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");
                     Street13Wake(Street13Nearest(street13Stations));
+                    bool gaveUp=heat21Gave;          // Heat21Woke clears it
                     Heat21Woke();
                     Guns27Arrested();
+                    if(!gaveUp)Arms29Take(2,Arms29.FirstGun-1);
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);

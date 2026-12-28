@@ -36,6 +36,7 @@ namespace Amherst
             if(used>=visible)slot.renderer.enabled=true;
             used++;
         }
+        internal int Pending=>used;
         internal void Finish(){
             for(int i=used;i<visible;i++)slots[i].renderer.enabled=false;
             visible=used;
@@ -66,7 +67,7 @@ namespace Amherst
 #if AMHERST_TESTS
         internal bool knife20ProbeOff;
 #endif
-        bool knife20Owned,knife20Drawn,knife20Ready;
+        bool knife20Ready;
         float knife20FearClock;
         Transform knife20NoHead;
         readonly Street20Props knife20Props=new();
@@ -182,7 +183,9 @@ namespace Amherst
         }
         internal void Knife20Give(){
             if(Knife20Off)return;
-            knife20Owned=true;
+            int held=arms29Held;
+            if(!Arms29Give(1,0))return;
+            if(held==0)arms29Held=0;          // taken, not drawn
             if(!Valley.Testing)Save();
         }
 #if AMHERST_TESTS
@@ -195,7 +198,7 @@ namespace Amherst
             if(knife20Drawn)street13Bat=false;
         }
 #endif
-        internal void Knife20Sheath(){knife20Drawn=false;Guns27Holster();}
+        internal void Knife20Sheath(){arms29Held=0;Guns27Holster();}
 #if AMHERST_TESTS
         internal float Knife20PunchDuration=>Street13PunchTime;
 
@@ -271,9 +274,10 @@ namespace Amherst
             return false;
         }
 
-        void Knife20ScareFolk(){
+        void Knife20ScareFolk(float radius=9.5f){
+            if(!Coop29OwnCrowd)return;
             if(!folkReady)return;
-            const float r2=9.5f*9.5f;
+            float r2=radius*radius;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>.5f||Factions28Member(f))continue;
@@ -317,42 +321,46 @@ namespace Amherst
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f)continue;
                 if(Fight30ReportOfficer(o,3,dir))return;
-                o.hits+=Knife20Strength;o.arrest=0;
-                Street13Thump(o.map);
-                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
-                if(Guns27HarmOfficer(o,Guns27Knife,true,new Vector3(dir.x,0,-dir.y)*3.8f))return;
-                Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3.8f);
-                Street13Crime(Street13HeatOfficer+1f,3);
+                Coop29StrikeOfficer(o,1,3,dir);
+                Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 return;
             }
             // 3. Passer-by or fighter within 1.5 m.
             int idx=Knife20Target(dir);
+            if(Coop29Swing(dir,3,Knife20Reach,idx))return;
             if(idx>=0){
                 var f=folks[idx];
                 if(Factions28Blow(idx,Faction28Hit.Knife,dir))return;
                 if(Coop29Melee(f,3,dir))return;
-                int r=Street13Record(idx,f);
-                if(r>=0){
-                    var p=street13People[r];
-                    bool attackingMe=p.mode==3;
-                    p.hits+=Knife20Strength;
-                    street13Counted[idx]=f.id;
-                    Street13Thump(f.map);
-                    if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
-                    var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
-                    if(Guns27Harm(idx,Guns27Knife,true,push))return;
-                    f.pinned=false;
-                    if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
-                    else{p.mode=0;Street13Flee(f,f.map-player,player);}
-                    street13People[r]=p;
-                    // Armed attack: one star more than a punch. People attacking you do not count.
-                    if(!attackingMe)Street13Crime(Street13HeatPunch+1f,2,f.id);
-                    return;
-                }
+                Coop29Knife(idx,dir);
+                return;
             }
             if(idx<0&&Factions28Miss(dir))return;
             // 4. Special tricks: parked car tires and pumpkins.
             if(coop16PoliceFor<=0)Knife20TryTrick(dir);
+        }
+
+        void Coop29Knife(int idx,Vector2 dir){
+            var f=folks[idx];
+            int r=Street13Record(idx,f);
+            if(r>=0){
+                var p=street13People[r];
+                bool attackingMe=p.mode==3&&p.foe==Coop29Actor;
+                p.foe=Coop29Actor;
+                p.hits+=Knife20Strength;
+                street13Counted[idx]=f.id;
+                Street13Thump(f.map);
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
+                var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
+                if(Guns27Harm(idx,Guns27Knife,true,push))return;
+                f.pinned=false;
+                if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
+                else{p.mode=0;Street13Flee(f,f.map-player,player);}
+                street13People[r]=p;
+                // Armed attack: one star more than a punch. People attacking you do not count.
+                if(!attackingMe)Street13Crime(Street13HeatPunch+1f,2,f.id);
+                return;
+            }
         }
 
         internal bool Knife20TryTrick(Vector2 dir){
@@ -444,6 +452,7 @@ namespace Amherst
                     for(int k=0;k<list.Count;k++)if((list[k].map-s.map).sqrMagnitude<.02f){var c=list[k];c.pose=tilted;list[k]=c;break;}
                 }
                 for(int k=0;k<street13Left.Count;k++)if((street13Left[k].map-s.map).sqrMagnitude<.02f){var c=street13Left[k];c.pose=tilted;street13Left[k]=c;break;}
+                if(coop16On)Coop29Ask(Coop29Tyre,3,0,s.map,next,null);
                 Knife20OnTireFlat(wMap);
                 return true;
             }
@@ -463,12 +472,14 @@ namespace Amherst
                     lot.pose=tilted;
                     if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
                     town.Knife20LotStale();
+                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,lot.map,next,null);
                     Knife20OnTireFlat(wMap);
                     return true;
                 }
             }
             // C. Map-baked parked cars.
-            if(town!=null&&town.Knife20FlatMapCar(from,dir,reach,knife20FlatMask,knife20FlatBase,out var mapWheel)){
+            if(town!=null&&town.Knife20FlatMapCar(from,dir,reach,knife20FlatMask,knife20FlatBase,out var mapWheel,out var center,out var flats)){
+                if(coop16On)Coop29Ask(Coop29Tyre,3,0,center,flats,null);
                 Knife20OnTireFlat(mapWheel);
                 return true;
             }
@@ -478,6 +489,7 @@ namespace Amherst
                 int corner=Knife20HitWheel(from,dir,parked,fwd,touring?4.32f:4.09f,touring?1.93f:1.98f,knife20OwnFlat,reach,out var wMap);
                 if(corner>=0){
                     knife20OwnFlat=(byte)(knife20OwnFlat|(1<<corner));
+                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,parked,knife20OwnFlat,null);
                     Knife20OnTireFlat(wMap);
                     return true;
                 }
@@ -485,6 +497,32 @@ namespace Amherst
             return false;
         }
 
+        void Coop29Flat(Vector2 map,byte mask){
+            if(mask==0)return;
+            var key=Knife20CarKey(map);
+            if(walking&&!street13Other&&(parked-map).sqrMagnitude<.01f)knife20OwnFlat|=mask;
+            for(int i=0;i<parkedNear.Count;i++){
+                var s=parkedNear[i];
+                if((s.map-map).sqrMagnitude>.01f)continue;
+                if((Knife20Flats(map,s.pose)&mask)==mask)return;
+                Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,mask,s.pose);
+                s.pose=Knife20TiltPose(knife20FlatBase[key],mask);
+                parkedNear[i]=s;
+                if(parkedCells.TryGetValue(WorldData.Cell(map),out var list))
+                    for(int j=0;j<list.Count;j++)if((list[j].map-map).sqrMagnitude<.01f)list[j]=s;
+                return;
+            }
+            if(town.lots10!=null)foreach(var lot in town.lots10Near){
+                if(lot.gone||(lot.map-map).sqrMagnitude>.01f)continue;
+                if((Knife20Flats(map,lot.pose)&mask)==mask)return;
+                Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,mask,lot.pose);
+                var tilted=Knife20TiltPose(knife20FlatBase[key],mask);
+                var delta=tilted*lot.pose.inverse;lot.pose=tilted;
+                if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
+                town.Knife20LotStale();return;
+            }
+            town.Knife20FlatMapCar(map,default,0,knife20FlatMask,knife20FlatBase,out _,out _,out _,mask);
+        }
         void Knife20OnTireFlat(Vector2 wheelMap){
 #if AMHERST_TESTS
             knife20FlatsDone++;
@@ -838,20 +876,22 @@ namespace Amherst
         internal void Knife20LotStale(){lots10Stale=true;}
 
         // Flatten a tire on a map-baked parked car (block.fixedCars or block.elements[44..49]).
-        internal bool Knife20FlatMapCar(Vector2 p,Vector2 dir,float reach,Dictionary<Vector2Int,byte> flatMask,Dictionary<Vector2Int,Matrix4x4> flatBase,out Vector2 wheelMap){
-            wheelMap=p;
+        internal bool Knife20FlatMapCar(Vector2 p,Vector2 dir,float reach,Dictionary<Vector2Int,byte> flatMask,Dictionary<Vector2Int,Matrix4x4> flatBase,out Vector2 wheelMap,out Vector2 center,out byte flats,byte apply=0){
+            wheelMap=center=p;flats=0;
             foreach(var block in active.Values){
                 if(block.fixedCars!=null){
                     for(int i=0;i<block.fixedCars.Count;i++){
                         var c=block.fixedCars[i];
                         var at=new Vector2(c.pose.m03,-c.pose.m23);
-                        if((at-p).sqrMagnitude>25f)continue;
+                        if((at-p).sqrMagnitude>(apply==0?25f:.01f))continue;
                         var fwd=new Vector2(c.pose.m02,-c.pose.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
                         byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,c.pose);
-                        int corner=Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[c.type],Valley.CarWidth[c.type],mask,reach,out wheelMap);
+                        int corner=apply!=0?0:Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[c.type],Valley.CarWidth[c.type],mask,reach,out wheelMap);
                         if(corner<0)continue;
-                        byte next=(byte)(mask|(1<<corner));
+                        if(apply!=0&&(mask&apply)==apply)return false;
+                        byte next=(byte)(mask|(apply!=0?apply:1<<corner));
+                        center=at;flats=next;
                         Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,c.pose);
                         block.fixedCars[i]=(c.type,Homecoming.Knife20TiltPose(flatBase[key],next),c.paint);
                         return true;
@@ -863,13 +903,15 @@ namespace Amherst
                     for(int i=0;i<list.Count;i++){
                         var m=list[i];
                         var at=new Vector2(m.m03,-m.m23);
-                        if((at-p).sqrMagnitude>25f)continue;
+                        if((at-p).sqrMagnitude>(apply==0?25f:.01f))continue;
                         var fwd=new Vector2(m.m02,-m.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
                         byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,m);
-                        int corner=Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[type],Valley.CarWidth[type],mask,reach,out wheelMap);
+                        int corner=apply!=0?0:Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[type],Valley.CarWidth[type],mask,reach,out wheelMap);
                         if(corner<0)continue;
-                        byte next=(byte)(mask|(1<<corner));
+                        if(apply!=0&&(mask&apply)==apply)return false;
+                        byte next=(byte)(mask|(apply!=0?apply:1<<corner));
+                        center=at;flats=next;
                         Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,m);
                         list[i]=Homecoming.Knife20TiltPose(flatBase[key],next);
                         return true;

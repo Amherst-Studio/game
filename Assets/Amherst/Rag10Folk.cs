@@ -300,6 +300,17 @@ namespace Amherst
                 var f=r.folk;
                 if(f==null){if(r.frozen)r.down+=dt;continue;}
                 if(!f.alive||f.id!=r.folkId){Rag10End(r);continue;}
+                if(!Coop29OwnCrowd&&f.faction28==0){
+                    // A mirror waits for the authoritative recovery instead of
+                    // its own ragdoll clock (including a server's timed fall).
+                    int slot=System.Array.IndexOf(folks,f);
+                    if(slot>=0&&coop16Folk[slot].on&&coop16Folk[slot].id==(f.id&65535)){
+                        var snapshot=coop16Folk[slot];
+                        if(snapshot.dead||(snapshot.flags&2)!=0)continue;
+                        if(r.frozen&&!r.rising)Rag10Rise(r);
+                        continue;
+                    }
+                }
                 if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
