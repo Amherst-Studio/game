@@ -51,6 +51,8 @@ namespace Amherst
             if(Guns27Spared(slot,f)||damage<=0)return false;
             if(f.guns27HurtId!=f.id){f.guns27HurtId=f.id;f.guns27Hurt=0;}
             f.guns27Hurt+=damage;
+            Voice76.StopCivilian76(100000+f.id);
+            if(f.guns27Hurt<Guns27Health&&f.guns27Hurt>=Guns27Health*.5f)React76(slot,Hurt76);
             if(f.guns27Hurt<Guns27Health){if(mine)Guns27Provoke(slot);return false;}
             Guns27Die(slot,mine,push);
             return true;

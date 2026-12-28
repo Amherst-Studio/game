@@ -383,7 +383,7 @@ namespace Amherst
         }
         int Rag10Count(){int n=0;for(int i=0;i<Rag10Live;i++)if(rag10[i]!=null&&rag10[i].used)n++;return n;}
         // Takes over one person's step. False: the ordinary walk goes on.
-        bool Rag10Step(Folk f,float dt){
+        bool Rag10Step(Folk f,float dt,int slot76){
             if(f.rag!=null){
                 var p=f.rag.doll.now[0];
                 f.map=new Vector2(p.x,-p.z);f.vel=default;f.pace=0;
@@ -404,6 +404,9 @@ namespace Amherst
                 if(f.fleeWait>0){
                     // The moment of seeing it: head round first.
                     f.fleeWait-=dt;
+                    if(f.fleeWait<=0&&Valley.Time>=nextCrowd76&&(f.map-player).sqrMagnitude<18*18){
+                        React76(slot76,Fear76);
+                    }
                     if(f.gawkAt!=default)f.heading=FolkTurn(f.heading,Heading(f.gawkAt-f.map),5*dt);
                     Rag10Walk(f,default,dt,false);
                     return true;
@@ -413,6 +416,10 @@ namespace Amherst
                 f.heading=FolkTurn(f.heading,Heading(f.fleeWay),12*dt);
                 float now=Mathf.MoveTowards(f.vel.magnitude,4.4f,14*dt);
                 Rag10Walk(f,f.fleeWay*now,dt,false);
+                if(f.flee>1&&now>3&&Valley.Time>=nextCrowd76&&(f.map-player).sqrMagnitude<12*12){
+                    nextCrowd76=Valley.Time+2;
+                    React76(slot76,Run76);
+                }
                 if(f.flee<=0){
                     f.sprinted=false;f.jogger=f.wasJogger;f.want=f.heading;
                     if(f.gawkAt!=default){f.gawk=2.5f+2*Valley.Hash01(f.id,68);f.gawkWait=0;f.backing=false;}

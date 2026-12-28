@@ -181,6 +181,7 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            Voice76.StopCivilian76(100000+f.id);
             f.poseTick71=-1;f.visit71=0;
             f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
             f.dogOwner22=0;f.grow22=1;
@@ -475,7 +476,7 @@ namespace Amherst
             f.clock-=dt;f.think-=dt;f.look2+=dt;
             if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
             if(f.faction28!=0&&f.rag==null&&Factions28Step(f))return;
-            if(Rag10On&&Rag10Step(f,dt)){f.seasonJump22=0;return;}
+            if(Rag10On&&Rag10Step(f,dt,index)){f.seasonJump22=0;return;}
             if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
             if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
             if(coop16On&&Coop29HoldStep(index,f,dt))return;

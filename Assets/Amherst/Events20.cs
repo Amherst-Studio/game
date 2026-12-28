@@ -299,6 +299,10 @@ namespace Amherst
         // ------------------------------------------------------------ overhead speech bubbles
         internal void Events20BubbleSay(int folk,string text,float seconds){
             if(string.IsNullOrEmpty(text))return;
+            if(events16Kind==Events20Mugger&&folk==mugger20Folk&&folk>=0&&events16Game!=null)
+                seconds=Homecoming.Named76(304,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
+            if(events16Kind==Events20Protest&&folk>=0&&events16Game!=null&&events16Folk[folk].role==Events20RoleProtester)
+                seconds=Homecoming.Named76((folk&1)==0?317:318,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
             for(int i=0;i<Events20BubbleMax;i++){
                 if(events20Bubbles[i].on&&events20Bubbles[i].folk==folk){
                     events20Bubbles[i]=new Events20Bubble{on=true,folk=folk,text=text,left=seconds,duration=seconds};

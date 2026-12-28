@@ -358,9 +358,9 @@ namespace Amherst
                 if(!big&&talkWait>0)return;
                 lineStep++;
                 Who=Race23.Drivers[id].name;Said=lines[(lineStep*7+(int)(Time.unscaledTime*3))%lines.Length];
-                SaidLeft=4.5f;talkWait=8;SubStamp++;
+                SaidLeft=Named76(Racer76(Who),Said,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;
             }
-            public void Say(string who,string text){Who=who;Said=text;SaidLeft=4.5f;talkWait=8;SubStamp++;}
+            public void Say(string who,string text){Who=who;Said=text;SaidLeft=Named76(Racer76(who),text,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;}
 
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
@@ -564,7 +564,7 @@ namespace Amherst
                 int slot=-1;for(int i=0;i<Me;i++)if(race.Cars[i].driver==id)slot=i;
                 if(slot<0||id<0)return;
                 Say(id,race.Cars[slot].place<race.Cars[Coop29Me].place?Race23.Drivers[id].won:Race23.Drivers[id].lost,true);
-                SaidLeft=8;
+                if(SaidLeft==4.5f)SaidLeft=8;
             }
             bool Has(int driver){for(int i=0;i<Me;i++)if(race.Cars[i].driver==driver)return true;return false;}
             void FinishTimed(){

@@ -642,7 +642,8 @@ namespace Amherst
                 case C29Say:
                     Coop29Say say=default;
                     if(!say.Read(r))return;
-                    if(!coop16Client&&(!Coop29IsKeeper(from)||say.speaker==3&&!Coop29Speaks(from,say.index)))return;
+                    if(say.speaker==3){HearTraveler76(say,from);return;}
+                    if(!coop16Client&&!Coop29IsKeeper(from))return;
                     if(say.speaker==0&&coop16Client)Tell(say.text,say.tenths*.1f);
                     else Coop29HearSay(from,say);
                     return;

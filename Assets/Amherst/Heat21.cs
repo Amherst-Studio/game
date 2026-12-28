@@ -334,6 +334,7 @@ namespace Amherst
             f.jogger=false;f.flee=f.gawk=f.bump=f.flinch=0;
             f.pinned=true;f.pace=0;f.vel=default;
             f.state=FolkState.Standing;f.act=Doing.Phone;f.clock=Heat21CallTime+30;f.face=player;
+            React76(slot,Call76);
             return new Heat21Call{on=true,slot=slot,id=f.id,map=f.map};
         }
         Folk Heat21Caller(in Heat21Call call){

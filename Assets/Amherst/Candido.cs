@@ -153,6 +153,7 @@ namespace Amherst
                 var line=candidoLines.Dequeue();
                 candidoLineLeft=A13.Engine.Reading(line.text);
                 Missions13Said(line.who,line.text,candidoLineLeft);missions13Heading1=line.who;
+                candidoLineLeft=missions13SaidLeft;
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool wants=CandidoTalkable||candidoBeat==CandidoBeat.Start||candidoBeat==CandidoBeat.Runaway;

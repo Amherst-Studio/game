@@ -16,6 +16,11 @@ namespace Amherst
             public int a,b,first,second,line;
             public float elapsed,pause,lookUntil,until;
             public bool close,confront;
+            public Voice76.Line76 record76;
+            public Voice76.Line76 reply76;
+            public int speaker76;
+            public bool short76;
+            public float Duration76=>record76!=null?record76.clip.length:Spoken.seconds;
             public bool Exchange => scene.kind==Kind.greet || scene.kind==Kind.insult;
             public bool Background => scene.kind==Kind.phone || scene.kind==Kind.pair;
             public TalkBook22.Line Spoken => response!=null && line>0 ? response.lines[0] : scene.lines[line];
@@ -53,7 +58,8 @@ namespace Amherst
         void TalkSuspend22(float now)
         {
             if (current22.scene==null) return;
-            if (current22.Background)
+            StopTalk76();
+            if (current22.Background&&!current22.short76)
             {
                 interrupted22=current22;
                 interrupted22.until=now+55;
@@ -128,7 +134,7 @@ namespace Amherst
                 && Valley.Hash01(f.id,221)<chance)
             {
                 Street13Fighter(slot,f);
-                if (f.pinned){Coop29Speak(1,f.id,f.map,"Say that again!",2);return;}
+                if (f.pinned){if(!Voice76.Speaking76(100000+f.id))Coop29Speak(1,f.id,f.map,"Say that again!",2);return;}
             }
             // Break the group, then let the normal pavement steering take over.
             if (f.state==FolkState.Sitting) { f.glanceUntil22=0; return; }
@@ -144,10 +150,11 @@ namespace Amherst
         {
             ref var c=ref current22;
             if (c.scene==null) return;
-            if (!TalkCast22(c)) { c=default; return; }
+            if (!TalkCast22(c)) { StopTalk76();c=default; return; }
+            if(c.speaker76!=0&&!Voice76.Playing76(c.speaker76,c.record76)&&c.elapsed+.08f<c.Duration76){c=default;return;}
             TalkBody22(c.a,out var a,out _);
             float d2=(a-player).sqrMagnitude;
-            if (d2>18*18 || c.Exchange && d2>49) { c=default; return; }
+            if (d2>18*18 || c.Exchange && d2>49) { StopTalk76();c=default; return; }
             if (TalkDanger22(c,now) || c.b>=0 && (folks[c.b].map-a).sqrMagnitude>16)
             {
                 TalkSuspend22(now);
@@ -160,20 +167,27 @@ namespace Amherst
                 c.lookUntil=now+1.3f;
                 if (c.pause>0) c.pause+=.75f;
             }
-            if (c.pause>0) { c.pause=Mathf.Max(0,c.pause-dt); return; }
+            if (c.pause>0) {
+                c.pause=Mathf.Max(0,c.pause-dt);
+                if(c.pause==0)StartTalk76(ref c);
+                else return;
+            }
             c.elapsed+=dt;
-            if (c.elapsed<c.Spoken.seconds) return;
-            if (++c.line<(c.response==null ? c.scene.lines.Length : 2))
+            if (c.elapsed<c.Duration76) return;
+            c.record76=null;c.speaker76=0;
+            if (++c.line<(c.short76?Mathf.Min(2,c.scene.lines.Length):c.response==null ? c.scene.lines.Length : 2))
             {
                 c.elapsed=0;
                 c.pause=c.scene.kind==Kind.phone ? 1.25f+1.35f*Valley.Hash01(c.first,22+c.line) : .32f;
                 if (c.lookUntil>now) c.pause+=.7f;
                 return;
             }
-            if (c.confront) TalkConfront22(c.a,now);
+            bool confront76=c.confront;
+            int addressee76=c.a;
             memory22.people[c.a].quiet=now+16;
             ambientAt22=now+5+6*Valley.Hash01(c.first,memory22.serial+8);
             c=default;
+            if(confront76)TalkConfront22(addressee76,now);
         }
 
         // This overrides a walking step, never the ragdoll, a crossing, or
@@ -259,8 +273,8 @@ namespace Amherst
                 if (slot>=FolkCapacity) head=street13Officers[slot-FolkCapacity].rig.head.position+Vector3.up*.34f;
                 else if (!Talk16ReadHead(slot,folks[slot].id,out head,out _)) return false;
             }
-            line=spoken.text;
-            alpha=Mathf.SmoothStep(0,1,Mathf.Min(c.elapsed/.16f,(spoken.seconds-c.elapsed)/.26f));
+            line=c.record76?.text??spoken.text;
+            alpha=Mathf.SmoothStep(0,1,Mathf.Min(c.elapsed/.16f,(c.Duration76-c.elapsed)/.26f));
             return alpha>.005f;
         }
     }
