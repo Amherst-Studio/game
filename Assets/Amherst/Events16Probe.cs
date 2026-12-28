@@ -498,7 +498,9 @@ namespace Amherst
     public sealed partial class Radar15
     {
         internal static bool Events16ProbeMarked(Vector2 at){
-            if(radar15Live!=null)foreach(var p in radar15Live.radar15Events)if((p-at).sqrMagnitude<1f)return true;
+            var g=Homecoming.Game;
+            if(radar15Live!=null&&g!=null)foreach(var m in g.marks31)
+                if(m.kind==Kind31.Event&&g.Visible31(m)&&(m.at-at).sqrMagnitude<1f)return true;
             return false;
         }
     }

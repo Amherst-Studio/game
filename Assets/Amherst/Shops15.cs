@@ -128,7 +128,7 @@ namespace Amherst
     public sealed partial class Shops15Host:MonoBehaviour
     {
         internal const string Shops15Key="amherst.shops.v1";
-        const float Shops15Reach=3.6f,Shops15CarReach=8f,Shops15Mark=70f;
+        const float Shops15Reach=3.6f,Shops15CarReach=8f;
         static Shops15Host shops15Live;
         static readonly int Shops15Base=Shader.PropertyToID("_BaseColor");
         static readonly int Shops15Metal=Shader.PropertyToID("_Metallic");
@@ -144,9 +144,7 @@ namespace Amherst
         byte[] shops15Hair=new byte[4],shops15Coat=new byte[4],shops15Leg=new byte[4],shops15Band=new byte[4],shops15Pin=new byte[4];
         int shops15Paint=0,shops15Finish=1,shops15Glass,shops15Wheel,shops15Who=-1;
         bool shops15Painted,shops15Styled;
-        Material shops15Glow,shops15GlassCopy;
-        Mesh shops15Blob;
-        readonly Transform[] shops15Marks=new Transform[4];
+        Material shops15GlassCopy;
         readonly Material[] shops15PersonMats=new Material[24];
         int shops15PersonMatCount;
         string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="";
@@ -201,7 +199,6 @@ namespace Amherst
                         i3Shop.Sync();
                     }
                 }
-                Shops15Markers();
             }
             catch(Exception e){Shops15Fail(e);}
         }
@@ -228,7 +225,6 @@ namespace Amherst
             shops15On=!Valley.Failed("shops");
             if(!shops15On)return;
             Hud.Paint-=Shops15Paint;Hud.Paint+=Shops15Paint;
-            Shops15MakeMarks();
             Shops15EnsureLooks(Shops15TravelerCount());
             shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
@@ -415,86 +411,10 @@ namespace Amherst
             shops15Game.HoldCamera(eye,aim,38f);
         }
 
-        void Shops15Markers()
-        {
-            if(shops15Marks[0]==null||shops15Game.TownData==null)return;
-            var cam=Valley.CamPos;
-            int used=0;
-            var player=shops15Game.Shops15Player;
-            for(int i=0;i<Shops15Places.All.Length&&used<shops15Marks.Length;i++)
-            {
-                var door=Shops15Places.All[i].door;
-                if((door-player).sqrMagnitude>Shops15Mark*Shops15Mark||Rooms19Host.Live!=null&&Rooms19Host.Live.NoLight(i))continue;
-                var world=shops15Game.TownData.World(door,1.35f);
-                if(!Valley.Visible(world,1.2f)&&used>0)continue;
-                var t=shops15Marks[used++];
-                t.gameObject.SetActive(true);
-                t.position=world;
-                float pulse=.85f+.15f*Mathf.Sin(Time.unscaledTime*2.1f+i);
-                t.localScale=Vector3.one*(.22f*pulse);
-            }
-            for(int i=used;i<shops15Marks.Length;i++)if(shops15Marks[i]!=null)shops15Marks[i].gameObject.SetActive(false);
-            if(cam.sqrMagnitude<0f)return;
-        }
-
-        void Shops15MakeMarks()
-        {
-            shops15Glow=Valley.NewMaterial("UnlitAdditive");
-            if(shops15Glow==null)shops15Glow=Valley.NewMaterial("Unlit");
-            if(shops15Glow!=null)
-            {
-                shops15Glow.SetColor("_BaseColor",new Color(1.6f,1.15f,.45f,1f));
-            }
-            shops15Blob=Shops15Sphere();
-            for(int i=0;i<shops15Marks.Length;i++)
-            {
-                var go=new GameObject("Shop light");
-                go.transform.SetParent(transform,false);
-                go.AddComponent<MeshFilter>().sharedMesh=shops15Blob;
-                var r=go.AddComponent<MeshRenderer>().Unbounced();
-                r.sharedMaterial=shops15Glow;
-                r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                go.SetActive(false);
-                shops15Marks[i]=go.transform;
-            }
-        }
-
-        static Mesh Shops15Sphere()
-        {
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Shop glow"};
-            const int seg=8,ring=6;
-            var v=new Vector3[(ring+1)*(seg+1)];
-            var n=new Vector3[v.Length];
-            int t=0;
-            for(int y=0;y<=ring;y++)
-            {
-                float pv=y/(float)ring*Mathf.PI;
-                for(int x=0;x<=seg;x++)
-                {
-                    float pu=x/(float)seg*Mathf.PI*2f;
-                    var p=new Vector3(Mathf.Sin(pv)*Mathf.Cos(pu),Mathf.Cos(pv),Mathf.Sin(pv)*Mathf.Sin(pu));
-                    v[t]=p;n[t]=p;t++;
-                }
-            }
-            var idx=new int[ring*seg*6];
-            int k=0;
-            for(int y=0;y<ring;y++)for(int x=0;x<seg;x++)
-            {
-                int a=y*(seg+1)+x,b=a+seg+1;
-                idx[k++]=a;idx[k++]=b;idx[k++]=a+1;
-                idx[k++]=a+1;idx[k++]=b;idx[k++]=b+1;
-            }
-            mesh.vertices=v;mesh.normals=n;mesh.triangles=idx;
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         void Shops15Release()
         {
-            if(shops15Glow)Destroy(shops15Glow);
-            if(shops15Blob)Destroy(shops15Blob);
             if(shops15GlassCopy)Destroy(shops15GlassCopy);
-            shops15Glow=null;shops15Blob=null;shops15GlassCopy=null;
+            shops15GlassCopy=null;
             for(int i=0;i<shops15PersonMatCount;i++)if(shops15PersonMats[i])Destroy(shops15PersonMats[i]);
             shops15PersonMatCount=0;
         }

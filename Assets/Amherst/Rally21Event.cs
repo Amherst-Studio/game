@@ -35,17 +35,6 @@ namespace Amherst
         bool Mask21(Key k)=>event21!=null&&event21.Masks(k);
         internal int Icons21=>event21!=null?event21.Icons():0;
         internal Vector2 Icon21(int i)=>event21.Icon(i);
-        void Map21(in Valley.MapView view){
-            if(event21==null)return;
-            for(int i=0,n=event21.Icons();i<n;i++){
-                var p=view.Project(event21.Icon(i));
-                if(!view.Inside(p,-6))continue;
-                float r=view.small?4:8;
-                Circle(p,r+2,Ink,dot);Circle(p,r,Rally21Event.Orange,dot);Circle(p,r*.4f,Milk,dot);
-                if(!view.small)Text(event21.IconName(i),p.x+12,p.y-10,160,20,14,Milk,bold);
-            }
-        }
-
         // ---- what the event reads of the game
         internal bool Walking21=>walking;
         internal bool Clean21=>cleanFrame;

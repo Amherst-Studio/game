@@ -12,14 +12,6 @@ namespace Amherst
         internal static readonly Color Organizer30Gold=new Color(1,.83f,.16f);
         internal bool Organizer30Open=>live23!=null&&live23.Organizer&&live23.Now==Live23.State.Card;
 
-        void Organizer30Map(in Valley.MapView view,Vector2 arch){
-            var p=view.Project(Organizer30At);
-            bool circuit=view.Inside(arch,-6),desk=view.Inside(p,-6);
-            bool together=circuit&&desk&&(p-arch).sqrMagnitude<140*140;
-            if(circuit)I5aDot(arch,8,Live23.Blue,together?"Bay Road circuit / Marge":live23.MapTitle30());
-            if(desk)I5aDot(p,together?5:7,Organizer30Gold,together?null:"Marge - race organizer");
-        }
-
         void Organizer30Space(ref Vector2 at){
             if(live23==null||!live23.Built)return;
             Vector2 d=at-Organizer30At;
@@ -139,6 +131,7 @@ namespace Amherst
                 vest.transform.SetParent(p.rig.spine,true);
             }
 
+            float wave31;
             void Organizer30Pose(float dt){
                 float level=Mathf.Max(NightRig.Lamps,NightRig.Ramp(.65f,.9f,Valley.Dusk));
                 deskLight.enabled=level>.01f;
@@ -146,9 +139,12 @@ namespace Amherst
                 var p=people[Marge30];
                 if(p.body==null||(p.at-g.player).sqrMagnitude>10000)return;
                 p.talked=g.Organizer30Open?1:0;
-                float face=Offer30||g.Organizer30Open?WorldData.Heading(g.player-p.at):p.face;
+                bool close=(p.at-g.player).sqrMagnitude<64;
+                float face=close||g.Organizer30Open?WorldData.Heading(g.player-p.at):p.face;
                 p.yaw=Mathf.MoveTowardsAngle(p.yaw*Mathf.Rad2Deg,face*Mathf.Rad2Deg,dt*160)*Mathf.Deg2Rad;
                 Put(p,dt);
+                if(!close)wave31=0;
+                else if(!g.Organizer30Open)Wave31(p.rig,wave31+=dt);
             }
         }
 

@@ -35,8 +35,6 @@ namespace Amherst
         internal bool Events16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
         internal bool Events16Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.35f)&&!town.InBuilding(at);
         internal bool Events16Indoors(Vector2 at)=>town!=null&&town.InBuilding(at);
-        // The encounter's goals on the full map, in gold like the other goals.
-        readonly List<Vector2> events16MapSpots=new List<Vector2>(2);
         internal int Events16MapDrawn;
         internal void Events16OnFoot(){
             if(walking)return;
@@ -84,7 +82,7 @@ namespace Amherst
             public object held;                 // a CastRig, which only Homecoming may see
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock;
+            public float clock,wave31;
             public Folk9Gait gait;
             public Folk9Soles soles;
             public int folk=-1,body=-1;
@@ -152,7 +150,7 @@ namespace Amherst
             slot.root=null;slot.held=null;slot.skeleton=null;slot.clips=null;slot.shared=null;slot.body=-1;slot.folk=-1;
         }
 
-        internal void Events16CastShow(int folk,int body,Color tint,Vector2 at,float face,float speed,bool down,float dt){
+        internal void Events16CastShow(int folk,int body,Color tint,Vector2 at,float face,float speed,bool down,float dt,bool greeting){
             if(events16Cast==null||!Events16FolkReady||(uint)folk>=Events16Host.Events16FolkMax)return;
             body=Mathf.Clamp(body,0,folk9Prefabs.Length-1);
             int slot=-1;
@@ -172,11 +170,15 @@ namespace Amherst
             float lift=0;
             if(town!=null)lift=town.WalkLift(at);
             var world=data.World(at,lift);
+            bool wave=greeting&&!down&&speed<.2f&&(player-at).sqrMagnitude<64;
+            if(wave)face=WorldData.Heading(player-at);
             var turn=Quaternion.Euler(0,face*Mathf.Rad2Deg,0);
             if(down)turn*=Quaternion.Euler(-88,0,0);
             if(!rig.root.activeSelf)rig.root.SetActive(true);
             rig.root.transform.SetPositionAndRotation(world,turn);
             Events16CastPose(rig,down?0:speed,dt,!down);
+            if(wave)Wave31((CastRig)rig.held,rig.wave31+=dt);
+            else rig.wave31=0;
             events16CastShown++;
         }
 
@@ -262,9 +264,9 @@ namespace Amherst
         Vector2 events16Corner;
         string events16Near="",events16Say="",events16Who="",events16GoalLine="";
         string events16Ask0="",events16Ask1="",events16Ask2="",events16AskQ="";
-        Material events16Lit,events16Glow,events16Dark,events16Wood,events16Apple,events16Leather,events16Strap;
+        Material events16Lit,events16Dark,events16Wood,events16Apple,events16Leather,events16Strap;
         Material events16CoatA,events16CoatB,events16CoatC,events16CoatD;
-        Mesh events16Ball,events16Ring,events16Crate,events16Bag,events16Dog,events16DogLeg,events16Wallet;
+        Mesh events16Ball,events16Crate,events16Bag,events16Dog,events16DogLeg,events16Wallet;
         readonly Events16Folk[] events16Folk=new Events16Folk[Events16FolkMax];
         readonly Events16Prop[] events16Prop=new Events16Prop[Events16PropMax];
         readonly List<Vector2> events16Marks=new List<Vector2>(8);
@@ -884,18 +886,6 @@ namespace Amherst
             var data=events16Game.TownData;
             if(data==null)return;
             events16Game.Events16CastBegin();
-            if(events16MarkOn){
-                var at=data.World(events16Mark,.02f+Mathf.Sin(Valley.Time*3.1f)*.02f);
-                if(Valley.Visible(at,2f)){
-                    var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,Valley.Time*28f,0),new Vector3(1.15f,1f,1.15f));
-                    Events16Put(events16Ring,events16Glow,pose);
-                }
-                if((events16Goal-events16Mark).sqrMagnitude>16f){
-                    var g=data.World(events16Goal,.02f);
-                    if(Valley.Visible(g,2f))
-                        Events16Put(events16Ring,events16Glow,Matrix4x4.TRS(g,Quaternion.identity,new Vector3(.9f,1f,.9f)));
-                }
-            }
             Events16BindCast();
             events16Game.Events16CastEnd();
             Events20DrawWorld(data);
@@ -936,7 +926,8 @@ namespace Amherst
                 bool woman=f.role==0||f.role==3||f.role==10||f.role==11||f.role==13?(hash&1)==0:f.role==5||f.role==16;
                 int body=f.role==Events20RoleMugger?events16Game.Mugger20Body():events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
-                events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt);
+                events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt,
+                    i==0&&!events16Joined&&events16Kind!=Events20Mugger&&events16Kind!=Events20Protest&&events16Kind!=Events20Proposal);
             }
         }
 
@@ -1067,8 +1058,6 @@ namespace Amherst
 
         void Events16MakeMeshes(){
             events16Lit=Valley.NewMaterial("Lit");
-            events16Glow=Valley.NewMaterial("LitEmissive");
-            if(events16Glow!=null){events16Glow.SetColor("_BaseColor",new Color(.85f,.62f,.18f));LitGlow.Set(events16Glow,new Color(.9f,.62f,.16f)*900);}
             events16Dark=Valley.NewMaterial("Lit");
             if(events16Dark!=null){events16Dark.SetColor("_BaseColor",new Color(.08f,.07f,.06f));events16Dark.SetFloat("_Smoothness",.25f);}
             events16Wood=Valley.NewMaterial("Lit");
@@ -1088,7 +1077,6 @@ namespace Amherst
             events16CoatD=Valley.NewMaterial("Lit");
             if(events16CoatD!=null){events16CoatD.SetColor("_BaseColor",new Color(.72f,.7f,.64f));events16CoatD.SetFloat("_Smoothness",.18f);}
             events16Ball=Events16BallMesh();
-            events16Ring=Events16RingMesh();
             events16Crate=Events16CrateMeshMake();
             events16Bag=Events16BagMeshMake();
             events16Dog=Events16DogMeshMake();
@@ -1103,28 +1091,6 @@ namespace Amherst
             mesh.name="events16 ball";
             Object.Destroy(src);
             return mesh;
-        }
-
-        // Flat ring on the ground. Top face is clockwise seen from above.
-        static Mesh Events16RingMesh(){
-            const int n=20;
-            var v=new Vector3[n*2];
-            var t=new int[n*6];
-            for(int i=0;i<n;i++){
-                float a=i/(float)n*Mathf.PI*2;
-                float c=Mathf.Cos(a),s=Mathf.Sin(a);
-                v[i]=new Vector3(c*.42f,0,s*.42f);
-                v[i+n]=new Vector3(c*.72f,0,s*.72f);
-            }
-            int k=0;
-            for(int i=0;i<n;i++){
-                int j=(i+1)%n;
-                t[k++]=i;t[k++]=j;t[k++]=i+n;
-                t[k++]=j;t[k++]=j+n;t[k++]=i+n;
-            }
-            var m=new Mesh{name="events16 ring",vertices=v,triangles=t};
-            m.RecalculateNormals();m.RecalculateBounds();
-            return m;
         }
 
         static void Events16Tri(List<Vector3> v,List<int> t,int a,int b,int c,Vector3 outward){
@@ -1286,11 +1252,11 @@ namespace Amherst
             Events16DropAssets();
         }
         void Events16DropAssets(){
-            Events16Drop(ref events16Lit);Events16Drop(ref events16Glow);Events16Drop(ref events16Dark);
+            Events16Drop(ref events16Lit);Events16Drop(ref events16Dark);
             Events16Drop(ref events16Wood);Events16Drop(ref events16Apple);Events16Drop(ref events16Leather);Events16Drop(ref events16Strap);
             Events16Drop(ref events16CoatA);Events16Drop(ref events16CoatB);Events16Drop(ref events16CoatC);Events16Drop(ref events16CoatD);
             Events16DropMesh(ref events16Ball);
-            Events16DropMesh(ref events16Ring);Events16DropMesh(ref events16Crate);
+            Events16DropMesh(ref events16Crate);
             Events16DropMesh(ref events16Bag);Events16DropMesh(ref events16Dog);
             Events16DropMesh(ref events16DogLeg);Events16DropMesh(ref events16Wallet);
             Events20DropAssets();

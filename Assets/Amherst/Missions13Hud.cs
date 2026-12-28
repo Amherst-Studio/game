@@ -17,7 +17,7 @@ namespace Amherst
         static readonly Color missions13Shade=new Color(.018f,.03f,.044f,.88f);
         Mesh missions13Tube;
         Texture2D missions13Fall;
-        Material missions13Warm,missions13Cool,missions13Faint;
+        Material missions13Warm;
         List<Vector2> missions13Route=new List<Vector2>();
         Vector2 missions13RouteTo;
         float missions13SaidLeft,missions13SignLeft,missions13CardLeft,missions13FadeLeft,missions13DistanceClock;
@@ -25,7 +25,6 @@ namespace Amherst
         // Cached so that the screen allocates only when a number changes.
         string missions13Distance="",missions13Clocked="",missions13Counted="",missions13Kicker="";
         int missions13DistanceWas=-1,missions13SecondsWas=-1,missions13CountWas=-1;
-        float missions13ArrowAngle;
         bool missions13Aiming;
         // Offer and cards.
         string missions13OfferBody="",missions13OfferWho="",missions13Yes="",missions13No="";
@@ -62,13 +61,11 @@ namespace Amherst
                 return m;
             }
             missions13Warm=Column(new Color(.5f,.34f,.08f));
-            missions13Cool=Column(new Color(.08f,.44f,.36f));
-            missions13Faint=Column(new Color(.14f,.14f,.16f));
         }
         void Missions13HudDispose(){
             if(missions13Shown)Object.Destroy(missions13Shown.gameObject);
             Object.Destroy(missions13Tube);Object.Destroy(missions13Fall);
-            Object.Destroy(missions13Warm);Object.Destroy(missions13Cool);Object.Destroy(missions13Faint);
+            Object.Destroy(missions13Warm);
         }
 
         // ---------------------------------------------------------------- what happens
@@ -126,7 +123,7 @@ namespace Amherst
             // The one place to make for.
             Vector2 goal=default;missions13Aiming=false;
             if(e.State==A13.State.Running&&e.MarkerCount>0){goal=new Vector2(e.Markers[0].X,e.Markers[0].Y);missions13Aiming=true;}
-            else if(e.State==A13.State.Idle&&missions13Tracked>=0){goal=missions13Starts[missions13Tracked];missions13Aiming=true;}
+            else if(e.State==A13.State.Idle&&missions13Tracked>=0&&Missions13Waiting(missions13Tracked)){goal=missions13Starts[missions13Tracked];missions13Aiming=true;}
             missions13DistanceClock-=dt;
             if(missions13RouteDirty||missions13Aiming&&missions13Route.Count==0&&missions13DistanceClock<=0){
                 if(dt>0){
@@ -140,50 +137,23 @@ namespace Amherst
                 float d=Vector2.Distance(player,goal);
                 int rounded=d<152?Mathf.RoundToInt(d*3.28084f/5):100+Mathf.RoundToInt(d/16);
                 if(rounded!=missions13DistanceWas){missions13DistanceWas=rounded;missions13Distance=DistanceText(d);}
-                var f=lens.transform.forward;
-                missions13ArrowAngle=WorldData.Heading(goal-player)*Mathf.Rad2Deg-Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
             }
             if(e.TimeLeft>=0){
                 int s=Mathf.CeilToInt(e.TimeLeft);
                 if(s!=missions13SecondsWas){missions13SecondsWas=s;missions13Clocked=Missions13Minutes(e.TimeLeft);}
             }
             if(e.Of>0&&e.Count*100+e.Of!=missions13CountWas){missions13CountWas=e.Count*100+e.Of;missions13Counted=e.Count+" of "+e.Of;}
-            Missions13Columns();
         }
         MaterialPropertyBlock missions13Ink;
         Shown18 missions13Shown;
-        void Missions13Column(Material ink,Vector2 at,float lift,float radius,float height){
-            var foot=data.World(at,lift);
-            float far=Valley.CamDistance2(foot);
-            if(far>135*135||!Valley.Visible(foot+Vector3.up*height*.5f,height*.5f+radius))return;
-            // Fades out as the camera comes near or stands inside: from there it would cover the screen.
-            float near=Mathf.Clamp01((new Vector2(foot.x-Valley.CamPos.x,foot.z-Valley.CamPos.z).magnitude-radius-2.5f)/9);
-            if(near<=0)return;
+        void Missions13Column(Color tint,Vector2 at,float radius,float height,float fade){
+            if(fade<=0)return;
+            var foot=data.World(at,0);
             missions13Ink??=new MaterialPropertyBlock();
-            missions13Ink.SetColor("_BaseColor",ink.GetColor("_BaseColor")*(.6f*near));
+            missions13Ink.SetColor("_BaseColor",tint*(.27f*fade));
             if(!missions13Shown)missions13Shown=Shown18.New("Activity columns",transform);
-            var view=missions13Shown.Put(missions13Tube,ink,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)),0,ShadowCastingMode.Off);
+            var view=missions13Shown.Put(missions13Tube,missions13Warm,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)),0,ShadowCastingMode.Off);
             view.receiveShadows=false;view.SetPropertyBlock(missions13Ink);
-        }
-        void Missions13Columns(){
-            var e=missions13;
-            if(e.State==A13.State.Idle){
-                for(int i=0;i<missions13HasStart.Length;i++)
-                    if(missions13HasStart[i]&&Missions13Waiting(i))Missions13Column(missions13Warm,missions13Starts[i],0,.55f,11);
-                return;
-            }
-            for(int i=0;i<e.MarkerCount;i++){
-                var m=e.Markers[i];var at=new Vector2(m.X,m.Y);
-                switch(m.Kind){
-                    case A13.Mark.Person:case A13.Mark.Vehicle:Missions13Column(missions13Cool,at,2.3f,m.Kind==A13.Mark.Person?.16f:.3f,1.6f);break;
-                    case A13.Mark.Next:Missions13Column(missions13Faint,at,0,Mathf.Min(m.Radius,4),3);break;
-                    case A13.Mark.Search:Missions13Column(missions13Faint,at,0,1,6);break;
-                    case A13.Mark.Photo:Missions13Column(missions13Cool,at,0,1,8);break;
-                    default:
-                        Missions13Column(missions13Warm,at,0,Mathf.Min(m.Radius,6),2.2f);
-                        Missions13Column(missions13Warm,at,0,.4f,10);break;
-                }
-            }
         }
 
         // ---------------------------------------------------------------- the screen
@@ -214,7 +184,7 @@ namespace Amherst
                 if(e.Warn>0)y=Missions13Bar(y,e.WarnText,e.Warn,Gold);
                 // A row of its own: the prompt "E     Talk" is drawn only while nobody speaks.
                 if(Heist29CanPay){Fill(26,y,330,30,missions13Shade);Text(Pad16.Text("1     Pay it a dollar"),38,y,306,30,13,e.Warn>0?Gold:Milk,bold);y+=34;}
-            }else if(e.State==A13.State.Idle&&missions13Tracked>=0&&missions13Aiming){
+            }else if(e.State==A13.State.Idle&&missions13Tracked>=0&&Missions13Waiting(missions13Tracked)&&missions13Aiming){
                 Fill(26,y,330,30,missions13Shade);
                 Text(missions13Rows[missions13Tracked],42,y,306,30,15,Gold,bold);
                 Missions13Direction(y+32);
@@ -288,9 +258,13 @@ namespace Amherst
         static string Missions13Number(int i)=>missions13Numbers[i&3];
         void Missions13Direction(float y){
             Fill(26,y,150,34,missions13Shade);
-            var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(missions13ArrowAngle,360)/5)%arrows.Length];
-            Circle(new Vector2(47,y+17),12,Gold,arrow);
-            Text(missions13Distance,68,y,104,34,18,Milk,bold);
+            Collect31();
+            if(mode31!=2){
+                var kind=Kind31.Goal;
+                foreach(var m in marks31)if(m.Story&&m.open&&m.active){kind=m.kind;break;}
+                i4Layer.Element<Symbols31>(35,y+5,24,24).Single(kind,24);
+            }
+            Text(missions13Distance,mode31==2?42:68,y,104,34,18,Milk,bold);
         }
         float Missions13Bar(float y,string label,float value,Color c){
             Fill(26,y,330,30,missions13Shade);

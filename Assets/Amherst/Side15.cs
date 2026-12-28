@@ -326,7 +326,6 @@ namespace Amherst
             Side15DrawRivals();
             Side15DrawGates();
             Side15DrawFinds();
-            Side15DrawJobMark();
             Side15DrawRamps();
         }
 

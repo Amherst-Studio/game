@@ -1,0 +1,300 @@
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using A13=Amherst.Activities;
+
+namespace Amherst
+{
+    internal enum Kind31 { Mission, Setup, Job, Race, Rally, Event, Game, Shop, Goal, Transit }
+
+    // One snapshot per frame. Only the offer engine knows whether a story is available.
+    // Never enumerate future steps, search contents, weapon spawns or the heist lot.
+    internal struct Mark31
+    {
+        internal Kind31 kind;
+        internal Vector2 at;
+        internal string name,description,reward,giver,id;
+        internal float range,d2;
+        internal bool open,done,active,person;
+        internal bool Story=>id!=null;
+        internal bool Rim=>Story||active||kind==Kind31.Event;
+        internal Color Color=>Palette[(int)kind];
+        internal static readonly Color[] Palette={
+            new Color(1,.745f,.234f),new Color(1,.57f,.32f),new Color(.48f,.84f,1),
+            new Color(.37f,.72f,1),Rally21Event.Orange,new Color(.34f,.906f,.814f),
+            new Color(.76f,.72f,1),new Color(1,.956f,.838f),new Color(.34f,.906f,.814f),new Color(.6f,.85f,.95f)
+        };
+        internal static readonly string[] Names={"Mission","Set-up","Job","Race","Rally","Event","Game","Shop","Goal","Bus"};
+        internal static readonly string[] Tips={
+            "Talk to the giver to start.", "Help the crew prepare.", "Follow the pickup and drop-off stops.",
+            "Drive to the start.", "Stop at a stage or visit Marge.", "Go closer to see what happened.",
+            "Approach on foot to play.", "Visit the door for services.", "Follow this symbol to your next objective.",
+            "Wait at the stop to ride the Copper Loop."
+        };
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal readonly List<Mark31> marks31=new List<Mark31>(128);
+        readonly List<Vector2> events31=new List<Vector2>(4);
+        readonly HashSet<string> seen31=new HashSet<string>();
+        readonly Dictionary<int,string> cash31=new Dictionary<int,string>();
+        const string Seen31="amherst.markers31.seen", Mode31="amherst.markers31.mode";
+        static readonly string[] modes31={"Full","Reduced","Off"};
+        static readonly string[] directions31={"north","northeast","east","southeast","south","southwest","west","northwest"};
+        internal static readonly string[] shops31={"Meals and snacks","Clothes and hair","Repair or tune a car","Property and rest","Cash machine"};
+        int frame31=-1,mode31,nearest31=-1,eventKind31=-1;
+        bool loaded31,eventHeard31;
+        float pulse31;
+        Vector2 eventHome31;
+        internal string Pay31(int amount){
+            if(amount<=0)return "No cash";
+            if(!cash31.TryGetValue(amount,out string s))cash31[amount]=s="$"+amount;
+            return s;
+        }
+        internal void Add31(Kind31 kind,Vector2 at,string name,string description,string reward,float range,
+            bool open=true,bool done=false,bool active=false,string id=null,string giver=null,bool person=false){
+            // Pin() snaps a destination to the street. Preserve the selected door or giver
+            // as the visual end of the route rather than adding another dot on the street.
+            if(open&&target==PinId&&pin!=null&&pin==pad30Placed&&pin.name==name&&(pad30PinAim-at).sqrMagnitude<100)active=true;
+            marks31.Add(new Mark31{kind=kind,at=at,name=name,description=description,reward=reward,range=range,
+                open=open,done=done,active=active,id=id,giver=giver,person=person,d2=(at-player).sqrMagnitude});
+        }
+        static Kind31 Story31(A13.Activity a)=>a.Plan>=0||a.Kind=="setup"?Kind31.Setup:
+            a.Kind=="race"?Kind31.Race:a.Kind=="job"||a.Kind=="favour"?Kind31.Job:Kind31.Mission;
+        internal string MaxPay31(int amount){
+            if(amount<=0)return "No cash";
+            if(!cash31.TryGetValue(-amount,out string s))cash31[-amount]=s="Up to $"+amount;
+            return s;
+        }
+        string Reward31(A13.Activity a){
+            int pay=a.Cash+(missions13.Times[a.Index]==0?a.FirstPay:0);
+            return a.Tip>0?MaxPay31(pay+a.Tip):Pay31(pay);
+        }
+        void Stories31(){
+            if(missions13==null||missions13Starts==null||!On(Valley.Sys.Missions))return;
+            var e=missions13;
+            if(e.State==A13.State.Idle&&CandidoHere&&CandidoMapVisible&&candidoBeat==CandidoBeat.Waiting)
+                Add31(Kind31.Mission,CandidoSpot,"A man yelling at the CVS","Find out what he wants.","Story",150,id:"cvs",person:true);
+            if(candidoMan!=null&&candidoBeat!=CandidoBeat.Waiting&&CandidoOn){
+                if(candidoBeat==CandidoBeat.Carts){
+                    foreach(var c in candidoCarts)if(c!=null)Add31(Kind31.Goal,c.at,"Shopping cart","Move it away from the car.","Story",90,active:true);
+                }else if(candidoBeat==CandidoBeat.Bag&&candidoBag!=null)
+                    Add31(Kind31.Goal,candidoBag.at,"Garment bag","Catch the bag.","Story",90,active:true);
+                else if(candidoBeat==CandidoBeat.Return)
+                    Add31(Kind31.Goal,candidoMan.at,"Candido","Return the bag.","Story",90,active:true,person:true);
+                else if(candidoRide!=null&&candidoBeat!=CandidoBeat.Burning)
+                    Add31(Kind31.Goal,candidoRide.at,"The Vintage","Help Candido with his car.","Story",150,active:true);
+            }
+            for(int i=0;i<missions13Starts.Length;i++){
+                var a=missions13Book.Activities[i];
+                bool open=missions13HasStart[i]&&Missions13Waiting(i);
+                // A closed row has no coordinates or text to leak to search, pad or journal.
+                if(!open){Add31(Story31(a),default,null,null,null,150,false,e.Times[i]>0,id:a.Id);continue;}
+                var actor=missions13Givers?[i];
+                Add31(Story31(a),actor!=null?actor.at:missions13Starts[i],a.Texts[a.Title],a.Texts[a.Blurb],
+                    Reward31(a),150,true,e.Times[i]>0,
+                    i==missions13Tracked,a.Id,a.Giver>=0?missions13Book.People[a.Giver].Name:null,true);
+            }
+            if(e.State!=A13.State.Running||e.Now==null)return;
+            for(int i=0;i<e.MarkerCount;i++){
+                var m=e.Markers[i];
+                var at=new Vector2(m.X,m.Y);
+                bool repeat=false;
+                for(int j=0;j<i;j++)if((at-new Vector2(e.Markers[j].X,e.Markers[j].Y)).sqrMagnitude<.25f){repeat=true;break;}
+                if(!repeat)Add31(Kind31.Goal,at,e.Now.Texts[e.Now.Title],e.GoalText,Reward31(e.Now),150,
+                    active:true,person:m.Kind==A13.Mark.Person);
+            }
+        }
+        internal void Collect31(){
+            if(frame31==Time.frameCount)return;
+            frame31=Time.frameCount;
+            if(!loaded31&&U4Save!=null){
+                loaded31=true;
+                int.TryParse(U4Save.Get(Mode31),out mode31);
+                mode31=Mathf.Clamp(mode31,0,2);
+                var known=U4Save.Get(Seen31);
+                if(!string.IsNullOrEmpty(known))foreach(string id in known.Split('|'))seen31.Add(id);
+            }
+            marks31.Clear();
+            nearest31=-1;
+            if(!valleyOn||data==null||coop16ServerOn)return;
+            Stories31();
+            Side15Host.Markers31(this);
+            Events16Host.Events16Marks(events31);
+            var ev=Events16Host.Live;
+            if(events31.Count==0){if(ev==null||!ev.Events16Active)eventKind31=-1;}
+            else if(ev!=null){
+                if(eventKind31!=ev.Kind31Index||(eventHome31-ev.Events16HomeNow).sqrMagnitude>1){
+                    eventKind31=ev.Kind31Index;eventHome31=ev.Events16HomeNow;eventHeard31=false;pulse31=0;
+                }
+                for(int i=0;i<events31.Count;i++)
+                    Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Meet at the destination.","Varies",125,active:ev.Joined31);
+            }
+            bool racing=RaceBusy23;
+            for(int i=0,n=Icons21;i<n;i++){
+                bool finish=n==1&&event21.Stage>=0;
+                int stage=finish?event21.Stage:i;
+                Add31(finish?Kind31.Goal:Kind31.Rally,Icon21(i),event21.IconName(i),
+                    finish?"Cross the finish line.":"Beat the clock on this stage.",MaxPay31(Rally21Event.Worth(stage,3,1,event21.Records[stage].paid)),125,
+                    finish||!racing&&Busy21()==null,!finish&&event21.Records[i].best>0,finish);
+            }
+            if(Live23Mark&&!racing&&Busy21()==null){
+                Add31(Kind31.Rally,Organizer30At,"Marge","Talk to the organizer for a race, lap or stage.","Race purse",150,person:true);
+                Add31(Kind31.Race,Circuit23.Arch,live23.MapTitle30(),"Watch the field or join at the grid.",MaxPay31(Race23.Pay(1,true)),135,done:live23.Record>0);
+            }
+            var hoops=Hoops21Host.hoops21Live;
+            if(hoops!=null&&!hoops.hoops21Fault&&hoops.hoops21Places!=null)
+                foreach(var p in hoops.hoops21Places)if(p!=null)
+                    Add31(Kind31.Game,p.state==1?p.home:p.anchor,p.name,"Pick up a basketball and shoot.","Score",80,p.state>=0);
+            ReadSkips();
+            Add31(Kind31.Game,new Vector2(-179,-2922),"South Beach","Skip stones across the pond.","Record",80,done:RecordAt(skipRecords,0)>=5);
+            Add31(Kind31.Game,new Vector2(-370,-3014),"North Beach","Skip stones across the pond.","Record",80,done:RecordAt(skipRecords,1)>=5);
+            Rooms19Host.Live?.Markers31(this);
+            Shops15Host.Markers31(this);
+            JoinedPlaces31();
+            float best=float.MaxValue;
+            for(int i=0;i<marks31.Count;i++){
+                var m=marks31[i];
+                if(m.open&&m.Story&&m.d2<best){best=m.d2;nearest31=i;}
+            }
+        }
+
+        // Bus30 and Shelter28 are independent, optional partials on the joined branch.
+        // Discover their data only when installed. Never infer a stop or a discovery from map art.
+        const BindingFlags Fields31=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        static readonly FieldInfo busReady31=typeof(Homecoming).GetField("bus30Ready",Fields31);
+        static readonly FieldInfo shelterReady31=typeof(Homecoming).GetField("shelter28Sited",Fields31);
+        static readonly FieldInfo shelterState31=typeof(Homecoming).GetField("shelter28State",Fields31);
+        (string name,Vector2 at)[] calls31;
+        float check31;
+        Vector2 shelter31;
+        bool found31,paid31;
+        void JoinedPlaces31(){
+            if(busReady31==null&&shelterReady31==null)return;
+            if(Time.unscaledTime>=check31){
+                check31=Time.unscaledTime+1;
+                if(calls31==null&&busReady31?.GetValue(this) is true&&
+                   typeof(Homecoming).GetField("bus30Calls",Fields31)?.GetValue(this) is System.Array stops){
+                    var list=new List<(string,Vector2)>(stops.Length);
+                    foreach(var stop in stops){
+                        var type=stop.GetType();
+                        if(type.GetField("name",Fields31)?.GetValue(stop) is string name&&
+                           type.GetField("wait",Fields31)?.GetValue(stop) is Vector2 at)list.Add((name,at));
+                    }
+                    calls31=list.ToArray();
+                }
+                if(shelterReady31!=null){
+                    object state=shelterState31?.GetValue(this);
+                    found31=shelterReady31.GetValue(this) is true&&state!=null&&
+                        state.GetType().GetField("found",Fields31)?.GetValue(state) is true;
+                    if(found31){
+                        paid31=state.GetType().GetField("paid",Fields31)?.GetValue(state) is true;
+                        var site=typeof(Homecoming).GetField("shelter28Site",Fields31)?.GetValue(this);
+                        if(site?.GetType().GetField("centre",Fields31)?.GetValue(site) is Vector2 at)shelter31=at;
+                        else found31=false;
+                    }
+                }
+            }
+            if(calls31!=null)foreach(var stop in calls31)
+                Add31(Kind31.Transit,stop.at,stop.name,"Board the Copper Loop.","$1 fare",60);
+            if(found31)Add31(Kind31.Job,shelter31,"Woodland shelter","Repair the shelter with local timber.","$60",110,!paid31,paid31);
+        }
+
+        internal bool Visible31(in Mark31 m)=>m.open&&(mode31==0||mode31==1&&(m.Rim||m.d2<40*40));
+        internal bool Pin31(Vector2 at){
+            bool route=target==PinId&&pin!=null&&pin==pad30Placed&&at==pin.position;
+            foreach(var m in marks31)if(Visible31(m)&&((m.at-at).sqrMagnitude<4||
+                route&&m.name==pin.name&&(pad30PinAim-m.at).sqrMagnitude<100))return true;
+            return false;
+        }
+        void Notices31(){
+            if(page!=0||cleanFrame||openingOn||Intro30Covers||up14||mode31!=0||Hud.Fade<.9f||window16||RaceBusy23)return;
+            int announce=-1,tip=-1;
+            float best=float.MaxValue,near=float.MaxValue;
+            for(int i=0;i<marks31.Count;i++){
+                var m=marks31[i];
+                if(!m.open)continue;
+                if(m.kind==Kind31.Event&&!eventHeard31&&m.d2<110*110){
+                    eventHeard31=true;pulse31=Time.unscaledTime+4;
+                    if(!silent14)voice14?.Chime(.22f);
+                }
+                if(m.Story&&!m.done&&!seen31.Contains(m.id)&&m.d2<best){announce=i;best=m.d2;}
+                if(m.d2<45*45&&m.d2<near&&!seen31.Contains(Mark31.Names[(int)m.kind])){tip=i;near=m.d2;}
+            }
+            if(toastUntil>Time.unscaledTime||missions13Offer>=0||missions13SaidLeft>0||missions13DoneUp||Events16First)return;
+            int row=announce>=0?announce:tip;
+            if(row<0)return;
+            var mark=marks31[row];
+            int k=(int)mark.kind;
+            string kind=Mark31.Names[k];
+            if(announce>=0){
+                int dir=Mathf.RoundToInt(WorldData.Heading(mark.at-player)*4/Mathf.PI)&7;
+                Tell("New: "+kind+"  /  "+mark.name+"  /  "+directions31[dir],4);
+                seen31.Add(mark.id);
+            }else{
+                Tell(kind+"  /  "+Mark31.Tips[k],4);
+                seen31.Add(kind);
+            }
+            U4Save.Set(Seen31,string.Join("|",seen31));
+        }
+    }
+
+    public sealed partial class Side15Host
+    {
+        internal static void Markers31(Homecoming g){
+            var s=side15Live;
+            if(s==null||!s.side15Ready||!s.side15On||s.side15Fault)return;
+            if(!s.side15JobOn&&!s.side15RaceOn&&g.Side15Walking&&Rally21.Running<0)
+                g.Add31(Kind31.Job,g.Radar15OwnCar,"Taxi and supper shifts",Pad16.UsingPad?
+                    "Get in and hold Taxi or Supper on the wheel.":"Get in and hold the taxi or supper key.","Fare + tip",80);
+            if(s.side15JobOn)g.Add31(Kind31.Job,s.side15JobMark,s.side15JobFood?"Supper delivery":"Taxi fare",
+                s.side15JobCarry?"Stop at the destination.":"Stop for the pickup.",s.side15JobFood?"$18 + tip":"$22 + tip",150,active:true);
+            if(Radar15RaceGate(out var gate))g.Add31(Kind31.Goal,gate,"Race gate","Pass through the next gate.","Race purse",150,active:true);
+            if(!s.side15RaceBuilt)return;
+            for(int i=0;i<Side15RaceCount;i++)
+                g.Add31(Kind31.Race,s.side15RaceStart[i],Side15RaceName[i],s.side15RaceNight[i]?"Night race. Stop at the grid.":"Stop at the grid to race.",
+                    g.MaxPay31(Mathf.Max(Side15RacePrize[i]-s.side15RacePaid[i],Side15RacePrize[i]/4)),125,Rally21.Running<0&&!s.side15RaceOn&&!s.side15JobOn&&s.side15RacePath[i].Count>1,s.side15RaceWon[i]!=0);
+        }
+    }
+
+    sealed partial class Rooms19Host
+    {
+        internal bool Replaced31(int i)=>!failed&&book!=null&&RoomOver(i)>=0;
+        internal void Markers31(Homecoming game){
+            if(failed||book==null)return;
+            for(int i=0;i<Count;i++){
+                var room=Room(i);
+                if(room.kind=="library")continue;
+                var entries=Doors(i);
+                if(entries.Length==0)continue;
+                game.Add31(Kind31.Shop,entries[0],room.title,room.kind,"Service",70,room.Open(Valley.Hour));
+            }
+        }
+    }
+
+    public sealed partial class Shops15Host
+    {
+        internal static void Markers31(Homecoming g){
+            var s=shops15Live;
+            if(s==null||!s.shops15Ready||!s.shops15On)return;
+            for(int i=0;i<Shops15Places.All.Length;i++){
+                var p=Shops15Places.All[i];
+                bool owned=p.kind==Shops15Places.Home&&(s.shops15Owned&(1<<i))!=0;
+                g.Add31(Kind31.Shop,p.door,p.name,Homecoming.shops31[p.kind],owned?"Owned":p.price>0?g.Pay31(p.price):"Service",70,
+                    Rooms19Host.Live==null||!Rooms19Host.Live.Replaced31(i),owned);
+            }
+        }
+    }
+
+    public sealed partial class Events16Host
+    {
+        static readonly string[] names31={"Lost bag","Breakdown","Visitor","Loose dog","Lost wallet","Street music","Footrace",
+            "Crates","Student","Taxi","Protest","Fender bender","Camera crew","Wild turkey","Tow truck","Lost student",
+            "Cousin","Proposal","Street preacher","Mugging"};
+        internal int Kind31Index=>events16Kind;
+        internal bool Joined31=>events16Joined;
+        internal string Name31=>(uint)events16Kind<names31.Length?names31[events16Kind]:"Encounter";
+        internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?events16GoalLine:"See what is happening nearby.";
+    }
+}
