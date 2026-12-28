@@ -193,9 +193,10 @@ namespace Amherst {
         }
         // A field track isn't a road in Nearest. Leave room beyond its edge
         // for the trunk, even on the next tile or at a bend in the track.
-        internal bool TrackRoot(WorldData.Tile tile,Vector2 p){
+        internal bool TrackRoot(WorldData.Tile tile,Vector2 p)=>tile.loose!=null&&TrackRoot(tile.cell,p);
+        internal bool TrackRoot(Vector2Int cell,Vector2 p){
             const float limit=TrailHalf+.7f;
-            if(tile.loose==null||!trails.TryGetValue(tile.cell,out var nearby))return false;
+            if(!trails.TryGetValue(cell,out var nearby))return false;
             foreach(var (a,b) in nearby){
                 var ab=b-a;
                 float length=ab.sqrMagnitude;

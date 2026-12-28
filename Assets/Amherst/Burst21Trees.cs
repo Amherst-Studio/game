@@ -287,6 +287,7 @@ namespace Amherst {
             }
         }
         void Forest21Begin(Vector3 eye){
+            if(overhead41)return;
             if(forest21!=forest)Forest21Read();
             if(forest21Count==0)return;
             var reach=new ForestReach21{eye=eye,first=FirstWood,full=FullWood,thin=ThinWood,last=LastWood,share=gfx15Far};
