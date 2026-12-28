@@ -231,12 +231,14 @@ namespace Amherst
 
         // Exchange one unseen ordinary pedestrian for a stop, courier or stall
         // assignment. Leave the same co-op reserve as StreetNewAt.
-        Folk PlaceFolk22(Vector2 p, Vector2 face, int wear, float scale = 1)
+        Folk PlaceFolk22(Vector2 p, Vector2 face, int wear, float scale = 1, bool atVan = false)
         {
             if (!folkReady || folkPrefill != 0 || !folkWalks.Built(Cell(p)) ||
                 !FolkFree(p,.85f) || !Clear22(p,.24f)) return null;
             bool hidden = Hidden22(p,2.5f);
-            if (!hidden && (coop16On && !coop16Client ? Coop16Nearest2(p) : (p-FolkEye).sqrMagnitude) < 65*65) return null;
+            // A parked mail van supplies the driver even while a player
+            // watches successive stops. Keep the ordinary entrance blend.
+            if (!atVan && !hidden && (coop16On && !coop16Client ? Coop16Nearest2(p) : (p-FolkEye).sqrMagnitude) < 65*65) return null;
             if (folkAlive >= Mathf.Min(FolkCapacity-2,folkTarget+coop16FarFolk))
             {
                 int take = -1;

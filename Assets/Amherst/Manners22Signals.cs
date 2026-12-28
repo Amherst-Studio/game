@@ -153,7 +153,7 @@ namespace Amherst
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];
                 ref var m=ref c.manners22;
-                if(c.duty22!=Duty22.None || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
+                if(c.duty22!=Duty22.None && c.duty22!=Duty22.Mail || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
                 if(m.Priority && c.crash8==0 && d<nearest){call=c;nearest=d;}

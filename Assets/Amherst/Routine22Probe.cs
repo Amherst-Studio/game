@@ -248,6 +248,7 @@ namespace Amherst
             bool stopped=false,success=false,ground=true,ran=false,queued=false,visible=false;
             int visits=mailboxVisits22,parcels=deliveries22,collections=pickupStops22;
             int attempts=0;
+            bool aboard=false,departed=false,hazards=false;
             foreach (var at in sites)
             {
                 yield return Visit22(at,1,hour);
@@ -261,7 +262,31 @@ namespace Amherst
                 spawnClock=streamClock=60;
                 Neighbor follower=null;
                 bool started=false;
-                for (int k=0;k<540 && !started;k++)
+                if (mail)
+                {
+                    // Seed one real candidate per frame. Services22 performs the
+                    // same incremental look-ahead and dispatch as ordinary play.
+                    int firstSearch=Valley.Frame, pick=0;
+                    routineTicks22=routineBytes22=0;
+                    routineMeasuring22=true;
+                    for (int k=0;k<720 && !r.HasCar;k++)
+                    {
+                        if (!mailScanning22)
+                        {
+                            using var sample=Measure22();
+                            ProbeDispatch22(r,pick++,out follower);
+                        }
+                        yield return null;
+                    }
+                    routineMeasuring22=false;
+                    started=r.HasCar;
+                    mailScanning22=false;
+                    int searched=Mathf.Max(1,Valley.Frame-firstSearch);
+                    double cost=routineTicks22*1000.0/System.Diagnostics.Stopwatch.Frequency/searched;
+                    Check22(cost>0 && cost<.2 && routineBytes22==0,"Mail search cost",
+                        $"mean={cost:F4}ms allocated={routineBytes22}B frames={searched} picks={pick}");
+                }
+                else for (int k=0;k<540 && !started;k++)
                 {
                     if (k%9==0) yield return null;
                     started=ProbeDispatch22(r,k,out follower);
@@ -274,6 +299,11 @@ namespace Amherst
                 stopped=ran=queued=visible=false;
                 visits=mailboxVisits22; parcels=deliveries22; collections=pickupStops22;
                 var stop=r.stop;
+                var vehicle=r.car;
+                int uid=vehicle.uid;
+                aboard=departed=hazards=false;
+                Vector2 servedAt=default;
+                int observed=0;
                 if (refuse)
                 {
                     int scheduled=RoutineDay22;
@@ -287,14 +317,33 @@ namespace Amherst
                 routineTicks22=routineBytes22=0;
                 int firstFrame=Valley.Frame;
                 routineMeasuring22=true;
-                for (int k=0;k<800 && r.HasCar;k++)
+                for (int k=0;k<(mail?3600:800);k++)
                 {
+                    if (mail)
+                    {
+                        if (vehicle.uid!=uid || !traffic.Contains(vehicle) || vehicle.crash8!=0) break;
+                        hazards |= vehicle.manners22.blink==3 && vehicle.speed<.18f;
+                        if (mailboxVisits22-visits>observed)
+                        {
+                            observed=mailboxVisits22-visits;
+                            servedAt=vehicle.position;
+                        }
+                        if (observed>=2)
+                        {
+                            aboard=!DriverOut23(vehicle) && r.worker==null;
+                            departed=aboard && vehicle.manners22.blink==0 && vehicle.speed>1 &&
+                                (vehicle.position-servedAt).sqrMagnitude>1;
+                            if (stopped && hazards && departed) { success=true; break; }
+                        }
+                        if (!r.HasCar && observed>=2) { yield return null; continue; }
+                    }
+                    if (!r.HasCar) break;
                     if (r.parked && r.car.speed<.1f && (r.car.position-stop.centre).sqrMagnitude<2.25f)
                         stopped=true;
                     if (r.HasWorker)
                     {
                         var f=r.worker;
-                        ground &= !FolkOnRoad(f.map) && !town.InBuilding(f.map) &&
+                        ground &= (mail && r.leg>=4 || !FolkOnRoad(f.map)) && !town.InBuilding(f.map) &&
                             Mathf.Abs(f.lift-Lift22(f.map))<.23f && GroundKind(f.map)!=Valley.Ground.Water;
                         ran |= f.vel.magnitude>1.95f;
                         visible |= bus && f.scale<.92f && f.state==FolkState.Standing && (f.wear&Pack22)!=0;
@@ -304,16 +353,16 @@ namespace Amherst
                         float gap=Vector2.Dot(r.car.lane-follower.lane,r.car.forward);
                         queued |= gap>8 && gap<13 && follower.speed<.15f && follower.braking;
                     }
-                    if (!picture && r.parked && (!r.Driver || r.HasWorker))
+                    if (!picture && r.parked && (!r.Driver || r.HasWorker || mail && r.stop.window))
                     {
                         var eye=stop.centre-RoutineRight22(stop.forward)*10-stop.forward*10;
-                        yield return RoutineWatch22(eye,r.Driver?(stop.wait+stop.first)*.5f:stop.centre,3);
+                        yield return RoutineWatch22(eye,mail?stop.target:r.Driver?(stop.wait+stop.first)*.5f:stop.centre,3);
                         yield return Picture22(r.duty.ToString());
                         picture=true;
                     }
+                    if (mail) { yield return null; continue; }
                     success=stopped && (bus ? queued && visible && (Valley.Headless || blinkMask22==3 && drawnBuses22>0) :
                         refuse ? pickupStops22>collections && CollectionDay22(data.Nearest(town.Tile(stop.target),stop.target))==RoutineDay22 :
-                        mail ? mailboxVisits22-visits>=(stop.first==stop.second?1:2) && r.leg>=2 :
                         deliveries22>parcels && ran && (drops22[(nextDrop22+drops22.Length-1)%drops22.Length].map-stop.box).sqrMagnitude<.01f);
                     if (success) break;
                     yield return null;
@@ -334,9 +383,11 @@ namespace Amherst
                 if (r.car!=null) EndRound22(r);
                 if (success) break;
             }
+            if (mail) mailScanning22=false;
             Check22(success && ground,r.duty+" street round",
                 $"attempts={attempts} stopped={stopped} ground={ground} bins={pickupStops22-collections} boxes={mailboxVisits22-visits} "+
-                $"parcels={deliveries22-parcels} run={ran} child={visible} queued={queued} blink={blinkMask22}");
+                $"parcels={deliveries22-parcels} run={ran} child={visible} queued={queued} blink={blinkMask22}"+
+                (mail?$" hazards={hazards} aboard={aboard} droveOn={departed}":""));
         }
     }
 }
