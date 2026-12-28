@@ -226,6 +226,8 @@ namespace Amherst
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
         Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false){
+            // Scheduled buses bypass the density target on empty-road probes.
+            if(trafficNone)return null;
             int from=to-step;
             if(traffic.Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return null;
             Vector2 a=road.points[from],b=road.points[to];
@@ -570,8 +572,11 @@ namespace Amherst
             if(a.want==b.want&&Vector2.Dot(a.forward,b.forward)>.9f){
                 var delta=a.lane-b.lane;
                 float ahead=Vector2.Dot(delta,a.forward+b.forward);
-                if(Mathf.Abs(ahead)>2&&Mathf.Abs(delta.x*(a.forward.y+b.forward.y)-delta.y*(a.forward.x+b.forward.x))<6)
+                if(Mathf.Abs(ahead)>2&&Mathf.Abs(delta.x*(a.forward.y+b.forward.y)-delta.y*(a.forward.x+b.forward.x))<6){
+                    // They trade places in the queue, or a third car could wait for the one and hold up the other.
+                    if(ahead>0==a.wantSince>b.wantSince)(a.wantSince,b.wantSince)=(b.wantSince,a.wantSince);
                     return ahead>0;
+                }
             }
             float later=a.wantSince-b.wantSince;
             // Break a circular right-hand tie by arrival, then stable identity.
@@ -601,8 +606,11 @@ namespace Amherst
             for(int j=0;j<traffic.Count&&!blocked;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=car.deck||car.meeting.first==other.uid)continue;
-                bool holds=other.holding>=0&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
-                bool first=!holds&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
+                // A car that reserved and then broke down, or stands behind us, does not hold the crossing for good.
+                bool holds=other.holding>=0&&!(car.waited>9&&other.speed<.5f)&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
+                // Still holding the crossing just behind us, we keep the other from going: then we go first, whoever asked first.
+                bool ours=car.holding>=0&&other.want>=0&&(roadNodes[car.holding].point-roadNodes[other.want].point).sqrMagnitude<22*22;
+                bool first=!holds&&!ours&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
                     (roadNodes[other.want].point-node).sqrMagnitude<22*22;
                 if((holds||first)&&Crosses(slot,other,j,node)){
                     blocked=true;

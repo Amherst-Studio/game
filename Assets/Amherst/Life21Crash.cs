@@ -627,8 +627,8 @@ namespace Amherst
                     }else end=true;
                     continue;
                 }
-                // The walk mask can change during a call.
-                if(life21Stage>=Life21Stage.Look&&life21Stage<=Life21Stage.Watch&&
+                // A roadside strip is enough to inspect a dent, never to hold a long conversation or a call.
+                if(life21Stage>=Life21Stage.Look&&life21Stage<=Life21Stage.Watch&&(life21Stage!=Life21Stage.Look||life21Time>=5)&&
                    folkWalks.Kind(f.map)!=FolkWalks.Walk)end=true;
                 if(d.broken&&life21Stage>=Life21Stage.Look){
                     if(!d.phoning){

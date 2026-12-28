@@ -110,6 +110,15 @@ namespace Amherst
             static string Ground58(WheelHit w)=>w.collider?$"{w.point.y:F3}/{w.collider.name}":"air";
             internal string Report58()=>!sampled58?"no samples":$"{value58:F3} at {metres58:F2} m after {time58:F3} s FR FL RR RL {Ground58(fr58)} {Ground58(fl58)} {Ground58(rr58)} {Ground58(rl58)} belly {(belly58?belly58.name:"none")}";
         }
+        // Only the island counts as extra ground. A wheel on the fallen post still counts against it.
+        float BreakCurb66(){
+            float lift=0;
+            for(int i=0;i<4;i++){
+                if(!tires[i].GetGroundHit(out var hit)||!Neighborhood.Lots10KerbIds.Contains(hit.collider.GetEntityId()))continue;
+                lift+=hit.point.y-data.Height(SolidMap(hit.point));
+            }
+            return lift*.25f;
+        }
         IEnumerator Break30Hit(string name,byte give,bool lot,int kmh){
             string what=name+" at "+kmh+" km/h";
             Solid8Shape s=null;
@@ -137,7 +146,8 @@ namespace Amherst
             chassis.linearVelocity=chassis.rotation*Vector3.forward*pace;
             var key=Key30(s.c,s.source);
             float before=pace,after=-1,low=chassis.position.y,since=-1,past=-99;
-            float baseGround=data.Height(SolidMap(chassis.position));
+            float curb=lot?BreakCurb66():0;
+            float baseGround=data.Height(SolidMap(chassis.position))+curb;
             Collide16Look(s.c,dir);
             bool shot=false;
             BreakPeak58 riseHit=default,upHit=default,riseRoad=default,upRoad=default;
@@ -145,6 +155,10 @@ namespace Amherst
             for(float t=0;t<4;t+=Collide16Dt){
                 Collide16Quiet();
                 float now=chassis.linearVelocity.magnitude;
+                // The suspension follows a step over several samples.
+                float support=lot?BreakCurb66():0;
+                float climbing=(support-curb)/(.1f+Collide16Dt);
+                curb+=climbing*Collide16Dt;
                 var me=SolidMap(chassis.position+chassis.rotation*new Vector3(0,0,shellShift));
                 float ahead=Vector2.Dot(s.c-me,dir)-shellLength*.5f;
                 float metres=Vector2.Dot(me-s.c,dir);
@@ -152,11 +166,11 @@ namespace Amherst
                 if(since<0){
                     bool hit=solid8.broken.Contains(key)||ahead<.05f;
                     if(hit)since=0;
-                    else{before=now;low=chassis.position.y;baseGround=data.Height(me);}
+                    else{before=now;low=chassis.position.y;baseGround=data.Height(me)+curb;}
                 }else since+=Collide16Dt;
                 if(since>=0){
-                    float dy=chassis.position.y-low-(data.Height(me)-baseGround);
-                    float vy=chassis.linearVelocity.y;
+                    float dy=chassis.position.y-low-(data.Height(me)+curb-baseGround);
+                    float vy=chassis.linearVelocity.y-Mathf.Max(0,climbing);
                     // The falling body ignores the car. Keep the full crossing and the speed sample.
                     if(past<=shellLength*.5f+s.r||since<=.15f){
                         riseHit.Sample58(dy,metres,since,breakContact58,tires);

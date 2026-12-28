@@ -16,7 +16,8 @@ namespace Amherst
             "Orchard crest","Mill rise","Campus lip","River brow","East bank","South pitch",
             "Quarry lip","North saddle","Pond shoulder","College hump","Ridge step","Home rise"
         };
-        const float Side15JumpLand=45f,Side15JumpWide=5f;
+        const float Side15JumpLand=45f,Side15JumpWide=5f,
+            Side15RollOut=75f;   // at 57 mph the wheels touch down after 30 m, and nobody steers at once
 
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];
@@ -58,10 +59,10 @@ namespace Amherst
         internal static bool Side15Landing56(Vector2 p){
             foreach(var jump in Side15JumpTable){
                 var off=p-new Vector2(jump.x,jump.y);
-                if(off.sqrMagnitude>Side15JumpLand*Side15JumpLand)continue;
+                if(off.sqrMagnitude>Side15RollOut*Side15RollOut)continue;
                 var way=WorldData.Direction(jump.turn*Mathf.Deg2Rad);
                 float along=Vector2.Dot(off,way)+Side15RampLen;
-                if(along>=0&&along<=Side15JumpLand&&Mathf.Abs(off.x*way.y-off.y*way.x)<=Side15JumpWide*.5f)return true;
+                if(along>=0&&along<=Side15RollOut&&Mathf.Abs(off.x*way.y-off.y*way.x)<=Side15JumpWide*.5f)return true;
             }
             return false;
         }

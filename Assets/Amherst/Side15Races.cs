@@ -1637,6 +1637,7 @@ namespace Amherst
                 }
                 var at=side15JumpAt[k];var dir=WorldData.Direction(side15JumpHead[k]);
                 game.Side15ProbeSet(at-dir*(Side15RampLen+80f),side15JumpHead[k]);
+                game.CourseFresh60();              // a dented car is slow, and that is not the ramp's fault
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 float from=Time.time,top=0,closest=999,air=0,aside=0,told=0;bool shot=false;
                 game.Side15ProbeWatch();

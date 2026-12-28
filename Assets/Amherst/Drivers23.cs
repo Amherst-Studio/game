@@ -96,6 +96,9 @@ namespace Amherst
                 // Cabs have no second row.
                 if(type==Cars18.Van||type==Cars18.BoxTruck||type==Cars18.Ambulance||type==Cars18.Pickup||type==Cars18.Muscle){size=0;return false;}
             }
+            // Leave room for the outside shoulder and the Vetta's rear pillar.
+            if(type==Rally21.Vetta&&seat==Seat23.Back){hips.x=Mathf.MoveTowards(hips.x,0,.065f);hips.z+=.055f;}
+            if(type==Rally21.Quabbin&&seat==Seat23.Passenger)hips.x=Mathf.MoveTowards(hips.x,0,.05f);
             float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);

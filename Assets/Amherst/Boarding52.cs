@@ -275,7 +275,8 @@ namespace Amherst
                 bench.z+=slide*Mathf.Clamp(pull53.z-seat.z-.27f,0,.24f);
                 var cushion=World(bench);
                 Vector3 down=Vector3.Lerp(hip,cushion,Ease(.075f,.435f,inside));
-                hip=Vector3.Lerp(hip,cushion,Ease(.25f,.91f,inside));
+                // Spread the crossing over the climb so long doors need no midstride lunge.
+                hip=Vector3.Lerp(hip,cushion,Sweep53((inside-.21f)/.74f));
                 hip.y=down.y;
                 float tuck=Mathf.Sin(Mathf.PI*inside);
                 rig.spine.rotation=Quaternion.AngleAxis(29*tuck,rig.body.right)*
