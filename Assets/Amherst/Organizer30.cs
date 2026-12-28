@@ -210,28 +210,36 @@ namespace Amherst
                 font.RequestCharactersInTexture(words,size,FontStyle.Normal);
                 float length=0;
                 foreach(char c in words)if(font.GetCharacterInfo(c,out var info,size))length+=info.advance;
-                var target=RenderTexture.GetTemporary(wide,tall,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                // The font's glyphs sit in a texture only the graphics card reads: copied back, then laid out letter by letter.
+                var atlas=font.material.mainTexture;
+                var target=RenderTexture.GetTemporary(atlas.width,atlas.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
                 var before=RenderTexture.active;
+                Graphics.Blit(atlas,target);
                 RenderTexture.active=target;
-                GL.Clear(true,true,new Color(28/255f,66/255f,128/255f));
-                GL.PushMatrix();GL.LoadPixelMatrix(0,wide,0,tall);
-                font.material.SetPass(0);
-                GL.Begin(GL.QUADS);GL.Color(new Color(.9f,.9f,.86f));
+                var glyphs=new Texture2D(atlas.width,atlas.height,TextureFormat.RGBA32,false);
+                glyphs.ReadPixels(new Rect(0,0,atlas.width,atlas.height),0,0);
+                glyphs.Apply(false,false);
+                RenderTexture.active=before;
+                RenderTexture.ReleaseTemporary(target);
+                var paint=new Color32[wide*tall];
+                Color32 blue=new Color32(28,66,128,255),white=new Color32(230,230,220,255);
+                for(int i=0;i<paint.Length;i++)paint[i]=blue;
                 float x=(wide-length)*.5f,line=tall*.5f-size*.35f;
                 foreach(char c in words){
                     if(!font.GetCharacterInfo(c,out var q,size))continue;
-                    GL.TexCoord(q.uvBottomLeft);GL.Vertex3(x+q.minX,line+q.minY,0);
-                    GL.TexCoord(q.uvTopLeft);GL.Vertex3(x+q.minX,line+q.maxY,0);
-                    GL.TexCoord(q.uvTopRight);GL.Vertex3(x+q.maxX,line+q.maxY,0);
-                    GL.TexCoord(q.uvBottomRight);GL.Vertex3(x+q.maxX,line+q.minY,0);
+                    for(int py=q.minY;py<q.maxY;py++)for(int px=q.minX;px<q.maxX;px++){
+                        int ax=(int)x+px,ay=(int)line+py;
+                        if(ax<0||ax>=wide||ay<0||ay>=tall)continue;
+                        float u=(px-q.minX+.5f)/(q.maxX-q.minX),v=(py-q.minY+.5f)/(q.maxY-q.minY);
+                        var at=q.uvBottomLeft+(q.uvBottomRight-q.uvBottomLeft)*u+(q.uvTopLeft-q.uvBottomLeft)*v;
+                        paint[ay*wide+ax]=Color32.Lerp(blue,white,glyphs.GetPixelBilinear(at.x,at.y).a);
+                    }
                     x+=q.advance;
                 }
-                GL.End();GL.PopMatrix();
+                Object.Destroy(glyphs);
                 signPaint=new Texture2D(wide,tall,TextureFormat.RGBA32,true){name="Sign in",anisoLevel=8,wrapMode=TextureWrapMode.Clamp};
-                signPaint.ReadPixels(new Rect(0,0,wide,tall),0,0);
+                signPaint.SetPixels32(paint);
                 signPaint.Apply(true,true);
-                RenderTexture.active=before;
-                RenderTexture.ReleaseTemporary(target);
                 signFace=Valley.NewMaterial("Lit");
                 if(!signFace)return;
                 signFace.SetTexture("_BaseMap",signPaint);signFace.SetColor("_BaseColor",Color.white);signFace.SetFloat("_Smoothness",.12f);
