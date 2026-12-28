@@ -550,16 +550,17 @@ namespace Amherst
             }
             if(n==24){
                 for(int i=0;i<4;i++)Factions28Strike(i,Faction28Hit.Car);
-                var member=factions28Members[0];int peak=0;float rise=-1;
-                for(float t=0;t<15;t+=Mathf.Min(.1f,Time.deltaTime)){
+                var member=factions28Members[0];int peak=0;float rise=-1;    // until the rise starts; it takes 3 s more
+                for(float t=0;t<19;t+=Mathf.Min(.1f,Time.deltaTime)){
                     int down=0;foreach(var m in factions28Members)if(m.yard==0&&m.down)down++;
                     peak=Math.Max(peak,down);
-                    if(!member.down&&rise<0)rise=t;
+                    var lying=member.slot>=0?folks[member.slot].rag:null;
+                    if(rise<0&&(!member.down||lying!=null&&lying.rising))rise=t;
                     street13Health=Street13MaxHealth;
                     yield return null;
                 }
                 bool up=member.slot>=0&&folks[member.slot].rag==null&&!folks[member.slot].hurt&&member.outOfFight&&!member.down;
-                Factions28Expect(peak==3&&rise>=11&&rise<=14.5f&&up,$"peak={peak} rise={rise:F2} recovered={up} slot={member.slot} down={member.down} out={member.outOfFight} rag={member.slot>=0&&folks[member.slot].rag!=null} hurt={member.slot>=0&&folks[member.slot].hurt}","3 max, on their feet after 11-14.5s, standing and out of the fight");yield break;
+                Factions28Expect(peak==3&&rise>=11&&rise<=13&&up,$"peak={peak} rise={rise:F2} recovered={up} slot={member.slot} down={member.down} out={member.outOfFight} rag={member.slot>=0&&folks[member.slot].rag!=null} hurt={member.slot>=0&&folks[member.slot].hurt}","3 max, lying 11-13s, then standing and out of the fight");yield break;
             }
             Factions28Trespass();
             if(n==25){
