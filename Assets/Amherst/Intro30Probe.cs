@@ -104,7 +104,7 @@ namespace Amherst
             var video=intro30Video;var picture=intro30Target;
             line(video&&video.isPlaying&&intro30Peak>.00001f,"returning with film: it plays with sound");
             yield return new WaitForEndOfFrame();
-            SaveView("intro30-film.png");
+            SaveView("private-film.png");
             yield return Intro30Twice(keys,line);
             yield return null;
             line(!video&&!picture&&!openingOn&&!Intro30Playing,"skip 1, during the film: gone at once, no bus");

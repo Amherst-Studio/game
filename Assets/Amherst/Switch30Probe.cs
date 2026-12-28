@@ -205,7 +205,7 @@ namespace Amherst {
             while(Switch30Flying){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
-                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40)slow++;}
+                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40){slow++;Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms");}}
                 now=end;var eye=lens.transform.position;
                 jump=Mathf.Max(jump,(eye-was).magnitude);was=eye;
                 Vector2 map=new Vector2(eye.x,-eye.z);
