@@ -79,6 +79,7 @@ namespace Amherst
         static void U4Open(){
             // Hosts can load in Awake. Choose the destination once, before any of them run.
             U4Save=new ProgressFile(U4Folder,U4Migrate,U4Validate,message=>Debug.LogError("AMHERST "+message));
+            Application.quitting+=U4Save.Close;
         }
 
         static string U4Folder(){
