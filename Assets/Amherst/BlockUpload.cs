@@ -36,7 +36,11 @@ namespace Amherst {
             int[] large;
             ushort[] small;
             Bounds bounds;
-            public void Warm(int capacity){large=new int[capacity];}
+            public void Warm(int capacity){
+                large=new int[capacity];
+                // Sort needs another 32 bytes per vertex on the first downtown read.
+                if(!Valley.Headless){point=new Vector3[capacity];normal=new Vector3[capacity];place=new Vector2[capacity];}
+            }
             public void Collect(SurfaceBuffers b){
                 int n=b.vertexCount;
                 Sort(b,n);n=b.vertexCount;

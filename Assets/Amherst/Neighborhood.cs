@@ -806,10 +806,11 @@ namespace Amherst
             U2Dispatch31(firstContact,player);
             AttachRoads(block);AttachPavement(block);
             Load13.Next(Load13.AttachRoads,ref t21);
-            var pits=FindTreePits(tile); // before the landmark mesh is published
+            var pits=tile.scratch.pits44;
+            CoverPits44(tile,pits);
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
-                ShopsRead(block,tile.surfaces);
+                block.shops=tile.scratch.shops44;
                 if(FrontSite22.Reading&&!Valley.Headless&&block.shops!=null)try{block.front22=FrontGlass22(tile.surfaces);}catch(System.Exception e){FrontError22(e);}
                 MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
                 block.glassIndex=Array.IndexOf(block.detailSlots,5);
@@ -993,7 +994,9 @@ namespace Amherst
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
             if(river.activeSelf!=showRiver)river.SetActive(showRiver);
             for(int j=0;j<sites.Length;j++){
-                float distance=(player-Data.stops[j==3?1:j+2].position).sqrMagnitude;
+                var site=Data.stops[j==3?1:j+2].position;
+                float distance=(player-site).sqrMagnitude;
+                if(host!=null&&host.Flying44)distance=Mathf.Min(distance,(host.Eye44-site).sqrMagnitude);
                 bool nearby=distance<795*795;
                 if(j<3){
                     // Hysteresis avoids rapid changes while coasting near the switch.

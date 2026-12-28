@@ -73,6 +73,8 @@ namespace Amherst
                 crash8Blinker.Begin(lens);
                 crash8Blinker.Quad(at,lens.transform.right*.03f,lens.transform.up*.03f,Color.white);
                 crash8Blinker.Draw(lens);
+                if(frame==0&&!coop16ServerOn)town.WarmFlight44(lens,player,gfx15.preset!=0);
+                if(frame==1&&!coop16ServerOn)town.Switch30FloorDrop();
                 yield return null;
                 if(Application.isBatchMode)lens.Render();      // no window: nothing is drawn by itself
             }
