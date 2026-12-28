@@ -71,12 +71,31 @@ namespace Amherst
         {
             if(!Pad16.OverMenu||!Pad16.UsingPad||Pad16.Lost||Time.frameCount==opened57||padFrame57==Time.frameCount)return;
             padFrame57=Time.frameCount;
-            if(!(Root.focusController?.focusedElement is Button button)||!Root.Contains(button)||!button.canGrabFocus)return;
+            var button=Root.focusController?.focusedElement as Button;
+            if(button==null||!Root.Contains(button)||!button.canGrabFocus||!button.visible||button.layout.width<=0)
+            {
+                // The button they stood on is gone after a deal. The next press finds another one and does no more.
+                if(Actions.Tap(Cmd.Click)||Actions.Tap(Cmd.DownStep)||Actions.Tap(Cmd.UpStep)||Actions.Tap(Cmd.RightStep)||Actions.Tap(Cmd.LeftStep))
+                    First62(Root)?.Focus();
+                return;
+            }
             if(Actions.Tap(Cmd.Click))Press57(button);
             else if(Actions.Tap(Cmd.DownStep))Step57(button,false,1);
             else if(Actions.Tap(Cmd.UpStep))Step57(button,false,-1);
             else if(Actions.Tap(Cmd.RightStep))Step57(button,true,1);
             else if(Actions.Tap(Cmd.LeftStep))Step57(button,true,-1);
+        }
+
+        static Button First62(VisualElement node)
+        {
+            if(!node.enabledInHierarchy||node.resolvedStyle.display==DisplayStyle.None)return null;
+            if(node is Button button)return button.canGrabFocus&&button.visible&&button.layout.width>0?button:null;
+            for(int i=0;i<node.childCount;i++)
+            {
+                var found=First62(node[i]);
+                if(found!=null)return found;
+            }
+            return null;
         }
 
         void Press57(Button button)
