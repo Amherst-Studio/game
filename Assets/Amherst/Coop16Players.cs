@@ -379,6 +379,7 @@ namespace Amherst
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
+            guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon);

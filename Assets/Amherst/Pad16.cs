@@ -737,10 +737,13 @@ namespace Amherst
         bool tiltUp70;
         bool TiltUp70=>walking?onFootView||guns27Aiming:hood;
         void TiltView70(){
+            if(!guns27Aiming&&pitch>4)pitch=4;
             if(TiltUp70==tiltUp70)return;
             tiltUp70=!tiltUp70;pitch=-pitch;
         }
-        void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,4);
+        // Keep the same stick and mouse sensitivity when tracking an aircraft.
+        void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,
+            guns27Aiming?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
         internal void Pad16Orbit(float yaw,float tiltAdd,float zoom){
             if(!inspecting)return;
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);

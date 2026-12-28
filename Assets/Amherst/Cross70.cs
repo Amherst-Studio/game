@@ -87,7 +87,7 @@ namespace Amherst
                     crossNext70=Coop16Now+1.0/30;crossMode70=view;
                     crossHit70=CrossPath70(muzzle,from,dir,least,gun.range,CrossBarrel70(muzzle),out crossBlocked70);
                     var hit=crossHit70;
-                    crossTarget70=(hit.kind==2||hit.kind==5||hit.kind==1&&
+                    crossTarget70=(hit.kind==2||hit.kind==5||hit.kind==6||hit.kind==1&&
                         (Factions28Member(folks[hit.index])||!Guns27Spared(hit.index,folks[hit.index])))
                         &&(hit.point-muzzle).sqrMagnitude<=gun.range*gun.range;
                 }
