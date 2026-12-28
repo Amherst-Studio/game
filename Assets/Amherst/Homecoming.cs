@@ -366,6 +366,7 @@ namespace Amherst
         void GuidedRide(bool routeReady=false){
             if(walking){Tell("Get back in the car to start a guided ride");return;}
             if(cruise){cruise=false;Tell("You’re driving");return;}
+            if(Missions13OnJob&&(target<0||target!=PinId)){Tell("Finish the job first, or set a pin on the map");return;}
             if(!routeReady)Navigate(target<0?SuggestedStop():target);
             if(route.Count==0)return;
             if(street.distance>25){Tell(Pad16Hints.Either("Press {Recover} to return to the road first","Use Recover on the {Wheel} wheel to reach the road first"));return;}

@@ -478,7 +478,8 @@ namespace Amherst
             bool arm=a.model=="arm";
             float fast=arm?.3f:4,side=arm?2.2f:1.3f;
             for(int id=0;id<(coop16On?coop16Guests.Length:1);id++){
-                if(!Coop16Read(id,out var who)||!who.driving||who.speed<=fast)continue;
+                // A bicycle knocks nobody down: a racer may cross the finish at full speed.
+                if(!Coop16Read(id,out var who)||who.vehicle==Bike29Type||!who.driving||who.speed<=fast)continue;
                 var v=a.at-who.map;var f=WorldData.Direction(who.heading);
                 if(Mathf.Abs(Vector2.Dot(v,f))>=2.6f||Mathf.Abs(v.x*f.y-v.y*f.x)>=side)continue;
                 a.down=true;

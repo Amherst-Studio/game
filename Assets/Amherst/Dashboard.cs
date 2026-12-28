@@ -100,7 +100,8 @@ namespace Amherst
             int objSize=Fitted(obj,260,17,13);
             float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
             bool rally=Rally21.Running>=0;       // a stage is on: no other goal, no way there
-            if(!rally){
+            bool job=Missions13OnJob;           // a mission runs: its goal is the only one
+            if(!rally&&!job){
             Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
             if(i4Act!=Act){i4Act=Act;i4ActText=Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM";}
             Text(i4ActText,42,26,256,22,12,Gold,bold);
@@ -109,7 +110,7 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(target>=0&&!rally&&!Switch30Strip){
+            if(target>=0&&!rally&&!Switch30Strip&&(!job||target==PinId)){
                 var to=Destination(target);
                 Fill(25,H-238,244,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);

@@ -96,6 +96,8 @@ namespace Amherst.Activities {
             for(int i=0;i<raw.Count;i++){string id=Text(raw[i].j,"id",raw[i].file);if(b.activityAt.ContainsKey(id))throw new BookError(raw[i].file+": a second activity called \""+id+"\"");b.activityAt[id]=i;}
             b.Activities=new Activity[raw.Count];
             for(int i=0;i<raw.Count;i++)b.Activities[i]=new Reader(b,raw[i].j,raw[i].file).Activity(i);
+            foreach(var a in b.Activities)if(a.Plan>=0&&b.Activities[a.Plan].Plan>=0)
+                throw new BookError(raw[a.Index].file+" line "+raw[a.Index].j["plan"].Line+": a plan cannot itself have a plan");
             return b;
         }
         static Json Object(Json j,string where){if(j==null||j.Map==null)throw new BookError(where+": expected { }");return j;}
@@ -131,11 +133,73 @@ namespace Amherst.Activities {
                 for(int i=0;i<o.Length;i++){                                                   // ["marnie", "words"], or with the earliest second as third, or an activity that must have been done as fourth
                     var j=l[i].List;if(j==null||j.Count<2||j.Count>4||j[0].Text==null||string.IsNullOrEmpty(j[1].Text))throw Bad(l[i],"a line is [who, words] or [who, words, seconds]");
                     o[i]=new Line{Who=Person(l[i],j[0].Text),Text=Words(j[1].Text)};
-                    if(j.Count>2&&j[2].IsNumber)o[i].After=(float)j[2].Number;if(j.Count>3)o[i].OnlyAfter=After(l[i],j[3].Text);
+                    if(j.Count>2&&j[2].IsNumber)o[i].After=(float)j[2].Number;
+                    if(j.Count>3){
+                        string id=j[3].Text??"";
+                        if(id.StartsWith("!",StringComparison.Ordinal))o[i].OnlyBefore=After(j[3],id.Substring(1));
+                        else o[i].OnlyAfter=After(j[3],id);
+                    }
                     if(i>0&&o[i].After>=0&&o[i].After<o[i-1].After)throw Bad(l[i],"lines must be in order of their seconds");
                     if(i>0&&o[i].After<0&&o[i-1].After>=0)throw Bad(l[i],"lines without seconds come first");
                 }
                 return o;
+            }
+            int Heist29Actor(Json j,string key,Stuff kind){
+                int a=Actor(j,Name(j,key)??"");
+                if(A.Actors[a].Is!=kind)throw Bad(j[key],key+" must name a "+kind);
+                return a;
+            }
+            int Heist29Stars(Json v){
+                if(!v.IsNumber||v.Number<0||v.Number>5||v.Number!=(int)v.Number)throw Bad(v,"expected 0 to 5 stars");
+                return (int)v.Number;
+            }
+            void Heist29Step(Json j,Step s,bool last){
+                if(j["only"]!=null)s.Only=After(j["only"],Name(j,"only"));
+                if(j["unless"]!=null)s.Unless=After(j["unless"],Name(j,"unless"));
+                if(s.Only>=0||s.Unless>=0){
+                    if(s.Only>=0&&s.Unless>=0)throw Bad(j,"choose only or unless");
+                    if(s.Checkpoint||last||s.Timer>0||s.Cargo!=0||j["wanted"]!=null||s.Sign!=null)
+                        throw Bad(j,"cannot skip first, last, checkpoint, timer start, cargo, wanted or sign");
+                    foreach(var c in s.Commands)if(c.Order==Order.Drive||c.Way>=0)throw Bad(j,"cannot skip a drive or a walk along a way");
+                }
+                var wanted=j["wanted"];
+                if(wanted!=null){
+                    var w=wanted.List;
+                    if(w==null)s.Wanted=Heist29Stars(wanted);
+                    else{
+                        if(w.Count!=3)throw Bad(wanted,"wanted needs [stars, activity, stars]");
+                        s.Wanted=Heist29Stars(w[0]);s.WantedIf=After(w[1],w[1].Text);s.WantedThen=Heist29Stars(w[2]);
+                    }
+                }
+                if(j["ease"]!=null)s.Ease=Heist29Stars(j["ease"]);
+                if(j["open"]!=null)s.Open=Heist29Actor(j,"open",Stuff.Thing);
+                if(j["pour"]!=null)s.Pour=Heist29Actor(j,"pour",Stuff.Thing);
+                var look=j["looks"];
+                if(look!=null){
+                    Known(look,"by at times vary warn watch text");
+                    var t=L(look,"times");float vary=F(look,"vary",3);
+                    if(s.Timer<=0||vary<0||t.Count<1||t.Count>8)throw Bad(look,"looks need a positive timer, nonnegative vary and 1 to 8 times");
+                    var times=new float[t.Count];
+                    for(int i=0;i<t.Count;i++){
+                        times[i]=(float)t[i].Number;
+                        if(!t[i].IsNumber||float.IsInfinity(times[i])||times[i]<0||i>0&&times[i]-times[i-1]<7+2*vary)
+                            throw Bad(t[i],"look times must rise by at least 7 seconds plus twice vary");
+                    }
+                    s.Looks=new LookDef{By=Heist29Actor(look,"by",Stuff.Person),At=Heist29Actor(look,"at",Stuff.Thing),
+                        Times=times,Vary=vary,Warn=Words(look,"warn",true),Watch=Words(look,"watch",true),Text=Words(look,"text",true)};
+                }
+                var shout=j["shout"];
+                if(shout!=null){
+                    Known(shout,"every warn");
+                    s.Shout=new ShoutDef{Every=F(shout,"every",0),Warn=Words(shout,"warn",true)};
+                    if(s.Shout.Every<15||A.Barks[(int)Bark.Shout].Length==0||A.Barks[(int)Bark.Paid].Length==0)
+                        throw Bad(shout,"shout needs at least 15 seconds and shout and paid barks");
+                }
+                bool posts=false;
+                foreach(var c in s.Need)if(c.Is==Is.Posts){
+                    if(posts)throw Bad(j,"one posts condition per step");
+                    posts=true;
+                }
             }
             Condition Cond(Json j,bool fail,bool always=false){
                 if(j.Map==null)throw Bad(j,"a condition is { }");
@@ -147,6 +211,13 @@ namespace Amherst.Activities {
                 void Who(){string a=Name(j,"actor");if(a==null)throw Bad(j,"\"actor\" is missing");c.Actor=Actor(j,a);}
                 void Range(float scale){c.Min=j["min"]!=null?F(j,"min",0)*scale:float.NegativeInfinity;c.Max=j["max"]!=null?F(j,"max",0)*scale:float.PositiveInfinity;if(j["min"]==null&&j["max"]==null)throw Bad(j,"needs \"min\" or \"max\"");if(c.Min>c.Max)throw Bad(j,"min is above max");}
                 switch(what){
+                    case Is.Posts:
+                        Known(j,"is actor hold together crew label");
+                        if(fail||c.Hold<=0)throw Bad(j,"posts needs a positive hold and belongs in need");
+                        c.Actor=Heist29Actor(j,"actor",Stuff.Thing);c.Together=F(j,"together",1);
+                        if(c.Together<=0)throw Bad(j,"together must be positive");
+                        if(j["crew"]!=null)c.Crew=Heist29Actor(j,"crew",Stuff.Person);
+                        c.Label=Words(j,"label",false);break;
                     case Is.At:Known(j,all+"place radius stop");Where(7);c.Stop=B(j,"stop");break;
                     case Is.Away:Known(j,all+"place radius");Where(60);break;
                     case Is.Time:Known(j,all+"seconds total");c.Min=F(j,"seconds",-1);c.Total=B(j,"total");if(c.Min<=0)throw Bad(j,"\"seconds\" must be above 0");break;
@@ -203,7 +274,16 @@ namespace Amherst.Activities {
                 return c;
             }
             public Activity Activity(int index){
-                Known(root,"id rank title kind blurb giver offer hours hour weather needs actors cargo pick steps always barks bonus cash tip unlock again ending hurt wreck timer notes day allowSwitch");
+                Known(root,"id rank title kind blurb giver offer hours hour weather needs actors cargo pick steps always barks bonus cash tip unlock again ending hurt wreck timer notes day allowSwitch plan first");
+                if(root["plan"]!=null){
+                    A.Plan=After(root["plan"],Name(root,"plan"));
+                    if(A.Plan==index||root["again"]!=null)throw Bad(root["plan"],"plan cannot name itself or have again");
+                }
+                if(root["first"]!=null){
+                    var v=root["first"];
+                    if(!v.IsNumber||v.Number<0||v.Number>int.MaxValue/MissionPay13||v.Number!=(int)v.Number)throw Bad(v,"first needs a nonnegative whole amount");
+                    A.FirstPay=(int)v.Number*MissionPay13;
+                }
                 A.Switch30Allowed=B(root,"allowSwitch");
                 A.Id=Name(root,"id");A.Index=index;A.Title=Words(root,"title",true);A.Blurb=Words(root,"blurb",true);A.Kind=Name(root,"kind")??"";
                 if(A.Kind!="favour"&&A.Kind!="job"&&A.Kind!="race"&&A.Kind!="mission")throw Bad(root,"\"kind\" is favour, job, race or mission");
@@ -245,20 +325,25 @@ namespace Amherst.Activities {
                 }
                 A.Always=Conds(root,"always",true,true);
                 A.Barks=new Line[BarkCount][];for(int i=0;i<BarkCount;i++)A.Barks[i]=new Line[0];
-                if(root["barks"]!=null)foreach(var kv in Object(root["barks"],where+" barks").Map){int i=Array.IndexOf(new[]{"hit","lean","late","again","wrong","found","fell"},kv.Key);if(i<0)throw Bad(kv.Value,"unknown bark \""+kv.Key+"\"");A.Barks[i]=Lines(kv.Value.List);foreach(var l in A.Barks[i])if(l.After>=0)throw Bad(kv.Value,"barks have no seconds");}
+                if(root["barks"]!=null)foreach(var kv in Object(root["barks"],where+" barks").Map){
+                    int i=Array.IndexOf(new[]{"hit","lean","late","again","wrong","found","fell","look","caught","shout","paid","through","round","shortcut"},kv.Key);
+                    if(i<0||kv.Value.List==null)throw Bad(kv.Value,"expected a known bark with a list of lines: "+kv.Key);
+                    A.Barks[i]=Lines(kv.Value.List);foreach(var l in A.Barks[i])if(l.After>=0)throw Bad(kv.Value,"barks have no seconds");
+                }
                 var steps=L(root,"steps");if(steps.Count<2||steps.Count>MaxSteps)throw Bad(root,"2 to "+MaxSteps+" steps");A.Steps=new Step[steps.Count];
                 bool timer=false,loaded=false,moving=false;var seen=new HashSet<string>();
                 for(int i=0;i<steps.Count;i++){
-                    var j=steps[i];where=file+" step "+(i+1)+" ("+Name(j,"id")+")";Known(j,"id goal need fail say set cargo timer weather checkpoint wanted sign fire bang toss mirror");
+                    var j=steps[i];where=file+" step "+(i+1)+" ("+Name(j,"id")+")";Known(j,"id goal need fail say set cargo timer weather checkpoint wanted sign fire bang toss mirror only unless ease open pour looks shout");
                     var s=new Step{Id=Name(j,"id"),Goal=Words(j,"goal",true),Checkpoint=i==0||B(j,"checkpoint"),Need=Conds(j,"need",false),Fail=Conds(j,"fail",true),Lines=Lines(L(j,"say")),Timer=F(j,"timer",-1)};
                     if(s.Id==null||!seen.Add(s.Id))throw Bad(j,"a step needs its own \"id\"");if(s.Id.IndexOf(' ')>=0)throw Bad(j,"no blanks in a step's id");
                     if(s.Need.Length==0)throw Bad(j,"nothing to do in this step");
                     if(j["weather"]!=null)s.Weather=Sky(j,Name(j,"weather"));
-                    s.Wanted=(int)F(j,"wanted",-1);s.Toss=B(j,"toss");s.Mirror=B(j,"mirror");
+                    s.Toss=B(j,"toss");s.Mirror=B(j,"mirror");
                     if(j["sign"]!=null)s.Sign=j["sign"].Text??"";
                     s.Fire=Spot(j,"fire");s.Bang=Spot(j,"bang");
                     string load=Name(j,"cargo");if(load!=null){if(A.Cargo==null||load!="load"&&load!="unload")throw Bad(j,"\"cargo\" is load or unload, and the activity needs a cargo");s.Cargo=load=="load"?1:-1;loaded=s.Cargo>0;}
                     var cmds=new List<Command>();if(j["set"]!=null)foreach(var kv in Object(j["set"],where+" set").Map)cmds.Add(Command(j,kv.Key,kv.Value.Text??""));s.Commands=cmds.ToArray();
+                    Heist29Step(j,s,i==steps.Count-1);
                     // what a checkpoint must not cut in two
                     int collects=0;bool keep=false;foreach(var c in s.Need)if(c.Is==Is.Collect||c.Is==Is.Search){collects++;keep|=c.Keep;}if(collects>1)throw Bad(j,"one collect or search per step");
                     if(s.Checkpoint&&timer&&s.Timer<0)throw Bad(j,"a checkpoint while the timer runs must set the timer again, or a retry could start with one second left");

@@ -85,14 +85,18 @@ namespace Amherst
             yield return Missions13Frames(30);
             var e=missions13;
             // Candido's story (vega_*) comes as a whole or not at all.
-            int vega=0;if(e!=null)foreach(var a in missions13Book.Activities)if(a.Id.StartsWith("vega_"))vega++;
-            Missions13Check(e!=null&&missions13Book.Activities.Length-vega==16&&vega==14,"load all activities",e==null?"no engine":missions13Book.Activities.Length+" with "+vega+" of Candido's");
+            int vega=0,change=0;
+            if(e!=null)foreach(var a in missions13Book.Activities){
+                if(a.Id.StartsWith("vega_"))vega++;
+                if(a.Id.StartsWith("change_"))change++;
+            }
+            Missions13Check(e!=null&&missions13Book.Activities.Length-vega-change==16&&vega==14&&change==4,"load all activities",e==null?"no engine":missions13Book.Activities.Length+" with "+vega+" of Candido's");
             if(e==null){Application.Quit(3);yield break;}
             string offered="";int count=0;
             for(int i=0;i<missions13Book.Activities.Length;i++)
                 if(Missions13Offered(i)){offered+=" "+missions13Book.Activities[i].Id;count++;}
             Debug.Log("AMHERST missions13 offered:"+offered);
-            Missions13Check(count==15+vega,"all offered",count+" of "+(15+vega));
+            Missions13Check(count==15+vega+change,"all offered",count+" of "+(15+vega+change));
             mute=true;missions13ProbeTrace=Valley.Has("-missions13Trace");
             missions13ProbeReal|=Valley.Has("-missions13Drive");
             Missions13Timers();
@@ -184,6 +188,10 @@ namespace Amherst
                     var at=a.OfferPlace;foreach(var d in a.Actors)if(at<0&&d.Who==a.Giver&&d.Place>=0)at=d.Place;
                     Want(at,4,true,a.Id);
                 }
+            }
+            for(int i=0;i<missions13Book.Places.Count;i++){
+                var q=missions13Book.Places[i];
+                if(Heist29Place(q.Id))Want(i,3,q.OnFoot,"change_");
             }
             foreach(var pair in reach){
                 var p=missions13Book.Places[pair.Key];var want=pair.Value;
@@ -303,6 +311,8 @@ namespace Amherst
                 Debug.Log(FormattableString.Invariant($"PROBE NOTE keys heading {k*45} from ({stood.x:F2},{stood.y:F2}) moved {Vector2.Distance(stood,player):F2} m to ({player.x:F2},{player.y:F2}), move10 {Move10On}"));
             }
         }
+        static bool Heist29Place(string id)=>id.StartsWith("over_",StringComparison.Ordinal)
+            ||id.StartsWith("change_",StringComparison.Ordinal)||id=="hattie_stop"||id=="hattie_kerb";
         IEnumerator Missions13Reach(string only){
             int checkedCount=0;
             var ids=only==null?null:new HashSet<string>(only.Split(','));
@@ -343,6 +353,8 @@ namespace Amherst
                         }
                     }
                 }
+                if(a.Id=="change_job")foreach(var q in missions13Book.Places)
+                    if(Heist29Place(q.Id))wants.Add((q.Id,new Vector2(q.X,q.Y),3));
                 foreach(var want in wants){
                     var to=want.to;checkedCount++;
                     // From the road, and from the place before when that is a walk away.
@@ -423,6 +435,7 @@ namespace Amherst
             missions13ProbeStep=-1;
             float opened=missions13ProbeClock;
             StartCoroutine(Missions13Watch());
+            if(id=="change_job")StartCoroutine(Heist29Watch());
             while(e.State!=A13.State.Idle&&Time.frameCount-frames<400000&&Time.realtimeSinceStartup-began<1800){
                 if(e.State==A13.State.Stopped){
                     Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex+" "+e.Now.Steps[e.StepIndex].Id);
@@ -553,6 +566,10 @@ namespace Amherst
             int arrive=-1;bool lose=false;
             foreach(var c in step.Need){
                 switch(c.Is){
+                    case A13.Is.Posts:
+                        if(!walking)yield return Missions13Out();
+                        else yield return Heist29Post(c.Actor,coop16Client?1:0);
+                        yield break;
                     case A13.Is.Foot:foot=true;break;
                     case A13.Is.Drive:drive=true;break;
                     case A13.Is.In:into=c.Actor;break;
@@ -564,6 +581,7 @@ namespace Amherst
                     case A13.Is.Air:air=c;break;
                     case A13.Is.Away:away=c;break;
                     case A13.Is.Time:break;
+                    case A13.Is.Speed:break;              // the robot stands still where it arrives
                     case A13.Is.Aboard:if(!missions13Actors[c.Actor].aboard)fetch=c.Actor;break;
                     case A13.Is.Photo:photo=c;foot=true;break;
                     case A13.Is.Collect:case A13.Is.Search:list=c;if(c.Photo)foot=true;break;
@@ -575,10 +593,21 @@ namespace Amherst
             bool follow=false;
             for(int k=0;k<e.CastCount;k++)follow|=e.Cast[k].Order==A13.Order.Follow&&e.Now.Actors[k].Is==A13.Stuff.Vehicle;
 
+            if(step.Pour>=0){
+                // Keep the camera on the coins through the six-second pour.
+                heading=bodyAngle=WorldData.Heading(missions13Actors[step.Pour].at-player);
+                gaze=pitch=0;
+                yield return Missions13Wait(.2f);yield break;
+            }
             // The right seat first.
             if(into>=0&&(walking||missions13LoanActor!=into)){yield return Missions13Board(into);yield break;}
             if(foot&&!walking){yield return Missions13Out();yield break;}
             if(drive&&walking){yield return Missions13Enter();yield break;}
+            if(e.Now.Id=="change_job"&&step.Id=="bay"){
+                var target=missions13Actors[near].at+new Vector2(4,0);
+                if(Vector2.Distance(player,target)>2)yield return Missions13DriveTo(target,1.8f,4,35,true);
+                yield return Missions13Stop();yield return Missions13Wait(1.1f);yield break;
+            }
             if(near>=0){
                 var a=missions13Actors[near];
                 float max=Mathf.Min(nearMax,40),d=Vector2.Distance(player,a.at);
@@ -618,6 +647,15 @@ namespace Amherst
                     else yield return Missions13Wait(.5f);
                     yield break;
                 }
+            }
+            if(away!=null&&e.Now.Id=="change_job"){
+                var gate=missions13Book.Places[missions13Book.FindPlace("over_gate")];
+                var target=new Vector2(gate.X,gate.Y)+new Vector2(-1,35);
+                if(away.Radius>100){
+                    var crossing=missions13Book.Places[missions13Book.FindPlace("hattie_stop")];
+                    target=new Vector2(crossing.X,crossing.Y);
+                }
+                yield return Missions13DriveTo(target,5,14,120,true);yield break;
             }
             if(away!=null){
                 var p=Missions13Place(away.Place);var spot=new Vector2(p.StandX,p.StandY);

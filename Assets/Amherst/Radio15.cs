@@ -505,7 +505,7 @@ namespace Amherst
         void Radio15DrawCard(){
             float a=radio15Fade;
             var shade=new Color(.018f,.03f,.044f,.88f*a);
-            float x=26,y=Hud.H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
+            float x=26,w=radio15HostCap?372:300,h=radio15HostCap?66:50,y=Hud.H-244-h;
             Radio15Fill(x,y,w,h,shade);
             Color dial=new Color(.68f,.765f,.77f);
             if(radio15On&&Radio15LiveIndex(radio15Station)>=0)dial=radio15Book[radio15Station].Dial;
