@@ -137,7 +137,8 @@ namespace Amherst
                 var slot=new Events16Rig();
                 int model=Factions28Rig(0);
                 CastRig rig;
-                if(name=="event"){Events16CastMake(slot,0,Color.white);rig=(CastRig)slot.held;}
+                // The same body as the gang member: a shorter one runs with quicker steps and says nothing about the path.
+                if(name=="event"){Events16CastMake(slot,model,Color.white);rig=(CastRig)slot.held;}
                 else if(name=="officer")rig=new CastRig(Police28Prefab(0),parent.transform,0);
                 else if(name=="friend")rig=new CastRig(0,parent.transform);
                 else rig=new CastRig(folk9Prefabs[model],parent.transform,model,true);
