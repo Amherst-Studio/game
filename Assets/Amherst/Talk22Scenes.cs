@@ -117,7 +117,7 @@ namespace Amherst
             if (p.role==Word.driver) chance=.7f;
             if (p.opinion<=-3) chance+=.55f;
             if (p.opinion>=0) chance=0;
-            if (Feet13 && street13On && !street13Bat && !TalkFirearm22 && f.state!=FolkState.Sitting
+            if (Feet13 && street13On && !Arms29Tool && !TalkFirearm22 && f.state!=FolkState.Sitting
                 && Valley.Hash01(f.id,221)<chance)
             {
                 Street13Fighter(slot,f);

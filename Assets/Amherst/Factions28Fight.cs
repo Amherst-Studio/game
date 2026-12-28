@@ -201,7 +201,7 @@ namespace Amherst
         bool Factions28Miss(Vector2 dir){
             if(Factions28FightOff)return false;
             try{
-                float reach=Knife20Drawn?Knife20Reach:Street13PunchReach+(street13Bat?.4f:0);
+                float reach=Knife20Drawn?Knife20Reach:Arms29Reach;
                 for(int b=0;b<factions28Bikes.Length;b++){
                     var bike=factions28Bikes[b];
                     if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
@@ -407,13 +407,13 @@ namespace Amherst
             y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Factions28Brawl.Stagger;m.hurt++;
             if(how==Faction28Hit.Knife||how==Faction28Hit.Bullet||how==Faction28Hit.Head)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
             if(how==Faction28Hit.Car&&++factions28FightRanDown[m.yard*Factions28Seats+who]>=2)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
-            float harm=Factions28Brawl.Damage(how);
+            float harm=factions28Harm>0?factions28Harm:Factions28Brawl.Damage(how);
             if(Factions28Brawl.Blocks(how,!m.outOfFight&&m.pose==Life21Pose.Guard,Valley.Hash01(member*977+m.hurt,5521))){
                 harm*=Factions28Brawl.BlockShare;m.blow++;
             }
             bool dies=false;
             if(Guns27Live){                                     // nobody dies in a session
-                m.harm+=how==Faction28Hit.Bullet?Factions28Brawl.Bullet:how==Faction28Hit.Head?Factions28Brawl.Head:
+                m.harm+=how==Faction28Hit.Bullet||how==Faction28Hit.Head?factions28Harm>0?factions28Harm:Factions28Brawl.Damage(how):
                     how==Faction28Hit.Car?Guns27CarHarm(speed):0;
                 dies=m.harm>=Factions28Brawl.Deadly;
             }

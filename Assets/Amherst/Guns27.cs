@@ -133,7 +133,7 @@ namespace Amherst
                 guns27Drops[i].age+=dt;
                 if(guns27Drops[i].age>Guns27DropStays){guns27Drops[i].on=false;continue;}
                 if(!Guns27Live||!Feet13||Move10Limp||(guns27Drops[i].map-player).sqrMagnitude>Guns27DropReach*Guns27DropReach)continue;
-                if(guns27Owned&&guns27Rounds>=Guns27Most)continue;
+                if(guns27Owned&&arms29Rounds[7]>=Guns27Most)continue;
                 guns27Drops[i].on=false;
                 Guns27Give(guns27Drops[i].rounds);
             }
@@ -142,21 +142,21 @@ namespace Amherst
         // ------------------------------------------------------------ saving and losing
         void Guns27Save(Valley.Store store){
             store.SetBool("guns27.v1.owned",guns27Owned);
-            store.SetInt("guns27.v1.rounds",guns27Rounds);
+            store.SetInt("guns27.v1.rounds",arms29Rounds[7]);
             Arms29SaveTo(store);
         }
         void Guns27Load(Valley.Store store){
             guns27Owned=store.GetBool("guns27.v1.owned",false);
-            guns27Rounds=guns27Owned?Mathf.Clamp(store.GetInt("guns27.v1.rounds",0),0,Guns27Most):0;
-            guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);
+            arms29Rounds[7]=guns27Owned?Mathf.Clamp(store.GetInt("guns27.v1.rounds",0),0,Guns27Most):0;
+            arms29Mag[7]=Mathf.Min(Guns27Magazine,arms29Rounds[7]);
             for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
             Guns27Holster();
             Arms29LoadFrom(store);
         }
         // Arrested: the pistol is taken. Knocked out: it is still in the jacket.
         void Guns27Arrested(){
-            guns27Owned=false;guns27Rounds=guns27Mag=0;
             Guns27Holster();
+            Arms29Take(Arms29.FirstGun,Arms29.Count-1);
         }
 
         // ------------------------------------------------------------ frame
@@ -192,6 +192,7 @@ namespace Amherst
         void Guns27Late(float dt){
             guns27Watch.Restart();
             Guns27Draw(dt);
+            Arms29HandLate(dt);
             guns27Watch.Stop();
             double ms=guns27Ms+guns27Watch.Elapsed.TotalMilliseconds;guns27Ms=0;
             guns27Frames++;guns27CostSum+=ms;if(ms>guns27Worst)guns27Worst=ms;
