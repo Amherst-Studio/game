@@ -763,18 +763,20 @@ namespace Amherst
                 yield break;
             }
             // A job offered by phone is answered with 1 and 2: with one on screen, E still opens the shop at the door.
-            if(shops15Game.Shops15Testing)
+            int counter=Shops15ProbePlace63(Shops15Places.Food);
+            if(counter<0)line(false,"street counter for phone offer",counter,0);
+            else if(shops15Game.Shops15Testing)
             {
-                shops15Game.Teleport(Shops15Places.All[0].door,0f);
+                shops15Game.Teleport(Shops15Places.All[counter].door,0f);
                 shops15Game.Shops15OnFoot();
                 for(int k=0;k<3;k++)yield return null;
                 shops15Game.Shops15MissionOffer=couchIdx;
                 shops15Game.Shops15CastClear();
-                shops15Game.Shops15CastTap(Key.E);
+                shops15Game.Shops15CastTap(Actions.Legacy(Cmd.Interact));
                 yield return null;
                 shops15Game.Shops15CastClear();
                 yield return null;
-                line(shops15Open&&shops15Near==0,"a phone offer leaves E to the shop",shops15Open?shops15Near:-1,0);
+                line(shops15Open&&shops15Near==counter,"a phone offer leaves E to the shop",shops15Open?shops15Near:-1,counter);
                 Shops15Close();
                 shops15Game.Shops15MissionOffer=-1;shops15Game.Shops15MissionDeclined=-1;
                 yield return null;
@@ -990,11 +992,17 @@ namespace Amherst
             line(othersFootOnly,"non-garage stays on foot",othersFootOnly?1:0,0);
         }
 
+        static int Shops15ProbePlace63(byte kind)
+        {
+            // At an open bookstore, Interact enters the room instead of opening a street counter.
+            for(int i=0;i<Shops15Places.All.Length;i++)
+                if(Shops15Places.All[i].kind==kind&&(kind!=Shops15Places.Food||!Rooms19Host.LeadsIn(i)))return i;
+            return -1;
+        }
         System.Collections.IEnumerator Shops15ProbeVisit(byte kind,string tag,System.Action<bool,string,int,int> line)
         {
             float limit=24f,began=Time.time;
-            int index=-1;
-            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind&&!(kind==Shops15Places.Food&&Rooms19Host.LeadsIn(i))){index=i;break;}
+            int index=Shops15ProbePlace63(kind);
             line(index>=0,tag+" place",index,0);
             if(index<0||shops15Game==null)yield break;
             var door=Shops15Places.All[index].door;
