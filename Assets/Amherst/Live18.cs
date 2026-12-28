@@ -88,6 +88,16 @@ namespace Amherst
             if(!rig.Day.profile.TryGet<ColorAdjustments>(out var day)||!rig.Night.profile.TryGet<ColorAdjustments>(out var dark)||
                !rig.Day.profile.TryGet<Vignette>(out var edge)||!rig.Day.profile.TryGet<Bloom>(out var bloom)||!rig.Day.profile.TryGet<Tonemapping>(out var tone))return false;
             switch(key){
+                // The reflections on wet streets. rough: blur, + more, - less; near: how sharp they stay close to the thing they show.
+                case "mirrorrough":Turn(gfx15Mirror.roughnessScale.value,x=>gfx15Mirror.roughnessScale.Override(x));return true;
+                case "mirrornear":Turn(gfx15Mirror.contactHardeningScale.value,x=>gfx15Mirror.contactHardeningScale.Override(x));return true;
+                case "mirrorthick":Turn(gfx15Mirror.objectThickness.value,x=>gfx15Mirror.objectThickness.Override(x));return true;
+                case "mirrorsteps":Turn(gfx15Mirror.maxRaySteps.value,x=>gfx15Mirror.maxRaySteps.Override((int)x));return true;
+                case "mirrorfilter":Turn((float)gfx15Mirror.roughnessFilter.value,x=>gfx15Mirror.roughnessFilter.Override((ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality)(int)x));return true;
+                case "mirrorsize":Turn((float)gfx15Mirror.resolution.value,x=>gfx15Mirror.resolution.Override((ScreenSpaceReflectionVolumeSettings.Resolution)(int)x));return true;
+                case "mirrorscale":Turn((float)gfx15Mirror.upscalingMethod.value,x=>gfx15Mirror.upscalingMethod.Override((ScreenSpaceReflectionVolumeSettings.UpscalingMethod)(int)x));return true;
+                case "mirrorway":Turn((float)gfx15Mirror.marchingMethod.value,x=>gfx15Mirror.marchingMethod.Override((ScreenSpaceReflectionVolumeSettings.MarchingMethod)(int)x));return true;
+                case "mirror":Turn(gfx15Mirror.reflectionStrength.value,x=>gfx15Mirror.reflectionStrength.Override(x));return true;
                 case "haze":Turn(haze32,x=>haze32=x);return true;
                 case "exposure":Turn(day.postExposure.value,x=>day.postExposure.value=x);return true;
                 case "contrast":Turn(day.contrast.value,x=>day.contrast.value=x);return true;
