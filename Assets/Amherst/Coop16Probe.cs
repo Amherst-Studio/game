@@ -88,9 +88,14 @@ namespace Amherst
             if(ok)Debug.Log("PROBE PASS coop16 "+what+" "+numbers);
             else{coop16Fails++;Debug.Log("PROBE FAIL coop16 "+what+" "+numbers);}
         }
+        // Seconds of the game: on a loaded computer it runs slower than the clock on the wall (Time.maximumDeltaTime),
+        // and a fade, a star or a police car needs its time in the game. At most three times as long on the wall.
         IEnumerator Coop16Until(Func<bool> done,float seconds){
-            float end=Time.realtimeSinceStartup+seconds;
-            while(!done()&&Time.realtimeSinceStartup<end)yield return null;
+            float left=seconds,end=Time.realtimeSinceStartup+seconds*3;
+            while(!done()&&left>0&&Time.realtimeSinceStartup<end){
+                yield return null;
+                left-=Time.deltaTime>0?Mathf.Min(Time.deltaTime,Time.unscaledDeltaTime):Time.unscaledDeltaTime;
+            }
             coop16Waited=done();
         }
         IEnumerator Coop16Wait(float seconds){yield return new WaitForSecondsRealtime(seconds);}
@@ -558,13 +563,14 @@ namespace Amherst
             if(!coop16On){Coop16Check(false,"connected at start");Coop16Done();yield break;}
             var bytes=new long[Net16Session.MaxPeers];
             for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
-            double start=Coop16Now;
+            double start=Coop16Now;float played=Time.time;
             if(Valley.Has("-coop29Base")){coop29Part=1;yield return Coop29BaseProbe(lead);}
             if(Valley.Has("-shotsCoop")){coop29Part=2;yield return Coop29ShotsProbe(lead);}
             if(Valley.Has("-lawCoop")){coop29Part=3;yield return Coop29LawProbe(lead);}
             if(Valley.Has("-seenCoop")){coop29Part=4;yield return Coop29SeenProbe(lead);}
             if(Valley.Has("-sceneCoop")){coop29Part=5;yield return Coop29SceneProbe(lead);}
             coop29Part=6;
+            Debug.Log($"AMHERST coop29 the game ran at {(Time.time-played)/(Coop16Now-start):F2} of real time");
             yield return Coop16Stage(230,480);
             // Include the whole scenario and at least ten seconds of play.
             yield return Coop16Wait(10);
