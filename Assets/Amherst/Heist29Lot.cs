@@ -227,7 +227,7 @@ namespace Amherst
             }
             heist29Pour=Mathf.Min(6,heist29Pour+dt);
             int coins=(int)(heist29Pour*60);
-            Heist29Spill(box,coins-heist29Coins,.11f,5);   // big, and they lie there: seen from 5 mheist29Coins=coins;
+            Heist29Spill(box,coins-heist29Coins,.11f,5);heist29Coins=coins;   // big, and they lie there: seen from 5 m
         }
         // The payout: a lamp over the machine, and whoever stands near on foot turns to it.
         Light heist29Glow;

@@ -136,9 +136,8 @@ namespace Amherst
 
             // The garage: the machine on the ground pays out. For the picture.
             e.TestEnter(Heist29Step("open"));Missions13Drain();
-            // Candido left far behind with a friend (here: the player) beside him.
+            // Candido left far behind, whoever is near him.
             crew.aboard=false;crew.fallen=0;crew.at=heist29Garage+Vector2.right*300;
-            Teleport(crew.at+Vector2.up*10,0);
             yield return Missions13Frames(10);
             Missions13Check(Vector2.Distance(crew.at,heist29Garage)<3,"Candido at the garage for the opening",Vector2.Distance(crew.at,heist29Garage).ToString("F1"));
             e.TestEnter(Heist29Step("coins"));Missions13Drain();
@@ -166,7 +165,7 @@ namespace Amherst
             Missions13Check(e.In.Wanted==3,"the job hears the host's stars",e.In.Wanted.ToString());
             Missions13TakeWheel(heist29TruckId);StreetSetStars(0);
             int lose=e.StepIndex;
-            yield return Missions13Wait(8);
+            yield return new WaitForSeconds(8);   // the mission probe's clock does not run here
             Missions13Check(e.State==A13.State.Running&&e.StepIndex>lose,"police lost after co-op closed",$"{e.State} step {e.StepIndex}");
             // And a solo arrest in a chase still ends the job.
             e.TestEnter(lose);Missions13Drain();StreetSetStars(2);
@@ -186,6 +185,7 @@ namespace Amherst
                 var along=(new Vector2(to.X,to.Y)-new Vector2(from.X,from.Y)).normalized;
                 Teleport(new Vector2(to.StandX,to.StandY)-along*30,WorldData.Heading(along));
                 yield return Missions13Frames(60);
+                Missions13StepOut();yield return Missions13Frames(10);
                 var rufus=missions13Actors[0];var target=rufus.at;
                 Bike29At=target-along*18;Bike29Bearing=WorldData.Heading(along);
                 Bike29Mount();Bike29Core.U=8;
@@ -197,7 +197,7 @@ namespace Amherst
                     if(d<near){near=d;fast=Bike29Core.Speed;}
                 }
                 Bike29Controls();
-                Missions13Check(rufus.here&&near<1.3f&&fast>4,"the bicycle reaches Rufus at speed",$"{near:F2} m at {fast:F1} m/s");
+                Missions13Check(Bike29Riding&&rufus.here&&near<1.3f&&fast>4,"the bicycle reaches Rufus at speed",$"{near:F2} m at {fast:F1} m/s, riding {Bike29Riding}");
                 Missions13Check(!rufus.down&&e.State==A13.State.Running,"nobody run over by the bicycle",$"down {rufus.down}, {e.State} {e.Why}");
                 e.Quit();Missions13Drain();
             }else Missions13Check(false,"railtrail start");
