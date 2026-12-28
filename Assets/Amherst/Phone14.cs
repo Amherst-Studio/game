@@ -197,7 +197,7 @@ namespace Amherst
                 case Screen14.Where:return WhereRows14;
                 case Screen14.Map:return ride14.Wanted?1:0;
                 case Screen14.Settings:return 4;
-                case Screen14.Journal:return JournalCount31();
+                case Screen14.Journal:return JournalCount31()+1;
                 case Screen14.Vehicles:return 2;
                 case Screen14.Market:return Market15Rows();
                 case Screen14.Feed:return FeedRows21();
@@ -247,7 +247,8 @@ namespace Amherst
                 case Screen14.Where:Where14(WhereRow14(row));break;
                 case Screen14.Map:if(Riding14)Go14(Screen14.Where);else CallOff14();break;
                 case Screen14.Journal:
-                    if(row>=0&&row<JournalCount31()){Route31(journal31[row]);Lower14();}
+                    if(row==0){Sightseeing46();Lower14();}
+                    else if(row>0&&row<=JournalCount31()){Route31(journal31[row-1]);Lower14();}
                     break;
                 case Screen14.Settings:
                     if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind,.8f,1);}

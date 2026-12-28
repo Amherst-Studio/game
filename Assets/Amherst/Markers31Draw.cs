@@ -215,7 +215,7 @@ namespace Amherst
                     if(!m.person)fade*=Mathf.InverseLerp(1.5f,5,distance);
                     if(fade<=0)continue;
                     canvas.Add(m.kind,p,m.person&&distance<9?8:m.Rim?12:9,fade*m.Alpha,stack:m.count);
-                    Drawn31(2,i);
+                    SeenSymbol46(m.kind);Drawn31(2,i);
                 }
             }
             canvas.Finish();
@@ -261,7 +261,7 @@ namespace Amherst
                 if(m.kind==Kind31.Event&&pulse31>Time.unscaledTime)r+=1.6f*(1+Mathf.Cos((pulse31-Time.unscaledTime)*8));
                 float dy=m.d2>160*160?0:data.Height(m.at)-feet;
                 canvas.Add(m.kind,p,r,m.Alpha,Mathf.Abs(dy)>4?Mathf.Sign(dy):0,i==nearest31||m.active,bearing,stack:m.count);
-                Drawn31(1,i);
+                SeenSymbol46(m.kind);Drawn31(1,i);
                 rim31.Add(p);
             }
             rim31.Clear();

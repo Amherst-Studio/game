@@ -469,9 +469,9 @@ namespace Amherst
             bool songChanged=radio15Station==radio15HeardStation&&slot!=radio15HeardSlot&&radio15HeardSlot>=0;
             if(radio15Station!=radio15HeardStation||track!=radio15HeardTrack||slot!=radio15HeardSlot){
                 radio15HeardStation=radio15Station;radio15HeardTrack=track;radio15HeardSlot=slot;
-                radio15HostCap=songChanged;
+                radio15HostCap=songChanged&&radio15Game.Calm31;
                 radio15Show=radio15HostCap?Radio15Talk.Radio15HostSeconds:4;Radio15RefreshText(radio15HostCap);
-            }else if(radio15HostCap&&local>=Radio15Talk.Radio15HostSeconds){
+            }else if(radio15HostCap&&(!radio15Game.Calm31||local>=Radio15Talk.Radio15HostSeconds)){
                 radio15HostCap=false;radio15Show=4;Radio15RefreshText(false);
             }
             if(radio15Show>0)radio15Show=Mathf.Max(0,radio15Show-(Valley.Paused?0:Valley.RealDt));

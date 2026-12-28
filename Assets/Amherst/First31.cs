@@ -1,0 +1,133 @@
+using UnityEngine;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // Zero belongs to saves made before the school handoff had a call schedule.
+        enum Start46 { Legacy, Hattie, Scene, Dob, Free }
+        Start46 stage46,remote46;
+        int hattie46,dob46,board46,leader46;
+        float elapsed46;
+        bool tourOff46,notice46;
+        bool Dob46=>Stage46==Start46.Dob&&dob46>=0&&target<0&&missions13Tracked<0&&tourOff46&&
+            missions13!=null&&missions13.Times[dob46]==0&&Missions13Waiting(dob46);
+        int Guide46=>Dob46?dob46:missions13Tracked;
+        bool CandidoTask46=>CandidoOn&&candidoBeat!=CandidoBeat.Waiting;
+        Start46 Stage46=>coop16Client?(coop16MissionHeard?remote46:Start46.Hattie):stage46;
+        internal bool WaitScene46=>Stage46==Start46.Scene&&!SceneDue46;
+        internal bool SceneDue46=>Stage46==Start46.Scene&&(!Coop16Runs||leader46==Coop16Me);
+        bool SceneLive46=>Events16Host.Live!=null&&Events16Host.Live.Events16Active;
+        // An event somebody drives past must not take his goal off the display. One with a line of its own does.
+        bool SceneBox46=>Events16Host.Live!=null&&Events16Host.Live.Box46;
+        bool Clear46=>coop16ServerOn?!Missions13OnJob&&!missions13.Speaking46:!openingOn&&!Intro30Covers&&!Missions13OnJob&&!RaceBusy23&&!Side15Host.Events16SideBusy&&
+            StreetStars==0&&rooms19Room==null&&!InTalk36&&!window16&&!Events16First&&!Switch30Scene&&
+            missions13Offer<0&&missions13Later<0&&missions13SaidLeft<=0&&!missions13DoneUp&&
+            !(missions13?.Speaking46??false)&&!ride14.OnCall&&sayTime14>=sayLong14&&
+            !CandidoTalking&&!CandidoTask46;
+        internal bool Calm31=>Stage46!=Start46.Hattie&&Clear46&&
+            (Talk16Host.Instance==null||!Talk16Host.Instance.Active);
+        // The way there stays through stars and talks. Its box makes room for whatever else has one.
+        internal bool Aim46=>missions13!=null&&missions13.State==Activities.State.Idle&&Guide46>=0&&Missions13Waiting(Guide46);
+        bool TrackTask46=>Aim46&&SideTask46&&!SceneBox46;
+        bool Tour46=>!tourOff46&&Calm31&&!SceneBox46&&!TrackTask46;
+        internal bool RacePrompt46=>Calm31&&!SceneBox46&&!TrackTask46&&!Tour46;
+        internal bool SideTask46=>!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!InTalk36&&!RaceBusy23&&!CandidoTask46;
+        bool SchoolTask46=>SideTask46&&!Side15Host.Events16SideBusy&&!SceneBox46&&StreetStars==0&&!ride14.OnCall;
+
+        void LoadFirst46(Progress save){
+            chapter=save?.chapter??0;
+            bool fresh=save==null&&(!testing||coop16ServerOn||Valley.Has("-first31Probe")||Valley.Has("-afterSchool"));
+            stage46=fresh?Start46.Hattie:(Start46)(save?.first46??0);
+            elapsed46=save?.elapsed46??0;
+            tourOff46=fresh||save!=null&&save.tourOff46;
+        }
+
+        void ResumeStop46(Progress save){
+            if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
+        }
+
+        // Nobody has to say yes: a refused call, a mission left or an event without a place moves the opening on.
+        float idle46,nextTip46;
+        bool Idle46(bool idle,float dt,float limit){
+            idle46=idle?idle46+dt:0;
+            if(idle46<limit)return false;
+            idle46=0;return true;
+        }
+
+        // A headless host has no camera. Give one connected player the director request.
+        void Calls46(float dt){
+            var e=missions13;
+            var w=e.In;
+            w.Request46=-1;
+            w.QuietCalls46=stage46!=Start46.Legacy;
+            w.HoldCalls36=!Calm31||SceneLive46;
+            if(stage46==Start46.Legacy||stage46==Start46.Free)return;
+            w.HoldCalls36=true;
+            bool seated=false,any=false;
+            leader46=0;
+            for(int id=0;id<(coop16On?coop16Guests.Length:1);id++){
+                if(!Coop16Read(id,out var who))continue;
+                if(!any)leader46=id;
+                any=true;
+                if(id==0?(!walking||aboard14||Coop16Riding)&&!Bike29Riding&&!TriumphRiding&&!Lake27Mounted:
+                    !who.walking&&who.vehicle!=Bike29Type)seated=true;
+            }
+            if(!any||openingOn||Intro30Covers)return;
+            elapsed46+=dt;
+            if(stage46==Start46.Hattie){
+                w.Request46=hattie46;
+                w.HoldCalls36=!Clear46||!seated&&elapsed46<90;
+                bool asked=hattie46<0||e.Offered[hattie46]||elapsed46>300;
+                if(Idle46(asked&&Clear46,dt,45))stage46=Start46.Scene;
+                return;
+            }
+            if(stage46==Start46.Scene){
+                if(Idle46(Calm31&&!SceneLive46,dt,240))stage46=Start46.Dob;
+                return;
+            }
+            if(board46<0||e.Offered[board46]||elapsed46>1500){stage46=Start46.Free;e.Still(240);return;}
+            w.Request46=board46;
+            w.HoldCalls36=!Calm31||SceneLive46||elapsed46<900;
+        }
+
+        internal void SceneStarted46(int kind){
+            if(coop16Client||stage46!=Start46.Scene)return;
+            if(kind!=Events16Host.Events16Visitor)return;
+            stage46=Start46.Dob;
+        }
+
+        int visible46;
+        bool QuietNotice46=>!notice46||Calm31;
+        void SeenSymbol46(Kind31 kind)=>visible46|=1<<(int)kind;
+        string Tip46(int k){
+            switch((Kind31)k){
+                case Kind31.Mission:return Pad16Hints.Either("Press {Interact} to talk.","Press {Talk} to talk.");
+                case Kind31.Setup:return "Help the crew get ready.";
+                case Kind31.Job:return "Follow the pickup and drop-off stops.";
+                case Kind31.Race:return "Drive to the start.";
+                case Kind31.Rally:return "Stop at a stage or see Marge.";
+                case Kind31.Event:return "Go see what happened.";
+                case Kind31.Game:return "Walk over to play.";
+                case Kind31.Shop:return "Walk up to the door.";
+                case Kind31.Goal:return "Follow the line to this mark.";
+                default:return "Wait here for the bus.";
+            }
+        }
+
+        void Sightseeing46(){
+            tourOff46=false;
+            missions13Tracked=-1;
+            if(chapter<tour.Length)Navigate(tour[chapter]);
+        }
+
+        [System.Diagnostics.Conditional("AMHERST_TESTS")]
+        internal void Task46(bool tour=false){
+#if AMHERST_TESTS
+            if(frame46!=Time.frameCount){frame46=Time.frameCount;boxes46=0;}
+            boxes46++;
+            if(tour)tourBoxes46++;
+#endif
+        }
+    }
+}

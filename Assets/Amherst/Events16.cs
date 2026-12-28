@@ -497,15 +497,23 @@ namespace Amherst
         internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet;
 
         void Events16Director(Homecoming game,float dt){
-            if(dt<=0||Echo17Host.Running||Events16Busy(game)||Events16Menu(game)){
+            if(dt<=0||!game.Calm31||game.WaitScene46||Echo17Host.Running||Events16Busy(game)||Events16Menu(game)){
                 found42=false;attempt42=0;return;
             }
 #if AMHERST_TESTS
             if(Mugger20Force(game))return;
 #endif
+            bool first=game.SceneDue46;
+            if(first&&!requested46){events16Wait=0;attempt42=0;found42=false;scan46=0;}
+            requested46=first;
             events16Wait-=dt;
             if(events16Wait>0)return;
-            if(attempt42==0){
+            if(attempt42==0&&first){
+                pick42=Events16Visitor;
+                // A stationary walker may be facing a wall. Search both sides of that bearing.
+                sweep46=scan46==0?0:((scan46+1)/2)*.22f*((scan46&1)==1?1:-1);
+                scan46=(scan46+1)%11;
+            }else if(attempt42==0){
                 events16Wait=5;
                 if(Mugger20DirectorTry(game,Mugger20Roll()))return;
                 events16Wait=0;
@@ -514,17 +522,21 @@ namespace Amherst
             }
             // Only one road walk and curb check per frame.
             if(found42){
-                found42=false;attempt42=0;events16Wait=5;
-                if((game.Events16Player-spot42).sqrMagnitude<=240*240&&game.Events16Resident(spot42)&&Unseen42(game,spot42))
+                found42=false;attempt42=0;events16Wait=first&&!game.Coop16Runs?1:5;
+                if((game.Events16Player-spot42).sqrMagnitude<=240*240&&game.Events16Resident(spot42)&&Unseen42(game,spot42)&&
+                    (!first||Vector2.Dot(spot42-game.Events16Player,WorldData.Direction(game.SceneHeading42))>0))
                     Events16Begin(game,pick42,spot42,face42,false);
             }else if(TrySpot42(game,pick42,attempt42++,out spot42,out face42)){
                 // Reserve the next frame for checking the whole cast.
                 found42=true;
             }else if(attempt42>=(pick42==Events20Protest?2:Attempts42)){
-                attempt42=0;events16Wait=5;
+                attempt42=0;events16Wait=first?1:5;
             }
         }
 
+        bool requested46;
+        int scan46;
+        float sweep46;
         const int Attempts42=14;
         int attempt42,pick42;
         bool found42;
@@ -566,7 +578,8 @@ namespace Amherst
             Vector2 center;
             if(g.Events16Walking){
                 float distance=i<6?65+i*14:154+(i-6)*8;
-                center=here+forward*distance;
+                var bearing=g.SceneDue46?WorldData.Direction(g.SceneHeading42+sweep46):forward;
+                center=here+bearing*distance;
             }else{
                 if(!g.RoadNear(here,out var start)||start.distance>start.width+6)return false;
                 float lead=Mathf.Clamp(Mathf.Abs(g.Events16Speed)*12,120,220);
@@ -802,7 +815,7 @@ namespace Amherst
                 if(events16LiveOn)return false;
                 return game.Coop29Encounter(kind,at,(yes,n)=>{
                     if(!yes)return;
-                    if(!game.Events16Alive||events16LiveOn||Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
+                    if(!game.Events16Alive||!force&&!game.Calm31||events16LiveOn||Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
                         game.Coop29ReleaseScene(n);return;
                     }
                     Coop29BeginLocal(game,kind,at,face,force,n);
@@ -833,6 +846,7 @@ namespace Amherst
                 Events16Clear("fresh");return false;
             }
             events16Last=kind;events16Wait=Events16NextWait(Valley.Frame);
+            game.SceneStarted46(kind);
             Events16Greet(game,kind);
             if(force&&kind!=Events20Mugger)events16Joined=false;
             Notify42();
@@ -1017,6 +1031,7 @@ namespace Amherst
         }
 
         internal bool Events16Active=>events16LiveOn;
+        internal bool Box46=>events16LiveOn&&(events16Near.Length>0||events16Joined&&events16GoalLine.Length>0);
         // A nearby encounter alone does not count as taking part.
         internal bool Events16TakesPart=>events16LiveOn&&events16Joined;
         internal Vector2 Events16MarkNow=>events16Mark;
@@ -1216,13 +1231,16 @@ namespace Amherst
 
         void Events16DrawPlay(){
             bool asking=Events16Asking&&events16AskQ.Length>0;
-            if(events16LiveOn&&events16Near.Length>0){
+            bool task=events16Game.SideTask46&&!Side15Host.Events16SideBusy&&events16LiveOn;
+            if(task&&events16Near.Length>0){
+                events16Game.Task46();
                 float x=26,y=228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
                 Events16Text(Events16Prompt(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
-            if(events16LiveOn&&events16Joined&&events16GoalLine.Length>0){
+            else if(task&&events16Joined&&events16GoalLine.Length>0){
+                events16Game.Task46();
                 float x=26,y=268,w=420;
                 Events16Fill(x,y,w,28,Events16Shade);
                 events16GoalShown=Events16GoalText();

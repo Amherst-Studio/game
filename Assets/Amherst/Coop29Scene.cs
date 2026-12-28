@@ -132,6 +132,7 @@ namespace Amherst
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
             bool bay=request.kind==Coop29Circuit;
+            if(!bay&&(!Calm31||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
             var at=bay?Circuit23.Arch:new Vector2(request.x,request.y);
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>(bay?160*160:240*240))return;
             if(bay&&coop29Bay!=null){
@@ -289,6 +290,7 @@ namespace Amherst
                 var at=new Vector2(s.points[0].x,s.points[0].y);
                 if(Coop29Host&&(a.at-at).sqrMagnitude>350*350)return;
                 a.kind=s.kind;a.at=at;
+                if(Coop29Host&&a.leader==leader46)SceneStarted46(a.kind);
             }else if(s.part!=6||a!=coop29Bay)return;
             a.seen=Coop16Now;
             if(a.leader!=Coop16Me){
