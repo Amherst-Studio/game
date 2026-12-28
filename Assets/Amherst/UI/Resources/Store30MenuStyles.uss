@@ -1,0 +1,20 @@
+@import url("Screens.uss");
+
+#store { width: 1120px; height: 668px; }
+#store .title { left: 28px; top: 6px; height: 60px; font-size: 42px; }
+#store .hint { top: 24px; right: 28px; height: 28px; font-size: 14px; }
+#cash { left: 28px; top: 68px; height: 26px; -unity-font: var(--heavy); }
+#said { left: 260px; top: 68px; height: 26px; color: var(--mint); }
+#rows { position: absolute; left: 28px; right: 28px; top: 102px; }
+.weapon { height: 45px; margin-bottom: 2px; background-color: rgba(20,31,41,0.9); }
+.weapon.selected { background-color: var(--slate); }
+.weapon .picture { position: absolute; left: 12px; top: 2px; width: 126px; height: 41px; }
+.card .weapon Label { height: 45px; top: 0; }
+.card .weapon .name { left: 154px; -unity-font: var(--heavy); }
+.card .weapon .harm { left: 384px; color: var(--muted); font-size: var(--caption); }
+.card .weapon .magazine { left: 620px; color: var(--muted); font-size: var(--caption); }
+.card .weapon .price { left: 732px; color: var(--gold); -unity-font: var(--heavy); }
+.card .weapon Button { top: 5px; left: 806px; width: 90px; height: 35px; font-size: 14px; }
+.card .weapon Button.ammo { left: 904px; width: 152px; }
+#note { left: 28px; top: 622px; height: 36px; font-size: var(--caption); color: var(--muted); }
+#store #close { top: auto; bottom: 8px; left: 952px; width: 140px; height: 36px; }

@@ -96,6 +96,7 @@ namespace Amherst
                 Restore();
 #if AMHERST_TESTS
                 if(Valley.Has("-rooms19Probe"))StartCoroutine(Probe());
+                if(Valley.Has("-store30Probe"))StartCoroutine(Store30Probe());
 #endif
             }
             float dt=Time.unscaledDeltaTime;
@@ -132,6 +133,7 @@ namespace Amherst
                     Closing(dt);
                 }
             }
+            Store30Tick();
             Use();
         }
 

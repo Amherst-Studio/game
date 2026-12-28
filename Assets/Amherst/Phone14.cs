@@ -172,7 +172,7 @@ namespace Amherst
                 default:return 0;
             }
         }
-        int WhereRows14=>data.stops.Length+2+(Riding14?1:0);
+        int WhereRows14=>data.stops.Length+3+(Riding14?1:0);             // the last: Store30
         // Row of the Where list: -1 let me out, 0 the pin, 1 drive around, 2.. the places of the town.
         int WhereRow14(int row)=>Riding14?row-1:row;
         string AskLabel14=>!Mine14||!ride14.Wanted?"Ask for a ride":Riding14?"Go somewhere else":"Never mind";
@@ -227,6 +227,11 @@ namespace Amherst
                 if(target<0){Tell("Put a pin on the map first: M opens it");return;}
                 var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
             }else if(row==1){goal.roam=true;goal.name="Just driving around";}
+            else if(row==data.stops.Length+2){
+                // The store is not a stop of the town: a pin on its pavement, so the way shows on foot and at the wheel.
+                pin=data.Pin(Store30.Approach,Store30.Title);Navigate(PinId);
+                goal.at=pin.position;goal.name=Store30.Title;
+            }
             else{var stop=data.stops[row-2];goal.at=stop.position;goal.name=stop.name;}
             if(!goal.roam&&(goal.at-player).sqrMagnitude<60*60){Tell("You are already there");return;}
             if(Riding14){Change14(goal);Go14(Screen14.Map,true);return;}
