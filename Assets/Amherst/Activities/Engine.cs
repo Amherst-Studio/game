@@ -21,7 +21,7 @@ namespace Amherst.Activities {
     public struct Mate{public bool Here,Foot;public float X,Y;}
     /// <summary>What the game reports each step. Talk, Answer, Shot and Hit are used once and cleared by Step.</summary>
     public sealed class World {
-        public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving;
+        public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving,HoldCalls36;
         public readonly Seen[] Actors=new Seen[Book.MaxActors];
         public int Talk=-1,Answer=-1,Wanted;public float Air;public bool Busted,Fell;public bool Shot;public float ShotHeading,ShotWidth=50;
         public readonly Mate[] Mates=new Mate[8];      // index = player number, 0 the host
@@ -295,7 +295,7 @@ namespace Amherst.Activities {
                 if(a.OfferPlace>=0){float d=Far(Book.Places[a.OfferPlace].X,Book.Places[a.OfferPlace].Y);if(d<(In.Vehicle<0?4:10)&&In.Speed<1.5f&&d<near){near=d;Reach=i;}}
                 else if(!Offered[i]&&ask<0)ask=i;
             }
-            if(ask>=0&&quiet<=0){var a=Book.Activities[ask];Offered[ask]=true;quiet=150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
+            if(ask>=0&&quiet<=0&&!In.HoldCalls36){var a=Book.Activities[ask];Offered[ask]=true;quiet=150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
         }
         void Run(float dt){
             var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<Book.BarkCount;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);

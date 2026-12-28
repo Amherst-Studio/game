@@ -189,9 +189,12 @@ namespace Amherst {
         UIDocument switch30Hud;
         void Switch30Fade(float dt){
             float fade=Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
-            if(fade==0&&Hud.Fade==0&&Switch30PagesHidden())return;
-            if(fade>=1&&Hud.Fade>=1)return;
             if(fade!=Hud.Fade)Hud.Fade=fade;
+        }
+        float pageOpacity36=1;
+        internal void FadePages36(float fade){
+            if(fade==pageOpacity36&&(fade>=1||fade==0&&Switch30PagesHidden()))return;
+            pageOpacity36=fade;
             if(!switch30Hud&&TryGetComponent<Hud>(out var hud))switch30Hud=hud.Document;
             // Pages of their own beside the Hud: race cards, the phone. One may open during a flight.
             if(switch30PagesDirty){

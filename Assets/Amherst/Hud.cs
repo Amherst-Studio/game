@@ -14,14 +14,42 @@ namespace Amherst
         static Label ruler,heavyRuler;
         UIDocument document;
         internal UIDocument Document=>document;
-        // 0 hides every layer but "switch", the name shown while flying to another character.
+        // Flights and conversations can hand off without flashing the game display.
         static readonly List<VisualElement> faded=new List<VisualElement>();
+        static VisualElement caption36,switch36;
+        internal static float GameOpacity36{get;private set;}=1;
         static float fade=1;
         internal static float Fade{
             get=>fade;
-            set{fade=value;foreach(var layer in faded)layer.style.opacity=value;}
+            set{fade=value;ApplyOpacity36();}
+        }
+        static void ApplyOpacity36(){
+            foreach(var layer in faded)layer.style.opacity=fade*GameOpacity36;
+            if(switch36!=null)switch36.style.opacity=GameOpacity36;
+            if(caption36!=null)caption36.style.opacity=fade;
         }
 #if AMHERST_TESTS
+        internal static string VisibleLayers36(out bool words,string heading,string line){
+            words=false;
+            string visible="";
+            if(caption36==null)return "missing caption layer";
+            var root=caption36.parent;
+            for(int i=0;i<root.childCount;i++){
+                var layer=root[i];
+                if(!layer.ClassListContains("layer")||layer.resolvedStyle.opacity<=0||layer.resolvedStyle.display==DisplayStyle.None)continue;
+                for(int j=0;j<layer.childCount;j++){
+                    var child=layer[j];
+                    if(child.resolvedStyle.display==DisplayStyle.None||child.resolvedStyle.opacity<=0)continue;
+                    visible+=(visible.Length==0?"":",")+layer.name;
+                    break;
+                }
+            }
+            words=!string.IsNullOrEmpty(line)&&!string.IsNullOrEmpty(heading)&&heading.Contains("Skip")&&
+                caption36.childCount==2&&caption36.resolvedStyle.opacity>=.99f&&
+                caption36[0] is Label a&&a.text==heading&&a.resolvedStyle.display!=DisplayStyle.None&&
+                caption36[1] is Label b&&b.text==line&&b.resolvedStyle.display!=DisplayStyle.None;
+            return visible;
+        }
         internal static bool Hidden{
             get{
                 foreach(var layer in faded)if(layer.style.opacity.value>0)return false;
@@ -43,7 +71,7 @@ namespace Amherst
         }
 
         void Awake(){
-            layers.Clear();faded.Clear();fade=1;
+            layers.Clear();faded.Clear();fade=GameOpacity36=1;
             var panel=Resources.Load<PanelSettings>("AmherstPanel");
             var layout=Resources.Load<VisualTreeAsset>("Hud");
             var styles=Resources.Load<StyleSheet>("HudStyles");
@@ -64,17 +92,28 @@ namespace Amherst
             root.styleSheets.Add(styles);
             root.Query(className:"layer").ForEach(layer=>{
                 layers.Add(layer.name,new ScreenLayer(layer));
-                if(layer.name!="switch")faded.Add(layer);
+                if(layer.name=="switch")switch36=layer;
+                else if(layer.name=="caption36")caption36=layer;
+                else faded.Add(layer);
             });
             ruler=root.Q<Label>("ruler");
             heavyRuler=root.Q<Label>("heavy-ruler");
         }
         void LateUpdate(){
+            var game=Homecoming.Game;
+            float next=Mathf.MoveTowards(GameOpacity36,game&&game.InTalk36?0:1,Time.unscaledDeltaTime/.2f);
+            if(next!=GameOpacity36){
+                GameOpacity36=next;
+                ApplyOpacity36();
+            }
             document.sortingOrder=Pad16.Lost?10:-10;      // "Controller disconnected" covers any menu
             Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             foreach(var layer in layers.Values)layer.Begin();
             try{Paint?.Invoke();}
-            finally{foreach(var layer in layers.Values)layer.End();}
+            finally{
+                foreach(var layer in layers.Values)layer.End();
+                if(game)game.FadePages36(fade*next);
+            }
         }
     }
 }

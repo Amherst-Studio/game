@@ -149,6 +149,8 @@ namespace Amherst
             Coop16Fill(e);
             Heist29Sense();
             Missions13Report();
+            // Leave the call unoffered until the player has answered the person here.
+            w.HoldCalls36=InTalk36||introShotVisited&&missions13Offer>=0&&!Coop16Runs&&!coop16ServerOn;
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
