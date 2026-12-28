@@ -19,6 +19,13 @@ namespace Amherst
         VisualElement i2Root;
         Label i2Hint,i2Timings;
         int i2Page,i2Device;
+        int menuCueFrame76=-1;
+        void MenuCue76(string key){
+            // A single selection can both set a route and close the menu.
+            if(menuCueFrame76==Time.frameCount)return;
+            menuCueFrame76=Time.frameCount;
+            Ui76(key);
+        }
         sealed class I5aScreen {
             internal readonly string asset;
             internal readonly System.Action open,refresh;
@@ -31,7 +38,7 @@ namespace Amherst
         }
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
-            [Valley.PageMissions]=new I5aScreen("I5aActivities",()=>MissionsPage(Valley.PageMissions),I5aActivitiesUpdate),
+            [Options74]=new I5aScreen("I5aActivities",OptionsOpen74,OptionsUpdate74),
             [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [1]=new I5aScreen("I5aMap",I5aMapOpen,I5aMapUpdate),
             [2]=new I5aScreen("I5aJournal",Journal,I5aJournalUpdate),
@@ -71,11 +78,14 @@ namespace Amherst
         }
 
         internal void I2SyncScreens(){
-            if(i2Page==0&&page==0)return;
+            if(page==0){fromPhoneMap74=fromQuest74=fromOptions74=false;if(!up14)fromPause74=false;if(i2Page==0)return;}
             int next=ready&&!cleanFrame&&auditTarget==null&&I5aPages.ContainsKey(page)?page:0;
             if(next==Gfx15Page&&!I2GraphicsAvailable)next=page=0;
             if(Pad16.Lost)next=0;
             if(next!=i2Page){
+                if(page==0&&!up14)MenuCue76("close");
+                else if(next==1)MenuCue76("map");
+                else if(i2Page==0&&next!=0)MenuCue76("open");
                 if(i2Page!=0){
                     i5aKeyboard=null;i5aEditing=null;
                     i2Document.gameObject.SetActive(false);
@@ -94,7 +104,7 @@ namespace Amherst
             }
             if(i2Page==0||page!=i2Page)return;
             int device=Pad16.UsingPad?1+Pad16Hints.Kind():0;
-            if(i2Hint!=null)I5aText(i2Hint,Pad16.Text((i2Page==3?"PAUSED   /   ":"")+Pad16Hints.Either("{Pause} RESUME","{Menu} RESUME")));
+            if(i2Hint!=null)I5aText(i2Hint,MenuHint74());
             I5aPages[i2Page].refresh?.Invoke();
             i2Device=device;
         }
@@ -179,9 +189,15 @@ namespace Amherst
         UiButton I2Bind(string name,System.Action action,bool visible=true){
             var button=i2Root.Q<UiButton>(name);
             if(!visible)button.style.display=DisplayStyle.None;
-            else button.clicked+=()=>{
-                if(page==i2Page&&!Pad16.Lost&&!Actions.Blocked)action();
-            };
+            else{
+                button.RegisterCallback<FocusInEvent>(ev=>{if(ev.relatedTarget is UiButton)MenuCue76("move");});
+                button.RegisterCallback<PointerEnterEvent>(ev=>{if(!Pad16.UsingPad)MenuCue76("move");});
+                button.clicked+=()=>{
+                    if(page!=i2Page||Pad16.Lost||Actions.Blocked)return;
+                    action();
+                    if(page==i2Page||(page!=0&&page!=1))MenuCue76("choose");
+                };
+            }
             return button;
         }
     }

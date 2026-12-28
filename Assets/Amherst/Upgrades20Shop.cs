@@ -92,8 +92,10 @@ namespace Amherst
         internal struct Listed20 { public Car20 car;public Vector2 at;public int type,paint; }
         internal void Upgrades20List(List<Listed20> into,Vector2 near){
             into.Clear();
-            into.Add(new Listed20{car=Upgrades20Own(0),type=-1});
-            into.Add(new Listed20{car=Upgrades20Own(1),type=-2});
+            for(int row=0;row<OwnCount78;row++){
+                int model=ModelAt78(row),slot=model<0?3:model;
+                into.Add(new Listed20{car=Upgrades20Own(slot),type=-1-slot});
+            }
             // Rally cars are as entered: nothing sold here would be fitted to them.
             foreach(var c in Upgrades20Cars)if(c.own<0&&!Rally21.Is(c.type)){
                 var l=new Listed20{car=c,type=c.type,paint=c.paint,at=new Vector2(c.x,c.y)};
@@ -114,12 +116,16 @@ namespace Amherst
             Upgrades20Cars.Add(made);return made;
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){
-            if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:VehicleTables.Roadster;
+            if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
+                Tune18Row(c.own==2?Cars18.Muscle:Cars18.Hatchback);
             return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
         }
         internal static string Upgrades20Title(in Listed20 l){
-            if(l.type==-1)return "Your coupe";
-            if(l.type==-2)return "Your GT";
+            if(l.type<0)return NameOf78(l.type==-4?-1:-1-l.type);
+            if(l.type==Cars18.Muscle){
+                int model78=RareModel78(l.type,l.paint);
+                return "Kept "+Models78[model78<0?2:model78];
+            }
             var row=Lean20Kind(l.type);
             if(Manual20.Trim(l.type,l.paint))return Manual20.Name(row);
             string name=row.Name.StartsWith("sedan")?"sedan":row.Name=="suv"?"SUV":row.Name;
@@ -146,7 +152,7 @@ namespace Amherst
             var seen=new List<string>();
             for(int type=0;type<tune18Kind.Length&&into.Count<4;type++){
                 var row=tune18Kind[type];
-                if(!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
+                if(type==Cars18.Muscle||!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
                 for(int paint=0;paint<12;paint++)if(Manual20.Trim(type,paint)){into.Add((type,paint));seen.Add(row.Name);break;}
             }
         }

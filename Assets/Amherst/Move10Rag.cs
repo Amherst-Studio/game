@@ -29,7 +29,7 @@ namespace Amherst
         }
         // False: no rag doll to be had.
         bool Move10Knock(Vector3 velocity,Vector3 impulse,Vector3 at,string why){
-            if(m10Doll!=null||walker==null||activePerson==null)return false;
+            if(active72||m10Doll!=null||walker==null||activePerson==null)return false;
             var rig=activePerson;
             // The walker has not been placed yet this frame.
             float surface=data.spans.Position(player,floor,0).y;
@@ -238,7 +238,7 @@ namespace Amherst
                 // must not count the same knock or stagger a second time.
                 street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
                 if(street13Health>0){
-                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
                     Coop29Knockout(box.seat);
                 }
                 return true;

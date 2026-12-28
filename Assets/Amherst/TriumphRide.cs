@@ -208,7 +208,7 @@ namespace Amherst
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);
-            if(TriumphGap(player,parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f)<gap)return false;
+            if(TriumphGap(player,parked+nose*OwnOffset78,nose,OwnWidth78,OwnLength78)<gap)return false;
             if(Near14(out _)&&TriumphGap(player,rideCar14.lane,rideCar14.forward,body14.width,body14.length)<gap)return false;
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
@@ -286,7 +286,7 @@ namespace Amherst
             return false;
         }
         bool triumphParkAfterSlide;
-        void TriumphThrow(){
+        void TriumphThrow(bool jump70=false){
             // A host park is synchronous and resets the bike's velocity and lean.
             triumphParkAfterSlide=coop16On&&Coop29Pilot(0)==Coop16Me;
             var b=triumphBike;
@@ -303,8 +303,8 @@ namespace Amherst
             move10Known=true;move10On=true;
             triumphDoll=false;
             if(move10On){
-                Move10Begin();
-                triumphDoll=Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
+                if(!jump70)Move10Begin();
+                triumphDoll=jump70?BailKnock70(speedNow,b.Lean>=0?1:-1):Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
             }
             if(!triumphDoll){TriumphGiveMove10();triumphLie=3;}
             Tell("Down  /  walk up to the bike and press "+Pad16Hints.Either("{EnterExit}","{Board}")+" to pick it up",5);
@@ -399,7 +399,7 @@ namespace Amherst
                     player=triumphSeat=TriumphMap(triumphShown.at);heading=bodyAngle=triumphShown.heading;
                     if(triumphClaim){
                         toast="";
-                        if(triumphBike.Speed>1.5f)Tell("Stop to get off",2);
+                        if(triumphBike.Speed>BailSpeed70){triumphBike.Drop(Fall.Slide);TriumphThrow(true);}
                         else TriumphDismount();
                     }
                 }else if(triumphClaim&&walking&&triumphOnFootBefore&&!Bike29Riding&&!Bike29Claim){

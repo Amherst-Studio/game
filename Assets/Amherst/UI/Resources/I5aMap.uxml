@@ -23,8 +23,8 @@
         </ui:VisualElement>
         <ui:Label name="instructions" picking-mode="Ignore" />
         <ui:Button name="fit" text="FIT ROUTE" />
-        <ui:Button name="out" text="−" />
-        <ui:Button name="in" text="+" />
+        <ui:Button name="out" text="Zoom out" />
+        <ui:Button name="in" text="Zoom in" />
         <ui:VisualElement name="details">
             <ui:Label name="area" />
             <ui:Label name="destination" />

@@ -48,7 +48,7 @@ namespace Amherst
                 if(ev.button==1){
                     Radar15.PinMap31(this,mapCenter+((Vector2)ev.localPosition-i5aView.mid)/zoom);
                     previewPin=data.Pin(mapCenter+((Vector2)ev.localPosition-i5aView.mid)/zoom,"Custom stop");
-                    Select(PinId,false);
+                    Select(PinId,false);MenuCue76("waypoint");
                     CloseSearch();
                 }else if(ev.button!=0||ev.target!=i5aViewport)return;
                 i5aDrag=ev.localPosition;
@@ -68,14 +68,14 @@ namespace Amherst
             });
             for(int i=0;i<data.stops.Length;i++){
                 int id=i;
-                var icon=new UiButton(()=>Select(id,false)){text=(i+1).ToString(),focusable=false};
+                var icon=new UiButton(()=>{Select(id,false);MenuCue76("move");}){text=(i+1).ToString(),focusable=false};
                 i5aPlaces.Add(icon);
             }
             I5aFinderOpen();
             I2Bind("out",()=>zoom=Mathf.Max(.019f,zoom/1.45f));
             I2Bind("in",()=>zoom=Mathf.Min(1.25f,zoom*1.45f));
             I2Bind("fit",()=>Select(selection,true));
-            i5aRouteButton=I2Bind("route-to",()=>{pin=previewPin;Navigate(selection);page=0;});
+            i5aRouteButton=I2Bind("route-to",()=>{pin=previewPin;Navigate(selection);MenuCue76("waypoint");page=0;});
             I2Bind("go",()=>{pin=previewPin;Jump(selection);Save();});
             I2Bind("ride",I5aRide);
             i5aRouteButton.Focus();
@@ -83,12 +83,12 @@ namespace Amherst
             MapOpen31();
         }
         void I5aRide(){
-            if(Coop16Riding||aboard14){page=0;Tell("Get out of the passenger seat to start a guided ride");return;}
+            if(Coop16Riding||aboard14){page=0;MenuCue76("error");Tell("Get out of the passenger seat to start a guided ride");return;}
             if(walking){
                 player=lastPose=parked;heading=parkedHeading;floor=parkFloor;walking=false;
                 town.Stream(player,true);street=town.Street(player,floor);
             }
-            pin=previewPin;Navigate(selection);
+            pin=previewPin;Navigate(selection);MenuCue76("waypoint");
             if(target>=0)GuidedRide(true);
             page=0;
         }
@@ -100,8 +100,8 @@ namespace Amherst
             bool pad=Pad30Update();
             I5aFinderUpdate(size.y);
             if(!pad){
-                I5aText(i5aMapHint,Pad16.Text("{Map} CLOSE"));
-                I5aText(i5aInstructions,Pad16.Text("{Primary} activity to route    /    {Secondary} to pin"));
+                I5aText(i5aMapHint,Pad16.Text("{Pause} BACK"));
+                I5aText(i5aInstructions,Pad16.Text("{Primary} Route to marker    /    {Secondary} Drop pin"));
                 var stop=selection==PinId?previewPin:data.stops[selection];
                 I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
                 I5aText(i5aDestination,stop.name);

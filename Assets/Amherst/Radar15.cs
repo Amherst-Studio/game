@@ -501,10 +501,12 @@ namespace Amherst
                 for(int i=0;i<radar15Taken.Count;i++)
                     Radar15Mark(radar15Taken[i],player,heading,x,y,w,h,new Color(.95f,.72f,.4f),4.5f,false);
                 int stars=game.StreetStars;
-                if(stars>0){
+                if(stars>0||game.Airborne73){
                     bool flash=Mathf.Repeat(Time.unscaledTime*2.6f,1)<.5f;
                     var cop=flash?new Color(1,.22f,.16f):new Color(.28f,.48f,1);
-                    int n=game.Radar15CopCount;
+                    for(int j=0;j<Amherst.Net16.Net16Session.MaxPeers;j++)
+                        if(game.RadarAir73(j,out var air))Radar15Mark(air,player,heading,x,y,w,h,cop,7,true);
+                    int n=stars>0?game.Radar15CopCount:0;
                     for(int i=0;i<n;i++)if(game.Radar15CopMap(i,out var at))
                         Radar15Mark(at,player,heading,x,y,w,h,cop,5f,true);
                     if(game.Radar15Searching)Radar15Search(game.Radar15LastSeen,player,heading,x,y,w,h);
@@ -812,9 +814,9 @@ namespace Amherst
                 int t=Mathf.Clamp(street13Type,0,Radar15FleetNames.Length-1);
                 return Radar15FleetNames[t];
             }
-            return touring?"Touring coupe":"Valley GT";
+            return OwnName78;
         }
-        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Muscle car","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
+        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Pioneer V8","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
         internal bool Radar15CopMap(int i,out Vector2 map){
             map=default;
             if(street13Cops==null||(uint)i>=(uint)street13Cops.Length)return false;

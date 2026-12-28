@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Our hoop, ball, swinging net, marker and thud, all made in code.
+// Our hoop, ball, swinging net and marker, all made in code.
 namespace Amherst
 {
     public sealed partial class Hoops21Host
@@ -16,8 +16,6 @@ namespace Amherst
         int[] hoops21Ends;
         bool hoops21NetDirty;
         float hoops21Swing,hoops21SwingClock,hoops21ThudWait;
-        AudioSource hoops21Sound;
-        AudioClip hoops21Clip;
 
         static Material Hoops21Colour(Color c,float smooth){
             var m=Valley.NewMaterial("Lit");
@@ -115,21 +113,6 @@ namespace Amherst
                 place.net=Hoops21View(hoops21NetMesh,hoops21Cord);
                 place.net.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
-
-            // A short rubbery thud.
-            const int rate=22050;
-            var samples=new float[rate/8];
-            for(int i=0;i<samples.Length;i++){
-                float s=i/(float)rate;
-                samples[i]=Mathf.Sin(2*Mathf.PI*(95*s-160*s*s))*Mathf.Exp(-s*38)*.9f;
-            }
-            hoops21Clip=AudioClip.Create("hoops21 thud",samples.Length,1,rate,false);
-            hoops21Clip.SetData(samples,0);
-            var go=new GameObject("hoops21 sound");
-            go.transform.SetParent(transform,false);
-            hoops21Sound=go.AddComponent<AudioSource>();
-            hoops21Sound.playOnAwake=false;hoops21Sound.spatialBlend=1;hoops21Sound.rolloffMode=AudioRolloffMode.Linear;
-            hoops21Sound.minDistance=3;hoops21Sound.maxDistance=35;hoops21Sound.dopplerLevel=0;
         }
         void Hoops21ArtDispose(){
             if(hoops21HoopMesh)Destroy(hoops21HoopMesh);
@@ -143,14 +126,12 @@ namespace Amherst
             if(hoops21Seam)Destroy(hoops21Seam);
             if(hoops21Cord)Destroy(hoops21Cord);
             if(hoops21Paint)Destroy(hoops21Paint);
-            if(hoops21Clip)Destroy(hoops21Clip);
         }
 
         void Hoops21Thud(Vector3 at,float speed){
-            if(Valley.Muted||hoops21Sound==null||Time.unscaledTime<hoops21ThudWait)return;
+            if(Valley.Muted||Time.unscaledTime<hoops21ThudWait)return;
             hoops21ThudWait=Time.unscaledTime+.09f;
-            hoops21Sound.transform.position=at;
-            hoops21Sound.PlayOneShot(hoops21Clip,Mathf.Clamp01(speed/6));
+            Homecoming.Fx76("bounce",at,Mathf.Clamp01(speed/6));
         }
         void Hoops21NetKick(float strength){hoops21Swing=Mathf.Max(hoops21Swing,strength);}
         void Hoops21NetTick(float dt){

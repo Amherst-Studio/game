@@ -99,7 +99,12 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
 
-        internal void Hoops21Say(string who,string line,float seconds=4){hoops21Who=who;hoops21Line=line;hoops21LineLeft=seconds;}
+        internal void Hoops21Say(string who,string line,float seconds=4){
+            hoops21Who=who;hoops21Line=line;hoops21LineLeft=seconds;
+            if(hoops21Game==null||who!=Hoops21Name)return;
+            int voice76=hoops21Teacher?314:(hoops21At&1)==0?315:316;
+            hoops21LineLeft=Homecoming.Named76(voice76,line,seconds,hoops21Game.TownData.World(hoops21OppAt,1.6f));
+        }
         string Hoops21Name=>hoops21Teacher?"Coach (retired)":"Student";
         void Hoops21Speak(int kind){
             var lines=(hoops21Teacher?Hoops21Coach:Hoops21Kids)[kind];

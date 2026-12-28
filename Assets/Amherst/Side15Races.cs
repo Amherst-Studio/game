@@ -159,7 +159,7 @@ namespace Amherst
             float slot=side15PlayerAlong+7.4f;
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
-                r.shape=(race+i)%6;r.paint=i;
+                r.shape=Cars18.Ordinary78((race+i)%6);r.paint=i;
                 r.speed=0;r.wasSpeed=0;r.travel=0;r.gate=1;r.done=false;r.finished=false;r.finishClock=float.PositiveInfinity;
                 slot=Side15GridSlot(game,path,slot,r.shape,out r.map,out r.forward);
                 r.along=r.best=r.mark=slot;r.net=0;r.nextGive=18;r.stall=0;r.nextTry=3;r.tries=0;r.rank=0;
@@ -168,7 +168,7 @@ namespace Amherst
                 game.Collide16RivalStall(i,0);
                 slot+=6.1f;
             }
-            Side15ChimePlay(side15RaceClip,.5f);
+            Homecoming.Ui76("quest");
             game.Side15Tell(Side15RaceName[race]);game.Coop16RaceStarted(race);
             side15RaceStamp=-1;
         }
@@ -286,7 +286,7 @@ namespace Amherst
             var here=game.Side15Player;
             if(side15RaceGate<side15GateCount&&(here-side15Gate[side15RaceGate]).sqrMagnitude<14*14){
                 side15RaceGate++;
-                Side15ChimePlay(side15Chime,.3f);
+                Homecoming.Ui76("step");
             }
             bool playerDone=side15RaceGate>=side15GateCount;
             side15RacePlace=1;
@@ -490,7 +490,7 @@ namespace Amherst
             Side15Pay(game,pay,"race");
             if(place==1)game.TalkDeed22(TalkWord22.racewin);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
-            Side15ChimePlay(side15RaceClip,.6f);
+            Homecoming.Ui76("passed");
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));
             Side15RaceClear(false);
             Feed21.Tell("race",place==1?"win":"loss");   // after the clear, so its banner is not held back

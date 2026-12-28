@@ -94,7 +94,7 @@ namespace Amherst
             var h=new Coop29Hurt{seat=seat,by=by,how=how,amount=damage/Street13Tough,yaw=yaw,bits=(head?2:0)|(knock?1:0)};
             if(seat==Coop16Me){
                 if(coop29Away||street13Health<=0)return false;
-                Street13Hurt(h.amount);
+                Street13Hurt(h.amount,BlowCause76(h.how));
                 if(street13Health<=0)coop29FriendDown=by!=255;
                 Coop29Felt(h);
             }else{
@@ -104,6 +104,7 @@ namespace Amherst
             return true;
         }
         partial void Coop29Felt(in Coop29Hurt h){
+            if(h.amount>0&&h.by!=255&&Coop29Row(h.how)>=0)Street13Thump(player,h.how);
             if(h.amount>0&&coop29FriendDown)Coop29Knockout(h.by);
             if(h.amount<=0||!Move10Active||!Feet13||Move10Limp||street13Outcome!=0)return;
             var d=Direction(h.yaw);
@@ -145,7 +146,7 @@ namespace Amherst
         }
         void Coop29HitFriend(int seat,int how,Vector2 dir){
             var g=coop16Guests[seat];
-            Street13Thump(g.map,how==2||how>=32);
+            Street13Thump(g.map,how);
             if(coop16Client){
                 g.track.Sample(Coop16Now,out _,out _);
                 Coop29SendBlow(5,seat,how,Heading(dir),0,Coop29Shown(g.track));
@@ -167,8 +168,9 @@ namespace Amherst
             int seat=blow.seat,kind=blow.how,row=Coop29Row(kind);
             var g=coop16Guests[seat];
             bool carHit=kind==4,kick=kind==Fight30Kick;
+            bool rolling70=carHit&&g.bailKind70!=0;
             if(!g.here||!g.heard||seat==Coop16Me||!carHit&&row<0||
-                (g.flags&(F16Down|F16Indoors|F16Riding))!=0||((g.flags&F16Walking)!=0)==carHit||
+                !rolling70&&((g.flags&(F16Down|F16Indoors|F16Riding))!=0||((g.flags&F16Walking)!=0)==carHit)||
                 g.pose.pose==Lake27BoatPose||!carHit&&!kick&&g.pose.held!=Arms29.Rows[row].wire)return;
             if(coop16Client&&(from!=0||!Coop29OwnCrowd||blow.target!=1||blow.serial!=coop29Serial))return;
             if(!carHit&&Coop16Now<fight30Next[seat])return;
@@ -176,7 +178,7 @@ namespace Amherst
                 var w=Coop16Begin16(C16Punch);blow.Write(w);coop16.Send(Coop29Keeper(seat),w.Data,w.Length,true);return;
             }
             if(!Coop29Where(blow.target,blow.index,blow.seen,out var at,out _))return;
-            var rel=Move10Map(at)-g.map;
+            var rel=Move10Map(at)-(rolling70?g.bailMap70:g.map);
             var dir=Direction(blow.yaw);
             if(rel.sqrMagnitude>(carHit?36:3.2f*3.2f)||!carHit&&!kick&&Vector2.Dot(rel,dir)<-.25f)return;
             if(!carHit&&!Guns27Sight(Guns27Chest(g.map,1),at+Vector3.up*1.25f))return;
@@ -202,13 +204,14 @@ namespace Amherst
                 var f=folks[slot];
                 if(Guns27Dead(f))return;
                 if(carHit){
-                    float impact=Mathf.Min(blow.speed*.2f,Mathf.Abs(g.speed)+3);
+                    float impact=Mathf.Min(blow.speed*.2f,Mathf.Abs(rolling70?g.bailSpeed70:g.speed)+3);
                     if(impact<=Rag10HitSpeed||f.rag!=null||f.coop29Down>0)return;
                     street13Counted[slot]=f.id;
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Spared(slot,f);
                     if(!Rag10Hit(slot,default,impact))return;
-                    if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
+                    PatrolImpact76(seat,true);
+                    if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default,"runover"))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
                 }
                 if(kind==3){
@@ -243,6 +246,7 @@ namespace Amherst
                 }
             }else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
             else if(what==5)seen=Coop29Shown(coop16Guests[index].track);
+            else if(what==6)seen=fleet73[index].seen73;
             var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-muzzle;
             s.rays[s.n++]=new Coop29Ray{what=what|(hit.head?8:0),index=index,seen=seen,
                 distance=Mathf.RoundToInt(delta.magnitude*100),
@@ -335,6 +339,11 @@ namespace Amherst
                 if(kind==1)crowd=true;
                 if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
+                if(kind==6&&Coop29Host){
+                    if(RewindHeli73(ray,muzzle,dir,gun.range,out var air73)&&Hit73(air73,row,seat))
+                        Coop29Confirm(ref fired,air73);
+                    continue;
+                }
                 if(kind==3&&Coop29Host){
                     var target=Guns27Block(muzzle,dir,Mathf.Min(gun.range,ray.distance*.01f+2),true);
                     if(target.kind==3&&Mathf.Abs(target.distance-ray.distance*.01f)<2)Wreck31Shoot(target,row,seat);
@@ -407,9 +416,18 @@ namespace Amherst
                 Coop29HearFired(0,fired);
         }
         partial void Coop29HearFired(int from,in Coop29Fired fired){
+            // The keeper already played its own result in Guns27Harm.
+            if(fired.what==1&&(fired.verdict&1)!=0&&fired.weapon!=0&&!Coop29OwnCrowd){
+                int slot76=Coop29Victim(fired.hit);
+                if(slot76>=0){
+                    var f76=folks[slot76];
+                    if((f76.wear&Child22)==0)HitBody76(f76.id,(fired.verdict&8)!=0?"dying":"shot",
+                        f76.rag!=null?f76.rag.doll.hips.position:data.World(f76.map,f76.lift+1.4f*f76.scale));
+                }
+            }
             if(fired.shooter==0&&fired.index==Coop16Me){
                 if((fired.verdict&1)!=0){
-                    coop29SignUntil=Coop16Now+.15;
+                    CrossConfirm70(fired.verdict);
 #if AMHERST_TESTS
                     if(testing)coop29TestSigns++;
 #endif
@@ -418,8 +436,21 @@ namespace Amherst
             }
             int row=Arms29.OfWire(fired.weapon);
             if(row<Arms29.FirstGun)return;
+            if(fired.shooter==0&&(uint)fired.index<coop16Guests.Length)coop16Guests[fired.index].firedAt77=Valley.Time;
             var at=new Vector3(fired.x,fired.y,fired.z);
-            Guns27Flash(at);Guns27Play(Arms29Shot(row),at,1);
+            Guns27Flash(at);Report76(row,at);
+            var turn=Quaternion.Euler(-fired.pitch*Mathf.Rad2Deg,fired.yaw*Mathf.Rad2Deg,0);
+            if(fired.shooter==0&&fired.distance>0){
+                var dir76=turn*Vector3.forward;
+                var ear76=Valley.CamPos;
+                float along76=Vector3.Dot(ear76-at,dir76);
+                var closest76=at+dir76*along76;
+                if(along76>1&&along76<fired.distance*.01f&&(closest76-ear76).sqrMagnitude<1.5f*1.5f)
+                    Fx76("pass",closest76);
+            }
+            if(fired.shooter==0&&row!=8&&row!=9){
+                Case70(row,at+turn*(chamber70[row]-muzzle70[row]),turn,1);
+            }
 #if AMHERST_TESTS
             if(testing)coop29TestFlashes++;
 #endif
@@ -572,28 +603,47 @@ namespace Amherst
         }
         readonly float[] coop29Aimed=new float[Net16Session.MaxPeers],coop29Ran=new float[Net16Session.MaxPeers];
         // A friend's hold goes from one to the other in the time one's own does.
-        void Coop29Ready(in Coop29Pose p,int seat,out float aimed,out float run){
+        void Coop29Ready(in Coop29Pose p,int seat,float speed77,out float aimed,out float run){
             bool gun=p.pose>=5&&p.pose<=7,shown=p.pose==5||p.pose==6;
             coop29Aimed[seat]=Mathf.MoveTowards(coop29Aimed[seat],gun&&shown&&p.phase>=192?1:0,Time.deltaTime*6);
-            coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],shown&&p.phase>=64&&p.phase<192?1:0,Time.deltaTime*4);
+            bool running=shown?p.phase>=64&&p.phase<192:!gun&&speed77>2.8f;
+            coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],running?1:0,Time.deltaTime*5);
             aimed=coop29Aimed[seat];run=coop29Ran[seat];
         }
-        // Bat (wire 3) and the weapons of wires 32 to 39, as their owner holds them.
-        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat){
-            Coop29Ready(p,seat,out float aimed,out float run);
-            if(p.held!=3&&(p.held<32||p.held>39)||p.pose==Fight30StompPose||p.pose==28)return false;
+        // Fill the frames between 20 Hz samples. Never predict past one missing packet.
+        static float Progress77(Coop16Guest guest,in Coop29Pose p,int row,float dt){
+            float sample=p.phase/255f;
+            if(guest==null)return sample;
+            float duration=p.pose==7?Arms29.Rows[row].reload:p.pose==3||p.pose==4?Arms29.Rows[row].swing:0;
+            if(duration>0&&guest.motion77==p.pose&&p.phase>=guest.sample77){
+                float next=guest.progress77+dt/duration;
+                guest.progress77=Mathf.Clamp(next,sample,Mathf.Min(1,sample+.05f/duration));
+            }else guest.progress77=sample;
+            guest.motion77=p.pose;guest.sample77=p.phase;
+            return guest.progress77;
+        }
+        // A peer sends the held row and swing phase. Solve against the receiving rig.
+        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat,Coop16Guest guest77=null,float dt77=0){
+            Coop29Ready(p,seat,guest77?.speed??0,out float aimed,out float run);
+            if(p.pose==7)ReloadSound76(seat,Arms29.OfWire(p.held),p.phase/255f,rig.right.wrist.position);
+            else reloadPhase76[seat]=0;
             int row=Arms29.OfWire(p.held);
-            float reload=p.pose==7?p.phase/255f:0;
+            if(row==0||p.pose==Fight30StompPose||p.pose==28)return false;
+            float progress=Progress77(guest77,p,row,dt77);
+            float reload=p.pose==7?progress:0;
             Matrix4x4 pose;
             if(row<Arms29.FirstGun){
-                if(p.pose==3&&row==3)Street13Arm(rig,3,p.phase/255f);
-                pose=Arms29HoldTool(rig,row,p.pose==3?p.phase/255f:-1);
+                float swing=p.pose==3||p.pose==4?progress:-1;
+                pose=Arms29HoldTool(rig,row,swing,run);
             }else{
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
-                float kick=p.pose==6?1:0;
-                pose=row==8?Arms29HoldShort(rig,row,aim,reload,aimed,kick):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
+                float kick=guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f);
+                if(kick>0)coop29Aimed[seat]=aimed=1;
+                pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
+                OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
-            Arms29Put(arms29Props,row,pose,reload,false);
+            // Friends render after the local pool has reset its write cursor.
+            Wheels32Put(coop16KnifeProps,row,pose,reload,0);
             return true;
         }
     }

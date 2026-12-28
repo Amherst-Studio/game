@@ -375,8 +375,7 @@ namespace Amherst
         internal int broke30,flights30;
         float breakaway30Npc=-1;          // what the last traffic car or police car that paid was left with, m/s
         Material give30Iron;
-        AudioClip give30Clang,give30Hiss;
-        AudioSource give30Voice;
+        AudioClip give30Hiss;
 
         sealed class Fountain30{
             public GameObject root;public ParticleSystem water;public AudioSource hiss;public float left;public Vector2 map;
@@ -584,7 +583,7 @@ namespace Amherst
                 Fall30(made,gone,height,velocity);
             }
             Stump30(gone,shape.r);
-            if(velocity.sqrMagnitude>0)Sound30(foot+Vector3.up*.7f,give);
+            if(velocity.sqrMagnitude>0)Sound30(foot+Vector3.up*.7f,give,velocity.magnitude);
             if(give==Give30Hydrant&&water>0){
                 gone.waterUntil=Valley.Time+water;
                 Fountain30Start(shape.c,foot,water);
@@ -693,18 +692,9 @@ namespace Amherst
             a.playOnAwake=false;a.spatialBlend=1;a.minDistance=4;a.maxDistance=60;a.rolloffMode=AudioRolloffMode.Linear;
             return a;
         }
-        void Sound30(Vector3 at,byte give){
+        void Sound30(Vector3 at,byte give,float speed){
             if(Valley.Headless||mute||!On(Valley.Sys.Audio))return;
-            if(!give30Voice){
-                var go=new GameObject("Breakaway sound");go.transform.SetParent(solid8Root,false);
-                give30Voice=Source30(go);
-                // A blow, then a few ringing partials of a hollow tube.
-                give30Clang=Noise30("Clang",.9f,(t,n)=>.5f*n*Mathf.Exp(-t*38)+
-                    .22f*Mathf.Sin(t*2*Mathf.PI*212)*Mathf.Exp(-t*6)+.16f*Mathf.Sin(t*2*Mathf.PI*547)*Mathf.Exp(-t*8)+.1f*Mathf.Sin(t*2*Mathf.PI*1130)*Mathf.Exp(-t*11));
-            }
-            give30Voice.transform.position=at;
-            give30Voice.pitch=give==Give30Lamp?.8f:give==Give30Hydrant?.65f:1.35f;
-            give30Voice.PlayOneShot(give30Clang,give==Give30Lamp||give==Give30Hydrant?.9f:.55f);
+            Fx76(give==Give30Hydrant?"hydrant":give==Give30Lamp?"lamp":"metal",at,Mathf.Clamp(speed/14,.4f,1));
         }
         void Fountain30Init(){
             fountains30=new Fountain30[Give30Fountains];

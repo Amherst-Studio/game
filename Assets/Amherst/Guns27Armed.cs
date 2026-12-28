@@ -102,7 +102,7 @@ namespace Amherst
                 for(int i=0;i<street13People.Length;i++)
                     if(street13People[i].mode!=0&&street13People[i].slot==s.slot&&street13People[i].id==s.id)street13People[i]=default;
                 Rag10Free(f);
-                Guns27Play(guns27ClickClip,data.World(f.map,f.lift+1.2f*f.scale),.8f);
+                Fx76("slide",data.World(f.map,f.lift+1.2f*f.scale),.8f);
             }
             if(d>Guns27ArmedFar||!Feet13||street13Outcome!=0||Guns27NoDraw(f.map)){Guns27RunsOff(f,to);return;}
             f.pinned=true;f.flee=f.gawk=0;f.pace=0;f.vel=default;f.act=Doing.None;f.state=FolkState.Standing;
@@ -126,17 +126,20 @@ namespace Amherst
             chance/=1+guns27Speed*Guns27CopSpeedMiss;
             if(Valley.Hash01(++guns27Serial,2713)<chance){
                 if(coop16On)Coop29HurtPlayer(Coop29Actor,harm,5,255,Heading(player-from),false);
-                else Street13Blow32(harm/Street13Tough,Heading(player-from));
+                else Street13Blow32(harm/Street13Tough,Heading(player-from),5);
                 return;
             }
             if(coop16ServerOn)return;
             // Past the ear and into the pavement.
             var miss=player+Direction(Valley.Hash01(guns27Serial,2719)*Mathf.PI*2)*.8f;
-            Knife20EmitPuffs(data.World(miss,town.WalkLift(miss)+.05f),2,3);
+            var at76=data.World(miss,town.WalkLift(miss)+.05f);
+            Fx76("pass",at76+Vector3.up*1.45f);
+            BulletSound76(new Guns27Hit{point=at76,kind=4},(at76-muzzle).normalized);
+            Knife20EmitPuffs(at76,2,3);
         }
         void Coop29ReportGun(Vector3 muzzle,Vector2 to,int shooter,int index){
             if(!coop16On||coop16Client){
-                Guns27Flash(muzzle);Guns27Play(guns27ShotClip,muzzle,1);
+                Guns27Flash(muzzle);Report76(7,muzzle);
                 if(!coop16Client||shooter!=2||coop29Keeper!=Coop16Me)return;
             }
             var line=Guns27Chest(to,1)-muzzle;
@@ -158,7 +161,7 @@ namespace Amherst
                         o.guns27Cool=Guns27CopEvery;guns27CopShots++;
                         var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature);
                         Coop29ReportGun(muzzle,f.map,1,System.Array.IndexOf(street13Officers,o));
-                        if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default);
+                        if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default,"shot");
                     }
                     return true;
                 }
@@ -177,9 +180,10 @@ namespace Amherst
             Street13Stand(o,0);
             if(!o.guns27Warned){
                 o.guns27Warned=true;o.guns27Cool=Guns27CopWarn;
-                Tell(Guns27Out?"Officer: \"Police! Drop the gun!\"":"Officer: \"Police! Get down or I shoot!\"",2.5f);
+                FootWarn76(o);
             }else if(o.guns27Cool<=0){
                 o.guns27Cool=Guns27CopEvery*(.85f+.3f*Valley.Hash01(++guns27Serial,2731));guns27CopShots++;
+                if(!coop16On||!Coop29Safe(Coop29Actor))FootShot76(o);
                 Guns27Fired(data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature),o.map,
                     Mathf.Lerp(Guns27CopChanceNear,Guns27CopChanceFar,Mathf.InverseLerp(Guns27CopNear,Guns27CopFar,d)),Guns27CopHarm,1,System.Array.IndexOf(street13Officers,o));
             }

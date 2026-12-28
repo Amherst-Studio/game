@@ -285,7 +285,8 @@ namespace Amherst
             if(g==null)return chassis.GetComponent<BoxCollider>().size;
             if(Bike29Peer(g))return new Vector3(.65f,1,1.8f);
             if(g.pose.pose==Lake27BoatPose)return new Vector3(1.45f,1,4.2f);
-            if(street13Other)return new Vector3(Valley.CarWidth[g.type],.76f,Valley.CarLength[g.type]);
+            int shape78=street13Other?g.type:g.shape78;
+            if(shape78>=0)return new Vector3(Valley.CarWidth[shape78],.76f,Valley.CarLength[shape78]);
             return touring?new Vector3(1.93f,.74f,4.32f):new Vector3(1.98f,.74f,4.09f);
         }
         readonly double[] coop29Grace=new double[Net16Session.MaxPeers];
@@ -592,7 +593,7 @@ namespace Amherst
                     }else if(h.seat!=255&&h.seat!=Coop16Me)break;
                     if(street13Outcome!=0||Switch30Protected)return;
                     float before=street13Health;
-                    Street13Hurt(h.amount);
+                    Street13Hurt(h.amount,BlowCause76(h.how));
                     if(before>0&&street13Health<=0)coop29FriendDown=h.by!=255;
                     Coop29Felt(h);return;
                 case C16Arrest:
@@ -642,7 +643,9 @@ namespace Amherst
                 case C29Say:
                     Coop29Say say=default;
                     if(!say.Read(r))return;
-                    if(!coop16Client&&(!Coop29IsKeeper(from)||say.speaker==3&&!Coop29Speaks(from,say.index)))return;
+                    if(say.speaker==3){HearTraveler76(say,from);return;}
+                    if(!coop16Client&&!Coop29IsKeeper(from))return;
+                    if(coop16Client&&PoliceHear76(say))return;
                     if(say.speaker==0&&coop16Client)Tell(say.text,say.tenths*.1f);
                     else Coop29HearSay(from,say);
                     return;

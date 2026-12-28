@@ -21,18 +21,18 @@ namespace Amherst
         RenderTexture intro30Target;
         VisualElement intro30Screen,intro30Hint;
         Image intro30Picture;
-        Label intro30Button,intro30Studio;
+        Label intro30Studio;
         double intro30LogoStart,intro30PauseTime;
         IDisposable intro30Input;
         ButtonControl intro30Last;
-        bool intro30Started,intro30Under,intro30Paused,intro30Skip,intro30OwnVolume,intro30Blocked;
+        bool intro30Started,intro30Paused,intro30Skip,intro30OwnVolume,intro30Blocked;
         bool intro30Fresh,intro30Clear;
         Coroutine intro30Fader,intro30Enabler;
         string intro30Root;
         // The faces in the film end here; its sound carries on over the first ten seconds of the bus.
         const double Intro30PictureEnd=68.82;
         internal bool Intro30Covers=>Intro30Playing&&!intro30Clear;
-        bool Intro30Skipped=>Intro30Playing&&intro30Clear&&intro30Skip;
+        bool Intro30Skipped=>Intro30Playing&&intro30Clear&&intro30Skip&&!soundFading72;
         double intro30HintUntil,intro30Deadline;
         long intro30Frame;
         float intro30Volume;
@@ -52,7 +52,7 @@ namespace Amherst
 
         void Intro30Begin(){
 #if !UNITY_SERVER
-            if(coop16ServerOn||Valley.Headless||Valley.Has("-coop16Join")||
+            if(coop16ServerOn||Valley.Headless||Valley.Probe("-start72Probe")||Valley.Has("-coop16Join")||
                 (Valley.Has("-amherstTest")&&!Valley.Probe("-intro30Probe")))return;
             string json=U4Save.Get(SaveKey);
             bool fresh=!testing&&OpeningBusThere&&OpeningDue(json==null?null:JsonUtility.FromJson<Progress>(json),Valley.Has);
@@ -70,7 +70,7 @@ namespace Amherst
             intro30Host=new GameObject("Intro30");
             intro30Host.transform.SetParent(transform,false);
             intro30Host.SetActive(false);
-            intro30Frame=-1;intro30Started=intro30Skip=intro30Clear=intro30Under=false;
+            intro30Frame=-1;intro30Started=intro30Skip=intro30Clear=false;
             intro30Paused=!Application.isFocused&&!testing;
             intro30HintUntil=0;
             intro30Deadline=Time.realtimeSinceStartupAsDouble+15;
@@ -85,7 +85,7 @@ namespace Amherst
                 intro30Picture=intro30Screen.Q<Image>("picture");
                 intro30Picture.scaleMode=ScaleMode.ScaleToFit;
                 intro30Hint=intro30Screen.Q("skip");
-                intro30Button=intro30Hint.Q<Label>("button");
+                BindHint72(intro30Screen);
 
                 // Leave the DSP running. Only the score source carrying the film bypasses the gate.
                 if(!intro30OwnVolume){intro30Volume=AudioListener.volume;intro30OwnVolume=true;}
@@ -125,8 +125,6 @@ namespace Amherst
         }
 
         void Intro30Logo(double now){
-            // The logo stays up until the game stands behind it: no second loading screen.
-            if(!intro30Under&&now-intro30LogoStart>5)intro30LogoStart=now-5;
             float seconds=(float)(now-intro30LogoStart);
             if(seconds>=6){if(intro30Fresh)Intro30Cut(false);else Intro30Close();return;}
             intro30Studio.style.opacity=Mathf.SmoothStep(0,1,seconds/.25f)*Mathf.SmoothStep(0,1,(1.5f-seconds)/.25f);
@@ -142,7 +140,7 @@ namespace Amherst
         // The picture goes and the bus shows. The overlay stays for the skip hint; a film that was not skipped
         // plays its sound out.
         void Intro30Cut(bool sound){
-            intro30Clear=true;intro30Skip=false;intro30HintUntil=0;
+            intro30Clear=true;intro30Skip=false;held72=null;intro30HintUntil=0;
             intro30Screen.Q("cinema").style.backgroundColor=Color.clear;
             intro30Screen.style.opacity=1;
             intro30Hint.style.display=DisplayStyle.None;
@@ -164,6 +162,7 @@ namespace Amherst
         }
 
         void Intro30Focus(bool active){
+            if(!active){held72=null;fill72=0;ring72?.MarkDirtyRepaint();}
             if(!Intro30Playing||intro30Paused!=active)return;
             intro30Paused=!active;
             if(intro30Studio!=null){
@@ -180,38 +179,86 @@ namespace Amherst
             }
         }
 
+        ButtonControl held72;
+        double pressed72;
+        float fill72;
+        VisualElement hint72,ring72;
+        Label key72;
+        void BindHint72(VisualElement root){
+            hint72=root.Q("skip");
+            key72=hint72.Q<Label>("button");
+            ring72=hint72.Q("hold72");
+            ring72.generateVisualContent-=DrawHold72;
+            ring72.generateVisualContent+=DrawHold72;
+            held72=null;fill72=0;
+        }
+        void DrawHold72(MeshGenerationContext context)=>Arc72(context,0,fill72);
+        void DrawWait72(MeshGenerationContext context)=>Arc72(context,Time.unscaledTime*180,.26f);
+        static void Arc72(MeshGenerationContext context,float angle,float amount){
+            var pen=context.painter2D;
+            pen.lineWidth=2;
+            pen.strokeColor=new Color(1,1,1,.25f);
+            pen.BeginPath();pen.Arc(new Vector2(13,13),10,0,360);pen.Stroke();
+            if(amount<=0)return;
+            pen.strokeColor=new Color(1,.75f,.24f);
+            pen.BeginPath();pen.Arc(new Vector2(13,13),10,angle-90,angle-90+360*amount);pen.Stroke();
+        }
         void Intro30Press(InputControl input){
-            if(!Intro30Playing||intro30Paused||intro30Skip||!(input is ButtonControl button))return;
-            var pad=input.device as Gamepad;
-            var mouse=input.device as Mouse;
-            if(pad==null&&mouse==null&&!(input.device is Keyboard))return;
+            if((!testing&&!Application.isFocused)||intro30Paused||intro30Skip||!(input is ButtonControl button)||hint72==null)return;
+            if(!Intro30Covers&&(!openingOn&&!active72||black72>0))return;
+            bool pad=input.device is Gamepad;
+            if(!pad&&!(input.device is Keyboard)&&!(input.device is Mouse))return;
             double now=Time.realtimeSinceStartupAsDouble;
-            if(now<intro30HintUntil){intro30Last=button;intro30Skip=true;return;}
-            intro30HintUntil=now+2;
-            intro30Hint.style.display=DisplayStyle.Flex;
-            intro30Button.EnableInClassList("pad",pad!=null);
-            bool mouseIcon=mouse!=null&&(input==mouse.leftButton||input==mouse.rightButton||input==mouse.middleButton);
-            intro30Button.style.display=mouseIcon?DisplayStyle.None:DisplayStyle.Flex;
-            var icon=intro30Hint.Q("mouse");
-            icon.style.display=mouseIcon?DisplayStyle.Flex:DisplayStyle.None;
-            if(mouseIcon){
-                icon.Q("left").EnableInClassList("pressed",input==mouse.leftButton);
-                icon.Q("right").EnableInClassList("pressed",input==mouse.rightButton);
-                icon.Q("middle").EnableInClassList("pressed",input==mouse.middleButton);
+            intro30HintUntil=now+4;
+            hint72.style.display=DisplayStyle.Flex;
+            key72.EnableInClassList("pad",pad);
+            bool valid=Actions.Skip72(button);
+            key72.text=pad?Pad16Hints.Text("{Cancel}"):PadGlyph.Path(valid?"<Keyboard>/"+input.name:"<Keyboard>/enter");
+            if(valid){held72=button;pressed72=now;}
+        }
+        bool soundFading72;
+        IEnumerator SkipSound72(){
+            soundFading72=true;
+            var source=intro30Sound;
+            float volume=source.volume;
+            double start=Time.realtimeSinceStartupAsDouble;
+            while(source&&source==intro30Sound){
+                float t=(float)(Time.realtimeSinceStartupAsDouble-start)/.3f;
+                source.volume=volume*Mathf.Clamp01(1-t);
+                if(t>=1)break;
+                yield return null;
+            }
+            soundFading72=false;
+            if(source&&source==intro30Sound){
+                if(intro30Fresh)Intro30Release();else Intro30Close();
+            }
+        }
+        void Intro30Tick(){
+            if(intro30Paused||hint72==null)return;
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(now>=intro30HintUntil&&hint72.style.display.value==DisplayStyle.Flex)hint72.style.display=DisplayStyle.None;
+            if(held72!=null&&(!held72.device.added||!held72.isPressed))held72=null;
+            float fill=held72==null?0:Mathf.Clamp01((float)((now-pressed72)/.8));
+            if(fill!=fill72){fill72=fill;ring72.MarkDirtyRepaint();}
+            if(fill>=1){
+                intro30Last=held72;held72=null;
+                hint72.style.display=DisplayStyle.None;
+                if(!Intro30Covers){
+                    if(openingOn){
+                        if(intro30Sound&&intro30Video)StartCoroutine(SkipSound72());
+                        intro30Skip=true;
+                    }
+                    else skipZoom72=true;
+                    return;
+                }
+                bool sound=intro30Sound&&intro30Started;
+                Intro30Cut(sound);
+                if(sound)StartCoroutine(SkipSound72());
+                else if(!intro30Fresh)Intro30Close();
                 return;
             }
-            string path=input.path.Substring(input.device.path.Length);
-            intro30Button.text=PadGlyph.Path((pad!=null?"<Gamepad>":mouse!=null?"<Mouse>":"<Keyboard>")+path)
-                ??input.shortDisplayName??input.displayName;
-        }
-
-        void Intro30Tick(){
-            if(intro30Paused)return;
-            double now=Time.realtimeSinceStartupAsDouble;
-            if(now>=intro30HintUntil)intro30Hint.style.display=DisplayStyle.None;
-            if(intro30Clear)return;
-            // A skip waits for what comes next: the film runs on rather than show black or a frozen frame.
-            if(intro30Skip&&intro30Under){if(intro30Fresh)Intro30Cut(false);else Intro30Close();return;}
+            if(!Intro30Covers)return;
+            if(intro30Skip){if(intro30Fresh)Intro30Cut(false);else Intro30Close();return;}
             if(intro30Studio!=null){Intro30Logo(now);return;}
             var v=intro30Video;
             if(!v)return;
@@ -225,7 +272,7 @@ namespace Amherst
             }
             if(now>intro30Deadline){Intro30Fail("Playback stalled");return;}
             if(!intro30Started)return;
-            if(intro30Fresh){if(intro30Under&&v.time>=Intro30PictureEnd)Intro30Cut(true);}
+            if(intro30Fresh){if(v.time>=Intro30PictureEnd)Intro30Cut(true);}
             else if(v.length>0)intro30Screen.style.opacity=Mathf.Clamp01((float)(v.length-v.clockTime));
 #if AMHERST_TESTS
             Intro30Sample(v);
@@ -259,11 +306,11 @@ namespace Amherst
             intro30Target=null;intro30Video=null;
         }
         void Intro30Close(){
-            intro30Input?.Dispose();intro30Input=null;
+            intro30Input?.Dispose();intro30Input=null;hint72=null;intro30Paused=false;
             Intro30Release();
             if(intro30Host){intro30Host.SetActive(false);Destroy(intro30Host);}
             intro30Host=null;intro30Sound=null;
-            intro30Hint=intro30Screen=null;intro30Picture=null;intro30Button=intro30Studio=null;
+            intro30Hint=intro30Screen=null;intro30Picture=null;intro30Studio=null;
         }
         // The opening is over, or there was none to go on with: the overlay goes and the player takes over.
         void Intro30Done(){

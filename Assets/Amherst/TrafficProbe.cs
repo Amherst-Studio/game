@@ -13,6 +13,213 @@ namespace Amherst
     // measures the living traffic every frame, reporting once a second.
     public sealed partial class Homecoming
     {
+        int townFailures71;
+        void TownCheck71(bool ok,string result){
+            if(!ok)townFailures71++;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} town71 {result}");
+        }
+        sealed class StreetSample71 {
+            internal string name71;
+            internal float length71,score71;
+            internal Vector2 center71,way71;
+            internal int id71;
+            internal float half71;
+            internal readonly Dictionary<(int lanes,int direction),float> profiles71=new Dictionary<(int,int),float>();
+        }
+        // Keep the map's separate carriageways and mixed lane counts visible in the report.
+        List<StreetSample71> TownRoads71(){
+            var names=new Dictionary<string,StreetSample71>();
+            foreach(var road in data.roads){
+                int lanes=data.controls.lanes[road.id],only=data.controls.direction[road.id];
+                if(road.type<2||lanes<(only==0?3:2)||string.IsNullOrEmpty(road.name)||Array.IndexOf(data.spans.buried,road.id)>=0)continue;
+                if(!names.TryGetValue(road.name,out var s))names.Add(road.name,s=new StreetSample71{name71=road.name});
+                for(int j=1;j<road.points.Length;j++){
+                    var span=road.points[j]-road.points[j-1];
+                    float len=span.magnitude;
+                    if(len<1)continue;
+                    s.length71+=len;
+                    s.profiles71.TryGetValue((lanes,only),out float meters);
+                    s.profiles71[(lanes,only)]=meters+len;
+                    float score=Mathf.Min(len,150)+(lanes71[road.id].count71>1?150:0);
+                    if(score<=s.score71)continue;
+                    s.score71=score;s.id71=road.id;s.half71=WorldData.HalfRoad(road,j,.5f);
+                    s.center71=(road.points[j]+road.points[j-1])*.5f;
+                    s.way71=span.normalized*(only==0?1:only);
+                }
+            }
+            var roads=new List<StreetSample71>(names.Values);
+            roads.Sort((a,b)=>b.length71.CompareTo(a.length71));
+            return roads;
+        }
+        struct CarSample71 {
+            internal int uid71;
+            internal bool counted71,projected71,crashed71,wrong71,seen71;
+            internal Vector2 origin71;
+            internal float depth71;
+        }
+        struct RangeSample71 {
+            internal float min71,max71;
+            internal int count71;
+            internal void Add71(float v){
+                min71=count71==0?v:Mathf.Min(min71,v);max71=count71==0?v:Mathf.Max(max71,v);count71++;
+            }
+        }
+        bool InView71(Vector3 v)=>v.z>0&&v.x>.01f&&v.x<.99f&&v.y>.01f&&v.y<.99f;
+        IEnumerator TownTraffic71(StreetSample71 site,int number){
+            var samples=new CarSample71[PoolCars];
+            RangeSample71 speeds=default,gaps=default,offsets=default;
+            int own=0,opposing=0,away=0,toward=0,crashes=0,wrong=0,clear=0;
+            float stuck=0,began=Valley.Time;
+            string reason="";
+            bool shot=false;
+            while(Valley.Time-began<60){
+                yield return null;
+                foreach(var c in traffic){
+                    int index=Array.IndexOf(carPool,c);
+                    if(index<0||(c.lane-site.center71).sqrMagnitude>260*260)continue;
+                    var sample=samples[index];
+                    var screen=lens.WorldToViewportPoint(data.spans.Position(c.lane,c.deck,.85f));
+                    if(c.uid!=sample.uid71)sample=new CarSample71{uid71=c.uid,origin71=c.lane,depth71=screen.z};
+                    if(c.crash8!=0&&c.life21==0&&!sample.crashed71){sample.crashed71=true;crashes++;}
+                    if(c.stuck>stuck&&c.duty22==Duty22.None&&c.life21==0){stuck=c.stuck;reason=c.waitReason62;}
+                    if(!c.curving&&c.crash8==0&&c.speed>1&&c.road.name==site.name71){
+                        var moved=c.lane-sample.origin71;
+                        float travel=Vector2.Dot(moved,site.way71);
+                        if(!sample.wrong71&&data.controls.direction[c.road.id]==-c.step){sample.wrong71=true;wrong++;}
+                        if(!sample.counted71&&Mathf.Abs(travel)>2&&Mathf.Abs(Vector2.Dot(c.Facing,site.way71))>.75f){
+                            sample.counted71=true;
+                            if(travel>0)own++;else opposing++;
+                            if(speeds.count71<20){
+                                speeds.Add71(c.speed);
+                                offsets.Add71(Vector2.Dot(c.lane-c.position,Life21Right(c.forward)));
+                                float gap=90;
+                                foreach(var lead in traffic){
+                                    if(lead==c||lead.deck!=c.deck||Vector2.Dot(lead.forward,c.forward)<.9f)continue;
+                                    var delta=lead.lane-c.lane;
+                                    float forward=Vector2.Dot(delta,c.forward);
+                                    if(forward>0&&Mathf.Abs(Vector2.Dot(delta,Life21Right(c.forward)))<1.7f)
+                                        gap=Mathf.Min(gap,forward-.5f*(BodyLength(c)+BodyLength(lead)));
+                                }
+                                if(gap<90)gaps.Add71(gap);else clear++;
+                            }
+                        }
+                        // Check the motion and the side of the centerline in the held view.
+                        if(!sample.projected71&&InView71(screen)&&screen.z<120){
+                            if(!sample.seen71){sample.depth71=screen.z;sample.seen71=true;}
+                            float dz=screen.z-sample.depth71;
+                            var center=lens.WorldToViewportPoint(data.spans.Position(c.position,c.deck,.85f));
+                            bool right=data.controls.direction[c.road.id]!=0||(screen.x-center.x)*dz>0;
+                            if(right&&Mathf.Abs(dz)>1&&Vector2.Dot(site.way71,c.Facing)*Mathf.Sign(dz)>.8f){
+                                sample.projected71=true;
+                                if(dz>0)away++;else toward++;
+                            }
+                        }
+                    }else{sample.origin71=c.lane;sample.seen71=false;}
+                    samples[index]=sample;
+                }
+                if(!shot&&(away*toward>0||Valley.Time-began>45)){
+                    shot=true;yield return Shot($"town71-road-{number}");
+                }
+            }
+            float ratio=Mathf.Max(own,opposing)/(float)Mathf.Max(1,Mathf.Min(own,opposing));
+            TownCheck71(own>0&&opposing>0&&ratio<2.5f&&wrong==0&&away>0&&toward>0,
+                $"{site.name71} 60s own={own} opposing={opposing} ratio={ratio:F2} visibleAway={away} visibleToward={toward} wrongWay={wrong}");
+            TownCheck71(stuck<35&&crashes==0,$"{site.name71} 60s longestStop={stuck:F1}s wait={reason} unscriptedCrashCars={crashes}");
+            if(number<=3)TownCheck71(speeds.count71==20&&speeds.max71-speeds.min71>.5f&&gaps.count71>=2&&gaps.max71-gaps.min71>1&&offsets.max71-offsets.min71>.1f,
+                $"{site.name71} cars={speeds.count71} speed={speeds.min71:F2}..{speeds.max71:F2}m/s gaps={gaps.count71} clear90m={clear} {gaps.min71:F2}..{gaps.max71:F2}m offset={offsets.min71:F2}..{offsets.max71:F2}m");
+        }
+        IEnumerator TownCrowd71(){
+            var places=new[]{new Vector2(-389.5f,1575),new Vector2(-400.5f,1546),new Vector2(-384,1735),new Vector2(-309,1480)};
+            var aims=new[]{new Vector2(-392,1507),new Vector2(-434,1537),new Vector2(-346,1676),new Vector2(-330,1532)};
+            var names=new[]{"pleasant","amity","common","boltwood"};
+            var hours=new[]{12.25f,17.5f,23f,4f};
+            var labels=new[]{"1215","1730","2300","0400"};
+            var timing=new FrameTiming[1];
+            for(int k=0;k<places.Length;k++){
+                double cpuBefore=0,gpuBefore=0,frameBefore=0;
+                int before=0;
+                for(int h=-1;h<hours.Length;h++){
+                    int index=Mathf.Max(0,h);
+                    townBaseline71=h<0;
+                    var eye=places[k];
+                    HoldCamera(data.World(eye,1.65f),data.World(aims[k],1.35f),62);
+                    yield return FolkStand(eye,Heading(aims[k]-eye),hours[index],0);
+                    folkCostSum=0;folkCostFrames=0;
+                    double gpu=0,frame=0;
+                    int measured=0,frames=h<=0?90:30;
+                    for(int j=0;j<frames;j++){
+                        FrameTimingManager.CaptureFrameTimings();
+                        yield return null;
+                        frame+=Time.unscaledDeltaTime*1000;
+                        if(FrameTimingManager.GetLatestTimings(1,timing)>0&&timing[0].gpuFrameTime>0){
+                            gpu+=timing[0].gpuFrameTime;measured++;
+                        }
+                    }
+                    double cpu=folkCostSum/Math.Max(1,folkCostFrames);
+                    frame/=frames;gpu/=Math.Max(1,measured);
+                    int people=0,visible=0;
+                    foreach(var f in folks){
+                        if(!f.alive||Factions28Member(f)||(f.map-eye).sqrMagnitude>120*120)continue;
+                        people++;
+                        if(InView71(lens.WorldToViewportPoint(data.World(f.map,f.lift+1))))visible++;
+                    }
+                    if(h<0){ReleaseCamera();cpuBefore=cpu;gpuBefore=gpu;frameBefore=frame;before=people;continue;}
+                    if(h==0)TownCheck71(gpuBefore>0&&measured>0&&cpuBefore>0&&cpu>0&&cpu-cpuBefore<=.6&&gpu-gpuBefore<=.5,
+                        $"{names[k]} noon baseline/current people={before}/{people} frameMs={frameBefore:F3}/{frame:F3} folkCpuMs={cpuBefore:F3}/{cpu:F3} gpuMs={gpuBefore:F3}/{gpu:F3} gpuSamples={measured}");
+                    int low=CrowdQuality71>=.95f?45:CrowdQuality71>=.7f?20:11;
+                    int high=CrowdQuality71>=.95f?60:CrowdQuality71>=.7f?30:19;
+                    bool density=h<2?people>=low&&people<=high&&visible>0&&folkNearCount+folkDrawnMid+folkDrawnFar>0:
+                        h==2?people>0&&people<low:people<=4;
+                    TownCheck71(density&&Mathf.Abs(Valley.Hour-hours[h])<.1f,
+                        $"{names[k]} hour={Valley.Hour:F2} quality={CrowdQuality71:F2} within120m={people} inView={visible} near={folkNearCount} mid={folkDrawnMid} far={folkDrawnFar} target={folkTarget}");
+                    yield return Shot($"town71-{names[k]}-{labels[h]}");
+                    ReleaseCamera();
+                }
+            }
+        }
+        IEnumerator TownDeadline71(){
+            yield return new WaitForSecondsRealtime(430);
+            TownCheck71(false,"wall time limit 430s");
+            Application.Quit(3);
+        }
+        IEnumerator TownProbe71(){
+            StartCoroutine(TownDeadline71());
+            mute=true;page=0;
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
+            Valley.RequestWeather(0,true);Valley.RequestHour(17.5f,true);
+            yield return Settle(10);
+            TownCheck71(Living&&folkReady&&StreetLife,$"systems cars={traffic.Count} people={folkAlive}");
+            if(!Living||!folkReady)yield break;
+            float saved=Time.captureDeltaTime;
+            Time.captureDeltaTime=.05f;
+            var roads=TownRoads71();
+            int tested=0;
+            for(int i=0;i<roads.Count&&(i<10||tested<5);i++){
+                var site=roads[i];
+                var eye=site.center71+Life21Right(site.way71)*(site.half71+.85f);
+                Place(eye-site.way71*3,Heading(site.way71)); // Behind the camera, or it films the inside of the head.
+                walking=true;parked=eye-site.way71*350;
+                HoldCamera(data.World(eye,1.65f),data.World(site.center71+site.way71*35,1.2f),62);
+                int initialOwn=0,initialOpposing=0;
+                foreach(var c in traffic)if(c.road.name==site.name71){
+                    if(Vector2.Dot(c.forward,site.way71)>0)initialOwn++;else initialOpposing++;
+                }
+                string mix="";
+                foreach(var pair in site.profiles71)mix+=$" {pair.Key.lanes}L/dir{pair.Key.direction}={pair.Value:F0}m";
+                Debug.Log($"PROBE INFO town71 rank={i+1} {site.name71} mapped={site.length71:F0}m{mix} sampleRoad={site.id71} at={site.center71} prefillOwn={initialOwn} prefillOpposing={initialOpposing}");
+                bool paired=data.controls.direction[site.id71]==0;
+                for(int k=0;k<streamCount;k++)if(streamPath[k].twin&&data.roads[streamPath[k].road].name==site.name71)paired=true;
+                if(tested<5&&paired){
+                    yield return Settle(12);
+                    yield return TownTraffic71(site,++tested);
+                }
+                ReleaseCamera();
+            }
+            Time.captureDeltaTime=saved;
+            TownCheck71(tested==5,$"multiLanePlaces={tested} safetySeconds={tested*60}");
+            yield return TownCrowd71();
+            TownCheck71(townFailures71==0,$"failures={townFailures71}");
+        }
         // Probe only: heap growth and worst time of each part of the step.
         static readonly string[] partNames={"density","retire","spawn","plan","drive","publish"};
         readonly long[] partBytes=new long[6];

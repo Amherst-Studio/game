@@ -33,7 +33,7 @@ namespace Amherst
             float bar=Mathf.Max(0,(h-w/2.22f)*.5f)*(1-SchoolEase(14,17.2f,t));
             panel.Block(0,0,w,bar,0,Color.black);
             panel.Block(0,h-bar,w,bar,0,Color.black);
-            float dark=Mathf.Max(openingDark,1-SchoolEase(.28f,1.55f,t));
+            float dark=openingDark;
             if(dark>0)panel.Block(0,0,w,h,0,new Color(0,0,0,dark));
             float a=SchoolEase(1.26f,1.97f,t)*(1-SchoolEase(4.35f,4.95f,t));
             if(a>0){
@@ -235,7 +235,7 @@ namespace Amherst
                 // Keep loading, rig creation and the first material upload under black.
                 var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
                 var model=System.Threading.Tasks.Task.Run(()=>OpeningBus.Read(file));
-                yield return OpeningSettle();
+                if(!use72)yield return OpeningSettle();
                 double wait31=Time.realtimeSinceStartupAsDouble;
                 while(!model.IsCompleted)yield return null;
                 double build31=Time.realtimeSinceStartupAsDouble;
@@ -247,8 +247,8 @@ namespace Amherst
                     yield return null;
                 }
                 Debug.Log($"AMHERST school opening ready. Bay {parked}, curb {SchoolPath(SchoolLength)}, hour {Valley.Hour:F2}");
-                intro30Under=true;                  // the bus stands: the film or logo may go
-                while(Intro30Covers)yield return null;
+                if(use72)Begin72(true,false);
+                while(Intro30Covers||active72)yield return null;
                 int frame=0,oldShot=-1;
                 float last=-1;
                 Vector3 door=SchoolRoad(0)+SchoolSlope(0)*new Vector3(1.2f,1,2.01f);

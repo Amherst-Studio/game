@@ -85,12 +85,12 @@ namespace Amherst
             car=new Coop29ShotCar{map=b.map,forward=b.forward,at=b.at,size=b.size,speed=b.speed,seat=b.seat};
             found=true;
         }
-        void Coop29Box(Vector3 at,Quaternion turn,int type,int seat,float velocity=0,bool bike=false){
+        void Coop29Box(Vector3 at,Quaternion turn,int type,int seat,float velocity=0,bool bike=false,bool parked78=false){
             ref var box=ref coop29Solids[coop29SolidCount++];
             box.at=at;box.turn=turn;box.seat=seat;box.speed=velocity;
             box.map=new Vector2(at.x,-at.z);var f=turn*Vector3.forward;box.forward=new Vector2(f.x,-f.z).normalized;
             box.size=bike?new Vector3(.62f,1.08f,2.06f):type<0?new Vector3(1.93f,.76f,4.3f):
-                new Vector3(Valley.CarWidth[type],1.18f,Valley.CarLength[type]);
+                new Vector3(Valley.CarWidth[type],parked78?.76f:1.18f,Valley.CarLength[type]);
             bool near=(coop16ServerOn?Coop16Nearest2(box.map):(box.map-player).sqrMagnitude)<85*85;
             if(near){
                 if(!box.collider){
@@ -100,7 +100,7 @@ namespace Amherst
                     box.collider=go.AddComponent<BoxCollider>();
                 }
                 box.collider.size=box.size;
-                box.collider.center=new Vector3(0,bike?.56f:type<0?.64f:.79f,0);
+                box.collider.center=new Vector3(0,bike?.56f:type<0||parked78?.64f:.79f,0);
                 box.collider.transform.SetPositionAndRotation(at,turn);
             }
             if(box.collider&&box.collider.enabled!=near)box.collider.enabled=near;
@@ -110,11 +110,13 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0)
-                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id);
+                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),g.shape78,id,g.bailKind70==16?g.bailSpeed70:0,parked78:true);
+                if(g.bailKind70==32)
+                    Coop29Box(data.World(g.bailMap70),data.Orientation(g.bailMap70,g.bailYaw70),g.type,id,g.bailSpeed70);
                 if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 if(!g.track.Sample(Coop16Now,out var at,out float yaw))continue;
                 Coop29Box(at,Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll),
-                    (g.flags&F16Other)!=0||Coop29Phone(g)?g.type:-1,id,g.speed,(g.flags&F16Triumph)!=0);
+                    (g.flags&F16Other)!=0||Coop29Phone(g)?g.type:g.shape78,id,g.speed,(g.flags&F16Triumph)!=0);
             }
             foreach(var slot in street13Left)Coop29Box(slot.pose.GetPosition()+Vector3.up*Upgrades20Parked(in slot),slot.pose.rotation,slot.type,-1);
             if(coop16Client)for(int i=0;i<coop16CarCount;i++){
@@ -146,6 +148,7 @@ namespace Amherst
                 if((c.uid&65535)!=bump.uid||c.ride14||(c.lane-g.map).sqrMagnitude>144||c.crash8!=0)continue;
                 var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
                 if(v.sqrMagnitude<.15f||!Crash8Wake(c))return;
+                PatrolImpact76(from,false);
                 var rb=crash8Cars[c.crash8-1].body;
                 rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
                 return;
@@ -315,7 +318,7 @@ namespace Amherst
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
             bus30Taken=bus30GuestTaken;
-            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at);Drivers23Match(uid);}
+            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at,coop16AskedType==Cars18.Muscle);Drivers23Match(uid);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();
@@ -341,7 +344,7 @@ namespace Amherst
                 Coop16RemoveCar(i);
                 if(!own21&&!DriverOut23(car)){
                     var kept=Coop29As(from);
-                    try{if(kept.active){Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);}}
+                    try{if(kept.active){Street13Driver(car.lane-side,car.lane,car.type==Cars18.Muscle);Drivers23Match(car.uid);}}
                     finally{Coop29Back(kept);}
                 }
                 yes=true;

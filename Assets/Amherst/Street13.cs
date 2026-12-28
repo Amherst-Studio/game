@@ -43,13 +43,15 @@ namespace Amherst
 
         // ------------------------------------------------------------ for the missions agent
         internal int StreetCash=>StreetWallet.Cash;
+        // Reload ends the test drive and releases the cash held at the desk.
+        int SavedCash78=>loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
         internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
 
         // Shop progress and the cash it cost must reach the same ProgressFile flush.
         internal bool Street13CanBank=>street13On&&!coop16ServerOn;
         internal void Street13StageCash(){
             if(!Street13CanBank)return;
-            extras.SetInt(Street13CashKey,StreetCash);
+            extras.SetInt(Street13CashKey,SavedCash78);
             U4Save.Set(ExtrasKey,extras.ToJson());
         }
         internal int StreetStars{get{return street13Stars;}}
@@ -73,6 +75,7 @@ namespace Amherst
             Street13FightStart();
             Knife20Start();
             Guns27Start();
+            WheelAtlas70();
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();
@@ -101,7 +104,7 @@ namespace Amherst
             if(!street13On)return;
             Rage27Save(store);
             store.SetFloat("street13.health",street13Health);
-            store.SetInt(Street13CashKey,StreetCash);
+            store.SetInt(Street13CashKey,SavedCash78);
             Knife20Save(store);
             Guns27Save(store);
             Street13SaveOwnCar(store);Wreck31Save(store);
@@ -117,7 +120,9 @@ namespace Amherst
             }
             if(dt>0&&aboard14)Shelter28Aboard(dt);
             if(!street13On||dt<=0)return;
+            CabinTick76();
             Wreck31Tick(dt);
+            if(!coop16On&&(aboard14||street13Outcome!=0))TickHeli73(dt);
             Rage27Tick(dt);
             Factions28Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
@@ -209,21 +214,29 @@ namespace Amherst
             street13SeenImpacts=crash8Impacts;street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
-        void Street13Hurt(float amount){
+        static string BlowCause76(int how)=>how switch{
+            3=>"stabbed",4=>"runover",5 or >=36 and <=39=>"shot",_=>null
+        };
+        void Street13Hurt(float amount,string cause76=null){
             if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
+            float before76=street13Health;
             street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
+            if(!Valley.Headless&&before76>street13Health){
+                var at76=walker&&walking?walker.position+Vector3.up*1.4f:data.World(player,1.4f);
+                PlayerBody76(street13Health<=0?"dying":cause76??(before76-street13Health>Guns27Fist?"hard":"light"),at76);
+            }
             street13Calm=0;street13Flash=.5f;
         }
-        void Street13Blow32(float amount,float bearing){
+        void Street13Blow32(float amount,float bearing,int how76=0){
             // Forwarded harm is felt only by the recipient of C16Hurt.
             if(coop29Away){
                 Coop29HurtPlayer(Coop29Quarry,amount*Street13Tough,6,255,bearing,false);
                 return;
             }
             float before=street13Health;
-            Street13Hurt(amount);
+            Street13Hurt(amount,BlowCause76(how76));
             if(street13Health<before&&!coop16ServerOn)
-                Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me});
+                Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
         Vector3 hitLeft36,hitRight36;
         bool hitPlanted36;
@@ -270,10 +283,10 @@ namespace Amherst
             if(walking){
                 if(m10Knocks>street13SeenKnocks)
                     Street13Hurt(m10LastKnock=="car"?Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60):
-                        m10LastKnock=="fall"?Street13FallKnockOut:0);
-                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                        m10LastKnock=="fall"?Street13FallKnockOut:0,m10LastKnock=="car"?"runover":"landing");
+                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
                 if(m10LastLandFall!=street13SeenFall&&m10LastLandFall>Street13FallFree)
-                    Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre);
+                    Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre,"landing");
             }
             Street13Watch();
             street13Calm+=dt;
@@ -390,8 +403,11 @@ namespace Amherst
             ReleaseCamera();
             arrestShot32=false;
         }
+        bool checkpoint72;
         void Street13Begin(int outcome){
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            if(active72&&!coop29Away)return;
+            checkpoint72=Missions13OnJob;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
             outcomeStart36=Coop16Now;outcomeSkip36=false;
@@ -428,6 +444,7 @@ namespace Amherst
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);
+                if(use72&&!coop29Away&&!checkpoint72&&!Missions13OnJob&&missions13FadeLeft<=0&&Time.unscaledTime>=heist29RetryAt)Begin72(false,false);
             }
             if(street13OutcomeClock>=Street13OutcomeTime)street13Outcome=0;
         }

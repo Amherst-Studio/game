@@ -202,6 +202,7 @@ namespace Amherst {
                 Shelter28Leave();return;
             }
             // The blow lands at 40 percent of the half-second swing, including the last one.
+            if(!shelter28Flat&&shelter28Chopped>=.2f&&shelter28Chopped-dt<.2f)Shelter28Sound(0);
             if(shelter28Strike!=0&&shelter28Chopped>=.2f){
                 if(shelter28Aim!=null){
                     Shelter28Sound(0);
@@ -368,7 +369,7 @@ namespace Amherst {
             shelter28Since=0;
             if(lying!=null){
                 Shelter28Face(new Vector2(lying.x,-lying.z));
-                Shelter28Sound(0);shelter28Flat=false;shelter28Chopped=0;
+                shelter28Flat=false;shelter28Chopped=0;
                 if(++shelter28Combo>=2){shelter28Combo=0;Shelter28Do(4,0,lying.x,lying.z);}
                 return;
             }
@@ -445,7 +446,9 @@ namespace Amherst {
             }
             return -1;
         }
+        int hammerContact76;
         void Shelter28Begin(int task,bool redo){
+            hammerContact76=0;
             shelter28Doing=Shelter28Job.Hammer;shelter28Task28=task;shelter28Redo=redo;
             shelter28Hits=shelter28Struck=0;shelter28Clock=0;shelter28Since=0;
             if(!redo)Shelter28Sound(3);
@@ -459,13 +462,18 @@ namespace Amherst {
             var at=shelter28View.root.transform.TransformPoint(shelter28View.Box(task.parts[0]).center);
             Shelter28Face(new Vector2(at.x,-at.z));
             shelter28Prompt=Shelter28WorkHint("nail",shelter28Struck+1);
+            if(hammerContact76!=0&&shelter28Since>=Shelter28Swing*.55f){
+                Shelter28Sound(hammerContact76);hammerContact76=0;
+            }
             if(Shelter28Use()||!shelter28Site.Inside(player,3.5f)){shelter28Doing=Shelter28Job.None;return;}
             if(!Shelter28Blow()||shelter28Since<Shelter28Swing)return;
             shelter28Since=0;shelter28Struck++;
             bool good=Mathf.Abs(shelter28Mark-.5f)<=Shelter28Zone;
             if(good)shelter28Hits++;
-            Shelter28Sound(good?2:4);
+            hammerContact76=good?2:4;
             if(shelter28Struck<3)return;
+            // The last blow ends the pose and places the board immediately.
+            Shelter28Sound(hammerContact76);hammerContact76=0;
             shelter28Doing=Shelter28Job.None;
             bool bent=shelter28Hits<3;
             Shelter28Do(shelter28Redo?8:7,shelter28Task28,bent?1:0,0);

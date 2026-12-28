@@ -22,6 +22,7 @@ namespace Amherst
         sealed partial class Folk { public int guns27HurtId,guns27DeadId;public float guns27Hurt,guns27DiedAt; }
         sealed partial class Street13Officer {
             public float guns27Hurt,guns27DiedAt,guns27Cool;
+            internal float draw77;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
         struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }
@@ -43,7 +44,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ harm
         // True: that was the last of their health, or it was gone already.
-        bool Guns27Harm(int slot,float damage,bool mine,Vector3 push){
+        bool Guns27Harm(int slot,float damage,bool mine,Vector3 push,string cause76=null){
             if(!Guns27Live||!folkReady)return false;
             var f=folks[slot];
             if(!f.alive)return false;
@@ -51,6 +52,13 @@ namespace Amherst
             if(Guns27Spared(slot,f)||damage<=0)return false;
             if(f.guns27HurtId!=f.id){f.guns27HurtId=f.id;f.guns27Hurt=0;}
             f.guns27Hurt+=damage;
+            Voice76.StopCivilian76(100000+f.id);
+            // Words when they still can, otherwise a cry.
+            bool words76=f.guns27Hurt<Guns27Health&&f.guns27Hurt>=Guns27Health*.5f&&React76(slot,Hurt76);
+            if(!Valley.Headless&&!words76){
+                string reaction76=f.guns27Hurt>=Guns27Health?"dying":cause76??(damage>Guns27Fist?"hard":"light");
+                HitBody76(f.id,reaction76,f.rag!=null?f.rag.doll.hips.position:data.World(f.map,f.lift+1.4f*f.scale));
+            }
             if(f.guns27Hurt<Guns27Health){if(mine)Guns27Provoke(slot);return false;}
             Guns27Die(slot,mine,push);
             return true;
@@ -72,6 +80,7 @@ namespace Amherst
             if(o.guns27Dead)return true;
             if(damage<=0)return false;
             o.guns27Hurt+=damage;
+            FootHit76(o,o.guns27Hurt>=Guns27Health);
             if(o.guns27Hurt<Guns27Health)return false;
             if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             o.guns27Dead=true;o.guns27DiedAt=Valley.Time;o.arrest=0;o.guns27Drawn=false;guns27Kills++;
@@ -93,7 +102,13 @@ namespace Amherst
         }
         // A car ran into somebody (Rag10Folk.cs).
         void Guns27RunDown(int slot,Rigidbody body,float speedIn){
-            Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&!walking,default);
+            if(body==chassis&&!walking)PatrolImpact76(Coop16Me,true);
+            bool rolling=body==chassis&&bailRoll70;
+            if(!Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&(!walking||rolling),default,"runover")&&rolling&&street13On){
+                street13Counted[slot]=folks[slot].id;
+                TalkDeed22(TalkWord22.ranover);
+                Street13Crime(Street13HeatRunOver,1,folks[slot].id);
+            }
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
@@ -207,7 +222,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         // How far a line runs before something built is in the way; 'range' if nothing is.
-        // A house stops it at any height, a parked car or other low thing only below its top.
+        // A shot at an aircraft can pass above a roof. Keep tall mesh facades solid.
         internal float Guns27Built(Vector3 from,Vector3 dir,float least,float range){
             var o=new Vector2(from.x,-from.z);var d=new Vector2(dir.x,-dir.z);
             var end=o+d*range;Vector2 low=Vector2.Min(o,end),high=Vector2.Max(o,end);
@@ -234,6 +249,9 @@ namespace Amherst
                     if(h.low){
                         float top=Data.Height(h.center)+(h.tall>0?h.tall:1.45f);
                         if(Mathf.Min(from.y+dir.y*t,from.y+dir.y*leave)>top)continue;
+                    }else if(dir.y>.12f&&from.y+dir.y*t>Data.Height(h.center)+Mathf.Max(19,h.tall)&&
+                        !Physics.Raycast(from+dir*Mathf.Max(0,t-.25f),dir,leave-t+.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
+                        continue;
                     }
                     range=t;
                 }

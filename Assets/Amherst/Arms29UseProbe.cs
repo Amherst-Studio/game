@@ -18,7 +18,7 @@ namespace Amherst
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Arms30ProbeBoot(){
-            if(!Valley.Has("-arms30Probe"))return;
+            if(!Valley.Has("-arms30Probe")&&!Valley.Has("-wheel70Probe")&&!Valley.Has("-grip77Probe"))return;
             var go=new GameObject("arms30 probe");
             DontDestroyOnLoad(go);
             go.AddComponent<Arms30Boot>();
@@ -45,8 +45,8 @@ namespace Amherst
         void Arms30Clear(){
             Guns27Release();Guns27Holster();
             Arms29Take(1,Arms29.Count-1);
-            arms29Held=arms29Recent=0;arms29Refill=0;arms29Pending=false;
-            System.Array.Clear(arms29Last,0,arms29Last.Length);
+            arms29Held=arms29Recent=0;arms29Refill=0;WheelClose70();wheelLast70=0;
+            System.Array.Clear(wheelRows70,0,wheelRows70.Length);
             Arms29PlacesPack(true,null);
             Guns27Empty();
         }
@@ -115,12 +115,57 @@ namespace Amherst
             yield return Guns27Key(Key.H);yield return Guns27Wait(.3f);
             int away=arms29Held;
             Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: H draws and puts away",$"drawn={drawn} after={away}");
-            yield return Guns27PadTap(GamepadButton.DpadDown);yield return Guns27Wait(.3f);
+            yield return Guns27PadTap(GamepadButton.LeftShoulder);yield return Guns27Wait(.3f);
             drawn=arms29Held;
-            yield return Guns27PadTap(GamepadButton.DpadDown);yield return Guns27Wait(.3f);
+            yield return Guns27PadTap(GamepadButton.LeftShoulder);yield return Guns27Wait(.3f);
             away=arms29Held;
-            Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: D-pad down draws and puts away",$"drawn={drawn} after={away}");
+            Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: left shoulder draws and puts away",$"drawn={drawn} after={away}");
             yield return Guns27Key(Key.H);yield return Guns27Wait(.6f);
+        }
+
+        // Check the imported end as well as the grip. A flipped import leaves the grip unchanged.
+        void BarrelCheck70(int row,string view,bool carried){
+            float end=0;
+            if(row==7)end=guns27Mesh.bounds.max.z;
+            else{
+                var levels=Wheels32Load(Arms29.Rows[row].art);
+                if(levels!=null)foreach(var p in levels[0]){
+                    if(p.part!=(row==9?"Barrels":"Body"))continue;
+                    var bounds=p.mesh.bounds;
+                    var e=bounds.extents;
+                    end=p.local.MultiplyPoint3x4(bounds.center).z+Mathf.Abs(p.local.m20)*e.x+
+                        Mathf.Abs(p.local.m21)*e.y+Mathf.Abs(p.local.m22)*e.z;
+                }
+            }
+            var tip=muzzle70[row];tip.z=end;
+            var muzzle=arms29Pose.MultiplyPoint3x4(tip);
+            var bore=(muzzle-arms29Pose.MultiplyPoint3x4(chamber70[row])).normalized;
+            var screen=lens.WorldToViewportPoint(muzzle);
+            bool model=poseRow70==row&&Mathf.Abs(end-muzzle70[row].z)<.004f;
+            string name=Arms29.Rows[row].hud+" "+view;
+            if(!carried){
+                float dot=Vector3.Dot(bore,lens.transform.forward);
+                Arms30Check(model&&guns27Aiming&&dot>.98f&&screen.z>0&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1,
+                    name+" barrel follows shot",$"dot={dot:F4} end={end:F3} viewport={screen:F3}");
+                return;
+            }
+            float clear=2;
+            void Body(Vector3 point,float radius){
+                var to=point-muzzle;
+                clear=Mathf.Min(clear,(to-bore*Mathf.Max(0,Vector3.Dot(to,bore))).magnitude-radius*PlayerSize);
+            }
+            var rig=activePerson;
+            Body(rig.head.position,.15f);
+            for(int i=0;i<=5;i++){
+                float t=i*.2f;
+                Body(Vector3.Lerp(rig.pelvis.position,(rig.left.upper.position+rig.right.upper.position)*.5f,t),.17f);
+                Body(Vector3.Lerp(rig.left.thigh.position,rig.left.knee.position,t),.095f);
+                Body(Vector3.Lerp(rig.right.thigh.position,rig.right.knee.position,t),.095f);
+                Body(Vector3.Lerp(rig.left.knee.position,rig.left.ankle.position,t),.075f);
+                Body(Vector3.Lerp(rig.right.knee.position,rig.right.ankle.position,t),.075f);
+            }
+            float forward=Vector3.Dot(bore,walker.forward);
+            Arms30Check(model&&clear>0&&forward>0,name+" bore clears body",$"clear={clear:F3} forward={forward:F3} end={end:F3}");
         }
 
         IEnumerator Arms30Gun(int row){
@@ -176,6 +221,7 @@ namespace Amherst
             arms30NoScope=true;
             yield return Guns27Wait(.3f);
             yield return Arms30Picture(art+"-carried");
+            BarrelCheck70(row,"carried",true);
             Guns27Buttons(true,false);
             yield return Guns27Wait(1);
             yield return Arms30Picture(art+"-aim-side");
@@ -185,13 +231,17 @@ namespace Amherst
             ReleaseCamera();
             yield return Guns27Wait(.6f);
             yield return Arms30Picture(art+"-over-shoulder");
-            arms30NoScope=false;
+            BarrelCheck70(row,"shoulder",false);
             onFootView=true;
             yield return Guns27Wait(.6f);
+            BarrelCheck70(row,"eyes",false);
+            arms30NoScope=false;
+            yield return Guns27Wait(.25f);
             yield return Arms30Picture(art+"-eyes-aim");
             Guns27Buttons(false,false);
             yield return Guns27Wait(.8f);
             yield return Arms30Picture(art+"-eyes");
+            BarrelCheck70(row,"eyes carried",true);
             onFootView=false;
         }
 
@@ -220,7 +270,7 @@ namespace Amherst
             castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
             float blow=r.lands/r.swing;
             var moments=new[]{blow*.35f,blow*.65f,blow*.85f,blow,blow+.2f,blow+.42f};
-            for(int i=0,again=0;i<moments.Length;i++){
+            for(int i=0;i<moments.Length;i++){
                 while(street13Swing>=0&&street13Swing<moments[i]*r.swing)yield return null;
                 yield return Arms30Picture(art+"-swing"+(i+1));
                 // A picture takes a few frames: each moment has a swing of its own.
@@ -229,6 +279,409 @@ namespace Amherst
             }
             ReleaseCamera();
             yield return Guns27Wait(1.4f);
+        }
+
+        void Check77(bool ok,string label,string numbers){
+            if(!ok)arms30Fails++;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} grip77 {label} {numbers}");
+        }
+
+        // Observe the actual renderer after LateUpdate, including a friend's copy of the prop.
+        MeshFilter Prop77(CastRig rig,int row,out Matrix4x4 local){
+            local=Matrix4x4.identity;
+            Mesh mesh=row==1?knife20Mesh:row==7?guns27Mesh:null;
+            if(!mesh){
+                var levels=Wheels32Load(Arms29.Rows[row].art);
+                if(levels==null)return null;
+                foreach(var part in levels[0])if(part.part=="Body"){mesh=part.mesh;local=part.local;}
+            }
+            MeshFilter found=null;float best=.5f;
+            foreach(var filter in FindObjectsByType<MeshFilter>()){
+                if(!mesh||filter.sharedMesh!=mesh||!filter.TryGetComponent<MeshRenderer>(out var renderer)||!renderer.enabled)continue;
+                float d=Vector3.Distance(filter.transform.position,rig.right.wrist.position);
+                if(d<best){found=filter;best=d;}
+            }
+            return found;
+        }
+
+        static float Line77(Vector3 point,Vector3 a,Vector3 b){
+            var ab=b-a;
+            return Vector3.Distance(point,a+ab*Mathf.Clamp01(Vector3.Dot(point-a,ab)/Mathf.Max(ab.sqrMagnitude,1e-8f)));
+        }
+
+        // Read the rendered triangles once. The fitted radius alone can't detect an oval handle.
+        Vector3[][] surfaces77;
+        Vector3[] Surface77(int row,Matrix4x4 pose,GameObject extra){
+            surfaces77??=new Vector3[grips77.Length][];
+            if(surfaces77[row]!=null)return surfaces77[row];
+            var points=new System.Collections.Generic.List<Vector3>();
+            bool read=true;
+            void Part77(Mesh mesh,Matrix4x4 local){
+                if(!mesh||!Umass23Mesh(mesh,out var verts,out var indices)){read=false;return;}
+                foreach(int index in indices)points.Add(local.MultiplyPoint3x4(verts[index]));
+            }
+            if(extra){
+                foreach(var part in extra.GetComponentsInChildren<MeshFilter>())
+                    Part77(part.sharedMesh,pose.inverse*part.transform.localToWorldMatrix);
+            }else if(row==1||row==7)Part77(row==1?knife20Mesh:guns27Mesh,Matrix4x4.identity);
+            else foreach(var piece in Wheels32Load(Arms29.Rows[row].art)[0])Part77(piece.mesh,piece.local);
+            Check77(read&&points.Count>0,"triangle readback",$"row={row} triangles={points.Count/3}");
+            return surfaces77[row]=points.ToArray();
+        }
+
+        static float SurfaceGap77(Vector3 p,Vector3[] triangles){
+            float best=float.PositiveInfinity;
+            for(int i=0;i+2<triangles.Length;i+=3){
+                var a=triangles[i];var b=triangles[i+1];var c=triangles[i+2];
+                var ab=b-a;var bc=c-b;var ca=a-c;
+                var n=Vector3.Cross(ab,c-a);
+                if(n.sqrMagnitude<1e-20f)continue;
+                float side=Vector3.Dot(p-a,n);
+                float d=Mathf.Abs(side)/Mathf.Sqrt(n.sqrMagnitude);
+                if(d>=Mathf.Abs(best))continue;
+                if(Vector3.Dot(n,Vector3.Cross(ab,p-a))<0||Vector3.Dot(n,Vector3.Cross(bc,p-b))<0||
+                    Vector3.Dot(n,Vector3.Cross(ca,p-c))<0)
+                    d=Mathf.Min(Line77(p,a,b),Mathf.Min(Line77(p,b,c),Line77(p,c,a)));
+                if(d<Mathf.Abs(best))best=side<0?-d:d;
+            }
+            return best;
+        }
+
+        void Measure77(CastRig rig,int row,Matrix4x4 pose,string label,bool aimed,bool running,bool eyes,GameObject extra=null){
+            var grip=grips77[row];
+            var surface=Surface77(row,pose,extra);
+            var inverse=pose.inverse;
+            var right=pose.MultiplyPoint3x4(grip.right77);
+            var left=pose.MultiplyPoint3x4(grip.left77);
+            var forward=pose.MultiplyVector(Vector3.forward).normalized;
+            float scale=pose.lossyScale.x;
+            bool support=grip.leftRadius77>0&&!running;
+            bool gun=row>=Arms29.FirstGun&&row<Arms29.Count;
+            void Hand77(BodySide side,bool other){
+                float radius=(other?grip.leftRadius77:grip.radius77)*scale;
+                var center=other?left:right;
+                var axis=other&&row!=7&&row!=8&&!extra?forward:pose.MultiplyVector(grip.axis77).normalized;
+                var palm=Center77(side,radius);
+                float gap=Vector3.Distance(palm,center);
+                float offset=Vector3.ProjectOnPlane(Arms29Palm(side)-center,axis).magnitude;
+                float bend=Vector3.Angle(side.wrist.position-side.lower.position,side.digits[2,0].position-side.wrist.position);
+                bool ok=gap<(other?.015f:.008f)&&bend<=60;
+                string pads="";
+                int padsOnScreen=0;
+                for(int finger=0;finger<5;finger++){
+                    var pad=Pad77(side,finger);
+                    var screen=lens.WorldToViewportPoint(pad);
+                    if(screen.z>lens.nearClipPlane&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1)padsOnScreen++;
+                    // A pistol's support hand closes around the shooting fingers.
+                    float error=(other&&(row==7||row==8)?Vector3.ProjectOnPlane(pad-center,axis).magnitude-radius:
+                        SurfaceGap77(inverse.MultiplyPoint3x4(pad),surface)*scale)-Skin77(side,finger);
+                    if(!other&&gun&&finger==1){
+                        float distance=Vector3.Distance(pad,pose.MultiplyPoint3x4(grip.trigger77));
+                        float trigger=distance-Skin77(side,finger);
+                        pads+=$" triggerMm={trigger*1000:F1}";
+                        if(!aimed){
+                            ok&=trigger>0&&Vector3.Dot(pad-side.digits[1,0].position,forward)>0;
+                        }else ok&=trigger>=-.004f&&trigger<.008f;
+                    }
+                    pads+=$" {finger}={error*1000:F1}";
+                    ok&=error>=-.004f&&error<.008f;
+                }
+                var vp=lens.WorldToViewportPoint(palm);
+                bool visible=vp.z>lens.nearClipPlane&&vp.x>0&&vp.x<1&&vp.y>0&&vp.y<1;
+                if(eyes){
+                    ok&=visible&&padsOnScreen>=3;
+                    if(!other&&!gun&&street13Swing<0)ok&=vp.x>.5f&&vp.y<.5f;
+                }
+                Check77(ok,label+(other?" left":" right"),$"palmAxisMm={offset*1000:F1} frameMm={gap*1000:F1} wristDeg={bend:F1} viewport={vp:F3} onScreen={padsOnScreen} padsMm{pads}");
+            }
+            Hand77(rig.right,false);
+            if(support)Hand77(rig.left,true);
+            if(gun&&rig==activePerson&&(aimed||eyes)){
+                var muzzle=pose.MultiplyPoint3x4(muzzle70[row]);
+                var vp=lens.WorldToViewportPoint(muzzle);
+                float dot=Vector3.Dot(forward,lens.transform.forward);
+                float miss=Vector2.Distance(new Vector2(vp.x,vp.y),new Vector2(.5f,.5f));
+                Check77(dot>.98f&&vp.z>0&&miss<(aimed?.22f:.42f),label+" bore",$"dot={dot:F4} viewport={vp:F3} center={miss:F3}");
+            }
+
+            // Walk the imported length against the legs, torso, stock-side sleeve and ground.
+            float low=float.PositiveInfinity,high=float.NegativeInfinity;
+            var spanAxis=extra&&row!=14?grip.axis77.normalized:Vector3.forward;
+            if(surface.Length==0)return;
+            foreach(var vertex in surface){
+                float span=Vector3.Dot(vertex,spanAxis);
+                low=Mathf.Min(low,span);high=Mathf.Max(high,span);
+            }
+            var back=pose.MultiplyPoint3x4(gun&&row>8?grip.butt77:spanAxis*low);
+            var tip=pose.MultiplyPoint3x4(gun?muzzle70[row]:spanAxis*high);
+            var chest=(rig.left.upper.position+rig.right.upper.position)*.5f;
+            float ground=10,body=10;
+            for(int i=0;i<=32;i++){
+                var p=Vector3.Lerp(back,tip,i/32f);
+                var map=new Vector2(p.x,-p.z);
+                ground=Mathf.Min(ground,p.y-data.Height(map)-town.WalkLift(map));
+                void Clear77(Transform a,Transform b,float r){
+                    body=Mathf.Min(body,Line77(p,a.position,b.position)-r*rig.WorldSize);
+                }
+                Clear77(rig.left.thigh,rig.left.knee,.095f);
+                Clear77(rig.right.thigh,rig.right.knee,.095f);
+                if(gun&&row>8)Clear77(rig.right.lower,rig.right.wrist,.05f);
+                body=Mathf.Min(body,Line77(p,rig.pelvis.position,chest)-.125f*rig.WorldSize);
+            }
+            Check77(body>=0&&ground>=0,label+" clearance",$"bodyMm={1000*body:F1} groundMm={1000*ground:F1} length={high-low:F3}");
+        }
+
+        // A separate camera keeps the first-person pose intact and excludes the HUD and parked car.
+        void Pictures77(Camera camera,CastRig rig,int row,Matrix4x4 pose,string name,bool eyes,GameObject extra=null){
+            var center=pose.MultiplyPoint3x4(row==0?Vector3.zero:grips77[row].right77);
+            var layers=new System.Collections.Generic.Dictionary<GameObject,int>();
+            void Isolate77(GameObject go){
+                if(!layers.ContainsKey(go))layers.Add(go,go.layer);
+                go.layer=30;
+            }
+            var was=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(1280,720,24);
+            var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try{
+                foreach(var skin in rig.body.GetComponentsInChildren<Renderer>())Isolate77(skin.gameObject);
+                if(extra){
+                    foreach(var part in extra.GetComponentsInChildren<Renderer>())Isolate77(part.gameObject);
+                }else foreach(var prop in FindObjectsByType<MeshFilter>())
+                    if((prop.transform.position-center).sqrMagnitude<.75f*.75f&&prop.name=="Street prop")Isolate77(prop.gameObject);
+                camera.cullingMask=1<<30;camera.nearClipPlane=.015f;camera.farClipPlane=6;
+                camera.backgroundColor=new Color(.37f,.41f,.46f);
+                camera.clearFlags=CameraClearFlags.SolidColor;
+                camera.targetTexture=rt;
+                void Save77(string side,Vector3 eye,Quaternion rotation,float fov){
+                    camera.transform.SetPositionAndRotation(eye,rotation);
+                    camera.fieldOfView=fov;
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                    image.Apply();
+                    File.WriteAllBytes(Path.Combine(guns27Shots_,"grip77-"+name+"-"+side+".png"),image.EncodeToPNG());
+                }
+                var axis=pose.MultiplyVector(row==0?Vector3.up:grips77[row].axis77).normalized;
+                var normal=Vector3.ProjectOnPlane(rig.body.right,axis).normalized;
+                for(int sign=-1;sign<=1;sign+=2){
+                    var dir=(sign*normal+.42f*rig.body.forward+.18f*Vector3.up).normalized;
+                    Save77(sign<0?"left":"right",center+dir*.70f,Quaternion.LookRotation(-dir),23);
+                }
+                if(eyes){
+                    camera.nearClipPlane=lens.nearClipPlane;
+                    Save77("overview",lens.transform.position,lens.transform.rotation,lens.fieldOfView);
+                }
+                else{
+                    var dir=(rig.body.right+.64f*rig.body.forward).normalized;
+                    Save77("overview",rig.pelvis.position+dir*2.7f,Quaternion.LookRotation(-dir),51);
+                }
+            }finally{
+                foreach(var pair in layers)pair.Key.layer=pair.Value;
+                camera.targetTexture=null;RenderTexture.active=was;
+                RenderTexture.ReleaseTemporary(rt);Destroy(image);
+            }
+        }
+
+        IEnumerator PropsProbe77(Camera camera){
+            var end=new WaitForEndOfFrame();
+            void Inspect77(int row,CastRig rig,GameObject prop,string label){
+                bool visible=prop&&rig!=null&&prop.activeInHierarchy&&prop.GetComponentInChildren<MeshRenderer>();
+                Check77(visible,label,$"row={row} visible={(visible?1:0)}");
+                if(!visible)return;
+                var frame=prop.transform.localToWorldMatrix;
+                Measure77(rig,row,frame,label,false,false,false,prop);
+                Pictures77(camera,rig,row,frame,label,false,prop);
+            }
+            var rig=activePerson;
+            for(int row=12;row<=14;row++){
+                yield return end;
+                var prop=row==12?shelter28AxeHeld:row==13?shelter28HammerHeld:shelter28SawHeld;
+                string label=row==12?"shelter-ax":row==13?"shelter-hammer":"shelter-saw";
+                if(prop){
+                    prop.SetActive(true);
+                    if(row==12)Shelter28ChopPose(1/60f,rig,prop,.45f,false,default);
+                    else{
+                        var dir=rig.body.forward;
+                        var turn=row==13?Shelter28Turn((Vector3.up*.6f+dir*.8f).normalized,dir):Quaternion.LookRotation(dir-Vector3.up*.5f);
+                        ShelterHold77(rig,prop,row,rig.right.upper.position+dir*.38f-Vector3.up*.16f,turn);
+                    }
+                }
+                Inspect77(row,rig,prop,label+"-third");
+                if(prop)prop.SetActive(false);
+            }
+            for(int row=15;row<=16;row++){
+                Guns27Empty();
+                var item=row==15?StreetKit.Item.Umbrella:StreetKit.Item.Tote;
+                var person=folks[Guns27Person(player+guns27Along*4,false)];
+                person.wear=1<<(int)item;person.act=Doing.None;
+                yield return Guns27Wait(.45f);
+                yield return end;
+                var wearer=person.near>=0?folkPool[person.near]:null;
+                GameObject prop=null;
+                if(wearer!=null)foreach(var filter in FindObjectsByType<MeshFilter>()){
+                    if((filter.transform.position-wearer.right.wrist.position).sqrMagnitude>.25f||!filter.sharedMesh||
+                        filter.sharedMesh.name!="Street "+item||!filter.GetComponent<MeshRenderer>().enabled)continue;
+                    prop=filter.gameObject;break;
+                }
+                Inspect77(row,wearer,prop,row==15?"umbrella-townsperson":"tote-townsperson");
+            }
+            Guns27Empty();
+            yield return end;
+            var host=Events16Host.Live;
+            if(host)for(int row=17;row<=19;row++){
+                yield return end;
+                var prop=host.EventProp77(row);
+                var turn=rig.body.rotation;
+                if(row==19)turn*=Quaternion.Euler(0,-90,0);
+                var point=row==19?EventBag77(rig,turn):EventPole77(rig,0,row,turn);
+                prop.transform.SetPositionAndRotation(point,turn);
+                Inspect77(row,rig,prop,row==17?"sign-third":row==18?"selfie-stick-third":"bag-third");
+                Destroy(prop);
+            }else Check77(false,"event props","visible=0");
+            yield return end;
+            if(!slab14){Check77(false,"phone","visible=0");yield break;}
+            slab14.gameObject.SetActive(true);
+            Coop29HoldPhone(rig,walker,slab14,1,true);
+            var bounds=slabMesh14.bounds;
+            bool fits=Vector3.Dot(-slab14.forward,rig.head.position-slab14.position)>0;
+            string gaps="";
+            for(int i=0;i<5;i++){
+                var local=slab14.InverseTransformPoint(Pad77(rig.right,i));
+                float gap=Vector3.Distance(local,bounds.ClosestPoint(local))-Skin77(rig.right,i);
+                fits&=gap>=-.004f&&gap<.008f;
+                gaps+=$" {i}={gap*1000:F1}";
+            }
+            Check77(fits,"phone-third","padsMm"+gaps);
+            Pictures77(camera,rig,0,slab14.localToWorldMatrix,"phone-third",false,slab14.gameObject);
+            slab14.gameObject.SetActive(false);
+        }
+
+        IEnumerator GripProbe77(){
+            guns27Shots_??=Application.persistentDataPath;
+            Directory.CreateDirectory(guns27Shots_);
+            Valley.RequestHour(13,true);
+            var rate=Time.captureFramerate;
+            Time.captureFramerate=60;
+            var camera=new GameObject("Grip close-up").AddComponent<Camera>();
+            camera.enabled=false;
+            for(int i=-1;i<=1;i+=2){
+                var light=new GameObject("Grip fill").AddComponent<Light>();
+                light.transform.SetParent(camera.transform,false);
+                light.transform.localPosition=new Vector3(.45f*i,.23f,.2f);
+                light.type=LightType.Point;light.range=4;light.intensity=1.2f;
+                light.cullingMask=1<<30;light.shadows=LightShadows.None;
+            }
+            var end=new WaitForEndOfFrame();
+            float limit=Time.realtimeSinceStartup+390;
+            arms30NoScope=true;
+            Arms30Clear();
+            for(int row=1;row<Arms29.Count;row++)for(int view=0;view<2;view++){
+                if(Time.realtimeSinceStartup>limit){
+                    Check77(false,"time limit",$"row={row} view={view}");
+                    yield break;
+                }
+                var spec=Arms29.Rows[row];
+                bool eyes=view==1,gun=row>=Arms29.FirstGun;
+                string name=spec.hud.ToLowerInvariant().Replace(' ','-')+(eyes?"-first":"-third");
+                Guns27Stand();Guns27NoCars();onFootView=eyes;
+                yield return Guns27Wait(.3f);
+                Arms29Give(row,spec.most);Arms29Draw(row);
+                yield return Guns27Wait(.65f);
+                yield return end;
+                var filter=Prop77(activePerson,row,out var local);
+                Check77(filter&&arms29Held==row,name+" drawn",$"row={arms29Held} mesh={(filter?1:0)}");
+                if(!filter)continue;
+                Matrix4x4 Pose77()=>filter.transform.localToWorldMatrix*local.inverse;
+                var frame=Pose77();
+                Measure77(activePerson,row,frame,name+" stand",false,false,eyes);
+                Pictures77(camera,activePerson,row,frame,name,eyes);
+                var previous=walker.InverseTransformPoint(frame.MultiplyPoint3x4(grips77[row].right77));
+                var beforeLeft=walker.InverseTransformPoint(activePerson.left.wrist.position);
+                var renderer=filter.GetComponent<MeshRenderer>();
+                int missing=0;
+                float jump=0,leftJump=0;
+                void Sample77(){
+                    if(!renderer.enabled||!renderer.gameObject.activeInHierarchy)missing++;
+                    var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(grips77[row].right77));
+                    var nowLeft=walker.InverseTransformPoint(activePerson.left.wrist.position);
+                    jump=Mathf.Max(jump,Vector3.Distance(previous,current));
+                    leftJump=Mathf.Max(leftJump,Vector3.Distance(beforeLeft,nowLeft));
+                    previous=current;beforeLeft=nowLeft;
+                }
+                castHeld.Add(Key.W);
+                for(int phase=0;phase<3;phase++){
+                    if(phase==1)castHeld.Add(Key.LeftShift);
+                    if(phase==2)castHeld.Clear();
+                    for(int n=0;n<42;n++){yield return end;Sample77();}
+                    string action=phase==0?" walk":phase==1?" run":" stop";
+                    float speed77=m10Vel.magnitude;
+                    Check77(phase==0?speed77>.3f&&speed77<2.8f:phase==1?speed77>2.8f:speed77<.3f,
+                        name+action+" speed",$"mps={speed77:F2}");
+                    Measure77(activePerson,row,Pose77(),name+action,false,phase==1,eyes);
+                }
+                if(gun){
+                    Guns27Buttons(true,false);
+                    for(int n=0;n<42;n++){yield return end;Sample77();}
+                    Check77(guns27Aiming,name+" raised",$"aim={arms29Aimed:F2}");
+                    Measure77(activePerson,row,Pose77(),name+" aim",true,false,eyes);
+                    Pictures77(camera,activePerson,row,Pose77(),name+"-aim",eyes);
+                    Guns27Buttons(false,false);
+                    for(int n=0;n<24;n++){yield return end;Sample77();}
+                }else{
+                    castTaps.Add(Key.Z);
+                    bool seen=false;
+                    for(int n=0;n<90;n++){
+                        yield return end;Sample77();castTaps.Remove(Key.Z);
+                        if(street13Swing<0){if(seen)break;continue;}
+                        if(seen||street13Swing<spec.lands)continue;
+                        seen=true;
+                        Measure77(activePerson,row,Pose77(),name+" swing",false,false,eyes);
+                        Pictures77(camera,activePerson,row,Pose77(),name+"-swing",eyes);
+                    }
+                    Check77(seen,name+" swung",$"contact={spec.lands:F3}");
+                }
+                Check77(jump<.06f&&(grips77[row].leftRadius77<=0||leftJump<.06f)&&missing==0,name+" transitions",
+                    $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} hiddenFrames={missing} hz=60");
+                Arms29Draw(0);
+            }
+            onFootView=false;arms30NoScope=false;
+            Guns27Empty();Guns27Stand();
+            yield return Guns27Wait(.6f);
+            void Actor77(CastRig rig,int row,string label){
+                if(rig==null){Check77(false,label,"rig=0");return;}
+                var filter=Prop77(rig,row,out var local);
+                Check77(filter,label+" visible",$"row={row} mesh={(filter?1:0)}");
+                if(!filter)return;
+                var pose=filter.transform.localToWorldMatrix*local.inverse;
+                Measure77(rig,row,pose,label,true,false,false);
+                Pictures77(camera,rig,row,pose,label,false);
+            }
+            var officer=Guns27Cop(0,player+guns27Along*9);
+            for(int i=0;i<72;i++){street13Stars=4;Guns27NoCars();officer.arrest=0;yield return end;}
+            Actor77(officer.guns27Drawn?officer.rig:null,7,"pistol-officer");
+            Guns27Empty();Guns27Stand();
+            int slot=Guns27Person(player+guns27Along*5,true);
+            var person=folks[slot];
+            guns27Shooter=new Guns27Armed{slot=slot,id=person.id,state=3,shots=3};
+            yield return Guns27Wait(.5f);
+            yield return end;
+            Actor77(person.near>=0?folkPool[person.near]:null,7,"pistol-townsperson");
+            Guns27Empty();
+            var peer=new CastRig(1,null);
+            peer.body.SetPositionAndRotation(walker.position+walker.forward*3,walker.rotation);
+            peer.body.gameObject.SetActive(true);
+            var packet=new Coop29Pose{pose=5,phase=255,held=Arms29.Rows[10].wire,aim=90};
+            for(int i=0;i<24;i++){
+                yield return end;
+                peer.idle.Apply(i/60f);
+                Coop29WeaponPeer(packet,peer,1);
+                coop16KnifeProps.Finish();
+            }
+            Actor77(peer,10,"rifle-friend");
+            Destroy(peer.body.gameObject);
+            yield return PropsProbe77(camera);
+            Destroy(camera.gameObject);
+            Time.captureFramerate=rate;
         }
 
         IEnumerator Arms30Probe(){
@@ -256,9 +709,22 @@ namespace Amherst
             yield return Arms30Range();
             for(float t=0;t<10&&!(folkReady&&Rag10On&&Move10Active);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Arms30Check(folkReady&&Rag10On&&Move10Active&&Guns27Live,"street, people and walking on",$"folk={folkReady} rag={Rag10On} move={Move10Active}");
+            if(Valley.Has("-grip77Probe")){
+                yield return GripProbe77();
+                Debug.Log($"AMHERST grip77 probe finished, {arms30Fails} failed");
+                Application.Quit(arms30Fails==0?0:3);
+                yield break;
+            }
             var host=Pad16.Host;
             host.Heat21Pad(true);
             guns27Pad=host.pad16Virtual;
+            if(Valley.Has("-wheel70Probe")){
+                yield return WheelProbe70();
+                host.Heat21Pad(false);
+                Debug.Log($"AMHERST wheel70 probe finished, {wheelFails70} failed");
+                Application.Quit(wheelFails70==0?0:3);
+                yield break;
+            }
 
             for(int row=1;row<Arms29.Count;row++){
                 Arms30Clear();
@@ -273,21 +739,8 @@ namespace Amherst
             // ---- all of them: every one reached, by taps and holds
             Arms30Clear();yield return Arms30Range();
             for(int i=1;i<Arms29.Count;i++){Arms29Give(i,Arms29.Rows[i].most);arms29Held=0;}
-            int seen=0;
-            for(int kind=0;kind<3;kind++){
-                yield return Guns27Key(Key.H);yield return Guns27Wait(.25f);
-                for(int n=0;n<6;n++){
-                    seen|=1<<arms29Held;
-                    InputSystem.QueueStateEvent(guns27Keys,new KeyboardState(Key.H));
-                    yield return Guns27Wait(.5f);
-                    InputSystem.QueueStateEvent(guns27Keys,new KeyboardState());
-                    yield return Guns27Wait(.15f);
-                }
-                if(kind==0){HoldCamera(data.World(player-guns27Along*3,2),data.World(player,1.2f),50);yield return Arms30Picture("hud-squares");ReleaseCamera();}
-            }
-            Arms30Check(seen==(1<<Arms29.Count)-2,"taps and holds of H reach all eleven",$"seen={seen}");
-            yield return Guns27Key(Key.H);yield return Guns27Wait(.25f);
-            Arms30Check(arms29Held==0,"one more tap: empty hands",$"held={arms29Held}");
+            yield return WheelAll70();
+            Arms30Check(wheelSeen70==(1<<Arms29.Count)-2,"wheel reaches all eleven",$"seen={wheelSeen70}");
 
             // Switch on the release frame, before the second round of the hip burst.
             Arms29Draw(11);arms29Cool[11]=0;
@@ -360,6 +813,17 @@ namespace Amherst
             host.Heat21Pad(false);
             Debug.Log($"AMHERST arms30 probe finished, {arms30Fails} failed");
             Application.Quit(arms30Fails==0?0:3);
+        }
+    }
+    public sealed partial class Events16Host
+    {
+        internal GameObject EventProp77(int row){
+            if(row==17&&!Events20ProtestSignsReady)Events20BuildProtestSigns(0);
+            var prop=new GameObject("Grip event prop");
+            prop.AddComponent<MeshFilter>().sharedMesh=row==17?events20SignMesh:row==18?events20PhoneMesh:events16Bag;
+            prop.AddComponent<MeshRenderer>().sharedMaterials=row==17?new[]{events20SignMat[0],events16Wood}:
+                row==18?new[]{events20PhoneMat}:new[]{events16Leather,events16Strap};
+            return prop;
         }
     }
 }

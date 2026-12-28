@@ -538,7 +538,7 @@ namespace Amherst
             }
             Factions28Headlamp(yard);
         }
-        // Bats hang from the right hand and follow the arm; pistols are held as the town holds them.
+        // Keep the bat at the hit frame when the yard fight lands its blow.
         void Factions28Weapons(int yard,float dt){
             if(!folkReady)return;
             for(int i=yard*6;i<yard*6+6;i++){
@@ -551,7 +551,6 @@ namespace Amherst
                 var steps=rig.steps48;
                 bool pistol=m.arm==Faction28Arm.Pistol;
                 if(steps.visible48&&dt>0&&(pistol||steps.aim48>0)){
-                    // Let the arms come down even after the prop is gone.
                     if(pistol){
                         var aim=ahead;
                         if((uint)m.target<(uint)factions28Who.Length){
@@ -561,21 +560,19 @@ namespace Amherst
                         steps.target48=steps.aim48==0?aim:Vector3.RotateTowards(steps.target48,aim,9*dt,0);
                     }
                     steps.aim48=Mathf.MoveTowards(steps.aim48,pistol?1:0,dt*5);
-                    Life21Upper arms=default;arms.Capture(rig);
-                    Guns27Pose(rig,steps.target48);
-                    arms.Blend(rig,Mathf.SmoothStep(0,1,steps.aim48));
                 }
                 if(m.arm==Faction28Arm.Bat){
-                    if(!street13BatMesh||!street13Wood)continue;
-                    var hand=rig.right;
-                    var fore=(hand.wrist.position-hand.lower.position).normalized;
-                    var axis=fore.y>-.6f?(fore+ahead*.25f).normalized:(ahead*.8f-Vector3.up*.45f).normalized;
-                    factions28Props.Put(street13BatMesh,street13Wood,Matrix4x4.TRS(hand.wrist.position+fore*.06f-axis*.08f,
-                        Quaternion.FromToRotation(Vector3.up,axis),Vector3.one),cast:true,receive:true);
+                    var fighter=factions28Fighters[i];
+                    float elapsed=fighter==null?float.MaxValue:Valley.Time-fighter.swingAt;
+                    ref readonly var bat=ref Arms29.Rows[2];
+                    float hit=bat.lands/bat.swing;
+                    float phase=elapsed<Factions28Brawl.WindUp?hit*elapsed/Factions28Brawl.WindUp:
+                        hit+(elapsed-Factions28Brawl.WindUp)/bat.swing;
+                    Arms29Put(arms29Props,2,Arms29HoldTool(rig,2,phase<1?phase:-1),0,false);
                 }else if(pistol){
                     var aim=steps.aim48>0?steps.target48:ahead;
-                    if(!steps.visible48&&dt>0)Guns27Pose(rig,aim);
-                    Guns27InHand(rig,aim);
+                    float draw=steps.visible48?Mathf.SmoothStep(0,1,steps.aim48):1;
+                    Guns27Put(Arms29HoldShort(rig,7,aim,0,draw,0));
                 }
             }
         }

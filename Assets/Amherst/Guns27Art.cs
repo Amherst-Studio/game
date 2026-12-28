@@ -14,8 +14,6 @@ namespace Amherst
         readonly Street20Props guns27Props=new();
         Mesh guns27Mesh,guns27Holder,guns27Dot;
         Material guns27Steel,guns27Grip;
-        AudioSource guns27Audio;
-        AudioClip guns27ShotClip,guns27ClickClip;
         Light guns27Light;
         float guns27FlashLeft;
         readonly Vector4[] guns27Mark=new Vector4[Guns27Marks];         // xyz place, w time left
@@ -30,15 +28,9 @@ namespace Amherst
             guns27Steel=Street13Paint(new Color(.045f,.047f,.052f),.62f);
             if(guns27Steel!=null)guns27Steel.SetFloat("_Metallic",.75f);
             guns27Grip=Street13Paint(new Color(.018f,.018f,.019f),.22f);
-            var go=new GameObject("Guns27 audio");
-            guns27Audio=go.AddComponent<AudioSource>();
-            guns27Audio.playOnAwake=false;guns27Audio.spatialBlend=1;
-            guns27Audio.minDistance=6;guns27Audio.maxDistance=Guns27Heard;
-            guns27Audio.rolloffMode=AudioRolloffMode.Logarithmic;
-            guns27ShotClip=Guns27MakeShot();
-            guns27ClickClip=Knife20MakeClick();
             var lamp=new GameObject("Guns27 flash");
             guns27Light=lamp.AddComponent<Light>();
+            CasesStart70();
             guns27Light.type=LightType.Point;guns27Light.color=new Color(1,.72f,.38f);
             guns27Light.range=7;guns27Light.intensity=900;guns27Light.shadows=LightShadows.None;guns27Light.enabled=false;
         }
@@ -48,10 +40,8 @@ namespace Amherst
             if(guns27Holder)Destroy(guns27Holder);
             if(guns27Steel)Destroy(guns27Steel);
             if(guns27Grip)Destroy(guns27Grip);
-            if(guns27ShotClip)Destroy(guns27ShotClip);
-            if(guns27ClickClip)Destroy(guns27ClickClip);
-            if(guns27Audio)Destroy(guns27Audio.gameObject);
             if(guns27Light)Destroy(guns27Light.gameObject);
+            if(cases70)Destroy(cases70.gameObject);
         }
 
         // A plain compact pistol, barrel along +Z, the middle of the hand at the origin (under 200 triangles).
@@ -81,58 +71,96 @@ namespace Amherst
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }
-        static AudioClip Guns27MakeShot(float pitch=1,float length=.45f,float snap=1){
-            const int rate=22050;
-            var s=new float[(int)(rate*length)];
-            uint rng=0x1F2E3D4Cu;float low=0;
-            for(int i=0;i<s.Length;i++){
-                rng=rng*1664525u+1013904223u;
-                float n=((rng>>9)&0xFFFF)/32768f-1f;
-                float t=(float)i/rate;
-                low+=(n-low)*.12f;
-                float crack=n*Mathf.Exp(-t*75f);
-                float boom=Mathf.Sin(t*2*Mathf.PI*pitch*(110f-t*120f*.45f/length))*Mathf.Exp(-t*18f*.45f/length);
-                float tail=low*Mathf.Exp(-t*9f*.45f/length)*1.6f;
-                s[i]=Mathf.Clamp(crack*.95f*snap+boom*.75f+tail*.5f,-1,1);
+        static void Report76(int row,Vector3 at){
+            if(Valley.Headless)return;
+            float distance76=(Valley.CamPos-at).sqrMagnitude,reach76=Arms29.Rows[row].heard;
+            if(distance76>reach76*reach76)return;
+            bool far76=distance76>35*35;
+            string key76=row switch{
+                8=>far76?"revolver_far":"revolver",
+                9=>far76?"shotgun_far":"shotgun",
+                10=>far76?"rifle_far":"rifle",
+                11=>far76?"smg_far":"smg",
+                _=>far76?"pistol_far":"pistol"
+            };
+            Fx76(key76,at);
+        }
+        readonly float[] reloadPhase76=new float[Net16.Net16Session.MaxPeers+1];
+        // Both the local grip and a friend's grip open at 20 percent and close at 90.
+        void ReloadSound76(int seat,int row,float phase,Vector3 at){
+            float before=reloadPhase76[seat];
+            reloadPhase76[seat]=phase;
+            if(row<Arms29.FirstGun||phase<=before)return;
+            bool hinged=row==8||row==9;
+            if(before<.2f&&phase>=.2f)Fx76(hinged?"slide":"magout",at,.65f);
+            if(before<.9f&&phase>=.9f)Fx76(hinged?"slide":"magin",at,.78f);
+            if(!hinged&&before<.97f&&phase>=.97f)Fx76("slide",at,.6f);
+        }
+        ParticleSystem cases70;
+        int caseRow70,flashRow70;
+        readonly bool[] opened70=new bool[Net16.Net16Session.MaxPeers+1];
+
+        void CasesStart70(){
+            if(Valley.Headless)return;
+            cases70=new GameObject("Spent cases").AddComponent<ParticleSystem>();
+            cases70.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=cases70.main;
+            main.maxParticles=64;main.startSize3D=true;main.startRotation3D=true;
+            main.gravityModifier=1;main.simulationSpace=ParticleSystemSimulationSpace.World;
+            var emission=cases70.emission;emission.enabled=false;
+            var shape=cases70.shape;shape.enabled=false;
+            var collision76=cases70.collision;
+            collision76.enabled=true;collision76.type=ParticleSystemCollisionType.World;
+            collision76.collidesWith=GroundSpray18;collision76.enableDynamicColliders=false;
+            collision76.sendCollisionMessages=true;collision76.lifetimeLoss=1;collision76.colliderForce=0;
+            cases70.gameObject.AddComponent<Cases76>();
+            var draw=cases70.GetComponent<ParticleSystemRenderer>();
+            draw.renderMode=ParticleSystemRenderMode.Mesh;draw.alignment=ParticleSystemRenderSpace.World;
+            draw.mesh=guns27Holder;draw.sharedMaterial=knife20Brass;
+            draw.shadowCastingMode=ShadowCastingMode.Off;
+            cases70.Play();
+        }
+        void Case70(int row,Vector3 at,Quaternion turn,float side){
+            if(!cases70)return;
+            var size=row==9?new Vector3(.019f,.019f,.06f):new Vector3(.01f,.01f,row==10?.05f:.023f);
+            cases70.Emit(new ParticleSystem.EmitParams{
+                position=at,velocity=turn*new Vector3(1.55f*side,1.25f,-.65f),startLifetime=1.1f,
+                startSize3D=size,rotation3D=turn.eulerAngles,angularVelocity3D=new Vector3(500,210,0)
+            },1);
+        }
+        // A break action and a cylinder keep spent cases until the breech opens.
+        void OpenCases70(int seat,int row,Matrix4x4 pose,float reload,int count){
+            bool open=(row==8||row==9)&&reload>=.2f&&reload<.8f;
+            bool eject=open&&!opened70[seat];
+            opened70[seat]=open;
+            if(!eject)return;
+            var opened=pose*Arms29Moved(row,row==9?"Barrels":"Cylinder",1);
+            for(int i=0;i<count;i++){
+                var port=chamber70[row];
+                port.x=row==9?(i==0?-.015f:.015f):0;
+                Case70(row,opened.MultiplyPoint3x4(port),opened.rotation,row==9?(i==0?-.45f:.45f):-.3f-.1f*i);
             }
-            var c=AudioClip.Create("Guns27 shot",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
         }
-        void Guns27Play(AudioClip clip,Vector3 at,float volume){
-            if(clip==null||guns27Audio==null||Valley.Muted||mute)return;
-            guns27Audio.transform.position=at;
-            guns27Audio.PlayOneShot(clip,volume*Mathf.Max(.25f,MixBus.AmbienceVolume));
+        void CasesLate70(int row){
+            if(!cases70)return;
+            var pose=poseRow70==row?arms29Pose:ShotPose70;
+            if(flashRow70==row&&guns27Light&&guns27Light.enabled)guns27Light.transform.position=pose.MultiplyPoint3x4(muzzle70[row]);
+            if(caseRow70==row&&row!=8&&row!=9)Case70(row,pose.MultiplyPoint3x4(chamber70[row]),pose.rotation,1);
+            caseRow70=0;
+            ref readonly var gun=ref Arms29.Rows[row];
+            float phase76=guns27Reload>0?1-guns27Reload/gun.reload:0;
+            ReloadSound76(opened70.Length-1,row,phase76,pose.MultiplyPoint3x4(chamber70[row]));
+            OpenCases70(opened70.Length-1,row,pose,phase76,gun.magazine-guns27Mag);
         }
-        void Guns27Flash(Vector3 at){
+        void Guns27Flash(Vector3 at,bool local70=false){
+            flashRow70=local70?Arms29Gun:0;
+            if(local70)caseRow70=flashRow70;
             if(guns27Light==null)return;
             guns27Light.transform.position=at;guns27Light.enabled=true;guns27FlashLeft=Guns27FlashTime;
         }
         void Guns27Mark(Vector3 at)=>guns27Mark[guns27MarkAt++%Guns27Marks]=new Vector4(at.x,at.y,at.z,Guns27MarkTime);
 
         // ------------------------------------------------------------ holding it
-        // Both arms out towards 'aim', on top of whatever the body is doing.
-        static void Guns27Pose(CastRig rig,Vector3 aim){
-            var body=rig.body;var right=body.right;
-            float scale=rig.WorldSize;
-            var goal=body.position+Vector3.up*(1.34f*scale)+aim*(.46f*scale)+right*(.07f*scale);
-            Reach(rig.right.upper,rig.right.lower,rig.right.wrist,goal,right-Vector3.up*1.2f);
-            Reach(rig.left.upper,rig.left.lower,rig.left.wrist,goal-right*.04f-aim*.025f-Vector3.up*.025f,-right-Vector3.up*1.2f);
-        }
-        void Guns27InHand(CastRig rig,Vector3 aim){
-            var hand=rig.right;var wrist=hand.wrist.position;
-            var knuckle=hand.digits[2,0];
-            var palm=knuckle!=null?Vector3.Lerp(wrist,knuckle.position,.75f):wrist+aim*.06f;
-            // Fingers round the grip.
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(index!=null&&little!=null&&(index.position-little.position).sqrMagnitude>1e-6f&&!Valley.Paused){
-                var across=(index.position-little.position).normalized;
-                for(int i=2;i<=4;i++){
-                    var curl=Quaternion.AngleAxis(-48,across);
-                    for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
-                }
-            }
-            Guns27Put(Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
-        }
         void Guns27Put(Matrix4x4 pose)=>guns27Props.Put(guns27Mesh,guns27Steel,pose,guns27Grip,cast:true);
 
         // ------------------------------------------------------------ each frame, after the bodies are posed
@@ -144,28 +172,6 @@ namespace Amherst
                 guns27Mark[i].w-=dt;
                 guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(guns27Mark[i],Quaternion.identity,Vector3.one*.028f));
             }
-            // The player.
-            if(!Board18Busy&&arms29Held==7&&Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
-                var aim=walker.forward;
-                if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
-                if(onFootView){
-                    // Seen from the eyes: the hands in front of the lens, the head out of the way.
-                    var cam=lens.transform;var arm=activePerson.right;
-                    knife20NoHead=activePerson.head;knife20NoHead.localScale=Vector3.one*.001f;
-                    var goal=cam.TransformPoint(PlayerSize*(guns27Aiming?new Vector3(.03f,-.17f,.48f):new Vector3(.17f,-.25f,.46f)));
-                    Reach(arm.upper,arm.lower,arm.wrist,goal,cam.right-cam.up*.7f);
-                    var other=activePerson.left;
-                    Reach(other.upper,other.lower,other.wrist,goal-cam.right*.05f-cam.up*.02f,-cam.right-cam.up*.7f);
-                }else if(guns27Aiming){
-                    Guns27Pose(activePerson,aim);
-                }else{
-                    // Low and ready beside the leg.
-                    aim=(walker.forward*.55f-Vector3.up*.83f).normalized;
-                }
-                // Hands round the grip, not crossed beside it.
-                if((onFootView||guns27Aiming)&&!Valley.Paused){Arms29TwoHands(activePerson,aim);Arms29Curl(activePerson.left,1,45);}
-                Guns27InHand(activePerson,aim);
-            }else if(!Board18Busy&&arms29Held==7&&Guns27Out&&Feet13&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null)Guns27InHand(activePerson,walker.forward);
             // Officers: the holster on the right hip, or the pistol in both hands.
             foreach(var o in street13Officers){
                 if(o==null||!o.on)continue;
@@ -175,22 +181,25 @@ namespace Amherst
                 var forward=o.rag==null?body.forward:hips.up;
                 var side=o.rag==null?body.right:hips.forward;
                 var up=o.rag==null?Vector3.up:hips.right;
-                if(o.guns27Drawn&&o.rag==null&&dt>0){Guns27Pose(o.rig,forward);Guns27InHand(o.rig,forward);}
+                o.draw77=Mathf.MoveTowards(o.draw77,o.guns27Drawn?1:0,dt*5);
+                if(o.rag==null&&!o.guns27Dead&&(o.guns27Drawn||o.draw77>0))
+                    Guns27Put(Arms29HoldShort(o.rig,7,forward,0,Mathf.SmoothStep(0,1,o.draw77),0));
                 var at=hips.position+(side*.175f-up*.06f)*o.rig.stature;
                 var belt=Quaternion.LookRotation(forward,up);
                 guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(at-up*.035f,belt,new Vector3(.05f,.15f,.075f)),cast:true);
-                if(!o.guns27Drawn&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));
+                if(!o.guns27Drawn&&o.draw77==0&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));
             }
             // The armed townsperson, only once it is out.
-            if((guns27Shooter.state==2||guns27Shooter.state==3)&&dt>0){
+            if(guns27Shooter.state==2||guns27Shooter.state==3){
                 var f=folks[guns27Shooter.slot];
                 if(f.alive&&f.id==guns27Shooter.id&&f.near>=0&&f.rag==null){
                     var rig=folkPool[f.near];
                     var aim=rig.body.forward;
-                    Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+                    float draw=guns27Shooter.state==2?Mathf.SmoothStep(0,1,guns27Shooter.clock/Guns27DrawTime):1;
+                    Guns27Put(Arms29HoldShort(rig,7,aim,0,draw,0));
                 }
             }
-            if(!Coop29OwnCrowd&&folkReady&&dt>0&&coop29Folk.stamp==coop16FolkStamp){
+            if(!Coop29OwnCrowd&&folkReady&&coop29Folk.stamp==coop16FolkStamp){
                 for(int k=0;k<coop29Folk.n;k++){
                     var sample=coop29Folk.people[k];
                     if((sample.state&16)==0)continue;
@@ -198,7 +207,7 @@ namespace Amherst
                     if(!f.alive||(f.id&65535)!=sample.id||f.near<0||f.rag!=null||Guns27Dead(f))continue;
                     var rig=folkPool[f.near];
                     var aim=rig.body.forward;
-                    Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+                    Guns27Put(Arms29HoldShort(rig,7,aim,0,1,0));
                 }
             }
             // Lying on the ground, with the knife's glint.

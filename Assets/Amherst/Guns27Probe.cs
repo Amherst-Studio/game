@@ -77,7 +77,7 @@ namespace Amherst
         }
         Street13Officer Guns27Cop(int index,Vector2 at){
             var o=street13Officers[index];
-            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;
+            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;o.guns27Drawn=o.guns27Warned=false;
             o.rig.body.gameObject.SetActive(true);
             Street13Stand(o,0);
             return o;
@@ -229,6 +229,7 @@ namespace Amherst
             // Keep only what the officer actually dropped.
             Arms29Take(1,Arms29.FirstGun-1);
             yield return Guns27Key(Key.H);
+            yield return Guns27Wait(.2f);     // a tap counts when the key comes up
             Guns27Check(arms29Held==7&&Guns27Out&&TalkFirearm22,"H draws the pistol",$"owned={guns27Owned} held={arms29Held} talk={TalkFirearm22}");
             Guns27Buttons(true,false);
             yield return Guns27Wait(.6f);
@@ -407,12 +408,13 @@ namespace Amherst
             {
                 Guns27Empty();Guns27Stand();Guns27Holster();
                 var o=Guns27Cop(0,player+guns27Along*10);
-                for(t=0;t<1.5f;t+=Mathf.Min(.066f,Time.deltaTime)){street13Stars=1;Guns27NoCars();o.arrest=0;yield return null;}
+                for(t=0;t<1.5f;t+=Mathf.Min(.066f,Time.deltaTime)){street13Stars=1;guns27FiredAt=-99;Guns27NoCars();o.arrest=0;yield return null;}
                 bool at1=o.guns27Drawn;
                 Guns27Cop(0,player+guns27Along*10);
                 int shots=guns27CopShots;float low=Street13MaxHealth;bool at4=false,pictured=false;
                 for(t=0;t<12;t+=Mathf.Min(.066f,Time.deltaTime)){
-                    street13Stars=4;Guns27NoCars();o.arrest=0;
+                    // Whoever stands still and quiet is arrested, not shot: this one has just fired.
+                    street13Stars=4;guns27FiredAt=Valley.Time;Guns27NoCars();o.arrest=0;
                     at4|=o.guns27Drawn;
                     low=Mathf.Min(low,street13Health);street13Health=Street13MaxHealth;
                     if(at4&&!pictured&&t>1){pictured=true;Guns27View(o.map,3,-1,1.5f,35);yield return null;yield return Guns27Picture("officer-aims");ReleaseCamera();}
@@ -439,7 +441,7 @@ namespace Amherst
                 Guns27Check(street13Arrests>arrests&&!guns27Owned&&guns27Rounds==0,"arrest takes the pistol",$"owned={guns27Owned} rounds={guns27Rounds}");
             }
 
-            // ---- 11. the pad: D-pad down, left trigger, right trigger, X
+            // ---- 11. the pad: left shoulder, left trigger, right trigger, X
             {
                 Guns27Empty();Guns27Stand();
                 Guns27Give(30);
@@ -448,15 +450,11 @@ namespace Amherst
                 host.Heat21Pad(true);               // a pad that exists only here, without the pad probe
                 guns27Pad=host.pad16Virtual;
                 yield return Guns27Wait(.5f);
-                yield return Guns27PadTap(GamepadButton.DpadDown);
+                Arms29Draw(1);Arms29Choose(7);
+                yield return Guns27PadTap(GamepadButton.LeftShoulder);
                 bool knife=Knife20Drawn&&!Guns27Out;
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                bool gun=Guns27Out&&!Knife20Drawn;
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                bool hands=!Guns27Out&&!Knife20Drawn;
-                Guns27Check(knife&&gun&&hands,"D-pad down goes round: knife, pistol, hands",$"knife={knife} gun={gun} hands={hands}");
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                yield return Guns27PadTap(GamepadButton.DpadDown);
+                yield return Guns27PadTap(GamepadButton.LeftShoulder);
+                Guns27Check(knife&&Guns27Out,"shoulder returns to last weapon",$"knife={knife} gun={Guns27Out}");
                 Guns27PadState(1,0);
                 yield return Guns27Wait(.6f);
                 bool aimed=guns27Aiming;
@@ -481,12 +479,11 @@ namespace Amherst
                 Guns27PadState(0,0);
                 Guns27Check(walked>1&&walked<3,"walks while aiming, no faster than a walk",$"m in 1.5 s={walked:F1}");
 
-                yield return Guns27Key(Key.H);      // hands
                 yield return Guns27Key(Key.H);      // knife
                 bool k=Knife20Drawn;
                 yield return Guns27Key(Key.H);      // pistol
                 bool p=Guns27Out;
-                Guns27Check(k&&p,"H goes round",$"knife={k} pistol={p}");
+                Guns27Check(k&&p,"H returns to last weapon",$"knife={k} pistol={p}");
                 guns27Mag=3;
                 yield return Guns27Key(Key.R);
                 yield return Guns27Wait(1.6f);

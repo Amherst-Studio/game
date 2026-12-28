@@ -46,6 +46,7 @@ namespace Amherst
             return new WheelFrictionCurve{extremumSlip=peak,extremumValue=grip,asymptoteSlip=falloff,asymptoteValue=slide,stiffness=1};
         }
         void ParkPhysics(){
+            bailRoll70=bailOpen70=false;bailSwing70=0;
             if(motoring){
                 SetServiceSteps(false);
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
@@ -209,6 +210,7 @@ namespace Amherst
         float p1ResumeScale;
         void LateUpdate(){
             if(!ready||coop16ServerOn)return;
+            if(wheelPending70&&(!WheelAllowed70||!Arms29CanHold||World16Frozen))WheelClose70();
             if(page==0&&!World16Frozen&&!motoring&&!drive10OnPad&&!aboard14&&!inspecting)ValleyExit(player);
             if((page!=0||typing)&&!Coop16Runs||World16Frozen){
                 if(Time.timeScale>0){
@@ -218,6 +220,7 @@ namespace Amherst
             }else P1Resume();
         }
         void OnDisable(){
+            WheelClose70();
             P1Resume();
             if(town&&Switch30Flying&&!Switch30Near)town.Switch30FloorDrop();
         }
@@ -230,7 +233,10 @@ namespace Amherst
             if(!ready||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
             if(!coop16ServerOn)Bike29Fixed();
             p1Driving=!coop16ServerOn&&motoring;
-            if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
+            if(p1Driving&&(bailRoll70||bailOpen70)){
+                p1MenuBrake=footDrive21=0;
+                P1Forces(0,0,false);
+            }else if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){
                 p1Idle=true;
                 if(crash8Built||coop16ServerOn&&crash8Cars[0]!=null)Crash8CarsStep(false);
@@ -268,6 +274,7 @@ namespace Amherst
         }
         void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             PedalsDrive21(ref gas);
+            if(bailOpen70)return;
             if(!motoring){
                 if(gas==0&&Mathf.Abs(speed)<.05f&&!Burnout20Wanted)return;
                 Engage();
@@ -345,6 +352,7 @@ namespace Amherst
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
+                if(bailRoll70){BailCoast70(candidate,nose,u);return;}
                 if(!BoltwoodStep(candidate,out var nextSite)&&!drive10OnPad){Recover();return;}
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.

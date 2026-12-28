@@ -148,8 +148,8 @@ namespace Amherst
             }
             factions28AskLine.EnableInClassList("above",prompt22>=0);
             if(dt<=0)return;
-            bool hail=I1Tap(Cmd.Greet)||walking&&pad&&Actions.Tap(Cmd.PadGreet);
-            bool insult=I1Tap(Cmd.Insult);                     // D-pad down is shared with the knife: Pad16.cs decides
+            bool hail=I1Tap(Cmd.Greet)||walking&&!wheelOpen70&&pad&&Actions.Tap(Cmd.PadGreet);
+            bool insult=I1Tap(Cmd.Insult);
             if(!walking&&pad){
                 if(Actions.Tap(Cmd.DriveTalk)){factions28DownFrom=yard;factions28DownSince=Valley.Time;}
                 if(factions28DownFrom==yard){
@@ -165,6 +165,12 @@ namespace Amherst
             if((uint)member>=12||string.IsNullOrEmpty(line))return;
             factions28SaidBy=member;factions28Said=line;
             factions28SaidAt=Valley.Time;factions28SaidFor=Mathf.Clamp(1.8f+line.Length*.055f,2.5f,4.5f);
+            var m=factions28Members[member];
+            if(Factions28Whose(m.slot)!=m)return;
+            var f=folks[m.slot];
+            bool female=folk9Female[f.rig]!=0;
+            int voice=member<6?(female?305:306+member%2):(!female?308:309+member%2);
+            factions28SaidFor=Named76(voice,line,factions28SaidFor,data.World(m.map,1.55f),false,f.id);
         }
         // Asked by DrawTalk22 (also twice a frame): no garbage.
         internal bool Factions28Bubble(out Vector3 head,out string line,out float alpha){

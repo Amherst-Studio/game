@@ -151,6 +151,7 @@ namespace Amherst
             if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
         }
         void Coop16Begin(bool client){
+            if(client&&use72&&!active72)Begin72(false,true);
             if(client){Shelter28Join();Wreck31SaveKept();} // before publishing garage offers
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
@@ -168,6 +169,7 @@ namespace Amherst
         }
         // Leaves the session, if any, and gives single player back its own world.
         void Coop16Stop(){
+            if(active72&&joining72)joining72=false;
             coop16Lost=coop16Returning=false;
             Coop16Asleep();
             if(coop16==null)return;

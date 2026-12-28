@@ -26,6 +26,7 @@ namespace Amherst
 #endif
             StopSound45();
             sceneActive45=phase!=2;
+            if(kind==Events16Crates&&phase==1)events16Game?.SceneAudio45?.At("cars/trunk",at,2);
             if(phase==0){
                 place45=at;
                 calls45=0;

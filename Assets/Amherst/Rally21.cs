@@ -392,7 +392,7 @@ namespace Amherst
         int lent21=-1;                           // cars sets it to -1 when the player walks away from the car
         internal int Lent21=>lent21;             // body on loan, or -1
         // The body being driven: 0 and up a street body, -1 the coupe, -2 the GT. For Surface() and the card.
-        internal int Body21=>street13Other&&!walking?lent21>=0&&street13Type==Rally21.Shown(lent21)?lent21:street13Type:touring?-1:-2;
+        internal int Body21=>street13Other&&!walking?lent21>=0&&street13Type==Rally21.Shown(lent21)?lent21:street13Type:FleetOwn78?OwnShape78:touring?-1:-2;
         // The car back on the track, on its wheels, facing along it, rolling at this speed: a rewind, a reset, the start line.
         // Damage stays. across: metres to the right of the line.
         internal void PutBack21(int stage,float along,float speed,float across=0){

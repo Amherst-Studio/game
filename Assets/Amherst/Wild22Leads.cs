@@ -8,7 +8,7 @@ namespace Amherst
         struct WildDog22
         {
             public int owner, id;
-            public bool active, following;
+            public bool active, following, alerted76;
             public Vector3 feet, goal;
             public Quaternion facing;
             public float phase, speed, reveal, think;
@@ -18,7 +18,7 @@ namespace Amherst
         // baked pedestrian pose to the articulated wrist on the near rig.
         Vector3 WildHand22(Folk f)
         {
-            if (f.near >= 0) return folkPool[f.near].right.wrist.position;
+            if (f.near >= 0) return Center77(folkPool[f.near].right,.005f);
             int frame = StreetLife ? StreetFrame(f) : -1;
             if (frame < 0) frame = f.pace < .3f
                 ? FolkLooks.FirstIdle + (int)(Mathf.Repeat(f.look2 * .22f, 1) * FolkLooks.IdleFrames)
@@ -113,6 +113,13 @@ namespace Amherst
                     if (tethered && dog.think <= 0)
                     {
                         dog.think = .10f;
+                        float gap76 = (at - player).sqrMagnitude;
+                        if (gap76 > 144) dog.alerted76 = false;
+                        if (gap76 < 25 && !dog.alerted76 && dog.reveal > .8f)
+                        {
+                            dog.alerted76 = true;
+                            Fx76((dog.id & 1) == 0 ? "dog" : "small_dog", dog.feet + Vector3.up * .55f, .7f);
+                        }
                         dog.following = WildCompanion22(f, out dog.goal);
                     }
                     if (tethered && f.state != FolkState.Crossing && dog.following)

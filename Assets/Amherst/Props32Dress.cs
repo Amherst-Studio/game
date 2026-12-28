@@ -7,6 +7,31 @@ namespace Amherst {
     public sealed partial class Homecoming {
         readonly Props32Dress props32Dress=new Props32Dress();
 
+        // The parcel and pizza box both have their origin at the bottom center.
+        static Vector3 BoxCarry77(CastRig rig,float spacing){
+            var f=rig.body.forward;
+            var r=rig.body.right;
+            var u=Vector3.up;
+            var at=(rig.left.upper.position+rig.right.upper.position)*.5f+(f*.39f-u*.28f)*rig.WorldSize;
+            Vector3 Palm77(BodySide arm){
+                var side=r*arm.sign;
+                var along=(f-side*.38f).normalized;
+                var goal=at+side*spacing;
+                Palm64(arm,along,u);
+                var turn=arm.wrist.rotation;
+                var lift=u*Skin77(arm,2)*1.6f;
+                ArmTo(arm,goal-lift-(arm.digits[2,0].position-arm.wrist.position),side*.6f-u-f*.25f);
+                arm.wrist.rotation=turn;
+                for(int i=1;i<=4;i++)for(int j=0;j<3;j++){
+                    var bone=arm.digits[i,j];
+                    var next=j==2?Pad77(arm,i):arm.digits[i,j+1].position;
+                    bone.rotation=Quaternion.FromToRotation(next-bone.position,along)*bone.rotation;
+                }
+                return arm.digits[2,0].position+lift;
+            }
+            return (Palm77(rig.left)+Palm77(rig.right))*.5f;
+        }
+
         sealed class Props32Dress {
             public sealed class Pair {
                 public Mesh near,far;
@@ -22,6 +47,10 @@ namespace Amherst {
                     if(held==null||gear==null||!gear.filter)return;
                     var root=rig.body;
                     var item=gear.filter.transform;
+                    if(held=="Pizza"){
+                        item.SetPositionAndRotation(BoxCarry77(rig,.15f),root.rotation);
+                        return;
+                    }
                     if(held=="Folder"){
                         // Tuck the spine of the folder inside the bent left forearm.
                         var arm=rig.left;
@@ -36,13 +65,12 @@ namespace Amherst {
                         var upper=arm.lower.position-arm.upper.position;
                         arm.upper.rotation=Quaternion.FromToRotation(upper,root.forward*.42f-root.up)*arm.upper.rotation;
                         var lower=arm.wrist.position-arm.lower.position;
-                        var direction=held=="Yarn"?root.forward*.7f+root.up*.32f-root.right*(arm.sign*.61f):
-                            root.forward-root.right*(arm.sign*.12f)+root.up*.045f;
+                        var direction=root.forward*.7f+root.up*.32f-root.right*(arm.sign*.61f);
                         arm.lower.rotation=Quaternion.FromToRotation(lower,direction)*arm.lower.rotation;
                     }
                     Lift(rig.left);Lift(rig.right);
                     var at=(rig.left.wrist.position+rig.right.wrist.position)*.5f;
-                    item.SetPositionAndRotation(at+root.up*.035f+root.forward*(held=="Yarn"?.064f:.035f),root.rotation);
+                    item.SetPositionAndRotation(at+root.up*.035f+root.forward*.064f,root.rotation);
                 }
                 public void Show(float squared){
                     gear?.Show(squared);

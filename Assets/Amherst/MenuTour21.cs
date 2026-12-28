@@ -6,13 +6,14 @@ using UnityEngine;
 namespace Amherst
 {
     // -amherstTest -detail -menuTour: opens every full-screen menu once and saves a picture of each.
-    public sealed partial class Shops15Host { internal void Tour21(int index)=>Shops15Open(index); }
-    public sealed partial class Homes16Host { internal void Tour21(int index)=>Homes16Open(index); }
+    public sealed partial class Shops15Host { internal void Tour21(int index)=>Shops15Open(index); internal UnityEngine.UIElements.VisualElement Root74=>i3Shop.Root; }
+    public sealed partial class Homes16Host { internal void Tour21(int index)=>Homes16Open(index); internal UnityEngine.UIElements.VisualElement Root74=>i3Home.Root; }
+    public sealed partial class Skills16 { internal UnityEngine.UIElements.VisualElement Root74=>i3Skills.Root; }
     public sealed partial class Homecoming
     {
         IEnumerator MenuTour21(){
             mute=true;yield return Settle(60);
-            foreach(var (id,name) in new[]{(3,"pause"),(Gfx15Page,"graphics"),(1,"map"),(2,"journal"),(Valley.PageMissions,"activities"),(Coop16PageId,"coop"),(I4PadPage,"controls"),(I4KeysPage,"keys")}){
+            foreach(var (id,name) in new[]{(3,"pause"),(Gfx15Page,"graphics"),(1,"map"),(2,"journal"),(Options74,"options"),(Coop16PageId,"coop"),(I4PadPage,"controls"),(I4KeysPage,"keys")}){
                 if(id==1)OpenMap();else page=id;
                 yield return MenuPicture21(name);page=0;yield return null;yield return null;
             }

@@ -43,8 +43,6 @@ namespace Amherst
                         var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
                         if(!Coop29BreakShape(s,slot?.breakable,push))continue;
                     }
-                    if(On(Valley.Sys.Audio))
-                        AudioImpact(new Valley.Impact{point=player,probe=s.c,heading=heading,forwardSpeed=3,front=true});
                     return;
                 }
             }catch(System.Exception e){

@@ -30,10 +30,10 @@ namespace Amherst
                 case "sedan3":return "Sport sedan";
                 case "hatchback":return "Club hatch";
                 case "suv":return "Trail SUV";
-                case "muscle":return "Touring coupe";
+                case "muscle":return "Pioneer V8";
                 case "wagon":return "Sport wagon";
                 case "pickup":return "Ranch pickup";
-                case "coupe":return "Valley coupe";
+                case "coupe":return "Touring coupe";
                 case "roadster":return "Valley GT";
                 default:return char.ToUpperInvariant(row.Name[0])+row.Name.Substring(1);
             }

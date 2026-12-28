@@ -40,7 +40,7 @@ namespace Amherst
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
 
         static Valley(){
-            Testing=Probe("-amherstTest")||Probe("-switch30Probe");
+            Testing=Probe("-start72Probe")||Probe("-amherstTest")||Probe("-switch30Probe")||Probe("-sound75Probe");
             int q=Array.FindIndex(args,a=>string.Equals(a,"-quality",StringComparison.OrdinalIgnoreCase));
             if(q>=0&&q+1<args.Length&&float.TryParse(args[q+1],System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out float pinned))Quality=pinned;
@@ -252,6 +252,7 @@ namespace Amherst
             public Vector2 map;           // map position
             public float heading,speed;   // map heading (radians), m/s
             public bool horn23;
+            internal int role75;
             public bool braking,upper;    // slowing down; on a bridge deck
             public int type,id;           // fleet shape 0..5; stable id while the car lives
             public float length,width;    // metres

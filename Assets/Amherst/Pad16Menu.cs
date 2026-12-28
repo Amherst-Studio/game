@@ -12,14 +12,23 @@ namespace Amherst
 
         string[] i4PauseKeys,i4PadKeys;
         int i4PauseDevice=-1,i4KeysStamp;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   knife",
-            "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   hold for weapons",
+            "Punch or lights   /   back or view","Action wheel on foot / driving","Radio while driving"};
         string[] i4KeyDoes;
 
         internal void I4Back(){
             if(I5aKeyboardOpen)return;
+            if(page!=0)MenuCue76(page==3&&!typing?"close":"back");
             if(typing)typing=false;
-            else page=page==I4KeysPage?I4PadPage:page==I4PadPage||page==Valley.PagePlay||page==Coop16PageId?3:0;
+            else if(page==1&&fromQuest74){fromQuest74=false;OpenQuests74();}
+            else if(page==1&&fromPhoneMap74){
+                page=0;fromPhoneMap74=false;returnFrame74=Time.frameCount;
+                if(CanHold14){up14=true;Go14(Screen14.Home,true);focus14[0]=2;}
+            }
+            else if(page==Coop16PageId)Coop16ClosePage(fromOptions74?Options74:3);
+            else if(page==I4KeysPage&&Pad16.On)page=I4PadPage;
+            else if(page==I4PadPage||page==I4KeysPage||page==Gfx15Page)page=fromOptions74?Options74:3;
+            else page=page==Options74||fromPause74&&page!=3?3:0;
         }
 
         // The pause card names the controls of whatever the player is using.
@@ -41,14 +50,14 @@ namespace Amherst
             }
             return new[]{Pad16.Text("{Move}   /   {Brake} {Gas}"),Pair("{Jump}","{Handbrake}"),Pair("{Board}","{Dismount}"),Pad16.Text("{Look}"),
                 Pad16.Text("{Talk} / ")+Pair("{Sprint}","{Horn}"),Pad16.Text("{OpenMap} / {Raise} / {PadKnife}"),Pair("{Punch}","{Headlights}")+"   /   "+Pair("{Cancel}","{View}"),
-                Pad16.Text("{Wheel} + {Look}"),Pad16.Text("{Tune} + {Look}")};
+                Pair("{Tune}","{Wheel}")+Pad16.Text(" + {Look}"),Pad16.Text("{Tune} + {Look}")};
         }
 
         void I4PadOpen(){
             var pad=Pad16.Host;
             if(pad==null){page=3;return;}
             I2Bind("keys",()=>page=I4KeysPage);
-            I2Bind("pad-back",()=>page=3);
+            I2Bind("pad-back",I4Back);
             I4Slider("dead",pad.pad16Dead,v=>pad.pad16Dead=v);
             I4Slider("curve",pad.pad16Curve,v=>pad.pad16Curve=v);
             I4Slider("look-x",pad.pad16LookX,v=>pad.pad16LookX=v);
@@ -93,7 +102,7 @@ namespace Amherst
                 list.Add(row);
             }
             I2Bind("standard",()=>Actions.Standard());
-            I2Bind("keys-back",()=>page=I4PadPage);
+            I2Bind("keys-back",I4Back);
             i2Root.Q<UnityEngine.UIElements.Button>("cancel").clicked+=Actions.Cancel;
             i2Root.RegisterCallback<DetachFromPanelEvent>(_=>Actions.Cancel());
             I4KeysShow();
@@ -157,7 +166,7 @@ namespace Amherst
             pad30Target=i2Root.Q<Label>("pad30-target");
             pad30Controls=i2Root.Q<Label>("pad30-controls");
             pad30Active=false;
-            pad30Opening=Pad16.UsingPad;
+            pad30Opening=Pad16.UsingPad&&!fromQuest74;
             pad30Search=false;
             pad30Group=0;
             pad30Kind=-1;
@@ -192,12 +201,12 @@ namespace Amherst
         void Pad30Hints(){
             pad30Kind=Pad16Hints.Kind();
             pad30Revision=Pad16Hints.Stamp;
-            i5aMapHint.text=Pad16.Text("{Close}   CLOSE");
+            i5aMapHint.text=Pad16.Text("{Close}   BACK");
             pad30Controls.text=Pad16.Text(
                 "{Move} Move   {LeftStep}{UpStep}{DownStep}{RightStep} Jump   {Wheel} / {Tune} Prev / next   {Glance} Filter   {Brake} / {Gas} Zoom\n"+
                 "{Click} Set / clear   {Pin} Center   "+
                 (Coop16Riding||aboard14?"":Pad16Riding?"{Dismount} Guided ride   ":"{Board} Guided ride   ")+
-                (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Sprint} Search   ":"{Horn} Search   ")+"{Close} Close");
+                (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Sprint} Search   ":"{Horn} Search   ")+"{Close} Back");
         }
         bool Pad30Update(){
             bool active=Pad30OwnsInput();
@@ -292,7 +301,7 @@ namespace Amherst
             bool same=target>=0&&(target==PinId?
                 hit.id==PinId&&(hit.point==pin.position||pin==pad30Placed&&hit.point==pad30PinAim):hit.id==target);
             if(pad.pad16MenuPin||pad.pad30Ride){
-                if(same&&!pad.pad30Ride){Navigate(-1);preview=null;pad30Placed=null;}
+                if(same&&!pad.pad30Ride){Navigate(-1);MenuCue76("back");preview=null;pad30Placed=null;}
                 else{
                     if(hit.id==PinId){
                         if(same)previewPin=pin;
@@ -303,7 +312,7 @@ namespace Amherst
                     selection=hit.id;
                     if(pad.pad30Ride){I5aRide();return true;}
                     if(selection==PinId)pin=previewPin;
-                    Navigate(selection);
+                    Navigate(selection);MenuCue76("waypoint");
                     preview=route;tripLength=remaining;
                 }
                 pad30Caption=null;

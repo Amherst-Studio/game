@@ -12,7 +12,7 @@ namespace Amherst {
         Transform coupe,concept,parkedModel,parkedGT,steeringRim,gtRim,gtLamps;
         bool touring;
         int enamel;
-        readonly int[] selectedColors={1,0};
+        readonly int[] selectedColors={0,1,3,3};
         readonly Dictionary<int,Material> coachwork=new Dictionary<int,Material>();
         // Coordinates in metres in the common local space of body and chassis.
         static readonly Vector3[] sockets={
@@ -36,7 +36,8 @@ namespace Amherst {
             scale=touring?.90f:.85f;
         }
         void Coat(){
-            selectedColors[touring?1:0]=enamel;
+            if(!loaned78)selectedColors[OwnSlot78]=enamel;
+            if(FleetOwn78)return;
             ColorUtility.TryParseHtmlString("#"+finishes[enamel],out var c);
             var m=touring?coachwork[14]:finish[11];
             m.SetColor("_BaseColor",c);Flaked18(m,enamel);
@@ -166,26 +167,44 @@ namespace Amherst {
             GarageBody(coupe,"Coupe");
             GarageBody(parkedModel,"Parked");
             GarageBody(parkedGT,"ParkedGT",true);
-            CreateChassis();SelectVehicle(true);
+            CreateChassis();SelectOwn78(-1);
         }
-        void SelectVehicle(bool useCoupe){
-            ParkPhysics();wheelAngle=0;steering=0;touring=useCoupe;
-            gtLamps.gameObject.SetActive(!touring);
-            concept.gameObject.SetActive(!touring);coupe.gameObject.SetActive(touring);
+#if AMHERST_TESTS
+        // The body-specific handling tests exercise both models without granting keys.
+        void SelectVehicle(bool useCoupe)=>SelectOwn78(useCoupe?0:1);
+#endif
+        void SelectOwn78(int model,int paint=-1){
+            ParkPhysics();wheelAngle=0;steering=0;spray78=0;OwnModel78=model;touring=model==0;
+            gtLamps.gameObject.SetActive(model==1);
+            concept.gameObject.SetActive(model==1);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
             tune18Key=int.MinValue;Tune18Fit();           // wheels, springs and weight of this car (Tune18.cs)
             var shell=chassis.GetComponent<BoxCollider>();
             shell.size=touring?new Vector3(1.93f,.76f,4.32f):new Vector3(1.98f,.74f,4.09f);
             shell.center=new Vector3(0,.64f,touring?.17f:.075f);
-            enamel=selectedColors[touring?1:0];Coat();
+            if(FleetOwn78){
+                town.Contact=default;
+                var b=Cars18.Body(OwnShape78);
+                shell.size=new Vector3(b.width*2,.76f,b.length*2);
+                shell.center=new Vector3(0,.64f,0);
+            }
+            enamel=paint<0?selectedColors[OwnSlot78]:Mathf.Clamp(paint,0,finishes.Length-1);Coat();
         }
         void GarageControls(){
-            bool change=Tap(Key.B),paint=Tap(Key.K);
+            GarageChange74(I1Tap(Cmd.SwapCar),I1Tap(Cmd.Paint));
+        }
+        void GarageChange74(bool change,bool paint,int row78=-1){
             if(!change&&!paint)return;
+            if(street13Other||missions13Lent||loaned78){Tell("Return to your own car first");return;}
             if(Mathf.Abs(speed)>=.2f||cruise){Tell("Stop first to change cars or paint");return;}
             if(walking&&(parked-player).sqrMagnitude>25){Tell("Walk closer to the car");return;}
             if(change&&Wreck31Current?.Burning==true){Tell("Get clear of the fire first");return;}
-            if(change){SelectVehicle(!touring);Tell(touring?"Touring coupe":"Valley GT");}
+            if(change){
+                if(OwnCount78==1){Tell("More cars at Zbylut Motor Works");return;}
+                int model=ModelAt78(row78<0?(OwnRow78+1)%OwnCount78:row78);
+                if(!Owned78(model))return;
+                ClaimModel78(model);SelectOwn78(model);Tell(OwnName78);
+            }
             if(paint){enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }
         void MotorPose(float dt){

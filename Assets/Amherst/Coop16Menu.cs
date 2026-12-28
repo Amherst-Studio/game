@@ -84,7 +84,7 @@ namespace Amherst
                 if(state==Net16State.Joining)coop16Why="";
             });
             i5aPlay=I2Bind("play",()=>Coop16ClosePage(0));
-            i5aBack=I2Bind("coop-back",()=>Coop16ClosePage(3));
+            i5aBack=I2Bind("coop-back",I4Back);
             for(int i=0;i<Net16Session.MaxPeers;i++){
                 int slot=i;
                 var row=new VisualElement();

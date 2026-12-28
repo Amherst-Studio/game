@@ -81,7 +81,9 @@ namespace Amherst
                         rec.a=r.ReadSingle();rec.b=r.ReadSingle();rec.c=r.ReadSingle();
                         if(White(rec)){rec.v=0;rec.c=0;}        // there at every hour; the town's white, which cars further off take
                         int id=lots.records.Count;
-                        lots.records.Add(rec);list.Add(id);count[(int)rec.kind]++;
+                        lots.records.Add(rec); // Keep the wire IDs even for empty bays.
+                        if(rec.kind==Kind.Car&&DealerLot78.Reserved78(rec.p))continue;
+                        list.Add(id);count[(int)rec.kind]++;
                         if(rec.kind==Kind.Island)lots.IslandAdd(rec);
                         var key=At(rec.p);
                         if(!lots.tiles.TryGetValue(key,out var tile))lots.tiles[key]=tile=new List<int>(64);
@@ -370,6 +372,7 @@ namespace Amherst
                 lots10Stale=true;lots10Wait=0;break;
             }
         }
+        internal Lots10 RareLots78=>Lots10Data();
         Lots10 Lots10Data(){
             if(!lots10Tried){
                 lots10Tried=true;
@@ -723,7 +726,7 @@ namespace Amherst
                 }
                 else if(r.kind==Lots10.Kind.Corral)Solid8Rect(w,into,Solid8Source.Prop,r.p,u,r.c*.5f,r.b*.5f,g-.2f,g+1.1f,.22f);
                 else{
-                    if(r.v/255f>share)continue;
+                    if(r.v/255f>share||lots.gone.Contains(id))continue;
                     var tileKey=Lots10.At(r.p);
                     Lots10.Car car=null;
                     if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if(Street13Key(c.map)==Street13Key(r.p)){car=c;break;}

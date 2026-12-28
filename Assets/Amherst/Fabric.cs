@@ -37,6 +37,7 @@ namespace Amherst {
             internal FabricGroup[] groups;
             internal HomeLight[] lights;
             internal List<FrontSite22> front22;
+            internal Page68 houses68;
             internal Vector3[] floors;
             internal int[] nearSlots,farSlots;    // material slot of every sub-mesh
             internal int[] nearPaints,farPaints;  // and its colour, -1: from the palette
@@ -399,7 +400,7 @@ namespace Amherst {
             FabricFill18();
         }
         void FabricRetire18(FabricLive live){
-            live.front22=null;
+            Retire68(live);live.front22=null;
             var cell=live.small18;
             if(cell==null)return;
             live.small18=null;
@@ -548,7 +549,9 @@ namespace Amherst {
             }
             foreach(int i in list){
                 var b=set.buildings[i];
-                if(b.cell!=tile.cell||b.left)continue;
+                if(b.cell!=tile.cell)continue;
+                if(b==set.dealer78){DealerLot78.Walls78(tile);continue;}
+                if(b.left)continue;
                 // Keep the surveyed roof outline for replacement and seating above.
                 if(b.solids!=null){tile.houses.AddRange(b.solids);continue;}
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
@@ -607,6 +610,7 @@ namespace Amherst {
             double until=fabricClock.Elapsed.TotalMilliseconds+(fabricHurry>0?2:1.2);
             if(fabricHurry>0)fabricHurry--;
             FabricUploads36(until,false);
+            FabricLive pending68=null;float distance68=float.PositiveInfinity;
             // Retire and switch.
             fabricDrop.Clear();
             foreach(var entry in fabricLive){
@@ -621,6 +625,9 @@ namespace Amherst {
                 }
                 bool show=hold49||live.nearMesh&&gap<(live.nearShown?FabricOut18:FabricShow18);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
+                if(show&&gap<distance68&&live.houses68 is Page68 page68&&page68.next68<page68.parts68.Count){
+                    pending68=live;distance68=gap;
+                }
                 if(live.far){
                     bool far=ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key);
                     if(live.far.activeSelf!=far)live.far.SetActive(far);
@@ -635,6 +642,8 @@ namespace Amherst {
                 if(live.far){Destroy(live.far);Destroy(live.farMesh);}
                 fabricLive.Remove(key);
             }
+            frames68++;
+            if(pending68?.houses68!=null)Upload68(pending68);
             // Ask for what is missing, nearest first; detail before horizon.
             while(fabricPending<2){
                 float best=float.PositiveInfinity;var pick=default(FabricAsk);
@@ -718,7 +727,7 @@ namespace Amherst {
             if(built.near){
                 FabricWearAttach(go,mesh,built);
                 if(host?.season22!=null)try{SeasonRoofRead22(built,mesh,go.transform.position);}catch(System.Exception e){host.SeasonFault22(e);}
-                live.front22=built.fronts22;
+                Accept68(live,built.houses68);live.front22=built.fronts22;
                 live.near=go;live.nearMesh=mesh;live.nearSlots=built.slots;live.nearPaints=built.paints;live.groups=built.groups;live.lights=built.lights;live.floors=built.treads36;live.bounds=box;
                 if(Solid18.New&&live.groups!=null)FabricStand18(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricShow18;
@@ -1042,6 +1051,7 @@ namespace Amherst {
                             farAt=d.ReadUInt32(),farPacked=d.ReadUInt32(),farRaw=d.ReadUInt32()});
                     }
                     if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
+                    LocateDealer78();
                 }
             }
             kits=ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
@@ -1175,6 +1185,7 @@ namespace Amherst {
             var outVerts=built.vertices;var outIndex=built.indices;
             int vertex=0,index=0;
             homeFound.Clear();homeDoors.Clear();
+            if(near)Begin68(built,cell);
             for(int s=0;s<ns;s++){
                 int table=o;o+=runs[s]*8;
                 int count=verts[s],indexCount=built.counts[s];
@@ -1198,6 +1209,7 @@ namespace Amherst {
                         outVerts[vertex++]=FabricVertex.Make(p,(sbyte)raw[nrm+v*3],(sbyte)raw[nrm+v*3+1],(sbyte)raw[nrm+v*3+2],
                             paint+BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
                     }
+                    if(near)Shell68(built,building,set.slots[built.slots[s]],ground,paneFrom,ri);
                     if(near&&FrontSite22.Reading)try{FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);}catch(System.Exception e){FrontSite22.Fail(e);}
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
                         NoteFloor(built,key,ground,outVerts[(int)outIndex[t]],outVerts[(int)outIndex[t+1]],outVerts[(int)outIndex[t+2]]);
@@ -1238,6 +1250,9 @@ namespace Amherst {
                     list.Add(pose);
                     if(!near)continue;
                     var piece=set.kits[code/32];
+                    long kitStart68=System.Diagnostics.Stopwatch.GetTimestamp();
+                    Kit68(BitConverter.ToUInt16(raw,bld+i*2),piece,pose,datum);
+                    built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
                     if(FrontSite22.Reading)try{FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
                     bool glazed=HomeGlazed(piece.name);
                     if(!glazed&&!piece.name.StartsWith("door_"))continue;

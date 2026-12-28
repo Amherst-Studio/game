@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Amherst
+{
+    // Recorded voices and short effects at a place in the world. One player for police, townspeople and everything else.
+    // A pack is StreamingAssets/Sound/voices/<pack>/pack.json with its .ogg files beside it.
+    // Everybody has the same packs, so a line that travels as text finds its recording by that text.
+    public sealed class Voice76 : MonoBehaviour
+    {
+        [Serializable] public sealed class Line76
+        {
+            public string group;                        // "police.foot.drop"
+            public int voice;                           // who speaks: one number per recorded person, across all packs
+            public bool female;
+            public string text;                         // for the bubble and for friends, empty for a scream
+            public string file;                         // beside pack.json
+            public float gain=1,near=4;                 // meters of full loudness
+            [NonSerialized] public AudioClip clip;
+            [NonSerialized] public string path;
+            [NonSerialized] public float last=-999;
+            [NonSerialized] internal Line76 reply76;
+        }
+        [Serializable] sealed class Pack76 { public Line76[] lines; }
+        sealed class Mouth76 { public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until; }
+        static readonly Dictionary<(string,int),Line76> cast76=new Dictionary<(string,int),Line76>();
+        static readonly Dictionary<string,float> heard76=new Dictionary<string,float>();
+        static bool People76(Line76 l)=>l!=null&&l.voice>=200&&l.voice<340;
+        internal static bool Fresh76(Line76 l)=>l!=null&&l.clip&&(!heard76.TryGetValue(l.text,out float at)||Time.unscaledTime-at>=60);
+        internal static int Count76(out bool loud76){
+            loud76=false;int count=0;
+            if(live76)foreach(var m in live76.mouths76)if(People76(m.line)){count++;loud76|=m.rank>=2;}
+            return count;
+        }
+
+        const int Mouths=28,Loads=6;
+        static Voice76 live76;
+        static readonly Dictionary<string,List<Line76>> groups76=new Dictionary<string,List<Line76>>();
+        static readonly Dictionary<string,Line76> texts76=new Dictionary<string,Line76>();
+        static uint draw76=77;
+        readonly Mouth76[] mouths76=new Mouth76[Mouths];
+        readonly Queue<Line76> waiting76=new Queue<Line76>();
+        readonly List<(Line76 line,UnityWebRequest request)> loading76=new List<(Line76,UnityWebRequest)>();
+
+        internal static int Lines76 {get;private set;}
+        internal static int Loaded76 {get;private set;}
+        internal static int Failed76 {get;private set;}
+        internal static int Spoken76 {get;private set;}
+        internal static string Last76 {get;private set;}="";
+        internal static bool Ready76=>live76&&Loaded76+Failed76==Lines76;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Boot76(){
+            groups76.Clear();texts76.Clear();
+            cast76.Clear();heard76.Clear();
+            Lines76=Loaded76=Failed76=Spoken76=0;Last76="";live76=null;
+            if(Valley.Headless)return;
+            var go=new GameObject("Voices");DontDestroyOnLoad(go);
+            live76=go.AddComponent<Voice76>();
+        }
+        void Awake(){
+            for(int i=0;i<Mouths;i++){
+                var child=new GameObject("Voice");child.transform.SetParent(transform,false);
+                var s=child.AddComponent<AudioSource>();
+                s.playOnAwake=false;s.spatialBlend=1;s.dopplerLevel=.4f;s.rolloffMode=AudioRolloffMode.Logarithmic;s.priority=40;
+                var filter=child.AddComponent<AudioLowPassFilter>();
+                filter.cutoffFrequency=1550;filter.enabled=false;
+                mouths76[i]=new Mouth76{source=s,filter76=filter};
+            }
+            string root=Path.Combine(Application.streamingAssetsPath,"Sound","voices");
+            if(!Directory.Exists(root))return;
+            var folders=Directory.GetDirectories(root);
+            Array.Sort(folders,StringComparer.Ordinal);
+            foreach(string folder in folders){
+                string list=Path.Combine(folder,"pack.json");
+                if(!File.Exists(list))continue;
+                Pack76 pack;
+                try{pack=JsonUtility.FromJson<Pack76>(File.ReadAllText(list));}
+                catch(Exception e){Debug.LogError("AMHERST voices "+Path.GetFileName(folder)+": "+e.Message);continue;}
+                if(pack?.lines==null)continue;
+                Line76 phone76=null;
+                foreach(var line in pack.lines){
+                    if(string.IsNullOrEmpty(line.group)||string.IsNullOrEmpty(line.file))continue;
+                    line.path=Path.Combine(folder,line.file);
+                    if(!groups76.TryGetValue(line.group,out var all))groups76[line.group]=all=new List<Line76>();
+                    all.Add(line);
+                    if(!string.IsNullOrEmpty(line.text))texts76.TryAdd(line.text,line);
+                    if(People76(line)&&!string.IsNullOrEmpty(line.text)){
+                        if(line.group=="people.phone.calm")phone76=line;
+                        if(line.group=="people.listen.calm"&&phone76?.voice==line.voice)phone76.reply76=line;
+                        cast76.TryAdd((line.text,line.voice),line);
+                        heard76[line.text]=-999;
+                    }
+                    waiting76.Enqueue(line);Lines76++;
+                }
+            }
+        }
+        void OnDestroy(){
+            foreach(var l in loading76)l.request.Dispose();
+            loading76.Clear();
+        }
+#if AMHERST_TESTS
+        internal static long ticks76;
+        internal static int frames76;
+        internal static bool Audible76(int speaker,Line76 line){
+            if(live76)foreach(var m in live76.mouths76)
+                if(m.speaker==speaker&&m.line==line&&m.source.isPlaying&&m.source.timeSamples>0&&m.source.volume>0)return true;
+            return false;
+        }
+        internal static long Memory76(){
+            long bytes=0;
+            foreach(var group in groups76.Values)foreach(var line in group)
+                if(line.clip)bytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(line.clip);
+            return bytes;
+        }
+#endif
+        void Update(){
+#if AMHERST_TESTS
+            long start76=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            Load76();
+            Count76(out bool loud);
+            bool cabin=Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
+            for(int i=0;i<Mouths;i++){
+                var m=mouths76[i];
+                if(m.line==null)continue;
+                if(Valley.Muted||!m.source.isPlaying&&!AudioListener.pause&&Time.unscaledTime>m.until){Shut76(m);continue;}
+                if(m.follow)m.source.transform.position=m.follow.position;
+                bool street=People76(m.line)&&m.source.spatialBlend>0;
+                bool closed=street&&cabin;
+                if(m.filter76.enabled!=closed)m.filter76.enabled=closed;
+                m.source.volume=m.line.gain*Mathf.Max(.25f,MixBus.AmbienceVolume)*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
+            }
+#if AMHERST_TESTS
+            ticks76+=System.Diagnostics.Stopwatch.GetTimestamp()-start76;frames76++;
+#endif
+        }
+        void Load76(){
+            for(int i=loading76.Count-1;i>=0;i--){
+                var (line,request)=loading76[i];
+                if(!request.isDone)continue;
+                if(request.result==UnityWebRequest.Result.Success)line.clip=DownloadHandlerAudioClip.GetContent(request);
+                if(line.clip)Loaded76++;
+                else{Failed76++;Debug.LogError("AMHERST voice missing: "+line.group+" "+line.file);}
+                request.Dispose();loading76.RemoveAt(i);
+            }
+            while(loading76.Count<Loads&&waiting76.Count>0){
+                var line=waiting76.Dequeue();
+                var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(line.path).AbsoluteUri,AudioType.OGGVORBIS);
+                // Hundreds of short lines stay small in memory and are unpacked while they play.
+                ((DownloadHandlerAudioClip)request.downloadHandler).compressed=true;
+                request.SendWebRequest();loading76.Add((line,request));
+            }
+        }
+        static void Shut76(Mouth76 m){m.source.Stop();m.source.clip=null;m.follow=null;m.line=null;m.speaker=0;}
+
+        // The next line of a group in this person's voice, the one heard longest ago first. Voice -1: anybody.
+        internal static Line76 Pick76(string group,int voice){
+            if(!groups76.TryGetValue(group,out var all))return null;
+            Line76 best=null;float oldest=float.PositiveInfinity;
+            foreach(var line in all){
+                if(voice>=0&&line.voice!=voice)continue;
+                if(People76(line)&&!Fresh76(line))continue;
+                draw76=draw76*1664525u+1013904223u;
+                float age=line.last+(draw76>>16)/65536f*20;      // a little luck, so the order is never the same
+                if(age<oldest){oldest=age;best=line;}
+            }
+            return best;
+        }
+        // The recording of a line that came as text, from a friend's machine or from the talk book.
+        internal static Line76 Find76(string text)=>text!=null&&texts76.TryGetValue(text,out var line)?line:null;
+        internal static Line76 Find76(string text,int voice)=>text!=null&&cast76.TryGetValue((text,voice),out var line)?line:null;
+
+        // speaker: any number of its own per person or car, 0 for effects. A person says one thing at a time;
+        // a higher rank cuts in (0 chatter, 1 warning, 2 shout, 3 pain). False: nothing is heard.
+        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false){
+            if(!live76||line==null||!line.clip||Valley.Muted)return false;
+            var ear=Valley.CamPos;
+            float gap=(at-ear).sqrMagnitude;
+            if(gap>reach*reach)return false;
+            bool crowd=People76(line);
+            if(crowd&&!Fresh76(line))return false;
+            bool full=crowd&&Count76(out _)>=3;
+            Mouth76 free=null;
+            foreach(var m in live76.mouths76){
+                if(speaker!=0&&m.line!=null&&m.speaker==speaker){
+                    if(m.rank>=rank)return false;
+                    free=m;break;
+                }
+                if(full&&!People76(m.line))continue;
+                if(m.line==null){if(free==null||free.line!=null)free=m;}
+                else if(m.rank<rank&&(free==null||free.line!=null&&m.rank<free.rank))free=m;
+            }
+            if(free==null)return false;
+            Shut76(free);
+            free.line=line;free.speaker=speaker;free.rank=rank;free.follow=follow;
+            free.until=Time.unscaledTime+.25f;
+            var s=free.source;
+            s.spatialBlend=radio76?0:1;
+            free.filter76.enabled=crowd&&!radio76&&Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
+            if(crowd)heard76[line.text]=Time.unscaledTime;
+            s.transform.position=at;s.clip=line.clip;s.minDistance=line.near;s.maxDistance=reach;
+            s.volume=line.gain*Mathf.Max(.25f,MixBus.AmbienceVolume)*(free.filter76.enabled?.38f:1);
+            s.pitch=1;s.Play();
+            line.last=Time.unscaledTime;
+            Spoken76++;Last76=line.group;
+            return true;
+        }
+        internal static bool Say76(string group,int voice,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null)=>
+            Play76(Pick76(group,voice),speaker,rank,at,reach,follow);
+        internal static bool Playing76(int speaker,Line76 line){
+            if(live76)foreach(var m in live76.mouths76)if(m.speaker==speaker&&m.line==line)return true;
+            return false;
+        }
+        internal static bool Speaking76(int speaker){
+            if(live76)foreach(var m in live76.mouths76)if(m.line!=null&&m.speaker==speaker)return true;
+            return false;
+        }
+        internal static void StopCivilian76(int speaker){
+            if(live76)foreach(var m in live76.mouths76)if(m.speaker==speaker&&People76(m.line))Shut76(m);
+        }
+        internal static void Hush76(int speaker){
+            if(live76)foreach(var m in live76.mouths76)if(m.line!=null&&m.speaker==speaker)Shut76(m);
+        }
+    }
+}

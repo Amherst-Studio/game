@@ -102,7 +102,7 @@ namespace Amherst
             if(!coop16On)return false;
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&(g.flags&F16Walking)==0)return true;
+                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&((g.flags&F16Walking)==0||g.bailKind70==32))return true;
             }
             return false;
         }
@@ -216,7 +216,10 @@ namespace Amherst
             if(!coop16On||coop16Client)return;
             int holder=a.kind==A13.Stuff.Vehicle?Coop16LoanHolder(k):-1;
             int id=holder>0?holder:a.aboard?coop16Carrier[k]:0;
-            if(id>0&&Coop16Read(id,out var who)){at=who.walking?who.parked:who.map;facing=who.heading;}
+            if(id>0&&Coop16Read(id,out var who)){
+                at=who.walking?who.parked:who.map;
+                facing=who.walking&&coop16Guests[id].bailKind70==32?coop16Guests[id].bailYaw70:who.heading;
+            }
         }
         // Where somebody getting out appears: beside the vehicle that carried them.
         Vector2 Coop16Out(Missions13Actor a){

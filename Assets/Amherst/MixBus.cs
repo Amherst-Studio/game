@@ -25,10 +25,6 @@ namespace Amherst
         public volatile bool tapping,silent;
         public long calls,ticks,worstTicks,frames,nans,late;
         public int sampleRate,lastChannels,lastLength;
-        // UI bus: a soft two-note chime other systems may ask for.
-        public volatile int chime;
-        int chimeSeen;float chimeT=9,chimeA,chimeB;
-
         public MixBus(int rate,int seed){
             sampleRate=rate;
             air=new AirVoice(rate,state,seed+2);
@@ -54,7 +50,6 @@ namespace Amherst
                 Array.Clear(al,0,n);Array.Clear(ar,0,n);Array.Clear(ul,0,n);Array.Clear(ur,0,n);
                 var townMix=town;
                 if(townMix!=null){air.Render(al,ar,n);townMix.Render(all,n);}
-                Chime(ul,ur,n);
                 float e=gEngine,t=gTyre,a=gAir,u=gUi,m=master;
                 gEngine+=(EngineVolume-gEngine)*k;gTyre+=(TyreVolume-gTyre)*k;
                 gAir+=(AmbienceVolume*(1-.9f*state.Switch30Air)-gAir)*k;gUi+=(UiVolume-gUi)*k;
@@ -102,19 +97,6 @@ namespace Amherst
             float over=(a-.7f)/.18f;
             a=.7f+.18f*(over/(1+over));
             return x<0?-a:a;
-        }
-        void Chime(float[] l,float[] r,int n){
-            if(chime!=chimeSeen){chimeSeen=chime;chimeT=0;chimeA=chimeB=0;}
-            if(chimeT>1.2f)return;
-            float dt=1f/sampleRate;
-            for(int i=0;i<n;i++){
-                chimeT+=dt;
-                chimeA+=523.25f*dt;chimeB+=783.99f*dt;
-                float first=Math.Min(1,chimeT*200)*(float)Math.Exp(-chimeT*6);
-                float second=chimeT<.13f?0:Math.Min(1,(chimeT-.13f)*200)*(float)Math.Exp(-(chimeT-.13f)*4.5f);
-                float s=.09f*(first*Dsp.Sin(chimeA)+second*Dsp.Sin(chimeB));
-                l[i]+=s;r[i]+=s;
-            }
         }
     }
 

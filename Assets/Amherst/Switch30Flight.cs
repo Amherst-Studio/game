@@ -159,9 +159,10 @@ namespace Amherst {
             parked=s.car;parkedHeading=s.bearing;parkFloor=s.deck>0?data.spans.At(parked):null;
             boltwoodParked=s.deck==BoltwoodLayer;
             Load13.Next(Load13.Stand44,ref part44);
-            SelectVehicle(s.coupe);
+            int model78=s.selection78-1;
+            SelectOwn78(Owned78(model78)?model78:-1);
             Load13.Next(Load13.Vehicle44,ref part44);
-            enamel=s.paint;Coat();
+            if(model78<0){enamel=s.paint;Coat();}
             Load13.Next(Load13.Coat44,ref part44);
             Switch30Weight=Switch30Near?0:1;
             ChooseTraveler(Switch30Target);
@@ -210,7 +211,7 @@ namespace Amherst {
         readonly List<UIDocument> Switch30Pages=new List<UIDocument>();
         UIDocument switch30Hud;
         void Switch30Fade(float dt){
-            float fade=Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
+            float fade=active72&&!bus72||Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
             if(fade!=Hud.Fade)Hud.Fade=fade;
         }
         float pageOpacity36=1;
@@ -222,7 +223,7 @@ namespace Amherst {
             if(switch30PagesDirty){
                 // Include hidden pages so reactivation does not require another hierarchy traversal.
                 GetComponentsInChildren(true,Switch30Pages);
-                Switch30Pages.RemoveAll(static page=>page.gameObject.name=="Hud");
+                Switch30Pages.RemoveAll(static page=>page.gameObject.name=="Hud"||page.gameObject.name=="Intro30"||page.gameObject.name=="Arrival72");
                 switch30PagesDirty=false;
             }
             foreach(var page in Switch30Pages)
@@ -256,6 +257,15 @@ namespace Amherst {
             }
             Switch30Clock=Mathf.Min(t,Switch30End);
         }
+        void FlightPose72(float step,Vector3 focus,float yaw,Vector3 end,Quaternion facing,float fov,
+            out Vector3 eye,out Quaternion look,out float view){
+            float blend=Switch30Ease(0,.54f,step);
+            float h=Switch30Altitude(step);
+            var overhead=Quaternion.Euler(Mathf.Lerp(89,83,Switch30Ease(12,90,h)),yaw,0);
+            eye=Vector3.Lerp(end,focus-overhead*Vector3.forward*h,blend);
+            look=Quaternion.Slerp(facing,overhead,blend);
+            view=Mathf.Lerp(fov,60,blend);
+        }
         void Switch30Camera(){
             if(!Switch30Flying)return;
             float t=Switch30Clock;
@@ -280,15 +290,11 @@ namespace Amherst {
                 float left=Switch30End-t;
                 float step=Mathf.Min(t,left*Switch30Up/Switch30DownTime);
                 float h=Switch30Altitude(step);
-                float blend=Switch30Ease(0,.54f,step);
                 var to=traveler==Switch30Target?walker.position+Vector3.up*1.35f:Switch30From;
                 var focus=Vector3.Lerp(Switch30From,to,cross);
                 float yaw=Switch30Facing.eulerAngles.y+22*Switch30Ease(0,Switch30End,t);
-                var overhead=Quaternion.Euler(Mathf.Lerp(89,83,Switch30Ease(12,90,h)),yaw,0);
-                var high=focus-overhead*Vector3.forward*h;
-                eye=Vector3.Lerp(rising?Switch30Eye:end,high,blend);
-                look=Quaternion.Slerp(rising?Switch30Facing:facing,overhead,blend);
-                fov=Mathf.Lerp(rising?Switch30Fov:fov,60,blend);
+                FlightPose72(step,focus,yaw,rising?Switch30Eye:end,rising?Switch30Facing:facing,
+                    rising?Switch30Fov:fov,out eye,out look,out fov);
                 town.Overhead41(h);
                 Switch30Wind=Switch30Ease(8,225,h);
             }

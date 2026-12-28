@@ -115,15 +115,13 @@ namespace Amherst
             if(i5bApp?.panel==null)return;
             var local=RuntimePanelUtils.ScreenToPanel(i5bApp.panel,at);
             var hit=i5bApp.panel.Pick(local);
-            if(hit==i5bBack){Click14(.5f);Back14();}
+            if(hit==i5bBack){Back14();}
             else if(hit==i5bBar){
-                Click14(.5f);
                 if(Showing14==Screen14.Home)Lower14();
-                else if(!ride14.OnCall)Go14(Screen14.Home);
+                else if(!ride14.OnCall){Go14(Screen14.Home);PhoneCue76("back");}
             }else if(hit is I5bChoice choice&&choice.row<Rows14()){
-                focus14[(int)Showing14]=choice.row;
-                Click14(.7f);
-                Press14(choice.row);
+                if(choice.row>=0)focus14[(int)Showing14]=choice.row;
+                ChoosePhone76(choice.row);
             }
         }
 

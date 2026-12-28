@@ -33,7 +33,7 @@ namespace Amherst
         public long audioMainTicks,audioMainWorst,audioMainCalls,audioMainSlow;
 
         partial void AudioStart(){
-            if(sound==null||AudioSettings.outputSampleRate<=0)return;
+            if(coop16ServerOn||sound==null||AudioSettings.outputSampleRate<=0)return;
             mix=new MixBus(AudioSettings.outputSampleRate,4207);
 #if AMHERST_TESTS
             if(Valley.Probe("-audioProbe"))mix.silent=true;
@@ -46,7 +46,6 @@ namespace Amherst
         void WarmUp(int rate){
             var spare=new MixBus(rate,4207);
             spare.state.master=1;spare.town=new TownSound.Mixer();
-            spare.chime=1;
             var buffer=new float[2048];
             for(int i=0;i<AirVoice.Species;i++){spare.air.Sing(i,.05f,0,1,.5f);spare.Render(buffer,2);}
             Listen(0);
@@ -74,6 +73,8 @@ namespace Amherst
             if(townAudio==null||!townAudio.Live)return;
             if(Lake27Mounted)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
+            if(Swim21Swimming)return;
+            if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f);return;}
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
         partial void AudioLate(float dt){
@@ -121,10 +122,55 @@ namespace Amherst
             else if(lake27Riding)townAudio.Late(dt,"scooter",false,canopy,0f,Lake27Rpm,Lake27Load,Mathf.Abs(Lake27Speed));
             else townAudio.Late(dt,vehicle,vehicle!="roadster",canopy,crash8ScrapeWait>0?1f:0f);
         }
-        string DriverVehicle23()=>street13Other?TownAudio.Vehicle23(street13Type):
-            missions13LoanActor>=0?TownAudio.Vehicle23(missions13LoanShape):touring?"coupe":"roadster";
-        static string PeerVehicle23(Coop16Guest g)=>(g.flags&F16Triumph)!=0?"motorcycle":
-            (g.flags&F16Other)!=0?TownAudio.Vehicle23(g.type):(g.flags&F16Coupe)!=0?"coupe":"roadster";
+        readonly float[] travel75=new float[4];
+        int grounded75;
+        internal void Wheels75(TownSound.World w,bool bike,float dt){
+            w.Gear75=TriumphRiding&&triumphBike!=null?triumphBike.Box.Gear:Valley.Gear;w.Speech75=Score17Talk;w.Travel75=0;
+            w.Flats75=Wreck31Current?.Flats??0;
+            w.Indicator=!walking&&(lampTurn!=0||lampHazards);
+            w.Water75=Valley.OnSurface==Valley.Ground.Water;
+            w.Load75=1;
+            if(bike&&TriumphRiding&&triumphBike!=null){
+                var front75=triumphBike.Wheels[0];var rear75=triumphBike.Wheels[1];
+                w.Grounded=front75.Grounded||rear75.Grounded;
+                w.SlipFront=front75.Grounded?Mathf.InverseLerp(1,7,front75.Slide):0;
+                w.SlipRear=rear75.Grounded?Mathf.InverseLerp(1,7,rear75.Slide):0;
+                w.GroundLeft=w.GroundRight=rear75.Surface switch{
+                    Ground.Gravel=>TownSound.Ground.Gravel,Ground.Grass=>TownSound.Ground.Grass,
+                    Ground.Sand or Ground.Mud=>TownSound.Ground.Dirt,_=>TownSound.Ground.Asphalt};
+            }
+            w.Brake75=!walking&&(I1Held(Cmd.JumpBrake)||handbrakeInput);
+            var build=walking?null:Upgrades20Current;
+            w.Tune75=build?.engine??0;
+            w.Boost75=w.Kind==TownSound.EngineKind.Rally75?1:build?.turbo??0;
+            w.Burn75=walking?0:Burnout20Squeal;
+            if(w.Kind==null||bike||!Drive10On||!drive10Ready){grounded75=0;return;}
+            w.Idle=Gears.idle;w.Redline=Gears.redline;
+            float load=0;int mask=0;
+            w.SlipFront=w.SlipRear=0;
+            for(int i=0;i<4;i++){
+                ref var tire=ref drive10Wheels[i];if(!tire.grounded)continue;
+                mask|=1<<i;load+=tire.load;
+                if(!w.Water75&&fountains30!=null){
+                    var point75=new Vector2(tire.point.x,-tire.point.z);
+                    foreach(var f75 in fountains30)if(f75!=null&&f75.left>0&&(point75-f75.map).sqrMagnitude<2.6f*2.6f){w.Water75=true;break;}
+                }
+                float y=car.InverseTransformPoint(tire.point).y;
+                if((grounded75&(1<<i))!=0)w.Travel75=Mathf.Max(w.Travel75,(y-travel75[i])*.01667f/Mathf.Max(.008f,dt));
+                travel75[i]=y;
+                float slip=Mathf.InverseLerp(1.3f,8,tire.slideSpeed);
+                if(i<2)w.SlipFront=Mathf.Max(w.SlipFront,slip);else w.SlipRear=Mathf.Max(w.SlipRear,slip);
+                var ground=tire.surface switch{
+                    Drive10Surface.Gravel=>TownSound.Ground.Gravel,Drive10Surface.Grass=>TownSound.Ground.Grass,
+                    Drive10Surface.Sand or Drive10Surface.Mud=>TownSound.Ground.Dirt,_=>TownSound.Ground.Asphalt};
+                if((i&1)==0)w.GroundLeft=ground;else w.GroundRight=ground;
+            }
+            w.Load75=load/Mathf.Max(1,chassis.mass*9.81f);w.Grounded=mask!=0;grounded75=mask;
+        }
+        string DriverVehicle23()=>(street13Other?bus30Taken:MissionBus56)?"bus":street13Other?TownAudio.Vehicle23(street13Type):
+            missions13LoanActor>=0?TownAudio.Vehicle23(missions13LoanShape):FleetOwn78?TownAudio.Vehicle23(OwnShape78):touring?"coupe":"roadster";
+        static string PeerVehicle23(Coop16Guest g)=>Bus30Driver(g)?"bus":(g.flags&F16Triumph)!=0?"motorcycle":
+            (g.flags&F16Other)!=0?TownAudio.Vehicle23(g.type):g.shape78>=0?TownAudio.Vehicle23(g.shape78):(g.flags&F16Coupe)!=0?"coupe":"roadster";
         // Map bearing in radians, shop in map metres (east, south), bus door in Unity world space.
         public void Thunder(float metres,float bearing=0)=>townAudio?.Lightning(metres,bearing);
         public void Door(Vector2 place,bool glass=true)=>townAudio?.Door(place,glass);
@@ -235,7 +281,7 @@ namespace Amherst
             s.looseLeft=looseL;s.looseRight=looseR;s.hardLeft=1-looseL;s.hardRight=1-looseR;
             s.wood=wood;s.water=water;s.skid=slip;s.skidLoose=slipLoose;
             s.wet=foot?0:Mathf.Clamp01(Valley.Wet);
-            s.openTop=riding||!touring?1:0;
+            s.openTop=riding||!touring&&!Taken18?1:0;
             float windy=Mathf.Clamp01(v/42);
             s.windNoise=Mathf.Max(Switch30Wind,windy*windy*(!riding&&Valley.FirstPerson&&touring?.6f:1));
             s.Switch30Air=Switch30Wind;
@@ -273,7 +319,7 @@ namespace Amherst
             // Indoors or out: the open GT lets the world in, the coupe shuts it away.
             float quiet=1-.45f*Mathf.Clamp01(v/25);
             if(foot||riding){s.air=1;s.cutoff=15000;}
-            else if(touring||street13Other||missions13LoanActor>=0){s.air=(Valley.FirstPerson?.42f:.55f)*quiet;s.cutoff=Valley.FirstPerson?1700:3200;}
+            else if(touring||Taken18||missions13LoanActor>=0){s.air=(Valley.FirstPerson?.42f:.55f)*quiet;s.cutoff=Valley.FirstPerson?1700:3200;}
             else {s.air=.75f*quiet;s.cutoff=8000;}
 
             Birdsong(dt,right,hour,day,dawn,evening,night,wet*fog,shore);

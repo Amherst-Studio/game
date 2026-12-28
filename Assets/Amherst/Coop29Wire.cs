@@ -17,7 +17,7 @@ namespace Amherst
         static bool Coop29Done(Net16Reader r,bool valid=true)=>r.Ok=r.Ok&&valid&&r.Left==0;
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
-        static bool Coop29Target(int kind,int index)=>kind<=5&&(kind!=2||index<Street13OfficerCount)&&(kind!=5||Coop29Seat(index));
+        static bool Coop29Target(int kind,int index)=>kind<=6&&(kind!=2||index<Street13OfficerCount)&&(kind<5||Coop29Seat(index));
         static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,_=>0};
         static bool Coop29Weapon(int w)=>w<=2||w>=32&&w<=63;
         static float Coop29Limit(float value,float min,float max)=>float.IsNaN(value)?0:Math.Clamp(value,min,max);
@@ -130,7 +130,7 @@ namespace Amherst
                     w.Byte(status);w.Byte(own);w.Fixed32(Coop29Coord(lastX),100);w.Fixed32(Coop29Coord(lastY),100);
                 }
             }
-            public bool Read(Net16Reader r){
+            public bool Read(Net16Reader r,bool more73=false){
                 this=default;n=r.Byte();bits=r.Byte();
                 if((bits&8)!=0){x=Coop29Coord(r);y=Coop29Coord(r);radius=r.U16();}
                 if(n>0){id0=r.U16();clock0=r.Byte();}if(n>1){id1=r.U16();clock1=r.Byte();}
@@ -138,7 +138,8 @@ namespace Amherst
                     status=r.Byte();own=r.Byte();lastX=Coop29Coord(r);lastY=Coop29Coord(r);
                     if(status<16||status>31||own>=64)return r.Ok=false;
                 }
-                return Coop29Done(r,bits<16&&n<=2);
+                if(bits>=16||n>2)return r.Ok=false;
+                return more73?r.Ok:Coop29Done(r);
             }
         }
         struct Coop29Unit {
@@ -147,7 +148,26 @@ namespace Amherst
             public void Write(Net16Writer w){w.Fixed32(Coop29Coord(x),100);w.Fixed32(Coop29Coord(y),100);w.Fixed16(Coop29Yaw(yaw),10000);}
             public void Read(Net16Reader r){x=Coop29Coord(r);y=Coop29Coord(r);yaw=Coop29Angle(r);}
         }
+        struct AirWire73 {
+            internal int flags73,hits73;
+            internal float x73,y73,z73,bx73,by73,bz73,pitch73,yaw73,roll73;
+            internal void Write73(Net16Writer w){
+                w.Byte(flags73);w.Byte(hits73);
+                w.Fixed32(x73,100);w.Fixed32(y73,100);w.Fixed32(z73,100);
+                w.Fixed32(bx73,100);w.Fixed32(by73,100);w.Fixed32(bz73,100);
+                w.Fixed16(pitch73,80);w.Fixed16(yaw73,80);w.Fixed16(roll73,80);
+            }
+            internal void Read73(Net16Reader r){
+                flags73=r.Byte();hits73=r.Byte();
+                x73=Coop29Coord(r);y73=Coop29Coord(r);z73=Coop29Coord(r);
+                bx73=Coop29Coord(r);by73=Coop29Coord(r);bz73=Coop29Coord(r);
+                pitch73=r.Fixed16(80);yaw73=r.Fixed16(80);roll73=r.Fixed16(80);
+                if(flags73>=32||(flags73&6)==6)r.Ok=false;
+            }
+        }
         struct Coop29Police {
+            internal AirWire73[] air73;
+            internal int mask73;
             public int stamp,stars,mask,men;
             public Coop29Unit[] cars,officers;
             public Coop29Heat heat;
@@ -157,6 +177,10 @@ namespace Amherst
                 w.Byte(men&((1<<Street13OfficerCount)-1));
                 for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){officers[i].Write(w);w.Byte((officers[i].cop&120)|Math.Min(officers[i].cop&7,Street13CopCount-1));}
                 heat.Write(w);
+                if(mask73!=0){
+                    w.Byte(73);w.Byte(mask73);
+                    for(int i=0;i<Net16Session.MaxPeers;i++)if((mask73&(1<<i))!=0)air73[i].Write73(w);
+                }
             }
             public bool Read(Net16Reader r){
                 stamp=r.I32();stars=r.Byte();mask=r.Byte();
@@ -166,7 +190,14 @@ namespace Amherst
                     officers[i].Read(r);int c=officers[i].cop=r.Byte();
                     if(c>=128||(c&7)>=Street13CopCount)r.Ok=false;
                 }
-                heat=default;if(r.Left>0)heat.Read(r);
+                heat=default;if(r.Left>0)heat.Read(r,true);
+                mask73=0;
+                if(r.Left>0){
+                    if(heat.status==0||air73==null||r.Byte()!=73)return r.Ok=false;
+                    mask73=r.Byte();
+                    if(mask73==0||mask73>=1<<Net16Session.MaxPeers)return r.Ok=false;
+                    for(int i=0;i<Net16Session.MaxPeers;i++)if((mask73&(1<<i))!=0)air73[i].Read73(r);
+                }
                 return Coop29Done(r,stamp>=0&&stars<=5&&mask<1<<Street13CopCount&&men<1<<Street13OfficerCount);
             }
         }

@@ -49,7 +49,7 @@ namespace Amherst
 
         // Pose a figure's right hand (raising it if holding a sign) and report hand/head world poses.
         // Uses only the existing Events16 cast slots, with a transform fallback if bodies are swapped later.
-        internal bool Events20CastHand(int folk,bool raiseSign,float bob,out Vector3 handPos,out Quaternion handRot,out Vector3 headPos){
+        internal bool Events20CastHand(int folk,bool raiseSign,float bob,out Vector3 handPos,out Quaternion handRot,out Vector3 headPos,int row77=0){
             handPos=default;handRot=Quaternion.identity;headPos=default;
             if(events16Cast==null)return false;
             Events16Rig rig=null;
@@ -59,12 +59,20 @@ namespace Amherst
             handRot=root.rotation;
             float size=rig.held is CastRig person?person.WorldSize:root.lossyScale.y;
             if(rig.held is CastRig cr&&cr.body!=null&&cr.right!=null&&cr.right.wrist!=null){
-                if(raiseSign){
+                if(row77==19){
+                    // The strap spans local X. Keep its long side parallel to the stride.
+                    handRot=cr.body.rotation*Quaternion.Euler(0,-90,0);
+                    handPos=EventBag77(cr,handRot);
+                }
+                else if(row77!=0)handPos=EventPole77(cr,bob,row77,handRot);
+                else if(raiseSign){
                     Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
                     Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
                     Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
+                    Palm64(cr.right,f,u);
+                    handPos=Center77(cr.right,0);
                 }
-                handPos=cr.right.wrist.position;
+                else handPos=Center77(cr.right,0);
                 headPos=cr.head!=null?cr.head.position+Vector3.up*.34f:root.position+Vector3.up*(1.92f*size);
                 return true;
             }
@@ -76,17 +84,30 @@ namespace Amherst
         // Where a sign is held: below the chin, or a short person has the pole across the face.
         static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f*cr.WorldSize,cr.head.position.y-cr.body.position.y-.24f*cr.WorldSize):1.3f*cr.WorldSize;
 
+        static Vector3 EventBag77(CastRig cr,Quaternion handRot){
+            ref readonly var bag=ref grips77[19];
+            var side=cr.body.right;
+            var goal=cr.right.thigh.position+side*.23f+cr.body.forward*.095f;
+            Grip77(cr.right,goal,side-cr.body.forward,Vector3.down,handRot*bag.axis77,bag.radius77);
+            return Center77(cr.right,bag.radius77)-handRot*bag.right77;
+        }
+
+        static Vector3 EventPole77(CastRig rig,float bob,int row,Quaternion turn){
+            ref readonly var grip=ref grips77[row];
+            var f=rig.body.forward;
+            var r=rig.body.right;
+            var goal=rig.body.position+Vector3.up*(Events20Grip(rig)+bob)+(f*.28f+r*.29f)*rig.WorldSize;
+            Grip77(rig.right,goal,r-Vector3.up*.45f-f*.35f,f,turn*grip.axis77,grip.radius77);
+            return Center77(rig.right,grip.radius77)-turn*grip.right77;
+        }
+
         // Pose the player's right hand when marching in the protest with a sign.
         internal bool Events20PlayerSign(float bob,out Vector3 handPos,out Quaternion handRot){
             handPos=default;handRot=Quaternion.identity;
-            if(!walking||onFootView||walker==null||!walker.gameObject.activeSelf||activePerson==null||activePerson.right==null)return false;
+            if(!walking||walker==null||!walker.gameObject.activeSelf||activePerson==null||activePerson.right==null)return false;
             if(Move10Limp||aboard14)return false;
-            var cr=activePerson;
-            Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-            Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
-            Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
-            handPos=cr.right.wrist.position;
             handRot=walker.rotation;
+            handPos=EventPole77(activePerson,bob,17,handRot);
             return true;
         }
     }
@@ -299,6 +320,10 @@ namespace Amherst
         // ------------------------------------------------------------ overhead speech bubbles
         internal void Events20BubbleSay(int folk,string text,float seconds){
             if(string.IsNullOrEmpty(text))return;
+            if(events16Kind==Events20Mugger&&folk==mugger20Folk&&folk>=0&&events16Game!=null)
+                seconds=Homecoming.Named76(304,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
+            if(events16Kind==Events20Protest&&folk>=0&&events16Game!=null&&events16Folk[folk].role==Events20RoleProtester)
+                seconds=Homecoming.Named76((folk&1)==0?317:318,text,seconds,events16Game.TownData.World(events16Folk[folk].at,1.6f));
             for(int i=0;i<Events20BubbleMax;i++){
                 if(events20Bubbles[i].on&&events20Bubbles[i].folk==folk){
                     events20Bubbles[i]=new Events20Bubble{on=true,folk=folk,text=text,left=seconds,duration=seconds};
@@ -668,7 +693,7 @@ namespace Amherst
                     if(r!=Events20RoleProtester&&r!=Events20RoleCounter)continue;
                     int slot=r==Events20RoleCounter?4:(i&3);
                     float bob=r==Events20RoleCounter?Mathf.Sin(Valley.Time*2.1f)*.03f:Mathf.Sin(Valley.Time*5.2f+i*1.1f)*.07f;
-                    if(!events16Game.Events20CastHand(i,true,bob,out var hpos,out var hrot,out _))continue;
+                    if(!events16Game.Events20CastHand(i,true,bob,out var hpos,out var hrot,out _,17))continue;
                     var pose=Matrix4x4.TRS(hpos,hrot*Quaternion.Euler(0,r==Events20RoleCounter?0:12f*Mathf.Sin(Valley.Time*2.5f+i),0),Vector3.one);
                     events20Props.Put(events20SignMesh,events20SignMat[slot],pose,events16Wood,cast:true);
                 }
@@ -691,12 +716,12 @@ namespace Amherst
                         events20Props.Put(events20RampMesh,events20RampMat,Matrix4x4.TRS(t.position,t.rotation,Vector3.one),cast:true);
                 }
                 int inf=Events16FindFolk(0);
-                if(inf>=0&&events16Game.Events20CastHand(inf,true,Mathf.Sin(Valley.Time*3f)*.02f,out var hp,out var hr,out _))
+                if(inf>=0&&events16Game.Events20CastHand(inf,true,Mathf.Sin(Valley.Time*3f)*.02f,out var hp,out var hr,out _,18))
                     events20Props.Put(events20PhoneMesh,events20PhoneMat,Matrix4x4.TRS(hp,hr,Vector3.one),cast:true);
             }else if(events16Kind==Events20Proposal){
                 int prop=Events16FindFolk(Events20RoleProposer);
                 if(prop>=0&&events16Game.Events20CastHand(prop,events16Phase==2,0,out var hp,out var hr,out _)){
-                    var pose=Matrix4x4.TRS(hp+Vector3.up*.02f,hr,Vector3.one);
+                    var pose=Matrix4x4.TRS(hp,hr,Vector3.one);
                     events20Props.Put(events20RingBoxMesh,events20VelvetMat,pose,events20GoldMat,cast:true);
                 }
             }

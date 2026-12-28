@@ -211,8 +211,8 @@ namespace Amherst
         float Board18End=>board18Walk+Open18Long+Climb18Long+Shut18Long;
         // Out of a street car one stands beside the door, not beside the middle of the car, if there is room.
         void Beside18(Vector2 side){
-            if(!street13Other)return;
-            var p=player+Direction(heading)*Cars18.Body(street13Type).Stand.z;
+            if(!street13Other&&!FleetOwn78)return;
+            var p=player+Direction(heading)*Cars18.Body(DrivenShape56).Stand.z;
             if(!town.Blocked(p,.3f)&&!BridgeBarrier(p,.3f)&&(floor==null||floor.Contains(p)))player=p;
         }
         // The last part of the animation can be interrupted by the next key press.
@@ -241,7 +241,7 @@ namespace Amherst
             if(board18In){board18At=car.position;board18Car=car.rotation;}
             if((board18From-board18At).sqrMagnitude>49)return;
             // The place beside the door: the door of the side they are on, else the driver's.
-            var body=street13Other||!board18In&&board18Own?Cars18.Body(street13Type):null;
+            var body=street13Other||!board18In&&board18Own?Cars18.Body(street13Type):FleetOwn78&&!missions13Lent?Body18:null;
             var end=board18In?board18From:walker.position;
             motion52.Begin(board18In,body,touring,touring?coupe:concept,board18At,board18Car,end);
             board18Stand=motion52.stand;
@@ -250,7 +250,7 @@ namespace Amherst
             board18Walk=motion52.walk;
             board18Time=0;
             if(doors18Side>=0||board18Door>=0)
-                townAudio?.CarDoor23(Out18(board18Stand),body!=null?TownAudio.Vehicle23(street13Type):touring?"coupe":"roadster",
+                townAudio?.CarDoor23(Out18(board18Stand),body!=null?TownAudio.Vehicle23(street13Other||!board18In&&board18Own?street13Type:OwnShape78):touring?"coupe":"roadster",
                     board18Walk,Board18End-Boarding52.Release55);
         }
         void Board18Tick(float dt){
@@ -270,8 +270,8 @@ namespace Amherst
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
-            doors18Open=Playing55&&doors18Side>=0?Board18Swing:0;
-            bool street=street13Other&&!walking;
+            doors18Open=bailSwing70>0&&doors18Side>=0?bailSwing70:Playing55&&doors18Side>=0?Board18Swing:0;
+            bool street=(street13Other||FleetOwn78&&!missions13Lent)&&(!walking||bailRoll70)||bailSwing70>0&&missions13LoanActor>=0;
             o.on=street||Playing55&&board18Door>=0;
             if(!o.on)return;
             o.at=street?car.position:board18At;o.steer=street?CabinSteer:0;
@@ -279,6 +279,7 @@ namespace Amherst
 #if AMHERST_TESTS
             if(probeDoor64>=0){o.door[probeDoor64]=1;return;}
 #endif
+            if(bailSwing70>0&&board18Door>=0){o.door[board18Door]=bailSwing70;return;}
             if(!Playing55||board18Door<0)return;
             o.door[board18Door]=Board18Swing;
             // Parking was submitted before Street13Leave added the slot this frame.
@@ -295,6 +296,7 @@ namespace Amherst
         }
         float Board18Swing=>motion52.Swing(board18Time-board18Walk);
         void Board18Pose(CastRig rig,float dt){
+            if(bailOpen70&&!walking){BailSeat70(rig);return;}
             if(rig!=board18Rig)return;
             if(!Playing55){
                 if(motion52.settling&&board18Time<0&&walking!=board18In)motion52.Limit(dt);

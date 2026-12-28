@@ -20,7 +20,6 @@ namespace Amherst {
         readonly List<GameObject> shelter28Planks=new List<GameObject>();
         GameObject shelter28Root,shelter28AxeThere,shelter28AxeHeld,shelter28HammerHeld;
         Material shelter28Pale;
-        AudioSource shelter28Speaker;AudioClip[] shelter28Clips;
         bool shelter28Painting;
 
         internal int Shelter28Standing{get{int n=0;foreach(var t in shelter28Trunks)if(!t.down)n++;return n;}}
@@ -83,10 +82,6 @@ namespace Amherst {
             Shelter28MakeSaw();
             foreach(var c in shelter28Root.GetComponentsInChildren<Collider>(true))if(c.transform.root==shelter28Root.transform&&c.gameObject.name.EndsWith("in hand",StringComparison.Ordinal))Destroy(c);
             foreach(var held in new[]{shelter28AxeHeld,shelter28HammerHeld})foreach(var c in held.GetComponentsInChildren<Collider>(true))Destroy(c);
-            var go=new GameObject("shelter28 sound");go.transform.SetParent(shelter28Root.transform,false);
-            shelter28Speaker=go.AddComponent<AudioSource>();
-            shelter28Speaker.playOnAwake=false;shelter28Speaker.spatialBlend=.7f;shelter28Speaker.rolloffMode=AudioRolloffMode.Linear;
-            shelter28Speaker.minDistance=4;shelter28Speaker.maxDistance=70;shelter28Speaker.dopplerLevel=0;
             if(!shelter28Painting){Hud.Paint+=Shelter28Paint;shelter28Painting=true;}
         }
         void Shelter28Things(){
@@ -396,8 +391,6 @@ namespace Amherst {
             foreach(var mark in shelter28Marks)Destroy(mark.wedge);
             shelter28Marks.Clear();
             if(shelter28Pale)Destroy(shelter28Pale);
-            if(shelter28Clips!=null)foreach(var c in shelter28Clips)Destroy(c);
-            shelter28Clips=null;
         }
 
         // ------------------------------------------------------------ display
@@ -426,36 +419,11 @@ namespace Amherst {
             layer.Block(x+wide*shelter28Mark-3,y-4,6,22,2,milk);
         }
 
-        // ------------------------------------------------------------ sounds, made here: the project has no recordings of these
-        // 0 chop, 1 saw, 2 nail, 3 log, 4 miss, 5 done, 6 crack, 7 crash
+        // Keep the sound indices shared with guests.
+        static readonly string[] shelterSounds76={"chop","saw","nail","wood","swish","passed","tree","fall_grass"};
         void Shelter28Play(int kind,Vector3 at){
-            if(!shelter28Speaker||AudioSettings.outputSampleRate<=0||Valley.Muted)return;
-            shelter28Clips??=new[]{
-                Shelter28Clip("chop",.22f,(t,n,low)=>(low*1.6f+Mathf.Sin(t*2*Mathf.PI*150)*.7f)*Mathf.Exp(-t*26)+n*Mathf.Exp(-t*140)*.6f),
-                Shelter28Clip("saw",.28f,(t,n,low)=>(n-low)*.45f*Mathf.Sin(Mathf.PI*t/.28f)*(.6f+.4f*Mathf.Sin(t*2*Mathf.PI*55))),
-                Shelter28Clip("nail",.2f,(t,n,low)=>Mathf.Sin(t*2*Mathf.PI*1750)*Mathf.Exp(-t*38)*.35f+low*Mathf.Exp(-t*45)*1.4f),
-                Shelter28Clip("log",.3f,(t,n,low)=>(Mathf.Sin(t*2*Mathf.PI*(110-90*t))*.8f+low)*Mathf.Exp(-t*18)),
-                Shelter28Clip("miss",.16f,(t,n,low)=>low*Mathf.Exp(-t*30)*1.5f),
-                Shelter28Clip("done",.9f,(t,n,low)=>Mathf.Sin(t*2*Mathf.PI*(t<.25f?523:t<.5f?659:784))*.3f*Mathf.Exp(-(t%.25f)*7)*(1-t/.9f)),
-                Shelter28Clip("crack",.7f,(t,n,low)=>n*(Mathf.Exp(-t*30)+(Mathf.Sin(t*71)>.93f?.7f:0)*Mathf.Exp(-t*4))*.8f),
-                Shelter28Clip("crash",1.6f,(t,n,low)=>low*2.2f*Mathf.Exp(-t*3.5f)+(n-low)*.35f*Mathf.Exp(-t*2.2f)*Mathf.Min(1,t*12))
-            };
-            shelter28Speaker.transform.position=at;
-            shelter28Speaker.PlayOneShot(shelter28Clips[kind],kind==7?1:.8f);
-        }
-        static AudioClip Shelter28Clip(string name,float seconds,Func<float,float,float,float> wave){
-            const int rate=22050;
-            var samples=new float[(int)(rate*seconds)];
-            var random=new System.Random(name.Length*97+samples.Length);
-            float low=0;
-            for(int i=0;i<samples.Length;i++){
-                float n=(float)random.NextDouble()*2-1;
-                low+=(n-low)*.12f;
-                samples[i]=Mathf.Clamp(wave(i/(float)rate,n,low),-1,1);
-            }
-            var clip=AudioClip.Create("shelter28 "+name,samples.Length,1,rate,false);
-            clip.SetData(samples,0);
-            return clip;
+            if(kind==5)Ui76("passed");
+            else Fx76(shelterSounds76[kind],at,kind==7?1:.8f);
         }
 
         // ------------------------------------------------------------ co-op: the host holds the state

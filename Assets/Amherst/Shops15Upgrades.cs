@@ -49,7 +49,7 @@ namespace Amherst
             var root=i3Shop.Root;
             if(page==1){
                 shops15Game.Upgrades20List(upgrades20Cars,Shops15Places.All[shops15Near].park);
-                upgrades20Car=Mathf.Clamp(shops15Game.Shops15Touring?0:1,0,upgrades20Cars.Count-1);
+                upgrades20Car=Mathf.Clamp(shops15Game.ShopRow78,0,upgrades20Cars.Count-1);
                 upgrades20Part=-1;Upgrades20Count();
             }
             if(page==2)Upgrades20Sales();

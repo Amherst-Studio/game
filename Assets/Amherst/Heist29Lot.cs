@@ -186,7 +186,9 @@ namespace Amherst
             if(a.down&&!heist29Broken){
                 heist29Broken=true;Heist29Play(heist29Ping,data.World(P.Gate,1));
             }
+            float oldLift76=heist29Lift;
             heist29Lift=Mathf.MoveTowards(heist29Lift,!a.down&&Heist29Passes(a)?1:0,dt*(a.down?3:1));
+            if(!a.down&&a.body.root.activeSelf&&oldLift76!=heist29Lift&&(oldLift76==0||oldLift76==1))Fx76("gate",data.World(P.Gate,1));
             if(a.down)heist29Fall=Mathf.Min(1,heist29Fall+dt/.4f);
             // The ordinary mission pose tips every struck thing backwards. Keep our own hinge instead.
             if(!a.body.root.activeSelf)return;

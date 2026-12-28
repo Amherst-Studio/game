@@ -180,7 +180,10 @@ namespace Amherst
                     if(f==null||f.near<0||f.rag!=null||m.dead||m.down||!folkPool[f.near].steps48.visible48)continue;
                     // drawn back, and at its furthest when the hit lands (WindUp)
                     float t=(Valley.Time-s.swingAt)/(Factions28Brawl.WindUp/.65f);
-                    if(t<1){Street13Arm(folkPool[f.near],m.arm==Faction28Arm.Bat?4:1+(m.swing&1),t);continue;}
+                    if(t<1){
+                        if(m.arm!=Faction28Arm.Bat)Street13Arm(folkPool[f.near],1+(m.swing&1),t);
+                        continue;
+                    }
                     t=(Valley.Time-s.blowAt)/.35f;
                     // The arm that took it. For a pistol, blow counts the shots: that arm is the looks' own.
                     if(t<1&&m.arm!=Faction28Arm.Pistol){
@@ -199,7 +202,9 @@ namespace Amherst
             int i=Factions28FightWhose(slot);
             if(i<0)return false;
             try{
-                Street13Thump(folks[slot].map);
+                int strike76=how==Faction28Hit.ThirdFist?(harm==(int)Fight30StompHarm?Fight30Kick:Fight30Third)
+                    :Arms29Tool?Arms29.Rows[arms29Held].how:how==Faction28Hit.Knife?3:0;
+                Street13Thump(folks[slot].map,strike76);
                 folks[slot].flinch=1;
                 if(how==Faction28Hit.Knife)Knife20EmitPuffs(data.World(folks[slot].map,town.WalkLift(folks[slot].map)+1.15f),0,5);
                 if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,dir,0,true,harm);
@@ -439,6 +444,12 @@ namespace Amherst
             bool stomp=how==Faction28Hit.ThirdFist&&bulletHarm==(int)Fight30StompHarm;
             if(how==Faction28Hit.Car||how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
             if(stomp&&!m.down)return;
+            if(coop16On&&who!=Coop16Me&&!coop16ServerOn&&how is Faction28Hit.Fist or Faction28Hit.ThirdFist or Faction28Hit.Bat or Faction28Hit.Knife){
+                int row76=Arms29.OfWire(coop16Guests[who].pose.held);
+                int strike76=stomp?Fight30Kick:how==Faction28Hit.ThirdFist?Fight30Third:
+                    row76>0&&row76<Arms29.FirstGun?Arms29.Rows[row76].how:0;
+                Factions28Thump(m.map,strike76);
+            }
             // Only the bat and hammer interrupt a blow, and only in the first half of its swing.
             if(how==Faction28Hit.Bat){
                 float interrupt=bulletHarm==0?Arms29.Rows[2].interrupt:
@@ -455,7 +466,7 @@ namespace Amherst
                     Factions28FightDie(member,who,dir);
                     Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
                 }
-                Coop29GangSign(who,member);
+                Coop29GangSign(who,member,how);
                 return;
             }
             if(m.health<=0&&!m.outOfFight)m.health=Factions28Brawl.Full;
@@ -487,16 +498,18 @@ namespace Amherst
                     Factions28FightSay(member,"beaten");
                 }else Factions28FightSay(member,first?"struck":"hurt");
             }
-            Coop29GangSign(who,member);
+            Coop29GangSign(who,member,how);
             if(self)return;
             if(dies)Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
             else if(gun)Factions28FightCrime(who,Guns27KillWeight,Guns27ShotStars);
             else if(how==Faction28Hit.Knife)Factions28FightCrime(who,Street13HeatPunch+1,2);
             else Factions28FightCrime(who,how==Faction28Hit.Car?Street13HeatRunOver:Street13HeatPunch,1);
         }
-        void Coop29GangSign(int who,int member){
-            if(!coop16On)return;
-            Coop29Broadcast(new Coop29Fired{index=who,what=1,hit=(Factions28FightBody(factions28Members[member])?.id??0)&65535,verdict=1});
+        void Coop29GangSign(int who,int member,Faction28Hit how){
+            var m=factions28Members[member];
+            int verdict=1|(how==Faction28Hit.Head?2:0)|(m.dead?12:0);
+            if(coop16On)Coop29Broadcast(new Coop29Fired{index=who,what=1,hit=(Factions28FightBody(m)?.id??0)&65535,verdict=verdict});
+            else if(how==Faction28Hit.Head||how==Faction28Hit.Bullet)CrossConfirm70(verdict);
         }
         void Factions28FightFloor(int member,float seconds,Faction28Hit how,int who,Vector2 dir){
             var m=factions28Members[member];var s=factions28Fighters[member];
@@ -776,7 +789,7 @@ namespace Amherst
                 s.wind-=dt;
                 if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
                     Factions28FightHit(p,Heading(to),Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor,s.support));
-                    Factions28Thump(w.map);
+                    Factions28Thump(w.map,Factions28FightBat(i)?Fight30Bat:Fight30Jab);
                 }
             }
             // Out of a car's way first, never in front of it.
@@ -1000,9 +1013,8 @@ namespace Amherst
             coop16.Send(p,w.Data,w.Length,true);
             Factions28NetStruck(p);                              // for the sound, which C16Hurt has none of
         }
-        // The thump has no place of its own (it is the player's bump), so only for what happens close by.
-        void Factions28Thump(Vector2 at){
-            if(!coop16ServerOn&&(at-player).sqrMagnitude<25*25)Street13Thump(at);
+        void Factions28Thump(Vector2 at,int how=0){
+            if(!coop16ServerOn&&(at-player).sqrMagnitude<25*25)Street13Thump(at,how);
         }
         // Police come to a gunfight: everybody walks, and the yard is shut for ten minutes of play
         // (the rules ask factions28FightClosed through Factions28Broken).

@@ -161,8 +161,12 @@ namespace Amherst
             Coop29Allocate();
             coop16Chasing=Coop16GuestWanted();
             for(int i=0;i<coop16Guests.Length;i++){
-                if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
-                if(Coop29OutOfChase(i))continue;
+                if(!Coop29Present(i)||Coop29Driver(i)!=i){
+                    RetireHeli73(i,dt);continue;
+                }
+                if(Coop29OutOfChase(i)&&!(i==0?rooms19Room!=null:(coop16Guests[i].flags&F16Indoors)!=0)){
+                    RetireHeli73(i,dt);continue;
+                }
                 if(i==0){Street13PoliceTick(dt);if(street13Outcome==0)Heat21Tick(dt);continue;}
                 var k=Coop29As(i);
                 try{
@@ -199,6 +203,7 @@ namespace Amherst
             }
             if(coop16Client){
                 Coop29PoliceSample(dt);
+                SampleAir73(dt);
                 Coop29Sight();
                 if(heat21On&&street13Outcome==0&&!aboard14)Heat21Keys(dt);
             }else Coop16Police(dt);
@@ -262,7 +267,7 @@ namespace Amherst
         }
         Coop29Say coop29Line;
         double coop29LineUntil,coop29LineAt;
-        bool Coop29Speak(int speaker,int index,Vector2 at,string text,float seconds){
+        bool Coop29Speak(int speaker,int index,Vector2 at,string text,float seconds,bool conversation76=false){
             if(!coop16On||Coop16Now<coop29LineAt)return false;
             coop29LineAt=Coop16Now+.5;
             var say=new Coop29Say{speaker=speaker,index=index&65535,text=text,tenths=Mathf.RoundToInt(seconds*10)};
@@ -270,7 +275,7 @@ namespace Amherst
                 if(coop29Keeper!=Coop16Me)return false;
                 var w=Coop16Begin16(C29Say);say.Write(w);Coop16Send(w);
             }else Coop29ShareLine(say,at);
-            if(!coop16ServerOn&&(at-Coop29Home).sqrMagnitude<=40*40)Coop29ShowLine(say);
+            if(!coop16ServerOn&&(at-Coop29Home).sqrMagnitude<=40*40)Coop29ShowLine(say,conversation76);
             return true;
         }
         void Coop29ShareLine(in Coop29Say say,Vector2 at){
@@ -285,14 +290,28 @@ namespace Amherst
             var w=Coop16Begin16(C29Say);say.Write(w);
             for(int i=1;i<coop16Guests.Length;i++)if(i!=from&&Coop29Keeper(i)==from)coop16.Send(i,w.Data,w.Length,true);
         }
-        void Coop29ShowLine(in Coop29Say say){coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;}
+        void Coop29ShowLine(in Coop29Say say,bool conversation76=false){
+            coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;
+            int slot=say.speaker==1?Coop29FolkSlot(say.index):-1;
+            if(slot<0)return;
+            var line=Voice76.Find76(say.text,Cast76(folks[slot]));
+            float duration=Speak76(slot,line);
+            if(duration>0){
+                coop29LineUntil=0;
+                if(!conversation76)RememberBubble76(slot,line,duration);
+            }
+        }
         internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
             head=default;words=coop29Line.text;fade=0;
-            if(!coop16On||words==null||mutedView22||Coop16Now>=coop29LineUntil)return false;
+            if((!coop16On&&coop29Line.speaker!=2)||words==null||mutedView22||Coop16Now>=coop29LineUntil)return false;
             Vector2 at;
             if(coop29Line.speaker==1){
                 int slot=Coop29FolkSlot(coop29Line.index);
                 if(slot<0||!Talk16ReadHead(slot,folks[slot].id,out head,out at))return false;
+            }else if(coop29Line.speaker==3){
+                var g=coop16Guests[coop29Line.index];
+                if(g==null||!g.here||!g.heard)return false;
+                at=g.map;head=g.rig?.head?g.rig.head.position+Vector3.up*.34f:data.World(at,1.95f);
             }else if(coop29Line.speaker==2){
                 var o=street13Officers[coop29Line.index];
                 if(o==null||!o.on||o.rag!=null||o.guns27Dead)return false;

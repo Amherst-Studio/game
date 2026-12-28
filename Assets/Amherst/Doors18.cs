@@ -119,11 +119,12 @@ namespace Amherst
             // indices in the display copy so grip and damage still use the original ranges.
             int[] cards64,lower64;
             int start64;
+            internal int[] Paint67=>lower64;
             internal int[] Cards64(int id,Cars18Body body,int start,bool paint=false){
                 bool wagon=id==Cars18.Wagon;
                 if(paint&&!wagon)return null;
                 float inner=id switch{
-                    Cars18.Wagon=>.67f,
+                    Cars18.Wagon=>.67f,Cars18.Pickup=>.68f,
                     Cars18.Sedan=>.58f,Cars18.Muscle=>.69f,Cars18.Police or Cars18.Sedan2=>.63f,
                     Cars18.Van or Cars18.Ambulance=>.77f,Cars18.Taxi=>.73f,Cars18.Hatchback=>.62f,_=>0
                 };
@@ -138,6 +139,12 @@ namespace Amherst
                     var a=at[ids[index]];var b=at[ids[index+1]];var c=at[ids[index+2]];
                     var m=(a+b+c)/3;
                     float x=Mathf.Abs(m.x);
+                    // The pickup splits each armrest between fixed trim and the swinging leaf.
+                    if(id==Cars18.Pickup){
+                        if(x>inner&&x<.76f&&m.y>.83f&&m.y<.94f&&m.z>.29f&&m.z<.69f)
+                            group[i]=(byte)(m.x<0?1:2);
+                        continue;
+                    }
                     // The wagon cut includes only the belt rail. Keep the lower leaf with it.
                     if(wagon?(x>inner&&m.z>rear&&m.z<front+.018f&&m.y>.345f&&m.y<.754f&&
                         Mathf.Min(a.z,Mathf.Min(b.z,c.z))>rear-.035f&&Mathf.Max(a.z,Mathf.Max(b.z,c.z))<front+.065f):
