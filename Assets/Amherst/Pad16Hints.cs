@@ -51,6 +51,9 @@ namespace Amherst
             return Actions.Label(action,Name(which));
         }
 
+        // A face button's name on the pad in hand, whatever it is bound to in the street.
+        internal static string Face(string which)=>Name(which);
+
         public static string Text(string s){
             if(string.IsNullOrEmpty(s))return s;
             var game=Homecoming.Game;

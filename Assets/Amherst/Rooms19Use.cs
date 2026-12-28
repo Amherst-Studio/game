@@ -116,6 +116,8 @@ namespace Amherst
                 for(int i=0;i<r.actions.Length;i++){
                     if(r.actions[i].verb=="talk"&&!Somebody(r.actions[i]))continue;
                     float far=Vector2.Distance(p,new Vector2(r.actions[i].x,r.actions[i].y));
+                    // The gun counter is spoken to from anywhere along the front of its case.
+                    if(r.actions[i].service=="guns"&&p.x>-6&&p.x<3&&p.y>12.6f&&p.y<15)far=Mathf.Min(far,.9f);
                     if(far<best){best=far;offer=Offer.Act;offerAction=i;}
                 }
                 if(!r.lift&&Mathf.Abs(p.x)<r.doorWidth*.5f+.5f&&p.y<Mathf.Max(r.spawnY,.9f)+.3f&&(offer!=Offer.Act||Vector2.Distance(p,new Vector2(r.spawnX,r.spawnY))<.35f||Mathf.Abs(p.y-.5f)<best)){

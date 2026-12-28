@@ -20,22 +20,35 @@ namespace Amherst
         internal static readonly int[] Ammo={0,0,0,0,0,0,0,20,30,30,40,80};
         internal static bool Gun(int row)=>row>=Arms29.FirstGun;
 
-        // What the clerk says of each, without numbers.
-        internal static string Damage(int row){
-            ref readonly var r=ref Arms29.Rows[row];
-            if(r.pellets>1)return "devastating close, weak far";
-            if(r.harm>=100)return "one hit is enough";
-            int hits=Mathf.CeilToInt(100f/Mathf.Max(1,r.harm));
-            string word=hits<=2?"two":hits==3?"three":hits==4?"four":"five or more";
-            return word+(Gun(row)?" shots":" blows")+(Gun(row)&&r.head>=100?", one to the head":"");
+        // What the clerk says of each: what it is worth the money for.
+        static readonly string[] Says={"",
+            "two blows, quick and quiet","three blows, long reach","five blows, quick","four blows, opens boxes",
+            "two blows, slow swing","two blows, floors anybody",
+            "three shots, or one to the head","two shots, long range","devastating close, weak far",
+            "one hit, scope, very long range","30 rounds, fires while held"};
+        internal static string Damage(int row)=>Says[row];
+
+        // The front stands before the mall's wall: the walking camera stays on the street's side of its doors.
+        // 'back' from the player to the camera; returns how far it may go.
+        internal static float CameraRange(Vector2 pivot,Vector2 back,float range){
+            var off=pivot-Door;
+            if(off.sqrMagnitude>100)return range;
+            float a=Heading*Mathf.Deg2Rad;
+            var outward=-new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
+            var along=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            float out_=Vector2.Dot(off,outward),toward=-Vector2.Dot(back,outward);
+            if(toward<=1e-4f)return range;
+            float most=Mathf.Max(0,(out_-1.2f)/toward);
+            if(most>=range||Mathf.Abs(Vector2.Dot(off+back*most,along))>1.7f)return range;
+            return most;
         }
 
         // Where each weapon lies, in the room's frame (x along the back wall, y into the building, z up).
         // Rows 1, 3, 7 and 8 lie flat in the case; the long ones hang on the board.
         internal static readonly Vector3[] Spot={default,
-            new(.9f,15.25f,.86f),new(-4.6f,18.12f,1.95f),new(-.9f,15.25f,.86f),new(-2.6f,18.12f,1.95f),new(-.6f,18.12f,1.95f),
-            new(1.5f,18.12f,1.95f),new(-4.5f,15.25f,.86f),new(-2.8f,15.25f,.86f),
-            new(-4,18.12f,2.55f),new(-1.5f,18.12f,2.55f),new(1,18.12f,2.55f)};
+            new(.9f,15.25f,.86f),new(-4.6f,18.08f,1.55f),new(-.9f,15.25f,.86f),new(-3,18.08f,1.55f),new(.1f,18.08f,1.55f),
+            new(1.9f,18.08f,1.55f),new(-4.5f,15.25f,.86f),new(-2.8f,15.25f,.86f),
+            new(-4,18.08f,2.3f),new(-1.5f,18.08f,2.3f),new(1,18.08f,2.3f)};
         internal static bool Flat(int row)=>row==1||row==3||row==7||row==8;
     }
 
@@ -50,9 +63,10 @@ namespace Amherst
                 var at=Store30.Spot[row];
                 Vector3 along=root.right,up=Vector3.up,into=root.forward;
                 var turn=Quaternion.LookRotation(along,Store30.Flat(row)?into:up);
-                var pos=root.TransformPoint(at.x,at.z,at.y)-along*arms29Centre[row];
+                float size=Store30.Flat(row)?1:1.5f;          // shown larger on the board
+                var pos=root.TransformPoint(at.x,at.z,at.y)-along*arms29Centre[row]*size;
                 if(Store30.Flat(row))pos+=Vector3.up*arms29Width[row]*.5f;
-                Arms29ArtPut(store30Props,row,Matrix4x4.TRS(pos,turn,Vector3.one),0,false);
+                Arms29ArtPut(store30Props,row,Matrix4x4.TRS(pos,turn,Vector3.one*size),0,false);
                 placed++;
             }
             store30Props.Finish();
@@ -66,6 +80,8 @@ namespace Amherst
               guns27Out||arms29Held>=Arms29.FirstGun?"Put the gun away first":null;
         internal int Store30Owned{get{int mask=0;for(int i=1;i<Arms29.Count;i++)if(Arms29Owns(i))mask|=1<<i;return mask;}}
         internal bool Store30Holstered=>!Guns27Live;
+        internal int Store30Rounds(int row)=>arms29Rounds[row];
+        internal bool Store30Fits(int row)=>arms29Rounds[row]+Arms29.Rows[row].pickup<=Arms29.Rows[row].most;
 
         // A weapon, or a box for a gun already owned. Returns what the clerk says; 'sold' when money changed hands.
         internal string Store30Buy(int row,bool ammo,out bool sold){
@@ -75,13 +91,15 @@ namespace Amherst
             if(no!=null)return no;
             if(!ammo&&Arms29Owns(row))return "You own that one already";
             if(ammo&&!Arms29Owns(row))return "Buy the gun first";
+            ref readonly var r=ref Arms29.Rows[row];
+            // A box is sold whole or not at all.
+            if(ammo&&!Store30Fits(row))return "You cannot carry more";
             int price=Skills16.ShopPrice(ammo?Store30.Ammo[row]:Store30.Price[row]);
             if(price>StreetWallet.Cash)return "Not enough cash";
-            ref readonly var r=ref Arms29.Rows[row];
             if(!Arms29Give(row,Store30.Gun(row)?r.pickup:0))return "You cannot carry more";
             StreetWallet.TrySpend(price,ammo?r.name+" ammunition":r.name);
             sold=true;
-            return ammo?"A box for the "+r.name.ToLowerInvariant():"The "+r.name.ToLowerInvariant()+" is yours";
+            return ammo?$"Bought: {r.pickup} {r.hud.ToLowerInvariant()} rounds, ${price}":$"Bought: {r.name}, ${price}";
         }
     }
 

@@ -542,6 +542,7 @@ namespace Amherst
                 maximum=GalleryRange(player,-offset,range,maximum);
                 maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
                 maximum=Neighborhood.EastRange(player,-offset,range,maximum);
+                maximum=Store30.CameraRange(pivot,-offset,maximum);
                 footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
                 range=footDistance;
             }
