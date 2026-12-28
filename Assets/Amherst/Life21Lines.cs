@@ -46,10 +46,10 @@ namespace Amherst
         }
         bool Life21SpeakLine(int slot,Folk f,string key){
             var text=life21Text;
-            if(!Life21On||coop16Client||text==null||key==null||!text.TryGetValue(key,out var lines)||
-                f.rag!=null||(f.map-player).sqrMagnitude>256)return false;
+            if(!Life21On||!Coop29OwnCrowd||text==null||key==null||!text.TryGetValue(key,out var lines)||
+                f.rag!=null||(f.map-Coop29Nearest(f.map)).sqrMagnitude>40*40)return false;
             var host=Talk16Host.Instance;
-            if(host==null)return false;
+            if(host==null&&!coop16On)return false;
             int first=Valley.HashInt(unchecked(++life21Choice*197+f.id),lines.Length);
             for(int k=0;k<lines.Length;k++){
                 string line=lines[(first+k)%lines.Length];
@@ -58,7 +58,7 @@ namespace Amherst
                 bool repeated=false;
                 foreach(string recent in life21Recent)if(recent==line){repeated=true;break;}
                 if(repeated)continue;
-                bool said=host.Life21Speak(slot,f.id,line);
+                bool said=coop16On?Coop29Speak(1,f.id,f.map,line,3):host.Life21Speak(slot,f.id,line);
                 if(said){
                     life21Recent[life21Next]=line;
                     life21Next=(life21Next+1)%life21Recent.Length;

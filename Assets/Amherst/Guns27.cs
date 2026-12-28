@@ -6,13 +6,12 @@ using static Amherst.WorldData;
 // This file: tuning, health, death, the ground pickups, saving and the tick.
 // Guns27Aim.cs is the player's pistol, Guns27Armed.cs the officers and the hidden guns,
 // Guns27Art.cs the models, sounds and poses, Guns27Probe.cs the test (-guns27Probe).
-// Off in a co-op session, as Heat21 is: the host and a guest must never disagree on who is dead.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
         // ------------------------------------------------------------ tuning
-        const float Guns27Health=100,Guns27Fist=12,Guns27ThirdFist=25,Guns27Bat=34,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
+        const float Guns27Health=100,Guns27Fist=10,Guns27ThirdFist=14,Guns27Bat=34,Guns27Knife=50,Guns27Body=40,Guns27Head=100;
         const float Guns27CarFrom=9,Guns27CarKills=18;              // m/s
         const float Guns27BodyStays=60,Guns27BodyFar=45;            // s, m
         const float Guns27DropStays=180,Guns27DropReach=1.3f;
@@ -25,7 +24,7 @@ namespace Amherst
             public float guns27Hurt,guns27DiedAt,guns27Cool;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
-        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds;public float age,yaw; }
+        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }
         readonly Guns27Drop[] guns27Drops=new Guns27Drop[Guns27Drops];
         bool guns27Bury,guns27Raw;                  // raw: the test reads devices itself
         Vector2 guns27WasAt;float guns27Speed;
@@ -33,12 +32,10 @@ namespace Amherst
         double guns27Ms,guns27Worst;int guns27Frames;
         readonly Stopwatch guns27Watch=new Stopwatch();
 
-        bool Guns27Live=>street13On&&!Guns27Friend&&!Valley.Failed("guns27");
-        bool Guns27Friend{get{bool friend=coop16On;Guns27TestFriend(ref friend);return friend;}}
-        partial void Guns27TestFriend(ref bool friend);       // the probe's stand-in for a second player
+        bool Guns27Live=>street13On&&!Valley.Failed("guns27");
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
-        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||Protected22(slot,f);
+        bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||(fight30Bare?Fight30Held(slot,f):Protected22(slot,f));
         static float Guns27CarHarm(float speed)=>Mathf.Abs(speed)<Guns27CarFrom?0:
             Guns27Health*(Mathf.Abs(speed)-Guns27CarFrom)/(Guns27CarKills-Guns27CarFrom);
 
@@ -64,9 +61,9 @@ namespace Amherst
             for(int i=0;i<street13People.Length;i++)
                 if(street13People[i].mode!=0&&street13People[i].slot==slot&&street13People[i].id==id)street13People[i]=default;
             street13Counted[slot]=id;
-            if(f.rag==null&&Rag10On&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
+            if(f.rag==null&&f.coop29Down<=0&&(Rag10On||coop16ServerOn)&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
             if(mine)Street13Crime(Guns27KillWeight,Guns27FolkStars,id);
-            if(f.alive&&f.id==id&&f.rag==null)FolkRemove(slot);      // nothing to lie down with
+            if(f.alive&&f.id==id&&f.rag==null&&f.coop29Down<=0)FolkRemove(slot);      // nothing to lie down with
         }
         bool Guns27HarmOfficer(Street13Officer o,float damage,bool mine,Vector3 push){
             if(!Guns27Live||!o.on)return false;
@@ -98,7 +95,7 @@ namespace Amherst
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
-            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-player).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
+            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-Coop29Nearest(new Vector2(at.x,-at.z))).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
 
         void Guns27Bury(Street13Officer o){guns27Bury=true;Street13Dismiss(o);guns27Bury=false;}
         void Guns27Corpses(){
@@ -120,6 +117,10 @@ namespace Amherst
                 var q=at+Direction(turn+k*Mathf.PI/6)*(k<6?.85f:.5f);
                 if(Guns27Dry(q)&&Guns27Dry((q+at)*.5f)){spot=q;break;}
             }
+            if(coop16On){
+                Coop29Drop(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,7));
+                return;
+            }
             int slot=0;
             for(int i=0;i<guns27Drops.Length;i++){
                 if(!guns27Drops[i].on){slot=i;break;}
@@ -129,7 +130,7 @@ namespace Amherst
         }
         void Guns27DropTick(float dt){
             for(int i=0;i<guns27Drops.Length;i++){
-                if(!guns27Drops[i].on)continue;
+                if(!guns27Drops[i].on||guns27Drops[i].number!=0)continue;
                 guns27Drops[i].age+=dt;
                 if(guns27Drops[i].age>Guns27DropStays){guns27Drops[i].on=false;continue;}
                 if(!Guns27Live||!Feet13||Move10Limp||(guns27Drops[i].map-player).sqrMagnitude>Guns27DropReach*Guns27DropReach)continue;
@@ -164,7 +165,7 @@ namespace Amherst
         void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();Arms29Dispose();}
         // A new place, or the end: nobody is aiming at anybody. Bodies and guns stay where they are.
         void Guns27Clear(){
-            Guns27Release();
+            if(!coop16On||guns27Shooter.foe==Coop16Me)Guns27Release();
             Guns27Holster();
             guns27WasAt=player;
         }
@@ -172,13 +173,13 @@ namespace Amherst
             guns27Watch.Restart();
             guns27Speed=Mathf.Min(12,(player-guns27WasAt).magnitude/dt);guns27WasAt=player;
             Guns27Weapon(dt);
-            if(Guns27Live){Guns27Corpses();Guns27DropTick(dt);Guns27ShooterTick(dt);}
+            if(Guns27Live){if(!coop16On){Guns27Corpses();Guns27ShooterTick(dt);}Guns27DropTick(dt);}
             else Guns27Withdraw();
             guns27Watch.Stop();
             guns27Ms=guns27Watch.Elapsed.TotalMilliseconds;
             Arms29Tick(dt);
         }
-        // A friend is in the game: the bodies go, nobody stays wounded or held.
+        // The system is disabled: the bodies go, nobody stays wounded or held.
         // Guns on the ground are kept, unseen and not ageing, and lie there again afterwards.
         void Guns27Withdraw(){
             Guns27Release();

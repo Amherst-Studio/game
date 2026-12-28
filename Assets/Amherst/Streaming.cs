@@ -419,6 +419,7 @@ namespace Amherst {
             if(unfilled>0)FillJobs(player,center,false);
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump);Load13.End(Load13.Horizon,h13);
+            PondFarSync();
         }
     }
 }

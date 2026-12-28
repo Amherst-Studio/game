@@ -314,10 +314,15 @@ namespace Amherst
             who=Shops15WhoIndex(who);
             var body=shops15Game.Shops15Person();
             if(body==null)return;
+            Coop29Wear(body,shops15Hair[who],shops15Coat[who],shops15Leg[who],shops15Band[who],shops15Pin[who],this);
+        }
+
+        internal static void Coop29Wear(Transform body,int hairIndex,int coatIndex,int legIndex,int bandIndex,int pin,Shops15Host owner=null)
+        {
             var person=body.GetComponentInChildren<People20Rig>(true);
             if(person!=null&&person.looks!=null&&person.looks.Length>0)
             {
-                person.Wear(shops15Coat[who]%People20Rig.Outfits);
+                person.Wear(coatIndex%People20Rig.Outfits);
                 return;
             }
             var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -329,16 +334,16 @@ namespace Amherst
                 {
                     var mat=mats[m];
                     if(mat==null||!mat.HasProperty(Shops15Base))continue;
-                    Shops15KeepPerson(mat);
+                    owner?.Shops15KeepPerson(mat);
                     string name=mat.name;
                     bool hair=name.IndexOf("opacity",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("hair",System.StringComparison.OrdinalIgnoreCase)>=0;
                     bool head=name.IndexOf("head",System.StringComparison.OrdinalIgnoreCase)>=0;
-                    if(hair)mat.SetColor(Shops15Base,Shops15Places.Hair[shops15Hair[who]%Shops15Places.Hair.Length]);
-                    else if(head&&(shops15Pin[who]!=0||shops15Band[who]!=0))mat.SetColor(Shops15Base,Color.Lerp(mat.GetColor(Shops15Base),Shops15Places.Cloth[shops15Band[who]%Shops15Places.Cloth.Length],shops15Pin[who]!=0?.5f:.35f));
+                    if(hair)mat.SetColor(Shops15Base,Shops15Places.Hair[hairIndex%Shops15Places.Hair.Length]);
+                    else if(head&&(pin!=0||bandIndex!=0))mat.SetColor(Shops15Base,Color.Lerp(mat.GetColor(Shops15Base),Shops15Places.Cloth[bandIndex%Shops15Places.Cloth.Length],pin!=0?.5f:.35f));
                     else if(!head)
                     {
-                        var coat=Shops15Places.Cloth[shops15Coat[who]%Shops15Places.Cloth.Length];
-                        var leg=Shops15Places.Cloth[shops15Leg[who]%Shops15Places.Cloth.Length];
+                        var coat=Shops15Places.Cloth[coatIndex%Shops15Places.Cloth.Length];
+                        var leg=Shops15Places.Cloth[legIndex%Shops15Places.Cloth.Length];
                         mat.SetColor(Shops15Base,name.IndexOf("trousers",System.StringComparison.OrdinalIgnoreCase)>=0?leg:coat);
                     }
                 }

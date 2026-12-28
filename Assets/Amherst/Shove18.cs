@@ -66,8 +66,9 @@ namespace Amherst
                 float l=Valley.CarLength[type],w=Valley.CarWidth[type];
                 if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=Pin18Side)continue;
                 var slot=new ParkedSlot{map=map,forward=facing,type=type,paint=paint,length=l,width=w,pose=pose};
+                if(coop16On)return Coop29Shove(slot,4,0);
                 if(!Crash8WakeParked(in slot))return false;
-                town.Street13RemoveMapCar(pose);Coop16TookMap(pose.GetColumn(3));Street13Unsolid(map);
+                town.Street13RemoveMapCar(pose);Street13Unsolid(map);
                 return true;
             }
             return false;

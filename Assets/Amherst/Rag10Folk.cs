@@ -11,11 +11,12 @@ namespace Amherst
     {
         partial class Folk {
             public Rag10Body rag;
+            public float coop29Down;
             public bool hurt,pinned,backing,sprinted,wasJogger;
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
-                rag=null;hurt=pinned=backing=sprinted=false;
+                coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
@@ -105,7 +106,7 @@ namespace Amherst
             float quick=velocity.magnitude;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive)continue;
+                if(!f.alive||f.coop29Down>0)continue;
                 float dx=f.map.x-at.x,dz=-f.map.y-at.z;
                 if(dx*dx+dz*dz>36)continue;
                 float ground=data.Height(f.map)+f.lift;
@@ -134,7 +135,14 @@ namespace Amherst
                 if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
                     // A member's harm is counted by Factions28, which may put them down itself.
                     if(f.faction28!=0){Factions28Car(i,car,speedIn);if(!f.alive||f.rag!=null)continue;}
-                    if(Rag10Hit(i,default,speedIn)){if(f.faction28==0)Guns27RunDown(i,car,speedIn);continue;}
+                    if(car==chassis&&Coop29ReportFolk(f,4,Direction(heading),speedIn)){
+                        f.spared=Valley.Time+.5f;
+                        continue;
+                    }
+                    if(Rag10Hit(i,default,speedIn)){
+                        if(f.faction28==0)Guns27RunDown(i,car,speedIn);
+                        continue;
+                    }
                 }
                 // Too slow, or nobody left to fall: still out of the car's way.
                 if(speedIn>.15f||inside&&quick>.15f){
@@ -165,6 +173,7 @@ namespace Amherst
             if(f.near>=0)return true;
             int pick=-1;
             for(int s=f.rig*folkRigsPerPerson;s<(f.rig+1)*folkRigsPerPerson;s++){
+                if(coop16ServerOn&&folkPool[s]==null)continue;
                 int user=folkPoolUser[s];
                 if(user<0){pick=s;break;}
                 if(folks[user].rag==null)pick=s;
@@ -177,11 +186,27 @@ namespace Amherst
         }
         bool Rag10Hit(int index,Vector3 push,float speedIn){
             var f=folks[index];
-            var r=Rag10Free();
-            if(r==null||!Rag10GiveRig(index)){rag10Refused++;f.spared=Valley.Time+1;return false;}
-            var rig=folkPool[f.near];
-            var d=Rag10DollFor(rig);
-            if(d==null)return false;
+            if(f.coop29Down>0)return false;
+            bool available=!coop16ServerOn||Rag10On;
+#if AMHERST_TESTS
+            if(coop16ServerOn&&coop29TestMissingRig)available=false;
+#endif
+            var r=available?Rag10Free():null;
+            bool readyForHit=r!=null&&folkPool!=null&&Rag10GiveRig(index);
+            var rig=readyForHit?folkPool[f.near]:null;
+            var d=rig!=null?Rag10DollFor(rig):null;
+            if(d==null){
+                if(coop16ServerOn){
+                    // No usable rig or free doll. Keep the same id and place in message 6.
+                    if(f.near>=0)FolkRelease(f.near);
+                    f.coop29Down=6;f.vel=default;f.pace=0;f.hurt=false;Rag10Free(f);
+                    f.bump=f.flee=f.gawk=f.flinch=0;
+                    Rag10Alarm(index,f.map,speedIn);
+                    return true;
+                }
+                if(!readyForHit){rag10Refused++;f.spared=Valley.Time+1;}
+                return false;
+            }
             r.folk=f;r.folkId=f.id;r.hitSpeed=speedIn;r.hard=speedIn>=Rag10Hard;
             r.skeleton=folk9States[f.near].body;
             Rag10Free(f);
@@ -275,13 +300,25 @@ namespace Amherst
                 var f=r.folk;
                 if(f==null){if(r.frozen)r.down+=dt;continue;}
                 if(!f.alive||f.id!=r.folkId){Rag10End(r);continue;}
+                if(!Coop29OwnCrowd&&f.faction28==0){
+                    // A mirror waits for the authoritative recovery instead of
+                    // its own ragdoll clock (including a server's timed fall).
+                    int slot=System.Array.IndexOf(folks,f);
+                    if(slot>=0&&coop16Folk[slot].on&&coop16Folk[slot].id==(f.id&65535)){
+                        var snapshot=coop16Folk[slot];
+                        if(snapshot.dead||(snapshot.flags&2)!=0)continue;
+                        if(r.frozen&&!r.rising)Rag10Rise(r);
+                        continue;
+                    }
+                }
                 if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
                 if(f.faction28!=0){if(Factions28MayRise(f))Rag10Rise(r);continue;}   // the roster decides, and no removal by distance
                 r.down+=dt;
                 var spot=r.doll.now[0];
-                float far=(new Vector2(spot.x,-spot.z)-player).magnitude;
+                var map=new Vector2(spot.x,-spot.z);
+                float far=(map-Coop29Nearest(map)).magnitude;
                 bool seen=far<200&&Valley.Visible(spot,1.2f);
                 if(r.hard?far>60/rag10Hurry&&!seen||r.down>45/rag10Hurry&&!seen||r.down>90/rag10Hurry||far>110:far>110){
                     rag10Cleared++;Rag10Drop(r);continue;
@@ -315,6 +352,9 @@ namespace Amherst
         void Rag10Down(Folk f,float dt){
             var r=f.rag;
             if(!r.rising){P1DrawDoll(r);return;}
+            Coop29Rise(f,r,dt);
+        }
+        void Coop29Rise(Folk f,Rag10Body r,float dt){
             if(!Rag10Rising(r,dt))return;
             var p=r.doll.hips.position;
             f.map=new Vector2(p.x,-p.z);
@@ -325,6 +365,7 @@ namespace Amherst
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
             var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.soles.Clear();
             Rag10End(r);
+            if(coop16ServerOn)FolkRelease(f.near);
             rag10Recovered++;
             if(f.faction28!=0){f.hurt=false;f.speed=gait28;f.gawk=0;Factions28Up(f);}   // no limp, no staring
         }
@@ -345,6 +386,7 @@ namespace Amherst
             if(f.rag!=null){
                 var p=f.rag.doll.now[0];
                 f.map=new Vector2(p.x,-p.z);f.vel=default;f.pace=0;
+                if(coop16ServerOn&&f.rag.rising)Coop29Rise(f,f.rag,dt);
                 return true;
             }
             f.flinch=Mathf.MoveTowards(f.flinch,0,dt*1.6f);

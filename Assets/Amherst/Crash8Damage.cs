@@ -135,6 +135,7 @@ namespace Amherst
 
         // ---- what a hit asks for ----
         // point and normal in world space; dv is the speed the hit took off.
+        readonly uint[] coop29Dents=new uint[2];
         void Crash8Dent(Vector3 point,Vector3 normal,float dv){
             if(Valley.Headless)return;
             crash8Watch_.Restart();
@@ -143,6 +144,10 @@ namespace Amherst
             if(dv>2.5f){
                 int which=touring?1:0;
                 Crash8Prepare(which);
+                var local=back*(point-chassis.position);
+                int shift=(Mathf.Abs(local.z)>1.35f?(local.z>0?0:1):local.x<0?2:3)*8;
+                uint depth=(uint)Mathf.RoundToInt(255*Crash8Push(dv)/Crash8MaxDent);
+                if(depth>((coop29Dents[which]>>shift)&255))coop29Dents[which]=(coop29Dents[which]&~(255u<<shift))|(depth<<shift);
                 if(crash8Blows.Count<8)crash8Blows.Enqueue(new Crash8Blow{which=which,centre=back*(point-chassis.position),inward=(back*normal).normalized,dv=dv});
                 crash8DentHits++;
             }
@@ -638,6 +643,7 @@ namespace Amherst
         }
         // Put every panel back.
         void Crash8Mend(){
+            Array.Clear(coop29Dents,0,coop29Dents.Length);
             Crash8Finish();
             for(int b=0;b<2;b++){
                 var body=crash8Bodies[b];

@@ -69,7 +69,7 @@ namespace Amherst
             bool oldView=onFootView;
             string folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")??Application.temporaryCachePath;
             Directory.CreateDirectory(folder);
-            
+
             move10Known=move10On=swim21Known=swim21Live=true;
             int boxes=0,taken=0;
             var saved=new int[Arms29.PlaceCount+Arms29.BoxCount];

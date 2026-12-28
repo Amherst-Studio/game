@@ -38,7 +38,8 @@ namespace Amherst
         static string Coop16ServerShort(Net16Address a)=>(a.Ip>>24)+"."+(a.Ip>>16&255)+".x.x";
         static string Coop16ServerTemp(string name)=>
             Application.platform==RuntimePlatform.LinuxPlayer||Application.platform==RuntimePlatform.LinuxServer?"/tmp/"+name:Path.Combine(Path.GetTempPath(),name);
-        static string Coop16ServerSavePath()=>Path.Combine(Application.persistentDataPath,"amherst-world.txt");
+        static string Coop16ServerSavePath()=>Valley.Probe("-amherstTest")?Coop16ServerTemp("amherst-test-world.txt"):
+            Path.Combine(Application.persistentDataPath,"amherst-world.txt");
 
         // ------------------------------------------------------------ start and stop
         void Coop16ServerBoot(){
@@ -74,6 +75,17 @@ namespace Amherst
             File.Delete(Coop16ServerTemp("amherst.stop"));
             coop16ServerSpawn=coop16ServerFilled=walking?parked:player;coop16ServerSpawnHeading=heading;
             Coop16ServerLoad();
+            var args=Environment.GetCommandLineArgs();
+            string Option(string name){
+                int i=Array.IndexOf(args,name);
+                return i>=0&&i+1<args.Length?args[i+1]:null;
+            }
+            coop29KickPath=Valley.Probe("-amherstTest")?Coop16ServerTemp("amherst-test-kick.txt"):
+                Path.Combine(Application.persistentDataPath,"kick.txt");
+            coop29Kick=Option("-coop16Kick");
+            if(float.TryParse(Option("-coop16Hour"),System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,out float hour)&&hour>=0&&hour<24)Valley.RequestHour(hour,true);
+            if(int.TryParse(Option("-coop16Weather"),out int sky)&&sky>=0&&sky<=3)Valley.RequestWeather(sky,true);
             // Nobody sits here: no body, no car, no camera, no sound.
             walking=true;speed=pace=0;cruise=false;floor=parkFloor=null;
             ParkPhysics();
@@ -93,6 +105,7 @@ namespace Amherst
             Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name}");
 #if AMHERST_TESTS
             if(coop16ServerProbe)StartCoroutine(Coop16ServerProbeRun());
+            else if(testing&&Coop29ProbeSelected)Coop16ProbeStart();
 #endif
         }
         void Coop16ServerHeard(string text,string stack,LogType type){
@@ -146,12 +159,14 @@ namespace Amherst
             Valley.Paused=false;Valley.RealDt=elapsed;Valley.Dt=players>0?dt:0;
             if(players>0){
                 Valley.Time+=dt;Valley.Frame++;
+                Coop29Tick(dt);
                 FillClimate();
-                // Everybody came back somewhere else: the streets are filled again there.
+                // TrafficReset filters by Coop29Keeps before refilling around the new centre.
                 if((player-coop16ServerFilled).sqrMagnitude>200*200){coop16ServerFilled=player;if(On(Valley.Sys.Traffic))TrafficReset();}
                 if((player-coop16ServerFilled).sqrMagnitude>100*100)coop16ServerFilled=player;
                 if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
                 if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+                if(crash8Cars[0]!=null)Crash8CarsTick(dt);
                 if(street13On)Factions28Tick(dt);
                 if(On(Valley.Sys.Play))try{Coop16ServerPolice(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
@@ -186,6 +201,7 @@ namespace Amherst
         void Coop16ServerPolice(float dt){
             if(!street13On)return;
             street13Stars=0;street13Heat=0;
+            Guns27Corpses();Fight30HealTick(dt);
             // One force, after whoever is wanted most; nobody wanted, nobody out.
             Coop16Police(dt);
         }
@@ -204,7 +220,6 @@ namespace Amherst
             Missions13Sense(dt);
             Coop16Fill(e);
             Heist29Sense();
-            Coop16Drivers();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
@@ -226,12 +241,27 @@ namespace Amherst
             coop16.Flush();
         }
 
+        string coop29Kick;
+        string coop29KickPath;
+        void Coop29ServerKick(){
+            try{
+                if(File.Exists(coop29KickPath)){
+                    coop29Kick=File.ReadAllText(coop29KickPath).Trim();
+                    File.Delete(coop29KickPath);
+                }
+            }catch(Exception e)when(e is IOException||e is UnauthorizedAccessException){return;}
+            if(string.IsNullOrWhiteSpace(coop29Kick))return;
+            for(int i=1;i<coop16Guests.Length;i++){
+                if(!coop16Guests[i].here||!string.Equals(coop16.Peers[i].Name,coop29Kick,StringComparison.OrdinalIgnoreCase))continue;
+                coop29Kick=null;coop16.Kick(i);break;
+            }
+        }
         void Coop16ServerChores(float elapsed){
             coop16ServerFrames++;coop16ServerSum+=elapsed;coop16ServerWorst=Mathf.Max(coop16ServerWorst,elapsed);
             float real=Time.unscaledDeltaTime;
             if((coop16ServerAlive-=real)<=0){coop16ServerAlive=5;File.WriteAllText(Coop16ServerTemp("amherst.alive"),DateTime.UtcNow.Ticks.ToString());}
             if((coop16ServerPoll-=real)<=0){
-                coop16ServerPoll=1;
+                coop16ServerPoll=1;Coop29ServerKick();
                 if(File.Exists(Coop16ServerTemp("amherst.stop"))){File.Delete(Coop16ServerTemp("amherst.stop"));Application.Quit(0);}
             }
             if((coop16ServerSave-=real)<=0){coop16ServerSave=60;Coop16ServerWrite();}

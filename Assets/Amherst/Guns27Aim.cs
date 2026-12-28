@@ -16,8 +16,8 @@ namespace Amherst
         float guns27Reload,guns27AimW,guns27FiredAt=-99,guns27ClickAt,guns27ScareClock;
         Vector2 guns27ClickPoint;
 
-        internal bool Guns27Owned=>guns27Owned&&Guns27Live;       // with a friend in the game there is none to see
-        internal bool Guns27Out=>guns27Out&&Arms29Owns(arms29Held)&&Guns27Live;
+        internal bool Guns27Owned=>guns27Owned&&Guns27Live;
+        internal bool Guns27Out=>Coop29Guest!=null?Coop29Guest.pose.Gun:guns27Out&&Arms29Owns(arms29Held)&&Guns27Live;
         bool Guns27HandsFull=>Hoops21Host.Hoops21Owns||PondAiming||PondThrowTime>=0
             ||Events16Host.Live!=null&&Events16Host.Live.Guns27HandsFull;
         bool Guns27CanHold=>Guns27Live&&Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!aboard14&&!Coop16Riding
@@ -61,10 +61,10 @@ namespace Amherst
             return hit;
         }
         // The one sight test, for the player, the officers and the hidden guns alike.
-        Guns27Hit Guns27Block(Vector3 from,Vector3 dir,float range,bool cars){
+        Guns27Hit Guns27Block(Vector3 from,Vector3 dir,float range,bool cars,bool standing=false){
             var hit=Guns27Walls(from,dir,0,range);
             float best=hit.kind!=0?hit.distance:range;
-            if(cars&&Guns27Cars(from,dir,0,range,ref best,ref hit)){hit.distance=best;hit.point=from+dir*best;}
+            if(cars&&Guns27Cars(from,dir,0,range,ref best,ref hit,standing)){hit.distance=best;hit.point=from+dir*best;}
             return hit;
         }
         bool Guns27Sight(Vector3 a,Vector3 b){
@@ -134,6 +134,7 @@ namespace Amherst
                 bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.64f*s),.17f*s,least,ref best);
                 if(head||Guns27Post(from,dir,foot,.28f*s,1.52f*s,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
             }
+            if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             if(hit.kind==0)return hit;
             if(best<range)hit.distance=best;
@@ -142,7 +143,7 @@ namespace Amherst
         }
 
         // Every car a bullet can strike. True: one is nearer than 'best'.
-        bool Guns27Cars(Vector3 from,Vector3 dir,float least,float range,ref float best,ref Guns27Hit hit){
+        bool Guns27Cars(Vector3 from,Vector3 dir,float least,float range,ref float best,ref Guns27Hit hit,bool standing=false){
             float reach=(range+6)*(range+6),nearest=best;
             var eye=new Vector2(from.x,-from.z);
             var found=hit;
@@ -152,9 +153,9 @@ namespace Amherst
             }
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
-                if(Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=new Guns27Hit{kind=3};
+                if((!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=new Guns27Hit{kind=3};
             }
-            foreach(var c in street13Cops)if(c!=null&&c.on&&Car(c.map,c.forward,Street13CopLength,Street13CopWidth,c.at.y))found=new Guns27Hit{kind=3};
+            foreach(var c in street13Cops)if(c!=null&&c.on&&(!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.map,c.forward,Street13CopLength,Street13CopWidth,c.at.y))found=new Guns27Hit{kind=3};
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
                 if(Car(s.map,s.forward,s.length,s.width,s.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
@@ -163,7 +164,19 @@ namespace Amherst
                 var lot=town.lots10Near[i];
                 if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
             }
-            if(Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=new Guns27Hit{kind=3,flatable=true};
+            if(coop16On)for(int i=0;Coop29CarAt(i,out var box);i++){
+                if(standing&&Mathf.Abs(box.speed)>=.5f)continue;
+                if(box.size.x<1){
+                    // A bike stops a low round. Its rider remains exposed.
+                    if(Mathf.Min(from.y,from.y+dir.y*nearest)>box.at.y+1.08f)continue;
+                }
+                if(Car(box.map,box.forward,box.size.z,box.size.x,box.at.y))found=new Guns27Hit{kind=3};
+            }
+            if(!coop16ServerOn&&Coop29Guest==null&&walking&&Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=new Guns27Hit{kind=3,flatable=true};
+            // The shared boxes omit the local seat. A guest's ray is checked
+            // before stepping into their shoes, while the host may be driving.
+            if(coop16On&&!coop16ServerOn&&car&&(coop29Away||!walking&&(!standing||Mathf.Abs(speed)<.5f))&&
+                Car(Move10Map(car.position),Move10Map(car.forward),4.2f,1.95f,car.position.y))found=new Guns27Hit{kind=3};
             if(Factions28Stops(from,dir,least,ref nearest))found=new Guns27Hit{kind=3};          // the gangs' van, bikes and things
             if(nearest>=best)return false;
             best=nearest;hit=found;return true;
@@ -183,7 +196,10 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++)
                 if((traffic[i].lane-player).sqrMagnitude<arms29Heard*arms29Heard)traffic[i].guns27Rush=Guns27RushTime;
             // Nobody needs to phone this in.
-            if(heard)Guns27Raise(Guns27ShotStars);
+            if(heard){
+                if(coop16On&&(coop29Away||coop16Client))Coop16Raise(player,0,Guns27ShotStars);
+                else Guns27Raise(Guns27ShotStars);
+            }
         }
         void Guns27Raise(float least){
             if(street13Outcome!=0)return;

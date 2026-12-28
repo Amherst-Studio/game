@@ -119,17 +119,17 @@ namespace Amherst
             foreach(var part in s.sections){mud|=part.soil==Rally21Soil.Mud;gravel|=part.soil==Rally21Soil.Gravel;}
             L("card-title").text=s.name.ToUpperInvariant()+" STAGE";
             L("card-about").text=s.about;
-            int weather=e.Sky==1?2:s.weather;float hour=e.Sky==2?23:s.hour;
+            int weather=e.Coop29SharedSky?Valley.Weather:e.Sky==1?2:s.weather;float hour=e.Coop29SharedSky?Valley.Hour:e.Sky==2?23:s.hour;
             L("card-facts").text=((s.finish-s.start)/1000).ToString("0.0")+" km    "+(mud&&gravel?"gravel and mud":mud?"mud":"gravel")
                 +"    "+(weather==2?"rain":weather==0?"clear":weather==1?"cloudy":"overcast")+", "+((int)hour)+":"+((int)(hour*60)%60).ToString("00");
             L("card-times").text="Three stars "+Time(s.gold)+"    two "+Time(s.silver)+"    one "+Time(s.bronze);
-            L("card-best").text=r.best>0?"Best "+Time(r.best)+"    "+r.stars+" of 3 stars":"No time yet";
+            L("card-best").text=r.best>0?"Best "+Time(r.best)+(r.coop29SharedSky?" (shared sky)":"")+"    "+r.stars+" of 3 stars":"No time yet";
             L("card-car").text=e.Choice==0?"Car:  your own, "+g.Ride21:"Car:  "+Rally21.Cars[e.Choice-1].name+" on loan  ("+Rally21.Cars[e.Choice-1].about.ToLowerInvariant()+")";
             L("card-mode").text=e.Versus?"Mode:  against three rivals (their times)":"Mode:  against the clock";
-            sky.text=e.First?"Conditions:  set for a first run":"Conditions:  "+Rally21Event.Skies[e.Sky].ToLowerInvariant();
-            sky.EnableInClassList("fixed",e.First);
-            L("card-keys").text=Pad16.UsingPad?"D-pad left car      right mode"+(e.First?"":"      X conditions"):
-                Actions.Label(Cmd.SignalLeft,",")+" car      "+Actions.Label(Cmd.SignalRight,".")+" mode"+(e.First?"":"      "+Actions.Label(Cmd.Lights,"L")+" conditions");
+            sky.text=e.Coop29SharedSky?"Conditions:  shared time and weather":e.First?"Conditions:  set for a first run":"Conditions:  "+Rally21Event.Skies[e.Sky].ToLowerInvariant();
+            sky.EnableInClassList("fixed",e.First||e.Coop29SharedSky);
+            L("card-keys").text=Pad16.UsingPad?"D-pad left car      right mode"+(e.First||e.Coop29SharedSky?"":"      X conditions"):
+                Actions.Label(Cmd.SignalLeft,",")+" car      "+Actions.Label(Cmd.SignalRight,".")+" mode"+(e.First||e.Coop29SharedSky?"":"      "+Actions.Label(Cmd.Lights,"L")+" conditions");
             L("card-start").text=Pad16.UsingPad?"Left stick click   Start":Actions.Label(Cmd.Interact,"E")+"   Start";
         }
 

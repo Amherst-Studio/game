@@ -5,6 +5,8 @@ using static Amherst.WorldData;
 
 // The wanted level made visible: black and white sedans that come by road, chase,
 // ram and box in, officers on foot who arrest, and the way out of it all.
+// The numbers and the clock of a chase are in Police30.cs. Out of everybody's sight the search begins, wherever the cars
+// are; the stars go out together. With friends the host decides; a guest works out the same view for his own screen.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -12,11 +14,11 @@ namespace Amherst
         const int Street13CopCount=6,Street13OfficerCount=4,Street13PoliceType=Cars18.Police;
         const float Street13CopLength=4.6f,Street13CopWidth=1.86f;
         sealed class Street13Cop {
-            public bool on,sent;
+            public bool on,sent,wood;
             public Vector2 map,forward,goal;
             public float speed,travel,repath,stuck,rammed;
             public List<Vector2> route;
-            public int next;
+            public int next,who;
             public GameObject go;public Rigidbody body;
             public Vector3 at;public Quaternion turn;
             public Motion18 motion;
@@ -25,7 +27,7 @@ namespace Amherst
             public bool on;
             public CastRig rig;public Rag10Body rag;
             public Vector2 map;
-            public float heading,phase,clock,arrest,cool,down;
+            public float heading,phase,clock,arrest,cool,down,coop29Down;
             public int cop,hits;
         }
         readonly Street13Cop[] street13Cops=new Street13Cop[Street13CopCount];
@@ -35,7 +37,9 @@ namespace Amherst
         AudioSource street13Siren;AudioClip street13Wail;
         bool street13Seen,street13Searching,street13Changed;
         float street13Hidden,street13Look_,street13Spawn,street13Alert;
-        Vector2 street13LastSeen;
+        Vector2 street13LastSeen,police30Going;
+        float police30Earned,police30Unseen,police30Glimpse;
+        int police30Key;
 
         void Street13PoliceStart(){
             street13Root=new GameObject("Street13 police").transform;
@@ -74,16 +78,28 @@ namespace Amherst
             street13Siren=go.AddComponent<AudioSource>();
             street13Siren.clip=street13Wail;street13Siren.loop=true;street13Siren.playOnAwake=false;street13Siren.spatialBlend=0;street13Siren.volume=0;
         }
+        int Coop29Quarry=>coop16PoliceFor>=0?coop16PoliceFor:Coop16Me;
         void Street13PoliceClear(){
-            for(int i=0;i<street13Officers.Length;i++)if(street13Officers[i]!=null)Street13Dismiss(street13Officers[i]);
+            if(!coop16Client)Street13PoliceClear(coop16On?Coop29Quarry:-1);
+            street13Seen=false;street13Spawn=street13Look_=0;Police30Fresh();
+        }
+        void Street13PoliceClear(int seat){
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(c==null)continue;
-                c.on=c.sent=false;c.route=null;
-                if(c.go!=null)c.go.SetActive(false);
+                if(c!=null&&(seat<0||c.who==seat))Coop29Retire(i);
             }
-            if(street13Siren!=null)street13Siren.Stop();
-            street13Seen=false;street13Spawn=0;street13Alert=30;street13Hidden=0;
+            if(seat<0&&street13Siren!=null)street13Siren.Stop();
+        }
+        void Coop29Retire(int i){
+            foreach(var o in street13Officers)if(o!=null&&o.on&&o.cop==i)Street13Dismiss(o);
+            var c=street13Cops[i];
+            if(c.on)Collide16Drop(i);
+            c.on=c.sent=false;c.route=null;
+            if(c.go!=null)c.go.SetActive(false);
+        }
+        // Nobody has had a look yet.
+        void Police30Fresh(){
+            street13Alert=Police30.Dispatch;street13Hidden=police30Earned=police30Unseen=police30Glimpse=0;police30Going=default;street13Searching=false;
         }
         void Street13PoliceDispose(){
             Street13PoliceClear();
@@ -111,7 +127,7 @@ namespace Amherst
         bool Street13PoliceWithin(Vector2 at,float metres){
             float r=metres*metres;
             foreach(var c in street13Cops)if(c!=null&&c.on&&(c.map-at).sqrMagnitude<r)return true;
-            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&o.rag==null&&(o.map-at).sqrMagnitude<r)return true;
+            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&o.rag==null&&o.coop29Down<=0&&(o.map-at).sqrMagnitude<r)return true;
             return false;
         }
         // Nothing but air between, sampled every five metres.
@@ -121,33 +137,85 @@ namespace Amherst
             for(float s=4;s<length-3;s+=5)if(town.InBuilding(from+d*(s/length)))return false;
             return true;
         }
-        int Street13Wanted=>street13Stars==0?0:street13Stars<=2?2:street13Stars+1;
+        // Round the place last seen, on the maps too (I5aMap.cs, Radar15.cs).
+        float Street13Sight=>Police30.Area[street13Stars];
+        // Trees between, away from the road.
+        bool Police30Wood(Vector2 p){
+            var tile=town.Tile(p);
+            if(tile==null)return false;
+            byte a=tile.At(p).a;
+            return (a==9||a==10||a==13)&&(!RoadNear(p,out var road)||road.distance>6);
+        }
+        // A clear line between two people on the ground: no house, no rise in the road, no thick wood.
+        bool Police30Line(Vector2 from,Vector2 to){
+            var d=to-from;
+            float length=d.magnitude,wood=0;
+            bool land=data.spans.At(from)==null&&data.spans.At(to)==null;
+            float low=land?data.Height(from)+1.3f:0,high=land?data.Height(to)+1.2f:0;
+            for(float s=4;s<length-3;s+=5){
+                var p=from+d*(s/length);
+                if(land&&data.Height(p)>Mathf.Lerp(low,high,s/length)+.3f)return false;
+                if(Police30Wood(p)&&(wood+=5)>=Police30.Cover)return false;
+            }
+            return Street13Line(from,to);
+        }
+        float Police30Range=>Police30.Range(Valley.Night,!Feet13&&(coop29Away?(Coop29Guest.pose.lamps&1)!=0:lampHeadOn));
+        // The officer has got out: nobody looks out of the car.
+        bool Police30Empty(int car){
+            return street13Cops[car].sent||Coop29Deployed(car);
+        }
+        // Whether any officer has a clear view of the player now, and from close by.
+        bool Police30Watched(out bool near){
+            float range=Police30Range;
+            bool seen=near=false;
+            for(int i=0;i<street13Cops.Length&&!near;i++){
+                var c=street13Cops[i];
+                if(c==null||!c.on||c.who!=Coop29Quarry||Collide16Wrecked(i)||Police30Empty(i))continue;
+                Police30Eye(3,i,c.map,c.forward,range,ref seen,ref near);
+            }
+            for(int i=0;i<street13Officers.Length&&!near;i++){
+                var o=street13Officers[i];
+                if(o==null||!o.on||street13Cops[o.cop].who!=Coop29Quarry||o.guns27Dead||o.rag!=null||o.coop29Down>0)continue;
+                Police30Eye(2,i,o.map,Direction(o.heading),range,ref seen,ref near);
+            }
+            return seen;
+        }
+        void Police30Eye(int kind,int index,Vector2 eye,Vector2 forward,float range,ref bool seen,ref bool near){
+            if(!Police30.Looks(eye,forward,player,range))return;
+            bool close=(eye-player).sqrMagnitude<Police30.Near*Police30.Near;
+            if(seen&&!close||!Coop29PoliceLine(kind,index,eye))return;
+            seen=true;near=close;
+        }
 
         void Street13PoliceTick(float dt){
-            if(coop16On&&Coop16Police(dt))return;
-            if(rooms19Room!=null&&coop16PoliceFor<0){if(coop16On)Street13PoliceClear();return;}     // the police wait while the player is indoors (Rooms19); a guest's own chase goes on
-            if(street13Stars==0){street13Alert=30;return;}
+            if(!coop29Away&&rooms19Room!=null)return;
+            if(street13Stars==0){street13Alert=Police30.Dispatch;return;}
+            Police30Quarry();
             int out_=0;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(!c.on)continue;
-                if(!Collide16Wrecked(i))out_++;       // a wreck is out of the chase
-                if((c.map-player).sqrMagnitude>330*330&&!Valley.Visible(c.at,3)){c.on=c.sent=false;c.go.SetActive(false);}
+                if(!c.on||c.who!=Coop29Quarry)continue;
+                if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&(coop29Away||!Valley.Visible(c.at,3))){Coop29Retire(i);continue;}
+                if(!Collide16Wrecked(i))out_++;
             }
             street13Spawn-=dt;
-            if(street13Spawn<=0&&out_<Street13Wanted){street13Spawn=Street13SpawnCop()?1.5f:.25f;}
+            if(street13Spawn<=0&&out_<(coop16On?coop29Quota[Coop29Quarry]:Police30.Cars[street13Stars])){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
             Street13Evasion(dt);
             if(street13Stars==0)return;
             bool moved=false,planned=false;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
-                if(!c.on)continue;
+                if(!c.on||c.who!=Coop29Quarry)continue;
                 Street13Drive(c,i,dt,ref planned);
                 moved|=c.go.activeSelf;
             }
-            Street13PoliceSubmit();
+            if(!coop16On)Street13PoliceSubmit();
             if(moved)Physics.SyncTransforms();
-            for(int i=0;i<street13Officers.Length;i++)if(street13Officers[i].on)Street13Walk(street13Officers[i],dt);
+            for(int i=0;i<street13Officers.Length;i++){
+                var o=street13Officers[i];
+                if(o.on&&street13Cops[o.cop].who==Coop29Quarry)Street13Walk(o,dt);
+                if(street13Stars==0||street13Outcome!=0)break;
+            }
         }
         // The fleet draws the car; its flashing lights come on in PlayLate.
         void Street13PoliceSubmit(){
@@ -158,31 +226,46 @@ namespace Amherst
                 town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose});
             }
         }
-        void Street13Evasion(float dt){
-            street13Alert-=dt;
-            if((street13Look_-=dt)>0)return;
-            const float step=.25f;street13Look_=step;
-            bool seen=false,near=false;
-            for(int i=0;i<street13Cops.Length;i++){
-                var c=street13Cops[i];
-                if(!c.on||Collide16Wrecked(i)||(c.map-player).sqrMagnitude>Street13Sight*Street13Sight)continue;
-                near=true;
-                if(Street13Line(c.map,player)){seen=true;break;}
+        // Changing seats on the authority never starts a new chase.
+        void Police30Quarry(){
+            int who=Mathf.Max(0,coop16PoliceFor),key=0;
+            if(who>0){var g=coop16Guests[who];key=g.pose.pose==Lake27BoatPose?-1:(g.flags&F16Walking)!=0?police30Key:1+(g.flags&(F16Other|F16Triumph|F16Coupe))*4096+g.type*16+g.paint;}
+            if(key!=police30Key){
+                if(police30Key!=0&&!street13Seen)street13Changed=true;
+                police30Key=key;
             }
-            if(!seen)foreach(var o in street13Officers)
-                if(o.on&&o.rag==null&&(o.map-player).sqrMagnitude<60*60&&Street13Line(o.map,player)){seen=true;break;}
-            street13Seen=seen=Heat21Seen(seen);
-            if(seen){street13LastSeen=player;street13Searching=false;street13Hidden=0;street13Alert=0;return;}
-            bool parkedHidden=!Feet13&&Mathf.Abs(Pace13)<.5f;
-            // Until somebody has had a look, give them time to get here.
-            if(street13Alert<=0&&(!near||parkedHidden))street13Searching=true;
-            if(!street13Searching)return;
-            street13Hidden+=step*(parkedHidden?2:1);
-            float need=(Street13SearchBase+Street13SearchPerStar*street13Stars)*(street13Changed?.5f:1);
-            if(street13Hidden<need)return;
-            street13Hidden=0;
-            street13Stars--;street13Heat=street13Stars;
-            if(street13Stars==0){street13Searching=false;street13Changed=false;Street13PoliceClear();Tell("They lost you",3);Heat21Lost();}
+        }
+        // The clock of Police30.cs on the state of the game.
+        Police30.Turn Police30Step(float step){
+            // Everybody else may only start it again (a new crime) or run it out, not hold it.
+            if(street13Hidden<=0)police30Earned=police30Unseen=0;
+            else police30Earned=Mathf.Max(police30Earned,street13Hidden);
+            bool view=Heat21Seen(Police30Watched(out bool near)),arrived=false;
+            if(street13Alert>0)for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                arrived|=c.on&&c.who==Coop29Quarry&&(c.map-street13LastSeen).sqrMagnitude<Police30.Arrive*Police30.Arrive;
+            }
+            var chase=new Police30.Chase{Earned=police30Earned,Unseen=police30Unseen,Glimpse=police30Glimpse,
+                Wait=Mathf.Max(0,street13Alert),Seen=street13Seen,Searching=street13Searching};
+            var turn=chase.Step(step,street13Stars,view,near,Feet13,street13Changed,arrived);
+            police30Earned=street13Hidden=chase.Earned;police30Unseen=chase.Unseen;police30Glimpse=chase.Glimpse;
+            street13Alert=chase.Wait;street13Seen=chase.Seen;street13Searching=chase.Searching;
+            if(view){
+                street13LastSeen=player;
+                police30Going=!Feet13&&Mathf.Abs(Pace13)>3?Direction(heading)*Mathf.Sign(Pace13):default;
+            }
+            return turn;
+        }
+        const float Police30Every=.125f;
+        void Street13Evasion(float dt){
+            if((street13Look_-=dt)>0)return;
+            street13Look_=Police30Every;
+            var turn=Police30Step(Police30Every);
+            if(turn==Police30.Turn.Sighted)Heat21Met();
+            if(turn!=Police30.Turn.Free)return;
+            // All of them together.
+            street13Stars=0;street13Heat=0;street13Hidden=0;street13Searching=street13Changed=false;
+            Street13PoliceClear();Tell("They lost you",3);Heat21Lost();
         }
         // Anywhere on a road, not only at its corners: a long rural road has no node for hundreds of metres.
         // Police need no streamed cell (roads and heights are always loaded), so residency is not asked.
@@ -192,29 +275,40 @@ namespace Amherst
             Street13Cop free=null;
             foreach(var c in street13Cops)if(!c.on){free=c;break;}
             if(free==null){Street13SpawnNote("no free car");return false;}
-            // Out of sight 120-250 m away. After three seconds without such a place, look wider,
-            // and take one in plain view if it is far enough to pass.
-            bool wide=street13Dry>=12;
-            float least=street13Searching?160:wide?100:Street13SpawnLeast,most=wide?330:Street13SpawnMost;
+            // By road and out of sight: about the player while he is in view, else about the place last seen or reported
+            // and never ahead of somebody they lost (Police30.Joins). After three seconds without such a place, one
+            // in plain view if it is far enough to pass.
+            bool patrol=street13Stars==0,looked=street13Alert<=0,wide=street13Dry>=12,about=!patrol&&(street13Seen||!looked);
+            var centre=street13Seen&&!patrol?player:street13LastSeen;
+            float least=about?120:0,most=patrol?Heat21CircleRadius:about?250:Police30.Area[street13Stars];
+            var going=!Feet13?Mathf.Abs(Pace13)>2?Direction(heading)*Mathf.Sign(Pace13):default:
+                (player-street13LastSeen).sqrMagnitude>25?(player-street13LastSeen).normalized:default;
+            int ways=0;
             for(int attempt=0;attempt<6;attempt++){
                 int serial=++street13Serial;
-                var p=player+Direction(Valley.Hash01(serial,613)*Mathf.PI*2)*Mathf.Lerp(least+10,most-20,Valley.Hash01(serial,617));
+                var p=centre+Direction(Valley.Hash01(serial,613)*Mathf.PI*2)*Mathf.Lerp(least,most,Valley.Hash01(serial,617));
                 var q=data.Pin(p,"Street13").position;
                 float d=(q-player).magnitude;
-                if(d<least||d>most){street13FarOff++;continue;}
+                if(patrol?d<80||d>Police30.Leave-30:!Police30.Joins(q,player,going,street13LastSeen,street13Seen,looked,street13Stars)){street13FarOff++;continue;}
                 if(town.InBuilding(q)){street13Indoors++;continue;}
-                if((!wide||d<180)&&Valley.Visible(data.World(q,1),3)&&Street13Line(player,q)){street13InView++;continue;}
+                if((!wide||d<180)&&(coop29Away?Vector2.Dot(Direction(heading),q-player)>0:Valley.Visible(data.World(q,1),3)&&Street13Line(player,q))){street13InView++;continue;}
                 bool taken=false;
                 foreach(var c in street13Cops)if(c.on&&(c.map-q).sqrMagnitude<100)taken=true;
                 // Nor on top of anything that drives here.
                 foreach(var c in traffic)if((c.lane-q).sqrMagnitude<12*12){taken=true;break;}
                 if(taken){street13Crowded++;continue;}
-                street13Dry=0;
-                free.on=true;free.sent=false;free.map=q;free.speed=8;free.travel=free.stuck=free.rammed=free.repath=0;free.route=null;
-                Collide16Drop(System.Array.IndexOf(street13Cops,free));
-                free.goal=street13LastSeen;
-                free.forward=(player-q).normalized;
+                free.map=q;free.goal=street13LastSeen;
                 Street13Plan(free);
+                // The first ones have to be there soon, or whoever just stands there is never found.
+                if(!looked&&!patrol&&free.route!=null&&WorldData.Length(free.route,q)>Police30.FirstRoad){
+                    street13FarOff++;
+                    if(++ways==2)break;
+                    continue;
+                }
+                street13Dry=0;
+                free.who=Coop29Quarry;free.on=true;free.sent=free.wood=false;free.speed=.6f*Police30.Pace[street13Stars];free.travel=free.stuck=free.rammed=0;
+                Collide16Drop(System.Array.IndexOf(street13Cops,free));
+                free.forward=(player-q).normalized;
                 if(free.route!=null&&free.route.Count>1&&(free.route[1]-q).sqrMagnitude>.01f)free.forward=(free.route[1]-q).normalized;
                 Street13Place(free);
                 return true;
@@ -240,7 +334,8 @@ namespace Amherst
             float facing=Heading(c.forward);
             c.at=data.spans.Position(c.map,null,.012f);
             c.turn=data.spans.Rotation(c.map,facing,null);
-            bool close=(c.map-player).sqrMagnitude<45*45;
+            // Solid next to any player, not only next to the one it is after.
+            bool close=Coop16Nearest2(c.map)<45*45;
             c.go.transform.SetPositionAndRotation(c.at,c.turn);
             if(c.go.activeSelf!=close)c.go.SetActive(close);
             if(close){c.body.position=c.at;c.body.rotation=c.turn;}
@@ -253,18 +348,25 @@ namespace Amherst
             float d=((civilian?Rage27Target:player)-c.map).magnitude;
             if(civilian)c.goal=rage27SeenAt;
             else if(street13Searching){
-                // Looking: to where they were last seen, then round about it.
-                if((c.goal-c.map).sqrMagnitude<20*20||(c.goal-street13LastSeen).sqrMagnitude>150*150){
+                // Looking: to where they were last seen, then round about it, the more stars the further on.
+                float area=Police30.Area[street13Stars];
+                if((c.goal-c.map).sqrMagnitude<20*20||(c.goal-street13LastSeen).sqrMagnitude>area*area*3.24f){
                     int serial=++street13Serial;
-                    c.goal=street13LastSeen+Direction(Valley.Hash01(serial,631)*Mathf.PI*2)*(30+90*Valley.Hash01(serial,641));
+                    c.goal=street13LastSeen+police30Going*(Police30.Lead[street13Stars]*area)+
+                        Direction(Valley.Hash01(serial,631)*Mathf.PI*2)*(area*(.2f+.75f*Valley.Hash01(serial,641)));
                     c.repath=0;
                 }
-            }else c.goal=street13Seen?player:street13LastSeen;
+            }else c.goal=street13Seen?player:street13LastSeen+police30Going*(15*Mathf.Min(3,police30Unseen));
             c.repath-=dt;
             if(c.repath<=0&&!planned){planned=true;Street13Plan(c);}
             while(c.route!=null&&c.next<c.route.Count&&(c.route[c.next]-c.map).sqrMagnitude<5*5)c.next++;
-            bool direct=civilian?rage27Sight&&d<Rage27Open:!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
-            bool ram=!civilian&&direct&&!Feet13&&street13Stars>=3;
+            bool ended=c.route==null||c.next>=c.route.Count,small=false;
+            if(!civilian){
+                bool known=RoadNear(c.map,out var road);
+                small=known&&road.type<2;c.wood=known&&road.distance>6&&Police30Wood(c.map);
+            }
+            bool direct=civilian?rage27Sight&&d<Rage27Open:street13Seen&&d<(ended?60:28)&&Coop29PoliceLine(3,index,c.map);
+            bool ram=!civilian&&direct&&!Feet13&&street13Stars>=Police30.RamFrom;
             var target=direct?(civilian?Rage27Target:player):c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
             var ahead=Direction(heading);
             if(ram&&d>7){
@@ -272,9 +374,21 @@ namespace Amherst
                 var side=new Vector2(-ahead.y,ahead.x);
                 target+=(index%4==0?-ahead*4:index%4==1?ahead*8:index%4==2?side*4:-side*4)+ahead*Mathf.Clamp(Pace13*.6f,-4,12);
             }
-            float want=Street13CopSpeed+Street13CopSpeedPerStar*street13Stars;
+            float want=small?Police30.Town[street13Stars]:Police30.Pace[street13Stars];
             if(street13Searching)want*=.6f;
-            else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
+            // Behind a car they keep its pace, beside somebody on foot they stop.
+            else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f)+(Feet13?0:Mathf.Abs(Pace13)*.9f));
+            if(c.wood)want=Mathf.Min(want,6);
+            if(!civilian&&!direct&&!ended){
+                // Slow enough for the corners to come.
+                var a=c.map;float far=0;
+                for(int k=c.next;k+1<c.route.Count&&k<c.next+8;k++){
+                    far+=(c.route[k]-a).magnitude;
+                    if(far>c.speed*c.speed/16+10)break;
+                    want=Mathf.Min(want,Police30.Before(Police30.Bend(a,c.route[k],c.route[k+1],Police30.Hold[street13Stars]),far));
+                    a=c.route[k];
+                }
+            }
             if(civilian)want=Rage27Speed(pursuer,d,direct,ref target);
             else if(c.sent)want=0;
             else if(Heist29Holds(c.map))want=0;
@@ -282,8 +396,8 @@ namespace Amherst
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
             if(Mathf.Abs(turn)>.8f)want=Mathf.Min(want,6);
-            c.speed=Mathf.MoveTowards(c.speed,want,(want<c.speed?24:9)*dt);
-            if(c.speed>.3f){float rate=Mathf.Lerp(3.6f,1.8f,c.speed/28)*dt;facing+=Mathf.Clamp(turn,-rate,rate);}
+            c.speed=Mathf.MoveTowards(c.speed,want,(want<c.speed?civilian?24:12:civilian?9:Police30.Gain(c.speed,street13Stars))*dt);
+            if(c.speed>.3f){float rate=(civilian?Mathf.Lerp(3.6f,1.8f,c.speed/28):Police30.Swing(c.speed,street13Stars))*dt;facing+=Mathf.Clamp(turn,-rate,rate);}
             c.forward=Direction(facing);
             if(civilian){
                 Rage27Advance(pursuer,dt);
@@ -297,11 +411,11 @@ namespace Amherst
                     c.speed=Mathf.Min(c.speed,o.speed*.7f);
             }
             if(!Feet13){
-                var box=chassis.GetComponent<BoxCollider>();
-                float gap=BoxGap(c.map,c.forward,Street13CopLength,Street13CopWidth,player,ahead,box.size.z,box.size.x,out var normal);
+                var size=Coop29Size();
+                float gap=BoxGap(c.map,c.forward,Street13CopLength,Street13CopWidth,player,ahead,size.z,size.x,out var normal);
                 if(gap<.2f){
                     // Driving into them is a crime; their driving into us is not.
-                    if(Vector2.Dot(ahead*Pace13,-normal)>4&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,2);}
+                    if(Vector2.Dot(ahead*Pace13,-normal)>6&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,1);}
                     if(gap<-.05f)c.speed=Mathf.Min(c.speed,1);
                 }
             }else if(d<3.2f&&Vector2.Dot(player-c.map,c.forward)>0)c.speed=0;
@@ -313,7 +427,8 @@ namespace Amherst
             c.stuck=c.speed<.5f&&d>30&&!c.sent?c.stuck+dt:0;
             if(c.stuck>5&&!Valley.Visible(c.at,3)){c.on=false;c.go.SetActive(false);return;}
             Street13Place(c);
-            if(!c.sent&&Feet13&&c.speed<2&&d<Street13ExitReach&&!street13Searching)Street13Deploy(c,index);
+            // At the end of the road, or stopped by trees, they go on on foot.
+            if(!c.sent&&Feet13&&street13Seen&&c.speed<(c.wood?6.5f:2)&&d<(c.wood||ended?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
         }
         void Street13Deploy(Street13Cop c,int index){
             for(int slot=0;slot<street13Officers.Length;slot++){
@@ -322,10 +437,11 @@ namespace Amherst
                 var side=new Vector2(-c.forward.y,c.forward.x);
                 var at=c.map-side*1.7f;
                 if(town.InBuilding(at))at=c.map+side*1.7f;
-                o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=0;o.hits=0;
+                o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
+                Coop29Speak(2,System.Array.IndexOf(street13Officers,o),o.map,"Police! Stop right there!",3);
                 return;
             }
         }
@@ -337,7 +453,11 @@ namespace Amherst
             o.on=false;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
             var c=street13Cops[o.cop];
-            if(c!=null)c.sent=false;
+            if(c!=null&&!Coop29Deployed(o.cop))c.sent=false;
+        }
+        bool Coop29Deployed(int car){
+            foreach(var other in street13Officers)if(other!=null&&other.on&&other.cop==car&&!other.guns27Dead)return true;
+            return false;
         }
         void Street13Stand(Street13Officer o,float moved){
             var rig=o.rig;
@@ -349,11 +469,13 @@ namespace Amherst
         void Street13Walk(Street13Officer o,float dt){
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
+            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0)o.hits=0;return;}
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
                 if(!o.rag.used){o.rag=null;return;}
                 var hips=o.rag.rising?o.rag.doll.hips.position:o.rag.doll.now[0];
                 o.map=new Vector2(hips.x,-hips.z);
+                if(coop16ServerOn&&o.rag.rising)Rag10Rising(o.rag,dt);
                 if(!o.rag.rising&&o.down>5)Rag10Rise(o.rag);
                 else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;}
                 return;
@@ -368,11 +490,16 @@ namespace Amherst
                 return;
             }
             if(Heat21Walk(o,dt))return;
-            if(d>40||!Feet13&&d>20){Street13Dismiss(o);return;}
-            if(Guns27Officer(o,dt,to,d))return;
+            if(d>Street13OfficerFar||!Feet13&&d>20){Street13Dismiss(o);return;}
+            if(Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&Guns27Officer(o,dt,to,d))return;
+            if(!street13Seen){
+                // To where they were last seen, and back to the car from there.
+                to=street13LastSeen-o.map;d=to.magnitude;
+                if(d<2&&street13Searching){Street13Dismiss(o);return;}
+            }
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
-                float step=Mathf.Min(d-1.05f,Street13OfficerRun*dt);
+                float step=Mathf.Min(d-1.05f,Police30.Run[street13Stars]*(Police30Wood(o.map)?.92f:1)*dt);
                 var dir=to/d;
                 var next=o.map+dir*step;
                 // Round a corner of whatever is in the way.
@@ -380,35 +507,11 @@ namespace Amherst
                 if(!town.InBuilding(next)&&!Swim21Holds(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
             Street13Stand(o,moved);
-            if(Feet13&&!Swim21Refuge&&d<=Street13ArrestReach){
+            if(Feet13&&!Swim21Refuge&&Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
             }else o.arrest=0;
-        }
-        bool Street13PunchOfficer(Vector2 dir,bool finisher){
-            float reach=Arms29Reach;
-            ref readonly var held=ref Arms29.Rows[Arms29Tool?arms29Held:0];
-            foreach(var o in street13Officers){
-                if(o==null||!o.on||o.rag!=null)continue;
-                var rel=o.map-player;
-                if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
-                o.hits++;o.arrest=0;
-                TalkDeed22(TalkWord22.punched);
-                Street13Thump(o.map);
-                if(Guns27HarmOfficer(o,!Arms29Tool&&street13Combo==3?held.thirdHarm:held.harm,true,new Vector3(dir.x,0,-dir.y)*3))return true;
-                if(finisher||o.hits>=(Arms29Tool?held.falls:3))Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
-                if(held.interrupt>0)o.cool=Mathf.Max(o.cool,held.interrupt);
-                Street13Crime(held.officerWeight,held.officerStars);
-                return true;
-            }
-            return false;
-        }
-        void Street13Floor(Street13Officer o,Vector3 push){
-            if(!Rag10On)return;
-            int female=o.rig.person.female?1:0;
-            o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
-            o.down=0;
         }
 
         void Street13PoliceLate(float dt){

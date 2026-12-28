@@ -190,6 +190,17 @@ namespace Amherst
                     Guns27Pose(rig,aim);Guns27InHand(rig,aim);
                 }
             }
+            if(!Coop29OwnCrowd&&folkReady&&dt>0&&coop29Folk.stamp==coop16FolkStamp){
+                for(int k=0;k<coop29Folk.n;k++){
+                    var sample=coop29Folk.people[k];
+                    if((sample.state&16)==0)continue;
+                    var f=folks[sample.slot];
+                    if(!f.alive||(f.id&65535)!=sample.id||f.near<0||f.rag!=null||Guns27Dead(f))continue;
+                    var rig=folkPool[f.near];
+                    var aim=rig.body.forward;
+                    Guns27Pose(rig,aim);Guns27InHand(rig,aim);
+                }
+            }
             // Lying on the ground, with the knife's glint.
             for(int i=0;i<guns27Drops.Length;i++){
                 if(!guns27Drops[i].on||!Valley.Visible(guns27Drops[i].at,.4f))continue;

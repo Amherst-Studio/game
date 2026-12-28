@@ -31,9 +31,9 @@ namespace Amherst
         bool Life21RagReady=>rag10Ready;
         // Coop16Host has a player. Only the dedicated session reserves seat zero.
         bool Life21Dedicated=>coop16!=null?coop16.Dedicated:coop16ServerOn;
-        bool Life21Mirroring=>Life21On&&coop16Client&&coop16FolkHeard&&!coop16FolkLocal&&Coop16Now-coop16FolkLast<=3;
-        bool Life21Authority=>Life21On&&!coop16Client&&!Life21Dedicated;
-        static readonly bool life21ProbeMode=Valley.Probe("-life21Probe");
+        bool Life21Mirroring=>Life21On&&!Coop29OwnCrowd;
+        bool Life21Authority=>Life21On&&Coop29OwnCrowd;
+        static readonly bool life21ProbeMode=Valley.Probe("-life21Probe"),coop29LawTesting=Valley.Probe("-lawCoop");
         int life21Serial,life21Roll,life21Misses;
         bool life21Quiet,life21Guest,life21Slow,life21OverBudget;
         float life21Age,life21Gap,life21Sweep,life21Window,life21NoticeTime;
@@ -108,7 +108,7 @@ namespace Amherst
             else if(StreetStars>0||street13Outcome!=0)why="police";
             if(why!=null)return Life21Stop.EndNow;
             if(Events16Host.Live!=null&&Events16Host.Live.Events16Active)why="event";
-            else if(Valley.Testing&&!life21ProbeMode)why="test";
+            else if(Valley.Testing&&!life21ProbeMode&&!coop29LawTesting)why="test";
             else if(!StreetLife||!folkReady||!Life21RagReady)why="people";
             else if(life21Age<60)why="warmup";
             else if(life21OverBudget)why="budget";
@@ -158,11 +158,8 @@ namespace Amherst
             if(dt<=0)return;
             long start=Stopwatch.GetTimestamp();
             if(life21Guest!=coop16Client){Life21Reset("guest");life21Guest=coop16Client;}
-            if(Life21Dedicated)return;
             Life21RestoreFalls(false);
-            if(coop16Client){
-                if(folkReady&&!Life21Mirroring)
-                    foreach(var f in folks)if(f.alive&&f.life21!=0&&!Factions28Member(f)){f.Life21Fresh();f.act=Doing.None;}
+            if(!Coop29OwnCrowd){
                 Life21NoticeTick(dt);
                 return;
             }

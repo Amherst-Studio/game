@@ -78,13 +78,10 @@ namespace Amherst
         }
         bool DrawTalk22()
         {
-            if (!owner22.Factions28Bubble(out var head,out string words,out float fade)
-                && !owner22.TalkBubble22(out head,out words,out fade)) return true;
-            if (talk16ActiveWrapped!=words) { talk16ActiveWrapped=words; talk16BubbleSerial++; }
-            talk16Alpha=fade;
-            talk16HeadWorld=head;
-            Talk16DrawBubble(owner22);
-            return true;
+            if (!owner22.Coop29Bubble(out var head,out string words,out float fade)
+                && !owner22.Factions28Bubble(out head,out words,out fade)
+                && !owner22.TalkBubble22(out head,out words,out fade)) return false;
+            return Talk16DrawBubble(owner22,head,words,fade);
         }
     }
 
@@ -183,6 +180,16 @@ namespace Amherst
                 | TalkSeen22(slot,now,out fresh);
         }
 
+        void Coop29Address(int slot,Kind kind)
+        {
+            int id=folks[slot].id;
+            Coop29Ask(Coop29Hold,1,id&65535,player,0,(ok,_)=>{
+                if (!ok){Tell("They're already talking.",2);return;}
+                if (street13Outcome==0 && folkReady && folks[slot].id==id && TalkAddress22(slot,kind,Valley.Time))
+                    coop29Talking=id&65535;
+                else Coop29Ask(Coop29Release,1,id&65535,player,0,null);
+            });
+        }
         bool TalkAddress22(int slot,Kind kind,float now)
         {
             if (slot<0 || !TalkBody22(slot,out var at,out _) || (at-player).sqrMagnitude>9 || TalkScared22(slot,now)) return false;
@@ -400,7 +407,9 @@ namespace Amherst
                 if (greet || insult)
                 {
                     downTarget22=-1;
-                    TalkAddress22(prompt22,greet ? Kind.greet : Kind.insult,now);
+                    var kind=greet ? Kind.greet : Kind.insult;
+                    if (coop16On && prompt22<FolkCapacity) Coop29Address(prompt22,kind);
+                    else TalkAddress22(prompt22,kind,now);
                     prompt22=-1;
                     return;
                 }

@@ -13,7 +13,7 @@ namespace Amherst
         Label i5aMapHint,i5aInstructions,i5aArea,i5aDestination,i5aNote;
         UiButton i5aRouteButton;
         Valley.MapView i5aView;
-        Vector2 i5aLastPlayer,i5aDrag,i5aLastCursor;
+        Vector2 i5aLastPlayer,i5aDrag;
         List<Vector2> i5aLastPreview,i5aLastMission;
         int i5aMarkCount;
         bool i5aMapMissing;
@@ -72,48 +72,31 @@ namespace Amherst
             I2Bind("fit",()=>Select(selection,true));
             i5aRouteButton=I2Bind("route-to",()=>{pin=previewPin;Navigate(selection);page=0;});
             I2Bind("go",()=>{pin=previewPin;Jump(selection);Save();});
-            I2Bind("ride",()=>{
-                if(walking){player=parked;heading=parkedHeading;walking=false;town.Stream(player,true);}
-                pin=previewPin;Navigate(selection);GuidedRide();page=0;
-            });
+            I2Bind("ride",I5aRide);
             i5aRouteButton.Focus();
-            i5aLastCursor=i4Cursor;
-            // Stick drives the cursor. Keep directional focus moves for the D-pad.
-            i2Root.RegisterCallback<NavigationMoveEvent>(ev=>{
-                if(!Pad16.UsingPad||i5aEditing!=null)return;
-                var host=Pad16.Host;
-                if(Actions.Vector(host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude>host.pad16Dead)
-                    ev.StopPropagation();
-            },TrickleDown.TrickleDown);
+            Pad30Open();
+        }
+        void I5aRide(){
+            if(walking){player=parked;heading=parkedHeading;walking=false;town.Stream(player,true);}
+            pin=previewPin;Navigate(selection);
+            if(target>=0)GuidedRide();
+            page=0;
         }
 
         void I5aMapUpdate(){
             var size=i5aViewport.contentRect.size;
             if(!(size.x>0&&size.y>0))return;
-            bool pad=Pad16.UsingPad&&i5aEditing==null;
-            I5aShow(i5aCursor,pad);
-            if(pad){
-                I4MapPad(Pad16.Host,Time.unscaledDeltaTime);
-                Vector2 cursor=i4Cursor;
-                i5aCursor.style.left=cursor.x-7;
-                i5aCursor.style.top=cursor.y-7;
-                if(cursor!=i5aLastCursor){
-                    i5aLastCursor=cursor;
-                    var hit=i2Root.panel.Pick(i2Root.LocalToWorld(cursor));
-                    var button=hit as UiButton??hit?.GetFirstAncestorOfType<UiButton>();
-                    if(button!=null&&button.focusable)button.Focus();
-                    else if(i5aFinder.worldBound.Contains(i2Root.LocalToWorld(cursor)))i5aFinder.Focus();
-                }
-            }
+            bool pad=Pad30Update();
             I5aFinderUpdate(size.y);
-            I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
-            I5aText(i5aInstructions,Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"));
-            var stop=selection==PinId?previewPin:data.stops[selection];
-            I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
-            I5aText(i5aDestination,stop.name);
-            i5aDestination.style.fontSize=stop.name.Length>31?21:29;
-            I5aText(i5aNote,Pad16.Text(stop.note));
-
+            if(!pad){
+                I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
+                I5aText(i5aInstructions,Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"));
+                var stop=selection==PinId?previewPin:data.stops[selection];
+                I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
+                I5aText(i5aDestination,stop.name);
+                i5aDestination.style.fontSize=stop.name.Length>31?21:29;
+                I5aText(i5aNote,Pad16.Text(stop.note));
+            }
             bool moved=i5aView.center!=mapCenter||i5aView.zoom!=zoom||i5aView.mid!=size*.5f;
             if(moved){
                 i5aView=new Valley.MapView(size*.5f,mapCenter,zoom,size.x,size.y,false);
@@ -131,9 +114,10 @@ namespace Amherst
                 Lake27MapPlace();
             }
             var mission=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null?missions13Route:null;
-            if(moved||preview!=i5aLastPreview||mission!=i5aLastMission||player!=i5aLastPlayer){
+            var shown=pad&&target<0?null:preview;
+            if(moved||shown!=i5aLastPreview||mission!=i5aLastMission||player!=i5aLastPlayer){
                 i5aLastPlayer=player;
-                i5aLastPreview=preview;
+                i5aLastPreview=shown;
                 i5aLastMission=mission;
                 i5aRoute.MarkDirtyRepaint();
             }
@@ -141,11 +125,12 @@ namespace Amherst
                 var icon=i5aPlaces[i];
                 var p=i5aView.Project(data.stops[i].position);
                 I5aShow(icon,i5aView.Inside(p));
-                float r=selection==i?18:13;
+                bool selected=(pad?target:selection)==i;
+                float r=selected?18:13;
                 icon.style.left=p.x-r;
                 icon.style.top=p.y-r;
                 icon.style.width=icon.style.height=r*2;
-                icon.style.backgroundColor=selection==i?Gold:(visited&(1<<i))!=0?Mint:Milk;
+                icon.style.backgroundColor=selected?Gold:(visited&(1<<i))!=0?Mint:Milk;
             }
             I5aMapMarks();
         }
@@ -199,7 +184,8 @@ namespace Amherst
                 var dot=view.Project(Switch30Lives[i].map);
                 if(view.Inside(dot,-8))I5aDot(dot,7,new Color(.32f,.85f,.78f),Switch30Name(i));
             }
-            if(selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
+            if(pad30Active&&target==PinId)I5aDot(view.Project(pin.position),7,Gold);
+            else if(!pad30Active&&selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){
                 var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(heading*Mathf.Rad2Deg,360)/5)%arrows.Length];

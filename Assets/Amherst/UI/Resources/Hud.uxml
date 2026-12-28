@@ -18,6 +18,7 @@
         <ui:VisualElement name="messages" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="rooms" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="pad" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="switch" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="loading" class="layer" picking-mode="Ignore" />
         <ui:Label name="ruler" picking-mode="Ignore" enable-rich-text="false" />
         <ui:Label name="heavy-ruler" class="heavy" picking-mode="Ignore" enable-rich-text="false" />

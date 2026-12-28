@@ -43,7 +43,7 @@ namespace Amherst
         // no firearm in this tree. A camera shutter must never count as a shot.
         internal bool TalkBarefoot22 { get; set; }
         internal bool TalkFirearm22 { get; set; }
-        internal bool TalkMirrored22 => coop16Client && coop16FolkHeard && !coop16FolkLocal && Coop16Now-coop16FolkLast<=3;
+        internal bool TalkMirrored22 => !Coop29OwnCrowd;
 
         void TalkForget22(int slot)
         {
@@ -196,6 +196,7 @@ namespace Amherst
         // the crowd. Directed attention is private to the person being bothered.
         internal void TalkDeed22(Word deed,int directed=-1)
         {
+            if(coop16PoliceFor>0)return;
             if (memory22==null) return;
             try { RecordDeed22(deed,directed); }
             catch (Exception error) { TalkFault22(error); }

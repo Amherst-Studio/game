@@ -37,13 +37,18 @@ namespace Amherst
             int stars=StreetStars;
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard)stars=Mathf.Max(stars,g.stars);}
             // Set on a friend: theirs are the ones to lose.
-            if(missions13HotGuest>0)stars=coop16Guests[missions13HotGuest].stars;
+            if(coop16On&&missions13.State==A13.State.Running)stars=missions13HotGuest>0?coop16Guests[missions13HotGuest].stars:StreetStars;
             if(Valley.Failed("wanted"))stars=0;
             w.Wanted=stars;
             int arrests=street13Arrests+street13KnockOuts;
             // The host's own arrest or knock-out ends no job whose stars were set on a friend.
-            if(arrests!=missions13Arrested){if(missions13HotGuest==0)w.Busted=true;missions13Arrested=arrests;}
+            if(arrests!=missions13Arrested){
+                if(missions13HotGuest==0&&!coop29FriendDown)w.Busted=true;
+                coop29FriendDown=false;missions13Arrested=arrests;
+            }
+            if(coop16On&&missions13.State==A13.State.Running&&Coop29EveryoneDown())w.Busted=true;
             if(heist29Taken){w.Busted=true;heist29Taken=false;}
+            if(coop16On)missions13.Coop29Taken();
             float landed=Missions13AirSense(dt);
             if(landed>0)w.Air=landed;else if(missions13Landed>0)w.Air=missions13Landed;
             missions13Landed=0;
@@ -126,17 +131,31 @@ namespace Amherst
             if(step.Bang!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
         }
         // The police, on whoever is doing the job: in co-op that may be a friend.
+        // Coop16Taken compares this seat on receipt of outcomes 1 and 2.
+        // Until the mission assigns heat it is the starter, never the transient subject.
         int missions13HotGuest;
+        bool Coop29EveryoneDown(){
+            if(!coop16ServerOn&&street13Outcome==0&&!Move10Limp)return false;
+            int players=coop16ServerOn?0:1;
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(!g.here||!g.heard)continue;
+                if((g.flags&F16Down)==0)return false;
+                players++;
+            }
+            return players>0;
+        }
         // The stars of whoever Missions13Heat would set them on.
         int Missions13Stars13(){
-            int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
+            int guest=coop16On?missions13HotStars?missions13HotGuest:coop16Subject:0;
             return guest>0?coop16Guests[guest].stars:StreetStars;
         }
         void Missions13Heat(int stars){
-            int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
+            int guest=coop16On?missions13HotStars?missions13HotGuest:coop16Subject:0;
+            if(coop16ServerOn&&guest<=0)guest=Coop16ServerFirst();
+            missions13HotGuest=stars>0?guest:coop29Starter;
             if(guest>0){
                 coop16Guests[guest].stars=stars;coop16Heat[guest]=stars;
-                missions13HotGuest=stars>0?guest:0;
                 return;
             }
             StreetSetStars(stars);

@@ -14,7 +14,7 @@ namespace Amherst
         // ------------------------------------------------------------ the old names
         bool knife20Owned{get=>Arms29Owns(1);set=>Arms29Bit(1,value);}
         bool knife20Drawn{get=>arms29Held==1;set=>Arms29Hand(1,value);}
-        bool street13Bat{get=>arms29Held==2;set{if(value)arms29Own|=1<<2;Arms29Hand(2,value);}}
+        bool street13Bat{get=>Coop29Guest!=null?Coop29Guest.pose.held==3:arms29Held==2;set{if(coop29Away)return;if(value)arms29Own|=1<<2;Arms29Hand(2,value);}}
         bool guns27Owned{get=>Arms29Owns(7);set=>Arms29Bit(7,value);}
         bool guns27Out{get=>arms29Held>=Arms29.FirstGun;set{if(value){if(arms29Held<Arms29.FirstGun)arms29Held=7;}else if(arms29Held>=Arms29.FirstGun)arms29Held=0;}}
         // The gun in the hand, else the pistol.
@@ -59,6 +59,7 @@ namespace Amherst
             if(row==arms29Held||!Arms29CanHold)return;
             bool gun=arms29Held>=Arms29.FirstGun||row>=Arms29.FirstGun;
             Arms29Draw(row);
+            if(coop16Client)Coop16SendPlayers();
             arms29ChangedAt=Time.unscaledTime;
             if(row!=0&&walker!=null)guns27TellScope=Arms29.Rows[row].scope;
             var at=walker?walker.position:data.World(player,1.1f);
@@ -121,7 +122,6 @@ namespace Amherst
         int arms29Refill;                              // bits: rounds came to an empty magazine
         int arms29Burst;
         float arms29Bloom,arms29ShotAt=-99,arms29AimTime,arms29HeardAt=-99,arms29Heard=Guns27Heard,arms29Kick;
-        float factions28Harm;                          // one bullet's or blow's harm, for the gangs (0: their own)
 
         void Guns27Weapon(float dt){
             for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
@@ -155,6 +155,13 @@ namespace Amherst
                 arms29Burst=0;
                 guns27Cool=1/r.rate;
                 if(guns27Rounds>0)Guns27Reloading();else{Guns27Play(guns27ClickClip,walker.position,.4f);Tell("Out of rounds",2);}
+                return;
+            }
+            // Never combine two trigger pulls (or two weapons) in one ray set.
+            // The automatic can keep adding bullets while a batch waits.
+            if(coop16Client&&Coop16Now<coop29SendAt&&
+                (!r.automatic||coop29BatchShot.n>=4||coop29BatchShot.n>0&&coop29BatchShot.weapon!=r.wire)){
+                if(!guns27Aiming)arms29Burst=Mathf.Max(1,arms29Burst);
                 return;
             }
             Guns27Shoot(dt);
@@ -205,7 +212,7 @@ namespace Amherst
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
             int struck=0,puffs=0;
             var chest=walker.position+Vector3.up*(1.38f*PlayerSize);
-            float central=r.range;Guns27Hit first=default;
+            float central=r.range;bool switched=false;
             for(int pellet=0;pellet<r.pellets;pellet++){
                 var way=Arms29Cone(dir,spread,++guns27Serial*17+pellet);
                 var hit=Guns27Trace(from,way,least,r.range);
@@ -213,11 +220,15 @@ namespace Amherst
                 if(hit.kind!=0){
                     var line=hit.point-chest;
                     // A person must be open to the gun itself; a wall stops every shot.
-                    var near=Guns27Block(chest,line.normalized,Mathf.Max(0,line.magnitude-.05f),hit.kind==1||hit.kind==2);
+                    var near=Guns27Block(chest,line.normalized,Mathf.Max(0,line.magnitude-.05f),hit.kind==1||hit.kind==2||hit.kind==5);
                     if(near.kind!=0)hit=near;
                 }
-                if(pellet==0){first=hit;central=hit.kind==0?r.range:hit.distance;}
-                if(hit.kind==1||hit.kind==2){
+                if(pellet==0){
+                    central=hit.kind==0?r.range:hit.distance;
+                    switched=Switch30Hit(from,dir,least,central);
+                }
+                if(coop16Client)Coop29RayAt(row,muzzle,way,switched?default:hit);
+                if(hit.kind==1||hit.kind==2||hit.kind==5){
                     float harm=Arms29.Harm(row,(hit.point-muzzle).magnitude,hit.head);
                     if(harm<=0)continue;
                     int k=0;
@@ -235,10 +246,26 @@ namespace Amherst
             Guns27Play(Arms29Shot(row),muzzle,1);
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
-            if(Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}
+            if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}
             Factions28Shot(from,dir,central);
-            if(Switch30Hit(from,dir,least,central))return;
-            for(int k=0;k<struck;k++)Guns27Land(arms29Struck[k],dir,Mathf.Min(Arms29.ShotLimit,arms29StruckHarm[k]));
+            if(coop16Client&&(r.wire!=39||Coop16Now>=coop29SendAt))Coop29FlushShots();
+            if(coop16On&&Coop29Host)coop29Sequence=(coop29Sequence+1)&255;
+            var fired=new Coop29Fired{index=Coop16Me,weapon=r.wire,seq=coop29Sequence,x=muzzle.x,y=muzzle.y,z=muzzle.z,
+                yaw=Coop29Azimuth(dir),pitch=Coop29Elevation(dir),distance=Mathf.RoundToInt(central*100)};
+            for(int k=0;!switched&&k<struck;k++){
+                var hit=arms29Struck[k];
+                float harm=Mathf.Min(Arms29.ShotLimit,arms29StruckHarm[k]);
+                if(hit.kind==1&&Factions28Member(folks[hit.index])){Guns27Land(hit,dir,harm);continue;}
+                if(coop16Client)continue;
+                if(hit.kind==5){
+                    if(!Coop29HurtPlayer(hit.index,harm,r.how,Coop16Me,Heading(Move10Map(dir)),hit.head))continue;
+                }else{
+                    if(hit.kind==1&&Guns27Spared(hit.index,folks[hit.index]))continue;
+                    Guns27Land(hit,dir,harm);
+                }
+                Coop29Confirm(ref fired,hit);
+            }
+            if(coop16On&&!coop16Client)Coop29Broadcast(fired);
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir,float harm){
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;
@@ -246,9 +273,7 @@ namespace Amherst
             var along=new Vector2(dir.x,-dir.z).normalized;
             if(hit.kind==1){
                 var f=folks[hit.index];
-                factions28Harm=harm;
-                bool member=Factions28Bullet(hit.index,hit.head,dir);
-                factions28Harm=0;
+                bool member=Factions28Bullet(hit.index,hit.head,dir,Mathf.RoundToInt(harm));
                 if(member)return;
                 if(Guns27Spared(hit.index,f)||Guns27Dead(f))return;
                 if(!Guns27Harm(hit.index,harm,true,push)&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
@@ -256,7 +281,7 @@ namespace Amherst
                 }
             }else if(hit.kind==2){
                 var o=street13Officers[hit.index];
-                TalkDeed22(TalkWord22.punched);
+                if(!coop29Away)TalkDeed22(TalkWord22.punched);
                 Guns27HarmOfficer(o,harm,true,push);
             }else if(hit.kind==3){
                 if(hit.flatable&&Knife20TryFlatTireAt(map-along*.65f,along,1f))return;

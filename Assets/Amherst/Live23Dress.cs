@@ -12,7 +12,7 @@ namespace Amherst
         sealed partial class Live23
         {
             enum Ink { White,Black,Red,Yellow,Straw,Wood,Green,Blue,Grey }
-            const int Inks=9,PerGroup=5,Watchers=5*PerGroup,Folk=Watchers+1+Race23.Most,Marshal=Watchers,FirstDriver=Watchers+1;
+            const int Inks=9,PerGroup=5,Watchers=5*PerGroup,Marge30=Watchers+1+Race23.Most,Folk=Marge30+1,Marshal=Watchers,FirstDriver=Watchers+1;
             const int PosedAFrame=6;
             sealed class Person {
                 public Transform root;public CastRig rig;public Folk9Body body;public Folk9Library.Set clips;
@@ -145,10 +145,12 @@ namespace Amherst
                 Signs();
                 Sounds();
                 Places();
+                Organizer30Desk();
                 made=posed=0;hornedFor=int.MinValue;
             }
             void DressDrop(){
                 if(dress)Object.Destroy(dress);
+                Organizer30Drop();
                 for(int i=0;i<Folk;i++)people[i]=null;
                 foreach(var o in new Object[]{ink,inks,lampDark,lampRed,lampGreen,beep,go,horn})if(o)Object.Destroy(o);
                 if(voice)Object.Destroy(voice);
@@ -274,7 +276,7 @@ namespace Amherst
                     string row;
                     if(result){
                         int k=race.Order[i],id=race.Cars[k].driver;
-                        row=(i+1)+" "+Short(id);
+                        row=(i+1)+" "+(id<0?Coop29Name(k):Short(id));
                     }else row=Short(order[i]==Cars?-1:order[i])+" "+Points[order[i]];
                     m.Words(row,new Vector3(0,3.15f-i*.32f,-.05f),3.4f,.22f,Ink.White);
                 }
@@ -329,6 +331,8 @@ namespace Amherst
                         p.group=i/PerGroup;
                         p.home=Circuit23.Spots[p.group*6+i%PerGroup];
                         p.face=Circuit23.Stands[p.group].z;
+                    }else if(i==Marge30){
+                        p.home=Organizer30At;p.face=Circuit23.BayBearing+Mathf.PI;
                     }else if(i==Marshal){
                         p.home=Beside(1,-(Circuit23.Half+1.4f));
                         p.face=WorldData.Heading(Way(0))+Mathf.PI*.5f;
@@ -346,8 +350,8 @@ namespace Amherst
             void MakePerson(int i){
                 var p=people[i];
                 if(!g.folk9On||g.folk9Library==null)return;
-                int hash=i*37+11,rigged=People20Body(hash,(i&1)==1);
-                p.root=new GameObject(i<Watchers?"Spectator":i==Marshal?"Start marshal":"Driver "+Race23.Drivers[p.driver].name).transform;
+                int hash=i*37+11,rigged=People20Body(hash,i==Marge30||(i&1)==1);
+                p.root=new GameObject(i==Marge30?"Marge":i<Watchers?"Spectator":i==Marshal?"Start marshal":"Driver "+Race23.Drivers[p.driver].name).transform;
                 p.root.SetParent(dress.transform,false);
                 p.danny=p.driver==Danny27Race&&g.Danny27Prefab();
                 p.rig=new CastRig(p.danny?g.danny27Model:g.folk9Prefabs[rigged],p.root,rigged);
@@ -359,6 +363,7 @@ namespace Amherst
                 p.clock=i*.73f;p.shown=true;
                 Put(p,0);
                 if(i==Marshal)Flag(p);
+                if(i==Marge30)Organizer30Vest(p);
             }
             void Flag(Person p){
                 var pivot=new GameObject("Flag").transform;pivot.SetParent(p.rig.body,false);pivot.localPosition=new Vector3(.42f,1.15f,.1f);
@@ -390,7 +395,8 @@ namespace Amherst
 
             void DressTick(float dt){
                 if(!dress)return;
-                if(made<Folk){MakePerson(made);made++;}
+                if(made<Folk){MakePerson(made==0?Marge30:made-1);made++;}
+                Organizer30Pose(dt);
                 for(int i=0;i<5;i++){
                     bool red=(Now==State.Count&&i<Lamps)||(Now==State.Idle||Now==State.Card)&&phase==Meet23.Phase.Grid&&i<(int)(into-10)+1;
                     bool green=Now==State.Run&&Clock<3||(Now==State.Idle||Now==State.Card)&&phase==Meet23.Phase.Race&&into<3;
@@ -431,7 +437,7 @@ namespace Amherst
                         string[] from=k==0&&DannyLost>0?DannyLines:d.before;
                         if(joinedMeet==meet&&race!=null&&raceOwn){
                             int slot=cars[k].slot;
-                            if(slot>=0)from=race.Cars[slot].place<race.Cars[Me].place?d.won:d.lost;
+                            if(slot>=0)from=race.Cars[slot].place<race.Cars[Coop29Me].place?d.won:d.lost;
                         }
                         Aside(p,d.name,from[lineStep++%from.Length]);
                         p.talked=4;talkWait=12;

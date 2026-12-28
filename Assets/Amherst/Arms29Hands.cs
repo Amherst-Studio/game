@@ -127,7 +127,7 @@ namespace Amherst
             }
         }
         // A long gun: first its place, then both hands to it.
-        Matrix4x4 Arms29HoldLong(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload){
+        Matrix4x4 Arms29HoldLong(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick){
             var body=rig.body;Vector3 up=Vector3.up,right=body.right,forward=body.forward;
             float scale=rig.WorldSize;
             if(aimed>0){
@@ -145,7 +145,6 @@ namespace Amherst
             var at=Vector3.Lerp(hip,shoulder,aimed);
             var turn=Quaternion.Slerp(carried,sighted,aimed);
             ref readonly var r=ref Arms29.Rows[row];
-            float kick=arms29Kick;
             if(kick>0){at-=turn*Vector3.forward*(r.kickCm*.01f*kick);turn*=Quaternion.Euler(-r.kick*kick,0,0);}
             var ahead=turn*Vector3.forward;var top=turn*Vector3.up;var side=turn*Vector3.right;
             Arms29Grip(rig.right,at+side*(.012f*scale),right-up*1.2f,ahead-top*.35f,top);
@@ -178,32 +177,30 @@ namespace Amherst
                     if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
                     float reload=gun&&guns27Reload>0?1-Mathf.Clamp01(guns27Reload/Arms29.Rows[row].reload):0;
                     if(onFootView)arms29Pose=Arms29Eyes(row,reload);
-                    else if(gun&&row!=8)arms29Pose=Arms29HoldLong(activePerson,row,aim,arms29Aimed,arms29Run,reload);
-                    else if(gun)arms29Pose=Arms29HoldShort(activePerson,row,aim,reload);
-                    else arms29Pose=Arms29HoldTool(activePerson,row);
+                    else if(gun&&row!=8)arms29Pose=Arms29HoldLong(activePerson,row,aim,arms29Aimed,arms29Run,reload,arms29Kick);
+                    else if(gun)arms29Pose=Arms29HoldShort(activePerson,row,aim,reload,guns27Aiming,arms29Kick);
+                    else arms29Pose=Arms29HoldTool(activePerson,row,street13Swing>=0);
                 }
                 Arms29Put(arms29Props,row,arms29Pose,guns27Reload>0?1-Mathf.Clamp01(guns27Reload/Mathf.Max(.1f,Arms29.Rows[row].reload)):0,false);
             }else arms29Aimed=arms29Run=0;
             arms29Props.Finish();
         }
         // The revolver: both hands together, as the pistol; low beside the leg when not aimed.
-        Matrix4x4 Arms29HoldShort(CastRig rig,int row,Vector3 aim,float reload){
-            if(guns27Aiming||reload>0)Guns27Pose(rig,aim);
+        Matrix4x4 Arms29HoldShort(CastRig rig,int row,Vector3 aim,float reload,bool aiming,float kick){
+            if(aiming||reload>0)Guns27Pose(rig,aim);
             else aim=(rig.body.forward*.55f-Vector3.up*.83f).normalized;
-            float kick=arms29Kick;
             if(kick>0)aim=Quaternion.AngleAxis(-Arms29.Rows[row].kick*kick,rig.body.right)*aim;
-            bool both=guns27Aiming||reload>0;
+            bool both=aiming||reload>0;
             if(both&&!Valley.Paused)Arms29TwoHands(rig,aim);
             var palm=Arms29Palm(rig.right);
             if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(both)Arms29Curl(rig.left,1,30);}
             return Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one);
         }
         // Low in the right hand; in a swing along the forearm, and the long ones with both.
-        Matrix4x4 Arms29HoldTool(CastRig rig,int row){
+        Matrix4x4 Arms29HoldTool(CastRig rig,int row,bool swinging){
             var body=rig.body;
             var hand=rig.right;
             var fore=(hand.wrist.position-hand.lower.position).normalized;
-            bool swinging=street13Swing>=0;
             // In a swing the shaft stands at an angle to the forearm, as in a fist round it.
             var axis=(swinging?fore+Vector3.up*.8f+body.forward*.25f:body.forward*.8f-Vector3.up*.45f).normalized;
             var along=Vector3.ProjectOnPlane(fore,axis);

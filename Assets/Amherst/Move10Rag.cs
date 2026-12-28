@@ -14,7 +14,7 @@ namespace Amherst
     {
         const float Move10HitSpeed=2.5f;
         Rag10Body m10Doll;CastRig m10DollRig;
-        bool Move10Limp=>m10Doll!=null;
+        bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
         float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
         Vector3 m10CamEye,m10CamLook,m10LookSpeed;
@@ -196,6 +196,18 @@ namespace Amherst
                 }
             }
             walk12Striker=null;
+            if(coop16On&&!Coop29Safe(Coop16Me))for(int i=0;Coop29CarAt(i,out var box);i++){
+                if(box.seat<0||Mathf.Abs(box.speed)<.3f||(box.map-player).sqrMagnitude>64)continue;
+                if(!Move10Car(box.forward*box.speed,box.map,box.forward,box.size.z,box.size.x,box.at.y,dt,out bool knocked)||!knocked)continue;
+                // Charge this hit while the driver is known. Street13Damage
+                // must not count the same knock or stagger a second time.
+                street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
+                if(street13Health>0){
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                    Coop29Knockout(box.seat);
+                }
+                return true;
+            }
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active)continue;

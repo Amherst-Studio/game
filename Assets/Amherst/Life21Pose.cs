@@ -121,7 +121,7 @@ namespace Amherst
                 Quaternion.AngleAxis((kind==2?23:13)*strike,rig.body.right)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-twist*.7f,Vector3.up)*rig.head.rotation;
             Street13Arm(rig,kind,t/.34f);
-            if(coop16Client||strike<=0)return;
+            if(!Coop29OwnCrowd||strike<=0)return;
             var target=f.life21Target;
             // On recovery leave the hand at the contact point, not attached
             // to the retreating (or falling) receiver.
@@ -210,7 +210,7 @@ namespace Amherst
         // Inspect the tire from the curb, then trace the edge of the bumper.
         // Stay where A stopped us, even if the car is out of reach.
         void Life21Inspect(Folk f,CastRig rig){
-            if(coop16Client||life21Stage!=Life21Stage.Look||f.life21!=1)return;
+            if(!Coop29OwnCrowd||life21Stage!=Life21Stage.Look||f.life21!=1)return;
             for(int i=0;i<2;i++){
                 ref var d=ref life21Pair[i];
                 if(!Life21Has(d.actor,out var driver)||driver!=f||!Life21Valid(d.car,d.uid))continue;
@@ -235,7 +235,7 @@ namespace Amherst
             ref var m=ref f.life21Motion;
             int frame=Time.frameCount;
             if(f.life21==0&&m.id==0)return;
-            bool claimed=!coop16Client&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
+            bool claimed=Coop29OwnCrowd&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
             var pose=claimed?Life21Pose.None:f.life21Pose;
             bool phone=!claimed&&f.act==Doing.Phone&&f.life21!=0;
             if(m.id!=f.id||m.rig!=rig||frame-m.frame>1){
@@ -274,7 +274,7 @@ namespace Amherst
                     Quaternion.AngleAxis(pose==Life21Pose.Look?12:-pitch*.6f,rig.body.right)*rig.head.rotation;
                 Life21Gesture(rig,rig.left,pose,f.scale,beat);
                 if(!Has(f,StreetKit.Item.Umbrella))Life21Gesture(rig,rig.right,pose,f.scale,beat);
-                if(pose==Life21Pose.Shove&&!coop16Client){
+                if(pose==Life21Pose.Shove&&Coop29OwnCrowd){
                     var target=f.life21Target;
                     if(target!=null&&target.id==f.life21TargetId&&target.life21==f.life21&&Life21Rig(target,out var other)){
                         Life21Palm(rig.left,rig,Life21PalmGoal(other,target.scale,-1));

@@ -222,8 +222,9 @@ namespace Amherst
             // Checkpoints, finds and wrong tries.
             if(missions13SignLeft>0){
                 float top=Time.unscaledTime<toastUntil?66:28;
-                Fill(W*.5f-105,top,210,32,missions13Shade);Fill(W*.5f-105,top,3,32,Gold);
-                Center(missions13SignText,W*.5f-105,top,210,32,15,Gold,bold);
+                float wide=Mathf.Max(210,missions13SignText.Length*9+24),left=W*.5f-wide*.5f;
+                Fill(left,top,wide,32,missions13Shade);Fill(left,top,3,32,Gold);
+                Center(missions13SignText,left,top,wide,32,15,Gold,bold);
             }
             if(missions13SaidLeft>0&&missions13Offer<0){
                 Fill(W*.5f-290,low-150,580,92,missions13Shade);

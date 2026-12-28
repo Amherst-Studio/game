@@ -269,6 +269,15 @@ namespace Amherst
             if(allowOpen&&(!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
         }
 
+        internal static bool Coop29ReadStyle(int who,out int outfit,out int paint,out bool styled){
+            outfit=paint=0;styled=false;var h=shops15Live;
+            if(!h||!h.shops15Ready)return false;
+            who=h.Shops15WhoIndex(who);
+            styled=h.shops15Styled;
+            Heat21Look(who,out outfit);
+            paint=h.shops15Painted?(h.shops15Paint+1)|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
+            return true;
+        }
         internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
         internal static void Pad16CloseMenu(){if(shops15Live!=null)shops15Live.Shops15Close();}
 

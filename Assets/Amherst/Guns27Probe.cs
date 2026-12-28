@@ -32,8 +32,6 @@ namespace Amherst
         }
 
         int guns27Fails;
-        bool guns27Friendly;
-        partial void Guns27TestFriend(ref bool friend)=>friend|=guns27Friendly;
         Keyboard guns27Keys;Mouse guns27Mouse;Gamepad guns27Pad;
         Vector2 guns27From,guns27Along,guns27Spot;
         string guns27Shots_;
@@ -525,25 +523,9 @@ namespace Amherst
                 Guns27Check(!f.pinned&&guns27Shooter.state==0,"after a new place nobody is held still",$"pinned={f.pinned} state={guns27Shooter.state}");
                 parked=was;parkedHeading=wasHeading;
             }
-            // ---- a friend joins, and leaves
             {
                 Guns27Empty();Guns27Stand();guns27Owned=true;guns27Rounds=29;
-                int slot=Guns27Person(player+guns27Along*9,false);var f=folks[slot];
-                var o=Guns27Cop(0,player+guns27Along*14);
-                Guns27HarmOfficer(o,Guns27Health,false,default);
                 Guns27DropAt(player+guns27Along*5,Guns27OfficerRounds);
-                guns27Shooter=new Guns27Armed{slot=slot,id=f.id,state=3,shots=3,clock=0};
-                f.pinned=true;
-                guns27Friendly=true;
-                float age=0;foreach(var d in guns27Drops)if(d.on)age+=d.age;
-                yield return Guns27Wait(1);
-                int lies=0;float aged=0;foreach(var d in guns27Drops)if(d.on){lies++;aged+=d.age;}
-                Guns27Check(!Guns27Owned&&!Guns27Out&&!o.on&&!f.pinned&&lies>0&&aged==age,"with a friend: no gun to see, nobody held, what lies is kept",
-                    $"owned={Guns27Owned} officer={o.on} pinned={f.pinned} drops={lies} aged={aged-age:F2}");
-                guns27Friendly=false;
-                yield return Guns27Wait(.3f);
-                int after=0;foreach(var d in guns27Drops)if(d.on)after++;
-                Guns27Check(after==lies&&Guns27Owned,"and it is all there again",$"drops={after} owned={Guns27Owned}");
                 // ---- loaded while a gun lies there
                 var store=new Valley.Store();
                 Guns27Save(store);Guns27Load(store);

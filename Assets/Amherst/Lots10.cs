@@ -352,6 +352,24 @@ namespace Amherst
         internal double lots10Sum,lots10Worst,lots10BuildWorst,lots10BuildSum,lots10GatherWorst,lots10SolidWorst;
         internal int lots10Frames,lots10Builds,lots10Far;
 
+        internal bool Coop29LotExists(Vector2 at,int id,out int paint){
+            paint=0;var lots=Lots10Data();
+            if(lots==null||(uint)id>=lots.records.Count||lots.gone.Contains(id))return false;
+            var r=lots.records[id];
+            if(r.kind!=Lots10.Kind.Car||(r.p-at).sqrMagnitude>.01f)return false;
+            paint=Lots10.Type(r)|((int)r.c<<8);return true;
+        }
+        internal void Coop29Lot(Vector2 at,int low,bool gone){
+            var lots=Lots10Data();if(lots==null)return;
+            for(int id=low;id<lots.records.Count;id+=65536){
+                var r=lots.records[id];
+                if(r.kind!=Lots10.Kind.Car||(r.p-at).sqrMagnitude>.01f)continue;
+                if(gone)lots.gone.Add(id);else lots.gone.Remove(id);
+                if(lots.built.TryGetValue(Lots10.At(r.p),out var tile))
+                    foreach(var car in tile.cars)if(car.id==id)car.gone=gone;
+                lots10Stale=true;lots10Wait=0;break;
+            }
+        }
         Lots10 Lots10Data(){
             if(!lots10Tried){
                 lots10Tried=true;
@@ -748,6 +766,7 @@ namespace Amherst
                     if(gap>=Shove18Gap||Vector2.Dot(mine.normalized,normal)<=Pin18Side)continue;
                 }else if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
                 var slot=new ParkedSlot{map=car.map,forward=car.forward,type=car.type,paint=car.paint,pose=car.pose,length=car.length,width=car.width};
+                if(coop16On)return Coop29Shove(slot,9,car.id);
                 Solid8Shape shape=null;
                 int found=solid8.Query(car.map,.5f,solid8Found);
                 for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&(solid8Found[i].c-car.map).sqrMagnitude<.01f){shape=solid8Found[i];break;}

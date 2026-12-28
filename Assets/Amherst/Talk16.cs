@@ -275,7 +275,7 @@ namespace Amherst
 
         void Update()
         {
-            if (TalkUpdate22()) return;
+            TalkUpdate22();
             if (talk16Failed) return;
             try
             {
@@ -343,7 +343,7 @@ namespace Amherst
             if (talk16Alpha <= 0.005f || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {
-                Talk16DrawBubble(talk16Game);
+                Talk16DrawBubble(talk16Game,talk16HeadWorld,talk16ActiveWrapped,talk16Alpha);
             }
             catch (Exception e)
             {
@@ -654,6 +654,8 @@ namespace Amherst
                 }
             }
 
+            // Talk22 owns ambient choices. Explicit Life21 lines still advance.
+            if (owner22!=null) return;
             // Check nearby pedestrians 5 times per second.
             talk16ScanTimer -= dt;
             if (talk16ScanTimer > 0f) return;
@@ -970,24 +972,26 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ speech bubble HUD
-        void Talk16DrawBubble(Homecoming game)
+        string coop29Measured;
+        bool Talk16DrawBubble(Homecoming game,Vector3 head,string words,float fade)
         {
             var cam = Valley.Cam != null ? Valley.Cam : game.GameCamera;
-            if (cam == null) return;
-            Vector3 pt = cam.WorldToScreenPoint(talk16HeadWorld);
-            if (pt.z <= 0.1f) return;
+            if (cam == null) return false;
+            Vector3 pt = cam.WorldToScreenPoint(head);
+            if (pt.z <= 0.1f) return false;
 
             float scale = Hud.Scale;
-            if (scale <= 0.01f) return;
+            if (scale <= 0.01f) return false;
             float W = Hud.W;
             float H = Hud.H;
 
             float distScale = Mathf.Lerp(1f, 0.82f, Mathf.Clamp01((pt.z - 3f) / 11f));
             int fontSize = Mathf.Clamp(Mathf.RoundToInt(15f * distScale), 12, 15);
 
-            if (talk16MeasureSerial != talk16BubbleSerial || talk16MeasureSize != fontSize)
+            if (coop29Measured!=words || talk16MeasureSerial != talk16BubbleSerial || talk16MeasureSize != fontSize)
             {
-                Vector2 sz = Hud.Measure(talk16ActiveWrapped, fontSize);
+                coop29Measured=words;
+                Vector2 sz = Hud.Measure(words, fontSize);
                 talk16MeasuredW = sz.x;
                 talk16MeasuredH = sz.y;
                 talk16MeasureSerial = talk16BubbleSerial;
@@ -1010,7 +1014,7 @@ namespace Amherst
             int keepCount = Talk16FillKeepOut(W, H, game);
             Rect box = Talk16PlaceBox(wantX, wantY, bw, bh, W, H, keepCount, out bool overlapped);
 
-            float a = talk16Alpha;
+            float a = fade;
             var shadowCol = new Color(0f, 0f, 0f, 0.32f * a);
             var panelCol = new Color(0.032f, 0.048f, 0.072f, 0.88f * a);
             var rimCol = new Color(1f, 0.95f, 0.84f, 0.22f * a);
@@ -1030,13 +1034,14 @@ namespace Amherst
                 }
             }
 
-            screen.Word(talk16ActiveWrapped, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
+            screen.Word(words, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
 
             LastDrawnFrame = Time.frameCount;
             LastDrawnRect = box;
             LastCanvasW = W;
             LastCanvasH = H;
             LastOverlappedHud = overlapped;
+            return true;
         }
 
         int Talk16FillKeepOut(float W, float H, Homecoming game)
