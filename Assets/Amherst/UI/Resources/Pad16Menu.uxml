@@ -11,6 +11,7 @@
                 <ui:Toggle name="invert" label="Invert look" />
                 <ui:Toggle name="rumble" label="Vibration" />
                 <ui:Toggle name="southpaw" label="Left-handed sticks" />
+                <ui:Toggle name="shift-for-me" label="Manual cars: shift for me" />
             </ui:VisualElement>
             <ui:Button name="pad-back" text="BACK" class="primary" />
         </ui:VisualElement>

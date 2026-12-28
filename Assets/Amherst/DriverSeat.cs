@@ -138,7 +138,8 @@ namespace Amherst {
             var set=Gears;
             string label=gearNames[Mathf.Clamp(gear+1,0,gearNames.Length-1)];
             float x=W-144,y=H-126;
-            Right(label,W-192,y-18,34,36,30,Ink,bold);Right(label,W-194,y-20,34,36,30,Milk,bold);
+            if(!Manual20Mode){Right(label,W-192,y-18,34,36,30,Ink,bold);Right(label,W-194,y-20,34,36,30,Milk,bold);}
+            Manual20Hud();
             const int cells=23;
             float lit=Mathf.Clamp01(rpm/set.redline)*cells;
             for(int i=0;i<cells;i++){
