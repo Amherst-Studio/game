@@ -26,7 +26,8 @@ namespace Amherst
                     InputSystem.QueueStateEvent(guns27Pad,aim);
                     yield return new WaitForSecondsRealtime(.42f);
                     if(n>0){
-                        InputSystem.QueueStateEvent(guns27Pad,aim.WithButton(GamepadButton.DpadRight));
+                        var press=aim; // WithButton changes the state it is called on, and the button would stay down.
+                        InputSystem.QueueStateEvent(guns27Pad,press.WithButton(GamepadButton.DpadRight));
                         yield return null;yield return null;
                     }
                     InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
