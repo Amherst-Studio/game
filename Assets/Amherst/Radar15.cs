@@ -708,7 +708,7 @@ namespace Amherst
             for(int y=0;y<s;y++)for(int x=0;x<s;x++){
                 float u=(x+.5f)/s,v=(y+.5f)/s;
                 float dx=Mathf.Abs(u-.5f);
-                bool draw=dx<(v-.12f)*.55f&&v>.18f&&v<.92f;
+                bool draw=dx<(.92f-v)*.55f&&v>.18f&&v<.86f;      // the tip is up: v grows upwards
                 tex.SetPixel(x,y,draw?Color.white:Color.clear);
             }
             tex.Apply(false,true);

@@ -236,7 +236,7 @@ namespace Amherst.Net16 {
         Coop29Packet[] coop29Queue;
         byte[] coop29Bytes;
         int coop29Read,coop29Count;
-        public double Coop29Delay;
+        double Coop29Delay;
         public void Coop29DelayBy(int ms){
             Coop29Delay=Math.Max(0,ms)*.001;
             if(Coop29Delay<=0)return;
