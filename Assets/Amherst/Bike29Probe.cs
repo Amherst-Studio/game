@@ -490,7 +490,7 @@ namespace Amherst
             var end=missions13Book.Places[missions13Book.FindPlace("trail_end")];
             var goal=new Vector2(end.X,end.Y);
             int next=0;
-            float pulses=0,metresRidden=0;
+            float pulses=0,metresRidden=0,drift=0;
             bool west=false;
             for (int i=0;i<27000 && e.State==A13.State.Running && Bike29Riding;i++) {
                 var p=Bike29At;
@@ -500,20 +500,24 @@ namespace Amherst
                 if (along>d.magnitude-2 && next+1<line.Length) {
                     start=line[next++];d=line[next]-start;along=0;
                 }
-                float reach=along+16;
+                float reach=along+10;
                 var aim=start+d.normalized*Mathf.Min(d.magnitude,reach);
                 if (reach>d.magnitude && next+1<line.Length)
                     aim+=(line[next+1]-line[next]).normalized*(reach-d.magnitude);
                 float left=(p-goal).magnitude;
                 if (left<18) aim=goal;
+                // Metres right of the line. Aiming ahead alone let a cross slope carry the ride
+                // off the paving and into the trees beside it.
+                float off=left<18? 0 : Vector2.Dot(p-start,new Vector2(-d.y,d.x).normalized);
+                drift=Mathf.Clamp(drift+.03f*off*Time.deltaTime,-.3f,.3f);
                 var b=Bike29Core;
-                float way=Mathf.Clamp(.56f*(Angle(b.Heading,Heading(aim-p))-.5f*b.TurnRate),-1,1);
+                float way=Mathf.Clamp(2*Angle(b.Heading,Heading(aim-p))-.8f*b.TurnRate-.06f*off-drift,-1,1);
                 if (!pad) { pulses+=way;way=Mathf.Round(pulses);pulses-=way; }
                 bool push=b.Stamina>.1f && b.U<6.7f && left>20;
                 if (e.StepIndex==3) west=true;
                 if (e.StepIndex==4 && left<3.4f && b.Speed<.6f) break;
                 Bike29Controls(left<b.U*b.U/7+2 ? (b.Speed>.45f?-1:0) : 1,way,push);
-                if (i%100==0) Debug.Log($"AMHERST bike29 trail {p} off {Vector2.Distance(p,start+d.normalized*along):F2} m "+
+                if (i%100==0) Debug.Log($"AMHERST bike29 trail {p} off {off:F2} m "+
                     $"speed {b.Speed:F2} lean {b.Lean*Mathf.Rad2Deg:F1} way {way:F2}");
                 yield return null;
                 metresRidden+=(Bike29At-p).magnitude;
