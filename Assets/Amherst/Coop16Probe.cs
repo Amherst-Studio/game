@@ -32,6 +32,8 @@ namespace Amherst
             return 0;
         }
         readonly int[] coop29Stages=new int[Net16Session.MaxPeers];
+        // Every check counts its stages from 2 again. The part keeps the high stages of the one before from opening them.
+        int coop29Part;
         int coop16PeerStage{
             get{
                 if(!coop29Testing)return coop29Stages[Coop16Other()];
@@ -94,16 +96,16 @@ namespace Amherst
         IEnumerator Coop16Wait(float seconds){yield return new WaitForSecondsRealtime(seconds);}
         // Both wait here for the other.
         IEnumerator Coop16Stage(int stage,float seconds=240){
-            float end=Time.realtimeSinceStartup+seconds,again=0;
-            while((coop16PeerStage<stage)&&Time.realtimeSinceStartup<end){
+            float end=Time.realtimeSinceStartup+seconds,again=0;int want=coop29Part*256+stage;
+            while((coop16PeerStage<want)&&Time.realtimeSinceStartup<end){
                 if(Time.realtimeSinceStartup>again){again=Time.realtimeSinceStartup+.5f;Coop16Reached(stage);}
                 yield return null;
             }
             Coop16Reached(stage);
-            if(coop16PeerStage<stage)Coop16Check(false,"keep step","the other never reached stage "+stage);
+            if(coop16PeerStage<want)Coop16Check(false,"keep step","the other never reached stage "+stage);
             Debug.Log("AMHERST coop16 stage "+stage);
         }
-        void Coop16Reached(int stage){var w=Coop16Begin16(C16Probe);w.Byte(C16AtStage);w.Byte(stage);Coop16Send(w);}
+        void Coop16Reached(int stage){var w=Coop16Begin16(C16Probe);w.Byte(C16AtStage);w.Byte(coop29Part);w.Byte(stage);Coop16Send(w);}
 
         partial void Coop16ProbeFrame(){
             if(!coop16Probing||!coop16On)return;
@@ -137,7 +139,7 @@ namespace Amherst
             int what=r.Byte();
             if(!coop16Probing)return;
             switch(what){
-                case C16AtStage:coop29Stages[from]=Mathf.Max(coop29Stages[from],r.Byte());break;
+                case C16AtStage:{int part=r.Byte(),stage=r.Byte();if(r.Ok)coop29Stages[from]=Mathf.Max(coop29Stages[from],part*256+stage);}break;
                 case C16Where:{
                     int stamp=r.I32();var p=new Vector2(r.F32(),r.F32());
                     if(r.Ok&&coop16ClaimAt<0){coop16ClaimAt=stamp*.001;coop16ClaimPoint=p;}
@@ -557,11 +559,12 @@ namespace Amherst
             var bytes=new long[Net16Session.MaxPeers];
             for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
             double start=Coop16Now;
-            if(Valley.Has("-coop29Base"))yield return Coop29BaseProbe(lead);
-            if(Valley.Has("-shotsCoop"))yield return Coop29ShotsProbe(lead);
-            if(Valley.Has("-lawCoop"))yield return Coop29LawProbe(lead);
-            if(Valley.Has("-seenCoop"))yield return Coop29SeenProbe(lead);
-            if(Valley.Has("-sceneCoop"))yield return Coop29SceneProbe(lead);
+            if(Valley.Has("-coop29Base")){coop29Part=1;yield return Coop29BaseProbe(lead);}
+            if(Valley.Has("-shotsCoop")){coop29Part=2;yield return Coop29ShotsProbe(lead);}
+            if(Valley.Has("-lawCoop")){coop29Part=3;yield return Coop29LawProbe(lead);}
+            if(Valley.Has("-seenCoop")){coop29Part=4;yield return Coop29SeenProbe(lead);}
+            if(Valley.Has("-sceneCoop")){coop29Part=5;yield return Coop29SceneProbe(lead);}
+            coop29Part=6;
             yield return Coop16Stage(230,480);
             // Include the whole scenario and at least ten seconds of play.
             yield return Coop16Wait(10);
