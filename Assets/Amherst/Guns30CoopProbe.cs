@@ -123,6 +123,7 @@ namespace Amherst
                 Street13Officer seen=null;
                 yield return Coop16Until(()=>{foreach(var o in street13Officers)if(o!=null&&o.on)seen=o;return seen!=null;},8);
                 Coop16Check(seen!=null,"guest sees the officer");
+                Coop16Check(arms29Held==shotgun,"guest still holds the shotgun",$"held {arms29Held} body {m10State}");
                 if(seen!=null){
                     arms29Mag[shotgun]=Arms29.Rows[shotgun].magazine;
                     Guns30Fire(seen.rig.pelvis.position+Vector3.up*.25f);

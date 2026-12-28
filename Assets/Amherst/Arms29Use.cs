@@ -92,7 +92,12 @@ namespace Amherst
         }
         partial void Arms29ChooseTick(float dt){
             if(arms29Held!=0){
-                if(!Arms29CanHold||!Arms29Owns(arms29Held))Arms29Draw(0);
+                if(!Arms29CanHold||!Arms29Owns(arms29Held)){
+#if AMHERST_TESTS
+                    if(testing)Debug.Log($"AMHERST weapon put away: row {arms29Held} owned {Arms29Owns(arms29Held)} body {m10State} limp {Move10Limp} outcome {street13Outcome} page {Valley.Page} ground {Valley.OnSurface}");
+#endif
+                    Arms29Draw(0);
+                }
                 else{arms29Last[Arms29.Rows[arms29Held].kind]=arms29Held;arms29Recent=arms29Held;}
             }
             if(!GameOwnsInput){arms29Pending=false;return;}
@@ -127,10 +132,16 @@ namespace Amherst
             arms29Kick=Mathf.Max(0,arms29Kick-dt/.18f);
             if(Time.time-arms29ShotAt>Arms29.SpreadDelay)arms29Bloom=Mathf.Max(0,arms29Bloom-Arms29.SpreadRecovery*dt);
             if(!GameOwnsInput){guns27Clicking=false;arms29Burst=0;}
-            if(guns27Out&&!Guns27CanHold)Guns27Holster();
+            if(guns27Out&&!Guns27CanHold){
+#if AMHERST_TESTS
+                if(testing)Debug.Log($"AMHERST gun put away: row {arms29Held} body {m10State} limp {Move10Limp} outcome {street13Outcome} page {Valley.Page} ground {Valley.OnSurface}");
+#endif
+                Guns27Holster();
+            }
             if(!Guns27Out){guns27Aiming=false;TalkFirearm22=false;arms29AimTime=0;arms29Burst=0;return;}
             ref readonly var r=ref Arms29.Rows[arms29Held];
             TalkFirearm22=true;
+            if(Move10Busy){guns27Aiming=guns27Clicking=false;arms29AimTime=0;arms29Burst=0;return;}
             guns27Aiming=Guns27Input(Cmd.Aim,Cmd.PadAim,false);
             arms29AimTime=guns27Aiming?arms29AimTime+dt:0;
             if(guns27Aiming)bodyAngle=yaw;

@@ -148,12 +148,14 @@ namespace Amherst
         }
         // Common gate, with the gun-specific check made against the destination before drawing.
         // A stagger delays the next swing without putting away the tool in hand.
-        bool Arms29CanHold=>rooms19Room==null&&Feet13&&!Move10Limp&&(!Move10Busy||Arms29Tool&&m10State==M10.Stagger)
+        bool Arms29CanHold=>rooms19Room==null&&Feet13&&!Move10Limp&&(!Move10Busy||Arms29Brief)
             &&!inspecting&&!aboard14&&!Coop16Riding
             &&!up14&&Valley.Page==0&&!cleanFrame&&street13Outcome==0&&!Pad16.OverMenu
             &&!Skills16InWater&&Valley.OnSurface!=Valley.Ground.Water&&!Guns27HandsFull
             &&(arms29Held<Arms29.FirstGun||Guns27Live);
 
+        // A jump, a landing or a blow: the weapon stays in the hand, it only cannot be used. Climbing and swimming need both hands.
+        bool Arms29Brief=>m10State==M10.Air||m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger;
         void Arms29Draw(int row){
             arms29Burst=0;arms29AimTime=0;
             guns27Reload=0;arms29ReloadRow=0;guns27Clicking=guns27Aiming=false;street13Swing=-1;

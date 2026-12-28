@@ -20,7 +20,7 @@ namespace Amherst
         internal bool Guns27Out=>Coop29Guest!=null?Coop29Guest.pose.Gun:guns27Out&&Arms29Owns(arms29Held)&&Guns27Live;
         bool Guns27HandsFull=>Hoops21Host.Hoops21Owns||PondAiming||PondThrowTime>=0
             ||Events16Host.Live!=null&&Events16Host.Live.Guns27HandsFull;
-        bool Guns27CanHold=>Guns27Live&&Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!aboard14&&!Coop16Riding
+        bool Guns27CanHold=>Guns27Live&&Feet13&&!Move10Limp&&(!Move10Busy||Arms29Brief)&&!inspecting&&!aboard14&&!Coop16Riding
             &&!up14&&Valley.Page==0&&!cleanFrame&&street13Outcome==0&&!Pad16.OverMenu
             &&!Skills16InWater&&Valley.OnSurface!=Valley.Ground.Water&&!Guns27HandsFull;
 
