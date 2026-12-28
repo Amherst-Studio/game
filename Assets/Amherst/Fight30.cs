@@ -110,12 +110,12 @@ namespace Amherst
             fight30Next[from]=Valley.Time+.25f;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||(f.id&0xffff)!=id||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-g.map).sqrMagnitude>4*4)continue;
-                if(kind==Fight30Kick&&f.rag==null)return;      // nobody to stomp on
+                if(!f.alive||(f.id&0xffff)!=id||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-g.map).sqrMagnitude>(kind==Fight30Kick?8*8:4*4))continue;
+                // Each game lets its own body fall and get up, so a stomp's victim can lie metres off, or stand, here.
                 var way=f.map-g.map;way=way.sqrMagnitude>.01f?way.normalized:Direction(g.heading);
                 var push=kind==Fight30Kick?Vector3.down*4:new Vector3(way.x,0,-way.y)*3+Vector3.up*.8f;
                 street13Counted[i]=f.id;
-                if(Fight30Blow(i,Fight30Damage(kind),push,kind!=Fight30Kick,false))Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
+                if(Fight30Blow(i,Fight30Damage(kind),push,kind!=Fight30Kick||f.rag==null,false))Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
                 return;
             }
         }

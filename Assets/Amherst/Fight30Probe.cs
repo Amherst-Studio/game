@@ -132,6 +132,7 @@ namespace Amherst
                 int slot=Guns27Person(player+guns27Along*1.1f,false);var f=folks[slot];
                 yield return Guns27Wait(.3f);
                 yield return Fight30Punch();
+                yield return Guns27Wait(.45f);
                 yield return Fight30Settle(()=>f.rag);
                 Fight30Check(f.rag!=null,"one punch floors a passer-by",$"rag={f.rag!=null} hurt={f.guns27Hurt:F0}");
                 int stomps=0;float worst=0;bool hinted=false,added=true;
