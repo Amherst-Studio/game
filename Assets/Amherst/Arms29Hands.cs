@@ -86,6 +86,37 @@ namespace Amherst
             Reach(hand.upper,hand.lower,hand.wrist,goal-(Arms29Palm(hand)-hand.wrist.position),elbow);
             Reach(hand.upper,hand.lower,hand.wrist,goal-(Arms29Palm(hand)-hand.wrist.position),elbow);
         }
+        // Which way the hand points: 'along' from wrist to knuckles, 'across' from the little finger to the
+        // first. Without it a hand keeps the body's last pose and lies open beside the grip. The forearm
+        // takes half of the roll, so the wrist does not wring.
+        static void Arms29Turn(BodySide hand,Vector3 along,Vector3 across){
+            var knuckle=hand.digits[2,0];var index=hand.digits[1,0];var little=hand.digits[4,0];
+            if(knuckle==null||index==null||little==null)return;
+            var a=knuckle.position-hand.wrist.position;var c=index.position-little.position;
+            if(a.sqrMagnitude<1e-6f||c.sqrMagnitude<1e-6f||along.sqrMagnitude<1e-6f)return;
+            var turn=Quaternion.LookRotation(along,across)*Quaternion.Inverse(Quaternion.LookRotation(a,c));
+            var fore=(hand.wrist.position-hand.lower.position).normalized;
+            var part=Vector3.Project(new Vector3(turn.x,turn.y,turn.z),fore);
+            float size=Mathf.Sqrt(part.sqrMagnitude+turn.w*turn.w);
+            var half=size<1e-4f?Quaternion.identity:Quaternion.Slerp(Quaternion.identity,new Quaternion(part.x/size,part.y/size,part.z/size,turn.w/size),.5f);
+            var wrist=turn*hand.wrist.rotation;
+            hand.lower.rotation=half*hand.lower.rotation;
+            hand.wrist.rotation=wrist;
+        }
+        // The palm to 'goal' with the hand turned as said: turning moves the palm, so round again.
+        static void Arms29Grip(BodySide hand,Vector3 goal,Vector3 elbow,Vector3 along,Vector3 across){
+            Arms29Turn(hand,along,across);
+            for(int i=0;i<2;i++){Arms29Grab(hand,goal,elbow);Arms29Turn(hand,along,across);}
+        }
+        // Both hands round one short grip, the gun pointing along 'aim': the right palm stays where the
+        // arm brought it, the left closes over the fingers from the other side.
+        static void Arms29TwoHands(CastRig rig,Vector3 aim){
+            var right=Vector3.Cross(Vector3.up,aim).normalized;
+            var up=Vector3.Cross(aim,right);
+            var palm=Arms29Palm(rig.right);
+            Arms29Grip(rig.right,palm,right-Vector3.up*1.2f,aim,up);
+            Arms29Grip(rig.left,palm-right*.03f-up*.015f,-right-Vector3.up*1.2f,aim+right*.3f,up);
+        }
         static void Arms29Curl(BodySide hand,int first,float degrees){
             var index=hand.digits[1,0];var little=hand.digits[4,0];
             if(index==null||little==null||(index.position-little.position).sqrMagnitude<1e-6f)return;
@@ -116,7 +147,8 @@ namespace Amherst
             ref readonly var r=ref Arms29.Rows[row];
             float kick=arms29Kick;
             if(kick>0){at-=turn*Vector3.forward*(r.kickCm*.01f*kick);turn*=Quaternion.Euler(-r.kick*kick,0,0);}
-            Arms29Grab(rig.right,at,right-up*1.2f);
+            var ahead=turn*Vector3.forward;var top=turn*Vector3.up;var side=turn*Vector3.right;
+            Arms29Grip(rig.right,at+side*(.012f*scale),right-up*1.2f,ahead-top*.35f,top);
             var left=at+turn*(arms29Left[row]*scale);
             // The work of reloading: under the gun or at the breech, and back.
             if(reload>0){
@@ -127,8 +159,9 @@ namespace Amherst
             var arm=rig.left;
             float most=((arm.lower.position-arm.upper.position).magnitude+(arm.wrist.position-arm.lower.position).magnitude)*.97f;
             for(int i=0;i<12&&(left-arm.upper.position).magnitude>most;i++)left-=turn*Vector3.forward*.01f;
-            Arms29Grab(arm,left,-right-up*1.2f);
-            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);Arms29Curl(arm,1,-35);}
+            // Under the fore-end, palm up, the fingers round to the far side.
+            Arms29Grip(arm,left-top*(.025f*scale),-right-up*1.2f,side+ahead*.5f,ahead);
+            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);Arms29Curl(arm,1,30);}
             return Matrix4x4.TRS(at,turn,Vector3.one*scale);
         }
 
@@ -159,8 +192,10 @@ namespace Amherst
             else aim=(rig.body.forward*.55f-Vector3.up*.83f).normalized;
             float kick=arms29Kick;
             if(kick>0)aim=Quaternion.AngleAxis(-Arms29.Rows[row].kick*kick,rig.body.right)*aim;
+            bool both=guns27Aiming||reload>0;
+            if(both&&!Valley.Paused)Arms29TwoHands(rig,aim);
             var palm=Arms29Palm(rig.right);
-            if(!Valley.Paused)Arms29Curl(rig.right,2,-48);
+            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(both)Arms29Curl(rig.left,1,30);}
             return Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one);
         }
         // Low in the right hand; in a swing along the forearm, and the long ones with both.
@@ -168,10 +203,19 @@ namespace Amherst
             var body=rig.body;
             var hand=rig.right;
             var fore=(hand.wrist.position-hand.lower.position).normalized;
-            var axis=street13Swing>=0?(fore+body.forward*.25f).normalized:(body.forward*.8f-Vector3.up*.45f).normalized;
+            bool swinging=street13Swing>=0;
+            // In a swing the shaft stands at an angle to the forearm, as in a fist round it.
+            var axis=(swinging?fore+Vector3.up*.8f+body.forward*.25f:body.forward*.8f-Vector3.up*.45f).normalized;
+            var along=Vector3.ProjectOnPlane(fore,axis);
+            if(along.sqrMagnitude<.09f)along=Vector3.ProjectOnPlane(body.forward-Vector3.up,axis);
+            Arms29Turn(hand,along,axis);
             var palm=Arms29Palm(hand);
             var turn=Quaternion.LookRotation(axis,Vector3.up);
-            if(street13Swing>=0&&arms29Left[row].z<0)Arms29Grab(rig.left,palm+turn*(arms29Left[row]*rig.WorldSize),-body.right-Vector3.up);
+            if(swinging&&arms29Left[row].z<0){
+                var other=palm+turn*(arms29Left[row]*rig.WorldSize);
+                Arms29Grip(rig.left,other,-body.right-Vector3.up,Vector3.ProjectOnPlane(other-rig.left.upper.position,axis),axis);
+                if(!Valley.Paused)Arms29Curl(rig.left,1,40);
+            }
             if(!Valley.Paused)Arms29Curl(hand,2,-48);
             return Matrix4x4.TRS(palm,turn,Vector3.one*rig.WorldSize);
         }
@@ -192,9 +236,20 @@ namespace Amherst
             }
             if(arms29Kick>0){at-=turn*Vector3.forward*(Arms29.Rows[row].kickCm*.01f*arms29Kick);turn*=Quaternion.Euler(-Arms29.Rows[row].kick*arms29Kick,0,0);}
             if(reload>0)turn*=Quaternion.Euler(0,0,35*Mathf.Clamp01(Mathf.Min(reload,1-reload)*5));
-            Arms29Grab(rig.right,at,cam.right-cam.up*.7f);
-            if(arms29Left[row]!=default&&(gun||street13Swing>=0))
-                Arms29Grab(rig.left,at+turn*(arms29Left[row]*PlayerSize),-cam.right-cam.up*.7f);
+            var ahead=turn*Vector3.forward;var top=turn*Vector3.up;var side=turn*Vector3.right;
+            var elbow=cam.right-cam.up*.7f;var otherElbow=-cam.right-cam.up*.7f;
+            if(gun){
+                Arms29Grip(rig.right,at+side*.012f,elbow,ahead-top*.35f,top);
+                if(row==8){
+                    if(guns27Aiming||reload>0)Arms29Grip(rig.left,at-side*.03f-top*.015f,otherElbow,ahead+side*.3f,top);
+                }else Arms29Grip(rig.left,at+turn*(arms29Left[row]*PlayerSize)-top*.025f,otherElbow,side+ahead*.5f,ahead);
+            }else{
+                // The shaft stands up out of the fist.
+                Arms29Grip(rig.right,at,elbow,Vector3.ProjectOnPlane(cam.forward,ahead),ahead);
+                if(arms29Left[row]!=default&&street13Swing>=0)
+                    Arms29Grip(rig.left,at+turn*(arms29Left[row]*PlayerSize),otherElbow,Vector3.ProjectOnPlane(cam.forward,ahead),ahead);
+            }
+            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
             return Matrix4x4.TRS(at,turn,Vector3.one*PlayerSize);
         }
         partial void Arms29HandDispose(){

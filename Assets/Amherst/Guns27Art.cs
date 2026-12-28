@@ -162,6 +162,8 @@ namespace Amherst
                     // Low and ready beside the leg.
                     aim=(walker.forward*.55f-Vector3.up*.83f).normalized;
                 }
+                // Hands round the grip, not crossed beside it.
+                if((onFootView||guns27Aiming)&&!Valley.Paused){Arms29TwoHands(activePerson,aim);Arms29Curl(activePerson.left,1,30);}
                 Guns27InHand(activePerson,aim);
             }else if(arms29Held==7&&Guns27Out&&Feet13&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null)Guns27InHand(activePerson,walker.forward);
             // Officers: the holster on the right hip, or the pistol in both hands.
