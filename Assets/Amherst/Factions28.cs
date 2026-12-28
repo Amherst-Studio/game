@@ -315,7 +315,8 @@ namespace Amherst
             f.act=m.seated?Doing.Sit:phone?Doing.Phone:Doing.None;
             var pose=m.down?Life21Pose.Winded:m.seated||phone?Life21Pose.None:m.pose;
             if(f.life21Pose!=pose){f.life21Pose=pose;f.life21PoseIn=0;}
-            bool fights=Factions28Fights(m)||pose==Life21Pose.Guard;
+            // The sixth member watches without a guard pose. Save the five rigs for fighters.
+            bool fights=pose==Life21Pose.Guard||Factions28Fights(m)&&m.role!=Faction28Role.Wait;
             f.life21First=fights?28:pose==Life21Pose.None||pose==Life21Pose.Speak||pose==Life21Pose.Listen?0:12;
             if(factions28Head[m.yard*2]==i||factions28Head[m.yard*2+1]==i){f.life21LookAt=player;f.life21LookFor=1;}
             else f.life21LookFor=0;
