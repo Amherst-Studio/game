@@ -106,10 +106,16 @@ namespace Amherst
         // The one the mission's stars were set on is being taken away: the engine hears it (Missions13Sense),
         // and no retry until the fade, 3.8 s long, is surely over.
         void Coop16Taken(int id){
+            // The fade, 3.8 s long: nobody works this chase (the host's own stands still the same way).
+            coop29OutUntil[id]=Coop16Now+Street13OutcomeTime;
             if(id!=missions13HotGuest)return;
             heist29Taken=true;heist29RetryAt=Time.unscaledTime+4.5f;
         }
         readonly int[] coop29Quota=new int[Net16Session.MaxPeers],coop29Need=new int[Net16Session.MaxPeers];
+        readonly double[] coop29OutUntil=new double[Net16Session.MaxPeers];
+        // Not merely lying on the ground: a guest a car has knocked over keeps the police, as the host does.
+        bool Coop29OutOfChase(int seat)=>seat==0?aboard14||rooms19Room!=null||street13Outcome!=0:
+            (coop16Guests[seat].flags&F16Indoors)!=0||Coop16Now<coop29OutUntil[seat];
         void Coop29ClearGuest(int seat){
             var k=Coop29As(seat);
             try{if(k.active)StreetSetStars(0);}
@@ -127,7 +133,7 @@ namespace Amherst
             for(int i=0;i<coop29Need.Length;i++){
                 coop29Need[i]=0;
                 if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
-                if(i==0?aboard14||rooms19Room!=null||street13Outcome!=0:(coop16Guests[i].flags&(F16Indoors|F16Down))!=0)continue;
+                if(Coop29OutOfChase(i))continue;
                 int stars=Coop29Stars(i);
                 coop29Need[i]=stars>0?Police30.Cars[stars]:(i==0?heat21Circle:coop29Records[i].heat21Circle)?-1:0;
             }
@@ -156,7 +162,7 @@ namespace Amherst
             coop16Chasing=Coop16GuestWanted();
             for(int i=0;i<coop16Guests.Length;i++){
                 if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
-                if(i==0?aboard14||rooms19Room!=null||street13Outcome!=0:(coop16Guests[i].flags&(F16Indoors|F16Down))!=0)continue;
+                if(Coop29OutOfChase(i))continue;
                 if(i==0){Street13PoliceTick(dt);if(street13Outcome==0)Heat21Tick(dt);continue;}
                 var k=Coop29As(i);
                 try{
@@ -170,6 +176,9 @@ namespace Amherst
                 int driver=Coop29Driver(i);
                 if(driver==i)continue;
                 Coop29CopyStars(i,Coop29Stars(driver),driver==0?street13Heat:coop16Heat[driver],driver==0?player:coop16Guests[driver].map);
+                // Whoever gets out is looked for where the car was last seen, not where the ride began.
+                var seenAt=driver==0?street13LastSeen:coop29Records[driver].street13LastSeen;
+                if(i==Coop29Quarry)street13LastSeen=seenAt;else coop29Records[i].street13LastSeen=seenAt;
             }
         }
         int coop29LifeSeat;
