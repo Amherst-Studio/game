@@ -14,6 +14,14 @@ namespace Amherst
         public bool exploded;
         public const float Fuse=10;
         public bool Burning=>fire>0&&!exploded;
+        public bool Repairable=>!Burning&&!exploded;
+        public bool Empty=>!exploded&&engine+cooling+fuel+left+right+Math.Abs(steeringOffset)+wheel[0]+wheel[1]+wheel[2]+wheel[3]==0;
+        // Only states produced by Save and Load can start a new garage car.
+        public bool GarageSave=>fire==0&&ash==0&&cycle==0&&(!exploded||engine==1&&Flats==15);
+        public void Cool(){
+            if(Burning)engine=Math.Max(.8f,Math.Min(.95f,engine));
+            fire=ash=cycle=overheat=0;
+        }
         public bool Dead=>exploded||Burning||engine>=.8f;
         public bool Stalled=>!Dead&&engine>=.58f&&cycle>=4;
         public float Power=>Dead||Stalled?0:engine>=.58f?(cycle%1<.16f?.07f:.48f):
@@ -31,6 +39,7 @@ namespace Amherst
             engine>=.58f?Step.Smoke:engine>=.36f||cooling>=.46f?Step.Steam:
             Math.Max(Math.Max(engine,fuel),Math.Max(left,right))>=.16f||Flats!=0?Step.Rattle:Step.Sound;
         public static float Energy(float dv)=>dv<=5?0:Math.Min(.21f,(dv*dv-25)/1150);
+        public static float ContactEnergy(float gap,float closing,float dv)=>gap>.05f?0:Energy(Math.Min(closing,dv));
         public static float Pressure(float metres)=>Clamp(1-metres/12);
         public static float Harm(float metres)=>120*Pressure(metres);
         static float Clamp(float x)=>Math.Min(1,Math.Max(0,x));
@@ -90,7 +99,7 @@ namespace Amherst
             d.engine=Read(0);d.cooling=Read(1);d.fuel=Read(2);d.left=Read(3);d.right=Read(4);
             d.steeringOffset=Read(5);for(int i=0;i<4;i++)d.wheel[legacy?i^1:i]=Read(i+6);
             d.exploded=Read(10)>0;
-            if(Read(11)>0)d.engine=Math.Max(.8f,Math.Min(.95f,d.engine));
+            d.fire=Read(11);d.Cool();
             return d;
         }
     }

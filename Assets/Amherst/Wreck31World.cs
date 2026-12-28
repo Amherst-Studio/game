@@ -11,7 +11,7 @@ namespace Amherst
         int wreck31Blasts;
         void Wreck31Reuse(long id){
             if(!wreck31.TryGetValue(id,out var r))return;
-            if(r.damage.Burning||r.damage.exploded)Wreck31Move(id,--wreck31Abandoned);
+            if(!r.stored&&(r.damage.Burning||r.damage.exploded))Wreck31Move(id,--wreck31Abandoned);
             else Wreck31Forget(id);
         }
         void Wreck31Water(Vector2 p){
@@ -137,6 +137,10 @@ namespace Amherst
                 bool present=wreck31Moving.TryGetValue(r.car.key,out var pose);
                 if(present){r.car=pose;r.missing=0;if(pose.key>0)r.looseParked=true;}
                 else r.missing+=dt;
+                if(r.stored){
+                    if(!present)continue;
+                    r.stored=false;Wreck31Send(r);
+                }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&d.overheat<=0&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
                 if(!coop16Client&&present&&(c.key<=-21||c.key>0)&&!d.Dead){
@@ -145,7 +149,8 @@ namespace Amherst
                     if(up>.6f)r.rolled=false;
                 }
                 // The other personal body is in storage. Its wreck must not block the selected car.
-                if(!present&&c.key>=-10&&c.key<0){
+                if(!present&&c.key>=-10&&c.key<0&&!d.Burning&&d.overheat<=0){
+                    if(d.exploded)d.Advance(dt,false);
                     if(r.solid)r.solid.enabled=false;
                     continue;
                 }

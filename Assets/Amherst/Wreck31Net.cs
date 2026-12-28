@@ -30,7 +30,8 @@ namespace Amherst
             w.F32(c.at.x);w.F32(c.at.y);w.F32(c.at.z);w.F32(c.turn.eulerAngles.y);w.Byte(c.type+1);
             w.Byte(record.cause+1);Wreck31Write(w,record.damage);
             if(blast){
-                for(int i=1;i<coop16Guests.Length;i++)if(Coop29Present(i)){
+                // Welcome precedes the first pose. Safe gives that seat zero harm.
+                for(int i=1;i<coop16Guests.Length;i++)if(coop16.Peers[i].Live){
                     int end=w.Length;w.F32(Coop29Safe(i)?0:Damage31.Harm((coop16Guests[i].map-c.Map).magnitude));
                     coop16.Send(i,w.Data,w.Length,true);w.Length=end;
                 }
@@ -40,9 +41,15 @@ namespace Amherst
         void Wreck31RemoveNet(long key){
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Clear);w.I32((int)key);w.I32((int)(key>>32));Coop16Send(w);
         }
+        void Wreck31ReleaseSeat(int seat){
+            wreck31Brought[seat]=false;
+            Wreck31Reuse(Wreck31Own(seat,true));Wreck31Reuse(Wreck31Own(seat,false));
+        }
         void Wreck31Joined(int seat){
-            wreck31Brought[seat]=false;wreck31After[seat]=0;
-            foreach(var item in wreck31Live)Wreck31Send(item,false,seat);
+            wreck31After[seat]=0;
+            foreach(var item in wreck31Live)
+                if(!item.stored||item.car.key==Wreck31Own(seat,true)||item.car.key==Wreck31Own(seat,false))
+                    Wreck31Send(item,false,seat);
         }
         int wreck31GuestSeat;
         void Wreck31BeginGuest(){
@@ -56,31 +63,38 @@ namespace Amherst
             wreck31Private.AddRange(wreck31Live);wreck31.Clear();wreck31Live.Clear();
             Coop16Send(w);
         }
-        // Only an accepted garage offer can bring cold damage. A reconnect cannot replace live state.
+        // LeaveCar allows one outstanding offer. Reuse its callback across rate-limited retries.
+        System.Action<bool,int> wreck31Granted;
+        int wreck31GarageId;
+        string wreck31GarageSave;
         System.Action<bool,int> Wreck31GarageGrant(Coop29Request q){
-            int garage=q.value&65535;
-            var c=Coop29LocalCar(garage,Coop29Paint(q.index&15,q.index>>4&15));
-            if(string.IsNullOrEmpty(c?.wreck))return null;
-            string saved=c.wreck;
-            return (ok,_)=>{
-                if(!ok||!coop16Client)return;
-                var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Garage);w.U16(garage);
-                Wreck31Write(w,Damage31.Load(saved));Coop16Send(w);
-            };
+            wreck31GarageId=q.value&65535;
+            var c=Coop29LocalCar(wreck31GarageId,Coop29Paint(q.index&15,q.index>>4&15));
+            if(c==null)return null;
+            wreck31GarageSave=c.wreck;
+            return wreck31Granted??=Wreck31SendGarage;
+        }
+        void Wreck31SendGarage(bool ok,int value){
+            if(!ok||!coop16Client)return;
+            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Garage);w.U16(wreck31GarageId);
+            Wreck31Write(w,Damage31.Load(wreck31GarageSave));Coop16Send(w);
         }
         void Wreck31HearGarage(int seat,Net16Reader reader){
             int garage=reader.U16();
             var d=Wreck31Read(reader);
-            if(!reader.Ok||reader.Left!=0||garage>>13!=seat||d.Burning||d.ash!=0)return;
-            var item=coop29Loans[seat];
-            bool driving=item.garage==garage;
-            if(!driving)for(int i=0;i<coop29Count;i++)if(coop29Things[i].garage==garage){item=coop29Things[i];break;}
-            if(item.garage!=garage)return;
+            var item=coop29Imports[seat];
+            if(!reader.Ok||reader.Left!=0||garage>>13!=seat||item.garage!=garage)return;
+            coop29Imports[seat]=default;
+            if(!d.GarageSave||d.Empty)return;
+            bool driving=item.number==0;
+            int index=Coop29Index(item.number);
+            if(driving?coop29Loans[seat].garage!=garage:index<0||coop29Things[index].garage!=garage)return;
             var at=Coop29At(item);
             long key=driving?Wreck31Taken(seat):Wreck31Park(at);
             if(wreck31.ContainsKey(key))return;
             var r=Wreck31Get(new Wreck31Car(key,data.World(at,item.lift),data.Orientation(at,item.yaw),item.data&255));
-            r.damage=d;Wreck31Send(r);
+            r.damage=d;r.stored=driving;
+            if(!driving)Wreck31Send(r);
         }
         void Wreck31EndGuest(int seat){
             var coupe=Wreck31At(Wreck31Own(seat,true));
@@ -122,11 +136,16 @@ namespace Amherst
                 if(from!=0||op>Wreck31Clear)return;
                 long key=(uint)reader.I32()|((long)reader.I32()<<32);
                 if(!reader.Ok||key==0)return;
-                if(op==Wreck31Clear){Wreck31Forget(key);return;}
+                if(op==Wreck31Clear){
+                    if(reader.Left!=0)return;
+                    Wreck31Forget(key);
+                    if(key==Wreck31Active)Wreck31Mend();
+                    return;
+                }
                 var at=new Vector3(reader.F32(),reader.F32(),reader.F32());
                 float angle=reader.F32();int type=reader.Byte()-1,cause=reader.Byte()-1;
                 var d=Wreck31Read(reader);float harm=op==Wreck31Blast?reader.F32(0,120):0;
-                if(!reader.Ok||type>=Valley.CarWidth.Length)return;
+                if(!reader.Ok||reader.Left!=0||type>=Valley.CarWidth.Length||op==Wreck31Blast&&!d.exploded)return;
                 bool was=Wreck31At(key)?.exploded==true;
                 var rec=Wreck31Get(new Wreck31Car(key,at,Quaternion.Euler(0,angle,0),type));
                 if(d.Burning&&!rec.damage.Burning)rec.warned=false;
@@ -135,7 +154,7 @@ namespace Amherst
                 if(!was&&op==Wreck31Blast)Wreck31Shock(at+Vector3.up*.65f,harm);
                 return;
             }
-            if(from<=0||from>=coop16Guests.Length||!reader.Ok)return;
+            if(from<=0||from>=coop16Guests.Length||!reader.Ok||!coop16.Peers[from].Live)return;
             var g=coop16Guests[from];
             if(op==Wreck31Garage){Wreck31HearGarage(from,reader);return;}
             if(op==Wreck31Bring&&!wreck31Brought[from]){
@@ -144,23 +163,34 @@ namespace Amherst
                 wreck31Brought[from]=true;
                 for(int i=0;i<2;i++){
                     var saved=i==0?coupe:gt;
-                    // A guest brings mechanical damage only, never a live fuse.
-                    if(saved.fire>0)saved.engine=Mathf.Max(.8f,saved.engine);
-                    saved.fire=saved.ash=0;
-                    if(!saved.exploded&&saved.engine+saved.cooling+saved.left+saved.right+saved.fuel+Mathf.Abs(saved.steeringOffset)+
-                        saved.wheel[0]+saved.wheel[1]+saved.wheel[2]+saved.wheel[3]==0)continue;
-                    var own=Wreck31Get(new Wreck31Car(Wreck31Own(from,i==0),data.World(g.map,0),Quaternion.identity));
-                    own.damage=saved;Wreck31Send(own);
+                    saved.Cool();
+                    long key=Wreck31Own(from,i==0);
+                    if(saved.Empty||wreck31.ContainsKey(key))continue;
+                    // Storage has no world pose. The driver gets both saves, others see only deployed cars.
+                    var own=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity));
+                    own.damage=saved;own.stored=true;Wreck31Send(own,false,from);
                 }
                 return;
             }
-            if(!g.heard||!g.here||Coop16Now<wreck31After[from]||!Coop16MayPassOn(from,Coop29Channel.News))return;
+            if(!g.heard||!g.here||!Coop16MayPassOn(from,Coop29Channel.News))return;
+            if((g.flags&(F16Riding|F16Triumph))!=0||Coop29Phone(g)||g.pose.pose==Lake27BoatPose)return;
             long id=Wreck31Peer(from);
+            if(id==Wreck31Taken(from)&&coop29HeldCar[from]!=Coop29Paint(g.type,g.paint,g.pose.pose==Bus30DriverPose)+1)return;
+            if(g.loan>=0&&(missions13==null||g.loan>=missions13.CastCount||Coop16LoanHolder(g.loan)!=from||
+                !missions13Actors[g.loan].here||missions13Actors[g.loan].kind!=Activities.Stuff.Vehicle||
+                missions13Actors[g.loan].shape!=g.type))return;
             if(op==Wreck31RepairAsk){
-                var d=Wreck31At(id);if(d!=null&&!d.Burning&&!d.exploded)Wreck31Forget(id);
+                // The garage also opens on foot for the driver's own parked car.
+                if(reader.Left!=0||id!=Wreck31Own(from)&&id!=Wreck31Taken(from))return;
+                if((g.flags&F16Walking)!=0&&(id!=Wreck31Own(from)||(g.flags&F16Parked)==0))return;
+                if(id==Wreck31Own(from))wreck31Brought[from]=true;
+                if(id==Wreck31Taken(from)&&coop29Imports[from].number==0)coop29Imports[from]=default;
+                var d=Wreck31At(id);
+                if(d==null)Wreck31RemoveNet(id); // dents alone still need confirmation
+                else if(d.Repairable)Wreck31Forget(id);
                 return;
             }
-            if((g.flags&(F16Walking|F16Riding|F16Triumph))!=0||g.pose.pose==Lake27BoatPose)return;
+            if((g.flags&F16Walking)!=0||Coop16Now<wreck31After[from]||Coop16Now-g.last>1)return;
             if(!g.track.Sample(Coop16Now,out var shown,out float yaw))return;
             var c=new Wreck31Car(id,shown,Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll),id==Wreck31Own(from)?-1:g.type);
             if(op==Wreck31CrashAsk){
@@ -168,9 +198,12 @@ namespace Amherst
                 float dv=reader.F32(0,40);
                 int nx=(sbyte)reader.Byte(),nz=(sbyte)reader.Byte(),kind=reader.Byte();
                 if(!reader.Ok||reader.Left!=0||(p-shown).sqrMagnitude>49||dv<2.5f||nx< -127||nz< -127||kind>Wreck31Post)return;
+                var local=Quaternion.Inverse(c.turn)*(p-shown);
+                if(Mathf.Abs(local.x)>c.width*.5f+.8f||Mathf.Abs(local.z)>c.length*.5f+.8f||Mathf.Abs(local.y)>2.5f)return;
                 if(dv>=5)wreck31After[from]=Coop16Now+.12;
                 Wreck31Crash(c,p,Mathf.Min(dv,Mathf.Abs(g.speed)+18),from,c.turn*new Vector3(nx,0,nz)/127f,kind);
             }else if(op==Wreck31RollAsk||op==Wreck31WetAsk){
+                if(reader.Left!=0)return;
                 if(op==Wreck31RollAsk&&(c.turn*Vector3.up).y>.35f)return;
                 if(op==Wreck31WetAsk&&!town.Swim21Surface(g.map+WorldData.Direction(g.heading)*2,out _))return;
                 wreck31After[from]=Coop16Now+.8;

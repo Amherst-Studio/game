@@ -30,6 +30,24 @@ static void Steps(int count,float amount,bool shot){
     Check(D.Load(d.Save()).exploded,"wreck survives save");
 }
 Check(D.Energy(5)==0&&D.Energy(60)<=.21f,"bumps ignored, impact cap");
+Check(D.ContactEnergy(.8f,18,30)==0&&D.ContactEnergy(0,-12,30)==0&&D.ContactEnergy(0,0,30)==0,
+    "a nearby, separating or stationary car cannot take a reported impact");
+Check(D.ContactEnergy(.02f,11,40)==D.Energy(11)&&D.ContactEnergy(-.01f,20,9)==D.Energy(9),
+    "contact uses the lower of closing and reported speeds");
+var saved=new D{left=.2f,steeringOffset=-.25f};
+saved.wheel[2]=1;
+var kept=D.Load(saved.Save());
+Check(kept.GarageSave&&!kept.Empty&&kept.Repairable&&kept.Save()==saved.Save(),"garage brings cold damage and flats");
+Check(new D().Empty&&new D().Repairable&&!(new D{wheel={ [3]=.1f }}).Empty,"clean repair and wheel-only import");
+Check(!new D{exploded=true}.GarageSave&&!new D{cycle=1}.GarageSave&&!new D{ash=2}.GarageSave,
+    "reject inconsistent wrecks and live timers");
+saved.Impact(D.Zone.Front,0,1);
+Check(!saved.GarageSave&&!saved.Repairable,"a burning car cannot be imported or repaired");
+var arriving=D.Load(saved.Save());
+Check(arriving.GarageSave&&arriving.Dead&&!arriving.Burning,"saved fire arrives cold");
+saved.Advance(D.Fuse);
+var burnt=D.Load(saved.Save());
+Check(burnt.GarageSave&&!burnt.Repairable&&burnt.Flats==15,"a genuine saved wreck stays wrecked");
 Steps(5,D.Energy(16),false);
 Steps(12,1.001f/12,true);
 foreach(int magazine in new[]{2,5,6,12,30}){
@@ -39,11 +57,12 @@ foreach(int magazine in new[]{2,5,6,12,30}){
 }
 var car=new D();
 for(int i=0;i<4;i++){
-    var zone=D.Locate(i%2==0?-.95f:.95f,i<2?.6f:-.6f,.31f,out int corner);
+    // MotorPool.Original puts the right wheel first on each axle.
+    var zone=D.Locate(i%2==0?.95f:-.95f,i<2?.6f:-.6f,.31f,out int corner);
     Check(zone==D.Zone.Wheel&&corner==i,"wheel "+i);
     car.Impact(zone,corner,.08f,true);
 }
-car.Impact(D.Zone.Left,0,.35f);car.Impact(D.Zone.Roof,0,.19f);
+car.Impact(D.Zone.Left,1,.35f);car.Impact(D.Zone.Roof,0,.19f);
 Check(car.Flats==15&&car.left>car.right&&car.steeringOffset<0&&car.Save()==D.Load(car.Save()).Save(),"wheel, suspension and roof save");
 for(int i=0;i<10;i++)car.Impact(D.Zone.Water,0,.22f);
 Check(car.Dead&&!car.Burning,"flood");
@@ -52,6 +71,9 @@ for(int i=0;i<4;i++)crushed.Impact(D.Zone.Front,0,D.Energy(16));
 Check(crushed.Dead&&!crushed.Burning,"four heavy impacts disable");
 crushed.Advance(4);
 Check(crushed.Burning&&crushed.fire==D.Fuse,"hot engine ignites after stopping");
+var joining=new D{fire=crushed.fire-.1f};
+Check(!joining.Advance(12,false)&&joining.Burning&&crushed.Advance(D.Fuse)&&!crushed.Advance(1),
+    "late join waits for a single authority blast");
 var next=new D();next.Blast(3);next.Advance(5);next.Blast(2);
 Check(next.Burning&&!next.Advance(4.9f)&&next.Advance(.11f),"chain does not reset fuse");
 foreach(int m in new[]{2,6,12})Check(Math.Abs(D.Harm(m)-(120-10*m))<.001f,$"{m}m harm {D.Harm(m)}");

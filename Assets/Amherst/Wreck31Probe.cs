@@ -102,11 +102,16 @@ namespace Amherst
         }
 
         IEnumerator Wreck31Pair(bool host){
+            var spot=coop16Town+new Vector2(97.25f,81.75f);
+            long garage=Wreck31Park(spot);
             if(host){
                 Coop16OnRoad(coop16Town,0);
                 Wreck31Forget(Wreck31Own(0));
                 Wreck31Apply(Wreck31Here(),Damage31.Zone.Front,0,.4f,-1);
             }else{
+                Upgrades20Cars.Add(new Car20{x=spot.x,y=spot.y,type=1,paint=3});
+                Wreck31Get(new Wreck31Car(garage,data.World(spot),Quaternion.identity,1)).damage.engine=.3f;
+                Wreck31Get(Wreck31Here()).damage.engine=.2f;
                 for(int attempt=0;attempt<10&&!coop16On;attempt++){
                     Coop16JoinTyped();yield return Coop16Until(()=>coop16On||coop16==null,12);
                     if(!coop16On)yield return Coop16Wait(2);
@@ -116,10 +121,36 @@ namespace Amherst
             long key=Wreck31Own(0);
             Coop16Check(coop16Waited,"wreck31 late join sees existing damage");
             if(!coop16Waited){Coop16Done();yield break;}
+            yield return Coop16Until(()=>Wreck31At(garage)?.engine==.3f&&Wreck31At(Wreck31Own(1))?.engine==.2f,10);
+            Coop16Check(coop16Waited,"wreck31 personal and garage imports");
+            yield return Coop16Stage(28,20);
+            if(!host){
+                knife20OwnFlat=1;
+                Wreck31Repair();
+                Coop16Check(knife20OwnFlat==1&&Wreck31Current!=null,"wreck31 repair waits for host");
+            }
+            yield return Coop16Until(()=>Wreck31At(Wreck31Own(1))==null&&(host||knife20OwnFlat==0),10);
+            Coop16Check(coop16Waited,"wreck31 repair confirmed");
+            yield return Coop16Stage(29,20);
+            if(!host){
+                yield return Coop16Wait(.5f);
+                Coop16Stop();
+                Wreck31Get(Wreck31Here()).damage.engine=.5f;
+                Wreck31Forget(garage);
+                yield return Coop16Wait(1);
+                Coop16JoinTyped();
+            }else{
+                yield return Coop16Until(()=>!coop16Guests[1].heard,10);
+                Coop16Check(coop16Waited,"wreck31 guest left");
+            }
+            yield return Coop16Until(()=>coop16On&&coop16Guests[host?1:0].heard&&Wreck31At(garage)?.engine==.3f,20);
+            Coop16Check(coop16Waited,"wreck31 rejoin keeps garage damage");
+            if(!coop16Waited){Coop16Done();yield break;}
             yield return Coop16Stage(31,20);
+            Coop16Check(Wreck31At(Wreck31Own(1))==null,"wreck31 stale import cannot undo repair");
             int was=wreck31Blasts;
-            if(host)Wreck31Apply(Wreck31Here(),Damage31.Zone.Front,0,.65f,-1);
-            yield return Coop16Until(()=>Wreck31At(key)?.Burning==true,5);
+            if(host)Wreck31Apply(Wreck31Here(),Damage31.Zone.Front,0,.42f,-1);
+            yield return Coop16Until(()=>Wreck31At(key)?.Burning==true,10);
             Coop16Check(coop16Waited,"wreck31 burning");
             // Clear the blast radius on foot, keeping the damaged car where it was.
             yield return Coop16Wait(1);

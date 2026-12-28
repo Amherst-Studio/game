@@ -356,12 +356,16 @@ namespace Amherst
             var velocity=new Vector2(r.Fixed16(100),r.Fixed16(100));
             if(!Coop29Done(r,!coop16Client&&Coop29Post(code)))return;
             var g=coop16Guests[from];
-            if(!g.here||!g.heard||solid8==null||(g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=0||
+            if(!g.here||!g.heard||(g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=0||
                (g.map-map).sqrMagnitude>25*25||velocity.magnitude<Give30Speed-.01f||
                velocity.magnitude>Mathf.Abs(g.speed)+18||!Coop16MayPassOn(from,Coop29Channel.News))return;
             var s=Coop29Breakable(map,code&255);
-            // A distant driver's cell may not be streamed on the server.
-            if(s==null?solid8.cells.ContainsKey(WorldData.Cell(map)):s.give!=(code>>8))return;
+            // An old collider cell can outlive its block. Furniture streams in later still.
+            var cell=WorldData.Cell(map);
+            if(s!=null){
+                if(s.give!=(code>>8)||s.Key!=Key30(map,s.source))return;
+            }else if(solid8!=null&&solid8.cells.TryGetValue(cell,out var built)&&built.block==town.Solid8Block(cell)&&
+                ((code&255)!=(int)Solid8Source.Prop||built.props>0))return;
             Coop29PostHit(s?.c??map,code,velocity);
         }
         bool Coop29PostHit(Vector2 map,int code,Vector2 velocity){

@@ -16,7 +16,7 @@ namespace Amherst
     internal sealed partial class KerbsideProps
     {
         public struct Hit{public Vector2 position;public float radius;public bool loose;}
-        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;}
+        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;public long postKey;}
         // Benches within 'radius' metres of a map point. Appends.
         public static void Benches(Vector2 map,float radius,List<Placed> into){
             if(current==null)return;
@@ -32,6 +32,7 @@ namespace Amherst
             for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
                 if(!current.cells.TryGetValue(new Vector2Int(x,y),out var cell))continue;
                 foreach(var p in cell.placed){
+                    if(p.postKey!=0&&current.game.solid8?.broken.Contains(p.postKey)==true)continue;
                     var info=KerbsideKit.Info[(int)p.kind];
                     float reach=radius+info.radius;
                     if((p.position-map).sqrMagnitude<=reach*reach)into.Add(new Hit{position=p.position,radius=info.radius,loose=info.loose});
@@ -469,12 +470,17 @@ namespace Amherst
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
             var position=data.World(p,lift-.005f);
             var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one);
-            field.Add(spare13??field.Cell(key),(int)kind,pose);
-            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift});
+            long postKey=0;
+            if(kind==Kind.Hydrant||kind==Kind.Meter)
+                postKey=Homecoming.Key30(Centre30(p,forward.normalized,field.Near((int)kind).bounds.center),Solid8Source.Prop);
+            field.Add(spare13??field.Cell(key),(int)kind,pose,postKey);
+            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift,postKey=postKey});
             totals[(int)kind]++;instances++;
             return true;
         }
 
+        internal static Vector2 Centre30(Vector2 p,Vector2 forward,Vector3 center)=>
+            p+new Vector2(forward.y,-forward.x)*center.x+forward*center.z;
         public static bool Urban(Vector2 p)=>p.x>-470&&p.x<-285&&p.y>1225&&p.y<1765;
 
         // Where the pavement lies, walking out from the centre line along 'out'.

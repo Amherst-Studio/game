@@ -138,7 +138,7 @@ namespace Amherst
             var posts=b.tile.posts30;
             if(posts==null)return;
             foreach(var p in posts){
-                if(Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p.map,Solid8Source.Pole)))continue;
+                if(p.body||Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p.map,Solid8Source.Pole)))continue;
                 var mesh=new Mesh{name="Lamp post",indexFormat=p.points.Length>65000?IndexFormat.UInt32:IndexFormat.UInt16};
                 mesh.vertices=p.points;mesh.normals=p.normals;mesh.uv=p.uv;
                 var index=new int[p.points.Length];
@@ -153,6 +153,49 @@ namespace Amherst
         // Lamp posts of a tile for those who only need to know where they are.
         internal List<Post30> Posts30At(Vector2Int cell)=>active.TryGetValue(cell,out var b)&&b.tile!=null?b.tile.posts30:null;
         internal bool Resident30(Vector2Int cell)=>active.ContainsKey(cell);
+
+        // Keep removed map obstacles with their block so unloading also frees them.
+        static void Footings30(Block b,Homecoming.Gone30 g,bool stand){
+            var houses=b.tile.houses;
+            if(stand){
+                var hidden=b.footings30;
+                if(hidden==null)return;
+                for(int i=hidden.Count-1;i>=0;i--)if(hidden[i].key==g.key){
+                    houses.Add(hidden[i].shape);hidden.RemoveAt(i);
+                }
+                return;
+            }
+            for(int i=houses.Count-1;i>=0;i--){
+                var f=houses[i];
+                if(f.half.x>=.6f||f.half.y>=.6f||(f.center-g.map).sqrMagnitude>=.25f)continue;
+                (b.footings30??=new()).Add((g.key,f));houses.RemoveAt(i);
+            }
+        }
+        // A guest can still have the whole block when the host repairs it.
+        internal void Show30(Homecoming.Gone30 g,bool stand){
+            if(g.source==Solid8Source.Pole&&(stand||!g.body))Lot30Redraw(Lots10.At(g.map));
+            if(!active.TryGetValue(g.cell,out var b)||b.tile==null)return;
+            Footings30(b,g,stand);
+            if(g.source==Solid8Source.Pole){
+                if(!stand&&g.body)return; // The live fall already removed the lamp.
+                if(stand)Posts30Stand(b);
+                else if(b.tile.posts30!=null)foreach(var p in b.tile.posts30)
+                    if(p.body&&Homecoming.Key30(p.map,g.source)==g.key){Destroy(p.body);p.body=null;}
+                NightBlockAttached(b);
+                if(nightRig!=null)nightRig.snap=true;
+            }else if(g.source==Solid8Source.Post){
+                if(b.solid18!=null)for(int id=-1;id>=-2;id--){
+                    if(!b.solid18.TryGetValue(id,out var part))continue;
+                    for(int i=0;i<part.Made;i++)
+                        if(Sign30Key(b.elements[id][i].GetPosition())==g.key)part[i].SetActive(stand);
+                }
+                var root=b.root.transform;
+                for(int i=0;i<root.childCount;i++){
+                    var t=root.GetChild(i);
+                    if(t.name=="Road control"&&Sign30Key(t.position)==g.key)t.gameObject.SetActive(stand);
+                }
+            }else host.kerbside?.field.Show30(g.cell,g.key,stand);
+        }
 
         // ---- parking lot poles: part of the lot tile's one mesh
         internal bool Lot30Hide(int id,out Mesh mesh,out Material material,out Vector3 foot,out float height){
@@ -178,7 +221,6 @@ namespace Amherst
             if(lots==null||!lots.built.TryGetValue(key,out var tile)||!tile.root||!lots.tiles.TryGetValue(key,out var list))return;
             var filter=tile.root.transform.Find("Poles");
             var shown=filter?filter.GetComponentInChildren<MeshFilter>(true):null;
-            if(!shown)return;
             var kit=new Lots10Mesh{data=Data};
             foreach(int id in list){
                 var r=lots.records[id];
@@ -186,7 +228,9 @@ namespace Amherst
             }
             var next=kit.Take("Lots10 poles");
             var old=tile.poles;
-            tile.poles=next;shown.sharedMesh=next;
+            tile.poles=next;
+            if(shown)shown.sharedMesh=next;
+            else if(next)Lots10RaisePoles(tile);
             if(old)Destroy(old);
         }
         bool Lot30Broken(Vector2 p)=>Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p,Solid8Source.Pole));
@@ -290,11 +334,7 @@ namespace Amherst
             var cell=WorldData.Cell(map);
             var g=new Gone30{map=map,key=key,cell=cell,source=source,give=give,foot=data.World(map),waterUntil=Valley.Time+water};
             gone30.Add(g);
-            if(source==Solid8Source.Pole){
-                var posts=town.Posts30At(cell);
-                if(posts!=null)foreach(var p in posts)if(Key30(p.map,source)==key){if(p.body)Destroy(p.body);Dark30(p.head);}
-                town.Lot30Redraw(Lots10.At(map));
-            }
+            town.Show30(g,false);
             if(water>0&&(map-player).sqrMagnitude<150*150)Fountain30Start(map,g.foot,water);
         }
 
@@ -373,8 +413,6 @@ namespace Amherst
             if(solid8==null||solid8.broken.Contains(key))return false;
             if(tell&&coop16On)return Coop29Host?Coop29PostHit(map,(int)source|(shape.give<<8),velocity):Post30Claim(shape,velocity);
             solid8.broken.Add(key);
-            // The map rules push out of small outlines too: the one at the foot goes with it.
-            town.Tile(map)?.houses.RemoveAll(f=>(f.center-map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);
             byte give=shape.give;
             Mesh mesh=null,crown;Material material=null,leaves;Matrix4x4 pose=default;GameObject whole,made=null;
             var foot=data.World(shape.c);
@@ -416,6 +454,7 @@ namespace Amherst
             }
             var gone=new Gone30{map=shape.c,key=key,cell=shape.cell,give=give,source=source,foot=foot,body=made};
             gone30.Add(gone);
+            town.Show30(gone,false);
             solid8BrokenAt.Add(shape.c);
             solid8.Kill(shape);
             if(shape.slot>=0){
@@ -424,7 +463,6 @@ namespace Amherst
             }
             if(solid8.cells.TryGetValue(shape.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(shape.cell);
-                if(source==Solid8Source.Prop&&cell.props>0)cell.props--;
             }
             broke30++;
             if(made!=null&&velocity.sqrMagnitude==0){
@@ -680,7 +718,7 @@ namespace Amherst
             if(g.body)Destroy(g.body);
             if(g.stump)Destroy(g.stump);
             solid8.Drop(g.cell);
-            if(g.source==Solid8Source.Pole)town.Lot30Redraw(Lots10.At(g.map));
+            town.Show30(g,true);
         }
         // The water shoves people on foot and light loose things.
         void Push30(Fountain30 f,float dt){
