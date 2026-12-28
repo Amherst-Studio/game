@@ -219,15 +219,19 @@ namespace Amherst
                 town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose});
             }
         }
-        // One force, one quarry (Coop16Police): somebody else now is a new chase. A friend who changes car unseen counts too.
+        // One force, one quarry (Coop16Police). Coming back to somebody who had begun to shake them off, the search goes on
+        // where it stopped (Coop29Record); anybody else is a new chase. A friend who changes car unseen counts too.
         void Police30Quarry(){
             int who=Mathf.Max(0,coop16PoliceFor),key=0;
             if(who>0){var g=coop16Guests[who];key=g.pose.pose==Lake27BoatPose?-1:(g.flags&F16Walking)!=0?police30Key:1+(g.flags&(F16Other|F16Triumph|F16Coupe))*4096+g.type*16+g.paint;}
             if(who!=police30For){
-                police30For=who;police30Key=key;
-                street13Seen=street13Searching=street13Changed=false;street13LastSeen=player;
-                Police30Fresh();
-            }else if(key!=police30Key){
+                police30For=who;street13Seen=false;police30Glimpse=0;
+                if(street13Hidden<=0){
+                    police30Key=key;street13Changed=false;street13LastSeen=player;
+                    Police30Fresh();
+                }
+            }
+            if(key!=police30Key){
                 if(police30Key!=0&&!street13Seen)street13Changed=true;
                 police30Key=key;
             }
