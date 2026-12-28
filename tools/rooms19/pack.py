@@ -158,7 +158,7 @@ def kept(room, a):
     """Only what does something: a card to read, somebody to answer, the elevator, time passing, or a shop window."""
     if a.get('activity') or a['do'] in ('draw', 'play', 'pour', 'place', 'return', 'take'):
         return False
-    return a['do'] != 'buy' or a.get('service') in ('car', 'looks') or room in COUNTERS
+    return a['do'] != 'buy' or a.get('service') in ('car', 'looks', 'guns') or room in COUNTERS
 
 
 def spot(s):
@@ -239,6 +239,19 @@ def signs(name, sheet):
     return out
 
 
+def only(name):
+    """One room on its own (dicks.py): packed, and put into rooms.json beside the others, which stay as they are.
+    With it its street front <name>_front, a mesh without a room, if the builder wrote one."""
+    (name, info), = [r for r in read_rooms(f'{SRC}/out') if r[0] == name]
+    new = room_json(pack_room(name, info))
+    if os.path.exists(f'{SRC}/out/{name}_front.npz'):
+        pack_room(name + '_front', dict(instances=[]))
+    book = json.load(open(f'{OUT}/rooms.json', encoding='utf-8'))
+    book['rooms'] = [r for r in book['rooms'] if r['name'] != name] + [new]
+    json.dump(book, open(f'{OUT}/rooms.json', 'w', encoding='utf-8'), separators=(',', ':'))
+    signs('sign_' + name, Image.open(f'{SRC}/tex/sign_{name}.png')).save(f'{TEX}/sign_{name}.png', optimize=True)
+
+
 def main():
     inputs = read_rooms(f'{SRC}/out')
     os.makedirs(OUT, exist_ok=True)
@@ -258,4 +271,4 @@ def main():
 if __name__ == '__main__':
     SRC, GEO = sys.argv[1], sys.argv[2]
     sys.path.insert(0, SRC)
-    main()
+    only(sys.argv[4]) if sys.argv[3:4] == ['--only'] else main()
