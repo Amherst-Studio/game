@@ -504,6 +504,9 @@ namespace Amherst
                 var v=a.at-who.map;var f=WorldData.Direction(who.heading);
                 if(Mathf.Abs(Vector2.Dot(v,f))>=2.6f||Mathf.Abs(v.x*f.y-v.y*f.x)>=side)continue;
                 a.down=true;
+#if AMHERST_TESTS
+                if(missions13ProbeId.Length!=0)Missions13Note($"down {a.id} {a.name} {a.model} at {a.at}, driver {id} vehicle {who.vehicle} at {who.map} speed {who.speed:F2} m/s");
+#endif
                 if(a.kind==A13.Stuff.Thing){a.arrived=true;if(!Heist29Quiet(a.model))Missions13Bang(data.World(a.at,a.lift),false);}
                 return;
             }

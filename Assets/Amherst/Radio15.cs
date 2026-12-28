@@ -302,7 +302,8 @@ namespace Amherst
                     float at=src.time;
                     // The station keeps the song's time, not the other way round.
                     // A big gap is the end of the song, where the source has begun again, or a jump of the clock.
-                    float gap=at-local;
+                    // Never quite back to its first moment: rounding could fall into the song before.
+                    float gap=Mathf.Max(at,.001f)-local;
                     if(Mathf.Abs(gap)<10){if(src.isPlaying)st.Clock=Math.Max(0,st.Clock+gap);}
                     else if(local<src.clip.length-0.05f)src.time=local;
                 }

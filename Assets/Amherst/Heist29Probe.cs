@@ -257,11 +257,13 @@ namespace Amherst
                 w.Actors[box]=new A13.Seen{Here=true,X=x,Y=y,Heading=92.1f};
                 w.Actors[truck]=new A13.Seen{Here=true,X=x+4,Y=y};
                 bool stay=mask==1,two=mask==2,delay=mask==3;
-                float turn=-1,elapsed=0;int looks=0;byte previous=0;
-                bool timing=true,waited=false;
+                float turn=-1,elapsed=0,working54=0;int looks=0;byte previous=0;
+                bool timing=true,waited=false,both54=false;
                 for(int f=0;f<2050&&e.State==A13.State.Running&&e.StepIndex==6;f++){
                     if(e.Look==1&&previous==0){turn=elapsed;looks++;}
                     if(e.Look==2&&previous==1)timing&=Math.Abs(elapsed-turn-2)<.101f;
+                    if(two&&e.Look==0)working54+=.05f;
+                    both54|=e.Posted==3;
                     previous=e.Look;
                     for(int k=0;k<(two?2:1);k++){
                         e.Side(box,k,out float sx,out float sy);
@@ -280,7 +282,14 @@ namespace Amherst
                 }else{
                     bool ended=e.StepIndex==7&&e.Catches==0;
                     if(delay)check(ended&&waited&&elapsed>=85,"20 wait for truck",detail);
-                    else if(two)check(ended&&elapsed>=34&&elapsed<=48,"38 two sides",detail);
+                    else if(two){
+                        // A late second look can fall after the crew finishes.
+                        var posts=e.Now.Steps[6].Need[0];
+                        float expected54=posts.Hold/posts.Together;
+                        check(ended&&both54&&looks>=1&&looks<=2&&Math.Abs(working54-expected54)<.11f&&
+                            Math.Abs(elapsed-working54-looks*(A13.LookDef.Turning+A13.LookDef.Looking))<.21f,
+                            "38 two sides",detail+$" work {working54:F2} of {expected54:F2}s");
+                    }
                     else{
                         check(ended&&elapsed>=50&&elapsed<=75,"15 solo",detail);
                         check(timing&&looks>=2,"17 turning time",detail);
