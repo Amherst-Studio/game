@@ -497,6 +497,7 @@ namespace Amherst
                     else f.heading=FolkTurn(f.heading,f.want,7*dt);
                 }
             }
+            Organizer30Space(ref f.map);
             // Never stand inside one another.
             for(int j=0;j<folks.Length;j++){
                 var g=folks[j];

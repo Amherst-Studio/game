@@ -334,6 +334,14 @@ namespace Amherst
                 if(westTap)Pad16Press(Cmd.Zoom);
                 if(eastTap)Pad16Press(Cmd.Inspect);
                 if(northTap)Pad16Press(Cmd.EnterExit);
+            }else if(game.Organizer30Open){
+                if(dL&&!pad16DpadLWas)Pad16Press(Cmd.SignalLeft);
+                if(dR&&!pad16DpadRWas)Pad16Press(foot?Cmd.Interact:Cmd.SignalRight);
+                if(lsTap)Pad16Press(foot?Cmd.SignalRight:Cmd.Interact);
+                if(eastTap)Pad16Press(Cmd.LeaveRace);
+                if(foot)Pad16WalkAxes(left);
+                else {pad16Gas=rt-lt;pad16Turn=left.x;}
+                pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(walking&&!riding&&!aboard){
                 Pad16WalkAxes(left);
                 if(south){pad16HeldCommands.Add(Cmd.Run);pad16HeldCommands.Add(Cmd.RunAlt);pad16Jog=false;}      // running wins over the stick's jog
