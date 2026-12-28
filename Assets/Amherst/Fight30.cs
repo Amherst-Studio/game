@@ -136,10 +136,17 @@ namespace Amherst
                 Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
             else fall=!kick&&!timed&&rag==null;
         }
-        // Another player's leg, at the phase sent with their pose.
-        static void Fight30Peer(CastRig rig,int phase){
+        // Another player's leg. It runs on by itself between packets; the phase sent with their pose only sets it right.
+        static void Fight30Peer(Coop16Guest g,CastRig rig,float dt){
+            if(g.pose.pose!=Fight30StompPose||(g.flags&F16Down)!=0){g.stomp=0;g.stompPhase=-1;return;}
+            g.stomp=Mathf.Min(Fight30StompTime,g.stomp+dt);
+            if(g.pose.phase!=g.stompPhase){
+                g.stompPhase=g.pose.phase;
+                float sent=Fight30StompTime*g.stompPhase/255f;
+                if(Mathf.Abs(sent-g.stomp)>.1f)g.stomp=sent;
+            }
             var body=rig.body;
-            Fight30Leg(rig,body.position+body.forward*.32f+body.right*.09f+Vector3.up*.18f,Fight30StompTime*phase/255f);
+            Fight30Leg(rig,body.position+body.forward*.32f+body.right*.09f+Vector3.up*.18f,g.stomp);
         }
 
         // ------------------------------------------------------------ the stomp
