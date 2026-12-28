@@ -51,6 +51,7 @@ namespace Amherst
             try{
                 live23=new Live23(this);
 #if AMHERST_TESTS
+                if(Valley.Has("-organizer30Probe"))StartCoroutine(Organizer30Probe(live23));
                 if(Valley.Has("-live23Probe"))StartCoroutine(Probe23(live23));
                 if(Valley.Has("-dirt29Probe"))StartCoroutine(Probe29(live23));
 #endif
@@ -70,7 +71,7 @@ namespace Amherst
         void Map23(in Valley.MapView view){
             if(live23==null)return;
             var p=view.Project(Circuit23.Arch);
-            if(view.Inside(p,-6))I5aDot(p,8,Live23.Blue,"Circuit: "+live23.Status());
+            Organizer30Map(in view,p);
         }
         internal bool Live23Mark=>live23!=null;
         internal bool Live23Racing=>live23!=null&&(live23.Now==Live23.State.Count||live23.Now==Live23.State.Run);
@@ -212,7 +213,7 @@ namespace Amherst
                     if(talkWait>0)talkWait-=dt;
                     switch(Now){
                         case State.Idle:Watching(dt);Look();break;
-                        case State.Card:Watching(dt);Card();break;
+                        case State.Card:if(!swapped)Watching(dt);Card();break;
                         case State.Count:Counting(dt);break;
                         case State.Run:Running(dt);break;
                         case State.Results:Results(dt);break;
@@ -288,7 +289,7 @@ namespace Amherst
                 float target=phase==Meet23.Phase.Gather?-5:phase==Meet23.Phase.Grid?Mathf.Max(-5,into-15):
                     phase==Meet23.Phase.Race?into:225+into;
                 // The race the player was in is over for this meet.
-                if(raceOwn&&meet==joinedMeet)return;
+                if(meet==joinedMeet&&(raceOwn||race==null))return;
                 bool fresh=race==null||raceFor!=meet||raceOwn||race.Time>target+2;
                 // Someone who comes near, or a clock that was put on: the cars are where they belong at once. Else they drive there.
                 placeDue|=race==null||Mathf.Abs(target-lastTarget)>20&&!(meet==raceFor+1&&into<5);
@@ -369,8 +370,9 @@ namespace Amherst
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
+                if(Organizer30Look())return;
                 if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
-                Now=State.Card;CardStamp++;Entry();
+                Organizer=false;StagePick=-1;Now=State.Card;CardStamp++;Entry();
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                 Timed=false;
             }
@@ -378,12 +380,13 @@ namespace Amherst
             void Card(){
                 if(coop29Asking)return;
                 if(act!=0||swapped)return;                              // the screen is going black, or the car is moved already
+                if(Organizer){Organizer30Card();return;}
                 if(g.walking||!InReach()||Mathf.Abs(g.speed)>3||g.Busy21()!=null){Now=State.Idle;return;}
                 if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;CardStamp++;}
                 if(g.Card21(Key.Period)){Timed=!Timed;CardStamp++;}
                 if(g.Card21(Key.E))Act(1);
             }
-            public bool Masks(Key k)=>k==Key.E?Now==State.Card||Now==State.Results:
+            public bool Masks(Key k)=>k==Key.E?Now==State.Card||Now==State.Results||Offer30:
                 k==Key.R?Now==State.Count||Now==State.Run:
                 Now==State.Card&&(k==Key.Comma||k==Key.Period);
 
@@ -397,7 +400,7 @@ namespace Amherst
                 fade=Mathf.MoveTowards(fade,fadingOut?1:0,dt*4);
                 if(!fadingOut||fade<1)return;
                 // The screen stays black until the race is there.
-                if(act==1&&!Timed&&!Entry().IsCompleted)return;
+                if(act==1&&!swapped&&!Timed&&!Entry().IsCompleted)return;
                 // Two dark frames for a start: the car first, the race cars in the next.
 #if AMHERST_TESTS
                 var part=System.Diagnostics.Stopwatch.StartNew();
@@ -421,7 +424,7 @@ namespace Amherst
             bool swapped;
             // The player into the grid place, in their own car or one on loan.
             bool Swap(){
-                if(Now!=State.Card||g.walking){Now=State.Idle;return false;}
+                if(Now!=State.Card||g.walking&&(!Organizer||Choice==0)||Organizer&&!Organizer30Allowed()){Now=State.Idle;return false;}
                 float along=Timed?-8:-6-Me*3.5f,across=Timed?0:(Me%2==0?-1.6f:1.6f);
                 if(!Timed&&coop29Grid>=0){
                     along=SlotAlong(coop29Grid)-L;
@@ -437,7 +440,7 @@ namespace Amherst
                 Rally21.Held=true;
                 Along=along;Across=across;OffTime=StopTime=stuckTime=0;Place=Paid=0;BeatDanny=false;Ended="";
                 Clock=-5;TimedDone=false;LapNow=1;LapStart=0;BestLap=LastLap=0;
-                Settle();joinedMeet=meet;made23=null;
+                Settle();joinedMeet=meet;made23=null;placeDue=false;
                 return true;
             }
             // The car changes hands without a new route to the destination: plotting one across town takes several frames.
@@ -453,7 +456,7 @@ namespace Amherst
                 coop29Copy=null;
                 if(Timed){race=null;raceOwn=false;}
                 else{
-                    race=Entry().Result;entry=null;raceFor=meet;raceOwn=true;
+                    race=entry.Result;entry=null;raceFor=joinedMeet;raceOwn=true;
                     Array.Copy(race.Cars,was,Cars);
                 }
                 CarsNewRace();CarsPlace();
@@ -475,7 +478,7 @@ namespace Amherst
 
             bool Left(){
                 if(g.walking||loaned&&g.Lent21<0){Stop("You left the car");return true;}
-                if(g.Card21(Key.Digit9)){Stop("Race left");return true;}
+                if(g.I1Phone(Cmd.LeaveRace)){Stop("Race left");return true;}
                 var busy=g.Busy21();
                 if(busy!=null){Stop(busy);return true;}
                 return false;

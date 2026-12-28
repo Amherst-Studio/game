@@ -591,7 +591,7 @@ namespace Amherst
             if(Now==State.Count||Now==State.Run){
                 var s=Rally21.Stages[Stage];
                 icons[0]=s.Point(s.finish);iconNames[0]="Finish";iconCount=1;
-            }else foreach(var s in Rally21.Stages)if(Records[s.index].seen){
+            }else foreach(var s in Rally21.Stages){
                 icons[iconCount]=s.Point(s.start);iconNames[iconCount++]=s.name;
             }
             return iconCount;

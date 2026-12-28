@@ -7,7 +7,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        sealed class Live23Hud
+        sealed partial class Live23Hud
         {
             readonly Homecoming g;readonly Live23 e;
             UIDocument page;
@@ -52,7 +52,7 @@ namespace Amherst
             public bool CardOnScreen=>page&&card.resolvedStyle.display==DisplayStyle.Flex&&card.worldBound.width>100;
 
             public void Sync(){
-                bool speaking=e.SaidLeft>0;
+                bool speaking=e.SaidLeft>0||e.Offer30;
                 bool on=!g.cleanFrame&&Valley.Page==0&&(e.Now!=Live23.State.Idle||e.Fade>0||speaking);
                 if(!on){Hide();return;}
                 if(!Open())return;
@@ -60,18 +60,19 @@ namespace Amherst
                 bool asks=e.Now==Live23.State.Card,running=e.Now==Live23.State.Count||e.Now==Live23.State.Run,done=e.Now==Live23.State.Results;
                 Show(card,asks);Show(run,running);Show(result,done);Show(say,speaking);Show(fade,e.Fade>0);
                 if(e.Fade>0)fade.style.opacity=e.Fade;
-                if(speaking&&subStamp!=e.SubStamp){subStamp=e.SubStamp;who.text=e.Who.ToUpperInvariant();said.text=e.Said;}
+                if(e.Offer30)Organizer30Hint();
+                else if(speaking&&subStamp!=e.SubStamp){subStamp=e.SubStamp;who.text=e.Who.ToUpperInvariant();said.text=e.Said;}
                 if(asks&&cardStamp!=e.CardStamp){
                     cardStamp=e.CardStamp;
-                    L("card-mode").text="< >  "+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers");
-                    L("card-car").text="< >  "+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan");
-                    L("card-best").text=e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
+                    L("card-mode").text=e.StagePick>=0?"Stage": "< >  "+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers");
+                    L("card-car").text=e.StagePick>=0?Rally21.Stages[e.StagePick].name:"< >  "+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan");
+                    L("card-best").text=e.StagePick>=0?"Mark the start and get directions":e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
                 }
                 // The keys as the player has them now: rebound ones, or the pad's.
-                int keys=Actions.Revision*2+(Pad16.UsingPad?1:0);
+                int keys=Actions.Revision*16+(Pad16.UsingPad?1:0)+(e.Organizer?2:0)+(g.walking?4:0)+(e.StagePick>=0?8:0);
                 if(keyStamp!=keys){
                     keyStamp=keys;
-                    L("card-keys").text=Pad16.UsingPad?"D-pad left car    right mode    Left stick click take part":
+                    L("card-keys").text=e.Organizer?Organizer30Keys():Pad16.UsingPad?"D-pad left car    right mode    Left stick click take part":
                         Actions.Label(Cmd.SignalLeft,"Comma")+": car    "+Actions.Label(Cmd.SignalRight,"Period")+": race or timed    "+Actions.Label(Cmd.Interact,"E")+": take part";
                     L("hint").text=Pad16.UsingPad?Pad16Sense.Words("LB wheel: Recover or Leave race"):
                         Actions.Label(Cmd.Recover,"R")+" back on course      "+Actions.Label(Cmd.LeaveRace,"9")+" leave the race";
