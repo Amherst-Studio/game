@@ -90,7 +90,7 @@ namespace Amherst
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
-            if(seat==Seat23.Driver)hips+=Stature27.SeatShift(Stature27.Of(folk9Prefabs[body].name));
+            if(seat==Seat23.Driver)hips+=Stature27.SeatShift(folk9Stature[body]);
             if(seat==Seat23.Back){
                 hips+=new Vector3(-.02f,0,-.82f);
                 // Cabs have no second row.

@@ -306,7 +306,7 @@ namespace Amherst
         }
         // A driver or encounter can change the assigned body after FolkMake. Keep its random variation.
         void FolkChangeBody(Folk f,int body){
-            float factor=Stature27.Of(folk9Prefabs[body].name)/Stature27.Of(folk9Prefabs[f.rig].name);
+            float factor=folk9Stature[body]/folk9Stature[f.rig];
             f.scale*=factor;f.wide*=factor;
             f.height22*=factor;f.width22*=factor;
             f.rig=body;
@@ -338,7 +338,7 @@ namespace Amherst
                 }
                 StreetDress(f);
             }
-            float stands=Stature27.Of(people20.source.people[f.rig].name);f.scale*=stands;f.wide*=stands;
+            float stands=folk9Stature[f.rig];f.scale*=stands;f.wide*=stands;
             return f;
         }
 
