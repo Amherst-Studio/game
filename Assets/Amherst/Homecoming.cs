@@ -594,7 +594,14 @@ namespace Amherst
             range+=11.9f*civicLook;
             var pivot=player;float tight=0;
             if(walking){
-                SlideCamera(dt,range,ref pivot,ref offset,out tight);
+                bool onFoot=deck<=.16f&&!Move10Limp&&!Swim21Swimming&&!Lake27Mounted&&!BoltwoodBelow
+                    &&!aboard14&&!Coop16Riding&&rooms19Room==null;
+                bool sprint=m10Speed>(M10JogSpeed+M10SprintSpeed)*.5f;
+                runPhase32=onFoot&&!guns27Aiming&&guns27AimW<=0
+                    ?Mathf.MoveTowards(runPhase32,sprint?1:0,dt/(sprint?.5f:.8f)):0;
+                run32=Mathf.SmoothStep(0,1,runPhase32);
+                range+=.35f*run32;
+                SlideCamera(dt,range,onFoot,ref pivot,ref offset,out tight);
                 float maximum=town.CameraRange(pivot,-offset,range,!noSlide);
                 maximum=GalleryRange(player,-offset,range,maximum);
                 maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
@@ -652,7 +659,7 @@ namespace Amherst
             if(walking)SteadyCamera(dt,ref eye);
             BoltwoodCamera(ref eye,ref aim);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
+            lens.fieldOfView=walking?53+4*run32:hood?63:48.5f+v*.25f;
             if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
             else if(hood)Cabin21(dt);
         }
@@ -720,16 +727,25 @@ namespace Amherst
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
                 var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
+                // Let the first stick movement cancel recentering in this frame.
+                bool chaseLook=ChaseLook32&&speed>=-1;
+                if(chaseLook)Pad16.Look(this,dt);
+                else look32=0;
                 if(inspecting)OrbitInput(mouse,dt);
                 else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
                     Vector2 d=Actions.Vector(Cmd.Motion);
+                    if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
                     if(walking)heading+=d.x*.005f*Arms29LookScale;
                     else gaze+=d.x*.005f;
                     pitch=Mathf.Clamp(pitch+d.y*.009f*Arms29LookScale,hood?-.86f:-4f,4);
                 }else if(!walking&&Mathf.Abs(speed)>1){
-                    gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
-                    pitch=Mathf.Lerp(pitch,0,dt*3);
-                } Pad16.Look(this,dt);
+                    look32=Mathf.Max(0,look32-dt);
+                    if(look32==0){
+                        gaze+=Angle(gaze,0)*Mathf.Min(1,dt*(chaseLook?1.6f:3.2f));
+                        pitch=Mathf.Lerp(pitch,0,dt*(chaseLook?1.5f:3));
+                    }
+                }
+                if(!chaseLook)Pad16.Look(this,dt);
                 bool forward=I1Held(Cmd.Forward)||I1Held(Cmd.Up),back=I1Held(Cmd.ReverseDrop)||I1Held(Cmd.Down);
                 bool right=I1Held(Cmd.Right)||I1Held(Cmd.Next),left=I1Held(Cmd.Left)||I1Held(Cmd.Previous);
                 float gas=Pad16.Gas((forward?1:0)-(back?1:0));
