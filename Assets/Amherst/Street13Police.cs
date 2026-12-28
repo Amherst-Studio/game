@@ -165,8 +165,14 @@ namespace Amherst
         bool Police30Empty(int car){
             return Wreck31Dead(Wreck31Police(car))||street13Cops[car].sent||Coop29Deployed(car);
         }
+#if AMHERST_TESTS
+        int police30Cars33,police30Men33;
+#endif
         // Whether any officer has a clear view of the player now, and from close by.
         bool Police30Watched(out bool near){
+#if AMHERST_TESTS
+            police30Cars33=police30Men33=0;
+#endif
             float range=Police30Range;
             bool seen=near=false;
             for(int i=0;i<street13Cops.Length&&!near;i++){
@@ -183,6 +189,9 @@ namespace Amherst
         }
         void Police30Eye(int kind,int index,Vector2 eye,Vector2 forward,float range,ref bool seen,ref bool near){
             if(!Police30.Looks(eye,forward,player,range))return;
+#if AMHERST_TESTS
+            if(kind==2)police30Men33|=1<<index;else police30Cars33|=1<<index;
+#endif
             bool close=(eye-player).sqrMagnitude<Police30.Near*Police30.Near;
             if(seen&&!close||!Coop29PoliceLine(kind,index,eye))return;
             seen=true;near=close;
@@ -242,7 +251,8 @@ namespace Amherst
             // Everybody else may only start it again (a new crime) or run it out, not hold it.
             if(street13Hidden<=0)police30Earned=police30Unseen=0;
             else police30Earned=Mathf.Max(police30Earned,street13Hidden);
-            bool view=Heat21Seen(Police30Watched(out bool near)),arrived=false;
+            bool watched=Police30Watched(out bool near);
+            bool view=Heat21Seen(watched),arrived=false;
             if(street13Alert>0)for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
                 arrived|=c.on&&c.who==Coop29Quarry&&(c.map-street13LastSeen).sqrMagnitude<Police30.Arrive*Police30.Arrive;
@@ -250,6 +260,14 @@ namespace Amherst
             var chase=new Police30.Chase{Earned=police30Earned,Unseen=police30Unseen,Glimpse=police30Glimpse,
                 Wait=Mathf.Max(0,street13Alert),Seen=street13Seen,Searching=street13Searching};
             var turn=chase.Step(step,street13Stars,view,near,Feet13,street13Changed,arrived);
+#if AMHERST_TESTS
+            if(turn==Police30.Turn.Free&&coop29Away&&coop16Probing){
+                var g=Coop29Guest;
+                Debug.Log($"PROBE NOTE coop16 free seat={Coop29Quarry} stars={street13Stars} foot={Feet13} at={player} ageMs={(Coop16Now-g.last)*1000:F0} "+
+                    $"keeper={Coop29Keeper(Coop29Quarry)} coneCars={police30Cars33} clearCars={g.pose.carsClear} coneMen={police30Men33} clearMen={g.pose.menClear} "+
+                    $"watched={watched} near={near} view={view} unknown={Heat21Unknown} earned={chase.Earned:F2}");
+            }
+#endif
             police30Earned=street13Hidden=chase.Earned;police30Unseen=chase.Unseen;police30Glimpse=chase.Glimpse;
             street13Alert=chase.Wait;street13Seen=chase.Seen;street13Searching=chase.Searching;
             if(view){
@@ -500,7 +518,9 @@ namespace Amherst
             if(!street13Seen){
                 // To where they were last seen, and back to the car from there.
                 to=street13LastSeen-o.map;d=to.magnitude;
-                if(d<2&&street13Searching){Street13Dismiss(o);return;}
+                // A returning officer can get up between sight checks.
+                if(d<2&&street13Searching&&((player-o.map).sqrMagnitude>=Police30.Near*Police30.Near||
+                    !Coop29PoliceLine(2,System.Array.IndexOf(street13Officers,o),o.map))){Street13Dismiss(o);return;}
             }
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
