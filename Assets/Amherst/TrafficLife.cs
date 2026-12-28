@@ -226,6 +226,8 @@ namespace Amherst
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
         Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false){
+            // Scheduled buses bypass the density target on empty-road probes.
+            if(trafficNone)return null;
             int from=to-step;
             if(traffic.Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return null;
             Vector2 a=road.points[from],b=road.points[to];

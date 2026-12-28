@@ -46,11 +46,12 @@ namespace Amherst
             AnimationPlayableOutput.Create(graph,"Body",animator).SetSourcePlayable(mixer);
             graph.Play();
         }
-        internal void Play(Folk9Pose pose){
+        internal void Play(Folk9Pose pose,bool armsOnly66=false){
             if(pose.count==0)return;
             Ready();
             last=pose;
-            for(int i=0;i<still.Length;i++)still[i].SetLocalPositionAndRotation(stillAt[i],stillTurn[i]);
+            // The walking pose resets the face immediately after the speaker's arm sample.
+            if(!armsOnly66)for(int i=0;i<still.Length;i++)still[i].SetLocalPositionAndRotation(stillAt[i],stillTurn[i]);
             float total=0;
             for(int i=0;i<pose.count;i++)total+=pose.layers[i].weight;
             for(int i=0;i<ports.Count;i++){var p=ports[i];p.weight=0;ports[i]=p;}

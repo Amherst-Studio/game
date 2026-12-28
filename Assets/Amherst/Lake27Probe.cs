@@ -158,12 +158,12 @@ namespace Amherst
             lake27Scripted=false;
             // Coasting past the last mark can put the boat over a shoal.
             float need=Mathf.Max(Swim21Float,Swim21Body);
-            if(Swim21Depth(Lake27SwimExit61(boat))<need){
+            if(Lake27Depth66(Lake27SwimExit61(boat))<need){
                 for(int i=lake27Lap.Length-1;i>=0;i--){
                     var p=lake27Lap[i];
-                    bool deep=Swim21Depth(p)>=need;
+                    bool deep=Lake27Depth66(p)>=need;
                     for(int k=0;k<8;k++)
-                        if(Swim21Depth(p+Direction(k*Mathf.PI/4)*2)<need){deep=false;break;}
+                        if(Lake27Depth66(p+Direction(k*Mathf.PI/4)*2)<need){deep=false;break;}
                     if(!deep)continue;
                     Debug.Log($"PROBE NOTE lake27 shallow finish at {player}, testing swim exit at {p}");
                     boat.Set(p,heading);yield return Lake27Frames(30);break;

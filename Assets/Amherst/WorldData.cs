@@ -143,7 +143,15 @@ namespace Amherst
             float offset=RightLane(road,p,dir.x);
             // Beside parked cars both directions move to the free side (Parking17Plan.cs).
             if(parking17!=null)offset+=parking17.Delta(road,p,dir,offset);
-            return p+new Vector2(-dir.y,dir.x)*offset;
+            var right=new Vector2(-dir.y,dir.x);
+            if(road==2021){
+                // Eastman Lane bends past a raised curb on the return side.
+                var curb=new Vector2(-914.5f,-611)-p;
+                float side=Vector2.Dot(curb,right)-offset;
+                float shift=Mathf.SmoothStep(.75f,0,Mathf.InverseLerp(5,19,curb.magnitude));
+                offset-=Mathf.Clamp(side/.65f,-1,1)*shift;
+            }
+            return p+right*offset;
         }
         internal Parking17Plan parking17;
         public float RightLane(int i,Vector2 position,float east=0){
