@@ -44,6 +44,7 @@ namespace Amherst
                     yield return Coop16Wait(.3f);
                     bodyAngle=heading=Heading(victim.map-player);
                     yield return Missions13Press(Key.Z);
+                    Debug.Log($"PROBE NOTE coop16 action30 swing {swing} at {(victim.map-player).magnitude:F1} m, swinging {street13Swing>=0} combo {street13Combo} officer on {street13Officers[0].on} person {(victim.id&65535)}");
                     yield return Coop16Wait(.6f);
                 }
                 Coop16Check(victim.rag!=null,"action30 the guest's punch floors them here",
