@@ -38,7 +38,7 @@ namespace Amherst
         }
         internal int Pending=>used;
         internal void Finish(){
-            for(int i=used;i<visible;i++)slots[i].renderer.enabled=false;
+            for(int i=used;i<visible;i++)if(slots[i].renderer)slots[i].renderer.enabled=false;   // gone already when the game closes
             visible=used;
             used=0;
         }
