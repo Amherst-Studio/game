@@ -18,11 +18,7 @@ namespace Amherst
             public Props32Dress.Outfit outfit;
             public Props32Things thing;
 
-            public Folk9Body skeleton;
-            public Folk9Library.Set clips;
-            public float clock,phase,move,wave,yaw45;
-            public Folk9Gait gait;
-            public Folk9Soles soles;
+            public float clock,wave,yaw45,tilt48;
             public bool candido,stunt;public int female;public Rag10Body doll;
             public readonly List<Material> own=new List<Material>();
         }
@@ -41,7 +37,6 @@ namespace Amherst
         readonly Missions13Actor[] missions13Actors=new Missions13Actor[A13.Book.MaxActors];
         readonly List<Missions13Actor> missions13Leaving=new List<Missions13Actor>(32);
         Missions13Actor[] missions13Givers;
-        readonly Folk9Pose missions13Pose=new Folk9Pose();
         readonly Vector2[] missions13Trail=new Vector2[256];
         int missions13TrailCount;
         Transform missions13Root;
@@ -194,8 +189,6 @@ namespace Amherst
                 int rig=People20Body(hash/2,woman);
                 body.rig=new CastRig(folk9Prefabs[rig],t,rig);body.female=folk9Female[rig];
                 body.rig.body.gameObject.SetActive(true);
-                body.clips=folk9Library.sets[folk9Female[rig]];
-                body.skeleton=new Folk9Body(folk9Library,folk9Female[rig],body.rig.body,body.rig.named);
                 body.rig.person.Wear(Mathf.Abs(hash/3)%People20Rig.Outfits);
                 Missions13Pose(body,0,false,0,false);
                 if(string.IsNullOrEmpty(wear))
@@ -264,27 +257,19 @@ namespace Amherst
         }
         // Rest, walk, or talk with the hands.
         void Missions13Pose(Missions13Body body,float speed,bool talking,float dt,bool stands=true){
-            if(body.candido){
-                body.clock+=dt;
-                body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
-                var own=body.rig;
-                if(body.move<.5f)own.idle.Apply(Mathf.Repeat(body.clock/own.idle.duration,1));
-                else{body.phase=Mathf.Repeat(body.phase+speed*dt/(1.5f*own.stature),1);own.walk.Apply(body.phase);}
-                if(stands)body.outfit?.Hold(own);
-                // He talks with his whole head.
-                if(talking)own.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
+            var rig=body.rig;
+            if(rig==null)return;
+            if(!stands||body.doll!=null){
+                rig.steps48.Clear48();
+                if(dt==0&&body.doll==null)rig.idle.Apply(0);
                 return;
             }
-            if(body.skeleton==null)return;
             body.clock+=dt;
-            body.gait.Step(body.clips,null,speed,speed*dt,body.skeleton.ratio,dt);
-            var rest=body.clips[talking?"gestic_talk_neutral_01":"idle_neutral_01"];
-            var pose=missions13Pose;pose.Begin(stands);
-            pose.Add(rest,body.clock/rest.length,1-body.gait.Walking);
-            body.gait.Add(body.clips,null,pose,body.gait.Walking);
-            pose.Apply(body.skeleton);
-            if(stands)body.outfit?.Hold(body.rig);
-            if(stands)Folk9Stand(body.rig,ref body.soles,body.gait,body.rig.body.position.y,body.rig.body.lossyScale.y,dt);
+            var set=folk9Library.sets[rig.person.female?1:0];
+            FolkSteps48(rig,body.clock,dt,speed,set[talking?"gestic_talk_neutral_01":"idle_neutral_01"]);
+            body.outfit?.Hold(rig);
+            // Candido talks with his whole head.
+            if(body.candido&&talking)rig.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
         }
 
         // ---------------------------------------------------------------- orders
@@ -573,6 +558,7 @@ namespace Amherst
             if((a.body.candido||a.body.stunt)&&a.body.candido==Missions13PlayerIsCandido()){
                 Missions13Destroy(a.body);a.body=Missions13Person("man_cardigan","candido",a.wear);
             }
+            if(a.down||a.fallen>0||a.body.doll!=null)a.body.rig?.steps48.Clear48();
             if(Missions13ShowRider(a,dt)){
                 float riderDistance=(a.body.root.transform.position-Valley.CamPos).sqrMagnitude;
                 a.body.outfit?.Show(riderDistance);
@@ -582,17 +568,21 @@ namespace Amherst
             var root=a.body.root;
             bool near=!a.aboard&&(a.at-player).sqrMagnitude<170*170;
             if(root.activeSelf!=near)root.SetActive(near);
-            if(!near)return;
+            if(!near){a.body.rig?.steps48.Clear48();return;}
             var at=data.World(a.at,a.lift);
             var turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);
-            if(a.down||a.fallen>0&&a.body.doll==null&&a.fallen>2)turn*=Quaternion.Euler(-88,0,0);
+            if(a.kind==A13.Stuff.Person){
+                float tilt=a.down||a.fallen>2?-88:0;
+                a.body.tilt48=InView48(at)?Mathf.MoveTowards(a.body.tilt48,tilt,360*dt):tilt;
+                turn*=Quaternion.Euler(a.body.tilt48,0,0);
+            }
             root.transform.SetPositionAndRotation(at,turn);
             float distance=(at-Valley.CamPos).sqrMagnitude;
             a.body.outfit?.Show(distance);
             a.body.thing?.Show(distance);
 
             if(a.kind==A13.Stuff.Person&&distance<90*90)
-                Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt,!a.down);
+                Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt,!a.down&&a.fallen<=0&&a.body.tilt48==0);
         }
 
         // The givers wait at their start points between activities.

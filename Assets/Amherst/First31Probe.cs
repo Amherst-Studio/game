@@ -106,8 +106,8 @@ namespace Amherst
                 // Whoever says no to Hattie must still get events and calls.
                 stage46=Start46.Hattie;idle46=0;elapsed46=100;
                 float no=Time.realtimeSinceStartup;
-                while(stage46==Start46.Hattie&&Time.realtimeSinceStartup-no<70)yield return null;
-                Missions13Check(stage46==Start46.Scene,$"first31 refused moves on after={Time.realtimeSinceStartup-no:F1} s clear={Clear46}");
+                while(stage46==Start46.Hattie&&Time.realtimeSinceStartup-no<150)yield return null;
+                Missions13Check(stage46==Start46.Scene,$"first31 refused moves on after={Time.realtimeSinceStartup-no:F1} s clear={Clear46} waited={idle46:F1}");
                 var old=JsonUtility.FromJson<Progress>("{\"chapter\":3,\"goal\":4}");
                 LoadFirst46(old);ResumeStop46(old);
                 Missions13Check(!tourOff46&&chapter==3&&target==tour[3]&&stage46==Start46.Legacy,

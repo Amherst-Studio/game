@@ -171,6 +171,11 @@ namespace Amherst
             if(journalFrame31!=Time.frameCount){
                 journalFrame31=Time.frameCount;
                 Collect31();
+                // On the move the rows change places. The focus stays on its job, not on its row.
+                ref int focus=ref focus14[(int)Screen14.Journal];
+                int first=places47?1:0,held=focus-first;
+                bool follow=held>=0&&held<journal31.Count;
+                var kept=follow?journal31[held]:default;
                 journal31.Clear();
                 foreach(var m in marks31){
                     if(!m.open||Job47(m)==places47)continue;
@@ -178,6 +183,7 @@ namespace Amherst
                     while(i>0&&JournalAfter31(journal31[i-1],m))i--;
                     journal31.Insert(i,m);
                 }
+                if(follow)for(int k=0;k<journal31.Count;k++)if(Same47(journal31[k],kept)){focus=k+first;break;}
 #if AMHERST_TESTS
                 if(limit47>0&&journal31.Count>limit47)journal31.RemoveRange(limit47,journal31.Count-limit47);
 #endif

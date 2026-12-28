@@ -70,11 +70,12 @@ namespace Amherst
 
         void Tab47(bool places){
             places47=places;
-            journalFrame31=-1;
+            journalFrame31=-1;journal31.Clear();
             focus14[(int)Screen14.Journal]=0;
         }
         static bool Job47(in Mark31 m)=>m.Story||m.kind==Kind31.Job||m.kind==Kind31.Race||
             m.kind==Kind31.Rally||m.kind==Kind31.Setup||m.kind==Kind31.Mission;
+        static bool Same47(in Mark31 a,in Mark31 b)=>a.kind==b.kind&&a.id==b.id&&a.name==b.name&&(a.Story||(a.at-b.at).sqrMagnitude<100);
         int Index47(in Mark31 m)=>m.Story?missions13Book.Find(m.id):-1;
         bool TourChosen47=>!tourOff46&&chapter<tour.Length&&target==tour[chapter];
         Mark31 TourRow47()=>new Mark31{kind=Kind31.Goal,name="Sightseeing",

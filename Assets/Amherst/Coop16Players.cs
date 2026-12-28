@@ -109,7 +109,6 @@ namespace Amherst
             public int bus30Ride=-1;
             public float coop29Smoke;
             public Rag10Body coop29Fall;
-            public Folk9Body coop29Motion;
             public CastRig coop29Driver;public int coop29DriverId=-1;
             public Transform coop29Phone;
             public bool coop29Style;
@@ -295,7 +294,7 @@ namespace Amherst
             if(coop29Mounts[Coop29Cycle].number==0&&g.heard&&Bike29Peer(g)&&!Bike29Riding&&Bike29Actor<0&&(flags&F16Triumph)==0)
                 Bike29Park(g.map,g.heading);
             if(g.heard&&g.person!=person){
-                Coop29DropDoll(g);g.coop29Motion=null;g.coop29Style=false;
+                Coop29DropDoll(g);g.coop29Style=false;
                 // A change of body also marks a teleport for the interpolation buffer, even across a street.
                 g.track.Clear();
                 if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy){
@@ -470,6 +469,10 @@ namespace Amherst
             var rig=g.rig;
             if(g.coop29Phone)g.coop29Phone.gameObject.SetActive(false);
             if((g.flags&F16Down)==0||!near){Rag10End(g.coop29Fall);g.coop29Fall=null;}
+            if(!near||!foot||riding||triumph||(g.flags&F16Down)!=0||g.coop29Fall!=null){
+                rig.steps48.Clear48();
+                if(g.swim30!=null){g.swim30.seen=g.swim30.swimming=false;g.swim30.pose.leaving=0;}
+            }
             if(g.coop29Fall!=null){P1DrawDoll(g.coop29Fall);return;}
             bool boat=g.pose.pose==Lake27BoatPose;
             bool bus=g.bus30Ride>=0;
@@ -494,7 +497,7 @@ namespace Amherst
             }
             bool show=near&&(g.map-player).sqrMagnitude<170*170;
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
-            if(!show){Shelter28Guest(g,null);return;}
+            if(!show){rig.steps48.Clear48();Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
@@ -513,25 +516,25 @@ namespace Amherst
                 return;
             }
             rig.body.SetPositionAndRotation(at,facing);
-            g.idle=Mathf.Repeat(g.idle+dt,rig.idle.duration);
-            float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
-            // between two snapshots the step carries on at its own pace
-            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/(Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint)*rig.stature),1);
-            if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
-            if(drive>0){
-                float running=drive*sprint;
-                if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
-                rig.run.Apply(g.stride,running);
-            }
-            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,at,facing,(g.flags&F16Down)==0,dt);     // poses over the walk when in the water
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
                 return;
             }
+            CoopSteps48(g,rig,dt);
             Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
+        }
+        void CoopSteps48(Coop16Guest g,CastRig rig,float dt){
+            g.idle+=dt;
+            var facing=rig.body.rotation;
+            bool water=Swim21Level(g.map,out float level)&&level-g.at.y>1.17f;
+            if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
+            else if(g.pose.pose==16)rig.steps48.Clear48();
+            else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
+                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,g.at,facing,true,dt);
         }
         // ------------------------------------------------------------ riding along
         // F on foot beside another player's car. True when the key was about that.

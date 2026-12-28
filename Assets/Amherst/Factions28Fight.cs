@@ -177,13 +177,19 @@ namespace Amherst
                     if(m.swing!=s.seenSwing){s.seenSwing=m.swing;s.swingAt=Valley.Time;}
                     if(m.blow!=s.seenBlow){s.seenBlow=m.blow;s.blowAt=Valley.Time;}
                     var f=Factions28FightBody(m);
-                    if(f==null||f.near<0||f.rag!=null)continue;
+                    if(f==null||f.near<0||f.rag!=null||m.dead||m.down||!folkPool[f.near].steps48.visible48)continue;
                     // drawn back, and at its furthest when the hit lands (WindUp)
                     float t=(Valley.Time-s.swingAt)/(Factions28Brawl.WindUp/.65f);
                     if(t<1){Street13Arm(folkPool[f.near],m.arm==Faction28Arm.Bat?4:1+(m.swing&1),t);continue;}
                     t=(Valley.Time-s.blowAt)/.35f;
                     // The arm that took it. For a pistol, blow counts the shots: that arm is the looks' own.
-                    if(t<1&&m.arm!=Faction28Arm.Pistol)Street13Arm(folkPool[f.near],3,t*.4f);
+                    if(t<1&&m.arm!=Faction28Arm.Pistol){
+                        // A block used to end with the forearm still raised.
+                        var rig=folkPool[f.near];
+                        Life21ArmPose arm=default;arm.Capture(rig.right);
+                        Street13Arm(rig,3,t*.4f);
+                        arm.Blend(rig.right,Mathf.SmoothStep(0,1,(1-t)*3));
+                    }
                 }
             }catch(System.Exception e){Factions28Fault(e);}
         }

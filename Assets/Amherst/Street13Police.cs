@@ -459,6 +459,7 @@ namespace Amherst
                 var side=new Vector2(-c.forward.y,c.forward.x);
                 var at=c.map-side*1.7f;
                 if(town.InBuilding(at))at=c.map+side*1.7f;
+                o.rig.steps48.Clear48();
                 o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
@@ -472,6 +473,7 @@ namespace Amherst
             o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
             if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
+            o.rig?.steps48.Clear48();
             o.on=false;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
             var c=street13Cops[o.cop];
@@ -481,14 +483,22 @@ namespace Amherst
             foreach(var other in street13Officers)if(other!=null&&other.on&&other.cop==car&&!other.guns27Dead)return true;
             return false;
         }
-        void Street13Stand(Street13Officer o,float moved){
+        void Street13Stand(Street13Officer o,float moved,float dt=0,bool brake=false){
             var rig=o.rig;
+            if(o.rag!=null){rig.steps48.Clear48();return;}
             rig.body.localScale=Vector3.one;
             rig.body.SetPositionAndRotation(data.spans.Position(o.map,null,town.WalkLift(o.map)+.009f),Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0));
-            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/(rig.run.stride*rig.stature),1);rig.run.Apply(o.phase);}
-            else rig.idle.Apply(o.clock/rig.idle.duration);
+            OfficerSteps48(o,moved,dt,brake);
+        }
+        void OfficerSteps48(Street13Officer o,float moved,float dt,bool brake){
+            var rig=o.rig;
+            if(o.guns27Dead||o.coop29Down>0){rig.steps48.Clear48();return;}
+            if(dt<=0)dt=Time.deltaTime;
+            FolkSteps48(rig,o.clock,dt,dt>0?moved/dt:0,brake:brake);
+            o.phase=rig.steps48.gait.phase;
         }
         void Street13Walk(Street13Officer o,float dt){
+            if(o.guns27Dead||o.coop29Down>0||o.rag!=null)o.rig.steps48.Clear48();
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
             // Up again: the police look before the officer can be called off (Police30 sees nobody who lies).
@@ -532,7 +542,7 @@ namespace Amherst
                 for(int k=1;k<4&&(town.InBuilding(next)||Neighborhood.AtFootbridge(o.map)&&Swim21Holds(next));k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
                 if(!town.InBuilding(next)&&!Swim21Holds(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
-            Street13Stand(o,moved);
+            Street13Stand(o,moved,dt,street13Seen&&Feet13&&d<1.1f+Police30.Run[street13Stars]*.2f);
             if(Feet13&&!Swim21Refuge&&Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Blow32(Street13OfficerPunch,Heading(player-o.map));}

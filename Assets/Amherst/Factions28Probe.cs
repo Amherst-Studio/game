@@ -913,7 +913,7 @@ namespace Amherst
                 for(int k=0;k<5;k++)hurt[k]=factions28Members[6+k].hurt;
                 for(int k=0;k<5;k++){
                     var a=factions28Members[6+k];
-                    if(guest){arms29Held=k==1?2:k==2?1:0;Factions28Foot(a.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);
+                    if(guest){int row=k==1?2:k==2?1:0;if(row>0)Arms29Bit(row,true);arms29Held=row;Factions28Foot(a.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);
                         if(k<3)Factions28Blow(a.slot,new[]{Faction28Hit.Fist,Faction28Hit.Bat,Faction28Hit.Knife}[k],Vector2.up);
                         else if(k==3)Factions28Car(a.slot,chassis,9);
                         else Factions28Bump(a.slot,chassis,Vector3.forward,1);

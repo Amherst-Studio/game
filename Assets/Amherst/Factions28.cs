@@ -297,6 +297,10 @@ namespace Amherst
             // Factions28Arms alone shows a swing: the crowd's quick jab would run ahead of the drawn-back arm.
             f.life21Swing=0;f.life21Hurt=Mathf.Max(0,f.life21Hurt-dt);
             if(m.hurt!=factions28Hurts[i]){factions28Hurts[i]=m.hurt;f.life21Hurt=.4f;}
+            if(f.rag!=null||m.dead){
+                if(f.near>=0)folkPool[f.near].steps48.Clear48();
+                f.life21Motion=default;
+            }
             if(f.rag!=null)return;                                 // the fall has the body
             var moved=m.map-f.map;
             float far=moved.magnitude;

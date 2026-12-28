@@ -132,11 +132,9 @@ namespace Amherst
         {
             public GameObject root;
             public object held;                 // a CastRig, which only Homecoming may see
-            public Folk9Body skeleton;
-            public Folk9Library.Set clips;
-            public float clock,wave31;
-            public Folk9Gait gait;
-            public Folk9Soles soles;
+            public float clock,wave31,tilt48;
+            public Folk9Gait gait=>((CastRig)held).steps48.gait;
+            public Folk9Soles soles=>((CastRig)held).steps48.soles;
             public int folk=-1,body=-1;
             public bool seen;
             public Color tint=Color.white;
@@ -146,7 +144,6 @@ namespace Amherst
 
         Events16Rig[] events16Cast;
         Transform events16CastRoot;
-        readonly Folk9Pose events16CastPose=new Folk9Pose();
         int events16CastShown,events16CastMade;
 
         internal int Events16CastShown=>events16CastShown;
@@ -199,7 +196,7 @@ namespace Amherst
             for(int i=0;i<slot.own.Count;i++)if(slot.own[i])Object.Destroy(slot.own[i]);
             slot.own.Clear();
             if(slot.root)Object.Destroy(slot.root);
-            slot.root=null;slot.held=null;slot.skeleton=null;slot.clips=null;slot.shared=null;slot.body=-1;slot.folk=-1;
+            slot.root=null;slot.held=null;slot.shared=null;slot.body=-1;slot.folk=-1;
         }
 
         internal void Events16CastShow(int folk,int body,Color tint,Vector2 at,float face,float speed,bool down,float dt,bool greeting){
@@ -217,6 +214,11 @@ namespace Amherst
                 Events16CastDrop(rig);
                 Events16CastMake(rig,body,tint);
             }else if(rig.tint!=tint)Events16CastTint(rig,tint);
+            if(rig.folk!=folk&&rig.held is CastRig next){
+                next.steps48.Clear48();next.body.localRotation=Quaternion.identity;
+                if(down)next.idle.Apply(0);
+                rig.clock=rig.wave31=0;rig.tilt48=down?-88:0;
+            }
             rig.folk=folk;rig.seen=true;
             if(rig.root==null||rig.held==null)return;
             float lift=0;
@@ -225,11 +227,15 @@ namespace Amherst
             bool wave=greeting&&!down&&speed<.2f&&(player-at).sqrMagnitude<64;
             if(wave)face=WorldData.Heading(player-at);
             var turn=Quaternion.Euler(0,face*Mathf.Rad2Deg,0);
-            if(down)turn*=Quaternion.Euler(-88,0,0);
+            // These two scripted knockdowns have no Rag10 body.
+            rig.tilt48=InView48(world)?Mathf.MoveTowards(rig.tilt48,down?-88:0,dt*360):down?-88:0;
+            turn*=Quaternion.Euler(rig.tilt48,0,0);
             if(!rig.root.activeSelf)rig.root.SetActive(true);
             rig.root.transform.SetPositionAndRotation(world,turn);
-            Events16CastPose(rig,down?0:speed,dt,!down);
+            if(down||rig.tilt48!=0){((CastRig)rig.held).steps48.Clear48();rig.wave31=0;return;}
+            Events16CastPose(rig,speed,dt);
             if(wave)Wave31((CastRig)rig.held,rig.wave31+=dt);
+            else if(rig.wave31>0&&rig.wave31<1.55f)Wave31((CastRig)rig.held,rig.wave31+=dt);
             else rig.wave31=0;
             events16CastShown++;
         }
@@ -240,10 +246,7 @@ namespace Amherst
             slot.root.transform.SetParent(events16CastRoot,false);
             slot.held=new CastRig(folk9Prefabs[body],slot.root.transform,body);
             ((CastRig)slot.held).body.gameObject.SetActive(true);
-            int gender=folk9Female[body];
-            slot.clips=folk9Library.sets[gender];
-            slot.skeleton=new Folk9Body(folk9Library,gender,((CastRig)slot.held).body,((CastRig)slot.held).named);
-            slot.body=body;slot.clock=0;slot.gait=default;slot.soles=default;
+            slot.body=body;slot.clock=slot.wave31=slot.tilt48=0;
             Events16CastTint(slot,tint);
             Events16CastPose(slot,0,0,false);
         }
@@ -258,15 +261,10 @@ namespace Amherst
         }
 
         void Events16CastPose(Events16Rig slot,float speed,float dt,bool stands=true){
-            if(slot.skeleton==null||slot.clips==null)return;
+            if(!(slot.held is CastRig rig))return;
+            if(!stands){rig.steps48.Clear48();rig.idle.Apply(0);return;}
             slot.clock+=dt;
-            slot.gait.Step(slot.clips,null,speed,speed*dt,slot.skeleton.ratio,dt);
-            var rest=slot.clips["idle_neutral_01"];
-            var pose=events16CastPose;pose.Begin(stands);
-            pose.Add(rest,slot.clock/Mathf.Max(.2f,rest.length),1-slot.gait.Walking);
-            slot.gait.Add(slot.clips,null,pose,slot.gait.Walking);
-            pose.Apply(slot.skeleton);
-            if(stands&&slot.held is CastRig rig)Folk9Stand(rig,ref slot.soles,slot.gait,rig.body.position.y,rig.body.lossyScale.y,dt);
+            FolkSteps48(rig,slot.clock,dt,speed);
         }
     }
 
