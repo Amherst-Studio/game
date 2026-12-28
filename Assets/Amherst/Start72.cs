@@ -22,7 +22,10 @@ namespace Amherst {
         internal Homecoming.Wait72 Missing72(Vector2 at){
             var missing=(Homecoming.Wait72)0;
             // Attach publishes the ground layers and grove together with the cell.
-            if(!Intro32HomeReady(at)||u2Pending.Count!=0)missing|=Homecoming.Wait72.CellsAndGround;
+            // Far surfaces stay pending until somebody comes near them. Only those around the player count.
+            bool ground=Intro32HomeReady(at);
+            foreach(var item in u2Pending)if(item.Gap(at)<=60*60){ground=false;break;}
+            if(!ground)missing|=Homecoming.Wait72.CellsAndGround;
             if(waitingHomes72)missing|=Homecoming.Wait72.HouseDetails;
             if(fabric!=null){
                 if(fabricPending!=0||!fabricDone.IsEmpty||fabricUpload36!=null)missing|=Homecoming.Wait72.HouseShells;

@@ -10,13 +10,14 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         int wheelFails70,wheelSeen70;
+        string wheelOrder70;
         void WheelCheck70(bool ok,string label,string numbers){
             if(!ok)wheelFails70++;
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} wheel70 {label} ({numbers})");
         }
 
         IEnumerator WheelAll70(){
-            wheelSeen70=0;
+            wheelSeen70=0;wheelOrder70="";
             for(int slot=1;slot<=6;slot++){
                 float a=slot*Mathf.PI/4;
                 var aim=new GamepadState{rightStick=new Vector2(Mathf.Sin(a),Mathf.Cos(a))}.WithButton(GamepadButton.LeftShoulder);
@@ -30,7 +31,7 @@ namespace Amherst
                     }
                     InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
                     yield return null;yield return null;
-                    wheelSeen70|=1<<arms29Held;
+                    wheelSeen70|=1<<arms29Held;wheelOrder70+=" "+arms29Held;
                 }
             }
         }
@@ -89,7 +90,7 @@ namespace Amherst
             yield return Guns27PadTap(GamepadButton.LeftShoulder);
             WheelCheck70(before==11&&arms29Held==8,"tap restores last",$"before={before} after={arms29Held}");
             yield return WheelAll70();
-            WheelCheck70(wheelSeen70==(1<<Arms29.Count)-2,"all weapons",$"mask={wheelSeen70}");
+            WheelCheck70(wheelSeen70==(1<<Arms29.Count)-2,"all weapons",$"mask={wheelSeen70} order={wheelOrder70} own={arms29Own}");
             yield return CrossProbe70();
             Arms30Clear();
             yield return BailProbe70();
