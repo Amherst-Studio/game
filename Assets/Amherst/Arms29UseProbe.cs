@@ -211,7 +211,7 @@ namespace Amherst
             Guns27Empty();Guns27Stand();
             if(arms29Held!=row)Arms29Draw(row);
             yield return Guns27Wait(.3f);
-            Guns27View(player,2.1f,.8f,1.4f,42);
+            Guns27View(player,3.4f,.8f,1.4f,46);
             yield return Guns27Wait(.3f);
             yield return Arms30Picture(art+"-carried");
             castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
