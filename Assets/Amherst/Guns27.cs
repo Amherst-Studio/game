@@ -44,7 +44,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ harm
         // True: that was the last of their health, or it was gone already.
-        bool Guns27Harm(int slot,float damage,bool mine,Vector3 push){
+        bool Guns27Harm(int slot,float damage,bool mine,Vector3 push,string cause76=null){
             if(!Guns27Live||!folkReady)return false;
             var f=folks[slot];
             if(!f.alive)return false;
@@ -52,6 +52,10 @@ namespace Amherst
             if(Guns27Spared(slot,f)||damage<=0)return false;
             if(f.guns27HurtId!=f.id){f.guns27HurtId=f.id;f.guns27Hurt=0;}
             f.guns27Hurt+=damage;
+            if(!Valley.Headless&&!Factions28Member(f)){
+                string reaction76=f.guns27Hurt>=Guns27Health?"dying":cause76??(damage>Guns27Fist?"hard":"light");
+                HitBody76(f.id,reaction76,f.rag!=null?f.rag.doll.hips.position:data.World(f.map,f.lift+1.4f*f.scale));
+            }
             if(f.guns27Hurt<Guns27Health){if(mine)Guns27Provoke(slot);return false;}
             Guns27Die(slot,mine,push);
             return true;
@@ -97,7 +101,7 @@ namespace Amherst
         void Guns27RunDown(int slot,Rigidbody body,float speedIn){
             if(body==chassis&&!walking)PatrolImpact76(Coop16Me,true);
             bool rolling=body==chassis&&bailRoll70;
-            if(!Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&(!walking||rolling),default)&&rolling&&street13On){
+            if(!Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&(!walking||rolling),default,"runover")&&rolling&&street13On){
                 street13Counted[slot]=folks[slot].id;
                 TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatRunOver,1,folks[slot].id);

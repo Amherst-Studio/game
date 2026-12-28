@@ -91,7 +91,7 @@ namespace Amherst
             pin=previewPin=data.Pin(m.at,m.name);
             pad30Placed=pin;pad30PinAim=m.at;
             selection=PinId;
-            Navigate(PinId);
+            Navigate(PinId);MenuCue76("waypoint");
         }
         void MapDraw31(){
             long start=Begin31();

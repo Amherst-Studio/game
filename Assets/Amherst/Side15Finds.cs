@@ -208,7 +208,7 @@ namespace Amherst
         void Side15CollectFind(Homecoming game,int i){
             side15FindBit[i]=1;
             side15FindsFound=Side15Count(side15FindBit);
-            Side15ChimePlay(side15FindClip,.55f);
+            Homecoming.Ui76("step");
             int set=side15FindSet[i];
             int have=0;
             for(int k=0;k<8;k++)if(side15FindBit[set*8+k]!=0)have++;

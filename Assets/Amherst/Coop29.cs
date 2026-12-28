@@ -592,7 +592,7 @@ namespace Amherst
                     }else if(h.seat!=255&&h.seat!=Coop16Me)break;
                     if(street13Outcome!=0||Switch30Protected)return;
                     float before=street13Health;
-                    Street13Hurt(h.amount);
+                    Street13Hurt(h.amount,BlowCause76(h.how));
                     if(before>0&&street13Health<=0)coop29FriendDown=h.by!=255;
                     Coop29Felt(h);return;
                 case C16Arrest:

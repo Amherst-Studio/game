@@ -49,12 +49,13 @@ namespace Amherst
                 int row=wheelOpen70?wheelRows70[wheelPick70]:WheelTap70();
                 bool take=!wheelOpen70||wheelPick70==0||Arms29Holdable(row);
                 WheelClose70();
-                if(take)Arms29Choose(row);
+                if(take){Arms29Choose(row);Ui76("equip");}
+                else Ui76("error");
                 return true;
             }
             if(Time.unscaledTime<wheelAt70)return true;
             if(!wheelOpen70){
-                wheelOpen70=true;
+                wheelOpen70=true;Ui76("wheel");
                 wheelMouse70=Vector2.zero;
                 wheelPick70=WheelSlot70(arms29Held);
                 for(int i=1;i<8;i++){
@@ -64,6 +65,7 @@ namespace Amherst
             }
             if(!Coop16Runs&&Time.timeScale==1){wheelScale70=Time.timeScale;Time.timeScale=.25f;}
             if(Coop16Runs&&wheelScale70>0){if(Time.timeScale==.25f)Time.timeScale=wheelScale70;wheelScale70=0;}
+            int previous76=wheelPick70,row76=wheelRows70[wheelPick70];
             Vector2 move=Actions.Vector(Cmd.Motion);
             Vector2 stick=Pad16.On?Pad16.Host.wheelStick70:Vector2.zero;
             if(stick.sqrMagnitude>.12f)wheelMouse70=stick.normalized;
@@ -74,6 +76,7 @@ namespace Amherst
             int step=scroll>0||Actions.Tap(Cmd.LeftStep)?-1:scroll<0||Actions.Tap(Cmd.RightStep)?1:0;
             if(step!=0&&wheelPick70!=0)
                 wheelRows70[wheelPick70]=WheelNext70(wheelPick70,wheelRows70[wheelPick70],step);
+            if(previous76!=wheelPick70||row76!=wheelRows70[wheelPick70])Ui76("tick");
             return true;
         }
 

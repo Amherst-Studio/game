@@ -76,7 +76,7 @@ namespace Amherst
         // Wait for the host's ragdoll snapshot rather than starting a second fight.
         bool Rage27ReportHit(Folk f,int how,Vector2 dir){
             if(!coop16Client||!Rage27Pursuer(f.id)||!Coop29ReportFolk(f,how,dir,0))return false;
-            Street13Thump(f.map,how==2);return true;
+            Street13Thump(f.map,how);return true;
         }
         void Rage27Blow(){
             var w=Coop16Begin16(C16Hurt);w.F32(Street13FighterPunch);

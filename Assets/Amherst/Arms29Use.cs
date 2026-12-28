@@ -60,7 +60,7 @@ namespace Amherst
             if(coop16Client)Coop16SendPlayers();
             if(row!=0&&walker!=null)guns27TellScope=Arms29.Rows[row].scope;
             var at=walker?walker.position:data.World(player,1.1f);
-            Guns27Play(gun?guns27ClickClip:knife20ClickClip,at,row==0?.35f:.55f);
+            Fx76(gun&&row!=0?"slide":"clothes",at,row==0?.35f:.55f);
         }
         bool guns27TellScope;
         // The wheel: one back or on through all of them, the empty hands among them.
@@ -125,7 +125,7 @@ namespace Amherst
             if(guns27Reload>0){
                 if(arms29ReloadRow!=arms29Held){guns27Reload=0;return;}
                 guns27Reload-=dt;
-                if(guns27Reload<=0){guns27Reload=0;guns27Mag=Mathf.Min(r.magazine,guns27Rounds);Guns27Play(guns27ClickClip,walker.position,.6f);}
+                if(guns27Reload<=0){guns27Reload=0;guns27Mag=Mathf.Min(r.magazine,guns27Rounds);}
                 return;
             }
             if(Guns27Input(Cmd.Reload,Cmd.PadReload,true)){Guns27Reloading();return;}
@@ -136,7 +136,7 @@ namespace Amherst
             if(guns27Mag<=0){
                 arms29Burst=0;
                 guns27Cool=1/r.rate;
-                if(guns27Rounds>0)Guns27Reloading();else{Guns27Play(guns27ClickClip,walker.position,.4f);Tell("Out of rounds",2);}
+                if(guns27Rounds>0)Guns27Reloading();else{Fx76("dry",Guns27Muzzle,.65f);Tell("Out of rounds",2);}
                 return;
             }
             Guns27Shoot(dt);
@@ -146,7 +146,7 @@ namespace Amherst
             ref readonly var r=ref Arms29.Rows[arms29Held];
             if(guns27Mag>=r.magazine||guns27Rounds<=guns27Mag)return;
             guns27Reload=r.reload;arms29ReloadRow=arms29Held;arms29Burst=0;
-            Guns27Play(guns27ClickClip,walker.position,.5f);
+            reloadPhase76[opened70.Length-1]=0;
         }
         // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
         bool Guns27Trigger(){
@@ -206,11 +206,15 @@ namespace Amherst
                     }
                     arms29Struck[k].head|=hit.head;
                     arms29StruckHarm[k]+=harm;
-                }else if(hit.kind!=0&&puffs<r.wallPuffs){puffs++;Guns27Land(hit,way,0);}
+                }else if(hit.kind!=0&&puffs<r.wallPuffs){
+                    // Keep one impact for a cluster of pellets.
+                    if(puffs++==0&&!switched)BulletSound76(hit,way);
+                    Guns27Land(hit,way,0);
+                }
             }
             arms29Kick=1;
             Guns27Flash(muzzle,true);
-            Guns27Play(Arms29Shot(row),muzzle,1);
+            Report76(row,muzzle);
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
             if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}
@@ -236,6 +240,25 @@ namespace Amherst
             if(!coop16On)CrossConfirm70(fired.verdict);
             else if(!coop16Client)Coop29Broadcast(fired);
         }
+        void BulletSound76(Guns27Hit hit,Vector3 dir){
+            if(Valley.Headless||(hit.point-Valley.CamPos).sqrMagnitude>50*50)return;
+            string key76;
+            if(hit.kind==3){
+                var car76=hit.wreck31Car;
+                Vector3 local76=Quaternion.Inverse(car76.turn)*(hit.point-car76.at);
+                key76=local76.y>.94f&&Mathf.Abs(local76.z)<car76.length*.32f?"glass":"metal";
+            }else if(hit.kind==6)key76="metal";
+            else{
+                var map76=Move10Map(hit.point);
+                if(hit.built76||FrontDeck(map76)>.02f||Neighborhood.AtFootbridge(map76))key76="wood";
+                else key76=GroundKind(map76) switch{
+                    Valley.Ground.Water=>"water",Valley.Ground.Wood=>"wood",
+                    Valley.Ground.Asphalt or Valley.Ground.Concrete when Mathf.Abs(dir.y)<.25f=>"ricochet",
+                    _=>"dirt"
+                };
+            }
+            Fx76(key76,hit.point);
+        }
         void Guns27Land(Guns27Hit hit,Vector3 dir,float harm){
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;
             var map=new Vector2(hit.point.x,-hit.point.z);
@@ -245,7 +268,7 @@ namespace Amherst
                 bool member=Factions28Bullet(hit.index,hit.head,dir,Mathf.RoundToInt(harm));
                 if(member)return;
                 if(Guns27Spared(hit.index,f)||Guns27Dead(f))return;
-                if(!Guns27Harm(hit.index,harm,true,push)&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
+                if(!Guns27Harm(hit.index,harm,true,push,"shot")&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
                     Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;f.flinch=1;
                 }
             }else if(hit.kind==2){

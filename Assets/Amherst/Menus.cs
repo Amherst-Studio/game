@@ -131,7 +131,7 @@ namespace Amherst
                 shortcuts.Add(row);
             }
             i2Root.Q<Label>("sources").text="© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven";
-            i2Root.Q<Label>("models").text="People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0\nVehicle sound effects made with ElevenLabs (elevenlabs.io)";
+            i2Root.Q<Label>("models").text="People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0\nVoices and sound effects made with ElevenLabs (elevenlabs.io)";
             I2Bind("journal",()=>{fromPause74=true;page=2;});
             I2Bind("quit",()=>{Save();Application.Quit();});
             var coop=I2Bind("coop-link",()=>Coop16Open());

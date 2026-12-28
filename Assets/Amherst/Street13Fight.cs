@@ -99,7 +99,7 @@ namespace Amherst
             if(!coop16Client)return false;
             if(Rage27ReportHit(f,how,dir))return true;
             if(!Coop29ReportFolk(f,how,dir,0))return !Coop29OwnCrowd;
-            Street13Thump(f.map,how==2);
+            Street13Thump(f.map,how);
             if(how!=3)TalkDeed22(TalkWord22.punched);
             return true;
         }
@@ -188,12 +188,13 @@ namespace Amherst
         }
         void Street13Land(){
             var dir=Direction(bodyAngle);
+            if(!Knife20Drawn&&!coop29Away&&walker)PlayerBody76("punch",walker.position+Vector3.up*1.5f);
             if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
             int w=Arms29Tool?arms29Held:0;
             ref readonly var blowRow=ref Arms29.Rows[w];
             var evHost=Events16Host.Live;
-            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,w==0?1:Mathf.Max(1,Mathf.RoundToInt(blowRow.harm/Arms29.MuggerDivisor)),out var mugAt)){Street13Thump(mugAt);return;}
+            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,w==0?1:Mathf.Max(1,Mathf.RoundToInt(blowRow.harm/Arms29.MuggerDivisor)),out var mugAt)){Street13Thump(mugAt,blowRow.how);return;}
             int kind=w==0&&street13Combo==3?Fight30Third:blowRow.how;
             if(Street13PunchOfficer(dir,w,kind))return;
             var hitKind=w==0?street13Combo==3?Faction28Hit.ThirdFist:Faction28Hit.Fist:w==5||w==6?Faction28Hit.Knife:Faction28Hit.Bat;
@@ -221,7 +222,7 @@ namespace Amherst
             if(!coop29Away)TalkDeed22(TalkWord22.punched);
             if(f.rag!=null||f.coop29Down>0||kind==Fight30Kick){
                 street13Counted[i]=f.id;
-                Street13Thump(f.map,bat);
+                Street13Thump(f.map,kind);
                 int id=f.id;
                 var push=kind==Fight30Kick?Vector3.down*4:new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
                 if(Fight30Blow(i,harm,push,f.rag!=null&&f.rag.rising,true))Street13Leaves(f.map,i,f);
@@ -237,7 +238,7 @@ namespace Amherst
             // A passer-by goes down at once. Someone squaring up takes the whole combination.
             bool down=p.mode!=3||finisher||p.hits>=(w==0?3:blowRow.falls);
             street13Counted[i]=f.id;
-            Street13Thump(f.map,bat);
+            Street13Thump(f.map,kind);
             var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
             if(w==0?Fight30Harm(i,harm,true,blow):Guns27Harm(i,harm,true,blow)){Street13Leaves(f.map,i,f);return;}
             if(down){
@@ -249,12 +250,14 @@ namespace Amherst
             street13People[r]=p;
             Street13Crime(blowRow.weight,blowRow.stars,f.id);
         }
-        // The stock thump, when the audio system is running.
-        void Street13Thump(Vector2 at)=>Street13Thump(at,street13Bat);
-        void Street13Thump(Vector2 at,bool bat){
-            if(coop16PoliceFor>0)return;
-            if(!On(Valley.Sys.Audio)||chassis==null)return;
-            Rag10Thump(data.World(at,1.3f),bat?8:4.5f);
+        // The contact message carries the attacker's tool even when watching a friend.
+        void Street13Thump(Vector2 at,int how=0){
+            if(Valley.Headless||!On(Valley.Sys.Audio))return;
+            string key76=how switch{
+                Fight30Kick=>"stomp",Fight30Third=>"face",Fight30Bat=>"bat",3=>"stab",
+                32 or 35=>"hammer",33=>"crowbar",34=>"ax",_=>"fist"
+            };
+            Fx76(key76,data.World(at,how==Fight30Kick?.25f:1.25f),how==0?.78f:1);
         }
         sealed partial class Folk { public int street13LootId=-1; }
         void Street13Leaves(Vector2 at,int slot,Folk source=null){
@@ -266,6 +269,7 @@ namespace Amherst
                 var spot=at+Direction(Valley.Hash01(++street13Serial,431)*Mathf.PI*2)*.6f;
                 if(town.InBuilding(spot))spot=at;
                 int amount=Street13DropLeast+Valley.HashInt(street13Serial*31+slot,Street13DropMost-Street13DropLeast+1);
+                Fx76(amount<10?"coins":"notes",data.World(spot,town.WalkLift(spot)+.04f),.5f);
                 if(coop16On)Coop29Drop(7,spot,town.WalkLift(spot)+.04f,0,amount);
                 else street13Drops[i]=new Street13Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.04f),amount=amount};
                 return;

@@ -246,7 +246,7 @@ namespace Amherst
                 if(missions13Later>=0&&missions13Book.Activities[missions13Later].By=="person")missions13Later=-1;
             }
             if(missions13Offer>=0&&(Events16First||Switch30Scene)){missions13Later=missions13Offer;missions13Offer=-1;}
-            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
+            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;QuestCue76("message");}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
@@ -296,10 +296,10 @@ namespace Amherst
                 case A13.EventKind.Message:
                     if(coop16ServerOn)break;
                     if(RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
-                    else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
+                    else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;QuestCue76("message");}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
-                case A13.EventKind.Goal:Missions13GoalChanged();missions13RouteDirty=true;break;
+                case A13.EventKind.Goal:Missions13GoalChanged();QuestCue76(e.A==0?"quest":"step");missions13RouteDirty=true;break;
                 case A13.EventKind.Clock:{
                     float to=(float)(e.Clock-Math.Floor(e.Clock/24)*24);
                     missions13Day=(int)Math.Floor(e.Clock/24);missions13Hour=missions13AskedHour=to;missions13ClockWait=4;
@@ -313,13 +313,13 @@ namespace Amherst
                 case A13.EventKind.Release:Missions13Release(e.A);break;
                 case A13.EventKind.Checkpoint:Missions13Sign("CHECKPOINT");Missions13Chime();break;
                 case A13.EventKind.Found:Missions13Sign($"{e.B} OF {e.C}");Missions13Chime();break;
-                case A13.EventKind.Wrong:Missions13Sign("NOT THAT ONE");Missions13Chime();break;
-                case A13.EventKind.Failed:Missions13FailCard(e.Text);break;
+                case A13.EventKind.Wrong:Missions13Sign("NOT THAT ONE");QuestCue76("error");break;
+                case A13.EventKind.Failed:Missions13FailCard(e.Text);QuestCue76("failed");break;
                 case A13.EventKind.Star:Missions13CardStar(e.Text);break;
                 case A13.EventKind.Done:
                     if(!coop16Client&&stage46==Start46.Hattie&&e.A==hattie46)stage46=Start46.Scene;
                     missions13LastDone=e.A;
-                    Missions13DoneCard(e.Text,e.B,e.Seconds);missions13Wrapping=true;missions13RouteDirty=true;break;
+                    Missions13DoneCard(e.Text,e.B,e.Seconds);QuestCue76("passed");missions13Wrapping=true;missions13RouteDirty=true;break;
                 case A13.EventKind.Cash:
                     int paid=Skills16.MissionPay(e.A,missions13Book.Activities[missions13.Last.Activity]);
                     missions13.Extra(paid-e.A);Missions13CardCash(paid,missions13.Cash);
@@ -332,7 +332,16 @@ namespace Amherst
                 case A13.EventKind.Quit:Missions13ClearCard();missions13Wrapping=true;missions13RouteDirty=true;Tell("Left: "+e.Text);break;
             }
         }
-        void Missions13Chime(){if(mix!=null)mix.chime++;}
+        int stepFrame76=-1;
+        void Missions13Chime()=>QuestCue76("step");
+        void QuestCue76(string key){
+            // A new goal and its checkpoint arrive together.
+            if(key=="step"){
+                if(stepFrame76==Time.frameCount)return;
+                stepFrame76=Time.frameCount;
+            }
+            Ui76(key);
+        }
         void Missions13PutPlayer(in A13.Event e){
             var at=new Vector2(e.X,e.Y);
             Missions13DropLoan();

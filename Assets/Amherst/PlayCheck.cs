@@ -214,6 +214,7 @@ namespace Amherst
             "-shops15Probe",
             "-sidejobs15Probe",
             "-skills16Probe",
+            "-sounds76Probe",
             "-steps48Probe",
             "-store30Probe",
             "-street13Probe",
@@ -234,6 +235,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return RunPoliceVoices76();
                 Application.Quit(policeFailures76==0?0:3);yield break;
+            }
+            if(Valley.Has("-sounds76Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(SoundsProbe76());
+                Application.Quit(soundsPassed76?0:3);yield break;
             }
             if(Valley.Has("-heli73Probe")){
                 Directory.CreateDirectory(TestFolder);

@@ -8,8 +8,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         Texture2D heat21Ring,heat21Phone,heat21Face,heat21Car;
-        AudioSource heat21Voice;
-        AudioClip heat21Dialing;
+        float nextCall76;
 
         void Heat21ArtStart(){
             var corner=new Vector2[10];
@@ -34,23 +33,6 @@ namespace Amherst
             heat21Car=Heat21Art(p=>p.y>-7&&p.y<3&&Mathf.Abs(p.x)<21||p.y>=3&&p.y<13&&Mathf.Abs(p.x)<15-(p.y-3)*.6f&&!(p.y<10&&Mathf.Abs(p.x)>1.5f&&Mathf.Abs(p.x)<9)
                 ||(new Vector2(Mathf.Abs(p.x)-12,p.y+8)).sqrMagnitude<30);
 
-            // Three dialing tones and a wait, two seconds round.
-            const int rate=22050;
-            var samples=new float[rate*2];
-            for(int i=0;i<samples.Length;i++){
-                float t=(float)i/rate;
-                int beat=(int)(t/.22f);
-                float part=t-beat*.22f;
-                if(beat>2||part>.13f)continue;
-                float tone=beat==0?852:697;
-                samples[i]=(Mathf.Sin(t*tone*Mathf.PI*2)+Mathf.Sin(t*(beat==0?1477:1209)*Mathf.PI*2))*.22f*Mathf.Min(1,Mathf.Min(part,.13f-part)*200);
-            }
-            heat21Dialing=AudioClip.Create("Heat21 dialing",samples.Length,1,rate,false);
-            heat21Dialing.SetData(samples,0);
-            var go=new GameObject("Heat21 phone");
-            heat21Voice=go.AddComponent<AudioSource>();
-            heat21Voice.clip=heat21Dialing;heat21Voice.loop=true;heat21Voice.playOnAwake=false;
-            heat21Voice.spatialBlend=.8f;heat21Voice.minDistance=4;heat21Voice.maxDistance=45;heat21Voice.rolloffMode=AudioRolloffMode.Linear;
         }
         static Texture2D Heat21Art(System.Func<Vector2,bool> inside){
             const int size=48;
@@ -69,19 +51,16 @@ namespace Amherst
             if(heat21Phone)Destroy(heat21Phone);
             if(heat21Face)Destroy(heat21Face);
             if(heat21Car)Destroy(heat21Car);
-            if(heat21Voice)Destroy(heat21Voice.gameObject);
-            if(heat21Dialing)Destroy(heat21Dialing);
         }
         // Each frame, also while paused.
         void Heat21Late(){
-            if(!heat21On||heat21Voice==null)return;
-            bool sound=Heat21Calling&&!aboard14&&!Valley.Muted&&!Valley.Paused&&street13Outcome==0;
-            if(sound){
-                int i=heat21Calls[0].on?0:1;
-                heat21Voice.transform.position=data.World(heat21Calls[i].map,1.6f);
-                heat21Voice.volume=.7f*MixBus.UiVolume;
-                if(!heat21Voice.isPlaying)heat21Voice.Play();
-            }else if(heat21Voice.isPlaying)heat21Voice.Stop();
+            if(!heat21On||!Heat21Calling||aboard14||Valley.Muted||Valley.Paused||street13Outcome!=0){
+                nextCall76=0;return;
+            }
+            if(Time.unscaledTime<nextCall76)return;
+            int i=heat21Calls[0].on?0:1;
+            Fx76("ring",data.World(heat21Calls[i].map,1.6f),.7f*MixBus.UiVolume);
+            nextCall76=Time.unscaledTime+2;
         }
 
         Texture2D Heat21Star(int i)=>i<street13Stars&&Heat21Hollow?heat21Ring:street13Star;

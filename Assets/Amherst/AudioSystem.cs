@@ -46,7 +46,6 @@ namespace Amherst
         void WarmUp(int rate){
             var spare=new MixBus(rate,4207);
             spare.state.master=1;spare.town=new TownSound.Mixer();
-            spare.chime=1;
             var buffer=new float[2048];
             for(int i=0;i<AirVoice.Species;i++){spare.air.Sing(i,.05f,0,1,.5f);spare.Render(buffer,2);}
             Listen(0);
@@ -74,6 +73,8 @@ namespace Amherst
             if(townAudio==null||!townAudio.Live)return;
             if(Lake27Mounted)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
+            if(Swim21Swimming)return;
+            if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f);return;}
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
         partial void AudioLate(float dt){
