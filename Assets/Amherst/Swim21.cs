@@ -25,7 +25,7 @@ namespace Amherst
         internal int Swim21Hops=>swim21Hops;
 
         bool Swim21On{get{
-            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-lake27Probe");}
+            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop");}
             return swim21Live&&Move10On&&town!=null;
         }}
         bool Swim21Swimming=>Move10Active&&m10State==M10.Swim;
