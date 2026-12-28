@@ -4,7 +4,7 @@ using static Amherst.WorldData;
 
 // Swimming (Sprint 21). Wading slows with the depth; from 1.2 m the player floats and
 // swims: Shift sprints while the wind lasts, hold E (pad D-pad right) or Left Ctrl to dive,
-// Space (pad left stick click) comes up or climbs out. Breath, October cold and wet clothes.
+// Space (pad A) comes up or climbs out. Breath, October cold and wet clothes.
 // Nothing is saved: all of it is over within a minute or two of leaving the water.
 // Test switch: -swim21Probe (with -amherstTest -detail).
 namespace Amherst
@@ -320,9 +320,9 @@ namespace Amherst
                 Fill(W*.5f-100,H-89,200*part,5,part<.25f?Gold:Mint);
             }
             bool pad=Pad16.UsingPad;
-            string prompt=swim21Offer>0?pad?"L-stick click   Climb out at the nearest dry spot":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out at the nearest dry spot":
-                swim21Dive>.08f?pad?"L-stick click   Come up":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Come up":
-                swim21CanClimb?pad?"L-stick click   Climb out":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out":
+            string prompt=swim21Offer>0?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Climb out at the nearest dry spot":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out at the nearest dry spot":
+                swim21Dive>.08f?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Come up":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Come up":
+                swim21CanClimb?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Climb out":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out":
                 swim21Since<7?pad?"Hold D-right   Dive":"Hold "+Actions.Label(Cmd.Interact,"E")+"   Dive":null;
             if(prompt==null)return;
             Fill(W*.5f-190,H-135,380,36,Ink);Fill(W*.5f-190,H-135,3,36,Gold);

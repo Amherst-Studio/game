@@ -362,7 +362,7 @@ namespace Amherst
             Swim21Line(Swim21Immersion()==0&&!Skills16InWater&&m10State==M10.Ground,"rain and wet ground are not water");
             Valley.RequestWeather(0,true);
 
-            // ---- the pad: stick to swim, A to sprint, D-right to dive, left stick click to come up
+            // ---- the pad: stick to swim, left stick click to sprint, D-right to dive, A to come up
             yield return Swim21Visit(lake);
             yield return Swim21Put(lake,bearing);
             if(Pad16.Host==null)Debug.Log("AMHERST swim21 note: no pad host, the pad was not played");
@@ -380,15 +380,15 @@ namespace Amherst
                 swim21Wind=12;
                 yield return Hold(new GamepadState{leftStick=Vector2.up},60);
                 Swim21Line(m10State==M10.Swim&&Mathf.Abs(m10Vel.magnitude-Swim21Slow)<.3f,"pad stick swims",Swim21N($"{m10State} {m10Vel.magnitude:F2} m/s"));
-                yield return Hold(new GamepadState{leftStick=Vector2.up}.WithButton(GamepadButton.South),60);
-                Swim21Line(m10State==M10.Swim&&m10Vel.magnitude>Swim21Slow+.4f,"pad A sprints",Swim21N($"{m10State} {m10Vel.magnitude:F2} m/s"));
+                yield return Hold(new GamepadState{leftStick=Vector2.up}.WithButton(GamepadButton.LeftStick),60);
+                Swim21Line(m10State==M10.Swim&&m10Vel.magnitude>Swim21Slow+.4f,"pad left stick click sprints",Swim21N($"{m10State} {m10Vel.magnitude:F2} m/s"));
                 yield return Hold(new GamepadState().WithButton(GamepadButton.DpadRight),60);
                 Swim21Line(swim21Dive>.5f,"pad D-right dives",Swim21N($"{swim21Dive:F2}"));
                 yield return Swim21Shot("pad-dive");
                 yield return Hold(new GamepadState(),2);
-                yield return Hold(new GamepadState().WithButton(GamepadButton.LeftStick),2);
+                yield return Hold(new GamepadState().WithButton(GamepadButton.South),2);
                 yield return Hold(new GamepadState(),75);
-                Swim21Line(swim21Dive<.05f,"pad left stick click comes up",Swim21N($"{swim21Dive:F2}"));
+                Swim21Line(swim21Dive<.05f,"pad A comes up",Swim21N($"{swim21Dive:F2}"));
                 host.pad16Virtual=null;InputSystem.RemoveDevice(pad);
                 host.pad16Probe=was;
             }

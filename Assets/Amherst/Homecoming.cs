@@ -237,6 +237,7 @@ namespace Amherst
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
+            if(Bike29Riding){Bike29Leave();Bike29Park(Bike29At,Bike29Bearing);}
             ResetTiming();
             lastActivity=Time.realtimeSinceStartupAsDouble;
             ParkPhysics();player=parked=position;heading=parkedHeading=bodyAngle=yaw=bearing;
@@ -490,7 +491,7 @@ namespace Amherst
             LeafCutOff();
             steadyWas=steady;steady=false;
             if(!walking){move10Live=false;Move10Upright();}
-            if(walking&&!Move10Active&&!aboard14)PropPush();
+            if(walking&&!Move10Active&&!aboard14&&!Bike29Riding)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
@@ -642,7 +643,8 @@ namespace Amherst
                 InspectControls();
                 GarageControls();BoltwoodLift();
                 Board18Tick(dt);
-                if(I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
+                Bike29Update(dt);
+                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
                 if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -691,7 +693,8 @@ namespace Amherst
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
                 Manual20Input(ref gas);Burnout20Input();
                 if(coop16Menu)gas=turn=0;
-                if(walking){
+                if(Bike29Riding)Bike29Input(gas,turn,dt);
+                else if(walking){
                     if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted){
@@ -701,7 +704,7 @@ namespace Amherst
                 }
             }
             if(play){
-                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
             Switch30Neighbors(dt);

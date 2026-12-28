@@ -79,6 +79,7 @@ namespace Amherst
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
         static readonly string[] events23={
             "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
+            "door/shop_bell","bike/freewheel",
             "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
         float[][][] samples23=new float[T.Bank.Expected23][][];
         AudioClip[][] clips23;
@@ -118,7 +119,7 @@ namespace Amherst
             muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume*distance;
             for(int i=0;i<pool23.Length;i++){pool23[i].mute=muted;pool23[i].volume=Volume23(i);}
         }
-        bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1){
+        bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1,float pitch=1){
             if(pool23==null||Valley.Muted)return false;
             int id=d.bank.Id(name);
             var s=d.bank.Sounds[id];
@@ -127,6 +128,7 @@ namespace Amherst
                 int i=next23;next23=(i+1)%pool23.Length;
                 var source=pool23[i];if(source.isPlaying)continue;
                 source.transform.position=position;
+                source.pitch=pitch;
                 source.minDistance=s.Near;source.maxDistance=s.Reach;
                 source.clip=clips23[id][variant>=0?variant:d.bank.Draw(id,ref draw23)];
                 gains23[i]=.9f*T.Dsp.Db(s.Level-s.Lufs+gain)*s.Ref/s.Near;

@@ -43,7 +43,7 @@ namespace Amherst
         static string ButtonName(string which){
             Cmd action=which switch {
                 "Menu"=>Cmd.Menu,"View"=>Cmd.OpenMap,"D-up"=>Cmd.Raise,"D-right"=>Cmd.Talk,
-                "A"=>i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
+                "A"=>i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Jump:Cmd.Handbrake,"LS"=>Cmd.Sprint,
                 "B"=>i1Bike?Cmd.BikeView:Cmd.View,
                 "X"=>Valley.Page==1?Cmd.Pin:Cmd.Punch,
                 "Y"=>i1Bike?Cmd.Dismount:Cmd.Board,_=>Cmd.None
@@ -126,8 +126,8 @@ namespace Amherst
 
         // Whole messages and parts of them, longest first where one holds another. {Y} is the button's own name.
         static readonly string[,] pad16Phrases={
-            {"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in","Left stick Walk  /  {A} Run  /  LB + stick: Jump  /  {Y} Get in"},
-            {"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Switch / hold to choose    /    {Y}   Get in"},
+            {"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in","Left stick Walk  /  {LS} Run  /  {A} Jump  /  {Y} Get in"},
+            {"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in","Left stick   Walk    /    {LS}   Run    /    LB + stick: Switch / hold to choose    /    {Y}   Get in"},
             {"WASD Drive  /  F Step out","{RT} Drive  /  Left stick Steer  /  {Y} Step out"},
             {"W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",
                 "{RT} Throttle / {LT} Brake / Left stick Lean / {A} Rear brake / LB Push / {B} View / {Y} Get off"},
@@ -162,7 +162,7 @@ namespace Amherst
             {"    9 leaves","    LB: Leave race"},{"8 starts the race","Race on the LB wheel starts it"},{"8 starts    best","LB: Race    best"},
         };
         static string Buttons(string s){
-            foreach(string b in new[]{"A","B","X","Y","RT","LT","View","Menu","D-up"})s=s.Replace("{"+b+"}",ButtonName(b));
+            foreach(string b in new[]{"A","B","X","Y","LS","RT","LT","View","Menu","D-up"})s=s.Replace("{"+b+"}",ButtonName(b));
             return s;
         }
         static readonly System.Text.RegularExpressions.Regex pad16Wheeled=new System.Text.RegularExpressions.Regex(@"\bLB   ([A-Z]+(?: [A-Z]+)*)(\s{2,}|$)");
@@ -192,6 +192,7 @@ namespace Amherst
             if(which=="Menu")return kind==1?"Options":"Menu";
             if(which=="View")return kind==1?"Create":"View";
             if(which=="D-up")return "D-up";
+            if(which=="LS")return "L-stick click";
             if(which=="D-down")return "D-down";
             if(which=="D-right")return "D-right";
             if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";

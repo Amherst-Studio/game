@@ -92,7 +92,8 @@ namespace Amherst {
         Vector2 Switch30Stream=>Switch30Flying&&!Switch30Near?Switch30Lives[Switch30Target].map:player;
         float Switch30End=>Switch30Near?.7f:Switch30Up+Switch30Cross+Switch30DownTime;
         bool Switch30Park(){
-            if(TriumphRiding)return TriumphDismount();
+            if(Bike29Riding)Bike29Off(false);
+            else if(TriumphRiding)return TriumphDismount();
             else if(lake27Riding)Lake27Out(Lake27Boat.Live,false);
             else if(!walking){
                 ToggleCar();

@@ -168,6 +168,8 @@ namespace Amherst
         public static Vector3 PlayerVel;
         // Heading in radians, map convention: WorldData.Direction(h) is the forward vector in map space.
         public static float PlayerHeading;
+        // Where the figure faces: on foot the camera (PlayerHeading) can look elsewhere.
+        public static float PlayerFacing;
         // Unit forward vector in world space.
         public static Vector3 PlayerForward=Vector3.forward;
         // True while walking.

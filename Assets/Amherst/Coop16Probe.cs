@@ -215,6 +215,7 @@ namespace Amherst
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            if(Valley.Has("-bike29Coop")){yield return Bike29Coop();Coop16Done();yield break;}
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
@@ -299,6 +300,7 @@ namespace Amherst
             yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,20);
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
+            if(Valley.Has("-bike29Coop")){yield return Bike29Coop();Coop16Done();yield break;}
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
