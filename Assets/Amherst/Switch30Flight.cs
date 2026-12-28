@@ -7,9 +7,9 @@ using static Amherst.WorldData;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
-        // The ring can lend its far blocks to the destination immediately. Keep
-        // the departure cell until the close-up is over, even at high frame rates.
-        internal bool Switch30Keep(Vector2Int key)=>Intro32Keep(key)||host!=null&&host.Switch30Keep(key);
+        // At most 40 cells touch the Low view disk. Nine slots remain for landing.
+        bool Switch30Keep(Vector2Int key)=>Intro32Keep(key)||host!=null&&host.Flying44&&
+            Gap2(key,host.Eye44)<=host.ReachSquared44;
         // The destination stands when its cell and the eight around it do.
         internal bool Switch30Ground(Vector2 p){
             var cell=Cell(p);
@@ -86,8 +86,9 @@ namespace Amherst {
 #endif
     }
     public sealed partial class Homecoming {
-        internal bool Switch30Keep(Vector2Int key)=>Switch30Flying&&!Switch30Near&&Switch30Clock<1.4f&&
-            key==Cell(new Vector2(Switch30From.x,-Switch30From.z));
+        internal bool Flying44=>Switch30Flying&&!Switch30Near&&!Valley.Headless;
+        internal Vector2 Eye44{get;private set;}
+        internal float ReachSquared44=>flightPeak41==320?400*400:295*295;
         const float Switch30Up=1.72f,Switch30DownTime=1.78f;
         bool Switch30Flying,Switch30Near,Switch30Skipped;
         int Switch30Target;
@@ -129,7 +130,7 @@ namespace Amherst {
                 Guns27Sight(Switch30From,data.spans.Position(next.map,next.layer>0?data.spans.At(next.map):null,
                     town.WalkLift(next.map)+1.38f*travelers[id].stature)));
             Switch30Clock=Switch30Wait=0;Switch30Skipped=false;
-            Switch30Target=id;Switch30Flying=true;
+            Switch30Target=id;Switch30Flying=true;Eye44=player;
             if(!Switch30Near){
                 long floor31=Load13.Begin();
                 flightPeak41=gfx15.preset==0||Valley.Headless?320:180;
@@ -147,27 +148,37 @@ namespace Amherst {
             long start31=Load13.Begin();
             var s=Switch30Lives[Switch30Target];
             Switch30Prepare(Switch30Target);
+            long part44=start31;
+            Load13.Next(Load13.Prepare44,ref part44);
             Switch30Previous=traveler;
             Switch30PhoneProp(traveler,false);
             ParkPhysics();ResetSlide();ResetTiming();
             Switch30Stand(s);
             parked=s.car;parkedHeading=s.bearing;parkFloor=s.deck>0?data.spans.At(parked):null;
             boltwoodParked=s.deck==BoltwoodLayer;
-            SelectVehicle(s.coupe);enamel=s.paint;Coat();
+            Load13.Next(Load13.Stand44,ref part44);
+            SelectVehicle(s.coupe);
+            Load13.Next(Load13.Vehicle44,ref part44);
+            enamel=s.paint;Coat();
+            Load13.Next(Load13.Coat44,ref part44);
             Switch30Weight=Switch30Near?0:1;
             ChooseTraveler(Switch30Target);
+            Load13.Next(Load13.Traveler44,ref part44);
             if(!Coop16Runs)ResetTraffic();
+            Load13.Next(Load13.Traffic44,ref part44);
             Pose(1);
+            Load13.End(Load13.Pose44,part44);
             // Coop16Nearest2 and the host's remote spawn rings keep serving
             // other streets. A full reset here would wipe out their populations.
             long reset31=Load13.Begin();
             ResetHooks(Coop16Runs);
             Load13.Next(Load13.FlightReset,ref reset31);
             Crash8Repair();
-            Load13.End(Load13.FlightRepair,reset31);
+            Load13.Next(Load13.FlightRepair,ref reset31);
             if(Events16Host.Live!=null&&!coop16Client)Events16Host.Live.Events16Clear("left the place");
             if(target>=0)Navigate(target);
             lastActivity=Time.realtimeSinceStartupAsDouble;
+            Load13.End(Load13.Finish44,reset31);
             Load13.End(Load13.FlightArrive,start31);
         }
         static float Switch30Ease(float start,float end,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
@@ -229,6 +240,9 @@ namespace Amherst {
             if(!Switch30Near&&Switch30Clock>=1&&!Switch30Skipped&&Switch30Any())Switch30Skipped=true;
             float rate=Switch30Skipped?Mathf.Max(1,(Switch30End-1.45f)/.68f):1;
             float t=Switch30Clock+dt*(Switch30Clock<Switch30End-.5f?rate:1);
+            // Have the existing solid worker gather the parked car's neighbors before the cut.
+            if(Switch30Landing31&&Flying44&&!Coop16Runs&&solid8!=null&&t<Switch30Up)
+                Solid8Ensure(Switch30Lives[Switch30Target].car,62,1);
             if(!Switch30Near&&traveler!=Switch30Target&&t>=Switch30Up){
                 if(!town.Switch30Ground(Switch30Stream)&&Switch30Wait<4){
                     Switch30Wait=Mathf.Min(4,Switch30Wait+dt);t=Switch30Up;
@@ -291,6 +305,7 @@ namespace Amherst {
                     t<Switch30Up?Switch30From:walker.position+Vector3.up*1.5f;
                 eye.x=safe.x;eye.z=safe.z;eye.y=Mathf.Max(safe.y,eye.y);
             }
+            Eye44=new Vector2(eye.x,-eye.z);
             HoldCamera(eye,eye+look*Vector3.forward*10,fov);
         }
     }

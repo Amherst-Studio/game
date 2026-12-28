@@ -530,6 +530,7 @@ namespace Amherst
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(bool switch30Shared=false){
+            long part44=Load13.Begin();
             WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
             season22?.Reset();
@@ -537,14 +538,21 @@ namespace Amherst
             FillPlayer();
             if(On(Valley.Sys.Light))try{LightReset();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(On(Valley.Sys.Night))try{NightReset();}catch(Exception e){Fault(Valley.Sys.Night,e);}
+            Load13.Next(Load13.ResetWorld44,ref part44);
             if(Life21On)Life21Reset("moved");
+            Load13.Next(Load13.ResetLife44,ref part44);
             if(!switch30Shared&&On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+            Load13.Next(Load13.ResetFolk44,ref part44);
             if(!switch30Shared&&On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
+            Load13.Next(Load13.ResetTraffic44,ref part44);
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Audio))try{AudioReset();}catch(Exception e){Fault(Valley.Sys.Audio,e);}
+            Load13.Next(Load13.ResetAudio44,ref part44);
             if(On(Valley.Sys.Play))try{PlayReset();}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            Load13.Next(Load13.ResetPlay44,ref part44);
             if(On(Valley.Sys.Errands))try{ErrandsReset();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsReset();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+            Load13.Next(Load13.ResetJobs44,ref part44);
         }
         // Homecoming.OnDestroy. Runs for every system that was started, even one that faulted later.
         void DisposeHooks(){

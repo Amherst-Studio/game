@@ -506,6 +506,10 @@ namespace Amherst {
                 tile.houses.RemoveAt(i);
             }
             var surfaces=tile.surfaces;
+            // The same neighbor can be tested against thousands of wall triangles.
+            List<FabricBuilding> neighbors44=null;
+            if(surfaces?.groups!=null)foreach(var other in tile.houses)
+                if(other.poly!=null&&other.poly.Length>2)(neighbors44??=new List<FabricBuilding>()).Add(new FabricBuilding(other.poly));
             if(surfaces?.groups!=null)for(int g=0;g<surfaces.groupCount;g++){
                 var tris=surfaces.groups[g];var v=surfaces.vertices;
                 int n=tris.Count/3;var drop=new bool[n];
@@ -521,14 +525,14 @@ namespace Amherst {
                     if(!inside&&(Vector3.Cross(q1-q0,q2-q0).sqrMagnitude>36||
                         c.y>data.Height(p)+2.1f&&Mathf.Max((q1-q0).sqrMagnitude,Mathf.Max((q2-q0).sqrMagnitude,(q2-q1).sqrMagnitude))>1.4f)){
                         foreach(int i in list)if(set.buildings[i].Holds(p,2.2f)){inside=true;break;}
-                        if(inside)foreach(var other in tile.houses)
-                            if(other.poly!=null&&other.poly.Length>2&&new FabricBuilding(other.poly).Holds(p,.5f)){inside=false;break;}
+                        if(inside&&neighbors44!=null)foreach(var other in neighbors44)
+                            if(other.Holds(p,.5f)){inside=false;break;}
                     }
                     // Letters of an old sign are small, but nothing on the street hangs this high this close to a wall.
                     if(!inside&&c.y>data.Height(p)+4.4f){
                         foreach(int i in list)if(set.buildings[i].Holds(p,1.7f)){inside=true;break;}
-                        if(inside)foreach(var other in tile.houses)
-                            if(other.poly!=null&&other.poly.Length>2&&new FabricBuilding(other.poly).Holds(p,.5f)){inside=false;break;}
+                        if(inside&&neighbors44!=null)foreach(var other in neighbors44)
+                            if(other.Holds(p,.5f)){inside=false;break;}
                     }
                     // An upright wall may reach far below ground: its top says whether it shows, not its middle.
                     float ground=data.Height(p);

@@ -235,8 +235,7 @@ namespace Amherst {
                 finally{System.Threading.Interlocked.Decrement(ref workers41);}
             });
             var tint=new Color(.75f,.78f,.78f);
-            ground41=new Material(slope);
-            ground41.SetColor("_BaseColor",tint);
+            ground41=GroundMaterial44();
             // The ridge sits above the strip outside its central opening.
             ridgeTint41=new MaterialPropertyBlock();
             ridgeTint41.SetColor("_BaseColor",tint);
@@ -253,8 +252,9 @@ namespace Amherst {
             ridgeRenderer.SetPropertyBlock(above?ridgeTint41:null);
         }
         internal void StopWoods41(){
-            if(woods41==null)return;
-            woods41.stop=true;woods41=null;
+            if(woods41==null&&!ground41)return;
+            if(woods41!=null)woods41.stop=true;
+            woods41=null;
             if(overhead41&&ridgeRenderer)ridgeRenderer.SetPropertyBlock(null);
             overhead41=false;ridgeTint41=null;fill41=null;
             if(switch30Floor)switch30Floor.GetComponent<MeshRenderer>().sharedMaterial=slope;
@@ -369,12 +369,37 @@ namespace Amherst {
             }
             for(int k=0;k<Shrubs18;k++)if(fill41[k]!=0)FlushWoods41(k);
         }
-        void FlushWoods41(int k){
+        // Use the flight's instanced layout and shadow settings behind the opening card.
+        internal void WarmFlight44(Camera lens,Vector2 map,bool woods){
+            Switch30Floor(map,map,false);
+            var eye=lens.transform;
+            var at=eye.position+eye.forward*3;
+            var floor=switch30Floor.transform;
+            floor.localScale=Vector3.one*.00015f;
+            floor.rotation=eye.rotation*Quaternion.Euler(-90,0,0);
+            floor.position=at-floor.TransformVector(switch30Floor.GetComponent<MeshFilter>().sharedMesh.bounds.center);
+            if(!plants13||!woods)return;
+            ground41=GroundMaterial44();
+            switch30Floor.GetComponent<MeshRenderer>().sharedMaterial=ground41;
+            using var poses=new NativeArray<Matrix4x4>(1,Allocator.Temp);
+            var one=poses;
+            one[0]=Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*.01f);
+            for(int k=0;k<Shrubs18;k++)DrawKind44(k,one,1,0);
+        }
+        Material GroundMaterial44(){
+            var material=new Material(slope);
+            material.SetColor("_BaseColor",new Color(.75f,.78f,.78f));
+            return material;
+        }
+        void DrawKind44(int k,NativeArray<Matrix4x4> poses,int count,int first){
             var kind=kinds18[k];
             var draw=new RenderParams(kind.trunk){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,renderingLayerMask=1u<<6};
-            SubmitTrees41(draw,kind.wood,upload41,fill41[k],k*slice41);
+            SubmitTrees41(draw,kind.wood,poses,count,first);
             draw.material=kind.leaf;
-            SubmitTrees41(draw,kind.leaves,upload41,fill41[k],k*slice41);
+            SubmitTrees41(draw,kind.leaves,poses,count,first);
+        }
+        void FlushWoods41(int k){
+            DrawKind44(k,upload41,fill41[k],k*slice41);
 #if AMHERST_TESTS
             if(drawFrame41!=Time.frameCount){drawFrame41=Time.frameCount;submitted41=0;}
             for(int i=0;i<fill41[k];i++){

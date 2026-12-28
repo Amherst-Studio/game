@@ -10,6 +10,73 @@ using static Amherst.WorldData;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
+        // Freeze the denominator before the ring moves. A retired block must still count.
+        readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric)> roofs44=new();
+        readonly List<MeshFilter> meshes44=new();
+        readonly Plane[] planes44=new Plane[6];
+        internal void RecordRoofs44(){
+            roofs44.Clear();
+            foreach(var pair in active){
+                var block=pair.Value;
+                block.root.GetComponentsInChildren(true,meshes44);
+                streetHomes.TryGetValue(pair.Key,out var homes);
+                foreach(var f in block.tile.houses){
+                    if(f.low||f.rally||f.tall>0||f.half.x<=1||f.half.y<=1)continue;
+                    var box=new Bounds(Data.World(f.center),Vector3.zero);
+                    if(f.poly!=null&&f.poly.Length>=3){
+                        foreach(var p in f.poly)box.Encapsulate(Data.World(p));
+                    }else{
+                        var u=new Vector2(f.cos,f.sin)*f.half.x;
+                        var v=new Vector2(-f.sin,f.cos)*f.half.y;
+                        box.Encapsulate(Data.World(f.center+u+v));box.Encapsulate(Data.World(f.center+u-v));
+                        box.Encapsulate(Data.World(f.center-u+v));box.Encapsulate(Data.World(f.center-u-v));
+                    }
+                    // Include the wall base above sloping ground.
+                    box.Expand(new Vector3(0,2,0));
+                    bool record=false;
+                    if(fabric!=null&&fabric.touch.TryGetValue(pair.Key,out var ids))foreach(int id in ids){
+                        var b=fabric.buildings[id];
+                        if(f.poly!=null&&b.ring==f.poly||b.solids!=null&&Array.IndexOf(b.solids,f)>=0){record=true;break;}
+                    }
+                    int home=-1;
+                    if(!record&&homes!=null&&f.poly!=null)for(int i=0;i<homes.sites.Count;i++){
+                        var m=homes.sites[i].matrix;
+                        if(!f.Contains(new Vector2(m.m03,-m.m23),.5f,true))continue;
+                        home=i;break;
+                    }
+                    MeshRenderer view=null;
+                    if(!record&&home<0)foreach(var filter in meshes44){
+                        var mesh=filter.sharedMesh;
+                        if(!mesh)continue;
+                        var p=filter.transform.position;
+                        if(mesh==block.details)view=filter.GetComponent<MeshRenderer>();
+                        else if(f.poly!=null&&(mesh==models[38]||mesh==models[39]||mesh==models[40]||mesh==models[41]||mesh==models[42]||mesh==models[43])&&
+                            f.Contains(new Vector2(p.x,-p.z),.5f,true)){
+                            view=filter.GetComponent<MeshRenderer>();break;
+                        }
+                    }
+                    roofs44.Add((box,pair.Key,view,home,record));
+                }
+            }
+            meshes44.Clear();
+        }
+        static bool Standing44(MeshRenderer view)=>view&&view.enabled&&!view.forceRenderingOff&&view.gameObject.activeInHierarchy&&
+            view.GetComponent<MeshFilter>().sharedMesh;
+        static bool Standing44(GameObject go)=>go&&Standing44(go.GetComponent<MeshRenderer>());
+        internal void CountRoofs44(Camera camera,ref int seen,ref int standing){
+            GeometryUtility.CalculateFrustumPlanes(camera,planes44);
+            foreach(var roof in roofs44){
+                if(!GeometryUtility.TestPlanesAABB(planes44,roof.box))continue;
+                seen++;
+                if(roof.fabric){
+                    if(fabricLive.TryGetValue(roof.key,out var live)&&(Standing44(live.near)||Standing44(live.far)))standing++;
+                }else if(roof.home>=0){
+                    var near=streetHomes[roof.key].near;
+                    if(near!=null&&Standing44(near[roof.home])||
+                        farCells18.TryGetValue(roof.key,out var far)&&Standing44(far.homes?.View44(roof.home)))standing++;
+                }else if(Standing44(roof.view)&&roof.view.bounds.Intersects(roof.box))standing++;
+            }
+        }
         int drawFrame41=-1,submitted41;
         internal Material Ground41=>ground41;
         internal int Workers41=>System.Threading.Volatile.Read(ref workers41);
@@ -227,6 +294,7 @@ namespace Amherst {
                     Switch30Check(!twice,"no two characters do the same: "+string.Join(", ",told));
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
+                    town.RecordRoofs44();
                     // One full frame before release, through the end of the landing frame.
                     yield return Switch30Frame;
                     Load13.Clear();Load13.On=true;
@@ -283,6 +351,7 @@ namespace Amherst {
         RenderTexture Switch30Capture;
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
             var material41=town.Ground41;
+            int seen44=0,standing44=0,pictures44=0;
             int wooded41=0,missing41=0,most41=0;
             long bytes41=0;
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
@@ -300,9 +369,14 @@ namespace Amherst {
                 double end=Time.realtimeSinceStartupAsDouble;
                 float ms=frames++==0&&glide?0:(float)(1000*(end-now));
                 peak=Mathf.Max(peak,ms);
-                if(ms>40){
-                    slow++;
-                    Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} GC={GC.CollectionCount(0)-collections}");
+                if(ms>25){
+                    if(ms>40)slow++;
+                    Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} "+
+                        $"prepare={Load13.Ms[Load13.Prepare44]:F2} stand={Load13.Ms[Load13.Stand44]:F2} vehicle={Load13.Ms[Load13.Vehicle44]:F2} coat={Load13.Ms[Load13.Coat44]:F2} "+
+                        $"traveler={Load13.Ms[Load13.Traveler44]:F2} traffic={Load13.Ms[Load13.Traffic44]:F2} pose={Load13.Ms[Load13.Pose44]:F2} reset={Load13.Ms[Load13.FlightReset]:F2} "+
+                        $"(world={Load13.Ms[Load13.ResetWorld44]:F2} life={Load13.Ms[Load13.ResetLife44]:F2} folk={Load13.Ms[Load13.ResetFolk44]:F2} traffic={Load13.Ms[Load13.ResetTraffic44]:F2} "+
+                        $"carAudio={Load13.Ms[Load13.ResetAudio44]:F2} play={Load13.Ms[Load13.ResetPlay44]:F2} jobs={Load13.Ms[Load13.ResetJobs44]:F2}) "+
+                        $"repair={Load13.Ms[Load13.FlightRepair]:F2} finish={Load13.Ms[Load13.Finish44]:F2} attach={Load13.Ms[Load13.Attach]:F2} solid={Load13.Ms[Load13.SolidCell]:F2} GC={GC.CollectionCount(0)-collections}");
                 }
                 if(!glide){
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
@@ -343,13 +417,18 @@ namespace Amherst {
                     if(left>=.48f&&left<=.56f)down25=drop;
                     if(left>=1.01f&&left<=1.09f)down90=drop;
                 }
-                if(pics!=null&&Switch30Clock+Switch30Wait>=next&&count<pics.Length){
+                // Leave a frame of slack so the third picture is still in the first second.
+                if(pics!=null&&Switch30Clock+Switch30Wait>=(next==1?.95f:next)&&count<pics.Length){
                     if(auditTarget)Graphics.Blit(auditTarget,pics[count]);
                     else{
                         ScreenCapture.CaptureScreenshotIntoRenderTexture(Switch30Capture);
                         // The capture is stored top row first on D3D and Metal: turn it back.
                         if(SystemInfo.graphicsUVStartsAtTop)Graphics.Blit(Switch30Capture,pics[count],new Vector2(1,-1),new Vector2(0,1));
                         else Graphics.Blit(Switch30Capture,pics[count]);
+                    }
+                    if(!glide&&t<=1){
+                        town.CountRoofs44(lens,ref seen44,ref standing44);
+                        pictures44++;
                     }
                     if(shown)hudPictures++;
                     if(open>0)holePictures++;
@@ -376,6 +455,8 @@ namespace Amherst {
                 while(Hud.Fade<1&&Time.realtimeSinceStartupAsDouble-landed<2)yield return null;
                 double back=Time.realtimeSinceStartupAsDouble-landed;
                 Switch30Check(Hud.Fade>=1&&back<=.4+peak*.001,name+" HUD back after "+back.ToString("F2")+" s");
+                if(pics!=null)Switch30Check(pictures44==3&&seen44>0&&standing44==seen44,
+                    $"{name} first second: buildings standing {standing44}/{seen44} ({100f*standing44/Math.Max(1,seen44):F1}%) in {pictures44} pictures");
                 Switch30Check(hud==0&&hudPictures==0,$"{name} HUD and bubbles off in flight: {hud} of {frames} frames, {hudPictures} of {count} pictures showed them");
                 Switch30Check(holes==0&&holePictures==0,$"{name} ground under centre and corners: {holes} empty points, {holePictures} of {count} pictures");
                 if(gfx15.preset!=0){
