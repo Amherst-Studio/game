@@ -11,7 +11,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int Action30Stomped=20,Action30Officer=21,Action30InCar=22,Action30Gone=23;
+        const int Action30Start=19,Action30Stomped=20,Action30Officer=21,Action30InCar=22,Action30Gone=23;
         static readonly Vector2 action30Road=new Vector2(-2114,358);       // a country start of Police30Probe
 
         IEnumerator Action30Shot(string name){
@@ -21,13 +21,15 @@ namespace Amherst
             yield return null;
         }
         IEnumerator Action30Guest(){
+            Coop16OnRoad(coop16Town,9);
+            yield return Coop16Stage(Action30Start,90);
             Missions13StepOut();
             yield return Coop16Wait(3);
             Folk victim=null;
             for(int attempt=0;attempt<30&&victim==null;attempt++){
                 float best=80*80;
                 foreach(var f in folks){
-                    if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||(f.wear&Child22)!=0||Guns27Dead(f))continue;
+                    if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||(f.wear&Child22)!=0||Guns27Dead(f)||Factions28Member(f))continue;
                     float d=(f.map-player).sqrMagnitude;
                     if(d<best){best=d;victim=f;}
                 }
@@ -44,7 +46,8 @@ namespace Amherst
                     yield return Missions13Press(Key.Z);
                     yield return Coop16Wait(.6f);
                 }
-                Coop16Check(victim.rag!=null,"action30 the guest's punch floors them here");
+                Coop16Check(victim.rag!=null,"action30 the guest's punch floors them here",
+                    $"walking {walking} limp {Move10Limp} busy {Move10Busy} metres {(victim.map-player).magnitude:F1} alive {victim.alive} own crowd {Coop29OwnCrowd}");
                 int stomps=0;
                 for(int k=0;k<5&&victim.alive&&!Guns27Dead(victim);k++){
                     yield return Coop16Until(()=>victim.rag!=null&&Fight30Lies(victim.rag),8);
@@ -91,6 +94,8 @@ namespace Amherst
             yield return Coop16Stage(Action30Gone,60);
         }
         IEnumerator Action30Host(){
+            Coop16OnRoad(coop16Town,0);
+            yield return Coop16Stage(Action30Start,90);
             Missions13StepOut();
             var g=coop16Guests[1];
             Folk hit=null;bool posed=false,shot=false;float worst=0,began=Time.realtimeSinceStartup;
@@ -139,6 +144,9 @@ namespace Amherst
                 wanted=Mathf.Max(wanted,g.stars);seen|=r.street13Seen;searched|=r.street13Searching;
                 if(Time.realtimeSinceStartup>=log){
                     log=Time.realtimeSinceStartup+1;
+                    float car=1e9f;
+                    foreach(var cop in street13Cops)if(cop.on&&cop.who==1)car=Mathf.Min(car,Vector2.Distance(cop.map,g.map));
+                    Debug.Log($"PROBE NOTE coop16 action30 guest at ({g.map.x:F0},{g.map.y:F0}) {g.speed:F0} m/s, nearest police car {car:F0} m");
                     Debug.Log($"PROBE NOTE coop16 action30 guest stars={g.stars} seen={r.street13Seen} searching={r.street13Searching} earned={r.police30Earned:F1} wait={r.street13Alert:F1} from the place last seen={Vector2.Distance(g.map,r.street13LastSeen):F0} m");
                 }
                 yield return null;
