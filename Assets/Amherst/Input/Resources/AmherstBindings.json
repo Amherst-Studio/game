@@ -86,7 +86,7 @@
         {"name":"Digit4","id":"1ef381d2-f400-426c-819a-4a0f93b5a13c","path":"<Keyboard>/4","groups":"KeyboardMouse","action":"Answer4"},
         {"name":"","id":"1d45bbaf-3f02-4dce-8d52-df807ccb0109","path":"<Gamepad>/leftStick","groups":"Gamepad","action":"Move"},
         {"name":"","id":"e794ced4-4c27-4a47-adb8-0f7043ac32d2","path":"<Gamepad>/rightStick","groups":"Gamepad","action":"Look"},
-        {"name":"","id":"7c61eff7-6394-4e73-99c1-bc5603934493","path":"<Gamepad>/buttonSouth","groups":"Gamepad","action":"Sprint"},
+        {"name":"","id":"7c61eff7-6394-4e73-99c1-bc5603934493","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Sprint"},
         {"name":"","id":"873d2d43-d2f7-4605-9db9-a7c496a97271","path":"<Gamepad>/buttonEast","groups":"Gamepad","action":"Cancel"},
         {"name":"","id":"3f2d2057-6013-4d99-aaca-91f8cdfc741c","path":"<Gamepad>/buttonWest","groups":"Gamepad","action":"Punch"},
         {"name":"","id":"a5486e8f-4e55-41b6-98d0-5f262b2127a4","path":"<Gamepad>/buttonNorth","groups":"Gamepad","action":"Board"},
@@ -102,7 +102,7 @@
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000004","path":"<Gamepad>/leftTrigger","groups":"Gamepad","action":"PadAim"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000005","path":"<Gamepad>/rightTrigger","groups":"Gamepad","action":"PadFire"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000006","path":"<Gamepad>/buttonWest","groups":"Gamepad","action":"PadReload"},
-        {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Jump"},
+        {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/buttonSouth","groups":"Gamepad","action":"Jump"},
         {"name":"","id":"44e8cac9-5df7-4fa4-9e44-d1bc31a312cb","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"Glance"},
         {"name":"","id":"7d06156d-6ab2-4ba2-89b5-b2d90423f16c","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"Wheel"}
       ]
