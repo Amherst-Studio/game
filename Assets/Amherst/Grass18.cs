@@ -15,6 +15,7 @@ namespace Amherst {
         internal bool FullWoods40=>gfx15.preset==2||gfx15.preset==3;
     }
     public sealed partial class Neighborhood {
+        internal float woodsGrass43=1;
         // As struct Tuft18 in Patch18.hlsl: 32 bytes.
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct Tuft18 {
@@ -131,7 +132,10 @@ namespace Amherst {
                 if((map-eyeMap).sqrMagnitude>8*8)hurry=40;
                 eyeMap=map;
                 // From high up there is nothing to see of it.
-                if(eye.y-town.Data.Height(eyeMap)>above){waiting=0;late=1e9f;return;}
+                float headroom=above-(eye.y-town.Data.Height(eyeMap));
+                if(headroom<0){waiting=0;late=1e9f;return;}
+                // Sink the short fans before the whole pass stops on a flyover.
+                float woodsScale=this==town.grass18&&lush?1-town.woodsGrass43*Mathf.SmoothStep(1,0,headroom/6):1;
                 var flat=new Vector2(look.x,-look.z);
                 if(flat.sqrMagnitude>.01f)flat.Normalize();
                 var home=Vector2Int.FloorToInt(eyeMap/Size);
@@ -154,7 +158,7 @@ namespace Amherst {
                         wanted.Add(key);late=Mathf.Min(late,gap);
                         continue;
                     }
-                    if(patch.tufts!=null)Show(patch,gap,cam);
+                    if(patch.tufts!=null)Show(patch,gap,cam,woodsScale);
                 }
                 double build;
                 var crew=this==town.grass18?town.grassCrew21:town.underCrew21;
@@ -319,11 +323,11 @@ namespace Amherst {
                 patches[patch.key]=patch;
                 built++;
             }
-            void Show(Patch patch,float gap,Camera cam){
+            void Show(Patch patch,float gap,Camera cam,float woodsScale){
                 if(!Valley.Visible(patch.bounds))return;
                 if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
                 patch.props.SetTexture(pageId,block.tint);
-                patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
+                patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,lush?1:0,town.woodsGrass43));
                 patch.props.SetColor(wetId,town.groundWet);
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
@@ -348,6 +352,7 @@ namespace Amherst {
                     for(int lod=blend>=1?1:0;lod<=(blend>0?1:0);lod++){
                         int id=kind*2+lod;
                         float scale=Mathf.Min(1,2*(lod==0?1-blend:blend));
+                        if(kind==Grass9Woods)scale*=woodsScale;
                         patch.props.SetVector(rangeId,new Vector4(patch.first[kind],ranks,grown*scale,limit));
                         Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
                         calls++;sent+=n;weightSum+=(long)n*weight[id];
