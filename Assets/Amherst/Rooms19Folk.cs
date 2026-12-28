@@ -9,7 +9,6 @@ namespace Amherst
     {
         public Rooms19Spot spot;
         public object rig;                  // a CastRig, which only Homecoming may see
-        public Folk9Body skeleton;
         public Folk9Library.Set clips;
         public Vector3 floor;
         public Quaternion turn;
@@ -75,13 +74,8 @@ namespace Amherst
             foreach(var g in live.guests)if(g.body)Destroy(g.body);
             live.guests.Clear();live.seats.Clear();
         }
-        float poseClock;
         void Pose(Rooms19Live live,float dt){
-            // Breathing is slow: a third of the frames is enough.
-            poseClock+=dt;
-            if(poseClock<.05f)return;
-            foreach(var g in live.guests)game.Rooms19PoseGuest(g,poseClock);
-            poseClock=0;
+            foreach(var g in live.guests)game.Rooms19PoseGuest(g,dt);
         }
         // Somebody standing there. A step away from them is always allowed.
         public bool Stands(Rooms19Room r,float px,float py,Vector2 from){
@@ -98,8 +92,6 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        readonly Folk9Pose rooms19Pose=new Folk9Pose();
-
         internal Rooms19Guest Rooms19MakeGuest(Rooms19Live live,Rooms19Spot spot,int seed){
             if(!folk9On||folk9Library==null||walker==null)return null;
             int who=Valley.HashInt(seed,folk9Bodies);
@@ -115,7 +107,7 @@ namespace Amherst
 #endif
             var rig=new CastRig(folk9Prefabs[who],live.people,1900+live.guests.Count);
             var guest=new Rooms19Guest{spot=spot,rig=rig,body=rig.body.gameObject,clock=seed*.73f,
-                skeleton=new Folk9Body(folk9Library,folk9Female[who],rig.body,rig.named),clips=folk9Library.sets[folk9Female[who]],
+                clips=folk9Library.sets[folk9Female[who]],
                 floor=live.World(spot.x,spot.y)+Vector3.up*.006f,
                 turn=Quaternion.Euler(0,live.room.heading+180-spot.yaw,0)};
             rig.person.Wear(Valley.HashInt(seed+11,People20Rig.Outfits));
@@ -129,24 +121,25 @@ namespace Amherst
             if(!rig.body)return;
             guest.clock+=dt;
             rig.body.SetPositionAndRotation(guest.floor,guest.turn);
-            var pose=rooms19Pose;pose.Begin();
-            if(!guest.spot.sit){
-                var idle=guest.clips[guest.spot.staff?"idle_neutral_02":"idle_neutral_01"];
-                pose.Add(idle,guest.clock/idle.length,1);
-                pose.Apply(guest.skeleton);
-                return;
-            }
-            var seat=guest.clips["sit_chair_idle_neutral_01"];
-            pose.Add(seat,.2f+.012f*Mathf.Sin(guest.clock*.45f),1);
-            pose.Apply(guest.skeleton);
+            bool sit=guest.spot.sit;
+            var idle=guest.clips[sit?"sit_chair_idle_neutral_01":guest.spot.staff?"idle_neutral_02":"idle_neutral_01"];
+            float clock=sit?(.2f+.012f*Mathf.Sin(guest.clock*.45f))*idle.length:guest.clock;
+            var state=rig.steps48;
+            FolkSteps48(rig,clock,dt,0,idle,grounded:state.seat48<=0,cadence59:1,chair59:sit);
+            state.seat48=Mathf.MoveTowards(state.seat48,sit?1:0,dt*4);
+            float weight=Mathf.SmoothStep(0,1,state.seat48);
+            if(weight<=0)return;
             // On this seat: the hips a hand above it, the feet on the floor before it, or on the stool's ring.
             Vector3 f=guest.turn*Vector3.forward,right=guest.turn*Vector3.right,up=Vector3.up;
             float z=guest.spot.z;
-            rig.body.position+=guest.floor+up*(z+.1f)-rig.pelvis.position;
-            foreach(var side in new[]{rig.left,rig.right}){
+            rig.body.position+=(guest.floor+up*(z+.1f)-rig.pelvis.position)*weight;
+            for(int i=0;i<2;i++){
+                var side=i==0?rig.left:rig.right;
                 var foot=guest.floor+f*.38f+right*(side.sign*.12f)+up*(side.heelHeight+Mathf.Max(0,z-.5f));
-                Reach(side.thigh,side.knee,side.ankle,foot,f+up);
-                side.ankle.rotation=guest.turn*side.restFoot;
+                var flat=Quaternion.Slerp(side.ankle.rotation,guest.turn*side.restFoot,weight);
+                var bend=Vector3.Slerp(side.knee.position-side.thigh.position,f+up,weight);
+                Reach(side.thigh,side.knee,side.ankle,Vector3.Lerp(side.ankle.position,foot,weight),bend);
+                side.ankle.rotation=flat;
             }
         }
     }

@@ -153,7 +153,7 @@ namespace Amherst
                 }
                 var p=people[Marge30];
                 organizer30Outfit?.Show((p.at-g.player).sqrMagnitude);
-                if(p.body==null||(p.at-g.player).sqrMagnitude>10000)return;
+                if(p.rig==null||(p.at-g.player).sqrMagnitude>10000)return;
                 p.talked=g.Organizer30Open?1:0;
                 bool close=(p.at-g.player).sqrMagnitude<64;
                 float face=close||g.Organizer30Open?WorldData.Heading(g.player-p.at):p.face;
@@ -191,7 +191,7 @@ namespace Amherst
 #if AMHERST_TESTS
         sealed partial class Live23
         {
-            public bool Organizer30Visible=>people[Marge30]?.body!=null&&people[Marge30].root.gameObject.activeInHierarchy;
+            public bool Organizer30Visible=>people[Marge30]?.rig!=null&&people[Marge30].root.gameObject.activeInHierarchy;
             public bool Organizer30Light=>deskLight&&deskLight.enabled&&deskLight.intensity>0;
         }
 

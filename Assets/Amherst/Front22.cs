@@ -30,7 +30,6 @@ namespace Amherst {
                 var rig=new CastRig(folk9Prefabs[who],transform,1923);
                 front32Worker=new Rooms19Guest{
                     spot=new Rooms19Spot{staff=true},body=rig.body.gameObject,rig=rig,
-                    skeleton=new Folk9Body(folk9Library,folk9Female[who],rig.body,rig.named),
                     clips=folk9Library.sets[folk9Female[who]]
                 };
                 rig.person.Wear(Valley.HashInt(32034,People20Rig.Outfits));
