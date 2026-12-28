@@ -180,7 +180,9 @@ namespace Amherst {
             enamel=selectedColors[touring?1:0];Coat();
         }
         void GarageControls(){
-            bool change=Tap(Key.B),paint=Tap(Key.K);
+            GarageChange74(I1Tap(Cmd.SwapCar),I1Tap(Cmd.Paint));
+        }
+        void GarageChange74(bool change,bool paint){
             if(!change&&!paint)return;
             if(Mathf.Abs(speed)>=.2f||cruise){Tell("Stop first to change cars or paint");return;}
             if(walking&&(parked-player).sqrMagnitude>25){Tell("Walk closer to the car");return;}

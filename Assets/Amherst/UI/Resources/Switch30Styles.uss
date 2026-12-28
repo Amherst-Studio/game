@@ -15,7 +15,7 @@
 }
 #strip .title { -unity-font: var(--heavy); font-size: 23px; }
 #strip .distance, #local { color: var(--muted); font-size: 16px; }
-#strip .picked, #strip .traveler:hover { border-color: var(--gold); }
+#strip .picked, #strip .traveler:hover { border-color: var(--gold); scale: 1.025 1.025; }
 #strip .picked .title, #close-hint { color: var(--gold); }
 #strip .unavailable { background-color: rgb(35,42,48); color: rgb(161,170,175); }
 #strip .unavailable .title { color: rgb(161,170,175); }

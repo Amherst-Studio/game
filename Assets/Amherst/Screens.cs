@@ -31,7 +31,7 @@ namespace Amherst
         }
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
-            [Valley.PageMissions]=new I5aScreen("I5aActivities",()=>MissionsPage(Valley.PageMissions),I5aActivitiesUpdate),
+            [Options74]=new I5aScreen("I5aActivities",OptionsOpen74,OptionsUpdate74),
             [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [1]=new I5aScreen("I5aMap",I5aMapOpen,I5aMapUpdate),
             [2]=new I5aScreen("I5aJournal",Journal,I5aJournalUpdate),
@@ -71,7 +71,7 @@ namespace Amherst
         }
 
         internal void I2SyncScreens(){
-            if(i2Page==0&&page==0)return;
+            if(page==0){fromPhoneMap74=fromQuest74=fromOptions74=false;if(!up14)fromPause74=false;if(i2Page==0)return;}
             int next=ready&&!cleanFrame&&auditTarget==null&&I5aPages.ContainsKey(page)?page:0;
             if(next==Gfx15Page&&!I2GraphicsAvailable)next=page=0;
             if(Pad16.Lost)next=0;
@@ -94,7 +94,7 @@ namespace Amherst
             }
             if(i2Page==0||page!=i2Page)return;
             int device=Pad16.UsingPad?1+Pad16Hints.Kind():0;
-            if(i2Hint!=null)I5aText(i2Hint,Pad16.Text((i2Page==3?"PAUSED   /   ":"")+Pad16Hints.Either("{Pause} RESUME","{Menu} RESUME")));
+            if(i2Hint!=null)I5aText(i2Hint,MenuHint74());
             I5aPages[i2Page].refresh?.Invoke();
             i2Device=device;
         }
