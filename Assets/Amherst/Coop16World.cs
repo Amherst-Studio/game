@@ -34,6 +34,7 @@ namespace Amherst
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
+            if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
@@ -49,6 +50,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            if(guest&&bus30Seat!=null)Bus30Leave(false);
             Coop16ChaseOver();
             coop16Chasing=false;
             coop16PoliceFor=-1;coop16FarCars=coop16FarWant=coop16FarFolk=0;

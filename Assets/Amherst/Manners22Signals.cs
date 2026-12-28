@@ -147,6 +147,7 @@ namespace Amherst
         void LateManners22(float dt){
             if(!mannersLive22 || vehicles22==null || Valley.Headless)return;
             long mark=StartCost22();
+            vehicles22.seated30=bus30Seat!=null?bus30Uid:-1;
             vehicles22.Begin();drawnSignals22=0;
             float nearest=250*250;Neighbor call=null;
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
@@ -169,6 +170,16 @@ namespace Amherst
                 ref var loose=ref coop16Cars[i];
                 if(LooseService22(loose.flags) && Valley.Visible(loose.at,4.5f))
                     vehicles22.Add(loose.uid,(loose.flags>>4)&7,Matrix4x4.TRS(loose.at,loose.turn,Vector3.one),0,0);
+            }
+            if(bus30Taken&&street13Other&&!walking)
+                vehicles22.Add(-30,2,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),street13Travel,0);
+            foreach(var slot in parkedNear)if(slot.bus30)
+                vehicles22.Add(-100-(slot.map.GetHashCode()&0xffff),2,slot.pose,0,0);
+            if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
+                var guest=coop16Guests[i];
+                if(i==Coop16Me||!guest.here||!guest.heard||!Bus30Driver(guest))continue;
+                var turn=Quaternion.Euler(guest.pitch,guest.yaw*Mathf.Rad2Deg,guest.roll);
+                vehicles22.Add(-40-i,2,Matrix4x4.TRS(guest.at,turn,Vector3.one),guest.travel,0);
             }
             vehicles22.Draw();
             signals22.End();

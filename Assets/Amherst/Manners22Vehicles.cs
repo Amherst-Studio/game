@@ -12,7 +12,7 @@ namespace Amherst
         const float RoadRadius=.365f;
         readonly Material paint;
         readonly Texture2D colours;
-        readonly Mesh shuttle,pumper,tractor,doors,roadTyres,farmTyres;
+        readonly Mesh shuttle,cabin30,pumper,tractor,doors,roadTyres,farmTyres;
         readonly Props22 props;
         // Keep a vehicle on the same seven transforms across changes in traffic
         // order. Unity supplies previous transforms for object motion vectors.
@@ -33,6 +33,7 @@ namespace Amherst
         readonly Vehicle[] fleet=new Vehicle[Capacity];
         readonly Seen[] current=new Seen[Capacity];
         int count;
+        internal int seated30=-1;
 
         internal Manners22Vehicles(){
             colours=Palette();
@@ -40,6 +41,7 @@ namespace Amherst
             paint.SetShaderPassEnabled("MOTIONVECTORS",true);
             var b=new Builder();
             Shuttle(b);shuttle=b.Bake("Town shuttle");
+            Cabin30(b);cabin30=b.Bake("Copper Loop interior");
             Pumper(b);pumper=b.Bake("Pumper");
             Tractor(b);tractor=b.Bake("Field tractor");
             Door(b);doors=b.Bake("Shuttle door");
@@ -83,7 +85,7 @@ namespace Amherst
                     car.vehicle.moving=moving;
                     foreach(var part in parts)part.Motion(moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera);
                 }
-                Put(parts[0],car.role==2?shuttle:car.role==5?pumper:tractor,car.pose);
+                Put(parts[0],car.role==2?(car.uid==seated30?cabin30:shuttle):car.role==5?pumper:tractor,car.pose);
                 if(car.role==2){
                     float lift=Mathf.SmoothStep(0,.065f,car.door*5);
                     float slide=Mathf.SmoothStep(0,.5f,(car.door-.15f)/.85f);
@@ -117,7 +119,7 @@ namespace Amherst
         }
         internal void Dispose(){
             props.Dispose();
-            Object.Destroy(shuttle);Object.Destroy(pumper);Object.Destroy(tractor);
+            Object.Destroy(cabin30);Object.Destroy(shuttle);Object.Destroy(pumper);Object.Destroy(tractor);
             Object.Destroy(doors);Object.Destroy(roadTyres);Object.Destroy(farmTyres);
             Object.Destroy(paint);Object.Destroy(colours);
         }
@@ -276,6 +278,35 @@ namespace Amherst
             b.Box(Glass,.019f,.887f,0,.009f,.826f,.409f);
             b.Box(Amber,.024f,.369f,0,.013f,.04f,.41f);
             b.Box(Alloy,.026f,1.31f,0,.016f,.035f,.427f);
+        }
+        // Same slot, paint and pivots as the outside. Leave real openings
+        // between the pillars so the seated camera can see the passing street.
+        static void Cabin30(Builder b){
+            b.Box(Rubber,0,.34f,0,2.04f,.14f,5.48f);
+            b.Box(Cream,0,2.52f,0,2.04f,.17f,5.5f);
+            b.Box(Iron,0,1.17f,2.47f,2,.43f,.52f);
+            b.Box(Teal,0,.86f,-2.69f,2,.97f,.1f);
+            b.Box(Black,0,1.9f,2.66f,.045f,1.14f,.08f);
+            for(int s=-1;s<=1;s+=2){
+                b.Box(White,s*.99f,.875f,-.975f,.075f,.95f,3.55f);
+                b.Box(Teal,s*.958f,1.32f,-.975f,.075f,.12f,3.55f);
+                b.Box(White,s*.99f,.88f,2.25f,.075f,.94f,.92f);
+                b.Box(Black,s*.98f,1.91f,2.66f,.11f,1.15f,.11f);
+                b.Box(Black,s*.98f,1.91f,1.83f,.075f,1.15f,.08f);
+                for(int k=0;k<=4;k++)
+                    b.Box(Black,s*.984f,1.89f,-2.67f+.864f*k,.08f,1.15f,.055f);
+                for(int k=0;k<3;k++){
+                    float z=-2.05f+.81f*k;
+                    b.Box(Iron,s*.59f,.61f,z,.16f,.46f,.22f);
+                    b.Box(Teal,s*.59f,.89f,z,.65f,.14f,.56f);
+                    b.Box(Teal,s*.59f,1.18f,z-.29f,.65f,.62f,.1f);
+                    b.Box(Mint,s*.59f,1.49f,z-.29f,.65f,.065f,.12f);
+                }
+                b.Tube(Amber,new Vector3(s*.37f,2.29f,-2.6f),new Vector3(s*.37f,2.29f,1.79f),.018f);
+                b.Tube(Amber,new Vector3(s*.37f,.4f,.77f),new Vector3(s*.37f,2.29f,.77f),.018f);
+            }
+            b.Box(White,-.99f,.88f,1.3f,.075f,.94f,1.02f);
+            b.Box(Iron,-.53f,1.14f,1.54f,.66f,.83f,.15f);
         }
         static void Shuttle(Builder b){
             Chassis(b,true);

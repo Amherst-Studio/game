@@ -120,7 +120,7 @@ namespace Amherst
         // ------------------------------------------------------------ keys
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
-            if(aboard14){gas=turn=0;handbrake=run=false;SeatKeys14(dt);}
+            if(aboard14){gas=turn=0;handbrake=run=false;if(bus30Seat==null)SeatKeys14(dt);}
             if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
@@ -237,6 +237,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ the call
         void Dial14(bool ride){
+            if(bus30Seat!=null){Tell("Get off the bus before calling a ride");return;}
             if(ride14.Wanted||ride14.OnCall){
                 if(ride14.OnCall)return;
                 if(Mine14&&aboard14){Speak14(L=>L.chat);return;}
@@ -339,7 +340,8 @@ namespace Amherst
                 voice14?.Hang();
                 if(Showing14==Screen14.Call)if(ride14.Wanted)Go14(Screen14.Map,true);else if(depth14>0)depth14--;
             }
-            Aboard14(dt);
+            Bus30Tick(dt);
+            if(bus30Seat==null)Aboard14(dt);
             if(testing)heap14=GC.GetAllocatedBytesForCurrentThread()-bytes;
             cost14=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         }

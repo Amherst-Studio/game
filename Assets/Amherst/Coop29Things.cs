@@ -20,8 +20,13 @@ namespace Amherst
         readonly Coop29Item[] coop29Picks=new Coop29Item[Net16Session.MaxPeers];
         readonly int[] coop29HeldCar=new int[Net16Session.MaxPeers];
         static Vector2 Coop29At(in Coop29Item t)=>new Vector2(t.x,t.y);
-        static int Coop29Paint(int type,int paint)=>type|((paint%12+12)%12)<<8;
-        static bool Coop29Fleet(int data)=>data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
+        // Appearance 12 is reserved only for the shuttle on the box truck chassis.
+        // Decode it before using the normal 0..11 fleet paint palette.
+        const int Bus30Appearance=Cars18.BoxTruck|(12<<8);
+        static int Coop29Paint(int type,int paint,bool bus=false)=>bus&&type==Cars18.BoxTruck?
+            Bus30Appearance:type|((paint%12+12)%12)<<8;
+        static int Coop29Colour(int data)=>data==Bus30Appearance?6:data>>8;
+        static bool Coop29Fleet(int data)=>data==Bus30Appearance||data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
         static bool Coop29Car(in Coop29Item t)=>t.kind==1||t.kind==2&&Coop29Fleet(t.data);
         int Coop29Index(int number){
             for(int i=0;i<coop29Count;i++)if(coop29Things[i].number==number)return i;
@@ -95,7 +100,7 @@ namespace Amherst
             if(Coop29Car(t)){
                 if(add){
                     int type=t.data&255;
-                    var slot=new ParkedSlot{map=at,forward=Direction(t.yaw),type=type,paint=t.data>>8,
+                    var slot=new ParkedSlot{map=at,forward=Direction(t.yaw),type=type,paint=Coop29Colour(t.data),bus30=t.data==Bus30Appearance,
                         length=Valley.CarLength[type],width=Valley.CarWidth[type],
                         pose=Matrix4x4.TRS(data.World(at,t.lift),data.Orientation(at,t.yaw),Vector3.one)};
                     street13Left.Add(slot);
@@ -130,7 +135,7 @@ namespace Amherst
             street13Left.Clear();
             if(!client){
                 foreach(var slot in coop29PrivateCars)
-                    Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint));
+                    Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint,slot.bus30));
                 coop29PrivateCars.Clear();
             }
             Coop29StartMounts(client);
@@ -190,7 +195,8 @@ namespace Amherst
                 if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
                     Coop29ReturnCar(at,yaw,result);return;
                 }
-                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,result>>8);
+                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,Coop29Colour(result));
+                bus30Taken=result==Bus30Appearance;
                 Physics.SyncTransforms();
             });
             return true;

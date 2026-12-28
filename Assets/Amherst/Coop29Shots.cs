@@ -553,18 +553,19 @@ namespace Amherst
         void Coop29Paid(bool yes,int value){if(yes)StreetPay(value,"picked up");}
         // A combat fall can be followed by a stomp. A knockout, a protected
         // activity and the post-recovery grace period never advertise this pose.
+        const int Coop29PronePose=34;
         bool Coop29Prone(int seat){
             if(!coop16On||!Coop29PlayerSeat(seat)||Coop16Now<coop29Grace[seat])return false;
             if(seat!=Coop16Me){
                 var g=coop16Guests[seat];
-                return g.here&&g.heard&&(g.flags&(F16Walking|F16Down|F16Indoors|F16Riding))==(F16Walking|F16Down)&&g.pose.pose==33;
+                return g.here&&g.heard&&(g.flags&(F16Walking|F16Down|F16Indoors|F16Riding))==(F16Walking|F16Down)&&g.pose.pose==Coop29PronePose;
             }
             return m10Doll!=null&&!m10Doll.rising&&m10LastKnock=="blow"&&street13Health>0&&street13Outcome==0&&
                 page==0&&!typing&&!Shops15Host.Pad16MenuUp&&!window16&&!coop16Menu&&!cleanFrame&&rooms19Room==null&&!aboard14&&
                 !Heist29Fades()&&missions13FadeLeft<=0&&(Events16Host.Live==null||!Events16Host.Live.Events16Active);
         }
         void Coop29WeaponPose(ref Coop29Pose p){
-            if(Coop29Prone(Coop16Me)){p.pose=33;p.held=0;return;}
+            if(Coop29Prone(Coop16Me)){p.pose=Coop29PronePose;p.held=0;return;}
             if(!walking||Move10Limp||street13Outcome!=0||p.pose==28)return;
             int row=arms29Held;
             if(row!=0)p.held=Arms29.Rows[row].wire;

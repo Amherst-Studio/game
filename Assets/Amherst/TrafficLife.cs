@@ -29,7 +29,7 @@ namespace Amherst
                 along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Reset();
                 StreamFresh();SolidFresh();
                 duty22=Duty22.None;flash22=false;pull22=0;grow22=1;
-                manners22=default;
+                manners22=default;bus30Leg=-1;bus30Next=0;
             }
         }
         const int PoolCars=52,CurveSteps=16,PathSteps=13;
@@ -72,6 +72,7 @@ namespace Amherst
             town.FleetSizes(Valley.CarLength,Valley.CarWidth);
             trafficLive=true;Valley.CarsOwned=true;
             SolidStart();
+            Bus30Start();
             FillStreets();
             int junctions=0;
             foreach(var n in roadNodes)if(n.legs>=3)junctions++;
@@ -222,7 +223,7 @@ namespace Amherst
             return SpawnAt(road,step,to,p,prefill,false)!=null;
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
-        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None){
+        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None,bool scheduled=false){
             int from=to-step;
             if(traffic.Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return null;
             Vector2 a=road.points[from],b=road.points[to];
@@ -232,7 +233,7 @@ namespace Amherst
             int na=NodeAt(a),nb=NodeAt(b);
             if(na>=0&&roadNodes[na].legs>=3&&Vector2.Distance(p,a)<14)return null;
             if(nb>=0&&roadNodes[nb].legs>=3&&Vector2.Distance(p,b)<14)return null;
-            if(!streamed&&DeadEnd(road,from,step))return null;
+            if(!scheduled&&!streamed&&DeadEnd(road,from,step))return null;
             var car=FreeCar();
             if(car==null)return null;
             car.Fresh();
@@ -265,7 +266,7 @@ namespace Amherst
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;
-            if(duty==Duty22.None)try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
+            if(!scheduled&&duty==Duty22.None)try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
             traffic.Add(car);spawnedCars++;
             if(mannersLive22)try{FarmLine22(car);}catch(System.Exception e){MannersFault22(e);}
             return car;
@@ -296,10 +297,11 @@ namespace Amherst
                 // The host's frustum says nothing about a guest's street.
                 // Finished routes and stuck cars still turn over normally.
                 bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
-                if(!seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
+                if(car.bus30Leg>=0&&d>230*230&&car.crash8==0||
+                   !seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
-                if(!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
+                if(car.bus30Leg<0&&!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
             }
             if(spare>=0&&spare<traffic.Count&&traffic.Count>trafficTarget){traffic.RemoveAt(spare);retiredCars++;}
         }
@@ -325,6 +327,7 @@ namespace Amherst
             }
         }
         void Choose(Neighbor car,int node,int at){
+            if(Bus30Choose(car,at))return;
             car.exit=null;
             var line=car.road.points;
             int back=at-car.step;
@@ -632,6 +635,7 @@ namespace Amherst
             if((retireClock-=dt)<=0){retireClock=.4f;RetireCars();}
             if(RoutineOn22)try{RoutineTraffic22(dt);}catch(System.Exception e){RoutineFault22(e);}
             Mark(1);
+            Bus30Dispatch(dt);
             StreamStep(dt);
             if((spawnClock-=dt)<=0){
                 spawnClock=.3f;
