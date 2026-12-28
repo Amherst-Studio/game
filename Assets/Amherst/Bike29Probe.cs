@@ -418,6 +418,24 @@ namespace Amherst
             new(-1920.5f,3755.3f), new(-1953.9f,3766.9f), new(-2544.6f,3947.0f), new(-2989.3f,4083.5f)
         };
 
+        // What the ride ended on: how the bicycle fell, and every solid thing around that place.
+        void Bike29Fell()
+        {
+            var ahead=Bike29At+Direction(Bike29Bearing)*.8f;
+            float ground=data.Height(ahead)+town.WalkLift(ahead);
+            bool person=false;
+            FolkWalkBlocked(Bike29At,ahead,ref person);
+            TriumphGather(ahead);
+            Debug.Log($"AMHERST bike29 fell {Bike29Core.Down} at {Bike29At} heading {Bike29Bearing*Mathf.Rad2Deg:F1} "+
+                $"ground {ground:F2} person {person} clearance {TriumphClearance(ahead,ground,out _):F2}");
+            for (int i=0;i<m10Count;i++) {
+                var shape=m10Near[i];
+                float d=shape.Distance(ahead,out _);
+                if (d<1.5f && !shape.dead) Debug.Log($"AMHERST bike29 near {shape.source} at {shape.c} {d:F2} m "+
+                    $"from {shape.y0-ground:F2} to {shape.y1-ground:F2} m over the ground");
+            }
+        }
+
         IEnumerator Bike29MissionRun()
         {
             bool pad=Bike29Pad!=null;
@@ -495,9 +513,12 @@ namespace Amherst
                 if (e.StepIndex==3) west=true;
                 if (e.StepIndex==4 && left<3.4f && b.Speed<.6f) break;
                 Bike29Controls(left<b.U*b.U/7+2 ? (b.Speed>.45f?-1:0) : 1,way,push);
+                if (i%100==0) Debug.Log($"AMHERST bike29 trail {p} off {Vector2.Distance(p,start+d.normalized*along):F2} m "+
+                    $"speed {b.Speed:F2} lean {b.Lean*Mathf.Rad2Deg:F1} way {way:F2}");
                 yield return null;
                 metresRidden+=(Bike29At-p).magnitude;
             }
+            if (!Bike29Riding) Bike29Fell();
             Bike29Controls();
             Bike29Check(west && e.StepIndex==4 && metresRidden>2400,
                 $"{mode} six gates {metresRidden:F1} m step {e.StepIndex} at {player} {e.Why}");
