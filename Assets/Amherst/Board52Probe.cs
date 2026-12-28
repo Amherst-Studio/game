@@ -41,6 +41,20 @@ namespace Amherst
             bool missing;
             int limited53;
             float pre53,post53,cross53=999;
+            struct Peak55 {
+                internal Transform bone55;
+                internal float angle55,time55;
+                internal string phase55;
+                internal string Describe55() => bone55?$"{bone55.name}@{time55:F3}/{phase55}/{angle55:F2}":"none";
+            }
+            Peak55 worst55,other55;
+            void Record55(Transform bone,float delta,float t,string phase){
+                var peak=new Peak55{bone55=bone,angle55=delta,time55=t,phase55=phase};
+                if(delta>worst55.angle55){
+                    if(phase!=worst55.phase55)other55=worst55;
+                    worst55=peak;
+                }else if(phase!=worst55.phase55&&delta>other55.angle55)other55=peak;
+            }
             internal Measure52(CastRig rig){
                 bones=new Transform[rig.named.Count];rig.named.Values.CopyTo(bones,0);
                 before=new Quaternion[bones.Length];
@@ -60,21 +74,58 @@ namespace Amherst
                 sill=Mathf.Min(sill,clearance53);
                 if(near?m.crossingNear53:m.crossingFar53)cross53=Mathf.Min(cross53,clearance53);
             }
+            float door55=999;
+            // In panel space the rear edge is fixed. Clamp height at the lower corner
+            // so a shoe passing underneath it keeps its vertical clearance.
+            void Edge55(Vector3 a,Vector3 b,Bounds box,float radius,float scale){
+                // Distance to the rear face is convex along each limb.
+                var delta=b-a;
+                float low=0,high=1;
+                for(int i=0;i<13;i++){
+                    float mid=(low+high)*.5f;
+                    var p=a+delta*mid;
+                    if(Vector3.Dot(p-box.ClosestPoint(p),delta)<0)low=mid;
+                    else high=mid;
+                }
+                var nearest=a+delta*((low+high)*.5f);
+                door55=Mathf.Min(door55,100*(Vector3.Distance(nearest,box.ClosestPoint(nearest))*scale-radius));
+            }
+            static Vector3 DoorLocal55(Transform panel,Boarding52 m,Vector3 p)=>
+                panel?panel.InverseTransformPoint(p):m.Local(p);
+            void Clearance55(Transform panel,Boarding52 m,BodySide leg){
+                var hip=DoorLocal55(panel,m,leg.thigh.position);
+                var knee=DoorLocal55(panel,m,leg.knee.position);
+                var heel=DoorLocal55(panel,m,leg.ankle.position);
+                var toe=DoorLocal55(panel,m,leg.toe.position);
+                float size=m.rig.WorldSize,scale=panel?panel.lossyScale.y:1;
+                var box=m.panel.box;
+                box.max=new Vector3(box.max.x,box.max.y,box.min.z);
+                Edge55(DoorLocal55(panel,m,m.rig.pelvis.position),hip,box,.115f*size,scale);
+                Edge55(hip,knee,box,.085f*size,scale);
+                Edge55(knee,heel,box,.071f*size,scale);
+                Edge55(heel,toe,box,.065f*size,scale);
+            }
             internal void Sample(Homecoming game){
                 var m=game.motion52;var rig=game.activePerson;
+                float t=game.Playing55?game.board18Time-game.board18Walk:Open18Long+Climb18Long+Shut18Long;
+                string phase=!game.Playing55?"handoff":t<0?"walk":t<Boarding52.Take55?"reach":
+                    t<Open18Long?"open":t<Open18Long+Climb18Long?"climb":
+                    t<Open18Long+Climb18Long+Shut18Long-Boarding52.Release55?"shut":"release";
                 for(int i=0;i<bones.Length;i++){
                     var b=bones[i];var rotation=b.localRotation;
                     float delta=Quaternion.Angle(before[i],rotation);
                     if(b==rig.left.knee||b==rig.right.knee)knee=Mathf.Max(knee,delta);
-                    else jump=Mathf.Max(jump,delta);
+                    else {jump=Mathf.Max(jump,delta);Record55(b,delta,t,phase);}
                     before[i]=rotation;
                 }
-                if(!game.Board18Busy)return;
+                if(!game.Playing55)return;
                 if(m.limited53)limited53++;
                 frames++;bytes+=game.bytes52;
                 var head=m.Local(rig.head.position);
                 float crown=game.TravelerCrown/game.driver.localScale.y*rig.body.lossyScale.y;
-                if(Mathf.Abs(head.x*m.side-m.width)<.16f)roof=Mathf.Min(roof,100*(m.roof-head.y-crown));
+                // A standing head beside the car has not started passing under the roof.
+                if(t>=Open18Long&&t<=Open18Long+Climb18Long&&Mathf.Abs(head.x*m.side-m.width)<.16f)
+                    roof=Mathf.Min(roof,100*(m.roof-head.y-crown));
                 Shoe(m,m.outer,m.outerDown,ref outer);Shoe(m,m.inner,m.innerDown,ref inner);
                 float swing=game.Board18Swing;
                 if(swing!=lastSwing){
@@ -86,6 +137,11 @@ namespace Amherst
                         drawn!=null&&m.door<drawn.Length?drawn[m.door]:null;
                     // The shut frame uses the intact shell again.
                     if(!panel&&swing>0)missing=true;
+                    var doorFrame55=panel?panel:m.model;
+                    if(panel||swing==0){
+                        Clearance55(doorFrame55,m,m.inner);
+                        Clearance55(doorFrame55,m,m.outer);
+                    }
                     var point=panel?panel.TransformPoint(m.GripPoint(outside)):m.Handle(outside,0);
                     pre53=Mathf.Max(pre53,100*Vector3.Distance(point,m.palmBefore53));
                     post53=Mathf.Max(post53,100*Vector3.Distance(point,m.palmAfter53));
@@ -96,9 +152,9 @@ namespace Amherst
             internal bool Report(string label,float walk,bool valid){
                 float slip=Mathf.Max(inner.slip,outer.slip),seconds=frames/60f;
                 bool ok=valid&&!missing&&opening>0&&closing>0&&lastSwing==0&&inner.steps>0&&outer.steps>0&&
-                    hand<3&&slip<=3&&jump<=15&&knee<=20&&roof>=0&&roof<999&&sill>=0&&sill<999&&
+                    door55>0&&door55<999&&hand<3&&slip<=3&&jump<=15&&knee<=20&&roof>=0&&roof<999&&sill>=0&&sill<999&&
                     seconds<=walk+Open18Long+Climb18Long+Shut18Long+1f/60&&bytes==0;
-                Debug.Log($"board52 {label} 60 Hz hand_cm={hand:F2} slip_cm={slip:F2} joint_deg={Mathf.Max(jump,knee):F2} nonknee_deg={jump:F2} knee_deg={knee:F2} roof_cm={roof:F2} sill_cm={sill:F2} seconds={seconds:F3} bytes/frame={bytes/(double)Math.Max(1,frames):F2} swing_frames={opening}/{closing} missing_panel={missing} limited_frames={limited53}/{frames} hand_before_cm={pre53:F2} hand_after_cm={post53:F2} foot_before_cm={Mathf.Max(inner.before53,outer.before53):F2} foot_after_cm={Mathf.Max(inner.after53,outer.after53):F2} crossing_sill_cm={cross53:F2} contacts={inner.steps}/{outer.steps} PROBE {(ok?"PASS":"FAIL")}");
+                Debug.Log($"board52 {label} 60 Hz hand_cm={hand:F2} slip_cm={slip:F2} joint_deg={Mathf.Max(jump,knee):F2} nonknee_deg={jump:F2} knee_deg={knee:F2} roof_cm={roof:F2} sill_cm={sill:F2} seconds={seconds:F3} bytes/frame={bytes/(double)Math.Max(1,frames):F2} swing_frames={opening}/{closing} missing_panel={missing} limited_frames={limited53}/{frames} hand_before_cm={pre53:F2} hand_after_cm={post53:F2} foot_before_cm={Mathf.Max(inner.before53,outer.before53):F2} foot_after_cm={Mathf.Max(inner.after53,outer.after53):F2} crossing_sill_cm={cross53:F2} door_cm={door55:F2} worst={worst55.Describe55()} other={other55.Describe55()} contacts={inner.steps}/{outer.steps} PROBE {(ok?"PASS":"FAIL")}");
                 return ok;
             }
         }
@@ -160,7 +216,7 @@ namespace Amherst
                     m10InDir=default;m10InRun=false;
                     yield return null;
                     yield return end;
-                    bool valid=Board18Busy&&board18In==into&&motion52.side==side&&
+                    bool valid=Playing55&&board18In==into&&motion52.side==side&&
                         (id<0?board18Door<0:board18Door>=0&&street13Type==id);
                     int cell=0;
                     for(int frame=0;frame<185;frame++){
@@ -169,16 +225,23 @@ namespace Amherst
                         }
                         stats.Sample(this);
                         if(!into&&m10Vel.magnitude>2.3f)runSeen=true;
-                        if(!Board18Busy)break;
+                        if(!Playing55)break;
                         if(!into&&running&&board18Time>.98f){m10InDir=away;m10InRun=true;}
                         float t=board18Time-board18Walk;
-                        if(cell<12&&(cell==0||t>=(cell-1)*.13f)){
+                        // Keep the fourth and eleventh pictures in the middle of each swing.
+                        float shot55=cell switch{
+                            1=>0,2=>Boarding52.Take55,3=>(Boarding52.Take55+Open18Long)*.5f,
+                            10=>Open18Long+Climb18Long+(Shut18Long-Boarding52.Release55)*.5f,
+                            11=>Open18Long+Climb18Long+Shut18Long-.035f,
+                            _=>Open18Long+(cell-4)*Climb18Long/5
+                        };
+                        if(cell<12&&(cell==0||t>=shot55)){
                             Picture48(sheet,cell++);
                         }
                         yield return end;
                     }
                     m10InDir=default;m10InRun=false;
-                    all&=stats.Report(label,board18Walk,valid&&cell==12&&!Board18Busy&&(!running||runSeen));
+                    all&=stats.Report(label,board18Walk,valid&&cell==12&&!Playing55&&(!running||runSeen));
                     sheet.Apply();File.WriteAllBytes(Path.Combine(folder,"board52-"+label+".png"),sheet.EncodeToPNG());
                     Destroy(sheet);
                     yield return null;
