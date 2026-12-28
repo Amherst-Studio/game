@@ -162,13 +162,13 @@ namespace Amherst
         // The postcard trip is a separate activity. Keep its dashboard off the
         // screen until the first walk is over, then hand it back without advancing it.
         void SchoolGuidance(){
-            if(!walking||Vector2.Distance(parked,SchoolBay)>5){
+            if(!walking||Vector2.Distance(parked,SchoolBay)>5||Missions13OnJob){
                 Hud.Paint-=SchoolGuidance;
                 Hud.Paint+=I4Paint;
                 I4Paint();
                 return;
             }
-            if(page!=0||cleanFrame||inspecting||rooms19Room!=null||up14||missions13Offer>=0){
+            if(page!=0||cleanFrame||inspecting||rooms19Room!=null||up14||!SchoolTask46){
                 I4Paint();
                 return;
             }
@@ -185,6 +185,7 @@ namespace Amherst
             Fill(40,40,284,73,Ink);
             Fill(40,40,4,73,Gold);
             Text("01    /    THE USUAL",61,48,248,24,14,Gold,bold);
+            Task46();
             Text(distance>5?"Walk to your car":Pad16.Text(Pad16Hints.Either("{EnterExit}   Get in your car","{Board}   Get in your car")),61,70,248,32,21,Milk,bold);
         }
 
@@ -193,7 +194,7 @@ namespace Amherst
             bool film=false,check=false,fast=false;
 #if AMHERST_TESTS
             film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
-            fast=Valley.Has("-schoolSkip");
+            fast=Valley.Has("-schoolSkip")||Valley.Has("-first31Probe");
             if(openingProbe)fast=false;
             else if(testing){
             Directory.CreateDirectory(TestFolder);
@@ -332,7 +333,7 @@ namespace Amherst
                     // Input now comes from the player. Valley.Testing and U4Save retain
                     // the isolated rehearsal profile selected before scene startup.
                     // Leave the live ride log and its retention policy alone.
-                    if(testing&&!openingProbe){ride18Off=driveOff=true;testing=false;}
+                    if(testing&&!openingProbe&&!Valley.Has("-first31Probe")){ride18Off=driveOff=true;testing=false;}
 #endif
                     for(float t=SchoolLength;bus!=null&&t<22;t+=Time.deltaTime){
                         SchoolBusAt(bus,t);

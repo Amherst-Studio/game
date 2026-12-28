@@ -766,7 +766,7 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        internal bool Radar15StoryHidden=>Missions13OnJob&&target!=PinId;
+        internal bool Radar15StoryHidden=>target!=PinId&&(Missions13OnJob||Aim46);
         internal bool Radar15Alive=>ready&&data!=null;
         internal bool Radar15Walking=>walking;
         internal bool Radar15Clean=>cleanFrame;

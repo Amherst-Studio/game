@@ -111,7 +111,7 @@ namespace Amherst
                 if(!i5aView.Inside(p,-6))continue;
                 if(i!=hover31)map31.Add(m.kind,p,m.Rim?11:9,m.Alpha,0,m.active&&!m.faint,offset:Shift31(i),stack:m.count);
                 if(m.kind==Kind31.Event)Events16MapDrawn++;
-                Drawn31(0,i);
+                SeenSymbol46(m.kind);Drawn31(0,i);
             }
             I5aShow(info31,hover31>=0);
             if(hover31>=0){
@@ -181,14 +181,20 @@ namespace Amherst
         }
         void Journal31(){
             Head14("Journal");
-            int count=JournalCount31();
+            int count=JournalCount31()+1;
             int f=Mathf.Clamp(focus14[(int)Screen14.Journal],0,Mathf.Max(0,count-1));
             int top=Mathf.Clamp(f-3,0,Mathf.Max(0,count-7));
-            if(count==0)Word14("Nothing open nearby",20,82,196,32,14,Dim14);
             for(int i=top;i<count&&i<top+7;i++){
-                var m=journal31[i];int slot=i-top;
+                int slot=i-top;
                 float y=72+slot*54;
                 Row14(i,y,49,i==f);
+                if(i==0){
+                    Word14("Sightseeing",46,y+4,169,21,13,White14,true);
+                    Word14(chapter<tour.Length?data.stops[tour[chapter]].name:"All trips complete",46,y+25,169,18,11.5f,Dim14);
+                    continue;
+                }
+                var m=journal31[i-1];
+                SeenSymbol46(m.kind);
                 i5bSheet.Element<Symbols31>(17,y+12,24,24).Single(m.kind,24);
                 Word14(m.name,46,y+4,169,21,m.name.Length>24?11.5f:13,White14,true,ellipsis:true);
                 int d=Mathf.RoundToInt(Mathf.Sqrt(m.d2));

@@ -222,6 +222,7 @@ namespace Amherst
             Coop16Fill(e);
             Heist29Sense();
             Missions13Report();
+            Calls46(dt);
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
@@ -299,6 +300,7 @@ namespace Amherst
             store.SetFloat("hour",Valley.Hour);
             store.SetInt("weather",weather);
             store.SetInt("day",missions13Day);
+            store.SetInt("first46",(int)stage46);store.SetFloat("elapsed46",elapsed46);
             store.SetBool("clear",clearDay);
             if(missions13!=null)store.SetString("missions",missions13.Save());
             Shelter28ServerWrite(store);
@@ -315,6 +317,8 @@ namespace Amherst
             try{store.FromJson(File.ReadAllText(path));}
             catch(Exception e){Debug.LogWarning("AMHERST server save unreadable: "+e.Message);return;}
             if(!store.Has("hour"))return;
+            stage46=(Start46)store.GetInt("first46",0);elapsed46=store.GetFloat("elapsed46",0);
+            if(stage46==Start46.Free)missions13?.Still(240);
             Valley.RequestHour(store.GetFloat("hour",Valley.Hour),true);
             weather=Mathf.Clamp(store.GetInt("weather",weather),0,3);
             rain=weather==2?1:0;clearDay=store.GetBool("clear",clearDay);

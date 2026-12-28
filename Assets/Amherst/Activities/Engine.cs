@@ -22,6 +22,7 @@ namespace Amherst.Activities {
     /// <summary>What the game reports each step. Talk, Answer, Shot and Hit are used once and cleared by Step.</summary>
     public sealed class World {
         public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving,HoldCalls36;
+        public int Request46=-1; public bool QuietCalls46;
         public readonly Seen[] Actors=new Seen[Book.MaxActors];
         public int Talk=-1,Answer=-1,Wanted;public float Air;public bool Busted,Fell;public bool Shot;public float ShotHeading,ShotWidth=50;
         public readonly Mate[] Mates=new Mate[8];      // index = player number, 0 the host
@@ -276,6 +277,7 @@ namespace Amherst.Activities {
         public void Step(float dt){
             if(!(dt>0))dt=0;if(dt>.25f)dt=.25f;
             Mend();Talk(dt);
+            if(In.QuietCalls46&&(In.HoldCalls36||State!=State.Idle))quiet=240;
             if(State==State.Running)Run(dt);else if(State==State.Idle)Wait(dt);
             In.Used();
         }
@@ -287,15 +289,23 @@ namespace Amherst.Activities {
         }
         static bool Bad(float v)=>float.IsNaN(v)||float.IsInfinity(v);
         void Wait(float dt){
-            quiet-=dt;second-=dt;if(second>0)return;second=1;Reach=-1;float near=float.MaxValue;int ask=-1;
+            if(!In.QuietCalls46||!In.HoldCalls36)quiet-=dt;
+            second-=dt;
+            // The first phone offer follows the seat change on this step.
+            if(second>0&&(In.Request46<0||In.HoldCalls36||Offered[In.Request46]))return;
+            second=1;Reach=-1;float near=float.MaxValue;int ask=-1;
             for(int i=0;i<Open.Length;i++){
                 var a=Book.Activities[i];Open[i]=CanStart(i);Here[i]=Open[i]&&(a.From<0||HourIn(Hour,a.From,a.To))&&(a.OfferWeather>>In.Weather&1)!=0;
-                if(Open[i]&&!Here[i]&&quiet<-240&&a.OfferPlace<0&&!Offered[i]&&ask<0)ask=i;                 // four quiet minutes: ask even if it is not the hour; Start moves the clock
+                if(Open[i]&&!Here[i]&&quiet<=(In.QuietCalls46?0:-240)&&a.OfferPlace<0&&!Offered[i]&&ask<0)ask=i;                 // four quiet minutes: ask even if it is not the hour; Start moves the clock
                 if(!Here[i])continue;
                 if(a.OfferPlace>=0){float d=Far(Book.Places[a.OfferPlace].X,Book.Places[a.OfferPlace].Y);if(d<(In.Vehicle<0?4:10)&&In.Speed<1.5f&&d<near){near=d;Reach=i;}}
                 else if(!Offered[i]&&ask<0)ask=i;
             }
-            if(ask>=0&&quiet<=0&&!In.HoldCalls36){var a=Book.Activities[ask];Offered[ask]=true;quiet=150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
+            if(In.Request46>=0){
+                int i=In.Request46;
+                ask=Open[i]&&!Offered[i]&&Book.Activities[i].OfferPlace<0?i:-1;
+            }
+            if(ask>=0&&(In.Request46>=0||quiet<=0)&&!In.HoldCalls36){var a=Book.Activities[ask];Offered[ask]=true;quiet=In.QuietCalls46?240:150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
         }
         void Run(float dt){
             var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<Book.BarkCount;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);
@@ -468,6 +478,7 @@ namespace Amherst.Activities {
             Clean(true);
         }
         static readonly string[] none=new string[0];
+        internal bool Speaking46=>talkCount>0||talkLeft>0;
         // For test pictures: nobody rings for so long.
         public void Still(float seconds){quiet=MathF.Max(quiet,seconds);}
         void Clean(bool talkOn=false){

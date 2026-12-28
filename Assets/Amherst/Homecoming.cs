@@ -85,7 +85,7 @@ namespace Amherst
                 notices36.Enqueue((message,seconds,literal));
                 return;
             }
-            toastLiteral=literal;toastDisplay=null;
+            notice46=false;toastLiteral=literal;toastDisplay=null;
             toast=message;toastUntil=Time.unscaledTime+seconds;
         }
         [Serializable] class Progress {
@@ -95,6 +95,7 @@ namespace Amherst
             public int previous;
             public float x,z,heading;
             public int visited,photos,goal,chapter,layer;
+            public int first46; public float elapsed46; public bool tourOff46;
             public bool mute,day,opening;public int weather;
         }
         internal static ProgressFile U4Save {get;private set;}
@@ -107,6 +108,9 @@ namespace Amherst
 
         static string U4Folder(){
             if(Coop16ServerArgs())return null;
+#if AMHERST_TESTS
+            if(Valley.Testing&&Valley.Has("-first31Probe"))return null;
+#endif
             if(!Valley.Testing)return Application.persistentDataPath;
 
             // Match PlayCheck.TestFolder. Reject a misconfigured output inside the live profile.
@@ -217,14 +221,15 @@ namespace Amherst
             sound=gameObject.AddComponent<Soundscape>();
             Progress save=null;
             if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
+            LoadFirst46(save);
             if(save==null){
                 yield return PreparePlace31(Destination(0).position,"start");
-                Jump(0);Navigate(1);Tell(Pad16Hints.Either("{EnterExit} Step out    /    {Traveler} Switch / hold to choose    /    {SwapCar} Car    /    {Paint} Paint","{Board} Step out    /    {Wheel} + {Look}: Switch, Swap car, Paint"),9);
+                Jump(0);
             }else{
-                visited=save.visited;photos=save.photos;chapter=save.chapter;
+                visited=save.visited;photos=save.photos;
                 mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
                 yield return Switch30PlaceSave(save);
-                if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
+                ResumeStop46(save);
                 Tell(Pad16Hints.Either("Welcome back    /    {Traveler} Switch / hold to choose    /    {SwapCar} Car    /    {Paint} Paint","Welcome back    /    {Wheel} + {Look}: Switch, Swap car, Paint"),6);
             }
             // Start only after the shaders referenced by the world, car
@@ -272,7 +277,7 @@ namespace Amherst
         void Save(){
             if(!ready||coop16ServerOn||openingOn)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,first46=(int)stage46,elapsed46=elapsed46,tourOff46=tourOff46,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             if(target==PinId&&pin!=null){save.pinPoint=pin.position;save.pinName=pin.name;}
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
@@ -457,7 +462,7 @@ namespace Amherst
                 boltwoodParked=BoltwoodBelow;ParkPhysics();player-=side;
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
-                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
+                if(Tour46&&chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
                 else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"):
                     Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Switch / hold to choose    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Switch    /    {Board} Get in"),5);
             }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){

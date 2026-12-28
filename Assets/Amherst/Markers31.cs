@@ -28,12 +28,6 @@ namespace Amherst
             new Color(.76f,.72f,1),new Color(1,.956f,.838f),new Color(.34f,.906f,.814f),new Color(.6f,.85f,.95f)
         };
         internal static readonly string[] Names={"Mission","Set-up","Job","Race","Rally","Event","Game","Shop","Goal","Bus"};
-        internal static readonly string[] Tips={
-            "Talk to the giver to start.", "Help the crew prepare.", "Follow the pickup and drop-off stops.",
-            "Drive to the start.", "Stop at a stage or visit Marge.", "Go closer to see what happened.",
-            "Approach on foot to play.", "Visit the door for services.", "Follow this symbol to your next objective.",
-            "Wait at the stop to ride the Copper Loop."
-        };
     }
 
     public sealed partial class Homecoming
@@ -103,7 +97,7 @@ namespace Amherst
                 var actor=missions13Givers?[i];
                 Add31(Kind31.Mission,actor!=null?actor.at:missions13Starts[i],a.Texts[a.Title],a.Texts[a.Blurb],
                     Reward31(a),150,true,e.Times[i]>0,
-                    i==missions13Tracked,a.Id,a.Giver>=0?missions13Book.People[a.Giver].Name:null,true,Story31(a));
+                    i==Guide46,a.Id,a.Giver>=0?missions13Book.People[a.Giver].Name:null,true,Story31(a));
             }
             if(e.State!=A13.State.Running||e.Now==null)return;
             for(int i=0;i<e.MarkerCount;i++){
@@ -124,7 +118,7 @@ namespace Amherst
                 int.TryParse(U4Save.Get(Mode31),out mode31);
                 mode31=Mathf.Clamp(mode31,0,2);
                 var known=U4Save.Get(Seen31);
-                seedSeen31=known==null&&U4Save.Get(SaveKey)!=null;
+                seedSeen31=known==null&&stage46==Start46.Legacy&&U4Save.Get(SaveKey)!=null;
                 if(!string.IsNullOrEmpty(known))foreach(string id in known.Split('|'))seen31.Add(id);
             }
             marks31.Clear();
@@ -210,7 +204,8 @@ namespace Amherst
             return false;
         }
         void Notices31(){
-            if(page!=0||cleanFrame||openingOn||Intro30Covers||up14||mode31!=0||Hud.Fade<.9f||window16||RaceBusy23)return;
+            if(page!=0||cleanFrame||openingOn||Intro30Covers||up14||Hud.Fade<.9f||window16||HoldNotices36)return;
+            bool calm=Calm31;
             int announce=-1,tip=-1;
             float best=float.MaxValue,near=float.MaxValue;
             for(int i=0;i<marks31.Count;i++){
@@ -219,11 +214,18 @@ namespace Amherst
                 if(m.kind==Kind31.Event&&!eventHeard31&&m.d2<110*110){
                     eventHeard31=true;pulse31=Time.unscaledTime+4;
                 }
-                if(m.Story&&!m.done&&!seen31.Contains(m.id)&&m.d2<best){announce=i;best=m.d2;}
-                if(m.d2<45*45&&m.d2<near&&!seen31.Contains(Mark31.Names[(int)m.kind])){tip=i;near=m.d2;}
+                if(calm&&Stage46!=Start46.Scene&&mode31==0&&!SceneLive46&&m.Story&&!m.done&&!seen31.Contains(m.id)&&m.d2<best){
+                    announce=i;best=Stage46==Start46.Dob&&m.id=="slice"?-1:m.d2;
+                }
+                if((visible46&(1<<(int)m.kind))!=0&&(calm||m.objective&&!m.faint)&&
+                    (!SceneLive46||m.kind==Kind31.Event)&&(m.objective||m.active||m.d2<120*120)&&m.d2<near&&!seen31.Contains(Mark31.Names[(int)m.kind])){
+                    tip=i;near=m.d2;
+                }
             }
-            if(ride14.OnCall||street13Stars>0||missions13!=null&&missions13.State!=A13.State.Idle||CandidoOn&&candidoBeat!=CandidoBeat.Waiting||
-                toastUntil>Time.unscaledTime||missions13Offer>=0||missions13SaidLeft>0||missions13DoneUp||Events16First)return;
+            if(toastUntil>Time.unscaledTime||missions13Offer>=0||missions13SaidLeft>0||missions13DoneUp||Events16First)return;
+            // A new town is full of new symbols: one at a time, with a pause to look around.
+            if(tip>=0&&!marks31[tip].objective&&Time.unscaledTime<nextTip46)tip=-1;
+            if(tip>=0)announce=-1;
             int row=announce>=0?announce:tip;
             if(row<0)return;
             var mark=marks31[row];
@@ -233,10 +235,18 @@ namespace Amherst
                 if(Time.unscaledTime<nextNotice31)return;
                 nextNotice31=Time.unscaledTime+60;
                 int dir=Mathf.RoundToInt(WorldData.Heading(mark.at-player)*4/Mathf.PI)&7;
+#if AMHERST_TESTS
+                newCount46++;
+#endif
                 Tell("New: "+mark.Category+"  /  "+mark.name+"  /  "+directions31[dir],4);
+                notice46=true;
                 seen31.Add(mark.id);
             }else{
-                Tell(kind+"  /  "+Mark31.Tips[k],4);
+                Tell(kind+"  /  "+Tip46(k),4);
+#if AMHERST_TESTS
+                tips46[k]++;
+#endif
+                notice46=!mark.objective;nextTip46=Time.unscaledTime+25;
                 seen31.Add(kind);
             }
             U4Save.Set(Seen31,string.Join("|",seen31));

@@ -330,6 +330,7 @@ namespace Amherst
             if(!CandidoOn||candidoMan==null)return;
             var goal=CandidoGoal;
             if(goal.Length>0){
+                Task46();
                 Fill(26,90,330,66,missions13Shade);Fill(26,90,3,66,Mint);
                 Text("THE VINTAGE",42,94,306,20,12,Mint,bold);
                 Text(goal,42,114,304,40,15,Milk,bold,TextAnchor.UpperLeft,true);
