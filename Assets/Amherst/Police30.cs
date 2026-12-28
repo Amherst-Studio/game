@@ -31,7 +31,7 @@ namespace Amherst
         internal const float Near=25,Day=90,Dark=60,ConeCos=.5f;       // 120 degrees
         internal const float Glance=.5f,LostCar=3,LostFoot=2;
         internal const float Cover=14;                                  // metres of wood nobody sees through
-        internal const float Leave=350,Arrive=40,Dispatch=20,FirstRoad=330;
+        internal const float Leave=350,Arrive=40,Dispatch=60,FirstRoad=330;
 
         internal static float Range(float night,bool lamps)=>lamps?Day:Mathf.Lerp(Day,Dark,night);
         // Geometry only: what stands between is asked of the town.
@@ -62,7 +62,7 @@ namespace Amherst
                 Seen=false;
                 Glimpse=Mathf.Max(0,Glimpse-dt*.5f);
                 if(Wait>0){
-                    // Nobody has had a look yet: they get the time to come.
+                    // Nobody has had a look yet: the clock waits until a car has arrived, and Dispatch seconds at most.
                     Wait=arrived?0:Wait-dt;
                     return Turn.None;
                 }

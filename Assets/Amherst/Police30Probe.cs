@@ -192,6 +192,23 @@ namespace Amherst
             }
             castHeld.Clear();
         }
+        // In the woods, once a second: how far he has come, and for every officer on foot and every car how
+        // far off it is, the metres of wood between, and whether the line is clear.
+        float police30Said,police30Gone;Vector2 police30Was;
+        void Police30Trace(){
+            police30Gone+=Vector2.Distance(player,police30Was);police30Was=player;
+            if(police30Clock<police30Said)return;
+            police30Said=police30Clock+1;
+            string Who(string name,Vector2 eye){
+                var d=player-eye;float length=d.magnitude,wood=0;
+                for(float s=4;s<length-3;s+=5)if(Police30Wood(eye+d*(s/length)))wood+=5;
+                return $" {name} {length:F0} m wood {wood:F0} line {(Police30Line(eye,player)?1:0)}";
+            }
+            string all="";
+            foreach(var o in street13Officers)if(o.on)all+=Who("officer",o.map);
+            for(int i=0;i<street13Cops.Length;i++)if(street13Cops[i].on&&!Police30Empty(i))all+=Who("car",street13Cops[i].map);
+            Debug.Log($"PROBE NOTE police30 woods gone {police30Gone:F0} m, here wood {(Police30Wood(player)?1:0)}, seen {(street13Seen?1:0)}, earned {police30Earned:F1}:{all}");
+        }
         IEnumerator Police30Run(int stars,int route,int run,bool still=false){
             var start=police30Starts[route][run%police30Starts[route].Length];
             StreetSetStars(0);
@@ -203,6 +220,7 @@ namespace Amherst
             yield return Police30Wait(.5f);
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
+            police30Said=police30Gone=0;police30Was=player;
             if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0)yield return Police30Frame();
             else{
                 var act=route==2?Police30Hike():Police30Drive(stars,route,run);
@@ -210,6 +228,7 @@ namespace Amherst
                     // The nested waits of the driver are his own; only frames come through here.
                     if(act.Current is IEnumerator inner)while(inner.MoveNext())yield return inner.Current;else yield return act.Current;
                     if(street13Seen)seen+=Mathf.Min(.066f,Time.deltaTime);
+                    if(route==2)Police30Trace();
                     foreach(var c in street13Cops)if(c.on)close=Mathf.Min(close,Vector2.Distance(c.map,player));
                 }
             }
