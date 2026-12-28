@@ -629,9 +629,12 @@ namespace Amherst
             if(missions13==null)return;
             if(MissionBus56&&car){
                 var bus=missions13Actors[missions13LoanActor];
-                if(!walking)bus.travel+=speed*dt;
-                missionDoor56=Mathf.MoveTowards(missionDoor56,walking||Mathf.Abs(speed)<.6f?1:0,1.25f*dt);
-                vehicles22.Add(-56,(int)Job22.Bus,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),bus.travel,missionDoor56);
+                bool away=walking||street13Other;
+                // Leaving a street car gives the body its own size back: it is the bus again.
+                if(!street13Other&&!street13BoxKept)Street13BoxFit();
+                if(!away)bus.travel+=speed*dt;
+                missionDoor56=Mathf.MoveTowards(missionDoor56,away||Mathf.Abs(speed)<.6f?1:0,1.25f*dt);
+                vehicles22.Add(-56,(int)Job22.Bus,LoanPose58(),bus.travel,missionDoor56);
             }
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -658,8 +661,12 @@ namespace Amherst
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
             if(missions13LoanActor>=0&&!MissionBus56&&car!=null)
                 list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,paint=12000+3,parked=true,
-                    pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one)});
+                    pose=LoanPose58()});
         }
+        // The lent vehicle is where the own car would be: under the player, or waiting while they drive a street car.
+        Matrix4x4 LoanPose58()=>street13Other
+            ?Matrix4x4.TRS(data.World(street13OwnMap,-.012f),Quaternion.Euler(0,street13OwnHeading*Mathf.Rad2Deg,0),Vector3.one)
+            :Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
         void Missions13Car(Missions13Actor a){
             if(a.model=="bus"||(a.at-player).sqrMagnitude>500*500)return;
             town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=a.speed<=0,travel=a.travel,

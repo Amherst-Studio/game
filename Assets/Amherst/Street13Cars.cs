@@ -314,8 +314,8 @@ namespace Amherst
             var box=chassis.GetComponent<BoxCollider>();
             var size=new Vector3(Valley.CarWidth[DrivenShape56],.76f,Valley.CarLength[DrivenShape56]);
             if(box.size==size)return;
-            // Whatever it is now is the own car's (B may have swapped bodies).
-            street13BoxSize=box.size;street13BoxCentre=box.center;street13BoxKept=true;
+            // Whatever it is now is the own car's (B may have swapped bodies), unless that is put aside already.
+            if(!street13BoxKept){street13BoxSize=box.size;street13BoxCentre=box.center;street13BoxKept=true;}
             box.size=size;box.center=new Vector3(0,.64f,0);
         }
         void Street13BoxRestore(){
