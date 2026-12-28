@@ -379,6 +379,7 @@ namespace Amherst
                 var at=a.at;float facing=a.facing;
                 // From a friend's seat nothing is left behind, and nothing is delivered either.
                 if(k==Bike29Loan){at=player;facing=heading;}
+                else if(k==missions13LoanActor&&street13Other){at=street13OwnMap;facing=street13OwnHeading;}
                 else if(k==missions13LoanActor){at=aboard14?player:walking?parked:player;facing=walking?parkedHeading:heading;}
                 else if(a.aboard){at=walking&&!aboard14?parked:player;}
                 Coop16ActorAt(k,a,ref at,ref facing);
@@ -433,7 +434,11 @@ namespace Amherst
             Missions13GiversTick(dt);
         }
         void Missions13Act(Missions13Actor a,int k,float dt){
-            if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;return;}
+            if(k==missions13LoanActor){
+                a.at=street13Other?street13OwnMap:walking?parked:player;
+                a.facing=street13Other?street13OwnHeading:walking?parkedHeading:heading;
+                return;
+            }
             if(Coop16Act(a,k,dt))return;
             if(a.model=="bicycle"){
                 if(!coop16ServerOn){a.at=Bike29At;a.facing=Bike29Bearing;a.speed=Bike29Riding?Bike29Core.Speed:0;}
@@ -630,8 +635,6 @@ namespace Amherst
             if(MissionBus56&&car){
                 var bus=missions13Actors[missions13LoanActor];
                 bool away=walking||street13Other;
-                // Leaving a street car gives the body its own size back: it is the bus again.
-                if(!street13Other&&!street13BoxKept)Street13BoxFit();
                 if(!away)bus.travel+=speed*dt;
                 missionDoor56=Mathf.MoveTowards(missionDoor56,away||Mathf.Abs(speed)<.6f?1:0,1.25f*dt);
                 vehicles22.Add(-56,(int)Job22.Bus,LoanPose58(),bus.travel,missionDoor56);

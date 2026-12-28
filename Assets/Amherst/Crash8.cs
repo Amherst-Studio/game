@@ -104,6 +104,9 @@ namespace Amherst
         }
         // Called by Crash8Body while physics reports contacts.
         internal void Crash8Contact(Collision hit,bool enter){
+#if AMHERST_TESTS
+            if(breakaway30Probed)breakContact58=hit.collider;
+#endif
             if(hit.contactCount==0||Rag10Contact(hit,enter))return;
             // The middle of the touching patch, not whichever corner came first.
             int count=hit.contactCount;

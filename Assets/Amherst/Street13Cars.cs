@@ -251,7 +251,7 @@ namespace Amherst
             if(loan&&lent21>=0)loanAt21=at;
             Upgrades20Left(at,facing);
             Street13Show();
-            Street13BoxRestore();
+            if(MissionBus56)Street13BoxFit();else Street13BoxRestore();
         }
         void Coop29List(ParkedSlot slot){
             var key=WorldData.Cell(slot.map);
@@ -306,14 +306,16 @@ namespace Amherst
         }
         void Street13Show(){
             if(street13Veiled==null)return;
-            foreach(var r in street13Veiled)if(r!=null)r.forceRenderingOff=false;
+            // The loan still owns the hidden body after the street car is parked.
+            foreach(var r in street13Veiled)if(r!=null)
+                r.forceRenderingOff=missions13Lent&&missions13Hidden.Contains(r)&&(!MissionBus56||!r.transform.IsChildOf(driver));
             street13Veiled=null;
         }
         void Street13BoxFit(){
             if(chassis==null)return;
             var box=chassis.GetComponent<BoxCollider>();
             var size=new Vector3(Valley.CarWidth[DrivenShape56],.76f,Valley.CarLength[DrivenShape56]);
-            if(box.size==size)return;
+            if(box.size==size&&box.center==new Vector3(0,.64f,0))return;
             // Whatever it is now is the own car's (B may have swapped bodies), unless that is put aside already.
             if(!street13BoxKept){street13BoxSize=box.size;street13BoxCentre=box.center;street13BoxKept=true;}
             box.size=size;box.center=new Vector3(0,.64f,0);

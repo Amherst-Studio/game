@@ -11,6 +11,7 @@ using static Amherst.WorldData;
 //   -missions13All        every offered activity, then failures, retries, quitting and replay
 //   -missions13Only <ids> one activity or a comma list (what they wait for is marked as done);
 //                         id:step loses on purpose at that step and retries
+//   -missions13Swap58     with -missions13Only nightbus, park the bus and take a street car
 //   -missions13Extra      only the failures, retries, quitting and replay
 //   -missions13Places     every place any offered activity can ask for: can it be reached?
 //   -missions13Reach      every activity in step order: can each place on foot be walked to from the
@@ -122,7 +123,8 @@ namespace Amherst
                     }
                     // An earlier test may have completed this job as a prerequisite.
                     Missions13Unlock(at);e.Times[at]=0;
-                    yield return Missions13Play(id,part.Length>1?part[1]:null);
+                    if(id=="nightbus"&&Valley.Has("-missions13Swap58"))yield return Missions13Swap58(at);
+                    else yield return Missions13Play(id,part.Length>1?part[1]:null);
                 }
                 if(Valley.Has("-missions13Extra"))yield return Missions13Extra();
             }else if(Valley.Has("-missions13All")){
@@ -563,6 +565,80 @@ namespace Amherst
             var from=player;var dir=Direction(heading);var best=player+dir*metres;
             for(float m=metres;m>60;m-=40)if(LaneNear(from+dir*m,from+dir*(m+10),out var lane,out _))return lane;
             return best;
+        }
+        IEnumerator Missions13Swap58(int at){
+            missions13ProbeId="nightbus";
+            var e=missions13;
+            yield return Missions13Open(at);
+            Missions13Check(e.State==A13.State.Running,"start nightbus");
+            if(e.State!=A13.State.Running)yield break;
+            var box=chassis.GetComponent<BoxCollider>();
+            var size=box.size;var center=box.center;
+            var own=car.GetComponentsInChildren<Renderer>(true);
+            const int street=2;
+            void Check58(string stage,int shape,bool foot,Vector2 expected,bool returned=false){
+                bool loan=shape>=0,other=shape==street;
+                var want=loan?new Vector3(Valley.CarWidth[shape],.76f,Valley.CarLength[shape]):size;
+                var origin=loan?new Vector3(0,.64f,0):center;
+                int bodies=0,bad=0,visible=0;
+                foreach(var r in own){
+                    if(!r||r.transform.IsChildOf(driver))continue;
+                    bodies++;
+                    if(r.forceRenderingOff!=loan)bad++;
+                    if(!r.forceRenderingOff&&r.enabled&&r.gameObject.activeInHierarchy)visible++;
+                }
+                Vector2 drawn=default;
+                int buses=vehicles22==null?0:vehicles22.MissionBuses58(out drawn);
+                bool ok=walking==foot&&street13Other==other&&MissionBus56==loan&&missions13Lent==loan
+                    &&box.size==want&&box.center==origin&&(!loan||DrivenShape56==shape)
+                    &&(!loan||Vector2.Distance(new Vector2(e.In.Actors[0].X,e.In.Actors[0].Y),expected)<1)
+                    &&bodies>0&&bad==0&&(loan||visible>0)&&buses==1&&Vector2.Distance(drawn,expected)<1
+                    &&(returned?e.State==A13.State.Idle:e.State==A13.State.Running&&e.In.Car==(foot||other?-1:0));
+                Missions13Check(ok,"swap "+stage,$"walking {walking} loan {missions13LoanActor} street {street13Other} actor {e.In.Car} box {box.size} center {box.center} expected {want} visible {visible}/{bodies} wrong flags {bad} buses {buses} at {drawn} expected {expected}");
+            }
+            // The bus is the first actor in nightbus.
+            Check58("own",-1,true,missions13Actors[0].at);
+            for(int i=0;i<3&&!MissionBus56&&e.State==A13.State.Running;i++)yield return Missions13Board(0);
+            yield return Missions13Stop();
+            Check58("bus",Cars18.BoxTruck,false,player);
+            if(!MissionBus56||walking)yield break;
+            yield return Missions13Out();
+            var bus=parked;var forward=Direction(parkedHeading);
+            Check58("bus parked",Cars18.BoxTruck,true,bus);
+            // Use a regular parked slot so F has to find and take it.
+            var spot=bus+forward*14;
+            if(LaneNear(spot,forward,out var lane,out float bearing)){
+                spot=lane;forward=Direction(bearing);
+            }
+            var slot=Slot21(spot,Heading(forward),street,3);
+            street13Left.Add(slot);Coop29List(slot);
+            var door=spot+new Vector2(-forward.y,forward.x)*(slot.width*.5f+.8f);
+            yield return Missions13WalkTo(door,.45f);
+            yield return Missions13Press(Key.F);
+            yield return Missions13Frames(5);
+            Check58("street",street,false,bus);
+            if(!street13Other||walking)yield break;
+            var start=player;
+            var goal=start+forward*112;
+            if(LaneNear(goal,forward,out var target58,out _)&&Vector2.Distance(start,target58)>=106)goal=target58;
+            yield return Missions13DriveTo(goal,5,9,50,continuous58:true);
+            float distance=Vector2.Distance(player,start);
+            Missions13Check(distance>=100,"street car drove 100 m",$"{distance:F1} m");
+            Check58("street stopped",street,false,bus);
+            yield return Missions13Out();
+            Check58("street parked",Cars18.BoxTruck,true,bus);
+            yield return Missions13WalkTo(bus,3.6f);
+            yield return Missions13Press(Key.F);
+            yield return Missions13Frames(5);
+            Check58("back aboard",Cars18.BoxTruck,false,bus);
+            yield return Missions13DriveTo(bus+Direction(heading)*16,3,5,18,continuous58:true);
+            Missions13Check(Vector2.Distance(bus,player)>5,"bus drove on");
+            Check58("bus moved",Cars18.BoxTruck,false,player);
+            var left=player;
+            e.Quit();Missions13Drain();
+            for(int i=0;i<120&&missions13Lent;i++)yield return null;
+            yield return null;
+            Check58("returned",-1,true,left,true);
         }
         // Borrow the pickup, then walk out of it: by the pause menu, or by "2  Leave it" after losing.
         IEnumerator Missions13Leave(string id,bool afterFailing){
@@ -1048,7 +1124,7 @@ namespace Amherst
             path.Add(way.Count>0?way[way.Count-1]:to);
         }
         // Along the road route, steering with A and D.
-        IEnumerator Missions13DriveTo(Vector2 to,float near,float top,float limit,bool thenWalk=false){
+        IEnumerator Missions13DriveTo(Vector2 to,float near,float top,float limit,bool thenWalk=false,bool continuous58=false){
             if(walking)yield break;
             missions13ProbeDrives++;
             var path=Vector2.Distance(player,to)>30?RouteBetween(player,to):new List<Vector2>();
@@ -1099,7 +1175,8 @@ namespace Amherst
                     if(missions13ProbeTrace||stuck>5)Missions13Note($"drive stuck {stuck} at {player}, {left:F0} m short of {to}{Missions13Jam(aim,err)}");
                     if(stuck>5)break;
                     Missions13LetGo();
-                    if(stuck%3==0){
+                    // A reset would count as distance driven during the swap.
+                    if(!continuous58&&stuck%3==0){
                         yield return Missions13Press(Key.R);
                         yield return Missions13Frames(10);
                     }else{
@@ -1115,7 +1192,7 @@ namespace Amherst
             }
             yield return Missions13Stop();
             float short13=Vector2.Distance(player,to);
-            if(!missions13ProbeReal&&!thenWalk&&!walking&&short13>near+4&&Missions13Riders()>=riders&&missions13.StepIndex==step&&missions13.State==state&&limit>20&&limit<600){   // never where somebody is being led there
+            if(!continuous58&&!missions13ProbeReal&&!thenWalk&&!walking&&short13>near+4&&Missions13Riders()>=riders&&missions13.StepIndex==step&&missions13.State==state&&limit>20&&limit<600){   // never where somebody is being led there
                 // Placed on the road nearest the goal instead.
                 if(LaneNear(to,to+Direction(heading)*10,out var lane,out float bearing)){
                     Missions13Note($"placed on the road {Vector2.Distance(lane,to):F1} m from {to} after stopping {short13:F0} m short");

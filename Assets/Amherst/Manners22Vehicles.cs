@@ -95,6 +95,21 @@ namespace Amherst
             signals.Next(fireLens,ink,pose*Matrix4x4.Translate(center));
         }
 
+#if AMHERST_TESTS
+        internal int MissionBuses58(out Vector2 map){
+            map=default;
+            int drawn=0;
+            foreach(var v in fleet){
+                if(v.uid> -56||v.uid<= -100||v.role!=2)continue;
+                var view=v.parts[0].View58;
+                if(!view||!view.enabled||view.forceRenderingOff||!view.gameObject.activeInHierarchy)continue;
+                var at=view.transform.position;
+                map=new Vector2(at.x,-at.z);
+                drawn++;
+            }
+            return drawn;
+        }
+#endif
         internal void Begin(){
             count=0;
             foreach(var v in fleet)v.used=false;
