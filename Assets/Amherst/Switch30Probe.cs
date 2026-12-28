@@ -415,6 +415,9 @@ namespace Amherst {
             float range=Switch30Distance,up25=0,up90=0,top=0,down90=0,down25=0;
             double began=now-Switch30Clock;
             if(!glide)now=switch31Release;
+            // A development build also says what Unity itself did in a long frame.
+            using var hitch=!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
+            hitch?.Begin(name,player,0);
             while(true){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
