@@ -93,7 +93,12 @@ namespace Amherst
         }
         // A car ran into somebody (Rag10Folk.cs).
         void Guns27RunDown(int slot,Rigidbody body,float speedIn){
-            Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&!walking,default);
+            bool rolling=body==chassis&&bailRoll70;
+            if(!Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&(!walking||rolling),default)&&rolling&&street13On){
+                street13Counted[slot]=folks[slot].id;
+                TalkDeed22(TalkWord22.ranover);
+                Street13Crime(Street13HeatRunOver,1,folks[slot].id);
+            }
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>

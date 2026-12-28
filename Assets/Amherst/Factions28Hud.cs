@@ -148,8 +148,8 @@ namespace Amherst
             }
             factions28AskLine.EnableInClassList("above",prompt22>=0);
             if(dt<=0)return;
-            bool hail=I1Tap(Cmd.Greet)||walking&&pad&&Actions.Tap(Cmd.PadGreet);
-            bool insult=I1Tap(Cmd.Insult);                     // D-pad down is shared with the knife: Pad16.cs decides
+            bool hail=I1Tap(Cmd.Greet)||walking&&!wheelOpen70&&pad&&Actions.Tap(Cmd.PadGreet);
+            bool insult=I1Tap(Cmd.Insult);
             if(!walking&&pad){
                 if(Actions.Tap(Cmd.DriveTalk)){factions28DownFrom=yard;factions28DownSince=Valley.Time;}
                 if(factions28DownFrom==yard){

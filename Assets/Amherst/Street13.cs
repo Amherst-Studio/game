@@ -73,6 +73,7 @@ namespace Amherst
             Street13FightStart();
             Knife20Start();
             Guns27Start();
+            WheelAtlas70();
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();

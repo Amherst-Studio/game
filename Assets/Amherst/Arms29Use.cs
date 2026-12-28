@@ -9,7 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Arms29HoldFirst=.3f,Arms29HoldNext=.35f,Arms29WallStep=40;
+        const float Arms29HoldFirst=.3f,Arms29WallStep=40;
 
         // ------------------------------------------------------------ the old names
         bool knife20Owned{get=>Arms29Owns(1);set=>Arms29Bit(1,value);}
@@ -47,9 +47,6 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ choosing
-        readonly int[] arms29Last=new int[4];          // by kind: what was in the hand last
-        float arms29HoldAt;
-        bool arms29Pending,arms29Stepped;
         int arms29Recent;                              // for the HUD when the hands are empty
 
         bool Arms29Holdable(int row)=>Arms29Owns(row)&&(row<Arms29.FirstGun||Guns27Live)&&(row!=1||!Knife20Off);
@@ -58,6 +55,7 @@ namespace Amherst
         void Arms29Choose(int row){
             if(row==arms29Held||!Arms29CanHold)return;
             bool gun=arms29Held>=Arms29.FirstGun||row>=Arms29.FirstGun;
+            wheelLast70=arms29Held;
             Arms29Draw(row);
             if(coop16Client)Coop16SendPlayers();
             if(row!=0&&walker!=null)guns27TellScope=Arms29.Rows[row].scope;
@@ -65,24 +63,6 @@ namespace Amherst
             Guns27Play(gun?guns27ClickClip:knife20ClickClip,at,row==0?.35f:.55f);
         }
         bool guns27TellScope;
-        // Hands, hand weapons, handguns, long guns, hands.
-        void Arms29NextKind(){
-            int kind=arms29Held==0?0:Arms29.Rows[arms29Held].kind;
-            for(int k=kind+1;k<=3;k++){
-                int row=Arms29Holdable(arms29Last[k])?arms29Last[k]:0;
-                for(int i=1;row==0&&i<Arms29.Count;i++)if(Arms29.Rows[i].kind==k&&Arms29Holdable(i))row=i;
-                if(row!=0){Arms29Choose(row);return;}
-            }
-            Arms29Choose(0);
-        }
-        void Arms29SameKind(){
-            if(arms29Held==0)return;
-            int kind=Arms29.Rows[arms29Held].kind;
-            for(int n=1;n<Arms29.Count;n++){
-                int i=(arms29Held+n)%Arms29.Count;
-                if(i!=0&&Arms29.Rows[i].kind==kind&&Arms29Holdable(i)){Arms29Choose(i);return;}
-            }
-        }
         // The wheel: one back or on through all of them, the empty hands among them.
         void Arms29Step(int way){
             for(int n=1;n<=Arms29.Count;n++){
@@ -98,20 +78,9 @@ namespace Amherst
 #endif
                     Arms29Draw(0);
                 }
-                else{arms29Last[Arms29.Rows[arms29Held].kind]=arms29Held;arms29Recent=arms29Held;}
+                else arms29Recent=arms29Held;
             }
-            if(!GameOwnsInput){arms29Pending=false;return;}
-            // With empty hands the press draws at once. With something drawn the tap counts on
-            // release, otherwise a hold would first jump to the next kind.
-            if(Knife20Pressed()){
-                arms29HoldAt=Time.unscaledTime+Arms29HoldFirst;
-                if(arms29Held==0){Arms29NextKind();arms29Pending=arms29Held!=0;arms29Stepped=true;}
-                else{arms29Pending=true;arms29Stepped=false;}
-            }else if(arms29Pending){
-                if(Arms29Holding()){
-                    if(Time.unscaledTime>=arms29HoldAt){arms29HoldAt=Time.unscaledTime+Arms29HoldNext;arms29Stepped=true;Arms29SameKind();}
-                }else{arms29Pending=false;if(!arms29Stepped)Arms29NextKind();}
-            }
+            if(WheelInput70())return;
             if(walking&&Feet13&&!Arms29Scoped&&(!testing||guns27Raw)&&Arms29Any){
                 float wheel=Actions.Vector(Cmd.Scroll).y;
                 if(wheel!=0)Arms29Step(wheel>0?-1:1);
@@ -129,6 +98,7 @@ namespace Amherst
 
         void Guns27Weapon(float dt){
             for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
+            CrossMove70(dt);
             arms29Kick=Mathf.Max(0,arms29Kick-dt/.18f);
             if(Time.time-arms29ShotAt>Arms29.SpreadDelay)arms29Bloom=Mathf.Max(0,arms29Bloom-Arms29.SpreadRecovery*dt);
             if(!GameOwnsInput){guns27Clicking=false;arms29Burst=0;}
@@ -142,6 +112,7 @@ namespace Amherst
             ref readonly var r=ref Arms29.Rows[arms29Held];
             TalkFirearm22=true;
             if(Move10Busy){guns27Aiming=guns27Clicking=false;arms29AimTime=0;arms29Burst=0;return;}
+            if(wheelOpen70)return;
             guns27Aiming=Guns27Input(Cmd.Aim,Cmd.PadAim,false);
             arms29AimTime=guns27Aiming?arms29AimTime+dt:0;
             if(guns27Aiming)bodyAngle=yaw;
@@ -207,26 +178,15 @@ namespace Amherst
             // The rest of a frame is not lost, so the automatic keeps its nine a second.
             guns27Cool=Mathf.Max(guns27Cool,-Mathf.Min(dt,.05f))+1/r.rate;
             var muzzle=Guns27Muzzle;
-            var from=muzzle;var dir=walker.forward;float least=0;
-            if(guns27Aiming){
-                from=lens.transform.position;dir=lens.transform.forward;
-                least=Mathf.Max(0,Vector3.Dot(walker.position+Vector3.up*(1.4f*PlayerSize)-from,dir));     // nothing behind the shooter
-            }
-            float spread=(guns27Aiming?r.spread:r.hip)+arms29Bloom;
+            CrossRay70(muzzle,out var from,out var dir,out float least);
+            float spread=CrossSpread70();
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
             int struck=0,puffs=0;
-            var chest=walker.position+Vector3.up*(1.38f*PlayerSize);
+            var obstruction=CrossBarrel70(muzzle);
             float central=r.range;bool switched=false;
             for(int pellet=0;pellet<r.pellets;pellet++){
                 var way=Arms29Cone(dir,spread,++guns27Serial*17+pellet);
-                var hit=Guns27Trace(from,way,least,r.range);
-                // The camera looks past a corner that the gun is still behind.
-                if(hit.kind!=0){
-                    var line=hit.point-chest;
-                    // A person must be open to the gun itself; a wall stops every shot.
-                    var near=Guns27Block(chest,line.normalized,Mathf.Max(0,line.magnitude-.05f),hit.kind==1||hit.kind==2||hit.kind==5);
-                    if(near.kind!=0)hit=near;
-                }
+                var hit=CrossPath70(muzzle,from,way,least,r.range,obstruction,out _);
                 if(pellet==0){
                     central=hit.kind==0?r.range:hit.distance;
                     switched=Switch30Hit(from,dir,least,central);
@@ -247,7 +207,7 @@ namespace Amherst
                 }else if(hit.kind!=0&&puffs<r.wallPuffs){puffs++;Guns27Land(hit,way,0);}
             }
             arms29Kick=1;
-            Guns27Flash(muzzle);
+            Guns27Flash(muzzle,true);
             Guns27Play(Arms29Shot(row),muzzle,1);
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
@@ -270,7 +230,8 @@ namespace Amherst
                 }
                 Coop29Confirm(ref fired,hit);
             }
-            if(coop16On&&!coop16Client)Coop29Broadcast(fired);
+            if(!coop16On)CrossConfirm70(fired.verdict);
+            else if(!coop16Client)Coop29Broadcast(fired);
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir,float harm){
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;

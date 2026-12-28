@@ -446,13 +446,14 @@ namespace Amherst
             }
             return false;
         }
-        void ToggleCar(){
+        void ToggleCar(bool jump70=false){
             if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
             if(!BoltwoodBelow&&(TriumphDoor()||Lake27Door()))return;               // the motorcycle (TriumphRide.cs), the boat (Lake27Ride.cs)
             if(!BoltwoodBelow&&Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
-            if(walking&&Move10Busy)return;
+            if(walking&&(Move10Busy||bailRoll70))return;
             if(!walking){
+                if(jump70&&BailDriver70()){BailOpen70();return;}
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
                 parkedHeading=heading;parked=player;parkFloor=floor;
                 Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
@@ -733,9 +734,9 @@ namespace Amherst
             if(play&&!Switch30Mask){
                 InspectControls();
                 GarageControls();BoltwoodLift();
-                Board18Tick(dt);
+                Board18Tick(dt);BailTick70(dt);
                 Bike29Update(dt);
-                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
+                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar(true);}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
                 if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -749,7 +750,7 @@ namespace Amherst
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
-                var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
+                var mouse=wheelOpen70||testing||coop16Menu||Over14()?null:Mouse.current;
                 // Let the first stick movement cancel recentering in this frame.
                 TiltView70();
                 bool chaseLook=ChaseLook32&&speed>=-1;
@@ -796,7 +797,7 @@ namespace Amherst
                 if(coop16Menu)gas=turn=0;
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){
-                    if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
+                    if(!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;

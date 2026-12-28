@@ -177,7 +177,7 @@ namespace Amherst
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
             "-guns27Probe",
-            "-arms30Probe",
+            "-arms30Probe","-wheel70Probe",
             "-heat21Probe",
             "-height27Probe",
             "-heist29Crew",

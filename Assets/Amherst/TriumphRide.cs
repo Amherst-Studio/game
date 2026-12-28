@@ -286,7 +286,7 @@ namespace Amherst
             return false;
         }
         bool triumphParkAfterSlide;
-        void TriumphThrow(){
+        void TriumphThrow(bool jump70=false){
             // A host park is synchronous and resets the bike's velocity and lean.
             triumphParkAfterSlide=coop16On&&Coop29Pilot(0)==Coop16Me;
             var b=triumphBike;
@@ -303,8 +303,8 @@ namespace Amherst
             move10Known=true;move10On=true;
             triumphDoll=false;
             if(move10On){
-                Move10Begin();
-                triumphDoll=Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
+                if(!jump70)Move10Begin();
+                triumphDoll=jump70?BailKnock70(speedNow,b.Lean>=0?1:-1):Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
             }
             if(!triumphDoll){TriumphGiveMove10();triumphLie=3;}
             Tell("Down  /  walk up to the bike and press "+Pad16Hints.Either("{EnterExit}","{Board}")+" to pick it up",5);
@@ -399,7 +399,7 @@ namespace Amherst
                     player=triumphSeat=TriumphMap(triumphShown.at);heading=bodyAngle=triumphShown.heading;
                     if(triumphClaim){
                         toast="";
-                        if(triumphBike.Speed>1.5f)Tell("Stop to get off",2);
+                        if(triumphBike.Speed>BailSpeed70){triumphBike.Drop(Fall.Slide);TriumphThrow(true);}
                         else TriumphDismount();
                     }
                 }else if(triumphClaim&&walking&&triumphOnFootBefore&&!Bike29Riding&&!Bike29Claim){

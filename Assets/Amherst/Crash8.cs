@@ -259,7 +259,7 @@ namespace Amherst
             if(into<-1)Crash8Impact(new Vector3(at.x,from.y+.6f,-at.y),n,-into*1.2f);
             speed=Vector3.Dot(changed,chassis.rotation*Vector3.forward);
             // Nowhere to go for two seconds: back to the road.
-            if(++crash8Stuck>200&&changed.sqrMagnitude<1){crash8Stuck=0;Recover();}
+            if(++crash8Stuck>200&&changed.sqrMagnitude<1){crash8Stuck=0;if(bailRoll70)ParkPhysics();else Recover();}
             return 1;
         }
 

@@ -76,11 +76,7 @@ namespace Amherst
             Fill(x+66,y+62,122,8,Ink);
             Fill(x+66,y+62,122*part,8,street13Flash>0||part<.3f?new Color(.93f,.27f,.19f):Mint);
             Arms29Hud(x,y+74);
-            if(Coop16Now<coop29SignUntil){
-                float cx=W*.5f,cy=H*.5f;
-                for(int i=5;i<=9;i+=2)for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
-                    Fill(cx+a*i-1,cy+b*i-1,2,2,Gold);
-            }
+            if(wheelOpen70)WheelHud70();
             if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
             Heat21Hud(x,y);

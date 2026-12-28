@@ -196,7 +196,7 @@ namespace Amherst
                 r.solid.center=Vector3.up*.76f;
             }
             r.solid.transform.SetPositionAndRotation(c.at,c.turn);
-            r.solid.enabled=!(c.key==Wreck31Active&&motoring&&!walking);
+            r.solid.enabled=!(c.key==Wreck31Active&&motoring&&(!walking||bailRoll70));
         }
         bool Wreck31Blocked(Vector2 at){
             foreach(var r in wreck31Live)if(r.damage.exploded&&r.solid&&r.solid.enabled&&(r.car.Map-at).sqrMagnitude<25&&

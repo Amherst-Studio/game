@@ -439,7 +439,7 @@ namespace Amherst
                 Guns27Check(street13Arrests>arrests&&!guns27Owned&&guns27Rounds==0,"arrest takes the pistol",$"owned={guns27Owned} rounds={guns27Rounds}");
             }
 
-            // ---- 11. the pad: D-pad down, left trigger, right trigger, X
+            // ---- 11. the pad: left shoulder, left trigger, right trigger, X
             {
                 Guns27Empty();Guns27Stand();
                 Guns27Give(30);
@@ -448,15 +448,11 @@ namespace Amherst
                 host.Heat21Pad(true);               // a pad that exists only here, without the pad probe
                 guns27Pad=host.pad16Virtual;
                 yield return Guns27Wait(.5f);
-                yield return Guns27PadTap(GamepadButton.DpadDown);
+                Arms29Draw(1);Arms29Choose(7);
+                yield return Guns27PadTap(GamepadButton.LeftShoulder);
                 bool knife=Knife20Drawn&&!Guns27Out;
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                bool gun=Guns27Out&&!Knife20Drawn;
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                bool hands=!Guns27Out&&!Knife20Drawn;
-                Guns27Check(knife&&gun&&hands,"D-pad down goes round: knife, pistol, hands",$"knife={knife} gun={gun} hands={hands}");
-                yield return Guns27PadTap(GamepadButton.DpadDown);
-                yield return Guns27PadTap(GamepadButton.DpadDown);
+                yield return Guns27PadTap(GamepadButton.LeftShoulder);
+                Guns27Check(knife&&Guns27Out,"shoulder returns to last weapon",$"knife={knife} gun={Guns27Out}");
                 Guns27PadState(1,0);
                 yield return Guns27Wait(.6f);
                 bool aimed=guns27Aiming;
@@ -481,12 +477,11 @@ namespace Amherst
                 Guns27PadState(0,0);
                 Guns27Check(walked>1&&walked<3,"walks while aiming, no faster than a walk",$"m in 1.5 s={walked:F1}");
 
-                yield return Guns27Key(Key.H);      // hands
                 yield return Guns27Key(Key.H);      // knife
                 bool k=Knife20Drawn;
                 yield return Guns27Key(Key.H);      // pistol
                 bool p=Guns27Out;
-                Guns27Check(k&&p,"H goes round",$"knife={k} pistol={p}");
+                Guns27Check(k&&p,"H returns to last weapon",$"knife={k} pistol={p}");
                 guns27Mag=3;
                 yield return Guns27Key(Key.R);
                 yield return Guns27Wait(1.6f);

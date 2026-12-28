@@ -129,8 +129,9 @@ namespace Amherst
             ReleaseCamera();
         }
 
-        void Bike29Off(bool fall)
+        void Bike29Off(bool fall,bool jump70=false)
         {
+            float carry70=Bike29Core.Speed;
             var f = Direction(Bike29Bearing);
             var r = new Vector2(-f.y,f.x);
             var spot = Bike29At;
@@ -148,6 +149,7 @@ namespace Amherst
             Bike29Body.gameObject.SetActive(false);
             if (!fall) return;
             onFootView = false;
+            if(jump70){BailKnock70(new Vector3(f.x,0,-f.y)*carry70,Vector2.Dot(spot-Bike29At,r)>0?1:-1);return;}
             if (Move10On) {
                 Move10Begin();
                 Move10Knock(new Vector3(f.x,.42f,-f.y)*1.35f,default,default,"bike");
@@ -216,7 +218,7 @@ namespace Amherst
                     Bike29Off(true);
                 } else if (Bike29Live && I1Tap(Cmd.EnterExit)) {
                     Bike29Claim = true;
-                    if (Bike29Core.Speed>1.5f) Tell("Brake to get off",2);
+                    if (Bike29Core.Speed>BailSpeed70) Bike29Off(true,true);
                     else Bike29Off(false);
                 }
             } catch (Exception e) { Bike29Fault(e); }

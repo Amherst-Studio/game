@@ -12,8 +12,8 @@ namespace Amherst
 
         string[] i4PauseKeys,i4PadKeys;
         int i4PauseDevice=-1,i4KeysStamp;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   knife",
-            "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   hold for weapons",
+            "Punch or lights   /   back or view","Action wheel on foot / driving","Radio while driving"};
         string[] i4KeyDoes;
 
         internal void I4Back(){
@@ -41,7 +41,7 @@ namespace Amherst
             }
             return new[]{Pad16.Text("{Move}   /   {Brake} {Gas}"),Pair("{Jump}","{Handbrake}"),Pair("{Board}","{Dismount}"),Pad16.Text("{Look}"),
                 Pad16.Text("{Talk} / ")+Pair("{Sprint}","{Horn}"),Pad16.Text("{OpenMap} / {Raise} / {PadKnife}"),Pair("{Punch}","{Headlights}")+"   /   "+Pair("{Cancel}","{View}"),
-                Pad16.Text("{Wheel} + {Look}"),Pad16.Text("{Tune} + {Look}")};
+                Pair("{Tune}","{Wheel}")+Pad16.Text(" + {Look}"),Pad16.Text("{Tune} + {Look}")};
         }
 
         void I4PadOpen(){

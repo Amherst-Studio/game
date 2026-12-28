@@ -110,7 +110,9 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0)
-                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id);
+                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id,g.bailKind70==16?g.bailSpeed70:0);
+                if(g.bailKind70==32)
+                    Coop29Box(data.World(g.bailMap70),data.Orientation(g.bailMap70,g.bailYaw70),g.type,id,g.bailSpeed70);
                 if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 if(!g.track.Sample(Coop16Now,out var at,out float yaw))continue;
                 Coop29Box(at,Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll),

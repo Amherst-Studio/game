@@ -49,7 +49,19 @@ namespace Amherst
             public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
         }
-        Vector3 Guns27Muzzle=>walker.position+(Vector3.up*1.38f+walker.forward*.62f)*PlayerSize;
+        // The scope hides the rig. Hip fire also needs a level bore before LateUpdate lifts the arms.
+        Matrix4x4 ShotPose70{
+            get{
+                int row=Arms29Gun;
+                if(poseRow70==row&&(guns27Aiming&&arms29Aimed>=.99f||onFootView))return arms29Pose;
+                var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
+                var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
+                var grip=shoulder+turn*(row>8?-stock70[row]:Vector3.forward*.48f)*PlayerSize;
+                return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
+            }
+        }
+        Vector3 Breech70=>ShotPose70.MultiplyPoint3x4(chamber70[Arms29Gun]);
+        Vector3 Guns27Muzzle=>ShotPose70.MultiplyPoint3x4(muzzle70[Arms29Gun]);
         // The ground, felt for every 35 cm, and what is built, met exactly.
         // Event cover can pause between samples. A shot needs the first hit now.
         internal bool? TerrainHit50(Vector3 from,Vector3 dir,float range,ref float t,long until){

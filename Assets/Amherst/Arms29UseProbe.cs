@@ -18,7 +18,7 @@ namespace Amherst
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Arms30ProbeBoot(){
-            if(!Valley.Has("-arms30Probe"))return;
+            if(!Valley.Has("-arms30Probe")&&!Valley.Has("-wheel70Probe"))return;
             var go=new GameObject("arms30 probe");
             DontDestroyOnLoad(go);
             go.AddComponent<Arms30Boot>();
@@ -45,8 +45,8 @@ namespace Amherst
         void Arms30Clear(){
             Guns27Release();Guns27Holster();
             Arms29Take(1,Arms29.Count-1);
-            arms29Held=arms29Recent=0;arms29Refill=0;arms29Pending=false;
-            System.Array.Clear(arms29Last,0,arms29Last.Length);
+            arms29Held=arms29Recent=0;arms29Refill=0;WheelClose70();wheelLast70=0;
+            System.Array.Clear(wheelRows70,0,wheelRows70.Length);
             Arms29PlacesPack(true,null);
             Guns27Empty();
         }
@@ -115,12 +115,57 @@ namespace Amherst
             yield return Guns27Key(Key.H);yield return Guns27Wait(.3f);
             int away=arms29Held;
             Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: H draws and puts away",$"drawn={drawn} after={away}");
-            yield return Guns27PadTap(GamepadButton.DpadDown);yield return Guns27Wait(.3f);
+            yield return Guns27PadTap(GamepadButton.LeftShoulder);yield return Guns27Wait(.3f);
             drawn=arms29Held;
-            yield return Guns27PadTap(GamepadButton.DpadDown);yield return Guns27Wait(.3f);
+            yield return Guns27PadTap(GamepadButton.LeftShoulder);yield return Guns27Wait(.3f);
             away=arms29Held;
-            Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: D-pad down draws and puts away",$"drawn={drawn} after={away}");
+            Arms30Check(drawn==row&&away==0,$"{Arms29.Rows[row].name}: left shoulder draws and puts away",$"drawn={drawn} after={away}");
             yield return Guns27Key(Key.H);yield return Guns27Wait(.6f);
+        }
+
+        // Check the imported end as well as the grip. A flipped import leaves the grip unchanged.
+        void BarrelCheck70(int row,string view,bool carried){
+            float end=0;
+            if(row==7)end=guns27Mesh.bounds.max.z;
+            else{
+                var levels=Wheels32Load(Arms29.Rows[row].art);
+                if(levels!=null)foreach(var p in levels[0]){
+                    if(p.part!=(row==9?"Barrels":"Body"))continue;
+                    var bounds=p.mesh.bounds;
+                    var e=bounds.extents;
+                    end=p.local.MultiplyPoint3x4(bounds.center).z+Mathf.Abs(p.local.m20)*e.x+
+                        Mathf.Abs(p.local.m21)*e.y+Mathf.Abs(p.local.m22)*e.z;
+                }
+            }
+            var tip=muzzle70[row];tip.z=end;
+            var muzzle=arms29Pose.MultiplyPoint3x4(tip);
+            var bore=(muzzle-arms29Pose.MultiplyPoint3x4(chamber70[row])).normalized;
+            var screen=lens.WorldToViewportPoint(muzzle);
+            bool model=poseRow70==row&&Mathf.Abs(end-muzzle70[row].z)<.004f;
+            string name=Arms29.Rows[row].hud+" "+view;
+            if(!carried){
+                float dot=Vector3.Dot(bore,lens.transform.forward);
+                Arms30Check(model&&guns27Aiming&&dot>.98f&&screen.z>0&&screen.x>0&&screen.x<1&&screen.y>0&&screen.y<1,
+                    name+" barrel follows shot",$"dot={dot:F4} end={end:F3} viewport={screen:F3}");
+                return;
+            }
+            float clear=2;
+            void Body(Vector3 point,float radius){
+                var to=point-muzzle;
+                clear=Mathf.Min(clear,(to-bore*Mathf.Max(0,Vector3.Dot(to,bore))).magnitude-radius*PlayerSize);
+            }
+            var rig=activePerson;
+            Body(rig.head.position,.15f);
+            for(int i=0;i<=5;i++){
+                float t=i*.2f;
+                Body(Vector3.Lerp(rig.pelvis.position,(rig.left.upper.position+rig.right.upper.position)*.5f,t),.17f);
+                Body(Vector3.Lerp(rig.left.thigh.position,rig.left.knee.position,t),.095f);
+                Body(Vector3.Lerp(rig.right.thigh.position,rig.right.knee.position,t),.095f);
+                Body(Vector3.Lerp(rig.left.knee.position,rig.left.ankle.position,t),.075f);
+                Body(Vector3.Lerp(rig.right.knee.position,rig.right.ankle.position,t),.075f);
+            }
+            float forward=Vector3.Dot(bore,walker.forward);
+            Arms30Check(model&&clear>0&&forward>0,name+" bore clears body",$"clear={clear:F3} forward={forward:F3} end={end:F3}");
         }
 
         IEnumerator Arms30Gun(int row){
@@ -176,6 +221,7 @@ namespace Amherst
             arms30NoScope=true;
             yield return Guns27Wait(.3f);
             yield return Arms30Picture(art+"-carried");
+            BarrelCheck70(row,"carried",true);
             Guns27Buttons(true,false);
             yield return Guns27Wait(1);
             yield return Arms30Picture(art+"-aim-side");
@@ -185,13 +231,17 @@ namespace Amherst
             ReleaseCamera();
             yield return Guns27Wait(.6f);
             yield return Arms30Picture(art+"-over-shoulder");
-            arms30NoScope=false;
+            BarrelCheck70(row,"shoulder",false);
             onFootView=true;
             yield return Guns27Wait(.6f);
+            BarrelCheck70(row,"eyes",false);
+            arms30NoScope=false;
+            yield return Guns27Wait(.25f);
             yield return Arms30Picture(art+"-eyes-aim");
             Guns27Buttons(false,false);
             yield return Guns27Wait(.8f);
             yield return Arms30Picture(art+"-eyes");
+            BarrelCheck70(row,"eyes carried",true);
             onFootView=false;
         }
 
@@ -220,7 +270,7 @@ namespace Amherst
             castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
             float blow=r.lands/r.swing;
             var moments=new[]{blow*.35f,blow*.65f,blow*.85f,blow,blow+.2f,blow+.42f};
-            for(int i=0,again=0;i<moments.Length;i++){
+            for(int i=0;i<moments.Length;i++){
                 while(street13Swing>=0&&street13Swing<moments[i]*r.swing)yield return null;
                 yield return Arms30Picture(art+"-swing"+(i+1));
                 // A picture takes a few frames: each moment has a swing of its own.
@@ -259,6 +309,13 @@ namespace Amherst
             var host=Pad16.Host;
             host.Heat21Pad(true);
             guns27Pad=host.pad16Virtual;
+            if(Valley.Has("-wheel70Probe")){
+                yield return WheelProbe70();
+                host.Heat21Pad(false);
+                Debug.Log($"AMHERST wheel70 probe finished, {wheelFails70} failed");
+                Application.Quit(wheelFails70==0?0:3);
+                yield break;
+            }
 
             for(int row=1;row<Arms29.Count;row++){
                 Arms30Clear();
@@ -273,21 +330,8 @@ namespace Amherst
             // ---- all of them: every one reached, by taps and holds
             Arms30Clear();yield return Arms30Range();
             for(int i=1;i<Arms29.Count;i++){Arms29Give(i,Arms29.Rows[i].most);arms29Held=0;}
-            int seen=0;
-            for(int kind=0;kind<3;kind++){
-                yield return Guns27Key(Key.H);yield return Guns27Wait(.25f);
-                for(int n=0;n<6;n++){
-                    seen|=1<<arms29Held;
-                    InputSystem.QueueStateEvent(guns27Keys,new KeyboardState(Key.H));
-                    yield return Guns27Wait(.5f);
-                    InputSystem.QueueStateEvent(guns27Keys,new KeyboardState());
-                    yield return Guns27Wait(.15f);
-                }
-                if(kind==0){HoldCamera(data.World(player-guns27Along*3,2),data.World(player,1.2f),50);yield return Arms30Picture("hud-squares");ReleaseCamera();}
-            }
-            Arms30Check(seen==(1<<Arms29.Count)-2,"taps and holds of H reach all eleven",$"seen={seen}");
-            yield return Guns27Key(Key.H);yield return Guns27Wait(.25f);
-            Arms30Check(arms29Held==0,"one more tap: empty hands",$"held={arms29Held}");
+            yield return WheelAll70();
+            Arms30Check(wheelSeen70==(1<<Arms29.Count)-2,"wheel reaches all eleven",$"seen={wheelSeen70}");
 
             // Switch on the release frame, before the second round of the hip burst.
             Arms29Draw(11);arms29Cool[11]=0;
