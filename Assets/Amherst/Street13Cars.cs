@@ -312,7 +312,7 @@ namespace Amherst
         void Street13BoxFit(){
             if(chassis==null)return;
             var box=chassis.GetComponent<BoxCollider>();
-            var size=new Vector3(Valley.CarWidth[street13Type],.76f,Valley.CarLength[street13Type]);
+            var size=new Vector3(Valley.CarWidth[DrivenShape56],.76f,Valley.CarLength[DrivenShape56]);
             if(box.size==size)return;
             // Whatever it is now is the own car's (B may have swapped bodies).
             street13BoxSize=box.size;street13BoxCentre=box.center;street13BoxKept=true;

@@ -175,12 +175,15 @@ namespace Amherst
                 yield return PadPush(GamepadButton.South);
                 Check(at=="buy-7"&&Store30Has(7),"pad: down and A buys",$"focus '{at}'");
                 int before=game.StreetCash;
-                before=game.StreetCash;
+                var ammo=Shops15Host.Store30Root.Q<Button>("ammo-7");
+                Check(ammo.enabledInHierarchy&&ammo.canGrabFocus,"pad: ammo is focusable after purchase");
                 yield return PadPush(right:1);
                 at=Store30Focus();
                 yield return PadPush(GamepadButton.South);
                 Check(at=="ammo-7"&&game.StreetCash<before&&Shops15Host.Store30Up,"pad: right and A buys a box",$"focus '{at}'");
                 yield return Shot("screen-pad");
+                yield return PadPush(GamepadButton.DpadLeft);
+                Check(Store30Focus()=="buy-7","pad: left returns to the same weapon",Store30Focus());
                 yield return PadPush(GamepadButton.East);
                 Check(!Shops15Host.Store30Up&&inside==room,"pad: B shuts");
             }
