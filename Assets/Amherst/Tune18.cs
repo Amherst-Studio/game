@@ -57,17 +57,17 @@ namespace Amherst
             KeyDrive21(ref key);
             if(key==tune18Key||chassis==null)return;
             tune18Key=key;
-            var row=tune18=key==-1?VehicleTables.Coupe:key==-2?VehicleTables.Roadster:Tune18Row(key);
+            var row=tune18=Upgrades20Row(key==-1?VehicleTables.Coupe:key==-2?VehicleTables.Roadster:Tune18Row(key));
             chassis.mass=row.Mass;chassis.linearDamping=row.Damping;
             Tune18Weigh();
             for(int i=0;i<4;i++){
                 int a=i>>1;var w=tires[i];
-                w.transform.localPosition=Tune18Hub(key,i)+Vector3.up*Tune18Hang(a);
+                w.transform.localPosition=Tune18Hub(key,i)+Vector3.up*(Tune18Hang(a)-Upgrades20Lift);
                 w.radius=row.Radius[a];w.mass=row.WheelMass[a];
                 w.suspensionDistance=row.Travel[a];w.forceAppPointDistance=row.StrutHeight;
                 w.suspensionSpring=new JointSpring{spring=row.Spring[a],damper=row.Damper[a],targetPosition=row.Rest[a]};
             }
-            tune18Gears=key==-1?coupeGears:key==-2?gtGears:new GearSet{idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
+            tune18Gears=key==-1?Upgrades20Box(coupeGears):key==-2?Upgrades20Box(gtGears):new GearSet{idle=row.Idle,redline=row.Redline,cruiseUp=row.CruiseUp,cut=row.ShiftCut,
                 peak=row.Peak,peakAt=row.PeakAt,fall=row.Fall,launch=row.Launch,top=row.Gears,reverse=row.ReverseTop};
             drive10Tyre.relaxX=row.RelaxX;drive10Tyre.relaxY=row.RelaxY;
             drive10Tyre.restDamping=row.RestDamping;drive10Tyre.restLoad=row.RestLoad;
@@ -88,7 +88,7 @@ namespace Amherst
         // holds it, the body leaning as the player's own does.
         Vector4 tune18Slip;
         Motion18 Tune18Motion(float dt){
-            var motion=new Motion18{roll=swayRoll,pitch=swayPitch};
+            var motion=new Motion18{roll=swayRoll,pitch=swayPitch,lean=Lean20Own};
             motion.slip=tune18Slip;
             if(!motoring){motion.steer=steering*22;return motion;}
             motion.steer=(tires[0].steerAngle+tires[1].steerAngle)*.5f;

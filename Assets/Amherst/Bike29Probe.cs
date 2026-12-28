@@ -269,8 +269,12 @@ namespace Amherst
                 peer.map+=Vector2.right;
                 var packet=new Net16.Net16Writer(80);
                 packet.Byte(1);packet.I32(1);packet.U16(F16Walking);
-                while (packet.Length<60) packet.Byte(0);
-                Coop16HearPlayer(0,new Net16.Net16Reader().Set(packet.Data,0,packet.Length));
+                while (packet.Length<59) packet.Byte(0); // through the race gate, excluding the message kind
+                packet.Byte(128);packet.Byte(0); // stock ride height and paint in protocol 3
+                var reader=new Net16.Net16Reader().Set(packet.Data,0,packet.Length);
+                Coop16HearPlayer(0,reader);
+                Bike29Check(reader.Ok && reader.Left==0 && peer.flags==F16Walking && peer.lift==0 && peer.spray==0,
+                    "dismount packet includes ride height and paint");
                 Bike29Update(0);
                 Bike29Check(Bike29At==Bike29Home+Vector2.right*151 && Bike29Bearing==.7f,"client retains last free ride near home");
                 // The packet said on foot, with no vehicle. They get on again.
