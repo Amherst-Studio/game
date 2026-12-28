@@ -120,6 +120,11 @@ namespace Amherst
         }
         void Wheels(float dt){
             CabinPose();MotorPose(dt);
+            int flats=Wreck31Current?.Flats??0;
+            for(int i=0;i<4;i++){
+                var hub=touring?coupeWheels[i]:rims[i];
+                if(hub)hub.localScale=(flats&(1<<i))!=0?new Vector3(1.05f,.74f,.74f):Vector3.one;
+            }
             if(touring)return;
             wheelAngle=(wheelAngle+speed*dt*151)%360;
             for(int i=0;i<4;i++){

@@ -6,8 +6,14 @@ namespace Amherst
     // objects are reused (Physics settings) and GetContact does not allocate.
     public sealed class Crash8Body : MonoBehaviour
     {
-        void OnCollisionEnter(Collision hit)=>Homecoming.Game?.Crash8Contact(hit,true);
-        void OnCollisionStay(Collision hit)=>Homecoming.Game?.Crash8Contact(hit,false);
+        internal int looseSlot=-1;
+        void OnCollisionEnter(Collision hit){
+            if(looseSlot<0)Homecoming.Game?.Crash8Contact(hit,true);
+            else Homecoming.Game?.Wreck31LooseContact(looseSlot,hit);
+        }
+        void OnCollisionStay(Collision hit){
+            if(looseSlot<0)Homecoming.Game?.Crash8Contact(hit,false);
+        }
     }
     // Per frame effects, after the camera has been posed by Update.
     public sealed class Crash8Driver : MonoBehaviour

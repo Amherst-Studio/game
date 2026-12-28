@@ -232,6 +232,7 @@ namespace Amherst {
             bool foul=Valley.Rain>.3f||Valley.Weather==3;
             lampAutoNight=Valley.Night>(lampAutoNight?.14f:.22f);
             bool wanted=lampMode==LampOn||(lampMode==LampAuto&&!walking&&(lampAutoNight||foul));
+            if(Wreck31Current is Wreck31Damage damage&&damage.Dead)wanted=Wreck31Flicker(damage);
             lampHeadOn=wanted;lampTailOn=wanted;
             lampBrakeOn=!walking&&braking;
             lampReverseOn=!walking&&speed<-.18f;
@@ -384,6 +385,7 @@ namespace Amherst {
                     if(item.paint>=11004&&item.paint<12000)continue;
                     int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
                     var pose=item.pose;
+                    if(Wreck31Finish(pose.GetPosition()) is Wreck31Damage wreck&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
                     Vector3 pos=pose.GetColumn(3);
                     float d2=(pos-eye).sqrMagnitude;
                     if(d2>420*420||!Valley.Visible(pos,18)){lampCulled++;continue;}

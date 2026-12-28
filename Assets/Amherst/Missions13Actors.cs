@@ -265,6 +265,7 @@ namespace Amherst
         }
         void Missions13Create(Missions13Actor a,A13.ActorDef def,Vector2 at,float facing){
             Missions13Destroy(a.body);a.body=null;a.wobble=a.fallen=0;a.flung=default;a.wear=def.Wear;
+            if(def.Is==A13.Stuff.Vehicle&&!coop16Client)Wreck31Reuse(Wreck31Job(a.id));
             a.kind=def.Is;a.model=def.Model;a.here=true;a.aboard=a.arrived=a.down=false;a.path=null;a.liftIn=0;a.travel=0;a.speed=0;a.order=A13.Order.Stand;
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
@@ -359,7 +360,7 @@ namespace Amherst
                 else if(k==missions13LoanActor){at=aboard14?player:walking?parked:player;facing=walking?parkedHeading:heading;}
                 else if(a.aboard){at=walking&&!aboard14?parked:player;}
                 Coop16ActorAt(k,a,ref at,ref facing);
-                w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard&&!aboard14,Arrived=a.arrived,Down=a.down,X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
+                w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard&&!aboard14,Arrived=a.arrived,Down=a.down||a.kind==A13.Stuff.Vehicle&&Wreck31Dead(Wreck31Job(k)),X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
             }
         }
         // The person close enough to speak to.
@@ -610,6 +611,7 @@ namespace Amherst
         // ---------------------------------------------------------------- the borrowed vehicle
         // A vehicle some step asks the player to be in is theirs to take. A rival or a stuck car is not.
         bool Missions13Borrowable(int k){
+            if(Wreck31Dead(Wreck31Job(k)))return false;
             if(!missions13Actors[k].here||missions13Actors[k].model=="bicycle"||missions13.Now.Actors[k].Is!=A13.Stuff.Vehicle)return false;
             foreach(var step in missions13.Now.Steps)foreach(var c in step.Need)if(c.Is==A13.Is.In&&c.Actor==k)return true;
             return false;

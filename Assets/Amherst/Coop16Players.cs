@@ -107,6 +107,7 @@ namespace Amherst
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
+            public bool wreck31Burnt;
             public Transform[] hubs,carriers;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
         }
@@ -351,8 +352,18 @@ namespace Amherst
                     if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
                 }
             }
+            if(shell){
+                var damage=Wreck31At(Wreck31Own(g.coop29Id));
+                int flats=damage?.Flats??0;
+                for(int i=0;i<4;i++)if(g.hubs[i])g.hubs[i].localScale=(flats&(1<<i))==0?Vector3.one:new Vector3(1.05f,.74f,.74f);
+                bool burnt=damage?.exploded==true;
+                if(g.wreck31Burnt!=burnt){
+                    g.shell.GetComponentsInChildren(true,wreck31PeerPanels);
+                    Wreck31Char(wreck31PeerPanels,burnt);g.wreck31Burnt=burnt;
+                }
+            }
             if(g.shell&&g.shell.gameObject.activeSelf!=shell)g.shell.gameObject.SetActive(shell);
-            Coop29Driver(g,phone&&near,turn,dt);
+            Coop29Driver(g,phone&&near&&!Wreck31Dead(Wreck31Phone(g.coop29Id)),turn,dt);
             bool motorcycle=triumph&&!Bike29Peer(g);
             if(motorcycle&&near&&triumphModel){
                 if(!g.bike){g.bike=Instantiate(triumphModel.gameObject,coop16Root).transform;Coop16Strip(g.bike);}
@@ -367,6 +378,7 @@ namespace Amherst
             foreach(var c in root.GetComponentsInChildren<Light>(true))c.enabled=false;
         }
         // A copy of the garage's own coupe or GT, in their paint, solid to our car.
+        readonly System.Collections.Generic.List<MeshRenderer> wreck31PeerPanels=new System.Collections.Generic.List<MeshRenderer>(200);
         void Coop16Shell(Coop16Guest g){
             bool coupeNow=(g.flags&F16Coupe)!=0;
             if(g.shell&&g.shellCoupe==coupeNow&&g.shellFinish==g.finish)return;
@@ -394,7 +406,7 @@ namespace Amherst
                 g.hubHome[i]=coupeNow?sockets[i]:Original(i);
             }
             Coop29FinishCar(g,model,coupeNow);
-            g.shell=root;g.shellCoupe=coupeNow;g.shellFinish=g.finish;
+            g.wreck31Burnt=false;g.shell=root;g.shellCoupe=coupeNow;g.shellFinish=g.finish;
         }
         void Coop16Body(Coop16Guest g,bool foot,bool triumph,bool riding,Quaternion turn,bool near,float dt){
             if(g.rig==null||g.rigPerson!=g.person){
@@ -486,7 +498,7 @@ namespace Amherst
                 float d=Vector2.Distance(player,g.map);
                 if(d<best){best=d;found=id;}
             }
-            if(found<0||(parked-player).magnitude<best)return false;
+            if(found<0||(parked-player).magnitude<best||Wreck31Dead(Wreck31Peer(found)))return false;
             coop29OnBoat=coop16Guests[found].pose.pose==Lake27BoatPose;
             if(coop29OnBoat)Lake27Hold(true);
             Swim21Reset();coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
@@ -513,6 +525,7 @@ namespace Amherst
             ReleaseCamera();
         }
         void Coop16RideAlong(){
+            if(Wreck31Dead(Wreck31Peer(coop16Seat))){Coop16GetOut(true);return;}
             var d=coop16Guests[coop16Seat];
             if(!d.here||coop29OnBoat!=(d.pose.pose==Lake27BoatPose)||!Coop29Phone(d)&&(d.flags&(F16Walking|F16Triumph|F16Riding))!=0){Coop16GetOut(true);return;}
             if(Coop29Phone(d)){

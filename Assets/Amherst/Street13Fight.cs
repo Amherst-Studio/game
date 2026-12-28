@@ -394,7 +394,7 @@ namespace Amherst
 
         // ---- the driver who was in it
         int street13LastDriver=-1;
-        void Street13Driver(Vector2 at,Vector2 carAt){
+        void Street13Driver(Vector2 at,Vector2 carAt,bool fleeing=false){
             street13LastDriver=-1;
             if(!folkReady)return;
             if(town.InBuilding(at))at=carAt+(carAt-at);
@@ -407,7 +407,7 @@ namespace Amherst
             var f=FolkMake(slot,at,Heading(away));
             f.jogger=false;
             street13LastDriver=f.id;
-            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f,Coop29Actor);
+            if(!fleeing&&Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f,Coop29Actor);
             else Street13Flee(f,away,carAt);
             Guns27Robbed(slot);
         }

@@ -65,6 +65,7 @@ namespace Amherst
             coop16PeerStage=-1;
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
+            if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){
@@ -80,6 +81,7 @@ namespace Amherst
             // The mission test's driver, which plays the shared missions here, waits by this clock.
             StartCoroutine(Missions13Clock());
             bool host=Valley.Has("-coop16Host");
+            if(Valley.Has("-wreck31Probe")){yield return Wreck31Pair(host);yield break;}
             StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
         }
         void Coop16Check(bool ok,string what,string numbers=""){

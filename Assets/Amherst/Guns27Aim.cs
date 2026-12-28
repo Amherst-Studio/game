@@ -46,6 +46,7 @@ namespace Amherst
         struct Guns27Hit {
             public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground
             public int index;public bool head,flatable;
+            public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
         }
         Vector3 Guns27Muzzle=>walker.position+(Vector3.up*1.38f+walker.forward*.62f)*PlayerSize;
@@ -151,18 +152,32 @@ namespace Amherst
                 if((map-eye).sqrMagnitude>reach)return false;
                 return Guns27Box(from,dir,new Vector3(map.x,y,-map.y),forward,length,width,least,ref nearest);
             }
+            Guns27Hit Vehicle(Wreck31Car target,bool flat=false)=>new Guns27Hit{kind=3,flatable=flat,wreck31Car=target};
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
-                if((!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=new Guns27Hit{kind=3};
+                if((!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=Vehicle(Wreck31Lane(c));
             }
-            foreach(var c in street13Cops)if(c!=null&&c.on&&(!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.map,c.forward,Street13CopLength,Street13CopWidth,c.at.y))found=new Guns27Hit{kind=3};
+            foreach(var c in street13Cops)if(c!=null&&c.on&&(!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.map,c.forward,Street13CopLength,Street13CopWidth,c.at.y))found=Vehicle(new Wreck31Car(Wreck31Police(System.Array.IndexOf(street13Cops,c)),c.at,c.turn,Street13PoliceType));
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
-                if(Car(s.map,s.forward,s.length,s.width,s.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
+                if(Car(s.map,s.forward,s.length,s.width,s.pose.m13))found=Vehicle(Wreck31Standing(s.pose,s.type),true);
             }
             if(town.lots10!=null)for(int i=0;i<town.lots10Near.Count;i++){
                 var lot=town.lots10Near[i];
-                if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
+                if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))found=Vehicle(Wreck31Standing(lot.pose,lot.type),true);
+            }
+            wreck31Ray.Clear();
+            town.Wreck31Map(wreck31Ray,eye,nearest+6);
+            foreach(var target in wreck31Ray)if(Car(target.Map,target.Way,target.length,target.width,target.at.y))found=Vehicle(target,true);
+            for(int k=0;missions13!=null&&k<missions13.CastCount;k++){
+                var a=missions13Actors[k];
+                if(a==null||!a.here||a.kind!=Activities.Stuff.Vehicle||a.model=="bicycle"||k==missions13LoanActor||Coop16Loaned(k))continue;
+                var target=new Wreck31Car(Wreck31Job(k),data.World(a.at,a.lift),data.Orientation(a.at,a.facing),a.shape);
+                if((!standing||a.speed<.5f)&&Car(a.at,target.Way,target.length,target.width,target.at.y))found=Vehicle(target);
+            }
+            foreach(var s in crash8Cars)if(s!=null&&s.active&&s.parked&&s.wreck31Key!=0){
+                var target=new Wreck31Car(s.wreck31Key,s.body.position,s.body.rotation,s.type);
+                if(Car(target.Map,target.Way,target.length,target.width,target.at.y))found=Vehicle(target);
             }
             if(coop16On)for(int i=0;Coop29CarAt(i,out var box);i++){
                 if(standing&&Mathf.Abs(box.speed)>=.5f)continue;
@@ -170,13 +185,16 @@ namespace Amherst
                     // A bike stops a low round. Its rider remains exposed.
                     if(Mathf.Min(from.y,from.y+dir.y*nearest)>box.at.y+1.08f)continue;
                 }
-                if(Car(box.map,box.forward,box.size.z,box.size.x,box.at.y))found=new Guns27Hit{kind=3};
+                if(Car(box.map,box.forward,box.size.z,box.size.x,box.at.y)){
+                    long id=box.seat<0?Wreck31Park(box.map):box.size.y<1?Wreck31Own(box.seat):Wreck31Peer(box.seat);
+                    found=Vehicle(new Wreck31Car(id,box.at,coop29Solids[i].turn){width=box.size.x,length=box.size.z});
+                }
             }
-            if(!coop16ServerOn&&Coop29Guest==null&&walking&&Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=new Guns27Hit{kind=3,flatable=true};
+            if(!coop16ServerOn&&Coop29Guest==null&&walking&&Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=Vehicle(Wreck31Here(),true);
             // The shared boxes omit the local seat. A guest's ray is checked
             // before stepping into their shoes, while the host may be driving.
             if(coop16On&&!coop16ServerOn&&car&&(coop29Away||!walking&&(!standing||Mathf.Abs(speed)<.5f))&&
-                Car(Move10Map(car.position),Move10Map(car.forward),4.2f,1.95f,car.position.y))found=new Guns27Hit{kind=3};
+                Car(Move10Map(car.position),Move10Map(car.forward),4.2f,1.95f,car.position.y))found=Vehicle(Wreck31Here());
             if(Factions28Stops(from,dir,least,ref nearest))found=new Guns27Hit{kind=3};          // the gangs' van, bikes and things
             if(nearest>=best)return false;
             best=nearest;hit=found;return true;

@@ -176,8 +176,11 @@ namespace Amherst
         }
         partial void Coop29SeenGone(int seat){
             var g=coop16Guests[seat];
-            if(coop29HeldCar[seat]!=0&&g.heard)
+            if(coop29HeldCar[seat]!=0&&g.heard){
                 Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage);
+                Wreck31Move(Wreck31Taken(seat),Wreck31Park(g.map));
+            }
+            Wreck31Reuse(Wreck31Own(seat));Wreck31Reuse(Wreck31Taken(seat));Wreck31Reuse(Wreck31Phone(seat));
             coop29HeldCar[seat]=0;coop29Loans[seat]=coop29Picks[seat]=default;
             Coop29ReleaseMounts(seat,g);
         }
@@ -330,7 +333,14 @@ namespace Amherst
                         yes=Coop29ThingAdd(4,shape.c,0,(short)q.index*.0001f,(int)shape.source)!=0;
                     return;
                 }
-                if(!Coop29StandingAt(at,out var centre))return;
+                if(!Coop29StandingAt(at,out var centre)){
+                    if((q.value&15)!=0&&((seat==Coop16Me&&walking&&(parked-at).sqrMagnitude<.04f)||
+                       (seat!=Coop16Me&&(coop16Guests[seat].parkedMap-at).sqrMagnitude<.04f))){
+                        Wreck31Slash(at,q.value);yes=true;
+                    }
+                    return;
+                }
+                Wreck31Slash(centre,q.value);
                 int i=Coop29Find(3,centre);
                 if(i<0)yes=Coop29ThingAdd(3,centre,0,0,q.value)!=0;
                 else{
@@ -389,11 +399,12 @@ namespace Amherst
                     at=here;lift=.012f;
                 }
                 yes=Coop29ThingAdd(1,at,lift,(short)q.index*.0001f,carData,coop29Loans[seat].build,coop29Loans[seat].garage)!=0;
-                if(yes){coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
+                if(yes){Wreck31Move(Wreck31Taken(seat),Wreck31Park(at));coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
             }
-            if(distance>81)return;
+            if(distance>81||Wreck31Dead(Wreck31Park(at)))return;
             if(q.sub==Coop29TakeCar){
                 if(coop29HeldCar[seat]!=0||!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
+                Wreck31Move(Wreck31Park(at),Wreck31Taken(seat));
                 coop29Loans[seat]=new Coop29Item{kind=1,x=at.x,y=at.y,lift=.012f,yaw=Coop29CarYaw(q.index),data=appearance,build=car.build,garage=car.garage};
                 coop29HeldCar[seat]=appearance+1;yes=true;value=appearance|(car.build<<16);
             }else if(q.sub==Coop29LeaveCar){
@@ -402,6 +413,7 @@ namespace Amherst
                 if(!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
                 Vector2 to=at+(at-here).normalized*1.2f;
                 yes=Coop29ThingAdd(2,to,.012f,Coop29CarYaw(q.index),appearance,car.build,car.garage)!=0;
+                if(yes)Wreck31Move(Wreck31Park(at),Wreck31Park(to));
             }
         }
         bool Coop29RestorePickup(Coop29Item t)=>Coop29ThingAdd(t.kind,Coop29At(t),t.lift,t.yaw,t.data,t.build,t.garage)!=0;

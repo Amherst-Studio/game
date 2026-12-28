@@ -183,7 +183,7 @@ namespace Amherst
             int region=Mathf.Clamp((int)Valley.Region,0,places.Length-1);
             w.District=places[region];w.Canopy=canopy;
             w.Ear=ride==null?T.Ear.Outside:bike?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
-            w.Kind=ride;w.EngineOn=ride!=null;
+            w.Kind=ride;w.EngineOn=ride!=null&&(bike||Homecoming.Game?.Wreck31Current?.Power!=0);
             w.Rpm=rpm>=0?rpm:Valley.Rpm;w.Load=load>=0?Mathf.Clamp01(load):Mathf.Clamp01(Valley.Load);w.Speed=speed>=0?speed:Mathf.Abs(Valley.Speed);
             if(carRedline<=0){carIdle=w.Idle;carRedline=w.Redline;}       // what the mixer has for cars, back again after a ride
             bool twin=vehicle=="motorcycle";
@@ -196,7 +196,7 @@ namespace Amherst
             ownHorn=Mathf.Max(0,ownHorn-dt);
             for(int i=0;i<Valley.CarCount;i++){
                 ref var c=ref Valley.Cars[i];
-                Traffic(c,dt,Vehicle23(c.type),c.horn23);
+                if(Homecoming.Game?.Wreck31Finish(new Vector3(c.map.x,0,-c.map.y))?.Dead!=true)Traffic(c,dt,Vehicle23(c.type),c.horn23);
             }
             for(int i=0;i<who.Length;i++)if(!w.Movers[i].Live)who[i]=0;
             d.Update(dt);

@@ -147,7 +147,7 @@ namespace Amherst
         }
         long m10TBase,m10TBlocked,m10THouse;int m10NBase,m10NBlocked,m10NHouse;
         bool Move10Blocked(Vector2 p,float margin){
-            if(BoltwoodFootBlocked(p,margin))return true;
+            if(Wreck31Blocked(p)||BoltwoodFootBlocked(p,margin))return true;
             if(BoltwoodAt(p,out _))return false;
             long began=Stopwatch.GetTimestamp();
             town.swim21Pass=Swim21On;bool hit=town.Blocked(p,margin)&&!Rooms19Apron(p);town.swim21Pass=false;   // the way up to a room's door (Rooms19)

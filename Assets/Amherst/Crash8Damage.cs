@@ -616,7 +616,7 @@ namespace Amherst
                 }
                 // Looks only here: a car found by position is not marked as damaged, so it
                 // drives on or waits exactly as it did before (Crash8Traffic reads damage).
-                if(struck!=null)s.damage=Mathf.Max(s.damage,dv);
+                if(struck!=null&&dv>5)s.damage=Mathf.Max(s.damage,dv);
                 float push=Mathf.Clamp((dv-3)*.024f,0,.24f);
                 if(push<.012f||crash8Folds.Count>3)return;
                 var shell=town.Crash8FleetShell(s.type);
@@ -639,7 +639,6 @@ namespace Amherst
             }
             crash8Busy=null;crash8Folding=null;
             crash8Blows.Clear();crash8Folds.Clear();crash8ScrapeQueued=false;
-            crash8Steam=0;
         }
         // Put every panel back.
         void Crash8Mend(){

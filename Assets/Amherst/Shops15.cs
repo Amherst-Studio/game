@@ -32,7 +32,7 @@ namespace Amherst
         internal float Shops15Hidden{get=>street13Hidden;set=>street13Hidden=value;}
         internal bool Shops15Searching=>street13Searching;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
-        internal void Shops15Repair()=>Crash8Repair();
+        internal void Shops15Repair()=>Wreck31Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);
         internal Material Shops15BodyPaint()

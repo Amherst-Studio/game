@@ -346,6 +346,11 @@ namespace Amherst
                 if(kind==1)crowd=true;
                 if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
+                if(kind==3&&Coop29Host){
+                    var target=Guns27Block(muzzle,dir,Mathf.Min(gun.range,ray.distance*.01f+2),true);
+                    if(target.kind==3&&Mathf.Abs(target.distance-ray.distance*.01f)<2)Wreck31Shoot(target,row,seat);
+                    continue;
+                }
                 if(!Coop29Rewind(ray,muzzle,dir,gun.range,self,out var hit))continue;
                 int k=count;
                 if(gun.pellets>1){

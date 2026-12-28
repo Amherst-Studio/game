@@ -389,7 +389,7 @@ namespace Amherst
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
         bool P1Guided(float dt,float gas,float turn,bool stop){
-            if(gas!=0||turn!=0||stop)cruise=false;
+            if(gas!=0||turn!=0||stop||Wreck31Current?.Power<1)cruise=false;
             if(cruise){
                 float limit=street.type>=2?19:12;
                 int mph=data.controls.Speed(street.id,player,WorldData.Direction(heading));
@@ -429,6 +429,7 @@ namespace Amherst
                 if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
                 else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in",5);
             }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
+                if(Wreck31Dead(Wreck31Active)){Tell("The engine is dead");return;}
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
             }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
         }

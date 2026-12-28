@@ -22,6 +22,7 @@ namespace Amherst
             public GameObject go;public Rigidbody body;public BoxCollider box;public readonly SphereCollider[] wheels=new SphereCollider[4];
             public Neighbor car;public int uid,type,color;
             public bool active,parked,wreck,waiting;
+            public long wreck31Key;public float wreck31Wait,wreck31Water;
             public float age,still,unseen,wait,travel,damage;
             public int collide16Owner;     // police car or opponent + 1 (Collide16.cs)
             public Mesh dent;
@@ -39,6 +40,7 @@ namespace Amherst
                 var s=crash8Cars[i]=new Crash8Car();
                 s.go=new GameObject("Crash8 loose car "+i);
                 s.body=s.go.AddComponent<Rigidbody>();
+                s.go.AddComponent<Crash8Body>().looseSlot=i;
                 s.body.interpolation=RigidbodyInterpolation.Interpolate;
                 s.body.mass=1500;s.body.linearDamping=.05f;s.body.angularDamping=.3f;
                 s.body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
@@ -73,7 +75,7 @@ namespace Amherst
             s.body.inertiaTensor=new Vector3(2400,2700,800);s.body.inertiaTensorRotation=Quaternion.identity;
             s.body.linearVelocity=velocity;s.body.angularVelocity=Vector3.zero;
             Collide16Spawned(s,length,width);
-            s.active=true;s.parked=s.wreck=s.waiting=false;s.age=s.still=s.unseen=s.wait=s.damage=0;
+            s.wreck31Wait=.15f;s.wreck31Water=0;s.wreck31Key=0;s.active=true;s.parked=s.wreck=s.waiting=false;s.age=s.still=s.unseen=s.wait=s.damage=0;
             s.type=type;s.car=null;s.kept=null;
             crash8Woken++;
             return s;
@@ -98,6 +100,7 @@ namespace Amherst
             return Coop29Ask(Coop29LeaveCar,kind,Coop29CarCode(slot.type,slot.paint,Heading(slot.forward)),slot.map,id,null);
         }
         bool Crash8WakeParked(in ParkedSlot slot){
+            if(Wreck31Dead(Wreck31Park(slot.map)))return false;
             if(coop16On){
                 int i=Coop29Find(0,slot.map);
                 return i<0?Coop29Shove(slot,8,slot.roadKey):Coop29Shove(slot,2,coop29Things[i].number);
@@ -106,7 +109,7 @@ namespace Amherst
             var at=(Vector3)slot.pose.GetColumn(3)-Vector3.up*.012f;
             var s=Crash8Spawn(slot.type,at,turn,Vector3.zero);
             if(s==null)return false;
-            s.parked=true;s.wreck=true;s.color=slot.paint;
+            s.wreck31Key=Wreck31Park(slot.map);s.parked=true;s.wreck=true;s.color=slot.paint;
             s.kept=Upgrades20Woken(in slot);
             var key=WorldData.Cell(slot.map);
             if(parkedCells.TryGetValue(key,out var list))
@@ -229,7 +232,7 @@ namespace Amherst
             }
         }
         bool Crash8CanDrive(Crash8Car s){
-            if(s.damage>=2.5f)return false;
+            if(s.damage>=2.5f||s.car!=null&&Wreck31Dead(Wreck31Traffic(s.car)))return false;
             var turn=s.body.rotation;
             if((turn*Vector3.up).y<.9f)return false;
             var rel=SolidMap(s.body.position)-s.car.lane;

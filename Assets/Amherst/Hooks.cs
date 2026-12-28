@@ -670,6 +670,7 @@ namespace Amherst
             try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
         bool WalkBarred(Vector2 to){
+            if(Wreck31Blocked(to))return true;
             if(!valleyOn)return false;
             bool blocked=false;
             if(On(Valley.Sys.Kerbside))try{KerbsideWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}

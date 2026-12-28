@@ -184,6 +184,7 @@ namespace Amherst
             crash8Hot=2.5f;
             Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
+            Wreck31Impact(point,dv);
             Crash8Dent(point,normal,dv);
             if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
         }
@@ -220,7 +221,7 @@ namespace Amherst
                 else if(SolidWorldLive){
                     // Buildings, trees and props have colliders: only water, the edge
                     // of the map and a body already deep inside something.
-                    if(town.Crash8Water(probe,.2f)){bad=true;at=probe;}
+                    if(town.Crash8Water(probe,.2f)){Wreck31Water(probe);bad=true;at=probe;}
                     else bad=town.Crash8Water(centre,.6f)||town.Blocked(centre,.02f);
                 }else{
                     if(town.Blocked(probe,.82f)){bad=true;at=probe;}

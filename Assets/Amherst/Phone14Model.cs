@@ -431,7 +431,7 @@ namespace Amherst
         // Asked while the cars of this frame are gathered. True when the friend's car draws itself.
         bool plainCar14;                        // for the test: the town's own body instead, to tell what the model costs
         bool ModelOwn14(Neighbor car,in Matrix4x4 pose){
-            if(plainCar14||!car.ride14||car!=rideCar14||car.color>=0)return false;
+            if(plainCar14||!car.ride14||car!=rideCar14||car.color>=0||Wreck31At(Wreck31Traffic(car))?.exploded==true)return false;
             // By the car's own paint, not by who is called: a car that is only leaving keeps its colour.
             if(modelFor14!=car.color){modelFor14=car.color;modelKey14=ModelKey14(body14,Friends14.All[-1-car.color]);}
             if(!models14.TryGetValue(modelKey14,out var m)||m==null)return false;

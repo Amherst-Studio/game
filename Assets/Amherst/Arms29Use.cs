@@ -229,6 +229,7 @@ namespace Amherst
                     switched=Switch30Hit(from,dir,least,central);
                 }
                 if(coop16Client)Coop29RayAt(row,muzzle,way,switched?default:hit);
+                else if(!switched&&hit.kind==3)Wreck31Shoot(hit,row,Coop16Me);
                 if(hit.kind==1||hit.kind==2||hit.kind==5){
                     float harm=Arms29.Harm(row,(hit.point-muzzle).magnitude,hit.head);
                     if(harm<=0)continue;
@@ -285,7 +286,7 @@ namespace Amherst
                 if(!coop29Away)TalkDeed22(TalkWord22.punched);
                 Guns27HarmOfficer(o,harm,true,push);
             }else if(hit.kind==3){
-                if(hit.flatable&&Knife20TryFlatTireAt(map-along*.65f,along,1f))return;
+                if(hit.wreck31Car.key==0&&hit.flatable&&Knife20TryFlatTireAt(map-along*.65f,along,1f))return;
                 Knife20EmitPuffs(hit.point,1,3);
                 if(hit.flatable)Guns27Mark(hit.point);
             }else if(hit.kind==4)Knife20EmitPuffs(hit.point,2,4);
