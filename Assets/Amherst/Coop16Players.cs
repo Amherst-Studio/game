@@ -147,6 +147,7 @@ namespace Amherst
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
             if(rooms19Room!=null)flags|=F16Indoors;
+            if(fight30Stomp>=0)flags|=F16Stomp;
             // The own car stands where it was left.
             bool left=walking&&!missions13Lent&&!riding;
             if(left)flags|=F16Parked;
@@ -367,6 +368,7 @@ namespace Amherst
                 else g.slashClock=0;
                 Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
             }
+            Fight30Peer(System.Array.IndexOf(coop16Guests,g),rig,(g.flags&(F16Stomp|F16Down))==F16Stomp,dt);
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }
         // ------------------------------------------------------------ riding along

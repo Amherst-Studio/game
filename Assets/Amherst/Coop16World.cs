@@ -210,7 +210,7 @@ namespace Amherst
                 if(!f.alive)continue;
                 float d=(f.map-map).sqrMagnitude;
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
-                w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0));w.Byte((int)f.act);
+                w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?Fight30Gone:0));w.Byte((int)f.act);
                 w.Byte((f.jogger?1:0)|(f.rag!=null?2:0)|Rage27Pose(f.id,Life21Bits(f)));
                 w.Fixed32(f.map.x,100);w.Fixed32(f.map.y,100);
                 w.Fixed16(Coop16Wrap(f.heading),10000);
@@ -380,6 +380,7 @@ namespace Amherst
                 p.map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
                 p.heading=r.Fixed16(10000);p.pace=r.Byte()/255f;p.phase=r.Byte()/255f;p.scale=r.Byte()*.01f;p.wide=r.Byte()*.01f;
                 if((p.state&Rage27Remote)!=0){pursuer=p.id;p.state&=~Rage27Remote;}
+                if((p.state&Fight30Gone)!=0){p.flags|=256;p.state&=~Fight30Gone;}      // dead at the host
                 p.lift=r.Fixed16(100);p.wear=r.U16();p.coat=r.Byte();p.trim=r.Byte();
                 if(!r.Ok||slot>=FolkCapacity||p.rig>=FolkLooks.Rigs||p.look>=FolkLooks.PerRig||p.state>(int)FolkState.Sitting||
                    p.act>(int)Doing.Bus){r.Ok=false;return;}
@@ -407,6 +408,10 @@ namespace Amherst
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
                 Life21Hear(f,s.flags,dt,i);
+                if((s.flags&256)!=0&&!Guns27Dead(f)){
+                    f.guns27DeadId=f.id;f.guns27DiedAt=Valley.Time;
+                    if(f.rag!=null&&f.rag.rising){Rag10End(f.rag);f.rag=null;Rag10Hit(i,Vector3.up,1.5f);}
+                }
                 if(f.rag!=null){
                     var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
                     // Down here and not at the host: we did it, so tell them.

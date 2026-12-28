@@ -457,6 +457,7 @@ namespace Amherst
                 }break;
                 case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
                 case C16Retry:Missions13Retry(from);break;
+                case C16Fight:Fight30Hear(from,r);break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){
                     if(missions13.State==A13.State.Running){string line=g.name+" ended the job";Coop16Say(line);var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);}
