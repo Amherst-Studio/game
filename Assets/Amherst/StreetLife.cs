@@ -228,6 +228,7 @@ namespace Amherst
         }
         // Benches and bus stops fill when they are out of sight, or at once after a move.
         void StreetAnchors(Vector2 eye,bool all){
+            Shelter28Sitters(all);
             float h=Valley.Hour;
             bool rain=Valley.Weather==2;
             float day=h<7||h>=22?.04f:h<9?.2f:h<18?.45f:h<20?.25f:.1f;

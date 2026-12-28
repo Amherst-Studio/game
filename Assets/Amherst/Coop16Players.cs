@@ -138,6 +138,7 @@ namespace Amherst
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
+            Shelter28Guest(g,null);
             Coop29DisposeGuest(g);coop29Dressed[id]=false;
             if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
             g.Switch30Leaving?.Dispose();
@@ -422,7 +423,7 @@ namespace Amherst
             }
             bool show=near&&(g.map-player).sqrMagnitude<170*170;
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
-            if(!show)return;
+            if(!show){Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
@@ -435,6 +436,7 @@ namespace Amherst
                 rig.body.SetPositionAndRotation(at,facing);
                 rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
                 rig.body.position+=at+facing*seat-rig.pelvis.position;
+                Shelter28Guest(g,null);
                 Coop29Dress(g,rig,dt);
                 return;
             }
@@ -450,10 +452,12 @@ namespace Amherst
                 rig.run.Apply(g.stride,running);
             }
             if((g.flags&F16Down)!=0){
+                Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
                 return;
             }
+            Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
         }
         // ------------------------------------------------------------ riding along

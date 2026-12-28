@@ -66,6 +66,7 @@ namespace Amherst
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
             Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
+            Shelter28Start();
             street13On=true;
             street13Probing=Valley.Probe("-street13Probe");
             Street13CarsStart();
@@ -84,6 +85,7 @@ namespace Amherst
             Factions28ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
+            Shelter28Load();
             if(!street13On)return;
             Rage27Load(store);
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
@@ -94,6 +96,7 @@ namespace Amherst
             Factions28Load(store);
         }
         partial void PlaySave(Valley.Store store){
+            Shelter28Save();
             if(!street13On)return;
             Rage27Save(store);
             store.SetFloat("street13.health",street13Health);
@@ -106,6 +109,7 @@ namespace Amherst
         }
         partial void PlayTick(float dt){
             Coop29Tick(dt);
+            if(dt>0&&aboard14)Shelter28Aboard(dt);
             if(!street13On||dt<=0)return;
             Rage27Tick(dt);
             Factions28Tick(dt);
@@ -128,6 +132,7 @@ namespace Amherst
             Street13CarsTick(dt);
             Knife20Tick(dt);
             Guns27Tick(dt);
+            Shelter28Tick(dt); // after Arms29 selects a weapon, before fight input
             Street13FightTick(dt);
             if(!coop16On){Street13PoliceTick(dt);Heat21Tick(dt);}
             Street13Damage(dt);
@@ -136,6 +141,7 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
+            Shelter28Late(dt);
             if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
@@ -148,10 +154,12 @@ namespace Amherst
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             Heat21Input(ref gas,ref turn,ref run);
+            Shelter28Input(ref gas,ref turn,ref run);
             if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
+            Shelter28Reset();
             if(!street13On)return;
             if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
             Street13PoliceClear();
@@ -165,6 +173,7 @@ namespace Amherst
         }
         partial void PlayDispose(){
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
+            Shelter28Dispose();
             Street13CarsDispose();
             Street13FightDispose();
             Knife20Dispose();

@@ -136,17 +136,20 @@ namespace Amherst
             if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
-            var mouse=Mouse.current;
-            if(mouse==null)return false;
-            if(Actions.Tap(Cmd.Primary)){street13Pressed=true;street13PressAt=Time.unscaledTime;street13PressPoint=Actions.Vector(Cmd.Pointer);}
-            if(!street13Pressed||!Actions.Released(Cmd.Primary))return false;
-            street13Pressed=false;
-            // A drag turns the view; a click punches.
-            return Time.unscaledTime-street13PressAt<.3f&&(Actions.Vector(Cmd.Pointer)-street13PressPoint).sqrMagnitude<14*14;
+            return Street13Clicked(ref street13Pressed,ref street13PressAt,ref street13PressPoint);
+        }
+        // A short press of the primary button that did not move: a drag turns the view, a click strikes.
+        // Each user keeps its own press (the punch here, the axe and hammer in Shelter28.cs).
+        static bool Street13Clicked(ref bool pressed,ref float at,ref Vector2 point){
+            if(Mouse.current==null)return false;
+            if(Actions.Tap(Cmd.Primary)){pressed=true;at=Time.unscaledTime;point=Actions.Vector(Cmd.Pointer);}
+            if(!pressed||!Actions.Released(Cmd.Primary))return false;
+            pressed=false;
+            return Time.unscaledTime-at<.3f&&(Actions.Vector(Cmd.Pointer)-point).sqrMagnitude<14*14;
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out;
+            bool can=!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
             bool punch=Street13PunchPressed(),boot=Fight30StompKey();
             // Somebody lying at the feet: the same button stomps (Fight30.cs).
             bool free=(punch||boot)&&can&&street13Swing<0&&fight30Stomp<0;

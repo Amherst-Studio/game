@@ -198,6 +198,7 @@ namespace Amherst
             "-rooms19Probe",
             "-score17Probe",
             "-season22Probe",
+            "-shelter28Probe",
             "-shops15Probe",
             "-sidejobs15Probe",
             "-skills16Probe",

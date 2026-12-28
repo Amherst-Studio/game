@@ -238,6 +238,7 @@ namespace Amherst
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            if(Valley.Has("-shelter28Coop")){yield return Shelter28CoopRun(true);Coop16Done();yield break;}
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
@@ -301,6 +302,7 @@ namespace Amherst
         IEnumerator Coop16ProbeGuest(){
             missions13Haste=2;mute=true;
             if(Valley.Has("-rooms19Coop")){yield return Rooms19CoopGuest();Coop16Done();yield break;}
+            if(Valley.Has("-shelter28Server"))shelter28JoinCash=StreetCash;
             string right=coop16JoinCode;
             yield return Coop16Wait(5);
             coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);
@@ -319,9 +321,13 @@ namespace Amherst
                 yield return Coop16Until(()=>coop16On||coop16==null,20);
                 if(!coop16On)yield return Coop16Wait(3);
             }
-            yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,20);
+            yield return Coop16Until(()=>coop16On&&(coop16Guests[0].heard||Valley.Has("-shelter28Server")),20);
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
+            if(Valley.Has("-shelter28Coop")){
+                if(Valley.Has("-shelter28Server"))yield return Shelter28ServerRun();else yield return Shelter28CoopRun(false);
+                Coop16Done();yield break;
+            }
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();

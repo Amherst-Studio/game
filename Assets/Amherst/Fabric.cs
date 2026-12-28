@@ -534,7 +534,7 @@ namespace Amherst {
             }
             foreach(int i in list){
                 var b=set.buildings[i];
-                if(b.cell!=tile.cell)continue;
+                if(b.cell!=tile.cell||b.left)continue;
                 // Keep the surveyed roof outline for replacement and seating above.
                 if(b.solids!=null){tile.houses.AddRange(b.solids);continue;}
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
@@ -805,6 +805,7 @@ namespace Amherst {
         internal Vector2 lo,hi;
         internal Vector2Int cell;
         internal float datum=float.NaN;
+        internal bool left;                 // left out: the woods shelter stands here (Shelter28Kit.cs)
         internal FabricBuilding(){}
         internal FabricBuilding(Vector2[] points){ring=points;Box();}
         internal void Box(){
@@ -929,6 +930,7 @@ namespace Amherst {
                 var dir=Inflate(r.ReadBytes(packed),packed,new byte[raw],raw);
                 buildings=new FabricBuilding[nb];
                 using(var d=new BinaryReader(new MemoryStream(dir))){
+                    int shelter=0;
                     for(int i=0;i<nb;i++){
                         var b=buildings[i]=new FabricBuilding();
                         var origin=new Vector2(d.ReadSingle(),d.ReadSingle());
@@ -942,6 +944,7 @@ namespace Amherst {
                             for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++)anchors.Add(key+new Vector2Int(u,v));
                         }
                         b.Box();
+                        b.left=Shelter28Site.Stands((b.lo+b.hi)*.5f);if(b.left)shelter++;
                         var lo=WorldData.Cell(b.lo-Vector2.one*24);var hi=WorldData.Cell(b.hi+Vector2.one*24);
                         for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
                             var key=new Vector2Int(x,y);
@@ -949,6 +952,8 @@ namespace Amherst {
                             list.Add(i);
                         }
                     }
+                    // The survey drew the woods shelter as a closed house; a later bake must still find exactly that one.
+                    if(shelter!=1)Debug.LogWarning("AMHERST shelter28: "+shelter+" surveyed buildings stand where the woods shelter is, expected 1");
                     for(int i=0;i<nc;i++){
                         var key=new Vector2Int(d.ReadInt16(),d.ReadInt16());
                         cells.Add(key,new FabricCell{first=d.ReadInt32(),count=d.ReadUInt16(),
@@ -1091,6 +1096,11 @@ namespace Amherst {
                 for(int run=0;run<runs[s];run++){
                     int building=BitConverter.ToUInt16(raw,table+run*8),rv=BitConverter.ToUInt16(raw,table+run*8+2),ri=BitConverter.ToInt32(raw,table+run*8+4);
                     float ground=datum[building];
+                    if(set.buildings[cell.first+building].left){        // no shell: flat triangles, nothing to see or hit
+                        for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)vertex;
+                        for(int i=0;i<rv;i++,v++)outVerts[vertex++]=default;
+                        continue;
+                    }
                     int paneFrom=index;
                     bool walked=near&&(set.slots[built.slots[s]]=="wood"||set.slots[built.slots[s]]=="stone");
                     for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)(vertex+BitConverter.ToUInt16(raw,idx+k*2));
@@ -1107,7 +1117,7 @@ namespace Amherst {
                     Shops12Note(s,building,paneFrom,ri);
                 }
             }
-            if(nv==0){lo=hi=Vector3.zero;}
+            if(nv==0||lo.x>hi.x){lo=hi=Vector3.zero;}      // or every building here is left out
             Shops12Apply(built,key,datum);
             if(near)built.paints=FabricVertex.Group(set.periods,built.vertices,built.indices,ref built.slots,ref built.counts);
             else{
@@ -1127,6 +1137,7 @@ namespace Amherst {
                 var centre=new Vector2(key.x*144+72,key.y*144+72);
                 var ranks=new Dictionary<int,List<byte>>();
                 for(int i=0;i<np;i++){
+                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].left)continue;
                     var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
                         datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);

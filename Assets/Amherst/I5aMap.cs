@@ -225,6 +225,7 @@ namespace Amherst
                     }
                 }
                 if(On(Valley.Sys.Missions)&&missions13!=null)I5aGoals();
+                Shelter28MapMark();
                 Events16Host.Events16Marks(events16MapSpots);
                 Events16MapDrawn=0;
                 foreach(var spot in events16MapSpots){

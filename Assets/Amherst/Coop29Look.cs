@@ -169,6 +169,7 @@ namespace Amherst
                 }
             }
             Coop29WeaponPose(ref p);
+            if(p.pose==0&&p.held==0)Shelter28SendPose(ref p);
             if(heat21Gave){p.pose=27;p.held=0;}
 #if AMHERST_TESTS
             if(coop29ProbePose.pose!=0)p=coop29ProbePose;
@@ -210,7 +211,7 @@ namespace Amherst
                 case 14:case 15:
                     Coop29SwimPose(rig,g.at,f,r,rig.WorldSize,t*2*Mathf.PI,t*4*Mathf.PI,p.aim-90,
                         g.at.y+1.35f*rig.WorldSize,g.at.y,t*3,g.speed>.35f||p.pose==15?1:0,1,p.pose==15,out _);break;
-                case 16:rig.seat.Apply(t);break;
+                case 16:if(!Shelter28GuestSeat(g,rig,t))rig.seat.Apply(t);break;
                 case 17:case 18:
                     var ball=g.at+f*.36f+r*(p.pose==17?.4f:.1f)+u*(p.pose==17?.13f+Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI*2)),.75f):1.2f+t*.83f);
                     Hoops21Arm(rig,ball+u*.09f,1,ball-r*.13f,p.pose==17?0:1);

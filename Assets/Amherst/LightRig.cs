@@ -48,6 +48,7 @@ namespace Amherst
         float since;
 
         void Awake(){
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
             for(int i=0;i<stops.Length;i++)skies[i]=Resources.Load<Cubemap>("TownLight/Skies/"+stops[i].name);
             grey=Resources.Load<Cubemap>("TownLight/Skies/Overcast");
             int side=grey.width;
@@ -66,6 +67,7 @@ namespace Amherst
 
         // height: of the sun, in degrees. cloud: 0 fair to 1 overcast. rain: 0 to 1. now: the clock has jumped.
         internal void Set(Vector3 toSun,Vector3 toMoon,float height,float cloud,float rain,bool now,bool bounced){
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
             bool day=height>MoonUp;
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);

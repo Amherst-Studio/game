@@ -39,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -87,6 +87,8 @@ namespace Amherst
                 for(int i=0;i<solid8ParkedCount&&m10Count<m10Near.Length-m10Mobile.Length;i++)
                     if((solid8Parked[i].c-p).sqrMagnitude<(reach+4)*(reach+4))m10Near[m10Count++]=solid8Parked[i];
             }
+            // The woods shelter's standing posts and walls: the map's own shapes know nothing of it.
+            Shelter28Gather(p,reach);
             // The probe's own wall, where the town offers none of the height asked for.
             if(m10HasBlock&&m10Count<m10Near.Length)m10Near[m10Count++]=m10Block;
             m10Count=Factions28Shapes(p,reach,m10Near,m10Count);
@@ -119,7 +121,7 @@ namespace Amherst
             for(int i=0;i<m10AskCount;i++)if(m10AskedAt[i].x==p.x&&m10AskedAt[i].y==p.y)return m10Asked[i];
             long began=Stopwatch.GetTimestamp();
             town.move10Fast=true;
-            float h=data.Height(p)+Mathf.Max(FrontDeck(p),town.WalkLift(p));
+            float h=data.Height(p)+Mathf.Max(Mathf.Max(FrontDeck(p),town.WalkLift(p)),Shelter28Lift(p));
             town.move10Fast=false;
             m10TBase+=Stopwatch.GetTimestamp()-began;m10NBase++;
             m10AskedAt[m10AskNext]=p;m10Asked[m10AskNext]=h;
@@ -396,6 +398,7 @@ namespace Amherst
             bool pushing=input.sqrMagnitude>.01f;
             m10RunHeld=m10InRun&&pushing?m10RunHeld+dt:0;
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
+            want*=shelter28Pace;                        // a log on the shoulder
             want=Hoops21Host.Hoops21Speed(want);
             if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
             want*=Swim21Drag();

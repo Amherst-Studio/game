@@ -19,6 +19,7 @@ namespace Amherst
         const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
             C16Faction=10,C16FactionSay=11,C16FactionHit=12,C16FactionAsk=13,C16FactionMe=14,
             C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
+        const byte C16Shelter=43;
         const float Coop16Edge=40000,Coop16Full=350;
 
         Net16Session coop16;
@@ -150,6 +151,7 @@ namespace Amherst
             if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
         }
         void Coop16Begin(bool client){
+            if(client)Shelter28Join();        // while this game is still one's own
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
@@ -173,6 +175,7 @@ namespace Amherst
             if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
+            Shelter28Home();
             if(!was)return;
             Coop29End(guest);
             Window16Shut();
@@ -235,6 +238,7 @@ namespace Amherst
                 if(coop16Lost)Coop16Awake();        // else the game stands still before it has called
                 return;
             }
+            Shelter28Left(id);
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
@@ -280,6 +284,7 @@ namespace Amherst
                     case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
                     case C16Wilhelm20:Wilhelm20Hear(from,r);break;
                     case C16Race:Coop16HearRace(from,r);break;
+                    case C16Shelter:Shelter28Hear(from,r);break;
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;

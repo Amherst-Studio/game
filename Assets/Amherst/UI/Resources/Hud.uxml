@@ -11,6 +11,7 @@
         <ui:VisualElement name="doors" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="skills" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="radio" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="shelter28" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="street" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="phone" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="missions" class="layer" picking-mode="Ignore" />

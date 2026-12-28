@@ -1047,7 +1047,7 @@ namespace Amherst
         partial void KerbsideWalkBlocked(Vector2 from,Vector2 to,ref bool blocked){
             if(solid8==null||blocked||solid8Ignore)return;
             int n=Solid8Around(from,(to-from).magnitude+1);
-            blocked=Solid8Barred(n,from,to,.015f);
+            blocked=Solid8Barred(n,from,to,.015f)||Shelter28Blocked(from,to);
         }
 
         // ---------------------------------------------------------------- giving way
