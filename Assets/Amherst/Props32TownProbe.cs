@@ -233,9 +233,16 @@ namespace Amherst {
                 Props32TownCheck(n>f&&f>0&&n<=(i==3?150:5000)&&f<=600,$"market model {i} {n}/{f}");
             }
             yield return Visit22(new Vector2(-357,1630),5,9);
-            for(int i=0;i<300&&stallDrawn22<5;i++)yield return null;
-            Props32TownCheck(stallDrawn22==5,"Saturday row "+stallDrawn22);
-            if(stallDrawn22==0)yield break;
+            // Nearby stalls open out of sight. Turn around before counting draws.
+            for(int i=0;i<300;i++){
+                int open=0;
+                foreach(var stall in market22)if(stall.open)open++;
+                if(open==market22.Length)break;
+                yield return null;
+            }
+            yield return RoutineWatch22(new Vector2(-365,1638),new Vector2(-354,1650));
+            Props32TownCheck(Now22.Market&&stallDrawn22==5,"Saturday row "+stallDrawn22);
+            if(stallDrawn22==0){ReleaseCamera();yield break;}
             for(int i=0;i<75;i++)yield return null;
             foreach(var stall in market22)if(stall.open){
                 var p=new Vector3(stall.map.x,stall.height,-stall.map.y);
@@ -277,6 +284,8 @@ namespace Amherst {
             var bench=town.Props32Front(FrontArt22.Part.Bench,false);
             int n=Props32TownTriangles(bench),f=Props32TownTriangles(town.Props32Front(FrontArt22.Part.Bench,true));
             Props32TownCheck(bench&&bench.name=="Garage_LOD0"&&n<=4000&&n>f&&f>0&&f<=500,$"garage {n}/{f}");
+            // The hens visit leaves it raining, which closes the workshop.
+            Valley.RequestWeather(0,true);
             Valley.RequestHour(12,true);
             foreach(var at in new[]{new Vector2(-770,3092),new Vector2(-1283,2654),new Vector2(662,-1016),new Vector2(-550,1780)}){
                 Teleport(at,0);
@@ -350,8 +359,11 @@ namespace Amherst {
                 var f=WorldData.Direction(0);
                 Teleport(lamp.map-f*(shellLength*.5f+shellShift+.28f),0);
                 yield return null;
-                chassis.linearVelocity=chassis.rotation*Vector3.forward*10;
-                for(int i=0;i<90&&lamp.body;i++)yield return new WaitForFixedUpdate();
+                // Teleport parks the car. Engage places the chassis and starts the sweep.
+                speed=10;
+                Engage();
+                var step=new WaitForFixedUpdate();
+                for(int i=0;i<90&&lamp.body;i++)yield return step;
                 Props32TownCheck(!lamp.body&&solid8.broken.Contains(Key30(lamp.map,Solid8Source.Pole)),"car broke acorn");
                 if(!lamp.body)yield return Props32TownPhoto("acorn-broken",lamp.foot+new Vector3(4,2,0),lamp.foot+Vector3.up*.65f,65,12);
             }

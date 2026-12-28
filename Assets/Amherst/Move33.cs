@@ -36,6 +36,14 @@ namespace Amherst
             return d;
         }
 
+        static float TurnLimit(float peak,float speed)=>Math.Min(peak,Grip/Math.Max(speed,FirstStep));
+
+        // A slide uses the same turn budget as a free step.
+        internal static float Slide(float start,float heading,float speed,float dt){
+            float limit=TurnLimit(Standing,speed)*dt;
+            return start+Math.Clamp(Delta(start,heading),-limit,limit);
+        }
+
         internal void Step(float dt,float goal,float want,ref float speed,ref float travel,out float dx,out float dy){
             dx=dy=0;
             float angle=Delta(travel,goal);
@@ -68,7 +76,7 @@ namespace Amherst
                 if(brake||left==0)turnRate=0;
                 else{
                     float peak=pivot?Pivot:Standing;
-                    float limit=Math.Min(peak,Grip/Math.Max(mean,FirstStep));
+                    float limit=TurnLimit(peak,mean);
                     float accel=peak/Ease;
                     float aim=Math.Sign(angle)*Math.Min(limit,left/Settle);
                     turnRate+=Math.Max(-accel*h,Math.Min(accel*h,aim-turnRate));

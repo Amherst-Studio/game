@@ -416,7 +416,7 @@ namespace Amherst
             m10RunHeld=m10InRun&&pushing?m10RunHeld+dt:0;
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>Move33.RunDelay?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
             float drag=Swim21Drag();
-            float speed=m10Vel.magnitude;
+            float speed=m10Vel.magnitude,startAngle=bodyAngle;
             if(boltwoodPose.Surface==BoltwoodSupport.Level.Lower)m10Buffer=0;
             freeStep33=!guns27Aiming&&shelter28Pace==1&&!Hoops21Host.Hoops21Owns&&drag==1&&m10Buffer<=0;
             Vector2 move;
@@ -478,8 +478,10 @@ namespace Amherst
                 roundoff33=hit||move==default?default:Vector2.ClampMagnitude(move-actual,.001f);
                 if(hit){
                     float along=Mathf.Min(m10Vel.magnitude,actual.magnitude/dt);
-                    if(along>Move33.PlantSpeed){bodyAngle=Heading(actual);m10Vel=actual.normalized*along;}
-                    else m10Vel=Direction(bodyAngle)*along;
+                    // Don't steer back into a reversal when the stick turns away from a slide.
+                    if(along>Move33.PlantSpeed&&!mover33.Planted&&Vector2.Dot(input,actual)>=0)
+                        bodyAngle=Move33.Slide(startAngle,Heading(actual),speed,dt);
+                    m10Vel=Direction(bodyAngle)*along;
                 }
             }else if(hit&&covered<want*dt*.3f){m10Vel*=.6f;}
             // Boxed in with nowhere to go at all: back to the last good spot.
