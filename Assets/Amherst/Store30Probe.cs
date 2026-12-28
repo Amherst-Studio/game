@@ -25,15 +25,17 @@ namespace Amherst
 
     sealed partial class Rooms19Host
     {
-        Gamepad store30Pad;
         Keyboard store30Keys;
         IEnumerator Store30Key(Key key){
             InputSystem.QueueStateEvent(store30Keys,new KeyboardState(key));yield return null;yield return null;
             InputSystem.QueueStateEvent(store30Keys,new KeyboardState());yield return Seconds(.25f);
         }
-        IEnumerator Store30Button(GamepadButton button){
-            InputSystem.QueueStateEvent(store30Pad,new GamepadState().WithButton(button));yield return null;yield return null;
-            InputSystem.QueueStateEvent(store30Pad,new GamepadState());yield return Seconds(.25f);
+        // The tap stands for this frame only: left longer, the E that shuts the screen would open it again.
+        IEnumerator Store30Tap(Key key){
+            game.Rooms19Cast(key,true);
+            yield return new WaitForEndOfFrame();
+            game.Rooms19Cast(key,false);
+            yield return null;
         }
         static string Store30Focus(){
             var root=Shops15Host.Store30Root;
@@ -70,6 +72,9 @@ namespace Amherst
             game.HoldCamera(door-into*19-right*2+Vector3.up*3.5f,door+Vector3.up*3.6f-right*1.7f,62);
             yield return Seconds(2);
             yield return Shot("outside");
+            game.HoldCamera(door-into*5-right*2.5f+Vector3.up*1.9f,door-into+Vector3.up*1.7f,60);
+            yield return Seconds(1);
+            yield return Shot("door");
             game.ReleaseCamera();
             yield return Seconds(.4f);
 
@@ -126,7 +131,7 @@ namespace Amherst
             }
             yield return Seconds(.5f);
             yield return Shot("screen");
-            yield return Press(Key.E);
+            yield return Store30Tap(Key.E);
             yield return Seconds(.6f);
             Check(!Shops15Host.Store30Up&&inside==room,"E shuts the screen, still inside");
 
@@ -142,34 +147,33 @@ namespace Amherst
             string second=Store30Focus();
             yield return Store30Key(Key.Enter);
             Check(second=="buy-2"&&Store30Has(2),"keyboard: down and Enter",$"focus '{second}'");
-            yield return Press(Key.Escape);
+            yield return Store30Tap(Key.Escape);
             yield return Seconds(.6f);
             Check(!Shops15Host.Store30Up,"keyboard: Escape shuts");
             InputSystem.RemoveDevice(store30Keys);
 
             // The controller: open with the pad, down, buy, right to the ammunition, shut.
             game.Store30TestEmpty();
-            store30Pad=InputSystem.AddDevice<Gamepad>();
-            yield return Seconds(.4f);
-            yield return Store30Button(GamepadButton.DpadRight);
+            Pad16.Host.Rooms19Pad(true);
             yield return Seconds(.6f);
-            Check(Shops15Host.Store30Up,"pad: opens at the clerk");
+            yield return PadPush(right:1);
+            yield return Seconds(.6f);
+            Check(Shops15Host.Store30Up,"pad: opens at the clerk",$"'{Prompt}'");
             if(Shops15Host.Store30Up){
-                for(int k=0;k<6;k++)yield return Store30Button(GamepadButton.DpadDown);
+                for(int k=0;k<6;k++)yield return PadPush(down:1);
                 string at=Store30Focus();
-                yield return Store30Button(GamepadButton.South);
+                yield return PadPush(GamepadButton.South);
                 Check(at=="buy-7"&&Store30Has(7),"pad: down and A buys",$"focus '{at}'");
                 int before=game.StreetCash;
-                yield return Store30Button(GamepadButton.DpadRight);
+                yield return PadPush(right:1);
                 at=Store30Focus();
-                yield return Store30Button(GamepadButton.South);
+                yield return PadPush(GamepadButton.South);
                 Check(at=="ammo-7"&&game.StreetCash<before&&Shops15Host.Store30Up,"pad: right and A buys a box",$"focus '{at}'");
                 yield return Shot("screen-pad");
-                yield return Store30Button(GamepadButton.East);
-                if(Shops15Host.Store30Up)yield return Store30Button(GamepadButton.Start);
-                Check(!Shops15Host.Store30Up&&inside==room,"pad: shuts");
+                yield return PadPush(GamepadButton.East);
+                Check(!Shops15Host.Store30Up&&inside==room,"pad: B shuts");
             }
-            InputSystem.RemoveDevice(store30Pad);
+            Pad16.Host.Rooms19Pad(false);
             if(Shops15Host.Store30Up)Shops15Host.Rooms19Close();
             yield return Seconds(.5f);
 
@@ -185,13 +189,15 @@ namespace Amherst
             yield return Seconds(.5f);
 
             // Out through the door.
+            game.Mugger20DismissOffer();           // a job may ring meanwhile; unanswered it holds E
             way=Way(r,r.Local(game.Rooms19Player),new Vector2(r.spawnX,r.spawnY),.2f);
             if(way!=null)yield return WalkPath(room,way);
             yield return Calls();
             yield return Seconds(.4f);
+            string outPrompt=Prompt,outState=game.Rooms19State();
             yield return Press(Key.E);
             yield return Settle();
-            Check(inside==null,"walked out",$"way {way!=null}");
+            Check(inside==null,"walked out",$"way {way!=null}, prompt '{outPrompt}', {outState}");
             if(inside!=null){Leave();yield return Settle();}
             yield return Seconds(1);
             yield return Shot("out");

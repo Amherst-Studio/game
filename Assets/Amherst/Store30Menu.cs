@@ -85,7 +85,7 @@ namespace Amherst
                 if(money==lastCash&&owned==lastOwned&&holstered==lastHolstered)return;
                 lastCash=money;lastOwned=owned;lastHolstered=holstered;
                 cash.text="Cash $"+money;
-                note.text=holstered?"Guns stay holstered while a friend is in the game.":"One box fills a pistol's worth of shots.";
+                note.text=holstered?"Guns stay holstered while a friend is in the game.":"Ammunition is sold by the box.";
                 for(int row=1;row<Arms29.Count;row++){
                     bool has=(owned&1<<row)!=0;
                     prices[row].text="$"+Skills16.ShopPrice(Store30.Price[row]);

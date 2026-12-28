@@ -97,7 +97,9 @@ namespace Amherst
             if(store30Front==null){
                 if(far<250*250&&game.Rooms19Resident(Store30.Door)){
                     var room=new Rooms19Room{name=Store30.Room+"_front",x=Store30.Door.x,y=Store30.Door.y,heading=Store30.Heading,floor=.05f};
-                    store30Front=Rooms19Look.Start(room,game.Rooms19FloorY(room),transform);
+                    // At the height of the room's floor: the front has no outline of its own.
+                    int inside30=Array.FindIndex(book.rooms,r=>r.name==Store30.Room);
+                    if(inside30>=0)store30Front=Rooms19Look.Start(room,game.Rooms19FloorY(book.rooms[inside30]),transform);
                 }
             }else if(far>320*320){
                 Rooms19Look.Drop(store30Front);store30Front=null;

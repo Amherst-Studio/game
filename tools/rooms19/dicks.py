@@ -420,20 +420,22 @@ def front(lib):
     m.box(MIDDLE - 10.75, MIDDLE + 10.75, -.45, -.25, 7.45, 7.6, 'paint', milk)
     m.box(MIDDLE - 10.75, MIDDLE + 10.75, -.45, -.25, 5.4, 5.55, 'paint', milk)
     letters(m, "DICK'S SPORTING GOODS", MIDDLE, 5.95, 1.1, -.42, '#fffaf0', 'glow', .05)
-    # the doors: two leaves with frames before dark glass, a canopy above
-    m.box(-1.15, 1.15, -.05, -.02, 0, 2.55, 'gloss', '#22323a', skip='b')
+    # the doors: two leaves with frames before dark glass, a canopy above. In the game the mall's window wall stands
+    # .85 m before the outline, so they are set out from it by D or nothing of them is seen.
+    D = -.9
+    m.box(-1.15, 1.15, D - .05, D - .02, 0, 2.55, 'gloss', '#22323a', skip='b')
     for a, b in ((-1.02, -.98), (-.04, .04), (.98, 1.02)):
-        m.box(a, b, -.09, -.05, .02, 2.35, 'metal', '#aeb3b4', skip='b')
+        m.box(a, b, D - .09, D - .05, .02, 2.35, 'metal', '#aeb3b4', skip='b')
     for z0, z1 in ((.02, .14), (2.31, 2.39)):
-        m.box(-1.02, 1.02, -.09, -.05, z0, z1, 'metal', '#aeb3b4', skip='b')
+        m.box(-1.02, 1.02, D - .09, D - .05, z0, z1, 'metal', '#aeb3b4', skip='b')
     for s in (-1, 1):
-        m.tube((s * .16, -.14, .85), (s * .16, -.14, 1.35), .016, slot='chrome', color='#d4d8dc', n=6)
-    m.box(-1.3, -1.15, -.12, 0, 0, 2.65, 'paint', frame, skip='b')
-    m.box(1.15, 1.3, -.12, 0, 0, 2.65, 'paint', frame, skip='b')
-    m.box(-1.9, 1.9, -1.2, -.02, 2.9, 3.08, 'paint', green)
-    m.box(-1.8, 1.8, -1.1, -.1, 2.885, 2.9, 'glow', '#d8d0b8')
-    m.box(-1.05, 1.05, -.1, -.05, 2.58, 2.84, 'paint', green, skip='b')
-    letters(m, 'SPORTING GOODS', 0, 2.64, .14, -.1, milk, depth=.012)
+        m.tube((s * .16, D - .14, .85), (s * .16, D - .14, 1.35), .016, slot='chrome', color='#d4d8dc', n=6)
+    m.box(-1.3, -1.15, D - .12, 0, 0, 2.65, 'paint', frame, skip='b')
+    m.box(1.15, 1.3, D - .12, 0, 0, 2.65, 'paint', frame, skip='b')
+    m.box(-1.9, 1.9, -1.7, -.02, 2.9, 3.08, 'paint', green)
+    m.box(-1.8, 1.8, -1.6, -1.1, 2.885, 2.9, 'glow', '#d8d0b8')
+    m.box(-1.3, 1.3, D - .1, D - .05, 2.55, 2.86, 'paint', green, skip='b')
+    letters(m, 'SPORTING GOODS', 0, 2.64, .14, D - .1, milk, depth=.012)
     return m
 
 
