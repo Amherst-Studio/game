@@ -201,19 +201,16 @@ namespace Amherst
             StartHooks();
             yield return Crash16Warm();
             if(!coop16ServerOn)Switch30Load(save);
-            if(Intro30Playing){
-                intro30Town=true;
+            // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
+            if(Intro30Playing&&!intro30Fresh){
+                intro30Under=true;
                 while(Intro30Playing){
                     town.Stream(player);town.Draw(lens);
                     yield return null;
                 }
             }
-#if AMHERST_TESTS
-            if(intro30File!=null)yield return Intro30SkipTest();
-#endif
             ready=true;
-            Intro30Handover();
-            Switch30Resume(true);
+            if(!intro30Fresh){Intro30Handover();Switch30Resume(true);}
             Coop16Boot();
             OpeningStart(save);
             if(testing)PlayTests(lightCheck);

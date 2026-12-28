@@ -63,7 +63,7 @@ namespace Amherst
             i4Dark=0;
             if(auditTarget!=null||cleanFrame)return;
             if(!ready){
-                if(intro30Town)return;
+                if(intro30Under)return;
                 I4On("loading");
                 Fill(0,0,W,H,Ink);
                 Center("Amherst",0,H*.5f-109,W,118,92,Gold,script);
