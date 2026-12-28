@@ -248,6 +248,8 @@ namespace Amherst
                 var m=a[s].sharedMaterials;var n=b[s].sharedMaterials;
                 if(m.Length!=n.Length){off=a[s].name+" materials";return false;}
                 for(int i=0;i<m.Length;i++){
+                    // Some figures change clothes by another material, not by a color (People20Rig.Wear).
+                    if(m[i]&&n[i]&&m[i].name.Replace(" (Instance)","")!=n[i].name.Replace(" (Instance)","")){off=m[i].name+" made "+n[i].name;return false;}
                     if(!m[i]||!n[i]||!m[i].HasProperty("_BaseColor")||!n[i].HasProperty("_BaseColor"))continue;
                     var c=m[i].GetColor("_BaseColor");var d=n[i].GetColor("_BaseColor");
                     if(Mathf.Abs(c.r-d.r)+Mathf.Abs(c.g-d.g)+Mathf.Abs(c.b-d.b)>.02f){off=n[i].name+" "+c+" made "+d;return false;}
@@ -262,6 +264,8 @@ namespace Amherst
             float level=0;
             if(lead){
                 float depth=Swim21Deepest(berth.at,30,out var deep);
+                // The dock is in the shallows: further out if need be.
+                if(depth<Swim21Float)depth=Swim21Deepest(berth.at,200,out deep);
                 bool wet=depth>=Swim21Float&&town.Swim21Surface(deep,out level);
                 Coop16Check(wet,"deep water at the lake",depth.ToString("F2")+" m");
                 if(wet){Move10Put(deep,berth.heading);yield return null;Coop29EnterWater(deep,level);}
@@ -289,6 +293,8 @@ namespace Amherst
         IEnumerator Coop29RoadCheck(bool lead,int leader){
             var pilot=coop16Guests[leader];var other=coop16Guests[lead?(coop16Client?0:1):leader];
             yield return Coop16Stage(60);
+            // The town bicycle stands near here and F would take it before the friend's door: put it far off.
+            if(Coop29Host)Coop29SetMount(1,-1,player+new Vector2(250,250),0);
             // Each in their own car, one behind the other.
             Coop16OnRoad(coop16Town,lead?0:12);      // the one who drives off is in front
             yield return Coop16Wait(4);

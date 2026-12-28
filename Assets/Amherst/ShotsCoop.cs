@@ -124,6 +124,7 @@ namespace Amherst
             if(victim){
                 yield return Coop16Until(()=>street13Outcome==0&&!Coop29Safe(Coop16Me),18);
                 guns27Spot-=guns27Along*2.8f;Guns27Stand();
+                yield return Coop16Wait(3);      // as for the guns: the lead has to see the new place first
             }
             yield return Coop16Stage(stage++);
             yield return Coop16Wait(2);
@@ -150,6 +151,9 @@ namespace Amherst
                 yield return Coop29ShotsTown(lead,origin,stage+20);
             }
         }
+        // A child cannot be punched at all, and whoever talks is let go by the next tick when pinned:
+        // somebody at work and waiting for the bus stays held, falls, and is not harmed.
+        void Coop29ShotsHold(int slot){folks[slot].wear|=Worker22;folks[slot].act=Doing.Bus;}
         IEnumerator Coop29ShotsPicture(string name){
             yield return new WaitForEndOfFrame();
             var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
@@ -172,15 +176,15 @@ namespace Amherst
             int a=-1,b=-1;
             if(Coop29Host){
                 a=Guns27Person(spot-side*.55f,false);b=Guns27Person(spot+side*.55f,false);
-                // Held by a story, as two in a conversation are: they fall and are not harmed.
-                folks[a].seasonJump22=folks[b].seasonJump22=1000;
+                // Held by a story: they fall and are not harmed.
+                Coop29ShotsHold(a);Coop29ShotsHold(b);
                 folks[a].heading=Heading(side);folks[b].heading=Heading(-side);
             }
             if(lead){walking=false;Teleport(origin+along*8,Heading(along));}
             yield return Coop16Wait(2);
             yield return Coop16Stage(stage++);
             if(lead){
-                Rag10Launch(8);
+                crash8Along=along;Rag10Launch(8);     // the launch takes its direction from there
                 yield return Coop16Until(()=>Vector2.Dot(player-spot,along)>-1,6);
                 yield return Coop29ShotsPicture("drive");
                 castHeld.Add(Key.Space);yield return Coop16Wait(2);castHeld.Remove(Key.Space);
@@ -203,7 +207,7 @@ namespace Amherst
             int things=0;
             if(Coop29Host){
                 a=Guns27Person(spot,false);b=Guns27Person(spot+side*1.4f,false);
-                folks[a].seasonJump22=folks[b].seasonJump22=1000;
+                Coop29ShotsHold(a);Coop29ShotsHold(b);
                 things=coop29Number;
             }
             yield return Coop16Wait(1.5f);
@@ -238,9 +242,12 @@ namespace Amherst
                 foreach(var o in street13Officers)if(o!=null&&o.on&&o.rag!=null)lying=o;
                 Coop16Check(lying!=null,"sees the officer on the ground");
                 if(lying!=null){
+                    yield return Coop16Until(()=>Fight30Lies(lying.rag),4);
                     Fight30Beside(lying.rag,.8f);guns27Spot=player;
                     yield return Coop16Wait(.4f);
-                    Coop16Check(Fight30Begin(),"can stomp the officer");
+                    var r=lying.rag;
+                    Coop16Check(Fight30Begin(),"can stomp the officer",r==null||!r.used||r.doll==null?"no doll":
+                        $"lies {Fight30Lies(r)} rising {r.rising} hips {r.doll.now[0].y-Rag10Ground(r.doll.now[0]):F2} m up, officer {(lying.map-player).magnitude:F1} m, rag {(new Vector2(r.doll.now[0].x,-r.doll.now[0].z)-player).magnitude:F1} m");
                     yield return Coop16Wait(.45f);
                     yield return Coop29ShotsPicture("stomp");
                 }
