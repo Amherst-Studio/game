@@ -62,6 +62,9 @@ namespace Amherst
             (swim30Slips>0?Swim21N($"hand slip {swim30Slip/swim30Slips*100:F0}% of {swim30Speed/swim30Slips:F2} m/s, {60/swim30Me.period:F0} cycles a minute, "):"")+
             Swim21N($"largest joint turn {swim30Jump:F0} deg a frame ({swim30Jumped})");
 
+        // At 30 frames a second no joint may turn further than this in one: more reads as a flip.
+        void Swim30Smooth(string name)=>Swim21Line(swim30Jump<=25,"swim30 "+name+": no joint snaps",Swim30Numbers());
+
         // Twelve pictures 0.1 s apart on one sheet, the middle of the screen, the camera going along.
         IEnumerator Swim30Sheet(string name,int view,Func<Vector3> where,Func<Vector3> ahead,Action each=null){
             const int w=400,h=300;
@@ -95,6 +98,7 @@ namespace Amherst
             Swim30Clear();
             for(int view=0;view<3;view++)yield return Swim30Sheet(name,view,Swim30Me,()=>walker.forward);
             Debug.Log("PROBE INFO swim30 "+name+": "+Swim30Numbers());
+            Swim30Smooth(name);
         }
 
         IEnumerator Swim30Probe(){
@@ -130,10 +134,10 @@ namespace Amherst
             yield return Swim21Frames(30);
             castHeld.Clear();Swim30Clear();
             yield return Swim30Sheet("stop",0,Swim30Me,()=>walker.forward);
-            Debug.Log("PROBE INFO swim30 stop: "+Swim30Numbers());
+            Debug.Log("PROBE INFO swim30 stop: "+Swim30Numbers());Swim30Smooth("stop");
             castHeld.Add(Key.W);Swim30Clear();
             yield return Swim30Sheet("start",0,Swim30Me,()=>walker.forward);
-            Debug.Log("PROBE INFO swim30 start: "+Swim30Numbers());
+            Debug.Log("PROBE INFO swim30 start: "+Swim30Numbers());Swim30Smooth("start");
             float turnTo=heading+Mathf.PI*.6f;heading=yaw=turnTo;Swim30Clear();
             var fixedAhead=walker.forward;
             yield return Swim30Sheet("turn",2,Swim30Me,()=>fixedAhead);
@@ -145,7 +149,7 @@ namespace Amherst
             castTaps.Add(Key.Space);yield return null;castTaps.Clear();
             Swim30Clear();
             yield return Swim30Sheet("surface",0,Swim30Me,()=>walker.forward);
-            Debug.Log("PROBE INFO swim30 surface: "+Swim30Numbers());
+            Debug.Log("PROBE INFO swim30 surface: "+Swim30Numbers());Swim30Smooth("surface");
             castHeld.Clear();yield return Swim21Frames(45);
 
             // ---- walking out on a flat shore
@@ -159,7 +163,7 @@ namespace Amherst
             Swim30Clear();
             var shoreAhead=walker.forward;
             yield return Swim30Sheet("walkout",0,Swim30Me,()=>shoreAhead);
-            Debug.Log("PROBE INFO swim30 walkout: "+Swim30Numbers()+" ended "+m10State);
+            Debug.Log("PROBE INFO swim30 walkout: "+Swim30Numbers()+" ended "+m10State);Swim30Smooth("walkout");
             castHeld.Clear();
 
             // ---- climbing out onto a ledge

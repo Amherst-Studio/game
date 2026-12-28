@@ -11,7 +11,10 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Swim30Blend=.25f;                       // between any two states
-        const float Swim30Pull=.62f,Swim30Reach=.9f,Swim30Finish=-.7f;   // share of a cycle in the water, hand ahead and behind the shoulder in arm lengths
+        const float Swim30Reach=.9f,Swim30Finish=-.7f;       // hand ahead and behind the shoulder in arm lengths
+        // An arm or the head never turns faster than this against the body (24 degrees a frame at 30 a second),
+        // so a change of state sweeps the arm over instead of snapping it.
+        const float Swim30Turning=720,Swim30Leaving=.4f;
         sealed class Swim30State {
             public float prone,under,enter,tilt,cycle,clock,pitch,lift,leaving;
             public CastRig owner;public Transform[] joints;public Quaternion[] last;public Vector3 pelvis;
@@ -19,7 +22,11 @@ namespace Amherst
             // Read by the probe.
             public float breath,breathSide,period;
             public readonly bool[] pulling=new bool[2];public readonly float[] stroke=new float[2];
-            public void Start(){prone=under=enter=tilt=0;}
+            // Arms: each bone's twist against its own direction in the standing pose, and the
+            // rotations last shown (upper arm, forearm, hand on either side, then the head).
+            public readonly Quaternion[] calib=new Quaternion[4],shown=new Quaternion[7];
+            public bool fresh=true;
+            public void Start(){prone=under=enter=tilt=0;fresh=true;}
         }
         readonly Swim30State swim30Me=new Swim30State();
         float swim21Leaving{get=>swim30Me.leaving;set=>swim30Me.leaving=value;}
@@ -52,6 +59,13 @@ namespace Amherst
                 s.owner=rig;
                 s.joints=new Transform[rig.named.Count];rig.named.Values.CopyTo(s.joints,0);s.last=new Quaternion[s.joints.Length];
                 s.faceAxis=Quaternion.Inverse(rig.head.rotation)*F;s.crownAxis=Quaternion.Inverse(rig.head.rotation)*U;
+                for(int i=0;i<2;i++){
+                    var side=i==0?left:right;
+                    var a=side.lower.position-side.upper.position;var b=side.wrist.position-side.lower.position;
+                    s.calib[i*2]=Quaternion.Inverse(Quaternion.LookRotation(a,Vector3.ProjectOnPlane(F,a)))*side.upper.rotation;
+                    s.calib[i*2+1]=Quaternion.Inverse(Quaternion.LookRotation(b,Vector3.ProjectOnPlane(F,b)))*side.lower.rotation;
+                }
+                s.fresh=true;
             }
             float step=dt/Swim30Blend;
             bool deep=dive>.35f;
@@ -62,18 +76,21 @@ namespace Amherst
             s.clock+=dt;
             float prone=Mathf.SmoothStep(0,1,s.prone),enter=Mathf.SmoothStep(0,1,s.enter),under=Mathf.SmoothStep(0,1,s.under);
             float crawl=prone*(1-under);
-            // The cadence follows the speed: in the pull the hand goes back exactly as fast as the body goes on.
+            // The cadence follows the speed: in the pull the hand goes back as fast as the body goes on.
+            // Sprinting, a shorter share in the water and a little slip leave the arm time to come over.
             float length=(Swim30Reach-Swim30Finish)*arm;
-            s.period=Mathf.Lerp(length/(Swim30Pull*Mathf.Max(.6f,speed)),1.6f,under);
+            float fast=Mathf.InverseLerp(Swim21Slow,Swim21Fast,speed),pulls=Mathf.Lerp(.62f,.55f,fast),grip=Mathf.Lerp(1,.85f,fast);
+            s.period=Mathf.Lerp(length/(pulls*grip*Mathf.Max(.6f,speed)),1.6f,under);
             s.cycle=Mathf.Repeat(s.cycle+dt/Mathf.Lerp(1.25f,s.period,prone),600);
             float c=s.cycle;
 
             // Which arm is coming over, and is this the third: then the head turns to it for air.
-            int k=Mathf.RoundToInt((c-.31f)*2);
-            float off=Mathf.Abs((c-.31f)*2-k);
-            s.breath=k%3==0?Mathf.SmoothStep(0,1,(.5f-off)/.3f)*crawl:0;
+            float over=c-pulls*.5f;
+            int k=Mathf.RoundToInt(over*2);
+            float off=Mathf.Abs(over*2-k);
+            s.breath=k%3==0?Mathf.SmoothStep(0,1,(.5f-off)/.4f)*crawl:0;
             s.breathSide=(k&1)==0?1:-1;
-            float roll=Mathf.Cos(2*Mathf.PI*(c-.31f))*32*crawl;     // the recovering shoulder is the high one
+            float roll=Mathf.Cos(2*Mathf.PI*over)*32*crawl;     // the recovering shoulder is the high one
 
             float pitch=(Mathf.Lerp(8,83,prone)+s.tilt)*enter;
             var turn=Quaternion.AngleAxis(pitch,R);
@@ -84,7 +101,8 @@ namespace Amherst
             rig.spine.rotation=Quaternion.AngleAxis(roll*.5f,along)*rig.spine.rotation;
             // Face down and a little ahead; the breath rolls it out of the water.
             float headRoll=Mathf.Lerp(.2f*roll,s.breathSide*95,s.breath)-roll;
-            rig.head.rotation=Quaternion.AngleAxis(headRoll*enter,along)*Quaternion.AngleAxis((-42*prone-14*s.breath)*enter,R)*rig.head.rotation;
+            var frame=Quaternion.LookRotation(F,U);float most=Swim30Turning*dt;
+            Swim30Turn(s,6,rig.head,Quaternion.AngleAxis(headRoll*enter,along)*Quaternion.AngleAxis((-42*prone-14*s.breath)*enter,R)*rig.head.rotation,frame,most);
 
             // The height goes by the shoulders: at the water when upright, the back awash when flat.
             float shoulders=(left.upper.position.y+right.upper.position.y)*.5f;
@@ -108,19 +126,19 @@ namespace Amherst
 
                 // ---- crawl
                 float q=Mathf.Repeat(c+(sign>0?.5f:0),1);
-                bool pull=q<Swim30Pull;
+                bool pull=q<pulls;
                 Vector3 hand,elbow;float press=0;
                 if(pull){
-                    float u=q/Swim30Pull;
+                    float u=q/pulls;
                     press=Mathf.Sin(Mathf.PI*u);
                     hand=flat+F*(Mathf.Lerp(Swim30Reach,Swim30Finish,u)*arm)+out_*((.08f-.2f*press)*arm)-U*(Mathf.Lerp(.04f,.08f,u)+.66f*arm*press);
                     elbow=out_+U*.3f;
                 }else{
-                    float r=(q-Swim30Pull)/(1-Swim30Pull),go=Mathf.SmoothStep(0,1,r),up=Mathf.Sin(Mathf.PI*r);
+                    float r=(q-pulls)/(1-pulls),go=Mathf.SmoothStep(0,1,r),up=Mathf.Sin(Mathf.PI*r);
                     hand=flat+F*(Mathf.Lerp(Swim30Finish,Swim30Reach,go)*arm)+out_*((.08f+.34f*up)*arm)+U*(.36f*arm*up-Mathf.Lerp(.08f,.04f,r));
-                    elbow=U+out_*.6f;
+                    elbow=Vector3.Lerp(out_+U*.3f,U-out_*.2f,up);
                 }
-                s.pulling[i]=pull&&crawl>.99f;s.stroke[i]=pull?q/Swim30Pull:0;
+                s.pulling[i]=pull&&crawl>.99f;s.stroke[i]=pull?q/pulls:0;
 
                 // ---- under: both arms sweep out and back, then slide forward close to the body
                 float p=Mathf.Repeat(c,1),ahead,wide,low;
@@ -130,14 +148,11 @@ namespace Amherst
                 var sweep=shoulder+along*(ahead*arm)+out_*(wide*arm)+belly*(low*arm);
 
                 hand=Vector3.Lerp(hand,sweep,under);
-                elbow=Vector3.Lerp(elbow,out_,under);
+                elbow=Vector3.Lerp(elbow,out_*.3f-belly,under);
                 hand=Vector3.Lerp(tread,hand,prone);
                 elbow=Vector3.Lerp(treadElbow,elbow,prone);
-                Reach(side.upper,side.lower,side.wrist,Vector3.Lerp(side.wrist.position,hand,enter),elbow);
-                // Palms: down and sculling when upright, facing back through the pull.
-                float scullTip=Mathf.Cos(scull)*28*sign;
-                Swim30Palm(side,(F+out_*.35f).normalized,R,scullTip,(1-prone)*enter);
-                Swim30Palm(side,-U+F*.25f,R,0,press*crawl*enter);
+                // Fingers along the forearm, down and back through the pull, ahead when treading.
+                Swim30Arm(s,i,side,hand,elbow,-U+F*.25f,press*crawl,(F+out_*.35f).normalized,1-prone,Mathf.Cos(scull)*28*sign*(1-prone),frame,most);
 
                 // ---- legs: an eggbeater upright, six kicks to a cycle lying flat
                 var hip=side.thigh.position;
@@ -156,23 +171,48 @@ namespace Amherst
                 side.ankle.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(side.toe.position-side.ankle.position,toes),prone*enter)*side.ankle.rotation;
             }
         }
-        // Fingers toward 'ahead', thumb toward the middle of the body (palm down when ahead is level).
-        static void Swim30Palm(BodySide side,Vector3 ahead,Vector3 R,float tip,float weight){
-            if(weight<=0)return;
-            var hand=side.wrist;var fingers=side.digits;
-            ahead.Normalize();
-            var now=Quaternion.LookRotation(fingers[2,0].position-hand.position,fingers[1,0].position-fingers[4,0].position);
-            var want=Quaternion.AngleAxis(tip,ahead)*Quaternion.LookRotation(ahead,R*-side.sign)*Quaternion.Inverse(now)*hand.rotation;
-            hand.rotation=Quaternion.Slerp(hand.rotation,want,weight);
+        // Shoulder, elbow and wrist to the goal with the elbow toward 'pole'. Both bones get their
+        // whole rotation from the direction they point and the way the elbow bends, not from the
+        // standing clip's arm: turning that one to a reach straight the other way left the twist
+        // open, and the wrists flipped. The hand follows the forearm and bends at most 60 degrees.
+        static void Swim30Arm(Swim30State s,int i,BodySide side,Vector3 goal,Vector3 pole,Vector3 down,float press,Vector3 ahead,float treading,float tip,Quaternion frame,float most){
+            var upper=side.upper;var lower=side.lower;var hand=side.wrist;
+            float u=Vector3.Distance(upper.position,lower.position),v=Vector3.Distance(lower.position,hand.position);
+            var line=goal-upper.position;
+            float distance=line.magnitude;
+            if(distance<.0001f||u<.001f||v<.001f)return;
+            line/=distance;
+            float d=Mathf.Clamp(distance,Mathf.Abs(u-v)+.0005f,u+v-.0005f);
+            float along=(u*u-v*v+d*d)/(2*d),height=Mathf.Sqrt(Mathf.Max(0,u*u-along*along));
+            var out_=Vector3.ProjectOnPlane(pole,line).normalized;
+            var first=(line*along+out_*height)/u;              // shoulder to elbow
+            var bend=(line*height-out_*along)/u;               // square to it, the way the forearm folds
+            var second=(line*d-first*u).normalized;            // elbow to wrist
+            var hinge=Vector3.Cross(first,bend);
+            Swim30Turn(s,i*3,upper,Quaternion.LookRotation(first,bend)*s.calib[i*2],frame,most);
+            Swim30Turn(s,i*3+1,lower,Quaternion.LookRotation(second,Vector3.Cross(hinge,second))*s.calib[i*2+1],frame,most);
+            var forearm=(hand.position-lower.position).normalized;
+            var want=Vector3.Slerp(Vector3.Slerp(forearm,down.normalized,press),ahead,treading);
+            want=Vector3.RotateTowards(forearm,want,60*Mathf.Deg2Rad,0);
+            var now=(side.digits[2,0].position-hand.position).normalized;
+            Swim30Turn(s,i*3+2,hand,Quaternion.AngleAxis(tip,want)*Quaternion.FromToRotation(now,want)*hand.rotation,frame,most);
+        }
+        // Toward the wanted rotation, against the body's facing, no faster than the swimmer can.
+        static void Swim30Turn(Swim30State s,int k,Transform bone,Quaternion want,Quaternion frame,float most){
+            var back=Quaternion.Inverse(frame);
+            if(s.fresh)s.shown[k]=back*bone.rotation;
+            s.shown[k]=Quaternion.RotateTowards(s.shown[k],back*want,most);
+            bone.rotation=frame*s.shown[k];
         }
         // Remember the last swimming pose, to fade out of.
         static void Swim30Keep(Swim30State s,CastRig rig){
+            s.fresh=false;
             for(int i=0;i<s.joints.Length;i++)s.last[i]=s.joints[i].localRotation;
             s.pelvis=rig.pelvis.localPosition;
         }
         // Out of the water the body comes upright over a moment rather than at once.
         static float Swim30Fade(Swim30State s,float dt){
-            s.leaving=Mathf.Max(0,s.leaving-dt/Swim30Blend);
+            s.leaving=Mathf.Max(0,s.leaving-dt/Swim30Leaving);
             return Mathf.SmoothStep(0,1,s.leaving);
         }
         // Over whatever pose follows: the limbs, the height and the lean of the last stroke, fading.
