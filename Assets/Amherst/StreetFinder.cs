@@ -34,6 +34,14 @@ namespace Amherst
         }
         readonly List<StreetResult> results=new List<StreetResult>();
         Stop Destination(int id)=>id==PinId?pin:data.stops[id];
+        void RestorePin31(Progress saved){
+            if(saved.goal!=PinId)return;
+            if(string.IsNullOrEmpty(saved.pinName)||!float.IsFinite(saved.pinPoint.sqrMagnitude)){
+                Navigate(-1);return;
+            }
+            previewPin=pin=data.Pin(saved.pinPoint,saved.pinName);
+            Navigate(PinId);
+        }
         static string CompactName(string s)=>s.Replace(" Street"," St").Replace(" Avenue"," Ave")
             .Replace(" Road"," Rd").Replace(" Drive"," Dr").Replace(" Lane"," Ln");
         static int Rank(string name,string term){

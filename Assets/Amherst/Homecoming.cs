@@ -73,6 +73,8 @@ namespace Amherst
         }
         [Serializable] class Progress {
             public Switch30Life[] lives;
+            public string pinName;
+            public Vector2 pinPoint;
             public int previous;
             public float x,z,heading;
             public int visited,photos,goal,chapter,layer;
@@ -156,7 +158,11 @@ namespace Amherst
             string rules=Resources.Load<TextAsset>("RoadRules").text;
             var loader=Task.Run(()=>new WorldData(root,rules));
             while(!loader.IsCompleted)yield return null;
-            if(loader.IsFaulted){status="Could not read town data";Debug.LogException(loader.Exception);yield break;}
+            if(loader.IsFaulted){
+                Intro30Dispose();
+                if(intro30Blocked){intro30Blocked=false;Actions.Intro30Gameplay(true);}
+                status="Could not read town data";Debug.LogException(loader.Exception);yield break;
+            }
             data=loader.Result;Shader.SetGlobalFloat("_Campus10",Campus10.On?1:0); // the loader runs off the main thread
             status="Opening Cherry Lane";
             yield return null;
@@ -228,6 +234,7 @@ namespace Amherst
             if(!ready||coop16ServerOn||openingOn)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
+            if(target==PinId&&pin!=null){save.pinPoint=pin.position;save.pinName=pin.name;}
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
@@ -699,12 +706,14 @@ namespace Amherst
                 else if(walking){
                     if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
-                }else if(!crash8Scripted){
+                }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
             }
+            if(!GameOwnsInput)P1MenuInput(play);
+            else p1MenuBrake=0;
             if(play){
                 Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}

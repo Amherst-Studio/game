@@ -147,14 +147,32 @@ namespace Amherst {
             foreach(var button in Actions.Buttons)if(button.WasPressedThisFrame())return true;
             return testing&&castTaps.Count!=0;
         }
+        bool switch30PagesDirty=true;
+        void OnTransformChildrenChanged(){switch30PagesDirty=true;}
+        bool Switch30PagesHidden(){
+            if(switch30PagesDirty)return false;
+            foreach(var page in Switch30Pages){
+                var root=page.rootVisualElement;
+                if(root==null)continue;
+                var opacity=root.style.opacity;
+                if(opacity.keyword!=StyleKeyword.Undefined||opacity.value!=0)return false;
+            }
+            return true;
+        }
         // A flight shows the world and one name. Everything else fades back in once it has landed.
         readonly List<UIDocument> Switch30Pages=new List<UIDocument>();
         void Switch30Fade(float dt){
             float fade=Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
+            if(fade==0&&Hud.Fade==0&&Switch30PagesHidden())return;
             if(fade>=1&&Hud.Fade>=1)return;
             Hud.Fade=fade;
             // Pages of their own beside the Hud: race cards, the phone. One may open during a flight.
-            GetComponentsInChildren(Switch30Pages);
+            if(switch30PagesDirty){
+                // Include hidden pages so reactivation does not require another hierarchy traversal.
+                GetComponentsInChildren(true,Switch30Pages);
+                Switch30Pages.RemoveAll(static page=>page.gameObject.name=="Hud");
+                switch30PagesDirty=false;
+            }
             foreach(var page in Switch30Pages)
                 if(page.gameObject.name!="Hud"&&page.rootVisualElement!=null)page.rootVisualElement.style.opacity=fade;
         }

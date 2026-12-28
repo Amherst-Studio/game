@@ -86,13 +86,16 @@ namespace Amherst
             yield return new WaitForSecondsRealtime(3);
             yield return new WaitForEndOfFrame();
             SaveView("intro30-logo.png");
+            InputSystem.QueueStateEvent((Keyboard)keys,new KeyboardState(Key.W));
             while(Intro30Playing&&Time.realtimeSinceStartup-began<20)yield return null;
             float took=Time.realtimeSinceStartup-began;
             line(intro30TitleSeen&&intro30LastScale>intro30FirstScale&&intro30LogoFade&&took>=5.9f&&took<8,
                 FormattableString.Invariant($"returning without film: studio title, logo, fade in {took:F1} s"));
             Intro30Handover();
             yield return new WaitForSecondsRealtime(1.3f);
-            line(!openingOn&&Intro30Back,"returning without film: controls and sound back, no bus");
+            line(!openingOn&&Intro30Back,"holding the hint key leaves Pause available after the logo");
+            InputSystem.QueueStateEvent((Keyboard)keys,new KeyboardState());
+            yield return null;
 
             // With the film, skipped while it plays.
             if(!haveFilm)yield break;

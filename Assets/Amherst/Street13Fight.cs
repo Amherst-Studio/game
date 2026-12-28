@@ -132,6 +132,8 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ input and swing
+        internal bool GameOwnsInput=>page==0&&!typing&&i5aEditing==null&&!window16&&!coop16Menu&&!up14&&!cleanFrame
+            &&!openingOn&&!Switch30Mask&&!Actions.Blocked&&!Pad16.OverMenu&&!(Pad16.On&&Pad16.Host.pad16Wheel);
         bool Street13PunchPressed(){
             if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
             if(testing)return castTaps.Contains(Key.Z);

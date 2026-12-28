@@ -67,6 +67,18 @@ namespace Amherst
             if(enabled){finished=Time.frameCount;asset.Enable();}
             else asset.Disable();
         }
+        internal static List<InputAction> Intro30SkipButton(InputControl button){
+            // Keep the actions themselves. A disconnected controller no longer lists its controls.
+            var held=new List<InputAction>();
+            foreach(var action in inputs.Values){
+                foreach(var control in action.controls){
+                    if(control!=button)continue;
+                    action.Disable();held.Add(action);
+                    break;
+                }
+            }
+            return held;
+        }
         internal static void Stop(){
             Cancel();
             if(asset!=null){asset.Disable();UnityEngine.Object.Destroy(asset);}

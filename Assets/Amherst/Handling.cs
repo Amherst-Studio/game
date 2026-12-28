@@ -246,6 +246,22 @@ namespace Amherst
                 }
             }
         }
+        // A menu owns steering and propulsion. Keep the service brake separate so it cannot reverse.
+        float p1MenuBrake;
+        void P1MenuInput(bool play){
+            p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
+            throttle=reverseDelay=0;
+            bool hand=Switch30Held(Cmd.JumpBrake)||Switch30Tap(Cmd.JumpBrake)||Actions.Held(Cmd.Handbrake);
+            p1MenuBrake=Switch30Held(Cmd.ReverseDrop)||Switch30Tap(Cmd.ReverseDrop)?1:Actions.Axis(Cmd.Brake);
+            if(p1MenuBrake<.06f)p1MenuBrake=0;
+            if(Bike29Riding){
+                Bike29Gas=Bike29Way=0;Bike29Sprint=false;
+                Bike29RearBrake=hand||Actions.Held(Cmd.RearBrake)||p1MenuBrake>.1f;
+            }
+            if(!play||walking||crash8Scripted)return;
+            if(cruise){cruise=false;if(!motoring&&Mathf.Abs(speed)>.05f)Engage();}
+            if(hand)p1Hand.Sample(1,false);
+        }
         void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             PedalsDrive21(ref gas);
             if(!motoring){
@@ -262,7 +278,7 @@ namespace Amherst
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
                 SteerRack(turn,v);
-                bool opposite=gas*u<-.12f;
+                bool opposite=gas*u<-.12f||p1MenuBrake>0;
                 if(opposite)reverseDelay=.21f;
                 else reverseDelay=Mathf.Max(0,reverseDelay-Step);
                 if(gas==0)reverseDelay=0;
@@ -272,7 +288,7 @@ namespace Amherst
                 var row=tune18;
                 float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
                 if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(DrivenDrive21(v),1));torque=Mathf.Clamp(torque,-cap,cap);}
-                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Abs(gas):1):gas==0?(v<.5f?row.Hold:92):0;
+                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Max(p1MenuBrake,Mathf.Abs(gas)):1):gas==0?(v<.5f?row.Hold:92):0;
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
                 TorqueDrive21(handbrake,ref torque);

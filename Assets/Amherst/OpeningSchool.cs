@@ -274,9 +274,15 @@ namespace Amherst
                     // A saved game goes on exactly where it was.
                     openingDark=1;
                     bus.Dispose();bus=null;
+                    // Stream the walker's cell on return. The car stays in the life record.
+                    var life=back.lives!=null&&traveler<back.lives.Length?back.lives[traveler]:null;
+                    bool foot=Switch30Valid(life)&&life.onFoot;
+                    if(foot){back.x=life.map.x;back.z=life.map.y;back.heading=life.yaw;back.layer=life.layer;}
                     Valley.RequestHour(hourBefore,true);Valley.RequestWeather(weatherBefore,true);
                     Place(new Vector2(back.x,back.z),back.heading,back.layer);
-                    if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
+                    if(foot)Switch30RestoreFoot(life);
+                    if(back.goal==PinId)RestorePin31(back);
+                    else if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
                     CutCamera();
                     yield return OpeningSettle();
                     OpeningDone();

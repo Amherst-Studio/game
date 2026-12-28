@@ -6,6 +6,17 @@ using UnityEngine;
 
 namespace Amherst
 {
+    public sealed partial class Homecoming {
+        internal bool Market15SavedTrade(int shares){
+            if(!Valley.Testing)return false;
+            var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
+            var saved=new Valley.Store();
+            saved.FromJson(file.Get(ExtrasKey));
+            var book=file.Get(Market15Host.Market15SaveKey)?.Split('|');
+            return saved.GetInt(Street13CashKey,-1)==StreetCash&&book!=null&&book.Length>6&&
+                int.TryParse(book[6].Split(',')[0].Split(':')[2],out int count)&&count==shares;
+        }
+    }
     // -market15Probe: book, trade, news, catch-up. Logs PROBE PASS or PROBE FAIL, then quits.
     [DefaultExecutionOrder(120)]
     public sealed class Market15Probe:MonoBehaviour
@@ -17,6 +28,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Market15ProbeBoot(){
             if(!Valley.Has("-market15Probe")||market15ProbeLive!=null)return;
+            if(!Valley.Testing){Debug.LogError("PROBE FAIL market requires -amherstTest for an isolated save");return;}
             var go=new GameObject("market probe");
             DontDestroyOnLoad(go);
             market15ProbeLive=go.AddComponent<Market15Probe>();
@@ -111,10 +123,12 @@ namespace Amherst
                     int cost=host.Market15BuyCost(0,1);
                     bool bought=host.Market15Buy(game,0,1,out _);
                     Check(bought&&game.StreetCash==cash-cost&&host.market15Shares[0]==held[0]+1,"buy one share",game.StreetCash+" "+cost);
+                    Check(game.Market15SavedTrade(held[0]+1),"cash and purchase on disk before autosave",game.StreetCash.ToString());
                     int gain=host.Market15SellGain(0,1);
                     int cash2=game.StreetCash;
                     bool sold=host.Market15Sell(game,0,1,out _);
                     Check(sold&&game.StreetCash==cash2+gain&&host.market15Shares[0]==held[0],"sell one share",game.StreetCash+" "+gain);
+                    Check(game.Market15SavedTrade(held[0]),"cash and sale on disk before autosave",game.StreetCash.ToString());
                     Check(cost>Mathf.RoundToInt(host.market15Price[0]),"spread and fee on buy",cost+" "+host.market15Price[0].ToString("0.00",CultureInfo.InvariantCulture));
                     host.Market15PlaceLimit(1,1,1,host.market15Price[1]+50f,out _);
                     Check(host.market15LimSide[1]==1,"one limit order",host.market15LimSide[1].ToString());
