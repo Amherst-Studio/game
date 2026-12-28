@@ -108,6 +108,8 @@ namespace Amherst
             if(h.amount>0&&coop29FriendDown)Coop29Knockout(h.by);
             if(h.amount<=0||!Move10Active||!Feet13||Move10Limp||street13Outcome!=0)return;
             var d=Direction(h.yaw);
+            if(traveler!=Danny14&&h.how!=4)
+                Wound80(walker.position+Vector3.up*((h.bits&2)!=0?1.64f:1.18f),new Vector3(d.x,0,-d.y),BlowCause76(h.how)=="shot");
             if(((h.bits&1)!=0||street13Health<=0)&&Rag10On&&
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
             if(m10State!=M10.Ground&&m10State!=M10.Stagger)return;
@@ -210,6 +212,8 @@ namespace Amherst
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Spared(slot,f);
                     if(!Rag10Hit(slot,default,impact))return;
+                    var way80=Direction(g.heading);
+                    FolkHit80(f,impact,new Vector3(way80.x,0,-way80.y));
                     PatrolImpact76(seat,true);
                     if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default,"runover"))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
@@ -367,7 +371,7 @@ namespace Amherst
                 for(int i=0;i<count;i++){
                     var hit=coop29Hits[i];
                     if(hit.kind==5)continue;
-                    Guns27Land(hit,(hit.point-muzzle).normalized,Mathf.Min(Arms29.ShotLimit,coop29Damage[i]));
+                    Guns27Land(hit,(hit.point-muzzle).normalized,Mathf.Min(Arms29.ShotLimit,coop29Damage[i]),row);
                     Coop29Confirm(ref fired,hit);
                 }
             }finally{Coop29Back(kept);}
@@ -421,6 +425,10 @@ namespace Amherst
                 int slot76=Coop29Victim(fired.hit);
                 if(slot76>=0){
                     var f76=folks[slot76];
+                    if((f76.wear&Child22)==0){
+                        var wound80=f76.rag!=null?f76.rag.doll.hips.position:data.World(f76.map,f76.lift+1.4f*f76.scale);
+                        Wound80(wound80,(wound80-new Vector3(fired.x,fired.y,fired.z)).normalized,true);
+                    }
                     if((f76.wear&Child22)==0)HitBody76(f76.id,(fired.verdict&8)!=0?"dying":"shot",
                         f76.rag!=null?f76.rag.doll.hips.position:data.World(f76.map,f76.lift+1.4f*f76.scale));
                 }

@@ -26,6 +26,7 @@ namespace Amherst
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled){
             var down=new Vector3(velocity.x,Mathf.Max(velocity.y,-6f),velocity.z);
             handled=Move10Knock(down,default,default,"fall");
+            if(handled)PlayerHit80(-velocity.y,velocity);
         }
         // False: no rag doll to be had.
         bool Move10Knock(Vector3 velocity,Vector3 impulse,Vector3 at,string why){
@@ -272,6 +273,7 @@ namespace Amherst
             float overX=Mathf.Abs(across)-hw,overZ=Mathf.Abs(along)-hl;
             bool flank=overX>overZ;
             var n=flank?side*Mathf.Sign(across):f*Mathf.Sign(along);
+            float normal80=Vector2.Dot(vel-m10Vel,n);
             float car=Vector2.Dot(vel,n);
             float closing=car+Mathf.Max(0,-Vector2.Dot(m10Vel,n))*(car>0?.5f:0);
             // Walking into the flank of a car that is going by.
@@ -289,14 +291,14 @@ namespace Amherst
             m10HitWait=.6f;m10LastHit=closing;knocked=true;
             if(!flank&&n==f){
                 var shin=data.spans.Position(player,floor,0);shin.y=m10Y+.45f;
-                if(Walk12Knock(vel,at,f,length,width,ground,closing,shin))return true;
+                if(Walk12Knock(vel,at,f,length,width,ground,normal80,shin))return true;
             }
             var carried=new Vector3(vel.x,0,-vel.y);
             var out_=new Vector3(n.x,0,-n.y);
             var push=(flank?carried*.45f+out_*Mathf.Min(closing,4)*.9f:carried*1.08f)+Vector3.up*Mathf.Clamp(closing*.2f,1,3);
             var low=data.spans.Position(player,floor,0);low.y=m10Y+.45f;
             if(pen>0&&Move10Legal(player+n*Mathf.Min(pen,.3f),m10Y))player+=n*Mathf.Min(pen,.3f);
-            if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){Rag10Thump(low,closing);return true;}
+            if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){PlayerHit80(normal80,carried);Rag10Thump(low,closing);return true;}
             // No doll to be had: knocked back on their feet.
             m10Staggers++;
             m10State=M10.Stagger;m10Time=0;m10Length=1.6f;m10Impact=1;

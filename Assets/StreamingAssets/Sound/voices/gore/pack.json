@@ -1,0 +1,238 @@
+{
+ "lines": [
+  {
+   "group": "fx.gore_light",
+   "voice": 500,
+   "file": "gore_light_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_light",
+   "voice": 501,
+   "file": "gore_light_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_heavy",
+   "voice": 500,
+   "file": "gore_heavy_0.ogg",
+   "gain": 0.38,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_heavy",
+   "voice": 501,
+   "file": "gore_heavy_1.ogg",
+   "gain": 0.38,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_snap",
+   "voice": 500,
+   "file": "gore_snap_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_snap",
+   "voice": 501,
+   "file": "gore_snap_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_tear",
+   "voice": 500,
+   "file": "gore_tear_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_tear",
+   "voice": 501,
+   "file": "gore_tear_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_burst",
+   "voice": 500,
+   "file": "gore_burst_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_burst",
+   "voice": 501,
+   "file": "gore_burst_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_road",
+   "voice": 500,
+   "file": "gore_road_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_road",
+   "voice": 501,
+   "file": "gore_road_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_grass",
+   "voice": 500,
+   "file": "gore_grass_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_grass",
+   "voice": 501,
+   "file": "gore_grass_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_hood",
+   "voice": 500,
+   "file": "gore_hood_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_hood",
+   "voice": 501,
+   "file": "gore_hood_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_slide",
+   "voice": 500,
+   "file": "gore_slide_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_slide",
+   "voice": 501,
+   "file": "gore_slide_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_drop",
+   "voice": 500,
+   "file": "gore_drop_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_drop",
+   "voice": 501,
+   "file": "gore_drop_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_glass",
+   "voice": 500,
+   "file": "gore_glass_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_glass",
+   "voice": 501,
+   "file": "gore_glass_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_crush",
+   "voice": 500,
+   "file": "gore_crush_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_crush",
+   "voice": 501,
+   "file": "gore_crush_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_spray",
+   "voice": 500,
+   "file": "gore_spray_0.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  },
+  {
+   "group": "fx.gore_spray",
+   "voice": 501,
+   "file": "gore_spray_1.ogg",
+   "gain": 0.28,
+   "near": 4,
+   "text": "",
+   "female": false
+  }
+ ]
+}

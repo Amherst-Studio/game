@@ -41,6 +41,11 @@ namespace Amherst
 
         static Marks18 live;
         internal static bool Live=>live;
+        internal static void Stain80(DecalProjector decal,int index,bool track){
+            var tile=live.tiles[track?Tyre:Oil+index%Oils];
+            decal.uvScale=tile.scale;decal.uvBias=tile.bias;
+            decal.startAngleFade=Steep(40);decal.endAngleFade=Steep(65);
+        }
 
         WorldData data;
         Tile[] tiles;

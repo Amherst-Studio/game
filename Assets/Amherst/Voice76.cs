@@ -182,6 +182,7 @@ namespace Amherst
             float gap=(at-ear).sqrMagnitude;
             if(gap>reach*reach)return false;
             bool crowd=People76(line);
+            if(crowd&&Valley.Time<Homecoming.fearUntil80&&line.group?.EndsWith(".afraid",System.StringComparison.Ordinal)!=true)return false;
             if(crowd&&!Fresh76(line))return false;
             bool full=crowd&&Count76(out _)>=3;
             Mouth76 free=null;

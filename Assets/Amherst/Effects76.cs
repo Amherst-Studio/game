@@ -15,6 +15,19 @@ namespace Amherst
         }
         // Each recording has a slot. Cycling slots avoids repeats even during a burst.
         static readonly Dictionary<string,Cue76> cues76=new Dictionary<string,Cue76>{
+            {"gore_light",new Cue76("fx.gore_light",2)},
+            {"gore_heavy",new Cue76("fx.gore_heavy",2)},
+            {"gore_snap",new Cue76("fx.gore_snap",2)},
+            {"gore_tear",new Cue76("fx.gore_tear",2)},
+            {"gore_burst",new Cue76("fx.gore_burst",2)},
+            {"gore_road",new Cue76("fx.gore_road",2)},
+            {"gore_grass",new Cue76("fx.gore_grass",2)},
+            {"gore_hood",new Cue76("fx.gore_hood",2)},
+            {"gore_slide",new Cue76("fx.gore_slide",2)},
+            {"gore_drop",new Cue76("fx.gore_drop",2)},
+            {"gore_glass",new Cue76("fx.gore_glass",2)},
+            {"gore_crush",new Cue76("fx.gore_crush",2)},
+            {"gore_spray",new Cue76("fx.gore_spray",2)},
             {"fist",new Cue76("fx.fist",3)},
             {"face",new Cue76("fx.face",4)},
             {"kick",new Cue76("fx.kick",2)},

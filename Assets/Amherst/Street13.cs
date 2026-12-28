@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
 // The open-world crime loop: health and money, other people's cars, fists and a bat,
-// a wanted level with police, and being knocked out or arrested. Arcade tone, no gore.
+// a wanted level with police, and being knocked out or arrested. Impact detail follows the local Gore option.
 // This file: tuning, state, hooks, damage, money, crimes and the two outcomes.
 // Street13Cars / Fight / Police / Hud / Probe hold the rest.
 // Test switch: -street13Probe (with -amherstTest -detail).
@@ -432,6 +432,7 @@ namespace Amherst
                 if(street13Outcome==1){
                     int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(StreetCash*Street13KoShare));
                     StreetPay(-lost,"clinic");
+                    if(m10Doll!=null)Restore80(m10Doll);
                     Street13Wake(Street13Nearest(street13Clinics));
                     street13Health=Street13MaxHealth;
                 }else{
