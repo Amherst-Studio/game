@@ -129,8 +129,12 @@ namespace Amherst
             yield return Coop16Stage(stage++);
             yield return Coop16Wait(2);
             foreach(int row in new[]{0,3,4,2,1,5,6}){
+                // Shooting in town brings the police, who arrest whoever stands and waits: the next blow would be
+                // thrown from the station. Call them off, and stand where the blows are meant to be.
+                Coop29ShotsCalm();
+                if(body){yield return Coop16Until(()=>street13Outcome==0&&!Move10Limp,18);Guns27Stand();}
                 if(lead){Arms29Give(row,0);Arms29Draw(row);}
-                if(victim){Guns27Stand();street13Health=100;}
+                if(victim)street13Health=100;
                 yield return Coop16Wait(.75f);
                 yield return Coop16Stage(stage++);
                 if(lead){bodyAngle=Heading(coop16Guests[other].map-player);street13Combo=1;Street13Land();}
@@ -151,6 +155,12 @@ namespace Amherst
                 yield return Coop29ShotsTown(lead,origin,stage+20);
             }
         }
+        void Coop29ShotsCalm(){
+            if(!Coop29Host)return;
+            StreetSetStars(0);
+            for(int i=1;i<coop16Guests.Length;i++){coop16Guests[i].stars=0;coop16Heat[i]=0;Street13PoliceClear(i);}
+            Street13PoliceClear();
+        }
         // A child cannot be punched at all, and whoever talks is let go by the next tick when pinned:
         // somebody at work and waiting for the bus stays held, falls, and is not harmed.
         void Coop29ShotsHold(int slot){folks[slot].wear|=Worker22;folks[slot].act=Doing.Bus;}
@@ -169,6 +179,7 @@ namespace Amherst
             void Stand(Vector2 at){guns27Spot=at;Guns27Stand();street13Health=100;}
             Stand(lead?origin+along*6:spot+side*7);
             if(Coop29Host){Guns27Empty();Guns27NoCars();}
+            Coop29ShotsCalm();
             yield return Coop16Wait(3);
             yield return Coop16Stage(stage++);
 
@@ -202,6 +213,7 @@ namespace Amherst
             }
 
             // ---- one punch on one of them: down, unharmed, one bundle of money
+            Coop29ShotsCalm();                  // or the officer who came for the driving takes the punch
             if(lead)Stand(spot-along*1.1f);
             yield return Coop16Wait(1);
             yield return Coop16Stage(stage++);
