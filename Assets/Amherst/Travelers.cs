@@ -118,13 +118,13 @@ namespace Amherst {
                 }
             }
         }
-        void CreateTravelers(){
+        void CreateTravelers(People20Library source){
             walker=new GameObject("On foot").transform;
             driver=new GameObject("At the wheel").transform;
             driver.SetParent(car,false);
             castStore=new GameObject("Travelers at rest").transform;
             castStore.gameObject.SetActive(false);
-            Folk9Load();
+            Folk9Load(source);
             travelers=new CastRig[CandidoTravelers()];
             for(int i=0;i<travelers.Length;i++)travelers[i]=new CastRig(i,castStore);
             ChooseTraveler(0);

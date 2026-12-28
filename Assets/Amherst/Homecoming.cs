@@ -155,17 +155,29 @@ namespace Amherst
             string root=Path.Combine(Application.streamingAssetsPath,"Amherst");
             string rules=Resources.Load<TextAsset>("RoadRules").text;
             var loader=Task.Run(()=>new WorldData(root,rules));
+            // Read the independent building directory and request the two large
+            // Resources assets while the map is being decoded.
+            double requests31=Time.realtimeSinceStartupAsDouble;
+            var buildings=Neighborhood.ReadFabric31(root);
+            var distant=Resources.LoadAsync<Texture2D>("DistantStreets");
+            var people=Resources.LoadAsync<People20Library>("People20/library");
             while(!loader.IsCompleted)yield return null;
             if(loader.IsFaulted){status="Could not read town data";Debug.LogException(loader.Exception);yield break;}
             data=loader.Result;Shader.SetGlobalFloat("_Campus10",Campus10.On?1:0); // the loader runs off the main thread
             status="Opening Cherry Lane";
+            double wait31=Time.realtimeSinceStartupAsDouble;
+            while(!buildings.IsCompleted||!distant.isDone||!people.isDone)yield return null;
+            if(testing)Debug.Log($"AMHERST assets31 wall={(Time.realtimeSinceStartupAsDouble-requests31)*1000:F0}ms afterMap={(Time.realtimeSinceStartupAsDouble-wait31)*1000:F0}ms");
             yield return null;
-            town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);
+            town=gameObject.AddComponent<Neighborhood>();
+            yield return Load13.Slices31("town",town.Initialize(data,buildings,(Texture2D)distant.asset));
             // No streaming, lamps or clearance queries until the complete directory is published.
             yield return town.Street20Finish();
             LightingPreset();
+            yield return null;
             BuildGarage();
-            CreateTravelers();
+            yield return null;
+            CreateTravelers((People20Library)people.asset);
             if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
                 var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){
@@ -179,11 +191,12 @@ namespace Amherst
             Progress save=null;
             if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
             if(save==null){
+                yield return PreparePlace31(Destination(0).position,"start");
                 Jump(0);Navigate(1);Tell("F   Step out    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",9);
             }else{
                 visited=save.visited;photos=save.photos;chapter=save.chapter;
                 mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
-                Switch30PlaceSave(save);
+                yield return Switch30PlaceSave(save);
                 if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
                 Tell("Welcome back    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",6);
             }
@@ -204,7 +217,7 @@ namespace Amherst
                 }
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
-            StartHooks();
+            yield return StartHooks();
             yield return Crash16Warm();
             if(!coop16ServerOn)Switch30Load(save);
             // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
@@ -242,7 +255,26 @@ namespace Amherst
         void OnDestroy(){Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
+        bool preparingPlace31;
+        IEnumerator PreparePlace31(Vector2 at,string stage){
+            preparingPlace31=true;
+            double began=Time.realtimeSinceStartupAsDouble,peak=0;
+            int frames=0;
+            try{
+                // Let the overlay present before any teardown. A replay can begin inside Update.
+                do{
+                    yield return null;
+                    double start=Time.realtimeSinceStartupAsDouble;
+                    bool done=town.PreparePlace31(at);
+                    peak=Math.Max(peak,Time.realtimeSinceStartupAsDouble-start);
+                    frames++;
+                    if(done)break;
+                }while(true);
+            }finally{preparingPlace31=false;}
+            if(testing)Debug.Log($"AMHERST place31 {stage} frames={frames} peak={peak*1000:F2}ms wall={(Time.realtimeSinceStartupAsDouble-began)*1000:F0}ms");
+        }
         void Place(Vector2 position,float bearing,int layer=0){
+            double began31=Time.realtimeSinceStartupAsDouble;
             if(Bike29Riding){Bike29Leave();Bike29Park(Bike29At,Bike29Bearing);}
             ResetTiming();
             lastActivity=Time.realtimeSinceStartupAsDouble;
@@ -256,6 +288,7 @@ namespace Amherst
             town.Stream(player,true);street=town.Street(player,floor);
             ResetTraffic();Pose(1);ResetHooks();Crash8Repair();
             if(Coop16Runs)Window16Shut();
+            if(testing&&(!ready||openingOn))Debug.Log($"AMHERST place31 final={(Time.realtimeSinceStartupAsDouble-began31)*1000:F2}ms");
         }
         void Jump(int id){
             var stop=Destination(id);page=0;Navigate(-1);
@@ -613,7 +646,7 @@ namespace Amherst
             bool fixedCapture=Time.captureDeltaTime>0||(testing&&auditTarget!=null);
             float elapsed=lastUpdate>0&&!fixedCapture
                 ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;
-            if(!ready)return;
+            if(!ready||preparingPlace31)return;
             if(coop16ServerOn){Coop16ServerUpdate(elapsed);return;}
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;

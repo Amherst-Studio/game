@@ -59,13 +59,17 @@ namespace Amherst {
         double fabricStreamWorst;
         bool fabricLog,fabricNight;
 
-        void FabricInit(){
+        internal static System.Threading.Tasks.Task<FabricData> ReadFabric31(string root){
+            string path=Path.Combine(root,"fabric.bin");
+            return Valley.Failed("fabric")||!File.Exists(path)?System.Threading.Tasks.Task.FromResult<FabricData>(null):
+                System.Threading.Tasks.Task.Run(()=>new FabricData(path));
+        }
+        void FabricInit(System.Threading.Tasks.Task<FabricData> buildings){
             if(Valley.Failed("fabric"))return;
-            string path=Path.Combine(Application.streamingAssetsPath,"Amherst","fabric.bin");
-            if(!File.Exists(path)){Debug.LogError("AMHERST fabric absent: no fabric.bin");return;}
             try{
                 var watch=Stopwatch.StartNew();
-                fabric=new FabricData(path);
+                fabric=buildings.GetAwaiter().GetResult(); // Start has already observed completion.
+                if(fabric==null){Debug.LogError("AMHERST fabric absent: no fabric.bin");return;}
                 FabricMaterials();
                 FabricWearInit();
                 fabricRoot=new GameObject("Fabric").transform;fabricRoot.SetParent(transform,false);

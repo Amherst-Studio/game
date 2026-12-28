@@ -217,21 +217,29 @@ namespace Amherst
             Navigate(-1);
             page=0;inspecting=cockpit=false;
             Valley.RequestHour(16.3f,true);Valley.RequestWeather(0,true);
+            schoolTime=0;
+            cleanFrame=true;
+            ParkPhysics();
+            yield return PreparePlace31(SchoolBay,"school");
             Place(SchoolBay,SchoolBearing+.08f);
             parked=SchoolBay;
             walking=true;player=SchoolPath(0);floor=null;
             heading=yaw=bodyAngle=SchoolBearing+Mathf.PI*.5f;
             lastPose=player;
             Pose(1);
-            schoolTime=0;
-            cleanFrame=true;
             Hud.Paint+=SchoolTitles;
             OpeningBus bus=null;
             var end=new WaitForEndOfFrame();
             try{
                 // Keep loading, rig creation and the first material upload under black.
+                var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
+                var model=System.Threading.Tasks.Task.Run(()=>OpeningBus.Read(file));
                 yield return OpeningSettle();
-                bus=new OpeningBus(town.SchoolBusWindows,townAudio);
+                double wait31=Time.realtimeSinceStartupAsDouble;
+                while(!model.IsCompleted)yield return null;
+                double build31=Time.realtimeSinceStartupAsDouble;
+                bus=new OpeningBus(town.SchoolBusWindows,townAudio,model.GetAwaiter().GetResult());
+                if(testing)Debug.Log($"AMHERST bus31 afterSettle={(build31-wait31)*1000:F1}ms publish={(Time.realtimeSinceStartupAsDouble-build31)*1000:F2}ms");
                 SchoolBusAt(bus,0);
                 for(int i=0;i<8;i++){
                     SchoolActor(0,1f/30);SchoolCamera(0,SchoolTravel(0),0);
@@ -275,6 +283,7 @@ namespace Amherst
                     openingDark=1;
                     bus.Dispose();bus=null;
                     Valley.RequestHour(hourBefore,true);Valley.RequestWeather(weatherBefore,true);
+                    yield return PreparePlace31(new Vector2(back.x,back.z),"return");
                     Place(new Vector2(back.x,back.z),back.heading,back.layer);
                     if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
                     CutCamera();

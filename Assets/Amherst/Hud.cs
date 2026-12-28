@@ -13,6 +13,7 @@ namespace Amherst
         static readonly Dictionary<string,ScreenLayer> layers=new Dictionary<string,ScreenLayer>();
         static Label ruler,heavyRuler;
         UIDocument document;
+        internal UIDocument Document=>document;
         // 0 hides every layer but "switch", the name shown while flying to another character.
         static readonly List<VisualElement> faded=new List<VisualElement>();
         static float fade=1;

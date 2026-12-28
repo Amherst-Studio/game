@@ -62,8 +62,7 @@ namespace Amherst
         }
         public readonly Set[] sets={new Set(),new Set()};   // 0 male, 1 female
         public People20Library source;
-        public static Folk9Library Load(){
-            var source=Resources.Load<People20Library>("People20/library");
+        public static Folk9Library Load(People20Library source){
             if(!source||source.hero==null||!source.hero.prefab||source.people.Length==0)return null;
             var library=new Folk9Library{source=source};
             foreach(var c in source.clips){

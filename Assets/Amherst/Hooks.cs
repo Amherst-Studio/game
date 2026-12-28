@@ -21,7 +21,7 @@ namespace Amherst
         // nature, play, errands, missions.
         // ---------------------------------------------------------------
         // Start: once, after the town, car, travelers and sound exist and the player is placed. Log your "ready" line here.
-        partial void LightStart();partial void NightStart();partial void FolkStart();partial void TrafficStart();
+        partial void LightStart();partial void NightStart();partial void TrafficStart();
         partial void CarFeelStart();partial void AudioStart();partial void KerbsideStart();
         partial void PlayStart();partial void ErrandsStart();
         // Tick: every playing frame (never while paused), after the player and traffic moved, before the camera is posed.
@@ -416,16 +416,21 @@ namespace Amherst
         // Dispatch
         // ===============================================================
         // Homecoming.Start, once everything the original game creates exists.
-        void StartHooks(){
-            try{StartSystems();}
-            catch(Exception e){
-                valleyOn=false;
-                if(town!=null)town.host=null;
-                Debug.LogWarning("AMHERST valley disabled: "+e.GetType().Name+": "+e.Message);
-                Debug.LogException(e);
+        System.Collections.IEnumerator StartHooks(){
+            using var steps=StartSystems();
+            while(true){
+                try{if(!steps.MoveNext())break;}
+                catch(Exception e){
+                    valleyOn=false;
+                    if(town!=null)town.host=null;
+                    Debug.LogWarning("AMHERST valley disabled: "+e.GetType().Name+": "+e.Message);
+                    Debug.LogException(e);
+                    break;
+                }
+                yield return null;
             }
         }
-        void StartSystems(){
+        IEnumerator<object> StartSystems(){
             Game=this;
             lastPlayerKnown=false;
             FillClimate();FillPlayer();
@@ -436,14 +441,37 @@ namespace Amherst
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }
             valleyOn=true;
+            double slice=Time.realtimeSinceStartupAsDouble;
             for(int i=0;i<Valley.SystemCount;i++){
                 if(Valley.Failed(i))continue;
+                if(Time.realtimeSinceStartupAsDouble-slice>=.006){
+                    yield return null;
+                    slice=Time.realtimeSinceStartupAsDouble;
+                }
                 started[i]=true;
+                // Do not publish a half-built crowd or start its dependants.
+                if(i==Valley.Sys.Folk){
+                    using var folk=FolkStart();
+                    double peak=0,total=0;
+                    int frames=0;
+                    while(true){
+                        double before=Time.realtimeSinceStartupAsDouble;
+                        bool more;
+                        try{more=folk.MoveNext();}
+                        catch(Exception e){Fault(i,e);break;}
+                        double cost=Time.realtimeSinceStartupAsDouble-before;
+                        peak=Math.Max(peak,cost);total+=cost;frames++;
+                        if(!more){live[i]=true;break;}
+                        yield return null;
+                        slice=Time.realtimeSinceStartupAsDouble;
+                    }
+                    if(testing)Debug.Log($"AMHERST folk31 frames={frames} peak={peak*1000:F2}ms work={total*1000:F1}ms");
+                    continue;
+                }
                 try{
                     switch(i){
                         case Valley.Sys.Light:LightStart();LightLoad(extras);break;
                         case Valley.Sys.Night:NightStart();break;
-                        case Valley.Sys.Folk:FolkStart();break;
                         case Valley.Sys.Traffic:TrafficStart();try{Drivers23Start();}catch(Exception e){Debug.LogException(e);}break;
                         case Valley.Sys.CarFeel:CarFeelStart();CarFeelLoad(extras);break;
                         case Valley.Sys.Audio:AudioStart();break;

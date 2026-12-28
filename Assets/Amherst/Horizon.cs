@@ -32,10 +32,10 @@ namespace Amherst
         int[] ridgeOrder;
         Vector2Int ridgeCell;
         Task<Bounds> pendingRidge;
-        void InitHorizon(){
+        void InitHorizon(Texture2D distant){
             InitForest();
             InitApproachPaint();
-            land=Resources.Load<Texture2D>("DistantStreets");
+            land=distant;
             if(land.width!=8192||land.height!=8192)throw new System.IO.InvalidDataException("Incomplete town background");
             land.filterMode=FilterMode.Trilinear;
             land.anisoLevel=4;
@@ -102,8 +102,11 @@ namespace Amherst
             PrepareApproachPaint(cell);
             return bounds;
         }
-        void UpdateHorizon(Vector2Int cell,bool move,bool jump){
+        bool ridgePublished31;
+        void UpdateHorizon(Vector2Int cell,bool move,bool jump,bool covered){
             if(!move&&pendingRidge==null)return;
+            // Place immediately follows a covered load. Its horizon is already on the GPU.
+            if(jump&&pendingRidge==null&&ridgePublished31&&ridgeCell==cell)return;
             if(pendingRidge!=null&&ridgeCell!=cell){
                 if(!jump&&!pendingRidge.IsCompleted)return;
                 pendingRidge.GetAwaiter().GetResult();
@@ -114,7 +117,7 @@ namespace Amherst
                 pendingRidge=Task.Run(()=>Mountains(cell));
             }
             // Do not make the final tile pay for the horizon as well.
-            if(!jump&&(!pendingRidge.IsCompleted||Queued>0||StreamEvents!=0))return;
+            if(!jump&&(!pendingRidge.IsCompleted||(!covered&&Queued>0)||StreamEvents!=0))return;
             var bounds=pendingRidge.GetAwaiter().GetResult();
             pendingRidge=null;
             ridge.SetVertexBufferData(samples,0,0,samples.Length,0,MeshUpdateFlags.DontRecalculateBounds);
@@ -123,6 +126,7 @@ namespace Amherst
             PublishApproachPaint();
             PublishRidgeLot(cell);
             forest=preparedForest;preparedForest=null;
+            ridgePublished31=true;
             StreamEvents|=32;
         }
         void ReleaseHorizon(){ReleaseJunctionApproach();ReleaseForest();foreach(var mesh in approach)Destroy(mesh);Destroy(bendSlope);Destroy(slope);Destroy(ridge);Destroy(land);}

@@ -30,11 +30,13 @@ namespace Amherst {
         }
         bool Switch30Valid(Switch30Life s)=>s!=null&&float.IsFinite(s.map.sqrMagnitude+s.car.sqrMagnitude+s.bearing+s.yaw)
             &&(uint)s.paint<finishes.Length;
-        void Switch30PlaceSave(Progress save){
+        System.Collections.IEnumerator Switch30PlaceSave(Progress save){
             var current=save.lives!=null&&traveler<save.lives.Length?save.lives[traveler]:null;
             // Place streams the initial cell before StartHooks. Load the walker's cell,
             // even when the garage car is parked on the other side of town.
-            if(Switch30Valid(current)&&current.onFoot){
+            bool foot=Switch30Valid(current)&&current.onFoot;
+            yield return PreparePlace31(foot?current.map:new Vector2(save.x,save.z),"save");
+            if(foot){
                 Place(current.map,current.yaw,current.layer);
                 Switch30RestoreFoot(current);
             }else Place(new Vector2(save.x,save.z),save.heading,save.layer);
