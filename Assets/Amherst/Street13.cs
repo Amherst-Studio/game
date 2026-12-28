@@ -158,12 +158,18 @@ namespace Amherst
             Factions28Late(dt);
             Guns27Late(dt);
             if(!Life21Dedicated){
+                Street13Stagger36(dt);
                 Street13Scene32(dt);
                 Life21SlideLate32();
             }
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
+            // Give the stick the step that crosses the deadline, even at low frame rates.
+            if(Street13Hit36&&m10Time+dt>=m10Length-.00001f){
+                // A residual shove would steer the next stride toward the blow.
+                m10State=M10.Ground;m10Time=0;m10Vel=default;
+            }
             Heat21Input(ref gas,ref turn,ref run);
             Shelter28Input(ref gas,ref turn,ref run);
             if(!street13On||aboard14||street13Outcome==0)return;
@@ -218,6 +224,40 @@ namespace Amherst
             Street13Hurt(amount);
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me});
+        }
+        Vector3 hitLeft36,hitRight36;
+        bool hitPlanted36;
+        bool Street13Hit36=>Move10Active&&m10State==M10.Stagger&&m10Length==.26f;
+
+        Vector3 Street13Plant36(BodySide leg){
+            // Catch a running foot under the hip instead of freezing it mid-stride.
+            var stance=walker.position+walker.right*(leg.sign*.12f);
+            var offset=Vector3.ProjectOnPlane(leg.ankle.position-stance,Vector3.up);
+            var foot=stance+Vector3.ClampMagnitude(offset,.15f);
+            foot.y=FootSurface(foot)+leg.heelHeight+.005f;
+            return foot;
+        }
+        void Street13Stagger36(float dt){
+            // Coop29Felt owns the impulse and recovery. Cars and falls have longer clips.
+            if(street13Outcome!=0||!Street13Hit36||walker==null||!walker.gameObject.activeSelf||activePerson==null){
+                hitPlanted36=false;return;
+            }
+            if(dt<=0)return;
+            var rig=activePerson;
+            if(!hitPlanted36||m10Time<dt){
+                hitLeft36=Street13Plant36(rig.left);
+                hitRight36=Street13Plant36(rig.right);
+                hitPlanted36=true;
+            }
+            rig.pelvis.position-=Vector3.up*Mathf.Max(Folk9Drop(rig.left,hitLeft36),Folk9Drop(rig.right,hitRight36));
+            Move10Foot(rig,rig.left,hitLeft36,0);
+            Move10Foot(rig,rig.right,hitRight36,0);
+            // Tilt with the shove and let the near shoulder turn away from contact.
+            var away=new Vector3(m10Vel.x,0,-m10Vel.y).normalized;
+            float weight=Mathf.SmoothStep(0,1,(m10Time+dt)/.065f)*Mathf.SmoothStep(1,0,(m10Time-.065f)/.195f);
+            float twist=Vector3.Dot(away,walker.right)*18-Vector3.Dot(away,walker.forward)*8;
+            rig.spine.rotation=Quaternion.AngleAxis(16*weight,Vector3.Cross(Vector3.up,away))*
+                Quaternion.AngleAxis(twist*weight,Vector3.up)*rig.spine.rotation;
         }
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
@@ -276,6 +316,8 @@ namespace Amherst
         Vector3 arrestAt32;
         Quaternion arrestTurn32;
         bool arrestShot32;
+        double outcomeStart36;
+        bool outcomeSkip36;
 
         void Street13Frame32(){
             if(!Feet13||walker==null||activePerson==null||shotCamera)return;
@@ -288,15 +330,20 @@ namespace Amherst
             var feet=walker.position;
             arrestAt32=feet-ahead*.82f;
             var center=feet+Vector3.up*1.02f-ahead*.32f;
-            if(town.InBuilding(Move10Map(center+side*3.2f)))side=-side;
-            HoldCamera(center+side*3.2f+ahead*.55f+Vector3.up*.24f,center,46);
+            // Pick the clear side once so the shot stays still beside a wall.
+            var pivot=Move10Map(center);
+            town.NearObstacles(pivot,5,slideWalls,slidePosts);
+            var right=(side+ahead*.17f).normalized;
+            var left=(-side+ahead*.17f).normalized;
+            float r=Room(pivot,Move10Map(right),3.45f),l=Room(pivot,Move10Map(left),3.45f);
+            HoldCamera(center+(r>=l?right:left)*Mathf.Max(.5f,Mathf.Max(r,l)-.2f)+Vector3.up*.24f,center,46);
             arrestShot32=true;
         }
         void Street13Scene32(float dt){
             if(street13Outcome==0||street13Moved)return;
             if(street13Outcome==1){
                 // Keep the existing ragdoll tracking shot.
-                if(!shotCamera)lens.fieldOfView=Mathf.SmoothStep(58,46,street13OutcomeClock/1.4f);
+                if(!shotCamera)lens.fieldOfView=Mathf.SmoothStep(58,46,street13OutcomeClock/Street13FadeStart32);
                 return;
             }
             if(!arrestShot32||dt<=0||activePerson==null)return;
@@ -305,8 +352,11 @@ namespace Amherst
                 activePerson.idle.Apply(idleTime/activePerson.idle.duration);
             }
             var rig=activePerson;
+            Life21Upper arms=default;
+            arms.Capture(rig);
             Life21Gesture(rig,rig.left,Life21Pose.HandsUp,rig.stature,0);
             Life21Gesture(rig,rig.right,Life21Pose.HandsUp,rig.stature,0);
+            arms.Blend(rig,Mathf.SmoothStep(0,1,street13OutcomeClock/.32f));
             // The host may already have dismissed the arresting officer on a guest.
             // Borrow only a visual. Never move the officer's chase position.
             Street13Officer spare=null,nearest=null;
@@ -323,6 +373,7 @@ namespace Amherst
             arrestOfficer32=officer;
             var uniform=officer.rig;
             if(!uniform.body.gameObject.activeSelf)uniform.body.gameObject.SetActive(true);
+            uniform.body.localScale=Vector3.one;
             uniform.body.SetPositionAndRotation(arrestAt32,arrestTurn32);
             uniform.idle.Apply(street13OutcomeClock/uniform.idle.duration);
         }
@@ -343,15 +394,19 @@ namespace Amherst
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
+            outcomeStart36=Coop16Now;outcomeSkip36=false;
             if(!Life21Dedicated&&outcome==2)Street13Frame32();
             if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else{street13Arrests++;if(coop16Client)Coop29SendOutcome(2);}
             if(!walking){speed=0;cruise=false;ParkPhysics();}
         }
         void Street13OutcomeStep(float dt){
-            street13OutcomeClock+=dt;
-            if(!Life21Dedicated&&street13OutcomeClock>=(street13Outcome==1?1.4f:1f)&&page==0&&Switch30Any()){
-                // Keep the wake and charge together, even on a skipped scene.
-                street13OutcomeClock=Mathf.Max(street13OutcomeClock,Street13OutcomeTime-1.2f);
+            // Online, use the same real seconds as the host's coop29OutUntil.
+            street13OutcomeClock=coop16On?(float)(Coop16Now-outcomeStart36):street13OutcomeClock+dt;
+            if(!Life21Dedicated&&!outcomeSkip36&&street13OutcomeClock>=1&&page==0&&Switch30Any()){
+                // Not in the first second: whoever goes down in a fight is still hammering the buttons.
+                // A local skip can hide the shot, but can't advance the other players' clocks.
+                outcomeSkip36=true;
+                if(!coop16On)street13OutcomeClock=Mathf.Max(street13OutcomeClock,Street13OutcomeTime-1.2f);
             }
             // A resting doll must not start getting up before the clinic cut.
             if(street13Outcome==1&&Move10Limp)m10Down=0;
