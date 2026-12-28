@@ -41,7 +41,12 @@ namespace Amherst
             i5aView=default;
             i5aRoute.generateVisualContent+=I5aDrawRoutes;
             i5aViewport.RegisterCallback<PointerDownEvent>(ev=>{
+                int row=Hit31(ev.localPosition);
+                if(row>=0&&ev.button==0){
+                    Route31(marks31[row]);CloseSearch();ev.StopPropagation();page=0;return;
+                }
                 if(ev.button==1){
+                    Radar15.PinMap31(this,mapCenter+((Vector2)ev.localPosition-i5aView.mid)/zoom);
                     previewPin=data.Pin(mapCenter+((Vector2)ev.localPosition-i5aView.mid)/zoom,"Custom stop");
                     Select(PinId,false);
                     CloseSearch();
@@ -75,6 +80,7 @@ namespace Amherst
             I2Bind("ride",I5aRide);
             i5aRouteButton.Focus();
             Pad30Open();
+            MapOpen31();
         }
         void I5aRide(){
             if(Coop16Riding||aboard14){page=0;Tell("Get out of the passenger seat to start a guided ride");return;}
@@ -90,11 +96,12 @@ namespace Amherst
         void I5aMapUpdate(){
             var size=i5aViewport.contentRect.size;
             if(!(size.x>0&&size.y>0))return;
+            Collect31();
             bool pad=Pad30Update();
             I5aFinderUpdate(size.y);
             if(!pad){
                 I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
-                I5aText(i5aInstructions,Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"));
+                I5aText(i5aInstructions,Pad16.Text("Click activity to route    /    Right-click to pin"));
                 var stop=selection==PinId?previewPin:data.stops[selection];
                 I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
                 I5aText(i5aDestination,stop.name);
@@ -128,7 +135,7 @@ namespace Amherst
             for(int i=0;i<data.stops.Length;i++){
                 var icon=i5aPlaces[i];
                 var p=i5aView.Project(data.stops[i].position);
-                I5aShow(icon,i5aView.Inside(p));
+                I5aShow(icon,(pad30Group==0||pad30Group==1)&&i5aView.Inside(p));
                 bool selected=(pad?target:selection)==i;
                 float r=selected?18:13;
                 icon.style.left=p.x-r;
@@ -137,6 +144,7 @@ namespace Amherst
                 icon.style.backgroundColor=selected?Gold:(visited&(1<<i))!=0?Mint:Milk;
             }
             I5aMapMarks();
+            MapDraw31();
         }
 
         void I5aDrawRoutes(MeshGenerationContext context){
@@ -189,8 +197,8 @@ namespace Amherst
                 var dot=view.Project(Switch30Lives[i].map);
                 if(view.Inside(dot,-8))I5aDot(dot,7,new Color(.32f,.85f,.78f),Switch30Name(i));
             }
-            if(pad30Active&&target==PinId)I5aDot(view.Project(pin.position),7,Gold);
-            else if(!pad30Active&&selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
+            if(pad30Active&&target==PinId&&!Pin31(pin.position))I5aDot(view.Project(pin.position),7,Gold);
+            else if(!pad30Active&&selection==PinId&&!Pin31(previewPin.position))I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){
                 var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(heading*Mathf.Rad2Deg,360)/5)%arrows.Length];
@@ -229,22 +237,7 @@ namespace Amherst
                         }
                     }
                 }
-                if(On(Valley.Sys.Missions)&&missions13!=null)I5aGoals();
-                Shelter28MapMark();
-                Events16Host.Events16Marks(events16MapSpots);
-                Events16MapDrawn=0;
-                foreach(var spot in events16MapSpots){
-                    var p=view.Project(spot);
-                    if(!view.Inside(p,-6))continue;
-                    I5aDot(p,7,Gold);
-                    Events16MapDrawn++;
-                }
             }
-            for(int i=0,n=Icons21;i<n;i++){                  // rally stages (Rally21Event.cs)
-                var p=view.Project(Icon21(i));
-                if(view.Inside(p,-6))I5aDot(p,7,Rally21Event.Orange,event21.IconName(i));
-            }
-            Map23(in view);            // the circuit (Live23.cs)
             Factions28Map(in view);
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 if(!Coop16Player(i,out var position,out var color))continue;
@@ -253,26 +246,6 @@ namespace Amherst
             }
             for(int i=i5aMarkCount;i<i5aMarks.childCount;i++)I5aShow(i5aMarks[i],false);
         }
-        void I5aGoals(){
-            if(missions13.State==A13.State.Idle){
-                if(CandidoMapVisible){
-                    var cvs=i5aView.Project(CandidoSpot);
-                    if(i5aView.Inside(cvs,-8))I5aDot(cvs,9,Gold,"?  A man yelling at the CVS");
-                }
-                for(int i=0;i<missions13HasStart.Length;i++){
-                    if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
-                    var p=i5aView.Project(missions13Starts[i]);
-                    if(!i5aView.Inside(p,-8))continue;
-                    var activity=missions13Book.Activities[i];
-                    I5aDot(p,9,Gold,activity.Texts[activity.Title]);
-                }
-                return;
-            }
-            for(int i=0;i<missions13.MarkerCount;i++){
-                var m=missions13.Markers[i];
-                var p=i5aView.Project(new Vector2(m.X,m.Y));
-                if(i5aView.Inside(p,-6))I5aDot(p,7,m.Kind==A13.Mark.Person||m.Kind==A13.Mark.Vehicle?Mint:m.Kind==A13.Mark.Next?Muted:Gold);
-            }
-        }
+
     }
 }

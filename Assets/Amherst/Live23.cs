@@ -68,11 +68,6 @@ namespace Amherst
 
         // ---- hooks in older files
         bool Mask23(Key k)=>live23!=null&&live23.Masks(k);
-        void Map23(in Valley.MapView view){
-            if(live23==null)return;
-            var p=view.Project(Circuit23.Arch);
-            Organizer30Map(in view,p);
-        }
         internal bool Live23Mark=>live23!=null;
         internal bool Live23Racing=>live23!=null&&(live23.Now==Live23.State.Count||live23.Now==Live23.State.Run);
         // A race car as Collide16.cs sees it: the six cars are movers 9 to 14.

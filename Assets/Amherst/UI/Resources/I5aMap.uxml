@@ -5,6 +5,10 @@
             <ui:VisualElement name="route" picking-mode="Ignore" />
             <ui:VisualElement name="places" picking-mode="Ignore" />
             <ui:VisualElement name="marks" picking-mode="Ignore" />
+            <ui:VisualElement name="info31" picking-mode="Ignore">
+                <ui:Label name="title31" picking-mode="Ignore" />
+                <ui:Label name="line31" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="sidebar">
             <ui:Label name="places-title" class="title" text="Places" />
@@ -29,6 +33,7 @@
             <ui:Button name="go" text="GO THERE" />
             <ui:Button name="ride" text="GUIDED RIDE" />
         </ui:VisualElement>
+        <ui:VisualElement name="legend31" />
         <ui:Label name="pad30-target" picking-mode="Ignore" />
         <ui:Label name="pad30-controls" picking-mode="Ignore" />
         <ui:VisualElement name="cursor" picking-mode="Ignore" />

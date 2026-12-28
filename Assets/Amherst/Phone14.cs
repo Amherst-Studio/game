@@ -20,7 +20,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Journal}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
@@ -135,8 +135,8 @@ namespace Amherst
             ref int f=ref focus14[(int)Showing14];
             int was=f;
             bool home=Showing14==Screen14.Home;
-            if(I1Phone(Cmd.Down))f+=home?3:1;
-            if(I1Phone(Cmd.Up))f-=home?3:1;
+            if(I1Phone(Cmd.Down))f+=home?4:1;
+            if(I1Phone(Cmd.Up))f-=home?4:1;
             if(home&&I1Phone(Cmd.Next))f++;
             if(home&&I1Phone(Cmd.Previous))f--;
             if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
@@ -160,7 +160,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ what the rows of a screen do
-        const int Apps14=9;
+        const int Apps14=10;
         bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
@@ -171,7 +171,8 @@ namespace Amherst
                 case Screen14.Call:return callOver14?0:offer14==1?3:ride14.OnCall?1:0;
                 case Screen14.Where:return WhereRows14;
                 case Screen14.Map:return ride14.Wanted?1:0;
-                case Screen14.Settings:return 3;
+                case Screen14.Settings:return 4;
+                case Screen14.Journal:return JournalCount31();
                 case Screen14.Vehicles:return 2;
                 case Screen14.Market:return Market15Rows();
                 case Screen14.Feed:return FeedRows21();
@@ -198,6 +199,7 @@ namespace Amherst
                         case 6:Go14(Screen14.Market);break;
                         case 7:Lower14();Switch30Show(true);break;
                         case 8:Go14(Screen14.Feed);break;
+                        case 9:Go14(Screen14.Journal);break;
                     }
                     break;
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
@@ -219,10 +221,14 @@ namespace Amherst
                     break;
                 case Screen14.Where:Where14(WhereRow14(row));break;
                 case Screen14.Map:if(Riding14)Go14(Screen14.Where);else CallOff14();break;
+                case Screen14.Journal:
+                    if(row>=0&&row<JournalCount31()){Route31(journal31[row]);Lower14();}
+                    break;
                 case Screen14.Settings:
                     if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind,.8f,1);}
                     else if(row==1)paper14=(paper14+1)%Icons14.Papers.Length;
-                    else silent14=!silent14;
+                    else if(row==2)silent14=!silent14;
+                    else{mode31=(mode31+1)%3;U4Save.Set(Mode31,mode31.ToString());U4Save.Flush();}
                     break;
                 case Screen14.Market:Market15Press(row);break;
                 case Screen14.Feed:FeedPress21(row);break;

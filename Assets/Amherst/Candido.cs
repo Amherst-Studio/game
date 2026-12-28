@@ -319,9 +319,12 @@ namespace Amherst
             if(candidoRide!=null&&!cleanFrame)Missions13Car(candidoRide);
             if(candidoMan!=null&&candidoMan.body!=null){
                 Missions13Show(candidoMan,dt);
-                if(candidoBeat==CandidoBeat.Waiting&&page==0)Missions13Column(missions13Warm,CandidoSpot,2.3f,.16f,1.6f);
+                if(candidoBeat==CandidoBeat.Waiting){
+                    if((player-candidoMan.at).sqrMagnitude<64)Wave31(candidoMan.body.rig,candidoMan.body.wave+=dt);
+                    else candidoMan.body.wave=0;
+                }
             }
-            if(candidoBag!=null){Missions13Show(candidoBag,dt);Missions13Column(missions13Cool,candidoBag.at,1.6f,.2f,2);}
+            if(candidoBag!=null)Missions13Show(candidoBag,dt);
             foreach(var cart in candidoCarts)if(cart!=null){cart.liftIn=0;Missions13Show(cart,dt);}
         }
         void CandidoHud(){

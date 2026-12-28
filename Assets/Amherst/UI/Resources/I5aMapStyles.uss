@@ -55,3 +55,18 @@
 #map.pad30 #instructions, #map.pad30 #details, #map.pad30 #fit, #map.pad30 #in, #map.pad30 #out { display: none; }
 #map.pad30 #cursor { border-width: 2px; border-color: var(--ink); }
 #cursor { position: absolute; width: 14px; height: 14px; background-color: var(--gold); border-radius: 7px; }
+
+#symbols31 { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#legend31 { position: absolute; top: 75px; left: 399px; right: 16px; height: 34px; flex-direction: row; background-color: var(--ink); }
+#legend31 Button {
+    position: relative; top: 0; height: 34px; flex-grow: 1; padding: 0 4px;
+    background-color: transparent; font-size: 13px; color: var(--milk);
+}
+#legend31 Button.kind31 { padding-left: 22px; }
+#legend31 .key31 { position: absolute; left: 3px; top: 8px; width: 17px; height: 17px; }
+#legend31 Button.on31, #legend31 Button:hover { background-color: var(--slate); color: var(--mint); border-bottom-width: 2px; border-bottom-color: var(--mint); }
+#info31 { position: absolute; width: 516px; height: 62px; background-color: var(--ink); border-left-width: 3px; border-left-color: var(--gold); }
+#info31 Label { left: 13px; right: 12px; height: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#title31 { top: 5px; font-size: 17px; -unity-font: var(--heavy); color: var(--gold); }
+#line31 { top: 31px; font-size: 15px; }
+#pad30-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
-using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
 namespace Amherst
@@ -26,19 +25,17 @@ namespace Amherst
         };
         readonly Radar15Map radar15Map=new Radar15Map();
         readonly List<Vector2> radar15WayRoute=new List<Vector2>(64);
-        readonly List<Vector2> radar15Shop=new List<Vector2>(48);
-        readonly List<Vector2> radar15Events=new List<Vector2>(4);
-        GUIStyle radar15Label;
+        ScreenLayer radar31;
         Font radar15Normal,radar15Bold;
         Texture2D radar15Dot,radar15Arrow,police30Cone;
         RenderTexture radar15View;
         Material radar15Blit;
         Mesh radar15Quad;
         int radar15ViewW,radar15ViewH;
-        float radar15W,radar15H,radar15Scale;
+        float radar15W,radar15H;
         float radar15ZoomM=160,radar15ViewHeading,radar15Tilt;
         float radar15StreetWait,radar15StreetLeft,radar15RideLeft,radar15NoteLeft;
-        float radar15WayClock,radar15SaveClock,radar15ShopClock;
+        float radar15WayClock,radar15SaveClock;
         string radar15Street="",radar15Town="",radar15StreetShown="",radar15TownShown="";
         string radar15Ride="",radar15Note="";
         Vector2 radar15Way;
@@ -68,9 +65,11 @@ namespace Amherst
             Course29Make();
             radar15Map.Radar15Make();
             Radar15Load();
+            Hud.Paint+=Paint31;
         }
 
         void OnDestroy(){
+            Hud.Paint-=Paint31;
             Radar15Dispose();
             if(radar15Live==this)radar15Live=null;
         }
@@ -85,7 +84,6 @@ namespace Amherst
             if(radar15Quad){Object.Destroy(radar15Quad);radar15Quad=null;}
             if(course29Mesh){Object.Destroy(course29Mesh);course29Mesh=null;}
             radar15WayRoute.Clear();
-            radar15Shop.Clear();
             radar15Ready=false;
         }
 
@@ -154,8 +152,6 @@ namespace Amherst
 
             int cells=game.TownView!=null?game.TownView.LiveCount:0;
             radar15Map.Radar15Advance(game,player,radar15ZoomM+160,cells,.85f);
-            radar15ShopClock-=Valley.RealDt;
-            if(radar15ShopClock<=0){radar15ShopClock=1.2f;Radar15GatherShops(game,player);}
         }
 
         void Radar15ResetLocal(){
@@ -248,60 +244,22 @@ namespace Amherst
             }
         }
 
-        void Radar15GatherShops(Homecoming game,Vector2 player){
-            radar15Shop.Clear();
-            var town=game.TownView;
-            if(town==null)return;
-            Vector2Int mid=WorldData.Cell(player);
-            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
-                var elements=town.Elements(mid+new Vector2Int(dx,dy));
-                if(elements==null)continue;
-                for(int id=40;id<=43;id++){
-                    if(!elements.TryGetValue(id,out var poses)||poses==null)continue;
-                    for(int i=0;i<poses.Count&&radar15Shop.Count<48;i++){
-                        var w=poses[i].GetColumn(3);
-                        radar15Shop.Add(new Vector2(w.x,-w.z));
-                    }
-                }
-            }
-            if(Shops12Book.buildings==null)return;
-            foreach(var pair in Shops12Book.buildings){
-                var b=pair.Value;
-                if(b==null||!b.shop)continue;
-                var at=new Vector2(b.origin.x,-b.origin.y);
-                if((at-player).sqrMagnitude>260f*260f)continue;
-                if(radar15Shop.Count>=48)break;
-                radar15Shop.Add(at);
-            }
-        }
-
-        void OnGUI(){
-            if(radar15Fault||Event.current==null)return;
+        void Paint31(){
             var game=Homecoming.Game;
-            if(game==null||!game.Radar15Alive)return;
+            if(radar15Fault||game==null||!game.Radar15Alive||Valley.Failed("radar")||game.Radar15Page!=0||
+                game.Radar15Clean||game.Switch30Strip||game.Intro30Covers||Hud.Fade<=0)return;
             try{
-                radar15Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                radar15W=Screen.width/radar15Scale;
-                radar15H=Screen.height/radar15Scale;
-                var keep=GUI.matrix;
-                GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
-                if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean&&!game.Switch30Strip&&!game.Intro30Covers&&Hud.Fade>0)
-                    Radar15Draw(game);
-                GUI.matrix=keep;
+                radar15W=Hud.W;radar15H=Hud.H;
+                radar31=Hud.Layer("radar31");
+                game.World31();
+                Radar15Draw(game);
             }catch(Exception e){Radar15Fail(e);}
         }
 
-        void Radar15MapClick(Homecoming game){
-            var e=Event.current;
-            if(e.type!=EventType.MouseDown||e.button!=1)return;
-            if(Valley.Testing)return;
-            if(game.Radar15PhoneOver)return;
-            var region=new Rect(383,0,radar15W-383,radar15H);
-            if(!region.Contains(e.mousePosition))return;
-            float zoom=game.Radar15MapZoom;
-            if(zoom<1e-5f)return;
-            Vector2 map=game.Radar15MapCenter+(e.mousePosition-region.center)/zoom;
+        internal static void PinMap31(Homecoming game,Vector2 map){
+            if(radar15Live!=null&&!Valley.Testing&&!game.Radar15PhoneOver)radar15Live.Pin31(game,map);
+        }
+        void Pin31(Homecoming game,Vector2 map){
             radar15Way=map;
             radar15HasWay=true;
             radar15WayDirty=true;
@@ -312,12 +270,13 @@ namespace Amherst
         }
 
         void Radar15Draw(Homecoming game){
-            if(radar15Label==null)radar15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             float x=20,y=radar15H-172,w=Radar15Wide,h=Radar15High;
             Radar15Fill(x-3,y-3,w+6,h+6,Radar15Shade,Radar15Corner+2);
             Radar15DrawMap(game,x,y,w,h);
             Radar15DrawMarks(game,x,y,w,h);
             Radar15DrawNorth(x,y,w,h);
+            if(!course29On&&game.i4Dark<=0)
+                game.Radar31(this,Hud.Layer("radar-icons31").Element<Symbols31>(0,0,Hud.W,Hud.H),x,y,w,h);
             if(game.i4Dark>0){
                 Radar15Fill(x-3,y-3,w+6,h+6,new Color(0,0,0,game.i4Dark),Radar15Corner+2);
                 return;
@@ -343,7 +302,7 @@ namespace Amherst
 
         void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
             if(!radar15Baked||radar15View==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
-            GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,new Color(1,1,1,Hud.Fade),Vector4.zero,Vector4.one*Radar15Corner);
+            radar31.Block(x,y,w,h,Radar15Corner,Color.white,radar15View);
         }
 
         bool radar15Baked;
@@ -519,25 +478,30 @@ namespace Amherst
             return mesh;
         }
 
+#if AMHERST_TESTS
         static void Radar15SideTargets(out bool hasJob,out Vector2 jobMark,out bool jobFood,out List<Vector2> jobRoute,out int jobNext,out bool hasGate,out Vector2 raceGate){
             hasJob=Side15Host.Radar15Job(out jobMark,out jobFood,out jobRoute,out jobNext);
             hasGate=Side15Host.Radar15RaceGate(out raceGate);
         }
 
+#endif
         void Radar15DrawMarks(Homecoming game,float x,float y,float w,float h){
             var player=Valley.PlayerMap;
             float heading=radar15ViewHeading;
+            routes31=radar31.Element<Routes31>(x,y,w,h);
+            routes31.lines.Clear();
             // In a race the course is in the picture itself (Radar15Course.cs): only who is near goes over it.
             if(!course29On)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
-            Radar15SideTargets(out bool hasSideJob,out var sideJobMark,out bool sideJobFood,out var sideJobRoute,out int sideJobNext,out bool hasRaceGate,out var raceGate);
+            bool hasSideJob=Side15Host.Radar15Job(out _,out bool sideJobFood,out var sideJobRoute,out int sideJobNext);
             if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
                 Radar15Route(sideJobRoute,sideJobNext,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,3f);
             if(radar15HasWay&&!course29On)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
 
+            routes31.MarkDirtyRepaint();
             if(game.Radar15Walking){
                 Vector2 own=game.Radar15OwnCar;
-                Radar15Mark(own,player,heading,x,y,w,h,Radar15Milk,5.5f,false);
+                if(!game.Pin31(own))Radar15Mark(own,player,heading,x,y,w,h,Radar15Milk,5.5f,false);
             }
             if(game.Radar15StreetOn){
                 game.Radar15TakenCars(radar15Taken);
@@ -556,37 +520,21 @@ namespace Amherst
             Heat21Marks(game,player,heading,x,y,w,h);
             for(int i=0;i<Amherst.Net16.Net16Session.MaxPeers;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
             if(course29On)return;
-            game.Radar15MissionMarks(radar15Givers,radar15Goals);
-            for(int i=0;i<radar15Givers.Count;i++)
-                Radar15Mark(radar15Givers[i],player,heading,x,y,w,h,Radar15Gold,5f,true);
-            for(int i=0;i<radar15Goals.Count;i++)
-                Radar15Mark(radar15Goals[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
             if(game.Radar15Target>=0){
                 var goal=game.Radar15TargetMap;
-                Radar15Mark(goal,player,heading,x,y,w,h,Radar15Gold,6f,true);
+                if(!game.Pin31(goal))Radar15Mark(goal,player,heading,x,y,w,h,Radar15Gold,6f,true);
             }
-            if(radar15HasWay)Radar15Mark(radar15Way,player,heading,x,y,w,h,new Color(.98f,.62f,.3f),6f,true);
+            if(radar15HasWay&&!game.Pin31(radar15Way))Radar15Mark(radar15Way,player,heading,x,y,w,h,new Color(.98f,.62f,.3f),6f,true);
             if(game.Radar15FriendRide(out var ride))
                 Radar15Mark(ride,player,heading,x,y,w,h,new Color(.45f,.78f,.95f),5.5f,true);
-            for(int i=0;i<radar15Shop.Count;i++)
-                Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
-            for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
-            if(game.Live23Mark)Radar15Mark(Homecoming.Organizer30At,player,heading,x,y,w,h,Homecoming.Organizer30Gold,5,false);
-            if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
             for(int yard=0;yard<2;yard++){           // the four corners of a yard the player knows, within 120 m
                 if(!game.Factions28Known(yard)||(Factions28Page.Centre[yard]-player).sqrMagnitude>120*120)continue;
                 var colour=game.Factions28Colour(yard);
                 for(int k=0;k<4;k++)Radar15Mark(Homecoming.Factions28Corner(yard,k),player,heading,x,y,w,h,colour,2.4f,false);
             }
-            Events16Host.Events16Marks(radar15Events);
-            for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
-            if(hasSideJob)Radar15Mark(sideJobMark,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,5.5f,true);
-            if(hasRaceGate)Radar15Mark(raceGate,player,heading,x,y,w,h,Radar15Gold,5.5f,true);
         }
 
         readonly List<Vector2> radar15Taken=new List<Vector2>(12);
-        readonly List<Vector2> radar15Givers=new List<Vector2>(16);
-        readonly List<Vector2> radar15Goals=new List<Vector2>(16);
 
         void Radar15Search(Vector2 centre,Vector2 player,float heading,float x,float y,float w,float h){
             float area=Homecoming.Game.Police30Area;
@@ -611,19 +559,33 @@ namespace Amherst
             Radar15Route(path,0,player,heading,x,y,w,h,c,thick);
         }
 
-        void Radar15Seg(Vector2 a,Vector2 b,float thick,Color c,float x,float y,float w,float h){
-            if(!Radar15SegHits(a,b,x,y,w,h))return;
-            int n=Mathf.Max(1,Mathf.CeilToInt((b-a).magnitude/(thick*.55f)));
-            n=Mathf.Min(n,28);
-            for(int i=0;i<=n;i++){
-                var p=Vector2.Lerp(a,b,(float)i/n);
-                if(p.x<x-2||p.y<y-2||p.x>x+w+2||p.y>y+h+2)continue;
-                Radar15Blit(p,thick*.55f,c,radar15Dot);
+        // One vector layer for the routes, independent of how many metres are on screen.
+        sealed class Routes31:UnityEngine.UIElements.VisualElement
+        {
+            internal readonly List<(Vector2 a,Vector2 b,float width,Color color)> lines=new List<(Vector2,Vector2,float,Color)>(64);
+            public Routes31(){generateVisualContent+=Paint;}
+            void Paint(UnityEngine.UIElements.MeshGenerationContext context){
+                var p=context.painter2D;
+                p.lineCap=UnityEngine.UIElements.LineCap.Round;
+                foreach(var line in lines){
+                    p.lineWidth=line.width;p.strokeColor=line.color;
+                    p.BeginPath();p.MoveTo(line.a);p.LineTo(line.b);p.Stroke();
+                }
             }
         }
-
-        static bool Radar15SegHits(Vector2 a,Vector2 b,float x,float y,float w,float h){
-            return Mathf.Min(a.x,b.x)<=x+w&&Mathf.Min(a.y,b.y)<=y+h&&Mathf.Max(a.x,b.x)>=x&&Mathf.Max(a.y,b.y)>=y;
+        Routes31 routes31;
+        static bool Clip31(float at,float delta,float limit,ref float from,ref float to){
+            if(Mathf.Abs(delta)<.001f)return at>=2&&at<=limit-2;
+            float a=(2-at)/delta,b=(limit-2-at)/delta;
+            from=Mathf.Max(from,Mathf.Min(a,b));to=Mathf.Min(to,Mathf.Max(a,b));
+            return to>from;
+        }
+        void Radar15Seg(Vector2 a,Vector2 b,float thick,Color c,float x,float y,float w,float h){
+            var d=b-a;
+            a-=new Vector2(x,y);
+            float lo=0,hi=1;
+            if(d.sqrMagnitude>.01f&&Clip31(a.x,d.x,w,ref lo,ref hi)&&Clip31(a.y,d.y,h,ref lo,ref hi))
+                routes31.lines.Add((a+lo*d,a+hi*d,thick,c));
         }
 
         void Radar15Mark(Vector2 map,Vector2 player,float heading,float x,float y,float w,float h,Color c,float r,bool clamp){
@@ -667,27 +629,12 @@ namespace Amherst
             Radar15Text("N",p.x-8,p.y-16,16,14,11,Radar15Milk,radar15Bold,TextAnchor.MiddleCenter);
         }
 
-        void Radar15Fill(float x,float y,float w,float h,Color c,float corner){
-            c.a*=Hud.Fade;
-            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,Vector4.zero,Vector4.one*corner);
-        }
-
-        void Radar15Blit(Vector2 p,float r,Color c,Texture2D tex){
-            c.a*=Hud.Fade;
-            GUI.color=c;
-            GUI.DrawTexture(new Rect(p.x-r,p.y-r,r*2,r*2),tex!=null?tex:Texture2D.whiteTexture);
-            GUI.color=Color.white;
-        }
-
-        void Radar15Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align){
-            radar15Label.font=font??radar15Normal;
-            radar15Label.fontSize=size;
-            radar15Label.alignment=align;
-            color.a*=Hud.Fade;
-            radar15Label.normal.textColor=color;
-            radar15Label.wordWrap=false;
-            GUI.Label(new Rect(x,y,w,h),s,radar15Label);
-        }
+        internal Vector2 Project31(Vector2 map,float x,float y,float w,float h,bool rim)=>
+            Radar15Project(map,Valley.PlayerMap,radar15ViewHeading,x,y,w,h,rim);
+        void Radar15Fill(float x,float y,float w,float h,Color c,float corner)=>radar31.Block(x,y,w,h,corner,c);
+        void Radar15Blit(Vector2 p,float r,Color c,Texture2D tex)=>radar31.Block(p.x-r,p.y-r,r*2,r*2,0,c,tex);
+        void Radar15Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align)=>
+            radar31.Word(s,x,y,w,h,size,color,font==radar15Bold?"heavy":null,align);
 
         static Texture2D Radar15MakeDot(){
             const int s=32;
@@ -846,8 +793,6 @@ namespace Amherst
         internal int Radar15Target=>target;
         internal int Radar15Next=>next;
         internal List<Vector2> Radar15Route=>route;
-        internal Vector2 Radar15MapCenter=>mapCenter;
-        internal float Radar15MapZoom=>zoom;
         internal bool Radar15PhoneOver=>Over14();
         internal bool Radar15StreetOn=>street13On;
         internal bool Radar15Searching=>street13Searching;
@@ -905,27 +850,6 @@ namespace Amherst
             map=default;
             if(!live14||rideCar14==null||ride14==null||!ride14.Wanted||aboard14)return false;
             map=rideCar14.lane;return true;
-        }
-        internal void Radar15MissionMarks(List<Vector2> givers,List<Vector2> goals){
-            givers.Clear();goals.Clear();
-            if(missions13==null)return;
-            if(missions13.State==A13.State.Idle){
-                if(missions13HasStart==null||missions13Starts==null)return;
-                if(CandidoMapVisible)givers.Add(CandidoSpot);
-                for(int i=0;i<missions13HasStart.Length;i++){
-                    if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
-                    givers.Add(missions13Starts[i]);
-                }
-                if(missions13Tracked>=0&&missions13HasStart!=null&&missions13Tracked<missions13HasStart.Length&&missions13HasStart[missions13Tracked])
-                    goals.Add(missions13Starts[missions13Tracked]);
-                return;
-            }
-            for(int i=0;i<missions13.MarkerCount;i++){
-                var m=missions13.Markers[i];
-                var at=new Vector2(m.X,m.Y);
-                if(m.Kind==A13.Mark.Person)givers.Add(at);
-                else goals.Add(at);
-            }
         }
     }
 }

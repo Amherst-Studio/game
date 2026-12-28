@@ -17,7 +17,7 @@ namespace Amherst
             public CastRig rig;
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock,phase,move;
+            public float clock,phase,move,wave;
             public Folk9Gait gait;
             public Folk9Soles soles;
             public bool candido,stunt;public int female;public Rag10Body doll;
@@ -571,6 +571,12 @@ namespace Amherst
                 var v=player-a.at;
                 if(v.sqrMagnitude<64&&v.sqrMagnitude>.2f)a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 Missions13Show(a,dt);
+                if(a.body==null)continue;
+                if(v.sqrMagnitude>100)a.body.wave=0;
+                else if(v.sqrMagnitude<64){
+                    a.body.wave+=dt;
+                    Wave31(a.body.rig,a.body.wave);
+                }
             }
         }
         void Missions13ClearGivers(){

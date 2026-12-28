@@ -153,10 +153,10 @@ namespace Amherst
         string pad30Caption;
         VisualElement pad30Map;
         Label pad30Target,pad30Controls;
-        static readonly string[] Pad30Groups={"All","Places","Jobs","Racing","People"};
+        static readonly string[] Pad30Groups={"All","Places","Mission","Set-up","Job","Race","Rally","Event","Game","Shop","Goal","Bus","People"};
         struct Pad30Mark {
             internal Vector2 point;
-            internal int group,id;
+            internal int group,id,row;
             internal string name;
         }
         readonly System.Collections.Generic.List<Pad30Mark> pad30Marks=new System.Collections.Generic.List<Pad30Mark>(64);
@@ -184,36 +184,18 @@ namespace Amherst
         void Pad30Collect(){
             pad30Marks.Clear();
             for(int i=0;i<data.stops.Length;i++)Pad30Add(data.stops[i].position,data.stops[i].name,1,i);
-            if(target==PinId)Pad30Add(pin.position,pin.name,1);
+            if(target==PinId&&!Pin31(pin.position))Pad30Add(pin.position,pin.name,1);
             if(selection==PinId&&previewPin!=null&&previewPin!=pin)Pad30Add(previewPin.position,previewPin.name,1);
-            if(valleyOn&&On(Valley.Sys.Missions)&&missions13!=null){
-                if(missions13.State==Activities.State.Idle){
-                    if(CandidoMapVisible)Pad30Add(CandidoSpot,"A man yelling at the CVS",2);
-                    for(int i=0;i<missions13HasStart.Length;i++){
-                        if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
-                        var a=missions13Book.Activities[i];
-                        Pad30Add(missions13Starts[i],a.Texts[a.Title],2);
-                    }
-                }else for(int i=0;i<missions13.MarkerCount;i++){
-                    var m=missions13.Markers[i];
-                    Pad30Add(new Vector2(m.X,m.Y),"Mission objective",2);
-                }
-            }
-            if(valleyOn){
-                Events16Host.Events16Marks(events16MapSpots);
-                foreach(var p in events16MapSpots)Pad30Add(p,"Event",2);
-            }
-            for(int i=0,n=Icons21;i<n;i++)Pad30Add(Icon21(i),event21.IconName(i),3);
-            if(Live23Mark){
-                Pad30Add(Circuit23.Arch,"Bay Road circuit",3);
-                Pad30Add(Organizer30At,"Marge - race organizer",3);
+            for(int i=0;i<marks31.Count;i++){
+                var m=marks31[i];
+                if(Visible31(m))pad30Marks.Add(new Pad30Mark{point=m.at,name=m.name,group=Group31(m),id=PinId,row=i+1});
             }
             if(Switch30Lives!=null)for(int i=0;i<CandidoRoster;i++)
-                if(i!=traveler)Pad30Add(Switch30Lives[i].map,Switch30Name(i),4);
-            if(live14&&meetAt14!=null)Pad30Add(meet14,"Meeting point",4);
-            if(live14&&ride14.Wanted&&rideCar14!=null&&!aboard14)Pad30Add(rideCar14.lane,"Your ride",4);
+                if(i!=traveler)Pad30Add(Switch30Lives[i].map,Switch30Name(i),People31);
+            if(live14&&meetAt14!=null)Pad30Add(meet14,"Meeting point",People31);
+            if(live14&&ride14.Wanted&&rideCar14!=null&&!aboard14)Pad30Add(rideCar14.lane,"Your ride",People31);
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++)
-                if(Coop16Player(i,out var p,out _))Pad30Add(p,"Friend",4);
+                if(Coop16Player(i,out var p,out _))Pad30Add(p,"Friend",People31);
         }
         void Pad30Hints(){
             string Key(Cmd cmd,string name)=>Actions.Label(cmd,Pad16Hints.Name(name));
@@ -221,7 +203,7 @@ namespace Amherst
             pad30Revision=Actions.Revision;
             i5aMapHint.text=Key(Cmd.Close,"B")+"   CLOSE";
             pad30Controls.text=Pad16Sense.Words(
-                "Stick  Move     D-pad  Jump     "+Key(Cmd.Wheel,"LB")+" / "+Key(Cmd.Tune,"RB")+"  Group     Other stick or "+
+                "Stick  Move     D-pad  Jump     "+Key(Cmd.Wheel,"LB")+" / "+Key(Cmd.Tune,"RB")+"  Prev / next     "+Key(Cmd.Glance,"R-stick click")+"  Filter     "+
                 Key(Cmd.Brake,"LT")+" / "+Key(Cmd.Gas,"RT")+"  Zoom\n"+
                 Key(Cmd.Click,"A")+"  Set / clear     "+Key(Cmd.Pin,"X")+"  Center     "+
                 (Coop16Riding||aboard14?"":Key(Pad16Riding?Cmd.Dismount:Cmd.Board,"Y")+"  Guided ride     ")+Key(walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?Cmd.Jump:Cmd.Horn,"L-stick click")+"  Search     "+Key(Cmd.Close,"B")+"  Close");
@@ -256,11 +238,18 @@ namespace Amherst
             // The world continues to move while a guest or host has the map open.
             Pad30Collect();
             if(pad.pad30Center){mapCenter=player;pad30Aim=i4Cursor=view.center;}
-            if(pad.pad30Cycle!=0){
-                do pad30Group=(pad30Group+pad.pad30Cycle+Pad30Groups.Length)%Pad30Groups.Length;
-                while(pad30Group!=0&&!pad30Marks.Exists(Pad30InGroup));
-                pad30Caption=null;
+            if(pad.filter31){
+                int group=pad30Group;
+                do{
+                    group=(group+1)%Pad30Groups.Length;
+                    if(group==0)break;
+                    bool any=false;
+                    foreach(var m in pad30Marks)if(m.group==group){any=true;break;}
+                    if(any)break;
+                }while(true);
+                Filter31(group);
             }
+            if(pad.pad30Cycle!=0)Step31(pad.pad30Cycle);
             float dt=Mathf.Min(.05f,Time.unscaledDeltaTime);
             if(pad.pad16MenuZoom!=0){
                 float old=zoom;
@@ -269,6 +258,7 @@ namespace Amherst
                 pad30Aim=i4Cursor;
             }
             pad30Zoom=zoom;
+            Arrange31();
             Vector2 push=new Vector2(pad.pad16MenuStick.x,-pad.pad16MenuStick.y);
             pad30Held=push==Vector2.zero?0:Mathf.Min(1,pad30Held+dt*5);
             Vector2 requested=pad30Aim;
@@ -277,7 +267,7 @@ namespace Amherst
                 float best=float.PositiveInfinity;
                 foreach(var m in pad30Marks){
                     if(!Pad30InGroup(m))continue;
-                    var delta=view.center+(m.point-mapCenter)*zoom-i4Cursor;
+                    var delta=view.center+(m.point-mapCenter)*zoom+Shift31(m.row-1)-i4Cursor;
                     float along=Vector2.Dot(delta,dir);
                     if(along<.01f)continue;
                     float score=delta.sqrMagnitude/along;
@@ -287,24 +277,25 @@ namespace Amherst
                 float slow=1;
                 if(push!=Vector2.zero)foreach(var m in pad30Marks){
                     if(!Pad30InGroup(m))continue;
-                    float d=(view.center+(m.point-mapCenter)*zoom-pad30Aim).sqrMagnitude;
+                    float d=(view.center+(m.point-mapCenter)*zoom+Shift31(m.row-1)-pad30Aim).sqrMagnitude;
                     if(d<900)slow=Mathf.Min(slow,Mathf.Lerp(.53f,1,d/900));
                 }
                 requested+=push*(view.width/3*dt*Mathf.Lerp(.18f,1,pad30Held)*slow);
             }
             pad30Aim=new Vector2(Mathf.Clamp(requested.x,view.xMin+24,view.xMax-24),
-                Mathf.Clamp(requested.y,view.yMin+72,view.yMax-96));
+                Mathf.Clamp(requested.y,view.yMin+126,view.yMax-96));
             if(requested!=pad30Aim)Pad16Pan((pad30Aim-requested)/zoom);
             i4Cursor=pad30Aim;
             float radius=14*14;
             var hit=new Pad30Mark{point=mapCenter+(pad30Aim-view.center)/zoom,id=PinId,name="Custom stop"};
             foreach(var m in pad30Marks){
                 if(!Pad30InGroup(m))continue;
-                var pixel=view.center+(m.point-mapCenter)*zoom;
+                var pixel=view.center+(m.point-mapCenter)*zoom+Shift31(m.row-1);
                 float d=(pixel-pad30Aim).sqrMagnitude;
-                if(d>=radius)continue;
+                if(d>radius||d==radius&&m.row!=hover31+1)continue;
                 radius=d;hit=m;i4Cursor=pixel;
             }
+            hover31=hit.row-1;
             i5aCursor.style.left=i4Cursor.x-7;
             i5aCursor.style.top=i4Cursor.y-7;
             bool same=target>=0&&(target==PinId?

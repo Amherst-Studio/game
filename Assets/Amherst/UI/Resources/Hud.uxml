@@ -1,5 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="hud" picking-mode="Ignore">
+        <ui:VisualElement name="world31" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="radar31" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="radar-icons31" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="talk" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="town" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="pond" class="layer" picking-mode="Ignore" />

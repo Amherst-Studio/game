@@ -227,13 +227,6 @@ namespace Amherst
             set{if(side15Live!=null)side15Live.side15JobLimit=value;}
         }
 
-        void Side15DrawJobMark(){
-            if(!side15JobOn||side15Game==null||side15Game.TownData==null)return;
-            var data=side15Game.TownData;
-            var at=data.World(side15JobMark,1.4f+Mathf.Sin(Valley.Time*3f)*.15f);
-            if(!Valley.Visible(at,3))return;
-            var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,Valley.Time*40,0),Vector3.one*1.1f);
-            Side15Put(side15Spike,side15Glow,pose);
-        }
+
     }
 }
