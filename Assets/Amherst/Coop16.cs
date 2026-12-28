@@ -151,7 +151,7 @@ namespace Amherst
             if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
         }
         void Coop16Begin(bool client){
-            if(client)Shelter28Join();        // while this game is still one's own
+            if(client){Shelter28Join();Wreck31SaveKept();} // before publishing garage offers
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
@@ -173,12 +173,12 @@ namespace Amherst
             if(coop16==null)return;
             bool was=coop16On,guest=coop16Client;
             if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
-            int previousSeat=Coop16Me;
+            if(was&&guest)Wreck31SaveKept();
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             Shelter28Home();
             if(!was)return;
-            if(guest)Wreck31EndGuest(previousSeat);
+            if(guest)Wreck31EndGuest(wreck31GuestSeat);
             Coop29End(guest);
             Window16Shut();
             Coop16MissionEnd(guest);

@@ -141,12 +141,12 @@ namespace Amherst
             crash8Watch_.Restart();
             var back=Quaternion.Inverse(chassis.rotation);
             Crash8DentOther(point,normal,dv);
-            if(dv>2.5f){
+            if(dv>=2.5f&&!street13Other&&!missions13Lent){
                 int which=touring?1:0;
                 Crash8Prepare(which);
                 var local=back*(point-chassis.position);
                 int shift=(Mathf.Abs(local.z)>1.35f?(local.z>0?0:1):local.x<0?2:3)*8;
-                uint depth=(uint)Mathf.RoundToInt(255*Crash8Push(dv)/Crash8MaxDent);
+                uint depth=(uint)Mathf.Max(1,Mathf.RoundToInt(255*Crash8Push(dv)/Crash8MaxDent));
                 if(depth>((coop29Dents[which]>>shift)&255))coop29Dents[which]=(coop29Dents[which]&~(255u<<shift))|(depth<<shift);
                 if(crash8Blows.Count<8)crash8Blows.Enqueue(new Crash8Blow{which=which,centre=back*(point-chassis.position),inward=(back*normal).normalized,dv=dv});
                 crash8DentHits++;
@@ -155,7 +155,7 @@ namespace Amherst
         }
         // Metal dragged along something: paint comes off, no dent. Called by the spark pass.
         void Crash8Scar(Vector3 point,Vector3 slide){
-            if(crash8Bodies[touring?1:0]==null)return;
+            if(street13Other||missions13Lent||crash8Bodies[touring?1:0]==null)return;
             var back=Quaternion.Inverse(chassis.rotation);
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;
@@ -640,11 +640,11 @@ namespace Amherst
             crash8Busy=null;crash8Folding=null;
             crash8Blows.Clear();crash8Folds.Clear();crash8ScrapeQueued=false;
         }
-        // Put every panel back.
-        void Crash8Mend(){
-            Array.Clear(coop29Dents,0,coop29Dents.Length);
+        void Crash8Mend(int which=-1){
             Crash8Finish();
             for(int b=0;b<2;b++){
+                if(which>=0&&which!=b)continue;
+                coop29Dents[b]=0;
                 var body=crash8Bodies[b];
                 if(body==null)continue;
                 foreach(var part in body.parts){

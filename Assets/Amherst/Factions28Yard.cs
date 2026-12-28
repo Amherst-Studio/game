@@ -523,6 +523,10 @@ namespace Amherst
         }
         // One headlamp stays on at night: the van's, or the first standing bike's.
         void Factions28Headlamp(int yard){
+            if(yard==0&&Wreck31Van(out var van)&&Wreck31Dead(van.key)){
+                if(factions28Lamp)factions28Lamp.enabled=false;
+                return;
+            }
             factions28Dark=Valley.Night>(factions28Dark?.14f:.22f);
             for(int i=0;i<factions28Lights.Length;i++){
                 var light=factions28Lights[i];
@@ -577,7 +581,8 @@ namespace Amherst
         }
         // A shot stopped by a thing of a yard: the van, a crate, the cafe set, the planter, the board or a standing
         // bike. True: it goes no farther than 'best', which is made shorter.
-        bool Factions28Stops(Vector3 from,Vector3 dir,float least,ref float best){
+        bool Factions28Stops(Vector3 from,Vector3 dir,float least,ref float best,out bool van){
+            van=false;
             if(!factions28YardBuilt||factions28YardBroken||Valley.Failed("factions28"))return false;
             var at=new Vector2(from.x,-from.z);
             bool stopped=false;
@@ -585,9 +590,11 @@ namespace Amherst
                 float far=best+40;
                 if((at-Factions28Page.Centre[y]).sqrMagnitude>far*far)continue;
                 var own=factions28Fixed[y];
-                for(int i=0;i<own.Length;i++)stopped|=Factions28Meets(own[i],from,dir,least,ref best);
+                for(int i=0;i<own.Length;i++)if(Factions28Meets(own[i],from,dir,least,ref best)){
+                    stopped=true;van=y==0&&i==0; // first solid added by Factions28YardStart
+                }
                 if(y==1&&factions28BikeState>=0)for(int i=0;i<4;i++)
-                    if(!factions28Bikes[i].fallen)stopped|=Factions28Meets(Factions28BikeShape(i),from,dir,least,ref best);
+                    if(!factions28Bikes[i].fallen&&Factions28Meets(Factions28BikeShape(i),from,dir,least,ref best)){stopped=true;van=false;}
             }
             return stopped;
         }
@@ -608,7 +615,7 @@ namespace Amherst
             float far=to.magnitude;
             if(far<1)return false;
             float best=far-.3f;
-            return Factions28Stops(from,to/far,0,ref best);
+            return Factions28Stops(from,to/far,0,ref best,out _);
         }
 #if AMHERST_TESTS
         // What the textures and meshes made or brought by this feature take, for check 45. The props, the people's

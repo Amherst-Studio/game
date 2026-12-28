@@ -13,6 +13,7 @@ namespace Amherst
         public int own=-1;               // 0 the coupe, 1 the GT, -1 any other car
         public int type,paint;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
+        public string wreck;                // cold mechanical state of a kept street car
         public int spent;                // dollars paid, for selling back
         public float x,y,heading;        // where it stands, for cars not one's own
     }
@@ -126,9 +127,33 @@ namespace Amherst
                     try{JsonUtility.FromJsonOverwrite(U4Save.Get(Upgrades20Key),upgrades20Book);}
                     catch(Exception e){Debug.LogWarning("AMHERST upgrades save unreadable: "+e.Message);}
                 upgrades20Book.cars??=new List<Car20>();
+                if(!coop16On)foreach(var c in upgrades20Book.cars)Wreck31RestoreKept(c);
             }
             return upgrades20Book;
         }}
+        void Wreck31RestoreKept(Car20 c){
+            if(c.own>=0||string.IsNullOrEmpty(c.wreck)||(uint)c.type>=Valley.CarLength.Length)return;
+            var at=new Vector2(c.x,c.y);
+            long key=Wreck31Park(at);
+            if(!wreck31.ContainsKey(key))
+                Wreck31Get(new Wreck31Car(key,data.World(at,0),data.Orientation(at,c.heading),c.type)).damage=Wreck31Damage.Load(c.wreck);
+        }
+        void Wreck31SaveKept(){
+            if(upgrades20Book==null)return;
+            int seat=coop16Client?wreck31GuestSeat:0;
+            for(int i=0;i<upgrades20Book.cars.Count;i++){
+                var c=upgrades20Book.cars[i];
+                if(c.own>=0)continue;
+                var at=new Vector2(c.x,c.y);
+                long key=Wreck31Park(at);
+                if(c==upgrades20Taken||c==cameBuild21&&reserved21)key=Wreck31Taken(seat);
+                else if(coop16On){
+                    int index=Coop29Find(0,at);
+                    if(index<0||coop29Things[index].garage!=((seat<<13)|(i+1)))continue;
+                }else foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept==c){key=s.wreck31Key;break;}
+                c.wreck=Wreck31At(key)?.Save();
+            }
+        }
         internal List<Car20> Upgrades20Cars=>Upgrades20Book.cars;
         internal void Upgrades20Save(){
             if(!Upgrades20Write())return;
@@ -137,7 +162,7 @@ namespace Amherst
         // Into the progress file, not yet on disk: Homecoming.Save does that (CarFeelSave).
         bool Upgrades20Write(){
             if(testing||Valley.Testing||coop16ServerOn||upgrades20Book==null||U4Save==null)return false;
-            Upgrades20LooseNow();
+            Upgrades20LooseNow();Wreck31SaveKept();
             U4Save.Set(Upgrades20Key,JsonUtility.ToJson(upgrades20Book));
             return true;
         }
@@ -208,8 +233,8 @@ namespace Amherst
         // Left where it now is (Street13Leave).
         void Upgrades20Left(Vector2 at,float facing){
             var c=upgrades20Taken;
-            if(c!=null&&!coop16On){c.x=at.x;c.y=at.y;c.heading=facing;Upgrades20Save();}
             upgrades20Taken=null;tune18Key=int.MinValue;
+            if(c!=null&&!coop16On){c.x=at.x;c.y=at.y;c.heading=facing;Upgrades20Save();}
         }
         // Cars with a record stand where they were left, after loading too.
         internal void Upgrades20Place(){
@@ -268,6 +293,7 @@ namespace Amherst
             try{
                 Upgrades20Where(s);
                 var c=s.kept;s.kept=null;
+                Wreck31Move(s.wreck31Key,Wreck31Park(new Vector2(c.x,c.y)));
                 Upgrades20Stand(c);
                 Upgrades20Save();
             }catch(Exception e){s.kept=null;Debug.LogException(e);Cars20Fail(e);}

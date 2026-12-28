@@ -274,7 +274,7 @@ namespace Amherst
         }
         void P1Forces(float gas,float turn,bool handbrake){
                 var rot=chassis.rotation;
-                int flats=Wreck31Current?.Flats??0;
+                int flats=Wreck31Current?.DriveFlats??0;
                 for(int i=0;i<4;i++){
                     float radius=tune18.Radius[i>>1]*((flats&(1<<i))!=0?.74f:1);
                     if(Mathf.Abs(tires[i].radius-radius)>.001f)tires[i].radius=radius;

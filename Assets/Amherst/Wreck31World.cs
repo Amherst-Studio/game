@@ -77,7 +77,7 @@ namespace Amherst
                 int i=(int)(-21-c.key);
                 var patrol=street13Cops[i];
                 if(!patrol.sent)Street13Deploy(patrol,i,true);
-                if(patrol.sent){r.outOfCar=true;return;}
+                r.outOfCar=patrol.sent;return;
             }
             var side=Life21Right(c.Way);
             Street13Driver(c.Map-side*(c.width*.5f+.85f),c.Map,true);
@@ -114,6 +114,8 @@ namespace Amherst
         }
         void Wreck31Local(Wreck31Record r){
             if(coop16ServerOn||r.car.key!=Wreck31Active||walking||aboard14||Coop16Riding||Wreck31NonCar)return;
+            if(Switch30Open)Switch30Finish(-1);
+            if(Switch30Locked)return;
             if(!r.warned){
                 Tell(r.damage.Burning?"Fire! Get out and run!":"Engine dead. Pull over.",5);r.warned=true;
             }
@@ -142,7 +144,13 @@ namespace Amherst
                     if(up<-.25f&&!r.rolled){Wreck31Apply(c,Damage31.Zone.Roof,0,.19f,-1);r.rolled=true;}
                     if(up>.6f)r.rolled=false;
                 }
+                // The other personal body is in storage. Its wreck must not block the selected car.
+                if(!present&&c.key>=-10&&c.key<0){
+                    if(r.solid)r.solid.enabled=false;
+                    continue;
+                }
                 if(d.Dead){
+                    if(bus30Seat!=null&&c.key==Wreck31Traffic(bus30Seat))Bus30Evacuate(d.Burning);
                     if(c.key==Wreck31Phone(Coop16Me)&&aboard14){
                         Eject14();if(driverSeat14)driverSeat14.gameObject.SetActive(false);
                     }
@@ -153,7 +161,10 @@ namespace Amherst
                     }
                 }
                 bool lit=d.Burning;
-                if(d.Advance(dt,!coop16Client)){
+                // Give the full fuse after the warning. A remote rider's exit is confirmed by their pose.
+                bool hold=lit&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
+                    Bus30Find((int)(-1000-c.key)) is Neighbor bus&&Bus30Occupied(bus);
+                if(d.Advance(hold?0:dt,!coop16Client)){
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
                 }else if(!lit&&d.Burning){r.warned=false;Wreck31Send(r);}
@@ -183,7 +194,7 @@ namespace Amherst
             r.solid.enabled=!(c.key==Wreck31Active&&motoring&&!walking);
         }
         bool Wreck31Blocked(Vector2 at){
-            foreach(var r in wreck31Live)if(r.damage.exploded&&(r.car.Map-at).sqrMagnitude<25&&
+            foreach(var r in wreck31Live)if(r.damage.exploded&&r.solid&&r.solid.enabled&&(r.car.Map-at).sqrMagnitude<25&&
                 Street13BoxGap(at,r.car.Map,r.car.Way,r.car.length,r.car.width)<.3f)return true;
             return false;
         }
@@ -196,7 +207,7 @@ namespace Amherst
         void Wreck31Shock(Vector3 at,float harm){
             wreck31Blasts++;
             var center=Move10Map(at);
-            if(!coop16ServerOn&&harm>0){
+            if(!coop16ServerOn&&harm>0&&!Switch30Open&&!Switch30Locked){
                 Street13Hurt(harm/Street13Tough);
                 if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp)Move10Knock(Wreck31Push(player-center),default,default,"blast");
             }

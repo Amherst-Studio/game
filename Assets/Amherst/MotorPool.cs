@@ -184,8 +184,7 @@ namespace Amherst {
             if(!change&&!paint)return;
             if(Mathf.Abs(speed)>=.2f||cruise){Tell("Stop first to change cars or paint");return;}
             if(walking&&(parked-player).sqrMagnitude>25){Tell("Walk closer to the car");return;}
-            // A visit to the garage also straightens the panels.
-            Crash8Repair();
+            if(change&&Wreck31Current?.Burning==true){Tell("Get clear of the fire first");return;}
             if(change){SelectVehicle(!touring);Tell(touring?"Touring coupe":"Valley GT");}
             if(paint){enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }

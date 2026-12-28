@@ -265,7 +265,8 @@ namespace Amherst
         }
         void Missions13Create(Missions13Actor a,A13.ActorDef def,Vector2 at,float facing){
             Missions13Destroy(a.body);a.body=null;a.wobble=a.fallen=0;a.flung=default;a.wear=def.Wear;
-            if(def.Is==A13.Stuff.Vehicle&&!coop16Client)Wreck31Reuse(Wreck31Job(a.id));
+            // A checkpoint replaces the actor in place. Retaining a burning copy here would destroy the replacement.
+            if(def.Is==A13.Stuff.Vehicle&&!coop16Client)Wreck31Forget(Wreck31Job(a.id));
             a.kind=def.Is;a.model=def.Model;a.here=true;a.aboard=a.arrived=a.down=false;a.path=null;a.liftIn=0;a.travel=0;a.speed=0;a.order=A13.Order.Stand;
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
@@ -335,7 +336,7 @@ namespace Amherst
                 if(coop16On&&Coop29Host)Coop29SetMount(Coop29Cycle,rider,a.at,a.facing);
                 return;
             }
-            if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person){Missions13Destroy(a.body);a.body=null;return;}
+            if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person||a.kind==A13.Stuff.Vehicle&&Wreck31Dead(Wreck31Job(k))){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
             if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
             var left=new Missions13Actor{id=a.id+16,kind=a.kind,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
@@ -569,11 +570,12 @@ namespace Amherst
                 var a=missions13Givers[i];
                 if(a==null)continue;
                 var v=player-a.at;
-                if(v.sqrMagnitude<64&&v.sqrMagnitude>.2f)a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-3*dt,3*dt);
+                if(v.sqrMagnitude<18*18&&v.sqrMagnitude>.2f)a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 Missions13Show(a,dt);
                 if(a.body==null)continue;
-                if(v.sqrMagnitude>100)a.body.wave=0;
-                else if(v.sqrMagnitude<64){
+                if(v.sqrMagnitude>21*21)a.body.wave=0;
+                else if(street13Stars>0)a.body.wave=2;
+                else if(v.sqrMagnitude<18*18&&a.body.wave<1.55f){
                     a.body.wave+=dt;
                     Wave31(a.body.rig,a.body.wave);
                 }
@@ -700,8 +702,8 @@ namespace Amherst
             var a=missions13Actors[missions13LoanActor];
             var left=new Missions13Actor{kind=A13.Stuff.Vehicle,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint};
             a.here=false;
+            if(!Wreck31Dead(Wreck31Job(missions13LoanActor)))missions13Leaving.Add(left);
             Missions13DropLoan();
-            missions13Leaving.Add(left);
         }
         const UnityEngine.InputSystem.Key missions13CarKey=UnityEngine.InputSystem.Key.F;
         void Missions13FetchCar(){

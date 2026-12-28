@@ -18,7 +18,9 @@ namespace Amherst
         public bool Stalled=>!Dead&&engine>=.58f&&cycle>=4;
         public float Power=>Dead||Stalled?0:engine>=.58f?(cycle%1<.16f?.07f:.48f):
             Stage>=Step.Steam?.72f:1;
-        public int Flats {
+        // Fleet, knife and shared parked cars use a left-first mask.
+        public int Flats=>((DriveFlats&5)<<1)|((DriveFlats&10)>>1);
+        public int DriveFlats {
             get {
                 int mask=0;
                 for(int i=0;i<4;i++)if(wheel[i]>=1)mask|=1<<i;
@@ -34,13 +36,13 @@ namespace Amherst
         static float Clamp(float x)=>Math.Min(1,Math.Max(0,x));
         // x and z in half widths and half lengths. Height in metres.
         public static Zone Locate(float x,float z,float height,out int corner){
-            corner=(x>0?1:0)+(z<0?2:0);
+            corner=(x<0?1:0)+(z<0?2:0);
             if(height<.55f&&Math.Abs(x)>.68f&&Math.Abs(Math.Abs(z)-.61f)<.23f)return Zone.Wheel;
             return z>.55f?Zone.Front:z<-.55f?Zone.Rear:x<0?Zone.Left:Zone.Right;
         }
         public void Impact(Zone zone,int corner,float amount,bool shot=false){
             if(exploded||Burning||!(amount>0))return;
-            float bend=(corner%2==0?-1:1)*amount;
+            float bend=(corner%2==0?1:-1)*amount;
             switch(zone){
                 case Zone.Front: engine+=amount;cooling+=1.2f*amount;break;
                 case Zone.Rear: fuel+=amount;engine+=.35f*amount;break;
@@ -78,7 +80,7 @@ namespace Amherst
             var fields=new[]{engine,cooling,fuel,left,right,steeringOffset,wheel[0],wheel[1],wheel[2],wheel[3],exploded?1:0,Burning?1:0};
             return string.Join(",",Array.ConvertAll(fields,x=>x.ToString("R",CultureInfo.InvariantCulture)));
         }
-        public static Wreck31Damage Load(string value){
+        public static Wreck31Damage Load(string value,bool legacy=false){
             var d=new Wreck31Damage();
             if(string.IsNullOrEmpty(value))return d;
             var fields=value.Split(',');
@@ -86,7 +88,7 @@ namespace Amherst
             float Read(int i)=>float.TryParse(fields[i],NumberStyles.Float,CultureInfo.InvariantCulture,out float x)&&!float.IsNaN(x)?
                 i==5?Math.Max(-2.5f,Math.Min(2.5f,x)):Clamp(x):0;
             d.engine=Read(0);d.cooling=Read(1);d.fuel=Read(2);d.left=Read(3);d.right=Read(4);
-            d.steeringOffset=Read(5);for(int i=0;i<4;i++)d.wheel[i]=Read(i+6);
+            d.steeringOffset=Read(5);for(int i=0;i<4;i++)d.wheel[legacy?i^1:i]=Read(i+6);
             d.exploded=Read(10)>0;
             if(Read(11)>0)d.engine=Math.Max(.8f,Math.Min(.95f,d.engine));
             return d;

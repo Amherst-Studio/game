@@ -143,7 +143,7 @@ namespace Amherst
                     for(int j=0;j<street13Cops.Length;j++){
                         var c=street13Cops[j];
                         if(!c.on||c.who!=i)continue;
-                        float d=Collide16Wrecked(j)?float.MaxValue:(c.map-at).sqrMagnitude;
+                        float d=Collide16Wrecked(j)||Wreck31Dead(Wreck31Police(j))?float.MaxValue:(c.map-at).sqrMagnitude;
                         if(d>far){far=d;last=j;}
                     }
                     if(last<0)break;

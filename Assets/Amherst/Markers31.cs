@@ -12,11 +12,15 @@ namespace Amherst
     {
         internal Kind31 kind;
         internal Vector2 at;
-        internal string name,description,reward,giver,id;
-        internal float range,d2;
+        internal string name,description,reward,giver,id,category;
+        internal float range,d2,radius;
+        internal int count;
+        internal bool grouped,faint,objective,yard;
+        internal float Alpha=>faint?.36f:1;
+        internal string Category=>category??Names[(int)kind];
         internal bool open,done,active,person;
         internal bool Story=>id!=null;
-        internal bool Rim=>Story||active||kind==Kind31.Event;
+        internal bool Rim=>Story||!faint&&(active||kind==Kind31.Event);
         internal Color Color=>Palette[(int)kind];
         internal static readonly Color[] Palette={
             new Color(1,.745f,.234f),new Color(1,.57f,.32f),new Color(.48f,.84f,1),
@@ -44,7 +48,11 @@ namespace Amherst
         internal static readonly string[] shops31={"Meals and snacks","Clothes and hair","Repair or tune a car","Property and rest","Cash machine"};
         int frame31=-1,mode31,nearest31=-1,eventKind31=-1;
         bool loaded31,eventHeard31;
-        float pulse31;
+        float pulse31,nextNotice31;
+        bool seedSeen31;
+        int newest31=-1,chosen31=-1,eventRim31=-1;
+        readonly HashSet<string> unlocked31=new HashSet<string>();
+        string latest31;
         Vector2 eventHome31;
         internal string Pay31(int amount){
             if(amount<=0)return "No cash";
@@ -52,15 +60,17 @@ namespace Amherst
             return s;
         }
         internal void Add31(Kind31 kind,Vector2 at,string name,string description,string reward,float range,
-            bool open=true,bool done=false,bool active=false,string id=null,string giver=null,bool person=false){
+            bool open=true,bool done=false,bool active=false,string id=null,string giver=null,bool person=false,
+            string category=null,float radius=0,bool faint=false){
+            bool objective=kind==Kind31.Goal||active&&!faint&&id==null;
             // Pin() snaps a destination to the street. Preserve the selected door or giver
             // as the visual end of the route rather than adding another dot on the street.
             if(open&&target==PinId&&pin!=null&&pin==pad30Placed&&pin.name==name&&(pad30PinAim-at).sqrMagnitude<100)active=true;
             marks31.Add(new Mark31{kind=kind,at=at,name=name,description=description,reward=reward,range=range,
-                open=open,done=done,active=active,id=id,giver=giver,person=person,d2=(at-player).sqrMagnitude});
+                open=open,done=done,active=active,id=id,category=category,radius=radius,faint=faint,objective=objective,count=1,giver=giver,person=person,d2=(at-player).sqrMagnitude});
         }
-        static Kind31 Story31(A13.Activity a)=>a.Plan>=0||a.Kind=="setup"?Kind31.Setup:
-            a.Kind=="race"?Kind31.Race:a.Kind=="job"||a.Kind=="favour"?Kind31.Job:Kind31.Mission;
+        static string Story31(A13.Activity a)=>a.Kind=="race"?"Race":a.Kind=="job"?"Job":
+            a.Kind=="favour"?"Favour":a.Plan>=0||a.Kind=="setup"?"Set-up":"Mission";
         internal string MaxPay31(int amount){
             if(amount<=0)return "No cash";
             if(!cash31.TryGetValue(-amount,out string s))cash31[-amount]=s="Up to $"+amount;
@@ -89,11 +99,11 @@ namespace Amherst
                 var a=missions13Book.Activities[i];
                 bool open=missions13HasStart[i]&&Missions13Waiting(i);
                 // A closed row has no coordinates or text to leak to search, pad or journal.
-                if(!open){Add31(Story31(a),default,null,null,null,150,false,e.Times[i]>0,id:a.Id);continue;}
+                if(!open){Add31(Kind31.Mission,default,null,null,null,150,false,e.Times[i]>0,id:a.Id);continue;}
                 var actor=missions13Givers?[i];
-                Add31(Story31(a),actor!=null?actor.at:missions13Starts[i],a.Texts[a.Title],a.Texts[a.Blurb],
+                Add31(Kind31.Mission,actor!=null?actor.at:missions13Starts[i],a.Texts[a.Title],a.Texts[a.Blurb],
                     Reward31(a),150,true,e.Times[i]>0,
-                    i==missions13Tracked,a.Id,a.Giver>=0?missions13Book.People[a.Giver].Name:null,true);
+                    i==missions13Tracked,a.Id,a.Giver>=0?missions13Book.People[a.Giver].Name:null,true,Story31(a));
             }
             if(e.State!=A13.State.Running||e.Now==null)return;
             for(int i=0;i<e.MarkerCount;i++){
@@ -102,7 +112,8 @@ namespace Amherst
                 bool repeat=false;
                 for(int j=0;j<i;j++)if((at-new Vector2(e.Markers[j].X,e.Markers[j].Y)).sqrMagnitude<.25f){repeat=true;break;}
                 if(!repeat)Add31(Kind31.Goal,at,e.Now.Texts[e.Now.Title],e.GoalText,Reward31(e.Now),150,
-                    active:true,person:m.Kind==A13.Mark.Person);
+                    active:true,person:m.Kind==A13.Mark.Person,radius:m.Radius,
+                    faint:m.Kind==A13.Mark.Next||m.Kind==A13.Mark.Search);
             }
         }
         internal void Collect31(){
@@ -113,10 +124,11 @@ namespace Amherst
                 int.TryParse(U4Save.Get(Mode31),out mode31);
                 mode31=Mathf.Clamp(mode31,0,2);
                 var known=U4Save.Get(Seen31);
+                seedSeen31=known==null&&U4Save.Get(SaveKey)!=null;
                 if(!string.IsNullOrEmpty(known))foreach(string id in known.Split('|'))seen31.Add(id);
             }
             marks31.Clear();
-            nearest31=-1;
+            newest31=chosen31=nearest31=eventRim31=-1;
             if(!valleyOn||data==null||coop16ServerOn)return;
             Stories31();
             Side15Host.Markers31(this);
@@ -152,24 +164,48 @@ namespace Amherst
             Rooms19Host.Live?.Markers31(this);
             Shops15Host.Markers31(this);
             JoinedPlaces31();
-            float best=float.MaxValue;
+            // Preserve every choice in the Journal, but draw one numbered symbol per giver location.
+            bool seed=seedSeen31&&missions13!=null&&missions13.State==A13.State.Idle&&missions13Starts!=null;
+            // Open is filled by the next activity tick, which may be later than the first map draw.
+            if(seed)for(int i=0;i<missions13Starts.Length;i++)
+                if(missions13HasStart[i]&&missions13.CanStart(i))seen31.Add(missions13Book.Activities[i].Id);
             for(int i=0;i<marks31.Count;i++){
                 var m=marks31[i];
-                if(m.open&&m.Story&&m.d2<best){best=m.d2;nearest31=i;}
+                if(!m.open||m.yard)continue;
+                if(m.kind==Kind31.Event&&(eventRim31<0||m.d2<marks31[eventRim31].d2))eventRim31=i;
+                if(!m.Story)continue;
+                if(seed)seen31.Add(m.id);
+                if(unlocked31.Add(m.id)&&!m.done)latest31=m.id;
+                int leader=i;
+                for(int j=0;j<i;j++){
+                    var a=marks31[j];
+                    if(!a.open||!a.Story||a.grouped||(a.at-m.at).sqrMagnitude>=4)continue;
+                    a.count++;a.active|=m.active;marks31[j]=a;
+                    m.grouped=true;marks31[i]=m;leader=j;break;
+                }
+                if(m.active&&(chosen31<0||m.name==pin?.name))chosen31=leader;
+                if(latest31==m.id)newest31=leader;
+                if(nearest31<0||marks31[leader].d2<marks31[nearest31].d2)nearest31=leader;
             }
+            if(seed){seedSeen31=false;U4Save.Set(Seen31,string.Join("|",seen31));}
         }
 
         void JoinedPlaces31(){
             if(bus30Ready)foreach(var stop in bus30Calls)
                 Add31(Kind31.Transit,stop.wait,stop.name,"Board the Copper Loop.","$1 fare",60);
+            // Yards have their own map and radar dots. Include discovered destinations in the Journal.
+            for(int y=0;y<2;y++)if(Factions28Known(y)&&Factions28Marker(y,out var at,out var name,out var state)){
+                Add31(Kind31.Event,at,name,state,"Yard",0);
+                var yard=marks31[^1];yard.yard=true;marks31[^1]=yard;
+            }
             if(shelter28View!=null)
                 Add31(Kind31.Job,shelter28Site.centre,"Woods shelter",Shelter28Built?"Repaired, allegedly.":"Broken. Axe included.","$60",110,!shelter28State.paid,shelter28State.paid);
         }
 
-        internal bool Visible31(in Mark31 m)=>m.open&&(mode31==0||mode31==1&&(m.Rim||m.d2<40*40));
+        internal bool Visible31(in Mark31 m)=>m.open&&!m.yard&&!m.grouped&&(m.objective||mode31==0||mode31==1&&(m.Rim||m.d2<40*40));
         internal bool Pin31(Vector2 at){
             bool route=target==PinId&&pin!=null&&pin==pad30Placed&&at==pin.position;
-            foreach(var m in marks31)if(Visible31(m)&&((m.at-at).sqrMagnitude<4||
+            foreach(var m in marks31)if((Visible31(m)||m.yard||m.grouped&&mode31!=2)&&((m.at-at).sqrMagnitude<4||
                 route&&m.name==pin.name&&(pad30PinAim-m.at).sqrMagnitude<100))return true;
             return false;
         }
@@ -179,23 +215,25 @@ namespace Amherst
             float best=float.MaxValue,near=float.MaxValue;
             for(int i=0;i<marks31.Count;i++){
                 var m=marks31[i];
-                if(!m.open)continue;
+                if(!m.open||m.yard)continue;
                 if(m.kind==Kind31.Event&&!eventHeard31&&m.d2<110*110){
                     eventHeard31=true;pulse31=Time.unscaledTime+4;
-                    if(!silent14)voice14?.Chime(.22f);
                 }
                 if(m.Story&&!m.done&&!seen31.Contains(m.id)&&m.d2<best){announce=i;best=m.d2;}
                 if(m.d2<45*45&&m.d2<near&&!seen31.Contains(Mark31.Names[(int)m.kind])){tip=i;near=m.d2;}
             }
-            if(toastUntil>Time.unscaledTime||missions13Offer>=0||missions13SaidLeft>0||missions13DoneUp||Events16First)return;
+            if(ride14.OnCall||street13Stars>0||missions13!=null&&missions13.State!=A13.State.Idle||CandidoOn&&candidoBeat!=CandidoBeat.Waiting||
+                toastUntil>Time.unscaledTime||missions13Offer>=0||missions13SaidLeft>0||missions13DoneUp||Events16First)return;
             int row=announce>=0?announce:tip;
             if(row<0)return;
             var mark=marks31[row];
             int k=(int)mark.kind;
             string kind=Mark31.Names[k];
             if(announce>=0){
+                if(Time.unscaledTime<nextNotice31)return;
+                nextNotice31=Time.unscaledTime+60;
                 int dir=Mathf.RoundToInt(WorldData.Heading(mark.at-player)*4/Mathf.PI)&7;
-                Tell("New: "+kind+"  /  "+mark.name+"  /  "+directions31[dir],4);
+                Tell("New: "+mark.Category+"  /  "+mark.name+"  /  "+directions31[dir],4);
                 seen31.Add(mark.id);
             }else{
                 Tell(kind+"  /  "+Mark31.Tips[k],4);

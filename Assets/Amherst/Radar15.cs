@@ -27,7 +27,7 @@ namespace Amherst
         readonly List<Vector2> radar15WayRoute=new List<Vector2>(64);
         ScreenLayer radar31;
         Font radar15Normal,radar15Bold;
-        Texture2D radar15Dot,radar15Arrow,police30Cone;
+        Texture2D radar15Dot,police30Cone;
         RenderTexture radar15View;
         Material radar15Blit;
         Mesh radar15Quad;
@@ -58,7 +58,6 @@ namespace Amherst
             radar15Normal=Resources.Load<Font>("barlow600");
             radar15Bold=Resources.Load<Font>("barlow800");
             radar15Dot=Radar15MakeDot();
-            radar15Arrow=Radar15MakeArrow();
             police30Cone=Police30MakeCone();
             radar15Blit=Radar15MakeBlit();
             radar15Quad=Radar15MakeQuad();
@@ -79,7 +78,6 @@ namespace Amherst
             Radar15DropView();
             if(radar15Dot){Object.Destroy(radar15Dot);radar15Dot=null;}
             if(police30Cone){Object.Destroy(police30Cone);police30Cone=null;}
-            if(radar15Arrow){Object.Destroy(radar15Arrow);radar15Arrow=null;}
             if(radar15Blit){Object.Destroy(radar15Blit);radar15Blit=null;}
             if(radar15Quad){Object.Destroy(radar15Quad);radar15Quad=null;}
             if(course29Mesh){Object.Destroy(course29Mesh);course29Mesh=null;}
@@ -275,8 +273,8 @@ namespace Amherst
             Radar15DrawMap(game,x,y,w,h);
             Radar15DrawMarks(game,x,y,w,h);
             Radar15DrawNorth(x,y,w,h);
-            if(!course29On&&game.i4Dark<=0)
-                game.Radar31(this,Hud.Layer("radar-icons31").Element<Symbols31>(0,0,Hud.W,Hud.H),x,y,w,h);
+            if(game.i4Dark<=0)
+                game.Radar31(this,Hud.Layer("radar-icons31").Element<Symbols31>(0,0,Hud.W,Hud.H),x,y,w,h,Valley.PlayerFacing-radar15ViewHeading,course29On);
             if(game.i4Dark>0){
                 Radar15Fill(x-3,y-3,w+6,h+6,new Color(0,0,0,game.i4Dark),Radar15Corner+2);
                 return;
@@ -376,7 +374,6 @@ namespace Amherst
             course29On=drew&&game!=null&&game.Radar15Course(out course);
             if(course29On)Course29Draw(in course,sx,rh);
             if(drew&&game!=null)Police30Bake(game,sx,rh,pxPerM*sx);
-            Radar15BakeArrow(pivotX*sx,(rh-pivotY*sy),sx);
             GL.PopMatrix();
             RenderTexture.active=prev;
             GL.InvalidateState();
@@ -411,13 +408,6 @@ namespace Amherst
             }
             tex.Apply(false,true);
             return tex;
-        }
-
-        void Radar15BakeArrow(float px,float py,float scale){
-            if(radar15Arrow==null||radar15Blit==null)return;
-            float turn=(Valley.PlayerFacing-radar15ViewHeading);
-            Radar15BakeSprite(radar15Arrow,px,py,11f*scale,turn,Radar15Ink);
-            Radar15BakeSprite(radar15Arrow,px,py,8f*scale,turn,Radar15Mint);
         }
 
         void Radar15BakeSprite(Texture tex,float px,float py,float r,float turn,Color tint){
@@ -644,19 +634,6 @@ namespace Amherst
                 float d=Mathf.Sqrt((x-m)*(x-m)+(y-m)*(y-m))/(m);
                 float a=Mathf.Clamp01(1-(d-.72f)/.28f);
                 tex.SetPixel(x,y,new Color(1,1,1,a));
-            }
-            tex.Apply(false,true);
-            return tex;
-        }
-
-        static Texture2D Radar15MakeArrow(){
-            const int s=32;
-            var tex=new Texture2D(s,s,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
-            for(int y=0;y<s;y++)for(int x=0;x<s;x++){
-                float u=(x+.5f)/s,v=(y+.5f)/s;
-                float dx=Mathf.Abs(u-.5f);
-                bool draw=dx<(.92f-v)*.55f&&v>.18f&&v<.86f;      // the tip is up: v grows upwards
-                tex.SetPixel(x,y,draw?Color.white:Color.clear);
             }
             tex.Apply(false,true);
             return tex;

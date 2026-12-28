@@ -130,6 +130,8 @@ namespace Amherst
         float look21;
         Vector2 loanAt21;                  // where the car on loan was last seen
         bool came21,reserved21;            // in co-op the driver keeps the original grant during a loan
+        Car20 cameBuild21;
+        bool cameBus21;
         int cameShape21,camePaint21;Vector2 wait21;
 
         // Whether a car can be lent right now.
@@ -187,12 +189,14 @@ namespace Amherst
         }
 
         // ---- the car on loan
-        bool InLoan21=>street13Other&&!walking&&street13Type==Rally21.Shown(lent21);
+        int rallyLoanId31;
+        bool UsingLoan31=>lent21>=0&&street13Other&&street13Type==Rally21.Shown(lent21);
+        bool InLoan21=>UsingLoan31&&!walking;
         // It stays theirs while they stand beside it; walking away, or taking another car, ends the loan.
         void Loan21Watch(){
             if(InLoan21){loanAt21=player;return;}
             if(walking&&(player-loanAt21).sqrMagnitude<40*40)return;
-            lent21=-1;came21=reserved21=false;
+            lent21=-1;came21=reserved21=false;cameBuild21=null;
         }
         void Unboard21(){
             board18Asked=false;
@@ -237,13 +241,17 @@ namespace Amherst
         partial void Lend21Cars(int body,Vector2 map,float bearing){
             Unboard21();
             var from=player;
-            bool inLoan=lent21>=0&&InLoan21;
-            if(lent21>=0&&!inLoan)Unpark21(loanAt21);          // stood beside it: it goes back before the fresh one
+            rallyLoanId31=rallyLoanId31%255+1;
+            bool inLoan=InLoan21;
+            if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
+            if(lent21>=0&&!inLoan&&!coop16On){
+                Unpark21(loanAt21);Wreck31Forget(Wreck31Park(loanAt21));
+            }
             if(!inLoan&&lent21<0){
                 came21=false;
                 bool room=Wait21(map,out var spot,out float facing);
                 if(street13Other&&!walking){
-                    came21=true;cameShape21=street13Type;camePaint21=street13Paint;
+                    came21=true;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
                     // A shared parking return would release the grant, possibly far from this driver.
                     reserved21=coop16On;
                     if(reserved21)Street13BoxRestore();
@@ -259,7 +267,7 @@ namespace Amherst
             }
             walking=false;                                     // Street13Enter keeps the own car only for one on foot
             Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0);
-            loanAt21=map;
+            upgrades20Taken=null;loanAt21=map;
             Settle21(from);
         }
         // A forced stream also rebuilds the whole horizon at once (some 50 ms): only for a car that has been moved far.
@@ -272,13 +280,20 @@ namespace Amherst
         partial void GiveBack21Cars(Vector2 map,float bearing){
             Unboard21();
             var from=player;
+            if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
             if(InLoan21){street13Other=false;Street13Show();Street13BoxRestore();}
-            else if(walking)Unpark21(loanAt21);
+            else if(walking&&!coop16On){Unpark21(loanAt21);Wreck31Forget(Wreck31Park(loanAt21));}
             if(came21){
-                if(!reserved21)Unpark21(wait21);
+                if(!reserved21){
+                    if(cameBuild21!=null)wait21=new Vector2(cameBuild21.x,cameBuild21.y);
+                    Unpark21(wait21);
+                    Wreck31Move(Wreck31Park(wait21),Wreck31Taken(Coop16Me));
+                }
                 reserved21=false;
                 ParkPhysics();walking=false;
                 Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21);
+                upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
+                Upgrades20Refit();
                 came21=false;
             }else{
                 ParkPhysics();

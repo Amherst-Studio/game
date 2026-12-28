@@ -46,7 +46,7 @@ namespace Amherst
             pad30Caption=null;
             hover31=-1;
         }
-        bool MapVisible31(in Mark31 m)=>Visible31(m)&&(pad30Group==0||Group31(m)==pad30Group);
+        bool MapVisible31(in Mark31 m)=>Visible31(m)&&(m.objective||pad30Group==0||Group31(m)==pad30Group);
         // Fan out tightly packed stops on the map. Snapping and picking use the same
         // displacement, but routing always uses the unmodified world coordinate.
         readonly List<Vector2> shifts31=new List<Vector2>(128);
@@ -109,7 +109,7 @@ namespace Amherst
                 if(!MapVisible31(m))continue;
                 var p=MapPoint31(i);
                 if(!i5aView.Inside(p,-6))continue;
-                if(i!=hover31)map31.Add(m.kind,p,m.Rim?11:9,1,0,m.active,offset:Shift31(i));
+                if(i!=hover31)map31.Add(m.kind,p,m.Rim?11:9,m.Alpha,0,m.active&&!m.faint,offset:Shift31(i),stack:m.count);
                 if(m.kind==Kind31.Event)Events16MapDrawn++;
                 Drawn31(0,i);
             }
@@ -117,17 +117,19 @@ namespace Amherst
             if(hover31>=0){
                 var m=marks31[hover31];
                 var p=MapPoint31(hover31);
-                map31.Add(m.kind,p,12,1,0,true,offset:Shift31(hover31));
+                map31.Add(m.kind,p,12,m.Alpha,0,true,offset:Shift31(hover31),stack:m.count);
                 if(titleKey31!=m.name||detailKey31!=m.description||rewardKey31!=m.reward||doneKey31!=m.done){
                     rewardKey31=m.reward;doneKey31=m.done;
                     titleKey31=m.name;detailKey31=m.description;
-                    title31.text=m.name+(m.giver!=null?"   /   "+m.giver:"")+"   /   "+m.reward+(m.done?"   /   Done":"");
+                    title31.text=(m.Story?m.Category+"   /   ":"")+m.name+(m.giver!=null?"   /   "+m.giver:"")+"   /   "+m.reward+(m.done?"   /   Done":"");
                     line31.text=m.description;
                 }
                 float w=i5aViewport.contentRect.width,h=i5aViewport.contentRect.height;
                 info31.style.left=Mathf.Clamp(p.x-258,12,w-528);
                 info31.style.top=Mathf.Clamp(p.y>h*.47f?p.y-92:p.y+24,117,h-(pad30Active?146:238));
             }
+            var here=i5aView.Project(player);
+            if(i5aView.Inside(here,12))map31.Player(here,Facing31,12);
             map31.Finish();
             End31(start);
         }
@@ -161,6 +163,9 @@ namespace Amherst
         string prompt31;
         readonly int[] metres31={-1,-1,-1,-1,-1,-1,-1};
         readonly string[] distances31=new string[7];
+        static int JournalRank31(in Mark31 m)=>m.objective?0:m.Story?1:2;
+        static bool JournalAfter31(in Mark31 a,in Mark31 b)=>JournalRank31(a)>JournalRank31(b)||
+            JournalRank31(a)==JournalRank31(b)&&a.d2>b.d2;
         int JournalCount31(){
             if(journalFrame31==Time.frameCount)return journal31.Count;
             journalFrame31=Time.frameCount;
@@ -169,7 +174,7 @@ namespace Amherst
             foreach(var m in marks31){
                 if(!m.open)continue;
                 int i=journal31.Count;
-                while(i>0&&journal31[i-1].d2>m.d2)i--;
+                while(i>0&&JournalAfter31(journal31[i-1],m))i--;
                 journal31.Insert(i,m);
             }
             return journal31.Count;
@@ -188,7 +193,7 @@ namespace Amherst
                 Word14(m.name,46,y+4,169,21,m.name.Length>24?11.5f:13,White14,true,ellipsis:true);
                 int d=Mathf.RoundToInt(Mathf.Sqrt(m.d2));
                 if(metres31[slot]!=d){metres31[slot]=d;distances31[slot]=DistanceText(d);}
-                Word14(Mark31.Names[(int)m.kind],46,y+25,78,18,11.5f,m.Color);
+                Word14(m.yard?m.description:m.Category,46,y+25,78,18,11.5f,m.Color);
                 Word14(distances31[slot],128,y+25,85,18,11.5f,Dim14,false,TextAnchor.MiddleRight);
             }
             if(promptVersion31!=Actions.Revision||prompt31==null){

@@ -21,14 +21,46 @@ namespace Amherst
         };
         struct Symbol {internal Kind31 kind;internal Vector2 p,bearing,offset;internal float r,alpha,height;internal bool focus;}
         readonly List<Symbol> symbols=new List<Symbol>(64);
-        int count;
+        int count,badges;
+        Vector2 arrow,forward;
+        float arrowSize;
+        bool hasArrow;
+        static readonly string[] numbers={"","","2","3","4","5","6","7","8","9","9+"};
         bool dirty;
         public Symbols31(){
             pickingMode=PickingMode.Ignore;
             generateVisualContent+=Draw;
         }
-        internal void Begin()=>count=0;
-        internal void Add(Kind31 kind,Vector2 p,float r,float alpha=1,float height=0,bool focus=false,Vector2 bearing=default,Vector2 offset=default){
+        internal void Begin(){count=badges=0;hasArrow=false;}
+        internal void Player(Vector2 at,float angle,float size){
+            var dir=WorldData.Direction(angle);
+            if(arrow!=at||forward!=dir||arrowSize!=size)dirty=true;
+            arrow=at;forward=dir;arrowSize=size;hasArrow=true;
+            // Child labels paint after the vector layer. Keep them clear of the player.
+            for(int i=0;i<badges;i++){
+                var b=this[i];
+                float dx=b.style.left.value.value-at.x,dy=b.style.top.value.value-at.y;
+                float edge=size+3;
+                if(dx<edge&&dx+17> -edge&&dy<edge&&dy+15> -edge)b.style.left=at.x+edge;
+            }
+        }
+        void Badge(Vector2 at,int n){
+            if(badges==childCount){
+                var label=new Label{pickingMode=PickingMode.Ignore};
+                label.style.position=Position.Absolute;
+                label.style.width=17;label.style.height=15;
+                label.style.fontSize=12;label.style.unityFontStyleAndWeight=FontStyle.Bold;
+                label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                label.style.color=Color.white;label.style.backgroundColor=new Color(.033f,.071f,.108f);
+                Add(label);
+            }
+            var b=(Label)this[badges++];
+            b.text=numbers[Mathf.Min(n,10)];
+            b.style.left=at.x-4;b.style.top=at.y-10;
+            b.style.display=DisplayStyle.Flex;
+        }
+        internal void Add(Kind31 kind,Vector2 p,float r,float alpha=1,float height=0,bool focus=false,Vector2 bearing=default,Vector2 offset=default,int stack=1){
+            if(stack>1)Badge(p+new Vector2(r*.6f,-r*.5f),stack);
             if(count<symbols.Count){
                 var s=symbols[count];
                 if(s.kind==kind&&s.p==p&&s.r==r&&s.alpha==alpha&&s.height==height&&s.focus==focus&&s.bearing==bearing&&s.offset==offset){count++;return;}
@@ -37,6 +69,8 @@ namespace Amherst
             dirty=true;
         }
         internal void Finish(){
+            for(int i=badges;i<childCount;i++)this[i].style.display=DisplayStyle.None;
+            if(!hasArrow&&arrowSize!=0){arrowSize=0;dirty=true;}
             if(symbols.Count>count){symbols.RemoveRange(count,symbols.Count-count);dirty=true;}
             if(dirty)MarkDirtyRepaint();
             dirty=false;
@@ -98,6 +132,14 @@ namespace Amherst
                     p.LineTo(tip+new Vector2(4,0));p.ClosePath();p.lineWidth=2.5f;p.Stroke();p.Fill();
                 }
             }
+            if(arrowSize>0){
+                var tip=forward*arrowSize;
+                var wing=new Vector2(-tip.y,tip.x)*.68f;
+                p.BeginPath();p.MoveTo(arrow+tip);
+                p.LineTo(arrow-tip*.78f+wing);p.LineTo(arrow-tip*.42f);p.LineTo(arrow-tip*.78f-wing);p.ClosePath();
+                p.strokeColor=new Color(.033f,.071f,.108f);p.lineWidth=4;p.Stroke();
+                p.fillColor=Color.white;p.Fill();
+            }
             Homecoming.End31(start);
         }
     }
@@ -129,7 +171,8 @@ namespace Amherst
                     float distance=Mathf.Sqrt(m.d2);
                     float fade=Mathf.Clamp01((m.range-distance)*.08f);
                     float height=m.person?2.28f:1.95f;
-                    bool beam=(m.Story||m.active)&&mode31==0&&missions13Tube;
+                    if(m.radius>0&&missions13Tube)Missions13Column(m.Color,m.at,m.radius,.38f,fade*m.Alpha);
+                    bool beam=!m.faint&&(m.objective||(m.Story||m.active)&&mode31==0)&&missions13Tube;
                     if(beam)height+=Mathf.SmoothStep(0,6,Mathf.InverseLerp(7,60,distance));
                     var world=data.World(m.at,height);
                     var spot=lens.WorldToScreenPoint(world);
@@ -143,7 +186,7 @@ namespace Amherst
                     if(beam)Missions13Column(m.Color,m.at,.24f,height,fade*Mathf.InverseLerp(4,17,distance));
                     if(!m.person)fade*=Mathf.InverseLerp(1.5f,5,distance);
                     if(fade<=0)continue;
-                    canvas.Add(m.kind,p,m.person&&distance<9?8:m.Rim?12:9,fade);
+                    canvas.Add(m.kind,p,m.person&&distance<9?8:m.Rim?12:9,fade*m.Alpha,stack:m.count);
                     Drawn31(2,i);
                 }
             }
@@ -164,21 +207,22 @@ namespace Amherst
             }
         }
         partial void Drawn31(int surface,int row);
-        internal void Radar31(Radar15 radar,Symbols31 canvas,float x,float y,float width,float height){
+        internal void Radar31(Radar15 radar,Symbols31 canvas,float x,float y,float width,float height,float angle,bool course){
             long start=Begin31();
             canvas.Begin();
             var origin=radar.Project31(player,x,y,width,height,false);
             float feet=walking&&walker?walker.position.y:data.Height(player);
-            for(int n=nearest31>=0?-1:0;n<marks31.Count;n++){
+            for(int n=nearest31>=0?-1:0;!course&&n<marks31.Count;n++){
                 if(n==nearest31)continue;
                 int i=n<0?nearest31:n;
                 var m=marks31[i];
-                if(!Visible31(m)||!m.Rim&&m.d2>280*280)continue;
+                if(!Visible31(m)||!m.Rim&&m.d2>(m.kind==Kind31.Shop?120*120:280*280))continue;
                 var p=radar.Project31(m.at,x,y,width,height,false);
                 bool rim=p.x<x+10||p.x>x+width-10||p.y<y+10||p.y>y+height-10;
                 Vector2 bearing=default;
                 if(rim){
-                    if(!m.Rim)continue;
+                    if(!m.Rim||m.Story&&i!=nearest31&&i!=chosen31&&i!=newest31||
+                        m.kind==Kind31.Event&&i!=eventRim31)continue;
                     bearing=(p-origin).normalized;
                     p=radar.Project31(m.at,x,y,width,height,true);
                     p.x=Mathf.Clamp(p.x,x+11,x+width-11);p.y=Mathf.Clamp(p.y,y+11,y+height-11);
@@ -188,11 +232,12 @@ namespace Amherst
                 float r=i==nearest31?9:m.Rim?7.5f:6;
                 if(m.kind==Kind31.Event&&pulse31>Time.unscaledTime)r+=1.6f*(1+Mathf.Cos((pulse31-Time.unscaledTime)*8));
                 float dy=m.d2>160*160?0:data.Height(m.at)-feet;
-                canvas.Add(m.kind,p,r,1,Mathf.Abs(dy)>4?Mathf.Sign(dy):0,i==nearest31||m.active,bearing);
+                canvas.Add(m.kind,p,r,m.Alpha,Mathf.Abs(dy)>4?Mathf.Sign(dy):0,i==nearest31||m.active,bearing,stack:m.count);
                 Drawn31(1,i);
                 rim31.Add(p);
             }
             rim31.Clear();
+            canvas.Player(origin,angle,10);
             canvas.Finish();
             End31(start);
         }

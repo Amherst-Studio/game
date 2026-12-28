@@ -203,7 +203,7 @@ namespace Amherst
                 Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage);
                 Wreck31Move(Wreck31Taken(seat),Wreck31Park(g.map));
             }
-            Wreck31Reuse(Wreck31Own(seat));Wreck31Reuse(Wreck31Taken(seat));Wreck31Reuse(Wreck31Phone(seat));
+            Wreck31Reuse(Wreck31Taken(seat));Wreck31Reuse(Wreck31Phone(seat));
             coop29HeldCar[seat]=0;coop29Loans[seat]=coop29Picks[seat]=default;
             Coop29ReleaseMounts(seat,g);
         }
@@ -473,7 +473,8 @@ namespace Amherst
         void Coop29FlushReturns(){
             if(coop29Returns.Count==0||coop29Pending[Coop29LeaveCar].open)return;
             var q=coop29Returns.Peek();
-            if(Coop29Ask(Coop29LeaveCar,q.kind,q.index,new Vector2(q.x,q.y),q.value,null))coop29Returns.Dequeue();
+            if(Coop29Ask(Coop29LeaveCar,q.kind,q.index,new Vector2(q.x,q.y),q.value,
+                coop16Client&&q.kind==3?Wreck31GarageGrant(q):null))coop29Returns.Dequeue();
         }
     }
 }

@@ -32,7 +32,7 @@ namespace Amherst
         int bus30Display=-1,bus30Range=-1,bus30Compass=-1;
         static readonly string[] Bus30Directions={"N","NE","E","SE","S","SW","W","NW"};
         bool Bus30Open(Neighbor c)=>c!=null&&c.manners22.job==Job22.Bus&&
-            c.crash8==0&&c.speed<.3f&&c.manners22.door>.72f;
+            !Wreck31Dead(Wreck31Traffic(c))&&c.crash8==0&&c.speed<.3f&&c.manners22.door>.72f;
         bool Bus30AtDoor(Neighbor c,Vector2 at,int n){
             if(!Bus30Open(c))return false;
             var stop=bus30Calls[n];
@@ -67,6 +67,7 @@ namespace Amherst
                 return;
             }
             var bus=bus30Seat;
+            if(Wreck31At(Wreck31Traffic(bus)) is Wreck31Damage d&&d.Dead){Bus30Evacuate(d.Burning);return;}
             if(!aboard14||!walking||bus.uid!=bus30Uid||bus.crash8!=0||!traffic.Contains(bus)||
                bus.manners22.job!=Job22.Bus||(!skipping14&&(bus.lane-player).sqrMagnitude>30*30)){
                 Bus30Leave(false);return;
@@ -132,14 +133,19 @@ namespace Amherst
             if(Bus30Open(bus30Seat)){Bus30Leave(true);return;}
             if(!bus30Requested){bus30Requested=true;voice14?.Chime(.7f);}
         }
-        void Bus30Leave(bool normal){
+        void Bus30Evacuate(bool fire){
+            Bus30Leave(true,true);
+            Lower14();
+            Tell(fire?"Bus on fire! Get clear now!":"Bus out of service. Move away.",fire?Wreck31Damage.Fuse:5);
+        }
+        void Bus30Leave(bool normal,bool emergency=false){
             var bus=bus30Seat;
             if(normal){
                 var curb=Right22(bus.forward);
                 var origin=bus.lane+bus.forward*1.3f;
                 bool found=false;
-                for(int i=0;i<36;i++){
-                    var p=origin+curb*(2.05f+(i/3)*.4f)+bus.forward*(i%3-1)*1.18f;
+                for(int i=0;i<(emergency?72:36);i++){
+                    var p=origin+curb*(i<36?1:-1)*(2.05f+(i%36/3)*.4f)+bus.forward*(i%3-1)*1.18f;
                     if(town.Blocked(p,.32f)||BridgeBarrier(p,.32f)||InParkedCar(p)||ParkedAt(p,.4f)||
                        town.KerbsideBarrier(p,.32f)||town.InBuilding(p)||FolkOnRoad(p))continue;
                     bool blocked=false;
@@ -147,7 +153,8 @@ namespace Amherst
                     if(blocked)continue;
                     player=lastPose=p;found=true;break;
                 }
-                if(!found){bus30Requested=false;Tell("Curb blocked. Try the next stop");return;}
+                if(!found&&!emergency){bus30Requested=false;Tell("Curb blocked. Try the next stop");return;}
+                if(!found)player=lastPose=origin+curb*2.3f;
                 floor=bus.deck;heading=bodyAngle=Heading(curb);pitch=gaze=0;
             }
             bus30ExitFrame=Time.frameCount;
@@ -163,7 +170,7 @@ namespace Amherst
             try{
                 while(fade14<1&&bus30Seat!=null){fade14=Mathf.MoveTowards(fade14,1,Valley.Dt/.4f);yield return null;}
                 var c=bus30Seat;
-                if(c==null||coop16On||c.uid!=bus30Uid||c.crash8!=0)yield break;
+                if(c==null||coop16On||c.uid!=bus30Uid||Wreck31Dead(Wreck31Traffic(c))||c.crash8!=0)yield break;
                 for(int d=48;d<=80;d+=4){
                     if(!Bus30Approach(n,d,out int leg,out int to,out var p))yield break;
                     var way=data.roads[Bus30Ways[leg].road];

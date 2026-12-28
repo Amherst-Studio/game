@@ -8,7 +8,7 @@ namespace Amherst
     {
         // Reliable changes, with a separate live blast opcode. Joining only ever sends state.
         const byte Wreck31State=0,Wreck31Blast=1,Wreck31Clear=2,Wreck31CrashAsk=3,
-            Wreck31RepairAsk=4,Wreck31RollAsk=5,Wreck31WetAsk=6,Wreck31Bring=7;
+            Wreck31RepairAsk=4,Wreck31RollAsk=5,Wreck31WetAsk=6,Wreck31Bring=7,Wreck31Garage=8;
         readonly double[] wreck31After=new double[Net16Session.MaxPeers];
         readonly bool[] wreck31Brought=new bool[Net16Session.MaxPeers];
         readonly System.Collections.Generic.List<Wreck31Record> wreck31Private=new System.Collections.Generic.List<Wreck31Record>();
@@ -44,23 +44,71 @@ namespace Amherst
             wreck31Brought[seat]=false;wreck31After[seat]=0;
             foreach(var item in wreck31Live)Wreck31Send(item,false,seat);
         }
+        int wreck31GuestSeat;
         void Wreck31BeginGuest(){
-            var own=Wreck31At(Wreck31Own(0));
+            wreck31GuestSeat=Coop16Me; // Net16 clears MyId before the disconnect callback.
+            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);
+            for(int i=0;i<2;i++)Wreck31Write(w,Wreck31At(Wreck31Own(0,i==0))??new Damage31());
+            // Kept cars return at their latest positions with the state saved by the garage.
+            foreach(var c in Upgrades20Cars)if(c.own<0)
+                Wreck31Forget(c==upgrades20Taken?Wreck31Taken(0):Wreck31Park(new Vector2(c.x,c.y)));
             foreach(var r in wreck31Live)if(r.solid)r.solid.enabled=false;
             wreck31Private.AddRange(wreck31Live);wreck31.Clear();wreck31Live.Clear();
-            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);Wreck31Write(w,own??new Damage31());Coop16Send(w);
+            Coop16Send(w);
+        }
+        // Only an accepted garage offer can bring cold damage. A reconnect cannot replace live state.
+        System.Action<bool,int> Wreck31GarageGrant(Coop29Request q){
+            int garage=q.value&65535;
+            var c=Coop29LocalCar(garage,Coop29Paint(q.index&15,q.index>>4&15));
+            if(string.IsNullOrEmpty(c?.wreck))return null;
+            string saved=c.wreck;
+            return (ok,_)=>{
+                if(!ok||!coop16Client)return;
+                var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Garage);w.U16(garage);
+                Wreck31Write(w,Damage31.Load(saved));Coop16Send(w);
+            };
+        }
+        void Wreck31HearGarage(int seat,Net16Reader reader){
+            int garage=reader.U16();
+            var d=Wreck31Read(reader);
+            if(!reader.Ok||reader.Left!=0||garage>>13!=seat||d.Burning||d.ash!=0)return;
+            var item=coop29Loans[seat];
+            bool driving=item.garage==garage;
+            if(!driving)for(int i=0;i<coop29Count;i++)if(coop29Things[i].garage==garage){item=coop29Things[i];break;}
+            if(item.garage!=garage)return;
+            var at=Coop29At(item);
+            long key=driving?Wreck31Taken(seat):Wreck31Park(at);
+            if(wreck31.ContainsKey(key))return;
+            var r=Wreck31Get(new Wreck31Car(key,data.World(at,item.lift),data.Orientation(at,item.yaw),item.data&255));
+            r.damage=d;Wreck31Send(r);
         }
         void Wreck31EndGuest(int seat){
-            var own=Wreck31At(Wreck31Own(seat));
+            var coupe=Wreck31At(Wreck31Own(seat,true));
+            var gt=Wreck31At(Wreck31Own(seat,false));
             foreach(var item in wreck31Live)if(item.solid)Destroy(item.solid.gameObject);
             wreck31.Clear();wreck31Live.Clear();
             foreach(var r in wreck31Private){wreck31[r.car.key]=r;wreck31Live.Add(r);}
             wreck31Private.Clear();
-            Wreck31Forget(Wreck31Own(0));
-            if(own!=null)Wreck31Get(new Wreck31Car(Wreck31Own(0),default,Quaternion.identity)).damage=own;
+            if(upgrades20Book!=null)foreach(var c in upgrades20Book.cars){
+                if(c.own>=0)continue;
+                if(c==upgrades20Taken&&street13Other){
+                    Wreck31Forget(Wreck31Taken(0));
+                    if(!string.IsNullOrEmpty(c.wreck))Wreck31Get(Wreck31Here()).damage=Damage31.Load(c.wreck);
+                }else Wreck31RestoreKept(c);
+            }
+            for(int i=0;i<2;i++){
+                long id=Wreck31Own(0,i==0);
+                Wreck31Forget(id);
+                var d=i==0?coupe:gt;
+                if(d!=null)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=d;
+            }
         }
-        void Wreck31RequestImpact(Vector3 p,float dv){
-            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31CrashAsk);w.F32(p.x);w.F32(p.y);w.F32(p.z);w.F32(Mathf.Min(40,dv));Coop16Send(w);
+        void Wreck31RequestImpact(Vector3 p,float dv,Vector3 normal,byte kind){
+            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31CrashAsk);
+            w.F32(p.x);w.F32(p.y);w.F32(p.z);w.F32(Mathf.Min(40,dv));
+            var n=car.InverseTransformDirection(normal).normalized;
+            w.Byte(Mathf.RoundToInt(n.x*127)&255);w.Byte(Mathf.RoundToInt(n.z*127)&255);w.Byte(kind);
+            Coop16Send(w);
         }
         void Wreck31RequestEnvironment(bool roll){
             var w=Coop16Begin16(C31Damage);w.Byte(roll?Wreck31RollAsk:Wreck31WetAsk);Coop16Send(w);
@@ -89,16 +137,22 @@ namespace Amherst
             }
             if(from<=0||from>=coop16Guests.Length||!reader.Ok)return;
             var g=coop16Guests[from];
+            if(op==Wreck31Garage){Wreck31HearGarage(from,reader);return;}
             if(op==Wreck31Bring&&!wreck31Brought[from]){
-                var saved=Wreck31Read(reader);
-                if(!reader.Ok)return;
-                // A guest brings mechanical damage only. It cannot bring a running fuse or a blast.
-                if(saved.fire>0)saved.engine=Mathf.Max(.8f,saved.engine);
-                saved.fire=saved.ash=0;
+                var coupe=Wreck31Read(reader);var gt=Wreck31Read(reader);
+                if(!reader.Ok||reader.Left!=0)return;
                 wreck31Brought[from]=true;
-                if(saved.Stage==Damage31.Step.Sound&&saved.engine==0&&saved.left==0&&saved.right==0&&saved.fuel==0&&saved.steeringOffset==0&&saved.wheel[0]+saved.wheel[1]+saved.wheel[2]+saved.wheel[3]==0)return;
-                var own=Wreck31Get(new Wreck31Car(Wreck31Own(from),data.World(g.map,0),Quaternion.identity));
-                own.damage=saved;Wreck31Send(own);return;
+                for(int i=0;i<2;i++){
+                    var saved=i==0?coupe:gt;
+                    // A guest brings mechanical damage only, never a live fuse.
+                    if(saved.fire>0)saved.engine=Mathf.Max(.8f,saved.engine);
+                    saved.fire=saved.ash=0;
+                    if(!saved.exploded&&saved.engine+saved.cooling+saved.left+saved.right+saved.fuel+Mathf.Abs(saved.steeringOffset)+
+                        saved.wheel[0]+saved.wheel[1]+saved.wheel[2]+saved.wheel[3]==0)continue;
+                    var own=Wreck31Get(new Wreck31Car(Wreck31Own(from,i==0),data.World(g.map,0),Quaternion.identity));
+                    own.damage=saved;Wreck31Send(own);
+                }
+                return;
             }
             if(!g.heard||!g.here||Coop16Now<wreck31After[from]||!Coop16MayPassOn(from,Coop29Channel.News))return;
             long id=Wreck31Peer(from);
@@ -112,9 +166,10 @@ namespace Amherst
             if(op==Wreck31CrashAsk){
                 var p=new Vector3(reader.F32(),reader.F32(),reader.F32());
                 float dv=reader.F32(0,40);
-                if(!reader.Ok||(p-shown).sqrMagnitude>49||dv<=5)return;
-                wreck31After[from]=Coop16Now+.12;
-                Wreck31Crash(c,p,Damage31.Energy(Mathf.Min(dv,Mathf.Abs(g.speed)+18)),from);
+                int nx=(sbyte)reader.Byte(),nz=(sbyte)reader.Byte(),kind=reader.Byte();
+                if(!reader.Ok||reader.Left!=0||(p-shown).sqrMagnitude>49||dv<2.5f||nx< -127||nz< -127||kind>Wreck31Post)return;
+                if(dv>=5)wreck31After[from]=Coop16Now+.12;
+                Wreck31Crash(c,p,Mathf.Min(dv,Mathf.Abs(g.speed)+18),from,c.turn*new Vector3(nx,0,nz)/127f,kind);
             }else if(op==Wreck31RollAsk||op==Wreck31WetAsk){
                 if(op==Wreck31RollAsk&&(c.turn*Vector3.up).y>.35f)return;
                 if(op==Wreck31WetAsk&&!town.Swim21Surface(g.map+WorldData.Direction(g.heading)*2,out _))return;

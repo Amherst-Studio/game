@@ -8,7 +8,6 @@ namespace Amherst
     {
         Font normal,bold,script;
         Texture2D atlas,central,dot;
-        Texture2D[] arrows=new Texture2D[72];
         ScreenLayer i4Layer;
         readonly Dictionary<(string text,float width,int size,int least),(int size,float width)> i4Fits=new Dictionary<(string,float,int,int),(int,float)>(64);
         float fit17Width;
@@ -36,17 +35,15 @@ namespace Amherst
             if(!Valley.Headless){gameObject.AddComponent<Hud>();Hud.Paint+=I4Paint;}
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
             double start=Time.realtimeSinceStartupAsDouble;
-            dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
+            dot=Icon();
             if(testing)Debug.Log($"AMHERST icons31 work={(Time.realtimeSinceStartupAsDouble-start)*1000:F2}ms");
         }
-        static Texture2D Icon(bool pointer,float angle=0){
+        static Texture2D Icon(){
             var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);
             var pixels=tex.GetPixelData<Color32>(0);
-            float cos=Mathf.Cos(angle),sin=Mathf.Sin(angle);
             for(int y=0;y<64;y++)for(int x=0;x<64;x++){
-                float dx=Mathf.Abs((x-31.5f)*cos-(y-31.5f)*sin);
-                float v=(x-31.5f)*sin+(y-31.5f)*cos+31.5f;
-                bool draw=pointer?dx<(63-v)*.432f&&v>14-dx*.46f:dx*dx+(y-31.5f)*(y-31.5f)<966;
+                float dx=x-31.5f,dy=y-31.5f;
+                bool draw=dx*dx+dy*dy<966;
                 pixels[y*64+x]=draw?new Color32(255,255,255,255):default;
             }
             tex.Apply();return tex;

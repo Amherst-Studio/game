@@ -44,7 +44,7 @@ namespace Amherst
             Collect31();
             var offers=new List<Mark31>();
             int shut=0;
-            foreach(var m in marks31)if(m.open)offers.Add(m);else shut++;
+            foreach(var m in marks31)if(!m.open)shut++;else if(!m.grouped&&!m.yard)offers.Add(m);
             int failures=0;
             void Check(bool ok,string label){
                 if(!ok)failures++;
@@ -54,7 +54,7 @@ namespace Amherst
             int waiting=0,listed=0;
             if(missions13!=null)for(int i=0;i<missions13Starts.Length;i++)
                 if(missions13HasStart[i]&&Missions13Waiting(i))waiting++;
-            foreach(var m in offers)if(m.Story&&m.id!="cvs")listed++;
+            foreach(var m in offers)if(m.Story&&m.id!="cvs")listed+=m.count;
             Check(waiting==listed,"mission offers="+waiting+" listed="+listed);
             audit31=true;
             OpenMap();zoom=.019f;mapCenter=new Vector2(0,0);
@@ -62,23 +62,24 @@ namespace Amherst
             Pad30Collect();
             int snaps=0;
             foreach(var p in pad30Marks)if(p.row>0)snaps++;
-            Check(snaps==JournalCount31(),"snaps="+snaps+" journal="+journal31.Count);
-            for(int i=1;i<journal31.Count;i++)if(journal31[i].d2<journal31[i-1].d2)Check(false,"journal order");
+            JournalCount31();
+            Check(snaps==offers.Count,"snaps="+snaps+" journal="+journal31.Count);
+            for(int i=1;i<journal31.Count;i++)if(JournalAfter31(journal31[i-1],journal31[i]))Check(false,"journal order");
             int all=snaps;
             mode31=2;
             Pad30Collect();
-            Check(!pad30Marks.Exists(m=>m.row>0),"Off removes activity snap targets");
+            Check(!pad30Marks.Exists(m=>m.row>0&&!marks31[m.row-1].objective),"Off keeps only objectives");
             mode31=0;
             Pad30Collect();
             int groups=0;
             for(int g=First31;g<People31;g++){
                 Filter31(g);
-                foreach(var m in marks31)if(MapVisible31(m))groups++;
+                foreach(var m in marks31)if(MapVisible31(m)&&Group31(m)==g)groups++;
             }
             Filter31(0);
             Check(groups==all,"filtered rows="+groups+" all="+all);
             if(journal31.Count>0){
-                var entry=journal31[journal31.Count-1];
+                var entry=offers[offers.Count-1];
                 Route31(entry);
                 Check(target==PinId&&Pin31(pin.position)&&pad30PinAim==entry.at,"journal route preserves selected destination");
                 Navigate(-1);pad30Placed=null;
@@ -144,7 +145,13 @@ namespace Amherst
                 yield return Shot(tag+"-map");
                 page=0;yield return null;
                 if(live14){
-                    Raise14();Go14(Screen14.Journal,true);
+                    Raise14();Go14(Screen14.Home,true);
+                    yield return Settle(36);
+                    yield return Shot(tag+"-home");
+                    Go14(Screen14.Map,true);
+                    yield return Settle(5);
+                    yield return Shot(tag+"-phone-map");
+                    Go14(Screen14.Journal,true);
                     yield return Settle(36);
                     yield return Shot(tag+"-journal");
                     Lower14();yield return Settle(27);

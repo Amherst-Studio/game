@@ -314,7 +314,7 @@ namespace Amherst
                         speed=Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward);
                         // Mild: the nose takes a small dent and sounds it.
                         if(lost.magnitude>.7f)Crash8Impact(chassis.position+chassis.rotation*new Vector3(0,.6f,shellShift+(speed<0?-1:1)*shellLength*.5f),
-                            -lost.normalized,lost.magnitude);
+                            -lost.normalized,lost.magnitude,Wreck31Post);
                     }
                 }
             }

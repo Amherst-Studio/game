@@ -24,7 +24,9 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // Negative keys are mobile. Parked cars use centimetres as on the Thing wire.
-        static long Wreck31Own(int seat)=>-1-seat;
+        static long Wreck31Own(int seat,bool coupe)=>(coupe?-1:-6)-System.Math.Max(0,seat);
+        long Wreck31Own(int seat)=>Wreck31Own(seat,!coop16On||seat==Coop16Me?touring:(coop16Guests[seat].flags&F16Coupe)!=0);
+        static long Wreck31Rally(int seat)=>-41-seat;
         static long Wreck31Taken(int seat)=>-11-seat;
         static long Wreck31Police(int i)=>-21-i;
         static long Wreck31Job(int k)=>-100-k;
@@ -32,12 +34,12 @@ namespace Amherst
         long Wreck31Traffic(Neighbor c)=>c.ride14?Wreck31Phone(Coop16Me):-1000-(c.uid&65535);
         static long Wreck31Park(Vector2 p)=>((long)(Mathf.RoundToInt(p.x*100)+5000000)<<32)|(uint)(Mathf.RoundToInt(p.y*100)+5000000);
         long Wreck31Active=>missions13LoanActor>=0?Wreck31Job(missions13LoanActor):
-            street13Other?Wreck31Taken(Coop16Me):Wreck31Own(Coop16Me);
+            UsingLoan31?Wreck31Rally(Coop16Me):street13Other?Wreck31Taken(Coop16Me):Wreck31Own(Coop16Me);
         long Wreck31Peer(int seat){
             var g=coop16Guests[seat];
             if(Coop29Phone(g))return Wreck31Phone(seat);
             return (g.flags&F16Other)==0?Wreck31Own(seat):
-                missions13!=null&&g.loan>=0&&g.loan<missions13.CastCount?Wreck31Job(g.loan):Wreck31Taken(seat);
+                missions13!=null&&g.loan>=0&&g.loan<missions13.CastCount?Wreck31Job(g.loan):g.rallyLoan31!=0?Wreck31Rally(seat):Wreck31Taken(seat);
         }
         internal struct Wreck31Car {
             public long key;
@@ -84,10 +86,10 @@ namespace Amherst
         }
         void Wreck31Move(long key,long to){
             if(coop16Client||key==to)return;
+            Wreck31Forget(to);
             if(wreck31.TryGetValue(key,out var r)){
                 wreck31.Remove(key);
                 if(coop16On)Wreck31RemoveNet(key);
-                Wreck31Forget(to);
                 r.car.key=to;r.looseParked=false;
                 if(to>0){
                     var p=new Vector2(((to>>32)-5000000)*.01f,((int)to-5000000)*.01f);
@@ -105,12 +107,21 @@ namespace Amherst
             knife20OwnFlat=0;Crash8Repair();return true;
         }
         void Wreck31Load(Valley.Store store){
-            long id=Wreck31Own(Coop16Me);
-            Wreck31Forget(id);
-            string s=store.GetString("wreck31.own");
-            if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
+            for(int i=0;i<2;i++){
+                bool coupe=i==0;
+                long id=Wreck31Own(Coop16Me,coupe);
+                Wreck31Forget(id);
+                string key=coupe?"wreck31.coupe":"wreck31.gt";
+                bool legacy=!store.Has(key)&&coupe==touring;
+                string s=store.GetString(legacy?"wreck31.own":key);
+                if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s,legacy);
+            }
         }
-        void Wreck31Save(Valley.Store store)=>store.SetString("wreck31.own",Wreck31At(Wreck31Own(Coop16Me))?.Save()??"");
+        void Wreck31Save(Valley.Store store){
+            store.SetString("wreck31.coupe",Wreck31At(Wreck31Own(Coop16Me,true))?.Save()??"");
+            store.SetString("wreck31.gt",Wreck31At(Wreck31Own(Coop16Me,false))?.Save()??"");
+            store.Remove("wreck31.own");
+        }
 
         Wreck31Car Wreck31Here()=>new Wreck31Car(Wreck31Active,car.position,car.rotation,Missions13Kind);
         Wreck31Car Wreck31Lane(Neighbor n){
@@ -155,9 +166,16 @@ namespace Amherst
                 wreck31Moving[s.wreck31Key]=new Wreck31Car(s.wreck31Key,s.body.position,s.body.rotation,s.type);
         }
         bool Wreck31NonCar=>Lake27Mounted||Bike29Riding||TriumphRiding;
+        bool Wreck31Van(out Wreck31Car van){
+            van=default;
+            if(!factions28YardBuilt||factions28YardBroken||Valley.Failed("factions28"))return false;
+            van=Wreck31Standing(factions28VanPose,Cars18.Van);
+            return true;
+        }
         void Wreck31Collect(Vector2 eye,float range){
             Wreck31Mobile(true);
             wreck31Targets.Clear();
+            if(Wreck31Van(out var van)&&(van.Map-eye).sqrMagnitude<range*range)wreck31Targets.Add(van);
             foreach(var c in wreck31Moving.Values)wreck31Targets.Add(c);
             foreach(var s in parkedNear)if((s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
             if(town.lots10!=null)foreach(var s in town.lots10Near)
@@ -190,23 +208,27 @@ namespace Amherst
             Wreck31Collect(map,5);
             foreach(var c in wreck31Targets){
                 if((c.Map-map).sqrMagnitude>.04f)continue;
-                for(int i=0;i<4;i++)if((mask&(1<<i))!=0&&(Wreck31At(c.key)?.wheel[i]??0)<1)
-                    Wreck31Apply(c,Damage31.Zone.Wheel,i,.12f,-1,true);
+                for(int i=0;i<4;i++)if((mask&(1<<i))!=0&&(Wreck31At(c.key)?.wheel[i^1]??0)<1)
+                    Wreck31Apply(c,Damage31.Zone.Wheel,i^1,.12f,-1,true);
                 return;
             }
         }
-        void Wreck31Impact(Vector3 point,float dv){
-            float amount=Damage31.Energy(dv);
-            if(amount<=0||!car||walking||Wreck31NonCar)return;
-            if(coop16Client){Wreck31RequestImpact(point,dv);return;}
-            Wreck31Crash(Wreck31Here(),point,amount,Coop16Me);
+        const byte Wreck31Post=2; // 0 static contact, 1 moving body, 2 breakaway
+        void Wreck31Impact(Vector3 point,Vector3 normal,float dv,byte kind){
+            if(dv<2.5f||!car||walking||Wreck31NonCar)return;
+            if(coop16Client){Wreck31RequestImpact(point,dv,normal,kind);return;}
+            Wreck31Crash(Wreck31Here(),point,dv,Coop16Me,normal,kind);
         }
-        void Wreck31Crash(Wreck31Car mine,Vector3 point,float amount,int seat){
+        void Wreck31Crash(Wreck31Car mine,Vector3 point,float dv,int seat,Vector3 normal=default,int kind=0){
+            // The driver's Look carries cosmetic dents, including contacts below the mechanical threshold.
+            float amount=Damage31.Energy(dv);
+            if(amount<=0)return;
             Wreck31Hit(mine,point,amount,-1);
+            if(kind==Wreck31Post)return;
             Wreck31Collect(Move10Map(point),7);
             float best=.8f;Wreck31Car other=default;
             foreach(var c in wreck31Targets){
-                if(c.key==mine.key||Mathf.Abs(point.y-c.at.y) > 2)continue;
+                if(c.key==mine.key||Mathf.Abs(point.y-c.at.y)>2||Vector3.Dot(c.at-point,normal)>.8f)continue;
                 float gap=Street13BoxGap(Move10Map(point),c.Map,c.Way,c.length,c.width);
                 if(gap<best){best=gap;other=c;}
             }

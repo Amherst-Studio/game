@@ -259,11 +259,8 @@ namespace Amherst
             if(missions13Near>=0){if(!window16&&!Events16First&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
-        // Open to the player, and its weather suits.
-        bool Missions13Waiting(int i){
-            var a=missions13Book.Activities[i];
-            return missions13.State==A13.State.Idle&&missions13.Open[i]&&(a.OfferWeather>>weather&1)!=0;
-        }
+        // The offer engine checks prerequisites and cooldowns. Starting sets the scene.
+        bool Missions13Waiting(int i)=>missions13.State==A13.State.Idle&&missions13.Open[i];
         void Missions13Ask(int i){
             var a=missions13Book.Activities[i];
             missions13Offer=i;missions13OfferLeft=30;

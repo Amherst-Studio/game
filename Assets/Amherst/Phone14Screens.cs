@@ -90,7 +90,7 @@ namespace Amherst
                 hasRide=hasRide,
                 rideCard=new Rect(14,140,SheetWide14-28,54),
                 rideFace=new Rect(24,150,34,34),
-                rideName=new Rect(66,147,150,20),
+                rideName=new Rect(66,146,150,19),
                 rideEta=new Rect(66,166,150,18)
             };
         }
@@ -100,8 +100,8 @@ namespace Amherst
                 focus=new Rect(x-4,y-4,Tile14+8,Tile14+8),
                 tile=new Rect(x,y,Tile14,Tile14),
                 icon=new Rect(x+9,y+9,28,28),
-                label=new Rect(x-6,y+50,Tile14+12,16),
-                badge=new Rect(x+35,y-6,18,18),
+                label=new Rect(x-4,y+50,Tile14+8,16),
+                badge=new Rect(x+32,y-4,18,18),
                 touch=new Rect(x,y,Tile14,66)
             };
         }
@@ -139,7 +139,7 @@ namespace Amherst
                 var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:i==7?Icons14.Wheel:Icons14.Quad;
                 if(i==9)i5bSheet.Element<Symbols31>(A.icon.x,A.icon.y,A.icon.width,A.icon.width).Single(Kind31.Mission,A.icon.width);
                 else Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
-                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter);
+                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter,ellipsis:true);
                 int fresh=i==1?Unread14(-1):0;
                 if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
                 else if(i==8&&FeedUnread21()>0)Block14(A.badge.x+2,A.badge.y+2,12,12,6,Red14);
@@ -328,22 +328,19 @@ namespace Amherst
                 var dot=Put(peerMap);Dot14(dot,7,Color.white);Dot14(dot,5,colour);
             }
             Collect31();
+            if(target>=0&&!Pin31(Destination(target).position)){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
+            if(car){
+                var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
+                float w=15;Mark14(Icons14.Car,g.x-w*.5f,g.y-w*.5f,w,Color.white);
+            }
             var symbols=i5bSheet.Element<Symbols31>(0,0,SheetWide14,high-Head);
             symbols.Begin();
             foreach(var m in marks31){
                 if(!Visible31(m))continue;
                 var pt=Put(m.at);
-                if(pt.x>0&&pt.x<SheetWide14&&pt.y>0&&pt.y<high-Head)symbols.Add(m.kind,pt,m.Rim?8:6);
+                if(pt.x>0&&pt.x<SheetWide14&&pt.y>0&&pt.y<high-Head)symbols.Add(m.kind,pt,m.Rim?8:6,m.Alpha,stack:m.count);
             }
-            symbols.Finish();
-            if(target>=0&&!Pin31(Destination(target).position)){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
-            if(!aboard14){
-                var g=Put(player);Dot14(g,8,new Color(1,1,1,.95f));Dot14(g,5.6f,Blue14);
-            }
-            if(car){
-                var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
-                float w=15;Mark14(Icons14.Car,g.x-w*.5f,g.y-w*.5f,w,Color.white);
-            }
+            symbols.Player(Put(player),Facing31,9);symbols.Finish();
             I5bEndViewport();
             Head14("Map");
             if(!ride14.Wanted)return;

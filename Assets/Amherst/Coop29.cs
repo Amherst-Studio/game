@@ -417,6 +417,10 @@ namespace Amherst
         void Coop29Gone(int seat){
             Coop29Reap(seat,coop16.Peers[seat],true);
             Coop29ShotsGone(seat);Coop29LawGone(seat);Coop29SeenGone(seat);Coop29SceneGone(seat);
+            if(Coop29Host){
+                Wreck31Reuse(Wreck31Own(seat,true));Wreck31Reuse(Wreck31Own(seat,false));
+                Wreck31Reuse(Wreck31Rally(seat));
+            }
             Coop29FreeFoes(seat);Coop29ResetSeat(seat,false);
         }
         void Coop29Tick(float dt){

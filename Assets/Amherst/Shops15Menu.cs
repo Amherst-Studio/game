@@ -156,6 +156,7 @@ namespace Amherst
         void Shops15GarageMenu()
         {
             var repair=i3Shop.Bind("repair",()=>{
+                if(!shops15Game.Shops15CanRepair){shops15Game.Shops15Tell("This car cannot be repaired");return;}
                 if(!Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair"))return;
                 shops15Game.Shops15Repair();
                 shops15Game.Shops15Tell("Panels set");

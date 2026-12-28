@@ -144,7 +144,7 @@ namespace Amherst
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
-            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=crash8Last=other;Crash8Struck(other);}
+            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;crash8Other=other;if(other!=null)crash8Last=other;Crash8Struck(other);}
         }
         // Right after physics.
         void Crash8PostStep(){
@@ -163,7 +163,7 @@ namespace Amherst
             if(crash8SoundWait>0)crash8SoundWait-=Step;
             if(crash8ScrapeWait>0)crash8ScrapeWait-=Step;
             if(crash8Window>0&&!crash8Kicked&&crash8Sum>6){crash8Kicked=true;Crash8Kick(crash8Point,crash8Normal,crash8Sum);}
-            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum);
+            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum,crash8Other&&crash8Other.attachedRigidbody?(byte)1:(byte)0);
             Crash8Upright();
             long spent=Stopwatch.GetTimestamp()-began;
             crash8StepTicks+=spent;crash8StepCount++;if(spent>crash8StepWorst)crash8StepWorst=spent;
@@ -178,13 +178,13 @@ namespace Amherst
             float yaw=Vector3.Cross(lever,normal*(dv*chassis.mass)).y/chassis.inertiaTensor.y;
             chassis.angularVelocity+=Vector3.up*Mathf.Clamp(yaw*.35f,-2.4f,2.4f);
         }
-        void Crash8Impact(Vector3 point,Vector3 normal,float dv){
+        void Crash8Impact(Vector3 point,Vector3 normal,float dv,byte kind=0){
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
             Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
-            Wreck31Impact(point,dv);
+            Wreck31Impact(point,normal,dv,kind);
             Crash8Dent(point,normal,dv);
             if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
         }
@@ -288,7 +288,7 @@ namespace Amherst
         void Crash8Repair(){
             crash8Window=crash8Hot=crash8Flipped=0;crash8Told=false;crash8Stuck=0;
             crash8Safe=new Vector3(player.x,0,-player.y);
-            Crash8Mend();
+            if(!street13Other&&!missions13Lent)Crash8Mend(touring?1:0);
         }
     }
     public sealed partial class Neighborhood

@@ -195,7 +195,8 @@ namespace Amherst
             // before stepping into their shoes, while the host may be driving.
             if(coop16On&&!coop16ServerOn&&car&&(coop29Away||!walking&&(!standing||Mathf.Abs(speed)<.5f))&&
                 Car(Move10Map(car.position),Move10Map(car.forward),4.2f,1.95f,car.position.y))found=Vehicle(Wreck31Here());
-            if(Factions28Stops(from,dir,least,ref nearest))found=new Guns27Hit{kind=3};          // the gangs' van, bikes and things
+            if(Factions28Stops(from,dir,least,ref nearest,out bool vanHit))
+                found=vanHit&&Wreck31Van(out var van)?Vehicle(van):new Guns27Hit{kind=3};          // the gangs' van, bikes and things
             if(nearest>=best)return false;
             best=nearest;hit=found;return true;
         }

@@ -189,7 +189,9 @@ namespace Amherst
                 lot.gone=true;town.lots10.gone.Add(lot.id);
             }
             var side=Direction(facing+Mathf.PI*.5f);
-            Wreck31Move(wreckKey,Wreck31Taken(Coop16Me));
+            bool resumeLoan=lent21>=0&&type==Rally21.Shown(lent21)&&wreckKey==Wreck31Park(loanAt21);
+            if(lent21>=0&&!resumeLoan){lent21=-1;came21=false;cameBuild21=null;}
+            Wreck31Move(wreckKey,resumeLoan?Wreck31Rally(Coop16Me):Wreck31Taken(Coop16Me));
             Street13Enter(at,facing,deck,type,paint);
             bus30Taken=found.kind==1?found.car.manners22.job==Job22.Bus:found.kind==2&&found.slot.bus30;
             if(occupied){
@@ -217,7 +219,18 @@ namespace Amherst
         // The taken car stays where it is. Own car back to being "the parked car".
         void Street13Leave(Vector2 at,float facing,Overpasses.Deck deck){
             // Walking away from a shared loan parks the reserved car, never the temporary body.
+            bool loan=UsingLoan31;
+            if(loan&&coop16On&&!reserved21){
+                // There is no street grant for a temporary grid car.
+                if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
+                lent21=-1;came21=false;
+                parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
+                street13Other=bus30Taken=false;Street13Show();Street13BoxRestore();
+                return;
+            }
             if(reserved21){
+                if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
+                upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
                 street13Type=cameShape21;street13Paint=camePaint21;
                 lent21=-1;reserved21=came21=false;
             }
@@ -226,7 +239,7 @@ namespace Amherst
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
             if(coop16On)Coop29ReturnCar(at,facing,Coop29Paint(slot.type,slot.paint,slot.bus30),slot.pose.m13-data.Height(at));
             else{
-                Wreck31Move(Wreck31Taken(Coop16Me),Wreck31Park(at));
+                Wreck31Move(loan?Wreck31Rally(Coop16Me):Wreck31Taken(Coop16Me),Wreck31Park(at));
                 if(street13Left.Count>=12){
                     int oldest=0;while(oldest<street13Left.Count&&Upgrades20Keeps(street13Left[oldest].map))oldest++;
                     if(oldest<street13Left.Count){Street13Unlist(street13Left[oldest].map);street13Left.RemoveAt(oldest);}
@@ -235,6 +248,7 @@ namespace Amherst
             }
             parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
             street13Other=bus30Taken=false;
+            if(loan&&lent21>=0)loanAt21=at;
             Upgrades20Left(at,facing);
             Street13Show();
             Street13BoxRestore();

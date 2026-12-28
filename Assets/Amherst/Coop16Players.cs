@@ -109,6 +109,7 @@ namespace Amherst
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
             public bool wreck31Burnt;
+            public int rallyLoan31;
             public Transform[] hubs,carriers;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
         }
@@ -229,6 +230,8 @@ namespace Amherst
                 p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
                 p.speed=bus30Seat.speed;
             }else if(bus30Taken&&(flags&F16Other)!=0&&street13Other)p.pose.pose=Bus30DriverPose;
+            // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
+            if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,false);
@@ -265,7 +268,10 @@ namespace Amherst
             }
             // Import a car the guest already had on joining. Later ownership
             // changes only on reliable grants, never from delayed movement.
-            if(!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
+            int rallyLoan=(flags&F16Other)!=0&&loan<0?p.stride:0;
+            if(Coop29Host&&g.rallyLoan31!=0&&g.rallyLoan31!=rallyLoan)Wreck31Forget(Wreck31Rally(id));
+            g.rallyLoan31=rallyLoan;
+            if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
@@ -364,7 +370,7 @@ namespace Amherst
             }
             if(shell){
                 var damage=Wreck31At(Wreck31Own(g.coop29Id));
-                int flats=damage?.Flats??0;
+                int flats=damage?.DriveFlats??0;
                 for(int i=0;i<4;i++)if(g.hubs[i])g.hubs[i].localScale=(flats&(1<<i))==0?Vector3.one:new Vector3(1.05f,.74f,.74f);
                 bool burnt=damage?.exploded==true;
                 if(g.wreck31Burnt!=burnt){

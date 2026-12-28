@@ -37,7 +37,7 @@ namespace Amherst
             var nose=target.at+target.turn*new Vector3(-.25f,.75f,2.1f);
             var store=new Valley.Store();
             for(int i=1;i<=5;i++){
-                Wreck31Crash(target,nose,Damage31.Energy(16),0);
+                Wreck31Crash(target,nose,16,0);
                 var d=Wreck31Current;
                 Wreck31Check(d!=null&&(int)d.Stage==i,$"frontal impacts {i} at 16 m/s, {d?.Stage}");
                 if(i==3){
@@ -102,10 +102,9 @@ namespace Amherst
         }
 
         IEnumerator Wreck31Pair(bool host){
-            long key=Wreck31Own(0);
             if(host){
                 Coop16OnRoad(coop16Town,0);
-                Wreck31Forget(key);
+                Wreck31Forget(Wreck31Own(0));
                 Wreck31Apply(Wreck31Here(),Damage31.Zone.Front,0,.4f,-1);
             }else{
                 for(int attempt=0;attempt<10&&!coop16On;attempt++){
@@ -113,7 +112,8 @@ namespace Amherst
                     if(!coop16On)yield return Coop16Wait(2);
                 }
             }
-            yield return Coop16Until(()=>coop16On&&coop16Guests[host?1:0].heard&&Wreck31At(key)?.Stage==Damage31.Step.Steam,100);
+            yield return Coop16Until(()=>coop16On&&coop16Guests[host?1:0].heard&&Wreck31At(Wreck31Own(0))?.Stage==Damage31.Step.Steam,100);
+            long key=Wreck31Own(0);
             Coop16Check(coop16Waited,"wreck31 late join sees existing damage");
             if(!coop16Waited){Coop16Done();yield break;}
             yield return Coop16Stage(31,20);
