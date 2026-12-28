@@ -69,7 +69,9 @@ namespace Amherst
         const float SpinShift21=8;
         void ShiftDrive21(ref float v,ref float wait){
             if(!RallyDrive21)return;
-            v=Mathf.Max(v,Mathf.Min(DrivenDrive21(v),v+SpinShift21));wait=tune18.ShiftGap;
+            float driven=DrivenDrive21(v);
+            // Rear drive holds its slide on spinning wheels: its box goes by them as before.
+            v=Mathf.Max(v,tune18.Drive[0]>0?Mathf.Min(driven,v+SpinShift21):driven);wait=tune18.ShiftGap;
         }
         // On loose ground the turbo is kept turning off the throttle (anti-lag), so it pulls out of a bend at once. In a
         // slide it gives that up again, from 10 degrees and wholly at 30: more engine there pushed the car off the road.
