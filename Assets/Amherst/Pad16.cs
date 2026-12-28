@@ -297,6 +297,7 @@ namespace Amherst
                 return;
             }
 
+            Pad20Shoulders(game,ref lb,ref rb,Actions.Held(Cmd.PadShiftDown),Actions.Held(Cmd.PadShiftUp),right);
             if(lb&&!pad16LbWas)pad16WheelPick=-1;
             pad16Wheel=lb&&!inspect;
             if(pad16Wheel){
@@ -354,6 +355,10 @@ namespace Amherst
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(riding){
                 pad16Gas=rt-lt;pad16Turn=left.x;
+                if(game.Bike29Cycling){
+                    if(rb)pad16HeldCommands.Add(Cmd.Run);
+                    if(lsTap||dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
+                }
                 if(south)pad16HeldCommands.Add(Cmd.JumpBrake);
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Camera);
@@ -545,6 +550,8 @@ namespace Amherst
                         Pad16Pulse(.1f,.05f,.06f);
                 }
             }
+            float buzz=game.Burnout20Buzz;
+            if(buzz>0)Pad16Pulse(.12f+.33f*buzz,.3f*buzz,.06f);
             bool atStop=game.Pad16NearStop;
             if(atStop&&!pad16AtStop){Pad16Pulse(.12f,.08f,.12f);pad16StopPulses++;}      // once on arriving
             pad16AtStop=atStop;
@@ -582,7 +589,7 @@ namespace Amherst
                 if(s==null)return;
                 pad16Dead=Mathf.Clamp(s.dead,.05f,.4f);pad16Curve=Mathf.Clamp(s.curve,.7f,2.2f);
                 pad16LookX=Mathf.Clamp(s.lookX,.6f,5f);pad16LookY=Mathf.Clamp(s.lookY,.6f,5f);
-                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;
+                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;
             }catch(Exception){}
         }
         internal void Pad16Save(){
@@ -590,13 +597,14 @@ namespace Amherst
             try{
                 PlayerPrefs.SetString(Pad16.SaveKey,JsonUtility.ToJson(new Pad16Saved{
                     dead=pad16Dead,curve=pad16Curve,lookX=pad16LookX,lookY=pad16LookY,
-                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw}));
+                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe}));
                 PlayerPrefs.Save();
             }catch(Exception){}
         }
 
         [Serializable] class Pad16Saved
         {
+            public bool shiftForMe;             // manual cars shift themselves
             public float dead=.18f,curve=1.35f,lookX=2.4f,lookY=1.8f;
             public bool invert,rumble=true,southpaw;
         }
@@ -605,7 +613,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Pad16Walking=>walking;
-        internal bool Pad16Riding=>TriumphRiding;
+        internal bool Pad16Riding=>TriumphRiding||Bike29Riding;
+        internal bool Bike29Cycling=>Bike29Riding;
         internal bool Pad16Aboard=>aboard14||Coop16Riding;
         internal bool Pad16Phone=>up14;
         internal bool Pad16Inspect=>inspecting;

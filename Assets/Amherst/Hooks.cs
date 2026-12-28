@@ -359,7 +359,7 @@ namespace Amherst
             if(lens==null||car==null||walker==null)return;
             var view=lens.transform;
             Valley.Cam=lens;Valley.CamPos=view.position;Valley.CamForward=view.forward;
-            Valley.OnFoot=walking;Valley.PlayerMap=player;Valley.PlayerHeading=heading;
+            Valley.OnFoot=walking;Valley.PlayerMap=player;Valley.PlayerHeading=heading;Valley.PlayerFacing=Facing31;
             var ahead=Direction(heading);
             Valley.PlayerForward=new Vector3(ahead.x,0,-ahead.y);
             Vector3 at=walking?walker.position:car.position;
