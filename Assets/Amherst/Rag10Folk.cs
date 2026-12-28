@@ -135,7 +135,7 @@ namespace Amherst
                 if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
                     // A member's harm is counted by Factions28, which may put them down itself.
                     if(f.faction28!=0){Factions28Car(i,car,speedIn);if(!f.alive||f.rag!=null)continue;}
-                    if(car==chassis&&Coop29ReportFolk(f,4,Direction(heading),speedIn)){
+                    if(car==chassis&&Coop29ReportFolk(f,4,Direction(bailRoll70?parkedHeading:heading),speedIn)){
                         f.spared=Valley.Time+.5f;
                         continue;
                     }
@@ -281,7 +281,7 @@ namespace Amherst
                 if(motoring){
                     var v=chassis.linearVelocity;
                     var way=new Vector2(v.x,-v.z);float quick=way.magnitude;
-                    if(quick>4.5f)Rag10Threat(player,way/quick,quick,quick*1.6f+3,1.65f);
+                    if(quick>4.5f)Rag10Threat(bailRoll70?parked:player,way/quick,quick,quick*1.6f+3,1.65f);
                 }
                 for(int i=0;i<Crash8Slots;i++){
                     var s=crash8Cars[i];

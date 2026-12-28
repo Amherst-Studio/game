@@ -195,6 +195,8 @@ namespace Amherst
             Arms29ProbeTick();
         }
         void Arms29Dispose(){
+            WheelClose70();
+            if(wheelAtlas70)Destroy(wheelAtlas70);
             Arms29PlacesDispose();
             Arms29ArtDispose();
             Arms29HandDispose();

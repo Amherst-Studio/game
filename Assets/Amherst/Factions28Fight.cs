@@ -455,7 +455,7 @@ namespace Amherst
                     Factions28FightDie(member,who,dir);
                     Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
                 }
-                Coop29GangSign(who,member);
+                Coop29GangSign(who,member,how);
                 return;
             }
             if(m.health<=0&&!m.outOfFight)m.health=Factions28Brawl.Full;
@@ -487,16 +487,18 @@ namespace Amherst
                     Factions28FightSay(member,"beaten");
                 }else Factions28FightSay(member,first?"struck":"hurt");
             }
-            Coop29GangSign(who,member);
+            Coop29GangSign(who,member,how);
             if(self)return;
             if(dies)Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
             else if(gun)Factions28FightCrime(who,Guns27KillWeight,Guns27ShotStars);
             else if(how==Faction28Hit.Knife)Factions28FightCrime(who,Street13HeatPunch+1,2);
             else Factions28FightCrime(who,how==Faction28Hit.Car?Street13HeatRunOver:Street13HeatPunch,1);
         }
-        void Coop29GangSign(int who,int member){
-            if(!coop16On)return;
-            Coop29Broadcast(new Coop29Fired{index=who,what=1,hit=(Factions28FightBody(factions28Members[member])?.id??0)&65535,verdict=1});
+        void Coop29GangSign(int who,int member,Faction28Hit how){
+            var m=factions28Members[member];
+            int verdict=1|(how==Faction28Hit.Head?2:0)|(m.dead?12:0);
+            if(coop16On)Coop29Broadcast(new Coop29Fired{index=who,what=1,hit=(Factions28FightBody(m)?.id??0)&65535,verdict=verdict});
+            else if(how==Faction28Hit.Head||how==Faction28Hit.Bullet)CrossConfirm70(verdict);
         }
         void Factions28FightFloor(int member,float seconds,Faction28Hit how,int who,Vector2 dir){
             var m=factions28Members[member];var s=factions28Fighters[member];

@@ -28,7 +28,7 @@ namespace Amherst
 
         static Matrix4x4 Arms29Moved(int row,string part,float work){
             Vector3 hinge=row switch{
-                8=>new Vector3(0,.027f,.105f),
+                8=>new Vector3(0,.044f,.068f),
                 9=>new Vector3(0,.005f,.190f),
                 10=>new Vector3(0,.074f,.120f),
                 _=>Vector3.zero
@@ -36,7 +36,7 @@ namespace Amherst
             Matrix4x4 About(Quaternion turn)=>Matrix4x4.Translate(hinge)*Matrix4x4.Rotate(turn)*Matrix4x4.Translate(-hinge);
             switch(part){
                 case "Barrels":return About(Quaternion.Euler(35*work,0,0));
-                case "Cylinder":return About(Quaternion.Euler(0,0,80*work));
+                case "Cylinder":return Matrix4x4.Translate(Vector3.left*(.042f*work))*About(Quaternion.Euler(0,0,80*work));
                 case "Magazine":return Matrix4x4.Translate(new Vector3(0,-.2f*work,0));
                 case "Bolt":
                     return row==10?Matrix4x4.Translate(new Vector3(0,0,-.08f*Mathf.Clamp01(work*2-1)))*About(Quaternion.Euler(0,0,60*Mathf.Clamp01(work*2)))

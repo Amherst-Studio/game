@@ -14,7 +14,7 @@ namespace Amherst
         static readonly Dictionary<string,string> cache=new Dictionary<string,string>(64);
         static readonly Regex token=new Regex(@"\{([A-Za-z<][^{}]*)\}");
         static int cachedStamp=-1,layouts;
-        static bool cachedFoot=true,cachedBike;
+        static bool cachedFoot=true,cachedBike,cachedPlay70;
         static readonly Dictionary<(string keys,string pad),string> pairs=new Dictionary<(string,string),string>(64);
 
         // A hint that reads differently with a pad than with the keyboard. Asked for in drawing code every frame, so
@@ -37,7 +37,7 @@ namespace Amherst
             bool foot=game==null||game.Pad16Walking&&!game.Pad16Riding&&!game.Pad16Aboard;      // talking is another button in a car
             bool bike=game!=null&&game.Pad16Riding&&Valley.Page==0;          // the pause card lists both buttons itself
             int stamp=Stamp;
-            if(stamp!=cachedStamp||foot!=cachedFoot||bike!=cachedBike){cachedStamp=stamp;cachedFoot=foot;cachedBike=bike;cache.Clear();}
+            if(stamp!=cachedStamp||foot!=cachedFoot||bike!=cachedBike||cachedPlay70!=(Valley.Page==0)){cachedPlay70=Valley.Page==0;cachedStamp=stamp;cachedFoot=foot;cachedBike=bike;cache.Clear();}
             if(cache.TryGetValue(s,out string hit))return hit;
             string made=Make(s,foot,bike);
             if(cache.Count>=256)cache.Clear();      // captions with distances change all the time
@@ -61,6 +61,7 @@ namespace Amherst
             if(name[0]=='<')return PadGlyph.Path(name);
             // Talk, shop, go in: the same key everywhere, but with a pad it is another button in a car.
             if(name=="Use")name=!pad?"Interact":foot?"Talk":"Horn";
+            if(name=="Wheel"&&foot&&Valley.Page==0)name="Tune";
             if(name=="Draw")name=pad?"PadKnife":"Knife";
             if(!System.Enum.TryParse(name,out Cmd command))return null;
             // On the motorcycle a pad's north and east buttons are other commands (Pad16.cs).

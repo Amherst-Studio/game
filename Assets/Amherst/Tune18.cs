@@ -37,7 +37,7 @@ namespace Amherst
         }
         // The driver's place in each street body, from the model's own data: hips, middle and radius of the
         // steering wheel, floor under the pedals, and how high the eyes may be under the roof.
-        bool Taken18=>(street13Other||MissionBus56)&&!walking;
+        bool Taken18=>(street13Other||MissionBus56)&&(!walking||bailRoll70&&!coop29Away);
         // A street car taken in the middle of the job is not the bus that waits for them.
         int DrivenShape56=>MissionBus56&&!street13Other?missions13LoanShape:street13Type;
         Cars18Body Body18=>Cars18.Body(DrivenShape56);

@@ -96,7 +96,7 @@
         {"name":"","id":"cda4d620-31f1-40cf-87a5-014fc04c5ae1","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"PadGreet"},
         {"name":"RightBracket","id":"86bbd43f-272a-57f9-af6e-0202d61c5e9d","path":"<Keyboard>/rightBracket","groups":"KeyboardMouse","action":"Insult"},
         {"name":"","id":"6a3610e5-bbd7-4b1e-93bf-03aee67e19a3","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadInsult"},
-        {"name":"","id":"4e3dfcb3-71c7-442b-8a62-803c28c5e767","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadKnife"},
+        {"name":"","id":"4e3dfcb3-71c7-442b-8a62-803c28c5e767","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"PadKnife"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000001","path":"<Mouse>/rightButton","groups":"KeyboardMouse","action":"Aim"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000002","path":"<Mouse>/leftButton","groups":"KeyboardMouse","action":"Fire"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000003","path":"<Keyboard>/r","groups":"KeyboardMouse","action":"Reload"},

@@ -194,6 +194,7 @@ namespace Amherst
         bool InLoan21=>UsingLoan31&&!walking;
         // It stays theirs while they stand beside it; walking away, or taking another car, ends the loan.
         void Loan21Watch(){
+            if(bailRoll70&&UsingLoan31){loanAt21=parked;return;}
             if(InLoan21){loanAt21=player;return;}
             if(walking&&(player-loanAt21).sqrMagnitude<40*40)return;
             lent21=-1;came21=reserved21=false;cameBuild21=null;

@@ -249,8 +249,8 @@ namespace Amherst {
                 if(up14||!wheel&&!Switch30Tap(Cmd.Traveler)&&!Pad16.Tap(Actions.Legacy(Cmd.Traveler)))return;
                 Switch30Wheel=wheel;Switch30Pressed=true;Switch30Down=Time.unscaledTime;
             }
-            if(Switch30Wheel&&!wheel&&Actions.Held(Cmd.Wheel)&&!Switch30Open){Switch30Finish(-1);return;}
-            bool release=!Switch30Phone&&!(Switch30Wheel?Actions.Held(Cmd.Wheel):down);
+            if(Switch30Wheel&&!wheel&&ActionHeld70&&!Switch30Open){Switch30Finish(-1);return;}
+            bool release=!Switch30Phone&&!(Switch30Wheel?ActionHeld70:down);
             if(!Switch30Open&&Time.unscaledTime-Switch30Down>=Switch30Hold)Switch30Show(false);
             if(Switch30Open){
                 if(Switch30Tap(Cmd.Pause)||Switch30Tap(Cmd.Cancel)||Switch30Tap(Cmd.Return)||Switch30Tap(Cmd.Back)||

@@ -7,7 +7,7 @@ using static Amherst.WorldData;
 using Object=UnityEngine.Object;
 
 // Special folding knife weapon won once from the rare mugger easter egg.
-// Drawn/put away on foot with H (keyboard) or D-pad down (gamepad). Saved in Valley.Store.
+// Drawn from the weapon wheel on foot. Saved in Valley.Store.
 namespace Amherst
 {
     // A frame's props belong to one producer. Reuse its renderers and hide the unused tail.

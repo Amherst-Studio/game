@@ -761,7 +761,7 @@ namespace Amherst
             missions13WasWalking=walking;
             if(walking)missions13Stood=player;
             // Given back: out first, then it drives itself away once unseen.
-            if(missions13LoanActor>=0&&missions13LoanDone&&(walking||Mathf.Abs(speed)<1))Missions13GiveBack();
+            if(!bailRoll70&&missions13LoanActor>=0&&missions13LoanDone&&(walking||Mathf.Abs(speed)<1))Missions13GiveBack();
             if(missions13Wrapping&&missions13LoanActor<0){
                 missions13Wrapping=false;
                 // Nobody is left to walk two miles to their own car.

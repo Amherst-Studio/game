@@ -270,8 +270,8 @@ namespace Amherst
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
-            doors18Open=Playing55&&doors18Side>=0?Board18Swing:0;
-            bool street=street13Other&&!walking;
+            doors18Open=bailSwing70>0&&doors18Side>=0?bailSwing70:Playing55&&doors18Side>=0?Board18Swing:0;
+            bool street=street13Other&&(!walking||bailRoll70)||bailSwing70>0&&missions13LoanActor>=0;
             o.on=street||Playing55&&board18Door>=0;
             if(!o.on)return;
             o.at=street?car.position:board18At;o.steer=street?CabinSteer:0;
@@ -279,6 +279,7 @@ namespace Amherst
 #if AMHERST_TESTS
             if(probeDoor64>=0){o.door[probeDoor64]=1;return;}
 #endif
+            if(bailSwing70>0&&board18Door>=0){o.door[board18Door]=bailSwing70;return;}
             if(!Playing55||board18Door<0)return;
             o.door[board18Door]=Board18Swing;
             // Parking was submitted before Street13Leave added the slot this frame.
@@ -295,6 +296,7 @@ namespace Amherst
         }
         float Board18Swing=>motion52.Swing(board18Time-board18Walk);
         void Board18Pose(CastRig rig,float dt){
+            if(bailOpen70&&!walking){BailSeat70(rig);return;}
             if(rig!=board18Rig)return;
             if(!Playing55){
                 if(motion52.settling&&board18Time<0&&walking!=board18In)motion52.Limit(dt);
