@@ -69,7 +69,7 @@ namespace Amherst
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
         // The pad swaps bodies without moving damage to a parked car as Street13 does.
-        void CourseFresh60(){
+        internal void CourseFresh60(){
             Wreck31Forget(Wreck31Active);
             Wreck31Mend();
             street13Health=Street13MaxHealth;
