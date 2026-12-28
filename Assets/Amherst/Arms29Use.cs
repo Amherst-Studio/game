@@ -9,7 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Arms29HoldFirst=.3f,Arms29HoldNext=.35f,Arms29Squares=2,Arms29WallStep=40;
+        const float Arms29HoldFirst=.3f,Arms29HoldNext=.35f,Arms29WallStep=40;
 
         // ------------------------------------------------------------ the old names
         bool knife20Owned{get=>Arms29Owns(1);set=>Arms29Bit(1,value);}
@@ -48,7 +48,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ choosing
         readonly int[] arms29Last=new int[4];          // by kind: what was in the hand last
-        float arms29HoldAt,arms29ChangedAt=-99;
+        float arms29HoldAt;
         bool arms29Pending,arms29Stepped;
         int arms29Recent;                              // for the HUD when the hands are empty
 
@@ -60,7 +60,6 @@ namespace Amherst
             bool gun=arms29Held>=Arms29.FirstGun||row>=Arms29.FirstGun;
             Arms29Draw(row);
             if(coop16Client)Coop16SendPlayers();
-            arms29ChangedAt=Time.unscaledTime;
             if(row!=0&&walker!=null)guns27TellScope=Arms29.Rows[row].scope;
             var at=walker?walker.position:data.World(player,1.1f);
             Guns27Play(gun?guns27ClickClip:knife20ClickClip,at,row==0?.35f:.55f);

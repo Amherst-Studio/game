@@ -2,8 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // How what is in the hand looks and is held, the gun's sounds, and its line on the screen.
-// The models of the art package come through Arms29ArtPut; where that puts nothing, the plain
-// shapes below stand in, with the same origin (the right hand), length along +Z and points.
+// The models come through Arms29ArtPut: origin in the right hand, length along +Z.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -16,52 +15,12 @@ namespace Amherst
         static readonly float[] arms29Butt={0,0,0,0,0,0,0,0,0,-.30f,-.30f,-.36f};
 
         readonly Street20Props arms29Props=new();
-        readonly Mesh[] arms29Plain=new Mesh[Arms29.Count];
         readonly AudioClip[] arms29ShotClips=new AudioClip[Arms29.Count];
         Texture2D arms29Scope;
         float arms29Aimed,arms29Run;
         Matrix4x4 arms29Pose=Matrix4x4.identity;
 
-        void Arms29Put(Street20Props into,int row,Matrix4x4 at,float work,bool far){
-            int before=into.Pending;
-            Arms29ArtPut(into,row,at,work,far);
-            if(into.Pending!=before)return;
-            if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:true);return;}
-            if(row==1){into.Put(knife20Mesh,knife20Steel,at,knife20Brass,cast:true);return;}
-            if(row<=0||row>=Arms29.Count)return;
-            var mesh=arms29Plain[row];
-            if(!mesh)mesh=arms29Plain[row]=Arms29Shape(row);
-            into.Put(mesh,guns27Steel,at,street13Wood,cast:true);
-        }
-        // Boxes only. Submesh 0: steel. 1: wood.
-        static Mesh Arms29Shape(int row){
-            var v=new List<Vector3>();var steel=new List<int>();var wood=new List<int>();
-            void Box(List<int> into,float x,float y0,float y1,float z0,float z1)=>Knife20Box(v,into,new Vector3(-x,y0,z0),new Vector3(x,y1,z1));
-            switch(row){
-                case 2:Box(wood,.025f,-.025f,.025f,-.19f,-.165f);Box(wood,.014f,-.014f,.014f,-.165f,.25f);Box(wood,.031f,-.031f,.031f,.25f,.67f);break;
-                case 3:Box(wood,.012f,-.016f,.016f,-.07f,.255f);Box(steel,.018f,-.10f,.055f,.25f,.29f);break;
-                case 4:Box(steel,.01f,-.01f,.01f,-.15f,.457f);Box(steel,.01f,-.10f,.01f,.437f,.457f);Box(steel,.01f,-.045f,-.01f,-.15f,-.13f);break;
-                case 5:Box(wood,.015f,-.018f,.018f,-.14f,.551f);Box(steel,.014f,-.151f,.04f,.47f,.58f);break;
-                case 6:Box(wood,.018f,-.02f,.02f,-.30f,.49f);Box(steel,.055f,-.14f,.063f,.48f,.58f);break;
-                case 8:Box(steel,.008f,.046f,.064f,.09f,.235f);Box(steel,.017f,.027f,.062f,.045f,.09f);Box(steel,.01f,.02f,.068f,-.022f,.045f);
-                    Box(steel,.003f,.064f,.079f,.215f,.228f);Box(wood,.015f,-.07f,.028f,-.05f,-.005f);break;
-                case 9:Box(steel,.031f,.018f,.048f,.10f,.852f);Box(steel,.026f,-.008f,.05f,-.02f,.12f);Box(wood,.03f,-.012f,.018f,.18f,.38f);
-                    Box(wood,.02f,-.035f,.028f,-.06f,-.02f);Box(wood,.022f,-.08f,.028f,-.30f,-.06f);break;
-                case 10:Box(steel,.009f,.064f,.082f,.10f,.839f);Box(wood,.022f,.018f,.064f,-.03f,.50f);Box(wood,.022f,-.08f,.048f,-.30f,-.03f);
-                    Box(steel,.016f,.10f,.134f,-.06f,.14f);Box(steel,.008f,.08f,.10f,0,.03f);Box(steel,.008f,.08f,.10f,.10f,.13f);break;
-                case 11:Box(steel,.022f,.07f,.112f,-.14f,.30f);Box(steel,.01f,.082f,.102f,.30f,.447f);Box(steel,.012f,-.09f,.07f,.10f,.14f);
-                    Box(steel,.004f,.112f,.125f,-.13f,-.115f);Box(wood,.014f,-.045f,.07f,-.03f,.02f);Box(wood,.019f,.02f,.095f,-.36f,-.14f);
-                    Box(wood,.02f,.04f,.07f,.24f,.36f);break;
-            }
-            // Flat faces: every corner of a triangle its own.
-            var split=new List<Vector3>();var a=new List<int>();var b=new List<int>();
-            foreach(int i in steel){a.Add(split.Count);split.Add(v[i]);}
-            foreach(int i in wood){b.Add(split.Count);split.Add(v[i]);}
-            var m=new Mesh{name="Arms29 "+Arms29.Rows[row].name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            m.SetVertices(split);m.subMeshCount=2;m.SetTriangles(a,0);m.SetTriangles(b,1);
-            m.RecalculateNormals();m.RecalculateBounds();
-            return m;
-        }
+        void Arms29Put(Street20Props into,int row,Matrix4x4 at,float work,bool far)=>Arms29ArtPut(into,row,at,work,far);
 
         // One report for each gun: heavier ones lower and longer. The pistol keeps its own.
         AudioClip Arms29Shot(int row){
@@ -117,14 +76,37 @@ namespace Amherst
             Arms29Grip(rig.right,palm,right-Vector3.up*1.2f,aim,up);
             Arms29Grip(rig.left,palm-right*.03f-up*.015f,-right-Vector3.up*1.2f,aim+right*.3f,up);
         }
+        // The arms raised from where the body has them to the two-handed hold, by 'share'.
+        static void Arms29Raise(CastRig rig,Vector3 aim,float share){
+            if(share<=0)return;
+            Quaternion a=rig.right.upper.localRotation,b=rig.right.lower.localRotation,c=rig.left.upper.localRotation,d=rig.left.lower.localRotation;
+            Arms29Collar(rig,rig.right,aim,9*share);Arms29Collar(rig,rig.left,aim,9*share);
+            Guns27Pose(rig,aim);
+            if(share>=1)return;
+            rig.right.upper.localRotation=Quaternion.Slerp(a,rig.right.upper.localRotation,share);
+            rig.right.lower.localRotation=Quaternion.Slerp(b,rig.right.lower.localRotation,share);
+            rig.left.upper.localRotation=Quaternion.Slerp(c,rig.left.upper.localRotation,share);
+            rig.left.lower.localRotation=Quaternion.Slerp(d,rig.left.lower.localRotation,share);
+        }
+        // Fingers 'first' to the little one close round what lies against the palm. The way they bend is read
+        // from the hand itself, so it is the same for both.
         static void Arms29Curl(BodySide hand,int first,float degrees){
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(index==null||little==null||(index.position-little.position).sqrMagnitude<1e-6f)return;
-            var across=(index.position-little.position).normalized;
+            var index=hand.digits[1,0];var little=hand.digits[4,0];var middle=hand.digits[2,0];
+            if(index==null||little==null||middle==null)return;
+            var palm=Vector3.Cross(middle.position-hand.wrist.position,index.position-little.position)*hand.sign;
+            if(palm.sqrMagnitude<1e-10f)return;
             for(int i=first;i<=4;i++){
-                var curl=Quaternion.AngleAxis(degrees,across);
+                var root=hand.digits[i,0];if(root==null)continue;
+                var axis=Vector3.Cross(root.position-hand.wrist.position,palm).normalized;
+                var curl=Quaternion.AngleAxis(degrees,axis);
                 for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
             }
+        }
+        // The collar bone goes a share of the way with the arm; without it the shoulder of the coat swells.
+        static void Arms29Collar(CastRig rig,BodySide hand,Vector3 toward,float degrees){
+            if(Valley.Paused||!rig.named.TryGetValue(hand.sign<0?"Bip01 L Clavicle":"Bip01 R Clavicle",out var collar))return;
+            var from=hand.upper.position-collar.position;
+            collar.rotation=Quaternion.FromToRotation(from,Vector3.RotateTowards(from,toward.normalized*from.magnitude,degrees*Mathf.Deg2Rad,0))*collar.rotation;
         }
         // A long gun: first its place, then both hands to it.
         Matrix4x4 Arms29HoldLong(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick){
@@ -134,20 +116,25 @@ namespace Amherst
                 var head=rig.head.rotation;
                 rig.spine.rotation=Quaternion.AngleAxis(32*aimed,up)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.AngleAxis(12*aimed,right)*head;
+                Arms29Collar(rig,rig.right,forward+up,11*aimed);
+                Arms29Collar(rig,rig.left,forward,13*aimed);
             }
             var pocket=rig.right.upper.position+(aim*.05f-right*.04f+up*.03f)*scale;
             var sighted=Quaternion.LookRotation(aim,up);
             var shoulder=pocket-sighted*new Vector3(0,0,arms29Butt[row])*scale;
             var hip=rig.pelvis.position+(right*.14f+forward*.20f+up*.10f)*scale;
-            var walk=(forward*.45f-up*.55f-right*.70f).normalized;
+            // Muzzle down and a little across: the stock passes outside the forearm.
+            var walk=(forward*.80f-up*.50f-right*.33f).normalized;
             var sprint=(forward*.40f+up*.60f-right*.69f).normalized;
             var carried=Quaternion.LookRotation(Vector3.Slerp(walk,sprint,run),up);
+            hip+=(right*.08f-up*.04f)*scale*(1-run);
             var at=Vector3.Lerp(hip,shoulder,aimed);
             var turn=Quaternion.Slerp(carried,sighted,aimed);
             ref readonly var r=ref Arms29.Rows[row];
             if(kick>0){at-=turn*Vector3.forward*(r.kickCm*.01f*kick);turn*=Quaternion.Euler(-r.kick*kick,0,0);}
             var ahead=turn*Vector3.forward;var top=turn*Vector3.up;var side=turn*Vector3.right;
-            Arms29Grip(rig.right,at+side*(.012f*scale),right-up*1.2f,ahead-top*.35f,top);
+            var tuck=Vector3.Slerp(right*.35f-forward-up*.5f,right*.7f-up*1.5f,aimed);
+            Arms29Grip(rig.right,at+side*(.012f*scale),tuck,ahead-top*.35f,top);
             var left=at+turn*(arms29Left[row]*scale);
             // The work of reloading: under the gun or at the breech, and back.
             if(reload>0){
@@ -159,8 +146,8 @@ namespace Amherst
             float most=((arm.lower.position-arm.upper.position).magnitude+(arm.wrist.position-arm.lower.position).magnitude)*.97f;
             for(int i=0;i<12&&(left-arm.upper.position).magnitude>most;i++)left-=turn*Vector3.forward*.01f;
             // Under the fore-end, palm up, the fingers round to the far side.
-            Arms29Grip(arm,left-top*(.025f*scale),-right-up*1.2f,side+ahead*.5f,ahead);
-            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);Arms29Curl(arm,1,30);}
+            Arms29Grip(arm,left-(top*.028f+side*.018f)*scale,-right*.6f-up*1.4f,side+ahead*.5f,ahead);
+            if(!Valley.Paused){Arms29Curl(rig.right,2,55);Arms29Curl(arm,1,52);}
             return Matrix4x4.TRS(at,turn,Vector3.one*scale);
         }
 
@@ -178,43 +165,80 @@ namespace Amherst
                     float reload=gun&&guns27Reload>0?1-Mathf.Clamp01(guns27Reload/Arms29.Rows[row].reload):0;
                     if(onFootView)arms29Pose=Arms29Eyes(row,reload);
                     else if(gun&&row!=8)arms29Pose=Arms29HoldLong(activePerson,row,aim,arms29Aimed,arms29Run,reload,arms29Kick);
-                    else if(gun)arms29Pose=Arms29HoldShort(activePerson,row,aim,reload,guns27Aiming,arms29Kick);
-                    else arms29Pose=Arms29HoldTool(activePerson,row,street13Swing>=0);
+                    else if(gun)arms29Pose=Arms29HoldShort(activePerson,row,aim,reload,arms29Aimed,arms29Kick);
+                    else arms29Pose=Arms29HoldTool(activePerson,row,street13Swing>=0?Mathf.Clamp01(street13Swing/Arms29SwingTime):-1);
                 }
                 Arms29Put(arms29Props,row,arms29Pose,guns27Reload>0?1-Mathf.Clamp01(guns27Reload/Mathf.Max(.1f,Arms29.Rows[row].reload)):0,false);
             }else arms29Aimed=arms29Run=0;
             arms29Props.Finish();
         }
         // The revolver: both hands together, as the pistol; low beside the leg when not aimed.
-        Matrix4x4 Arms29HoldShort(CastRig rig,int row,Vector3 aim,float reload,bool aiming,float kick){
-            if(aiming||reload>0)Guns27Pose(rig,aim);
-            else aim=(rig.body.forward*.55f-Vector3.up*.83f).normalized;
+        Matrix4x4 Arms29HoldShort(CastRig rig,int row,Vector3 aim,float reload,float aimed,float kick){
+            float share=reload>0?1:aimed;
+            var low=(rig.body.forward*.55f-Vector3.up*.83f).normalized;
+            Arms29Raise(rig,aim,share);
+            aim=Vector3.Slerp(low,aim,share);
             if(kick>0)aim=Quaternion.AngleAxis(-Arms29.Rows[row].kick*kick,rig.body.right)*aim;
-            bool both=aiming||reload>0;
+            bool both=share>.5f;
             if(both&&!Valley.Paused)Arms29TwoHands(rig,aim);
             var palm=Arms29Palm(rig.right);
-            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(both)Arms29Curl(rig.left,1,30);}
+            if(!Valley.Paused){Arms29Curl(rig.right,2,55);if(both)Arms29Curl(rig.left,1,45);}
             return Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one);
         }
-        // Low in the right hand; in a swing along the forearm, and the long ones with both.
-        Matrix4x4 Arms29HoldTool(CastRig rig,int row,bool swinging){
+        // Low in the right hand. A swing of the long ones goes with both: up over the right shoulder, the
+        // hips turned away, down across the front on the blow, out past the left hip and back.
+        Matrix4x4 Arms29HoldTool(CastRig rig,int row,float t){
             var body=rig.body;
             var hand=rig.right;
+            float scale=rig.WorldSize;
+            bool swinging=t>=0,two=arms29Left[row].z<0;
             var fore=(hand.wrist.position-hand.lower.position).normalized;
-            // In a swing the shaft stands at an angle to the forearm, as in a fist round it.
-            var axis=(swinging?fore+Vector3.up*.8f+body.forward*.25f:body.forward*.8f-Vector3.up*.45f).normalized;
+            Vector3 f=body.forward,r=body.right,u=Vector3.up;
+            var carried=(f*.8f-u*.45f).normalized;
+            var axis=swinging?(fore+u*.8f+f*.25f).normalized:carried;
+            Vector3 goal=default;float share=0;
+            if(swinging&&two){
+                float hit=Arms29.Rows[row].lands/Arms29.Rows[row].swing;
+                share=Mathf.SmoothStep(0,1,t/(hit*.45f))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.8f,1,t)));
+                float down=Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit*.6f,hit,t));
+                float past=Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit,Mathf.Min(.8f,hit+.28f),t));
+                float twist=Mathf.Lerp(Mathf.Lerp(38,-8,down),-42,past)*share;
+                if(!Valley.Paused){
+                    var thighs=(rig.left.thigh.rotation,rig.right.thigh.rotation);
+                    var head=rig.head.rotation;
+                    rig.pelvis.rotation=Quaternion.AngleAxis(twist*.3f,u)*rig.pelvis.rotation;
+                    rig.left.thigh.rotation=thighs.Item1;rig.right.thigh.rotation=thighs.Item2;
+                    rig.spine.rotation=Quaternion.AngleAxis(twist*.7f,u)*rig.spine.rotation;
+                    rig.head.rotation=head;
+                }
+                var turned=Quaternion.AngleAxis(twist,u);
+                Vector3 shoulder=hand.upper.position,chest=(hand.upper.position+rig.left.upper.position)*.5f;
+                var high=shoulder+turned*(f*.04f+u*.11f+r*.02f)*scale;
+                var front=chest+(f*.46f-u*.20f)*scale;
+                var low=chest+(f*.18f-r*.26f-u*.40f)*scale;
+                goal=Vector3.Lerp(Vector3.Lerp(high,front,down),low,past);
+                var up=(turned*(-f*.75f+u*.6f+r*.25f)).normalized;
+                var out_=(f*.9f-u*.2f-r*.3f).normalized;
+                var after=(-r*.75f-f*.15f-u*.5f).normalized;
+                axis=Vector3.Slerp(carried,Vector3.Slerp(Vector3.Slerp(up,out_,down),after,past),share).normalized;
+                goal=Vector3.Lerp(Arms29Palm(hand),goal,share);
+                Arms29Collar(rig,hand,goal-shoulder,12*share);
+            }
             var along=Vector3.ProjectOnPlane(fore,axis);
-            if(along.sqrMagnitude<.09f)along=Vector3.ProjectOnPlane(body.forward-Vector3.up,axis);
-            Arms29Turn(hand,along,axis);
+            if(along.sqrMagnitude<.09f)along=Vector3.ProjectOnPlane(f-u,axis);
+            if(share>0){
+                Arms29Grip(hand,goal,r-u*.7f,Vector3.ProjectOnPlane(goal-hand.upper.position,axis),axis);
+            }else Arms29Turn(hand,along,axis);
             var palm=Arms29Palm(hand);
             var turn=Quaternion.LookRotation(axis,Vector3.up);
-            if(swinging&&arms29Left[row].z<0){
-                var other=palm+turn*(arms29Left[row]*rig.WorldSize);
-                Arms29Grip(rig.left,other,-body.right-Vector3.up,Vector3.ProjectOnPlane(other-rig.left.upper.position,axis),axis);
-                if(!Valley.Paused)Arms29Curl(rig.left,1,40);
+            if(swinging&&two){
+                var other=palm+turn*(arms29Left[row]*scale);
+                Arms29Collar(rig,rig.left,other-rig.left.upper.position,14*share);
+                Arms29Grip(rig.left,other,-r-u,Vector3.ProjectOnPlane(other-rig.left.upper.position,axis),axis);
+                if(!Valley.Paused)Arms29Curl(rig.left,1,55);
             }
-            if(!Valley.Paused)Arms29Curl(hand,1,-48);
-            return Matrix4x4.TRS(palm,turn,Vector3.one*rig.WorldSize);
+            if(!Valley.Paused)Arms29Curl(hand,1,55);
+            return Matrix4x4.TRS(palm,turn,Vector3.one*scale);
         }
         // Seen from the eyes: the weapon placed from the lens, the hands brought to it.
         Matrix4x4 Arms29Eyes(int row,float reload){
@@ -225,7 +249,9 @@ namespace Amherst
             var at=cam.TransformPoint(PlayerSize*new Vector3(.17f,-.22f,.42f));
             if(gun&&guns27Aiming){
                 float sight=row==8?.079f:row==9?.065f:row==10?.117f:.122f;
-                at=cam.position+cam.forward*(.28f-arms29Butt[row]*.4f)-cam.up*(sight+.02f);
+                // A shoulder stock ends behind the lens: barrel and sight are what one sees.
+                float out_=arms29Butt[row]<0?-arms29Butt[row]-.05f:.28f;
+                at=cam.position+cam.forward*out_-cam.up*(sight+.02f);
             }else if(!gun){
                 float swing=street13Swing>=0?Mathf.Sin(Mathf.PI*Mathf.Clamp01(street13Swing/Arms29SwingTime)):0;
                 turn=cam.rotation*Quaternion.Euler(-55+100*swing,-25*swing,0);
@@ -246,13 +272,12 @@ namespace Amherst
                 if(arms29Left[row]!=default&&street13Swing>=0)
                     Arms29Grip(rig.left,at+turn*(arms29Left[row]*PlayerSize),otherElbow,Vector3.ProjectOnPlane(cam.forward,ahead),ahead);
             }
-            if(!Valley.Paused){Arms29Curl(rig.right,gun?2:1,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
+            if(!Valley.Paused){Arms29Curl(rig.right,gun?2:1,55);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,48);}
             return Matrix4x4.TRS(at,turn,Vector3.one*PlayerSize);
         }
         partial void Arms29HandDispose(){
             arms29Props.Dispose();
             for(int i=0;i<Arms29.Count;i++){
-                if(arms29Plain[i])Destroy(arms29Plain[i]);
                 if(arms29ShotClips[i])Destroy(arms29ShotClips[i]);
             }
             if(arms29Scope)Destroy(arms29Scope);
@@ -273,9 +298,15 @@ namespace Amherst
             t.SetPixels32(pixels);t.Apply(false,true);
             return t;
         }
+#if AMHERST_TESTS
+        bool arms30NoScope;
+#endif
         void Arms29Sight(){
             if(!Guns27Out||guns27AimW<=.5f)return;
             ref readonly var r=ref Arms29.Rows[arms29Held];
+#if AMHERST_TESTS
+            if(r.scope&&arms30NoScope)return;       // so that the body can be looked at
+#endif
             if(r.scope){
                 if(!arms29Scope)arms29Scope=Arms29ScopeTexture();
                 float left=(W-H)*.5f;
@@ -306,18 +337,6 @@ namespace Amherst
                 arms29HudRow=row;arms29HudMag=arms29Mag[row];arms29HudRounds=arms29Rounds[row];arms29HudReload=reload;
                 string name=Arms29.Rows[row].hud;
                 arms29HudText=!gun?name:reload?name+"  RELOADING":$"{name}  {arms29Mag[row]} | {arms29Rounds[row]-arms29Mag[row]}";
-            }
-            if(Time.unscaledTime-arms29ChangedAt<Arms29Squares){
-                // One square for each weapon owned, a gap between kinds, the present one gold.
-                Text(Arms29.Rows[row].hud,x+10,y,110,14,arms29HudText.Length>18?9:10,drawn?Gold:Muted,bold);
-                float at=x+188;int kind=0;
-                for(int i=Arms29.Count-1;i>0;i--){
-                    if(!Arms29Holdable(i))continue;
-                    if(kind!=0&&Arms29.Rows[i].kind!=kind)at-=3;
-                    kind=Arms29.Rows[i].kind;at-=7;
-                    Fill(at,y+5,5,5,i==arms29Held?Gold:Muted);
-                }
-                return;
             }
             Text(arms29HudText,x+10,y,150,14,arms29HudText.Length>18?9:10,drawn?Gold:Muted,bold);
             Right(Pad16.Text(drawn?"H NEXT":"H DRAW"),x+100,y,88,14,arms29HudText.Length>18?9:10,Muted,bold);

@@ -173,6 +173,7 @@ namespace Amherst
             if(arms29Held!=row)Arms29Draw(row);
             yield return Guns27Wait(.6f);
             Guns27View(player,2.1f,.3f,1.4f,42);
+            arms30NoScope=true;
             yield return Guns27Wait(.3f);
             yield return Arms30Picture(art+"-carried");
             Guns27Buttons(true,false);
@@ -184,6 +185,7 @@ namespace Amherst
             ReleaseCamera();
             yield return Guns27Wait(.6f);
             yield return Arms30Picture(art+"-over-shoulder");
+            arms30NoScope=false;
             onFootView=true;
             yield return Guns27Wait(.6f);
             yield return Arms30Picture(art+"-eyes-aim");
@@ -214,9 +216,17 @@ namespace Amherst
             Guns27View(player,3.4f,.8f,1.4f,46);
             yield return Guns27Wait(.3f);
             yield return Arms30Picture(art+"-carried");
+            // A strip of six through the swing: wind-up, blow, follow-through.
             castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);
-            yield return Guns27Wait(r.lands);
-            yield return Arms30Picture(art+"-swing");
+            float blow=r.lands/r.swing;
+            var moments=new[]{blow*.35f,blow*.65f,blow*.85f,blow,blow+.2f,blow+.42f};
+            for(int i=0,again=0;i<moments.Length;i++){
+                while(street13Swing>=0&&street13Swing<moments[i]*r.swing)yield return null;
+                yield return Arms30Picture(art+"-swing"+(i+1));
+                // A picture takes a few frames: each moment has a swing of its own.
+                yield return Guns27Wait(1.4f);
+                if(i<moments.Length-1){castTaps.Add(Key.Z);yield return null;castTaps.Remove(Key.Z);}
+            }
             ReleaseCamera();
             yield return Guns27Wait(1.4f);
         }
