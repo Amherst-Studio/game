@@ -524,6 +524,7 @@ namespace Amherst
         Vector2 spot42;
         float face42;
         bool near42,announced42,joined42;
+        float idle42;
         Vector2 origin42;
         internal static event Action<int,Vector2,int> Scene31;
 
@@ -843,7 +844,9 @@ namespace Amherst
             if(!events16Joined){
                 if(far<=120)near42=true;
                 if(near42)events16Age+=dt;
-                if(events16Age>=Mathf.Min(90,Events20IgnoreSeconds())||far>=320){Events20Ignored(game);Events16Clear("ignored");return;}
+                // Who stops or turns off before getting near must not wait for the next one for good.
+                idle42+=dt;
+                if(events16Age>=Mathf.Min(90,Events20IgnoreSeconds())||idle42>=150||far>=320){Events20Ignored(game);Events16Clear("ignored");return;}
             }else if(far>=Events16Leave+40f){Events16FailKind(game,"left");return;}
             if(Events16Busy(game)&&!events16Joined){Events16Clear("busy");return;}
             Events16KindTick(game,dt);
@@ -988,7 +991,7 @@ namespace Amherst
                 if(joined42&&coop29Number!=0&&events16Game!=null)events16Game.SceneJoined42(coop29Number);
                 Scene31?.Invoke(events16Kind,origin42,2);
             }
-            announced42=joined42=near42=found42=false;attempt42=0;
+            announced42=joined42=near42=found42=false;attempt42=0;idle42=0;
             int number=coop29Number;
             coop29Number=0;coop29Mirror=-1;coop29Line=null;
             if(number!=0&&events16Game!=null)events16Game.Coop29ReleaseScene(number);
