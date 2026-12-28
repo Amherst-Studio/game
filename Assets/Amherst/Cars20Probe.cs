@@ -231,6 +231,10 @@ namespace Amherst
                     Cars20Look(new Vector3(-6,2.2f,-4),new Vector3(0,.6f,-1));
                     for(int i=0;i<40;i++){burnout20Go=burnout20Stop=1;Cars20Drive(0,0);Burnout20Smoke(.02f);yield return null;}
                     yield return Cars20Shot("burnout-"+who);
+                    // As the driver sees it, from behind.
+                    Cars20Look(new Vector3(0,2.3f,-7),new Vector3(0,.8f,0));
+                    for(int i=0;i<60;i++){burnout20Go=burnout20Stop=1;Cars20Drive(0,0);Burnout20Smoke(.02f);yield return null;}
+                    yield return Cars20Shot("burnout-"+who+"-behind");
                     ReleaseCamera();
                     for(float t=0;t<2;t+=Step){burnout20Go=1;burnout20Stop=0;Cars20Drive(1,0);if(Course18Rest(ref n))yield return null;}
                     Cars20Line(Cars20Along>5,who+" brake let go: it launches",$"{F1(Cars20Along*3.6f)} km/h after 2 s");

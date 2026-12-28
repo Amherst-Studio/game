@@ -196,13 +196,14 @@ namespace Amherst
                 var at=w.point+w.normal*.22f-w.forward*.25f;
                 // Out to each side and low, so that the driver still sees the car from behind.
                 var outward=chassis.rotation*(i%2==0?Vector3.left:Vector3.right);
-                var drift=Valley.Wind*.45f+outward*(4.5f*heat)+Vector3.up*.25f+chassis.linearVelocity*.15f;
+                // Backward and pressed down against the smoke's own lift: it trails the car and leaves the body in view.
+                var drift=Valley.Wind*.45f+outward*(2.5f*heat)-w.forward*(1+3*heat)+Vector3.down*.7f+chassis.linearVelocity*.15f;
                 if(w.surface!=Drive10Surface.Asphalt)Drive10Emit(1,i,30*heat,dt,at,drift+Vector3.up*.6f,.3f,1.5f,.5f*(1-.8f*drive10Wetness));
                 else{
                     float dry=1-.75f*drive10Wetness;
                     // The brake lamps are on: after dark they colour what rises behind the car.
                     if(i>=2)Spray18.Burnout20Tint=Color.Lerp(Color.white,new Color(1,.42f,.36f),Valley.Night);
-                    Drive10Emit(0,i,(16+30*heat)*grown*dry,dt,at+outward*.25f,drift,.17f+.15f*grown,1.6f+1.2f*grown,(.12f+.17f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
+                    Drive10Emit(0,i,(12+22*heat)*grown*dry,dt,at+outward*.25f-Vector3.up*.1f,drift,.12f+.08f*grown,1+.6f*grown,(.07f+.09f*grown)*dry*(1-.55f*Valley.Night)*Burnout20See(w.forward));
                     Spray18.Burnout20Tint=Color.white;
                     if(drive10Wetness>.3f)Drive10Emit(2,i,26*heat,dt,at-w.forward*.2f,-w.forward*3*heat+Vector3.up*1.6f,.24f,.6f,.3f*drive10Wetness);
                 }
@@ -235,7 +236,8 @@ namespace Amherst
             if(Valley.Headless||!OnSpray18)return;
             for(int s=0;s<2;s++){
                 var at=pose.MultiplyPoint3x4(new Vector3(s==0?-.82f:.82f,.22f,front?1.35f:-1.55f));
-                if((at-lens.transform.position).sqrMagnitude<150*150)Drive10Emit(0,s,32,dt,at,Valley.Wind*.45f+Vector3.up*.45f,.6f,2.8f,.55f);
+                if((at-lens.transform.position).sqrMagnitude<150*150)Drive10Emit(0,s,24,dt,at,
+                    Valley.Wind*.45f-pose.MultiplyVector(Vector3.forward)*2+Vector3.down*.5f,.24f,1.8f,.2f);
             }
         }
     }
