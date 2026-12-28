@@ -695,7 +695,13 @@ namespace Amherst
             var right=new Vector2(-forward.y,forward.x);
             float way=forwardSpeed<0?-1:1;
             // A car left at the kerb, ahead in the direction of travel. With solid bodies the solver has that one (Crash8.cs).
-            if(StreetLife&&!(SolidWorldLive&&Crash8On)&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){blocked=true;return;}
+            if(StreetLife&&!(SolidWorldLive&&Crash8On)&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){
+#if AMHERST_TESTS
+                // Other stops and recoveries also park the chassis.
+                parkedStops60++;
+#endif
+                blocked=true;return;
+            }
             // With ragdolls the car does not stop short of anyone (Rag10Folk.cs).
             if(!Rag10On)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];

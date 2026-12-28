@@ -156,8 +156,23 @@ namespace Amherst
             lake27Gas=0;lake27Way=0;
             for(int i=0;i<1800&&Mathf.Abs(boat.hull.Speed)>.8f;i++)yield return null;
             lake27Scripted=false;
+            // Coasting past the last mark can put the boat over a shoal.
+            float need=Mathf.Max(Swim21Float,Swim21Body);
+            if(Swim21Depth(Lake27SwimExit61(boat))<need){
+                for(int i=lake27Lap.Length-1;i>=0;i--){
+                    var p=lake27Lap[i];
+                    bool deep=Swim21Depth(p)>=need;
+                    for(int k=0;k<8;k++)
+                        if(Swim21Depth(p+Direction(k*Mathf.PI/4)*2)<need){deep=false;break;}
+                    if(!deep)continue;
+                    Debug.Log($"PROBE NOTE lake27 shallow finish at {player}, testing swim exit at {p}");
+                    boat.Set(p,heading);yield return Lake27Frames(30);break;
+                }
+            }
             yield return Lake27Press(Key.F);yield return Lake27Frames(90);
-            Lake27Line(!lake27Riding&&walking&&Swim21Swimming,"out into the water, swimming",$"depth {lake.Level-data.Height(player):F1} m");
+            float targetY=Mathf.Max(Move10Base(player),swim21Surf-Swim21Body);
+            Lake27Line(!lake27Riding&&walking&&Swim21Swimming&&Mathf.Approximately(m10Y,targetY),
+                "out into the water, swimming",$"depth {Swim21Depth(player):F2} m, immersed {Swim21Immersion():F2} of {swim21Surf-targetY:F2} m at {player}");
             yield return Lake27Shot("swimming");
             player=lastPose=TriumphMap(boat.body.position)+Direction(heading+Mathf.PI/2)*1.3f;yield return Lake27Frames(4);
             yield return Lake27Press(Key.F);yield return Lake27Frames(5);
@@ -180,18 +195,37 @@ namespace Amherst
             Lake27Line(cruise&&route.Count>0,"the guide knows the way",$"{remaining:F0} m");
             if(!cruise)yield break;
             float length=remaining,clock=0,still=0,step=0;var last=player;float ground=data.Height(player);
+            float front=tires[0].transform.localPosition.z,rear=tires[2].transform.localPosition.z;
+            float peak=0,span=0,rise=0;
+            var peakAt=player;var stepAt=player;
+            string peakRoad="",stepRoad="";
             var shots=new List<(float left,string name)>{(length-150,"drive-seam"),(length-1400,"drive-wood"),(length-3600,"drive-downhill"),(900,"drive-cottages")};
             while(cruise&&clock<1500&&still<25){
                 yield return null;
                 clock+=Time.deltaTime;
                 float moved=Vector2.Distance(player,last),h=data.Height(player);
-                if(moved>.05f){step=Mathf.Max(step,Mathf.Abs(h-ground)/moved);last=player;ground=h;}
+                if(moved>.05f){
+                    float change=Mathf.Abs(h-ground);
+                    if(change/moved>peak){
+                        peak=change/moved;span=moved;rise=change;peakAt=(player+last)*.5f;
+                        peakRoad=RoadNear(peakAt,out var road)?road.name:"off road";
+                    }
+                    // A frame can span inches. Measure the pitch between the axles.
+                    var ahead=Direction(heading);
+                    float grade=Mathf.Abs(data.Height(player+ahead*front)-data.Height(player+ahead*rear))/(front-rear);
+                    if(grade>step){
+                        step=grade;stepAt=player;
+                        stepRoad=RoadNear(player,out var road)?road.name:"off road";
+                    }
+                    last=player;ground=h;
+                }
                 still=Mathf.Abs(speed)<.3f?still+Time.deltaTime:0;
                 if(shots.Count>0&&remaining<shots[0].left){yield return Lake27Shot(shots[0].name);shots.RemoveAt(0);}
             }
             float left=Vector2.Distance(player,pin.position);
             Lake27Line(left<30,"drove to the lake",$"{length-remaining:F0} of {length:F0} m in {clock:F0} s, {left:F0} m from the end, at {player.x:F0},{player.y:F0}");
-            Lake27Line(step<.35f,"no jump in the road",$"steepest {step*100:F0} %");
+            Debug.Log($"PROBE NOTE lake27 short sample {peak*100:F1} % at {peakAt} on {peakRoad}, rise {rise:F3} m over {span:F3} m");
+            Lake27Line(front>rear&&step<.35f,"no jump in the road",$"steepest {step*100:F1} % over {front-rear:F2} m at {stepAt} on {stepRoad}");
             Time.captureDeltaTime=0;
         }
     }

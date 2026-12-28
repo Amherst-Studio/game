@@ -9,18 +9,32 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        void RaceSteps59(CastRig rig,Vector3 at,float yaw,float clock,float dt,Folk9Clip rest,float cheer){
+            rig.body.SetPositionAndRotation(at,Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0));
+            FolkSteps48(rig,clock,dt,0,rest,cadence59:6);
+            var state=rig.steps48;
+            state.cheer59=Mathf.MoveTowards(state.cheer59,cheer>0?1:0,dt*4);
+            if(state.cheer59<=0)return;
+            Life21Upper under=default;
+            under.Capture(rig);
+            float beat=Mathf.Sin(4*clock);
+            Life21Gesture(rig,rig.left,Life21Pose.Arms,rig.WorldSize,beat);
+            Life21Gesture(rig,rig.right,Life21Pose.Arms,rig.WorldSize,beat);
+            under.Blend(rig,Mathf.SmoothStep(0,1,state.cheer59));
+        }
+
         sealed partial class Live23
         {
             enum Ink { White,Black,Red,Yellow,Straw,Wood,Green,Blue,Grey }
             const int PerGroup=5,Watchers=5*PerGroup,Marge30=Watchers+1+Race23.Most,Folk=Marge30+1,Marshal=Watchers,FirstDriver=Watchers+1;
-            const int PosedAFrame=6;
             sealed class Person {
-                public Transform root;public CastRig rig;public Folk9Body body;public Folk9Library.Set clips;
-                public Vector2 home,at;public float face,yaw,clock,move,cheer,back,since,talked;public int group=-1,driver=-1;
+                public Transform root;public CastRig rig;public Folk9Library.Set clips;
+                public Vector2 home,at;public float face,yaw,clock,cheer,back,since,talked;public int group=-1,driver=-1;
                 public bool shown,danny;
+                public int lastTick59;
             }
             readonly Person[] people=new Person[Folk];
-            int made,posed;
+            int made;
             GameObject dress;
             Material ink,lampDark,lampRed,lampGreen;
             Mesh helmetShape,board;
@@ -32,7 +46,6 @@ namespace Amherst
             readonly Rally21Section[] sections_=Circuit23.Sections();
             readonly Vector2[] groups=new Vector2[5];
             int hornedFor=int.MinValue;
-            readonly Folk9Pose pose=new Folk9Pose();
 
             Mesh Keep(Mesh m){shapes.Add(m);return m;}
             void DropShapes(){
@@ -115,7 +128,7 @@ namespace Amherst
                 Sounds();
                 Places();
                 Organizer30Desk();
-                made=posed=0;hornedFor=int.MinValue;
+                made=0;hornedFor=int.MinValue;
             }
             void DressDrop(){
                 if(dress)Object.Destroy(dress);
@@ -400,7 +413,6 @@ namespace Amherst
                 int gender=p.danny?0:g.folk9Female[rigged];
                 p.rig.body.gameObject.SetActive(true);
                 p.clips=g.folk9Library.sets[gender];
-                p.body=new Folk9Body(g.folk9Library,gender,p.rig.body,p.rig.named);
                 p.rig.person.Wear(hash%People20Rig.Outfits);
                 p.clock=i*.73f;p.shown=true;
                 Put(p,0);
@@ -419,16 +431,16 @@ namespace Amherst
             }
 
             void Put(Person p,float dt){
-                p.clock+=dt;
-                float side=p.cheer>0?1:0;
+                p.clock+=dt*(1+p.cheer*.6f);
+                var at=g.GroundPoint(p.at);
+                if(dt>0&&(p.at-g.player).sqrMagnitude>625&&!Valley.Visible(at+Vector3.up,2))return;
                 var talk=p.cheer>0||p.talked>0||p.driver>=0&&Standing(p.driver^1);
                 var rest=p.clips[talk?(p.driver>=0&&((int)(p.clock/6)&1)!=(p.driver&1)?"gestic_listen_neutral_01":"gestic_talk_relaxed_01"):
                     (p.group+p.driver&1)==0?"idle_neutral_01":"idle_neutral_02"];
-                pose.Begin();
-                pose.Add(rest,p.clock*(1+side*.6f)/rest.length,1-p.move);
-                Folk9Gait.Steady(p.clips,pose,Folk9Pace,p.clock*Folk9Pace/(Folk9Gait.Cycle(p.clips,Folk9Pace)*p.body.ratio),p.move);
-                pose.Apply(p.body);
-                p.rig.body.SetPositionAndRotation(g.GroundPoint(p.at),Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0));
+                g.RaceSteps59(p.rig,at,p.yaw,p.clock,dt,rest,p.cheer);
+#if AMHERST_TESTS
+                if(dt>0&&p!=people[Marge30])crowdPoses59++;
+#endif
             }
             public bool Standing(int driver){
                 var c=cars[driver];
@@ -460,16 +472,19 @@ namespace Amherst
                 if(cheering>0)cheering-=dt;
                 if(flag)flag.localRotation=Quaternion.Euler(0,0,waving>0?-35+55*Mathf.Sin(Time.time*11):phase==Meet23.Phase.Grid?0:-150);
                 if(cars[0]==null)return;
+#if AMHERST_TESTS
+                long start59=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 // Cars in the paddock: the driver stands beside theirs, then walks to the door and gets in.
                 for(int k=0;k<Cars;k++){
                     var p=people[FirstDriver+k];
-                    if(p.body==null)continue;
+                    if(p.rig==null)continue;
                     bool out_=Standing(k);
                     if(out_!=p.shown){
                         p.shown=out_;
                         bool seated=Danny27Place(p,cars[k],out_);
                         p.root.gameObject.SetActive(out_||seated);
-                        if(out_){p.at=p.home;p.yaw=p.face;p.move=0;Put(p,0);}
+                        if(out_){p.at=p.home;p.yaw=p.face;p.since=0;p.rig.steps48.Clear48();Put(p,0);}
                     }
                     var helmet=cars[k].shell.Find("race helmet");
                     bool helmetOn=!out_&&!p.root.gameObject.activeSelf;
@@ -477,9 +492,8 @@ namespace Amherst
                     if(!out_)continue;
                     if(cars[k].mode==(int)Mode.Out){
                         Vector2 door=cars[k].map+(p.home-cars[k].map)*.55f,step=door-p.at;
-                        p.move=Mathf.MoveTowards(p.move,step.sqrMagnitude>.04f?1:0,dt*4);
                         if(step.sqrMagnitude>.01f){p.at+=Vector2.ClampMagnitude(step,1.2f*dt);p.yaw=WorldData.Heading(step);}
-                    }else{p.move=Mathf.MoveTowards(p.move,0,dt*4);p.yaw=p.face;}
+                    }else{p.yaw=p.face;}
                     if(p.talked>0)p.talked-=dt;
                     if(g.walking&&Now==State.Idle&&talkWait<=0&&(g.player-p.at).sqrMagnitude<3*3&&cars[k].mode==(int)Mode.Bay){
                         var d=Race23.Drivers[k];
@@ -494,7 +508,14 @@ namespace Amherst
                     }
                 }
                 Watch(dt);
+#if AMHERST_TESTS
+                crowdTicks59+=System.Diagnostics.Stopwatch.GetTimestamp()-start59;
+                crowdFrames59++;
+#endif
             }
+#if AMHERST_TESTS
+            internal long crowdTicks59,crowdPoses59,crowdFrames59;
+#endif
             public int Bubbles;                 // lines said in the town's own speech bubbles, for the probe
             void Aside(Person p,string name,string text){
                 var talk=Talk16Host.Instance;
@@ -504,18 +525,25 @@ namespace Amherst
             static readonly string[] DannyLines={"Yo. You took one off me. I've been practicing.","There's the one who beat me. Once. Enjoy it, bro.",
                 "I told everybody my tire was soft. Just go with it.","Rematch? Bet. I brought the late brakes."};
 
+            // Shorten the interval before reaching the player so no six-frame catch-up lands at 25 m.
+            internal static int RacePeriod59(float d)=>d<=625?1:d<=900?2:d<=1225?3:d<=1600?4:d<=2025?5:6;
+
             // Who watches the leader, cheers a pass and steps back from a car that runs wide.
             void Watch(float dt){
                 int first=-1;
                 if(race!=null&&race.Time>0&&!race.Over){int id=race.Cars[race.Order[0]].driver;first=id;}
                 Vector2 eye=new Vector2(g.lens.transform.position.x,-g.lens.transform.position.z);
-                for(int n=0;n<PosedAFrame;n++){
-                    int i=posed;posed=(posed+1)%(Marshal+1);
+                for(int i=0;i<FirstDriver+Cars;i++){
                     var p=people[i];
-                    if(p.body==null)continue;
-                    // Each is posed every few frames, with the time that has gone by since.
-                    float step=Mathf.Min(.3f,Time.time-p.since);p.since=Time.time;
-                    if((p.at-eye).sqrMagnitude>170*170)continue;
+                    if(p.rig==null||!p.shown)continue;
+                    float d=(p.at-g.player).sqrMagnitude;
+                    int period=RacePeriod59(d);
+                    p.since=Mathf.Min(.3f,p.since+dt);
+                    if((Time.frameCount+i)%period!=0&&Time.frameCount-p.lastTick59<period)continue;
+                    p.lastTick59=Time.frameCount;
+                    if(d>625&&(p.at-eye).sqrMagnitude>170*170)continue;
+                    float step=p.since;p.since=0;
+                    if(i>=FirstDriver){Put(p,step);continue;}
                     if(p.group>=0){
                         p.cheer=cheering>0&&cheerAt==p.group?1:Mathf.Max(0,p.cheer-step*2);
                         bool wide=false;
@@ -526,19 +554,11 @@ namespace Amherst
                         p.back=wide?1.5f:Mathf.Max(0,p.back-step);
                         var away=-WorldData.Direction(Circuit23.Stands[p.group].z);
                         Vector2 goal=p.home+away*(p.back>0?1.4f:0),go_=goal-p.at;
-                        p.move=Mathf.MoveTowards(p.move,go_.sqrMagnitude>.03f?1:0,step*5);
                         p.at+=Vector2.ClampMagnitude(go_,1.6f*step);
                     }
                     float want=p.face;
                     if(first>=0&&cars[first]!=null&&p.group>=0)want=WorldData.Heading(cars[first].map-p.at);
                     p.yaw+=Mathf.Clamp(Mathf.DeltaAngle(p.yaw*Mathf.Rad2Deg,want*Mathf.Rad2Deg)*Mathf.Deg2Rad,-3*step,3*step);
-                    Put(p,step);
-                }
-                // The standing drivers are few: every third frame each.
-                for(int k=0;k<Cars;k++){
-                    var p=people[FirstDriver+k];
-                    if(p.body==null||!p.shown||(Time.frameCount+k)%3!=0||(p.at-eye).sqrMagnitude>170*170)continue;
-                    float step=Mathf.Min(.3f,Time.time-p.since);p.since=Time.time;
                     Put(p,step);
                 }
             }

@@ -196,7 +196,7 @@ namespace Amherst
             if(walking&&!walker.gameObject.activeSelf||!walking&&hood)return;      // through their own eyes: at once
             board18In=walking;
             board18Rig=activePerson;
-            motion52.Capture(board18Rig);
+            motion52.Capture(board18Rig,m10Vel.sqrMagnitude<.01f);
             board18Own=street13Other;
             board18At=car.position;board18Car=car.rotation;board18Size=board18Rig.body.localScale;
             board18From=board18Rig.pelvis.position;

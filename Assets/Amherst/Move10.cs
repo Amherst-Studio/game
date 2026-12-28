@@ -159,12 +159,24 @@ namespace Amherst
             return top;
         }
         long m10TBase,m10TBlocked,m10THouse;int m10NBase,m10NBlocked,m10NHouse;
+        long m10Apron58;
+        Vector2 m10BlockedAt58;
+        long m10Longest58;
         bool Move10Blocked(Vector2 p,float margin){
             if(Wreck31Blocked(p)||BoltwoodFootBlocked(p,margin))return true;
             if(BoltwoodAt(p,out _))return false;
             long began=Stopwatch.GetTimestamp();
-            town.swim21Pass=Swim21On;bool hit=town.Blocked(p,margin)&&!Rooms19Apron(p);town.swim21Pass=false;   // the way up to a room's door (Rooms19)
-            m10TBlocked+=Stopwatch.GetTimestamp()-began;m10NBlocked++;
+            town.swim21Pass=Swim21On;
+            bool hit=town.Blocked(p,margin);
+            town.swim21Pass=false;
+            if(hit){
+                long door=Stopwatch.GetTimestamp();
+                hit=!Rooms19Apron(p);
+                m10Apron58+=Stopwatch.GetTimestamp()-door;
+            }
+            long elapsed=Stopwatch.GetTimestamp()-began;
+            if(elapsed>m10Longest58){m10Longest58=elapsed;m10BlockedAt58=p;}
+            m10TBlocked+=elapsed;m10NBlocked++;
             return hit;
         }
         bool Move10House(Vector2 p,float margin){
@@ -358,6 +370,7 @@ namespace Amherst
         double m10CostSum,m10CostWorst;int m10CostCount;
         void Move10Sim(float dt){
             if(dt<=0)return;
+            m10Longest58=m10Apron58=0;m10BlockedAt58=default;
             m10TGather=m10TCars=m10TPlan=m10TTravel=0;m10TBase=m10TBlocked=m10THouse=0;m10NBase=m10NBlocked=m10NHouse=0;
             int gc=move10Scripted?GC.CollectionCount(0):0;
             m10Watch.Restart();
@@ -367,7 +380,7 @@ namespace Amherst
             m10CostSum+=ms;m10CostCount++;m10CostWorst=Math.Max(m10CostWorst,ms);
             if(move10Scripted&&ms>1.5){
                 int did=GC.CollectionCount(0)-gc;m10Gc+=did;
-                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
+                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
             }
         }
         void Move10Step10(float dt){

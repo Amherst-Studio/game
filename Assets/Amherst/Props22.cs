@@ -39,6 +39,9 @@ namespace Amherst
                 view.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
             }
 
+#if AMHERST_TESTS
+            internal MeshRenderer View58=>view;
+#endif
             internal void Motion(MotionVectorGenerationMode mode) => view.motionVectorGenerationMode = mode;
 
             internal void Show(bool on)

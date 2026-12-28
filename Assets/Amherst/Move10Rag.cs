@@ -59,6 +59,7 @@ namespace Amherst
         }
         bool m10Warm,m10WalkWarm56;
 #if ENABLE_MONO
+        delegate bool Move10CarCall58(Vector2 velocity,Vector2 at,Vector2 forward,float length,float width,float ground,float dt,out bool knocked);
         // Ask Mono to compile the entry points without simulating a step or a collision.
         static void Move10Compile56(Delegate method)=>method.Method.MethodHandle.GetFunctionPointer();
 #endif
@@ -71,6 +72,10 @@ namespace Amherst
                 Move10Compile56((Action<float>)Move10Step10);
                 Move10Compile56((Func<float,float>)Move10Grounded);
                 Move10Compile56((Func<float,bool>)Move10Cars);
+                Move10Compile56((Move10CarCall58)Move10Car);
+                Move10Compile56((Func<Vector2,float,bool>)Move10Blocked);
+                Move10Compile56((Func<Vector2,float,bool>)town.Blocked);
+                Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
                 Move10Compile56((Action<float>)Swim21Watch);
                 Move10Compile56((Func<Vector2,float,bool>)Move10House1);
                 if(walk12Hits&&Rag10On){
@@ -88,6 +93,9 @@ namespace Amherst
                     if(walk12Hulls)for(int i=0;i<walk12Profile.Length;i++)Walk12Hull(i);
                 }
             }
+            // A new neighborhood can take a different path through the barriers.
+            town.Blocked(player,M10Radius);
+            Rooms19Apron(player);
             if(m10Warm||m10Doll!=null||!Rag10On||activePerson==null)return;
             m10Warm=true;
             var rig=activePerson;var turn=rig.body.localRotation;

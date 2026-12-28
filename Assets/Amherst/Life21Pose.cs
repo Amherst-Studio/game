@@ -232,10 +232,13 @@ namespace Amherst
         }
         partial void Life21PoseBody(Folk f,CastRig rig,float dt){
             if(!Life21On||f.near<0||f.rag!=null||f.state==FolkState.Sitting)return;
+            if(f.life21==0&&f.life21Motion.id==0)return;
+            bool claimed=Coop29OwnCrowd&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
+            Life21Upper59(f,rig,dt,claimed);
+        }
+        void Life21Upper59(Folk f,CastRig rig,float dt,bool claimed){
             ref var m=ref f.life21Motion;
             int frame=Time.frameCount;
-            if(f.life21==0&&m.id==0)return;
-            bool claimed=Coop29OwnCrowd&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
             var pose=claimed?Life21Pose.None:f.life21Pose;
             bool phone=!claimed&&f.act==Doing.Phone&&f.life21!=0;
             if(m.id!=f.id||m.rig!=rig||frame-m.frame>1){

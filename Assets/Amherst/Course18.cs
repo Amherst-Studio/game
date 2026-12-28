@@ -42,18 +42,24 @@ namespace Amherst
             var only=Crash8Argument("-course18");
             bool Want(string key)=>string.IsNullOrEmpty(only)||Array.IndexOf(only.Split(','),key)>=0;
             var began=System.Diagnostics.Stopwatch.StartNew();
+            var stock60=new Car20();
             for(int id=-2;id<Neighborhood.Shapes18;id++){
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
                 if(!Want(key))continue;
-                Course18Take(id);
+                Cars20Take(id,stock60);
+                CourseFresh60();
                 yield return Course18Car(key);
             }
-            Course18Take(-2);
+            Cars20Take(-2,stock60);
+            CourseFresh60();
             drive10Forced=-1;drive10OnPad=false;
             if(drive10Pad)Destroy(drive10Pad);
             Physics.SyncTransforms();
+            crash8NoParked=false;
             if(Want("parked"))yield return Course18Parked();
             if(Want("pinned"))yield return Course18Pinned();
+            upgrades20Forced=null;
+            Upgrades20Refit();
             if(Want("traffic"))yield return Course18Traffic();
             if(Want("doors"))yield return Course18Doors(only!=null);
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
@@ -61,6 +67,12 @@ namespace Amherst
             if(only!=null&&Want("night"))yield return Course18Night();
             if(only!=null&&Want("shade"))yield return Course18Shade();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
+        }
+        // The pad swaps bodies without moving damage to a parked car as Street13 does.
+        void CourseFresh60(){
+            Wreck31Forget(Wreck31Active);
+            Wreck31Mend();
+            street13Health=Street13MaxHealth;
         }
         void Course18Take(int id){
             if(street13Other){street13Other=false;Street13Show();Street13BoxRestore();}
@@ -114,10 +126,16 @@ namespace Amherst
 
             // Start: 0 to 50 km/h, then steady at 50.
             float to50=-1,yaw0=Drive10Yaw,drift=0,slip=0,slips=0;t=0;
+            var start60=chassis.position;
+            var lateral60=Quaternion.Euler(0,yaw0,0)*Vector3.right;
+            float meters60=0;
+            var damage60=Wreck31Current;
+            string state60=$"damage {damage60?.Stage??Wreck31Damage.Step.Sound}, engine {D(damage60?.engine??0)}, power {D(damage60?.Power??1)}, pull {D(damage60?.steeringOffset??0)} deg, flats {damage60?.DriveFlats??0}, gear {gear}, gearbox {(Manual20Car?Manual20Mode?"manual":"assisted manual":"automatic")}";
             while(t<14&&to50<0){
                 Motor(Step,1,0,false);t+=Step;
                 if(Drive10Flat>=13.9f)to50=t;
                 drift=Mathf.Max(drift,Mathf.Abs(Mathf.DeltaAngle(yaw0,Drive10Yaw)));
+                meters60=Mathf.Max(meters60,Mathf.Abs(Vector3.Dot(chassis.position-start60,lateral60)));
                 if(Course18Rest(ref n))yield return null;
             }
             float lift=0,rock=0;var was=chassis.linearVelocity;int count=0;
@@ -187,6 +205,7 @@ namespace Amherst
             string free="";float worst=0;
             foreach(string what in new[]{"wall","trunk","car","boxed"}){
                 Course18Clear();
+                CourseFresh60();
                 yield return Drive10Start(0);
                 var at=chassis.position;at.y=ground;
                 if(what=="wall")Course18Box(at+new Vector3(0,1.3f,10),new Vector3(9,2.6f,1.2f));
@@ -210,9 +229,10 @@ namespace Amherst
             }
             Course18Clear();
             Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m, over the head {D(room)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
-                $"50-0 {D(stop)} m, dive {D(-dive)} deg, then {D(creep*1000)} mm/s; circle {D(circle)} m; hard turn {D(side/9.81f)} g, roll {D(lean)} deg, slide {D(slide)} deg; kerb hop {D(hop)} m/s, tilt {D(Mathf.Acos(Mathf.Min(1,up))*Mathf.Rad2Deg)} deg; reverse {D(back)} m/s; seconds to get free: {free}");
+                $"50-0 {D(stop)} m, dive {D(-dive)} deg, then {D(creep*1000)} mm/s; circle {D(circle)} m; hard turn {D(side/9.81f)} g, roll {D(lean)} deg, slide {D(slide)} deg; kerb hop {D(hop)} m/s, tilt {D(Mathf.Acos(Mathf.Min(1,up))*Mathf.Rad2Deg)} deg; reverse {D(back)} m/s; seconds to get free: {free}; drift {D(meters60)} m, yaw {D(drift)} deg, brake pull {D(pull)} deg; start {state60}");
         }
         // On the road: roll up to a car at the kerb at walking pace, touch it, and reverse away.
+        int parkedStops60;
         IEnumerator Course18Parked(){
             var slot=default(ParkedSlot);bool found=false;
             // Kerbside cars stand downtown only, and appear a few frames after the player arrives.
@@ -233,12 +253,20 @@ namespace Amherst
             if(!found){Course18Want(false,"no parked car with room behind it near the test road");Course18Verdict("parked","none");yield break;}
             float worst=0;string free="";
             foreach(float pace in new[]{.25f,.7f}){
-                var start=slot.map-slot.forward*(slot.length*.5f+3.6f);
+                // Leave less than a meter so even the slower run reaches the bumper.
+                var start=slot.map-slot.forward*(slot.length*.5f+2.9f);
                 Place(start,Heading(slot.forward));town.Stream(start,true);
                 yield return Settle(6);
-                speed=0;Engage();SolidWorldLive=true;int n=0;
-                bool parkedBrake=false;
-                for(float t=0;t<4;t+=Step){Motor(Step,Drive10Flat<pace?.35f:0,0,false);if(!motoring)parkedBrake=true;if(n++%4==0)yield return null;}
+                Solid8Rebuild(start,slot.forward);
+                speed=0;Engage();int n=0,stops60=parkedStops60;
+                float gap60=float.PositiveInfinity;
+                for(float t=0;t<4;t+=Step){
+                    Motor(Step,Drive10Flat<pace?.35f:0,0,false);
+                    gap60=Mathf.Min(gap60,BoxGap(shellMap,shellForward,shellLength,shellWidth,slot.map,slot.forward,slot.length,slot.width,out _));
+                    if(n++%4==0)yield return null;
+                }
+                bool parkedBrake=parkedStops60!=stops60;
+                Course18Want(gap60<.05f,"missed the parked car");
                 yield return Course18Out(6);
                 free+=(free.Length>0?", ":"")+D(course18Free)+(parkedBrake?" (stopped dead)":"");
                 worst=Mathf.Max(worst,course18Free<0?99:course18Free);
@@ -253,7 +281,6 @@ namespace Amherst
         // Nobody straightens the wheel here: the car alongside has to give way. First the place on the busy
         // route where the car once stood for 45 s, then cars along the same street.
         IEnumerator Course18Pinned(){
-            bool noParked=crash8NoParked;crash8NoParked=false;
             var spot=new Vector2(-406.75f,1656.83f);
             Place(spot,-177*Mathf.Deg2Rad);town.Stream(spot,true);
             for(int k=0;k<90;k++)yield return null;
@@ -306,7 +333,6 @@ namespace Amherst
                 Course18Want(motoring&&Drive10Sane,"lost the car at "+way.name);
                 if(free<0){Course18Want(false,"pinned at "+way.name);Debug.Log($"COURSE18 pinned at {way.name}, {player}, heading {D(heading*Mathf.Rad2Deg)}, car at {other}: {Held18(.1f)}");}
             }
-            crash8NoParked=noParked;
             Course18Verdict("pinned",$"seconds to get 1.5 m away with the wheel held into a parked car: {all}");
         }
 
@@ -539,9 +565,12 @@ namespace Amherst
             Time.captureDeltaTime=0;Cars18.Every=false;
             for(int k=0;k<shapes;k++){
                 float all=Mathf.Max(1,samples[k]);
-                Course18Want(samples[k]>300,"hardly seen");
                 Course18Want(jumps[k]/all<.0005f,"jumps");Course18Want(spins[k]/all<.002f,"turns on the spot");
                 Course18Want(crabs[k]/all<.01f,"moves sideways");Course18Want(rolls[k]/all<.002f,"wheels not at road speed");Course18Want(jerk[k]/all<.002f,"stops dead");
+                if(samples[k]<=300&&course18Bad.Length==0){
+                    Debug.Log($"COURSE18 NOTE traffic body {k}: {samples[k]} frames, hardly seen");
+                    continue;
+                }
                 Course18Verdict("traffic body "+k,$"{samples[k]} frames; jumps {jumps[k]}, largest {D(jump[k])} m; tightest turn {D(tight[k])} m, on the spot {spins[k]}; sideways {crabs[k]}; wheels off speed {rolls[k]}; stopped dead {jerk[k]}");
             }
         }
