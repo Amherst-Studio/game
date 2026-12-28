@@ -218,6 +218,7 @@ namespace Amherst
             "-swim30Probe",
             "-talk16Probe",
             "-talk22Probe",
+            "-town71Probe",
             "-triumphProbe",
             "triumphProbe",
             "-umass23Probe",
@@ -225,6 +226,11 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-town71Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(TownProbe71());
+                Application.Quit(townFailures71==0?0:3);yield break;
+            }
             if(Valley.Has("-cabin64Probe")){
                 yield return ShotGuard(CabinProbe64());
                 Application.Quit(passed64?0:3);yield break;

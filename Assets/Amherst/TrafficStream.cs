@@ -16,7 +16,7 @@ namespace Amherst
             public float corridorAt;
             public void StreamFresh(){stream=inStream=sameWay=false;corridorAt=0;}
         }
-        const int StreamSegments=200;
+        const int StreamSegments=400;
         const float StreamAhead=320,StreamBehind=110,HiddenBeyond=230;
         // 'twin' marks the other carriageway of a divided road.
         struct StreamSegment { public int road,a,b; public float at,length; public Vector2 from,to; public bool twin; }
@@ -32,7 +32,6 @@ namespace Amherst
             var road=data.roads[street.id];
             // Unnamed slips and turning pieces lie on top of the through road.
             if(road.type<2){
-                if(!string.IsNullOrEmpty(road.name))return;
                 int through=ThroughRoad();
                 if(through<0)return;
                 road=data.roads[through];
@@ -46,13 +45,6 @@ namespace Amherst
                 if(d<nearest){nearest=d;best=i;part=t;}
             }
             if(best<0||nearest>20*20)return;
-            if(streetClass==null){
-                streetClass=new Dictionary<string,int>();
-                foreach(var r in data.roads){
-                    string key=r.name??"";
-                    if(!streetClass.TryGetValue(key,out int high)||r.type>high)streetClass[key]=r.type;
-                }
-            }
             // An arterial stays one through its narrower mapped pieces.
             streamType=streetClass.TryGetValue(road.name??"",out int top)&&top>=3?3:road.type;
             int step=Vector2.Dot(line[best]-line[best-1],Direction(heading))>=0?1:-1;
@@ -99,26 +91,29 @@ namespace Amherst
                 var forward=(s.to-s.from)/s.length;
                 var mid=(s.from+s.to)*.5f;
                 var cell=WorldData.Cell(mid);
-                int found=-1,index=0,way=0;float nearest=45*45;
-                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                int legal=(s.b-s.a)*data.controls.direction[s.road];
+                // The opposite carriageway often has several short links beside one long link.
+                int reach=Mathf.CeilToInt((s.length*.5f+45)/WorldData.Size);
+                for(int i=-reach;i<=reach;i++)for(int j=-reach;j<=reach;j++){
                     if(!roadCells.TryGetValue(cell+new Vector2Int(i,j),out var list))continue;
                     for(int n=0;n<list.Count;n++){
                         int id=list[n].road,at=list[n].index,only=data.controls.direction[id];
                         if(only==0||id==s.road||data.roads[id].name!=name)continue;
                         var line=data.roads[id].points;
                         var span=line[at]-line[at-1];
-                        if(Vector2.Dot(span.normalized*only,forward)>-.8f)continue;
-                        float t=Mathf.Clamp01(Vector2.Dot(mid-line[at-1],span)/Mathf.Max(.0001f,span.sqrMagnitude));
-                        float d=(line[at-1]+span*t-mid).sqrMagnitude;
-                        if(d<nearest&&d>9){nearest=d;found=id;index=at;way=only;}
+                        if(Vector2.Dot(span.normalized*(only*legal),forward)>-.85f)continue;
+                        int from=only*legal>0?at:at-1,to=from-only*legal;
+                        float start=Vector2.Dot(line[from]-s.from,forward);
+                        float end=Vector2.Dot(line[to]-s.from,forward);
+                        if(end<=0||start>=s.length)continue;
+                        var delta=Vector2.Lerp(line[from],line[to],(.5f*s.length-start)/(end-start))-s.from;
+                        float lateral=Mathf.Abs(delta.x*forward.y-delta.y*forward.x);
+                        if(lateral<3||lateral>45)continue;
+                        bool known=false;
+                        for(int m=main;m<streamCount&&!known;m++)known=streamPath[m].road==id&&streamPath[m].a==from;
+                        if(!known)AddSegment(id,from,to,s.at+start,true);
                     }
                 }
-                if(found<0)continue;
-                // Stored pointing the player's way: against its own traffic.
-                int from=way>0?index:index-1,to=way>0?index-1:index;
-                bool known=false;
-                for(int n=main;n<streamCount&&!known;n++)known=streamPath[n].road==found&&streamPath[n].a==from&&streamPath[n].b==to;
-                if(!known)AddSegment(found,from,to,s.at+Vector2.Dot(data.roads[found].points[from]-s.from,forward),true);
             }
         }
         // Walk on from point 'index' (reached from 'previous'), keeping to the
@@ -160,8 +155,13 @@ namespace Amherst
             if(streamCount>0&&streamType>=2){
                 float f=HourFactor(Valley.Hour)*Mathf.Clamp01(Valley.Quality);
                 f*=Rush(Valley.Hour);
-                streamWantOwn=Mathf.RoundToInt((streamType>=3?StreetLife?10:8:2)*f);
-                streamWantOncoming=Mathf.RoundToInt((streamType>=3?StreetLife?13:10:3)*f);
+                int want=Mathf.RoundToInt((streamType>=3?StreetLife?11:9:3)*f);
+                for(int k=0;k<streamCount;k++){
+                    ref var s=ref streamPath[k];
+                    int legal=data.controls.direction[s.road]*(s.b-s.a);
+                    if(legal>=0)streamWantOwn=want;
+                    if(legal<=0)streamWantOncoming=want;
+                }
             }
             int wanted=streamWantOwn+streamWantOncoming;
             return wanted==0?density:Mathf.Min(LiveCars,Mathf.Max(density,wanted+5));
@@ -172,9 +172,10 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var car=traffic[i];
                 car.inStream=false;
-                float nearest=6*6;
+                float nearest=8*8;
                 for(int k=0;k<streamCount;k++){
                     ref var s=ref streamPath[k];
+                    if(s.road!=car.road.id)continue;
                     var span=s.to-s.from;
                     float t=Mathf.Clamp01(Vector2.Dot(car.lane-s.from,span)/Mathf.Max(.0001f,span.sqrMagnitude));
                     float d=(s.from+span*t-car.lane).sqrMagnitude;
@@ -182,21 +183,21 @@ namespace Amherst
                     nearest=d;car.inStream=true;car.corridorAt=s.at+t*s.length;car.sameWay=Vector2.Dot(span,car.forward)>0;
                 }
                 if(!car.inStream)continue;
-                if(car.sameWay){if(car.corridorAt>8&&car.corridorAt<290)streamOwn++;}
+                if(car.sameWay){if(car.corridorAt> -80&&car.corridorAt<290)streamOwn++;}
                 else if(car.corridorAt>-5&&car.corridorAt<StreamAhead)streamOncoming++;
             }
         }
         Neighbor StreamSpawn(float at,bool same,bool prefill){
             for(int k=0;k<streamCount;k++){
                 ref var s=ref streamPath[k];
-                if(at<s.at||at>s.at+s.length||s.length<1||same&&s.twin)continue;
+                if(at<s.at||at>s.at+s.length||s.length<1)continue;
                 var road=data.roads[s.road];
-                if(road.type<2)return null;
+                if(road.type<2)continue;
                 int to=same?s.b:s.a,step=same?s.b-s.a:s.a-s.b;
                 int only=data.controls.direction[road.id];
                 if(only!=0&&only!=step)continue;
                 var car=SpawnAt(road,step,to,Vector2.Lerp(s.from,s.to,(at-s.at)/s.length),prefill,true);
-                if(car==null)return null;
+                if(car==null)continue;
                 car.inStream=true;car.sameWay=same;car.corridorAt=at;
                 car.speed=car.startSpeed=prefill?9:11;
                 return car;
@@ -206,12 +207,12 @@ namespace Amherst
         // After a teleport: both directions already busy, spaced along the road.
         void StreamFill(){
             if(streamCount==0)return;
-            for(int side=0;side<2;side++){
+            for(int i=0;i<Mathf.Max(streamWantOwn,streamWantOncoming);i++)for(int side=0;side<2;side++){
                 bool same=side==0;
                 int want=same?streamWantOwn:streamWantOncoming;
-                if(want==0)continue;
+                if(i>=want)continue;
                 float first=same?24:18,gap=(same?250f:280f)/want;
-                for(int i=0;i<want;i++)for(int attempt=0;attempt<4;attempt++)
+                for(int attempt=0;attempt<4;attempt++)
                     if(StreamSpawn(first+gap*i+Valley.Hash01(++streamDraw,side)*gap*.45f+attempt*7,same,true)!=null)break;
             }
             // One or two behind, for a look over the shoulder.
@@ -234,12 +235,13 @@ namespace Amherst
                 traffic.RemoveAt(i);retiredCars++;
             }
             for(int side=0;side<2;side++){
-                bool same=side==0;
+                bool same=(side==0)==(own>=oncoming);
                 if((same?own:oncoming)==0)continue;
                 // Oncoming cars come toward the player, so they start well up the road.
                 for(int attempt=0;attempt<8;attempt++){
                     // A straight road hides nothing short of the far distance.
                     float at=Mathf.Lerp(attempt<3?same?75:100:HiddenBeyond+3,StreamAhead-10,Valley.Hash01(++streamDraw,977));
+                    if(same&&attempt<4&&(walking||Mathf.Abs(speed)<6))at=-75-32*Valley.Hash01(streamDraw,978);
                     if(StreamSpawn(at,same,false)!=null)break;
                 }
             }
@@ -247,8 +249,8 @@ namespace Amherst
         // Cars ahead going the player's way settle near the player's pace, so
         // the road in front does not empty itself.
         float StreamPace(Neighbor car,float free){
-            if(!car.inStream||!car.sameWay||streamType<3||car.corridorAt<40)return free;
-            float mine=walking?0:Mathf.Abs(speed);
+            if(walking||Mathf.Abs(speed)<6||!car.inStream||!car.sameWay||streamType<3||car.corridorAt<40)return free;
+            float mine=Mathf.Abs(speed);
             return Mathf.Min(free,Mathf.Max(6,car.corridorAt>150?mine-6:car.corridorAt>90?mine-3:mine+.5f));
         }
     }
