@@ -111,7 +111,7 @@ namespace Amherst
         // Read the test profile again from disk before closing the menu or quitting can save it.
         internal bool Shops15ProbeBalances(){
             if(!Valley.Testing)return false;
-            var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
+            U4Save.Finish();var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
             var fields=file.Get(Shops15Host.Shops15Key)?.Split('|');
             var saved=new Valley.Store();
             saved.FromJson(file.Get(ExtrasKey));
