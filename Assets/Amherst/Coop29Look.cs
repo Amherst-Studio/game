@@ -172,10 +172,10 @@ namespace Amherst
                 g.coop29Style=true;
             }
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
+            Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
             switch(p.pose){
-                case Fight30StompPose:Fight30Peer(rig,p.phase);break;
                 case 1:case 2:case 3:Street13Arm(rig,p.pose==1?1:p.pose==2?3:4,t);break;
                 case 4:Knife20PoseSlash(rig,t);break;
                 case 5:case 6:case 7:

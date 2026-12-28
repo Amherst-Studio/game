@@ -82,7 +82,7 @@ namespace Amherst
         }
         sealed class Coop16Guest {
             public bool here,heard;
-            public Coop29Pose pose;public int ride;
+            public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;

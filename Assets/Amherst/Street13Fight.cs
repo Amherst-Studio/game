@@ -141,6 +141,8 @@ namespace Amherst
             if(!coop16Client)return false;
             if(Rage27ReportHit(f,how,dir))return true;
             if(!Coop29ReportFolk(f,how,dir,0))return false;
+            // Each player's own notes until loot is shared (Things kind 7); then this line goes.
+            if(f.rag==null)Street13Leaves(f.map,System.Array.IndexOf(folks,f));
             // Until Shots judges crimes, keep the single existing report by 21.
             // Only message 6 starts the mirrored fall.
             Street13Thump(f.map,how==2);
@@ -422,7 +424,8 @@ namespace Amherst
             var f=FolkMake(slot,at,Heading(away));
             f.jogger=false;
             street13LastDriver=f.id;
-            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f,Coop29Actor);
+            // A server does not run the fighters yet (Street13PeopleTick): one would stand there for good.
+            if(Valley.Hash01(++street13Serial,977)<.2f&&!coop16ServerOn)Street13Fighter(slot,f,Coop29Actor);
             else Street13Flee(f,away,carAt);
             Guns27Robbed(slot);
         }
