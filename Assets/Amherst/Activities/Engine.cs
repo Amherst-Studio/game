@@ -387,7 +387,7 @@ namespace Amherst.Activities {
                 case Is.Talk:return In.Talk==c.Actor&&ToActor(c.Actor)<=4;
                 case Is.Photo:
                     if(!In.Shot)return false;
-                    if(c.Actor>=0){float d=ToActor(c.Actor);return d>1&&d<=c.Radius&&(In.Actors[c.Actor].Here?InPicture(In.Actors[c.Actor].X,In.Actors[c.Actor].Y):InPicture(Cast[c.Actor].X,Cast[c.Actor].Y));}
+                    if(c.Actor>=0){float d=ToActor(c.Actor);return d<=c.Radius&&(In.Actors[c.Actor].Here?InPicture(In.Actors[c.Actor].X,In.Actors[c.Actor].Y):InPicture(Cast[c.Actor].X,Cast[c.Actor].Y));}
                     return Sees(Spot(c.Place));
                 case Is.Answer:
                     Question=c;if(In.Answer<0||In.Answer>=c.Options.Length)return false;
