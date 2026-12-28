@@ -415,7 +415,7 @@ namespace Amherst
             var box=go.AddComponent<BoxCollider>();
             float wide=gone.give==Give30Hydrant?.34f:gone.give==Give30Lamp?.22f:gone.give==Give30Meter?.18f:.1f;
             // Raised pavements are drawn, not solid: thicker by twice their height, a post comes to rest on top of one.
-            if(gone.give!=Give30Hydrant)wide+=2*town.WalkLift(gone.map);
+            if(gone.give==Give30Lamp)wide+=2*town.WalkLift(gone.map);             // a meter that thick would not tip
             box.center=new Vector3(0,height*.5f,0);box.size=new Vector3(wide,Mathf.Max(.2f,height-.04f),wide);
             var body=go.AddComponent<Rigidbody>();
             body.mass=Give30Mass[gone.give];
