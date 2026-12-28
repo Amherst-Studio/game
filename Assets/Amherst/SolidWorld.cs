@@ -571,6 +571,8 @@ namespace Amherst
             Load13.End(Load13.SolidFaces,t21);
             Lots10Solid(w,key,into);
             Hoops21Poles(w,key,into);
+            Heist29Poles(w,key,into);
+            Arms29Walls(w,key,into);
             void Drawn(){
                 Solid8Segments(w,into,Solid8Source.Mesh,faces,solid);
                 if(baked!=null)Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
@@ -658,6 +660,7 @@ namespace Amherst
         readonly Solid8Shape[] solid8Found=new Solid8Shape[8192],solid8Wanted=new Solid8Shape[8192],solid8Close=new Solid8Shape[256];
         readonly float[] solid8Rank=new float[8192];
         readonly Solid8Shape[] solid8Parked=new Solid8Shape[96];
+        readonly Solid8Shape[] factions28Solids=new Solid8Shape[64];
         int solid8ParkedCount,solid8WantedCount,solid8Cursor,solid8Epoch,solid8Placed;
         Vector2 solid8Centre=new Vector2(1e9f,1e9f);
         float solid8Since;
@@ -739,7 +742,7 @@ namespace Amherst
                     long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
                     next.work.GetAwaiter().GetResult();
                     var rest=new Solid8World(solid8.broken);
-                    town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);
+                    town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);town.Heist29Poles(rest,key,next);
                     solid8.Publish(key,next);
                     Load13.End(Load13.SolidCell,t);
                     Solid8Built(at);
@@ -880,14 +883,25 @@ namespace Amherst
                 var s=solid8Parked[n];
                 var c=p.map;
                 if(!s.dead&&(s.c-c).sqrMagnitude<.01f){n++;continue;}
-                if(s.slot>=0&&solid8Pool[0][s.slot].shape==s)Solid8Release(solid8Pool[0][s.slot],0);
+                if(s.slot>=0){int k=Solid8Kind(s);if(solid8Pool[k][s.slot].shape==s)Solid8Release(solid8Pool[k][s.slot],k);}
+                s.source=Solid8Source.Car;s.walk=.24f;s.circle=false;       // the place may have held a Factions28 shape
                 s.c=c;s.axis=new Vector2(-p.forward.y,p.forward.x);s.hx=p.width*.5f-.04f;s.hz=p.length*.5f-.05f;
                 float g=data.Height(c);s.y0=g-.2f;s.y1=g+1.5f;s.dead=false;
                 n++;
             }
+            // Factions28: van, bikes and yard things stop cars too. Copies, in the same places as the parked cars.
+            int added=Factions28Shapes(at,70,factions28Solids,0);
+            for(int i=0;i<added&&n<solid8Parked.Length;i++,n++){
+                var f=factions28Solids[i];var s=solid8Parked[n];
+                if(!s.dead&&s.source==f.source&&s.circle==f.circle&&s.walk==f.walk&&s.c==f.c&&s.axis==f.axis
+                        &&s.hx==f.hx&&s.hz==f.hz&&s.r==f.r&&s.y0==f.y0&&s.y1==f.y1)continue;
+                if(s.slot>=0){int k=Solid8Kind(s);if(solid8Pool[k][s.slot].shape==s)Solid8Release(solid8Pool[k][s.slot],k);}
+                s.source=f.source;s.circle=f.circle;s.walk=f.walk;s.c=f.c;s.axis=f.axis;
+                s.hx=f.hx;s.hz=f.hz;s.r=f.r;s.y0=f.y0;s.y1=f.y1;s.dead=false;
+            }
             for(int i=n;i<solid8ParkedCount;i++){
                 var s=solid8Parked[i];
-                if(s.slot>=0&&solid8Pool[0][s.slot].shape==s)Solid8Release(solid8Pool[0][s.slot],0);
+                if(s.slot>=0){int k=Solid8Kind(s);if(solid8Pool[k][s.slot].shape==s)Solid8Release(solid8Pool[k][s.slot],k);}
                 s.dead=true;
             }
             solid8ParkedCount=n;
@@ -952,6 +966,7 @@ namespace Amherst
             }
             for(int i=0;i<solid8ParkedCount&&n<solid8Close.Length;i++)
                 if((solid8Parked[i].c-p).sqrMagnitude<(4+reach)*(4+reach))solid8Close[n++]=solid8Parked[i];
+            n=Factions28Shapes(p,reach,solid8Close,n);
             return n;
         }
         // The body radius a shape asks for, never more than the room the walker already has.

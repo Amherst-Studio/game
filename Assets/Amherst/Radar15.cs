@@ -539,6 +539,11 @@ namespace Amherst
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
             for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
             if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
+            for(int yard=0;yard<2;yard++){           // the four corners of a yard the player knows, within 120 m
+                if(!game.Factions28Known(yard)||(Factions28Page.Centre[yard]-player).sqrMagnitude>120*120)continue;
+                var colour=game.Factions28Colour(yard);
+                for(int k=0;k<4;k++)Radar15Mark(Homecoming.Factions28Corner(yard,k),player,heading,x,y,w,h,colour,2.4f,false);
+            }
             Events16Host.Events16Marks(radar15Events);
             for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
             if(hasSideJob)Radar15Mark(sideJobMark,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,5.5f,true);

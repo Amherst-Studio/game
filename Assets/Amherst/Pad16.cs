@@ -488,6 +488,7 @@ namespace Amherst
                 return;
             }
             if(aboard){
+                if(pad16Game!=null&&pad16Game.Heist29CanPay)Pad16WheelA("Pay it $1",Cmd.Answer1);
                 Pad16WheelA("View",Cmd.Camera);Pad16WheelA("Skip",Cmd.JumpBrake);Pad16WheelA("Phone",Cmd.Phone);Pad16WheelA("Map",Cmd.Map);
                 Pad16WheelA("Pause",Cmd.Pause);Pad16WheelA("Journal",Cmd.Journal);Pad16WheelA("Mute",Cmd.Mute);Pad16WheelA("Stats",Cmd.Stats);
                 return;
@@ -501,6 +502,7 @@ namespace Amherst
                 if(Pad16.Skills)Pad16WheelB("Skills",Cmd.Skills);
                 return;
             }
+            if(pad16Game!=null&&pad16Game.Heist29CanPay)Pad16WheelA("Pay it $1",Cmd.Answer1);
             Pad16WheelA("Guided",Cmd.Guided);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Home",Cmd.Home);Pad16WheelA("Inspect",Cmd.Inspect);
             Pad16WheelA("Journal",Cmd.Journal);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Swap car",Cmd.SwapCar);Pad16WheelA("Paint",Cmd.Paint);
             Pad16WheelB("Time",Cmd.TimeOfDay);Pad16WheelB("Weather",Cmd.Weather);Pad16WheelB("Mute",Cmd.Mute);Pad16WheelB("Hazards",Cmd.Hazards);

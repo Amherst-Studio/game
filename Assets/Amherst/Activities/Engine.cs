@@ -17,12 +17,16 @@ namespace Amherst.Activities {
     public struct Seen{public bool Here,Aboard,Arrived,Down;public float X,Y,Heading;}
     /// <summary>What the engine wants of one actor. Serial changes with every new order.</summary>
     public struct Told{public Order Order;public int Place,Way,Serial;public float Pace,X,Y,Heading;}
+    /// <summary>One player, as the game reports them. Map metres.</summary>
+    public struct Mate{public bool Here,Foot;public float X,Y;}
     /// <summary>What the game reports each step. Talk, Answer, Shot and Hit are used once and cleared by Step.</summary>
     public sealed class World {
         public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving;
         public readonly Seen[] Actors=new Seen[Book.MaxActors];
         public int Talk=-1,Answer=-1,Wanted;public float Air;public bool Busted,Fell;public bool Shot;public float ShotHeading,ShotWidth=50;
-        internal void Used(){Talk=Answer=-1;Shot=Busted=Fell=false;Hit=Air=0;}
+        public readonly Mate[] Mates=new Mate[8];      // index = player number, 0 the host
+        public int Paid;                               // dollars accepted since the last step
+        internal void Used(){Talk=Answer=-1;Shot=Busted=Fell=false;Hit=Air=0;Paid=0;}
     }
     public struct Result{public int Activity,Stars,Cash,Fails,Hits;public float Seconds,Cargo;}
     public sealed partial class Engine {
@@ -54,7 +58,7 @@ namespace Amherst.Activities {
         readonly string[] talkText=new string[TalkQueue],talkWho=new string[TalkQueue];int talkAt,talkCount;float talkLeft;
         string[] texts=new string[0];readonly int[] picked=new int[Book.MaxPicks];
         readonly float[] needHold=new float[Book.MaxConditions],failHold=new float[Book.MaxConditions],alwaysHold=new float[Book.MaxConditions];readonly bool[] met=new bool[Book.MaxConditions],fresh=new bool[Book.MaxActors];
-        readonly int[] barkAt=new int[7];readonly float[] barkRest=new float[7];
+        readonly int[] barkAt=new int[Book.BarkCount];readonly float[] barkRest=new float[Book.BarkCount];
         float dtNow,stepTime,timer=-1,cargo=1,placeHold,hitRest,quiet=40,second;bool loaded,late;uint got;int gotCount,lineAt,placeNow=-1,serial;uint seed;
 
         sealed class Snap{
@@ -81,7 +85,7 @@ namespace Amherst.Activities {
         }
         public bool Start(int i){
             if(!CanStart(i))return false;Mend();var a=Book.Activities[i];Now=a;State=State.Running;Resumed=false;Why="";Fails=Hits=0;Seconds=0;timer=TimeLeft=-1;cargo=1;loaded=false;Cargo=-1;Sky=a.StartWeather;late=false;hitRest=0;
-            Offered[i]=true;Reach=-1;talkCount=0;talkLeft=0;Array.Clear(barkRest,0,7);Array.Clear(barkAt,0,7);Array.Clear(alwaysHold,0,alwaysHold.Length);
+            Offered[i]=true;Reach=-1;talkCount=0;talkLeft=0;Array.Clear(barkRest,0,Book.BarkCount);Array.Clear(barkAt,0,Book.BarkCount);Array.Clear(alwaysHold,0,alwaysHold.Length);
             uint r=seed^(uint)(i+1)*2654435761u^(uint)Times[i]*40503u;if(r==0)r=1;seed=Next(ref r);
             foreach(var p in a.Picks){                                                      // draw without putting back
                 for(int n=0;n<p.Count;n++){int at;bool again;do{at=p.From[(int)(Next(ref r)%(uint)p.From.Length)];again=false;for(int k=0;k<n;k++)again|=picked[p.First+k]==at;}while(again);picked[p.First+n]=at;}
@@ -120,6 +124,60 @@ namespace Amherst.Activities {
         // The police have been set on the player by this step or one before it.
         bool Hot(){for(int i=StepIndex;i>=0;i--)if(Now.Steps[i].Wanted>=0)return Now.Steps[i].Wanted>0;return false;}
 
+        // ---- the heists ----
+        // Contract for the rules (Heist29): these do nothing until the rules are written.
+        byte look;int posted,shouts,catches;float hush=-1;
+#if AMHERST_TESTS
+        bool testSet;byte testLook;int testPosted,testShouts;float testHush;
+        /// <summary>Go to this step of the running activity.</summary>
+        public void TestEnter(int step){
+            if(State!=State.Running||step<0||step>=Now.Steps.Length)return;
+            testSet=false;Enter(step);Draw();
+        }
+        /// <summary>Overrides Look, Posted, Shouts and Hush until the next TestEnter.</summary>
+        public void TestSet(byte look,int posted,int shouts,float hush){testSet=true;testLook=look;testPosted=posted;testShouts=shouts;testHush=hush;}
+#endif
+        /// <summary>A job with a plan, done and not yet used up.</summary>
+        public bool Ready(int activity)=>false;
+        /// <summary>Is the step passed over in this run?</summary>
+        public bool Skips(int step)=>false;
+        /// <summary>0 nobody looks, 1 somebody is turning, 2 looking.</summary>
+        public byte Look{get{
+#if AMHERST_TESTS
+            if(testSet)return testLook;
+#endif
+            return look;}}
+        /// <summary>The actor who turns in this step, or -1.</summary>
+        public int LookBy=>State!=State.Idle&&Now.Steps[StepIndex].Looks!=null?Now.Steps[StepIndex].Looks.By:-1;
+        /// <summary>Bit 0 the left side, bit 1 the right: held by a player.</summary>
+        public int Posted{get{
+#if AMHERST_TESTS
+            if(testSet)return testPosted;
+#endif
+            return posted;}}
+        /// <summary>Goes up by one with every shout of this run.</summary>
+        public int Shouts{get{
+#if AMHERST_TESTS
+            if(testSet)return testShouts;
+#endif
+            return shouts;}}
+        /// <summary>The same for being caught.</summary>
+        public int Catches=>catches;
+        /// <summary>Seconds to the next shout, -1 when the step has none.</summary>
+        public float Hush{get{
+#if AMHERST_TESTS
+            if(testSet)return testHush;
+#endif
+            return hush;}}
+        public int WantedNow(Step s)=>s.Wanted;
+        /// <summary>Where a player stands to hold a side of a thing: side 0 left, 1 right, seen along its heading.</summary>
+        public void Side(int actor,int side,out float x,out float y){
+            var v=In.Actors[actor];var t=Cast[actor];float a=(v.Here?v.Heading:t.Heading)*(MathF.PI/180),d=side==0?-Condition.PostSide:Condition.PostSide;
+            x=(v.Here?v.X:t.X)+d*MathF.Cos(a);y=(v.Here?v.Y:t.Y)+d*MathF.Sin(a);
+        }
+        /// <summary>The game asks for a bark: Through, Round, Shortcut.</summary>
+        public void Remark(Bark b){}
+
         // ---- each step ----
         public void Step(float dt){
             if(!(dt>0))dt=0;if(dt>.25f)dt=.25f;
@@ -146,7 +204,7 @@ namespace Amherst.Activities {
             if(ask>=0&&quiet<=0){var a=Book.Activities[ask];Offered[ask]=true;quiet=150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
         }
         void Run(float dt){
-            var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<7;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);
+            var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<Book.BarkCount;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);
             // the ride so far
             hitRest=MathF.Max(0,hitRest-dt);if(In.Hit>1.5f&&hitRest<=0){Hits++;hitRest=1;Speak(Bark.Hit);}
             if(loaded){
