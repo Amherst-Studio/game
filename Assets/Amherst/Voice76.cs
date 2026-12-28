@@ -26,7 +26,7 @@ namespace Amherst
         [Serializable] sealed class Pack76 { public Line76[] lines; }
         sealed class Mouth76 { public AudioSource source;public Transform follow;public Line76 line;public int speaker,rank;public float until; }
 
-        const int Mouths=16,Loads=6;
+        const int Mouths=28,Loads=6;
         static Voice76 live76;
         static readonly Dictionary<string,List<Line76>> groups76=new Dictionary<string,List<Line76>>();
         static readonly Dictionary<string,Line76> texts76=new Dictionary<string,Line76>();
