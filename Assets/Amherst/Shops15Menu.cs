@@ -113,11 +113,11 @@ namespace Amherst
                 traveler.text="Traveler  "+(who+1)+" / "+Shops15TravelerCount()+"     drag is the turn-table";
             };
             var rows=i3Shop.Root.Q("looks");
-            Shops15LookRow(rows,"Hair",shops15Hair,Shops15Places.Hair.Length);
-            if(!rooms19Barber)Shops15LookRow(rows,"Coat",shops15Coat,Shops15Places.Cloth.Length);
-            if(!rooms19Barber)Shops15LookRow(rows,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
-            Shops15LookRow(rows,"Band",shops15Band,Shops15Places.Cloth.Length);
-            Shops15LookRow(rows,"Pin",shops15Pin,2);
+            Shops15LookRow(rows,0,"Hair",shops15Hair,Shops15Places.Hair.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,1,"Coat",shops15Coat,Shops15Places.Cloth.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,2,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
+            Shops15LookRow(rows,3,"Band",shops15Band,Shops15Places.Cloth.Length);
+            Shops15LookRow(rows,4,"Pin",shops15Pin,2);
             i3Shop.Bind("wear",()=>{
                 shops15Styled=true;
                 Shops15ApplyLook(shops15Game.Shops15Traveler);
@@ -126,9 +126,8 @@ namespace Amherst
             });
         }
 
-        void Shops15LookRow(VisualElement rows,string label,byte[] values,int count)
+        void Shops15LookRow(VisualElement rows,int index,string label,byte[] values,int count)
         {
-            int index=rows.childCount;
             int basePrice=Shops15Places.LookPrice[Mathf.Min(index,Shops15Places.LookPrice.Length-1)];
             var row=new VisualElement();
             row.AddToClassList("look-row");
