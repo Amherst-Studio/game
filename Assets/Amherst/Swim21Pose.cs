@@ -14,7 +14,7 @@ namespace Amherst
         const float Swim30Reach=.9f,Swim30Finish=-.7f;       // hand ahead and behind the shoulder in arm lengths
         // An arm, a leg or the head never turns faster than this against the body (24 degrees a frame at 30 a second),
         // so a change of state sweeps the arm over instead of snapping it.
-        const float Swim30Turning=720,Swim30Leaving=.4f;
+        const float Swim30Turning=720,Swim30Leaving=.45f;
         sealed class Swim30State {
             public float prone,under,enter,tilt,cycle,clock,pitch,lift,leaving;
             public CastRig owner;public Transform[] joints;public Quaternion[] last;public Vector3 pelvis;
