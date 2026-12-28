@@ -156,10 +156,15 @@ namespace Amherst
                     ||Vector2.Dot(path[next+1]-path[next],player-path[next])>0&&Vector2.Distance(player,path[next])<20))next++;
                 if(next>=path.Count){yield return Police30Frame();continue;}
                 float want=top,far=0;var a=player;
-                for(int k=next;k+1<path.Count&&k<next+8;k++){
-                    far+=Vector2.Distance(a,path[k]);
-                    want=Mathf.Min(want,Police30.Before(Police30.Bend(a,path[k],path[k+1],6.5f),far*.7f));
-                    a=path[k];
+                // Bends between points at least 12 m apart: closer ones make every kink of a straight road a bend.
+                int b=next,c;
+                while(far<160&&b<path.Count-1){
+                    while(b<path.Count-1&&Vector2.Distance(a,path[b])<12)b++;
+                    for(c=b+1;c<path.Count-1&&Vector2.Distance(path[b],path[c])<12;)c++;
+                    if(c>=path.Count)break;
+                    far+=Vector2.Distance(a,path[b]);
+                    want=Mathf.Min(want,Police30.Before(Police30.Bend(a,path[b],path[c],6.5f),far*.7f));
+                    a=path[b];b=c;
                 }
                 float err=Angle(heading,Heading(path[next]-player));
                 if(Mathf.Abs(err)>.4f)want=Mathf.Min(want,8);
