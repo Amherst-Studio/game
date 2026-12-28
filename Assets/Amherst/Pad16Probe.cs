@@ -70,8 +70,20 @@ namespace Amherst
             float jogged=(game.Pad16Player-mark).magnitude;
             yield return Pad16WaitSec(.25f);
             mark=game.Pad16Player;
-            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.6f,south:true);
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.6f,ls:true);
             float ran=(game.Pad16Player-mark).magnitude;
+            yield return Pad16WaitSec(.25f);
+            mark=game.Pad16Player;
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,.1f,ls:true);
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.5f);
+            float clicked=(game.Pad16Player-mark).magnitude;
+            Pad16Line(clicked>jogged+.35f,"one click keeps running",clicked,jogged);
+            yield return Pad16WaitSec(.25f);
+            Pad16Line(!PadHeld(Key.LeftShift),"letting the stick go ends the run",0,0);
+            int hops=game.Pad16Jumps;
+            yield return Pad16Tap(south:true);
+            yield return Pad16WaitSec(.9f);
+            Pad16Line(game.Pad16Jumps==hops+1,"A jumps",game.Pad16Jumps,hops);
             Pad16Line(walked>.6f&&jogged>walked+.35f&&ran>jogged+.35f,"analog walk jog run",walked,jogged);
             Pad16Line(ran>jogged+.35f,"run beats jog",ran,jogged);
 
