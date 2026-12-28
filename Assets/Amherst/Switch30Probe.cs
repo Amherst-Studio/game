@@ -154,6 +154,9 @@ namespace Amherst {
                     Switch30Check(Switch30Pick==(initial+1)%travelers.Length,"arrow moves selection");
                     yield return CastKey(Actions.Legacy(Cmd.Answer1+id));
                     Switch30Check(Switch30Pick==id,"number selects "+Switch30Name(id));
+                    var told=new HashSet<string>();bool twice=false;
+                    for(int i=0;i<travelers.Length;i++)if(i!=traveler)twice|=!told.Add(Switch30Doing(i));
+                    Switch30Check(!twice,"no two characters do the same: "+string.Join(", ",told));
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     castHeld.Remove(key);yield return null;
