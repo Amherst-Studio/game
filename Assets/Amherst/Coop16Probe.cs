@@ -294,7 +294,7 @@ namespace Amherst
                 yield return Coop16Until(()=>coop16On||coop16==null,20);
                 if(!coop16On)yield return Coop16Wait(3);
             }
-            yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,20);
+            yield return Coop16Until(()=>coop16On&&(coop16Guests[0].heard||Valley.Has("-shelter28Server")),20);
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
             if(Valley.Has("-shelter28Coop")){

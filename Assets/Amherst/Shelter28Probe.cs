@@ -481,6 +481,9 @@ namespace Amherst
             Pad16.Host.Swim21PadOwn();
             shelter28Keyboard=InputSystem.AddDevice<Keyboard>("shelter28 keys");
             shelter28Mouse=InputSystem.AddDevice<Mouse>("shelter28 mouse");
+            // The computer's own mouse rests somewhere with a larger position than ours, and the Pointer action follows
+            // the larger one: a drag of ours would read as a click.
+            foreach(var device in InputSystem.devices.ToArray())if(device is Mouse&&device!=shelter28Mouse)InputSystem.RemoveDevice(device);
             page=0;mute=true;
             Shelter28Dispose();shelter28State=new Shelter28State();U4Save.Set(Shelter28Key,null);
             Shelter28Setup();
@@ -497,7 +500,7 @@ namespace Amherst
             Shelter28Check(shelter28Prompt.StartsWith("Click"),"keys: the prompt says click","'"+shelter28Prompt+"'");
             float had=shelter28Points;
             yield return Shelter28Click(120);yield return Shelter28Wait(.5f);
-            Shelter28Check(shelter28Points==had,"mouse: a drag does not chop",$"points={shelter28Points}");
+            Shelter28Check(shelter28Points==had,"mouse: a drag does not chop",$"points={shelter28Points} pointer={Actions.Vector(Cmd.Pointer)}");
             int blows=0;
             while(shelter28State.stumps.Count==0&&blows<10){yield return Shelter28Click(0);blows++;yield return Shelter28Wait(.55f);}
             Shelter28Check(shelter28State.stumps.Count==1,"mouse: clicks fell a tree",$"clicks={blows}");
