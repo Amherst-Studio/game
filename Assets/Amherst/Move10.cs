@@ -18,7 +18,14 @@ namespace Amherst
         enum M10{Ground,Air,Land,Roll,Stagger,Vault,Mantle,Hang,Lower,Limp,Swim}
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
-        const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.2f;
+        const float M10WalkSpeed=Move33.Walk,M10JogSpeed=Move33.Jog,M10SprintSpeed=Move33.Sprint;
+        Move33 mover33;
+        Vector2 roundoff33;
+        float stick33;
+        bool freeStep33,blocked33;
+        void ResetStep33(){
+            mover33=default;roundoff33=default;freeStep33=blocked33=false;
+        }
         // m/s each second, coming to a stand: a walk ends in one step, a run is braked hard.
         static float Move10Brake(float speed)=>Mathf.Lerp(5,9,Mathf.InverseLerp(M10WalkSpeed,M10JogSpeed,speed));
 
@@ -303,21 +310,30 @@ namespace Amherst
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
             m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;m10TurnSpeed=0;
+            ResetStep33();
         }
         void Move10Restore(string why){
             m10Resets++;
             Debug.Log(FormattableString.Invariant($"AMHERST move10 back to safe: {why} at ({player.x:F2},{player.y:F2}) y {m10Y:F2} state {m10State} safe ({m10Safe.x:F2},{m10Safe.y:F2})"));
             if(m10HasSafe){player=m10Safe;m10Y=m10SafeY;}
             m10State=M10.Ground;m10Vel=default;m10Vy=0;m10ViewY=m10Y;m10Last=player;m10Stuck=0;
+            ResetStep33();
         }
         // The keys, or the probe's stand-ins, once a frame from Walk.
         void Move10Walk(float dt,float forward,float strafe){
             if(!move10Live||(player-m10Last).sqrMagnitude>.04f)Move10Begin();
+            stick33=0;
             if(!move10Scripted){
                 var dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
                 m10InDir=dir.sqrMagnitude>.01f?dir.normalized:default;
                 m10InRun=Held(Key.LeftShift)||Held(Key.RightShift)||runInput;
                 m10InJog=Pad16.Jog;
+                // Pad16 already applied the dead zone and camera rotation, but sends unit axes.
+                // Keep the action's radius across the walk/jog boundary. Keys still give full speed.
+                if(Pad16.On&&m10InDir!=default&&Pad16.Host.Switch30Stick.sqrMagnitude>=.02f*.02f
+                    &&!I1Held(Cmd.Forward)&&!I1Held(Cmd.Up)&&!I1Held(Cmd.ReverseDrop)&&!I1Held(Cmd.Down)
+                    &&!I1Held(Cmd.Left)&&!I1Held(Cmd.Previous)&&!I1Held(Cmd.Right)&&!I1Held(Cmd.Next))
+                    stick33=Mathf.Clamp01(Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude);
                 m10InJump=Tap(Key.Space);
                 m10InDrop=Tap(Key.S)||Tap(Key.DownArrow);
             }
@@ -345,6 +361,7 @@ namespace Amherst
             }
         }
         void Move10Step10(float dt){
+            if(m10State!=M10.Ground)ResetStep33();
             if(m10State==M10.Limp){Move10Gather(player,4);Move10LimpStep(dt);m10InJump=false;return;}
             if((Time.frameCount&63)==0)m10AskCount=m10AskNext=0;
             long mark=Stopwatch.GetTimestamp();
@@ -397,28 +414,53 @@ namespace Amherst
             var input=m10InDir;
             bool pushing=input.sqrMagnitude>.01f;
             m10RunHeld=m10InRun&&pushing?m10RunHeld+dt:0;
-            float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
-            want*=shelter28Pace;                        // a log on the shoulder
-            want=Hoops21Host.Hoops21Speed(want);
-            if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
-            want*=Swim21Drag();
-            var target=input*want;
+            float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>Move33.RunDelay?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
+            float drag=Swim21Drag();
             float speed=m10Vel.magnitude;
-            float rate=want<.01f?Move10Brake(speed):want<speed-.05f?7f:speed<1.6f?9f:5.5f;
-            m10Vel=Vector2.MoveTowards(m10Vel,target,rate*dt);
-            // A turn begins and ends softly, and is as quick as before in between.
-            if(pushing)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
-            else m10TurnSpeed=0;
-
             if(boltwoodPose.Surface==BoltwoodSupport.Level.Lower)m10Buffer=0;
+            freeStep33=!guns27Aiming&&shelter28Pace==1&&!Hoops21Host.Hoops21Owns&&drag==1&&m10Buffer<=0;
+            Vector2 move;
+            if(freeStep33){
+                m10TurnSpeed=0;
+                float radius=move10Scripted?(input.sqrMagnitude<.9999f?input.magnitude:0):stick33;
+                if(radius>0)want=Move33.Demand(want,radius);
+                float travel=speed>.001f?Heading(m10Vel):bodyAngle;
+                float goal=pushing?Heading(input):travel;
+                float next=speed;
+                // The sprint threshold can fall inside a frame.
+                float sprintTime=m10RunHeld-Move33.RunDelay;
+                move=default;
+                if(sprintTime>0&&sprintTime<dt&&!m10InJog){
+                    mover33.Step(dt-sprintTime,goal,M10JogSpeed*(radius>0?radius:1),ref next,ref travel,out float x,out float y);
+                    move=new Vector2(x,y);
+                }
+                mover33.Step(sprintTime>0&&!m10InJog?Mathf.Min(sprintTime,dt):dt,goal,want,ref next,ref travel,out float dx,out float dy);
+                m10Vel=Direction(travel)*next;
+                bodyAngle=travel;
+                move+=new Vector2(dx,dy);
+                // A wall may block the first step around. Always try the open side immediately.
+                if(blocked33&&pushing&&next<Move33.PlantSpeed)move=input.normalized*move.magnitude;
+                if(move!=default)move+=roundoff33;
+            }else{
+                // Aim allows strafing. Keep the approach and takeoff used by traversal and carried loads.
+                ResetStep33();
+                want=Hoops21Host.Hoops21Speed(want*shelter28Pace);
+                if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
+                want*=drag;
+                float rate=want<.01f?Move10Brake(speed):want<speed-.05f?7f:speed<1.6f?9f:5.5f;
+                m10Vel=Vector2.MoveTowards(m10Vel,input*want,rate*dt);
+                if(pushing)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
+                else m10TurnSpeed=0;
+                move=m10Vel*dt;
+            }
             if(m10Buffer>0){
                 m10Buffer=0;
                 var face=pushing?input:Direction(bodyAngle);
                 if(Move10Plan(face,true))return 0;
                 Move10Takeoff();return 0;
             }
-            float y=m10Y;
-            float covered=Move10Travel(m10Vel*dt,false,out bool hit);
+            var from=player;
+            float covered=Move10Travel(move,false,out bool hit);
             // Running at something low goes over it without asking.
             if(!BoltwoodBelow&&hit&&pushing&&m10InRun&&speed>2.4f&&Move10Plan(input,false))return covered;
             float under=Move10Top(player,m10Y,m10Y+M10Step,.05f);
@@ -429,7 +471,17 @@ namespace Amherst
                 return covered;
             }
             m10Y=under;
-            if(hit&&covered<want*dt*.3f){m10Vel*=.6f;}
+            if(freeStep33){
+                var actual=player-from;
+                blocked33=hit;
+                // Carry only rounding at large map coordinates, never distance lost to a wall.
+                roundoff33=hit||move==default?default:Vector2.ClampMagnitude(move-actual,.001f);
+                if(hit){
+                    float along=Mathf.Min(m10Vel.magnitude,actual.magnitude/dt);
+                    if(along>Move33.PlantSpeed){bodyAngle=Heading(actual);m10Vel=actual.normalized*along;}
+                    else m10Vel=Direction(bodyAngle)*along;
+                }
+            }else if(hit&&covered<want*dt*.3f){m10Vel*=.6f;}
             // Boxed in with nowhere to go at all: back to the last good spot.
             if(pushing&&covered<.002f){
                 m10Stuck+=dt;
