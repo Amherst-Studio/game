@@ -84,7 +84,7 @@ namespace Amherst
             if(coop16Content!=0)return coop16Content;
             uint h=2166136261u;
             void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
-            Mix(Application.version);Mix("coop16/1 roads "+data.roads.Length+" stops "+data.stops.Length);
+            Mix(Application.version);Mix("coop16/2 roads "+data.roads.Length+" stops "+data.stops.Length);
             try{Mix(Coop16Build());}
             catch(Exception e){Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
             try{
