@@ -24,6 +24,10 @@ namespace Amherst
 
         readonly float[] a=new float[Side*Side],c=new float[Side*Side],g=new float[Side*Side];
         readonly byte[] kinds=new byte[Side*Side];
+        readonly byte[] surface32=new byte[Side*Side];
+        readonly float[] underLot32=new float[Side*Side];
+        const byte Lot32=4;
+        bool hasLots32;
         readonly int[] lattice=new int[Side*Side];
         readonly bool[] split=new bool[Half*Half],whole=new bool[48*48];
         readonly List<Point> ins=new List<Point>(12),outs=new List<Point>(12);
@@ -54,6 +58,7 @@ namespace Amherst
             Array.Copy(from,grid,grid.Length);
             town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
+            if(hasLots32)TrimLots32(town.Data,origin);
             Cut();
             AsphaltUV(origin);
             took=(float)clock.Elapsed.TotalMilliseconds;
@@ -63,6 +68,7 @@ namespace Amherst
         void Classify(in Sources s,Vector2 origin){
             const int row=4*Aprons.Side;
             beach=false;
+            hasLots32=false;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
@@ -111,7 +117,7 @@ namespace Amherst
                 }
                 float yard=Mathf.Max(0,1-Mathf.Max(0,Mathf.Sqrt(Sq((mx-663)/98)+Sq((mz+1077)/76))-1)*8);
 
-                float asphalt,concrete=-1,gravel=-1;
+                float asphalt,concrete=-1,gravel=-1,base32=0;
                 if(own){
                     asphalt=(Mean(s.survey,q,row,4)-128)/60;concrete=(Mean(s.survey,q+1,row,4)-128)/60;gravel=(Mean(s.survey,q+2,row,4)-128)/60;
                 }else{
@@ -127,12 +133,18 @@ namespace Amherst
                         if(island>168){float inside=(208-island)/38.4f;asphalt=Mathf.Min(asphalt,inside);gravel=Mathf.Min(gravel,inside);concrete=Mathf.Min(concrete,inside);}
                     }
                     // Parking the survey does not have: where the land cover says so and nobody keeps a lawn.
-                    if(green&&lot>.3f&&verge<.3f&&mapped==0&&kept<.2f&&yard==0&&!Sport(mx,mz))asphalt=Mathf.Max(asphalt,lot-.55f);
+                    if(green&&lot>.3f&&verge<.3f&&mapped==0&&kept<.2f&&yard==0&&!Sport(mx,mz)){
+                        base32=asphalt;
+                        asphalt=Mathf.Max(asphalt,lot-.55f);
+                    }
                     if(s.shoulder!=null){
                         const int band=2*Aprons.Side;
                         int e=2*(z*Aprons.Side+x);
                         float gap=Mean(s.shoulder,e,band,2)/255*4.75f-1.75f,sure=Mean(s.shoulder,e+1,band,2)/255;
-                        if(gap>-1.2f&&gap<2.2f)asphalt=Mathf.Lerp(asphalt,-gap,sure);
+                        if(gap>-1.2f&&gap<2.2f){
+                            asphalt=Mathf.Lerp(asphalt,-gap,sure);
+                            if(sure>0)base32=0;
+                        }
                     }
                     if(origin.x>13744&&origin.x<14436&&origin.y>11364&&origin.y<12166)Dam(mx,mz,ref asphalt);
                 }
@@ -205,6 +217,15 @@ namespace Amherst
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
                 kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
+                // Keep the original classification for vegetation. Only the mesh cuts inferred parking back.
+                surface32[k]=kinds[k];
+                if(base32<0&&asphalt==lot-.55f&&black<0&&concrete<0&&gravel<0){
+                    if(!hasLots32){LotRows32(s);hasLots32=true;}
+                    underLot32[k]=Mathf.Max(base32,black);
+                    a[k]=Mathf.Max(underLot32[k],LotWeight32(x,z)-.55f);
+                    // Negative samples also move the cut between the lawn and a paved neighbor.
+                    surface32[k]=Lot32;
+                }
 
                 // Keep the grass tint independent of the bare patches under trees.
                 float plantSoil=soil;
@@ -220,6 +241,71 @@ namespace Amherst
                     float blades=(1-leaves)*(1-plantSoil);
                     var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
                     tint[z*288+x]=kinds[k]!=0?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
+                }
+            }
+        }
+        // Separable 2.5 m tent. Reuse the lattice until the mesh needs its vertex indices.
+        void LotRows32(in Sources s){
+            for(int z=0;z<288;z++){
+                int row=z*Side,alpha=4*z*288+3;
+                int v0=0,v1=0,v2=0,v3=0;
+                for(int x=-2;x<Side;x++){
+                    int col=Mathf.Min(x+2,287);
+                    int v4=s.pixels[alpha+4*col]==2&&(s.loose==null||s.loose[row+col]==0)?1:0;
+                    if(x==-2)v2=v3=v4;
+                    if(x>=0)lattice[row+x]=v0+2*v1+3*v2+2*v3+v4;
+                    v0=v1;v1=v2;v2=v3;v3=v4;
+                }
+            }
+        }
+        float LotWeight32(int x,int z){
+            int Row(int j)=>lattice[Mathf.Clamp(j,0,287)*Side+x];
+            return (Row(z-2)+2*Row(z-1)+3*Row(z)+2*Row(z+1)+Row(z+2))/81f;
+        }
+
+        void TrimLots32(WorldData data,Vector2 origin){
+            // Developed land includes the road itself. Reserve one parking depth along its profile.
+            // The curb index includes segments across tile boundaries, even on a tile with no road IDs.
+            const float depth=5;
+            const int step=2*Kerb17.Grid;
+            var near=Kerb17.Index(data);
+            for(int j=0;j<Side;j+=step)for(int i=0;i<Side;i+=step){
+                var key=new Vector2Int((int)(origin.x+i*.5f)/Kerb17.Grid,(int)(origin.y+j*.5f)/Kerb17.Grid);
+                if(!near.TryGetValue(key,out var segments))continue;
+                int endX=Mathf.Min(Side,i+step),endZ=Mathf.Min(Side,j+step);
+                for(int z=j;z<endZ;z++)for(int x=i;x<endX;x++){
+                    int k=z*Side+x;
+                    if(surface32[k]!=Lot32)continue;
+                    var p=origin+new Vector2(x*.5f,z*.5f);
+                    foreach(var (road,n) in segments){
+                        float d=Kerb17.Away(p,road.points[n-1],road.points[n],out float t);
+                        float gap=d-WorldData.HalfRoad(road,n,t);
+                        if(gap<0||gap>=depth)continue;
+                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        break;
+                    }
+                }
+            }
+            // Reuse the mesh index buffer before Cut. Each sample represents a quarter square meter.
+            for(int start=0;start<surface32.Length;start++){
+                if(surface32[start]!=Lot32)continue;
+                if(a[start]<=0){surface32[start]=(byte)Kind.Open;continue;}
+                int count=0;
+                Visit(start);
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    if(k>=Side)Visit(k-Side);
+                    if(k+Side<surface32.Length)Visit(k+Side);
+                    if(k%Side>0)Visit(k-1);
+                    if(k%Side<Side-1)Visit(k+1);
+                }
+                if(count<24)for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                }
+                void Visit(int k){
+                    if(surface32[k]!=Lot32||a[k]<=0)return;
+                    lattice[count++]=k;surface32[k]=(byte)Kind.Asphalt;
                 }
             }
         }
@@ -299,8 +385,8 @@ namespace Amherst
         }
         int At(in Point p)=>p.at>=0?Node(p.at%Side,p.at/Side):Add(p.x,p.z);
         bool Uniform(int x0,int z0,int size){
-            byte kind=kinds[z0*Side+x0];
-            for(int z=0;z<=size;z++)for(int x=0;x<=size;x++)if(kinds[(z0+z)*Side+x0+x]!=kind)return false;
+            byte kind=surface32[z0*Side+x0];
+            for(int z=0;z<=size;z++)for(int x=0;x<=size;x++)if(surface32[(z0+z)*Side+x0+x]!=kind)return false;
             return true;
         }
         // Whether the 1.5 m quad beside this one is cut finely. Over the border nobody knows, and both sides then
@@ -364,7 +450,7 @@ namespace Amherst
         // One quad of a single kind: two triangles, or a fan from its middle where a neighbour has more points.
         readonly List<int> ring=new List<int>(28);
         void Fan(int x,int z,int size){
-            var f=faces[kinds[z*Side+x]];
+            var f=faces[surface32[z*Side+x]];
             ring.Clear();
             Edge(x,z,1,0,0,-1,size);Edge(x+size,z,0,1,0,0,size);Edge(x+size,z+size,-1,0,0,0,size);Edge(x,z+size,0,-1,-1,0,size);
             if(ring.Count==4){
