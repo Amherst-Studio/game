@@ -318,6 +318,8 @@ namespace Amherst
                 m10InJump=Tap(Key.Space);
                 m10InDrop=Tap(Key.S)||Tap(Key.DownArrow);
             }
+            // Before the step: the bin is gone before it can be run into or vaulted (Street20Things.cs).
+            if(m10State==M10.Ground&&(m10InRun||m10InJog)&&m10InDir!=default)Street20Kick(m10InDir,m10Y);
             Move10Sim(dt);
         }
         readonly Stopwatch m10Watch=new Stopwatch();

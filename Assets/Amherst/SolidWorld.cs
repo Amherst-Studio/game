@@ -596,7 +596,7 @@ namespace Amherst
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
-                mesh=kerb.field.Near(s.element);material=kerb.field.material;
+                mesh=kerb.field.Near(s.element);material=kerb.field.Look(s.element);   // its own paint, loose as standing
                 Solid8Unprop(kerb,s.cell,new Vector2(s.pose.m03,-s.pose.m23));
                 return true;
             }
@@ -1023,15 +1023,17 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- giving way
-        struct Solid8Loose{public Rigidbody body;public float age;}
+        struct Solid8Loose{public Rigidbody body;public float age;public bool bin;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
-            var s=b.shape;
-            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return;
+            if(Solid8Give(b.shape,impulse))b.gameObject.SetActive(false);
+        }
+        // The thing gives way: its drawn original goes and a loose copy takes the push. No collider of its own needed.
+        bool Solid8Give(Solid8Shape s,Vector3 impulse){
+            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
-            b.gameObject.SetActive(false);
             solid8Broken++;
             if(solid8.cells.TryGetValue(s.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(s.cell);
@@ -1080,14 +1082,19 @@ namespace Amherst
             body.linearVelocity=push+Vector3.up*(1+push.magnitude*.15f);
             body.angularVelocity=Vector3.Cross(Vector3.up,push)*.35f+new Vector3(0,Valley.Hash01(s.c.x,s.c.y)*2-1,0);
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
-            solid8Loose.Add(new Solid8Loose{body=body});
+            bool bin=s.source==Solid8Source.Prop&&Street20IsBin(s.element);
+            solid8Loose.Add(new Solid8Loose{body=body,bin=bin});
+            return true;
         }
         void Solid8Debris(){
             for(int i=0;i<solid8Loose.Count;i++){
                 var d=solid8Loose[i];
                 if(d.body==null||d.body.isKinematic)continue;
+                if(d.bin&&d.body.IsSleeping()){d.age=0;solid8Loose[i]=d;continue;}   // asleep, and can be hit again
                 if(!Valley.Paused)d.age+=Time.deltaTime;
-                if(d.age>9||d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3)d.body.isKinematic=true;
+                bool fell=d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3;
+                if(fell||d.age>9&&!d.bin)d.body.isKinematic=true;
+                else if(d.age>20)d.body.Sleep();         // a bin still rocking after this long
                 solid8Loose[i]=d;
             }
         }
