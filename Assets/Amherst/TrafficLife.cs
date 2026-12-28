@@ -326,6 +326,13 @@ namespace Amherst
             var line=car.road.points;
             int back=at-car.step;
             Vector2 incoming=back>=0&&back<line.Length?(line[at]-line[back]).normalized:car.forward;
+            // Keep the mail van on its scheduled way through side streets.
+            // PlanWay still reserves the junction and obeys its controls.
+            if(car.duty22==Duty22.Mail && rounds22[2].car==car && rounds22[2].HasCar &&
+                (uint)(at+car.step)<line.Length){
+                car.exit=car.road;car.exitStep=car.step;car.exitTo=at;car.turnKind=0;
+                return;
+            }
             int count=0;
             var n=roadNodes[node];
             for(int pass=0;pass<2&&count==0;pass++){
