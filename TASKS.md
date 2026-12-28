@@ -29,6 +29,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #125 boltwood-parked | Codex | `Assets/Amherst/Move10.cs` | In progress |
 | Package the full opening movie | Codex | `Assets/StreamingAssets/Amherst/Squad.mp4`, `Assets/StreamingAssets/Amherst/Squad.mp4.meta` | In progress |
 | #193 garden-driveways | Codex | `Assets/Amherst/Gardens.cs` | In progress |
+| #193 garden-car-key | Codex | `Assets/Amherst/Street13Cars.cs` | In progress |
 
 ## Grok-Build
 
