@@ -190,15 +190,20 @@ namespace Amherst
             I5aMark(p,r+2,Ink);
             I5aMark(p,r,color,null,caption);
         }
+        float Facing31=>walking&&!onFootView?bodyAngle:heading;      // the arrow of both maps
         void I5aMapMarks(){
             i5aMarkCount=0;
             var view=i5aView;
             if(selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){
-                var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(heading*Mathf.Rad2Deg,360)/5)%arrows.Length];
+                var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(Facing31*Mathf.Rad2Deg,360)/5)%arrows.Length];
                 I5aMark(mark,14,Ink,arrow);
                 I5aMark(mark,10,Mint,arrow);
+            }
+            if(Upgrades20.On){
+                var tuning=view.Project(Shops15Places.Tuning);
+                if(view.Inside(tuning,8))I5aDot(tuning,5,Gold,Tuning20Name);
             }
             if(valleyOn){
                 if(On(Valley.Sys.Play)&&street13On&&!aboard14&&street13Stars!=0){

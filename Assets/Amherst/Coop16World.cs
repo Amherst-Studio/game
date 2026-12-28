@@ -137,7 +137,9 @@ namespace Amherst
                 var rel=g.map-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
-                    following=Mathf.Min(following,QueueSpeed(ahead+((g.flags&F16Walking)!=0?1.5f:0),0));
+                    bool cycling=Bike29Peer(g);
+                    float lead=cycling?Mathf.Max(0,g.speed*Vector2.Dot(dir,Direction(g.heading))):0;
+                    following=Mathf.Min(following,QueueSpeed(ahead+(cycling?-.9f:(g.flags&F16Walking)!=0?1.5f:0),lead));
                     if(ahead<9)wait=true;
                 }
             }

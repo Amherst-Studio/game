@@ -460,12 +460,12 @@ namespace Amherst
                     }
                 }
                 Vector2 you=player-f.map;
-                float near=walking?3f:5f;
+                float near=Bike29Riding?4.5f:walking?3f:5f;
                 if(!BoltwoodBelow&&you.sqrMagnitude<near*near){
                     float ahead=Vector2.Dot(you,forward),across=Vector2.Dot(you,right);
-                    if(ahead>-.2f&&Mathf.Abs(across)<(walking?1f:2.2f)){
+                    if(ahead>-.2f&&Mathf.Abs(across)<(Bike29Riding?1.35f:walking?1f:2.2f)){
                         nudge+=(across>0?-1:1)*1.3f;
-                        wanted*=Mathf.Clamp01((you.magnitude-(walking?.7f:3f))/1.6f)*.85f+(walking?.15f:0);
+                        wanted*=Mathf.Clamp01((you.magnitude-(Bike29Riding?1.5f:walking?.7f:3f))/1.6f)*.85f+(walking?.15f:0);
                     }
                 }
             }

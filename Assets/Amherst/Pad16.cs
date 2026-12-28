@@ -13,8 +13,8 @@ using UnityEngine.InputSystem.LowLevel;
 // A / Left     left stick left                 left stick steer                 —                         phone left, menu focus
 // D / Right    left stick right                left stick steer                 —                         phone right
 // arrows       same as WASD                    same as WASD                     —                         phone, radio, search
-// Space        wheel Jump                      A handbrake / rear brake         hold A skip               —
-// Shift        hold A run                      wheel Push on the bike           —                         —
+// Space        A jump                          A handbrake / rear brake         hold A skip               —
+// Shift        left stick click run            wheel Push on the bike           —                         —
 // C            wheel View                      B view                           B view                    —
 // E            D-pad right                     hold left stick click horn       —                         shop close uses E
 // F            Y                               Y get out                        Y                         —
@@ -109,6 +109,7 @@ namespace Amherst
         float pad16RumbleLow,pad16RumbleHigh,pad16RumbleLeft,pad16SaveWait,pad16LostWait;
         int pad16Frame=-1,pad16Device=-1,pad16SeenImpacts,pad16SeenKnocks,pad16WheelPick,pad16WheelRing;
         bool pad16Logged,pad16SouthWas,pad16EastWas,pad16WestWas,pad16NorthWas;
+        bool pad16Sprint;float pad16SprintSince;
         bool pad16ViewWas,pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
         bool pad16DownWaits;float pad16DownSince;
@@ -251,12 +252,13 @@ namespace Amherst
             int page=Valley.Page;
             bool menuPage=page!=0||Pad16.OverMenu;
             bool foot=walking&&!riding&&!aboard;
+            if(!foot||phone||menuPage)pad16Sprint=false;
             Vector2 left=Pad16Stick(Actions.Vector(pad16Southpaw?Cmd.Look:Cmd.Move));
             Vector2 right=Pad16Stick(Actions.Vector(pad16Southpaw?Cmd.Move:Cmd.Look));
             float lt=Pad16Trigger(Actions.Axis(Cmd.Brake));
             float rt=Pad16Trigger(Actions.Axis(Cmd.Gas));
             // Track edges across context changes, including a held confirm when a page closes.
-            bool south=Actions.Held(phone?Cmd.Accept:menuPage?Cmd.Click:foot?Cmd.Sprint:riding?Cmd.RearBrake:Cmd.Handbrake);
+            bool south=Actions.Held(phone?Cmd.Accept:menuPage?Cmd.Click:foot?Cmd.Jump:riding?Cmd.RearBrake:Cmd.Handbrake);
             bool east=Actions.Held(phone?Cmd.Return:menuPage?Cmd.Close:inspect?Cmd.LeaveInspect:foot?Cmd.Cancel:riding?Cmd.BikeView:Cmd.View);
             bool west=Actions.Held(menuPage?Cmd.Pin:inspect?Cmd.InspectZoom:foot?Cmd.Punch:Cmd.Headlights);
             bool north=Actions.Held(riding?Cmd.Dismount:Cmd.Board);
@@ -265,7 +267,7 @@ namespace Amherst
             bool menuHeld=Actions.Held(Cmd.Menu),viewHeld=Actions.Held(Cmd.OpenMap);
             bool menu=menuHeld&&!pad16MenuWas,view=viewHeld&&!pad16ViewWas;
             bool lb=Actions.Held(Cmd.Wheel),rb=Actions.Held(Cmd.Tune);
-            bool ls=Actions.Held(foot?Cmd.Jump:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
+            bool ls=Actions.Held(foot?Cmd.Sprint:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
             bool lsTap=ls&&!pad16LsWas;
             bool dL=Actions.Held(phone?Cmd.LeftStep:Cmd.IndicateLeft);
             bool dR=Actions.Held(phone?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
@@ -297,6 +299,7 @@ namespace Amherst
                 return;
             }
 
+            Pad20Shoulders(game,ref lb,ref rb,Actions.Held(Cmd.PadShiftDown),Actions.Held(Cmd.PadShiftUp),right);
             if(lb&&!pad16LbWas)pad16WheelPick=-1;
             pad16Wheel=lb&&!inspect;
             if(pad16Wheel){
@@ -336,7 +339,11 @@ namespace Amherst
                 if(northTap)Pad16Press(Cmd.EnterExit);
             }else if(walking&&!riding&&!aboard){
                 Pad16WalkAxes(left);
-                if(south){pad16HeldCommands.Add(Cmd.Run);pad16HeldCommands.Add(Cmd.RunAlt);pad16Jog=false;}      // running wins over the stick's jog
+                // A click keeps them running until the stick comes back or the next click. Held longer, it runs until let go.
+                if(lsTap){pad16Sprint=!pad16Sprint;pad16SprintSince=Time.unscaledTime;}
+                else if(!ls&&pad16LsWas&&Time.unscaledTime-pad16SprintSince>=.4f)pad16Sprint=false;
+                if(!ls&&left.sqrMagnitude<.04f)pad16Sprint=false;
+                if(ls||pad16Sprint){pad16HeldCommands.Add(Cmd.Run);pad16HeldCommands.Add(Cmd.RunAlt);pad16Jog=false;}      // running wins over the stick's jog
                 if(westTap)pad16Punch=true;
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Pause);
@@ -350,10 +357,14 @@ namespace Amherst
                 else if(pad16DownWaits&&!dD){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
-                if(lsTap)Pad16Press(Cmd.JumpBrake);
+                if(southTap)Pad16Press(Cmd.JumpBrake);
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(riding){
                 pad16Gas=rt-lt;pad16Turn=left.x;
+                if(game.Bike29Cycling){
+                    if(rb)pad16HeldCommands.Add(Cmd.Run);
+                    if(lsTap||dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
+                }
                 if(south)pad16HeldCommands.Add(Cmd.JumpBrake);
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Camera);
@@ -385,7 +396,7 @@ namespace Amherst
         // A pad that has gone releases nothing: whatever it held is dropped, not fired.
         void Pad16LetGo(){
             pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Cmd.None;
-            pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=false;
+            pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=pad16Sprint=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
             pad16MenuWas=pad16ViewWas=false;
             pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;pad16DownWaits=false;
@@ -545,6 +556,8 @@ namespace Amherst
                         Pad16Pulse(.1f,.05f,.06f);
                 }
             }
+            float buzz=game.Burnout20Buzz;
+            if(buzz>0)Pad16Pulse(.12f+.33f*buzz,.3f*buzz,.06f);
             bool atStop=game.Pad16NearStop;
             if(atStop&&!pad16AtStop){Pad16Pulse(.12f,.08f,.12f);pad16StopPulses++;}      // once on arriving
             pad16AtStop=atStop;
@@ -582,7 +595,7 @@ namespace Amherst
                 if(s==null)return;
                 pad16Dead=Mathf.Clamp(s.dead,.05f,.4f);pad16Curve=Mathf.Clamp(s.curve,.7f,2.2f);
                 pad16LookX=Mathf.Clamp(s.lookX,.6f,5f);pad16LookY=Mathf.Clamp(s.lookY,.6f,5f);
-                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;
+                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;
             }catch(Exception){}
         }
         internal void Pad16Save(){
@@ -590,13 +603,14 @@ namespace Amherst
             try{
                 PlayerPrefs.SetString(Pad16.SaveKey,JsonUtility.ToJson(new Pad16Saved{
                     dead=pad16Dead,curve=pad16Curve,lookX=pad16LookX,lookY=pad16LookY,
-                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw}));
+                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe}));
                 PlayerPrefs.Save();
             }catch(Exception){}
         }
 
         [Serializable] class Pad16Saved
         {
+            public bool shiftForMe;             // manual cars shift themselves
             public float dead=.18f,curve=1.35f,lookX=2.4f,lookY=1.8f;
             public bool invert,rumble=true,southpaw;
         }
@@ -605,7 +619,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Pad16Walking=>walking;
-        internal bool Pad16Riding=>TriumphRiding;
+        internal bool Pad16Riding=>TriumphRiding||Bike29Riding;
+        internal bool Bike29Cycling=>Bike29Riding;
         internal bool Pad16Aboard=>aboard14||Coop16Riding;
         internal bool Pad16Phone=>up14;
         internal bool Pad16Inspect=>inspecting;

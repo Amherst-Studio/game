@@ -270,14 +270,15 @@ namespace Amherst
             radio15Gain+=(want-radio15Gain)*k;
             radio15Cut+=(cut-radio15Cut)*k;
             if(radio15Filter!=null)radio15Filter.cutoffFrequency=radio15Cut;
-            bool pause=Valley.Paused||!hear||station<0;
-            Radio15Follow(station,hear,pause);
+            // Out of earshot it plays on in silence. Finding its place in the file again holds up the game for 40 ms.
+            bool pause=Valley.Paused||station<0;
+            Radio15Follow(station,pause);
             Radio15ApplyGain(pause);
         }
 
-        void Radio15Follow(int station,bool hear,bool pause){
+        void Radio15Follow(int station,bool pause){
             if(radio15Speaker==null)return;
-            if(station<0||!hear){
+            if(station<0){
                 Radio15HoldSources(true);
                 return;
             }
@@ -299,7 +300,12 @@ namespace Amherst
                 var src=Radio15Src(cur);
                 if(src!=null&&src.clip!=null&&!pause){
                     float at=src.time;
-                    if(Mathf.Abs(at-local)>0.35f&&local<src.clip.length-0.05f)src.time=local;
+                    // The station keeps the song's time, not the other way round.
+                    // A big gap is the end of the song, where the source has begun again, or a jump of the clock.
+                    // Never quite back to its first moment: rounding could fall into the song before.
+                    float gap=Mathf.Max(at,.001f)-local;
+                    if(Mathf.Abs(gap)<10){if(src.isPlaying)st.Clock=Math.Max(0,st.Clock+gap);}
+                    else if(local<src.clip.length-0.05f)src.time=local;
                 }
                 Radio15Correct(station,track,radio15Clip[cur]);
             }
@@ -332,7 +338,8 @@ namespace Amherst
             if(src==null)return;
             src.clip=radio15Clip[slot];
             if(!pause){if(!src.isPlaying)src.Play();}
-            if(src.clip!=null&&local>0&&src.clip.length>0.05f)src.time=Mathf.Min(local,src.clip.length-0.02f);
+            // A song that follows another begins at its beginning.
+            if(src.clip!=null&&local>.35f&&src.clip.length>0.05f)src.time=Mathf.Min(local,src.clip.length-0.02f);
             if(prev!=slot){
                 radio15Crossing=true;radio15CrossT=0;
             }
@@ -601,7 +608,7 @@ namespace Amherst
                     int track=st.Order[k];st.Clock=start+1;
                     float until=Time.realtimeSinceStartup+6;bool plays=false;
                     while(!plays&&Time.realtimeSinceStartup<until){
-                        Radio15PumpLoads();Radio15Follow(at,true,false);radio15Gain=.3f;Radio15ApplyGain(false);
+                        Radio15PumpLoads();Radio15Follow(at,false);radio15Gain=.3f;Radio15ApplyGain(false);
                         var src=Radio15Src(radio15Cur);
                         plays=radio15SlotTrack[radio15Cur]==track&&radio15SlotStation[radio15Cur]==at&&src.clip!=null&&src.isPlaying&&src.time>1.3f&&src.volume>.1f;
                         st.Clock+=Time.unscaledDeltaTime;yield return null;
@@ -614,7 +621,7 @@ namespace Amherst
                 if(st.LiveCount<2)continue;
                 st.Clock=st.Tracks[st.Order[0]].Seconds-1.5;float end=Time.realtimeSinceStartup+7;bool next=false;
                 while(!next&&Time.realtimeSinceStartup<end){
-                    Radio15PumpLoads();Radio15Follow(at,true,false);Radio15ApplyGain(false);
+                    Radio15PumpLoads();Radio15Follow(at,false);Radio15ApplyGain(false);
                     next=st.Clock>st.Tracks[st.Order[0]].Seconds&&radio15SlotTrack[radio15Cur]==st.Order[1]&&Radio15Src(radio15Cur).time>.3f&&!radio15Crossing;
                     st.Clock+=Time.unscaledDeltaTime;yield return null;
                 }

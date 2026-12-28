@@ -59,11 +59,13 @@ namespace Amherst
         // ---------------------------------------------------------------- loading
         internal static void Begin(Transform town,WorldData data,Lots10 lots){
             try{
-                var ink=Resources.Load<Material>("Marks18/Marks18");
+                var ink=Resources.Load<Material>("Marks18/Marks18Look");
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst","marks18.bin");
-                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18");return;}
+                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18Look");return;}
                 if(!ink.shader||!ink.shader.isSupported){Debug.LogError("AMHERST marks18 needs a supported decal shader");return;}
                 if(!File.Exists(path)){Debug.LogError("AMHERST marks18 missing marks18.bin");return;}
+                // Without the picture every mark is a solid white shape.
+                if(!ink.GetTexture("_BaseMap")){Debug.LogError("AMHERST marks18 material without its picture");return;}
                 if(!Feature()){Debug.LogError("AMHERST marks18 needs an active URP Decal Renderer Feature");return;}
                 var go=new GameObject("Marks on the ground");go.transform.SetParent(town,false);
                 var marks=go.AddComponent<Marks18>();marks.data=data;

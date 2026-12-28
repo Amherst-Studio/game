@@ -44,10 +44,10 @@ namespace Amherst
             fronts=new[]{walls,brick,Lit(Resources.Load<Texture2D>("red_bricks_04"),.21f),
                 Lit(Resources.Load<Texture2D>("red_sandstone_wall"),.22f),Lit(Resources.Load<Texture2D>("roof_slates_03"),.3f),windows,
                 Lit(Resources.Load<Texture2D>("CampusConcrete"),.127f),siding,
-                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Valley.NewMaterial("MarketGlass"),
-                Valley.NewMaterial("MarketGlass"),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
+                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Valley.NewMaterial("MarketGlassLook"),
+                Valley.NewMaterial("MarketGlassLook"),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
                 Lit(Resources.Load<Texture2D>("ScoredConcrete"),.13f),Lit(Resources.Load<Texture2D>("CastWarning"),.27f),
-                Valley.NewMaterial("MarketGlass"),
+                Valley.NewMaterial("MarketGlassLook"),
                 Lit(Resources.Load<Texture2D>("ChapelStone"),.16f),
                 Lit(Resources.Load<Texture2D>("roof_slates_03"),.28f),
                 Lit(Resources.Load<Texture2D>("LibraryPavers"),.22f),
@@ -1094,7 +1094,7 @@ namespace Amherst
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat);
+            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){

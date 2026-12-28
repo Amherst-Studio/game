@@ -12,7 +12,7 @@ namespace Amherst
 
         string[] i4PauseKeys,i4PadKeys;
         int i4PauseDevice=-1,i4PauseRevision;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone   /   knife",
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   knife",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
         string[] i4KeyDoes;
 
@@ -44,9 +44,9 @@ namespace Amherst
                 string one=Actions.Label(first,label),two=Actions.Label(second,label);
                 return one==two?one:one+" / "+two;
             }
-            return Array.ConvertAll(new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
+            return Array.ConvertAll(new[]{"Left stick   /   triggers",Pair(Cmd.Jump,Cmd.Handbrake,a),
                 Pair(Cmd.Board,Cmd.Dismount,y),"Right stick",
-                Actions.Label(Cmd.Talk,"D-pad right")+" / "+Actions.Label(Cmd.Horn,"L-stick click"),
+                Actions.Label(Cmd.Talk,"D-pad right")+" / "+Pair(Cmd.Sprint,Cmd.Horn,"L-stick click"),
                 Actions.Label(Cmd.OpenMap,Pad16Hints.Name("View"))+" / "+Actions.Label(Cmd.Raise,"D-pad up")+" / "+Actions.Label(Cmd.PadKnife,"down"),
                 Pair(Cmd.Punch,Cmd.Headlights,x)+"   /   "+Pair(Cmd.Cancel,Cmd.View,b),
                 Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"},Pad16Sense.Words);
@@ -64,6 +64,7 @@ namespace Amherst
             I4Toggle("invert",pad.pad16Invert,v=>pad.pad16Invert=v);
             I4Toggle("rumble",pad.pad16Rumble,v=>pad.pad16Rumble=v);
             I4Toggle("southpaw",pad.pad16Southpaw,v=>pad.pad16Southpaw=v);
+            I4Toggle("shift-for-me",pad.pad20ShiftForMe,v=>pad.pad20ShiftForMe=v);
             i2Root.RegisterCallback<DetachFromPanelEvent>(_=>pad.Pad16Save());
             i2Root.Q("dead").Focus();
         }

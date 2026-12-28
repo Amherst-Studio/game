@@ -117,7 +117,8 @@ namespace Amherst.TownSound
                 if(name.StartsWith("car/open_",StringComparison.Ordinal)||name.StartsWith("car/shut_",StringComparison.Ordinal))caller="Board18 / ToggleCar / Coop16HearPlayer > TownAudio.CarDoor23";
                 if(name=="bus/air"||name=="bus/door"){caller="Homecoming.BusStop > TownAudio.BusStop";status="bus hook";}
                 if(name.StartsWith("door/",StringComparison.Ordinal)){caller="Homecoming.Door > Director.Door";status="place hook";}
-                if(name=="bike/freewheel"){caller="none";status="no bicycle in main";}
+                if(name=="bike/freewheel")caller="Homecoming.Bike29Input > TownAudio.Bike29Sound";
+                if(name=="door/shop_bell")caller+=" + TownAudio.Bike29Sound";
                 if(name=="step/asphalt/walk"||name=="step/asphalt/run"||name=="step/concrete/walk"||name=="step/concrete/run")
                     caller+=" + Homecoming.Footsteps23 > TownAudio.Landing23";
                 if(name.StartsWith("cafe/",StringComparison.Ordinal)||id==bedSound[11]||id==bedSound[13])status="needs room state";

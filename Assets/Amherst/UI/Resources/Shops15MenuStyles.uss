@@ -57,3 +57,31 @@
 #store, #take, #store-all { left: 28px; top: 240px; width: 160px; height: 44px; }
 #take { left: 204px; }
 #store-all { top: 300px; height: 40px; }
+
+#upgrades { left: 28px; top: 450px; width: 200px; height: 44px; }
+#for-sale { left: 244px; top: 450px; width: 200px; height: 44px; }
+#tune-back, #sales-back { top: auto; right: 184px; bottom: 18px; width: 140px; height: 40px; }
+#tune-prev, #tune-next { left: 28px; top: 116px; width: 40px; height: 30px; }
+#tune-next { left: auto; right: 28px; }
+#tune-car { left: 80px; top: 116px; height: 30px; font-size: var(--copy); -unity-font: var(--heavy); }
+#tune-count { right: 80px; top: 116px; height: 30px; font-size: var(--caption); color: var(--muted); }
+#tune-rows { position: absolute; left: 28px; right: 28px; top: 154px; }
+.tune-row { height: 28px; margin-bottom: 3px; background-color: rgba(20,31,41,0.9); }
+.tune-row.selected { background-color: var(--slate); }
+#tune-rows Label { left: 12px; top: 0; height: 28px; font-size: var(--caption); -unity-font: var(--heavy); }
+#tune-rows .value { left: 186px; color: var(--muted); -unity-font: var(--regular); }
+#tune-rows .value.changed { color: var(--mint); }
+#tune-rows Button { left: 344px; top: 2px; width: 70px; height: 24px; font-size: var(--credit); }
+#tune-rows .buy { left: 424px; width: 140px; }
+#tune-rows .sell { left: auto; right: 4px; width: 130px; }
+#tune-figures { position: absolute; left: 28px; top: 438px; width: 420px; }
+.figure { height: 19px; }
+#tune-figures Label { top: 0; height: 19px; font-size: var(--credit); left: 12px; }
+#tune-figures .now { left: 186px; -unity-font: var(--heavy); }
+#tune-figures .then { left: 312px; color: var(--mint); -unity-font: var(--heavy); }
+#sales .intro { left: 28px; }
+#sale-rows { position: absolute; left: 28px; right: 28px; top: 156px; }
+.sale { height: 52px; margin-bottom: 6px; background-color: rgba(20,31,41,0.9); }
+#sale-rows Label { left: 16px; top: 0; height: 52px; font-size: var(--copy); -unity-font: var(--heavy); }
+#sale-rows .price { left: auto; right: 102px; color: var(--gold); font-size: 18px; }
+#sale-rows Button { top: 8px; right: 16px; width: 74px; height: 36px; }

@@ -110,6 +110,7 @@ namespace Amherst
             if(coop16On)for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0)continue;
+                if(Bike29Peer(g))continue;
                 var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading};
                 townAudio.Traffic(peer,dt,PeerVehicle23(g),(g.flags&F16Horn)!=0);
             }
@@ -213,7 +214,7 @@ namespace Amherst
                     if(loose){looseL+=.5f;looseR+=.5f;}
                     if(w.Grounded){
                         float over=Mathf.Max(Mathf.Abs(w.SlipY)-.17f,Mathf.Abs(w.SlipX)-.3f);
-                        float amount=Mathf.Clamp01(over*3.2f)*Mathf.Clamp01((v-2)/4);
+                        float amount=Mathf.Clamp01(over*3.2f)*Mathf.Max(Mathf.Clamp01((v-2)/4),Homecoming.Burnout20Squeal);
                         if(loose)slipLoose=Mathf.Max(slipLoose,amount);else slip=Mathf.Max(slip,amount);
                     }
                 }
