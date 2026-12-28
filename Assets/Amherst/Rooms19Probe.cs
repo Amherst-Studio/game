@@ -364,8 +364,8 @@ namespace Amherst
             Check(room.guests.Count>0&&room.guests.Count<=8,"people "+r.name,room.guests.Count.ToString());
             // One action: the counter's window where there is one, else the card.
             int use=0;
-            for(int k=0;k<r.actions.Length;k++)if(ShopOf(r,r.actions[k])>=0){use=k;break;}
-            if(ShopOf(r,r.actions[use])<0)for(int k=0;k<r.actions.Length;k++)if(r.actions[k].verb=="read"||r.actions[k].verb=="look"){use=k;break;}
+            for(int k=0;k<r.actions.Length;k++)if(Counter57(r,r.actions[k])){use=k;break;}
+            if(!Counter57(r,r.actions[use]))for(int k=0;k<r.actions.Length;k++)if(r.actions[k].verb=="read"||r.actions[k].verb=="look"){use=k;break;}
             var way=Way(r,r.Local(game.Rooms19Player),new Vector2(r.actions[use].x,r.actions[use].y),.45f);
             if(way!=null)yield return WalkPath(room,way);
             yield return null;
@@ -488,7 +488,8 @@ namespace Amherst
             yield return StepIn(i,0);Leave();yield return Settle();
             GC.Collect();
             yield return Resources.UnloadUnusedAssets();
-            int meshes=Resources.FindObjectsOfTypeAll<Mesh>().Length,mats=Resources.FindObjectsOfTypeAll<Material>().Length,objects=GetComponentsInChildren<Transform>(true).Length;
+            var before57=new HashSet<EntityId>();
+            int meshes=Meshes57(before57,true),mats=Resources.FindObjectsOfTypeAll<Material>().Length,objects=GetComponentsInChildren<Transform>(true).Length;
             int rounds=0;
             for(int k=0;k<20;k++){
                 yield return StepIn(i,0);
@@ -500,8 +501,8 @@ namespace Amherst
             }
             GC.Collect();
             yield return Resources.UnloadUnusedAssets();
-            int meshes2=Resources.FindObjectsOfTypeAll<Mesh>().Length,mats2=Resources.FindObjectsOfTypeAll<Material>().Length,objects2=GetComponentsInChildren<Transform>(true).Length;
-            Check(rounds==20&&meshes2<=meshes+3&&mats2<=mats+3&&objects2<=objects+10,"20 times in and out",$"rounds {rounds} meshes {meshes}->{meshes2} materials {mats}->{mats2} objects {objects}->{objects2}");
+            int meshes2=Meshes57(before57,false),mats2=Resources.FindObjectsOfTypeAll<Material>().Length,objects2=GetComponentsInChildren<Transform>(true).Length;
+            Check(rounds==20&&meshes2<=meshes+3&&mats2<=mats+3&&objects2<=objects+10,"20 times in and out",$"rounds {rounds} room meshes {meshes}->{meshes2} materials {mats}->{mats2} objects {objects}->{objects2}");
             // Far away nothing is kept.
             game.Teleport(new Vector2(662,-1000),0);
             yield return Seconds(1.5f);
@@ -510,13 +511,35 @@ namespace Amherst
             Check(kept2==0&&planned.Count==0,"dropped far away",$"{kept2} rooms, {planned.Count} plans");
         }
 
+        static bool Counter57(Rooms19Room room,Rooms19Action action)=>action.service=="guns"||ShopOf(room,action)>=0;
+
+        // Reloaded parts have new IDs. Count by room even if a leaked mesh lost its owner.
+        int Meshes57(HashSet<EntityId> before,bool baseline){
+            int count=0;
+            var all=Resources.FindObjectsOfTypeAll<Mesh>();
+            foreach(var mesh in all){
+                var id=mesh.GetEntityId();
+                string name=mesh.name;
+                int split=name.LastIndexOf(' ');
+                bool part=false;
+                if(split>0&&int.TryParse(name.Substring(split+1),out _)){
+                    string owner=name.Substring(0,split);
+                    foreach(var room in book.rooms)if(room.name==owner){part=true;count++;break;}
+                }
+                if(baseline)before.Add(id);
+                else if(!before.Contains(id))Debug.Log($"PROBE NOTE rooms19 new mesh '{name}' id={id} room={part}");
+            }
+            Debug.Log($"PROBE NOTE rooms19 baseline={baseline} all meshes={all.Length} room meshes={count}");
+            return count;
+        }
+
         // The faults of the review that a script can make happen.
         IEnumerator Faults(){
             int i=Index("diner"),lib=Index("library"),bar=Index("barber"),books=Index("books");
             // Data: nothing on offer that does nothing.
             string idle="";
             foreach(var r in book.rooms)foreach(var a in r.actions)
-                if(a.verb!="read"&&a.verb!="look"&&a.verb!="talk"&&a.verb!="ride"&&a.verb!="sit"&&ShopOf(r,a)<0&&!a.label.Contains("time passes"))idle+=$" {r.name}:{a.verb}:{a.label}";
+                if(a.verb!="read"&&a.verb!="look"&&a.verb!="talk"&&a.verb!="ride"&&a.verb!="sit"&&!Counter57(r,a)&&!a.label.Contains("time passes"))idle+=$" {r.name}:{a.verb}:{a.label}";
             Check(idle.Length==0,"nothing on offer that does nothing",idle);
             // Moved away while the screen goes black.
             Valley.RequestHour(13,true);
@@ -590,7 +613,7 @@ namespace Amherst
             standing=room.guests;outside=inBox=frames=0;
             for(int k=0;k<24;k++){game.Rooms19Heading=k*Mathf.PI/12;yield return null;yield return null;Watch(room);}
             Check(outside==0&&inBox==0&&game.Rooms19FirstPerson,"first person: looked round",$"off the outline {outside}, in a box {inBox}, of {frames}");
-            int use=Array.FindIndex(r.actions,a=>ShopOf(r,a)>=0);
+            int use=Array.FindIndex(r.actions,a=>Counter57(r,a));
             var way=Way(r,r.Local(game.Rooms19Player),new Vector2(r.actions[use].x,r.actions[use].y),.45f);
             if(way!=null)yield return WalkPath(room,way);
             yield return Press(Key.Digit2);
@@ -668,7 +691,7 @@ namespace Amherst
             Check(inside!=null,"pad: walk up and go in",$"prompt '{Prompt}' {(game.Rooms19Player-doors[i][0]).magnitude:F2} m");
             if(inside!=null){
                 var room=inside;standing=room.guests;
-                int use=Array.FindIndex(r.actions,a=>ShopOf(r,a)>=0);
+                int use=Array.FindIndex(r.actions,a=>Counter57(r,a));
                 yield return PadTo(room,new Vector2(r.actions[use].x,r.actions[use].y));
                 yield return PadPush(right:1);
                 yield return Seconds(.6f);
@@ -676,11 +699,13 @@ namespace Amherst
                 yield return Shot("barber-pad");
                 game.Rooms19Give(100);
                 int cash=game.StreetCash;
-                for(int k=0;k<4&&game.StreetCash==cash;k++){
-                    yield return PadPush(down:1);
-                    yield return PadPush(GamepadButton.South);
-                }
-                Check(game.StreetCash<cash,"pad: bought at the counter",$"cash {cash} to {game.StreetCash}");
+                string first57=Shops15Host.Focus57;
+                yield return PadPush(down:1);
+                string down57=Shops15Host.Focus57;
+                yield return PadPush(GamepadButton.South);
+                int cost57=Skills16.ShopPrice(Shops15Places.LookPrice[1]);
+                Check(first57=="look-0"&&down57=="look-3"&&cash-game.StreetCash==cost57,"pad: bought at the counter",
+                    $"focus '{first57}' to '{down57}' Band ${cost57} cash {cash} to {game.StreetCash}");
                 yield return PadPush(GamepadButton.East);
                 Check(!Shops15Host.Pad16MenuUp&&inside==room,"pad: window shut with B",game.Rooms19State());
                 yield return PadTo(room,new Vector2(r.spawnX,r.spawnY));
@@ -799,6 +824,11 @@ namespace Amherst
             Coop16Check(!Street13PoliceWithin(player,40),"rooms: no police at the guest indoors");
             yield return Coop16Stage(4);
         }
+    }
+
+    public sealed partial class Shops15Host
+    {
+        internal static string Focus57=>(shops15Live?.i3Shop.Root?.focusController?.focusedElement as UnityEngine.UIElements.Button)?.name;
     }
 
     public sealed partial class Pad16Host

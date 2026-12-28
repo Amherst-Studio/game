@@ -98,7 +98,7 @@ namespace Amherst
             for(int i=0;i<missions13Book.Activities.Length;i++)
                 if(Missions13Offered(i)){offered+=" "+missions13Book.Activities[i].Id;count++;}
             Debug.Log("AMHERST missions13 offered:"+offered);
-            Missions13Check(count==15+vega+change,"all offered",count+" of "+(15+vega+change));
+            Missions13Check(count==16+vega+change,"all offered",count+" of "+(16+vega+change));
             mute=true;missions13ProbeTrace=Valley.Has("-missions13Trace");
             missions13ProbeReal|=Valley.Has("-missions13Drive");
             Missions13Timers();

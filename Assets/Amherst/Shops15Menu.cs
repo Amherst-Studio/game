@@ -75,7 +75,7 @@ namespace Amherst
                 buy.RegisterCallback<FocusInEvent>(_=>{
                     for(int i=0;i<meals.childCount;i++)meals[i].EnableInClassList("selected",meals[i]==row);
                 });
-                if(n==0)buy.Focus();
+                if(n==0)I3Menu.FocusShown(buy);
                 int last=-1;
                 i3Shop.Refresh+=()=>{
                     int dollars=Skills16.ShopPrice(Shops15Places.FoodPrice[slot]);
@@ -84,11 +84,14 @@ namespace Amherst
             }
         }
 
+        // The barber skips clothing slots but keeps its posted row prices.
+        int LookPrice57(int slot)=>Skills16.ShopPrice(Shops15Places.LookPrice[rooms19Barber&&slot>=3?slot-2:slot]);
+
         internal bool Shops15LookAdvance(int who,int row,bool charge)
         {
             who=Shops15WhoIndex(who);
             if(row<0||row>=Shops15Places.LookPrice.Length)return false;
-            int price=Skills16.ShopPrice(Shops15Places.LookPrice[row]);
+            int price=LookPrice57(row);
             if(charge&&!Shops15Pay(price,"look"))return false;
             if(row==0)shops15Hair[who]=(byte)((shops15Hair[who]+1)%Shops15Places.Hair.Length);
             else if(row==1)shops15Coat[who]=(byte)((shops15Coat[who]+1)%Shops15Places.Cloth.Length);
@@ -113,11 +116,11 @@ namespace Amherst
                 traveler.text="Traveler  "+(who+1)+" / "+Shops15TravelerCount()+"     drag is the turn-table";
             };
             var rows=i3Shop.Root.Q("looks");
-            Shops15LookRow(rows,"Hair",shops15Hair,Shops15Places.Hair.Length);
-            if(!rooms19Barber)Shops15LookRow(rows,"Coat",shops15Coat,Shops15Places.Cloth.Length);
-            if(!rooms19Barber)Shops15LookRow(rows,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
-            Shops15LookRow(rows,"Band",shops15Band,Shops15Places.Cloth.Length);
-            Shops15LookRow(rows,"Pin",shops15Pin,2);
+            Shops15LookRow(rows,0,"Hair",shops15Hair,Shops15Places.Hair.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,1,"Coat",shops15Coat,Shops15Places.Cloth.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,2,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
+            Shops15LookRow(rows,3,"Band",shops15Band,Shops15Places.Cloth.Length);
+            Shops15LookRow(rows,4,"Pin",shops15Pin,2);
             i3Shop.Bind("wear",()=>{
                 shops15Styled=true;
                 Shops15ApplyLook(shops15Game.Shops15Traveler);
@@ -126,10 +129,8 @@ namespace Amherst
             });
         }
 
-        void Shops15LookRow(VisualElement rows,string label,byte[] values,int count)
+        void Shops15LookRow(VisualElement rows,int index,string label,byte[] values,int count)
         {
-            int index=rows.childCount;
-            int basePrice=Shops15Places.LookPrice[Mathf.Min(index,Shops15Places.LookPrice.Length-1)];
             var row=new VisualElement();
             row.AddToClassList("look-row");
             rows.Add(row);
@@ -143,11 +144,11 @@ namespace Amherst
             var next=new Button{name="look-"+index,text="NEXT"};
             row.Add(next);
             i3Shop.Bind(next,()=>Shops15LookAdvance(shops15Game.Shops15Traveler,index,true));
-            if(index==0)next.Focus();
+            if(index==0)I3Menu.FocusShown(next);
             int last=-1,lastPrice=-1;
             i3Shop.Refresh+=()=>{
                 int value=values[Shops15WhoIndex(shops15Game.Shops15Traveler)];
-                int price=Skills16.ShopPrice(basePrice);
+                int price=LookPrice57(index);
                 if(value!=last){last=value;number.text=(value+1)+" / "+count;}
                 if(price!=lastPrice){lastPrice=price;cost.text="$"+price;}
             };
@@ -161,7 +162,7 @@ namespace Amherst
                 shops15Game.Shops15Repair();
                 shops15Game.Shops15Tell("Panels set");
             });
-            repair.Focus();
+            I3Menu.FocusShown(repair);
             var paint=i3Shop.Root.Q<Label>("paint-name");
             var paints=i3Shop.Root.Q("paints");
             for(int i=0;i<Shops15Places.Paints;i++)
@@ -244,7 +245,7 @@ namespace Amherst
         {
             var stored=i3Shop.Root.Q<Label>("stored");
             var amount=i3Shop.Root.Q<Label>("amount");
-            i3Shop.Bind("less",()=>shops15BankPick=Mathf.Max(5,shops15BankPick-5)).Focus();
+            I3Menu.FocusShown(i3Shop.Bind("less",()=>shops15BankPick=Mathf.Max(5,shops15BankPick-5)));
             i3Shop.Bind("more",()=>shops15BankPick=Mathf.Min(500,shops15BankPick+5));
             i3Shop.Bind("store",()=>Shops15Transfer(shops15BankPick,true));
             i3Shop.Bind("take",()=>Shops15Transfer(shops15BankPick,false));
