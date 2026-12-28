@@ -66,9 +66,10 @@ namespace Amherst
         // The short approach stays on the same side while stepping out of reach.
         IEnumerator Heist29Post(int actor,int side){
             var e=missions13;
-            e.Side(actor,side,out float x,out float y);
-            var centre=missions13Actors[actor].at;
-            var target=new Vector2(x,y);
+            // From the actor as it is drawn: a guest's engine is not told where the cast stands.
+            var thing=missions13Actors[actor];
+            var centre=thing.at;
+            var target=centre+new Vector2(Mathf.Cos(thing.facing),Mathf.Sin(thing.facing))*(side==0?-A13.Condition.PostSide:A13.Condition.PostSide);
             if(e.Look!=0)target+=(target-centre).normalized*2.8f;
             if(Vector2.Distance(player,target)>.6f)yield return Missions13WalkTo(target,.55f);
             yield return null;

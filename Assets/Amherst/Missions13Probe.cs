@@ -581,6 +581,7 @@ namespace Amherst
                     case A13.Is.Air:air=c;break;
                     case A13.Is.Away:away=c;break;
                     case A13.Is.Time:break;
+                    case A13.Is.Speed:break;              // the robot stands still where it arrives
                     case A13.Is.Aboard:if(!missions13Actors[c.Actor].aboard)fetch=c.Actor;break;
                     case A13.Is.Photo:photo=c;foot=true;break;
                     case A13.Is.Collect:case A13.Is.Search:list=c;if(c.Photo)foot=true;break;

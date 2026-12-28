@@ -115,7 +115,7 @@ namespace Amherst
             truck.at=was;
 
             var h=missions13Actors[heist29Hattie];
-            Teleport(h.at+Vector2.up*10,0);
+            Teleport(h.at+Vector2.up*10,WorldData.Heading(Vector2.down));
             e.TestEnter(Heist29Step("held"));Missions13Drain();Heist29Tick(0);
             Missions13Check(h.here&&Heist29Holds(h.at+Vector2.right*50)&&!Heist29Holds(h.at+Vector2.right*70),"Hattie 50 and 70 metres");
             yield return Missions13Frames(15);
@@ -123,6 +123,19 @@ namespace Amherst
             yield return null;
             Heist29Tick(15);
             Missions13Check(!Heist29Holds(h.at),"Hattie releases police");
+
+            // The garage: the machine on the ground pays out. For the picture.
+            e.TestEnter(Heist29Step("open"));Missions13Drain();
+            yield return Missions13Frames(10);
+            e.TestEnter(Heist29Step("coins"));Missions13Drain();
+            Missions13StepOut();
+            var paid=missions13Actors[box];
+            var front=new Vector2(Mathf.Sin(paid.facing),Mathf.Cos(paid.facing));
+            Teleport(paid.at+front*4,WorldData.Heading(-front));
+            yield return Missions13Wait(2);
+            Missions13Check(paid.here&&heist29Coins>30,"quarters pour at the garage",heist29Coins.ToString());
+            Missions13Picture13("heist29-coins");
+            yield return null;
             e.Quit();Missions13Drain();
             Debug.Log("AMHERST heist29Crew failures "+missions13ProbeFails);
             Application.Quit(missions13ProbeFails==0?0:3);

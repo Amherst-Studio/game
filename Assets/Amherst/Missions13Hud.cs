@@ -74,6 +74,10 @@ namespace Amherst
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
             bool near=who=="The machine";                  // a voice without a body, and never on the phone
+#if AMHERST_TESTS
+            // Host and guest each write what their own screen got, so a two-game run shows the finished words.
+            if(near&&testing)Debug.Log("PROBE NOTE machine line "+(coop16Client?"(guest): ":": ")+text);
+#endif
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
