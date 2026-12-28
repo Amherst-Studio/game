@@ -45,7 +45,7 @@ namespace Amherst
             (352.5f,1038.5f,-173.4f,"Gray Street"),
             (-808.1f,2586.0f,72.2f,"Snell Street"),
             (428.6f,343.0f,152.8f,"Hills Road"),
-            (-2053.7f,1436.4f,3.9f,"Stadium Drive"),
+            (-2052.5f,1418.4f,3.9f,"Stadium Drive"),   // Give the uphill approach another 18 m before takeoff.
             (-722.4f,3298.0f,77.9f,"Jeffrey Lane"),
             (-1783.5f,409.3f,162.9f,"Mullins Way"),
             (1018.5f,2918.3f,-74.8f,"Stanley Street"),
