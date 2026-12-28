@@ -497,16 +497,18 @@ namespace Amherst
         }
         // One group for each distance at which something of the tile goes. The middle of a 48 m tile is up to 34 m
         // further away than its edge.
+        void Lots10RaisePoles(Lots10.Tile tile){
+            var go=new GameObject("Poles");go.transform.SetParent(tile.root.transform,false);
+            Solid18.Reach(go,tile.centre,Lots10.PoleFar+34,
+                Solid18.Stand(go.transform,"Poles",tile.poles,lots10Surface,Matrix4x4.identity,ShadowCastingMode.On));
+        }
         void Lots10Raise(Lots10.Tile tile){
             const float Edge=34;
             tile.root=new GameObject("Lot "+tile.key);tile.root.transform.SetParent(transform,false);
             MeshRenderer Stand(Transform home,string title,Mesh mesh,Material material,ShadowCastingMode shadows)=>
                 mesh?Solid18.Stand(home,title,mesh,material,Matrix4x4.identity,shadows):null;
             GameObject Group(string title){var go=new GameObject(title);go.transform.SetParent(tile.root.transform,false);return go;}
-            if(tile.poles){
-                var go=Group("Poles");
-                Solid18.Reach(go,tile.centre,Lots10.PoleFar+Edge,Stand(go.transform,"Poles",tile.poles,lots10Surface,ShadowCastingMode.On));
-            }
+            if(tile.poles)Lots10RaisePoles(tile);
             if(tile.paint){
                 var go=Group("Paint");
                 Solid18.Reach(go,tile.centre,tile.paintFar+Edge,Stand(go.transform,"Paint",tile.paint,lots10Paint,ShadowCastingMode.Off));

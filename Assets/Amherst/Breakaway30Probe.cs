@@ -178,7 +178,15 @@ namespace Amherst
             foreach(var g in gone30)if((g.map-at).sqrMagnitude<.01f)g.away=Give30Hours;
             yield return Collide16Settle(2.5f);
             bool forgotten=!gone30.Exists(g=>(g.map-at).sqrMagnitude<.01f);
+            // Replay an old break before streaming the block, then repair it in view.
+            var source=give==Give30Lamp?Solid8Source.Pole:give==Give30Sign?Solid8Source.Post:Solid8Source.Prop;
+            var item=new Coop29Item{kind=4,x=Mathf.Round(at.x*100)/100,y=Mathf.Round(at.y*100)/100,data=(int)source|(give<<8)};
+            Coop29ApplyPost(item,true);
             yield return Collide16Stage(at+new Vector2(0,-9),Vector2.up);
+            Collide16Line(solid8.broken.Contains(Key30(at,source))&&Break30Shape(at,give)==null&&
+                (give!=Give30Lamp||Lamps30Near(head,1.2f)==0),name+" replay before load","no solid or light");
+            Coop29ApplyPost(item,false);
+            Solid8Rebuild(player,Vector2.up);
             var s=Break30Shape(at,give);
             int now=Lamps30Near(head,1.2f);
             Collide16Look(at,Vector2.up);

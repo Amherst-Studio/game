@@ -250,6 +250,14 @@ namespace Amherst
             var g=coop16Guests[id];
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
             if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            // A claimed mission car would move the actor and redirect damage to it.
+            if(Coop29Host&&loan>=0&&loan!=g.loan){
+                if(missions13?.Now==null||loan>=missions13.CastCount||Coop16LoanHolder(loan)>=0)return;
+                var actor=missions13Actors[loan];
+                if(actor.model=="bicycle"){
+                    if((flags&F16Triumph)==0||type!=Bike29Type)return;
+                }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
+            }
             // Only an accepted driver-to-foot transition beside the car can sound its door.
             if(g.heard&&g.pose.pose!=Lake27BoatPose&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
                 &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);

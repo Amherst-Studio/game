@@ -385,6 +385,9 @@ namespace Amherst
             Coop29ShotsBegin(client);Coop29LawBegin(client);Coop29SeenBegin(client);Coop29SceneBegin(client);
         }
         void Coop29End(bool guest){
+            if(!guest)for(int i=1;i<coop16Guests.Length;i++)Wreck31ReleaseSeat(i);
+            Array.Clear(coop29GarageOwners,0,coop29GarageOwners.Length);
+            Array.Clear(coop29Imports,0,coop29Imports.Length);
             Coop29ShotsEnd(guest);Coop29LawEnd(guest);Coop29SeenEnd(guest);Coop29SceneEnd(guest);
             Array.Clear(coop29Records,0,coop29Records.Length);
             Array.Clear(coop29Grace,0,coop29Grace.Length);
@@ -418,10 +421,7 @@ namespace Amherst
         void Coop29Gone(int seat){
             Coop29Reap(seat,coop16.Peers[seat],true);
             Coop29ShotsGone(seat);Coop29LawGone(seat);Coop29SeenGone(seat);Coop29SceneGone(seat);
-            if(Coop29Host){
-                Wreck31Reuse(Wreck31Own(seat,true));Wreck31Reuse(Wreck31Own(seat,false));
-                Wreck31Reuse(Wreck31Rally(seat));
-            }
+            if(Coop29Host)Wreck31Reuse(Wreck31Rally(seat));
             Coop29FreeFoes(seat);Coop29ResetSeat(seat,false);
         }
         void Coop29Tick(float dt){
