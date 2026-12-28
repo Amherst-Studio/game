@@ -196,6 +196,7 @@ namespace Amherst
             double ms=guns27Ms+guns27Watch.Elapsed.TotalMilliseconds;guns27Ms=0;
             guns27Frames++;guns27CostSum+=ms;if(ms>guns27Worst)guns27Worst=ms;
             Arms29PlacesLate(dt);
+            Arms29HandLate(dt);
         }
         double guns27CostSum;
     }
