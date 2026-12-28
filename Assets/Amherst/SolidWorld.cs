@@ -519,7 +519,8 @@ namespace Amherst
                 var post=tile.posts30[i];
                 stems.Add(post.map);
                 var s=new Solid8Shape{circle=true,c=post.map,r=post.radius,y0=post.foot.y-.4f,y1=post.foot.y+post.height,walk=.2f,
-                    source=Solid8Source.Pole,strength=Homecoming.Give30Strength,give=Homecoming.Give30Lamp,cell=key,element=i};
+                    source=Solid8Source.Pole,strength=post.held?0:Homecoming.Give30Strength,
+                    give=post.held?Homecoming.Give30None:Homecoming.Give30Lamp,cell=key,element=i};
                 if(w.broken.Contains(s.Key)){tile.houses.RemoveAll(f=>(f.center-post.map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);continue;}
                 w.Add(into,s);
             }

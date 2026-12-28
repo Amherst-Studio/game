@@ -340,44 +340,59 @@ namespace Amherst
             Coop29Clear(Coop29Quarry,kind,number):Police30Line(eye,player);
 
         // ------------------------------------------------------------ broken lamps, signs, meters and hydrants
-        // One thing broken: where, what and how fast it was hit. The host passes a guest's on to the others.
-        Net16Writer Coop16Write30(Vector2 map,Solid8Source source,Vector2 velocity){
+        // One thing broken, or standing again: where, what, its key and how fast it was hit. The host passes a guest's on.
+        // The key goes as its two whole decimetre numbers: made again from a rounded position it can differ.
+        Net16Writer Coop16Write30(Vector2 map,long key,Solid8Source source,Vector2 velocity,bool stands){
             var w=Coop16Begin16(C16Broke30);
             w.Fixed32(map.x,100);w.Fixed32(map.y,100);w.Byte((int)source);
+            int x=(int)(key>>32)^((int)source<<24),y=(int)key;     // Solid8Shape.Key, taken apart
+            w.I32(x);w.I32(y);
             w.Byte(Mathf.Clamp(Mathf.RoundToInt(velocity.x)+128,0,255));w.Byte(Mathf.Clamp(Mathf.RoundToInt(velocity.y)+128,0,255));
+            w.Bool(stands);
             return w;
         }
-        void Coop16Broke30(Vector2 map,Solid8Source source,Vector2 velocity){
-            if(coop16On)Coop16Send(Coop16Write30(map,source,velocity));
+        void Coop16Broke30(Vector2 map,Solid8Source source,Vector2 velocity,bool stands=false){
+            if(coop16On)Coop16Send(Coop16Write30(map,Key30(map,source),source,velocity,stands));
         }
         // Everything that lies broken, for somebody joining.
         void Coop16SendBroke30(int to){
-            foreach(var g in gone30){var w=Coop16Write30(g.map,g.source,default);coop16.Send(to,w.Data,w.Length,true);}
+            foreach(var g in gone30){var w=Coop16Write30(g.map,g.key,g.source,default,false);coop16.Send(to,w.Data,w.Length,true);}
         }
         void Coop16HearBroke30(int from,Net16Reader r){
             var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
             var source=(Solid8Source)r.Byte();
+            int x=r.I32(),y=r.I32();
             var velocity=new Vector2(r.Byte()-128,r.Byte()-128);
-            if(!r.Ok||source!=Solid8Source.Pole&&source!=Solid8Source.Post&&source!=Solid8Source.Prop){r.Ok=false;return;}
+            bool stands=r.Bool();
+            if(!r.Ok||source!=Solid8Source.Pole&&source!=Solid8Source.Post&&source!=Solid8Source.Prop||
+               Mathf.Abs(x-map.x*10)>1.1f||Mathf.Abs(y-map.y*10)>1.1f){r.Ok=false;return;}
+            long key=((long)x<<32)^(uint)y^((long)source<<56);
+            if(stands){
+                if(!coop16Client)return;               // only the host counts the day
+                for(int i=gone30.Count-1;i>=0;i--)if(gone30[i].key==key)Stand30(i);
+                if(solid8!=null)solid8.broken.Remove(key);
+                return;
+            }
             if(!coop16Client){
-                if((coop16Guests[from].map-map).sqrMagnitude>25*25)return;
-                if(Coop16MayPassOn(from,Coop29Channel.News)){var w=Coop16Write30(map,source,velocity);coop16.SendAll(w.Data,w.Length,true,from);}
+                // A guest also reports what the traffic and the police around it run over, up to 60 m away.
+                if((coop16Guests[from].map-map).sqrMagnitude>75*75)return;
+                if(Coop16MayPassOn(from,Coop29Channel.News)){var w=Coop16Write30(map,key,source,velocity,false);coop16.SendAll(w.Data,w.Length,true,from);}
             }
             if(solid8==null)return;
             Solid8Shape shape=null;
             int n=solid8.Query(map,.5f,solid8Found);
             for(int i=0;i<n;i++){
                 var s=solid8Found[i];
-                if(s.give!=Give30None&&s.source==source&&(s.c-map).sqrMagnitude<.04f){shape=s;break;}
+                if(s.give!=Give30None&&s.Key==key){shape=s;break;}
             }
             // Where we have no shape it is only remembered, and left out when its cell is made.
             if(shape!=null)Break30(shape.c,source,shape,velocity,false);
-            else if(solid8.broken.Add(Key30(map,source))){
+            else if(solid8.broken.Add(key)){
                 var cell=WorldData.Cell(map);
-                gone30.Add(new Gone30{map=map,key=Key30(map,source),cell=cell,source=source,foot=data.World(map)});
+                gone30.Add(new Gone30{map=map,key=key,cell=cell,source=source,foot=data.World(map)});
                 // A lamp post we can see but have no shape for yet still goes, and its light with it.
                 var posts=source==Solid8Source.Pole?town.Posts30At(cell):null;
-                if(posts!=null)foreach(var p in posts)if((p.map-map).sqrMagnitude<.04f){if(p.body)Destroy(p.body);Dark30(p.head);}
+                if(posts!=null)foreach(var p in posts)if(!p.held&&Key30(p.map,source)==key){if(p.body)Destroy(p.body);p.body=null;Dark30(p.head);}
                 if(source==Solid8Source.Pole)town.Lot30Redraw(Lots10.At(map));
             }
         }

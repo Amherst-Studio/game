@@ -293,7 +293,7 @@ namespace Amherst {
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;
             FabricReplace(tile,data);
-            tile.posts30=Lamps30.Cut(tile.surfaces);
+            tile.posts30=Lamps30.Cut(tile.surfaces,data.controls,cell);
             if(tile.surfaces!=null)tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
             if(tile.surfaces!=null){
                 // Retain only bounded buffers between reads. Outsize civic
