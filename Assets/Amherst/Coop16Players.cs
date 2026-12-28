@@ -82,7 +82,7 @@ namespace Amherst
         }
         sealed class Coop16Guest {
             public bool here,heard;
-            public Coop29Pose pose;public int ride;
+            public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
@@ -393,7 +393,7 @@ namespace Amherst
                 else g.slashClock=0;
                 Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
             }
-            if(g.pose.pose==Fight30StompPose&&(g.flags&F16Down)==0)Fight30Peer(rig,g.pose.phase);
+            Fight30Peer(g,rig,dt);
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
             Coop29Dress(g,rig,dt);
         }
