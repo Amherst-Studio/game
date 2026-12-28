@@ -199,6 +199,8 @@ namespace Amherst
                 var dot=view.Project(Switch30Lives[i].map);
                 if(view.Inside(dot,-8))I5aDot(dot,7,new Color(.32f,.85f,.78f),Switch30Name(i));
             }
+            var store=view.Project(Store30.Door);
+            if(view.Inside(store,-8))I5aDot(store,6,new Color(.2f,.6f,.42f),Store30.Title);
             if(selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){

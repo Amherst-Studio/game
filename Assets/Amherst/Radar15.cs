@@ -535,6 +535,7 @@ namespace Amherst
             if(radar15HasWay)Radar15Mark(radar15Way,player,heading,x,y,w,h,new Color(.98f,.62f,.3f),6f,true);
             if(game.Radar15FriendRide(out var ride))
                 Radar15Mark(ride,player,heading,x,y,w,h,new Color(.45f,.78f,.95f),5.5f,true);
+            Radar15Mark(Store30.Door,player,heading,x,y,w,h,new Color(.3f,.72f,.5f),4,false);
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
             for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages

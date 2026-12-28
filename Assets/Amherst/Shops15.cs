@@ -197,8 +197,8 @@ namespace Amherst
                         (shops15Kind!=Shops15Places.Look&&shops15Game.I3WindowTap(Cmd.Interact)))Shops15Close();
                     else
                     {
-                        Shops15Preview();
-                        i3Shop.Sync();
+                        if(store30Up)store30Menu.Sync();
+                        else{Shops15Preview();i3Shop.Sync();}
                     }
                 }
                 Shops15Markers();
@@ -389,6 +389,7 @@ namespace Amherst
             if(!shops15Open)return;
             shops15Open=false;rooms19Title=null;rooms19Barber=false;
             i3Shop.Close();
+            Store30Close();
             if(shops15Game!=null)
             {
                 shops15Game.ReleaseCamera();
