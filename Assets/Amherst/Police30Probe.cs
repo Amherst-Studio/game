@@ -180,7 +180,12 @@ namespace Amherst
                 int aim=next;
                 while(aim<path.Count-1&&Vector2.Distance(player,path[aim])<9+Mathf.Abs(speed)*.6f)aim++;
                 float err=Angle(heading,Heading(path[aim]-player));
-                if(Mathf.Abs(err)>.4f)want=Mathf.Min(want,8);
+                // Slow down for a wrong course, not for a nose that points aside in a slide.
+                var course=chassis.linearVelocity;float off=err;
+                if(speed>5)off=Angle(Heading(new Vector2(course.x,-course.z)),Heading(path[aim]-player));
+                if(Mathf.Abs(off)>.4f)want=Mathf.Min(want,8);
+                // Keys steer all or nothing. Let go while the car is still turning, or he swings from side to side.
+                err-=chassis.angularVelocity.y*.35f;
                 Police30Key(Key.W,speed<want);Police30Key(Key.Space,speed>want+2);
                 Police30Key(Key.D,err>.05f);Police30Key(Key.A,err<-.05f);
                 yield return Police30Frame();
