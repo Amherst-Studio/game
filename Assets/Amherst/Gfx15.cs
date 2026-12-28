@@ -124,6 +124,7 @@ namespace Amherst
             if(!gfx15On)return;
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
+            Neighborhood.gfx15CarShade=60;
             Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;
             if(gfx15Volume!=null)Destroy(gfx15Volume.gameObject);
         }
@@ -221,6 +222,7 @@ namespace Amherst
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
+            Neighborhood.gfx15CarShade=o.shadow==0?36:o.shadow==1?60:90;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
             // Pop-in (popin21): how much further the near forms of houses, kit pieces, props and parked cars are held, and the
             // head start (m) the near houses are asked for. Low is as it was; the card mostly waits (PERFORMANCE.md).
@@ -287,6 +289,7 @@ namespace Amherst
         // Share of the grass clumps drawn (of four) and how far, for the vegetation option (Grass9.cs).
         internal static int gfx15Thin=4;
         internal static float gfx15Reach=1;
+        internal static float gfx15CarShade=60;
         // Squared distance to a tree counts this many times when its level of detail is picked (GatherGrove).
         internal static float gfx15Leaf=1;
         // Share of the squared range the valley forest is drawn to (DrawForest).

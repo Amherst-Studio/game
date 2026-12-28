@@ -35,7 +35,7 @@ namespace Amherst {
             public int count;
             public LampBatch(int cap,float size,Material source,EffectCards.Shape shape){
                 poses=new Matrix4x4[cap];this.size=size;
-                cards=new EffectCards(new Material(source){enableInstancing=true},shape);
+                cards=new EffectCards(source,shape);
             }
             public void Release()=>cards.Release();
             public void Add(in Matrix4x4 pose){if(count<poses.Length)poses[count++]=pose;}
@@ -98,12 +98,12 @@ namespace Amherst {
 
         // ---- build ----
         bool BuildLamps(){
-            var glow=Resources.Load<Material>("Fx/CarLampGlow");var pool=Resources.Load<Material>("Fx/CarLampPool");
-            if(!glow||!pool||!glow.shader.isSupported||!pool.shader.isSupported){
-                Debug.LogError("AMHERST lamps: CarLampGlow or CarLampPool material missing or unsupported");return false;
+            var glow=Resources.Load<Material>("Fx/CarLampGlow");var pool=Resources.Load<Shader>("Fx/RoadMultiply");
+            if(!glow||!pool||!glow.shader.isSupported||!pool.isSupported){
+                Debug.LogError("AMHERST lamps: CarLampGlow material or RoadMultiply shader missing or unsupported");return false;
             }
-            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,glow,EffectCards.Shape.Lamp);
-            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,pool,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
+            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,new Material(glow){enableInstancing=true},EffectCards.Shape.Lamp);
+            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,new Material(pool),shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
             lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(24,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
