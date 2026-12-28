@@ -796,7 +796,7 @@ namespace Amherst
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             Switch30ParkedCars();
             double startStream=Time.realtimeSinceStartupAsDouble;
-            long m13=Load13.Begin();town.Stream(Switch30Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
+            long m13=Load13.Begin();town.Stream(Intro32Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
             long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
