@@ -161,15 +161,18 @@ namespace Amherst
                 int node=NodeAt(point);
                 if (i==0 || i==street.points.Length-1 || node>=0 && roadNodes[node].legs>=3) return false;
             }
+            if (job==Duty22.Mail) s.centre-=d*Cars18.Body(Cars18.Van).Seat.z;
             var lane=data.LanePoint(r.id,s.centre,d)+side*SideOffset(street);
             if (job == Duty22.Mail)
             {
-                var van=Cars18.Body(Cars18.Van);
+                float half=Cars18.Body(Cars18.Van).width;
                 // Put the passenger window alongside the post. Keep clearance
                 // for the mirror even when the post is inside the mapped edge.
-                s.centre-=d*van.Seat.z;
                 float edge=Mathf.Min(r.width+.32f,r.distance-.48f);
-                s.pull=Mathf.Clamp(edge-Vector2.Dot(lane-r.point,side)-van.width,0,2.65f);
+                s.pull=Mathf.Clamp(edge-Vector2.Dot(lane-r.point,side)-half,0,2.65f);
+                float gap=Vector2.Dot(p-lane,side)-half-s.pull;
+                if (gap<.38f || gap>6) return false;
+                s.window=gap<=1.05f;
             }
             else if (job == Duty22.Delivery)
                 s.pull=Mathf.Min(CurbRoom22(r,lane,side,1.04f),1.65f);
@@ -196,6 +199,7 @@ namespace Amherst
 
         // One mail van. Keep its look-ahead separate from Fixtures22:
         // the bus and the refuse truck borrow that scratch list between frames.
+        readonly HashSet<Vector2> deliveredMail22=new HashSet<Vector2>(512);
         readonly List<Vector2> mailPosts22=new List<Vector2>(192);
         Stop22 mailFrom22, mailNext22;
         Vector2Int mailCell22, mailLow22, mailHigh22;
@@ -210,29 +214,25 @@ namespace Amherst
             return false;
         }
 
+        void ServeMail22(in Stop22 stop)
+        {
+            if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) mailboxVisits22++;
+        }
+
         bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s)
         {
-            if (!Locate22(p,Duty22.Mail,out s)) return false;
+            s=default;
+            if (deliveredMail22.Contains(p) || !Locate22(p,Duty22.Mail,out s)) return false;
             s.source=key;
-            var side=RoutineRight22(s.forward);
-            var points=data.roads[s.road].points;
-            float best=4;
-            s.segment=-1;
-            for (int i=1;i<points.Length;i++)
-            {
-                var ab=points[i]-points[i-1];
-                if (ab.sqrMagnitude<.01f) continue;
-                var q=points[i-1]+ab*Mathf.Clamp01(Vector2.Dot(s.centre-points[i-1],ab)/ab.sqrMagnitude);
-                float error=(q-s.centre).sqrMagnitude;
-                if (error>=best) continue;
-                best=error; s.segment=s.step>0?i:i-1;
-            }
-            if (s.segment<0) return false;
-            var lane=data.LanePoint(s.road,s.centre,s.forward)+side*(SideOffset(data.roads[s.road])+s.pull);
-            float gap=Vector2.Dot(p-lane,side)-Cars18.Body(Cars18.Van).width;
-            if (gap<.38f || gap>6) return false;
-            s.window=gap<=1.05f;
+            s.segment=StopSegment22(s,out _);
+            return s.segment>=0;
+        }
+
+        bool MailReach22(ref Stop22 s)
+        {
             if (s.window) return true;
+            var p=s.target;
+            var side=RoutineRight22(s.forward);
             // Stand on the road-facing side, short of the mailbox footprint.
             // For posts immediately beside the pavement approach from behind.
             s.first=p-side*.85f;
@@ -294,20 +294,14 @@ namespace Amherst
                     !RoadNear(p,out var road) || road.id!=mailFrom22.road ||
                     !MailStop22(p,mailCell22,out var candidate) || candidate.step!=mailFrom22.step) continue;
                 float distance=MailDistance22(mailFrom22.centre,mailFrom22.segment,candidate);
-                if (distance>=2 && distance<mailBest22)
+                if (distance<2 || distance>=mailBest22) continue;
+                if (MailReach22(ref candidate))
                 {
                     mailBest22=distance; mailNext22=candidate; mailFound22=true;
                 }
-                // At most one walk clearance test per slice.
-                break;
+                // At most one potential walk per slice, including rejected walks.
+                if (!candidate.window) break;
             }
-        }
-
-        bool MailStart22(out Stop22 first)
-        {
-            MailSlice22();
-            first=mailFrom22;
-            return !mailScanning22 && mailFound22 && MailPresent22(first) && MailPresent22(mailNext22);
         }
 
         void LeavePost22(Round22 r)
@@ -355,9 +349,12 @@ namespace Amherst
             }
             if (job == Duty22.Mail)
             {
-                if (posts22.Count>0 && MailStop22(posts22[pick%posts22.Count],key,out s) &&
-                    (s.centre-player).sqrMagnitude<135*135 && Approach22(s,MailApproach22,out _,out _))
-                    MailLook22(s);
+                // Services22 dispatches only after the look-ahead confirms a second stop.
+                if (posts22.Count==0) return false;
+                var p=posts22[pick%posts22.Count];
+                if ((p-player).sqrMagnitude<150*150 && MailStop22(p,key,out s) &&
+                    (s.centre-player).sqrMagnitude<135*135 && Approach22(s,MailApproach22,out _,out _) &&
+                    MailReach22(ref s)) MailLook22(s);
                 return false;
             }
             // Use the actual stop poles. A residential street without a transit
@@ -386,11 +383,9 @@ namespace Amherst
         // short enough to start after a bend on a residential street.
         const float MailApproach22=18;
 
-        // Project the start backwards along the measured way. Reject a bend
-        // or junction that could make the traffic planner turn before the call.
-        bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
+        int StopSegment22(in Stop22 s,out Vector2 start)
         {
-            to=-1; start=default;
+            int to=-1; start=default;
             var points=data.roads[s.road].points;
             float best=4;
             for (int i=1;i<points.Length;i++)
@@ -402,7 +397,16 @@ namespace Amherst
                 if (e>=best) continue;
                 best=e; start=q; to=s.step>0?i:i-1;
             }
+            return to;
+        }
+
+        // Project the start backwards along the measured way. Reject a bend
+        // or junction that could make the traffic planner turn before the call.
+        bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
+        {
+            to=StopSegment22(s,out start);
             if (to<0) return false;
+            var points=data.roads[s.road].points;
             for (int k=0;k<40;k++)
             {
                 int prev=to-s.step;
@@ -603,7 +607,7 @@ namespace Amherst
             if (coop16Client) return;
             Left22Tick();
             var now=Now22;
-            if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; }
+            if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; deliveredMail22.Clear(); }
             // Dedicated servers skip all Late hooks. Advance the same CPU
             // placement job in bounded slices instead of inventing bin sites.
             if (coop16ServerOn && kerbside!=null && Valley.Frame%24==0 && now.At(300,950))
@@ -631,24 +635,27 @@ namespace Amherst
                         if (r.dwell<1.8f || mailScanning22) continue;
                         var van=Cars18.Body(Cars18.Van);
                         var window=r.car.lane+r.car.forward*van.Seat.z+RoutineRight22(r.car.forward)*van.width;
-                        if ((window-r.stop.target).sqrMagnitude<=1.2f*1.2f && MailPresent22(r.stop))
-                            mailboxVisits22++;
+                        if ((window-r.stop.target).sqrMagnitude<=1.2f*1.2f) ServeMail22(r.stop);
                         LeavePost22(r);
                         continue;
                     }
                 }
                 if (r.Driver && r.worker==null)
                 {
-                    // The driver first appears on the kerb after the van has
-                    // come to rest, and only on an unwatched stretch of walk.
+                    // Wait for the van to settle before stepping out. Recheck
+                    // the source cell in case the post fell during the drive.
                     if (r.dwell<.32f) continue;
+                    if (mail && !MailPresent22(r.stop))
+                    {
+                        if (!mailScanning22) LeavePost22(r);
+                        continue;
+                    }
                     int wear=Worker22|(r.duty==Duty22.Mail ? Bag22 : Parcel22);
-                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear);
+                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear,atVan:mail);
                     if (r.worker==null)
                     {
-                        // A passing camera can keep the kerb in sight briefly.
-                        // Leave the van stopped, never reveal a new near actor.
-                        if (r.dwell>4 && !mailScanning22)
+                        // Allow a pedestrian time to clear the door.
+                        if (r.dwell>4 && (!mail || !mailScanning22))
                         {
                             if (mail) LeavePost22(r); else EndRound22(r);
                         }
@@ -685,13 +692,15 @@ namespace Amherst
                 }
             }
             var post=rounds22[2];
-#if AMHERST_TESTS
-            if (mailProbeSearch22) return;
-#endif
             if (post.car==null && mailScanning22)
             {
                 if (!now.Mail) mailScanning22=false;
-                else if (MailStart22(out var first)) Dispatch22(post,first);
+                else
+                {
+                    MailSlice22();
+                    if (!mailScanning22 && mailFound22 && MailPresent22(mailFrom22) && MailPresent22(mailNext22))
+                        Dispatch22(post,mailFrom22);
+                }
                 return;
             }
             if ((search22-=dt)>0 || !folkReady || folkPrefill!=0 || trafficTarget<1) return;
@@ -854,7 +863,7 @@ namespace Amherst
                     if (r.leg==3) r.finished=true;
                     else if (mail)
                     {
-                        if ((s.target-f.map).sqrMagnitude<1 && MailPresent22(s)) mailboxVisits22++;
+                        if ((s.target-f.map).sqrMagnitude<1) ServeMail22(s);
                         r.leg=3;
                     }
                     else

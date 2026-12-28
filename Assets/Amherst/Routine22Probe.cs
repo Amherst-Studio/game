@@ -38,7 +38,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         int routineFailures22;
-        bool mailProbeSearch22;
         string pictures22;
         void Check22(bool pass,string label,string detail="")
         {
@@ -250,7 +249,6 @@ namespace Amherst
             int visits=mailboxVisits22,parcels=deliveries22,collections=pickupStops22;
             int attempts=0;
             bool aboard=false,departed=false,hazards=false;
-            mailProbeSearch22=mail;
             foreach (var at in sites)
             {
                 yield return Visit22(at,1,hour);
@@ -264,17 +262,34 @@ namespace Amherst
                 spawnClock=streamClock=60;
                 Neighbor follower=null;
                 bool started=false;
-                if (mail) mailScanning22=false;
-                int pick=0;
-                for (int k=0;k<(mail?720:540) && !started;k++)
+                if (mail)
                 {
-                    if (mail || k%9==0) yield return null;
-                    if (mail && mailScanning22)
+                    // Seed one real candidate per frame. Services22 performs the
+                    // same incremental look-ahead and dispatch as ordinary play.
+                    int firstSearch=Valley.Frame, pick=0;
+                    routineTicks22=routineBytes22=0;
+                    routineMeasuring22=true;
+                    for (int k=0;k<720 && !r.HasCar;k++)
                     {
-                        using var sample=Measure22();
-                        started=MailStart22(out var first) && Dispatch22(r,first);
+                        if (!mailScanning22)
+                        {
+                            using var sample=Measure22();
+                            ProbeDispatch22(r,pick++,out follower);
+                        }
+                        yield return null;
                     }
-                    else started=ProbeDispatch22(r,pick++,out follower);
+                    routineMeasuring22=false;
+                    started=r.HasCar;
+                    mailScanning22=false;
+                    int searched=Mathf.Max(1,Valley.Frame-firstSearch);
+                    double cost=routineTicks22*1000.0/System.Diagnostics.Stopwatch.Frequency/searched;
+                    Check22(cost>0 && cost<.2 && routineBytes22==0,"Mail search cost",
+                        $"mean={cost:F4}ms allocated={routineBytes22}B frames={searched} picks={pick}");
+                }
+                else for (int k=0;k<540 && !started;k++)
+                {
+                    if (k%9==0) yield return null;
+                    started=ProbeDispatch22(r,k,out follower);
                 }
                 spawnClock=streamClock=0;
                 if (!started) continue;
@@ -345,9 +360,9 @@ namespace Amherst
                         yield return Picture22(r.duty.ToString());
                         picture=true;
                     }
+                    if (mail) { yield return null; continue; }
                     success=stopped && (bus ? queued && visible && (Valley.Headless || blinkMask22==3 && drawnBuses22>0) :
                         refuse ? pickupStops22>collections && CollectionDay22(data.Nearest(town.Tile(stop.target),stop.target))==RoutineDay22 :
-                        mail ? false :
                         deliveries22>parcels && ran && (drops22[(nextDrop22+drops22.Length-1)%drops22.Length].map-stop.box).sqrMagnitude<.01f);
                     if (success) break;
                     yield return null;
@@ -368,7 +383,6 @@ namespace Amherst
                 if (r.car!=null) EndRound22(r);
                 if (success) break;
             }
-            mailProbeSearch22=false;
             if (mail) mailScanning22=false;
             Check22(success && ground,r.duty+" street round",
                 $"attempts={attempts} stopped={stopped} ground={ground} bins={pickupStops22-collections} boxes={mailboxVisits22-visits} "+
