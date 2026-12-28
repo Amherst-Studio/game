@@ -356,14 +356,14 @@ namespace Amherst
             paint=0;var lots=Lots10Data();
             if(lots==null||(uint)id>=lots.records.Count||lots.gone.Contains(id))return false;
             var r=lots.records[id];
-            if(r.kind!=Lots10.Kind.Car||(r.p-at).sqrMagnitude>.01f)return false;
+            if(r.kind!=Lots10.Kind.Car||Street13Key(r.p)!=Street13Key(at))return false;
             paint=Lots10.Type(r)|((int)r.c<<8);return true;
         }
         internal void Coop29Lot(Vector2 at,int low,bool gone){
             var lots=Lots10Data();if(lots==null)return;
             for(int id=low;id<lots.records.Count;id+=65536){
                 var r=lots.records[id];
-                if(r.kind!=Lots10.Kind.Car||(r.p-at).sqrMagnitude>.01f)continue;
+                if(r.kind!=Lots10.Kind.Car||Street13Key(r.p)!=Street13Key(at))continue;
                 if(gone)lots.gone.Add(id);else lots.gone.Remove(id);
                 if(lots.built.TryGetValue(Lots10.At(r.p),out var tile))
                     foreach(var car in tile.cars)if(car.id==id)car.gone=gone;
@@ -720,7 +720,7 @@ namespace Amherst
                     if(r.v/255f>share)continue;
                     var tileKey=Lots10.At(r.p);
                     Lots10.Car car=null;
-                    if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if((c.map-r.p).sqrMagnitude<.01f){car=c;break;}
+                    if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if(Street13Key(c.map)==Street13Key(r.p)){car=c;break;}
                     if(car!=null&&car.gone)continue;
                     int type=Lots10.Type(r);
                     Solid8Rect(w,into,Solid8Source.Car,r.p,new Vector2(-u.y,u.x),Valley.CarWidth[type]*.5f-.04f,
@@ -769,7 +769,7 @@ namespace Amherst
                 if(coop16On)return Coop29Shove(slot,9,car.id);
                 Solid8Shape shape=null;
                 int found=solid8.Query(car.map,.5f,solid8Found);
-                for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&(solid8Found[i].c-car.map).sqrMagnitude<.01f){shape=solid8Found[i];break;}
+                for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&Coop16CarKey(solid8Found[i].c)==Coop16CarKey(car.map)){shape=solid8Found[i];break;}
                 // Its static box first, so the loose car is not born inside it.
                 if(shape!=null&&shape.slot>=0&&shape.slot<solid8Pool[0].Count&&solid8Pool[0][shape.slot].shape==shape)Solid8Release(solid8Pool[0][shape.slot],0);
                 if(!Crash8WakeParked(in slot))return false;

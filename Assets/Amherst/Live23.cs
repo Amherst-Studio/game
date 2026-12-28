@@ -195,7 +195,7 @@ namespace Amherst
                         look=.5f;
                         float d=(g.player-middle).magnitude-reach;
                         if(step==0&&d<Near)step=1;
-                        else if(step>0&&d>Far&&Now==State.Idle&&act==0)Unbuild();
+                        else if(step>0&&d>Far&&Now==State.Idle&&act==0&&coop29Number==0)Unbuild();
                     }
                 }
                 if(!Built){
@@ -370,7 +370,7 @@ namespace Amherst
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
-                if(Organizer30Look())return;
+                if(coop29Number!=0||Organizer30Look())return;
                 if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
                 Organizer=false;StagePick=-1;Now=State.Card;CardStamp++;Entry();
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
@@ -478,7 +478,7 @@ namespace Amherst
 
             bool Left(){
                 if(g.walking||loaned&&g.Lent21<0){Stop("You left the car");return true;}
-                if(g.I1Phone(Cmd.LeaveRace)){Stop("Race left");return true;}
+                if(g.Card21(Cmd.LeaveRace)){Stop("Race left");return true;}
                 var busy=g.Busy21();
                 if(busy!=null){Stop(busy);return true;}
                 return false;
@@ -598,13 +598,14 @@ namespace Amherst
                 loaned=false;Close();
             }
             void Close(){
-                if(coop29Number!=0&&(Coop29Remote||race==null||!raceOwn||race.Cars[Coop29Me].finish<=0||race.Over)){
+                // A finished seat stays on the roster until the final board, even with results hidden.
+                if(coop29Number!=0&&(race==null||!raceOwn||race.Cars[Coop29Me].finish<=0)){
                     if(Coop29Remote){raceOwn=false;standingsDue=alone=false;}
                     Coop29Exit();
                 }
                 if(coop29Number==0&&Now==State.Results)coop29Grid=-1;
                 // Whoever leaves early leaves only their own race: the others drive theirs to the end.
-                if(race!=null&&raceOwn&&!race.Over){alone=standingsDue=true;race.Retire();}
+                if(race!=null&&raceOwn&&!race.Over&&!Coop29Remote){alone=standingsDue=true;race.Retire();}
                 Now=State.Idle;loaned=false;CardStamp++;
             }
             // The race that went on alone is over, or nobody is there to see its end: then it is worked out.

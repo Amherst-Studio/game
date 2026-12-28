@@ -129,7 +129,7 @@ namespace Amherst
         readonly bool[] placed21=new bool[12];
         float look21;
         Vector2 loanAt21;                  // where the car on loan was last seen
-        bool came21;                       // they came in a street car: it waits at wait21
+        bool came21,reserved21;            // in co-op the driver keeps the original grant during a loan
         int cameShape21,camePaint21;Vector2 wait21;
 
         // Whether a car can be lent right now.
@@ -192,7 +192,7 @@ namespace Amherst
         void Loan21Watch(){
             if(InLoan21){loanAt21=player;return;}
             if(walking&&(player-loanAt21).sqrMagnitude<40*40)return;
-            lent21=-1;came21=false;
+            lent21=-1;came21=reserved21=false;
         }
         void Unboard21(){
             board18Asked=false;
@@ -202,7 +202,7 @@ namespace Amherst
         // Takes a slot of the player's own out of the world.
         void Unpark21(Vector2 at){
             Street13Unlist(at);
-            for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-at).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+            for(int i=street13Left.Count-1;i>=0;i--)if(Coop16CarKey(street13Left[i].map)==Coop16CarKey(at))street13Left.RemoveAt(i);
             Street13Unsolid(at);
         }
         // Beside the start arch of the stage that starts near 'map', where there is room; else the yard's fourth place.
@@ -244,8 +244,13 @@ namespace Amherst
                 bool room=Wait21(map,out var spot,out float facing);
                 if(street13Other&&!walking){
                     came21=true;cameShape21=street13Type;camePaint21=street13Paint;
-                    wait21=room?spot:player;
-                    Street13Leave(wait21,room?facing:heading,room?null:floor);
+                    // A shared parking return would release the grant, possibly far from this driver.
+                    reserved21=coop16On;
+                    if(reserved21)Street13BoxRestore();
+                    else{
+                        wait21=room?spot:player;
+                        Street13Leave(wait21,room?facing:heading,room?null:floor);
+                    }
                 }else{
                     if(!walking){parked=player;parkedHeading=heading;parkFloor=floor;}
                     if(room){parked=spot;parkedHeading=facing;parkFloor=null;}
@@ -270,8 +275,8 @@ namespace Amherst
             if(InLoan21){street13Other=false;Street13Show();Street13BoxRestore();}
             else if(walking)Unpark21(loanAt21);
             if(came21){
-                // Their street car, unless somebody drove it off in the meantime.
-                Unpark21(wait21);
+                if(!reserved21)Unpark21(wait21);
+                reserved21=false;
                 ParkPhysics();walking=false;
                 Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21);
                 came21=false;

@@ -143,7 +143,7 @@ namespace Amherst
             push=Valley.Has("-rally21Fast")?.93f:Valley.Has("-rally21Brisk")?.84f:.72f;
             Rally21.Landed+=Seen.Landed;
             g.Pad16Board();
-            Line(e.Icons()==0,"no icon before the player has been near",e.Icons().ToString());
+            Line(e.Icons()==Rally21.Stages.Length,"all stage starts on the map",e.Icons().ToString());
             g.StreetSetStars(1);
             yield return Stand(g,pad,0);
             Line(e.Icons()>0,"icon after the player has been near",e.Icons().ToString());
@@ -237,6 +237,14 @@ namespace Amherst
         static IEnumerator Faults(Homecoming g,Pad16Host pad,Rally21Event e){
             if(e.Now!=Rally21Event.State.Card){Line(false,"faults: no card");yield break;}
             var s=Rally21.Stages[0];
+            pad.Drive21(0,0,true,false,0);yield return null;
+            for(int f=0;f<5&&e.Fade==0;f++){pad.Drive21(0,0,false,false,0);yield return null;}
+            Line(e.Fade>0&&e.Now==Rally21Event.State.Card,"start fade in progress");
+            g.StreetSetStars(1);
+            yield return Wait(pad,.5f);
+            Line(g.Up21(3)&&e.Now==Rally21Event.State.Idle&&e.Stage<0,"invalidated start cancels the fade");
+            g.StreetSetStars(0);
+            yield return Wait(pad,.5f);
             yield return Press(pad,true,false,0);
             float t=0;
             while(t<12&&e.Now!=Rally21Event.State.Run){t+=Time.deltaTime;pad.Drive21(0,0,false,false,0);yield return null;}

@@ -77,9 +77,13 @@ namespace Amherst
             Pad30Open();
         }
         void I5aRide(){
-            if(walking){player=parked;heading=parkedHeading;walking=false;town.Stream(player,true);}
+            if(Coop16Riding||aboard14){page=0;Tell("Get out of the passenger seat to start a guided ride");return;}
+            if(walking){
+                player=lastPose=parked;heading=parkedHeading;floor=parkFloor;walking=false;
+                town.Stream(player,true);street=town.Street(player,floor);
+            }
             pin=previewPin;Navigate(selection);
-            if(target>=0)GuidedRide();
+            if(target>=0)GuidedRide(true);
             page=0;
         }
 
@@ -114,7 +118,7 @@ namespace Amherst
                 Lake27MapPlace();
             }
             var mission=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null?missions13Route:null;
-            var shown=pad&&target<0?null:preview;
+            var shown=pad?(target<0?null:route):preview;
             if(moved||shown!=i5aLastPreview||mission!=i5aLastMission||player!=i5aLastPlayer){
                 i5aLastPlayer=player;
                 i5aLastPreview=shown;
@@ -143,7 +147,8 @@ namespace Amherst
                 painter.lineWidth=width;
                 painter.BeginPath();
                 painter.MoveTo(i5aView.Project(i5aLastPlayer));
-                foreach(var point in points)painter.LineTo(i5aView.Project(point));
+                int start=points==route?next:0;
+                for(int i=start;i<points.Count;i++)painter.LineTo(i5aView.Project(points[i]));
                 painter.Stroke();
             }
             Path(i5aLastPreview,3,Gold);

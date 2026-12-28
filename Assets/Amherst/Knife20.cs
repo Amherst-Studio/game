@@ -371,7 +371,7 @@ namespace Amherst
 
         // ---- parked car tire flattening
         internal const int Knife20FlatCap=128;
-        internal static Vector2Int Knife20CarKey(Vector2 map)=>new Vector2Int(Mathf.RoundToInt(map.x*10),Mathf.RoundToInt(map.y*10));
+        internal static Vector2Int Knife20CarKey(Vector2 map)=>Coop16CarKey(map);
 
         internal static bool Knife20SamePose(in Matrix4x4 a,in Matrix4x4 b){
             return Mathf.Abs(a.m03-b.m03)+Mathf.Abs(a.m13-b.m13)+Mathf.Abs(a.m23-b.m23)<.005f
@@ -500,20 +500,20 @@ namespace Amherst
         void Coop29Flat(Vector2 map,byte mask){
             if(mask==0)return;
             var key=Knife20CarKey(map);
-            if(walking&&!street13Other&&(parked-map).sqrMagnitude<.01f)knife20OwnFlat|=mask;
+            if(walking&&!street13Other&&Knife20CarKey(parked)==key)knife20OwnFlat|=mask;
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
-                if((s.map-map).sqrMagnitude>.01f)continue;
+                if(Knife20CarKey(s.map)!=key)continue;
                 if((Knife20Flats(map,s.pose)&mask)==mask)return;
                 Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,mask,s.pose);
                 s.pose=Knife20TiltPose(knife20FlatBase[key],mask);
                 parkedNear[i]=s;
                 if(parkedCells.TryGetValue(WorldData.Cell(map),out var list))
-                    for(int j=0;j<list.Count;j++)if((list[j].map-map).sqrMagnitude<.01f)list[j]=s;
+                    for(int j=0;j<list.Count;j++)if(Knife20CarKey(list[j].map)==key)list[j]=s;
                 return;
             }
             if(town.lots10!=null)foreach(var lot in town.lots10Near){
-                if(lot.gone||(lot.map-map).sqrMagnitude>.01f)continue;
+                if(lot.gone||Knife20CarKey(lot.map)!=key)continue;
                 if((Knife20Flats(map,lot.pose)&mask)==mask)return;
                 Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,mask,lot.pose);
                 var tilted=Knife20TiltPose(knife20FlatBase[key],mask);
@@ -883,7 +883,7 @@ namespace Amherst
                     for(int i=0;i<block.fixedCars.Count;i++){
                         var c=block.fixedCars[i];
                         var at=new Vector2(c.pose.m03,-c.pose.m23);
-                        if((at-p).sqrMagnitude>(apply==0?25f:.01f))continue;
+                        if(apply==0?(at-p).sqrMagnitude>25f:Street13Key(at)!=Street13Key(p))continue;
                         var fwd=new Vector2(c.pose.m02,-c.pose.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
                         byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,c.pose);
@@ -903,7 +903,7 @@ namespace Amherst
                     for(int i=0;i<list.Count;i++){
                         var m=list[i];
                         var at=new Vector2(m.m03,-m.m23);
-                        if((at-p).sqrMagnitude>(apply==0?25f:.01f))continue;
+                        if(apply==0?(at-p).sqrMagnitude>25f:Street13Key(at)!=Street13Key(p))continue;
                         var fwd=new Vector2(m.m02,-m.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
                         byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,m);

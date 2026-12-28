@@ -170,7 +170,7 @@ namespace Amherst
             if(triumphBike==null)triumphBike=new Bike(VehicleTables.Motorcycle,new TriumphGround{game=this},at.x,-at.y,bearing);
             triumphBike.X=at.x;triumphBike.Z=-at.y;triumphBike.Heading=bearing;triumphBike.Wet=rain;
             triumphBike.Reset();
-            triumphState=TriumphState.Parked;triumphPlaced=true;triumphBank=0;
+            triumphState=TriumphState.Parked;triumphPlaced=true;triumphBank=0;triumphParkAfterSlide=false;
             triumphWas=triumphNow=TriumphTake();
         }
         bool TriumphStandable(Vector2 p,float r){
@@ -285,8 +285,10 @@ namespace Amherst
             Tell("No room to get off here");
             return false;
         }
+        bool triumphParkAfterSlide;
         void TriumphThrow(){
-            Coop29ParkMount(0,TriumphBikeMap,triumphBike.Heading);
+            // A host park is synchronous and resets the bike's velocity and lean.
+            triumphParkAfterSlide=coop16On&&Coop29Pilot(0)==Coop16Me;
             var b=triumphBike;
             float s=Mathf.Sin(b.Heading),c=Mathf.Cos(b.Heading);
             var speedNow=new Vector3(b.U*s+b.V*c,0,b.U*c-b.V*s);
@@ -329,6 +331,10 @@ namespace Amherst
             if(triumphState==TriumphState.Riding&&(!walking||aboard14||(player-triumphSeat).sqrMagnitude>4)){TriumphAbandon();return;}
             var at=TriumphBikeMap;
             bool loaded=town.Tile(at)!=null;
+            if(triumphParkAfterSlide&&(!loaded||triumphBike.Speed<.5f)){
+                triumphParkAfterSlide=false;
+                Coop29ParkMount(0,at,triumphBike.Heading);
+            }
             triumphModel.gameObject.SetActive(loaded);
             if(!loaded)return;
             triumphClaim=triumphEnter&&(triumphState==TriumphState.Riding||TriumphNearest());

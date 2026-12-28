@@ -344,11 +344,10 @@ namespace Amherst
             remaining=Length(route,player);recheck=Time.time+.35f;
         }
         readonly Streets.Driver guide=new Streets.Driver();
-        void GuidedRide(){
+        void GuidedRide(bool routeReady=false){
             if(walking){Tell("Get back in the car to start a guided ride");return;}
             if(cruise){cruise=false;Tell("You’re driving");return;}
-            if(target<0)Navigate(SuggestedStop());
-            else Navigate(target);
+            if(!routeReady)Navigate(target<0?SuggestedStop():target);
             if(route.Count==0)return;
             if(street.distance>25){Tell("Press R to return to the road first");return;}
             guidePath=new GuidedPath(player,route);

@@ -79,6 +79,33 @@ namespace Amherst
         // Enter through the same action as the organizer. Skip the scheduled
         // meeting window so the test never changes the shared time of day.
         sealed partial class Live23 {
+            public void Coop29ProbeFinish(bool leader){
+                var bay=g.coop29Bay;
+                if(leader){
+                    var peer=g.coop16Guests[bay.Seat(4)];
+                    var before=race.Cars[4];var map=peer.map;double stamp=peer.last;
+                    peer.map=Point(0);peer.last=stamp+1;race.Cars[4].along=L;
+                    Coop29Drivers();
+                    peer.map=Point(50);peer.last+=2;
+                    Coop29Drivers();
+                    g.Coop16Check(Mathf.Abs(race.Cars[4].along-L-50)<1,"recover 50 m across two seconds of missing poses");
+                    peer.map=map;peer.last=stamp;race.Cars[4]=before;
+                    var here=g.player;float speed=g.speed;
+                    g.player=Organizer30At;g.speed=0;Now=State.Idle;
+                    g.Coop16Check(Near30()&&!Offer30,"unfinished shared field keeps the organizer closed");
+                    Now=State.Run;g.player=here;g.speed=speed;
+                    return;
+                }
+                // Dismiss as a finisher, then deliver the reliable final board twice.
+                int mine=Coop29Me,points=Points[Cars];
+                race.Cars[mine].finish=1;Now=State.Results;standingsDue=true;
+                Close();
+                g.Coop16Check(coop29Number==bay.number&&Coop29Me==mine&&!Settled,"hidden results keep the guest slot");
+                var final=new Coop29Lease{number=bay.number,roster=bay.roster,frame=bay.frame,board="#1"+bay.board.Substring(2)};
+                final.times[mine]=1;
+                Coop29Field(final);Coop29Field(final);
+                g.Coop16Check(Settled&&Points[Cars]==points+Race23.Points(race.Cars[mine].place),"hidden results score exactly once");
+            }
             public void Coop29ProbeEnter(){
                 Timed=false;Choice=0;Now=State.Card;Act(1);
             }
@@ -108,6 +135,7 @@ namespace Amherst
                         live23.race.Cars[4].driver<0&&live23.race.Cars[5].driver<0&&
                         (slot<0||live23.Now==Live23.State.Run&&live23.Coop29Me==slot),3);
                     Coop16Check(coop16Waited,"both human slots replaced the local field");
+                    if(coop16Waited&&slot>=0)live23.Coop29ProbeFinish(lead);
                 }
             }
             yield return Coop16Stage(7,20);

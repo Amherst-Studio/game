@@ -100,7 +100,7 @@ namespace Amherst
         bool Crash8WakeParked(in ParkedSlot slot){
             if(coop16On){
                 int i=Coop29Find(0,slot.map);
-                return i<0?Coop29Shove(slot,8,0):Coop29Shove(slot,2,coop29Things[i].number);
+                return i<0?Coop29Shove(slot,8,slot.roadKey):Coop29Shove(slot,2,coop29Things[i].number);
             }
             var turn=slot.pose.rotation;
             var at=(Vector3)slot.pose.GetColumn(3)-Vector3.up*.012f;
@@ -110,8 +110,8 @@ namespace Amherst
             s.kept=Upgrades20Woken(in slot);
             var key=WorldData.Cell(slot.map);
             if(parkedCells.TryGetValue(key,out var list))
-                for(int i=list.Count-1;i>=0;i--)if((list[i].map-slot.map).sqrMagnitude<.01f)list.RemoveAt(i);
-            for(int i=parkedNear.Count-1;i>=0;i--)if((parkedNear[i].map-slot.map).sqrMagnitude<.01f)parkedNear.RemoveAt(i);
+                for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(slot.map))list.RemoveAt(i);
+            for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(slot.map))parkedNear.RemoveAt(i);
             Physics.SyncTransforms();
             return true;
         }

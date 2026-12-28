@@ -17,6 +17,14 @@ namespace Amherst
         }
         // The common runner connects, checks transport and exercises leave/rejoin.
         IEnumerator Coop29SeenProbe(bool lead){
+            var yard=new Vector2(-3315.07f,7187.65f);
+            var wire=new Net16.Net16Writer(16);
+            var yardKey=Coop16CarKey(yard);
+            wire.I32(yardKey.x);wire.I32(yardKey.y);
+            var read=new Net16.Net16Reader().Set(wire.Data,0,wire.Length);
+            var received=new Vector2(read.Fixed32(100,Coop16Edge),read.Fixed32(100,Coop16Edge));
+            Coop16Check(Coop16CarKey(received)==new Vector2Int(-331507,718765)&&
+                Coop16CarKey(received)!=Neighborhood.Street13Key(yard+Vector2.right*.01f),"centimetre car keys survive wire");
             int leader=(coop16Duo>0||coop16ServerOn?1:0)+(Missions13Value("-coop16Lead")=="guest"?1:0);
             if(!coop16ServerOn){
                 Coop16OnRoad(coop16Town,Coop16Me*6);
@@ -80,8 +88,21 @@ namespace Amherst
                 Coop16Check(Coop29LookOf(leader,out _),"received driver's look");
             }
             yield return Coop16Stage(6);
-            if(lead)Missions13StepOut();
+            Vector2 loanExit=default;
+            if(lead){
+                var here=player;float turn=heading;
+                bool lent=Lend21(Rally21.Vetta,here,turn);
+                yield return Coop16Wait(.6f);
+                Coop16Check(lent&&Coop29Fixture(1)<0,"loan does not publish a second claimable car");
+                Coop16Check(GiveBack21(here,turn)&&street13Type==1&&street13Paint==3,"return to original street car");
+                loanExit=here+WorldData.Direction(turn)*4;
+                Coop16Check(Lend21(Rally21.Vetta,loanExit,turn),"take a second loan before dismount");
+                Missions13StepOut();
+            }
             yield return Coop16Until(()=>Coop29Fixture(1)>=0,12);
+            if(lead&&coop16Waited)Coop16Check((Coop29At(coop29Things[Coop29Fixture(1)])-loanExit).sqrMagnitude<1,
+                "the original is parked where the driver left the loan");
+            if(Coop29Host)Coop16Check(coop29HeldCar[leader]==0&&Coop29Fixture(1)>=0,"loan exit releases the original grant");
             Coop16Check(coop16Waited,"taken car returned to shared parking");
             yield return Coop16Stage(7);
             var peer=coop16Guests[leader];
@@ -131,7 +152,17 @@ namespace Amherst
             yield return Coop16Stage(stage++);
             // Put the town bicycle beside the leader, using the same snapshot
             // as a real park. The other seats must see the rider and the return.
-            if(Coop29Host)Coop29SetMount(Coop29Cycle,-1,leader==0?player:peer.map,0);
+            if(Coop29Host){
+                var finish=leader==0?player:peer.map;
+                Coop29SetMount(Coop29Cycle,-1,finish+Vector2.right*60,0);
+                int k=missions13Actors.Length-1;
+                var saved=missions13Actors[k];
+                missions13Actors[k]=new Missions13Actor{id=k,model="bicycle",here=true,at=finish};
+                Bike29Actor=k;
+                Missions13Release(k);
+                missions13Actors[k]=saved;
+                Coop16Check((Coop29At(coop29Mounts[Coop29Cycle])-finish).sqrMagnitude<.01f,"trail release moves shared bicycle to finish");
+            }
             yield return Coop16Wait(1);
             yield return Coop16Stage(40);
             if(lead&&Bike29Body)Coop29RequestMount(Coop29Cycle,Bike29At,Bike29Bearing);
