@@ -908,16 +908,22 @@ namespace Amherst
                     $"fight={fighting} grudge={mood.grudge} state={mood.state}","fight before leave, no fight/grudge on rejoin");
             }else if(n==34){
                 int changed=0,duplicates=0;var took=(int[])factions28Accepted.Clone();
+                // The host's answer may come after the next blow on a slow line, so count when all are in.
+                var hurt=new byte[5];
+                for(int k=0;k<5;k++)hurt[k]=factions28Members[6+k].hurt;
                 for(int k=0;k<5;k++){
-                    var a=factions28Members[6+k];byte hurt=a.hurt;
+                    var a=factions28Members[6+k];
                     if(guest){arms29Held=k==1?2:k==2?1:0;Factions28Foot(a.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);
                         if(k<3)Factions28Blow(a.slot,new[]{Faction28Hit.Fist,Faction28Hit.Bat,Faction28Hit.Knife}[k],Vector2.up);
                         else if(k==3)Factions28Car(a.slot,chassis,9);
                         else Factions28Bump(a.slot,chassis,Vector3.forward,1);
                     }else yield return Factions28Wait(.4f);
                     yield return Factions28Wait(.55f);
-                    if((byte)(a.hurt-hurt)==1)changed++;
-                    else if((byte)(a.hurt-hurt)>1)duplicates++;
+                }
+                if(guest)yield return Factions28Wait(1);
+                for(int k=0;k<5;k++){
+                    int more=(byte)(factions28Members[6+k].hurt-hurt[k]);
+                    if(more==1)changed++;else if(more>1)duplicates++;
                 }
                 if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
                 yield return Factions28Wait(.5f);
