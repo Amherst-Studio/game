@@ -167,6 +167,9 @@ namespace Amherst
 
         float Radar15WantZoom(){
             float speed=Mathf.Abs(Valley.Speed);
+            // While the police search, far enough out to see the edge of the area (Police30.cs).
+            var game=Homecoming.Game;
+            if(game&&game.StreetStars>0&&game.Radar15Searching)return game.Police30Area*2.4f;
             if(Valley.OnFoot)return 150;
             return Mathf.Clamp(150+speed*4.2f,150,280);
         }
