@@ -595,6 +595,8 @@ namespace Amherst
         IEnumerator ProbeMuggerAndKnife(Homecoming game,Events16Host host,Action<bool,string,string> line){
             // Move to Home/Residential (band 2, quiet) so the live mugger director path is genuinely eligible.
             var quiet=new Vector2(662f,-1000f);
+            // Run alone this part begins before the shops, which hold the bank, have loaded.
+            for(float t=0;t<60f&&!Shops15Host.Mugger20BankOpen;t+=Time.unscaledDeltaTime)yield return null;
             game.Teleport(quiet,0);
             for(float t=0;t<20f&&!game.Events16Resident(quiet);t+=Time.unscaledDeltaTime)yield return null;
             if(game.SidewalkNear(quiet,out var walkSpot))game.Teleport(walkSpot,0);
