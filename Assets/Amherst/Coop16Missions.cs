@@ -41,6 +41,12 @@ namespace Amherst
         void Coop16MissionEnd(bool guest){
             coop16Subject=0;
             Heist29Reset();
+            // A chase that was a friend's, or waiting for a new driver, is the host's from now on.
+            if(!guest&&(heist29Pending>0||missions13HotGuest>0)){
+                int stars=heist29Pending>0?heist29Pending:coop16Guests[missions13HotGuest]?.stars??0;
+                heist29Pending=missions13HotGuest=0;heist29Taken=false;
+                if(stars>0)StreetSetStars(Mathf.Max(StreetStars,stars));
+            }
             for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
             if(!guest||missions13==null)return;
             Coop16ClearMission();
