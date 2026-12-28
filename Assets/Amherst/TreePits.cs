@@ -85,14 +85,17 @@ namespace Amherst
                 // slopes 6 mm/m east. Bed the rim just below its surface.
                 const float angle=75.72f*Mathf.Deg2Rad,walk=-9.5422f;
                 float c=Mathf.Cos(angle),s=Mathf.Sin(angle);
+                var moved=new Bounds(new Vector3(target.x,walk,-target.y),Vector3.zero);
                 foreach(int i in points){
                     var v=mesh.vertices[i];var n=mesh.normals[i];
                     float x=v.x-source.x,z=v.z+source.y,dx=c*x+s*z;
                     bool top=v.y>pit.top+(mesh.uv[i]==soil?-.015f:.01f);
                     float lift=top?(mesh.uv[i]==soil?.004f:.014f):-.008f;
                     mesh.vertices[i]=new Vector3(target.x+dx,walk+.0062f*dx+lift,-target.y-s*x+c*z);
+                    moved.Encapsulate(mesh.vertices[i]);
                     mesh.normals[i]=new Vector3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);
                 }
+                mesh.upload?.IncludeMoved(0,moved);
                 entry[1]=target.x;entry[2]=(float)entry[2]+.006f;entry[3]=target.y;
                 pit.at=target;pit.top=walk+.004f;
                 return;
