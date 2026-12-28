@@ -19,6 +19,7 @@ namespace Amherst
         readonly Street13Person[] street13People=new Street13Person[10];
         readonly Street13Drop[] street13Drops=new Street13Drop[10];
         readonly int[] street13Counted=new int[FolkCapacity];
+        float swingCarry38;
         float street13Swing=-1,street13SinceSwing=9,street13PressAt;
         int street13Combo;bool street13Landed,street13Pressed;
         Vector2 street13PressPoint;
@@ -87,7 +88,7 @@ namespace Amherst
             }
             for(int i=0;i<street13Drops.Length;i++)if(!travelling||!Coop29Keeps(street13Drops[i].map))street13Drops[i].on=false;
             System.Array.Clear(street13Counted,0,street13Counted.Length);
-            street13Swing=-1;street13Pressed=false;
+            street13Swing=-1;swingCarry38=0;street13Pressed=false;
             Fight30Clear();
         }
         bool Street13Alive(in Street13Person p,out Folk f){
@@ -158,15 +159,20 @@ namespace Amherst
             if(free&&(boot||Knife20Drawn||!Street13Threat34(Street13Target(Direction(bodyAngle))))&&Fight30Begin())punch=false;
             if(punch&&can&&street13Swing<0&&fight30Stomp<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
-                street13Swing=0;street13Landed=false;
+                // A chained swing starts at the last one's end, between render frames.
+                street13Swing=swingCarry38;street13Landed=false;
                 Street13FaceTarget();
             }
+            swingCarry38=0;
             if(street13Swing>=0){
                 street13Swing+=dt;
                 float hitAt=Knife20Drawn?Knife20SlashAt:Arms29LandTime;
                 float swingEnd=Knife20Drawn?Knife20SlashTime:Arms29SwingTime;
                 if(!street13Landed&&street13Swing>=hitAt){street13Landed=true;if(Feet13)Street13Land();}
-                if(street13Swing>=swingEnd){street13Swing=-1;street13SinceSwing=0;}
+                if(street13Swing>=swingEnd){
+                    swingCarry38=Mathf.Min(street13Swing-swingEnd,hitAt);
+                    street13Swing=-1;street13SinceSwing=0;
+                }
             }
             Fight30Tick(dt);
             if(!coop16On)Street13PeopleTick(dt);

@@ -607,6 +607,25 @@ namespace Amherst
                 $"attack={peakAttack} pistol={peakGun} close={longest:F2}s road={road}","1-3 / <=1 / <=1s / 0");
         }
 
+        // factions28-starts begin
+        // Keep the same twenty views and lineups across machines and frame rates.
+        static readonly Vector2[] starts38={new(0,-3.5f),new(4.8f,-2),new(7.2f,-2),new(-6,3.9f),new(-6,2.1f),new(11,1)};
+        float Lineup38(int seed){
+            var random=new System.Random(seed*7919+13);
+            float view=(float)random.NextDouble()*6.283f;
+            int[] order={0,1,2,3,4,5};
+            for(int k=5;k>0;k--){int j=random.Next(k+1);(order[k],order[j])=(order[j],order[k]);}
+            for(int i=0;i<6;i++){
+                var m=factions28Members[i];
+                var ab=starts38[order[i]]+new Vector2((float)random.NextDouble()-.5f,(float)random.NextDouble()-.5f);
+                m.map=m.goal=Factions28FightAt(0,ab);
+                m.hurt=0;m.seated=m.onFoot=false;
+                factions28Side[i]=(i&1)==0?1:-1;
+                if(m.slot>=0)folks[m.slot].map=m.map;
+            }
+            return view;
+        }
+        // factions28-starts end
         IEnumerator Factions28Bands(){
             int[] wins=new int[4];int five=0,batKOs=0,fistKOs=0;
             const float dt=1f/30;
@@ -616,7 +635,12 @@ namespace Amherst
                 if(mode==1)Arms29Give(2,0);
                 Arms29Draw(mode==1?2:0);
                 Factions28Trespass();
+                factions28FightNow=0;
+                bodyAngle=heading=Lineup38(run*4+mode);
+                var prior=lens.transform.rotation;
+                lens.transform.rotation=Quaternion.Euler(0,180-heading*Mathf.Rad2Deg,0);
                 bool joined=false,hit=false;
+                float stagger=0;
                 for(int frame=0;frame<3600;frame++){
                     if(frame%30==0)Factions28Watch();
                     int active=0,beaten=0;float near=float.MaxValue;Vector2 aim=default;
@@ -635,12 +659,16 @@ namespace Amherst
                         if(Factions28Road(player,0)){wins[2]++;break;}
                     }
                     if(mode==3&&frame>=300&&hit){wins[3]++;break;}
-                    if(mode<2&&near<Arms29Reach*Arms29Reach){bodyAngle=heading=Heading(aim);castTaps.Add(Key.Z);}
+                    // Match PlayTick. Move10 is off here, so time its recovery on the script clock.
+                    float before=street13Health;
+                    Factions28Tick(dt);
+                    stagger=street13Health<before?.26f:stagger-dt;
+                    if(mode<2&&near<Arms29Reach*Arms29Reach){bodyAngle=heading=Heading(aim);if(stagger<=0)castTaps.Add(Key.Z);}
                     Arms29ChooseTick(dt);
                     if(arms29Held!=(mode==1?2:0))throw new InvalidOperationException("unexpected weapon "+arms29Held+" in mode "+mode);
                     Street13FightTick(dt);castTaps.Clear();
-                    Factions28Tick(dt);
                 }
+                lens.transform.rotation=prior;
                 if(joined)five++;
                 if(mode<2)for(int i=0;i<6;i++)if(factions28Members[i].outOfFight){
                     if(mode==1)batKOs++;else fistKOs++;

@@ -159,13 +159,13 @@ namespace Amherst
         }
 
         // A sight line walks through walls, trees and cars and takes half a millisecond, so each marker keeps its answer
-        // for half a second and only every fourth frame looks one up. A marker nobody has looked at yet stays hidden until its turn.
+        // for half a second and only every eighth frame looks one up. A marker nobody has looked at yet stays hidden until its turn.
         readonly Dictionary<Vector3Int,(float until,bool clear)> sight31=new Dictionary<Vector3Int,(float,bool)>(64);
         int sights31;
         bool Clear31(in Mark31 m,Vector3 world,float height){
             var key=new Vector3Int(Mathf.RoundToInt(m.at.x),Mathf.RoundToInt(m.at.y),(int)m.kind);
             bool known=sight31.TryGetValue(key,out var last);
-            if(known&&Time.unscaledTime<last.until||sights31>=1||(Time.frameCount&3)!=0)return known&&last.clear;
+            if(known&&Time.unscaledTime<last.until||sights31>=1||(Time.frameCount&7)!=0)return known&&last.clear;
             sights31++;
             long began=Begin31();
             // The physics ray is the cheap one: it settles most walls and cars first.

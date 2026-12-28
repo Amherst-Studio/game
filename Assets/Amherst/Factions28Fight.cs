@@ -21,7 +21,10 @@ namespace Amherst
             // on a player: Street13Hurt takes .4 of these. Pistol and car thump are what arrives.
             public const float PlayerFist=10,PlayerBat=16,PlayerPistol=7,PlayerThump=1;
             // They hit harder back: on somebody with a weapon in hand, or who has just struck one of them.
-            public const float AgainstArmed=2.55f,AgainstFighter=2.2f,FighterFor=4;
+            public const float AgainstArmed=2.55f,AgainstFighter=2.1f,FighterFor=4;
+            // Two or more attackers counter an armed player every second at 3.8x.
+            // Alone they keep the 1.4-second rhythm and 2.55x damage.
+            public const float ArmedEvery=1f,ArmedGroup=3.8f;
             public const float WindUp=.45f,Every=1.4f,HitGap=.45f,Stagger=.4f,StartReach=1.4f,Reach=1.5f,Close=1.15f,SeenFor=2;
             public const float JoinReach=30,Ring=3.75f,PlaceFor=.5f,Back=15;
             public const float HurtUnder=25;
@@ -37,8 +40,8 @@ namespace Amherst
             // Only the first and second punch can be blocked, by someone who is guarding. roll: 0..1.
             public static bool Blocks(Faction28Hit how,bool guarding,float roll)=>guarding&&how==Faction28Hit.Fist&&roll<Block;
             public static bool Surrenders(float health,float roll)=>health>0&&health<SurrenderUnder&&roll<SurrenderShare;
-            public static float Blow(bool bat,bool armed,bool fighting)=>
-                (bat?PlayerBat:PlayerFist)*(armed?AgainstArmed:fighting?AgainstFighter:1);
+            public static float Blow(bool bat,bool armed,bool fighting,bool support)=>
+                (bat?PlayerBat:PlayerFist)*(armed?(support?ArmedGroup:AgainstArmed):fighting?AgainstFighter:1);
             public static int Breaks(int joined)=>(2*joined+2)/3;         // two thirds, rounded up
             public static int AttackersFor(float health)=>health<HurtUnder?AttackersHurt:Attackers;
             // A swing started now lands after WindUp. nextLand keeps two hits on one player HitGap apart.
@@ -75,6 +78,7 @@ namespace Amherst
             public float cool,wind,stagger,floor,draw,shotIn,thump;
             public float hurtAt=-99,frontAt=-99,spokeAt=-99,touchAt=-99,carAt=-99,swingAt=-99,blowAt=-99,placeAt;
             public int place=-1,front=-1,shots,rank;
+            public bool support;
             public byte seenSwing,seenBlow;public bool wasDown;
         }
         sealed class Factions28Brawling{                    // one per yard
@@ -575,19 +579,24 @@ namespace Amherst
         void Factions28FightTick(float dt){
             if(Factions28FightOff||coop16Client||dt<=0)return;
             try{
-                dt=Mathf.Min(dt,.1f);
-                factions28FightNow+=dt;
-                bool busy=false;
-                for(int y=0;y<2;y++){
-                    var b=factions28Brawls[y];
-                    busy|=b.on||b.dirty||b.scatter||b.back>0||factions28FightClosed[y]>0;
-                    for(int p=0;p<Factions28Seats;p++)busy|=factions28Who[p].here&&(factions28Who[p].map-factions28FightCentre[y]).sqrMagnitude<200*200;
-                }
-                foreach(var m in factions28Members)busy|=m.down&&!m.dead;
-                if(!busy)return;                                        // nobody near, nothing left over
-                for(int y=0;y<2;y++)Factions28FightYard(y,dt);
-                Factions28FightSettle(dt);
+                // A slow frame is cut into short steps, so swings land on time at every display rate.
+                // Never less than a step per frame: fighters that wait for a fixed clock jerk on a fast display.
+                int steps=Mathf.Max(1,Mathf.CeilToInt(Mathf.Min(dt,.1f)*60-.01f));
+                for(int n=0;n<steps;n++)FightStep38(Mathf.Min(dt,.1f)/steps);
             }catch(System.Exception e){Factions28Fault(e);}
+        }
+        void FightStep38(float dt){
+            factions28FightNow+=dt;
+            bool busy=false;
+            for(int y=0;y<2;y++){
+                var b=factions28Brawls[y];
+                busy|=b.on||b.dirty||b.scatter||b.back>0||factions28FightClosed[y]>0;
+                for(int p=0;p<Factions28Seats;p++)busy|=factions28Who[p].here&&(factions28Who[p].map-factions28FightCentre[y]).sqrMagnitude<200*200;
+            }
+            foreach(var m in factions28Members)busy|=m.down&&!m.dead;
+            if(!busy)return;                                        // nobody near, nothing left over
+            for(int y=0;y<2;y++)Factions28FightYard(y,dt);
+            Factions28FightSettle(dt);
         }
         int Factions28FightNearest(int y,Vector2 at){
             int found=-1;float best=float.MaxValue;
@@ -708,7 +717,7 @@ namespace Amherst
             for(int p=0;p<Factions28Seats;p++){
                 if(!Factions28FightHot(yard,p))continue;
                 var w=factions28Who[p];
-                int most=Factions28Brawl.AttackersFor(w.health);
+                int most=Factions28Brawl.AttackersFor(w.health),lead=-1;
                 for(int rank=0;;rank++){
                     // Ranking by the car's center swaps the two sides as they round the trunk.
                     var goal=!w.foot&&!w.saddle&&factions28FightStand[p]>1&&rank<2?Factions28Door34(w,rank):w.map;
@@ -723,6 +732,9 @@ namespace Amherst
                     taken|=1<<pick;
                     var chosen=factions28Members[first+pick];
                     factions28Fighters[first+pick].rank=rank;
+                    if(rank==0)lead=first+pick;
+                    factions28Fighters[first+pick].support=rank>0&&rank<most;
+                    if(rank==1)factions28Fighters[lead].support=true;
                     chosen.role=rank<most?Faction28Role.Attack:Faction28Role.Wait;
                     chosen.arm=Factions28FightBat(first+pick)?Faction28Arm.Bat:Faction28Arm.None;
                 }
@@ -757,7 +769,7 @@ namespace Amherst
             if(s.wind>0){
                 s.wind-=dt;
                 if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
-                    Factions28FightHit(p,Heading(to),Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor));
+                    Factions28FightHit(p,Heading(to),Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor,s.support));
                     Factions28Thump(w.map);
                 }
             }
@@ -803,7 +815,7 @@ namespace Amherst
                 if(s.wind<=0&&s.cool<=0&&s.stagger<=0&&d<Factions28Brawl.StartReach&&!w.down&&!w.silent&&!factions28FightKnocked[p]
                     &&(now-s.frontAt<Factions28Brawl.SeenFor||now-s.spokeAt<Factions28Brawl.SeenFor)
                     &&Factions28Brawl.MaySwing(now,factions28FightNextLand[p])){
-                    s.wind=Factions28Brawl.WindUp;s.cool=Factions28Brawl.Every;
+                    s.wind=Factions28Brawl.WindUp;s.cool=w.armed&&s.support?Factions28Brawl.ArmedEvery:Factions28Brawl.Every;
                     factions28FightNextLand[p]=now+Factions28Brawl.WindUp+Factions28Brawl.HitGap;
                     m.swing++;
                 }
