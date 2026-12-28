@@ -54,6 +54,7 @@ namespace Amherst
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
             motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
+            pin18=shove18=0;
             P1ProbeDriving();
         }
         void Engage(){
@@ -332,6 +333,7 @@ namespace Amherst
                     tire.motorTorque=braking?0:torque*(front?.87f:1.13f);
                 }
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
+                pinPedal60=handbrake||p1MenuBrake>0||damage?.Dead==true?0:gas;
                 Crash8PreStep();
                 if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
         }

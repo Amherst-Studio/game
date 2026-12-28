@@ -11,16 +11,26 @@ namespace Amherst
     {
         const float Shove18After=.5f,Shove18Gap=.22f,Pin18After=1.2f;
         float shove18,pin18;int shove18Count;
+        float pinPedal60,pinDirection60;
+        Vector2 pinStart60;
         // How far off the way of the push a car may stand to be moved, as a cosine.
         float Pin18Side=>pin18>Pin18After?-.5f:.3f;
         // Called before each physics step.
         void Shove18(){
             float v18=chassis.linearVelocity.sqrMagnitude;
-            if(Mathf.Abs(throttle)<.4f||v18>1){shove18=pin18=0;return;}
-            pin18=v18>.04f?0:pin18+Step;
+            // A wedged bumper rocks back and forth and cuts throttle during reverse delay.
+            // Count the held pedal only while the car makes little progress.
+            if(Mathf.Abs(pinPedal60)<.4f||v18>1){shove18=pin18=0;return;}
+            float direction60=Mathf.Sign(pinPedal60);
+            var center60=SolidMap(chassis.position);
+            if(pin18==0||direction60!=pinDirection60||(center60-pinStart60).sqrMagnitude>.4f*.4f){
+                pinStart60=center60;pinDirection60=direction60;pin18=0;
+            }
+            pin18+=Step;
+            if(pin18<=Pin18After&&throttle*direction60<.4f){shove18=0;return;}
             if((shove18+=Step)<Shove18After)return;
             shove18=Shove18After-.2f;                    // look again a little later
-            var way=shellForward*Mathf.Sign(throttle);
+            var way=shellForward*direction60;
             int done=0;
             if(!crash8NoParked&&Lots10Watch(way*1.5f,pin18>Pin18After))shove18Count++;
             else Shove18On(shellMap,shellForward,shellLength,shellWidth,way,ref done,0);
@@ -64,7 +74,13 @@ namespace Amherst
                 if(!town.Street13MapCar(at+forward*(length*.5f*k),Valley.CarLength,Valley.CarWidth,ref near,out int type,out int paint,out var pose))continue;
                 var map=new Vector2(pose.m03,-pose.m23);var facing=new Vector2(pose.m02,-pose.m22).normalized;
                 float l=Valley.CarLength[type],w=Valley.CarWidth[type];
-                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=Pin18Side)continue;
+                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap)continue;
+                if(Vector2.Dot(way,to)<=Pin18Side){
+                    // A turning nose can press a corner even as the center backs away.
+                    var side60=new Vector2(-forward.y,forward.x);
+                    if(pin18<=Pin18After||at!=shellMap||pinDirection60>=0||
+                        Vector2.Dot(map-at,forward)<=0||Vector2.Dot(map-at,side60)*steering>=0)continue;
+                }
                 var slot=new ParkedSlot{map=map,forward=facing,type=type,paint=paint,length=l,width=w,pose=pose};
                 if(coop16On)return Coop29Shove(slot,4,0);
                 if(!Crash8WakeParked(in slot))return false;
