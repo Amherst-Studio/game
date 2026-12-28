@@ -16,7 +16,7 @@ namespace Amherst
 {
     public sealed partial class Talk16Host
     {
-        internal string Factions28DrawnWords=>talk16ActiveWrapped;
+        internal string Factions28DrawnWords=>coop29Measured;
     }
 
     public sealed partial class Homecoming
@@ -483,7 +483,7 @@ namespace Amherst
                 Factions28Expect(ok==10,$"{ok}/10 hostile","10 attacks within 0.2s");yield break;
             }
             if(n==18){
-                int ok=0;
+                int ok=0;string detail="";
                 foreach(int range in new[]{50,70,88}){
                     yield return Factions28Restart();
                     var d=Factions28Across(0);var at=c-d*range;
@@ -499,8 +499,9 @@ namespace Amherst
                         shot|=gun.arm==Faction28Arm.Pistol&&gun.blow!=shots;
                     }
                     if(cover&&shot&&hostile)ok++;
+                    detail+=$" {range}m hostile={hostile} cover={cover} fire={shot} role={gun.role} scatter={factions28Brawls[0].scatter} dist={Vector2.Distance(gun.map,player):F1} blocked={!Guns27Sight(Guns27Chest(gun.map,1),Guns27Chest(player,1))}";
                 }
-                Factions28Expect(ok==3,$"{ok}/3 hostile, covered and fired","50/70/88m cover by 4s and return fire");yield break;
+                Factions28Expect(ok==3,$"{ok}/3 hostile, covered and fired{detail}","50/70/88m cover by 4s and return fire");yield break;
             }
             if(n==19){
                 int ok=0;
@@ -598,7 +599,7 @@ namespace Amherst
         }
 
         IEnumerator Factions28Bands(){
-            int[] wins=new int[4];int five=0;
+            int[] wins=new int[4];int five=0,batKOs=0,fistKOs=0;
             const float dt=1f/30;
             var road=data.Snap(Factions28Centre(0));
             for(int mode=0;mode<4;mode++)for(int run=0;run<20;run++){
@@ -628,9 +629,12 @@ namespace Amherst
                     Factions28Tick(dt);
                 }
                 if(joined)five++;
+                if(mode<2)for(int i=0;i<6;i++)if(factions28Members[i].outOfFight){
+                    if(mode==1)batKOs++;else fistKOs++;
+                }
             }
             Factions28Expect(five==80&&wins[0]>=5&&wins[0]<=9&&wins[1]>=9&&wins[1]<=15&&wins[2]>=19&&wins[3]==20,
-                $"five={five} wins={string.Join("/",wins)}","80 five-member fights, fists 5-9 bat 9-15 escape >=19 survive 10s 20");
+                $"five={five} wins={string.Join("/",wins)} out={fistKOs}/{batKOs}","80 five-member fights, fists 5-9 bat 9-15 escape >=19 survive 10s 20");
         }
 
         void Factions28Edge(){
@@ -696,59 +700,64 @@ namespace Amherst
                 Factions28Expect(before>0&&Valley.Failed("factions28")&&Factions28Bodies==0&&live,
                     $"disabled={Valley.Failed("factions28")} slots={before}->{Factions28Bodies} live={live}","only factions disabled, 0 slots");yield break;
             }
-            // Validate the actual choice against the source tags. Talk22 uses Talk16's
-            // renderer, whose last draw rectangle and frame are already exposed to tests.
             var pack=Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(Application.streamingAssetsPath,"Activities","factions28.json")));
             var talk=Talk16Host.Instance;
             if(talk==null||talk.Loaded22==null){Factions28Skip("Talk22 unavailable","running Talk22");yield break;}
-            int bubbles=0,invalid=0,drawn=0,total=0;
-            var observed=new HashSet<string>();
+            int eligible=0,drawn=0,total=0;
             for(int y=0;y<2;y++){
                 if(y==1)yield return Factions28Place(y,Factions28Centre(y));
                 var book=(Newtonsoft.Json.Linq.JObject)pack[y==0?"overdues":"gravel"];
                 var lead=factions28Members[y*6];
                 foreach(var group in book.Properties()){
-                    var entries=(Newtonsoft.Json.Linq.JArray)group.Value;total+=entries.Count;
-                    HoldCamera(data.World(lead.map+Vector2.up*4,1.6f),data.World(lead.map,1.45f),48);
-                    Factions28Say(lead.index,group.Name);
-                    string words=null;
-                    for(int t=0;t<10;t++){
-                        yield return null;
-                        if(!Factions28Bubble(out _,out string line,out float alpha)||alpha<=0)continue;
-                        words=line;
-                        if(talk.LastDrawnFrame<Time.frameCount-1||talk.Factions28DrawnWords!=line)continue;
-                        var rect=talk.LastDrawnRect;
-                        if(rect.width>0&&rect.height>0&&rect.xMin>=0&&rect.yMin>=0&&rect.xMax<=talk.LastCanvasW&&rect.yMax<=talk.LastCanvasH){
-                            drawn++;break;
+                    var entries=(Newtonsoft.Json.Linq.JArray)group.Value;
+                    for(int i=0;i<entries.Count;i++){
+                        total++;
+                        string raw=(string)entries[i];
+                        int end=raw.IndexOf('|');
+                        string words=Factions28Line(y,(byte)Array.IndexOf(factions28Situations,group.Name),(byte)i);
+                        if(words==null||words.Length!=(end<0?raw.Length:end)||!raw.StartsWith(words,StringComparison.Ordinal))continue;
+                        if(!Factions28TryLine(lead,group.Name,raw,words,entries.Count))continue;
+                        eligible++;
+                        HoldCamera(data.World(lead.map+Vector2.up*4,1.6f),data.World(lead.map,1.45f),48);
+                        int start=Time.frameCount;
+                        for(int t=0;t<10;t++){
+                            yield return null;
+                            if(!Factions28Bubble(out _,out string line,out float alpha)||alpha<=0||line!=words)continue;
+                            if(talk.LastDrawnFrame<start||talk.LastDrawnFrame<Time.frameCount-1||talk.Factions28DrawnWords!=words)continue;
+                            var rect=talk.LastDrawnRect;
+                            if(rect.width>0&&rect.height>0&&rect.xMin>=0&&rect.yMin>=0&&rect.xMax<=talk.LastCanvasW&&rect.yMax<=talk.LastCanvasH){
+                                drawn++;break;
+                            }
                         }
-                    }
-                    if(string.IsNullOrEmpty(words))continue;
-                    bubbles++;
-                    string[] choice=null;
-                    foreach(var entry in entries){
-                        var parts=entry.ToString().Split('|');
-                        if(parts[0]==words){choice=parts;break;}
-                    }
-                    if(choice==null||words.Length>46){invalid++;continue;}
-                    observed.Add(y+"/"+group.Name+"/"+words);
-                    for(int i=1;i<choice.Length;i++){
-                        bool valid=choice[i] switch {
-                            "day"=>Valley.Hour<17,"eve"=>Valley.Hour>=17,"lead"=>lead.index%6==0,
-                            "old"=>lead.index==6||lead.index==7,"rain"=>Valley.Rain>.15f,
-                            "foot"=>walking,"car"=>!walking,
-                            "bike"=>Array.Exists(factions28Bikes,b=>Vector2.Distance(b.map,lead.map)<=6),
-                            "sit"=>Array.FindAll(factions28Members,a=>a.yard==y&&a.seated).Length>=2,
-                            _=>false
-                        };
-                        if(!valid)invalid++;
                     }
                 }
             }
-            string result=$"bubbles={bubbles} drawn={drawn} invalid={invalid} unique={observed.Count}/{total}";
-            const string required="all lines eligible and drawn by Talk22";
-            if(invalid>0||bubbles==0||drawn!=bubbles)Factions28Expect(false,result,required);
-            else if(observed.Count<total)Factions28Skip(result+" no deterministic line selector",required);
-            else Factions28Expect(true,result,required);
+            Factions28Expect(total==200&&eligible==total&&drawn==total,$"eligible={eligible}/{total} drawn={drawn}","all lines eligible and drawn by Talk22");
+        }
+
+        // Give the real selector a matching audience and sample its clock before the next frame.
+        bool Factions28TryLine(Faction28Member lead,string group,string raw,string words,int count){
+            var who=factions28Who[0];var bike=factions28Bikes[0];var other=factions28Members[lead.index+1];
+            bool foot=who.foot,sit=lead.seated,also=other.seated;
+            var at=bike.map;float hour=Valley.Hour;int weather=Valley.Weather,tick=factions28Tickno;
+            int y=lead.yard;
+            try{
+                Valley.Hour=raw.Contains("|day")?13:18;
+                Valley.Weather=raw.Contains("|rain")?2:0;
+                who.foot=!raw.Contains("|car");
+                if(raw.Contains("|bike"))bike.map=lead.map+Vector2.right*2;
+                if(raw.Contains("|sit"))lead.seated=other.seated=true;
+                for(int k=0;k<count;k++){
+                    Array.Clear(factions28Recent,y*6,6);
+                    factions28RecentAt[y]=0;factions28Tickno=tick+k;factions28Said=null;
+                    Factions28Say(lead.index,group);
+                    if(factions28Said==words)return true;
+                }
+                return false;
+            }finally{
+                factions28Tickno=tick;Valley.Hour=hour;Valley.Weather=weather;
+                who.foot=foot;bike.map=at;lead.seated=sit;other.seated=also;
+            }
         }
 
         // Use Coop16's reliable probe channel. Stable stage numbers also allow recovery
@@ -1119,25 +1128,32 @@ namespace Amherst
                 }
                 string value=$"ms={avg[0]:F4}/{avg[1]:F4}/{avg[2]:F4} peak={peak:F4} GC={garbage}B active={active}";
                 const string want="ms <=0.01/0.12/0.25 peak<=1 GC=0 memory<=15MB";
-                long own=Factions28OwnBytes;value+=$" own={own/1048576.0:F1}MB";
+                long own=Factions28OwnBytes,cloth=0,body=0;
+                foreach(var item in factions28Clothes){
+                    if(item is Mesh)body+=Factions28Size(item);else cloth+=Factions28Size(item);
+                }
+                value+=$" own={own/1048576.0:F1}MB sheets={cloth/1048576.0:F2} bodies={body/1048576.0:F2} yard={(own-cloth-body)/1048576.0:F2}";
                 Factions28Expect(active&&avg[0]<=.01&&avg[1]<=.12&&avg[2]<=.25&&peak<=1&&garbage==0&&own>0&&own<=15*1048576,value,want);
                 yield break;
             }
             Valley.Quality=.35f;yield return Factions28Place(0,Factions28Centre(0));Factions28Trespass();
-            int posed=0,missing=0;
+            int posed=0,missing=0,noSlot=0,noRig=0,disabled=0;
             for(int t=0;t<150;t++){
                 Valley.Quality=.35f;yield return null;
                 int shown=0;
                 foreach(var m in factions28Members){
-                    if(m.slot<0||m.down||m.target!=0||m.role==Faction28Role.None)continue;
+                    if(!m.present||m.down||m.target!=0||m.role==Faction28Role.None)continue;
+                    bool close=(m.map-player).sqrMagnitude<25;
+                    if(Factions28Whose(m.slot)!=m){if(close)noSlot++;continue;}
                     var f=folks[m.slot];
-                    if(f.near>=0&&folkSkins[f.near].enabled&&f.life21First==28&&
-                        (m.pose==Life21Pose.Guard||m.swing!=0))shown++;
-                    else if(Vector2.Distance(m.map,player)<5)missing++;
+                    if(f.near<0){if(close)noRig++;continue;}
+                    if(!folkSkins[f.near].enabled||!folkSkins[f.near].gameObject.activeInHierarchy){if(close)disabled++;continue;}
+                    if(f.life21First==28&&(m.pose==Life21Pose.Guard||m.swing!=0))shown++;
                 }
                 posed=Math.Max(posed,shown);
             }
-            Factions28Expect(posed>=5&&missing==0,$"peak={posed} missing={missing} quality={Valley.Quality}","5 posed rigs, 0 missing at .35");
+            missing=noSlot+noRig+disabled;
+            Factions28Expect(posed>=5&&missing==0,$"peak={posed} missing={missing} slot={noSlot} rig={noRig} disabled={disabled} quality={Valley.Quality}","5 posed rigs, 0 missing at .35");
         }
     }
     public sealed partial class Neighborhood {

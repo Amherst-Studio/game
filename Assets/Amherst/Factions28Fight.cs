@@ -21,7 +21,7 @@ namespace Amherst
             // on a player: Street13Hurt takes .4 of these. Pistol and car thump are what arrives.
             public const float PlayerFist=10,PlayerBat=16,PlayerPistol=7,PlayerThump=1;
             // They hit harder back: on somebody with a weapon in hand, or who has just struck one of them.
-            public const float AgainstArmed=2.9f,AgainstFighter=2.3f,FighterFor=4;
+            public const float AgainstArmed=2.55f,AgainstFighter=2.2f,FighterFor=4;
             public const float WindUp=.45f,Every=1.4f,HitGap=.45f,Stagger=.4f,StartReach=1.4f,Reach=1.5f,Close=1.15f,SeenFor=2;
             public const float JoinReach=30,Ring=3.75f,PlaceFor=.5f,Back=15;
             public const float HurtUnder=25;
@@ -429,8 +429,6 @@ namespace Amherst
             bool stomp=how==Faction28Hit.ThirdFist&&bulletHarm==(int)Fight30StompHarm;
             if(how==Faction28Hit.Car||how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
             if(stomp&&!m.down)return;
-            // A crowded bat swing has less room to accelerate. Tools supply their own damage.
-            if(how==Faction28Hit.Bat&&bulletHarm==0&&(m.map-factions28Who[who].map).sqrMagnitude<.9f*.9f)bulletHarm=24;
             if(how==Faction28Hit.Bat&&bulletHarm==(int)Arms29.Rows[3].gangHarm){
                 s.wind=0;s.stagger=Mathf.Max(s.stagger,Arms29.Rows[3].interrupt);
             }
@@ -637,9 +635,9 @@ namespace Amherst
                 int p=Factions28FightNearest(yard,m.map);
                 if(p<0){m.target=-1;continue;}
                 var map=factions28Who[p].map;
-                if((y.joined>>k&1)==0&&joined<Factions28Brawl.Join&&(
-                    (map-m.map).sqrMagnitude<Factions28Brawl.JoinReach*Factions28Brawl.JoinReach&&Guns27Sight(m.map,map)
-                    ||y.gunfight)){y.joined|=1<<k;joined++;}                   // shot at: from any distance
+                if((y.joined>>k&1)==0&&joined<Factions28Brawl.Join&&(y.gunfight||
+                    (map-m.map).sqrMagnitude<Factions28Brawl.JoinReach*Factions28Brawl.JoinReach&&
+                    Guns27Sight(Guns27Chest(m.map,1),Guns27Chest(map,1)))){y.joined|=1<<k;joined++;}                   // shot at: from any distance
                 if((y.joined>>k&1)!=0)m.target=p;
                 else Factions28FightHang(first+k,p,dt);
             }
@@ -699,7 +697,7 @@ namespace Amherst
                 var s=factions28Fighters[first+k];
                 bool gun=Factions28FightGun(first+k)&&Guns27Live&&factions28FightDeadly[yard*Factions28Seats+m.target]&&!Guns27NoDraw(m.map);
                 if(gun){
-                    if(m.role!=Faction28Role.Pistol){s.draw=Factions28Brawl.Draw;s.shots=Factions28Brawl.Shots;s.shotIn=0;}
+                    if(m.role!=Faction28Role.Pistol){s.draw=Factions28Brawl.Draw;s.shots=Factions28Brawl.Shots;s.shotIn=0;s.placeAt=0;}
                     m.role=Faction28Role.Pistol;m.arm=Faction28Arm.Pistol;taken|=1<<k;
                 }
             }
@@ -728,7 +726,7 @@ namespace Amherst
         void Factions28FightStep(Faction28Member m,Vector2 goal,float speed,float dt){
             var before=m.map;float was=m.heading;
             m.goal=goal;m.onFoot=false;                              // whoever fights has arrived: the leash holds
-            if(speed>0&&(goal-before).sqrMagnitude>.02f){
+            if(speed>0&&(goal-before).sqrMagnitude>(m.role==Faction28Role.Pistol?.0025f:.02f)){
                 m.map=Factions28Walk(m,goal,speed,dt);
                 // Somebody in the way of the last step (the mover does not go round that close to its goal): sidestep.
                 if((m.map-before).sqrMagnitude<1e-8f&&(goal-before).sqrMagnitude>.12f)
@@ -882,27 +880,30 @@ namespace Amherst
         void Factions28FightPistol(int i,float d,float dt){
             var m=factions28Members[i];var s=factions28Fighters[i];var y=factions28Brawls[m.yard];
             var w=factions28Who[m.target];
-            var spot=Factions28FightHide(m.yard,m.map,w.map,i);
-            float off=(spot-w.map).magnitude;
-            bool far=Factions28FightFar(m.yard,w.map);
-            // No cover at the right distance: stand off on the yard's side.
-            if(!far&&(off<Factions28Brawl.PistolNear||off>Factions28Brawl.PistolFar))
-                spot=w.map+((m.map-w.map).sqrMagnitude>.1f?(m.map-w.map).normalized:factions28FightU[m.yard])*12;
-            // The van stops their own bullet too: out past its end until the line is clear.
-            if(Factions28Cover(spot,w.map)){
-                var side=Life21Right((w.map-spot).normalized);
-                for(int k=2;k<8;k++){
-                    var past=spot+side*((k&1)==0?.75f*k:-.75f*(k-1));
-                    if(!Factions28Cover(past,w.map)&&!Factions28Bars(past,m.yard)){spot=past;break;}
+            // A narrow opening can fall between the old 1.5 m steps. Recheck as the target moves.
+            var spot=m.goal;
+            if(factions28FightNow>=s.placeAt){
+                s.placeAt=factions28FightNow+Factions28Brawl.PlaceFor;
+                spot=Factions28FightHide(m.yard,m.map,w.map,i);
+                float off=(spot-w.map).magnitude;
+                if(!Factions28FightFar(m.yard,w.map)&&(off<Factions28Brawl.PistolNear||off>Factions28Brawl.PistolFar))
+                    spot=w.map+((m.map-w.map).sqrMagnitude>.1f?(m.map-w.map).normalized:factions28FightU[m.yard])*12;
+                if(Factions28Cover(spot,w.map)){
+                    var side=Life21Right((w.map-spot).normalized);
+                    for(int k=1;k<=18;k++){
+                        float offset=((k+1)/2)*.5f;
+                        var past=spot+side*((k&1)==1?offset:-offset);
+                        if(!Factions28Cover(past,w.map)&&!Factions28Bars(past,m.yard)){spot=past;break;}
+                    }
                 }
             }
-            Factions28FightStep(m,spot,Factions28FightPace(m.map,spot),dt);
+            Factions28FightStep(m,spot,(spot-m.map).sqrMagnitude>1?Factions28Brawl.Run:Factions28Brawl.Walk,dt);
             m.pose=Life21Pose.None;
             if(s.draw>0){s.draw-=dt;return;}
             if((s.shotIn-=dt)>0)return;
             if(s.shots<=0){s.shots=Factions28Brawl.Shots;}
             if(!Guns27Live||coop16On&&!Coop29Exposed(m.target)||d>Factions28Brawl.PistolMost||w.down||factions28FightKnocked[m.target]
-                ||Guns27NoDraw(m.map)||!Guns27Sight(m.map,w.map)||Factions28Cover(m.map,w.map))return;
+                ||Guns27NoDraw(m.map)||!Guns27Sight(Guns27Chest(m.map,1),Guns27Chest(w.map,1)))return;
             s.shots--;
             s.shotIn=s.shots>0?Factions28Brawl.ShotEvery:Factions28Brawl.Pause;
             y.shotAt=Mathf.Max(y.shotAt,factions28FightNow-5);

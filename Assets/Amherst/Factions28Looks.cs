@@ -18,7 +18,7 @@ namespace Amherst
         Material[][] factions28Outfits;
         readonly int[] factions28OutfitRig=new int[12];
         readonly List<Object> factions28Clothes=new List<Object>(24);
-        const int factions28Sheet=1024;
+        const int factions28Sheet=512;
 
         void Factions28LooksStart(){                                           // during loading: make the outfits here
             if(!folkReady||folkLooks==null||people20==null||Valley.Headless||factions28Outfits!=null)return;
@@ -36,22 +36,25 @@ namespace Amherst
                 for(int c=0;c<cuts.Length;c++)
                     cuts[c]=Array.Find(Police28Prefab(c).GetComponentsInChildren<SkinnedMeshRenderer>(true),
                         s=>s.name.EndsWith("_near_uniform",StringComparison.Ordinal));
-                string last=null;Color32[] sheet=null;Material source=null;
+                Array.Fill(factions28OutfitRig,-1);
                 for(int m=0;m<12;m++){
-                    factions28OutfitRig[m]=-1;
                     int rig=-1;
                     for(int i=0;i<people.Length;i++)if(people[i].prefab.name==factions28Names[m]){rig=i;break;}
                     var shirt=shirts[m/6];
                     if(rig<0||shirt==null||people[rig].looks.Length==0)continue;
-                    if(last!=factions28Names[m]){
-                        last=factions28Names[m];source=people[rig].looks[0];
-                        var map=source?source.GetTexture("_BaseMap"):null;
-                        sheet=map?Factions28Pixels(map,factions28Sheet):null;
+                    // Repeated roster slots wear the same shirt on the same body.
+                    int prior=Array.IndexOf(factions28OutfitRig,rig,m/6*6,m%6);
+                    if(prior>=0){
+                        factions28Close[m]=factions28Close[prior];factions28Outfits[m]=factions28Outfits[prior];
+                        factions28OutfitRig[m]=rig;made++;continue;
                     }
+                    var source=people[rig].looks[0];
+                    var map=source?source.GetTexture("_BaseMap"):null;
+                    var sheet=map?Factions28Pixels(map,factions28Sheet):null;
                     if(sheet==null)continue;
                     var cut=cuts[factions28Cut[m]];
                     if(!factions28Work[rig]){
-                        factions28Work[rig]=Factions28Tailor(people[rig].prefab.GetComponent<People20Rig>().skin,cut);
+                        factions28Work[rig]=Factions28Tailor(people[rig].prefab.GetComponent<People20Rig>().skin,cut,source);
                         factions28Clothes.Add(factions28Work[rig]);
                     }
                     var cloth=Factions28Dress(sheet,shirt);
@@ -72,7 +75,7 @@ namespace Amherst
         static Color32[] Factions28Read(string name){
             var texture=Resources.Load<Texture2D>(name);
             if(!texture){Debug.LogError("AMHERST factions28: Resources/"+name+" is missing");return null;}
-            var pixels=Factions28Pixels(texture,512);
+            var pixels=Factions28Pixels(texture,factions28Sheet/2);
             Resources.UnloadAsset(texture);
             return pixels;
         }
@@ -99,17 +102,31 @@ namespace Amherst
         }
         // Keep the civilian head, hands and shirt. Rebind only the trousers and boots
         // to this person's skeleton, once per body. All four cuts use the same atlas.
-        static Mesh Factions28Tailor(SkinnedMeshRenderer body,SkinnedMeshRenderer cut){
+        static Mesh Factions28Tailor(SkinnedMeshRenderer body,SkinnedMeshRenderer cut,Material shirt){
             var a=body.sharedMesh;var b=cut.sharedMesh;
-            var points=new List<Vector3>(a.vertices);var normals=new List<Vector3>(a.normals);
-            var tangents=new List<Vector4>(a.tangents);var uv=new List<Vector2>(a.uv);
-            var weights=new List<BoneWeight>(a.boneWeights);
+            // Keep only vertices referenced after replacing the civilian legs.
+            var points=new List<Vector3>();var normals=new List<Vector3>();
+            // URP Lit needs tangents for normal, height and detail maps.
+            static bool NeedsTangents(Material m)=>m.IsKeywordEnabled("_NORMALMAP")||m.IsKeywordEnabled("_PARALLAXMAP")
+                ||m.IsKeywordEnabled("_DETAIL_MULX2")||m.IsKeywordEnabled("_DETAIL_SCALED");
+            var tangents=NeedsTangents(shirt)||NeedsTangents(cut.sharedMaterial)?new List<Vector4>():null;
+            var uv=new List<Vector2>();
+            var weights=new List<BoneWeight>();
+            var av=a.vertices;var an=a.normals;var atg=tangents!=null?a.tangents:null;var au=a.uv;var aw=a.boneWeights;
+            var kept=new int[av.Length];
+            int Upper(int j){
+                if(kept[j]==0){
+                    points.Add(av[j]);normals.Add(an[j]);tangents?.Add(atg[j]);uv.Add(au[j]);weights.Add(aw[j]);
+                    kept[j]=points.Count;
+                }
+                return kept[j]-1;
+            }
             var upper=new List<int>();var lower=new List<int>();
             var tris=a.triangles;
             for(int i=0;i<tris.Length;i+=3){
-                var p=uv[tris[i]];
+                var p=au[tris[i]];
                 if(Factions28Leg(p.x,p.y)||p.x>.5f&&p.x<.75f&&p.y>.25f&&p.y<.5f||p.x>.75f&&p.y<.25f)continue;
-                upper.Add(tris[i]);upper.Add(tris[i+1]);upper.Add(tris[i+2]);
+                upper.Add(Upper(tris[i]));upper.Add(Upper(tris[i+1]));upper.Add(Upper(tris[i+2]));
             }
             var bones=body.bones;var src=cut.bones;
             var bind=a.bindposes;var from=b.bindposes;
@@ -118,7 +135,7 @@ namespace Amherst
                 map[i]=Array.FindIndex(bones,t=>t.name==src[i].name);
                 if(map[i]>=0)fit[i]=bind[map[i]].inverse*from[i];
             }
-            var v=b.vertices;var n=b.normals;var t=b.tangents;var u=b.uv;var w=b.boneWeights;
+            var v=b.vertices;var n=b.normals;var t=tangents!=null?b.tangents:null;var u=b.uv;var w=b.boneWeights;
             var used=new int[v.Length];
             int Append(int i){
                 if(used[i]!=0)return used[i];
@@ -132,7 +149,7 @@ namespace Amherst
                 bw.boneIndex0=Joint(bw.boneIndex0,bw.weight0);bw.boneIndex1=Joint(bw.boneIndex1,bw.weight1);
                 bw.boneIndex2=Joint(bw.boneIndex2,bw.weight2);bw.boneIndex3=Joint(bw.boneIndex3,bw.weight3);
                 used[i]=points.Count;
-                points.Add(at);normals.Add(n[i]);tangents.Add(t[i]);uv.Add(u[i]);weights.Add(bw);
+                points.Add(at);normals.Add(n[i]);tangents?.Add(t[i]);uv.Add(u[i]);weights.Add(bw);
                 return used[i];
             }
             Vector3 JointAt(string name)=>from[Array.FindIndex(src,j=>j.name==name)].inverse.MultiplyPoint3x4(Vector3.zero);
@@ -146,7 +163,8 @@ namespace Amherst
                 lower.Add(Append(j));lower.Add(Append(tris[i+1]));lower.Add(Append(tris[i+2]));
             }
             var mesh=new Mesh{name="Work clothes "+a.name};
-            mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetTangents(tangents);mesh.SetUVs(0,uv);
+            mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetUVs(0,uv);
+            if(tangents!=null)mesh.SetTangents(tangents);
             mesh.bindposes=bind;mesh.boneWeights=weights.ToArray();mesh.subMeshCount=2;
             mesh.SetTriangles(upper,0);mesh.SetTriangles(lower,1);
             return mesh;
@@ -171,7 +189,7 @@ namespace Amherst
             }
             var pixels=(Color32[])sheet.Clone();
             // The shirt quarter is top right. The folds of the old cloth stay: its light over its mean.
-            float cloth=Mean(half+40,half+32,half+240,half+252);
+            float cloth=Mean(half+20,half+16,half+120,half+126);
             for(int y=0;y<half;y++)for(int x=0;x<half;x++){
                 var c=shirt[y*half+x];
                 if(c.a==0)continue;
@@ -182,7 +200,7 @@ namespace Amherst
                     Back(linear[c.g]*fold*a+linear[s.g]*(1-a)),Back(linear[c.b]*fold*a+linear[s.b]*(1-a)),s.a);
             }
             // Distant baked poses share a single civilian mesh. Continue the cloth to the ankles.
-            float worn=Mean(half+18,quarter+18,half+238,quarter+238);
+            float worn=Mean(half+9,quarter+9,half+119,quarter+119);
             for(int y=0;y<half;y++)for(int x=0;x<size;x++){
                 int k=y*size+x;
                 bool shorts=x>=half&&x<half+quarter&&y>=quarter;
