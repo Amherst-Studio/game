@@ -56,7 +56,7 @@ namespace Amherst
             street13TickClock-=dt;street13Flash-=dt;
         }
         float Street13FadeStart32=>street13Outcome==2?2f:1.4f;
-        float Street13Dark32=>Mathf.Clamp01((street13OutcomeClock-Street13FadeStart32)/(Street13MoveAt-Street13FadeStart32-.1f))*
+        float Street13Dark32=>(outcomeSkip36?1:Mathf.Clamp01((street13OutcomeClock-Street13FadeStart32)/(Street13MoveAt-Street13FadeStart32-.1f)))*
             Mathf.Clamp01((Street13OutcomeTime-street13OutcomeClock)/1.2f);
         partial void PlayHud(){
             if(!street13On||aboard14)return;

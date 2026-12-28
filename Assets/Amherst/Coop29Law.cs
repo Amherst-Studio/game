@@ -104,12 +104,12 @@ namespace Amherst
             Coop29SendOutcome(coop29FriendDown?3:1);coop29FriendDown=false;
         }
         // The one the mission's stars were set on is being taken away: the engine hears it (Missions13Sense),
-        // and no retry until the fade, 3.8 s long, is surely over.
+        // and no retry until the fade is surely over.
         void Coop16Taken(int id){
-            // The fade, 3.8 s long: nobody works this chase (the host's own stands still the same way).
+            // During the fade nobody works this chase (the host's own stands still the same way).
             coop29OutUntil[id]=Coop16Now+Street13OutcomeTime;
             if(id!=missions13HotGuest)return;
-            heist29Taken=true;heist29RetryAt=Time.unscaledTime+4.5f;
+            heist29Taken=true;heist29RetryAt=Time.unscaledTime+Street13OutcomeTime+.7f;
         }
         readonly int[] coop29Quota=new int[Net16Session.MaxPeers],coop29Need=new int[Net16Session.MaxPeers];
         readonly double[] coop29OutUntil=new double[Net16Session.MaxPeers];

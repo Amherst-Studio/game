@@ -180,6 +180,7 @@ namespace Amherst
             "-heist29Crew",
             "-heist29Lot",
             "-heist29Probe",
+            "-hits36Probe",
             "-live23Probe",
             "-rally21Probe",
             "-dirt29Probe",
@@ -219,6 +220,7 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-hits36Probe")){yield return ShotGuard(HitsProbe36());Application.Quit(hitsFails36==0?0:3);yield break;}
             if(Valley.Has("-intro32SquareProbe")){yield return ShotGuard(Intro32SquareProbe());yield break;}
             if(Valley.Has("-markers31Probe")){yield return ShotGuard(Markers31Probe());Application.Quit();yield break;}
             if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
