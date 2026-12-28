@@ -710,11 +710,11 @@ namespace Amherst
             return Lift50(g,p)<1;
         }
 
-        bool Unseen42(Homecoming g,Vector2 p){
+        bool Unseen42(Homecoming g,Vector2 p,bool mugger=false){
             Ray50 ray=default;
-            return Hidden50(g,p,ref ray,long.MaxValue)==true;
+            return Hidden50(g,p,ref ray,long.MaxValue,mugger)==true;
         }
-        bool? Hidden50(Homecoming g,Vector2 p,ref Ray50 ray,long until){
+        bool? Hidden50(Homecoming g,Vector2 p,ref Ray50 ray,long until,bool mugger=false){
             using var timer=Time50(Query50.Unseen42);
             float d=(p-g.Events16Player).sqrMagnitude;
             if(!g.Events16Walking&&Mathf.Abs(g.Events16Speed)>=20&&d<164*164){
@@ -729,6 +729,8 @@ namespace Amherst
             if(ray.t==0){
                 ray.eye=Valley.CamPos;
                 var line=g.TownData.World(p,Lift50(g,p)+2.1f)-ray.eye;
+                // A walker behind the camera needs no wall to hide him.
+                if(mugger&&Vector3.Dot(Valley.Cam.transform.forward,line)<-2.5f)return true;
                 ray.length=line.magnitude;
                 if(ray.length<=1)return false;
                 ray.dir=line/ray.length;ray.t=.3f;
@@ -781,7 +783,7 @@ namespace Amherst
                 }
                 groundReady50=true;
                 if(Stopwatch.GetTimestamp()>=until)return null;
-                var hidden=Hidden50(g,at,ref layoutRay50,until);
+                var hidden=Hidden50(g,at,ref layoutRay50,until,events16Kind==Events20Mugger);
                 if(hidden!=true)return hidden;
                 groundReady50=false;layoutRay50=default;
                 if(!car||++point49==9){point49=0;member49++;}
@@ -987,7 +989,7 @@ namespace Amherst
 
         internal bool Events16Begin(Homecoming game,int kind,Vector2 at,float face,bool force,int resume=0){
             if(Events16NeedsPeople(kind)&&!game.Events16FolkReady)return false;
-            if(!force&&kind==Events20Mugger&&!Unseen42(game,at))return false;
+            if(!force&&kind==Events20Mugger&&!Unseen42(game,at,true))return false;
             if(game.Coop16Runs){
                 if(events16LiveOn||pending49)return false;
                 return game.Coop29Encounter(kind,at,(yes,n)=>{
@@ -1001,7 +1003,7 @@ namespace Amherst
             return Coop29BeginLocal(game,kind,at,face,force,0,resume);
         }
         bool Coop29BeginLocal(Homecoming game,int kind,Vector2 at,float face,bool force,int number,int resume=0){
-            if(!force&&number!=0&&(!Unseen42(game,at)||!Foot42(game,at)
+            if(!force&&number!=0&&(!Unseen42(game,at,kind==Events20Mugger)||!Foot42(game,at)
                 ||kind!=Events20Mugger&&Vector2.Dot(at-game.Events16Player,WorldData.Direction(game.SceneHeading42))
                     *(game.Events16Speed<0?-1:1)<=0)){
                 game.Coop29ReleaseScene(number);return false;
@@ -1245,6 +1247,7 @@ namespace Amherst
         internal string Events16NearNow=>events16Near;
         internal string Events16SayNow=>events16Say;
         internal bool Events16SayShowing=>events16SayLeft>0&&events16Say.Length>0;
+        internal bool MuggerPending67=>pending49&&events16Kind==Events20Mugger;
         internal string Events16GoalShown=>events16GoalShown;
 #endif
         // True while an event offers something: a greeting prompt then stays away (one prompt at a time).
