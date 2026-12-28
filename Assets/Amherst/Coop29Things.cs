@@ -45,6 +45,13 @@ namespace Amherst
             }
             return false;
         }
+        partial void Coop29ReadThings(ref Coop29Item[] items,ref int count){
+            items=coop29Things;count=coop29Count;
+        }
+        partial void Coop29AddDrop(in Coop29Item item,ref int number){
+            number=Coop29ThingAdd(item.kind,Coop29At(item),item.lift,item.yaw,item.data);
+        }
+        partial void Coop29ExpireDrop(int number)=>Coop29ThingGone(number);
         int Coop29ThingAdd(int kind,Vector2 at,float lift,float yaw,int data){
             if(!Coop29Host||kind<1||kind==6||kind>9||!Coop29Room())return 0;
             do{coop29Number=coop29Number%65535+1;}while(Coop29Index(coop29Number)>=0);
@@ -236,6 +243,9 @@ namespace Amherst
             if(seat!=Coop16Me&&(!g.here||!g.heard))return;
             var at=new Vector2(q.x,q.y);var here=seat==Coop16Me?Coop29Home:g.map;
             float distance=(at-here).sqrMagnitude;
+            if(q.sub==Coop29LeaveCar&&(q.kind==5||q.kind==7)){
+                yes=Coop29KeeperDrop(q);return;
+            }
             if(q.sub==Coop29LeaveCar&&q.kind==0){
                 ref var picked=ref coop29Picks[seat];
                 if(picked.number==0||picked.number!=q.index)return;

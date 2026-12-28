@@ -112,6 +112,8 @@ namespace Amherst
             if (coop16On) Coop29Ask(Coop29Insult,1,folks[slot].id&65535,player,p.opinion,null);
             else Coop29Confront(slot,p.opinion);
         }
+        // Nobody squares up to a gun, a bat or a tool, whoever of the players holds it.
+        bool TalkArmed22=>Coop29Guest!=null?Coop29Guest.pose.held is 2 or 3 or >=32 and <=39:Arms29Tool||TalkFirearm22;
         void Coop29Confront(int slot,int opinion)
         {
             if (!TalkBody22(slot,out var at,out _)) return;
@@ -122,7 +124,7 @@ namespace Amherst
             if (role==Word.driver) chance=.7f;
             if (opinion<=-3) chance+=.55f;
             if (opinion>=0) chance=0;
-            if (Feet13 && street13On && !street13Bat && !(coop29Away?Guns27Out:TalkFirearm22) && f.state!=FolkState.Sitting
+            if (Feet13 && street13On && !TalkArmed22 && f.state!=FolkState.Sitting
                 && Valley.Hash01(f.id,221)<chance)
             {
                 Street13Fighter(slot,f);

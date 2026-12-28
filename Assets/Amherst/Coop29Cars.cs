@@ -79,6 +79,12 @@ namespace Amherst
         }
         readonly Coop29Solid[] coop29Solids=new Coop29Solid[256+Coop16CarsMost+20];
         int coop29SolidCount;
+        partial void Coop29ReadCar(int index,ref Coop29ShotCar car,ref bool found){
+            if(index>=coop29SolidCount)return;
+            ref var b=ref coop29Solids[index];
+            car=new Coop29ShotCar{map=b.map,forward=b.forward,at=b.at,size=b.size,speed=b.speed,seat=b.seat};
+            found=true;
+        }
         void Coop29Box(Vector3 at,Quaternion turn,int type,int seat,float velocity=0,bool bike=false){
             ref var box=ref coop29Solids[coop29SolidCount++];
             box.at=at;box.turn=turn;box.seat=seat;box.speed=velocity;

@@ -185,15 +185,15 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ the own player's blows (hooks H8, H9)
-        bool Factions28Blow(int slot,Faction28Hit how,Vector2 dir){
+        bool Factions28Blow(int slot,Faction28Hit how,Vector2 dir,int harm=0){
             int i=Factions28FightWhose(slot);
             if(i<0)return false;
             try{
                 Street13Thump(folks[slot].map);
                 folks[slot].flinch=1;
                 if(how==Faction28Hit.Knife)Knife20EmitPuffs(data.World(folks[slot].map,town.WalkLift(folks[slot].map)+1.15f),0,5);
-                if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,dir,0,true);
-                else Factions28Struck(i,how,Factions28Me,dir,0,true);
+                if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,dir,0,true,harm);
+                else Factions28Struck(i,how,Factions28Me,dir,0,true,harm);
             }catch(System.Exception e){Factions28Fault(e);}
             return true;
         }
@@ -201,7 +201,7 @@ namespace Amherst
         bool Factions28Miss(Vector2 dir){
             if(Factions28FightOff)return false;
             try{
-                float reach=Knife20Drawn?Knife20Reach:Street13PunchReach+(street13Bat?.4f:0);
+                float reach=Knife20Drawn?Knife20Reach:Arms29Reach;
                 for(int b=0;b<factions28Bikes.Length;b++){
                     var bike=factions28Bikes[b];
                     if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
@@ -247,7 +247,7 @@ namespace Amherst
             if(speaker>=0)Factions28FightSay(speaker,fault?"bike":"accident");
         }
 
-        // ------------------------------------------------------------ guns, only alone (hooks H12, H13)
+        // ------------------------------------------------------------ guns (hooks H12, H13)
         void Factions28Shot(Vector3 from,Vector3 dir,float distance){
             if(Factions28FightOff||coop16Client||!Guns27Live)return;
             try{
@@ -265,8 +265,8 @@ namespace Amherst
                     if(!near)continue;
                     var b=factions28Brawls[y];
                     b.shotAt=b.struckAt=factions28FightNow;b.shotFrom=player;b.gunfight=b.dirty=true;
-                    factions28FightDeadly[y*Factions28Seats+Factions28Me]=true;
-                    Factions28Provoke(y,Factions28Me,true,3);
+                    factions28FightDeadly[y*Factions28Seats+Coop29Actor]=true;
+                    Factions28Provoke(y,Coop29Actor,true,3);
                     int speaker=Factions28FightSpeaker(y);
                     if(speaker>=0)Factions28FightSay(speaker,"shot");
                 }
@@ -402,25 +402,66 @@ namespace Amherst
                 if(!m.down&&speed>Rag10HitSpeed){y.dirty=true;y.struckAt=now;Factions28FightFloor(member,Factions28Brawl.Fall,how,who,dir);}
                 return;
             }
-            if(m.down)return;
+            // Gang hits travel on 12. The host checks cover and derives single
+            // bullet damage from the held gun. The shotgun reports a pellet sum.
+            if(coop16On&&who!=Coop16Me&&(how==Faction28Hit.Bullet||how==Faction28Hit.Head)){
+                var guest=coop16Guests[who];
+                int row=Arms29.OfWire(guest.pose.held);
+                if(row<Arms29.FirstGun||(guest.flags&(F16Walking|F16Riding|F16Indoors|F16Down))!=F16Walking)return;
+                var chest=Guns27Chest(guest.map,1);
+                var target=data.World(m.map,town.WalkLift(m.map)+(m.down?.35f:how==Faction28Hit.Head?1.62f:1.25f));
+                var line=target-chest;
+                float distance=Mathf.Max(0,line.magnitude-.7f);
+                if(distance>Arms29.Rows[row].range||Guns27Block(chest,line.normalized,distance,true,true).kind!=0)return;
+                float harmAtRange=Arms29.Harm(row,distance,how==Faction28Hit.Head);
+                int pellets=Arms29.Rows[row].pellets;
+                bulletHarm=pellets==1?Mathf.RoundToInt(harmAtRange):
+                    Mathf.Min(bulletHarm,Mathf.CeilToInt(harmAtRange*pellets));
+                if(bulletHarm<=0)return;
+            }
+            // Message 12 uses the optional harm byte for tool variants too.
+            // Derive melee strength from the guest's held row.
+            if(coop16On&&who!=Coop16Me&&(how==Faction28Hit.Bat||how==Faction28Hit.Knife)){
+                int row=Arms29.OfWire(coop16Guests[who].pose.held);
+                if(row>=3&&row<Arms29.FirstGun)bulletHarm=(int)Arms29.Rows[row].gangHarm;
+                else bulletHarm=0;
+            }
+            bool stomp=how==Faction28Hit.ThirdFist&&bulletHarm==(int)Fight30StompHarm;
+            if(how==Faction28Hit.Fist||how==Faction28Hit.ThirdFist&&!stomp)bulletHarm=0;
+            if(stomp&&!m.down)return;
+            if(how==Faction28Hit.Bat&&bulletHarm==(int)Arms29.Rows[3].gangHarm){
+                s.wind=0;s.stagger=Mathf.Max(s.stagger,Arms29.Rows[3].interrupt);
+            }
+            if(m.down){
+                if(how==Faction28Hit.Car||!Guns27Live)return;
+                float damage=stomp?Fight30StompHarm:bulletHarm>0?Mathf.Min(bulletHarm,100):Factions28Brawl.Damage(how);
+                m.harm+=damage;
+                var body=Factions28FightBody(m);
+                if(body!=null)Fight30Jolt(body.rag,2,Vector3.down*20);
+                if(m.harm>=Factions28Brawl.Deadly){
+                    Factions28FightDie(member,who,dir);
+                    Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
+                }
+                Coop29GangSign(who,member);
+                return;
+            }
             if(m.health<=0&&!m.outOfFight)m.health=Factions28Brawl.Full;
             // Read before the provocation: they began it only if their warnings ran out.
             bool self=mood.theyBegan&&!m.outOfFight;
             bool first=!y.on&&!mood.theyBegan;
             Factions28Provoke(m.yard,who,true,3);
             factions28FightStruckAt[who]=now;
-            y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Factions28Brawl.Stagger;m.hurt++;
+            y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Mathf.Max(s.stagger,Factions28Brawl.Stagger);m.hurt++;
             if(how==Faction28Hit.Knife||how==Faction28Hit.Bullet||how==Faction28Hit.Head)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
             if(how==Faction28Hit.Car&&++factions28FightRanDown[m.yard*Factions28Seats+who]>=2)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
             bool gun=how==Faction28Hit.Bullet||how==Faction28Hit.Head;
-            float harm=gun&&bulletHarm>0?Mathf.Min(bulletHarm,100):Factions28Brawl.Damage(how);
+            float harm=bulletHarm>0?Mathf.Min(bulletHarm,100):Factions28Brawl.Damage(how);
             if(Factions28Brawl.Blocks(how,!m.outOfFight&&m.pose==Life21Pose.Guard,Valley.Hash01(member*977+m.hurt,5521))){
                 harm*=Factions28Brawl.BlockShare;m.blow++;
             }
             bool dies=false;
             if(Guns27Live){
-                m.harm+=gun?harm:
-                    how==Faction28Hit.Car?Guns27CarHarm(speed):0;
+                m.harm+=how==Faction28Hit.Car?Guns27CarHarm(speed):harm;
                 dies=m.harm>=Factions28Brawl.Deadly;
             }
             if(dies)Factions28FightDie(member,who,dir);
@@ -433,11 +474,16 @@ namespace Amherst
                     Factions28FightSay(member,"beaten");
                 }else Factions28FightSay(member,first?"struck":"hurt");
             }
+            Coop29GangSign(who,member);
             if(self)return;
             if(dies)Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
             else if(gun)Factions28FightCrime(who,Guns27KillWeight,Guns27ShotStars);
             else if(how==Faction28Hit.Knife)Factions28FightCrime(who,Street13HeatPunch+1,2);
             else Factions28FightCrime(who,how==Faction28Hit.Car?Street13HeatRunOver:Street13HeatPunch,1);
+        }
+        void Coop29GangSign(int who,int member){
+            if(!coop16On)return;
+            Coop29Broadcast(new Coop29Fired{index=who,what=1,hit=(Factions28FightBody(factions28Members[member])?.id??0)&65535,verdict=1});
         }
         void Factions28FightFloor(int member,float seconds,Faction28Hit how,int who,Vector2 dir){
             var m=factions28Members[member];var s=factions28Fighters[member];
@@ -485,19 +531,16 @@ namespace Amherst
         // The usual few dollars, on the machine of whoever did it.
         void Factions28FightDrop(int member,int who){
             if(!Factions28FightFirstLoot(member))return;
-            if(who==Factions28Me&&!coop16ServerOn)Street13Leaves(factions28Members[member].map,member);
-            else Factions28NetLoot(who,member);
+            Street13Leaves(factions28Members[member].map,member);
         }
         void Factions28FightCrime(int who,float weight,float least){
             if(who==Factions28Me&&!coop16ServerOn){Street13Crime(weight,least);return;}
             if(!coop16On||who<=0)return;
             var g=coop16Guests[who];
             if(g==null||!g.here||!g.heard)return;
-            var mine=player;bool seen;
-            player=g.map;
-            try{seen=street13Outcome==0&&Street13Witnessed(g.map,-1);}
-            finally{player=mine;}
-            if(seen)Coop16Raise(g.map,weight,least);
+            var kept=Coop29As(who);
+            try{if(kept.active)Street13Crime(weight,least);}
+            finally{Coop29Back(kept);}
         }
         // One line at a time from a yard.
         void Factions28FightSay(int member,string situation){
@@ -856,14 +899,19 @@ namespace Amherst
             if(s.draw>0){s.draw-=dt;return;}
             if((s.shotIn-=dt)>0)return;
             if(s.shots<=0){s.shots=Factions28Brawl.Shots;}
-            if(!Guns27Live||m.target!=Factions28Me||d>Factions28Brawl.PistolMost||w.down||factions28FightKnocked[m.target]
+            if(!Guns27Live||coop16On&&!Coop29Exposed(m.target)||d>Factions28Brawl.PistolMost||w.down||factions28FightKnocked[m.target]
                 ||Guns27NoDraw(m.map)||!Guns27Sight(m.map,w.map)||Factions28Cover(m.map,w.map))return;
             s.shots--;
             s.shotIn=s.shots>0?Factions28Brawl.ShotEvery:Factions28Brawl.Pause;
             y.shotAt=Mathf.Max(y.shotAt,factions28FightNow-5);
             m.blow++;
             // Guns27Fired divides by Street13Tough, so what arrives is PlayerPistol.
-            Guns27Fired(data.World(m.map,town.WalkLift(m.map)+1.38f),m.map,Factions28Brawl.Chance(d),Factions28Brawl.PlayerPistol);
+            bool away=coop16On&&m.target!=Coop16Me;
+            var kept=away?Coop29As(m.target):default;
+            try{
+                if(!away||kept.active)Guns27Fired(data.World(m.map,town.WalkLift(m.map)+1.38f),m.map,
+                    Factions28Brawl.Chance(d),Factions28Brawl.PlayerPistol,2,(Factions28FightBody(m)?.id??0)&65535);
+            }finally{if(away)Coop29Back(kept);}
         }
         // The player sits in a car: a standing car is hit from the sides, then the driver pulled out.
         void Factions28FightAtCar(int i,float d,float dt){
@@ -913,7 +961,7 @@ namespace Amherst
             return true;
         }
         void Factions28FightHit(int p,float raw){
-            if(factions28Who[p].silent)return;
+            if(factions28Who[p].silent||coop16On&&Coop29Safe(p))return;
             if(p==Factions28Me&&!coop16ServerOn){Street13Hurt(raw);return;}
             if(!coop16On||p<=0)return;
             var w=Coop16Begin16(C16Hurt);w.F32(Coop29Amount(raw));coop16.Send(p,w.Data,w.Length,true);

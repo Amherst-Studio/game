@@ -307,8 +307,7 @@ namespace Amherst
                 if (!f.alive || f.rag!=null || (f.wear & (Dog22|Parcel22))==0) continue;
                 // The dog itself is drawn with the other animals, in Wild22Leads.cs. Mirrored walkers skip the local FolkStep. Advance their dog
                 // once here, from the same interpolated heading as the wrist.
-                if ((f.wear & Dog22)!=0 && coop16Client && coop16FolkHeard &&
-                    !coop16FolkLocal && Coop16Now-coop16FolkLast<=3) LeadDog22(f,dt);
+                if ((f.wear & Dog22)!=0 && !Coop29OwnCrowd) LeadDog22(f,dt);
                 var at=data.World(f.map,f.lift);
                 if (!Valley.Visible(at,2.6f)) continue;
                 float size=Range22(Valley.CamDistance2(at));

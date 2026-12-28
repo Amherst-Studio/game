@@ -160,6 +160,7 @@ namespace Amherst
                     p.phase=Coop29Phase(p.pose==17?h.Coop29Bounce:held?h.hoops21Charge/Hoops21Host.Hoops21Top:1);
                 }
             }
+            Coop29WeaponPose(ref p);
             if(heat21Gave){p.pose=27;p.held=0;}
 #if AMHERST_TESTS
             if(coop29ProbePose.pose!=0)p=coop29ProbePose;
@@ -175,6 +176,7 @@ namespace Amherst
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
+            if(Coop29WeaponPeer(p,rig))return;
             switch(p.pose){
                 case 1:case 2:case 3:Street13Arm(rig,p.pose==1?1:p.pose==2?3:4,t);break;
                 case 4:Knife20PoseSlash(rig,t);break;

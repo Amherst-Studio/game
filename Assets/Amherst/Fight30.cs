@@ -24,7 +24,7 @@ namespace Amherst
         int fight30Slot,fight30Id,fight30Bone,fight30Stomps;
         Vector3 fight30Point;Vector2 fight30Spot;
         readonly float[] fight30Away=new float[FolkCapacity];
-        readonly float[] fight30Next=new float[Net16Session.MaxPeers];
+        readonly double[] fight30Next=new double[Net16Session.MaxPeers];
 
         static float Fight30Damage(int kind)=>kind==Fight30Kick?Fight30StompHarm:kind==Fight30Bat?Guns27Bat:kind==Fight30Third?Guns27ThirdFist:Guns27Fist;
         // A story holds them. A passing gesture or a remark does not.
@@ -59,82 +59,17 @@ namespace Amherst
             else if(!died&&knock&&f.rag==null){f.pinned=false;if(Rag10On||coop16ServerOn)Rag10Hit(slot,push,3);}
             return died;
         }
-        // Officers who are down or getting up (the standing are Street13PunchOfficer's).
-        bool Fight30PunchFloored(Vector2 dir,int kind){
-            bool bat=kind==Fight30Bat;
-            float reach=Street13PunchReach+(bat?.4f:0);
-            var push=new Vector3(dir.x,0,-dir.y)*3;
-            foreach(var o in street13Officers){
-                if(o==null||!o.on||o.rag==null||o.guns27Dead)continue;
-                var rel=o.map-player;
-                if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
-                if(Fight30ReportOfficer(o,kind,dir))return true;
-                if(o.rag.rising){Rag10End(o.rag);o.rag=null;Street13Floor(o,push);}
-                else Fight30Jolt(o.rag,2,push*5);
-                o.arrest=0;o.down=0;
-                TalkDeed22(TalkWord22.punched);
-                Street13Thump(o.map,bat);
-                if(!Fight30HarmOfficer(o,Fight30Damage(kind),push))Street13Crime(Street13HeatOfficer,2);
-                return true;
-            }
-            return false;
-        }
-
         // ------------------------------------------------------------ friends
         bool Fight30ReportOfficer(Street13Officer o,int kind,Vector2 dir){
             if(!coop16Client)return false;
             int index=System.Array.IndexOf(street13Officers,o);
-            Coop29SendBlow(2,index,kind,Heading(dir),0,coop16PoliceStamp);
-            if(kind!=Fight30Kick)Street13Thump(o.map,kind==Fight30Bat);
+            Coop29SendBlow(2,index,kind,Heading(dir),0,Coop29Shown(coop29MenTrack[index]));
+            if(kind!=Fight30Kick){
+                Fight30Jolt(o.rag,2,new Vector3(dir.x,0,-dir.y)*15);
+                Street13Thump(o.map,kind==Fight30Bat||kind>=32);
+            }
             if(kind!=3)TalkDeed22(TalkWord22.punched);
             return true;
-        }
-        // The host checks the target before charging cadence. Knife and car keep
-        // their step 0 knockdown. Fists, bats and boots share Fight30 health.
-        partial void Coop29Contact(in Coop29Blow blow,int slot,ref bool fall){
-            int kind=blow.how,seat=blow.seat;
-            var g=coop16Guests[seat];
-            bool kick=kind==Fight30Kick;
-            var o=slot<0?street13Officers[blow.index]:null;
-            var f=slot>=0?folks[slot]:null;
-            if(slot<0){
-                if(o==null||!o.on||o.guns27Dead)return;
-            }else{
-                if(Guns27Dead(f)){fall=false;return;}
-                if(kind==3||kind==4)return;
-                if((f.wear&Child22)!=0){fall=false;return;}
-                // Whoever a story holds goes down too, as from the host's own hand; Guns27Spared keeps them from harm.
-            }
-            fall=false;
-            if(kind>3&&!kick||Valley.Time<fight30Next[seat]||(g.flags&(F16Walking|F16Down|F16Indoors|F16Riding))!=F16Walking||
-                g.pose.pose==Lake27BoatPose)return;
-            var way=(o!=null?o.map:f.map)-g.map;
-            if(way.sqrMagnitude>4*4)return;
-            var rag=o!=null?o.rag:f.rag;
-            bool timed=(o!=null?o.coop29Down:f.coop29Down)>0;
-            if(kick&&!timed&&(rag==null||rag.rising)||kind==3&&(timed||rag!=null))return;
-            fight30Next[seat]=Valley.Time+.25f;
-            way=way.sqrMagnitude>.01f?way.normalized:Direction(blow.yaw);
-            var push=kick?Vector3.down*4:new Vector3(way.x,0,-way.y)*3;
-            if(o!=null){
-                if(kind==3){
-                    o.arrest=0;o.hits+=Knife20Strength;
-                    Street13Floor(o,push*(3.8f/3));
-                    Coop16Raise(g.map,Street13HeatOfficer+1,3);
-                    return;
-                }
-                if(rag!=null&&rag.rising){Rag10End(rag);o.rag=null;Street13Floor(o,push);}
-                else if(rag!=null)Fight30Jolt(rag,2,push*5);
-                o.arrest=o.down=0;
-                bool died=Fight30HarmOfficer(o,Fight30Damage(kind),push,false);
-                if(!died&&rag==null&&!timed&&(++o.hits>=3||kind!=Fight30Jab))Street13Floor(o,push);
-                Coop16Raise(g.map,died?Guns27KillWeight:Street13HeatOfficer,died?Guns27OfficerStars:2);
-                return;
-            }
-            street13Counted[slot]=f.id;
-            if(Fight30Blow(slot,Fight30Damage(kind),kick?push:push+Vector3.up*.8f,false,false))
-                Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
-            else fall=!kick&&!timed&&rag==null;
         }
         // Another player's leg. It runs on by itself between packets; the phase sent with their pose only sets it right.
         static void Fight30Peer(Coop16Guest g,CastRig rig,float dt){
@@ -175,7 +110,7 @@ namespace Amherst
             float best=Fight30StompReach*Fight30StompReach;
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||Factions28Member(f)||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag)||Fight30Held(i,f))continue;
+                if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag))continue;
                 float far=Fight30Nearest(f.rag,out int b,out var top);
                 if(far<=best){best=far;rag=f.rag;slot=i;officer=null;bone=b;point=top;}
             }
@@ -184,7 +119,13 @@ namespace Amherst
                 float far=Fight30Nearest(o.rag,out int b,out var top);
                 if(far<=best){best=far;rag=o.rag;slot=-1;officer=o;bone=b;point=top;}
             }
-            return rag!=null;
+            if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
+                if(i==Coop16Me||!Coop29Prone(i))continue;
+                var g=coop16Guests[i];float far=(g.map-player).sqrMagnitude;
+                if(far>best||!Guns27Sight(Guns27Chest(player,1),Guns27Chest(g.map,1)))continue;
+                best=far;slot=-2-i;officer=null;rag=null;point=data.World(g.map,town.WalkLift(g.map)+.25f);
+            }
+            return rag!=null||slot<=-2;
         }
         bool Fight30StompKey(){
             if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
@@ -205,7 +146,6 @@ namespace Amherst
             return true;
         }
         void Fight30Tick(float dt){
-            if(coop16On&&!coop16Client)Guns27Corpses();      // Guns27 rests with friends; the officers' bodies still go
             Fight30HealTick(dt);
             if(fight30Stomp>=0){
                 bool moving=m10InDir.sqrMagnitude>.01f;
@@ -228,6 +168,11 @@ namespace Amherst
             fight30Hint=can;
         }
         void Fight30Land(){
+            if(fight30Slot<=-2){
+                int seat=-2-fight30Slot;
+                if(Coop29Prone(seat)&&(coop16Guests[seat].map-player).sqrMagnitude<2.25f)Coop29HitFriend(seat,Fight30Kick,Direction(bodyAngle));
+                return;
+            }
             var r=fight30Rag;
             if(r==null||!r.used||r.rising)return;
             var down=Vector3.down*30+walker.forward*6;
@@ -246,6 +191,7 @@ namespace Amherst
             if(!f.alive||f.id!=fight30Id||f.rag!=r)return;
             Fight30Jolt(r,fight30Bone,down);
             Fight30Jolt(r,3,Vector3.up*5);
+            if(Factions28Blow(fight30Slot,Faction28Hit.ThirdFist,Direction(bodyAngle),(int)Fight30StompHarm))return;
             if(Coop29Melee(f,Fight30Kick,Direction(bodyAngle)))return;      // with its own thump
             Rag10Thump(fight30Point,5);
             TalkDeed22(TalkWord22.punched);
@@ -308,6 +254,7 @@ namespace Amherst
         void Fight30Late(float dt){
             if(dt<=0||fight30Stomp<0||!Feet13||!walker.gameObject.activeSelf||activePerson==null)return;
             Fight30Leg(activePerson,fight30Point,fight30Stomp);
+            if(fight30Slot<=-2)fight30Posed=true;
             if(!fight30Posed&&fight30Stomp>=Fight30StompAt&&fight30Rag!=null&&fight30Rag.used&&fight30Rag.doll!=null){
                 fight30Posed=true;fight30Gap=Fight30SoleGap(activePerson);
             }
