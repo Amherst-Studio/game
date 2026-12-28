@@ -100,7 +100,7 @@ namespace Amherst
                 if(owner<0){index[keep++]=a;index[keep++]=b;index[keep++]=c;}
                 else{mine[owner].Add(a);mine[owner].Add(b);mine[owner].Add(c);}
             }
-            index.RemoveRange(keep,index.Count-keep);
+            s.cut+=index.Count-keep;index.RemoveRange(keep,index.Count-keep);
             for(int p=posts.Count-1;p>=0;p--){
                 var post=posts[p];var list=mine[p];
                 if(list.Count==0){posts.RemoveAt(p);continue;}
