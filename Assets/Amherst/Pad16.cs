@@ -708,7 +708,8 @@ namespace Amherst
         internal int Pad16Jumps=>m10Jumps;
         internal float Pad16HornWait=>rag10HornWait;
         internal int Pad16Paint=>enamel;
-        internal bool Pad16Touring=>touring;
+        internal int PadModel78=>OwnModel78;
+        internal int PadNext78=>ModelAt78((OwnRow78+1)%OwnCount78);
         internal bool Pad16Chase=>chase14;
         internal bool Pad16Skipping=>skipping14;
         internal float Pad16Gaze=>gaze;

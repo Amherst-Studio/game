@@ -182,14 +182,14 @@ namespace Amherst
             i3Shop.Bind("respray",Shops15Respray).text="RESPRAY   $"+Shops15Places.ResprayPrice;
             i3Shop.Bind("glass",()=>{
                 if(!Shops15Pay(Shops15Places.GlassPrice,"glass"))return;
-                shops15Glass=(shops15Glass+1)%4;
+                shops15Glass=(shops15Glass+1)%4;SaveCoat78();
                 shops15Painted=true;
                 Shops15ApplyCar();
             }).text="GLASS   $"+Shops15Places.GlassPrice;
             var tint=i3Shop.Root.Q<Label>("tint");
             i3Shop.Bind("wheels",()=>{
                 if(!Shops15Pay(Shops15Places.WheelPrice,"wheels"))return;
-                shops15Wheel=(shops15Wheel+1)%Shops15Places.Cloth.Length;
+                shops15Wheel=(shops15Wheel+1)%Shops15Places.Cloth.Length;SaveCoat78();
                 shops15Painted=true;
                 Shops15ApplyCar();
             }).text="WHEELS   $"+Shops15Places.WheelPrice;
@@ -276,6 +276,7 @@ namespace Amherst
         void Shops15Respray()
         {
             if(!Shops15Pay(Shops15Places.ResprayPrice,"respray"))return;
+            SaveCoat78();
             shops15Painted=true;
             Shops15ApplyCar();
             string known=shops15Game.Heat21Resprayed();
@@ -383,10 +384,8 @@ namespace Amherst
         {
             if(shops15Game==null)return;
             var body=shops15Game.Shops15BodyPaint();
-            if(body!=null)
-            {
-                Shops15Spray(body,shops15Paint,shops15Finish);
-            }
+            if(body==null)return;
+            Shops15Spray(body,shops15Paint,shops15Finish);
             var glass=shops15Game.I3Windshield;
             if(glass!=null&&shops15Glass>0)
             {

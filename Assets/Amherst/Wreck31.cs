@@ -25,7 +25,14 @@ namespace Amherst
     {
         // Negative keys are mobile. Parked cars use centimetres as on the Thing wire.
         static long Wreck31Own(int seat,bool coupe)=>(coupe?-1:-6)-System.Math.Max(0,seat);
-        long Wreck31Own(int seat)=>Wreck31Own(seat,!coop16On||seat==Coop16Me?touring:(coop16Guests[seat].flags&F16Coupe)!=0);
+        static readonly string[] damageKeys78={"wreck31.coupe","wreck31.gt","wreck78.v8","wreck78.hatch"};
+        static long DamageKey78(int seat,int slot)=>slot<2?Wreck31Own(seat,slot==0):(slot==2?-51:-56)-System.Math.Max(0,seat);
+        static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60;
+        long Wreck31Own(int seat){
+            if(!coop16On||seat==Coop16Me)return DamageKey78(seat,OwnSlot78);
+            var g=coop16Guests[seat];
+            return DamageKey78(seat,g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:(g.flags&F16Coupe)!=0?0:1);
+        }
         static long Wreck31Rally(int seat)=>-41-seat;
         static long Wreck31Taken(int seat)=>-11-seat;
         static long Wreck31Police(int i)=>-21-i;
@@ -108,19 +115,17 @@ namespace Amherst
         }
         void Wreck31Mend(){knife20OwnFlat=0;Crash8Repair();}
         void Wreck31Load(Valley.Store store){
-            for(int i=0;i<2;i++){
-                bool coupe=i==0;
-                long id=Wreck31Own(Coop16Me,coupe);
+            for(int i=0;i<damageKeys78.Length;i++){
+                long id=DamageKey78(Coop16Me,i);
                 Wreck31Forget(id);
-                string key=coupe?"wreck31.coupe":"wreck31.gt";
-                bool legacy=!store.Has(key)&&coupe==touring;
-                string s=store.GetString(legacy?"wreck31.own":key);
-                if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s,legacy);
+                if(i!=3&&!Owned78(i))continue;
+                string s=store.GetString(damageKeys78[i]);
+                if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
             }
         }
         void Wreck31Save(Valley.Store store){
-            store.SetString("wreck31.coupe",Wreck31At(Wreck31Own(Coop16Me,true))?.Save()??"");
-            store.SetString("wreck31.gt",Wreck31At(Wreck31Own(Coop16Me,false))?.Save()??"");
+            for(int i=0;i<damageKeys78.Length;i++)
+                store.SetString(damageKeys78[i],Wreck31At(DamageKey78(Coop16Me,i))?.Save()??"");
             store.Remove("wreck31.own");
         }
 
@@ -132,6 +137,10 @@ namespace Amherst
         }
         void Wreck31Mobile(bool all=false){
             wreck31Moving.Clear();
+            if(town!=null&&town.DealerFound78)for(int i=0;i<(DealerOpen78?3:2);i++){
+                long key=Wreck31Park(DisplayAt78(i));
+                if(all||wreck31.ContainsKey(key))wreck31Moving[key]=DisplayTarget78(i);
+            }
             if(!coop16ServerOn&&car){
                 long own=Wreck31Own(Coop16Me);
                 if(street13Other){
@@ -144,7 +153,7 @@ namespace Amherst
                 ref var b=ref coop29Solids[i];
                 if(b.seat<0||b.size.x<1||!coop16Guests[b.seat].heard)continue;
                 long k=b.size.y<1?Wreck31Own(b.seat):Wreck31Peer(b.seat);
-                wreck31Moving[k]=new Wreck31Car(k,b.at,b.turn,b.size.y<1?-1:coop16Guests[b.seat].type);
+                wreck31Moving[k]=new Wreck31Car(k,b.at,b.turn,b.size.y<1?coop16Guests[b.seat].shape78:coop16Guests[b.seat].type);
             }
             foreach(var n in traffic){
                 long k=Wreck31Traffic(n);

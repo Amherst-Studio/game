@@ -143,13 +143,13 @@ namespace Amherst
                 }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&d.overheat<=0&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
-                if(!coop16Client&&present&&(c.key<=-21||c.key>0)&&!d.Dead){
+                if(!coop16Client&&present&&(c.key<=-21&&!GarageKey78(c.key)||c.key>0)&&!d.Dead){
                     float up=(c.turn*Vector3.up).y;
                     if(up<-.25f&&!r.rolled){Wreck31Apply(c,Damage31.Zone.Roof,0,.19f,-1);r.rolled=true;}
                     if(up>.6f)r.rolled=false;
                 }
                 // The other personal body is in storage. Its wreck must not block the selected car.
-                if(!present&&c.key>=-10&&c.key<0&&!d.Burning&&d.overheat<=0){
+                if(!present&&GarageKey78(c.key)&&!d.Burning&&d.overheat<=0){
                     if(d.exploded)d.Advance(dt,false);
                     if(r.solid)r.solid.enabled=false;
                     continue;

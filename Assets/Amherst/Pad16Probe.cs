@@ -460,10 +460,10 @@ namespace Amherst
             yield return Pad16WaitSec(.2f);
             Pad16Line(game.Pad16Paint!=paint,"paint",game.Pad16Paint,paint);
 
-            bool touring=game.Pad16Touring;
+            int next78=game.PadNext78;
             yield return Pad16WheelAt(Pad16Aim(6,8,false),.35f);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(game.Pad16Touring!=touring,"swap car",game.Pad16Touring?1:0,touring?1:0);
+            Pad16Line(game.PadModel78==next78,"swap owned car",game.PadModel78,next78);
 
             var side=Side15Host.Pad16Live;
             yield return Pad16WheelHold(Pad16Aim(6,13,true),.85f);

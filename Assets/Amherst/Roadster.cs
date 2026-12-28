@@ -119,6 +119,7 @@ namespace Amherst
             return root;
         }
         void Wheels(float dt){
+            if(FleetOwn78)return;
             CabinPose();MotorPose(dt);
             int flats=Wreck31Current?.DriveFlats??0;
             for(int i=0;i<4;i++){

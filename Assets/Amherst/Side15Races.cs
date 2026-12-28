@@ -159,7 +159,7 @@ namespace Amherst
             float slot=side15PlayerAlong+7.4f;
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
-                r.shape=(race+i)%6;r.paint=i;
+                r.shape=Cars18.Ordinary78((race+i)%6);r.paint=i;
                 r.speed=0;r.wasSpeed=0;r.travel=0;r.gate=1;r.done=false;r.finished=false;r.finishClock=float.PositiveInfinity;
                 slot=Side15GridSlot(game,path,slot,r.shape,out r.map,out r.forward);
                 r.along=r.best=r.mark=slot;r.net=0;r.nextGive=18;r.stall=0;r.nextTry=3;r.tries=0;r.rank=0;

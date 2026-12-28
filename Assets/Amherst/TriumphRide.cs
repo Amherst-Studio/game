@@ -208,7 +208,7 @@ namespace Amherst
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);
-            if(TriumphGap(player,parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f)<gap)return false;
+            if(TriumphGap(player,parked+nose*OwnOffset78,nose,OwnWidth78,OwnLength78)<gap)return false;
             if(Near14(out _)&&TriumphGap(player,rideCar14.lane,rideCar14.forward,body14.width,body14.length)<gap)return false;
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];

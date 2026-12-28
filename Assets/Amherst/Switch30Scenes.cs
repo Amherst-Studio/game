@@ -202,21 +202,49 @@ namespace Amherst {
             var q=s.map+right*(Mathf.Sign(side)*dt*3.5f);
             if(!town.Blocked(q,.32f)&&!Swim21Holds(q))s.map=q;
         }
-        // Use the parked fleet renderer just like a peer's parked car. Rebuild
-        // only our four slots after Coop16 has submitted its own parked cars.
+        // Each purchased car can be left with only one character.
+        readonly Transform[] stored78=new Transform[2];
+        void PrepareStored78(){
+            for(int i=0;i<2;i++){
+                if(!Owned78(i)||stored78[i])continue;
+                var body=stored78[i]=Instantiate(i==0?parkedModel:parkedGT,transform,false);
+                foreach(var r in body.GetComponentsInChildren<Renderer>(true))r.forceRenderingOff=false;
+                body.gameObject.SetActive(false);
+            }
+        }
+        void ClaimModel78(int model){
+            if(model<0||Switch30Lives==null)return;
+            for(int i=0;i<Switch30Lives.Length;i++){
+                var s=Switch30Lives[i];
+                if(i==traveler||s==null||s.selection78!=model+1)continue;
+                s.selection78=0;s.paint=3;
+            }
+        }
         bool Switch30CarsDrawn;
-        static readonly System.Predicate<Neighborhood.PassingCar> Switch30CarSlot=c=>c.parked&&c.paint>=10800&&c.paint<10900;
+        static readonly System.Predicate<Neighborhood.PassingCar> Switch30CarSlot=c=>c.parked&&c.paint>=10800&&c.paint<10806;
         void Switch30ParkedCars(){
             if(Switch30CarsDrawn)town.passing.RemoveAll(Switch30CarSlot);
             Switch30CarsDrawn=false;
+            int shown78=0;
             for(int i=0;i<CandidoRoster;i++){
                 if(i==traveler)continue;
                 var s=Switch30Lives[i];
                 if((s.car-player).sqrMagnitude>100*100||town.Tile(s.car)==null)continue;
                 var deck=s.deck>0?data.spans.At(s.car):null;
+                int model=s.selection78-1;
+                if((uint)model<2&&stored78[model]){
+                    var body=stored78[model];
+                    body.SetPositionAndRotation(data.spans.Position(s.car,deck,-.012f),data.spans.Rotation(s.car,s.bearing,deck));
+                    shown78|=1<<model;
+                    continue;
+                }
                 Switch30CarsDrawn=true;
-                town.passing.Add(new Neighborhood.PassingCar{type=s.coupe?0:1,paint=10800+s.paint,parked=true,
+                town.passing.Add(new Neighborhood.PassingCar{type=s.selection78==3&&Owned78(2)?Cars18.Muscle:Cars18.Hatchback,paint=10800+s.paint,parked=true,
                     pose=Matrix4x4.TRS(data.spans.Position(s.car,deck,-.012f),data.spans.Rotation(s.car,s.bearing,deck),Vector3.one)});
+            }
+            for(int i=0;i<stored78.Length;i++)if(stored78[i]){
+                bool show=(shown78&(1<<i))!=0;
+                if(stored78[i].gameObject.activeSelf!=show)stored78[i].gameObject.SetActive(show);
             }
         }
         void Switch30Neighbors(float dt){

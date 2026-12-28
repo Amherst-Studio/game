@@ -131,6 +131,7 @@ namespace Amherst
             Street13Unsolid(at);
         }
         partial void Coop29SeenBegin(bool client){
+            RareClear78();
             coop29Count=coop29Number=0;
             coop29PrivateCars.Clear();coop29PrivateLots.Clear();coop29PrivateBreaks.Clear();
             if(client){
@@ -222,6 +223,7 @@ namespace Amherst
                 if(coop29Loans[j].garage!=0&&coop29Loans[j].garage>>13==seat)coop29Loans[j].garage=65535;
         }
         partial void Coop29SeenEnd(bool guest){
+            if(!guest)RareClear78();
             if(guest){
                 for(int i=0;i<coop29Count;i++)Coop29Apply(coop29Things[i],false);
                 street13Left.Clear();street13Left.AddRange(coop29PrivateCars);

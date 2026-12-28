@@ -229,7 +229,7 @@ namespace Amherst
                 case Screen14.Map:return ride14.Wanted?1:0;
                 case Screen14.Settings:return 4;
                 case Screen14.Journal:return JournalCount31();
-                case Screen14.Vehicles:return 2;
+                case Screen14.Vehicles:return OwnCount78;
                 case Screen14.Market:return Market15Rows();
                 case Screen14.Feed:return FeedRows21();
                 default:return 0;
@@ -286,9 +286,10 @@ namespace Amherst
                 case Screen14.Map:if(Riding14)Go14(Screen14.Where);else if(ride14.Wanted)CallOff14();break;
                 case Screen14.Vehicles:
                     if(aboard14||Bike29Riding||Coop16Riding){PhoneCue76("error");Tell("Get back to your car first.");break;}
-                    if(touring!=(row==0))GarageChange74(true,false);
+                    if(street13Other){pin=data.Pin(street13OwnMap,OwnName78);Navigate(PinId);Lower14();}
+                    else if(OwnRow78!=row)GarageChange74(true,false,row);
                     else if(walking){
-                        pin=data.Pin(parked,"Parked car");Navigate(PinId);Lower14();
+                        pin=data.Pin(parked,OwnName78);Navigate(PinId);Lower14();
                     }else{PhoneCue76("error");Tell("You are already driving this car.");}
                     break;
                 case Screen14.Journal:PressJob47(row);break;
@@ -383,6 +384,13 @@ namespace Amherst
             if(friend14.writes.lowercase)text=text.ToLowerInvariant();
             text+=friend14.writes.ending;
             int friend=Mathf.Max(0,Friends14.All.IndexOf(friend14));
+            AddMessage78(friend,text);
+        }
+        void PhoneNote78(string text){
+            if(Friends14.All.Count>0)AddMessage78(0,text);
+            else Tell(text,6);
+        }
+        void AddMessage78(int friend,string text){
             bool open=up14&&Showing14==Screen14.Thread&&chosen14==friend;
             if(messages14.Count>=60)messages14.RemoveAt(0);
             var m=new Message14{friend=friend,text=text,when=Clock14(),read=open,made=Time.unscaledTime};

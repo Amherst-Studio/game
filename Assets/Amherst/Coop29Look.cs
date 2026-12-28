@@ -25,7 +25,7 @@ namespace Amherst
             // personal car and the street car currently driven can both be visible.
             int own=styled?128:0;      // bit 7: somebody has dressed this traveler
             if(Upgrades20.On&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
-                if(c.own==(touring?0:1)){own|=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&127;break;}
+                if(c.own==OwnSlot78){own|=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&127;break;}
             int taken=Taken18?Mathf.RoundToInt(Upgrades20Lift*100)&255:0;
             if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;

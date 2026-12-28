@@ -159,9 +159,10 @@ namespace Amherst {
             parked=s.car;parkedHeading=s.bearing;parkFloor=s.deck>0?data.spans.At(parked):null;
             boltwoodParked=s.deck==BoltwoodLayer;
             Load13.Next(Load13.Stand44,ref part44);
-            SelectVehicle(s.coupe);
+            int model78=s.selection78-1;
+            SelectOwn78(Owned78(model78)?model78:-1);
             Load13.Next(Load13.Vehicle44,ref part44);
-            enamel=s.paint;Coat();
+            if(model78<0){enamel=s.paint;Coat();}
             Load13.Next(Load13.Coat44,ref part44);
             Switch30Weight=Switch30Near?0:1;
             ChooseTraveler(Switch30Target);

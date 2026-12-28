@@ -101,7 +101,7 @@ namespace Amherst
             for(int i=0;i<3;i++)int.TryParse(bits[5+i],out heat21LookWas[i]);
             int.TryParse(bits[9],out heat21CarWas);int.TryParse(bits[10],out heat21CarLast);
             heat21LookKnown=bits[4]=="1";heat21CarKnown=bits[8]=="1";
-            heat21CircleAt=new Vector2(x,y);heat21CircleLeft=Mathf.Min(left,Heat21CircleTime);
+            heat21CircleAt=new Vector2(x,y);heat21CircleLeft=Mathf.Min(left,RareMemory78);
             heat21CircleLevel=Mathf.Clamp(level,1,5);heat21Circle=heat21Tracked=true;
             // Judged once the shops have read the looks (Heat21Clues).
             heat21LookTrue=heat21LookKnown;heat21CarTrue=heat21CarKnown&&heat21CarLast==heat21CarWas;
@@ -143,7 +143,8 @@ namespace Amherst
             if(TriumphRiding)return 3000;
             if(coop29Away?Coop29Guest.pose.pose==Lake27BoatPose:lake27Riding)return 3001;
             if(street13Other)return (10+street13Type)*1000+(Heat21Livery(street13Type)?0:street13Paint);
-            return touring?1000:2000;
+            int shape78=coop29Away?Coop29Guest.shape78:ShapeOf78(OwnModel78);
+            return shape78>=0?500+shape78:touring?1000:2000;
         }
         // The car they describe, or another one. Changed under an officer's eye, they simply have the new one.
         void Heat21CarWatch(){
@@ -163,7 +164,8 @@ namespace Amherst
                 string paint=street13Paint>=0&&street13Paint<heat21PaintNames.Length?heat21PaintNames[street13Paint]:"loud";
                 return "a "+paint+" "+type;
             }
-            if(coop29Away)return touring?"a coupe":"a GT";
+            if(coop29Away)return Coop29Guest.shape78>=0?Coop29Guest.shape78==Cars18.Muscle?"a Pioneer V8":"a Club hatch":touring?"a coupe":"a GT";
+            if(FleetOwn78)return "a "+OwnName78;
             var sprayed=Shops15Host.Heat21Sprayed();
             return "a "+(sprayed??paintNames[enamel]).ToLowerInvariant()+(touring?" coupe":" GT");
         }
@@ -486,8 +488,8 @@ namespace Amherst
             if(!Heat21Live||!heat21Tracked)return;
             Heat21Clues();
             // A small matter is over when it is over.
-            if(heat21Peak<=1||!heat21LookTrue&&!heat21CarTrue){Heat21Forget();return;}
-            heat21Circle=true;heat21Stared=0;heat21CircleAt=street13LastSeen;heat21CircleLeft=Heat21CircleTime;
+            if(heat21Peak<=1&&!RareClue78||!heat21LookTrue&&!heat21CarTrue){Heat21Forget();return;}
+            heat21Circle=true;heat21Stared=0;heat21CircleAt=street13LastSeen;heat21CircleLeft=RareMemory78;
             heat21CircleLevel=Mathf.Max(1,heat21Peak-2);heat21PatrolWait=2;heat21Peak=0;
             Tell("They lost you. They have not forgotten you.",4);
         }

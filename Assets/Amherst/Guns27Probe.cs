@@ -77,7 +77,7 @@ namespace Amherst
         }
         Street13Officer Guns27Cop(int index,Vector2 at){
             var o=street13Officers[index];
-            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;
+            o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.down=0;o.cool=99;o.hits=0;o.guns27Drawn=o.guns27Warned=false;
             o.rig.body.gameObject.SetActive(true);
             Street13Stand(o,0);
             return o;

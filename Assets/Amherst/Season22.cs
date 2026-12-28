@@ -83,7 +83,7 @@ namespace Amherst
                     continue;
                 }
                 if(data.spans.At(g.map)!=null)continue;
-                int type=(g.flags&F16Other)!=0?g.type:-2;
+                int type=(g.flags&F16Other)!=0?g.type:g.shape78>=0?g.shape78:-2;
                 SeasonVehicle22(coop16ServerOn?data.World(g.map):g.at,fwd,g.speed,type<0?2.2f:Cars18.Body(type).length,type,4096+i,dt);
             }
         }

@@ -41,7 +41,7 @@ namespace Amherst
 
         sealed partial class Live23
         {
-            enum Ink { White,Black,Red,Yellow,Straw,Wood,Green,Blue,Grey }
+            internal enum Ink { White,Black,Red,Yellow,Straw,Wood,Green,Blue,Grey }
             const int PerGroup=5,Watchers=5*PerGroup,Marge30=Watchers+1+Race23.Most,Folk=Marge30+1,Marshal=Watchers,FirstDriver=Watchers+1;
             sealed class Person {
                 public Transform root;public CastRig rig;public Folk9Library.Set clips;
@@ -70,7 +70,7 @@ namespace Amherst
             }
 
             // ---- desk, race numbers and flag share the circuit atlas
-            sealed class Shape
+            internal sealed class Shape
             {
                 readonly List<Vector3> v=new List<Vector3>();
                 readonly List<Vector2> uv=new List<Vector2>();

@@ -168,9 +168,9 @@ namespace Amherst
             w.Load75=load/Mathf.Max(1,chassis.mass*9.81f);w.Grounded=mask!=0;grounded75=mask;
         }
         string DriverVehicle23()=>(street13Other?bus30Taken:MissionBus56)?"bus":street13Other?TownAudio.Vehicle23(street13Type):
-            missions13LoanActor>=0?TownAudio.Vehicle23(missions13LoanShape):touring?"coupe":"roadster";
+            missions13LoanActor>=0?TownAudio.Vehicle23(missions13LoanShape):FleetOwn78?TownAudio.Vehicle23(OwnShape78):touring?"coupe":"roadster";
         static string PeerVehicle23(Coop16Guest g)=>Bus30Driver(g)?"bus":(g.flags&F16Triumph)!=0?"motorcycle":
-            (g.flags&F16Other)!=0?TownAudio.Vehicle23(g.type):(g.flags&F16Coupe)!=0?"coupe":"roadster";
+            (g.flags&F16Other)!=0?TownAudio.Vehicle23(g.type):g.shape78>=0?TownAudio.Vehicle23(g.shape78):(g.flags&F16Coupe)!=0?"coupe":"roadster";
         // Map bearing in radians, shop in map metres (east, south), bus door in Unity world space.
         public void Thunder(float metres,float bearing=0)=>townAudio?.Lightning(metres,bearing);
         public void Door(Vector2 place,bool glass=true)=>townAudio?.Door(place,glass);
@@ -281,7 +281,7 @@ namespace Amherst
             s.looseLeft=looseL;s.looseRight=looseR;s.hardLeft=1-looseL;s.hardRight=1-looseR;
             s.wood=wood;s.water=water;s.skid=slip;s.skidLoose=slipLoose;
             s.wet=foot?0:Mathf.Clamp01(Valley.Wet);
-            s.openTop=riding||!touring?1:0;
+            s.openTop=riding||!touring&&!Taken18?1:0;
             float windy=Mathf.Clamp01(v/42);
             s.windNoise=Mathf.Max(Switch30Wind,windy*windy*(!riding&&Valley.FirstPerson&&touring?.6f:1));
             s.Switch30Air=Switch30Wind;
@@ -319,7 +319,7 @@ namespace Amherst
             // Indoors or out: the open GT lets the world in, the coupe shuts it away.
             float quiet=1-.45f*Mathf.Clamp01(v/25);
             if(foot||riding){s.air=1;s.cutoff=15000;}
-            else if(touring||street13Other||missions13LoanActor>=0){s.air=(Valley.FirstPerson?.42f:.55f)*quiet;s.cutoff=Valley.FirstPerson?1700:3200;}
+            else if(touring||Taken18||missions13LoanActor>=0){s.air=(Valley.FirstPerson?.42f:.55f)*quiet;s.cutoff=Valley.FirstPerson?1700:3200;}
             else {s.air=.75f*quiet;s.cutoff=8000;}
 
             Birdsong(dt,right,hour,day,dawn,evening,night,wet*fog,shore);

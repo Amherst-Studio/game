@@ -56,7 +56,8 @@ namespace Amherst {
             readonly Texture2D lamps,stopped;
             readonly Mesh ground;
             readonly int[] own18=new int[Shapes];readonly int friends18;
-            int Finish18(int body,int color)=>own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
+            readonly int garageStart78;
+            int Finish18(int body,int color)=>Homecoming.FleetFinish78(color,out int shade78)?garageStart78+shade78:own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
@@ -100,7 +101,8 @@ namespace Amherst {
                     // liveries of the bodies that have one of their own: taxi and police.
                     friends18=Friends14.All.Count;
                     int rally21=Cars18.Rally21Head?.own.Length??0;
-                    liveries=stock+friends18+head.own.Length+rally21;
+                    garageStart78=stock+friends18+head.own.Length;
+                    liveries=garageStart78+Homecoming.PaintCount78+rally21;
                     for(int i=0;i<Shapes;i++)own18[i]=-1;
                     for(int i=0;i<head.own.Length;i++)own18[head.own[i].body]=stock+friends18+i;
                     var baseColors=new Color32[entries];var mask=new Color32[entries];
@@ -126,8 +128,8 @@ namespace Amherst {
                     colors=new Material[liveries*3];
                     for(int j=0;j<liveries-rally21;j++){
                         int mine=j-stock-friends18;
-                        Cars18.Coat(baseColors,mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
-                            mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
+                        Cars18.Coat(baseColors,j>=garageStart78?Homecoming.GarageColor78(j-garageStart78):mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
+                            mine>=0&&j<garageStart78?Cell(head.own[mine].second,0):(Color32?)null);
                         var palette=Shaded18(baseColors,Rows18.Colour);
                         var finish=Metal18(head.flake!=null&&j<head.flake.Length&&j<stock?head.flake[j]:0);
                         for(int k=0;k<3;k++){
@@ -205,6 +207,7 @@ namespace Amherst {
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(){
+                Homecoming.Game?.BeginBodies78();
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
                 requested38=Player18.preparing38=false;
                 foreach(var m in pieces18)m.wanted=false;
@@ -245,6 +248,12 @@ namespace Amherst {
                 // whole: its dents may still change.
                 if(pieces&&dent!=null&&open52.Wide<=0){pieces=false;Prepare38(id,dent)?.root.gameObject.SetActive(false);}
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
+                int rare78=Homecoming.RareModel78(id,color);
+                if(rare78>=0&&Homecoming.Game!=null){
+                    Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
+                    contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
+                    return;
+                }
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
                 else if(pieces&&Prepare38(id,dent) is Pieces18 ready){
@@ -327,6 +336,7 @@ namespace Amherst {
                 }
             }
             public void Draw(Matrix4x4 playerContact){
+                Homecoming.Game?.EndBodies78();
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){

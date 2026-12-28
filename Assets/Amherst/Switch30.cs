@@ -9,7 +9,8 @@ namespace Amherst {
             public Vector2 map,car;
             public float yaw,bearing;
             public int layer,deck,paint,scene=-1,last=-1;
-            public bool coupe,onFoot,first;
+            public bool onFoot,first;
+            public int selection78;
             [NonSerialized] public float away;
         }
         Switch30Life[] Switch30Lives;
@@ -26,7 +27,7 @@ namespace Amherst {
             var curb=site.lane+inward*3;
             return new Switch30Life{car=curb,bearing=Heading(site.direction),map=curb+inward*5,
                 yaw=Heading(-inward),layer=-1,deck=-1,paint=(i+1)%finishes.Length,
-                coupe=i%2==0,onFoot=true,first=true};
+                onFoot=true,first=true};
         }
         bool Switch30Valid(Switch30Life s)=>s!=null&&float.IsFinite(s.map.sqrMagnitude+s.car.sqrMagnitude+s.bearing+s.yaw)
             &&(uint)s.paint<finishes.Length;
@@ -73,7 +74,7 @@ namespace Amherst {
             street=town.Street(player,floor);
         }
         void Switch30Remember(Switch30Life s){
-            s.first=false;s.coupe=touring;s.paint=enamel;
+            s.first=false;s.selection78=SavedModel78+1;s.paint=selectedColors[SavedModel78<0?3:SavedModel78];
             s.car=street13Other?street13OwnMap:walking?parked:player;
             s.bearing=street13Other?street13OwnHeading:walking?parkedHeading:heading;
             s.deck=BoltwoodCarBelow?BoltwoodLayer:(street13Other?street13OwnDeck:walking?parkFloor:floor)==null?-1:1;
@@ -145,7 +146,7 @@ namespace Amherst {
             var events=Events16Host.Live;
             Switch30Danger(out bool pursued,out bool fighting);
             return new Switch30Conditions{
-                menu=window16||page!=0||typing||Pad16.OverMenu||cleanFrame,
+                menu=loaned78||window16||page!=0||typing||Pad16.OverMenu||cleanFrame,
                 passenger=aboard14||Coop16Riding,room=rooms19Room!=null||BoltwoodBelow,
                 limp=Move10Limp||street13Outcome!=0,swimming=Swim21Swimming,
                 falling=Move10Busy&&!Lake27Mounted,boarding=Board18Busy,

@@ -814,9 +814,9 @@ namespace Amherst
                 int t=Mathf.Clamp(street13Type,0,Radar15FleetNames.Length-1);
                 return Radar15FleetNames[t];
             }
-            return touring?"Touring coupe":"Valley GT";
+            return OwnName78;
         }
-        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Muscle car","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
+        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Pioneer V8","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
         internal bool Radar15CopMap(int i,out Vector2 map){
             map=default;
             if(street13Cops==null||(uint)i>=(uint)street13Cops.Length)return false;

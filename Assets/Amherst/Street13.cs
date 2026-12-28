@@ -43,13 +43,15 @@ namespace Amherst
 
         // ------------------------------------------------------------ for the missions agent
         internal int StreetCash=>StreetWallet.Cash;
+        // Reload ends the test drive and releases the cash held at the desk.
+        int SavedCash78=>loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
         internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
 
         // Shop progress and the cash it cost must reach the same ProgressFile flush.
         internal bool Street13CanBank=>street13On&&!coop16ServerOn;
         internal void Street13StageCash(){
             if(!Street13CanBank)return;
-            extras.SetInt(Street13CashKey,StreetCash);
+            extras.SetInt(Street13CashKey,SavedCash78);
             U4Save.Set(ExtrasKey,extras.ToJson());
         }
         internal int StreetStars{get{return street13Stars;}}
@@ -102,7 +104,7 @@ namespace Amherst
             if(!street13On)return;
             Rage27Save(store);
             store.SetFloat("street13.health",street13Health);
-            store.SetInt(Street13CashKey,StreetCash);
+            store.SetInt(Street13CashKey,SavedCash78);
             Knife20Save(store);
             Guns27Save(store);
             Street13SaveOwnCar(store);Wreck31Save(store);
