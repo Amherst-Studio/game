@@ -103,8 +103,7 @@ namespace Amherst
                     life21Stand=p;return true;
                 }
             }
-            life21Stand=at+right*1.6f;
-            return !town.Blocked(life21Stand,.4f)&&FolkFree(life21Stand,1)&&!ParkedAt(life21Stand,.4f);
+            return false;
         }
         string Life21Reason(Vector2 at){
             if(Valley.Rain>.15f)return "slid";
@@ -420,8 +419,12 @@ namespace Amherst
             if(d.way==0){d.way++;Life21Go(d.actor,d.kerb,1.65f,true);return false;}
             if(d.way==1){d.way++;Life21Go(d.actor,d.gate,1.65f,true);return false;}
             if(d.way==2){d.way++;Life21Go(d.actor,d.spot,1.65f,true);return false;}
-            // One stopped just short stands there for good (Life21Move gives up the step): pavement near the cars will do.
-            if((f.map-d.spot).sqrMagnitude>.36f&&(folkWalks.Kind(f.map)!=FolkWalks.Walk||(f.map-life21At).sqrMagnitude>49))return false;
+            // A blocked final step is no place to wait for the other driver.
+            if(folkWalks.Kind(f.map)!=FolkWalks.Walk){
+                Life21Go(d.actor,d.spot,1.65f,true);
+                return false;
+            }
+            if((f.map-d.spot).sqrMagnitude>.36f&&(f.map-life21At).sqrMagnitude>49)return false;
             life21Cast[d.actor].road=f.life21Road=false;
             Life21Face(d.actor,life21At);Life21Pose_(d.actor,Life21Pose.Look);
             return true;
@@ -624,9 +627,9 @@ namespace Amherst
                     }else end=true;
                     continue;
                 }
-                // A roadside strip is enough to inspect a dent, never to hold a long conversation.
-                if(life21Stage>=Life21Stage.Look&&life21Stage<Life21Stage.Watch&&
-                   (life21Stage!=Life21Stage.Look||life21Time>=5)&&folkWalks.Kind(f.map)!=FolkWalks.Walk)end=true;
+                // The walk mask can change during a call.
+                if(life21Stage>=Life21Stage.Look&&life21Stage<=Life21Stage.Watch&&
+                   folkWalks.Kind(f.map)!=FolkWalks.Walk)end=true;
                 if(d.broken&&life21Stage>=Life21Stage.Look){
                     if(!d.phoning){
                         d.phoning=true;

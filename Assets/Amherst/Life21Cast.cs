@@ -66,7 +66,7 @@ namespace Amherst
             if((a.goal-goal).sqrMagnitude>.01f||!a.moving){
                 a.best=(goal-f.map).magnitude;a.blocked=0;
             }
-            a.goal=goal;a.pace=pace;a.moving=(goal-f.map).sqrMagnitude>(a.scene==5?.0001f:.0225f);
+            a.goal=goal;a.pace=pace;a.moving=(goal-f.map).sqrMagnitude>((a.scene==5||a.scene==1) ? .0001f:.0225f);
             a.backwards=backwards;a.facing=false;a.road=road;
             if(!road)a.roadTime=0;
         }
@@ -115,7 +115,7 @@ namespace Amherst
                 float distance=delta.magnitude;
                 // A return trip must get across the raster boundary, even if
                 // the nearest point on the pavement is less than a step away.
-                if(distance<(a.scene==5?.01f:.15f)){a.moving=false;a.stalls=0;}
+                if(distance<((a.scene==5||a.scene==1) ? .01f:.15f)){a.moving=false;a.stalls=0;}
                 Vector2 look=a.facing?a.face-f.map:a.moving?(a.backwards?-delta:delta):default;
                 if(look.sqrMagnitude>.001f)f.heading=FolkTurn(f.heading,Heading(look),dt*4.5f);
                 Vector2 move=default;

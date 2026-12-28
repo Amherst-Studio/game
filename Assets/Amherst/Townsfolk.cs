@@ -528,6 +528,11 @@ namespace Amherst
                 Vector2 move=forward*speed+right*Mathf.Clamp(nudge,-.8f,.8f)*Mathf.Min(1,speed);
                 Vector2 next=f.map+move*dt;
                 if(f.state==FolkState.Crossing){if(!FolkCarStep(f.map,next))f.map=next;}
+                else if(f.state==FolkState.Walking&&folkWalks.Kind(f.map)==FolkWalks.None){
+                    // The normal step rejects every point until we reach the mask.
+                    if(Vector2.Dot(forward,Direction(f.want))>.7f&&Life21ClearStep(f,next))f.map=next;
+                    else f.think=0;
+                }
                 else if(folkWalks.Kind(next)!=FolkWalks.None&&!FolkBumps(f.map,next))f.map=next;
                 else if(folkWalks.Kind(f.map+forward*speed*dt)!=FolkWalks.None&&!FolkBumps(f.map,f.map+forward*speed*dt))f.map+=forward*speed*dt;
                 else{
@@ -570,12 +575,15 @@ namespace Amherst
             Vector2 p=f.map;
             if(folkWalks.Kind(p)==FolkWalks.None){
                 // Pushed or rebuilt off the walk: head for the nearest piece of it.
-                for(float r=.5f;r<=5;r+=.5f)for(int i=0;i<12;i++){
+                for(float r=.5f;r<=12;r+=.5f)for(int i=0;i<12;i++){
                     var d=Direction(i*Mathf.PI/6);
-                    if(folkWalks.Kind(p+d*r)==FolkWalks.None)continue;
-                    f.want=f.heading=Heading(d);f.map=p+d*Mathf.Min(r,.25f);return;
+                    var goal=p+d*r;
+                    if(folkWalks.Kind(goal)!=FolkWalks.Walk||!Life21ClearStep(f,p+d*.1f))continue;
+                    if(!FolkOnRoad(p)&&FolkOnRoad(p+d*(r*.5f)))continue;
+                    // Stay in the walking state while returning across unmapped ground.
+                    f.want=Heading(d);return;
                 }
-                return;
+                f.want=f.heading+Mathf.PI;return;
             }
             float best=float.NegativeInfinity,bearing=f.want,bestRun=0,ahead=FolkRun(p,Direction(f.heading),3);
             // Which way to turn at a junction changes every few seconds.

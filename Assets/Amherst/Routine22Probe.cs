@@ -126,10 +126,27 @@ namespace Amherst
             yield return Visit22(centre,1,11);
             // The old fixed place is inside a wall since the streets have their real widths.
             if (ProbePavement22(centre,out var walk22,out _)) { centre=walk22; yield return Visit22(centre,1,11); }
-            int before=folkAlive;
-            yield return Visit22(centre,1,12.25f);
+            // Keep the camera and residents in place through the lunch rush.
+            const int samples62=100;
+            int before62=0,lunch62=0;
+            for(int period62=0;period62<2;period62++)
+            {
+                if(period62==1)
+                {
+                    routineLastHour22=missions13Hour=12.25f;
+                    Valley.RequestHour(12.25f,true);
+                }
+                for(int i=0;i<samples62;i++) yield return null;
+                for(int i=0;i<samples62;i++)
+                {
+                    yield return null;
+                    if(period62==0) before62+=folkAlive;
+                    else lunch62+=folkAlive;
+                }
+                Debug.Log($"PROBE INFO downtown {Valley.Hour:F2} mean={(period62==0?before62:lunch62)/(float)samples62:F2} target={folkTarget} moving lunch={Count22(Lunch22,true)}");
+            }
             int lunch=folkAlive;
-            Check22(lunch>before && Count22(Lunch22,true)>2,"downtown lunch",$"{before} to {lunch}");
+            Check22(lunch62>before62 && Count22(Lunch22,true)>2,"downtown lunch",$"{before62/(float)samples62:F2} to {lunch62/(float)samples62:F2}");
             yield return Picture22("lunch");
             yield return Visit22(centre,1,1.25f);
             Check22(folkAlive<lunch/3 && folkTarget<=2,"after midnight",$"alive={folkAlive} target={folkTarget}");
