@@ -25,15 +25,18 @@ namespace Amherst
             yield return Coop16Stage(2);
             if(Coop29Host){
                 var spot=leader==0?player:coop16Guests[leader].map;
-                Coop29ThingAdd(7,spot,0,0,913);
+                // Not under the leader's own feet: money walked over is picked up at once, before the others have seen it.
+                Coop29ThingAdd(7,spot+new Vector2(0,3),0,0,913);
                 Coop29ThingAdd(1,spot+new Vector2(2,0),.012f,.6f,Coop29Paint(1,3));
             }
             yield return Coop16Until(()=>Coop29Fixture(7)>=0&&Coop29Fixture(1)>=0,12);
-            Coop16Check(coop16Waited,"loot and left car replicated");
+            string seen29="";for(int i=0;i<coop29Count;i++)seen29+=$"[{coop29Things[i].kind}:{coop29Things[i].data}]";
+            Coop16Check(coop16Waited,"loot and left car replicated",$"loot={Coop29Fixture(7)} car={Coop29Fixture(1)} things={coop29Count} {seen29}");
             int loot=Coop29Fixture(7);
             var pickup=loot>=0?coop29Things[loot]:default;
             if(!coop16ServerOn&&loot>=0){
-                player=lastPose=Coop29At(coop29Things[loot])+Vector2.right*(Coop16Me*.55f);
+                // Within the host's 5 m for a pickup, outside the 1.3 m at which walking over it takes it by itself.
+                player=lastPose=Coop29At(coop29Things[loot])+Vector2.right*(2+Coop16Me*.55f);
                 if(Move10On)Move10Begin();
             }
             yield return Coop16Wait(1);
