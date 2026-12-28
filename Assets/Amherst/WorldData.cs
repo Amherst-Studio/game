@@ -73,6 +73,7 @@ namespace Amherst
             internal Neighborhood.PaintData paint;
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
+            internal System.Collections.Generic.List<Post30> posts30;   // lamp posts cut out of 'surfaces'
             internal Vector2[] bank;
             internal byte[] aprons,walkField,ground,fields,loose;
             internal Gardens.Page garden;
