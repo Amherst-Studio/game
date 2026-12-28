@@ -214,7 +214,8 @@ namespace Amherst
                     var s=m10Near[i];
                     float then=s.Distance(next,out _);
                     if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
-                    float now=s.Distance(at,out var normal),keep=Mathf.Min(s.walk,Mathf.Max(0,now));
+                    // A car can overlap us. Allow sliding out without demanding the whole gap in one step.
+                    float now=s.Distance(at,out var normal),keep=Solid8Keep(s,now);
                     if(then>=keep-.0005f)continue;
                     float into=Vector2.Dot(next-at,normal),room=now-keep;
                     if(into< -room){next+=normal*(-room-into);turned=true;hit=true;}
@@ -225,7 +226,7 @@ namespace Amherst
                 var s=m10Near[i];
                 float then=s.Distance(next,out _);
                 if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
-                if(then<Mathf.Min(s.walk,Mathf.Max(0,s.Distance(at,out _)))-.004f){hit=true;return at;}
+                if(then<Solid8Keep(s,s.Distance(at,out _))-.004f){hit=true;return at;}
             }
             return next;
         }
