@@ -469,7 +469,8 @@ namespace Amherst
         void Street13Walk(Street13Officer o,float dt){
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
-            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0)o.hits=0;return;}
+            // Up again: the police look before the officer can be called off (Police30 sees nobody who lies).
+            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0){o.hits=0;street13Look_=0;}return;}
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
                 if(!o.rag.used){o.rag=null;return;}
@@ -477,7 +478,7 @@ namespace Amherst
                 o.map=new Vector2(hips.x,-hips.z);
                 if(coop16ServerOn&&o.rag.rising)Rag10Rising(o.rag,dt);
                 if(!o.rag.rising&&o.down>5)Rag10Rise(o.rag);
-                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;}
+                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;street13Look_=0;}
                 return;
             }
             var to=player-o.map;
@@ -495,7 +496,8 @@ namespace Amherst
             if(!street13Seen){
                 // To where they were last seen, and back to the car from there.
                 to=street13LastSeen-o.map;d=to.magnitude;
-                if(d<2&&street13Searching){Street13Dismiss(o);return;}
+                if(d<2&&street13Searching&&!((player-o.map).sqrMagnitude<Police30.Near*Police30.Near
+                    &&Coop29PoliceLine(2,System.Array.IndexOf(street13Officers,o),o.map))){Street13Dismiss(o);return;}
             }
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
