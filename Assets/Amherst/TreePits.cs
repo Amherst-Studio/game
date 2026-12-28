@@ -9,7 +9,7 @@ namespace Amherst
     // pit.
     public sealed partial class Neighborhood
     {
-        sealed class TreePit{
+        internal sealed class TreePit{
             public Vector2 at;public float top;
             public bool covered,planted;public int id;public Matrix4x4 pose;
             public string lost,fate="kept";
@@ -22,7 +22,7 @@ namespace Amherst
             var surfaces=tile.surfaces;
             if(surfaces?.groups==null||surfaces.groupCount<1)return null;
             var tris=surfaces.groups[0];var v=surfaces.vertices;var uv=surfaces.uv;
-            var soil=Swatch(.07f,.05f,.04f);var iron=Swatch(.02f,.03f,.02f);
+            var soil=Swatch(.07f,.05f,.04f);
             List<TreePit> pits=null;
             for(int t=0;t+2<tris.Count;t+=3){
                 int a=tris[t],b=tris[t+1],c=tris[t+2];
@@ -35,11 +35,19 @@ namespace Amherst
                 var mid=longest==ab?(v[a]+v[b])*.5f:longest==bc?(v[b]+v[c])*.5f:(v[c]+v[a])*.5f;
                 var at=new Vector2(mid.x,-mid.z);
                 pits??=new List<TreePit>();
-                var known=pits.Find(p=>(p.at-at).sqrMagnitude<.04f);
+                TreePit known=null;
+                foreach(var pit in pits)if((pit.at-at).sqrMagnitude<.04f){known=pit;break;}
                 if(known==null)pits.Add(new TreePit{at=at,top=mid.y});
                 else known.top=Mathf.Max(known.top,mid.y);
             }
-            if(pits==null)return pits;
+            return pits;
+        }
+        // Authored plantings can add footprints during attachment.
+        static void CoverPits44(WorldData.Tile tile,List<TreePit> pits){
+            if(pits==null)return;
+            var surfaces=tile.surfaces;
+            var tris=surfaces.groups[0];var v=surfaces.vertices;var uv=surfaces.uv;
+            var soil=Swatch(.07f,.05f,.04f);var iron=Swatch(.02f,.03f,.02f);
             foreach(var pit in pits)
                 foreach(var house in tile.houses)if(house.Contains(pit.at,.3f)){pit.covered=true;pit.fate="covered (building)";break;}
             foreach(var pit in pits){
@@ -52,7 +60,6 @@ namespace Amherst
                     tris[t+1]=tris[t+2]=a; // flatten; the upload keeps one index per vertex
                 }
             }
-            return pits;
         }
         void NotePitTree(List<TreePit> pits,Vector2Int cell,bool reservoir,Newtonsoft.Json.Linq.JToken entry){
             if(pits==null)return;

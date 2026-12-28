@@ -46,9 +46,10 @@ namespace Amherst
                 if(!more){parkedMaking=null;parkedBuilt++;parkedSlots+=parkedMade.Count;}
                 return;
             }
-            if((parkedClock-=dt)>0)return;
+            bool flight44=Flying44&&!Coop16Runs;
+            if(!flight44&&(parkedClock-=dt)>0)return;
             parkedClock=.2f;
-            var centre=WorldData.Cell(player);
+            var centre=WorldData.Cell(flight44?Switch30Stream:player);
             for(int ring=0;ring<=2;ring++)for(int i=-ring;i<=ring;i++)for(int j=-ring;j<=ring;j++){
                 if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                 var key=centre+new Vector2Int(i,j);
@@ -60,6 +61,8 @@ namespace Amherst
         }
         void ParkedFill(){
             parking17Fresh=Time.realtimeSinceStartup+2;
+            // TrafficTick advances the destination one slice at a time through landing.
+            if(Flying44&&!Coop16Runs)return;
             for(int i=0;i<25;i++){
                 if(parkedMaking==null){parkedClock=0;ParkedStep(0);}
                 if(parkedMaking==null)continue;

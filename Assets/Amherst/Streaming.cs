@@ -53,6 +53,8 @@ namespace Amherst {
             public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
+            internal List<TreePit> pits44;
+            internal HomeLight[] shops44;
         }
         readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
@@ -134,6 +136,7 @@ namespace Amherst {
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
             packet.apronPage=packet.walkPage=packet.groundPage=null;
             packet.planted=false;
+            packet.pits44=null;packet.shops44=null;
             packet.stand.Clear();
             packet.understory.Clear();
             if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
@@ -336,6 +339,9 @@ namespace Amherst {
             CutGround(tile,origin,packet);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
             if(!Valley.Headless)packet.cut.Collect36();
+            // Read the downtown triangle lists while this packet still belongs to the worker.
+            packet.pits44=FindTreePits(tile);
+            packet.shops44=tile.surfaces==null?null:ShopsRead(tile.surfaces);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;
@@ -423,12 +429,13 @@ namespace Amherst {
             var look=WorldData.Cell(player+velocityHint*38);
             // Drop completed stale results. Keep unfinished ones counted
             // against the same hard cap, even after repeated map jumps.
+            bool landing44=!covered&&host!=null&&host.Flying44&&host.Switch30Landing31&&!Switch30Ground(player);
             discard.Clear();
             Vector2Int next=default;float best=float.PositiveInfinity;
             foreach(var entry in jobs){
                 if(!entry.Value.IsCompleted)continue;
                 if(entry.Value.IsFaulted)throw entry.Value.Exception.GetBaseException();
-                if(Distance(entry.Key,center)>NearCells||Intro32On&&unfilled==intro32Held){
+                if(Distance(entry.Key,center)>(landing44?1:NearCells)||Intro32On&&unfilled==intro32Held){
                     if(Intro32On||unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
                     continue;
                 }
@@ -457,14 +464,23 @@ namespace Amherst {
                     Retire(key);retiring.RemoveAt(last);
                 }while(retiring.Count>0&&Time.realtimeSinceStartupAsDouble<until);
             }else if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
-                int nextOut=-1;
-                float furthest=-1;
+                int nextOut=-1,edge44=-1;
+                float furthest=-1,gap44=-1;
                 for(int i=0;i<retiring.Count;i++){
-                    if(Switch30Keep(retiring[i]))continue;
-                    if(Intro32On&&Intro32Baking(active[retiring[i]]))continue;
+                    if((Intro32On||host!=null&&host.Flying44)&&Intro32Baking(active[retiring[i]]))continue;
+                    if(Switch30Keep(retiring[i])){
+                        // A reversed trip may already own outer destination cells. Give up only the
+                        // farthest padding if all other slots are in use and a landing tile is ready.
+                        if(landing44&&!Intro32On){
+                            float d=Gap2(retiring[i],host.Eye44);
+                            if(d>gap44){edge44=i;gap44=d;}
+                        }
+                        continue;
+                    }
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
+                if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
                 if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
             }else if(!float.IsInfinity(best)){
                 var ready=jobs[next];jobs.Remove(next);
@@ -477,7 +493,7 @@ namespace Amherst {
             if(unfilled>0){
                 // Give all nine landing cells first refusal, even on the trailing side of the flight.
                 if(covered||host!=null&&host.Switch30Landing31)FillJobs(player,center,false,1);
-                if(!covered)FillJobs(player,center,false);
+                if(!covered&&!landing44)FillJobs(player,center,false);
             }
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump,covered);Load13.End(Load13.Horizon,h13);
