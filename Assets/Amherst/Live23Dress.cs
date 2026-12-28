@@ -12,7 +12,7 @@ namespace Amherst
         sealed partial class Live23
         {
             enum Ink { White,Black,Red,Yellow,Straw,Wood,Green,Blue,Grey }
-            const int Inks=9,PerGroup=5,Watchers=5*PerGroup,Marge30=Watchers+1+Race23.Most,Folk=Marge30+1,Marshal=Watchers,FirstDriver=Watchers+1;
+            const int PerGroup=5,Watchers=5*PerGroup,Marge30=Watchers+1+Race23.Most,Folk=Marge30+1,Marshal=Watchers,FirstDriver=Watchers+1;
             const int PosedAFrame=6;
             sealed class Person {
                 public Transform root;public CastRig rig;public Folk9Body body;public Folk9Library.Set clips;
@@ -23,10 +23,9 @@ namespace Amherst
             int made,posed;
             GameObject dress;
             Material ink,lampDark,lampRed,lampGreen;
-            Texture2D inks;
             Mesh helmetShape,board;
             readonly List<Mesh> shapes=new List<Mesh>();
-            readonly MeshRenderer[] lamps=new MeshRenderer[5];
+            readonly MeshRenderer[] lamps=new MeshRenderer[10];
             Transform flag;float waving,cheering;int cheerAt=-1;
             AudioSource voice,hooter;
             AudioClip beep,go,horn;
@@ -41,7 +40,7 @@ namespace Amherst
                 shapes.Clear();
             }
 
-            // ---- shapes: boxes coloured from a palette of one row, one material
+            // ---- desk, race numbers and flag share the circuit atlas
             sealed class Shape
             {
                 readonly List<Vector3> v=new List<Vector3>();
@@ -50,7 +49,7 @@ namespace Amherst
                 // Corners clockwise as seen from the front.
                 public void Flat(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Ink ink){
                     int n=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
-                    var at=new Vector2(((int)ink+.5f)/Inks,.5f);
+                    var at=new Vector2((1200+96*(int)ink)/2048f,1504/2048f);
                     for(int i=0;i<4;i++)uv.Add(at);
                     t.Add(n);t.Add(n+1);t.Add(n+2);t.Add(n);t.Add(n+2);t.Add(n+3);
                 }
@@ -81,33 +80,9 @@ namespace Amherst
                         t.Add(n);t.Add(n+1);t.Add(n+2);t.Add(n);t.Add(n+2);t.Add(n+3);
                     }
                 }
-                // Letters of 3 by 5 dots centred at 'mid' and read from -z, no wider than 'wide'.
-                public void Words(string text,Vector3 mid,float wide,float tall,Ink ink,bool byHand=false){
-                    int letter=0;
-                    float dot=Mathf.Min(tall/5,wide/Mathf.Max(3,text.Length*4-1));
-                    float x=-(text.Length*4-1)*dot*.5f;
-                    foreach(char ch in text){
-                        int bits=Glyph(char.ToUpperInvariant(ch));
-                        // Painted by hand, each letter sits a little high or low.
-                        float shift=byHand?Mathf.Sin(++letter*2.4f)*dot*.35f:0;
-                        for(int row=0;row<5;row++)for(int col=0;col<3;col++){
-                            if((bits>>(14-row*3-col)&1)==0)continue;
-                            float x0=mid.x+x+col*dot,x1=x0+dot,y1=mid.y+shift+(2.5f-row)*dot,y0=y1-dot,z=mid.z-.004f;
-                            Flat(new Vector3(x0,y0,z),new Vector3(x0,y1,z),new Vector3(x1,y1,z),new Vector3(x1,y0,z),ink);
-                        }
-                        x+=4*dot;
-                    }
+                public void Words(string text,Vector3 mid,float wide,float tall,Ink ink){
+                    Props32Letters.Append(text,mid,wide,tall,v,uv,t);
                 }
-                static int Glyph(char c){
-                    const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-                    if(c>='0'&&c<='9')return digits[c-'0'];
-                    int i=letters.IndexOf(c);
-                    if(i>=0)return alphabet[i];
-                    return c==':'?0x0410:c=='.'?0x0002:c=='$'?0x3C9E:c=='-'?0x01C0:0;
-                }
-                static readonly int[] digits={0x7B6F,0x2C97,0x73E7,0x73CF,0x5BC9,0x79CF,0x79EF,0x7249,0x7BEF,0x7BCF};
-                static readonly int[] alphabet={0x2BED,0x6BAE,0x3923,0x6B6E,0x79A7,0x79A4,0x396B,0x5BED,0x7497,0x126A,0x5BAD,0x4927,0x5FED,
-                    0x6B6D,0x2B6A,0x6BA4,0x2B73,0x6BAD,0x388E,0x7492,0x5B6F,0x5B6A,0x5BFD,0x5AAD,0x5A92,0x72A7};
                 public Mesh Mesh(string name){
                     var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
                     m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(t,0);
@@ -128,18 +103,12 @@ namespace Amherst
 
             void DressBuild(){
                 dress=new GameObject("Circuit 23");
-                ink=Valley.NewMaterial("Lit");
-                inks=new Texture2D(Inks,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-                inks.SetPixels32(new[]{
-                    new Color32(225,225,218,255),new Color32(24,24,26,255),new Color32(184,36,30,255),new Color32(238,190,26,255),
-                    new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255),new Color32(28,66,128,255),new Color32(120,122,126,255)});
-                inks.Apply(false,true);
-                if(ink){ink.SetTexture("_BaseMap",inks);ink.SetColor("_BaseColor",Color.white);ink.SetFloat("_Smoothness",.12f);}
-                var h=new Shape();
-                h.Ball(Vector3.zero,new Vector3(.14f,.145f,.155f),Ink.White);
-                h.Ball(new Vector3(0,-.005f,.07f),new Vector3(.115f,.055f,.1f),Ink.Black);        // the visor
-                h.Ball(new Vector3(0,-.3f,-.04f),new Vector3(.24f,.21f,.14f),Ink.Black);          // chest and shoulders
-                helmetShape=Keep(h.Mesh("race helmet"));
+                if(!Valley.Headless){
+                    ink=Resources.Load<Material>(Props32Path+"Circuit");
+                    if(!ink)Debug.LogError("Missing Props32Races/Circuit");
+                    var helmet=g.Props32Load("Helmet");
+                    helmetShape=helmet.near;distantHelmet32=helmet.far;
+                }
                 Arch();
                 Straw();
                 Signs();
@@ -152,36 +121,119 @@ namespace Amherst
                 if(dress)Object.Destroy(dress);
                 Organizer30Drop();
                 for(int i=0;i<Folk;i++)people[i]=null;
-                foreach(var o in new Object[]{ink,inks,lampDark,lampRed,lampGreen,beep,go,horn})if(o)Object.Destroy(o);
+                foreach(var o in new Object[]{lampDark,lampRed,lampGreen,beep,go,horn})if(o)Object.Destroy(o);
                 if(voice)Object.Destroy(voice);
                 if(board)Object.Destroy(board);
                 DropShapes();
-                dress=null;ink=lampDark=lampRed=lampGreen=null;inks=null;board=null;voice=hooter=null;flag=null;made=0;
+                dress=null;ink=lampDark=lampRed=lampGreen=null;board=null;
+                tape32=bales32=null;helmetShape=distantHelmet32=null;helmetsFound=false;
+                System.Array.Clear(helmet32,0,helmet32.Length);
+                voice=hooter=null;flag=null;made=0;
+            }
+
+            // Add both detail levels to the existing ground anchor. The colliders stay on the anchor.
+            void CircuitModel(GameObject anchor,string name,MeshRenderer[] lenses=null){
+                if(Valley.Headless)return;
+                var model=g.Props32Load(name);
+                if(!ink||!model.near||!model.far){
+                    return;
+                }
+                var lens=lenses==null?null:g.Props32Load("BayArch_Lens","BayArch");
+                var group=anchor.AddComponent<LODGroup>();
+                var levels=new LOD[2];
+                for(int level=0;level<2;level++){
+                    var renderers=new Renderer[lenses==null?1:6];
+                    MeshRenderer Part(string title,Mesh mesh,Vector3 at,Material surface){
+                        var go=new GameObject(title);
+                        go.transform.SetParent(anchor.transform,false);
+                        go.transform.localPosition=at;
+                        go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                        var r=go.AddComponent<MeshRenderer>();
+                        r.sharedMaterial=surface;
+                        return r;
+                    }
+                    renderers[0]=Part(name,level==0?model.near:model.far,Vector3.zero,ink);
+                    if(lenses!=null)for(int i=0;i<5;i++){
+                        var lamp=Part("Start lamp",level==0?lens.near:lens.far,
+                            new Vector3((i-2)*.55f,3.45f,-.05f),lampDark);
+                        lamp.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                        renderers[i+1]=lenses[level*5+i]=lamp;
+                    }
+                    levels[level]=new LOD(level==0?Mathf.Clamp(model.near.bounds.size.magnitude/28f,.05f,.55f):0,renderers);
+                }
+                group.SetLODs(levels);
+                group.RecalculateBounds();
             }
 
             void Arch(){
                 Vector2 mid=Circuit23.Arch;
                 float bearing=Circuit23.ArchBearing,post=Vector2.Distance(Circuit23.Posts[0],Circuit23.Posts[1])*.5f;
-                var m=new Shape();
-                foreach(int side in new[]{-1,1}){
-                    m.Box(new Vector3(side*post,2.2f,0),new Vector3(.3f,5.2f,.3f),Ink.White);
-                    for(int k=0;k<4;k++)m.Box(new Vector3(side*post,.55f+k*1.1f,0),new Vector3(.32f,.55f,.32f),Ink.Red);
-                }
-                m.Box(new Vector3(0,4.25f,0),new Vector3(post*2,1.1f,.18f),Ink.Blue);
-                m.Words("BAY ROAD CIRCUIT",new Vector3(0,4.45f,-.1f),post*2-.6f,.42f,Ink.White);
-                m.Words("START - FINISH",new Vector3(0,3.95f,-.1f),post*2-.6f,.34f,Ink.Yellow);
-                var arch=Stand("Arch",Keep(m.Mesh("circuit arch")),mid,bearing);
+                var arch=Stand("Arch",null,mid,bearing);
                 foreach(int side in new[]{-1,1}){
                     var c=arch.AddComponent<BoxCollider>();c.center=new Vector3(side*post,1.5f,0);c.size=new Vector3(.3f,3,.3f);
                 }
+                if(Valley.Headless)return;
                 lampDark=Glow(new Color(.05f,.05f,.05f),0);lampRed=Glow(new Color(1,.1f,.05f),90);lampGreen=Glow(new Color(.15f,.9f,.3f),60);
-                var l=new Shape();l.Box(Vector3.zero,new Vector3(.3f,.3f,.12f),Ink.White);
-                var box=Keep(l.Mesh("start lamp"));
-                for(int i=0;i<5;i++){
-                    var lamp=new GameObject("Start lamp");lamp.transform.SetParent(arch.transform,false);
-                    lamp.transform.localPosition=new Vector3((i-2)*.55f,3.45f,-.05f);
-                    lamp.AddComponent<MeshFilter>().sharedMesh=box;
-                    lamps[i]=lamp.AddComponent<MeshRenderer>();lamps[i].sharedMaterial=lampDark;
+                CircuitModel(arch,"BayArch",lamps);
+            }
+
+            // Project the two authored templates onto the same course samples as the solids.
+            // One filter for each entire run. The temporary arrays are only used at build time.
+            sealed class CourseRun
+            {
+                readonly MeshFilter filter;
+                readonly Mesh near,far;
+                readonly Vector3[] points;
+                public CourseRun(Live23 race,GameObject root,string name,List<Matrix4x4> poses){
+                    var pair=race.g.Props32Load(name,"Circuit");
+                    if(!pair.near||!pair.far||poses.Count==0)return;
+                    var instances=new CombineInstance[poses.Count];
+                    points=new Vector3[poses.Count];
+                    for(int i=0;i<instances.Length;i++){
+                        instances[i].transform=poses[i];
+                        points[i]=root.transform.TransformPoint(poses[i].GetColumn(3));
+                    }
+                    Mesh Merge(Mesh source){
+                        for(int i=0;i<instances.Length;i++)instances[i].mesh=source;
+                        var mesh=new Mesh{name=name+" row",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                        if((long)source.vertexCount*poses.Count>65535)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+                        mesh.CombineMeshes(instances,true,true);
+                        mesh.UploadMeshData(true);
+                        return race.Keep(mesh);
+                    }
+                    near=Merge(pair.near);far=Merge(pair.far);
+                    filter=root.AddComponent<MeshFilter>();
+                    root.AddComponent<MeshRenderer>().sharedMaterial=race.ink;
+                    Update(race.g.player);
+                }
+                public void Update(Vector2 player){
+                    if(!filter)return;
+                    Mesh mesh=far;
+                    foreach(var p in points){
+                        float x=p.x-player.x,z=p.z+player.y;
+                        if(x*x+z*z<24*24){mesh=near;break;}
+                    }
+                    if(filter.sharedMesh!=mesh)filter.sharedMesh=mesh;
+                }
+#if AMHERST_TESTS
+                public int Triangles=>near&&far?(int)near.GetIndexCount(0)/3:0;
+#endif
+            }
+            CourseRun tape32,bales32;
+
+            // Live23Cars seats each driver as the car is built. Attach the far level once.
+            readonly MeshFilter[] helmet32=new MeshFilter[Cars];
+            Mesh distantHelmet32;
+            bool helmetsFound;
+            void HelmetLevels(){
+                if(helmetsFound||!Built||!helmetShape||!distantHelmet32)return;
+                helmetsFound=true;
+                for(int i=0;i<cars.Length;i++){
+                    if(cars[i]==null||!cars[i].shell||helmet32[i])continue;
+                    var shell=cars[i].shell;
+                    var child=shell.Find(helmetShape.name);
+                    if(!child)continue;
+                    helmet32[i]=child.GetComponent<MeshFilter>();
                 }
             }
             static Material Glow(Color c,float nits){
@@ -193,7 +245,7 @@ namespace Amherst
 
             // Tape and bales outside the two hairpins, tape before every group that watches.
             void Straw(){
-                var tape=new Shape();var bales=new Shape();
+                var tape=new List<Matrix4x4>();var bales=new List<Matrix4x4>();
                 Vector2 origin=Circuit23.Arch;
                 Vector3 o=g.GroundPoint(origin);
                 var solids=new List<(Vector3 at,Quaternion turn)>();
@@ -203,8 +255,8 @@ namespace Amherst
                         Vector2 a=Beside(d,across),b=Beside(d+3,across);
                         Vector3 p=Local(a,.85f),q=Local(b,.85f),way=q-p;
                         if(way.sqrMagnitude<.1f)continue;
-                        tape.Box((p+q)*.5f,new Vector3(.02f,.1f,way.magnitude),((int)(d/3)&1)==0?Ink.Red:Ink.White,Quaternion.LookRotation(way));
-                        tape.Box(Local(a,.4f),new Vector3(.07f,1.1f,.07f),Ink.Wood);
+                        var turn=Quaternion.LookRotation(-way);
+                        tape.Add(Matrix4x4.TRS(p-Vector3.up*.85f,turn,new Vector3(1,1,way.magnitude/3)));
                     }
                 }
                 foreach(var hairpin in new[]{new Vector2(566,654),new Vector2(736,826)}){
@@ -213,8 +265,7 @@ namespace Amherst
                         Vector2 p=Beside(d,out_*(Circuit23.Half+1));
                         var turn=Quaternion.LookRotation(new Vector3(Way(d).x,0,-Way(d).y));
                         Vector3 at=Local(p,.28f);
-                        bales.Box(at,new Vector3(.6f,.6f,1.2f),Ink.Straw,turn);
-                        bales.Box(at,new Vector3(.62f,.62f,.05f),Ink.Wood,turn);
+                        bales.Add(Matrix4x4.TRS(at,turn*Quaternion.Euler(90,0,0),Vector3.one));
                         solids.Add((at,turn));
                     }
                     Tape(hairpin.x-10,hairpin.y+10,out_*(Circuit23.Half+3.4f));
@@ -224,8 +275,11 @@ namespace Amherst
                     float at=Project(groups[i],Nearest(groups[i]),12,out float across);
                     Tape(at-7,at+8,Mathf.Sign(across)*(Circuit23.Half+4.5f));
                 }
-                Stand("Tape",Keep(tape.Mesh("circuit tape")),origin,0);
-                var heap=Stand("Bales",Keep(bales.Mesh("circuit bales")),origin,0);
+                var heap=Stand("Bales",null,origin,0);
+                if(!Valley.Headless&&ink){
+                    tape32=new CourseRun(this,Stand("Tape",null,origin,0),"Tape",tape);
+                    bales32=new CourseRun(this,heap,"Wrapped",bales);
+                }
                 foreach(var s in solids){
                     var go=new GameObject("Bale");go.transform.SetParent(heap.transform,false);
                     go.transform.localPosition=s.at;go.transform.localRotation=s.turn;
@@ -235,13 +289,11 @@ namespace Amherst
 
             Vector2 BoardAt=>Circuit23.Paddock+WorldData.Direction(Circuit23.ArchBearing)*18;
             void Signs(){
-                var m=new Shape();
-                foreach(float x in new[]{-.9f,.9f})m.Box(new Vector3(x,.7f,0),new Vector3(.1f,1.6f,.1f),Ink.Wood);
-                m.Box(new Vector3(0,1.75f,0),new Vector3(2.1f,.6f,.06f),Ink.Green);
-                m.Words("PADDOCK",new Vector3(0,1.75f,-.04f),1.9f,.34f,Ink.White);
                 Entrance();
-                Stand("Paddock sign",Keep(m.Mesh("paddock sign")),Circuit23.Paddock-WorldData.Direction(Circuit23.ArchBearing)*17,Circuit23.ArchBearing+Mathf.PI);
+                var sign=Stand("Paddock sign",null,Circuit23.Paddock-WorldData.Direction(Circuit23.ArchBearing)*17,Circuit23.ArchBearing+Mathf.PI);
+                CircuitModel(sign,"Paddock");
                 var go=Stand("Results board",null,BoardAt,Circuit23.ArchBearing+Mathf.PI);
+                CircuitModel(go,"Results");
                 board=null;
                 go.AddComponent<MeshFilter>();go.AddComponent<MeshRenderer>().sharedMaterial=ink;
                 boardAt=go.GetComponent<MeshFilter>();
@@ -250,26 +302,16 @@ namespace Amherst
             MeshFilter boardAt;
             // A hand-painted board at the mouth of the lane, read from both ways along the road.
             void Entrance(){
-                var m=new Shape();
-                foreach(float x in new[]{-1.25f,1.25f})m.Box(new Vector3(x,.9f,.03f),new Vector3(.12f,2.2f,.12f),Ink.Wood);
-                int painted=m.Count;
-                // Three planks, not quite true. The words stay between the posts, which stand in front of the planks' ends.
-                for(int k=0;k<3;k++)m.Box(new Vector3((k-1)*.03f,1.22f+k*.43f,0),new Vector3(2.9f-k*.04f,.42f,.05f),Ink.White,Quaternion.Euler(0,0,(k-1)*.7f));
-                m.Words("BAY ROAD",new Vector3(-.03f,2.08f,-.035f),2.25f,.34f,Ink.Red,true);
-                m.Words("RACES TODAY",new Vector3(0,1.65f,-.035f),2.25f,.34f,Ink.Black,true);
-                m.Words("9:30 - 19:30",new Vector3(.02f,1.22f,-.035f),2.25f,.26f,Ink.Blue,true);
-                m.Back(painted);
-                var go=Stand("Entrance sign",Keep(m.Mesh("entrance sign")),Circuit23.GateSign,WorldData.Heading(Circuit23.GateAlong));
+                var go=Stand("Entrance sign",null,Circuit23.GateSign,WorldData.Heading(Circuit23.GateAlong));
+                CircuitModel(go,"Entrance");
                 var c=go.AddComponent<BoxCollider>();c.center=new Vector3(0,1.3f,0);c.size=new Vector3(2.9f,2.2f,.15f);
             }
             void BoardWrite(){
                 if(!boardAt)return;
                 var m=new Shape();
-                foreach(float x in new[]{-1.7f,1.7f})m.Box(new Vector3(x,.8f,0),new Vector3(.14f,1.8f,.14f),Ink.Wood);
-                m.Box(new Vector3(0,2.6f,0),new Vector3(3.8f,2.4f,.08f),Ink.Black);
                 bool result=race!=null&&raceOwn;
                 int words=m.Count;
-                m.Words(result?"RESULTS":"STANDINGS",new Vector3(0,3.55f,-.05f),3.4f,.3f,Ink.Yellow);
+                m.Words(result?"RESULTS":"STANDINGS",new Vector3(0,3.55f,-.076f),3.4f,.3f,Ink.Yellow);
                 var order=new int[Cars+1];for(int i=0;i<order.Length;i++)order[i]=i;
                 System.Array.Sort(order,(a,b)=>Points[b]-Points[a]);
                 for(int i=0;i<6;i++){
@@ -278,7 +320,7 @@ namespace Amherst
                         int k=race.Order[i],id=race.Cars[k].driver;
                         row=(i+1)+" "+(id<0?Coop29Name(k):Short(id));
                     }else row=Short(order[i]==Cars?-1:order[i])+" "+Points[order[i]];
-                    m.Words(row,new Vector3(0,3.15f-i*.32f,-.05f),3.4f,.22f,Ink.White);
+                    m.Words(row,new Vector3(0,3.15f-i*.32f,-.076f),3.4f,.22f,Ink.White);
                 }
                 m.Back(words);
                 if(board)Object.Destroy(board);
@@ -397,11 +439,19 @@ namespace Amherst
                 if(!dress)return;
                 if(made<Folk){MakePerson(made==0?Marge30:made-1);made++;}
                 Organizer30Pose(dt);
+                tape32?.Update(g.player);bales32?.Update(g.player);
+                HelmetLevels();
+                foreach(var filter in helmet32)if(filter){
+                    var pos=filter.transform.position;
+                    float dx=pos.x-g.player.x,dz=pos.z+g.player.y;
+                    var mesh=dx*dx+dz*dz>18*18?distantHelmet32:helmetShape;
+                    if(filter.sharedMesh!=mesh)filter.sharedMesh=mesh;
+                }
                 for(int i=0;i<5;i++){
                     bool red=(Now==State.Count&&i<Lamps)||(Now==State.Idle||Now==State.Card)&&phase==Meet23.Phase.Grid&&i<(int)(into-10)+1;
                     bool green=Now==State.Run&&Clock<3||(Now==State.Idle||Now==State.Card)&&phase==Meet23.Phase.Race&&into<3;
                     var want=green?lampGreen:red?lampRed:lampDark;
-                    if(lamps[i]&&lamps[i].sharedMaterial!=want)lamps[i].sharedMaterial=want;
+                    if(lamps[i]&&lamps[i].sharedMaterial!=want)lamps[i].sharedMaterial=lamps[i+5].sharedMaterial=want;
                 }
                 if(dt<=0)return;
                 // The horn sounds before every start.
