@@ -94,7 +94,9 @@ namespace Amherst
             float white=Mathf.Lerp(Mathf.Lerp(White(k),White(k+1),t),Mathf.Lerp(WhiteGrey,WhiteRain,rain)*Mathf.Lerp(.03f,1,Mathf.InverseLerp(-6,12,height)),cloud);
             sky.SetFloat(Exposure,white);
             sky.SetFloat(Rotation,Mathf.Repeat(Mathf.Atan2(toSun.z,toSun.x)*Mathf.Rad2Deg-SkyTurn,360));
-            Horizon=Color.Lerp(Color.Lerp(stops[k].horizon,stops[k+1].horizon,t),overcast,cloud)*white;
+            Horizon=Color.Lerp(Color.Lerp(stops[k].horizon,stops[k+1].horizon,t),overcast,cloud)
+                // The sky shader reads its exposure as a gamma value, so the haze takes the same. At night the haze keeps its own.
+                *Mathf.Lerp(Mathf.GammaToLinearSpace(white),white,Night.weight);
             Reflect(now,bounced);
         }
         // A jump of the clock takes the sky at once. While time passes the probe draws one face a frame, every three seconds.

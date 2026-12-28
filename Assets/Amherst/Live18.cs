@@ -21,6 +21,7 @@ using UnityEngine.Rendering.Universal;
 //   speed <name>          frame times of 120 frames, in the log
 //   probes <name>         what the reflection probes hold: one row of six faces for each probe, as a picture
 //   mat <name> <property>=<value>   a number of every material whose name starts like this; <property>=r,g,b for a colour
+//   pictures              every material in Resources with the pictures it holds, in pictures.txt
 //   quit
 // It ends by itself after ten idle minutes and draws slowly while it waits.
 namespace Amherst
@@ -68,6 +69,15 @@ namespace Amherst
                     else if(word=="wait"&&float.TryParse(rest,NumberStyles.Float,CultureInfo.InvariantCulture,out float pause)){double until=Time.realtimeSinceStartupAsDouble+pause;while(Time.realtimeSinceStartupAsDouble<until)yield return null;}
                     else if(word=="speed")yield return Gfx15Measure(rest,60,120);
                     else if(word=="probes")File.WriteAllBytes(Path.Combine(TestFolder,rest+".png"),LiveProbes18());
+                    else if(word=="pictures"){
+                        var held=new System.Text.StringBuilder();
+                        foreach(var m in Resources.LoadAll<Material>("")){
+                            held.Append(m.name).Append('\t').Append(m.shader?m.shader.name:"none");
+                            foreach(string slot in m.GetTexturePropertyNames()){var t=m.GetTexture(slot);if(t)held.Append('\t').Append(slot).Append('=').Append(t.name);}
+                            held.Append('\n');
+                        }
+                        File.WriteAllText(Path.Combine(TestFolder,"pictures.txt"),held.ToString());
+                    }
                     else if(word=="mat"){
                         var part=rest.Split(' ','=',',');ok=false;
                         float N(int i)=>float.Parse(part[i],CultureInfo.InvariantCulture);
@@ -88,6 +98,16 @@ namespace Amherst
             if(!rig.Day.profile.TryGet<ColorAdjustments>(out var day)||!rig.Night.profile.TryGet<ColorAdjustments>(out var dark)||
                !rig.Day.profile.TryGet<Vignette>(out var edge)||!rig.Day.profile.TryGet<Bloom>(out var bloom)||!rig.Day.profile.TryGet<Tonemapping>(out var tone))return false;
             switch(key){
+                // The reflections on wet streets. rough: blur, + more, - less; near: how sharp they stay close to the thing they show.
+                case "mirrorrough":Turn(gfx15Mirror.roughnessScale.value,x=>gfx15Mirror.roughnessScale.Override(x));return true;
+                case "mirrornear":Turn(gfx15Mirror.contactHardeningScale.value,x=>gfx15Mirror.contactHardeningScale.Override(x));return true;
+                case "mirrorthick":Turn(gfx15Mirror.objectThickness.value,x=>gfx15Mirror.objectThickness.Override(x));return true;
+                case "mirrorsteps":Turn(gfx15Mirror.maxRaySteps.value,x=>gfx15Mirror.maxRaySteps.Override((int)x));return true;
+                case "mirrorfilter":Turn((float)gfx15Mirror.roughnessFilter.value,x=>gfx15Mirror.roughnessFilter.Override((ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality)(int)x));return true;
+                case "mirrorsize":Turn((float)gfx15Mirror.resolution.value,x=>gfx15Mirror.resolution.Override((ScreenSpaceReflectionVolumeSettings.Resolution)(int)x));return true;
+                case "mirrorscale":Turn((float)gfx15Mirror.upscalingMethod.value,x=>gfx15Mirror.upscalingMethod.Override((ScreenSpaceReflectionVolumeSettings.UpscalingMethod)(int)x));return true;
+                case "mirrorway":Turn((float)gfx15Mirror.marchingMethod.value,x=>gfx15Mirror.marchingMethod.Override((ScreenSpaceReflectionVolumeSettings.MarchingMethod)(int)x));return true;
+                case "mirror":Turn(gfx15Mirror.reflectionStrength.value,x=>gfx15Mirror.reflectionStrength.Override(x));return true;
                 case "haze":Turn(haze32,x=>haze32=x);return true;
                 case "exposure":Turn(day.postExposure.value,x=>day.postExposure.value=x);return true;
                 case "contrast":Turn(day.contrast.value,x=>day.contrast.value=x);return true;
