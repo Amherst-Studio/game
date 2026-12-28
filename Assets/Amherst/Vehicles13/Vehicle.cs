@@ -88,7 +88,7 @@ namespace Amherst {
         }
         public float Coast()=>Num.Lerp(T.Coast[0],T.Coast[1],Num.Unlerp(T.Idle,T.Redline*.85f,Rpm));
         public void Step(float dt,float u,float pedal,bool brakes){
-            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),MathF.Min(Vd,MathF.Abs(u)+5)):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
+            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),MathF.Min(Vd,MathF.Abs(u)+8)):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
             Demand=Num.Toward(Demand,brakes?0:Num.Sat(pedal),dt*(pedal>Demand?1.7f:.9f));
             if(u<-.3f||(v<1&&pedal<-.05f))Gear=-1;
             else if(v<1||Gear<1)Gear=1;
@@ -153,7 +153,7 @@ namespace Amherst {
             }else Ease=1;
             if(hand)brake=MathF.Max(brake,T.HandAll);
             if(torque>0&&Box.Gear>0)torque*=Box.Pull(v);
-            if(T.TurboShare>0){float revs=Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline),to=Num.Sat(Throttle)*revs,spool=T.TurboUp;if(Wheels[2].Surface==Ground.Gravel||Wheels[2].Surface==Ground.Mud){to=MathF.Max(to,.85f*revs);spool*=.5f;}Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?spool:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
+            if(T.TurboShare>0){float revs=Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline),to=Num.Sat(Throttle)*revs,spool=T.TurboUp;if(Wheels[2].Surface==Ground.Gravel||Wheels[2].Surface==Ground.Mud){to=MathF.Max(to,.85f*revs*(1-Num.Unlerp(10,30,MathF.Abs(slide))));spool*=.5f;}Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?spool:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
             if(T.Rally&&Box.Gear>0&&torque>0){float top=T.Gears[Box.Gear-1];torque*=Num.Sat((top*1.02f-vd)/(top*.05f));}
             if(T.Rally&&hand)torque*=T.Drive[0]>0?T.Drive[1]>0?.6f:1:.5f;
             if(torque>0&&T.Governor>0)torque*=Num.Sat((T.Governor-v)/.6f);
