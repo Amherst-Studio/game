@@ -152,6 +152,8 @@ namespace Amherst {
         readonly Switch30Block[] Switch30Status=new Switch30Block[4];
         internal bool Switch30Transition=>Switch30Flying||Switch30Locked;
         internal bool Switch30Strip=>Switch30Open;
+        // Calls wait from the start of a flight, or a load, until the character's own little scene is over.
+        bool Switch30Scene=>Switch30Flying||Switch30Pending||Switch30ResumeLeft>0;
         bool Switch30Open=>Switch30Menu.Root!=null;
         bool Switch30Locked=>Switch30Flying&&!Switch30Near||Switch30ResumeLeft>0;
         bool Switch30Mask=>Switch30Locked||Switch30Open||Switch30Consumed==Time.frameCount;
