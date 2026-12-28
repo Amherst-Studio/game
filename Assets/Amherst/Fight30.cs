@@ -103,6 +103,9 @@ namespace Amherst
             int kind=r.Byte(),id=r.U16();
             var g=coop16Guests[from];
             if(!r.Ok||kind>Fight30Kick){r.Ok=false;return;}
+#if AMHERST_TESTS
+            foreach(var f in folks)if(f.alive&&(f.id&0xffff)==id)Debug.Log($"PROBE NOTE action30 hears kind {kind} hurt {f.guns27Hurt:F0} rag {f.rag!=null} rising {f.rag!=null&&f.rag.rising} apart {(f.map-g.map).magnitude:F1} child {(f.wear&Child22)!=0}");
+#endif
             if(!folkReady||!g.heard||Valley.Time<fight30Next[from])return;
             fight30Next[from]=Valley.Time+.25f;
             for(int i=0;i<folks.Length;i++){
@@ -205,6 +208,9 @@ namespace Amherst
         }
         void Fight30Land(){
             var r=fight30Rag;
+#if AMHERST_TESTS
+            Debug.Log($"PROBE NOTE action30 lands slot {fight30Slot} body {r!=null&&r.used} rising {r!=null&&r.rising} same {fight30Slot>=0&&folks[fight30Slot].rag==r} client {coop16Client}");
+#endif
             if(r==null||!r.used||r.rising)return;
             var down=Vector3.down*30+walker.forward*6;
             if(fight30Slot<0){
