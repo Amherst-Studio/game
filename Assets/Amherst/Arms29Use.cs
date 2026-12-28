@@ -227,13 +227,13 @@ namespace Amherst
             for(int k=0;!switched&&k<struck;k++){
                 var hit=arms29Struck[k];
                 float harm=Mathf.Min(Arms29.ShotLimit,arms29StruckHarm[k]);
-                if(hit.kind==1&&Factions28Member(folks[hit.index])){Guns27Land(hit,dir,harm);continue;}
+                if(hit.kind==1&&Factions28Member(folks[hit.index])){Guns27Land(hit,dir,harm,row);continue;}
                 if(coop16Client)continue;
                 if(hit.kind==5){
                     if(!Coop29HurtPlayer(hit.index,harm,r.how,Coop16Me,Heading(Move10Map(dir)),hit.head))continue;
                 }else{
                     if(hit.kind==1&&Guns27Spared(hit.index,folks[hit.index]))continue;
-                    Guns27Land(hit,dir,harm);
+                    Guns27Land(hit,dir,harm,row);
                 }
                 Coop29Confirm(ref fired,hit);
             }
@@ -259,22 +259,31 @@ namespace Amherst
             }
             Fx76(key76,hit.point);
         }
-        void Guns27Land(Guns27Hit hit,Vector3 dir,float harm){
+        void Guns27Land(Guns27Hit hit,Vector3 dir,float harm,int row80=-1){
+            bool close80=row80>=0&&Arms29.Rows[row80].pellets>1&&hit.distance<=3;
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;
             var map=new Vector2(hit.point.x,-hit.point.z);
             var along=new Vector2(dir.x,-dir.z).normalized;
             if(hit.kind==1){
                 var f=folks[hit.index];
+                if((f.wear&Child22)==0&&harm>0)Wound80(hit.point,dir,true);
                 bool member=Factions28Bullet(hit.index,hit.head,dir,Mathf.RoundToInt(harm));
                 if(member)return;
                 if(Guns27Spared(hit.index,f)||Guns27Dead(f))return;
                 if(!Guns27Harm(hit.index,harm,true,push,"shot")&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
                     Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;f.flinch=1;
                 }
+                if(Guns27Dead(f)&&close80&&(f.wear&Child22)==0){
+                    f.impact80=96|(Code80(22,dir)&15);
+                    Hit80(f.rag,f.id,f.impact80,false);
+                }
             }else if(hit.kind==2){
                 var o=street13Officers[hit.index];
                 if(!coop29Away)TalkDeed22(TalkWord22.punched);
-                Guns27HarmOfficer(o,harm,true,push);
+                if(harm>0)Wound80(hit.point,dir,true);
+                if(Guns27HarmOfficer(o,harm,true,push)&&close80){
+                    o.impact80=96|(Code80(22,dir)&15);Hit80(o.rag,o.cop,o.impact80,false);
+                }
             }else if(hit.kind==3){
                 if(hit.wreck31Car.key==0&&hit.flatable&&Knife20TryFlatTireAt(map-along*.65f,along,1f))return;
                 Knife20EmitPuffs(hit.point,1,3);

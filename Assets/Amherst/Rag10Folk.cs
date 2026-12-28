@@ -16,7 +16,7 @@ namespace Amherst
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
-                coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
+                impact80=0;coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
@@ -143,13 +143,15 @@ namespace Amherst
                 }
                 if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
                     // A member's harm is counted by Factions28, which may put them down itself.
-                    if(f.faction28!=0){Factions28Car(i,car,speedIn);if(!f.alive||f.rag!=null)continue;}
+                    if(f.faction28!=0){Factions28Car(i,car,speedIn);
+                        if(!f.alive||f.rag!=null){if(f.alive)FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
                     if(car==chassis&&Coop29ReportFolk(f,4,Direction(bailRoll70?parkedHeading:heading),speedIn)){
                         f.spared=Valley.Time+.5f;
                         continue;
                     }
                     if(Rag10Hit(i,default,speedIn)){
-                        if(f.faction28==0)Guns27RunDown(i,car,speedIn);
+                        FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
+                        if(f.faction28==0||speedIn>21&&car!=chassis)Guns27RunDown(i,car,speedIn);
                         continue;
                     }
                 }
@@ -196,6 +198,7 @@ namespace Amherst
         bool Rag10Hit(int index,Vector3 push,float speedIn){
             var f=folks[index];
             if(f.coop29Down>0)return false;
+            f.impact80=0;
             bool available=!coop16ServerOn||Rag10On;
 #if AMHERST_TESTS
             if(coop16ServerOn&&coop29TestMissingRig)available=false;
@@ -238,7 +241,9 @@ namespace Amherst
                 float d=(f.map-at).magnitude;
                 if(d>(speedIn>Rag10Hard?22:15))continue;
                 float roll=Valley.Hash01(f.id,61);
-                if(roll<.2f&&d<10){
+                bool fear80=speedIn>=11&&gore80!=2&&(folks[victim].wear&Child22)==0;
+                if(fear80&&d<12&&roll<.3f&&!Valley.Headless)React76(i,Fear76);
+                if(fear80?roll<.82f:roll<.2f&&d<10){
                     var away=(f.map-at).sqrMagnitude>.01f?(f.map-at).normalized:Direction(f.heading);
                     f.fleeWay=away;f.fleeWait=.2f+Valley.Hash01(f.id,62)*.6f;f.flee=1.8f+2*roll*4;f.gawkAt=at;
                 }else{

@@ -507,7 +507,7 @@ namespace Amherst
                 if(town.InBuilding(at))at=c.map+side*1.7f;
                 o.rig.steps48.Clear48();
                 o.best65=o.stalled65=o.detour65=0;o.side65=index%2==0?1:-1;
-                o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
+                o.impact80=0;o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
@@ -611,7 +611,7 @@ namespace Amherst
                 o.map=new Vector2(hips.x,-hips.z);
                 if(coop16ServerOn&&o.rag.rising)Rag10Rising(o.rag,dt);
                 if(!o.rag.rising&&o.down>5)Rag10Rise(o.rag);
-                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;street13Look_=0;}
+                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.impact80=0;o.hits=0;street13Look_=0;}
                 return;
             }
             if(Wreck31Escape(o,dt))return;
@@ -619,10 +619,14 @@ namespace Amherst
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
                 PatrolImpact76(Coop29Quarry,true);
-                if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13))return;
+                int code80=o.impact80=Code80(Mathf.Abs(Pace13),Valley.PlayerForward*Pace13,o.rig.body.right);
+                if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13)){
+                    Hit80(o.rag,o.cop,code80,true);return;
+                }
                 Street13Crime(Street13HeatOfficer,2);
                 TalkDeed22(TalkWord22.ranover);
                 Street13Floor(o,Valley.PlayerForward*Pace13);
+                Hit80(o.rag,o.cop,code80,true);
                 return;
             }
             if(Heat21Walk(o,dt))return;

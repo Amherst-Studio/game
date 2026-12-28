@@ -218,7 +218,8 @@ namespace Amherst
             var center=Move10Map(at);
             if(!coop16ServerOn&&harm>0&&!Switch30Open&&!Switch30Locked){
                 Street13Hurt(harm/Street13Tough);
-                if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp)Move10Knock(Wreck31Push(player-center),default,default,"blast");
+                if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp&&Move10Knock(Wreck31Push(player-center),default,default,"blast"))
+                    PlayerHit80(Damage31.Pressure((player-center).magnitude)*36,Wreck31Push(player-center));
             }
             int count=Physics.OverlapSphereNonAlloc(at,12,wreck31Hits,~0,QueryTriggerInteraction.Ignore),used=0;
             for(int i=0;i<count;i++){
@@ -247,13 +248,17 @@ namespace Amherst
                 var delta=f.map-c.Map;float harm=Damage31.Harm(delta.magnitude);
                 if(harm<=0)continue;
                 var push=Wreck31Push(delta);
-                if(Guns27Harm(i,harm,false,push))stars=Mathf.Max(stars,2);
+                if(Damage31.Pressure(delta.magnitude)*36>21&&(gore80!=2||coop16On))harm=Mathf.Max(Guns27Health,harm);
+                if(Guns27Harm(i,harm,false,push,"blast"))stars=Mathf.Max(stars,2);
                 else if(f.rag==null&&f.alive)Rag10Hit(i,push,3);
+                FolkHit80(f,Damage31.Pressure(delta.magnitude)*36,push);
             }
             foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead){
                 var delta=o.map-c.Map;float harm=Damage31.Harm(delta.magnitude);if(harm<=0)continue;
                 stars=3;var push=Wreck31Push(delta);
+                if(Damage31.Pressure(delta.magnitude)*36>21&&(gore80!=2||coop16On))harm=Mathf.Max(Guns27Health,harm);
                 if(!Guns27HarmOfficer(o,harm,false,push)&&o.rag==null)Street13Floor(o,push);
+                Hit80(o.rag,o.cop,o.impact80=Code80(Damage31.Pressure(delta.magnitude)*36,push),false);
             }
             if(seat>=0){
                 if(coop16On)Coop16Raise(seat,1,stars);

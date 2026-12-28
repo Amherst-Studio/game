@@ -83,13 +83,14 @@ namespace Amherst
             I2Bind("sound74",()=>{mute=!mute;settingsStamp74=-1;});
             I2Bind("input74",()=>page=Pad16.On?I4PadPage:I4KeysPage);
             I2Bind("friends74",Coop16Open);
+            I2Bind("gore80",()=>SetGore80((gore80+1)%3));
             I2Bind("game74",()=>{mode31=(mode31+1)%3;U4Save.Set(Mode31,mode31.ToString());settingsStamp74=-1;});
             I2Bind("return74",I4Back);
             float resetUntil74=-1;
             I2Bind("reset74",()=>{
                 if(Time.unscaledTime>resetUntil74){resetUntil74=Time.unscaledTime+4;i2Root.Q<Label>("note74").text="Press again within four seconds to reset all settings and bindings.";return;}
                 resetUntil74=-1;
-                mute=silent14=false;mode31=0;U4Save.Set(Mode31,"0");
+                SetGore80(0);mute=silent14=false;mode31=0;U4Save.Set(Mode31,"0");
                 if(Pad16.On){
                     var p=Pad16.Host;
                     p.pad16Dead=.18f;p.pad16Curve=1.35f;p.pad16LookX=2.4f;p.pad16LookY=1.8f;
@@ -112,6 +113,7 @@ namespace Amherst
             settingsStamp74=Pad16Hints.Stamp;
             i2Root.Q<Label>("help74").text=MenuHint74();
             i2Root.Q<UiButton74>("sound74").text=mute?"Sound   /   Off":"Sound   /   On";
+            i2Root.Q<UiButton74>("gore80").text="Gore   /   "+(gore80==0?"Full":gore80==1?"Blood only":"Off");
             i2Root.Q<UiButton74>("game74").text="Game   /   "+modes31[mode31];
         }
         void PauseMenu(){

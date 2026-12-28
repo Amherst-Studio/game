@@ -47,6 +47,7 @@ namespace Amherst
                 public Transform root;public CastRig rig;public Folk9Library.Set clips;
                 public Vector2 home,at;public float face,yaw,clock,cheer,back,since,talked;public int group=-1,driver=-1;
                 public bool shown,danny;
+                internal Rag10Body fall80;
                 public int lastTick59;
             }
             readonly Person[] people=new Person[Folk];
@@ -147,6 +148,7 @@ namespace Amherst
                 made=0;hornedFor=int.MinValue;
             }
             void DressDrop(){
+                foreach(var p in people)if(p?.fall80!=null)g.Rag10End(p.fall80);
                 if(dress)Object.Destroy(dress);
                 Organizer30Drop();
                 for(int i=0;i<Folk;i++)people[i]=null;
@@ -496,6 +498,21 @@ namespace Amherst
                     var p=people[FirstDriver+k];
                     if(p.rig==null)continue;
                     bool out_=Standing(k);
+                    if(p.fall80!=null){
+                        if(out_&&p.fall80.used&&p.fall80.age+p.fall80.down<60)continue;
+                        g.Rag10End(p.fall80);p.fall80=null;
+                    }
+                    if(out_&&p.shown&&!g.walking&&g.chassis&&g.gore80!=2&&
+                        (p.at-g.player).sqrMagnitude<12){
+                        var hit80=g.chassis.transform.InverseTransformPoint(p.rig.pelvis.position);
+                        var v80=g.chassis.GetPointVelocity(p.rig.pelvis.position);
+                        float speed80=Vector3.Dot(v80,(p.rig.pelvis.position-g.chassis.position).normalized);
+                        if(Mathf.Abs(hit80.x)<1.18f&&Mathf.Abs(hit80.z)<2.52f&&Mathf.Abs(hit80.y)<1.8f&&speed80>=11){
+                            p.fall80=g.Rag10Start(p.rig,p.rig.person.female?1:0,v80*.45f,default,default);
+                            if(k!=Danny27Race&&!p.danny)g.Hit80(p.fall80,k,Code80(speed80,v80,p.rig.body.right),true);
+                            if(p.fall80!=null)continue;
+                        }
+                    }
                     if(out_!=p.shown){
                         p.shown=out_;
                         bool seated=Danny27Place(p,cars[k],out_);
@@ -551,7 +568,7 @@ namespace Amherst
                 Vector2 eye=new Vector2(g.lens.transform.position.x,-g.lens.transform.position.z);
                 for(int i=0;i<FirstDriver+Cars;i++){
                     var p=people[i];
-                    if(p.rig==null||!p.shown)continue;
+                    if(p.rig==null||!p.shown||p.fall80!=null)continue;
                     float d=(p.at-g.player).sqrMagnitude;
                     int period=RacePeriod59(d);
                     p.since=Mathf.Min(.3f,p.since+dt);

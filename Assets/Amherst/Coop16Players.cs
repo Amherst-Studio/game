@@ -285,6 +285,7 @@ namespace Amherst
                 parkYaw=Coop16Wrap(street13Other?street13OwnHeading:parkedHeading),lean=(int)(Mathf.Clamp01(missions13Lean/2)*255),
                 pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
             };
+            if(foot&&(flags&F16Down)!=0)p.pace=playerHit80;
             p.race=Coop16RaceNow(out p.gate)+1;
             if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
             else Coop29SendPose(ref p.pose);
@@ -676,6 +677,8 @@ namespace Amherst
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
+                int code80=Mathf.RoundToInt(g.pace*255);
+                if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
                 return;
             }

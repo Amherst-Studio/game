@@ -719,6 +719,7 @@ namespace Amherst
             Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
+            if(live80&&dt>0)Tick80(dt);
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             DealerTick78(dt);
