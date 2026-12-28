@@ -553,6 +553,9 @@ namespace Amherst
         // ------------------------------------------------------------ every frame
         internal void Break30Frame(){
             if(!ready||solid8==null)return;
+#if AMHERST_TESTS
+            if(!breakaway30Probed&&Valley.Has("-breakaway30Probe")){breakaway30Probed=true;StartCoroutine(Breakaway30Probe());}
+#endif
             float dt=Valley.Paused?0:Time.deltaTime;
             if(fountains30!=null)foreach(var f in fountains30){
                 if(f.left<=0)continue;
