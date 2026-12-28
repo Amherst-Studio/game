@@ -424,7 +424,8 @@ namespace Amherst
             var f=FolkMake(slot,at,Heading(away));
             f.jogger=false;
             street13LastDriver=f.id;
-            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f,Coop29Actor);
+            // A server does not run the fighters yet (Street13PeopleTick): one would stand there for good.
+            if(Valley.Hash01(++street13Serial,977)<.2f&&!coop16ServerOn)Street13Fighter(slot,f,Coop29Actor);
             else Street13Flee(f,away,carAt);
             Guns27Robbed(slot);
         }
