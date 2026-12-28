@@ -34,7 +34,12 @@ namespace Amherst {
         readonly int thread=Environment.CurrentManagedThreadId;
         readonly bool drive;
         int gc,frame;
-        long physicsStart;
+        // Every step of Unity's frame, by name: a long frame without a long part of ours lies in one of them.
+        readonly List<string> stepNames=new(160);
+        readonly List<double> stepMs=new(160);
+        readonly List<long> stepStart=new(160);
+        // Unity's own markers on all threads, development builds only (-hitchMarks).
+        readonly List<(string name,Unity.Profiling.ProfilerRecorder time)> marks=new(4096);
         double physics;
         string place;
         Vector2 position;
@@ -50,15 +55,16 @@ namespace Amherst {
             for(int i=0;i<phases.Length;i++){
                 var steps=phases[i].subSystemList;
                 if(steps==null)continue;
-                var timed=new List<PlayerLoopSystem>(steps.Length+4);
+                var timed=new List<PlayerLoopSystem>(steps.Length*3+1);
                 if(drive&&phases[i].type==typeof(UnityEngine.PlayerLoop.EarlyUpdate))
                     timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=Previous});
                 foreach(var step in steps){
                     // Release players can strip profiler markers. Include every fixed step.
-                    bool measure=step.type?.Name.StartsWith("Physics",StringComparison.Ordinal)==true;
-                    if(measure)timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=BeginPhysics});
+                    int k=stepNames.Count;
+                    stepNames.Add(phases[i].type?.Name+"."+step.type?.Name);stepMs.Add(0);stepStart.Add(0);
+                    timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>stepStart[k]=System.Diagnostics.Stopwatch.GetTimestamp()});
                     timed.Add(step);
-                    if(measure)timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=EndPhysics});
+                    timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>EndStep(k)});
                 }
                 phases[i].subSystemList=timed.ToArray();
             }
@@ -67,6 +73,16 @@ namespace Amherst {
             Current=this;
             ResourcesAPI.overrideAPI=this;
             Load13.On=true;
+            if(Debug.isDebugBuild&&Valley.Has("-hitchMarks")){
+                var all=new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>(4096);
+                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(all);
+                foreach(var handle in all){
+                    var about=Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle);
+                    if(about.UnitType==Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds)
+                        marks.Add((about.Name,Unity.Profiling.ProfilerRecorder.StartNew(about.Category,about.Name)));
+                }
+                Debug.Log("AMHERST hitch marks "+marks.Count);
+            }
             Reset();
         }
         public void Dispose(){
@@ -74,10 +90,15 @@ namespace Amherst {
             ResourcesAPI.overrideAPI=previousAPI;
             PlayerLoop.SetPlayerLoop(original);
             Load13.On=false;
+            foreach(var m in marks)m.time.Dispose();
+            marks.Clear();
             Reset();
         }
-        void BeginPhysics()=>physicsStart=System.Diagnostics.Stopwatch.GetTimestamp();
-        void EndPhysics()=>physics+=(System.Diagnostics.Stopwatch.GetTimestamp()-physicsStart)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        void EndStep(int k){
+            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-stepStart[k])*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            stepMs[k]+=ms;
+            if(stepNames[k].Contains(".Physics"))physics+=ms;
+        }
         internal void Lake(int step)=>events.Add(("lakeStep",null,step,0));
         internal void Read(Vector2Int cell)=>events.Add(("read",null,cell.x,cell.y));
         internal void Tile(Vector2Int cell)=>events.Add((tiles.Add(cell)?"tile":"reattach",null,cell.x,cell.y));
@@ -119,6 +140,7 @@ namespace Amherst {
             Load13.Clear();
             events.Clear();
             physics=0;
+            for(int i=0;i<stepMs.Count;i++)stepMs[i]=0;
             gc=GC.CollectionCount(0);
             frame=Time.frameCount;
         }
@@ -147,6 +169,10 @@ namespace Amherst {
                     else if(e.kind=="tile"||e.kind=="read"||e.kind=="reattach")line.Append(e.id).Append(',').Append(e.y);
                     else line.Append(e.id);
                 }
+                foreach(int k in Enumerable.Range(0,stepMs.Count).Where(k=>stepMs[k]>=1).OrderByDescending(k=>stepMs[k]).Take(6))
+                    line.AppendFormat(inv," step:{0}={1:F1}",stepNames[k],stepMs[k]);
+                foreach(var m in marks.Where(m=>m.time.LastValue>=2000000).OrderByDescending(m=>m.time.LastValue).Take(24))
+                    line.AppendFormat(inv," mark:{0}={1:F1}",m.name.Replace(' ','_'),m.time.LastValue*1e-6);
                 Debug.Log(line.ToString());
             }
             Reset();

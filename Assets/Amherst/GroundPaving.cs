@@ -32,6 +32,9 @@ namespace Amherst
         readonly bool[] split=new bool[Half*Half],whole=new bool[48*48];
         readonly List<Point> ins=new List<Point>(12),outs=new List<Point>(12);
         internal readonly Color32[] cover=new Color32[Side*Side];   // weights: lawn, dry grass, forest floor, earth
+#if AMHERST_TESTS
+        internal float painted43;
+#endif
         internal readonly Color32[] tint=new Color32[288*288];      // what the grass blades take their colour from
         internal readonly List<Neighborhood.StreetPoint> points=new List<Neighborhood.StreetPoint>(16384);
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
@@ -130,6 +133,7 @@ namespace Amherst
 
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
+            internal float forms;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
@@ -145,7 +149,10 @@ namespace Amherst
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
-        void Classify(in Sources s,Vector2 origin){
+        internal void Classify(in Sources s,Vector2 origin){
+#if AMHERST_TESTS
+            painted43=s.forms;
+#endif
             const int row=4*Aprons.Side;
             beach=false;
             hasLots32=false;
@@ -230,7 +237,8 @@ namespace Amherst
                 }
 
                 // The open ground: how much forest floor, how much bare earth, how dry the grass.
-                float leaves=green&&verge<.3f&&yard==0?Step(.3f,.85f,wood+.5f*(Noise(mx*.27f,mz*.27f)-.5f)):0;
+                float woodland=green&&yard==0&&verge<.66f?Step(.3f,.85f,wood+.5f*(Noise(mx*.27f,mz*.27f)-.5f)):0;
+                float leaves=verge<.3f?woodland:0;
                 float soil=green?0:1;
                 if(field)soil=Step(.35f,.65f,Noise(mx*.23f,mz*.064f));
                 soil=Mathf.Max(soil,.85f*Step(.31f,.66f,bed));
@@ -309,14 +317,36 @@ namespace Amherst
 
                 // Keep the grass tint independent of the bare patches under trees.
                 float plantSoil=soil;
+                float broad=0,detail=0;
                 if(leaves>0&&!field&&!sand&&!(own&&rally)){
-                    float bare=Step(.42f,.74f,.65f*Noise(mx*.14f,mz*.14f)+.35f*Noise(mx*.5f,mz*.5f));
+                    broad=Noise(mx*.14f,mz*.14f);
+                    detail=Noise(mx*.5f,mz*.5f);
+                    float bare=Step(.42f,.74f,.65f*broad+.35f*detail);
                     soil=Mathf.Max(soil,.5f*bare*leaves);
                 }
                 float hayish=field?1:.7f*Step(.42f,.72f,Noise(mx*.085f,mz*.085f)*.7f+Noise(mx*.31f,mz*.31f)*.3f)*(1-.5f*kept);
                 float grass=(1-leaves)*(1-soil);
                 float w0=grass*(1-hayish),w1=grass*hayish,w2=leaves*(1-soil),w3=soil;
-                cover[k]=new Color(w0,w1,w2,w3);
+                Color weights=new Color(w0,w1,w2,w3);
+                if(woodland>0&&!field&&!sand&&!(own&&rally)&&kinds[k]==0){
+                    // Keep plant placement independent of the litter reaching into the verge.
+                    if(leaves==0){broad=Noise(mx*.14f,mz*.14f);detail=Noise(mx*.5f,mz*.5f);}
+                    float edge=verge+.38f*(detail-.5f);
+                    float litter=verge<.3f?leaves:woodland*(1-Step(26,128,s.loose==null?0:s.loose[k]));
+                    litter*=1-Step(.04f,.54f,edge);
+                    float open=1-plantSoil;
+                    float mat=litter*open;
+                    // Overlapping, differently oriented stands break up the half-meter survey grid.
+                    float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
+                    float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
+                    float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
+                    float turf=open-mat;
+                    // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
+                    float shade=1-mat*(.14f*wood+.33f*Step(.32f,.68f,.7f*broad+.3f*damp));
+                    var mix=new Color(turf*(1-hayish)+mat*moss,turf*hayish,mat*(1-moss-humus),plantSoil+mat*humus);
+                    weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
+                }
+                cover[k]=weights;
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
                     var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
@@ -564,15 +594,50 @@ namespace Amherst
         int groundSquares;
         static readonly string[] groundNames={"Turf","Asphalt","Concrete","Gravel"};
 
+        internal volatile float floorForms43=1;
+        internal float floorTone43=1;
+        Vector4 LeafTone43()=>Vector4.Lerp(new Vector4(.66f,.66f,.70f,1),new Vector4(.43f,.53f,.65f,1),floorTone43);
+#if AMHERST_TESTS
+        // Terrain Lit takes its mix from a texture. Repaint only on an explicit live order.
+        internal void PaintFloor43(float forms,float tone){
+            bool repaint=forms!=floorForms43;
+            floorForms43=forms;floorTone43=tone;
+            groundLayers.SetVector("_DiffuseRemapScale2",LeafTone43());
+            var props=new MaterialPropertyBlock();
+            var cut=repaint?new GroundCut():null;
+            foreach(var block in active.Values){
+                if(!block.cover)continue;
+                var view=block.root.transform.Find("Ground").GetComponent<MeshRenderer>();
+                view.GetPropertyBlock(props,0);
+                props.SetVector("_DiffuseRemapScale2",LeafTone43());
+                if(repaint){
+                    var origin=WorldData.Origin(block.tile.cell);
+                    cut.Classify(GroundSources43(block.tile),origin);
+                    RootField43(block,origin);
+                    ShadeRoots(cut.cover);
+                    Destroy(block.cover);
+                    block.cover=Control43(cut.cover);
+                    props.SetTexture("_Control",block.cover);
+                }
+                view.SetPropertyBlock(props,0);
+            }
+        }
+#endif
+        static Texture2D Control43(Color32[] weights){
+            var map=new Texture2D(GroundCut.Side,GroundCut.Side,TextureFormat.RGBA32,true,true){name="Ground control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            map.SetPixelData(weights,0);map.Apply(true,true);
+            return map;
+        }
+        GroundCut.Sources GroundSources43(WorldData.Tile tile){
+            shoulders.TryGetValue(tile.cell,out var shoulder);
+            return new GroundCut.Sources{forms=floorForms43,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+                // The Mill Street square has never shown its garden beds.
+                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank};
+        }
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
             if(Valley.Headless)return;
-            // The clipped material mesh uses both sides of a streaming seam.
-            // Leave the independently cooked collision grid untouched.
-            shoulders.TryGetValue(tile.cell,out var shoulder);
-            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
-                // The Mill Street square has never shown its garden beds.
-                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
+            packet.cut.Build(GroundSources43(tile),origin,packet.grid,this);
             packet.cut.Wear39(Data,tile,origin);
         }
         static readonly VertexAttributeDescriptor[] pavingLayout39={
@@ -584,6 +649,10 @@ namespace Amherst
         };
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
+#if AMHERST_TESTS
+            // A live order may have arrived while the worker was cutting this tile.
+            if(cut.painted43!=floorForms43)cut.Classify(GroundSources43(block.tile),origin);
+#endif
             ShadeRoots(cut.cover);
             long start=Load13.Begin();
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
@@ -609,8 +678,7 @@ namespace Amherst
             block.tint=new Texture2D(288,288,TextureFormat.RGBA32,true,false){name="Ground tint",wrapMode=TextureWrapMode.Clamp};
             block.tint.SetPixelData(cut.tint,0);block.tint.Apply(true,true);
             if(cut.faces[0].Count>0){
-                block.cover=new Texture2D(GroundCut.Side,GroundCut.Side,TextureFormat.RGBA32,true,true){name="Ground control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-                block.cover.SetPixelData(cut.cover,0);block.cover.Apply(true,true);
+                block.cover=Control43(cut.cover);
                 groundLayers.SetTexture("_Control",block.cover);
                 groundLayers.SetTexture("_Splat3",cut.beach?groundSand:groundSoil);
                 groundLayers.SetVector("_DiffuseRemapScale3",(cut.beach?new Vector4(2.4f,2.7f,3.2f,1):new Vector4(.74f,.76f,.83f,1)));
@@ -623,12 +691,17 @@ namespace Amherst
         }
         // Leaves gather and grass thins at the foot of trees and shrubs.
         void ShadeRoots(Color32[] cover){
+            float strength=floorForms43;
             for(int z=0;z<288;z++)for(int x=0;x<288;x++){
                 int root=contactField[z*288+x];
                 if(root<8)continue;
                 ref var w=ref cover[z*GroundCut.Side+x];
-                int take=root*180/255,keep=255-take;
-                w.r=(byte)(w.r*keep/255);w.g=(byte)(w.g*keep/255);w.a=(byte)(w.a*keep/255);w.b=(byte)(255-w.r-w.g-w.a);
+                // Preserve canopy shade and deepen the litter at the trunk.
+                int sum=w.r+w.g+w.b+w.a;
+                int light=255-(int)(strength*(255-sum+root*.21f));
+                int keep=255-root*180/255;
+                w.r=(byte)(w.r*keep/255);w.g=(byte)(w.g*keep/255);w.a=(byte)(w.a*keep/255);
+                w.b=(byte)Mathf.Clamp(light-w.r-w.g-w.a,0,255);
             }
         }
         Texture2D scars39;
@@ -679,7 +752,7 @@ namespace Amherst
             Shader.SetGlobalTexture("_GroundGrass",grass);      // the blades of YardCover.hlsl
             var looks=new[]{grass,grass,Resources.Load<Texture2D>("forest_leaves_32"),groundSoil};
             looks[2].anisoLevel=8;
-            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),new Vector4(.66f,.66f,.70f,1),new Vector4(.74f,.76f,.83f,1)};
+            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),LeafTone43(),new Vector4(.74f,.76f,.83f,1)};
             float[] tiles={1.8f,2.4f,3f,2.4f},smooth={.07f,.07f,.08f,.1f},bump={.8f,.8f,.5f,.5f};
             var b=groundLayers=new MaterialPropertyBlock();
             for(int k=0;k<4;k++){

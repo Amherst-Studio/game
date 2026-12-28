@@ -168,6 +168,7 @@ namespace Amherst
             "-echo17Probe",
             "-coop28All",
             "-coop28Extra",
+            "-scene31Probe",
             "-events16Probe",
             "-events20Probe",
             "-fight30Probe",
