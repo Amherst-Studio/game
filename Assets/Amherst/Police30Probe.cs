@@ -12,7 +12,9 @@ using static Amherst.WorldData;
 //   -police30Runs 10          runs for each star and route (default: one for each star, the routes in turn). With 10 the
 //                             shares are held against the goals; that takes hours, so use LONG=1 and one star at a time.
 //   -police30Stars 1,2,3      only these
-//   -police30Routes town,country,woods
+//   -police30Routes town,country,woods      (none: only the standing ones)
+//   -police30Standing 10
+//   -police30From 7          leave out the first runs of each series (to go on where the time limit cut)
 // "PROBE PASS police30 <what>" or "PROBE FAIL ...", "PROBE NOTE police30 run ..." for each run, then the player quits.
 // The console model with the same rules and roads: _builds/next30/police30-sim.
 namespace Amherst
@@ -127,7 +129,7 @@ namespace Amherst
             }
             float took=police30Clock-began;
             Police30Check(search>2.5f&&search<4,"the search begins with a police car near",$"after {search:F1} s");
-            Police30Check(street13Stars==0&&least==2&&took>24&&took<27,"two stars go out together after 25 s",$"took={took:F1} least={least} "+Police30State());
+            Police30Check(street13Stars==0&&least==2&&took>26&&took<30,"two stars go out together, 25 s after the search begins",$"took={took:F1} least={least} "+Police30State());
             yield return Police30Wait(1);
             StreetSetStars(0);Street13PoliceClear();street13Spawn=0;
         }
@@ -192,6 +194,23 @@ namespace Amherst
             }
             castHeld.Clear();
         }
+        // In the woods, once a second: how far he has come, and for every officer on foot and every car how
+        // far off it is, the metres of wood between, and whether the line is clear.
+        float police30Said,police30Gone;Vector2 police30Was;
+        void Police30Trace(){
+            police30Gone+=Vector2.Distance(player,police30Was);police30Was=player;
+            if(police30Clock<police30Said)return;
+            police30Said=police30Clock+1;
+            string Who(string name,Vector2 eye){
+                var d=player-eye;float length=d.magnitude,wood=0;
+                for(float s=4;s<length-3;s+=5)if(Police30Wood(eye+d*(s/length)))wood+=5;
+                return $" {name} {length:F0} m wood {wood:F0} line {(Police30Line(eye,player)?1:0)}";
+            }
+            string all="";
+            foreach(var o in street13Officers)if(o.on)all+=Who("officer",o.map);
+            for(int i=0;i<street13Cops.Length;i++)if(street13Cops[i].on&&!Police30Empty(i))all+=Who("car",street13Cops[i].map);
+            Debug.Log($"PROBE NOTE police30 woods gone {police30Gone:F0} m, here wood {(Police30Wood(player)?1:0)}, seen {(street13Seen?1:0)}, earned {police30Earned:F1}:{all}");
+        }
         IEnumerator Police30Run(int stars,int route,int run,bool still=false){
             var start=police30Starts[route][run%police30Starts[route].Length];
             StreetSetStars(0);
@@ -199,17 +218,21 @@ namespace Amherst
             Teleport(start,0);
             yield return Police30Wait(1.5f);
             if(RoadNear(start,out var road))Teleport(data.LanePoint(road.id,road.point,Direction(road.heading)),road.heading);
-            if(route==2||still){ParkPhysics();parked=player;parkedHeading=heading;walking=true;lastPose=player;speed=0;}
+            if(route==2||still){ParkPhysics();parkedHeading=heading;
+                // The car he got out of stands beside him: on top of it he could not take a step.
+                parked=player+Direction(heading-Mathf.PI/2)*3;walking=true;lastPose=player;speed=0;}
             yield return Police30Wait(.5f);
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
-            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0)yield return Police30Frame();
+            police30Said=police30Gone=0;police30Was=player;
+            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){yield return Police30Frame();Police30Trace();}
             else{
                 var act=route==2?Police30Hike():Police30Drive(stars,route,run);
                 while(act.MoveNext()){
                     // The nested waits of the driver are his own; only frames come through here.
                     if(act.Current is IEnumerator inner)while(inner.MoveNext())yield return inner.Current;else yield return act.Current;
                     if(street13Seen)seen+=Mathf.Min(.066f,Time.deltaTime);
+                    if(route==2)Police30Trace();
                     foreach(var c in street13Cops)if(c.on)close=Mathf.Min(close,Vector2.Distance(c.map,player));
                 }
             }
@@ -239,13 +262,14 @@ namespace Amherst
             int runs=int.TryParse(Police30Value("-police30Runs"),out int n)?n:0;
             var stars=(Police30Value("-police30Stars")??"1,2,3,4,5").Split(',').Select(int.Parse).ToArray();
             var names=(Police30Value("-police30Routes")??"town,country,woods").Split(',');
+            int from_=int.TryParse(Police30Value("-police30From"),out int f_)?f_:0;
             var routes=Enumerable.Range(0,3).Where(r=>names.Contains(police30Names[r])).ToArray();
             // Everything in the car first: whoever is arrested is on foot.
             foreach(int foot in new[]{0,1})foreach(int s in stars)for(int k=0;k<routes.Length;k++){
                 int route=routes[k];
                 if((route==2?1:0)!=foot||runs==0&&k!=s%routes.Length)continue;
                 int free=0;var times=new List<float>();
-                for(int run=0;run<Mathf.Max(1,runs);run++){
+                for(int run=from_;run<Mathf.Max(1,runs);run++){
                     yield return Police30Run(s,route,runs==0?s:run);
                     if(police30Result=="free"){free++;times.Add(police30Took);}
                 }
@@ -254,12 +278,13 @@ namespace Amherst
                 if(runs>=10)Police30Check(free*10>=police30Goal[s]*runs,"gets away often enough",line);
                 else Debug.Log("PROBE NOTE police30 "+line);
             }
-            int caught=0,stood=runs==0?2:runs;
-            for(int i=0;i<stood;i++){
+            // -police30Standing N: so many of those (a long series has to be cut to fit a test run).
+            int stoodFrom=from_,caught=0,stood=int.TryParse(Police30Value("-police30Standing"),out int still_)?still_:runs==0?2:runs;
+            for(int i=stoodFrom;i<stood;i++){
                 yield return Police30Run(runs==0?i+1:stars[i%stars.Length],i%2,i,true);
                 if(police30Result=="caught")caught++;
             }
-            Police30Check(caught==stood,"whoever just stands there is arrested",$"{caught} of {stood}");
+            if(stood>0)Police30Check(caught==stood-stoodFrom,"whoever just stands there is arrested",$"{caught} of {stood-stoodFrom}");
             Debug.Log($"AMHERST police30 probe finished, {police30Fails} failed");
             Application.Quit(police30Fails==0?0:3);
         }

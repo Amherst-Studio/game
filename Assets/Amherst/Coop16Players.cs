@@ -105,6 +105,7 @@ namespace Amherst
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
+            public Swim30Peer swim30;
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
@@ -485,6 +486,7 @@ namespace Amherst
                 if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
                 rig.run.Apply(g.stride,running);
             }
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,at,facing,(g.flags&F16Down)==0,dt);     // poses over the walk when in the water
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);

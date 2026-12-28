@@ -27,8 +27,14 @@ namespace Amherst
         readonly double[] fight30Next=new double[Net16Session.MaxPeers];
 
         static float Fight30Damage(int kind)=>kind==Fight30Kick?Fight30StompHarm:kind==Fight30Bat?Guns27Bat:kind==Fight30Third?Guns27ThirdFist:Guns27Fist;
+        // A small street scene holds them only while it still has them: once knocked down it has let go.
+        bool Fight30InScene(Folk f){
+            if(f.life21==0)return false;
+            for(int i=0;i<life21Cast.Length;i++)if(Life21Has(i,out var g)&&g==f)return true;
+            return false;
+        }
         // A story holds them. A passing gesture or a remark does not.
-        bool Fight30Held(int slot,Folk f)=>Guns27Dead(f)||f.life21!=0||Assigned22(f)||f.seasonJump22>0||
+        bool Fight30Held(int slot,Folk f)=>Guns27Dead(f)||Fight30InScene(f)||Assigned22(f)||f.seasonJump22>0||
             mannersLive22&&f.act==Doing.Bus&&f.state==FolkState.Crossing||
             memory22!=null&&!mutedView22&&current22.scene!=null&&(current22.a==slot||current22.b==slot);
         bool Fight30Protected(int slot,Folk f,bool bare)=>(f.wear&Child22)!=0||
@@ -105,6 +111,8 @@ namespace Amherst
             }
             return best;
         }
+        // Not somebody on the bridge above or the path below.
+        bool Fight30Level(Vector3 top)=>Mathf.Abs(top.y-walker.position.y)<.6f;
         // Somebody lying within reach. slot -1: an officer.
         bool Fight30Find(out Rag10Body rag,out int slot,out Street13Officer officer,out int bone,out Vector3 point){
             rag=null;slot=-1;officer=null;bone=2;point=default;
@@ -114,12 +122,12 @@ namespace Amherst
                 var f=folks[i];
                 if(!f.alive||Guns27Dead(f)||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag)||Fight30Protected(i,f,true))continue;
                 float far=Fight30Nearest(f.rag,out int b,out var top);
-                if(far<=best){best=far;rag=f.rag;slot=i;officer=null;bone=b;point=top;}
+                if(far<=best&&Fight30Level(top)){best=far;rag=f.rag;slot=i;officer=null;bone=b;point=top;}
             }
             foreach(var o in street13Officers){
                 if(o==null||!o.on||o.guns27Dead||(o.map-player).sqrMagnitude>9||!Fight30Lies(o.rag))continue;
                 float far=Fight30Nearest(o.rag,out int b,out var top);
-                if(far<=best){best=far;rag=o.rag;slot=-1;officer=o;bone=b;point=top;}
+                if(far<=best&&Fight30Level(top)){best=far;rag=o.rag;slot=-1;officer=o;bone=b;point=top;}
             }
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 if(i==Coop16Me||!Coop29Prone(i))continue;
@@ -157,7 +165,9 @@ namespace Amherst
                 m10Vel=default;
                 if(fight30Stomp<.36f){
                     var next=Vector2.MoveTowards(player,fight30Spot,Mathf.Min(3.5f*dt,.15f));
-                    if(!town.InBuilding(next)&&!Swim21Holds(next))player=m10Last=next;
+                    // Only where walking could go.
+                    if(!town.InBuilding(next)&&!Swim21Holds(next)&&!town.Blocked(next,.24f)&&!InParkedCar(next)&&
+                        !BridgeBarrier(next,.24f)&&!GroveLedge(next)&&!WalkBarred(next))player=m10Last=next;
                 }
                 if(!fight30Landed&&fight30Stomp>=Fight30StompAt&&(fight30Posed||fight30Stomp>.6f)){fight30Landed=true;Fight30Land();}
                 if(fight30Stomp>=Fight30StompTime){fight30Stomp=-1;street13SinceSwing=0;}
@@ -177,6 +187,7 @@ namespace Amherst
             }
             var r=fight30Rag;
             if(r==null||!r.used||r.rising)return;
+            if(fight30Gap>.15f)return;                 // the sole came down on air
             var down=Vector3.down*30+walker.forward*6;
             if(fight30Slot<0){
                 var o=fight30Officer;

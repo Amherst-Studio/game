@@ -6,7 +6,7 @@ using static Amherst.WorldData;
 // swims: Shift sprints while the wind lasts, hold E (pad D-pad right) or Left Ctrl to dive,
 // Space (pad A) comes up or climbs out. Breath, October cold and wet clothes.
 // Nothing is saved: all of it is over within a minute or two of leaving the water.
-// Test switch: -swim21Probe (with -amherstTest -detail).
+// Test switches: -swim21Probe (the rules) and -swim30Probe (the motion), with -amherstTest -detail.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -25,7 +25,7 @@ namespace Amherst
         internal int Swim21Hops=>swim21Hops;
 
         bool Swim21On{get{
-            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-lake27Probe");}
+            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-swim30Probe")||Valley.Has("-lake27Probe");}
             return swim21Live&&Move10On&&town!=null;
         }}
         bool Swim21Swimming=>Move10Active&&m10State==M10.Swim;
@@ -234,7 +234,7 @@ namespace Amherst
 #endif
         void Swim21Tick(float dt){
 #if AMHERST_TESTS
-            if(!swim21Probed){swim21Probed=true;if(testing&&Valley.Has("-swim21Probe"))StartCoroutine(Swim21Probe());}
+            if(!swim21Probed){swim21Probed=true;if(testing&&Valley.Has("-swim21Probe"))StartCoroutine(Swim21Probe());else if(testing&&Valley.Has("-swim30Probe"))StartCoroutine(Swim30Probe());}
 #endif
             if(!Swim21On||dt<=0)return;
             swim21Clock+=dt;

@@ -250,7 +250,7 @@ namespace Amherst
             if(shops15Calm>0f)shops15Calm=Mathf.Max(0f,shops15Calm-dt);
             if(dt>0f&&shops15Sprint>0f)shops15Game.Shops15Sprint(dt);
             if(dt>0f&&shops15Calm>0f&&shops15Game.Shops15Searching)
-                shops15Game.Shops15Hidden=shops15Game.Shops15Hidden*.985f;
+                shops15Game.Shops15Hidden+=dt*.25f;       // the search clock runs a quarter faster (Police30.cs)
             Shops15Income();
             if(shops15Who!=shops15Game.Shops15Traveler)
             {

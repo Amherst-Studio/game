@@ -245,6 +245,7 @@ namespace Amherst
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                if(Coop16Plays("action30"))yield return Action30Host();
                 yield return Coop16Stage(6);goto missions;
             }
             yield return Coop16Stage(1);
@@ -335,6 +336,7 @@ namespace Amherst
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                if(Coop16Plays("action30"))yield return Action30Guest();
                 yield return Coop16Stage(6);goto missions;
             }
             yield return Coop16Stage(1);

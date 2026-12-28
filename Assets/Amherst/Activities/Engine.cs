@@ -356,6 +356,8 @@ namespace Amherst.Activities {
             for(int k=0;k<ending.Length;k++)Enqueue(ending[k]);Clean(true);
         }
         static readonly string[] none=new string[0];
+        // For test pictures: nobody rings for so long.
+        public void Still(float seconds){quiet=MathF.Max(quiet,seconds);}
         void Clean(bool talkOn=false){
             for(int k=0;k<CastCount;k++){var t=Cast[k];if(t.Order!=Order.Gone){var v=In.Actors[k];Put(new Event{Kind=EventKind.Release,A=k,X=v.Here?v.X:t.X,Y=v.Here?v.Y:t.Y});}Cast[k]=default;In.Actors[k]=default;fresh[k]=false;}
             CastCount=0;State=State.Idle;Now=null;StepIndex=-1;GoalText=Why="";Resumed=false;TimeLeft=timer=-1;Cargo=-1;cargo=1;loaded=false;Sky=-1;Hits=Fails=0;Seconds=stepTime=0;Count=Of=0;MarkerCount=0;got=0;gotCount=0;lineAt=0;late=false;ClearHolds();

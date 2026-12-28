@@ -142,10 +142,6 @@ namespace Amherst
                     M10.Swim=>swim21Dive>.35f?15:14,M10.Stagger=>28,_=>0};
                 if(p.pose!=0){
                     p.held=0;p.phase=Coop29Phase(p.pose==9?m10Time/.85f:m10Time/Mathf.Max(.05f,m10Length));
-                    if(p.pose==14||p.pose==15){
-                        p.phase=Coop29Phase(Mathf.Repeat(swim21Phase/(2*Mathf.PI),1));
-                        p.aim=90+Mathf.RoundToInt(swim21Tilt);
-                    }
                     return;
                 }
             }
@@ -208,9 +204,7 @@ namespace Amherst
                     float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
                     var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);
                     Hoops21Arm(rig,ledge+r*.32f,1,ledge-r*.32f,1);break;
-                case 14:case 15:
-                    Coop29SwimPose(rig,g.at,f,r,rig.WorldSize,t*2*Mathf.PI,t*4*Mathf.PI,p.aim-90,
-                        g.at.y+1.35f*rig.WorldSize,g.at.y,t*3,g.speed>.35f||p.pose==15?1:0,1,p.pose==15,out _);break;
+                case 14:case 15:break;                    // swimming: already posed (Swim30PeerPose, Swim21Pose.cs)
                 case 16:if(!Shelter28GuestSeat(g,rig,t))rig.seat.Apply(t);break;
                 case 17:case 18:
                     var ball=g.at+f*.36f+r*(p.pose==17?.4f:.1f)+u*(p.pose==17?.13f+Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI*2)),.75f):1.2f+t*.83f);
