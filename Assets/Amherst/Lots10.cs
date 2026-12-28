@@ -442,7 +442,7 @@ namespace Amherst
             tile.slab=lots10Slab.Take("Lots10 slabs");
             foreach(int id in job.list){
                 var r=lots.records[id];
-                if(r.kind==Lots10.Kind.Pole)kit.Pole(r.p,Lots10.U(r.a));
+                if(r.kind==Lots10.Kind.Pole&&!Lot30Broken(r.p))kit.Pole(r.p,Lots10.U(r.a));
             }
             tile.poles=kit.Take("Lots10 poles");
             Lots10Raise(tile);
@@ -696,7 +696,11 @@ namespace Amherst
                 if(r.kind!=Lots10.Kind.Pole&&r.kind!=Lots10.Kind.Corral&&r.kind!=Lots10.Kind.Car)continue;
                 var u=Lots10.U(r.a);
                 float g=Data.Height(r.p);
-                if(r.kind==Lots10.Kind.Pole)Solid8Circle(w,into,Solid8Source.Pole,r.p,.3f,g-.4f,g+8,.24f);
+                if(r.kind==Lots10.Kind.Pole){
+                    var pole=new Solid8Shape{circle=true,c=r.p,r=.3f,y0=g-.4f,y1=g+8,walk=.24f,source=Solid8Source.Pole,
+                        strength=Homecoming.Give30Strength,give=Homecoming.Give30Lamp,cell=key,element=id};
+                    if(!w.broken.Contains(pole.Key))w.Add(into,pole);
+                }
                 else if(r.kind==Lots10.Kind.Corral)Solid8Rect(w,into,Solid8Source.Prop,r.p,u,r.c*.5f,r.b*.5f,g-.2f,g+1.1f,.22f);
                 else{
                     if(r.v/255f>share)continue;
@@ -717,7 +721,7 @@ namespace Amherst
             if(lots==null||!lots.cells.TryGetValue(cell,out var list))return;
             foreach(int id in list){
                 var r=lots.records[id];
-                if(r.kind!=Lots10.Kind.Pole)continue;
+                if(r.kind!=Lots10.Kind.Pole||Lot30Broken(r.p))continue;
                 var lamp=NightLamp(Data.World(r.p,8.2f),2);
                 // A shop lot is lit several times brighter than a street, and the pools of its poles overlap.
                 lamp.reach=21;lamp.range=44;lamp.angle=162;lamp.power=2.6f;

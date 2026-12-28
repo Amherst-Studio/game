@@ -17,7 +17,7 @@ namespace Amherst
     {
         // Message kinds. S: from the host only. C: from a guest only.
         const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
-            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
+            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31,C16Broke30=32;
         const float Coop16Edge=40000,Coop16Full=350;
 
         Net16Session coop16;
@@ -218,7 +218,7 @@ namespace Amherst
             w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
-            Coop16SendMapCars(id);
+            Coop16SendMapCars(id);Coop16SendBroke30(id);
             coop16RosterClock=0;
         }
         void Coop16Left(int id,Net16Reason why){
@@ -266,6 +266,7 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
+                    case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
 #endif

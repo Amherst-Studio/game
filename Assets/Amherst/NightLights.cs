@@ -342,8 +342,12 @@ namespace Amherst
             var found=new List<NightRig.Lamp>();
             if(block.tile.roadside!=null)foreach(var part in block.tile.roadside)
                 if(part.kind==7)found.Add(NightLamp(part.pose.MultiplyPoint3x4(nightLensCentre),2));
+            // The lantern, bracket and road arm lamps stand where their posts are found in the drawn town: the list in
+            // NightLamps is from before the streets were widened. Only the other kinds still come from it.
             if(nightModelled.TryGetValue(cell,out var modelled))foreach(var v in modelled)
-                found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
+                if(v.w>2.5f)found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
+            if(block.tile.posts30!=null)foreach(var post in block.tile.posts30)
+                if(Broken30==null||!Broken30.broken.Contains(Homecoming.Key30(post.map,Solid8Source.Pole)))found.Add(NightLamp(post.head,post.kind));
             if(nightPoles.TryGetValue(cell,out var poles)){
                 if(!Valley.Headless&&!u5Arms.ContainsKey(cell)){
                     var arms=new GameObject("Lamp arms");

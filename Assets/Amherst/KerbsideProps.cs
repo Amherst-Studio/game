@@ -393,6 +393,8 @@ namespace Amherst
                 var houses=town.Houses(n);
                 if(houses!=null)solids.AddRange(houses);
                 town.KerbsideMailboxes(n,boxes);
+                var lamps=town.Posts30At(n);
+                if(lamps!=null)foreach(var post in lamps)posts.Add(post.map);
                 var district=data.controls.Get(n);
                 if(district!=null){
                     foreach(var row in district.streets)posts.Add(Streets.ReadPair(row,0));
