@@ -478,6 +478,7 @@ namespace Amherst
                         float strength=sign?Homecoming.Give30Strength:r<.07f?1400:0;
                         var s=new Solid8Shape{circle=true,c=p,r=r,y0=centre.y-ey,y1=centre.y+ey,walk=.2f,source=Solid8Source.Post,strength=strength,cell=key,element=id,pose=m,
                             give=sign?Homecoming.Give30Sign:Homecoming.Give30None};
+                        if(sign)stems.Add(p);                  // no second, solid outline at its foot
                         if(strength>0&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);continue;}
                         w.Add(into,s);
                     }else{
@@ -508,6 +509,7 @@ namespace Amherst
                     var s=new Solid8Shape{circle=round,c=centre,axis=side,r=Mathf.Max(.08f,Mathf.Min(b.extents.x,b.extents.z)),hx=b.extents.x,hz=b.extents.z,
                         y0=y-.1f,y1=y+Mathf.Max(.55f,b.max.y),walk=.22f,source=Solid8Source.Prop,strength=strength,give=give,cell=key,element=(int)p.kind,
                         pose=Matrix4x4.TRS(Data.World(p.position,p.lift-.005f),Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one)};
+                    if(give!=0)stems.Add(centre);
                     if(strength>0&&w.broken.Contains(s.Key)){Solid8Unprop(kerb,key,p.position);i--;continue;}
                     w.Add(into,s);
                 }
