@@ -46,17 +46,18 @@ namespace Amherst
             internal int steps;
             internal float worst;
             // At heel roll the next fixed point is where the toe was in the previous frame.
-            internal void Read(BodySide side,in Folk9Foot foot){
+            internal void Read(BodySide side,in Folk9Foot foot,bool seated59){
                 Vector3 a=side.ankle.position,b=side.toe.position;a.y=b.y=0;
-                if(foot.Planted){
-                    bool tip=foot.OnToe;
+                bool down=foot.Planted||seated59;
+                if(down){
+                    bool tip=!seated59&&foot.OnToe;
                     var point=tip?b:a;
                     if(!held){anchor=point;steps++;}
                     else if(toe!=tip)anchor=tip?previousToe:previousHeel;
                     worst=Mathf.Max(worst,Vector3.Distance(anchor,point)*100);
                     toe=tip;
                 }
-                held=foot.Planted;previousToe=b;previousHeel=a;
+                held=down;previousToe=b;previousHeel=a;
             }
         }
         sealed class Measure48 {
@@ -80,7 +81,8 @@ namespace Amherst
                     if(n>0)jump[i/2]=Mathf.Max(jump[i/2],Quaternion.Angle(last[i],now));
                     last[i]=now;
                 }
-                left.Read(rig.left,state.soles.left);right.Read(rig.right,state.soles.right);
+                left.Read(rig.left,state.soles.left,state.seat48>=1);
+                right.Read(rig.right,state.soles.right,state.seat48>=1);
                 if(jump[1]>lastKnee)kneeFrame50=n;
                 if(Mathf.Max(left.worst,right.worst)>lastSlip)slipFrame50=n;
             }
@@ -132,7 +134,7 @@ namespace Amherst
             for(int n=0;n<=8;n++)start.y=Mathf.Max(start.y,data.Height(new Vector2(start.x,-start.z-n)));
             start.y+=.5f;
             var packets=Record48(start);var reader=new Net16Reader();
-            foreach(var name in new[]{"officer","friend","event","gang"}){
+            foreach(var name in new[]{"officer","friend","event","gang","room","quarrel","race"}){
                 var parent=new GameObject("steps48 "+name);
                 var slot=new Events16Rig();
                 int model=Factions28Rig(0);
@@ -149,20 +151,41 @@ namespace Amherst
                 var member=new Folk{id=65536,faction28=1,life21=6,scale=1,wide=1,lead=-1,rig=model};
                 if(name=="gang")rig.steps48.body=new Folk9Body(folk9Library,folk9Female[model],rig.body,rig.named);
                 var rest=folk9Library.sets[rig.person.female?1:0]["idle_neutral_01"];
+                bool scene=name is "room" or "quarrel" or "race";
+                var clips=folk9Library.sets[rig.person.female?1:0];
+                var room=new Rooms19Guest{rig=rig,floor=start,turn=Quaternion.identity,clips=clips,spot=new Rooms19Spot{z=.46f}};
+                if(name=="quarrel"){member.faction28=0;member.life21=2;member.speed=1.4f;}
+                var views=scene?new Texture2D(768,768,TextureFormat.RGB24,false):null;
                 var stats=new Measure48();
                 for(int pass=0;pass<2;pass++){
                     var at=start;
-                    HoldCamera(at+Vector3.right*3.3f+Vector3.up,at+Vector3.up,39);
+                    var view=scene&&pass==1?Vector3.forward:Vector3.right;
+                    room.clock=0;member.life21Motion=default;
+                    HoldCamera(at+view*3.3f+Vector3.up,at+Vector3.up,39);
                     yield return null;
                     rig.steps48.Clear48();slot.clock=guest.idle=0;guest.track.Clear();
-                    var sheet=pass==1?new Texture2D(768,768,TextureFormat.RGB24,false):null;
+                    int lastRace59=0;
+                    var sheet=!scene&&pass==1?new Texture2D(768,768,TextureFormat.RGB24,false):null;
                     for(int n=0;n<252;n++){
                         if(Time.realtimeSinceStartupAsDouble>=until)throw new TimeoutException("steps48 exceeded 285 seconds");
                         float speed=Speed48(n),yaw=n>=210?180:0;
+                        if(scene){
+                            speed=name=="room"||n<30||n>=162?0:1.4f;
+                            if(name=="race"){
+                                // Step away from a wide car, wait, then return to the rail.
+                                speed=n>=30&&n<83?-1.6f:n>=109&&n<162?1.6f:0;
+                                if(pass==0&&n<24){
+                                    float distance=50-1.2f*n;
+                                    int period=Live23.RacePeriod59(distance*distance);
+                                    if(n%period!=0&&n-lastRace59<period){yield return null;continue;}
+                                }
+                            }
+                            yaw=name=="room"?0:yaw;
+                        }
                         if(name=="friend"){Replay48(guest,packets,reader,n);at=guest.at;yaw=guest.yaw*Mathf.Rad2Deg;}
                         var root=name=="event"?slot.root.transform:rig.body;
                         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
-                        HoldCamera(at+Vector3.right*3.3f+Vector3.up,at+Vector3.up,39);
+                        HoldCamera(at+view*3.3f+Vector3.up,at+Vector3.up,39);
                         officer.clock=rig.steps48.clock=n*tick48;
                         member.vel=new Vector2(0,-speed);member.map=new Vector2(at.x,-at.z);
                         member.state=speed>0?FolkState.Walking:FolkState.Standing;
@@ -171,13 +194,35 @@ namespace Amherst
                             case "officer":OfficerSteps48(officer,speed*tick48,tick48,n>=150&&n<162);break;
                             case "friend":CoopSteps48(guest,rig,tick48);break;
                             case "event":Events16CastPose(slot,speed,tick48);break;
+                            case "room":
+                                room.spot.sit=n>=30&&n<90||n>=162&&n<210;
+                                Rooms19PoseGuest(room,tick48);
+                                break;
+                            case "quarrel":
+                                member.life21Pose=n<40?Life21Pose.Point:n<85?Life21Pose.Speak:n<150?Life21Pose.None:n<202?Life21Pose.Arms:Life21Pose.Look;
+                                var clip=Life21Clip(member);
+                                GangSteps48(member,rig,clip==null?rest:clips[clip],tick48);
+                                Life21Upper59(member,rig,tick48,false);
+                                break;
+                            case "race":
+                                bool cheer=n<42||n>=152&&n<204;
+                                float interval59=Mathf.Max(1,n-lastRace59)*tick48;
+                                RaceSteps59(rig,at,yaw*Mathf.Deg2Rad,n*tick48,interval59,cheer?clips["gestic_talk_relaxed_01"]:rest,cheer?1:0);
+                                lastRace59=n;
+                                break;
                             case "gang":GangSteps48(member,rig,rest,tick48);break;
                         }
                         long elapsed=Watch48.GetTimestamp()-time,bytes=GC.GetAllocatedBytesForCurrentThread()-before;
                         if(pass==1)stats.Read(rig,n,elapsed,bytes);
                         at.z+=speed*tick48;
                         int shot=n-(n<120?30:162);
-                        if(pass==1&&shot>=0&&shot<36&&shot%3==0){
+                        if(scene){
+                            int tile=n switch{24=>0,38=>1,54=>2,104=>3,168=>4,189=>5,_=>-1};
+                            if(tile>=0){
+                                yield return end;
+                                Picture48(views,pass*6+tile);
+                            }
+                        }else if(pass==1&&shot>=0&&shot<36&&shot%3==0){
                             yield return end;
                             Picture48(sheet,shot/3);
                             if(shot==33){
@@ -188,6 +233,11 @@ namespace Amherst
                         yield return null;
                     }
                     if(sheet)Destroy(sheet);
+                }
+                if(views){
+                    views.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,"steps48-"+name+".png"),views.EncodeToPNG());
+                    Destroy(views);
                 }
                 ok&=stats.Report(name);
                 if(slot.root)Events16CastDrop(slot);

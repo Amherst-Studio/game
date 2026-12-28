@@ -40,6 +40,8 @@ namespace Amherst
             int opening,closing,frames;
             bool missing;
             int limited53;
+            float sillTime59;
+            Transform sillPoint59;
             float pre53,post53,cross53=999;
             struct Peak55 {
                 internal Transform bone55;
@@ -60,7 +62,7 @@ namespace Amherst
                 before=new Quaternion[bones.Length];
                 for(int i=0;i<bones.Length;i++)before[i]=bones[i].localRotation;
             }
-            void Shoe(Boarding52 m,BodySide leg,bool planted,ref Contact52 contact){
+            void Shoe(Boarding52 m,BodySide leg,bool planted,ref Contact52 contact,float time59){
                 var soles=m.rig.steps48.soles;
                 var foot=leg.sign<0?soles.left:soles.right;
                 bool near=leg==m.inner;
@@ -71,7 +73,10 @@ namespace Amherst
                 float clearance53=999;
                 if(Mathf.Abs(a.x*m.side-m.width)<.085f)clearance53=Mathf.Min(clearance53,100*(a.y-leg.heelHeight*scale-m.sill));
                 if(Mathf.Abs(b.x*m.side-m.width)<.085f)clearance53=Mathf.Min(clearance53,100*(b.y-leg.toeHeight*scale-m.sill));
-                sill=Mathf.Min(sill,clearance53);
+                if(clearance53<sill){
+                    sill=clearance53;sillTime59=time59;
+                    sillPoint59=Mathf.Abs(a.x*m.side-m.width)<.085f&&clearance53==100*(a.y-leg.heelHeight*scale-m.sill)?leg.ankle:leg.toe;
+                }
                 if(near?m.crossingNear53:m.crossingFar53)cross53=Mathf.Min(cross53,clearance53);
             }
             float door55=999;
@@ -126,7 +131,7 @@ namespace Amherst
                 // A standing head beside the car has not started passing under the roof.
                 if(t>=Open18Long&&t<=Open18Long+Climb18Long&&Mathf.Abs(head.x*m.side-m.width)<.16f)
                     roof=Mathf.Min(roof,100*(m.roof-head.y-crown));
-                Shoe(m,m.outer,m.outerDown,ref outer);Shoe(m,m.inner,m.innerDown,ref inner);
+                Shoe(m,m.outer,m.outerDown,ref outer,t);Shoe(m,m.inner,m.innerDown,ref inner,t);
                 float swing=game.Board18Swing;
                 if(swing!=lastSwing){
                     bool opens=swing>lastSwing;
@@ -154,7 +159,7 @@ namespace Amherst
                 bool ok=valid&&!missing&&opening>0&&closing>0&&lastSwing==0&&inner.steps>0&&outer.steps>0&&
                     door55>0&&door55<999&&hand<3&&slip<=3&&jump<=15&&knee<=20&&roof>=0&&roof<999&&sill>=0&&sill<999&&
                     seconds<=walk+Open18Long+Climb18Long+Shut18Long+1f/60&&bytes==0;
-                Debug.Log($"board52 {label} 60 Hz hand_cm={hand:F2} slip_cm={slip:F2} joint_deg={Mathf.Max(jump,knee):F2} nonknee_deg={jump:F2} knee_deg={knee:F2} roof_cm={roof:F2} sill_cm={sill:F2} seconds={seconds:F3} bytes/frame={bytes/(double)Math.Max(1,frames):F2} swing_frames={opening}/{closing} missing_panel={missing} limited_frames={limited53}/{frames} hand_before_cm={pre53:F2} hand_after_cm={post53:F2} foot_before_cm={Mathf.Max(inner.before53,outer.before53):F2} foot_after_cm={Mathf.Max(inner.after53,outer.after53):F2} crossing_sill_cm={cross53:F2} door_cm={door55:F2} worst={worst55.Describe55()} other={other55.Describe55()} contacts={inner.steps}/{outer.steps} PROBE {(ok?"PASS":"FAIL")}");
+                Debug.Log($"board52 {label} 60 Hz hand_cm={hand:F2} slip_cm={slip:F2} joint_deg={Mathf.Max(jump,knee):F2} nonknee_deg={jump:F2} knee_deg={knee:F2} roof_cm={roof:F2} sill_cm={sill:F2} seconds={seconds:F3} bytes/frame={bytes/(double)Math.Max(1,frames):F2} swing_frames={opening}/{closing} missing_panel={missing} limited_frames={limited53}/{frames} hand_before_cm={pre53:F2} hand_after_cm={post53:F2} foot_before_cm={Mathf.Max(inner.before53,outer.before53):F2} foot_after_cm={Mathf.Max(inner.after53,outer.after53):F2} crossing_sill_cm={cross53:F2} door_cm={door55:F2} worst={worst55.Describe55()} other={other55.Describe55()} sill_point={sillPoint59?.name}@{sillTime59:F3} contacts={inner.steps}/{outer.steps} PROBE {(ok?"PASS":"FAIL")}");
                 return ok;
             }
         }

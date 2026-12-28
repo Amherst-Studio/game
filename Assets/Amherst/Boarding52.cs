@@ -37,6 +37,7 @@ namespace Amherst
 #endif
             bool planted,farSet;
             float stance57;
+            bool still59,shortStep59;
             Vector3 nearFrom,farFrom;
             Anchor53 nearAnchor53,farAnchor53;
             struct Anchor53 {
@@ -56,7 +57,8 @@ namespace Amherst
             static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             internal Vector3 Local(Vector3 p)=>Quaternion.Inverse(frame)*(p-origin);
             Vector3 World(Vector3 p)=>origin+frame*p;
-            internal void Capture(CastRig actor){
+            internal void Capture(CastRig actor,bool still59){
+                this.still59=still59;
                 rig=actor;settling=false;
                 bones.Clear();source.Clear();last.Clear();destination.Clear();
                 foreach(var b in rig.named.Values){
@@ -73,6 +75,7 @@ namespace Amherst
                 side=Local(outside).x<0?-1:1;
                 // Back the shoes off the long door arc without moving the reaching shoulder.
                 stance57=into&&side<0&&body!=null&&body==Cars18.Body(Cars18.Muscle) ? .025f:0;
+                shortStep59=into&&body==null&&touring&&side<0&&still59;
                 outer=side<0?rig.left:rig.right;inner=side<0?rig.right:rig.left;
                 model=body==null?shell:null;door=-1;piece=null;
                 if(body!=null)for(int i=0;i<body.pieces.Length;i++){
@@ -409,6 +412,8 @@ namespace Amherst
                 float lift57=sill+.065f+leg.heelHeight*size;
                 float clear57=Ease(0,.12f,k)*(1-Ease(.88f,1,k))*(1-Ease(.10f,.22f,edge57));
                 p.y=Mathf.Lerp(p.y,Mathf.Max(p.y,lift57),clear57);
+                // The toe can still straddle the lip as the ankle turns down toward the pedal.
+                if(shortStep59)p.y+=.045f*Ease(.12f,.34f,k)*(1-Ease(.93f,1,k));
                 return World(p);
             }
             void Leg(BodySide leg,Vector3 target,float weight,float swing,Quaternion facing,float hold57){

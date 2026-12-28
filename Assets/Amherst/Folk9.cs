@@ -20,20 +20,20 @@ namespace Amherst
             public Folk9Body body;
             public Folk9Gait gait;
             public Folk9Soles soles;
-            public Folk9Clip idle,was;
-            public float blend=1,clock;
+            public Folk9Clip idle;
+            public float clock;
             public int user=-1;
             public readonly Folk9Fade fade48=new Folk9Fade();
             public Vector3 at48;
             public Quaternion facing48;
             public int frame48=-2,key48;
             public Folk9Clip edge48;
-            public float phase48,seat48,brake48,aim48;
+            public float phase48,seat48,cheer59,brake48,aim48;
             public Vector3 target48;
             public bool moving48,visible48;
             public void Clear48(){
-                fade48.Reset();soles.Clear();edge48=idle=was=null;
-                frame48=-2;visible48=moving48=false;aim48=brake48=seat48=phase48=0;
+                fade48.Reset();soles.Clear();edge48=idle=null;
+                frame48=-2;visible48=moving48=false;aim48=brake48=seat48=cheer59=phase48=0;
             }
         }
         Folk9State[] folk9States;
@@ -155,7 +155,7 @@ namespace Amherst
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
-            s.user=f.id;s.blend=1;s.clock=f.look2;
+            s.user=f.id;s.clock=f.look2;
             s.Clear48();
             s.gait.Reset48(f.vel.magnitude,f.phase);
             s.gait.move=f.pace>.3f?1:0;
@@ -190,47 +190,7 @@ namespace Amherst
             body.SetPositionAndRotation(at,facing);
             s.clock+=dt*Mathf.Lerp(.88f,1.12f,Valley.Hash01(f.id,61));     // no two breathe in step
             var idle=Folk9Idle(f,set);
-            if(f.faction28!=0){
-                GangSteps48(f,rig,idle,dt);
-                return;
-            }
-            var pose=folk9Blend;pose.Begin(true);
-            if(s.idle==null)s.idle=s.was=idle;
-            if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
-            s.blend=Mathf.Min(1,s.blend+dt*1.6f);
-            if(f.state==FolkState.Sitting){
-                float ease=Mathf.SmoothStep(0,1,s.blend);
-                pose.Add(s.was,s.clock/s.was.length+f.id*.37f,1-ease);
-                pose.Add(s.idle,s.clock/s.idle.length+f.id*.37f,ease);
-                pose.Apply(s.body);
-                StreetPose(rig,body,StreetFrame(f),f.scale);
-                if(Life21On)Life21Seat(f,rig,dt);
-                return;
-            }
-            float speed=f.vel.magnitude;
-            // The crowd counts one stride at a time; the clip holds several different ones.
-            float whole=Mathf.Floor(s.gait.phase);
-            if(f.phase<s.gait.phase-whole-.5f)whole=(whole+1)%60;
-            s.gait.phase=whole+f.phase;
-            var limp=Folk9Limp(f.rig,f.speed);
-            s.gait.Step(set,limp,speed,0,s.body.ratio*f.wide,dt);
-            float walking9=s.gait.Walking,rest=1-walking9;
-            // Two idles crossfading, then the walk and run over them.
-            float t=Mathf.SmoothStep(0,1,s.blend),own=f.id*.37f;
-            if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
-            pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
-            s.gait.Add(set,limp,pose,walking9);
-            if(Life21On)Life21Over(f,set,pose);
-            pose.Apply(s.body);
-            Vector3 right=body.right,forward=body.forward;
-            // Knocked but not down: thrown back from the waist, then recovering.
-            if(f.flinch>0){
-                float jolt=Mathf.Sin(f.flinch*Mathf.PI);
-                rig.spine.rotation=Quaternion.AngleAxis(-17*jolt,right)*rig.spine.rotation;
-            }
-            if(Has(f,StreetKit.Item.Umbrella))StreetPose(rig,body,FolkLooks.FirstUmbrella,f.scale);
-            FolkHead48(f,rig,dt);
-            Folk9Stand(rig,ref s.soles,s.gait,at.y,f.scale,dt);
+            GangSteps48(f,rig,idle,dt);
         }
         void FolkHead48(Folk f,CastRig rig,float dt){
             // Heads: look both ways at the kerb, glance at a companion or the player.
@@ -266,20 +226,23 @@ namespace Amherst
         }
         // Only the mesh turns here. Sight, aim and hits use the simulation heading.
         void FolkSteps48(CastRig rig,float clock,float dt,float speed,Folk9Clip idle=null,Folk gang=null,
-            float stride=0,bool brake=false,bool grounded=true,int action=0,float fraction=0,bool guest=false,bool boarding52=false){
+            float stride=0,bool brake=false,bool grounded=true,int action=0,float fraction=0,bool guest=false,bool boarding52=false,
+            int cadence59=0,bool chair59=false){
             var s=rig.steps48;
             var root=rig.body;
             var at=root.position;
             var set=folk9Library.sets[rig.person.female?1:0];
             idle??=set["idle_neutral_01"];
             Folk9Clip special=action switch{9=>set["jump"],10=>set["vault"],28=>set["hit"],_=>null};
-            bool seat=gang!=null&&gang.state==FolkState.Sitting;
+            bool seat=chair59||gang!=null&&gang.state==FolkState.Sitting;
+            var limp=gang!=null&&gang.faction28==0?Folk9Limp(gang.rig,gang.speed):null;
             var delta=at-s.at48;delta.y=0;
             int frame=Time.frameCount;
             // Posed twice in one picture: the second look finds no way covered and would read it as a stop.
             if(frame==s.frame48&&dt>0){root.rotation=s.facing48;return;}
-            bool near=boarding52||InView48(at);
-            bool fresh=frame-s.frame48>1||delta.sqrMagnitude>1||near!=s.visible48;
+            // Scheduled poses keep their anchors and fade across skipped pictures.
+            bool near=boarding52||cadence59>0||InView48(at);
+            bool fresh=frame-s.frame48>Mathf.Max(1,cadence59)||delta.sqrMagnitude>1||near!=s.visible48;
             float metres=fresh||seat?0:delta.magnitude;
             if(!fresh)speed=dt>0?metres/dt:s.gait.speed;
             if(seat)speed=0;
@@ -293,6 +256,14 @@ namespace Amherst
             }else if(near)root.rotation=Quaternion.RotateTowards(s.facing48,root.rotation,450*dt);
             s.at48=at;s.facing48=root.rotation;s.frame48=frame;s.visible48=near;
             var pose=folk9Blend;
+            // Walking replaces the idle clip. Keep the speaker's hands without its leg motion.
+            bool speech59=near&&gang!=null&&gang.life21!=0&&Life21On&&
+                gang.life21Pose is Life21Pose.Speak or Life21Pose.Listen or Life21Pose.Shake;
+            Life21ArmPose left59=default,right59=default;
+            if(speech59&&(move||s.gait.move>0)){
+                pose.Begin();pose.Add(idle,clock/idle.length,1);pose.Apply(rig.person);
+                left59.Capture(rig.left);right59.Capture(rig.right);
+            }else speech59=false;
             pose.Begin(near&&grounded&&!seat);
             if(!near){
                 s.moving48=move;s.seat48=seat?1:0;
@@ -322,7 +293,7 @@ namespace Amherst
                 s.moving48=move;s.key48++;
             }
             if(idle!=s.idle){s.idle=idle;if(!move)s.key48++;}
-            s.gait.Step(set,null,speed,metres,size,dt);
+            s.gait.Step(set,limp,speed,metres,size,dt);
             var edge=s.edge48;
             if(edge!=null){
                 if(move){
@@ -336,10 +307,12 @@ namespace Amherst
             if(edge!=null){
                 pose.Add(edge,s.phase48,1);
                 s.gait.contact=edge.Contact(s.phase48);
-            }else if(move)s.gait.Add(set,null,pose,1);
+            }else if(move)s.gait.Add(set,limp,pose,1);
             else{pose.Add(idle,clock/idle.length,1);s.gait.contact=3;}
             if(special!=null){pose.Begin(true);pose.Add(special,Mathf.Min(.98f,fraction),1);}
-            s.fade48.Blend(pose,special!=null?-action:s.key48,special!=null?.15f:move?.18f:.23f,dt);
+            bool social59=cadence59>0||gang!=null&&gang.faction28==0;
+            float fade59=special!=null?.15f:social59?.25f:move?.18f:.23f;
+            s.fade48.Blend(pose,special!=null?-action:s.key48,fade59,dt);
             // The outgoing shoe bears the weight until the new clip takes over.
             if(s.fade48.Blending48&&pose.count>0){
                 int lead=0;
@@ -349,6 +322,10 @@ namespace Amherst
             }
             if(gang!=null&&Life21On)Life21Over(gang,set,pose);
             pose.Apply(rig.person);
+            if(speech59){
+                float under59=1-s.gait.Walking;
+                left59.Blend(rig.left,under59);right59.Blend(rig.right,under59);
+            }
             if(s.brake48>0)rig.spine.rotation=Quaternion.AngleAxis(-8*s.brake48,root.right)*rig.spine.rotation;
             if(!grounded||seat||special!=null)s.soles.Clear();
             // Boarding blends the incoming pose before it plants the shoes.
@@ -372,6 +349,7 @@ namespace Amherst
                 if(Life21On)Life21Seat(f,rig,dt);
                 return;
             }
+            if(Has(f,StreetKit.Item.Umbrella))StreetPose(rig,rig.body,FolkLooks.FirstUmbrella,f.scale);
             if(f.flinch>0)rig.spine.rotation=Quaternion.AngleAxis(-17*Mathf.Sin(f.flinch*Mathf.PI),rig.body.right)*rig.spine.rotation;
             FolkHead48(f,rig,dt);
         }

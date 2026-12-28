@@ -308,7 +308,7 @@ namespace Amherst
                     var body=(vehicle&F16Other)!=0?Cars18.Body(into?type:g.type):null;
                     var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
                     var motion=g.boarding52;
-                    motion.Capture(g.rig);
+                    motion.Capture(g.rig,Mathf.Abs(g.speed)<.1f);
                     motion.Begin(into,body,(vehicle&F16Coupe)!=0,g.shell?g.shell.GetChild(0):null,
                         into?at:g.at,turn,into?g.rig.pelvis.position:at);
                     g.elapsed52=0;g.stamp52=stamp;
