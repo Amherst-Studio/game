@@ -350,6 +350,8 @@ namespace Amherst
             Race23 coop29Copy;
             string coop29Result;
             readonly int[] coop29Seats=new int[Cars];
+            readonly int[] coop29Heard=new int[Cars];
+            readonly float[] coop29Gap=new float[Cars];
             public int Coop29Me=>coop29Grid>=0?coop29Grid:Me;
             bool Coop29Remote=>g.coop29Bay!=null&&g.coop29Bay.leader!=g.Coop16Me&&(Now==State.Idle||!Timed);
             public string Coop29Name(int slot){
@@ -397,12 +399,21 @@ namespace Amherst
                     int seat=a.Seat(i);
                     if(coop29Seats[i]!=seat+1){
                         coop29Seats[i]=seat+1;race.Coop29Human(i,seat>=0);change=true;
+                        coop29Heard[i]=0;coop29Gap[i]=0;
                     }
                     if(seat<0||!g.Coop29Position(seat,out var map))continue;
                     ref var c=ref race.Cars[i];
                     if(c.finish>0||race.Time<-.5f)continue;
-                    float along=Project(map,c.along,30,out float across);
+                    if(seat!=g.Coop16Me){
+                        int stamp=g.coop16Guests[seat].stamp;
+                        if(coop29Heard[i]!=0&&stamp-coop29Heard[i]>500)coop29Gap[i]=(stamp-coop29Heard[i])*.001f;
+                        coop29Heard[i]=stamp;
+                    }
+                    // Only after a silence is the road searched further ahead, by no more than a car could have driven.
+                    float ahead=Mathf.Min(L*.5f,coop29Gap[i]*60);
+                    float along=Project(map,c.along+ahead*.5f,30+ahead*.5f,out float across);
                     if(Mathf.Abs(across)>Circuit23.Half+4)continue;
+                    coop29Gap[i]=0;
                     c.along=along;c.across=across;c.speed=seat==g.Coop16Me?Pace():Mathf.Abs(g.coop16Guests[seat].speed);
                 }
                 if(change){CarsNewRace();CarsPlace();}
@@ -424,7 +435,7 @@ namespace Amherst
                     for(int i=0;i<Cars;i++)b.Append((char)('0'+race.Order[i]));
                     for(int i=0;i<Cars;i++)b.Append((char)('1'+race.Cars[i].driver));
                     for(int i=0;i<Cars;i++){if(i!=0)b.Append(',');b.Append(Mathf.RoundToInt(race.Cars[i].finish*1000));}
-                    var board=Coop29Part(a,2);board.text=b.ToString();g.Coop29Publish(a,board);
+                    var board=Coop29Part(a,2);board.text=a.board=b.ToString();g.Coop29Publish(a,board);   // the host sends no echo to a guest who leads
                 }
                 return true;
             }
@@ -458,6 +469,9 @@ namespace Amherst
                 }
                 if(fresh){Array.Copy(race.Cars,was,Cars);CarsNewRace();CarsPlace();}
                 alpha=1;
+                if(entered&&Now==State.Idle&&standingsDue&&race.Over){
+                    Standings();Coop29Exit();raceOwn=false;return;
+                }
                 if(entered){
                     Clock=clock;
                     if(Now==State.Results&&coop29Result!=a.board){coop29Result=a.board;ResultStamp++;}

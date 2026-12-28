@@ -478,7 +478,7 @@ namespace Amherst
 
             bool Left(){
                 if(g.walking||loaned&&g.Lent21<0){Stop("You left the car");return true;}
-                if(g.I1Phone(Cmd.LeaveRace)){Stop("Race left");return true;}
+                if(g.Owns21&&g.I1Phone(Cmd.LeaveRace)){Stop("Race left");return true;}
                 var busy=g.Busy21();
                 if(busy!=null){Stop(busy);return true;}
                 return false;
@@ -598,6 +598,9 @@ namespace Amherst
                 loaned=false;Close();
             }
             void Close(){
+                if(Coop29Remote&&coop29Number!=0&&Now==State.Results&&standingsDue&&!race.Over&&race.Cars[Coop29Me].finish>0){
+                    Now=State.Idle;loaned=false;CardStamp++;return;     // hidden: seat and points wait for the last board (Coop29Field)
+                }
                 if(coop29Number!=0&&(Coop29Remote||race==null||!raceOwn||race.Cars[Coop29Me].finish<=0||race.Over)){
                     if(Coop29Remote){raceOwn=false;standingsDue=alone=false;}
                     Coop29Exit();
