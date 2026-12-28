@@ -12,15 +12,20 @@ namespace Amherst.TownSound
             // written by the game thread
             public Sound sound;public int variant;public bool wide,scene;public float left,right,hz,rate,send;public int start,stop;public bool taken;
             // owned by the audio thread
+            internal Motor75 Motor75;
+            internal float Load75,scale75;
+            internal bool Far75;
             internal int started;public volatile int ended;
             internal short[] pcm;internal int from,length;internal double at,at2;internal float gl,gr,gs,cut,low,low2,rlow,rlow2,step,fade,fadeTo;internal bool playing,loop,two;internal int bus,stopped;
         }
         public readonly Slot[] slots=new Slot[Slots];
         public readonly EngineVoice Engine=new EngineVoice(11);public readonly RoadVoice Road=new RoadVoice();public readonly Reverb Reverb=new Reverb();
+        internal float Duck75=1;
         public float EngineSend=.1f,RoadSend=.05f;        // how much of the player's own vehicle the place answers
         public volatile int Active;                        // sample voices sounding in the last block
         readonly float[] send=new float[Dsp.Block],scratchL=new float[Dsp.Block],scratchR=new float[Dsp.Block];
 
+        public Mixer(){for(int i=0;i<Slots;i++)slots[i].Motor75=new Motor75();}
         // Game thread.
         public void Play(int i,Sound s,int variant,bool wide,float left,float right,float hz,float rate,float send,bool scene=false){
             ref var v=ref slots[i];
@@ -50,6 +55,8 @@ namespace Amherst.TownSound
             int active=0;
             for(int i=0;i<Slots;i++)if(One(ref slots[i],bus,n))active++;
             Active=active;
+            float duck75=Duck75;
+            if(duck75<.9999f)for(int j=0;j<4;j++)for(int i=0;i<n;i++)bus[j][i]*=duck75;
             Reverb.Render(send,bus[4],bus[5],n);
         }
         readonly float[] tone=new float[Dsp.Block];
@@ -73,7 +80,9 @@ namespace Amherst.TownSound
             int start=Volatile.Read(ref v.start);
             if(start!=v.started){
                 v.started=start;var s=v.sound;
-                v.pcm=s.Pcm;v.from=s.Start[v.variant];v.length=s.Length[v.variant];v.loop=s.Loop;v.two=v.wide&&s.Loop;v.bus=s.Bus;
+                var take75=s.Variants75==null?s:s.Variants75[v.variant];
+                v.scale75=Dsp.Db(s.Lufs-take75.Lufs);
+                v.pcm=take75.Pcm;v.from=s.Start[v.variant];v.length=s.Length[v.variant];v.loop=s.Loop;v.two=v.wide&&s.Loop;v.bus=s.Bus;
                 // A bed begins somewhere in the middle and is read at two places: two ears, one mono file.
                 v.at=s.Loop?(double)((uint)start*7919u%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
                 v.gl=v.left;v.gr=v.right;v.gs=v.send;v.step=v.rate;v.cut=Dsp.Coef(v.hz);v.low=v.low2=v.rlow=v.rlow2=0;
@@ -92,9 +101,13 @@ namespace Amherst.TownSound
             float dl=(v.gl*v.fade-gl0)*inv,dr=(v.gr*v.fade-gr0)*inv,ds=(v.gs*v.fade-gs0)*inv;
             // Spans of exactly the right length: the compiler then leaves the range checks out.
             var l=new Span<float>(bus[v.bus*2],0,n);var r=new Span<float>(bus[v.bus*2+1],0,n);var to=new Span<float>(send,0,n);var p=new ReadOnlySpan<short>(v.pcm,v.from,v.length);
-            const float unit=1f/32767f;
-            float a=v.cut;int length=p.Length;float step=v.step;bool done=false,open=v.hz>=17000&&a>.85f;
-            int m=Fill(p,ref v.at,step,v.loop,ref done,n);
+            float unit=v.scale75/32767f;
+            float a=v.cut;int length=p.Length;float step=v.step*v.sound.Rate75/Dsp.Rate;bool done=false,open=v.hz>=17000&&a>.85f;
+            int m=n;
+            if(v.sound.Set75!=null){
+                v.Motor75.Render75(v.sound.Set75,tone,n,step,v.Load75,v.Far75);
+                unit=1;
+            }else m=Fill(p,ref v.at,step,v.loop,ref done,n);
             Dull(m,a,open,ref v.low,ref v.low2);
             for(int i=0;i<m;i++){float x=tone[i]*unit;gl0+=dl;gs0+=ds;l[i]+=x*gl0;to[i]+=x*gs0;}
             if(v.two){

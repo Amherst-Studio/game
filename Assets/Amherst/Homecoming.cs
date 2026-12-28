@@ -251,6 +251,18 @@ namespace Amherst
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             yield return StartHooks();
+            if(!coop16ServerOn&&townAudio!=null){
+                long start75=Load13.Begin();
+                yield return townAudio.LoadCars75();
+                if(townAudio.Live){
+                    if(wail22)wail22.clip=sound22=townAudio.Clip75("cars/wail");
+                    if(street13Siren)street13Siren.clip=street13Wail=townAudio.Clip75("cars/yelp");
+                    wreck31Loops[0]=townAudio.Clip75("cars/implement");
+                    wreck31Loops[1]=townAudio.Clip75("cars/hiss");
+                    wreck31Loops[2]=townAudio.Clip75("cars/fire");
+                }
+                Load13.End(Load13.Cars75,start75);
+            }
             if(!coop16ServerOn)yield return town.FabricWarm36(player);
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
