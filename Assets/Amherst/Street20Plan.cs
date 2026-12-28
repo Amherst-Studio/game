@@ -56,7 +56,8 @@ namespace Amherst
                 Street20Prepare(net);
                 Street20Lay(net);
                 Street20Join(net);
-                Street20Merge(net);      // the only step that changes the town's data, and the last
+                Homecoming.Pieces33Added.Clear();foreach(var post in net.posts)if(post.added)Homecoming.Pieces33Added.Add(post.p);
+                if(!Valley.Has("-pieces33NoLines"))Street20Merge(net);      // the only step that changes the town's data, and the last
                 Debug.Log($"AMHERST power lines ready: before {net.oldPosts} posts {net.oldMetres/1000:F1} km, added {net.newPosts} posts {net.newMetres/1000:F1} km on {net.streets} stretches ({net.buried} streets buried), {watch.Elapsed.TotalMilliseconds:F0} ms");
             }catch(Exception e){
                 Debug.LogException(e);
