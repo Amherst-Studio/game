@@ -624,7 +624,8 @@ namespace Amherst
             game.Events20ProbeOfferDrop();        // nobody is robbed while somebody is on the line
             bool eligLive=host.Mugger20Eligible(game);
             bool liveBegan=host.Mugger20DirectorTry(game,0);
-            yield return null;
+            // A successful request can still be checking the ground.
+            do yield return null;while(host.MuggerPending67);
             line(eligLive&&liveBegan&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger
                 &&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
                 "mugger live director start",(eligLive?1:0)+" "+(liveBegan?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
