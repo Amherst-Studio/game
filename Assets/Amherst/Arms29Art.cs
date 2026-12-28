@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
-// The nine found weapons as they are seen: our own shapes (Arms29Models), or the Asset Store art where
-// somebody has restored it to Resources/Arms29 (never in Git). Lying, on a rack, and in the hand.
+// The nine found weapons as they are seen: our own shapes (Arms29Models) and nothing else, no bought
+// packs (owner, Dec 27). Lying, on a rack, and in the hand.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -13,7 +13,6 @@ namespace Amherst
         readonly Arms29Piece[][] arms29Pieces=new Arms29Piece[Arms29.Count*2][];   // near, far
         readonly List<Object> arms29Made=new();
         readonly Material[] arms29Paints=new Material[6];
-        readonly Material[] arms29PackMats=new Material[Arms29.Count];
 
         partial void Arms29ArtStart(){}
         partial void Arms29ArtDispose(){
@@ -21,7 +20,6 @@ namespace Amherst
             arms29Made.Clear();
             System.Array.Clear(arms29Pieces,0,arms29Pieces.Length);
             System.Array.Clear(arms29Paints,0,arms29Paints.Length);
-            System.Array.Clear(arms29PackMats,0,arms29PackMats.Length);
         }
 
         // 'at' is the pose of the right hand: muzzle or head along its forward, top along its up.
@@ -55,10 +53,8 @@ namespace Amherst
         }
 
         Arms29Piece[] Arms29Load(int row,bool far){
-            var found=Arms29Pack(row,far);
-            bool pack=found!=null;
-            if(!pack)found=Arms29Own(row,far);
-            if(!far)Debug.Log($"AMHERST arms29 art: {Arms29.Rows[row].art} {(pack?"from Resources/Arms29":"own shape")}");
+            var found=Arms29Own(row,far);
+            if(!far)Debug.Log($"AMHERST arms29 art: {Arms29.Rows[row].art} own shape");
             return arms29Pieces[row*2+(far?1:0)]=found;
         }
 
@@ -87,34 +83,5 @@ namespace Amherst
             return list;
         }
 
-        // Null where the restored art is not there.
-        Arms29Piece[] Arms29Pack(int row,bool far){
-            string name="Arms29/arms29_"+Arms29.Rows[row].art;
-            var model=Resources.Load<GameObject>(far?name+"_far":name);
-            var color=model?Resources.Load<Texture2D>(name+"_color"):null;
-            if(!color)return null;
-            var material=arms29PackMats[row];
-            if(!material){
-                material=Valley.NewMaterial("Lit");
-                if(!material)return null;
-                arms29Made.Add(material);arms29PackMats[row]=material;
-                material.SetColor("_BaseColor",Color.white);material.SetTexture("_BaseMap",color);
-                var normal=Resources.Load<Texture2D>(name+"_normal");
-                if(normal){material.SetTexture("_BumpMap",normal);material.EnableKeyword("_NORMALMAP");}
-                var mask=Resources.Load<Texture2D>(name+"_mask");   // R metal, G occlusion, A smoothness
-                if(mask){
-                    material.SetTexture("_MetallicGlossMap",mask);material.EnableKeyword("_METALLICSPECGLOSSMAP");
-                    material.SetTexture("_OcclusionMap",mask);material.EnableKeyword("_OCCLUSIONMAP");
-                    material.SetFloat("_Smoothness",1);
-                }
-            }
-            var root=model.transform.worldToLocalMatrix;
-            var filters=model.GetComponentsInChildren<MeshFilter>(true);
-            var list=new Arms29Piece[filters.Length];
-            for(int i=0;i<filters.Length;i++)
-                list[i]=new Arms29Piece{mesh=filters[i].sharedMesh,first=material,
-                    name=far?"Body":filters[i].name,local=root*filters[i].transform.localToWorldMatrix};
-            return list;
-        }
     }
 }
