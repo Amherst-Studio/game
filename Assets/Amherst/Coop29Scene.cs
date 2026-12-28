@@ -602,7 +602,9 @@ namespace Amherst
                 // A delayed first picture may arrive after the observer has rounded a corner.
                 if(n>0&&!events16Game.Events16FolkReady)return false;
                 // Who joins beside a running event, or never looks away, must still get to see it.
-                if(late42!=number){late42=number;since42=Time.unscaledTime;}
+                // Numbers come round again: one not asked for in ten seconds is another event.
+                if(late42!=number||Time.unscaledTime-asked42>10){late42=number;since42=Time.unscaledTime;}
+                asked42=Time.unscaledTime;
                 bool hide=Time.unscaledTime-since42<4;
                 for(int i=0;i<n;i++){
                     var p=s.Get(i);
@@ -650,7 +652,7 @@ namespace Amherst
             Coop29Words(line);Notify42();return true;
         }
         int coop29MirrorNumber;
-        int late42;float since42;
+        int late42;float since42,asked42;
         void Coop29Input(Homecoming game,float dt){
             if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
                 events16HoldArmed=false;return;
