@@ -420,6 +420,7 @@ namespace Amherst
             body.interpolation=RigidbodyInterpolation.Interpolate;
             body.maxDepenetrationVelocity=2;
             body.angularDamping=.3f;
+            body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;   // a thin post's top end strikes the road at 13 m/s
             // No vehicle is thrown by what it has just broken off.
             Vehicles30();
             foreach(var other in give30Vehicles)if(other)Physics.IgnoreCollision(box,other,true);

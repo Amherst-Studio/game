@@ -162,27 +162,41 @@ namespace Amherst
                 float tall=up.magnitude,wide=(right-left).magnitude*.5f;
                 var points=from.vertices;var normals=from.normals;var weights=from.boneWeights;
                 if(weights.Length!=points.Length||normals.Length!=points.Length)return null;
-                var map=new int[points.Length];var high=new float[points.Length];var fits=new bool[points.Length];
+                // How far up the torso and how far to the side each point is; the hem and the arm holes are cut straight there.
+                var at=new Vector2[points.Length];var fits=new bool[points.Length];
                 for(int i=0;i<points.Length;i++){
                     var w=weights[i];
                     float own=(torso[w.boneIndex0]?w.weight0:0)+(torso[w.boneIndex1]?w.weight1:0)+(torso[w.boneIndex2]?w.weight2:0)+(torso[w.boneIndex3]?w.weight3:0);
-                    float t=Vector3.Dot(points[i]-hips,up)/(tall*tall);
-                    high[i]=t;map[i]=-1;
-                    fits[i]=own>.6f&&t>.08f&&t<.97f&&Mathf.Abs(Vector3.Dot(points[i]-(hips+neck)*.5f,across))<wide*.92f;
+                    at[i]=new Vector2(Vector3.Dot(points[i]-(hips+neck)*.5f,across)/wide,Vector3.Dot(points[i]-hips,up)/(tall*tall));
+                    fits[i]=own>.35f;
                 }
                 var v=new List<Vector3>();var n3=new List<Vector3>();var uv=new List<Vector2>();var bw=new List<BoneWeight>();var tris=new List<int>();
+                var cut=new List<(Vector3 p,Vector3 n,Vector2 at,BoneWeight w)>(8);var next=new List<(Vector3 p,Vector3 n,Vector2 at,BoneWeight w)>(8);
+                void Clip(Vector2 way,float limit){
+                    next.Clear();
+                    for(int i=0;i<cut.Count;i++){
+                        var a=cut[i];var b=cut[(i+1)%cut.Count];
+                        float da=limit-Vector2.Dot(a.at,way),db=limit-Vector2.Dot(b.at,way);
+                        if(da>=0)next.Add(a);
+                        if(da>=0!=db>=0){
+                            float k=da/(da-db);
+                            next.Add((Vector3.Lerp(a.p,b.p,k),Vector3.Lerp(a.n,b.n,k),Vector2.Lerp(a.at,b.at,k),k<.5f?a.w:b.w));
+                        }
+                    }
+                    (cut,next)=(next,cut);
+                }
                 for(int s=0;s<from.subMeshCount;s++){
                     var index=from.GetTriangles(s);
                     for(int k=0;k+2<index.Length;k+=3){
                         if(!fits[index[k]]||!fits[index[k+1]]||!fits[index[k+2]])continue;
-                        for(int j=0;j<3;j++){
-                            int i=index[k+j];
-                            if(map[i]<0){
-                                map[i]=v.Count;
-                                v.Add(points[i]+normals[i].normalized*(tall*.022f));n3.Add(normals[i]);uv.Add(new Vector2(.5f,high[i]));bw.Add(weights[i]);
-                            }
-                            tris.Add(map[i]);
+                        cut.Clear();
+                        for(int j=0;j<3;j++){int i=index[k+j];cut.Add((points[i],normals[i],at[i],weights[i]));}
+                        Clip(Vector2.up,.95f);Clip(Vector2.down,-.1f);Clip(Vector2.right,.8f);Clip(Vector2.left,.8f);
+                        for(int j=0;j<cut.Count;j++){
+                            var c=cut[j];
+                            v.Add(c.p+c.n.normalized*(tall*.022f));n3.Add(c.n);uv.Add(new Vector2(.5f,c.at.y));bw.Add(c.w);
                         }
+                        for(int j=2;j<cut.Count;j++){tris.Add(v.Count-cut.Count);tris.Add(v.Count-cut.Count+j-1);tris.Add(v.Count-cut.Count+j);}
                     }
                 }
                 if(tris.Count==0)return null;

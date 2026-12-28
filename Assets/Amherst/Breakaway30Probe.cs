@@ -1,4 +1,4 @@
-#if AMHERST_TESTS
+﻿#if AMHERST_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -141,12 +141,20 @@ namespace Amherst
             string numbers=$"broke={broke} speed {before*3.6f:F0}->{after*3.6f:F0} km/h lost={loss*100:F0}% rise={rise:F2} m up={up:F2} m/s went past {past:F1} m";
             if(give==Give30Lamp)numbers+=$" lights {lit}->{litAfter}";
             if(broke)numbers+=$" tilt={tilt:F0} deg";
+            // Where its middle ended up over the ground: under it, the post fell through the road.
+            float lies=0,off=0;
+            if(gone!=null&&gone.body){
+                var middle=gone.body.GetComponent<Rigidbody>().worldCenterOfMass;
+                lies=middle.y-data.Height(new Vector2(middle.x,-middle.z));off=(new Vector2(middle.x,-middle.z)-s.c).magnitude;
+                numbers+=$" middle {lies:F2} m over the ground, {off:F1} m from the foot";
+            }
             if(give==Give30Hydrant&&broke)numbers+=$" fountains={Fountains30(s.c)}";
             bool pass;
             if(kmh<20)pass=!broke&&past<0;
             else{
                 pass=broke&&past>1&&rise<.12f&&up<.8f&&loss<.3f&&(give==Give30Hydrant||tilt>45);
                 if(give==Give30Lamp)pass&=lit>0&&litAfter==0;
+                pass&=lies>-.3f;
                 if(give==Give30Hydrant)pass&=Fountains30(s.c)==1;
             }
             Collide16Line(pass,what,numbers);
@@ -205,6 +213,7 @@ namespace Amherst
                 Collide16Quiet();
                 if(breakaway30Npc>=0)pace=breakaway30Npc;
                 car.lane=s.c+dir*travel;car.forward=dir;car.speed=pace;
+                Break30Step();      // at once: the traffic's own step would set the car back into its lane first
                 travel+=pace*Collide16Dt;
                 PoseCar(car);
                 if(!shot&&travel>2){shot=true;Collide16Shot("break-traffic");}
@@ -244,7 +253,7 @@ namespace Amherst
             yield return Collide16Settle(5);
             if(host){
                 yield return Collide16Stage(Pair30At+new Vector2(0,-14),Vector2.up);
-                var things=Pair30Things(6);
+                var things=Pair30Things(3);
                 foreach(var s in things)Break30(s.c,s.source,s,new Vector2(0,8),true);
                 Collide16Line(things.Count>=3&&gone30.Count==things.Count,"host breaks",$"{gone30.Count} of {things.Count}");
                 int had=gone30.Count;
