@@ -30,7 +30,7 @@ namespace Amherst
             get{
                 if(!looked){
                     looked=true;
-                    template=Resources.Load<Material>("Fx/"+Name);
+                    template=Resources.Load<Material>("Fx/"+Name+"Look");
                     if(template!=null&&(template.shader.name!="Amherst/Fx/"+Name||!template.shader.isSupported))template=null;
                     if(template==null)Debug.LogError("AMHERST glass18: Glass18 material missing or shader unsupported");
                 }

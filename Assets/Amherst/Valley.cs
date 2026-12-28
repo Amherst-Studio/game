@@ -384,6 +384,8 @@ namespace Amherst
         // ---------------------------------------------------------------
         static readonly Dictionary<string,Material> templates=new Dictionary<string,Material>();
         // The shared serialized template "Resources/Fx/<name>.mat". Never modify it: clone it with NewMaterial.
+        // A material must not have the name of a shader graph beside it: the graph brings an empty material of its own name,
+        // and Resources.Load gives back either of the two. So those end in "Look".
         public static Material Template(string name){
             if(templates.TryGetValue(name,out var found)&&found!=null)return found;
             found=Resources.Load<Material>("Fx/"+name);
