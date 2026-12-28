@@ -22,6 +22,7 @@ namespace Amherst
         public float sharp=.45f,fov;
         public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
         public int ao=-1;               // ambient occlusion: 0 off, 1 standard (SSAO), 2 GTAO, -1 not yet known
+        public bool intro30Off;
         public int blur=1;              // a trace of motion blur at speed: 0 off, 1 on
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
@@ -147,16 +148,19 @@ namespace Amherst
             o.plants=preset==0?0:2;
             o.crowd=preset==0?.5f:preset==1?.8f:1;
         }
+        static Gfx15Options Gfx15Read(){
+            if(!PlayerPrefs.HasKey(Gfx15Save))return null;
+            try{return JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));}
+            catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);return null;}
+        }
         void Gfx15Choose(){
             gfx15=new Gfx15Options();
             Gfx15Preset(gfx15,Gfx15Guess());
             string word=Gfx15Word("-gfx"),single=Gfx15Word("-gfxSet");
             gfx15Pinned=Valley.Testing||word!=null||single!=null;
-            if(!gfx15Pinned&&PlayerPrefs.HasKey(Gfx15Save)){
-                try{
-                    var read=JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));
-                    if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
-                }catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);}
+            if(!gfx15Pinned){
+                var read=Gfx15Read();
+                if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
             }
             if(word!=null){
                 int at=Array.FindIndex(Gfx15Presets,p=>string.Equals(p,word,StringComparison.OrdinalIgnoreCase));

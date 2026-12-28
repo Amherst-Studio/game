@@ -11,8 +11,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Factions28Seen=220;                        // metres from the camera to a yard's centre
-        enum Factions28Thing{Chair,Crate,Cafe,Planter,Board,Count}
-        static readonly string[] factions28ThingNames={"LawnChair","Crate","CafeSet","Planter","AFrame"};
+        enum Factions28Thing{Chair,Crate,Cafe,Planter,Board,Bin,Count}
+        static readonly string[] factions28ThingNames={"LawnChair","Crate","CafeSet","Planter","AFrame","BinGrey"};
         // Where the things stand, in the yard's own frame (Factions28Ground.cs): a along U, b along V towards the road.
         // face: the point (a,b) a thing looks at. y: how far above the ground.
         readonly struct Factions28Spot{
@@ -27,17 +27,25 @@ namespace Amherst
             new(0,Factions28Thing.Crate,-10.21f,-8,-10.21f,0),new(0,Factions28Thing.Crate,-9.79f,-8,-9.79f,0),
             new(0,Factions28Thing.Crate,-10,-8,-9,0,.264f),
             new(0,Factions28Thing.Board,0,17,0,40),
+            new(0,Factions28Thing.Bin,-6.5f,-9.5f,-6.5f,0),new(0,Factions28Thing.Bin,-5.6f,-9.7f,-5,0),
+            new(0,Factions28Thing.Crate,1.7f,-8.7f,3,-6),new(0,Factions28Thing.Crate,2.2f,-8.4f,2,0),
+            new(0,Factions28Thing.Crate,1.9f,-8.55f,0,0,.264f),new(0,Factions28Thing.Chair,3,-6.2f,6,-2),
+            new(0,Factions28Thing.Chair,-9,1.6f,-6,3),new(0,Factions28Thing.Crate,-8.8f,3.2f,-6,3),
             new(1,Factions28Thing.Cafe,-4,-6,-4,0),new(1,Factions28Thing.Crate,6.1f,-6,6.1f,0),
             new(1,Factions28Thing.Chair,4.9f,-6,6.1f,-6),new(1,Factions28Thing.Chair,7.3f,-6,6.1f,-6),
             new(1,Factions28Thing.Planter,-10,-4,-10,0),
             new(1,Factions28Thing.Board,0,16,0,40),
+            new(1,Factions28Thing.Crate,6.7f,7.6f,4.5f,7),new(1,Factions28Thing.Crate,7.15f,7.9f,7,0),
+            new(1,Factions28Thing.Crate,6.9f,7.75f,0,0,.264f),new(1,Factions28Thing.Crate,-7,6.3f,-4.5f,7),
+            new(1,Factions28Thing.Bin,8.8f,-10,8,0),new(1,Factions28Thing.Chair,-2.6f,-2.2f,0,-1),
+            new(1,Factions28Thing.Chair,2.6f,-2.4f,0,-1),new(1,Factions28Thing.Crate,2,.2f,0,-1),
         };
         static readonly Predicate<Neighborhood.PassingCar> factions28Van=c=>c.paint==Factions28VanPaint;
         const int Factions28VanPaint=10808;                    // slate grey (paint % 12 = 8), and nobody else's number
 
         sealed class Factions28Model{public Mesh near,far;public Material material;}
         readonly Factions28Model[] factions28Models=new Factions28Model[(int)Factions28Thing.Count];
-        readonly Matrix4x4[] factions28Poses=new Matrix4x4[13];
+        readonly Matrix4x4[] factions28Poses=new Matrix4x4[factions28Spots.Length];
         readonly Street20Props factions28Props=new();
         readonly List<Object> factions28Made=new List<Object>(32);
         readonly GameObject[] factions28BikeObjects=new GameObject[4];
@@ -72,6 +80,7 @@ namespace Amherst
                         case Factions28Thing.Crate:if(spot.y==0)solids[spot.yard].Add(Factions28Box(at,to,.21f,.16f,spot.a< -9?.53f:.27f));break;
                         case Factions28Thing.Cafe:solids[spot.yard].Add(Factions28Box(at,to,.88f,.38f,.88f));break;
                         case Factions28Thing.Planter:solids[spot.yard].Add(Factions28Box(at,to,.63f,.3f,.87f));break;
+                        case Factions28Thing.Bin:solids[spot.yard].Add(Factions28Box(at,to,.34f,.37f,1.1f));break;
                         case Factions28Thing.Board:solids[spot.yard].Add(Factions28Box(at,to,.31f,.31f,1));break;
                     }
                 }

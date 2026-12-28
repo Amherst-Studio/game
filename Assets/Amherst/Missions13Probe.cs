@@ -92,7 +92,7 @@ namespace Amherst
             for(int i=0;i<missions13Book.Activities.Length;i++)
                 if(Missions13Offered(i)){offered+=" "+missions13Book.Activities[i].Id;count++;}
             Debug.Log("AMHERST missions13 offered:"+offered);
-            Missions13Check(count==14+vega,"all offered",count+" of "+(14+vega));
+            Missions13Check(count==15+vega,"all offered",count+" of "+(15+vega));
             mute=true;missions13ProbeTrace=Valley.Has("-missions13Trace");
             missions13ProbeReal|=Valley.Has("-missions13Drive");
             Missions13Timers();
@@ -404,6 +404,12 @@ namespace Amherst
             }
         }
         IEnumerator Missions13Play(string id,string sabotage=null){
+            if(id=="railtrail"){
+                int failures=Bike29Failures;
+                yield return Bike29MissionRun();
+                missions13ProbeFails+=Bike29Failures-failures;
+                yield break;
+            }
             var e=missions13;
             int at=missions13Book.Find(id),before=e.Times[at];
             missions13ProbeId=id;missions13ProbeDrives=missions13ProbeBumps=0;

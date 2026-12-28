@@ -116,7 +116,7 @@ namespace Amherst
             rig=body.GetComponentInChildren<People20Rig>(true);
             joints=new Transform[named.Count];named.Values.CopyTo(joints,0);
             pelvis=named["Bip01 Pelvis"];
-            ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f);
+            ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f)*Stature27.Worn(rig);
         }
     }
     // Hands over from what a body did to what it does next, as Unity's own cross-fade does: the old

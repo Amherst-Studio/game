@@ -63,7 +63,7 @@ namespace Amherst
             var arm=rig.right;
             Vector3 right=walker.right,up=Vector3.up,ahead=walker.forward;
             Quaternion a=arm.upper.rotation,b=arm.lower.rotation,c=arm.wrist.rotation;
-            float size=rig.body.lossyScale.y;
+            float size=rig.WorldSize;
             // The face first, so that the phone lies on the line of sight.
             rig.head.rotation=Quaternion.AngleAxis(20*w,right)*rig.head.rotation;
             var goal=rig.head.position+(ahead*.30f-up*.36f+right*.055f)*Mathf.Clamp(size,.8f,1.2f);

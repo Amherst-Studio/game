@@ -17,7 +17,7 @@ namespace Amherst
             public const int Present=1,Out=2,Down=4,Seated=8,OnFoot=16,Dead=32;          // a member's bits
             public const int Held=1,Bat=2,Knife=4,Leaving=8,Braking=16,Knocked=32;       // message 14
             public const int Member=0,Bike=1,Nobody=2;                                   // what was hit
-            public const int Said=0,Pulled=1,Loot=2;                                     // the host's answers
+            public const int Said=0,Pulled=1,Loot=2,Struck=3;                            // the host's answers
             public const int MostPrice=500;
             const float Edge=40000,Turn=3.15f,Far=327;
 
@@ -92,7 +92,7 @@ namespace Amherst
                 else if(a.type==Loot){w.Byte(a.member);w.Fixed32(Within(a.x,Edge),100);w.Fixed32(Within(a.y,Edge),100);}
             }
             public static bool ReadAnswer(Net16Reader r,out Answer a){
-                a=new Answer{type=Flag(r,3)};
+                a=new Answer{type=Flag(r,4)};
                 if(a.type==Said){
                     a.what=Flag(r,3);a.yard=Flag(r,2);a.yes=Flag(r,2)!=0;a.price=r.I32();
                     if(a.price<0||a.price>MostPrice)r.Ok=false;
@@ -128,11 +128,16 @@ namespace Amherst
         // game days: paid, visited, and the day somebody was killed. The rules save the host's column 0.
         readonly int[,] factions28NetPaid=new int[2,Factions28Seats],factions28NetVisit=new int[2,Factions28Seats],factions28NetBlood=new int[2,Factions28Seats];
         bool factions28NetClient,factions28NetShut,factions28NetJumped,factions28NetWalking;
+        Net16Session factions28NetSession;                       // guest: whose stamps and yards we are holding
 #if AMHERST_TESTS
         // Host: guests' actions that were accepted. 0..8: a hit, by Faction28Hit (a bike under the kind
         // that knocked it over); 9..11: greet, insult, pay.
         internal readonly int[] factions28Accepted=new int[12];
 #endif
+        // host, per guest: joined, came near a yard, fell silent (-1: not)
+        readonly float[] factions28NetJoinAt=new float[Factions28Seats],factions28NetRingAt=new float[Factions28Seats],
+            factions28NetSilentAt=new float[Factions28Seats];
+        const float Factions28NetQuiet=1.5f,Factions28NetDeaf=2,Factions28NetGone=4,Factions28NetSettling=5;
         float factions28NetJumpAt,factions28NetOutAt=-99;
         int factions28NetTurn,factions28NetDead;
 
@@ -155,7 +160,7 @@ namespace Amherst
                 for(int p=0;p<Factions28Seats;p++)factions28NetPaid[y,p]=factions28NetVisit[y,p]=factions28NetBlood[y,p]=-1;
             }
             for(int p=0;p<Factions28Seats;p++){factions28NetSeen[p]=false;factions28NetImmune[p]=0;factions28NetPolice[p]=factions28NetToldAt[p]=-99;factions28NetGen[p]=-1;}
-            factions28NetClient=factions28NetShut=false;factions28NetOutAt=-99;
+            factions28NetClient=factions28NetShut=false;factions28NetOutAt=-99;factions28NetSession=null;
         }
         // Any teleport of the own player.
         void Factions28NetReset(){
@@ -178,7 +183,8 @@ namespace Amherst
         }
         void Factions28NetStep(){
             float now=Valley.Time;
-            if(coop16Client!=factions28NetClient)Factions28NetSwitch();
+            // A guest may leave and join again without a step between: the session tells, not only the flag.
+            if(coop16Client!=factions28NetClient||coop16Client&&coop16!=factions28NetSession)Factions28NetSwitch();
             int me=Factions28Me;
             if(coop16Client)for(int p=0;p<Factions28Seats;p++)if(p!=me)factions28Who[p].here=false;
             if(coop16ServerOn)factions28Who[0].here=false;
@@ -246,6 +252,7 @@ namespace Amherst
             if(g==null||!g.here||!g.heard){w.here=false;return;}
             factions28NetGen[p]=coop16Gen[p];
             w.here=(g.flags&F16Indoors)==0;
+            if(!factions28NetSeen[p]){factions28NetJoinAt[p]=now;factions28NetRingAt[p]=factions28NetSilentAt[p]=-1;}
             Factions28NetMoved(p,g.map,now,false);
             bool fresh=now-factions28NetToldAt[p]<1.5f;
             int bits=fresh?factions28NetBits[p]:0;
@@ -262,14 +269,43 @@ namespace Amherst
             w.leavingCar=(bits&Factions28Wire.Leaving)!=0;
             if(g.stars>0&&Street13PoliceWithin(g.map,60))factions28NetPolice[p]=now;
             w.chased=g.stars>0&&now-factions28NetPolice[p]<5;
+            // Their game or their line stands still, or their Factions28 has stopped: message 14 comes five times a
+            // second from within 175 m of a yard. What C16Hurt they are sent would all land at once later.
+            if(!Factions28NetNearYard(g.map,165))factions28NetRingAt[p]=-1;
+            else if(factions28NetRingAt[p]<0)factions28NetRingAt[p]=now;
+            w.silent=Coop16Now-g.last>Factions28NetQuiet||factions28NetRingAt[p]>=0&&now-factions28NetJoinAt[p]>Factions28NetSettling
+                &&now-Mathf.Max(factions28NetRingAt[p],factions28NetToldAt[p])>Factions28NetDeaf;
+            if(!w.silent){factions28NetSilentAt[p]=-1;return;}
+            w.held=true;
+            if(factions28NetSilentAt[p]<0)factions28NetSilentAt[p]=now;
+            else if(now-factions28NetSilentAt[p]>Factions28NetGone)w.here=false;
         }
-        // Into a session as a guest, or out of it: what was fought on one side is not true on the other.
+        // Host: a guest's slow car. Their machine only staggers the body it draws, and the roster would put it back,
+        // so the member steps to the nearer side here. A faster car knocks them down (message 12).
+        void Factions28NetPush(float dt){
+            if(!coop16On||coop16Client||Factions28NetOff)return;
+            for(int p=1;p<Factions28Seats;p++){
+                var g=coop16Guests[p];
+                if(g==null||!g.here||!g.heard||(g.flags&(F16Walking|F16Riding|F16Triumph))!=0||Mathf.Abs(g.speed)>Rag10HitSpeed
+                    ||!Factions28NetNearYard(g.map,60))continue;
+                var side=Life21Right(Direction(g.heading));
+                for(int i=0;i<12;i++){
+                    var m=factions28Members[i];
+                    if(!m.present||m.down||m.dead||!Factions28CarAt(m.map,g.map,g.heading))continue;
+                    var out_=side*(Vector2.Dot(m.map-g.map,side)<0?-1:1);
+                    var next=m.map+out_*((Mathf.Abs(g.speed)+1)*dt);
+                    if(Factions28Bars(next,m.yard)||Factions28Road(next,m.yard))continue;
+                    m.map=next;m.seated=false;
+                }
+            }
+        }
+        // Into a session as a guest, from one into the next, or out of it: what was fought on one side is not true on the other.
         // The next reading of every player counts as a join: fifteen seconds of peace.
         void Factions28NetSwitch(){
-            factions28NetClient=coop16Client;
             int dead=0;
             foreach(var m in factions28Members)if(m.dead)dead|=1<<m.index;
-            if(coop16Client)factions28NetDead=dead;                  // our own dead stay ours
+            if(coop16Client&&!factions28NetClient)factions28NetDead=dead;      // our own dead stay ours
+            factions28NetClient=coop16Client;factions28NetSession=coop16Client?coop16:null;
             for(int y=0;y<2;y++){
                 factions28NetStamp[y]=-1;factions28NetHeard[y]=0;
                 for(int p=1;p<Factions28Seats;p++){
@@ -461,6 +497,7 @@ namespace Amherst
             var w=Coop16Begin16(C16FactionAsk);Factions28Wire.WriteAnswer(w,a);
             coop16.Send(to,w.Data,w.Length,true);
         }
+        void Factions28NetStruck(int who){Factions28NetSendAnswer(who,new Factions28Wire.Answer{type=Factions28Wire.Struck});}
         void Factions28NetPulled(int who){Factions28NetSendAnswer(who,new Factions28Wire.Answer{type=Factions28Wire.Pulled});}
         void Factions28NetLoot(int who,int member){
             var at=factions28Members[member].map;
@@ -513,7 +550,7 @@ namespace Amherst
                 }
                 track.Add(s.stamp,clock,new Vector3(at.x,0,at.y),b.heading);
                 if(!was)continue;
-                if(m.hurt!=hurt&&now-factions28NetMine[i]>.7f)Street13Thump(m.map);    // somebody else's hit is heard
+                if(m.hurt!=hurt&&now-factions28NetMine[i]>.7f)Factions28Thump(m.map);  // somebody else's hit is heard
                 if(down&&!fell){
                     var f=Factions28FightBody(m);
                     if(f!=null&&f.rag==null&&Rag10On){
@@ -528,10 +565,16 @@ namespace Amherst
             double clock=Coop16Now;
             for(int y=0;y<2;y++){
                 if(factions28NetHeard[y]<=0||now-factions28NetHeard[y]<1.5f)continue;
-                // Out of the host's reach: nothing old stays standing.
-                factions28NetHeard[y]=0;
+                // Silent: no warning stands. A guest at the yard keeps seeing them where they were for a few seconds
+                // (the host may only be loading); out of the host's reach nothing old stays standing.
                 int me=Factions28Me;
                 factions28Mood[y,me].state=Faction28State.Unaware;factions28Mood[y,me].clock=0;
+                if((player-factions28FightCentre[y]).sqrMagnitude<Factions28NetYardReach*Factions28NetYardReach
+                    &&now-factions28NetHeard[y]<5){
+                    for(int i=y*6;i<y*6+6;i++)factions28Members[i].pace=0;
+                    continue;
+                }
+                factions28NetHeard[y]=0;
                 for(int i=y*6;i<y*6+6;i++){
                     var m=factions28Members[i];
                     m.present=m.down=false;m.downFor=0;factions28NetTracks[i].Clear();factions28NetPredicted[i]=0;
@@ -553,19 +596,21 @@ namespace Amherst
             var text=Factions28Line(member/6,(byte)situation,(byte)line);
             if(text!=null)Factions28Spoken(member,text);
         }
-        // Four requests a second from a guest.
-        bool Factions28NetMay(int from){
+        // From a guest: four requests a second. Hits have an allowance of their own, 12 at once and 8 a second: a car
+        // through a talk circle is several real hits in one second, and the reach and down tests already stop repeats.
+        readonly float[] factions28NetHits=new float[Factions28Seats],factions28NetHitsAt=new float[Factions28Seats];
+        static bool Factions28NetAllow(float[] left,float[] at,int from,float most,float rate){
             float now=Valley.Time;
-            factions28NetTokens[from]=Mathf.Min(4,factions28NetTokens[from]+Mathf.Max(0,now-factions28NetTokensAt[from])*4);
-            factions28NetTokensAt[from]=now;
-            if(factions28NetTokens[from]<1)return false;
-            factions28NetTokens[from]--;
+            left[from]=Mathf.Min(most,left[from]+Mathf.Max(0,now-at[from])*rate);
+            at[from]=now;
+            if(left[from]<1)return false;
+            left[from]--;
             return true;
         }
         void Factions28NetHearHit(int from,Net16Reader r){
             if(!Factions28Wire.ReadHit(r,out var h)||from<1||from>=Factions28Seats)return;
             var g=coop16Guests[from];
-            if(g==null||!g.here||!g.heard||(g.flags&F16Down)!=0||!Factions28NetMay(from))return;
+            if(g==null||!g.here||!g.heard||(g.flags&F16Down)!=0||!Factions28NetAllow(factions28NetHits,factions28NetHitsAt,from,12,8))return;
             if(h.target==Factions28Wire.Nobody)return;
             var at=h.target==Factions28Wire.Bike?factions28Bikes[h.index].map:factions28Members[h.index].map;
             // Within 4 m of it; a car has moved on while the word travelled.
@@ -583,7 +628,7 @@ namespace Amherst
         void Factions28NetHearAsk(int from,Net16Reader r){
             if(!Factions28Wire.ReadAsk(r,out int what,out int yard,out int cash)||from<1||from>=Factions28Seats)return;
             var g=coop16Guests[from];
-            if(g==null||!g.here||!g.heard||!Factions28NetMay(from))return;
+            if(g==null||!g.here||!g.heard||!Factions28NetAllow(factions28NetTokens,factions28NetTokensAt,from,4,4))return;
             int price=Factions28NetAnswerTo(from,what,yard,cash);
 #if AMHERST_TESTS
             if(price>=0)factions28Accepted[9+what]++;
@@ -596,6 +641,7 @@ namespace Amherst
                 // The guest pays from its own wallet, after the host's yes.
                 if(a.yes&&a.what==2&&a.price>0)StreetPay(-a.price,"the yard");
             }else if(a.type==Factions28Wire.Pulled)Factions28FightOutOfCar();
+            else if(a.type==Factions28Wire.Struck)Street13Thump(player);
             else Street13Leaves(new Vector2(a.x,a.y),a.member);
         }
         void Factions28NetHearMe(int from,Net16Reader r){

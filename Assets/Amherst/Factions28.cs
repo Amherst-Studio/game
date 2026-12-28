@@ -23,6 +23,7 @@ namespace Amherst
             public bool here,foot,armed,busy,held,down,outward,leavingCar,braking,chased,immune;
             //          busy: mission, race, passenger.  held: menu, window, phone.  immune: 15 s after a teleport
             public bool saddle;                     // on the motorcycle and all but stopped: in reach as on foot
+            public bool silent;                     // a guest nothing is heard of: nobody swings at them
             public Vector2 map,vel;public float heading,health,speed;
         }
         sealed class Faction28Mood {                // one per yard and player. The rules write it
@@ -60,7 +61,7 @@ namespace Amherst
         bool Factions28Off=>factions28Members[0]==null||Valley.Failed("factions28");
         float factions28RulesFor;
         // what each body was last shown doing
-        readonly byte[] factions28Swings=new byte[12],factions28Hurts=new byte[12];
+        readonly byte[] factions28Hurts=new byte[12];
         readonly float[] factions28Gait=new float[12],factions28Look2=new float[12];
         readonly int[] factions28Head={-1,-1,-1,-1};            // two heads a yard follow the own player
         partial void Factions28ArmsLate(float dt);              // the fight's swings, on top of the posed bodies
@@ -127,6 +128,7 @@ namespace Amherst
                     Factions28FightTick(dt);
                     if(Factions28Off)return;
                     Factions28Routine(dt);
+                    Factions28NetPush(dt);
                 }
                 if(Factions28Off)return;
                 Factions28Lying(dt);
@@ -154,10 +156,19 @@ namespace Amherst
             if(Factions28Off)return;
             int me=Factions28Me;
             for(int y=0;y<2;y++){
-                Factions28Quiet(y,me);factions28Case[y,me].Forget();factions28Stale[y]=true;
+                Factions28Quiet(y,me);factions28Case[y,me].Forget();
+                // Put back to their places at the next step, unless somebody else is there to see it.
+                if(!coop16On||!Factions28Others(y,me))factions28Stale[y]=true;
                 factions28Mood[y,me].welcome=0;factions28Mood[y,me].visits=0;
             }
             foreach(var m in factions28Members)m.slot=-1;       // a teleport has cleared every body
+        }
+        bool Factions28Others(int yard,int me){
+            for(int p=0;p<Factions28Seats;p++){
+                var w=factions28Who[p];
+                if(p!=me&&w.here&&(w.map-factions28Centre[yard]).sqrMagnitude<200*200)return true;
+            }
+            return false;
         }
         void Factions28Dispose(){
             try{
@@ -255,7 +266,7 @@ namespace Amherst
             f.state=FolkState.Standing;
             street13Counted[slot]=f.id;
             m.slot=slot;
-            factions28Swings[i]=m.swing;factions28Hurts[i]=m.hurt;factions28Gait[i]=0;factions28Look2[i]=-1;
+            factions28Hurts[i]=m.hurt;factions28Gait[i]=0;factions28Look2[i]=-1;
             return f;
         }
         // At most two a yard, the nearest within 12 m.
@@ -281,8 +292,8 @@ namespace Amherst
             // Nobody else moves a member's clock while the host's crowd list is mirrored.
             if(f.look2==factions28Look2[i])f.look2+=dt;
             factions28Look2[i]=f.look2;
-            f.life21Swing=Mathf.Max(0,f.life21Swing-dt);f.life21Hurt=Mathf.Max(0,f.life21Hurt-dt);
-            if(m.swing!=factions28Swings[i]){factions28Swings[i]=m.swing;f.life21Swing=.34f;f.life21Blow=(byte)(1+m.swing%3);}
+            // Factions28Arms alone shows a swing: the crowd's quick jab would run ahead of the drawn-back arm.
+            f.life21Swing=0;f.life21Hurt=Mathf.Max(0,f.life21Hurt-dt);
             if(m.hurt!=factions28Hurts[i]){factions28Hurts[i]=m.hurt;f.life21Hurt=.4f;}
             if(f.rag!=null)return;                                 // the fall has the body
             var moved=m.map-f.map;

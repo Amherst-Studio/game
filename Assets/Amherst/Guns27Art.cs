@@ -113,8 +113,8 @@ namespace Amherst
         // Both arms out towards 'aim', on top of whatever the body is doing.
         static void Guns27Pose(CastRig rig,Vector3 aim){
             var body=rig.body;var right=body.right;
-            float scale=body.lossyScale.y;
-            var goal=body.position+Vector3.up*(1.34f*scale)+aim*(.46f*scale)+right*.07f;
+            float scale=rig.WorldSize;
+            var goal=body.position+Vector3.up*(1.34f*scale)+aim*(.46f*scale)+right*(.07f*scale);
             Reach(rig.right.upper,rig.right.lower,rig.right.wrist,goal,right-Vector3.up*1.2f);
             Reach(rig.left.upper,rig.left.lower,rig.left.wrist,goal-right*.04f-aim*.025f-Vector3.up*.025f,-right-Vector3.up*1.2f);
         }
@@ -131,13 +131,14 @@ namespace Amherst
                     for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
                 }
             }
-            Guns27Put(Matrix4x4.TRS(palm+Vector3.up*.012f+aim*.012f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
+            Guns27Put(Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
         }
         void Guns27Put(Matrix4x4 pose)=>guns27Props.Put(guns27Mesh,guns27Steel,pose,guns27Grip,cast:true);
 
         // ------------------------------------------------------------ each frame, after the bodies are posed
         void Guns27Draw(float dt){
             if(guns27Light!=null&&guns27Light.enabled&&(guns27FlashLeft-=dt)<=0)guns27Light.enabled=false;
+            if(!Guns27Live){guns27Props.Finish();return;}
             for(int i=0;i<Guns27Marks;i++){
                 if(guns27Mark[i].w<=0)continue;
                 guns27Mark[i].w-=dt;
@@ -145,12 +146,13 @@ namespace Amherst
             }
             // The player.
             if(Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
-                var aim=guns27Aiming?lens.transform.forward:walker.forward;
+                var aim=walker.forward;
+                if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
                 if(onFootView){
                     // Seen from the eyes: the hands in front of the lens, the head out of the way.
                     var cam=lens.transform;var arm=activePerson.right;
                     knife20NoHead=activePerson.head;knife20NoHead.localScale=Vector3.one*.001f;
-                    var goal=cam.TransformPoint(guns27Aiming?new Vector3(.03f,-.17f,.48f):new Vector3(.17f,-.25f,.46f));
+                    var goal=cam.TransformPoint(PlayerSize*(guns27Aiming?new Vector3(.03f,-.17f,.48f):new Vector3(.17f,-.25f,.46f)));
                     Reach(arm.upper,arm.lower,arm.wrist,goal,cam.right-cam.up*.7f);
                     var other=activePerson.left;
                     Reach(other.upper,other.lower,other.wrist,goal-cam.right*.05f-cam.up*.02f,-cam.right-cam.up*.7f);
@@ -172,7 +174,7 @@ namespace Amherst
                 var side=o.rag==null?body.right:hips.forward;
                 var up=o.rag==null?Vector3.up:hips.right;
                 if(o.guns27Drawn&&o.rag==null&&dt>0){Guns27Pose(o.rig,forward);Guns27InHand(o.rig,forward);}
-                var at=hips.position+side*.175f-up*.06f;
+                var at=hips.position+(side*.175f-up*.06f)*o.rig.stature;
                 var belt=Quaternion.LookRotation(forward,up);
                 guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(at-up*.035f,belt,new Vector3(.05f,.15f,.075f)),cast:true);
                 if(!o.guns27Drawn&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));

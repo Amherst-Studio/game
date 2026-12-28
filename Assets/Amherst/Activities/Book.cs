@@ -53,6 +53,7 @@ namespace Amherst.Activities {
     public sealed class Bonus{public int Text;public float Seconds=-1,Cargo=-1;public int Hits=-1,Fails=-1;}
     public sealed class Pick{public string Id;public int First;public int[] From;public int Count;}
     public sealed class Activity{
+        public bool Switch30Allowed;
         public string Id,Kind,By;public int Index,Title,Blurb,Giver,OfferPlace=-1,Message=-1,Yes=-1,No=-1,TimerText=-1,HurtText=-1,WreckText=-1;
         public float From=-1,To=-1,StartHour=-1,Again=-1,DayPace=.25f;public int OfferWeather=0xF,StartWeather=-1,AfterCount;public int[] After;
         public string[] Needs;public ActorDef[] Actors;public CargoDef Cargo;public Step[] Steps;public Condition[] Always;public Line[][] Barks;
@@ -202,7 +203,8 @@ namespace Amherst.Activities {
                 return c;
             }
             public Activity Activity(int index){
-                Known(root,"id rank title kind blurb giver offer hours hour weather needs actors cargo pick steps always barks bonus cash tip unlock again ending hurt wreck timer notes day");
+                Known(root,"id rank title kind blurb giver offer hours hour weather needs actors cargo pick steps always barks bonus cash tip unlock again ending hurt wreck timer notes day allowSwitch");
+                A.Switch30Allowed=B(root,"allowSwitch");
                 A.Id=Name(root,"id");A.Index=index;A.Title=Words(root,"title",true);A.Blurb=Words(root,"blurb",true);A.Kind=Name(root,"kind")??"";
                 if(A.Kind!="favour"&&A.Kind!="job"&&A.Kind!="race"&&A.Kind!="mission")throw Bad(root,"\"kind\" is favour, job, race or mission");
                 A.Giver=Person(root,Name(root,"giver")??"");A.TimerText=Words(root,"timer",false);A.HurtText=Words(root,"hurt",false);A.WreckText=Words(root,"wreck",false);

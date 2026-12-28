@@ -11,7 +11,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Swim21Float=1.2f,Swim21Stand=1.05f,Swim21Body=1.35f;
+        const float Swim21Float=1.2f,Swim21Stand=1.05f;
+        float Swim21Body=>1.35f*PlayerSize;
         const float Swim21Slow=1.3f,Swim21Fast=2.1f,Swim21Under=1f;
         const float Swim21Lungs=25,Swim21Complain=90,Swim21Hurting=180,Swim21Ledge=1.2f;
         struct Swim21Ring { public Vector2 at;public float level,born; }
@@ -24,7 +25,7 @@ namespace Amherst
         internal int Swim21Hops=>swim21Hops;
 
         bool Swim21On{get{
-            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe");}
+            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-lake27Probe");}
             return swim21Live&&Move10On&&town!=null;
         }}
         bool Swim21Swimming=>Move10Active&&m10State==M10.Swim;

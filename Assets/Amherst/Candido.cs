@@ -286,7 +286,7 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Burning);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
-                    Tell(Pad16.Text("Candido unlocked  /  N   TRAVELER  /  he'll phone"),9);
+                    Tell(Pad16.Text("Candido unlocked  /  N   HOLD TO CHOOSE  /  he'll phone"),9);
                 }break;
                 case CandidoBeat.Burning:
                     if(CandidoTalking)break;

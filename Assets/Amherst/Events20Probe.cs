@@ -305,6 +305,7 @@ namespace Amherst
             yield return ProbeWait(1.2f);
             yield return ProbeLook(game,"protest",common+new Vector2(-13f,4f),2.4f,common,1.2f);
             yield return ProbeLook(game,"protest_near",host.Events16FolkAt(0)+new Vector2(-3.2f,1.6f),1.7f,host.Events16FolkAt(0),1.3f);
+            for(float t=0;t<4&&host.Events20BubbleLiveCount==0;t+=Time.unscaledDeltaTime)yield return null;     // the chants come and go
             line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
 
             // Driving past 2.2 m from a protester at 8 m/s with no contact must not start a fight (F3).
@@ -610,6 +611,7 @@ namespace Amherst
             yield return null;yield return null;
 
             // A. Live director path (force:false), cooldown, holdup E beside a shop (F4/F7), save & refund (F5).
+            game.Events20ProbeOfferDrop();        // nobody is robbed while somebody is on the line
             bool eligLive=host.Mugger20Eligible(game);
             bool liveBegan=host.Mugger20DirectorTry(game,0);
             yield return null;
@@ -648,13 +650,19 @@ namespace Amherst
             yield return null;
             line(began&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger&&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
                 "mugger forced start joined",(began?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
+            // A mission is on offer when he steps up, and another call comes in while he waits: 1 answers him, and only him.
+            bool offered=game.Events20ProbeOffer(false);
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
+            game.Events20ProbeOffer(true);
             game.Events20CastClear();
             game.Events20CastTap(Key.Digit1);
             yield return null;yield return null;
             game.Events20CastClear();
             line(host.Mugger20StateNow==Events16Host.Mugger20Flee&&game.StreetCash==0,"mugger flees after digit 1",host.Mugger20StateNow+" "+game.StreetCash);
+            line(offered&&!game.Events16MissionBusy&&game.Events20ProbeWaits,"mission offered during the holdup waits and does not start",
+                (offered?1:0)+" "+(game.Events16MissionBusy?1:0)+" "+(game.Events20ProbeWaits?1:0));
+            game.Events20ProbeOfferDrop();
 
             float chaseStart=events20ProbeClock;
             while(host.Events16Active&&host.Mugger20StateNow!=Events16Host.Mugger20Down&&events20ProbeClock-chaseStart<6f){
@@ -964,6 +972,19 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal void Events20CastClear()=>castTaps.Clear();
+        // An open mission is offered: as the card already on screen, or as a call that comes in now.
+        internal bool Events20ProbeOffer(bool call){
+            if(missions13==null)return false;
+            for(int i=0;i<missions13HasStart.Length;i++){
+                if(!Missions13Waiting(i))continue;
+                if(call){var e=new Activities.Event{Kind=Activities.EventKind.Message,A=i};Missions13Event(in e);}
+                else Missions13Ask(i);
+                return true;
+            }
+            return false;
+        }
+        internal bool Events20ProbeWaits=>missions13Offer<0&&missions13Later>=0;
+        internal void Events20ProbeOfferDrop()=>missions13Offer=missions13Later=-1;
         internal void Events20CastTap(Key key)=>castTaps.Add(key);
         // The way a player runs after somebody: W and Shift held, turned towards them.
         internal void Events20RunAt(Vector2 at,bool run){

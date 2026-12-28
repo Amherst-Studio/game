@@ -8,11 +8,17 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Improve graphics, add upscalers | Claude-Code | `Assets/Amherst/Gfx15*.cs`, `Assets/Amherst/Grass9.cs`, `Assets/Amherst/Neighborhood.cs`, `Assets/Amherst/NightLights.cs`, `Assets/Amherst/PlayCheck.cs`, `Assets/Amherst/RidgeForest.cs`, `Assets/Amherst/Townsfolk.cs`, `Assets/Editor/Build*.cs`, `Assets/ValleyHDRP.asset`, `Packages/*` | In progress |
-| Improve graphics and lighting, add upscalers and frame generation | Claude-Code | `Assets/Amherst/Gfx15*.cs`, `Assets/Amherst/Light14*.cs`, `Assets/Amherst/Lighting.cs`, `Assets/ValleyHDRP.asset`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Assets/Editor/BuildWindows.cs` | In progress |
-| Replace all people and their movement with MetaHumans | Claude-Code | `Assets/Amherst/Folk*`, `Assets/Amherst/People20*`, `Assets/Amherst/Townsfolk.cs`, `Assets/Amherst/Travelers.cs`, `Assets/Amherst/StreetLife.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Folk9*`, `Assets/Afterhours*`, `Assets/MetaHumans*`, `Assets/Resources/Folk9*`, `Assets/Resources/People20*`, `Assets/Resources/Afterhours/People*`, `Packages/manifest.json`, `PEOPLE.md`, `LICENSE-UnrealEngine.md` | In progress |
-| Build and test the game on Windows | Claude-Code | `Assets/Editor/BuildWindows.cs`, `Assets/Editor/BuildAmherst.cs`, `scripts/windows-*` | In progress |
-| First heist "Exact Change" (Heist29) | Claude-Code | `Assets/Amherst/Heist29*`, `Assets/Resources/Heist29/*`, `Assets/Amherst/Activities/*`, `Assets/StreamingAssets/Activities/*`, `Assets/Amherst/Missions13*.cs`, `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Street13*.cs`, `Assets/Amherst/Pad16.cs`, `Assets/Amherst/Phone14.cs`, `Assets/Amherst/Groundwork.cs`, `Assets/Amherst/Streaming.cs`, `Assets/Amherst/SolidWorld.cs`, `Assets/Amherst/Wild22Habitat.cs`, `Assets/Amherst/PlayCheck.cs`, `scripts/*eist29*` | In progress |
+| Gangs and bikers (#150) | Claude-Code | `Assets/Amherst/Factions28*.cs`, `Assets/Resources/Factions28/*` | In progress |
+| Heists (#151) | Claude-Code | `Assets/Amherst/Heist29.cs` | In progress |
+| DualSense support and button pictures (#152) | Claude-Code | `Assets/Amherst/Pad16*.cs`, `Assets/Amherst/Input/PadGlyph.cs` | In progress |
+| Police, hidden guns and uniforms (#153) | Claude-Code | `Assets/Amherst/Guns27*.cs` | In progress |
+| Shelter building mini game (#154) | Claude-Code | `Assets/Amherst/Shelter28*.cs`, `Assets/Shelter28/*` | In progress |
+| Everything playable with friends (#155) | Claude-Code | `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Net16*.cs`, `Server/*` | In progress |
+| Shorter hero and townspeople (#156) | Claude-Code | `Assets/Amherst/Stature27.cs`, `Assets/Resources/People20/*` | In progress |
+| A living town: accidents, arguments, road rage (#157) | Claude-Code | `Assets/Amherst/Life21*.cs`, `Assets/Amherst/Rage27*.cs` | In progress |
+| More weapons to find around the map (#162) | Claude-Code | — | In progress |
+| Rally: course on the minimap, faster dirt (rally wishes, #149) | Claude-Code | `Assets/Amherst/Dirt29*.cs`, `Assets/Amherst/Live23*.cs` | In progress |
+| Bicycle for the locked mission (workspace#149) | Claude-Code | `Assets/Amherst/Bike29*.cs`, `Assets/Editor/Bike29Build.cs`, `Assets/Resources/Bike29/*`, `tools/bike29/*` | In progress |
 
 ## Codex
 
@@ -23,11 +29,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Add the dedicated server mode for Docker | Grok-Build | `Assets/Amherst/Coop16Server.cs`, `Assets/Amherst/Coop16.cs`, `Assets/Amherst/Coop16World.cs`, `Assets/Amherst/Coop16Missions.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Neighborhood.cs`, `Server/*` | In progress |
-| Finish the stock market, race cars and dedicated server start | Grok-Build | `Assets/Amherst/Market15*.cs`, `Assets/Amherst/Side15Races.cs`, `Assets/Amherst/Shops15*.cs`, `Assets/Amherst/Hooks.cs` | In progress |
-| Add a stock market and its phone app | Grok-Build | `Assets/Amherst/Market15*.cs`, `Assets/Amherst/Phone14.cs`, `Assets/Amherst/Phone14Screens.cs`, `Assets/Amherst/Phone14Icons.cs` | In progress |
-| Add radio, minimap and shops | Grok-Build | `Assets/Amherst/Radio15*.cs`, `Assets/Amherst/Radar15*.cs`, `Assets/Amherst/Shops15*.cs` | In progress |
-| Put the town sound into the game | Grok-Build | `Assets/Amherst/TownSound/*`, `Assets/Amherst/TownAudio.cs`, `Assets/Amherst/MixBus.cs`, `Assets/Amherst/AudioSystem.cs` | In progress |
 
 ## Antigravity
 

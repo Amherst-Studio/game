@@ -191,6 +191,9 @@ namespace Amherst
                 w.slideSpeed=Mathf.Sqrt(slip*slip+patch.vy*patch.vy);
                 w.power=Mathf.Sqrt(w.fx*w.fx+w.fy*w.fy)*w.slideSpeed;
                 float resist=rolling*w.load*Mathf.Clamp(patch.vx,-1,1);
+#if AMHERST_TESTS
+                Dirt29.Wheel(velocity,forward,right,w.fx,w.fy,resist);
+#endif
                 chassis.AddForceAtPosition(forward*(w.fx-resist),hit.point+up*Drive10LongHeight);
                 chassis.AddForceAtPosition(right*w.fy,hit.point+up*sideHeight);
                 if(plough>0)PloughDrive21(plough,in w,radius,forward,right,hit.point,row.LatHeight);

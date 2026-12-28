@@ -42,7 +42,7 @@ namespace Amherst
         readonly Still23[] stills23=new Still23[Simple23];
         readonly Mind23[] minds23=new Mind23[128];
         Mesh[] meshes23;                     // body*2+(passenger?1:0), around the hips
-        Material[][] dress23,wear23;         // body*(Outfits+1)+look, one entry per submesh: whole figure, still mesh
+        Material[][] dress23,wear23;         // body*Outfits+look, one entry per submesh: whole figure, still mesh
         float[] above23;                     // crown of the head over the hips as seated, at full size, measured
         int built23,frame23;
         Vector3[][] heads23;                 // per body: the outline of the head, in the head bone
@@ -55,10 +55,10 @@ namespace Amherst
         double fitWorst23,takeWorst23,readWorst23,loadWorst23,loadAll23;
         static double Drivers23Ms(long from)=>(System.Diagnostics.Stopwatch.GetTimestamp()-from)*1000.0/System.Diagnostics.Stopwatch.Frequency;
 #endif
-        const int Looks23=People20Rig.Outfits+1;
+        const int Looks23=People20Rig.Outfits;
 
         void Drivers23Tick(float dt){
-            if(root23==null||built23<folk9Bodies||coop16ServerOn)return;
+            if(root23==null||built23<Police28Bodies||coop16ServerOn)return;
             frame23++;
             Drivers23Cars();
             Drivers23Sitters();
@@ -68,7 +68,7 @@ namespace Amherst
         void Drivers23Start(){
             if(!folk9On||people20==null||coop16ServerOn||root23!=null)return;
             for(int type=0;type<Types23;type++)Drivers23Read(type);
-            for(;built23<folk9Bodies;built23++)Drivers23Build(built23);
+            for(;built23<Police28Bodies;built23++)Drivers23Build(built23);
 #if AMHERST_TESTS
             driving23=true;
 #endif
@@ -90,6 +90,7 @@ namespace Amherst
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
+            if(seat==Seat23.Driver&&body<folk9Bodies)hips+=Stature27.SeatShift(Stature27.Of(folk9Prefabs[body].name)); // officers keep their size
             if(seat==Seat23.Back){
                 hips+=new Vector3(-.02f,0,-.82f);
                 // Cabs have no second row.
@@ -98,7 +99,7 @@ namespace Amherst
             float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);
-            int slot=(type*3+(int)seat)*folk9Bodies+body;
+            int slot=(type*3+(int)seat)*Police28Bodies+body;
             var slouch=fitted23[slot]||slot==fitting23?fit23[slot]:Vector2.zero;
             // Never through the floor.
             hips=new Vector3(hips.x,Mathf.Max(hips.y-slouch.y,Mathf.Min(hips.y,c.floor+.05f)),hips.z+slouch.x);
@@ -116,14 +117,14 @@ namespace Amherst
         void Drivers23StepOut(Neighbor car,Folk f){
             car.away23=car.uid;
             if(!folk9On||f==null)return;
-            f.rig=Drivers23Rig(car.uid,Seat23.Driver);f.look=Mathf.Min(Drivers23Look(car.uid,Seat23.Driver,false),FolkLooks.PerRig-1);
+            FolkChangeBody(f,Drivers23Rig(car.uid,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(car.uid,Seat23.Driver,false),FolkLooks.PerRig-1);
         }
 
         // ------------------------------------------------------------ which cars move
         void Drivers23Add(int key,int type,Vector3 at,Quaternion turn,float speed,Vector3 eye,bool police=false,bool driverOut=false){
             float away=(at-eye).magnitude;
             if(away>Far23+NearSlack23||rideCount23==Rides23)return;
-            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police,driverOut=driverOut};
+            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police||type==Street13PoliceType,driverOut=driverOut};
         }
         void Drivers23Cars(){
             rideCount23=0;
@@ -172,7 +173,7 @@ namespace Amherst
             return (int)((h^h>>13)&0x7fffffff);
         }
         int Drivers23Rig(int key,Seat23 seat)=>Drivers23Hash(key,1+(int)seat*7)%folk9Bodies;
-        static int Drivers23Look(int key,Seat23 seat,bool police)=>police?People20Rig.Outfits:Drivers23Hash(key,2+(int)seat*7)%People20Rig.Outfits;
+        static int Drivers23Look(int key,Seat23 seat,bool police)=>police?0:Drivers23Hash(key,2+(int)seat*7)%People20Rig.Outfits;
         void Drivers23Sitters(){
             sitterCount23=0;
             for(int i=0;i<rideCount23;i++){
@@ -184,7 +185,7 @@ namespace Amherst
             }
         }
         void Drivers23Seated(int ride,ref Ride23 r,Seat23 seat){
-            int rig=Drivers23Rig(r.key,seat);
+            int rig=r.police?Police28Seat(r.key,seat):Drivers23Rig(r.key,seat);
             if(!Drivers23Seat(r.type,seat,rig,out _,out _))return;
             sitters23[sitterCount23++]=new Sitter23{ride=ride,key=r.key,seat=seat,rig=rig,look=Drivers23Look(r.key,seat,r.police),away=r.away};
         }
@@ -228,7 +229,7 @@ namespace Amherst
             if(best<0)return;
             int type=rides23[sitters23[best].ride].type;
             var seat=sitters23[best].seat;
-            if(!fitted23[(type*3+(int)seat)*folk9Bodies+sitters23[best].rig]){
+            if(!fitted23[(type*3+(int)seat)*Police28Bodies+sitters23[best].rig]){
                 // Fit first, out of sight; the still mesh stays until that is done.
                 for(int i=0;i<spare23.Count;i++){
                     if(spare23[i].body!=sitters23[best].rig)continue;
@@ -303,12 +304,12 @@ namespace Amherst
         // The first time a body meets a seat it is posed again, further slouched, until nothing of the
         // car is within 5 cm over its head; what was needed is kept in the seat pose.
         void Drivers23Pose(Figure23 g,int type,Seat23 seat){
-            if(fitted23[(type*3+(int)seat)*folk9Bodies+g.body]){Drivers23Sit(g,type,seat);return;}
+            if(fitted23[(type*3+(int)seat)*Police28Bodies+g.body]){Drivers23Sit(g,type,seat);return;}
             for(int turn=0;!Drivers23Turn(g,type,seat,turn);turn++){}
         }
         // One turn of that: pose, look over the head, slouch further. True when it is settled.
         bool Drivers23Turn(Figure23 g,int type,Seat23 seat,int turn){
-            int slot=(type*3+(int)seat)*folk9Bodies+g.body;
+            int slot=(type*3+(int)seat)*Police28Bodies+g.body;
             fitting23=slot;
             Drivers23Sit(g,type,seat);
             bool done=true;
@@ -361,9 +362,10 @@ namespace Amherst
             }
             // Feet on the floor, not through it; knees apart but inside the door.
             var car=shapes23[type];
+            var feet=seat==Seat23.Driver?hips-Stature27.SeatShift(rig.stature):hips;
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
-                var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,hips.y-.50f),hips.z+(seat==Seat23.Back?.40f:.56f));
+                var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,feet.y-.50f),feet.z+(seat==Seat23.Back?.40f:.56f));
                 // Where the body has no side, as in a wheel arch, the foot comes back.
                 float outer=Mathf.Sign(hips.x);
                 for(int k=0;k<6&&seat!=Seat23.Back;k++){
@@ -432,8 +434,8 @@ namespace Amherst
             // The hand comes off the wheel, up beside the face, and goes back.
             float t=Mathf.Clamp01(Mathf.Min(Wave23-mind.wave,mind.wave)*4);
             var held=arm.wrist.position;
-            Drivers23Seat(r.type,g.seat,g.body,out var hips,out float size);
-            var raised=r.at+r.turn*(hips+new Vector3(.17f+.07f*Mathf.Sin(mind.wave*14),.46f*size,.34f));
+            Drivers23Seat(r.type,g.seat,g.body,out var hips,out _);
+            var raised=r.at+r.turn*(hips+new Vector3(.17f+.07f*Mathf.Sin(mind.wave*14),.46f,.34f)*rig.WorldSize);
             Reach(arm.upper,arm.lower,arm.wrist,Vector3.Lerp(held,raised,t*t*(3-2*t)),r.turn*new Vector3(.6f,-1,-.2f));
             var fingers=arm.digits[2,0].position-arm.wrist.position;
             arm.wrist.rotation=Quaternion.Slerp(arm.wrist.rotation,Quaternion.FromToRotation(fingers,up)*arm.wrist.rotation,t);
@@ -602,8 +604,8 @@ namespace Amherst
         void Drivers23Build(int body){
             if(body==0){
                 root23=new GameObject("Drivers23").transform;
-                meshes23=new Mesh[folk9Bodies*2];dress23=new Material[folk9Bodies*Looks23][];wear23=new Material[folk9Bodies*Looks23][];above23=new float[folk9Bodies];
-                heads23=new Vector3[folk9Bodies][];fit23=new Vector2[Types23*3*folk9Bodies];fitted23=new bool[fit23.Length];
+                meshes23=new Mesh[Police28Bodies*2];dress23=new Material[Police28Bodies*Looks23][];wear23=new Material[Police28Bodies*Looks23][];above23=new float[Police28Bodies];
+                heads23=new Vector3[Police28Bodies][];fit23=new Vector2[Types23*3*Police28Bodies];fitted23=new bool[fit23.Length];
                 for(int i=0;i<Full23;i++)figures23[i]=null;
                 for(int i=0;i<Simple23;i++){
                     var go=new GameObject("Drivers23 still");go.transform.SetParent(root23,false);
@@ -615,19 +617,21 @@ namespace Amherst
             Figure23 first=null;
             for(int i=0;i<Twins23;i++){
                 var go=new GameObject("Drivers23 figure");go.transform.SetParent(root23,false);
-                var g=new Figure23{root=go.transform,body=body,rig=new CastRig(folk9Prefabs[body],go.transform,body)};
+                var g=new Figure23{root=go.transform,body=body,rig=new CastRig(body<folk9Bodies?folk9Prefabs[body]:Police28Prefab(body-folk9Bodies),go.transform,body)};
                 g.rig.body.gameObject.SetActive(true);
                 foreach(var skin in g.rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true))skin.shadowCastingMode=ShadowCastingMode.Off;
                 spare23.Add(g);
                 if(i==0)first=g;else go.SetActive(false);
             }
             var rig=first.rig;var person=rig.person;
-            var looks=people20.source.people[body].looks;
+            bool officer=body>=folk9Bodies;
+            var looks=person.looks;
             var own=person.skin.sharedMaterials;
             for(int look=0;look<Looks23;look++){
                 var set=(Material[])own.Clone();
-                for(int s=0;s<set.Length;s++)if(looks.Length>0)set[s]=looks[look==People20Rig.Outfits?looks.Length-1:Mathf.Min(look,looks.Length-1)];
+                for(int s=0;s<set.Length;s++)if(looks.Length>0)set[s]=looks[Mathf.Min(look,looks.Length-1)];
                 dress23[body*Looks23+look]=set;
+                if(officer){wear23[body*Looks23+look]=person.mid.sharedMaterials;break;}
                 var one=new Material[person.mid.sharedMesh.subMeshCount];
                 for(int m=0;m<one.Length;m++)one[m]=set[Mathf.Min(m,set.Length-1)];
                 wear23[body*Looks23+look]=one;
@@ -637,8 +641,9 @@ namespace Amherst
             rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.Euler(-6,0,0));
             rig.seat.Apply(.3f,1,.32f);
             var shape=new Mesh();
-            person.skin.BakeMesh(shape,true);
-            var skinPose=person.skin.transform.localToWorldMatrix;
+            var outline=officer?person.mid:person.skin; // includes the cap
+            outline.BakeMesh(shape,true);
+            var skinPose=outline.transform.localToWorldMatrix;
             float top=rig.head.position.y+.12f;
             var points=shape.vertices;
             foreach(var v in points)top=Mathf.Max(top,skinPose.MultiplyPoint3x4(v).y);
@@ -646,9 +651,10 @@ namespace Amherst
             Destroy(shape);
             above23[body]=top-rig.pelvis.position.y;
             // The still meshes: the sedan's driver and passenger, cut off below the window line.
+            int carType=officer?Street13PoliceType:Cars18.Sedan;
             for(int seat=0;seat<2;seat++){
-                Drivers23Pose(first,Cars18.Sedan,(Seat23)seat);
-                Drivers23Seat(Cars18.Sedan,(Seat23)seat,body,out var hips,out float size);
+                Drivers23Pose(first,carType,(Seat23)seat);
+                Drivers23Seat(carType,(Seat23)seat,body,out var hips,out float size);
                 meshes23[body*2+seat]=Drivers23Bake(person.mid,hips,size);
             }
             first.root.gameObject.SetActive(false);
@@ -680,7 +686,7 @@ namespace Amherst
         void Drivers23Match(int key){
             if(!folk9On)return;
             foreach(var f in folks)if(f!=null&&f.alive&&f.id==street13LastDriver){
-                f.rig=Drivers23Rig(key,Seat23.Driver);f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
+                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
             }
         }
     }

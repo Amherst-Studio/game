@@ -47,6 +47,8 @@ namespace Amherst {
             public readonly Vector3[] terrain=new Vector3[49*49];
             public readonly StreetPoint[] grid=new StreetPoint[49*49];
             public Bounds gridBounds;
+            public List<Vector3> boltwoodPoints;
+            public List<int> boltwoodIds;
             public Vector3[] contact;       // Mill Street: the heights before the bed was lowered
             public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
@@ -309,6 +311,7 @@ namespace Amherst {
             if(tile.ground!=null)Heist29Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
+            if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;
@@ -397,13 +400,14 @@ namespace Amherst {
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
             if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
-                int nextOut=0;
+                int nextOut=-1;
                 float furthest=-1;
                 for(int i=0;i<retiring.Count;i++){
+                    if(Switch30Keep(retiring[i]))continue;
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
-                long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);
+                if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
             }else if(!float.IsInfinity(best)){
                 var ready=jobs[next];jobs.Remove(next);
                 long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;

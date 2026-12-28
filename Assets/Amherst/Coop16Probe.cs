@@ -54,6 +54,8 @@ namespace Amherst
             while(!ready)yield return null;
             yield return null;
             testThrottle=false;
+            // The gangs' test moves both players itself (Factions28Probe.cs).
+            if(Valley.Has("-factions28Probe"))yield break;
             // The mission test's driver, which plays the shared missions here, waits by this clock.
             StartCoroutine(Missions13Clock());
             bool host=Valley.Has("-coop16Host");
@@ -216,7 +218,10 @@ namespace Amherst
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
-            if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
+            if(!string.IsNullOrEmpty(coop16OnlyIds)){
+                if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                yield return Coop16Stage(6);goto missions;
+            }
             yield return Coop16Stage(1);
             yield return Coop16Move();
             yield return Coop16Windows();
@@ -297,7 +302,10 @@ namespace Amherst
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
-            if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
+            if(!string.IsNullOrEmpty(coop16OnlyIds)){
+                if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                yield return Coop16Stage(6);goto missions;
+            }
             yield return Coop16Stage(1);
             yield return Coop16Move();
             yield return Coop16Windows();
@@ -498,10 +506,11 @@ namespace Amherst
 
         // ------------------------------------------------------------ every activity, and the awkward moments
         int coop28Stage=100,coop28Done,coop28Tried;
-        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,1200);}
+        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,2000);}
         IEnumerator Coop28Run(){
             // The single player's mission driver plays here: players have the new walk.
             move10Known=true;move10On=true;
+            missions13Haste=1;   // as alone: hurrying, a tail walks away from the test's walker
             if(Valley.Has("-coop28Extra"))yield return Coop28Extra();
             else{
                 int at=0;
@@ -529,13 +538,13 @@ namespace Amherst
         void Coop28Ready(int at){
             var e=missions13;
             if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
-            Missions13Unlock(at);
+            Missions13Unlock(at);e.Times[at]=0;          // unlocking another may have marked this one done
             int sky=missions13Book.Activities[at].OfferWeather;
             if((sky>>weather&1)==0)for(int w=0;w<4;w++)if((sky>>w&1)!=0){ChangeWeather(w);break;}
         }
         // The steps of the running activity, with the game's keys, until it is over or 'until' says so.
         IEnumerator Coop28Steps(string id,Func<bool> until=null){
-            var e=missions13;float end=Time.realtimeSinceStartup+600;
+            var e=missions13;float end=Time.realtimeSinceStartup+1500;   // the long drives take the test's driver over ten minutes
             missions13ProbeId=id;missions13ProbeStep=-1;
             bool retried=false;
             while(e.State!=A13.State.Idle&&Time.realtimeSinceStartup<end&&(until==null||!until())){
@@ -579,14 +588,17 @@ namespace Amherst
             if(lead){
                 yield return Coop16Wait(1);
                 yield return Missions13Open(at);
+                // Where two givers stand together the right card can come up late: "1" once more.
+                yield return Missions13Wait(1.5f);
+                if(e.State==A13.State.Idle&&missions13Offer==at)yield return Missions13Press(Key.Digit1);
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,15);
                 Coop16Check(coop16Waited,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
                 if(coop16Waited)yield return Coop28Steps(id);
             }else{
                 Coop28Aside();
-                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,240);
+                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
-                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,700);
+                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
             }
             yield return Coop28Result(id,at);
             yield return Coop28Both();
@@ -594,8 +606,11 @@ namespace Amherst
 
         IEnumerator Coop28Ride(bool guest){
             yield return Coop28Both();
-            Coop16OnRoad(coop16Town+new Vector2(coop16Client?14:0,0),0);
+            // Their own cars stay on another street: left standing in the lane here, one stops the friend's car.
+            Coop16OnRoad(coop16Town+new Vector2(coop16Client?14:0,400),0);
             Missions13StepOut();
+            yield return Missions13Frames(20);
+            player=lastPose=Missions13Beside(coop16Town+new Vector2(coop16Client?14:0,0),0,6);
             yield return Coop16Wait(3);
             string whose=guest?"the guest's":"the host's";
             if(guest==coop16Client){
@@ -605,8 +620,11 @@ namespace Amherst
                 if(ride14.state==Ride14.Waiting){
                     yield return GetIn14();
                     var from=player;
-                    yield return Coop16Wait(12);
-                    Coop16Check(aboard14&&rideCar14!=null&&Vector2.Distance(from,player)>20,whose+" ride drives","metres "+Vector2.Distance(from,player).ToString("F0"));
+                    float began=Time.realtimeSinceStartup;
+                    yield return Coop16Until(()=>Vector2.Distance(from,player)>80,120);
+                    Coop16Check(aboard14&&rideCar14!=null&&coop16Waited,whose+" ride drives",
+                        $"metres {Vector2.Distance(from,player):F0} in {Time.realtimeSinceStartup-began:F0} s, {ride14.state}, halt '{halt14}', speed {(rideCar14==null?0:rideCar14.speed):F1}");
+                    Debug.Log($"AMHERST coop28 {whose} ride: {Vector2.Distance(from,player):F0} m in {Time.realtimeSinceStartup-began:F0} s");
                 }
                 if(up14)yield return Key14(PhoneKey14);
             }
@@ -616,6 +634,7 @@ namespace Amherst
         }
         IEnumerator Coop28Extra(){
             var e=missions13;
+            bool joiner=coop16Client;                     // coop16Client is false while they are out of the game
             int rides=missions13Book.Find("rides"),slice=missions13Book.Find("slice"),over=missions13Book.Find("overdue"),
                 couch=missions13Book.Find("couch"),hunt=missions13Book.Find("hunt");
             // A friend fetches the guest, then the host: each in their own car, and nobody is dropped for it.
@@ -667,7 +686,7 @@ namespace Amherst
                 Coop16Check(e.State==A13.State.Running,"the host is in the middle of couch",e.State.ToString());
                 yield return Missions13Stop();
             }
-            if(coop16Client){
+            if(joiner){
                 // Long enough for the host to finish one and to start the next.
                 yield return Coop16Wait(150);
                 for(int attempt=0;attempt<30&&!coop16On;attempt++){
@@ -675,7 +694,9 @@ namespace Amherst
                     yield return Coop16Until(()=>coop16On||coop16==null,20);
                     if(!coop16On)yield return Coop16Wait(5);
                 }
-                yield return Coop16Until(()=>coop16On&&e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
+                yield return Coop16Until(()=>coop16On,20);
+                e=missions13;                              // the host's again
+                yield return Coop16Until(()=>e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
                 Coop16Check(coop16Waited&&e.Now.Index==couch&&e.GoalText.Length>0&&e.MarkerCount>0,"a late joiner sees what runs, its goal and its marks",
                     $"state {e.State} step {e.StepIndex} marks {e.MarkerCount}");
                 yield return Coop16Wait(3);
@@ -718,6 +739,30 @@ namespace Amherst
                 yield return Coop28Steps("hunt");
             }else{Coop28Aside();yield return Coop16Until(()=>e.State==A13.State.Idle,600);}
             yield return Coop28Result("hunt",hunt);
+        }
+
+        IEnumerator Switch30GuestProbe(){
+            yield return Coop16Stage(1,20);
+            var other=coop16Guests[coop16Client?0:1];
+            int mine=traveler,theirs=other.person;
+            var origin=other.map;
+            int cars=traffic.Count,people=folkAlive;
+            yield return Coop16Stage(2,20);
+            if(coop16Client){
+                Switch30Previous=traveler==1?2:1;
+                var life=Switch30Lives[Switch30Previous]=Switch30Home(Switch30Previous);
+                yield return CastKey(Actions.Legacy(Cmd.Traveler));
+                yield return Coop16Until(()=>traveler!=mine&&!Switch30Transition,16);
+                Coop16Check(coop16Waited&&walking&&(player-life.map).sqrMagnitude<9&&other.person==theirs,
+                    "guest switches and regains control",Switch30Busy().ToString());
+            }else{
+                yield return Coop16Until(()=>other.person!=theirs&&(other.map-origin).sqrMagnitude>30*30,16);
+                Coop16Check(coop16Waited&&traveler==mine&&other.rigPerson==other.person,
+                    "host sees new guest body and position",other.map.ToString());
+                Coop16Check((cars==0||traffic.Count>0)&&(people==0||folkAlive>0),
+                    "host street survives",cars+"/"+traffic.Count+" cars "+people+"/"+folkAlive+" people");
+            }
+            yield return Coop16Stage(3,20);
         }
 
         // One activity, its steps shared: the guest starts it; the two take turns, the host answers

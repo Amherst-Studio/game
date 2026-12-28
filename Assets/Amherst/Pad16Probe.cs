@@ -10,7 +10,7 @@ namespace Amherst
 {
     public sealed partial class Pad16Host
     {
-        bool pad16ProbeStarted;
+        internal bool pad16ProbeStarted;
         int pad16ProbeFails;
 
         void LateUpdate(){
@@ -120,11 +120,13 @@ namespace Amherst
             yield return Pad16WaitSec(.3f);
             Pad16Line(pad16WheelUsed==used,"wheel released in the middle",pad16WheelUsed,used);
 
-            bool view=game.Pad16OnFootView;
-            yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);
-            yield return Pad16WaitSec(.25f);
-            Pad16Line(game.Pad16OnFootView!=view,"camera view",view?1:0,game.Pad16OnFootView?1:0);
-            if(game.Pad16OnFootView!=view){yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);yield return Pad16WaitSec(.2f);}
+            int view=game.View33;
+            for(int press=1;press<=4;press++){
+                yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);
+                yield return Pad16WaitSec(.25f);
+                int expected=(view+press)%4;
+                Pad16Line(game.View33==expected,"camera view "+press,game.View33,expected);
+            }
 
             yield return Pad16WheelAt(Pad16Aim(1,8,false),.35f);
             yield return Pad16WaitSec(.3f);
@@ -142,8 +144,9 @@ namespace Amherst
 
             int who=game.Pad16Traveler;
             yield return Pad16WheelAt(Pad16Aim(4,8,false),.35f);
-            yield return Pad16WaitSec(.3f);
-            Pad16Line(game.Pad16Traveler!=who,"next traveler",game.Pad16Traveler,who);
+            float switchEnd=Time.realtimeSinceStartup+14;
+            while(game.Switch30Transition&&Time.realtimeSinceStartup<switchEnd)yield return null;
+            Pad16Line(game.Pad16Traveler!=who,"previous traveler",game.Pad16Traveler,who);
 
             yield return Pad16WheelAt(Pad16Aim(5,8,false),.35f);
             yield return Pad16WaitSec(.5f);
@@ -814,7 +817,8 @@ namespace Amherst
                 game.Window16Close();
                 yield return null;yield return null;
                 side.Pad16Slow(game);
-                Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
+                Pad16Line(session?Mathf.Approximately(Time.timeScale,1):Time.timeScale<.5f,
+                    how+(session?" the stunt keeps full speed":" the stunt slows the clock"),Time.timeScale,session?1:.32f);
                 game.Window16Open(null);
                 yield return null;yield return null;
                 // Alone, a window also stops the world (LateUpdate in Handling.cs); in a session it runs on.
@@ -830,9 +834,9 @@ namespace Amherst
         }
 
         void Pad16Prompts(){
-            string walk=Pad16.Text("Y   CAR     N   TRAVELER     TAB   INSPECT     M   MAP");
-            string car=Pad16.Text("N   TRAVELER      B   CAR      K   PAINT");
-            bool ok=walk.Contains("LB + stick: TRAVELER, INSPECT")&&car=="LB + stick: TRAVELER, CAR, PAINT"
+            string walk=Pad16.Text("Y   CAR     N   SWITCH     TAB   INSPECT     M   MAP");
+            string car=Pad16.Text("N   SWITCH      B   CAR      K   PAINT");
+            bool ok=walk.Contains("LB + stick: SWITCH, INSPECT")&&car=="LB + stick: SWITCH, CAR, PAINT"
                 &&Pad16.Text("X     Request crossing").StartsWith("LB + stick",System.StringComparison.Ordinal)
                 &&Pad16.Text("G   TAKE OVER")=="LB + stick: TAKE OVER";
             if(!ok)Debug.Log("AMHERST pad probe: prompts '"+walk+"' '"+car+"'");

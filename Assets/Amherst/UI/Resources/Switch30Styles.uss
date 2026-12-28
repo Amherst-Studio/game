@@ -1,0 +1,21 @@
+@import url("Screens.uss");
+#switch30 {
+    position: absolute; left: 12%; right: 12%; bottom: 9%;
+    padding: 18px 22px; background-color: var(--ink);
+    color: var(--milk); -unity-font: var(--regular); font-size: 18px;
+    border-radius: 12px;
+}
+#strip { flex-direction: row; margin: 10px -4px; }
+#switch30 .heading { color: var(--mint); letter-spacing: 3px; -unity-font: var(--heavy); }
+#strip .traveler {
+    flex-grow: 1; flex-basis: 0; height: 106px; margin: 4px;
+    align-items: flex-start; justify-content: center; padding-left: 14px;
+    background-image: none; background-color: var(--slate); color: var(--milk);
+    border-radius: 7px; border-width: 2px; border-color: var(--rule);
+}
+#strip .title { -unity-font: var(--heavy); font-size: 23px; }
+#strip .distance, #local { color: var(--muted); font-size: 16px; }
+#strip .picked, #strip .traveler:hover { border-color: var(--gold); }
+#strip .picked .title, #close-hint { color: var(--gold); }
+#strip .unavailable { background-color: rgb(35,42,48); color: rgb(161,170,175); }
+#strip .unavailable .title { color: rgb(161,170,175); }

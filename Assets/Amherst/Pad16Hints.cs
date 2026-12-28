@@ -91,7 +91,8 @@ namespace Amherst
                 made=Word(made,"H SHEATH",knife+" SHEATH");
                 made=Word(made,"H to draw",knife+" to draw");
             }
-            made=Word(made,"N   TRAVELER","LB   TRAVELER");
+            made=made.Replace("N   HOLD TO CHOOSE","Hold LB on Switch");
+            made=Word(made,"N   SWITCH","LB   SWITCH");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Actions.Label(Cmd.LeaveInspect,Name("B"))+"   BACK");
             made=Word(made,"C   VIEW",foot?"LB   VIEW":ButtonName("B")+"   VIEW");      // on foot B is the menu
@@ -126,11 +127,11 @@ namespace Amherst
         // Whole messages and parts of them, longest first where one holds another. {Y} is the button's own name.
         static readonly string[,] pad16Phrases={
             {"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in","Left stick Walk  /  {A} Run  /  LB + stick: Jump  /  {Y} Get in"},
-            {"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Traveler    /    {Y}   Get in"},
+            {"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Switch / hold to choose    /    {Y}   Get in"},
             {"WASD Drive  /  F Step out","{RT} Drive  /  Left stick Steer  /  {Y} Step out"},
             {"W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",
                 "{RT} Throttle / {LT} Brake / Left stick Lean / {A} Rear brake / LB Push / {B} View / {Y} Get off"},
-            {"N   Traveler    /    B   Car    /    K   Paint","LB + stick: Traveler, Swap car, Paint"},
+            {"N   Switch / hold to choose    /    B   Car    /    K   Paint","LB + stick: Switch / hold to choose, Swap car, Paint"},
             {"F   Step out","{Y}   Step out"},{"F   ENTER","{Y}   ENTER"},{"F   STEP OUT","{Y}   STEP OUT"},
             {"press F to pick it up","press {Y} to pick it up"},{"press F to step out","press {Y} to step out"},
             {"Press F to step out","Press {Y} to step out"},{"Press F to get out","Press {Y} to get out"},{"Step out with F.","Step out with {Y}."},

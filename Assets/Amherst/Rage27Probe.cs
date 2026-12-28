@@ -134,6 +134,10 @@ namespace Amherst
                 if(run==3){
                     // The driver is gone for good: the car may not drive off without one while somebody looks.
                     int count=traffic.Count;
+                    // Behind the car, which the camera then has in view.
+                    player=c.lane-dir*Rage27Near;
+                    for(int k=0;k<20&&rage27Slot>=0;k++)yield return null;
+                    if(rage27Slot<0||Life21Hidden(c.lane)){Rage27Check(false,$"the car is not in view, slot={rage27Slot}");continue;}
                     FolkRemove(rage27Slot);
                     var stood=c.lane;float shift=0;bool empty=true;
                     for(t=0;t<Rage27Stay;t+=Valley.Dt){
@@ -144,7 +148,7 @@ namespace Amherst
                     bool left=rage27Stage==Rage27Stage.Left&&rage27Slot<0;
                     Rage27Check(left&&empty&&shift<Rage27Park&&t>Rage27Wait,
                         $"driver gone: stage={rage27Stage} empty={empty} moved={shift:F2} watched={t:F1}s");
-                    player=c.lane-dir*(Rage27Range-Rage27Away);
+                    player=c.lane+dir*Rage27Away;          // ahead of it, with the back to it
                     for(t=0;t<Rage27TestRecovery&&rage27Car!=null;t+=Valley.Dt)yield return null;
                     Rage27Check(rage27Car==null&&c.life21==0,$"out of sight it is traffic again after {t:F1}s, cars {count}->{traffic.Count}");
                     continue;

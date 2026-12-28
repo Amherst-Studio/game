@@ -46,8 +46,8 @@ namespace Amherst
                     File.ReadAllText(Path.Combine(folder,"cast.json")),texts,names);
             }catch(Exception e){Debug.LogWarning("AMHERST activities unavailable: "+e.Message);return;}
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
-            // There is no bus and no bicycle in this town yet.
-            missions13.Can.Remove("bus");missions13.Can.Remove("bicycle");
+            missions13.Can.Remove("bus");
+            Bike29Start();
             if(Valley.Failed("sidejobs"))missions13.Can.Remove("ramps");
             CandidoStart();
             Missions13FindStarts();
@@ -130,6 +130,11 @@ namespace Amherst
             w.Vehicle=walking?-1:missions13LoanActor>=0?missions13LoanKind:0;
             w.Car=walking?-1:missions13LoanActor;
             w.Driving=!walking;
+            if(Bike29Riding){
+                w.Vehicle=Bike29Type;w.Car=Bike29Loan;w.Driving=true;w.Speed=Bike29Core.Speed;
+                hit=Bike29Hit;missions13Lean=Mathf.Abs(Mathf.Tan(Bike29Core.Lean));
+            }
+            Bike29Hit=0;
             // In a friend's car: nobody's foot and nobody's wheel.
             if(aboard14){w.Speed=rideCar14!=null?Mathf.Abs(rideCar14.speed):0;w.Vehicle=A13.Book.Vehicle("suv");w.Car=-1;w.Driving=false;}
             if(hit>w.Hit)w.Hit=hit;
@@ -169,11 +174,13 @@ namespace Amherst
             missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
-        void Missions13Drain(){
+        void Missions13Drain(int retryBy=0){
             while(missions13.Take(out var happened)){
                 if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
-                // A borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
-                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A>=0&&happened.B>=0)happened.C=Coop16Wheel(happened.B);
+                // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
+                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy;
+                // Any other borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
+                else if(happened.Kind==A13.EventKind.PutPlayer&&happened.A>=0&&happened.B>=0)happened.C=Coop16Wheel(happened.B);
                 Missions13Event(in happened);
             }
             for(int k=0;k<missions13.CastCount;k++)
@@ -223,7 +230,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
-            if(talkable&&walking&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
+            if(talkable&&walking&&!Bike29Riding&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
             if(e.State==A13.State.Stopped){
                 if(Missions13Digit(0))Missions13Retry();
                 else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
@@ -231,7 +238,9 @@ namespace Amherst
             }
             if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
             // The phone rang during a stage or race: the card comes once the result is closed.
-            if(missions13Later>=0&&!RaceBusy23&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
+            // The same key would answer both: 1 gave the mugger the wallet and took the mission, which ended the robbery.
+            if(missions13Offer>=0&&Events16First){missions13Later=missions13Offer;missions13Offer=-1;}
+            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
@@ -243,7 +252,7 @@ namespace Amherst
             }
             if(Heist29Press())return;
             if(!Tap(Key.E))return;
-            if(missions13Near>=0){if(!window16&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
+            if(missions13Near>=0){if(!window16&&!Events16First&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
         // Open to the player, and its weather suits.
@@ -269,17 +278,17 @@ namespace Amherst
             Missions13Drain();
             return true;
         }
-        void Missions13Retry(){
+        void Missions13Retry(int by=0){
             if(Coop16Ask(C16Retry,0))return;
             // The fade of an arrest would move them to the station after the retry.
             if(Heist29Fades()){Missions13Sign("ONE MOMENT");return;}
-            if(missions13.Retry()){Missions13ClearCard();Missions13Drain();}
+            if(missions13.Retry()){Missions13ClearCard();Missions13Drain(by);}
         }
         void Missions13Event(in A13.Event e){
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
-                    if(RaceBusy23)missions13Later=e.A;
+                    if(RaceBusy23||Events16First)missions13Later=e.A;
                     else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
@@ -289,7 +298,10 @@ namespace Amherst
                     missions13Day=(int)Math.Floor(e.Clock/24);missions13Hour=missions13AskedHour=to;missions13ClockWait=4;
                     Valley.RequestHour(to,true);Missions13Fade();
                 }break;
-                case A13.EventKind.PutPlayer:if(!coop16ServerOn)Missions13PutPlayer(in e);break;
+                case A13.EventKind.PutPlayer:
+                    if(e.A==Bike29Type&&e.B>=0)Bike29Retry(e.B,new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad,e.C);
+                    else if(!coop16ServerOn)Missions13PutPlayer(in e);
+                    break;
                 case A13.EventKind.PutActor:Missions13PutActor(in e);break;
                 case A13.EventKind.Release:Missions13Release(e.A);break;
                 case A13.EventKind.Checkpoint:Missions13Sign("CHECKPOINT");Missions13Chime();break;
