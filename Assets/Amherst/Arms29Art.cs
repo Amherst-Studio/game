@@ -14,11 +14,9 @@ namespace Amherst
         readonly List<Object> arms29Made=new();
         readonly Material[] arms29Paints=new Material[6];
         readonly Material[] arms29PackMats=new Material[Arms29.Count];
-        readonly Street20Props arms29HandProps=new();
 
         partial void Arms29ArtStart(){}
         partial void Arms29ArtDispose(){
-            arms29HandProps.Dispose();
             foreach(var o in arms29Made)if(o)Destroy(o);
             arms29Made.Clear();
             System.Array.Clear(arms29Pieces,0,arms29Pieces.Length);
@@ -27,15 +25,16 @@ namespace Amherst
         }
 
         // 'at' is the pose of the right hand: muzzle or head along its forward, top along its up.
-        // 'work' 0..1: barrels broken open, cylinder swung out, bolt drawn, magazine out.
+        // 'work' 0..1: the share of a reload that is gone, 0 at rest. The parts are out from .2 to .8.
         partial void Arms29ArtPut(Street20Props into,int row,Matrix4x4 at,float work,bool far){
             if(row==1){if(knife20Mesh)into.Put(knife20Mesh,knife20Brass,at,knife20Steel,cast:!far);return;}
             if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:!far);return;}
             if(row<=0||row>=Arms29.Count)return;
             var pieces=arms29Pieces[row*2+(far?1:0)]??Arms29Load(row,far);
+            float open=Mathf.Clamp01((Mathf.Min(work,1-work)-.1f)*10);
             for(int i=0;i<pieces.Length;i++){
                 ref readonly var p=ref pieces[i];
-                var pose=work>0&&p.name!="Body"?at*Arms29Moved(row,p.name,Mathf.Clamp01(work))*p.local:at*p.local;
+                var pose=open>0&&p.name!="Body"?at*Arms29Moved(row,p.name,open)*p.local:at*p.local;
                 into.Put(p.mesh,p.first,pose,p.second,cast:!far);
             }
         }
@@ -116,65 +115,6 @@ namespace Amherst
                 list[i]=new Arms29Piece{mesh=filters[i].sharedMesh,first=material,
                     name=far?"Body":filters[i].name,local=root*filters[i].transform.localToWorldMatrix};
             return list;
-        }
-
-        // ------------------------------------------------------------ in the hand, carried (not aimed)
-        // The found weapon the player has drawn. Called after the bodies are posed.
-        void Arms29HandLate(float dt){
-            int row=arms29Held;
-            bool shown=row>1&&row!=7&&!(row==2&&street13Bat)&&Arms29Owns(row)&&Arms29CanHold&&!Guns27Out&&!Knife20Drawn
-                &&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null;
-            if(shown&&dt<=0)return;   // time stands still: what was drawn last stays
-            if(shown){
-                var carried=walker.position-arms29CarriedAt;
-                float run=Mathf.Clamp01((new Vector2(carried.x,carried.z).magnitude/dt-2)/2);
-                arms29CarriedAt=walker.position;
-                Arms29ArtCarry(arms29HandProps,activePerson,row,run,0);
-            }
-            arms29HandProps.Finish();
-        }
-        Vector3 arms29CarriedAt;
-
-        // Any character: the weapon of 'row' held ready, on top of whatever the body is doing.
-        // Long guns take their place first and both hands go to them; the rest sit in the right palm.
-        void Arms29ArtCarry(Street20Props into,CastRig rig,int row,float run,float work){
-            if(rig==null||rig.right==null||rig.right.wrist==null)return;
-            var body=rig.body;var f=body.forward;var r=body.right;var up=Vector3.up;
-            Vector3 aim,origin;
-            bool longGun=Arms29.Rows[row].hands==Arms29.Grip.Apart;
-            if(longGun){
-                float scale=rig.WorldSize;
-                origin=rig.pelvis.position+(r*.14f+f*.20f+up*.10f)*scale;
-                aim=Vector3.Lerp(f*.45f-up*.55f-r*.70f,f*.40f+up*.60f-r*.69f,run).normalized;
-                Arms29Reach(rig.right,origin,r-up*1.2f);
-                var left=origin+Quaternion.LookRotation(aim,up)*Arms29Models.Of[row].left;
-                Arms29Reach(rig.left,left,-r-up*1.2f);
-                Arms29Curl(rig.left,1,aim);Arms29Curl(rig.right,2,aim);
-            }else{
-                aim=(Arms29.Rows[row].kind==2?f*.55f-up*.83f:f*.8f+up*.45f).normalized;
-                Arms29Curl(rig.right,Arms29.Rows[row].kind==2?2:1,aim);
-                origin=Arms29Palm(rig.right);
-            }
-            Arms29ArtPut(into,row,Matrix4x4.TRS(origin,Quaternion.LookRotation(aim,up),Vector3.one),work,false);
-        }
-
-        // Three quarters of the way from the wrist to the middle knuckle.
-        static Vector3 Arms29Palm(BodySide hand){
-            var knuckle=hand.digits[2,0];
-            return knuckle!=null?Vector3.Lerp(hand.wrist.position,knuckle.position,.75f):hand.wrist.position;
-        }
-        // Twice: turning the arm moves the palm against the wrist.
-        static void Arms29Reach(BodySide hand,Vector3 palm,Vector3 elbow){
-            for(int i=0;i<2;i++)Reach(hand.upper,hand.lower,hand.wrist,palm-(Arms29Palm(hand)-hand.wrist.position),elbow);
-        }
-        static void Arms29Curl(BodySide hand,int from,Vector3 along){
-            var index=hand.digits[1,0];var little=hand.digits[4,0];
-            if(index==null||little==null||(index.position-little.position).sqrMagnitude<=1e-6f)return;
-            var across=(index.position-little.position).normalized;
-            for(int i=from;i<=4;i++){
-                var curl=Quaternion.AngleAxis(-48*hand.sign,across);
-                for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
-            }
         }
     }
 }
