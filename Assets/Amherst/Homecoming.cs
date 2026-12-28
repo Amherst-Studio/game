@@ -237,6 +237,7 @@ namespace Amherst
             }
             yield return StartHooks();
             yield return Crash16Warm();
+            yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);
             // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
             if(Intro30Playing&&!intro30Fresh){
