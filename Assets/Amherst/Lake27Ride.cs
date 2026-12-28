@@ -213,6 +213,14 @@ namespace Amherst
             cruise=false;gaze=pitch=0;floor=null;
             Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Astern  /  {Left} {Right} Steer  /  {Camera} View  /  {EnterExit} Get out","{Gas} Throttle  /  {Brake} Astern  /  {Move} Steer  /  {View} View  /  {Board} Get out"),6);
         }
+        Vector2 Lake27SwimExit61(Lake27Boat boat){
+            var side=TriumphMap(boat.body.transform.right).normalized;
+            var to=player+side*1.25f;
+            var other=player-side*1.8f;
+            float depth=Swim21Depth(to),opposite=Swim21Depth(other);
+            // A small difference can put only one side in swimming water.
+            return opposite>depth+.3f||depth<Swim21Float&&opposite>=Swim21Float?other:to;
+        }
         // Out onto the nearest dry thing (dock, bank, shallows), else over the side.
         internal void Lake27Out(Lake27Boat boat,bool thrown){
             var at=TriumphMap(boat.body.position);
@@ -235,15 +243,11 @@ namespace Amherst
             Lake27Hold(false);
             onFootView=lake27ViewWas;pace=runWeight=speed=0;
             bool swim=float.IsInfinity(best);
-            if(swim){
-                var side=TriumphMap(boat.body.transform.right).normalized;
-                to=player+side*1.25f;
-                if(level-data.Height(to)<level-data.Height(player-side*1.8f)-.3f)to=player-side*1.8f;
-            }
+            if(swim)to=Lake27SwimExit61(boat);
             player=lastPose=to;bodyAngle=yaw=heading;
             if(Move10On){
                 Move10Begin();
-                if(swim)Coop29EnterWater(to,level);
+                if(swim&&Swim21Level(to,out float surface))Coop29EnterWater(to,surface);
             }
             ReleaseCamera();
         }

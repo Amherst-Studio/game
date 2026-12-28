@@ -248,7 +248,11 @@ namespace Amherst
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
             police30Said=police30Gone=0;police30Was=player;
-            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){yield return Police30Frame();Police30Trace();}
+            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){
+                yield return Police30Frame();Police30Trace();
+                if(street13Seen)seen+=Mathf.Min(.066f,Time.deltaTime);
+                foreach(var c in street13Cops)if(c.on)close=Mathf.Min(close,Vector2.Distance(c.map,player));
+            }
             else{
                 var act=route==2?Police30Hike():Police30Drive(stars,route,run);
                 while(act.MoveNext()){

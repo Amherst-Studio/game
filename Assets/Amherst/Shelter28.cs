@@ -354,6 +354,7 @@ namespace Amherst {
 
         // ------------------------------------------------------------ felling
         bool Shelter28Trunk()=>town.Shelter28Nearest(player,1.3f,out var tree)&&(tree.c-shelter28Site.centre).sqrMagnitude<Shelter28Woods*Shelter28Woods;
+        Vector2 shelter28Toward61;
         void Shelter28Chop(){
             var lying=Shelter28Lying(1.7f);
             town.Shelter28Nearest(player,1.3f,out var tree);
@@ -376,6 +377,8 @@ namespace Amherst {
             Vector2 toward=(player-tree.c).normalized;
             if(!Shelter28Bark(tree,toward,out shelter28Contact,out _,out _))return;
             var target=new Vector2(shelter28Contact.x,-shelter28Contact.z);
+            // An uneven trunk shifts the stance sideways. Keep the angle the blade used.
+            shelter28Toward61=toward;
             player=lastPose=target+toward*.91f;
             m10Vel=default;
             Shelter28Face(target);
@@ -484,7 +487,7 @@ namespace Amherst {
                 case 2:{
                     var stem=new Vector2(b,-c);
                     if(!s.axe||Shelter28Gone(stem)||(stem-shelter28Site.centre).sqrMagnitude>Shelter28Woods*Shelter28Woods)return;
-                    var away=stem-(who==0?player:coop16Guests[who].map);
+                    var away=who==0?-shelter28Toward61:stem-coop16Guests[who].map;
                     var hit=s.notches.Find(q=>Mathf.Abs(q.x-b)<.05f&&Mathf.Abs(q.z-c)<.05f);
                     if(hit==null){
                         // Bound the number of unfinished trees in the save and in C16Shelter.
