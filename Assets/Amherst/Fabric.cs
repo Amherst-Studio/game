@@ -711,13 +711,13 @@ namespace Amherst {
                 FabricWearAttach(go,mesh,built);
                 if(host?.season22!=null)try{SeasonRoofRead22(built,mesh,go.transform.position);}catch(System.Exception e){host.SeasonFault22(e);}
                 live.front22=built.fronts22;
-                live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=built.treads36;live.bounds=box;
+                live.near=go;live.nearMesh=mesh;live.nearSlots=built.slots;live.nearPaints=built.paints;live.groups=built.groups;live.lights=built.lights;live.floors=built.treads36;live.bounds=box;
                 if(Solid18.New&&live.groups!=null)FabricStand18(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricShow18;
                 go.SetActive(live.nearShown);
                 FabricFarDrawn(live);
             }else{
-                live.far=go;live.farMesh=mesh;
+                live.far=go;live.farMesh=mesh;live.farSlots=built.slots;live.farPaints=built.paints;
                 FabricFarDrawn(live);
             }
             Load13.End(Load13.FabricFinish,start);
