@@ -30,7 +30,9 @@ namespace Amherst {
             AttachGround=77,AttachShore=78,AttachRoads=79,AttachMesh=80,AttachThings=81,AttachTrees=82,AttachPages=83,AttachBlit=84,
             AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,
             // Baked ground: everything about it in a frame, and the part in which the main thread waits for a worker.
-            ContactAll=90,ContactWait=91,FlightStart=92,FlightFloor=93,FlightArrive=94,FlightReset=95,FlightRepair=96,Count=97;
+            ContactAll=90,ContactWait=91,FlightStart=92,FlightFloor=93,FlightArrive=94,FlightReset=95,FlightRepair=96,
+            Lake=97,RoomStart=98,RoomPart=99,RoomSeat=100,Resource=101,IntroFill=102,IntroRidge=103,IntroPlace=104,
+            FabricCopy=105,FabricPaint=106,FabricStand=107,FabricFinish=108,GroundMesh=109,GroundMaps=110,Count=111;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -42,7 +44,9 @@ namespace Amherst {
             "draw-fabric","draw-homelight","draw-bounce","draw-trees","draw-batches","patch-wait",
             "attach-ground","attach-shore","attach-roads","attach-mesh","attach-things","attach-trees","attach-pages","attach-blit",
             "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame","contact-all","contact-wait",
-            "flight-start","flight-floor","flight-arrive","flight-reset","flight-repair"};
+            "flight-start","flight-floor","flight-arrive","flight-reset","flight-repair",
+            "lake","room-start","room-part","room-seat","resource","intro-fill","intro-ridge","intro-place",
+            "fabric-copy","fabric-paint","fabric-stand","fabric-finish","ground-mesh","ground-maps"};
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];

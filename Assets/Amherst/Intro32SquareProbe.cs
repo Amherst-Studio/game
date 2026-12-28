@@ -37,6 +37,7 @@ namespace Amherst {
         void Intro32Sample(bool cut=false){
             double now=Intro32Now,ms=(now-intro32Last)*1000;
             intro32Last=now;
+            Hitch36.Current.Square(ms,cut,lens.transform.position);
             if(cut)intro32CutWorst=Math.Max(intro32CutWorst,ms);
             else intro32Worst=Math.Max(intro32Worst,ms);
             intro32Resident=Math.Max(intro32Resident,town.LiveCount);
@@ -110,6 +111,7 @@ namespace Amherst {
             intro32Readers=0;
             intro32LowMB=long.MaxValue;
             bool held=true;
+            Hitch36.Current.Begin("square-"+"ABCD"[id],intro32Centers[id],0);
             Require(Intro32Load(intro32Centers[id],intro32Eyes[id],intro32Aims[id]-intro32Eyes[id],pin,intro32Stands[id]),"INTRO32 FAIL request");
             int expected=pin.HasValue?40:49;
             int halfway=(Intro32Cells+expected)/2;
@@ -161,6 +163,7 @@ namespace Amherst {
         IEnumerator Intro32Back(Vector2 at,Vector2 carAt,bool foot,float yawBefore){
             double start=intro32Last=Intro32Now;
             intro32Worst=intro32CutWorst=0;
+            Hitch36.Current.Begin("return",at,0);
             while(!Intro32End()){
                 Intro32Cover(1,(float)(intro32Last-start));
                 yield return intro32Frame;
@@ -179,6 +182,7 @@ namespace Amherst {
 
         IEnumerator Intro32SquareProbe(){
             Require(!coop16ServerOn&&!Valley.Headless&&!Coop16Runs&&data.lake27!=null,"INTRO32 FAIL needs solo graphics and lake data");
+            using var hitch=new Hitch36(false);
             intro32Frame=new WaitForEndOfFrame();
             intro32Deadline=Intro32Now+420;
             intro32Pass=true;

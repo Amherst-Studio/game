@@ -16,12 +16,10 @@ namespace Amherst {
             var origin=new Vector3(cell.x*144+72,0,-(cell.y*144+72));
             built.floors.Add(p+origin);built.floors.Add(q+origin);built.floors.Add(r+origin);
         }
-    }
-    public sealed partial class Neighborhood {
-        // Steps become a ramp from the ground to their top tread. Worker results, finished on the main thread.
+        // The reader already owns all the tread poses and the porch triangles.
         Vector3[] FabricFloors(FabricBuilt built){
             if(built.groups!=null)foreach(var group in built.groups){
-                var kit=fabric.kits[group.kit];
+                var kit=set.kits[group.kit];
                 if(!kit.name.StartsWith("steps_",System.StringComparison.Ordinal))continue;
                 var shape=kit.lods[0].position;
                 Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
@@ -42,6 +40,8 @@ namespace Amherst {
             }
             return built.floors.ToArray();
         }
+    }
+    public sealed partial class Neighborhood {
         // Whether the floors of a cell are known, or never will be. Yard props wait for this.
         internal bool FabricFloorsReady(Vector2Int cell)=>fabric==null||!fabric.cells.ContainsKey(cell)||
             fabricLive.TryGetValue(cell,out var live)&&live.floors!=null;

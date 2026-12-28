@@ -339,6 +339,9 @@ namespace Amherst
             var f=folks[slot];
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
+#if AMHERST_TESTS
+            Hitch36.Current?.Person(f.id);
+#endif
             f.rig=(f.id+Valley.HashInt(f.id,2))%FolkLooks.Rigs;
             f.look=Valley.HashInt(f.id*31+5,FolkLooks.PerRig);
             f.scale=Mathf.Lerp(.94f,1.06f,Valley.Hash01(f.id,2));

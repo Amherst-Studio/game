@@ -53,7 +53,9 @@ namespace Amherst {
             town.Intro32Cut();
             if(intro32Stand.HasValue){
                 intro32Moved=true;
+                long start=Load13.Begin();
                 Place(intro32Stand.Value,bearing,layer);
+                Load13.End(Load13.IntroPlace,start);
             }
             CutHistory();
             return true;
@@ -76,7 +78,9 @@ namespace Amherst {
             return true;
         }
         void Intro32Home(){
+            long start=Load13.Begin();
             Place(intro32Home.map,intro32Home.yaw,intro32Home.layer);
+            Load13.End(Load13.IntroPlace,start);
             if(intro32Home.onFoot)Switch30RestoreFoot(intro32Home);
         }
         void Intro32Resume(){
@@ -154,7 +158,13 @@ namespace Amherst {
             bool near=Distance(key,previous)<=2||Distance(key,Cell(intro32Foot))<=1||front&&gap<300*300;
             return gap+(front?0:1000000)+(near?0:2000000);
         }
-        // Far18 rebuilds all silhouettes on a long jump. Only the loader sees the new center before the cut.
+        bool IntroFill36(){
+            long start=Load13.Begin();
+            bool done=Fill18(Time.realtimeSinceStartupAsDouble+.002);
+            Load13.End(Load13.IntroFill,start);
+            return done;
+        }
+        // Only the loader sees the new center before the cut.
         void Intro32Step(){
             var visible=previous;
             previous=intro32Ring;
@@ -165,7 +175,7 @@ namespace Amherst {
                 intro32Settled=contacts&&unfilled==intro32Held&&retiring.Count==intro32Held&&jobs.Count==0
                     &&active.TryGetValue(Cell(intro32Foot),out var block)&&block.contact!=null
                     &&active.ContainsKey(Cell(intro32Eye))&&(!lake||intro32Pin.HasValue||Lake27Ready)
-                    &&(intro32Settled||Fill18(Time.realtimeSinceStartupAsDouble+.002));
+                    &&(intro32Settled||IntroFill36());
                 bool ridgeReady=pendingRidge!=null?ridgeCell==previous&&pendingRidge.IsCompleted
                     :ridgePublished31&&intro32PublishedCell==previous;
                 Intro32Ready=Intro32Waiting&&intro32Settled&&ridgeReady;
@@ -177,7 +187,9 @@ namespace Amherst {
         internal void Intro32Cut(){
             Patches21Stop();
             previous=intro32Ring;
+            long start=Load13.Begin();
             if(pendingRidge!=null)PublishHorizon(previous);
+            Load13.End(Load13.IntroRidge,start);
             Intro32View=intro32Center;
             intro32Pin=null;
             intro32Held=0;

@@ -20,7 +20,7 @@ namespace Amherst {
                 public readonly List<Car10Pose> burnt=new List<Car10Pose>();
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
                 public readonly List<Car10Pose> tires=new List<Car10Pose>();
-                public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>();
+                public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>(16);
                 public void Clear(){
                     moving=false;burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
@@ -212,6 +212,9 @@ namespace Amherst {
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
                 if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
+#if AMHERST_TESTS
+                Hitch36.Current?.Vehicle(id);
+#endif
                 float adjust=Mathf.Repeat(color*3.73f,8);
                 float close=(moving?MovingNear:34)+adjust,middling=(moving?MovingMiddle:89)+adjust;
                 int lod=d<close*close?0:d<middling*middling?1:2;

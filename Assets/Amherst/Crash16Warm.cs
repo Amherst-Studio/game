@@ -94,6 +94,7 @@ namespace Amherst
             Add(solids[1],metal);Add(solids[0],metal);Add(solids[0],black);
             if(postKit<models.Count)Add(models[postKit],walls);
             if(host!=null&&host.kerbside!=null)Add(host.kerbside.field.Near((int)KerbsideKit.Kind.Mailbox),host.kerbside.field.material);
+            lake27Moored?.Warm36(add);
             if(!plants13)return;
             var seen=new HashSet<Material>();
             foreach(var k in kinds18){

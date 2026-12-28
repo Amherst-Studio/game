@@ -77,6 +77,9 @@ namespace Amherst
             string path=Path.Combine(score17Folder,name+".ogg");
             if(!File.Exists(path))return null;
             var r=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,AudioType.OGGVORBIS);
+#if AMHERST_TESTS
+            Hitch36.Current?.Sound(path);
+#endif
             ((DownloadHandlerAudioClip)r.downloadHandler).streamAudio=stream;
             r.SendWebRequest();return r;
         }

@@ -45,12 +45,13 @@ namespace Amherst {
             internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
             internal FabricCell18Kits small18;    // the small kit pieces as objects (null: it has none)
         }
-        readonly Dictionary<Vector2Int,FabricLive> fabricLive=new Dictionary<Vector2Int,FabricLive>();
+        readonly Dictionary<Vector2Int,FabricLive> fabricLive=new Dictionary<Vector2Int,FabricLive>(384);
         readonly List<Vector2Int> fabricDrop=new List<Vector2Int>(64);
         readonly ConcurrentQueue<FabricBuilt> fabricDone=new ConcurrentQueue<FabricBuilt>();
         BlockingCollection<FabricAsk> fabricAsks;
         Thread fabricThread;
         int fabricPending;
+        FabricBuilt fabricUpload36;
         Vector3 fabricEye=new Vector3(1e9f,0,1e9f);
         int fabricHurry=90;
         readonly Stopwatch fabricClock=new Stopwatch();
@@ -88,7 +89,7 @@ namespace Amherst {
         // the paint is the base colour, the wall texture the base map and normal map. Slots without a wall texture (paint,
         // metal), and far walls, take their colours from one palette texture as the base map.
         const float WallGain=1.25f;      // the wall textures are stored 1.25 times darker, to have room above the mean
-        readonly Dictionary<int,Material> fabricPaints=new Dictionary<int,Material>();
+        readonly Dictionary<int,Material> fabricPaints=new Dictionary<int,Material>(1024);
         Texture2D[] fabricShade,fabricRelief;
         static Material WallMaterial(Texture shade,Texture relief,float bump,Color32 paint,float smooth,float metal){
             var m=Valley.NewMaterial("FabricLit");
@@ -154,6 +155,8 @@ namespace Amherst {
             fabricPanes=FabricPaneMap();
             fabricMask=new Texture2D(16,16,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point};
             fabricMask.SetPixels32(fabricRooms);fabricMask.Apply(false);
+            Valley.Template("FabricLit");
+            Valley.Template("FabricBrickLook");
             fabricKitLight=Valley.NewMaterial("HomeGlass");
             fabricKitLight.SetTexture("_BaseMap",fabricPanes);
             fabricDark=Valley.NewMaterial("FabricGlass");
@@ -243,23 +246,26 @@ namespace Amherst {
             }
         }
         // The large kit pieces of a near cell, as normal renderers: children of the shell, so they hide and go with it.
-        void FabricStand(FabricLive live){
-            live.pieces.Clear();
-            if(live.groups==null)return;
-            foreach(var group in live.groups){
+        bool FabricStand(FabricLive live,FabricBuilt built,double until){
+            if(built.groups==null)return true;
+            for(;built.group36<built.groups.Length;built.group36++){
+                var group=built.groups[built.group36];
                 var kit=fabric.kits[group.kit];
                 if(!(group.stands=kit.Large))continue;
                 var batch=kit.Batch(group.scheme,group.lit,0)??FabricMake(kit,group.scheme,group.lit,0);
-                for(int i=0;i<group.poses.Length;i++){
+                while(built.pose36<group.poses.Length){
+                    int i=built.pose36++;
                     var pose=group.poses[i];
-                    var go=Make(live.near.transform,kit.name,batch.mesh,fabricMats[0]);
+                    var go=Make(built.root36.transform,kit.name,batch.mesh,fabricMats[0]);
                     go.transform.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
                     go.transform.localScale=pose.lossyScale;
                     var piece=new FabricPiece{view=go.GetComponent<MeshRenderer>(),batch=batch,rank=group.rank==null?-1:group.rank[i]};
                     FabricDress(piece);live.pieces.Add(piece);
+                    if(fabricClock.Elapsed.TotalMilliseconds>=until)return false;
                 }
+                built.pose36=0;
             }
-            if(Solid18.New)FabricStand18(live);
+            return true;
         }
         // ---- Issue 118: the small kit pieces of a near cell as ordinary renderers, taken from a pool a few each frame,
         // nearest cell first. Unity's LODGroup gives the two shapes their distances; there is no sinking into the wall
@@ -440,6 +446,10 @@ namespace Amherst {
             fabricAsks.CompleteAdding();
             fabricThread.Join(500);
             fabricSmall18.Clear();fabricOld18.Clear();      // the objects go with fabricRoot
+            if(fabricUpload36!=null){
+                if(fabricUpload36.mesh36)Destroy(fabricUpload36.mesh36);
+                fabricUpload36.Dispose();fabricUpload36=null;
+            }
             while(fabricDone.TryDequeue(out var built))built.Dispose();
             foreach(var live in fabricLive.Values){if(live.nearMesh)Destroy(live.nearMesh);if(live.farMesh)Destroy(live.farMesh);}
             foreach(var kit in fabric.kits)kit.Release();
@@ -557,21 +567,42 @@ namespace Amherst {
             float x=Mathf.Max(0,Mathf.Abs(eye.x-(cell.x*144+72))-72),z=Mathf.Max(0,Mathf.Abs(-eye.z-(cell.y*144+72))-72);
             return Mathf.Sqrt(x*x+z*z);
         }
+        // Have the first two real shells in the scene for the warm-up draws.
+        internal System.Collections.IEnumerator FabricWarm36(Vector2 at){
+            if(fabric==null||Valley.Headless)yield break;
+            fabricClock.Start();
+            FabricGlassHour();
+            FabricStream(new Vector3(at.x,0,-at.y));
+            fabricClock.Stop();
+            while(fabricPending!=0){
+                yield return null;
+                fabricClock.Start();
+                FabricUploads36(fabricClock.Elapsed.TotalMilliseconds+2,true);
+                fabricClock.Stop();
+            }
+        }
+        void FabricUploads36(double until,bool covered){
+            while(fabricUpload36!=null||fabricDone.TryDequeue(out fabricUpload36)){
+                double before=fabricClock.Elapsed.TotalMilliseconds;
+                long p13=Load13.Begin();
+                // Only borrow time from the hidden approach. A cut or a close arrival must finish now.
+                bool hidden=fabricUpload36.near&&FabricGap(fabricUpload36.cell,fabricEye)>FabricShow18+4;
+                bool done=FabricPublish(fabricUpload36,covered||hidden?until:double.PositiveInfinity);
+                Load13.End(Load13.FabricPublish,p13);
+                fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);
+                if(!done)break;
+                fabricUpload36.Dispose();fabricUpload36=null;fabricPending--;
+                if(fabricClock.Elapsed.TotalMilliseconds>=until)break;
+            }
+        }
         void FabricStream(Vector3 eye){
             if((eye-fabricEye).sqrMagnitude>100*100)fabricHurry=Mathf.Max(fabricHurry,30);
             fabricEye=eye;
             var home=new Vector2Int(Mathf.FloorToInt(eye.x/144),Mathf.FloorToInt(-eye.z/144));
             // Publish finished cells within the frame's budget; at least one.
-            float budget=fabricHurry>0?6f:1.2f;
+            double until=fabricClock.Elapsed.TotalMilliseconds+(fabricHurry>0?2:1.2);
             if(fabricHurry>0)fabricHurry--;
-            long start=fabricClock.ElapsedTicks;
-            while(fabricDone.TryDequeue(out var built)){
-                fabricPending--;
-                double before=fabricClock.Elapsed.TotalMilliseconds;
-                long p13=Load13.Begin();FabricPublish(built);Load13.End(Load13.FabricPublish,p13);
-                fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);
-                if((fabricClock.ElapsedTicks-start)*1000.0/Stopwatch.Frequency>budget)break;
-            }
+            FabricUploads36(until,false);
             // Retire and switch.
             fabricDrop.Clear();
             foreach(var entry in fabricLive){
@@ -633,27 +664,41 @@ namespace Amherst {
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,2)};
         const MeshUpdateFlags FabricQuiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers|MeshUpdateFlags.DontResetBoneBounds;
-        void FabricPublish(FabricBuilt built){
-            if(!fabricLive.TryGetValue(built.cell,out var live)||built.slots==null){built.Dispose();return;}
-            if(built.near?live.nearMesh!=null:live.farMesh!=null){built.Dispose();return;}
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=(built.near?"Fabric near ":"Fabric far ")+built.cell};
-            mesh.SetVertexBufferParams(built.vertexCount,fabricLayout);
-            mesh.SetVertexBufferData(built.vertices,0,0,built.vertexCount,0,FabricQuiet);
-            mesh.SetIndexBufferParams(built.indexCount,IndexFormat.UInt32);
-            mesh.SetIndexBufferData(built.indices,0,0,built.indexCount,FabricQuiet);
-            mesh.subMeshCount=built.slots.Length;
-            var mats=new Material[built.slots.Length];
-            for(int k=0,at=0;k<built.slots.Length;k++){
-                // Unity also derives firstVertex and vertexCount here. Surface Cache needs both for each paint.
-                mesh.SetSubMesh(k,new SubMeshDescriptor(at,built.counts[k]),FabricQuiet & ~MeshUpdateFlags.DontRecalculateBounds);
-                at+=built.counts[k];
-                mats[k]=FabricMaterial(built.slots[k],built.paints[k]);
+        bool FabricPublish(FabricBuilt built,double until){
+            if(!fabricLive.TryGetValue(built.cell,out var live)||built.slots==null||built.slots.Length==0)return true;
+            if(built.near?live.nearMesh!=null:live.farMesh!=null)return true;
+            long start=Load13.Begin();
+            bool copied=FabricCopy36(built,until);
+            Load13.End(Load13.FabricCopy,start);
+            if(!copied)return false;
+            var mesh=built.mesh36;
+            if(!built.root36){
+                start=Load13.Begin();
+                while(built.paint36<built.slots.Length){
+                    int k=built.paint36++;
+                    if(built.paints[k]<0)continue;
+                    built.materials36[k]=FabricMaterial(built.slots[k],built.paints[k]);
+                    if(fabricClock.Elapsed.TotalMilliseconds>=until){
+                        Load13.End(Load13.FabricPaint,start);
+                        return false;
+                    }
+                }
+                built.root36=Make(fabricRoot,mesh.name,mesh,fabricMats[0]);
+                built.root36.transform.position=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72));
+                if(built.near)built.root36.SetActive(false);
+                Load13.End(Load13.FabricPaint,start);
             }
-            mesh.bounds=built.bounds;
-            mesh.UploadMeshData(true);
-            if(built.near){live.nearSlots=built.slots;live.nearPaints=built.paints;}else{live.farSlots=built.slots;live.farPaints=built.paints;}
-            var go=Make(fabricRoot,mesh.name,mesh,mats[0]);
-            go.transform.position=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72));
+            if(built.near){
+                start=Load13.Begin();
+                bool stood=FabricStand(live,built,until);
+                Load13.End(Load13.FabricStand,start);
+                if(!stood)return false;
+            }
+            start=Load13.Begin();
+            var go=built.root36;
+            var mats=built.materials36;
+            // The glass may have changed while the shell was hidden.
+            for(int k=0;k<mats.Length;k++)if(built.paints[k]<0)mats[k]=fabricShown[built.slots[k]];
             var renderer=go.GetComponent<MeshRenderer>();
             renderer.sharedMaterials=mats;
             renderer.shadowCastingMode=built.near?ShadowCastingMode.On:ShadowCastingMode.Off;
@@ -666,8 +711,8 @@ namespace Amherst {
                 FabricWearAttach(go,mesh,built);
                 if(host?.season22!=null)try{SeasonRoofRead22(built,mesh,go.transform.position);}catch(System.Exception e){host.SeasonFault22(e);}
                 live.front22=built.fronts22;
-                live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
-                FabricStand(live);
+                live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=built.treads36;live.bounds=box;
+                if(Solid18.New&&live.groups!=null)FabricStand18(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricShow18;
                 go.SetActive(live.nearShown);
                 FabricFarDrawn(live);
@@ -675,7 +720,35 @@ namespace Amherst {
                 live.far=go;live.farMesh=mesh;
                 FabricFarDrawn(live);
             }
-            built.Dispose();
+            Load13.End(Load13.FabricFinish,start);
+            return true;
+        }
+        bool FabricCopy36(FabricBuilt built,double until){
+            if(!built.mesh36){
+                built.mesh36=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=(built.near?"Fabric near ":"Fabric far ")+built.cell};
+                built.mesh36.SetVertexBufferParams(built.vertexCount,fabricLayout);
+                built.mesh36.SetIndexBufferParams(built.indexCount,IndexFormat.UInt32);
+            }
+            var mesh=built.mesh36;
+            while(built.vertex36<built.vertexCount){
+                int n=Math.Min(32768,built.vertexCount-built.vertex36);
+                mesh.SetVertexBufferData(built.vertices,built.vertex36,built.vertex36,n,0,FabricQuiet);
+                built.vertex36+=n;
+                if(fabricClock.Elapsed.TotalMilliseconds>=until)return false;
+            }
+            while(built.index36<built.indexCount){
+                int n=Math.Min(262144,built.indexCount-built.index36);
+                mesh.SetIndexBufferData(built.indices,built.index36,built.index36,n,FabricQuiet);
+                built.index36+=n;
+                if(fabricClock.Elapsed.TotalMilliseconds>=until)return false;
+            }
+            if(built.materials36==null){
+                mesh.SetSubMeshes(built.ranges36,0,built.slots.Length,FabricQuiet);
+                mesh.bounds=built.bounds;
+                mesh.UploadMeshData(true);
+                built.materials36=new Material[built.slots.Length];
+            }
+            return true;
         }
         // Not drawn while the detailed block stands there, yet still in Unity's ray structure.
         static void FabricFarDrawn(FabricLive live){
@@ -1038,6 +1111,13 @@ namespace Amherst {
         internal NativeArray<FabricVertex> vertices;
         internal NativeArray<uint> indices;
         internal int vertexCount,indexCount;
+        internal SubMeshDescriptor[] ranges36;
+        internal Vector3[] treads36;
+        // The main thread owns these cursors until the complete shell can replace the far one.
+        internal Mesh mesh36;
+        internal Material[] materials36;
+        internal GameObject root36;
+        internal int vertex36,index36,paint36,group36,pose36;
         internal int[] slots,counts,paints;
         internal Bounds bounds;
         internal FabricGroup[] groups;
@@ -1164,7 +1244,22 @@ namespace Amherst {
                 foreach(var g in groups)built.groups[n++]=new FabricGroup{kit=g.Key/32,scheme=(g.Key>>1)&15,lit=(g.Key&1)!=0,poses=g.Value.ToArray(),
                     rank=ranks.TryGetValue(g.Key,out var r)?r.ToArray():null};
             }
-            if(near){FabricWearSills(built);built.lights=homeFound.ToArray();}
+            if(near){FabricWearSills(built);built.lights=homeFound.ToArray();built.treads36=FabricFloors(built);}
+            // Surface Cache needs the exact vertex span of each paint, even for scattered indices.
+            built.ranges36=new SubMeshDescriptor[built.slots.Length];
+            for(int s=0,at=0;s<built.slots.Length;s++){
+                int first=built.vertexCount,last=-1,end=at+built.counts[s];
+                Vector3 min=Vector3.positiveInfinity,max=Vector3.negativeInfinity;
+                for(int i=at;i<end;i++){
+                    int v=(int)built.indices[i];
+                    first=Math.Min(first,v);last=Math.Max(last,v);
+                    var point=built.vertices[v].position;
+                    min=Vector3.Min(min,point);max=Vector3.Max(max,point);
+                }
+                var bounds=new Bounds();bounds.SetMinMax(min,max);
+                built.ranges36[s]=new SubMeshDescriptor(at,end-at){firstVertex=first,vertexCount=last-first+1,bounds=bounds};
+                at=end;
+            }
             return built;
         }
     }
