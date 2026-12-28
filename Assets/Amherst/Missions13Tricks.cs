@@ -334,33 +334,8 @@ namespace Amherst
 
         // ---------------------------------------------------------------- disguises
         void Missions13Wear13(Missions13Body body,string wear){
-            if(wear==null||body.rig==null||Valley.Failed("wear"))return;
-            var root=body.root.transform;
-            Vector3 h=root.InverseTransformPoint(body.rig.head.position),s=root.InverseTransformPoint(body.rig.spine.position);
-            Vector3 top=h+new Vector3(0,.18f,.01f),front=new Vector3(0,s.y,.17f);
-            void Head(Mesh m,Vector3 at,Vector3 size,Color c)=>Missions13Wear(body,body.rig.head,m,at,size,c);
-            void Chest(Vector3 at,Vector3 size,Color c,float lean=0)=>Missions13Wear(body,body.rig.spine,missions13Cube,at,size,c,new Vector3(0,0,lean));
-            switch(wear){
-                case "wig":
-                    Head(missions13Ball,top+new Vector3(0,.01f,-.02f),new Vector3(.34f,.2f,.34f),missions13Dark);
-                    Head(missions13Cube,h+new Vector3(0,.09f,.125f),new Vector3(.17f,.035f,.02f),missions13Dark);
-                    Chest(front,new Vector3(.11f,.66f,.03f),missions13White,-38);break;
-                case "bucket":
-                    Head(missions13Can,top+Vector3.up*.03f,new Vector3(.27f,.06f,.27f),new Color(.75f,.95f,.05f));
-                    Head(missions13Can,top+Vector3.down*.02f,new Vector3(.4f,.008f,.4f),new Color(.75f,.95f,.05f));
-                    Chest(front,new Vector3(.36f,.44f,.015f),new Color(.95f,.25f,.45f));
-                    for(int i=0;i<6;i++)Chest(front+new Vector3((i%2)*.18f-.09f,(i/2)*.13f-.13f,.012f),Vector3.one*.06f,new Color(.1f,.8f,.55f),45);break;
-                case "box":
-                    Chest(front+new Vector3(0,-.12f,.19f),new Vector3(.42f,.06f,.42f),missions13Cardboard);
-                    Chest(front+new Vector3(0,-.085f,.19f),new Vector3(.2f,.008f,.07f),missions13Red);break;
-                case "placard":
-                    Chest(front+new Vector3(0,-.08f,.04f),new Vector3(.52f,.4f,.02f),missions13Cardboard);break;
-                case "vest":
-                    Chest(front,new Vector3(.34f,.46f,.02f),new Color(.9f,.9f,.05f));
-                    Head(missions13Ball,top,new Vector3(.3f,.17f,.3f),missions13Orange);break;
-                case "pumpkin":
-                    Head(missions13Ball,h+new Vector3(0,.1f,0),new Vector3(.42f,.38f,.42f),missions13Orange);break;
-            }
+            if(string.IsNullOrEmpty(wear)||body.rig==null||Valley.Failed("wear"))return;
+            body.outfit=props32Dress.Put(body.rig,wear);
         }
         // Who stands in for Candido while the player is Candido: somebody who has committed.
         bool Missions13PlayerIsCandido(){

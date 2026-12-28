@@ -6,8 +6,8 @@ using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
 // The people, vehicles and things of the activities, and the vehicle the player borrows.
-// People are the twelve Folk9 bodies, tinted and given hats and bundles to match their
-// "look"; things are simple shapes; vehicles are the closest traffic fleet shape.
+// People use Folk9 bodies with fitted mission clothing and bone-mounted accessories.
+// Vehicles use the closest traffic fleet shape.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -15,6 +15,9 @@ namespace Amherst
         sealed class Missions13Body {
             public GameObject root;
             public CastRig rig;
+            public Props32Dress.Outfit outfit;
+            public Props32Things thing;
+
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
             public float clock,phase,move,wave;
@@ -60,7 +63,81 @@ namespace Amherst
             missions13Cube=Missions13Shape(PrimitiveType.Cube);
             missions13Ball=Missions13Shape(PrimitiveType.Sphere);
             missions13Can=Missions13Shape(PrimitiveType.Cylinder);
+            if(!Valley.Headless)StartCoroutine(Props32WarmCast());
         }
+        bool props32Reserving,props32Covered;
+        // The joined loading routine can await this while the screen is still dark.
+        System.Collections.IEnumerator Props32FinishCast(){
+            if(Valley.Headless||!folk9On||folk9Library==null)yield break;
+            props32Covered=true;
+            try{
+                while(missions13Root&&(props32Reserving||props32Dress.Pending)){
+                    props32Dress.Step(true);
+                    yield return null;
+                }
+            }finally{props32Covered=false;}
+        }
+        System.Collections.IEnumerator Props32WarmCast(){
+            props32Reserving=true;
+            try{
+                foreach(int step in Props32ReserveCast())yield return null;
+            }finally{props32Reserving=false;}
+            while(missions13Root&&props32Dress.Pending){
+                props32Dress.Step(props32Covered);
+                yield return null;
+            }
+        }
+        IEnumerable<int> Props32ReserveCast(){
+            while(missions13Root&&(!folk9On||folk9Library==null))yield return 0;
+            if(!missions13Root)yield break;
+            // Prepare the disguises before the player meets the cast.
+            var travelerPrefab=People20Traveler(3);
+            if(travelerPrefab&&travelerPrefab.TryGetComponent(out People20Rig travelerRig)){
+                props32Dress.Measure(travelerRig.skin);
+                props32Dress.Reserve(travelerRig.skin,Props32Dress.Fabric("vest"));
+                props32Dress.Reserve(travelerRig.skin,Props32Dress.Fabric("judge_sash"));
+                props32Dress.Reserve(travelerRig.skin,Props32Dress.Fabric("man_cardigan"));
+            }
+            int standIn=Missions13Hash("candido");
+            int doubleIndex=People20Body(standIn/2,Missions13Woman("man_cardigan",standIn));
+            var stunt=folk9Prefabs[doubleIndex];
+            if(stunt&&stunt.TryGetComponent(out People20Rig stuntRig)){
+                props32Dress.Reserve(stuntRig.skin,Props32Dress.Fabric("judge_sash"));
+                props32Dress.Measure(stuntRig.skin);
+            }
+            foreach(var person in missions13Book.People){
+                int fabric=Props32Dress.Fabric(person.Look);
+                if(fabric<0&&Props32Dress.Hat(person.Look)==null)continue;
+                int hash=Missions13Hash(person.Id);
+                int index=People20Body(hash/2,Missions13Woman(person.Look,hash));
+                var prefab=folk9Prefabs[index];
+                if(!prefab||!prefab.TryGetComponent(out People20Rig rig))continue;
+                var skin=rig.skin;
+                if(fabric>=0)props32Dress.Reserve(skin,fabric);
+                if(Props32Dress.Hat(person.Look)!=null)props32Dress.Measure(skin);
+                props32Dress.Step(props32Covered);
+                yield return 0;
+                if(!missions13Root)yield break;
+            }
+            // Marge can use any civilian body. These are shared with mission vests.
+            foreach(var prefab in folk9Prefabs){
+                if(!missions13Root)yield break;
+                if(!prefab)continue;
+                var person=prefab.GetComponent<People20Rig>();
+                if(!person)continue;
+                props32Dress.Reserve(person.skin,Props32Dress.Fabric("vest"));
+                props32Dress.Measure(person.skin);
+                props32Dress.Step(props32Covered);
+                yield return 0;
+            }
+        }
+        static int Missions13Hash(string who){
+            int hash=0;foreach(char c in who)hash=hash*31+c;return hash&int.MaxValue;
+        }
+        static bool Missions13Woman(string look,int hash)=>
+            look.StartsWith("old_woman",StringComparison.Ordinal)||look=="teacher_whistle"||look=="professor_tweed"||look=="farmer_hat"||
+            !look.StartsWith("old_man",StringComparison.Ordinal)&&!look.StartsWith("man_",StringComparison.Ordinal)&&!look.StartsWith("cook",StringComparison.Ordinal)&&
+            look!="driver_cap"&&look!="pumpkin_suit"&&(hash&1)==0;
         static Mesh Missions13Shape(PrimitiveType type){
             var made=GameObject.CreatePrimitive(type);
             var mesh=made.GetComponent<MeshFilter>().sharedMesh;
@@ -96,11 +173,7 @@ namespace Amherst
             body.root.transform.SetParent(missions13Root,false);
             var t=body.root.transform;
             if(look=="goose"){
-                Missions13Part(t,missions13Ball,new Vector3(0,.42f,-.05f),new Vector3(.36f,.34f,.62f),missions13White);
-                Missions13Part(t,missions13Can,new Vector3(0,.66f,.18f),new Vector3(.09f,.19f,.09f),missions13White,false,new Vector3(18,0,0));
-                Missions13Part(t,missions13Ball,new Vector3(0,.87f,.26f),new Vector3(.15f,.13f,.17f),missions13White);
-                Missions13Part(t,missions13Cube,new Vector3(0,.86f,.37f),new Vector3(.06f,.04f,.11f),missions13Orange);
-                foreach(float side in new[]{-.08f,.08f})Missions13Part(t,missions13Can,new Vector3(side,.13f,0),new Vector3(.035f,.13f,.035f),missions13Orange);
+                body.outfit=props32Dress.Goose(t);
                 return body;
             }
             if(who=="candido"&&travelers.Length>3){
@@ -109,15 +182,14 @@ namespace Amherst
                     body.candido=true;
                     body.rig=new CastRig(3,t);body.rig.body.gameObject.SetActive(true);
                     body.rig.idle.Apply(0);
+                    if(string.IsNullOrEmpty(wear))body.outfit=props32Dress.Put(body.rig,look);
                     Missions13Wear13(body,wear);
                     return body;
                 }
                 body.stunt=true;wear="wig";
             }
-            int hash=0;foreach(char c in who)hash=hash*31+c;hash&=int.MaxValue;
-            bool woman=look.StartsWith("old_woman",StringComparison.Ordinal)||look=="teacher_whistle"||look=="professor_tweed"||look=="farmer_hat"||
-                !look.StartsWith("old_man",StringComparison.Ordinal)&&!look.StartsWith("man_",StringComparison.Ordinal)&&!look.StartsWith("cook",StringComparison.Ordinal)&&
-                look!="driver_cap"&&look!="pumpkin_suit"&&(hash&1)==0;
+            int hash=Missions13Hash(who);
+            bool woman=Missions13Woman(look,hash);
             if(folk9On&&folk9Library!=null){
                 int rig=People20Body(hash/2,woman);
                 body.rig=new CastRig(folk9Prefabs[rig],t,rig);body.female=folk9Female[rig];
@@ -126,7 +198,8 @@ namespace Amherst
                 body.skeleton=new Folk9Body(folk9Library,folk9Female[rig],body.rig.body,body.rig.named);
                 body.rig.person.Wear(Mathf.Abs(hash/3)%People20Rig.Outfits);
                 Missions13Pose(body,0,false,0,false);
-                Missions13Dress(body,look,body.rig.head,body.rig.spine,body.rig.pelvis);
+                if(string.IsNullOrEmpty(wear))
+                    Missions13Dress(body,look);
                 Missions13Wear13(body,wear);
             }else{
                 Missions13Part(t,missions13Can,new Vector3(0,.75f,0),new Vector3(.42f,.75f,.3f),Color.HSVToRGB(hash%100/100f,.6f,.45f));
@@ -134,46 +207,8 @@ namespace Amherst
             }
             return body;
         }
-        // Built in world metres beside the posed body, then hung on the bone that carries it.
-        void Missions13Wear(Missions13Body body,Transform bone,Mesh mesh,Vector3 at,Vector3 size,Color c,Vector3 turn=default){
-            var t=Missions13Part(body.root.transform,mesh,at,size,c,false,turn);
-            t.SetParent(bone,true);
-        }
-        void Missions13Dress(Missions13Body body,string look,Transform head,Transform spine,Transform pelvis){
-            var root=body.root.transform;
-            Vector3 h=root.InverseTransformPoint(head.position),s=root.InverseTransformPoint(spine.position);
-            Vector3 top=h+new Vector3(0,.19f,.02f),front=new Vector3(0,s.y,.16f),back=new Vector3(0,s.y+.05f,-.2f),neck=h+new Vector3(0,.0f,0);
-            void Cap(Color c,float wide,float tall){
-                Missions13Wear(body,head,missions13Can,top,new Vector3(wide,tall,wide),c);
-                Missions13Wear(body,head,missions13Cube,top+new Vector3(0,-tall*.6f,.12f),new Vector3(wide*.7f,.015f,.1f),c);
-            }
-            switch(look){
-                case "farmer_hat":Missions13Wear(body,head,missions13Can,top,new Vector3(.46f,.008f,.46f),missions13Straw);Missions13Wear(body,head,missions13Can,top+Vector3.up*.05f,new Vector3(.22f,.05f,.22f),missions13Straw);break;
-                case "old_man_captain":Cap(missions13White,.24f,.04f);break;
-                case "driver_cap":Cap(missions13Dark,.24f,.04f);break;
-                case "old_man_beret":Missions13Wear(body,head,missions13Ball,top,new Vector3(.3f,.08f,.3f),missions13Dark);break;
-                case "cook_white":Missions13Wear(body,head,missions13Can,top+Vector3.up*.09f,new Vector3(.19f,.12f,.19f),missions13White);break;
-                case "cook_apron":case "man_big_apron":Missions13Wear(body,spine,missions13Cube,front+Vector3.down*.25f,new Vector3(.34f,.72f,.02f),look=="cook_apron"?missions13White:missions13Wood);break;
-                case "judge_sash":Missions13Wear(body,spine,missions13Cube,front,new Vector3(.09f,.68f,.02f),missions13GoldLeaf,new Vector3(0,0,38));break;
-                case "old_woman_scarf":case "old_woman_knitting":case "man_scarf_long":
-                    Missions13Wear(body,head,missions13Can,neck,new Vector3(.2f,.035f,.2f),missions13Red);
-                    Missions13Wear(body,spine,missions13Cube,front,new Vector3(.09f,look=="man_scarf_long"?.8f:.3f,.03f),missions13Red);
-                    if(look=="old_woman_knitting")Missions13Wear(body,spine,missions13Ball,front+new Vector3(.1f,-.2f,.06f),Vector3.one*.14f,missions13Orange);
-                    break;
-                case "student_cape":Missions13Wear(body,spine,missions13Cube,back+Vector3.down*.2f,new Vector3(.52f,.95f,.03f),missions13Red,new Vector3(8,0,0));break;
-                case "student_cello":
-                    Missions13Wear(body,spine,missions13Ball,back+new Vector3(.1f,-.2f,-.08f),new Vector3(.44f,.8f,.22f),missions13Wood);
-                    Missions13Wear(body,spine,missions13Cube,back+new Vector3(.1f,.35f,-.08f),new Vector3(.06f,.5f,.05f),missions13Dark);break;
-                case "student_bigbag":Missions13Wear(body,spine,missions13Cube,back+Vector3.down*.08f,new Vector3(.4f,.55f,.26f),new Color(.04f,.16f,.08f));break;
-                case "student_folder":Missions13Wear(body,spine,missions13Cube,front+new Vector3(.14f,-.1f,.04f),new Vector3(.24f,.32f,.04f),new Color(.05f,.2f,.55f));break;
-                case "student_headphones":foreach(float side in new[]{-.11f,.11f})Missions13Wear(body,head,missions13Ball,h+new Vector3(side,.08f,0),new Vector3(.06f,.11f,.11f),missions13Dark);break;
-                case "teacher_whistle":Missions13Wear(body,spine,missions13Ball,front,Vector3.one*.06f,missions13GoldLeaf);break;
-                case "student_facepaint":Missions13Wear(body,head,missions13Cube,h+new Vector3(0,.07f,.115f),new Vector3(.12f,.02f,.01f),missions13Red);break;
-                case "student_slippers":foreach(float side in new[]{-.11f,.11f})Missions13Wear(body,pelvis,missions13Ball,new Vector3(side,.05f,.06f),new Vector3(.15f,.11f,.3f),new Color(.6f,.2f,.4f));break;
-                case "pumpkin_suit":
-                    Missions13Wear(body,spine,missions13Ball,new Vector3(0,s.y-.12f,0),new Vector3(.8f,.7f,.7f),missions13Orange);
-                    Missions13Wear(body,head,missions13Can,top+Vector3.up*.04f,new Vector3(.05f,.07f,.05f),new Color(.07f,.2f,.03f));break;
-            }
+        void Missions13Dress(Missions13Body body,string look){
+            body.outfit=props32Dress.Put(body.rig,look);
         }
         Missions13Body Missions13Thing(string model){
             var ours=Heist29Thing(model);if(ours!=null)return ours;
@@ -184,9 +219,7 @@ namespace Amherst
                 case "couch":
                     Box(0,.3f,0,2.1f,.34f,.9f,missions13Red);Box(0,.72f,-.34f,2.1f,.55f,.22f,missions13Red);
                     Box(-.96f,.56f,0,.2f,.3f,.9f,missions13Wood);Box(.96f,.56f,0,.2f,.3f,.9f,missions13Wood);break;
-                case "giant_pumpkin":
-                    Missions13Part(t,missions13Ball,new Vector3(0,.65f,0),new Vector3(1.8f,1.3f,1.7f),missions13Orange);
-                    Missions13Part(t,missions13Can,new Vector3(0,1.38f,0),new Vector3(.18f,.14f,.18f),new Color(.07f,.2f,.03f));break;
+                case "giant_pumpkin":Props32Pumpkin(body);break;
                 case "tin_box":Box(0,.11f,0,.4f,.22f,.28f,new Color(.3f,.34f,.38f));break;
                 case "golden_spoon":
                     Missions13Part(t,missions13Cube,new Vector3(0,.6f,0),new Vector3(.05f,.6f,.03f),missions13GoldLeaf,true);
@@ -237,6 +270,7 @@ namespace Amherst
                 var own=body.rig;
                 if(body.move<.5f)own.idle.Apply(Mathf.Repeat(body.clock/own.idle.duration,1));
                 else{body.phase=Mathf.Repeat(body.phase+speed*dt/(1.5f*own.stature),1);own.walk.Apply(body.phase);}
+                if(stands)body.outfit?.Hold(own);
                 // He talks with his whole head.
                 if(talking)own.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
                 return;
@@ -249,6 +283,7 @@ namespace Amherst
             pose.Add(rest,body.clock/rest.length,1-body.gait.Walking);
             body.gait.Add(body.clips,null,pose,body.gait.Walking);
             pose.Apply(body.skeleton);
+            if(stands)body.outfit?.Hold(body.rig);
             if(stands)Folk9Stand(body.rig,ref body.soles,body.gait,body.rig.body.position.y,body.rig.body.lossyScale.y,dt);
         }
 
@@ -385,6 +420,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- movement
         void Missions13ActorsTick(float dt){
+            props32Dress.Step(props32Covered);
             // Where the player has driven, for those who follow.
             var lead=Coop16Lead(out bool drives);
             if(drives&&(missions13TrailCount==0||(lead-missions13Trail[(missions13TrailCount-1)&255]).sqrMagnitude>4)){
@@ -536,7 +572,12 @@ namespace Amherst
             if((a.body.candido||a.body.stunt)&&a.body.candido==Missions13PlayerIsCandido()){
                 Missions13Destroy(a.body);a.body=Missions13Person("man_cardigan","candido",a.wear);
             }
-            if(Missions13ShowRider(a,dt))return;
+            if(Missions13ShowRider(a,dt)){
+                float riderDistance=(a.body.root.transform.position-Valley.CamPos).sqrMagnitude;
+                a.body.outfit?.Show(riderDistance);
+                a.body.thing?.Show(riderDistance);
+                return;
+            }
             var root=a.body.root;
             bool near=!a.aboard&&(a.at-player).sqrMagnitude<170*170;
             if(root.activeSelf!=near)root.SetActive(near);
@@ -545,7 +586,11 @@ namespace Amherst
             var turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);
             if(a.down||a.fallen>0&&a.body.doll==null&&a.fallen>2)turn*=Quaternion.Euler(-88,0,0);
             root.transform.SetPositionAndRotation(at,turn);
-            if(a.kind==A13.Stuff.Person&&(at-Valley.CamPos).sqrMagnitude<90*90)
+            float distance=(at-Valley.CamPos).sqrMagnitude;
+            a.body.outfit?.Show(distance);
+            a.body.thing?.Show(distance);
+
+            if(a.kind==A13.Stuff.Person&&distance<90*90)
                 Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt,!a.down);
         }
 
@@ -713,6 +758,8 @@ namespace Amherst
         }
 
         void Missions13ActorsDispose(){
+            props32Reserving=props32Covered=false;
+            props32Dress.Clear();
             if(missions13Lent){
                 foreach(var r in missions13Hidden)if(r)r.forceRenderingOff=false;
                 missions13Hidden.Clear();missions13Lent=false;missions13LoanActor=-1;
