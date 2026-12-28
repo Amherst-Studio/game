@@ -37,6 +37,8 @@ namespace Amherst
         internal bool RadarAir73(int i,out Vector2 p){
             var h=fleet73[i];p=Flat73(h.pos73);return h.active73&&!h.wreck73;
         }
+        // Easy to shake: a short patrol, a short look round, then a long way back for fuel. Seconds.
+        const float Patrol73=45,Search73=10,Refuel73=120;
         void ResetHeli73(bool dispose=false){
             foreach(var h in fleet73){
                 heli73=h;
@@ -85,9 +87,9 @@ namespace Amherst
                 h.age73+=dt;
                 if(h.falling73||h.wreck73){
                     Fall73(dt);
-                    if(!h.active73){h.fuel73=60;h.delay73=0;}
+                    if(!h.active73){h.fuel73=Refuel73;h.delay73=0;}
                 }else{
-                    if(!chase||h.age73>=75)Leave73(h);
+                    if(!chase||h.age73>=Patrol73)Leave73(h);
                     if(!h.leaving73)Scan73(h,dt);
                     MoveAir73(h,dt);
                 }
@@ -112,7 +114,7 @@ namespace Amherst
                 h.beam73=h.last73=target;
                 h.active73=true;h.seeing73=h.leaving73=h.falling73=h.wreck73=h.broken73=false;
                 h.age73=h.damage73=h.spin73=h.delay73=h.look73=h.dark73=h.depart73=0;
-                h.search73=street13Searching?20:0;
+                h.search73=street13Searching?Search73:0;
                 h.nextShot73=5;
                 if(!coop29Away)Tell("Dispatch: Air patrol is on scene.");
                 return;
@@ -121,10 +123,10 @@ namespace Amherst
         }
         void Leave73(HeliState73 h){
             if(h.leaving73)return;
-            h.seeing73=false;h.leaving73=true;h.fuel73=60;
+            h.seeing73=false;h.leaving73=true;h.fuel73=Refuel73;
             h.exit73=h.pos73-h.last73;h.exit73.y=0;
             h.exit73=h.exit73.sqrMagnitude<1?Vector3.forward:h.exit73.normalized;
-            if(!coop29Away&&!coop16ServerOn&&h.age73>=75)Tell("Air patrol: Returning for fuel.");
+            if(!coop29Away&&!coop16ServerOn&&h.age73>=Patrol73)Tell("Air patrol: Returning for fuel.");
         }
         readonly Solid8Shape[] solids73=new Solid8Shape[384];
         bool AirSolid73(Vector2 at,float height){
@@ -184,9 +186,9 @@ namespace Amherst
                 var forward=h.rot73*Vector3.forward;
                 bool behind=delta.x*forward.x+delta.z*forward.z< -10;
                 // A fast car is out of the crew's sight sooner than somebody running over a field.
-                float sight=Feet13?220:140;
+                float sight=Feet13?180:105;
                 if(inside||delta.sqrMagnitude>sight*sight||behind||h.dark73>=4||Covered73(lamp,target)){
-                    h.search73=20;h.seeing73=false;target=h.last73;
+                    h.search73=Search73;h.seeing73=false;target=h.last73;
                     if(!coop29Away)Tell("Air patrol: Lost visual. Checking the area.");
                 }else{
                     h.seeing73=!dark;

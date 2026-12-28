@@ -15,7 +15,10 @@ namespace Amherst
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
             public float crash8Back;      // metres still to back up, to get the nose out
-            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;}
+            public void Crash8Fresh(){
+                crash8=crash8Past=0;crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
+                steer79=default;odo79=recover79=0;backing79=false;
+            }
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
@@ -237,20 +240,23 @@ namespace Amherst
             if(s.damage>=2.5f||s.car!=null&&Wreck31Dead(Wreck31Traffic(s.car)))return false;
             var turn=s.body.rotation;
             if((turn*Vector3.up).y<.9f)return false;
-            var rel=SolidMap(s.body.position)-s.car.lane;
-            var dir=s.car.forward;
-            var f=SolidMap(turn*Vector3.forward).normalized;
-            return Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.4f&&Mathf.Abs(Vector2.Dot(rel,dir))<12&&Vector2.Dot(f,dir)>.8f;
+            var c=s.car;
+            if(c.ride14)return true;
+            var lane=c.curving?OnCurve(c,c.along,out var dir):TrafficLane(c,c.position,c.to,out dir);
+            var rel=SolidMap(s.body.position)-lane;
+            return Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<4&&Mathf.Abs(Vector2.Dot(rel,dir))<12;
         }
         void Crash8Rejoin(int i){
             var s=crash8Cars[i];var c=s.car;
-            if(c.life21==1&&!c.ride14)PoseCar(c);
+            if(!c.ride14)PoseCar(c);
             var map=SolidMap(s.body.position);
+            c.facing18=SolidMap(s.body.rotation*Vector3.forward).normalized;
+            c.at18=map;c.odo79=c.traveled;c.steer79=default;
             float ahead=Vector2.Dot(map-c.lane,c.forward);
             Crash8Release(i);
             if(ahead>0&&!c.curving&&!c.ride14){MoveCar(c,ahead);PoseCar(c);}
-            c.crash8Blend=Vector2.ClampMagnitude(map-c.lane,6);
-            c.lane+=c.crash8Blend;
+            c.crash8Blend=map-c.lane;c.lane=map;
+            if(!c.ride14&&Vector2.Dot(c.forward,c.Facing)<.91f)c.recover79=.001f;
             c.speed=c.startSpeed=0;c.holdFor=.8f;c.stuck=0;
             crash8Rejoined++;
         }

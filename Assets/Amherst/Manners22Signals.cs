@@ -149,7 +149,7 @@ namespace Amherst
                 float scale=d<175*175?1:Mathf.SmoothStep(1,0,Mathf.InverseLerp(175,225,Mathf.Sqrt(d)));
                 var saved=c.pose22;
                 if(scale<1 && m.Special)c.pose22=saved*Matrix4x4.Scale(Vector3.one*scale);
-                if(m.Special)vehicles22.Add(c.uid,(int)m.job,c.pose22,c.traveled,m.door);
+                if(m.Special)vehicles22.Add(c.uid,(int)m.job,c.pose22,c.traveled,m.door,c.steer79.wheel79);
                 if(c.crash8==0)LampsFor22(c,town.RoadTime,m.Special?1:scale);
                 c.pose22=saved;
             }
@@ -159,14 +159,14 @@ namespace Amherst
                     vehicles22.Add(loose.uid,(loose.flags>>4)&7,Matrix4x4.TRS(loose.at,loose.turn,Vector3.one),0,0);
             }
             if(bus30Taken&&street13Other&&!walking)
-                vehicles22.Add(-30,2,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),street13Travel,0);
+                vehicles22.Add(-30,2,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),street13Travel,0,steering*22*Mathf.Deg2Rad);
             foreach(var slot in parkedNear)if(slot.bus30)
                 vehicles22.Add(-100-(slot.map.GetHashCode()&0xffff),2,slot.pose,0,0);
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 var guest=coop16Guests[i];
                 if(i==Coop16Me||!guest.here||!guest.heard||!Bus30Driver(guest))continue;
                 var turn=Quaternion.Euler(guest.pitch,guest.yaw*Mathf.Rad2Deg,guest.roll);
-                vehicles22.Add(-40-i,2,Matrix4x4.TRS(guest.at,turn,Vector3.one),guest.travel,0);
+                vehicles22.Add(-40-i,2,Matrix4x4.TRS(guest.at,turn,Vector3.one),guest.travel,0,guest.steer*22*Mathf.Deg2Rad);
             }
             vehicles22.Draw();
             signals22.End();

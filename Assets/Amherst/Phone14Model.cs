@@ -439,7 +439,7 @@ namespace Amherst
             m.driverWindowDown=driverId14==Danny14;
             m.shown=true;m.inside=aboard14;m.pose=pose;m.motion.Step(in pose,body14.wheelbase,Valley.Dt);m.travel=car.traveled;m.braking=car.braking;
             m.night=Mathf.Max(Valley.Night,Valley.Rain>.3f?.45f:0);
-            m.wheelTurn=wheelTurn14;m.steer=Mathf.Clamp(wheelTurn14*.36f,-32,32);
+            m.wheelTurn=wheelTurn14;m.steer=car.steer79.wheel79*Mathf.Rad2Deg;
             for(int i=0;i<3;i++)m.open[i]=i==doorSide14?Swing14:0;
             town.model14=m;return true;
         }

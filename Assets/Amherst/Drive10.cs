@@ -99,10 +99,10 @@ namespace Amherst
                 default:grip=Mathf.Lerp(1,Drive10WetGrip,wet);rolling=.013f;break;
             }
         }
-        Drive10Surface Drive10Under(Vector3 at){
+        Drive10Surface Drive10Under(Vector3 at,bool own79=true){
             if(drive10Forced>=0)return (Drive10Surface)drive10Forced;
             if(drive10OnPad)return Drive10Surface.Asphalt;
-            if(floor!=null)return Drive10Surface.Asphalt;
+            if(own79&&floor!=null)return Drive10Surface.Asphalt;
             if(UnderDrive21(at,out var stage))return stage;
             var p=new Vector2(at.x,-at.z);
             var patch=town.Tile(p);Color32 c=patch?.At(p)??default;

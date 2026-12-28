@@ -19,7 +19,7 @@ namespace Amherst
         int coop16CarCount,coop16CarStamp;bool coop16CarsHeard;
         readonly Dictionary<int,Coop16Track> coop16CarTracks=new Dictionary<int,Coop16Track>(128);
         readonly Stack<Coop16Track> coop16Spare=new Stack<Coop16Track>(128);
-        readonly List<int> coop16Gone=new List<int>(64);
+        readonly List<int> coop16Gone=new List<int>(128);
         readonly bool[] coop16Used=new bool[PoolCars];
 
         struct Coop16Person { public bool on,dead,held,drawn;public int id,rig,look,state,act,flags,wear,coat,trim;public float heading,pace,phase,scale,wide,lift;public Vector2 map; }
@@ -37,6 +37,8 @@ namespace Amherst
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
+            // Two disjoint snapshots plus the 24 tracks kept for brief dropouts.
+            if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
             if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
             coop16FarCars=coop16FarWant=coop16FarFolk=0;
@@ -308,7 +310,7 @@ namespace Amherst
                 if((m.mask>>i&1)==0){t.Clear();if(c.on){c.on=false;c.go.SetActive(false);}continue;}
                 var q=m.cars[i];
                 c.who=(m.heat.own>>i&1)!=0?Coop16Me:-1;
-                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,c.who);
+                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,arc79:1);
             }
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];var t=coop29MenTrack[i];
@@ -324,14 +326,25 @@ namespace Amherst
             }
         }
         readonly Coop16Track[] coop29CarsTrack=new Coop16Track[Street13CopCount],coop29MenTrack=new Coop16Track[Street13OfficerCount];
+        // Snapshots have no reverse bit. Recover the sign and wheel angle from the arc on screen.
+        float Roll79(Vector2 move,Vector2 before,Vector2 after,int shape,float dt,ref Steer79 steer){
+            if(move.sqrMagnitude>400||before==default){steer=default;return 0;}
+            if(move.sqrMagnitude<1e-10f)return 0;
+            float distance=move.magnitude*Mathf.Sign(Vector2.Dot(move,before+after));
+            float yaw=Vector2.SignedAngle(before,after)*Mathf.Deg2Rad;
+            var axle=town.Axles18(shape);
+            float angle=Mathf.Atan((axle.z-axle.w)*yaw/distance);
+            steer.wheel79=Mathf.MoveTowards(steer.wheel79,Mathf.Clamp(angle,-34*Mathf.Deg2Rad,34*Mathf.Deg2Rad),dt*2.4f);
+            return distance;
+        }
         void Coop29PoliceSample(float dt){
             double now=Coop16Now;
             for(int i=0;i<Street13CopCount;i++){
                 if(!coop29CarsTrack[i].Sample(now,out var p,out float yaw))continue;
                 var c=street13Cops[i];var map=new Vector2(p.x,p.z);
-                float moved=c.on?(map-c.map).magnitude:0;
-                if(moved>20)moved=0;
-                c.speed=moved/dt;c.travel+=moved;c.on=true;c.map=map;c.forward=Direction(yaw);
+                var forward=Direction(yaw);
+                float moved=Roll79(map-c.map,c.on?c.forward:default,forward,Street13PoliceType,dt,ref c.steer79);
+                c.speed=dt>0?moved/dt:0;c.travel+=moved;c.on=true;c.map=map;c.forward=forward;
                 Street13Place(c);
             }
             for(int i=0;i<Street13OfficerCount;i++){
