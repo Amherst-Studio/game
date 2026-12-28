@@ -60,7 +60,7 @@ namespace Amherst
         }
         IEnumerator Police30Frame(){
             yield return null;
-            police30Clock+=Mathf.Min(.066f,Time.deltaTime);
+            police30Clock+=ride19Dt;
             street13Health=Street13MaxHealth;
         }
         IEnumerator Police30Wait(float seconds){
@@ -71,7 +71,7 @@ namespace Amherst
             if(string.IsNullOrEmpty(folder))yield break;
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(folder+"/police30-"+(police30Shots++)+"-"+name+".png");
-            yield return null;
+            yield return Police30Frame();
         }
         string Police30State()=>$"stars={street13Stars} seen={street13Seen} searching={street13Searching} earned={police30Earned:F1} unseen={police30Unseen:F1} wait={street13Alert:F1} cars={street13Cops.Count(c=>c.on)}";
 
@@ -129,7 +129,7 @@ namespace Amherst
             }
             float took=police30Clock-began;
             Police30Check(search>2.5f&&search<4,"the search begins with a police car near",$"after {search:F1} s");
-            Police30Check(street13Stars==0&&least==2&&took>26&&took<30,"two stars go out together, 25 s after the search begins",$"took={took:F1} least={least} "+Police30State());
+            Police30Check(street13Stars==0&&least==2&&Mathf.Abs(took-Police30.Shake[2])<.5f,"two stars go out together after 25 s unseen",$"took={took:F1} searching={took-search:F1} least={least} "+Police30State());
             yield return Police30Wait(1);
             StreetSetStars(0);Street13PoliceClear();street13Spawn=0;
         }
