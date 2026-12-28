@@ -91,7 +91,9 @@ namespace Amherst
             if(speaker==2100&&source-2100>=fleet73.Length)return true;
             bool present=foot?street13Officers[say.index]?.on==true:speaker==2100?
                 fleet73[source-2100].active73:street13Cops[car]?.on==true;
-            if(!present||!l.clip){
+            // The body or the driver may come a moment after the words.
+            bool ready=foot?street13Officers[say.index]?.rig?.person:speaker>=2100||roofs76[car]&&DriverVoice76(car)!=0;
+            if(!present||!ready||!l.clip){
                 waitingPolice76[slot]=say;
                 if(!retry)waitUntil76[slot]=Time.unscaledTime+.5f;
                 waitingMask76|=1<<slot;

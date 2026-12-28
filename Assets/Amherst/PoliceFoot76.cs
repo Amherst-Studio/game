@@ -126,7 +126,7 @@ namespace Amherst
                 if(o.clock>8)return "police.foot.escape.angry";
                 return "police.foot.stop.angry";
             }
-            if(street13Stars==1&&d<6&&o.guns27Hurt==0)return "police.foot.joke.calm";
+            if(street13Stars==1&&d<6&&o.guns27Hurt==0&&o.shots76==0)return "police.foot.joke.calm";
             return street13Stars>=3?"police.foot.ground.commanding":"police.foot.hands.commanding";
         }
 
