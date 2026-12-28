@@ -68,6 +68,8 @@ namespace Amherst.Net16 {
         /// <summary>Everything received and sent over this session, in bytes.</summary>
         public long TotalIn{get;private set;}public long TotalOut{get;private set;}
         public readonly List<Net16Found> Found=new List<Net16Found>();
+        // The last part identifies a reliable message even after a resend.
+        public int ReliableId {get;private set;}=-1;
         public Action<int,Net16Reader> Message;
         public Action<int> Joined;
         public Action<int,Net16Reason> Left;
@@ -471,6 +473,7 @@ namespace Amherst.Net16 {
                 if(kind==0){
                     int n=r.U16();if(!r.Ok||n<=0||n>r.Left){r.Ok=false;break;}
                     int at=r.At;r.At+=n;
+                    ReliableId=-1;
                     Message?.Invoke(p.Id,inner.Set(r.Data,at,n));
                     if(!p.Live||State==Net16State.Off)return;
                 }else if(kind==1||kind==2){
@@ -492,6 +495,7 @@ namespace Amherst.Net16 {
                 Buffer.BlockCopy(slot.Data,0,p.whole,p.wholeLength,slot.Length);p.wholeLength+=slot.Length;
                 if(slot.More)continue;
                 int length=p.wholeLength;p.wholeLength=0;
+                ReliableId=(ushort)(p.expect-1);
                 Message?.Invoke(p.Id,inner.Set(p.whole,0,length));
                 if(State==Net16State.Off||State==Net16State.Failed)return;
             }

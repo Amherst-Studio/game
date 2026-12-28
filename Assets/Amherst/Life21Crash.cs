@@ -185,8 +185,12 @@ namespace Amherst
                 Life21GatherDrop();
                 for(int i=0;i<2;i++){
                     ref var d=ref life21Pair[i];
-                    d.way=0;
-                    if(d.car!=null&&d.exited&&!d.inside)Life21Points(i);
+                    if(d.car!=null&&d.exited&&!d.inside&&Life21Has(d.actor,out _)){
+                        Life21Points(i);
+                        // Retrace only the legs already walked. A ride can arrive mid-exit.
+                        d.way=3-d.way;
+                        life21Cast[d.actor].moving=false;
+                    }
                     Life21Pose_(d.actor,Life21Pose.None);
                 }
             }
@@ -326,10 +330,12 @@ namespace Amherst
         // The way to the pavement: past the bumper, and along the parked cars to the first gap between them.
         bool Life21Gap(Vector2 end,Vector2 away,Vector2 right,out Vector2 kerb,out Vector2 gate){
             for(float s=0;s<=9;s+=.75f){
-                kerb=end+away*s+right*1.6f;
-                for(float d=0;d<=7;d+=.4f){
+                // Stay behind the bumper until the gap. A diagonal cuts through parked cars.
+                kerb=end+away*s;
+                for(float d=0;d<=8.6f;d+=.4f){
                     gate=kerb+right*d;
-                    if(ParkedAt(gate,.3f))break;
+                    if(ParkedAt(gate,.3f)||FolkBumps(kerb,gate))break;
+                    if(d<1.6f)continue;
                     if(folkWalks.Kind(gate)==FolkWalks.Walk&&folkWalks.Kind(gate+right*.4f)==FolkWalks.Walk)return true;
                 }
             }
@@ -385,7 +391,7 @@ namespace Amherst
             }
             if(d.inside)return true;
             if(!Life21Has(d.actor,out var f)||f.life21!=1||f.rag!=null||f.flee>0||f.bump>0)return false;
-            if(!back&&life21Cast[d.actor].slide!=0)return false;
+            if(life21Cast[d.actor].slide>0)return false;
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
@@ -402,6 +408,7 @@ namespace Amherst
                     var was=d.door;Life21Points(i);
                     if((d.door-was).sqrMagnitude>.04f){Life21Go(d.actor,d.door,1.55f,true);return false;}
                     if((f.map-d.door).sqrMagnitude>.09f)return false;
+                    a.seat=d.car.lane+Life21Right(d.car.forward)*(.36f*d.side);
                     a.slide=-1;a.slid=1;a.door=f.map;Life21Pose_(d.actor,Life21Pose.Crouch);
                 }
                 if(a.slid>0)return false;

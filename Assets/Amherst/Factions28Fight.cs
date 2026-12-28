@@ -704,13 +704,16 @@ namespace Amherst
             // Rank the rest by distance to their player: the first few attack.
             for(int p=0;p<Factions28Seats;p++){
                 if(!Factions28FightHot(yard,p))continue;
-                int most=Factions28Brawl.AttackersFor(factions28Who[p].health);
+                var w=factions28Who[p];
+                int most=Factions28Brawl.AttackersFor(w.health);
                 for(int rank=0;;rank++){
+                    // Ranking by the car's center swaps the two sides as they round the trunk.
+                    var goal=!w.foot&&!w.saddle&&factions28FightStand[p]>1&&rank<2?Factions28Door34(w,rank):w.map;
                     int pick=-1;float best=float.MaxValue;
                     for(int k=0;k<6;k++){
                         var m=factions28Members[first+k];
                         if((taken>>k&1)!=0||!Factions28FightAble(m)||m.target!=p)continue;
-                        float d=(factions28Who[p].map-m.map).magnitude-(m.role==Faction28Role.Attack?1.5f:0);
+                        float d=(goal-m.map).magnitude-(m.role==Faction28Role.Attack?1.5f:0);
                         if(d<best){best=d;pick=k;}
                     }
                     if(pick<0)break;
@@ -917,6 +920,10 @@ namespace Amherst
             }finally{if(away)Coop29Back(kept);}
         }
         // The player sits in a car: a standing car is hit from the sides, then the driver pulled out.
+        static Vector2 Factions28Door34(Faction28Who w,int rank){
+            var dir=Direction(w.heading);
+            return w.map+Life21Right(dir)*(rank==0?-Rage27ExitSide:Rage27ExitSide)-dir*Rage27StandBack;
+        }
         void Factions28FightAtCar(int i,float d,float dt){
             var m=factions28Members[i];var s=factions28Fighters[i];
             int p=m.target;var w=factions28Who[p];
@@ -930,7 +937,7 @@ namespace Amherst
             }
             var dir=Direction(w.heading);var right=Life21Right(dir);
             float side=s.rank==0?-1:1;                        // the first takes the driver's side
-            var door=w.map+right*(side*Rage27ExitSide)-dir*Rage27StandBack;      // aft of the door, which stays clear
+            var door=Factions28Door34(w,s.rank);
             var goal=door;
             var rel=m.map-w.map;
             // From the other side: round behind the car first.
@@ -961,7 +968,7 @@ namespace Amherst
             var door=player-Life21Right(dir)*Rage27ExitSide;
             if(!Rage27ClearDoor(door)||street13Other&&!Rage27ClearDoor(door+dir*Cars18.Body(street13Type).Stand.z))return false;
             Board18Ask();ToggleCar();
-            return true;
+            return walking;
         }
         void Factions28FightHit(int p,float bearing,float raw){
             if(factions28Who[p].silent||coop16On&&Coop29Safe(p))return;

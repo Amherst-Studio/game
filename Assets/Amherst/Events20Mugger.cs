@@ -802,6 +802,7 @@ namespace Amherst
 #if AMHERST_TESTS
     public sealed partial class Shops15Host
     {
+        internal static bool Mugger20BankOpen=>shops15Live!=null&&shops15Live.shops15Ready;
         internal static int Mugger20BankNow=>shops15Live!=null?shops15Live.shops15Bank:0;
         internal static void Mugger20SetBankForProbe(int v){if(shops15Live!=null)shops15Live.shops15Wallet.RestoreBank(v);}
         internal static void Mugger20SetNearForProbe(int near){if(shops15Live!=null)shops15Live.shops15Near=near;}

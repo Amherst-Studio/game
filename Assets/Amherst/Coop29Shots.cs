@@ -7,7 +7,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        double coop29SignUntil,coop29SendAt,coop29ThreatAt,coop29ScareAt;
+        double coop29SignUntil,coop29ThreatAt,coop29ScareAt;
         int coop29Sequence;
         // Retain the first lethal hit through the clinic fade, even when the
         // victim was already prone. Scene consumes the friend flag separately.
@@ -16,12 +16,6 @@ namespace Amherst
             if(street13Health>0||coop29KnockedBy!=255||by==255)return;
             coop29KnockedBy=by;coop29FriendDown=true;
         }
-        struct Coop29Burst {
-            public int last,left;
-            public double next,automaticAt;
-            public Vector3 at;
-        }
-        readonly Coop29Burst[] coop29Bursts=new Coop29Burst[Net16Session.MaxPeers];
         readonly double[] coop29HeardAt=new double[Net16Session.MaxPeers];
         Coop29Shot coop29BatchShot=new Coop29Shot{rays=new Coop29Ray[8]};
         readonly Guns27Hit[] coop29Hits=new Guns27Hit[8];
@@ -29,13 +23,12 @@ namespace Amherst
 
         partial void Coop29ShotsBegin(bool client){
             coop29BatchShot.n=coop29Sequence=0;coop29KnockedBy=255;
-            coop29SignUntil=coop29SendAt=coop29ThreatAt=coop29ScareAt=0;
+            coop29SignUntil=coop29ThreatAt=coop29ScareAt=0;
             for(int i=0;i<coop29HeardAt.Length;i++)Coop29ShotsJoined(i);
         }
         partial void Coop29ShotsJoined(int seat){
             coop29DropRate[seat]=default;coop29NpcFlashAt[seat]=0;
             coop29HeardAt[seat]=fight30Next[seat]=0;
-            coop29Bursts[seat]=new Coop29Burst{last=-1,automaticAt=-1};
         }
         partial void Coop29ShotsGone(int seat){
             if(guns27Shooter.foe==seat)Guns27Release();
@@ -49,16 +42,7 @@ namespace Amherst
         }
         partial void Coop29ShotsTick(float dt){
             if(street13Health>0&&street13Outcome==0)coop29KnockedBy=255;
-            if(coop29BatchShot.n>0&&Coop16Now>=coop29SendAt)Coop29FlushShots();
             if(dt<=0||!street13On)return;
-            for(int seat=0;seat<coop29Bursts.Length;seat++){
-                ref var burst=ref coop29Bursts[seat];
-                var g=coop16Guests[seat];
-                if(g.here&&g.heard&&g.pose.held==39)burst.automaticAt=Coop16Now;
-                if(burst.left<=0||Coop16Now<burst.next)continue;
-                burst.left--;burst.next+=1.0/9;
-                Guns27Flash(burst.at);Guns27Play(Arms29Shot(11),burst.at,1);
-            }
             Coop29WorldTick();
             if(Coop29Host&&!coop16ServerOn)Guns27Corpses();
             if(!Coop29OwnCrowd){if(guns27Shooter.state!=0)Guns27Release();return;}
@@ -240,14 +224,12 @@ namespace Amherst
             }finally{Coop29Back(kept);}
         }
 
-        // Guest prediction stops at the muzzle and scenery. Rebase camera rays
-        // on one muzzle per packet, including when the automatic moves between shots.
+        // Each trigger sends one muzzle. Only simultaneous pellets share it.
         static float Coop29Azimuth(Vector3 v)=>Mathf.Atan2(v.x,v.z);
         static float Coop29Elevation(Vector3 v)=>Mathf.Atan2(v.y,Mathf.Sqrt(v.x*v.x+v.z*v.z));
         void Coop29RayAt(int row,Vector3 muzzle,Vector3 dir,Guns27Hit hit){
             ref var s=ref coop29BatchShot;
             int weapon=Arms29.Rows[row].wire;
-            if(s.n>0&&(weapon!=s.weapon||s.serial!=coop29Serial||s.n==8))Coop29FlushShots();
             if(s.n==0){
                 s.seat=Coop16Me;s.serial=coop29Serial;s.weapon=weapon;
                 s.x=muzzle.x;s.y=muzzle.y;s.z=muzzle.z;s.yaw=Coop29Azimuth(dir);s.pitch=Coop29Elevation(dir);
@@ -261,7 +243,7 @@ namespace Amherst
                 }
             }else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
             else if(what==5)seen=Coop29Shown(coop16Guests[index].track);
-            var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-new Vector3(s.x,s.y,s.z);
+            var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-muzzle;
             s.rays[s.n++]=new Coop29Ray{what=what|(hit.head?8:0),index=index,seen=seen,
                 distance=Mathf.RoundToInt(delta.magnitude*100),
                 yaw=Mathf.RoundToInt(Mathf.DeltaAngle(s.yaw*Mathf.Rad2Deg,Coop29Azimuth(delta)*Mathf.Rad2Deg)*100),
@@ -272,8 +254,9 @@ namespace Amherst
             if(s.n==0)return;
             if(coop16Client&&s.serial==coop29Serial){
                 s.seq=coop29Sequence=s.NextSequence(coop29Sequence);
+                // Keep the firing time and shot together even if later movement arrives first.
+                Coop16SendPlayers(true);
                 var w=Coop16Begin16(C29Shot);s.Write(w);Coop16Send(w);
-                coop29SendAt=Coop16Now+(s.weapon==39?.34:1.0/3);
             }
             s.n=0;
         }
@@ -327,7 +310,7 @@ namespace Amherst
             int row=Arms29.OfWire(s.weapon),seat=s.seat;
             if(row<Arms29.FirstGun||!Guns27Live||!Coop29PlayerSeat(seat))return;
             ref readonly var gun=ref Arms29.Rows[row];
-            if(s.weapon!=39&&s.n>gun.pellets||s.weapon==39&&s.n>4)return;
+            if(s.n!=gun.pellets)return;
             var muzzle=new Vector3(s.x,s.y,s.z);
             bool self=seat==Coop16Me;
             int keeper=Coop29Keeper(seat);
@@ -337,13 +320,14 @@ namespace Amherst
             }else if(s.serial!=coop29Serials[seat]||self)return;
             if(!self&&Coop29Host){
                 var g=coop16Guests[seat];
-                bool finishing=s.weapon==39&&Coop16Now-coop29Bursts[seat].automaticAt<.4;
-                if(!g.here||!g.heard||g.pose.held!=s.weapon&&!finishing||
-                    (g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=F16Walking||
-                    !g.track.At(g.stamp*.001,out var origin)||(muzzle-origin).sqrMagnitude>9)return;
+                if(!g.here||!g.heard||Coop16Now<coop29OutUntil[seat]||coop16.ReliableId<0||coop16.ReliableId!=g.shotId34||
+                    g.shotWeapon34!=s.weapon||!g.track.Shooter34(g.shotStamp34,s.weapon,Coop16Now,muzzle)){
+                    if(remote)coop29ExpectedShots[seat*256+s.seq]=default;
+                    return;
+                }
             }
             var fired=new Coop29Fired{index=seat,weapon=s.weapon,seq=s.seq,x=s.x,y=s.y,z=s.z,yaw=s.yaw,pitch=s.pitch,
-                distance=s.n==0?(int)(gun.range*100):Math.Min(s.rays[0].distance,(int)(gun.range*100))};
+                distance=Math.Min(s.rays[0].distance,(int)(gun.range*100))};
             int count=0;
             bool crowd=false;
             for(int i=0;i<s.n;i++){
@@ -435,12 +419,6 @@ namespace Amherst
             int row=Arms29.OfWire(fired.weapon);
             if(row<Arms29.FirstGun)return;
             var at=new Vector3(fired.x,fired.y,fired.z);
-            if(fired.shooter==0){
-                ref var burst=ref coop29Bursts[fired.index];
-                int delta=(fired.seq-burst.last)&255;
-                burst.left=fired.weapon==39&&burst.last>=0?Mathf.Clamp(delta-1,0,3):0;
-                burst.at=at;burst.last=fired.seq;burst.next=Coop16Now+1.0/9;
-            }
             Guns27Flash(at);Guns27Play(Arms29Shot(row),at,1);
 #if AMHERST_TESTS
             if(testing)coop29TestFlashes++;
