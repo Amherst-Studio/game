@@ -50,7 +50,8 @@ namespace Amherst
         // Nobody has to say yes: a refused call, a mission left or an event without a place moves the opening on.
         float idle46,nextTip46;
         bool Idle46(bool idle,float dt,float limit){
-            idle46=idle?idle46+dt:0;
+            // A pause, not a new start: beside a talkative neighbor the wait would never end.
+            if(idle)idle46+=dt;
             if(idle46<limit)return false;
             idle46=0;return true;
         }
