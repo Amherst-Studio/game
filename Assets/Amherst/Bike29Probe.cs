@@ -209,12 +209,16 @@ namespace Amherst
             yield return Bike29Press(Cmd.EnterExit);
             Coop16Check(Bike29Riding,"bike: mounts in a game of two");
             var from=Bike29At;
+            // Until it has moved: seconds of the clock are little game time when several games share the computer.
+            float began=Time.time,wall=Time.realtimeSinceStartup;
+            int frames=Time.frameCount;
             Bike29Controls(.6f);
-            yield return Coop16Wait(2.5f);
+            yield return Coop16Until(()=>!Bike29Riding || (Bike29At-from).magnitude>4,20);
             Bike29Controls(-1);
             yield return Coop16Until(()=>!Bike29Riding || Bike29Core.Speed<.3f,8);
             Bike29Controls();
-            Coop16Check(Bike29Riding && (Bike29At-from).magnitude>3,"bike: rides and stops",$"{(Bike29At-from).magnitude:F1} m");
+            Coop16Check(Bike29Riding && (Bike29At-from).magnitude>3,"bike: rides and stops",
+                $"{(Bike29At-from).magnitude:F1} m, game {Time.time-began:F1} s, clock {Time.realtimeSinceStartup-wall:F1} s, {Time.frameCount-frames} frames");
             yield return Coop16Stage(stage);
             yield return Coop16Stage(stage+1);
             yield return Bike29Press(Cmd.EnterExit);
@@ -401,7 +405,8 @@ namespace Amherst
                 }
             }
             triumphScripted=false;
-            yield return Bike29MissionRun();
+            // A ride takes six minutes of game time: -bike29PadOnly repeats the controller's alone.
+            if (!Valley.Has("-bike29PadOnly")) yield return Bike29MissionRun();
             var host=Pad16.Host;
             host.pad16ProbeStarted=true;
             host.pad16Probe=true;
@@ -511,14 +516,16 @@ namespace Amherst
                 float off=left<18? 0 : Vector2.Dot(p-start,new Vector2(-d.y,d.x).normalized);
                 drift=Mathf.Clamp(drift+.03f*off*Time.deltaTime,-.3f,.3f);
                 var b=Bike29Core;
-                float way=Mathf.Clamp(2*Angle(b.Heading,Heading(aim-p))-.8f*b.TurnRate-.06f*off-drift,-1,1);
-                if (!pad) { pulses+=way;way=Mathf.Round(pulses);pulses-=way; }
+                float way=Mathf.Clamp(1.1f*Angle(b.Heading,Heading(aim-p))-.3f*b.TurnRate-.08f*off-drift,-1,1);
+                // Full flicks of one frame for the stick as for the keys. Small stick values alone
+                // left the ride weaving up to 8 m off the trail.
+                pulses+=way;way=Mathf.Round(pulses);pulses-=way;
                 bool push=b.Stamina>.1f && b.U<6.7f && left>20;
                 if (e.StepIndex==3) west=true;
                 if (e.StepIndex==4 && left<3.4f && b.Speed<.6f) break;
                 Bike29Controls(left<b.U*b.U/7+2 ? (b.Speed>.45f?-1:0) : 1,way,push);
-                if (i%100==0) Debug.Log($"AMHERST bike29 trail {p} off {off:F2} m "+
-                    $"speed {b.Speed:F2} lean {b.Lean*Mathf.Rad2Deg:F1} way {way:F2}");
+                if (i%100==0 || i<400 && i%10==0) Debug.Log($"AMHERST bike29 trail {p} off {off:F2} m "+
+                    $"speed {b.Speed:F2} lean {b.Lean*Mathf.Rad2Deg:F1} way {way:F2} V {b.V:F2} turn {b.TurnRate:F2} ground {b.Place.Y:F2} {b.Down}");
                 yield return null;
                 metresRidden+=(Bike29At-p).magnitude;
             }
