@@ -379,7 +379,7 @@ namespace Amherst {
             Switch30Check(Switch30Skipped&&traveler==previous&&!Switch30Transition,"button shortens flight");
             yield return Switch30ScenesProbe();
             Save();
-            var copy=new ProgressFile(U4Folder,U4Migrate,U4Validate,Debug.LogError);
+            U4Save.Finish();var copy=new ProgressFile(U4Folder,U4Migrate,U4Validate,Debug.LogError);
             var saved=JsonUtility.FromJson<Progress>(copy.Get(SaveKey));
             var old=Switch30Lives;
             var expected=player;

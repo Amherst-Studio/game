@@ -9,7 +9,7 @@ namespace Amherst
     public sealed partial class Homecoming {
         internal bool Market15SavedTrade(int shares){
             if(!Valley.Testing)return false;
-            var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
+            U4Save.Finish();var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
             var saved=new Valley.Store();
             saved.FromJson(file.Get(ExtrasKey));
             var book=file.Get(Market15Host.Market15SaveKey)?.Split('|');

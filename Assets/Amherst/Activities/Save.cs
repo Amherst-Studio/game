@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 namespace Amherst.Activities {
@@ -84,8 +86,10 @@ namespace Amherst {
         readonly JObject entries=new JObject();
         readonly JObject snapshot=new JObject{["version"]=Version};
         readonly Action<string> report;
-        string path;
-        bool dirty;
+        readonly object gate=new object();
+        string path,next,failure;
+        bool dirty,asked,writing,closed;
+        Task writer;
 
         internal ProgressFile(Func<string> destination,Action<JObject> migrate,Action<string,string> validate,Action<string> report){
             this.report=report;
@@ -101,7 +105,7 @@ namespace Amherst {
                     migrate(entries);
                     path=file;
                     dirty=true;
-                    Flush();
+                    Finish();
                     return;
                 }
                 try{
@@ -121,7 +125,7 @@ namespace Amherst {
                     path=file;
                 }catch(JsonException e){
                     string backup=file+".broken-"+Guid.NewGuid().ToString("N");
-                    Write(file,backup);
+                    Write(file,backup,snapshot.ToString(Formatting.None));
                     path=file;
                     report("Damaged progress preserved as "+Path.GetFileName(backup)+". "+e.Message);
                 }
@@ -137,14 +141,61 @@ namespace Amherst {
             else entries[key]=value;
             dirty=true;
         }
+        // Eight hosts save on the same beat, and replacing a file costs several milliseconds. They share one
+        // snapshot, taken after the frame in which they asked, and it is written off the main thread.
         internal void Flush(){
-            if(path==null||!dirty)return;
-            try{Write(path,null);dirty=false;}
+            if(path==null)return;
+            var main=SynchronizationContext.Current;
+            if(closed||main==null){Finish();return;}
+            Failed();
+            if(!dirty||asked)return;
+            asked=true;
+            main.Post(_=>{asked=false;if(!closed)Send();},null);
+        }
+        void Send(){
+            if(!dirty)return;
+            dirty=false;
+            string text=snapshot.ToString(Formatting.None);
+            lock(gate){
+                next=text;
+                if(writing)return;
+                writing=true;
+            }
+            writer=Task.Run(Drain);
+        }
+        // One writer at a time. A newer snapshot replaces one that has not been started.
+        void Drain(){
+            for(;;){
+                string text;
+                lock(gate){
+                    text=next;next=null;
+                    if(text==null){writing=false;return;}
+                }
+                try{Write(path,null,text);}
+                catch(Exception e){lock(gate)failure=e.Message;}
+            }
+        }
+        void Failed(){
+            string why;
+            lock(gate){why=failure;failure=null;}
+            if(why==null)return;
+            dirty=true;                      // the next save tries again
+            report("Could not save progress. "+why);
+        }
+        // On disk when it returns.
+        internal void Finish(){
+            if(path==null)return;
+            writer?.Wait();
+            Failed();
+            if(!dirty)return;
+            try{Write(path,null,snapshot.ToString(Formatting.None));dirty=false;}
             catch(Exception e){report("Could not save progress. "+e.Message);}
         }
-        void Write(string file,string backup){
+        // The game quits: what is saved from here on has no later frame to wait for.
+        internal void Close(){closed=true;Finish();}
+        static void Write(string file,string backup,string text){
             string temp=file+".tmp";
-            File.WriteAllText(temp,snapshot.ToString(Formatting.None));
+            File.WriteAllText(temp,text);
             if(File.Exists(file))File.Replace(temp,file,backup);
             else File.Move(temp,file);
         }
