@@ -194,11 +194,11 @@ namespace Amherst
             root.SetPositionAndRotation(data.World(P.Gate),Quaternion.identity);
             Heist29PoseArm(root.GetChild(0),heist29Lift,heist29Fall);
         }
-        void Heist29Spill(Transform box,int count){
+        void Heist29Spill(Transform box,int count,float size=.055f,float life=1.5f){
             Vector3 at=box.TransformPoint(0,.68f,.33f);
             for(int i=0;i<count;i++){
                 Vector3 v=box.forward*2+Vector3.up*1.65f+Missions13Scatter()*1.45f;
-                Missions13Bit13(at,v,.055f,1.5f+Missions13Rand(),new Color(.83f,.87f,.92f),false,9.81f);
+                Missions13Bit13(at,v,size,life+Missions13Rand(),new Color(.83f,.87f,.92f),false,9.81f);
             }
         }
         void Heist29Box(Missions13Actor a,A13.Step step,bool speaks,float dt){
@@ -227,7 +227,22 @@ namespace Amherst
             }
             heist29Pour=Mathf.Min(6,heist29Pour+dt);
             int coins=(int)(heist29Pour*60);
-            Heist29Spill(box,coins-heist29Coins);heist29Coins=coins;
+            Heist29Spill(box,coins-heist29Coins,.11f,5);   // big, and they lie there: seen from 5 mheist29Coins=coins;
+        }
+        // The payout: a lamp over the machine, and whoever stands near on foot turns to it.
+        Light heist29Glow;
+        void Heist29Show(int actor){
+            var a=missions13Actors[actor];
+            if(!a.here)return;
+            if(!heist29Glow){
+                var lamp=new GameObject("Change payout light");lamp.transform.SetParent(missions13Root,false);
+                heist29Glow=lamp.AddComponent<Light>();heist29Glow.type=LightType.Point;heist29Glow.shadows=LightShadows.None;
+                heist29Glow.range=7;heist29Glow.color=new Color(1,.86f,.6f);heist29Glow.intensity=LampLight(700);
+            }
+            var front=new Vector2(Mathf.Sin(a.facing),Mathf.Cos(a.facing));
+            heist29Glow.transform.position=data.World(a.at+front,2.3f);heist29Glow.enabled=true;
+            var v=a.at-player;
+            if(walking&&v.sqrMagnitude<20*20&&v.sqrMagnitude>1){heading=bodyAngle=WorldData.Heading(v);gaze=0;}
         }
         void Heist29Bed(bool loaded,bool speaks,float dt){
             // Ask for the same rider as Missions13ShowRider, including when a guest has the wheel.
@@ -265,6 +280,8 @@ namespace Amherst
                 if(step!=heist29Last){
                     heist29Last=step;heist29Pour=heist29Coins=0;
                     if(heist29Rain.isPlaying)heist29Rain.Stop();
+                    if(heist29Glow)heist29Glow.enabled=false;
+                    if(step!=null&&step.Pour>=0)Heist29Show(step.Pour);
                 }
                 bool speaks=step!=null&&Missions13Speaking("The machine");
                 bool chime=speaks&&!heist29Talking||job&&e.Shouts>heist29Calls;
