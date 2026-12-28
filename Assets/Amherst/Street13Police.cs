@@ -426,8 +426,8 @@ namespace Amherst
             c.stuck=c.speed<.5f&&d>30&&!c.sent?c.stuck+dt:0;
             if(c.stuck>5&&!Valley.Visible(c.at,3)){c.on=false;c.go.SetActive(false);return;}
             Street13Place(c);
-            // At the end of the road, or stopped by trees, they go on on foot.
-            if(!c.sent&&Feet13&&street13Seen&&c.speed<(c.wood?6.5f:2)&&d<(c.wood||ended?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
+            // At the end of the road, stopped by trees, or held up for two seconds, they go on on foot.
+            if(!c.sent&&Feet13&&street13Seen&&c.speed<(c.wood?6.5f:2)&&d<(c.wood||ended||c.stuck>2?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
         }
         void Street13Deploy(Street13Cop c,int index){
             for(int slot=0;slot<street13Officers.Length;slot++){
