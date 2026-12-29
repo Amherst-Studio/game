@@ -23,7 +23,7 @@ namespace Amherst
             shops15Kind=place.kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
             var root=i3Shop.Root;
-            I3Menu.Show(root.Q("tune"),false);I3Menu.Show(root.Q("sales"),false);
+            I3Menu.Show(root.Q("tune"),false);
             root.Q<Label>("place").text=rooms19Title??place.name;
             root.Q("shade").EnableInClassList("preview",shops15Kind==Shops15Places.Look);
             I3Menu.Show(root.Q("food"),shops15Kind==Shops15Places.Food);

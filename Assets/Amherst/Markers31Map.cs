@@ -180,7 +180,7 @@ namespace Amherst
         readonly Dictionary<float,string> times74=new Dictionary<float,string>();
         bool JournalAfter31(in Mark31 a,in Mark31 b)=>a.d2>b.d2;
         bool Include74(in Mark31 m){
-            if(m.kind==Kind31.Shop&&m.name==DealerName78)return filter74==0;
+            if(m.kind==Kind31.Shop)foreach(var shop in dealers124)if(m.name==shop.name)return filter74==0;
             if(!m.open||m.objective||m.yard||m.kind==Kind31.Shop||m.kind==Kind31.Goal||m.kind==Kind31.Transit)return false;
             if(m.kind==Kind31.Event&&m.d2>1000000)return false;
             bool race=m.kind==Kind31.Race||m.kind==Kind31.Rally||m.category=="Race";

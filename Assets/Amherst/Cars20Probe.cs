@@ -165,9 +165,9 @@ namespace Amherst
             var bound=new List<string>();
             foreach(var a in Actions.Buttons)if(a.name.Contains("Shift"))bound.Add(a.name+" "+a.bindings[0].effectivePath);
             Cars20Line(bound.Count==4,"the shift commands can be rebound",string.Join("; ",bound));
-            var sold=new List<(int type,int paint)>();Manual20Stock(sold);
-            var names=new List<string>();foreach(var s in sold)names.Add(Manual20.Name(Lean20Kind(s.type)));
-            Cars20Line(sold.Count>=4,"manual cars",string.Join("; ",names));
+            var names=new List<string>();
+            foreach(var offer in Stock124(1).stock)names.Add(Manual20.Name(Lean20Kind(offer.id-100)));
+            Cars20Line(names.Count>=4,"manual cars",string.Join("; ",names));
             foreach(var kind in new[]{"sedan","suv"}){
                 int type=Cars20Type(kind);
                 Cars20Take(type,new Car20{manual=1});
@@ -308,6 +308,7 @@ namespace Amherst
     {
         internal Car20Book Cars20Book=>Upgrades20Book;
         IEnumerator Cars20Shop(){
+            Valley.RequestHour(12,true);
             Cars20Take(-2);
             int full=Upgrades20.FullBuild();
             Cars20Line(full>=800&&full<=1300,"price of a full build",$"${full}");
@@ -318,15 +319,19 @@ namespace Amherst
             yield return Cars20Shot("tuning-door");
             StreetPay(5000,"probe");
             yield return Shops15Host.Cars20Page(this,Cars20Line,Cars20Shot);
-            var sold=new List<(int type,int paint)>();Manual20Stock(sold);
-            bool there=sold.Count>0&&Manual20Deliver(sold[0].type,sold[0].paint,Shops15Places.TuningStreet);
-            var car20=there?Upgrades20Cars[Upgrades20Cars.Count-1]:null;
-            if(!there){Cars20Line(false,"a bought car is parked outside","not delivered");yield break;}
+            if(DealerUp78){
+                counter78.ProbeSubmit("buy78");
+                Cars20Line(!DealerUp78&&Owned78(OwnModel78)&&Upgrades20Converted,"manual sale uses the garage",OwnName78);
+            }else Cars20Line(false,"manual counter","closed");
+            // Use a separate kept street car for the parking and impact checks.
+            var spot=Shops15Places.TuningStreet+Vector2.up*12;
+            var car20=new Car20{type=Cars18.Sedan,paint=3,x=spot.x,y=spot.y,manual=1};
+            Upgrades20Cars.Add(car20);Upgrades20Stand(car20);
             var at=new Vector2(car20.x,car20.y);
             Teleport(at+new Vector2(2.2f,0),0);Shops15OnFoot();
             yield return Settle(60);
             bool took=Street13Take();
-            Cars20Line(took&&Manual20Car&&upgrades20Taken==car20,"a bought car is parked outside and taken with its manual box",$"{(took?"taken":"not taken")} at {at}");
+            Cars20Line(took&&Manual20Car&&upgrades20Taken==car20,"a kept car is taken with its manual box",$"{(took?"taken":"not taken")} at {at}");
             yield return Settle(30);
             if(took){
                 car20.height=2;Upgrades20Refit();

@@ -6,8 +6,25 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // The two garage bodies have their own meshes. All other models already travel in the fleet.
+        byte Dealer126Flat(int seat,int model,bool repair,Vector3 at){
+            if(repair||!wreck31.TryGetValue(Summon124Key(seat,model),out var record))return 0;
+            // Draw the stored dents. Impacts still belong to the delivery driver until handoff.
+            if(record.damage.deform124!=null){
+                if(record.deform124==null){
+                    record.car.type=Summon124Shape(model);
+                    record.car.at=at;
+                    Deform124Restore(record,record.damage.deform124);
+                }
+                wreck31Look[Coop16CarKey(Move10Map(at))]=record;
+            }
+            return (byte)record.damage.Flats;
+        }
         bool Summon124Body(Neighbor c,Matrix4x4 pose){
-            if(summon124Model!=0&&summon124Model!=1)return false;
+            if(summon124Model!=0&&summon124Model!=1){
+                town.passing.Add(new Neighborhood.PassingCar{type=c.type,paint=c.color,travel=c.traveled,braking=c.braking,
+                    pose=pose,lift=dealer126Lift,flat=Dealer126Flat(Coop16Me,summon124Model,summon124Repair,pose.GetPosition()),rack79=c.steer79.wheel79});
+                return true;
+            }
             var p=Summon124PeerAt(Coop16Me);
             Summon124Shell(p,summon124Model,summon124Paint,pose.GetPosition(),pose.rotation,c.traveled);
             return true;
@@ -15,10 +32,17 @@ namespace Amherst
         void Summon124Shell(Summon124Peer p,int model,int paint,Vector3 at,Quaternion turn,float travel){
             var g=p.view;
             g.flags=model==0?F16Coupe:0;g.finish=paint;g.travel=travel;
+            int seat=g.coop29Id;
+            bool mine=seat==Coop16Me;
+            g.lift=mine?dealer126Lift:coop16Guests[seat].lift;
+            bool repair=mine?summon124Repair:p.packet.repair;
+            var damage=repair?null:Wreck31At(Summon124Key(seat,model));
             Coop16Shell(g);
             if(!g.shell.gameObject.activeSelf)g.shell.gameObject.SetActive(true);
-            g.shell.SetPositionAndRotation(at,turn);
-            Summon124Wheels(g,false);
+            g.shell.SetPositionAndRotation(at+Vector3.up*g.lift,turn);
+            Summon124Wheels(g,false,damage);
+            int flats=damage?.DriveFlats??0;
+            for(int i=0;i<4;i++)if(g.hubs[i])g.hubs[i].localScale=(flats&(1<<i))==0?Vector3.one:new Vector3(1.05f,.74f,.74f);
         }
         static void Summon124Wheels(Coop16Guest g,bool parked,Wreck31Damage alignment124=null){
             for(int i=0;i<4;i++){

@@ -36,11 +36,6 @@
                 <ui:VisualElement name="tune-figures" />
                 <ui:Button name="tune-back" text="BACK" />
             </ui:VisualElement>
-            <ui:VisualElement name="sales" class="section" picking-mode="Ignore">
-                <ui:Label text="Sold here with a manual gearbox. Each one is parked outside for you." class="intro" />
-                <ui:VisualElement name="sale-rows" />
-                <ui:Button name="sales-back" text="BACK" />
-            </ui:VisualElement>
             <ui:VisualElement name="lodging" class="section" picking-mode="Ignore">
                 <ui:Label name="status" />
                 <ui:Label name="rent" />

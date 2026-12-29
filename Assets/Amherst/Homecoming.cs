@@ -287,6 +287,7 @@ namespace Amherst
         [Serializable] class Appearance {
             public int person,selection78,owned78;
             public int[] paints78;
+            public System.Collections.Generic.List<Title124> titles124;
         }
         void Save(){
             if(!ready||coop16ServerOn||openingOn||active72||opening126ReturnFailed)return;
@@ -296,7 +297,7 @@ namespace Amherst
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
-                person=traveler,selection78=SavedModel78+1,owned78=owned78,paints78=selectedColors
+                person=traveler,selection78=SavedModel78+1,titles124=Dealer126Save()
             }));
             SaveHooks();
             U4Save.Flush();

@@ -187,7 +187,7 @@ namespace Amherst
             "-road84Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
-            "-dealer78Probe",
+            "-dealer78Probe","-dealers124Probe",
             "-deform124Probe",
             "-steer79Probe",
             "-start72Probe",
@@ -526,6 +526,7 @@ namespace Amherst
             if(Valley.Has("-bus30Probe")){yield return ShotGuard(Bus30Probe());Application.Quit(bus30Failures==0?0:3);yield break;}
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
+            if(Valley.Has("-dealers124Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Dealers124Probe());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}

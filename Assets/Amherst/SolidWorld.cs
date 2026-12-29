@@ -1098,7 +1098,9 @@ namespace Amherst
                 var s=solid8Found[i];
                 if(s.strength>0&&(int)s.source==source&&(s.c-at).sqrMagnitude<=.001f)return s;
             }
-            return source==(int)Solid8Source.Prop?Props124.Remote(at,solid8):null;
+            Solid8Shape prop=null;
+            if(source==(int)Solid8Source.Prop)Dealer126RemoteProp(at,ref prop);
+            return prop;
         }
         void Coop29Broken(in Coop29Item t,bool add,bool impact76=false){
             if(solid8==null)return;

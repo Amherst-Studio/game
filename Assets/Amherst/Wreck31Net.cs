@@ -69,7 +69,8 @@ namespace Amherst
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Clear);w.I32((int)key);w.I32((int)(key>>32));Coop16Send(w);
         }
         void Wreck31ReleaseSeat(int seat){
-            wreck31Brought[seat]=false;
+            wreck31Brought[seat]=false;garageSent124[seat]=false;
+            for(int i=0;i<3;i++)Wreck31Forget(Dealer126LoanKey(seat,i));
             for(int i=0;i<damageKeys78.Length;i++)Wreck31Reuse(DamageKey78(seat,i));
         }
         void Wreck31Joined(int seat){
@@ -83,7 +84,7 @@ namespace Amherst
                 coop16.Send(seat,w.Data,w.Length,true);
             }
             foreach(var item in wreck31Live)
-                if(!item.stored||item.car.key==Wreck31Own(seat,true)||item.car.key==Wreck31Own(seat,false)||item.car.key==DamageKey78(seat,2)||item.car.key==DamageKey78(seat,3)){
+                if(!item.stored||InGarage124(item.car.key,seat)){
                     Wreck31Send(item,false,seat);
                     Deform124SendSnapshot(item,seat);
                 }
@@ -97,13 +98,14 @@ namespace Amherst
                 Deform124Release(r);
             }
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);
-            for(int i=0;i<damageKeys78.Length;i++)Deform124WriteGarage(w,Wreck31At(DamageKey78(0,i))??new Damage31());
+            for(int i=0;i<4;i++)Deform124WriteGarage(w,Wreck31At(DamageKey78(0,i))??new Damage31());
+            Coop16Send(w);
+            Bring124();
             // Kept cars return at their latest positions with the state saved by the garage.
             foreach(var c in Upgrades20Cars)if(c.own<0)
                 Wreck31Forget(c==upgrades20Taken?Wreck31Taken(0):Wreck31Park(new Vector2(c.x,c.y)));
             foreach(var r in wreck31Live)if(r.solid)r.solid.enabled=false;
             wreck31Private.AddRange(wreck31Live);wreck31.Clear();wreck31Live.Clear();
-            Coop16Send(w);
         }
         // LeaveCar allows one outstanding offer. Reuse its callback across rate-limited retries.
         System.Action<bool,int> wreck31Granted;
@@ -168,10 +170,14 @@ namespace Amherst
             }
         }
         void Wreck31RequestEnvironment(bool roll){
-            var w=Coop16Begin16(C31Damage);w.Byte(roll?Wreck31RollAsk:Wreck31WetAsk);Coop16Send(w);
+            var w=Coop16Begin16(C31Damage);w.Byte(roll?Wreck31RollAsk:Wreck31WetAsk);
+            if(loaned78)w.I32((int)Wreck31Active);
+            Coop16Send(w);
         }
         void Wreck31RequestRepair(){
-            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31RepairAsk);Coop16Send(w);
+            var w=Coop16Begin16(C31Damage);w.Byte(Wreck31RepairAsk);
+            if(loaned78)w.I32((int)Wreck31Active);
+            Coop16Send(w);
         }
         void Wreck31Hear(int from,Net16Reader reader){
             int op=reader.Byte();
@@ -213,7 +219,7 @@ namespace Amherst
             var g=coop16Guests[from];
             if(op==Wreck31Garage){Wreck31HearGarage(from,reader);return;}
             if(op==Wreck31Bring&&!wreck31Brought[from]){
-                var records78=new Damage31[damageKeys78.Length];
+                var records78=new Damage31[4];
                 for(int i=0;i<records78.Length;i++)records78[i]=Deform124ReadGarage(reader);
                 if(!reader.Ok||reader.Left!=0)return;
                 wreck31Brought[from]=true;
@@ -231,6 +237,8 @@ namespace Amherst
                 return;
             }
             if(!Deform124Authority(from,out long id))return;
+            // A delayed report from the dealer must not follow the driver home.
+            if(g.dealer126Loan!=0&&(reader.I32()!=id||!reader.Ok))return;
             if(op==Wreck31RepairAsk){
                 // The garage also opens on foot for the driver's own parked car.
                 if(reader.Left!=0||id!=Wreck31Own(from)&&id!=Wreck31Taken(from))return;

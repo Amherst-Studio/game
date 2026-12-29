@@ -137,6 +137,8 @@ namespace Amherst
             public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
             internal int shape78=-1;
+            internal bool faded124;
+            internal long dealer126Loan;
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
@@ -197,6 +199,7 @@ namespace Amherst
         void Coop16Forget(int id){
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
+            if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
             if(g.double85?.body)Destroy(g.double85.body.gameObject);
@@ -269,6 +272,8 @@ namespace Amherst
             if(left&&!Summon124Moving)flags|=F16Parked;
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
+            // Personal cars use finish for color. FleetPaint78 never emits 11.
+            if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
             if(!walking&&Drive10On&&!Burnout20Smoking){
                 for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
@@ -284,7 +289,7 @@ namespace Amherst
                 lastPoseStamp34=stamp;
             }
             var p=new Coop29Player{
-                seat=Coop16Me,stamp=stamp,flags=flags,person=traveler,finish=enamel+(FleetOwn78?OwnModel78==2?12:6:0),type=type,paint=paint,
+                seat=Coop16Me,stamp=stamp,flags=flags,person=traveler,finish=enamel+(OwnModel78>=100?18+OwnShape78*12+(Wear124>0?6:0):FleetOwn78?OwnModel78==2?12:6:0),type=type,paint=paint,
                 loan=(Bike29Riding?Bike29Loan:missions13LoanActor)+1,ride=(coop16Seat+1)|(phone?64:0)|(riding?Coop29SeatNumber(coop16Seat)<<4:0)|(candidoLocked?0:128),x=at.x,y=at.y,z=at.z,mapX=map.x,mapY=map.y,
                 yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?Swim21Swimming?m10Vel.magnitude:pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
                 steer=Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:lake27Riding?lake27Steer:steering,
@@ -331,9 +336,10 @@ namespace Amherst
             if(!p.Read(r))return;
             int id=p.seat,stamp=p.stamp,flags=p.flags,person=p.person,finishNow=p.finish,type=p.type,paint=p.paint;
             int loan=p.loan-1,seat=(p.ride&15)-1,race=p.race-1,gate=p.gate;
-            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=3*finishes.Length){r.Ok=false;return;}
+            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=18&&!Dealer126Model(100+(finishNow-18)/12)){r.Ok=false;return;}
             // Six finishes per body group. The personal car remains identifiable while a street car is in use.
-            int shape78=finishNow<6?-1:finishNow<12?Cars18.Hatchback:Cars18.Muscle;
+            bool faded=finishNow>=18&&(finishNow-18)%12>=6;
+            int shape78=finishNow>=18?(finishNow-18)/12:finishNow<6?-1:finishNow<12?Cars18.Hatchback:Cars18.Muscle;
             finishNow%=finishes.Length;
             var at=new Vector3(p.x,p.y,p.z);var map=new Vector2(p.mapX,p.mapY);var parkAt=new Vector2(p.parkX,p.parkY);
             float yaw=p.yaw,pitchNow=p.pitch,rollNow=p.roll,speedNow=p.speed,steer=p.steer,parkYaw=p.parkYaw;
@@ -410,6 +416,12 @@ namespace Amherst
             int rallyLoan=(flags&F16Other)!=0&&loan<0?p.stride:0;
             if(Coop29Host&&g.rallyLoan31!=0&&g.rallyLoan31!=rallyLoan)Wreck31Forget(Wreck31Rally(id));
             g.rallyLoan31=rallyLoan;
+            long demo=paint==11&&(flags&(F16Other|F16Riding|F16Triumph))==0?
+                Dealer126LoanKey(id,shape78>=0?100+shape78:(flags&F16Coupe)!=0?0:1):0;
+            if(demo!=g.dealer126Loan){
+                if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
+                g.dealer126Loan=demo;g.shellFinish=-1;
+            }
             if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
             int coast70=(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&
@@ -430,7 +442,7 @@ namespace Amherst
             g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
-            g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
+            g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
@@ -539,7 +551,7 @@ namespace Amherst
                     g.motion.lift=Vector4.one*-g.lift;Neighborhood.Motion18Give(in pose,in g.motion);
                 }
                 int spray78=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id].paint:0;
-                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,paint=11600+(spray78>0?5+spray78:g.finish),travel=g.travel,
+                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,paint=11600+(spray78>0?5+spray78:g.finish+(g.faded124?Faded124:0)),travel=g.travel,
                     braking=!parked&&(g.flags&F16Braking)!=0,parked=parked,pose=pose,lift=parked?g.lift:0});
             }
             if(g.elapsed52<0&&g.open52.on&&Preview94(g.coop29Id,out _)<=0&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();

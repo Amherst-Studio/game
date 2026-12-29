@@ -462,7 +462,7 @@ namespace Amherst
                     if(sub==Coop29StartScene&&((value&255)==0||value>255&&
                         (!Coop29Seat((value>>8)&15)||(value>>12)<2||(value>>12)>5)||value<0))return r.Ok=false;
                 }else if(!answer){
-                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=3||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
+                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=180||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
                         sub==Coop29Study85&&value!=0||sub==Coop29Skip85&&(kind!=0||value!=0))return r.Ok=false;
                     if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
                         sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;
@@ -683,6 +683,7 @@ namespace Amherst
         readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29AskCount];
         readonly byte[] coop29Seq=new byte[Coop29AskCount+1];
         partial void Decide85(in Coop29Request request,ref bool yes,ref int value);
+        partial void Dealer126RemoteProp(Vector2 at,ref Solid8Shape prop);
         partial void Coop29RemoteBin(in Coop29Request q,Vector2 at,float distance,ref bool yes);
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29AskLaw(in Coop29Request request,ref bool yes,ref int value);

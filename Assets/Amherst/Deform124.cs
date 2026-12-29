@@ -66,7 +66,10 @@ namespace Amherst
                 return;
             }
         }
-        static int Deform124Model(long key)=>key>=-5&&key<0?1:key>=-10&&key<=-6?0:-1;
+        static int Deform124Model(long key){
+            if(key<=-61&&key>=-70)key+=60;
+            return key>=-5&&key<0?1:key>=-10&&key<=-6?0:-1;
+        }
         static int Deform124Type(Wreck31Car c){
             if(c.key<=-51&&c.key>=-55)return Cars18.Muscle;
             if(c.key<=-56&&c.key>=-60)return Cars18.Hatchback;

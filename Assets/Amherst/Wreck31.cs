@@ -25,13 +25,22 @@ namespace Amherst
     {
         // Negative keys are mobile. Parked cars use centimetres as on the Thing wire.
         static long Wreck31Own(int seat,bool coupe)=>(coupe?-1:-6)-System.Math.Max(0,seat);
-        static readonly string[] damageKeys78={"wreck31.coupe","wreck31.gt","wreck78.v8","wreck78.hatch"};
-        static long DamageKey78(int seat,int slot)=>slot<2?Wreck31Own(seat,slot==0):(slot==2?-51:-56)-System.Math.Max(0,seat);
-        static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60;
+        static readonly string[] damageKeys78=DamageNames124();
+        static string[] DamageNames124(){
+            var keys=new string[4+Cars18.Count];
+            keys[0]="wreck31.coupe";keys[1]="wreck31.gt";keys[2]="wreck78.v8";keys[3]="wreck78.hatch";
+            for(int i=4;i<keys.Length;i++)keys[i]="wreck124."+(i-4);
+            return keys;
+        }
+        static long DamageKey78(int seat,int slot)=>slot>=4?-500-5*(slot-4)-System.Math.Max(0,seat):slot<2?Wreck31Own(seat,slot==0):(slot==2?-51:-56)-System.Math.Max(0,seat);
+        static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60||key<=-500&&key>-500-5*Cars18.Count;
+        // A demonstration car has no save slot, even when it matches a title.
+        static long Dealer126LoanKey(int seat,int model)=>(model==0?-61:model==1?-66:-71)-seat;
         long Wreck31Own(int seat){
-            if(!coop16On||seat==Coop16Me)return DamageKey78(seat,OwnSlot78);
+            if(!coop16On||seat==Coop16Me)return loaned78?Dealer126LoanKey(seat,OwnModel78):DamageKey78(seat,OwnSlot78);
             var g=coop16Guests[seat];
-            return DamageKey78(seat,g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:(g.flags&F16Coupe)!=0?0:1);
+            if(g.dealer126Loan!=0)return g.dealer126Loan;
+            return DamageKey78(seat,g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:g.shape78>=0?4+g.shape78:(g.flags&F16Coupe)!=0?0:1);
         }
         static long Wreck31Rally(int seat)=>-41-seat;
         static long Wreck31Taken(int seat)=>-11-seat;
@@ -124,8 +133,10 @@ namespace Amherst
             for(int i=0;i<damageKeys78.Length;i++){
                 long id=DamageKey78(Coop16Me,i);
                 Wreck31Forget(id);
-                if(i!=3&&!Owned78(i))continue;
+                int model=ModelOfSlot124(i);
                 string s=store.GetString(damageKeys78[i]);
+                if(Dealer126Stored(model) is Title124 away){away.dealer126Damage=s;continue;}
+                if(!Owned78(model))continue;
                 if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
             }
         }
@@ -140,7 +151,7 @@ namespace Amherst
         void Wreck31Save(Valley.Store store){
             Deform124Flush();
             for(int i=0;i<damageKeys78.Length;i++)
-                store.SetString(damageKeys78[i],GarageDamage85(i)?.Save()??"");
+                store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??GarageDamage85(i)?.Save()??"");
             store.Remove("wreck31.own");
         }
 

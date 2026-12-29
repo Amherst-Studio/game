@@ -202,7 +202,7 @@ namespace Amherst
                 if(!Valley.Visible(data.spans.Position(traffic[i].lane,traffic[i].deck,.9f),5)){traffic.RemoveAt(i);break;}
             var car=own14;
             car.Fresh();car.uid=++carSerial;car.ride14=true;car.stream=false;car.inStream=false;
-            car.type=body14.shape;car.color=summon124Active?BodyPaint78(summon124Paint):FriendPaint14(friend14);car.factor=body14.cruise;
+            car.type=body14.shape;car.color=summon124Active?BodyPaint78(dealer126Tint):FriendPaint14(friend14);car.factor=body14.cruise;
             rideCar14=car;
             Anew14();Take14(track,true);
             var leg=track.legs[0];

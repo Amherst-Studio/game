@@ -74,7 +74,7 @@ namespace Amherst {
             street=town.Street(player,floor);
         }
         void Switch30Remember(Switch30Life s){
-            s.first=false;s.selection78=SavedModel78+1;s.paint=selectedColors[SavedModel78<0?3:SavedModel78];
+            s.first=false;s.selection78=SavedModel78+1;s.paint=Paint124(SavedModel78);
             s.car=street13Other?street13OwnMap:walking?parked:player;
             s.bearing=street13Other?street13OwnHeading:walking?parkedHeading:heading;
             s.deck=BoltwoodCarBelow?BoltwoodLayer:(street13Other?street13OwnDeck:walking?parkFloor:floor)==null?-1:1;

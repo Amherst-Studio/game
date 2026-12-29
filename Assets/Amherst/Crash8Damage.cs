@@ -337,7 +337,8 @@ namespace Amherst
         }
         Crash8Shape_ Deform124View(Wreck31Record r){
             int which=Deform124Model(r.car.key);
-            if(which>=0&&r.car.key==Wreck31Own(Coop16Me,which==1))return Crash8Prepare(which);
+            if(which>=0&&(r.car.key==Wreck31Own(Coop16Me,which==1)||
+                loaned78&&r.car.key==Dealer126LoanKey(Coop16Me,OwnModel78)))return Crash8Prepare(which);
             if(which>=0&&!deform124Friends.ContainsKey(r.car.key))return null;
             var shape=new Crash8Shape_();
             if(which>=0){
