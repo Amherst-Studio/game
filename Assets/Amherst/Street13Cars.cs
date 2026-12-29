@@ -15,7 +15,8 @@ namespace Amherst
         internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
         // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
         readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
-        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*10),Mathf.RoundToInt(p.y*10));
+        // Match the centimetres sent by Coop16TookMap, including cars on unloaded tiles.
+        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*100),Mathf.RoundToInt(p.y*100));
         internal bool Street13Gone(Vector2 center)=>street13Taken.Contains(Street13Key(center));
         // The nearest one within 'gap' metres of a point.
         internal bool Street13MapCar(Vector2 p,float[] length,float[] width,ref float gap,out int type,out int paint,out Matrix4x4 pose){
