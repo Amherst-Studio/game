@@ -231,14 +231,14 @@ namespace Amherst
             if(meters<0&&car.lane==car.at18)return; // Reverse86 already rolled the axles.
             if(car.crash8!=0||car.facing18==default||
                 !car.ride14&&Coop16Nearest2(car.lane)>175*175){
-                car.facing18=car.forward;car.at18=car.lane;
+                car.facing18=car.forward;car.at18=car.lane;car.offset86=car.crash8Swerve;
                 return;
             }
             if(Rage27Driving(car))return;
             float before=car.steer79.travel79;
             car.steer79.Lane79(ref car.at18,ref car.facing18,car.lane,car.forward,meters,car.type,dt,this,car.duty22==Duty22.Bus,car.Service79);
             car.traveled=car.odo79=car.traveled-meters+(car.steer79.travel79-before);
-            if(car.crash8Past==RampPast&&meters>=0)
+            if(car.crash8Past!=0&&meters>=0)
                 car.offset86=car.crash8Swerve+Vector2.Dot(car.at18-car.lane,new Vector2(-car.forward.y,car.forward.x));
             car.lane=car.at18;
             if(car.ride14)car.forward=car.facing18;

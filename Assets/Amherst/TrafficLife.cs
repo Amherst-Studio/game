@@ -1082,8 +1082,9 @@ namespace Amherst
             // A hard stop can cancel every attempt to start. Count that time toward backing up.
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(meters<=0&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
-                !car.curving&&Mathf.Abs(car.crash8Want-(car.crash8Past==RampPast?car.offset86:car.crash8Swerve))>.1f&&car.steer79.Try86(car.lane)){
-                if(car.crash8Past==RampPast)car.crash8Swerve=car.offset86;
+                !car.curving&&Mathf.Abs(car.crash8Want-car.offset86)>.3f&&car.steer79.Try86(car.lane)){
+                // From where the axles are: the line can be all the way over while the car still stands behind the wreck.
+                car.crash8Swerve=car.offset86;
                 car.crash8Back=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.crash8Swerve)*1.5f+2,3,7);
                 if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
                 car.stuck=0;
