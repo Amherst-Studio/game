@@ -502,8 +502,9 @@ namespace Amherst
                 }
             }
             float reportDistance2=(street13LastSeen-c.map).sqrMagnitude;
+            // A car that sees the player drives up. It searches from a distance only on a report, or where it cannot go on.
             bool inspect=!civilian&&!c.sent&&(c.report101||street13Seen&&street13Stars<=3&&Quiet65)&&
-                (reportDistance2<Street13ExitFar*Street13ExitFar||reportDistance2<Police30.FirstFootMax*Police30.FirstFootMax&&c.stuck>1);
+                (c.report101&&reportDistance2<Street13ExitFar*Street13ExitFar||reportDistance2<Police30.FirstFootMax*Police30.FirstFootMax&&c.stuck>1);
 #if AMHERST_TESTS
             if(!civilian)c.wait101=c.sent?"deployed":relief65?"relief":inspect?"report":Heist29Holds(c.map)?"heist":want<.5f?"spacing":"moving";
 #endif

@@ -151,7 +151,7 @@ namespace Amherst
             int blasts=wreck31Blasts;
             if(Coop29Host)Wreck31Apply(car85,Wreck31Damage.Zone.Front,0,.81f,-1);
             yield return Coop16Until(()=>Wreck31At(car85.key)?.Burning==true,4);
-            float start=Valley.Time;
+            double start=Coop16Now;
             Coop16Check(coop16Waited&&Wreck31At(car85.key).fire>13,"friends85 immediate fire","remaining="+Wreck31At(car85.key)?.fire);
             yield return Picture85("fire",focus,view,true);
             yield return Coop16Stage(237,8);
@@ -175,12 +175,13 @@ namespace Amherst
             Coop16Check(coop16Waited&&remaining>0&&remaining<15,"friends85 live join",$"remaining={remaining:F2} paint={stockPaint78[0]}");
             if(second){
                 Coop16Check(GarageDamage85(1)==null,"friends85 repaired garage on rejoin","mask="+cleared85);
-                start=Valley.Time-(15-remaining);
+                Coop16Check(Mathf.Abs((float)(Coop16Now-start)+remaining-15)<1,
+                    "friends85 fuse survives rejoin",$"remaining={remaining:F2}");
                 walking=true;Store30TestStand(DealerPin78+Vector2.down*18,0);
                 yield return Picture85("join",focus,view,true);
             }
             yield return Coop16Until(()=>Wreck31At(car85.key)?.exploded==true,20);
-            float elapsed=Valley.Time-start;
+            float elapsed=(float)(Coop16Now-start);
             Coop16Check(coop16Waited&&Mathf.Abs(elapsed-15)<1&&wreck31Blasts==blasts+1,
                 "friends85 one explosion",$"seconds={elapsed:F2} blasts={wreck31Blasts-blasts}");
             yield return Picture85("blast",focus,view);

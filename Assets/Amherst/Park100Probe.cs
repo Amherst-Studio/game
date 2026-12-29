@@ -46,6 +46,48 @@ namespace Amherst
             Park100Check(copies==0,$"site={index} copies25={copies}");
         }
 
+        bool Park100Camera(Park100Site site,int role,int last,Vector2 aim,Vector2 offset,float height,out Vector2 eye){
+            eye=default;
+            for(int k=0;k<16;k++){
+                var q=aim+Direction(Heading(offset)+(k%2)*Mathf.PI+(k/2)*Mathf.PI/8)*offset.magnitude;
+                if(town.Blocked(q,.45f)||town.KerbsideTrunk(q,.9f)||town.InBuilding(q))continue;
+                bool clear=true;
+                for(int j=role;j<=last&&clear;j++){
+                    var seat=site.seats[j];
+                    if(seat.slot<0)return false;
+                    var at=folks[seat.slot].map;
+                    clear=Guns27Sight(data.World(q,1.65f),data.World(at,height));
+                    for(int step=1;step<16&&clear;step++)
+                        clear=!town.KerbsideTrunk(Vector2.Lerp(q,at,step/16f),.62f);
+                }
+                if(clear){eye=q;return true;}
+            }
+            return false;
+        }
+
+        void Park100GroundCheck(int index,Park100Site site){
+            foreach(int role in park100Order){
+                if(role>=site.seats.Length)continue;
+                var dir=Direction(site.headings[role]);
+                var center=site.spots[role]+dir*(role==0?5:role==2?3:role==5?.9f:role>=7?1.04f:0);
+                town.Park100Gather(center,9);
+                bool grass=site.spots[role]!=default&&Park100Footprint(role,center,dir);
+                int count=role>=7?3:role==0||role==5?2:1;
+                for(int i=0;i<count;i++){
+                    var s=site.seats[role+i];
+                    grass&=s.slot>=0&&town.Park100Lawn(folks[s.slot].map)&&!FolkProbePaved(folks[s.slot].map);
+                }
+                Park100Check(grass,$"site={index} role={role} grass seats={count} center={center}");
+                if(role!=0)continue;
+                bool clear=town.Park100Corridor(center-dir*6.7f,center+dir*6.7f);
+                for(int i=-20;i<=20;i++){
+                    var q=center+dir*(i*.335f);
+                    clear&=!WildWall22(q,1.5f)&&!WildObstruction22(q,1.5f,data.Height(q)+.95f,2.25f);
+                }
+                Park100Check(clear,$"site={index} disc clearance=1.5");
+            }
+        }
+
         IEnumerator Park100Group(int index,int role,int last,string kind){
             var site=park100[index];
             var seats=site.seats;
@@ -62,8 +104,12 @@ namespace Amherst
                 aim=(other.map+lead.map)*.5f;
             }else if(game)aim+=forward*(role==0?5:2.8f);
             else if(last>role)aim+=forward*.65f;
-            Vector2 eye=game?aim+Life21Right(forward)*7:aim+Direction(lead.heading+.64f)*6.8f;
+            Vector2 offset=game?Life21Right(forward)*7:Direction(lead.heading+.64f)*6.8f;
             float height=role==0?.97f:role==4?.38f:.72f;
+            if(!Park100Camera(site,role,last,aim,offset,height,out var eye)){
+                Park100Check(false,$"site={index} {kind} no clear camera");yield break;
+            }
+            for(int i=role;i<=last;i++)seats[i].grounded100=false;
             HoldCamera(data.World(eye,1.65f),data.World(aim,height),role==0?56:role==2?42:31);
             yield return Settle(8);
             // Watch a live exchange with both players on screen, including the arm poses.
@@ -82,19 +128,21 @@ namespace Amherst
                 while(Valley.Time<end+7&&site.throws==previous)yield return null;
                 if(site.throws!=previous)yield return new WaitForSeconds(.4f);
             }
-            int visible=0,measured=0;
+            int visible=0,near=0,measured=0;
             float worst=0;
             for(int i=role;i<=last;i++){
                 var s=seats[i];
                 if(s.slot<0||!folks[s.slot].alive||folks[s.slot].park100!=s)continue;
                 var f=folks[s.slot];
                 if(InView71(lens.WorldToViewportPoint(data.World(f.map,height))))visible++;
+                if(f.near<0)continue;
+                near++;
                 if(s.grounded100){measured++;worst=Mathf.Max(worst,Mathf.Abs(s.groundError));}
             }
             string id="park100-"+(++park100Pictures);
             Park100Check(visible==last-role+1,$"site={index} {kind} {id} visible={visible}");
-            if(role>=3)Park100Check(measured==last-role+1&&worst<=.02f,
-                $"site={index} {kind} contactSamples={measured} groundM={worst:F4}");
+            if(role>=3)Park100Check(near>0&&measured==near&&worst<=.02f,
+                $"site={index} {kind} contactSamples={measured} nearOnly={near} groundM={worst:F4}");
             yield return Shot(id);
             ReleaseCamera();
         }
@@ -133,6 +181,7 @@ namespace Amherst
                 Park100Check(mean>0&&mean<=1&&folkCostPeak<=1.8&&pops==0,
                     $"site={index} folkCpuMs={mean:F3} peakMs={folkCostPeak:F3} frames={folkCostFrames} pops90={pops}");
                 Park100Census(index,eye);
+                Park100GroundCheck(index,site);
                 yield return Park100Group(index,0,1,"disc");
                 yield return Park100Group(index,2,2,"fetch");
                 yield return Park100Group(index,3,3,"guitar");

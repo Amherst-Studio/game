@@ -80,19 +80,22 @@ namespace Amherst
         int outfitCursor99;
         void CrowdOutfits99(){
             // Walkers from separate blocks can converge. Only change an unseen outfit.
-            for(int k=0;k<32;k++){
+            for(int k=0;k<8;k++){
                 int slot=outfitCursor99;
                 outfitCursor99=(slot+1)%FolkCapacity;
                 var f=folks[slot];
-                if(!f.alive||f.near>=0||f.faction28!=0||f.state!=FolkState.Walking||
+                if(!f.alive||f.near>=0||f.faction28!=0||f.park100==null&&f.state!=FolkState.Walking||
                     Interrupted22(f)||Protected22(slot,f)||Coop29Keeps(f.map,120)||CrowdSeen99(f.map))continue;
-                int used=0;
-                foreach(int j in NearPeople22(f.map,32)){
+                // Leave room for walkers approaching a stationary group.
+                for(int look=0;look<FolkLooks.PerRig;look++)outfitRoom100[look]=38*38;
+                foreach(int j in NearPeople22(f.map,40)){
                     var g=folks[j];
-                    if(g!=f&&g.alive&&g.rig==f.rig&&(f.map-g.map).sqrMagnitude<30*30)used|=1<<g.look;
+                    if(g==f||!g.alive||g.rig!=f.rig||g.faction28!=0)continue;
+                    outfitRoom100[g.look]=Mathf.Min(outfitRoom100[g.look],(g.map-f.map).sqrMagnitude);
                 }
-                if((used&(1<<f.look))==0)continue;
-                for(int look=0;look<FolkLooks.PerRig;look++)if((used&(1<<look))==0){f.look=look;break;}
+                if(outfitRoom100[f.look]>=32*32)continue;
+                for(int look=0;look<FolkLooks.PerRig;look++)
+                    if(outfitRoom100[look]>outfitRoom100[f.look])f.look=look;
             }
         }
         void StreetDress(Folk f){

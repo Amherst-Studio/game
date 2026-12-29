@@ -12,6 +12,7 @@ namespace Amherst
             internal int[][] group80;
             readonly Dictionary<ulong,int>[] rims80=new Dictionary<ulong,int>[Rag10Parts];
             internal Task ready80;
+            internal bool player80;
             internal int present80;
             internal int[] weld80;
             Vector3[] rest80;
@@ -30,11 +31,12 @@ namespace Amherst
             internal readonly Dictionary<int,Task<int[][]>> sets80=new Dictionary<int,Task<int[][]>>();
             internal Task<int[][]> Set80(int key){
                 if(!sets80.TryGetValue(key,out var result)){
-                    result=Start80(key);sets80.Add(key,result);
+                    result=CreateMask80(key);sets80.Add(key,result);
                 }
+                if(result.Status==TaskStatus.Created)result.Start(TaskScheduler.Default);
                 return result;
             }
-            Task<int[][]> Start80(int key)=>Task.Run(()=>Build80(key));
+            Task<int[][]> CreateMask80(int key)=>new Task<int[][]>(()=>Build80(key));
             // Cancel interior edges before walking the separate rims. Never join two wounds.
             int[][] Build80(int key){
                 int mask=System.Math.Abs(key),n=tris80.Length;
@@ -143,16 +145,21 @@ namespace Amherst
                     int mask=Mask80(joint)&present80;
                     if(mask!=0&&!sets80.ContainsKey(mask))sets80.Add(mask,Task.FromResult(Build80(mask)));
                 }
+                // Allocate the player's work items here so a quiet frame only starts one.
+                if(player80)for(int i=0;i<12;i++){
+                    int key=WarmKey80(i,present80);
+                    if(key!=0&&!sets80.ContainsKey(key))sets80.Add(key,CreateMask80(key));
+                }
             }
         }
         readonly Dictionary<Mesh,Model80> models80=new Dictionary<Mesh,Model80>();
-        Model80 Prepare80(SkinnedMeshRenderer skin,Rag10Doll d){
+        Model80 Prepare80(SkinnedMeshRenderer skin,Rag10Doll d,bool player=false){
             var mesh=skin.sharedMesh;
             if(!mesh||!mesh.isReadable)return null;
             if(models80.TryGetValue(mesh,out var m))return m;
-            return Read80(mesh,skin,d);
+            return Read80(mesh,skin,d,player);
         }
-        Model80 Read80(Mesh mesh,SkinnedMeshRenderer skin,Rag10Doll d){
+        Model80 Read80(Mesh mesh,SkinnedMeshRenderer skin,Rag10Doll d,bool player){
             var weights=mesh.boneWeights;
             if(weights.Length!=mesh.vertexCount)return null;
             var bones=skin.bones;var ids=new int[bones.Length];
@@ -167,7 +174,7 @@ namespace Amherst
                 };
                 if(n>=0){ids[k]=n;break;}
             }
-            var m=new Model80{tris80=new int[mesh.subMeshCount][]};
+            var m=new Model80{player80=player,tris80=new int[mesh.subMeshCount][]};
             for(int i=0;i<mesh.subMeshCount;i++)m.tris80[i]=mesh.GetTriangles(i);
             var vertices=mesh.vertices;
             models80.Add(mesh,m);m.ready80=Task.Run(()=>m.Sort80(weights,ids,vertices));return m;
@@ -211,13 +218,17 @@ namespace Amherst
         readonly Body80[] bodies80=new Body80[6];
         void InitCuts80(){
             // Read each shared costume once while the town is loading.
-            void Warm80(GameObject prefab){
+            warmIndex80=warmMask80=0;
+            void Warm80(GameObject prefab,bool player=false){
                 if(!prefab)return;
                 foreach(var skin in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                    if(skin.enabled)Prepare80(skin,null);
+                    if(skin.enabled){
+                        var model=Prepare80(skin,null,player);
+                        if(player&&model!=null&&!warmModels80.Contains(model))warmModels80.Add(model);
+                    }
             }
+            Warm80(People20Traveler(0),true);
             foreach(var prefab in folk9Prefabs)Warm80(prefab);
-            Warm80(People20Traveler(0));
             for(int i=0;i<Street13OfficerCount;i++)Warm80(Police28Prefab(i));
             for(int i=0;i<6;i++)bodies80[i]=new Body80();
             for(int i=0;i<24;i++){
@@ -245,7 +256,7 @@ namespace Amherst
         }
         void DisposeCuts80(){
             foreach(var p in parts80)Park80(p);
-            models80.Clear();
+            warmModels80.Clear();warming80=null;models80.Clear();
         }
         void Restore80(Rag10Body r){
             if(r==m10Doll)playerHit80=0;
@@ -335,15 +346,40 @@ namespace Amherst
         }
 
         readonly List<Material> materials80=new List<Material>(12);
+        readonly List<Model80> warmModels80=new List<Model80>();
+        int warmIndex80,warmMask80;
+        Task warming80;
+        // Prime leg and torso cuts after startup, one worker request per quiet frame.
+        void WarmCuts80(){
+            if(warmIndex80>=warmModels80.Count||gore80!=0||Valley.Time<10||updateStart-lastUpdate>.05||
+                warming80!=null&&!warming80.IsCompleted)return;
+            // Old stains can stay live for minutes after the cutting work ends.
+            foreach(var b in bodies80)if(b.rag80!=null&&!b.revealed80)return;
+            var m=warmModels80[warmIndex80];
+            if(!m.ready80.IsCompletedSuccessfully)return;
+            int i=warmMask80++;
+            int key=WarmKey80(i,m.present80);
+            if(key!=0)warming80=m.Set80(key);
+            if(warmMask80==12){warmMask80=0;warmIndex80++;}
+        }
+        static int WarmKey80(int i,int present){
+            int arms=Mask80(10)|Mask80(11);
+            // A detached chest keeps the other arm. The body loses both arms.
+            if(i>=8)return (Mask80(2)|(arms&~Mask80(10+i%4)))&present;
+            int removed=Mask80(4+i%4);
+            if(i>=4)removed|=arms|Mask80(2)|Mask80(3);
+            return -(removed&present);
+        }
         static bool Ready80(Body80 b,Model80 model){
             if(!model.ready80.IsCompletedSuccessfully)return false;
-            int all=0;bool ready=true;
+            int all=0;
             for(int i=0;i<b.count80;i++){
                 int mask=b.mask80[i]&model.present80;
                 if(mask==0)continue;
-                all|=mask;ready&=model.Set80(mask).IsCompletedSuccessfully;
+                all|=mask;
+                if(!model.Set80(mask).IsCompletedSuccessfully)return false;
             }
-            return all==0||model.Set80(-all).IsCompletedSuccessfully&&ready;
+            return all==0||model.Set80(-all).IsCompletedSuccessfully;
         }
         void Slice80(Mesh mesh,Model80 m,int mask,bool keep,Renderer draw,List<Material> mats){
             int n=m.tris80.Length;
@@ -447,6 +483,7 @@ namespace Amherst
                     var skin=b.skins80[b.next80];
                     var model=skin&&skin.enabled?Prepare80(skin,r.doll):null;
                     if(model!=null&&!model.ready80.IsFaulted&&!Ready80(b,model))break;
+                    if(System.Diagnostics.Stopwatch.GetTimestamp()-start>=System.Diagnostics.Stopwatch.Frequency/6000)break;
                     if(b.next80==b.original80.Count){
                         if(b.next80==b.saved80.Count)b.saved80.Add(new List<Material>(12));
                         b.original80.Add(skin?skin.sharedMesh:null);b.cut80.Add(null);
