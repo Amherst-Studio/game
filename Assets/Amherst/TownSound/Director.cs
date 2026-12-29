@@ -600,6 +600,15 @@ namespace Amherst.TownSound
             }
         }
 #if AMHERST_TESTS
+        internal bool Siren124Audible(int car){
+            // Another patrol car can be closer to the listener.
+            for(int i=0;i<held.Length;i++){
+                if(held[i].key!=3300+car||held[i].sound!=signals83[car].Id83)continue;
+                var slot=mix.slots[i];
+                if(slot.taken&&(slot.left>0||slot.right>0))return true;
+            }
+            return false;
+        }
         internal float Gain83(string prefix){
             float peak=0;
             foreach(var slot in mix.slots)if(slot.taken&&slot.sound!=null&&slot.sound.Name.StartsWith(prefix,StringComparison.Ordinal))

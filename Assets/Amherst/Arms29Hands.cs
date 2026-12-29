@@ -252,6 +252,20 @@ namespace Amherst
                     Reach(hand.upper,hand.lower,wrist,goal,pole);
                 }
             }
+            if(!view79&&hand.sign<0&&row79==8&&stockAim119>0){
+                // Roll the supporting hand about the grip. Refit the elbow after the wrist moves.
+                for(int pass=0;pass<3;pass++){
+                    var lower=wrist.position-hand.lower.position;
+                    float excess=Vector3.Angle(lower,knuckles)-56;
+                    if(excess<=.1f)break;
+                    var roll124=Quaternion.AngleAxis(excess,Vector3.Cross(knuckles,lower));
+                    rotation=roll124*rotation;
+                    knuckles=roll124*knuckles;
+                    offset=roll124*offset;
+                    goal=center-offset;
+                    Reach(hand.upper,hand.lower,wrist,goal,pole);
+                }
+            }
             // Use spare elbow travel while keeping the grip and the aiming stance.
             if(!view79&&row79>0&&(row79<=6||hand.sign<0&&(row79==7||row79==10))){
                 var armLine=(wrist.position-root).normalized;
@@ -289,7 +303,7 @@ namespace Amherst
             hand.upper.localRotation=Quaternion.Slerp(a,hand.upper.localRotation,weight);
             hand.lower.localRotation=Quaternion.Slerp(b,hand.lower.localRotation,weight);
             wrist.localRotation=Quaternion.Slerp(c,wrist.localRotation,weight);
-            if(tracker!=null)TrackElbow79(tracker,hand,view79,view79&&hand.sign>0,hand.sign>0?radius:0);
+            if(tracker!=null)TrackElbow79(tracker,hand,view79,view79&&(hand.sign>0||tracker.gun116),hand.sign>0?radius:0);
         }
         static Matrix4x4 Attach77(CastRig rig,int row){
             ref readonly var g=ref WeaponGrip81(row);
@@ -308,7 +322,7 @@ namespace Amherst
             float reach=ArmLength79(h)*extension;
             return Vector3.ClampMagnitude(line,reach)-line;
         }
-        const float GripTravel119=3.12f;
+        const float GripTravel119=3.12f,Grip124ElbowSpeed=2.16f;
         // Bound travel on a bone's sphere without shortening it.
         static Vector3 Arc116(Vector3 from,Vector3 to,float travel){
             float length=to.magnitude;
@@ -317,13 +331,26 @@ namespace Amherst
             float cosine=(from.sqrMagnitude+to.sqrMagnitude-travel*travel)/(2*distance*length);
             return Vector3.RotateTowards(from.normalized,to.normalized,Mathf.Acos(Mathf.Clamp(cosine,-1,1)),0)*length;
         }
+        // The closest point on the elbow circle must fit this frame's travel too.
+        static bool Grip124Reach(Vector3 root,Vector3 wrist,Vector3 previous,float upper,float lower,float step){
+            var line=wrist-root;
+            float d=line.magnitude;
+            if(d<.001f||d>(upper+lower)*.975f)return false;
+            float along=(upper*upper-lower*lower+d*d)/(2*d);
+            float radius=Mathf.Sqrt(Mathf.Max(0,upper*upper-along*along));
+            var axis=line/d;
+            var from=previous-root;
+            float height=Vector3.Dot(from,axis)-along;
+            float side=Vector3.ProjectOnPlane(from,axis).magnitude-radius;
+            return height*height+side*side<=step*step;
+        }
         // Stay on the upper arm's sphere. The forearm still points at the grip during a fast change.
         static void TrackElbow79(CastRig rig,BodySide hand,Transform view,bool free,float radius=0,float contactRadius=0){
             // In first person the arm belongs to the camera, so a quick look around costs no travel.
             var space=view?view:rig.body;
             var root=hand.upper.position;
             var target=hand.lower.position;
-            float step=2.16f*Time.deltaTime;
+            float step=Grip124ElbowSpeed*Time.deltaTime;
             if(hand.frame79==Time.frameCount-1&&step>0){
                 var previous=space.TransformPoint(hand.elbow79);
                 var rotation=hand.wrist.rotation;
@@ -382,6 +409,11 @@ namespace Amherst
                         back=Vector3.RotateTowards(-fingers.normalized,back,52*Mathf.Deg2Rad,0);
                     }
                     var next=Arc116(previous-wrist,back*fore.magnitude,step);
+                    if(cameraGun&&hand.sign<0){
+                        // The travel arc can leave the sleeve behind the hand during a draw.
+                        var fingers=hand.digits[2,0].position-hand.wrist.position;
+                        next=Vector3.RotateTowards(-fingers.normalized,next.normalized,56*Mathf.Deg2Rad,0)*fore.magnitude;
+                    }
                     var shift=wrist+next-elbow;
                     hand.upper.position+=shift;
                     elbow+=shift;
@@ -508,8 +540,16 @@ namespace Amherst
             if(two&&continuous&&rig.tool119==row){
                 var previous=basis*rig.turn116;
                 var lever=(local-g.right77)*scale;
-                var lastPoint=space.TransformPoint(rig.grip116)+previous*lever;
+                var lastCenter=space.TransformPoint(rig.grip116);
+                var lastPoint=lastCenter+previous*lever;
+                var lastElbow=space.TransformPoint(support.elbow79);
+                var root=support.upper.position;
+                float upper=Vector3.Distance(root,support.lower.position);
+                float lower=Vector3.Distance(support.lower.position,support.wrist.position);
                 var lastWrist=space.TransformPoint(support.wrist116);
+                // A shoulder already outside the old pose must be allowed to catch up.
+                float step=Grip124ElbowSpeed*dt;
+                bool coupled=!view&&Grip124Reach(root,lastWrist,lastElbow,upper,lower,step);
                 var offset=Quaternion.Inverse(Quaternion.LookRotation(Across77(support),Along77(support)))*
                     (Center77(support,second*scale)-support.wrist.position);
                 float travel=GripTravel119*dt;
@@ -517,15 +557,17 @@ namespace Amherst
                 for(int i=0;i<9;i++){
                     float t=i==0?1:(lo+hi)*.5f;
                     var candidate=Quaternion.Slerp(previous,turn,t);
-                    var point=center+candidate*lever;
+                    var point=(coupled?Vector3.Lerp(lastCenter,center,t):center)+candidate*lever;
                     float twist=Mathf.Lerp(rig.supportRoll119,roll119,t);
                     var wrist=point-candidate*Quaternion.AngleAxis(180+twist,Vector3.forward)*offset;
-                    if((point-lastPoint).sqrMagnitude<=travel*travel&&(wrist-lastWrist).sqrMagnitude<=travel*travel){
+                    if((point-lastPoint).sqrMagnitude<=travel*travel&&(wrist-lastWrist).sqrMagnitude<=travel*travel&&
+                        (!coupled||Grip124Reach(root,wrist,lastElbow,upper,lower,step))){
                         lo=t;
                         if(i==0)break;
                     }else hi=t;
                 }
                 if(lo<1){
+                    if(coupled)center=Vector3.Lerp(lastCenter,center,lo);
                     var next=Quaternion.Slerp(previous,turn,lo);
                     along=next*Quaternion.Inverse(turn)*along;
                     turn=next;

@@ -340,10 +340,13 @@ namespace Amherst {
                 if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)>.0001f)
                     tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
-                // It turns about the toe when that is what stands.
-                if(onToe){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
-                rotation=tilt*turn*side.ankle.rotation;
-                float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
+                var turned=turn*side.ankle.rotation;
+                rotation=foot.Foot124Turn(tilt*turned,dt);
+                // Use the actual turn for both the planted pivot and ground clearance.
+                tilt=rotation*Quaternion.Inverse(turned);
+                var toeOffset=tilt*(b-a);
+                if(onToe)a+=Vector3.ProjectOnPlane(b-a-toeOffset,Vector3.up);
+                float low=Mathf.Min(a.y-side.heelHeight-floor,(a+toeOffset).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.
                 float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);
                 if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));

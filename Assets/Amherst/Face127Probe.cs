@@ -37,9 +37,8 @@ namespace Amherst
             var delta=new Vector3[mesh.vertexCount];
             var up=actor.body.up;
             var world=skin.transform.localToWorldMatrix;
-            var lips=Break61Mouth(actor,out _);
             upper=lower=-1;
-            float rise=0,drop=0,spread=0,blink=0,high=.035f*.035f,low=high;
+            float rise=0,drop=0,spread=0,blink=0;
             if(baked){skin.BakeMesh(baked,false);baked.GetVertices(points);}
             for(int k=0;k<3;k++){
                 mesh.GetBlendShapeFrameVertices(k,0,delta,null,null);
@@ -49,10 +48,17 @@ namespace Amherst
                     if(k==2){blink=Mathf.Max(blink,step.sqrMagnitude);continue;}
                     float mm=1000*Vector3.Dot(step,up);
                     rise=Mathf.Max(rise,mm);drop=Mathf.Max(drop,-mm);
-                    if(!baked||mm>=-6&&mm<=.5f)continue;
-                    float d=(world.MultiplyPoint3x4(points[j])-lips).sqrMagnitude;
-                    if(mm>.5f&&d<high){high=d;upper=j;}
-                    if(mm< -6&&d<low){low=d;lower=j;}
+                }
+                if(k!=0||!baked||rise<=.5f||drop<=6)continue;
+                // The upper lip rises at the seam. The chin also drops, so pair the nearest opposing edges.
+                float best=float.PositiveInfinity;
+                for(int a=0;a<delta.Length;a++){
+                    if(1000*Vector3.Dot(world.MultiplyVector(delta[a]),up)<rise*.95f)continue;
+                    for(int b=0;b<delta.Length;b++){
+                        if(1000*Vector3.Dot(world.MultiplyVector(delta[b]),up)>-drop*.95f)continue;
+                        float distance=world.MultiplyVector(points[a]-points[b]).sqrMagnitude;
+                        if(distance<best){best=distance;upper=a;lower=b;}
+                    }
                 }
             }
             Debug.Log($"face127 {actor.body.name} jaw mm down={drop:F2} up={rise:F2} wide={1000*Mathf.Sqrt(spread):F2} blink={1000*Mathf.Sqrt(blink):F2}");
@@ -77,21 +83,17 @@ namespace Amherst
                 Voice76.Pick76("police.foot.hands.commanding",OfficerVoice76(0))
             };
             for(int i=0;i<lines.Length;i++)if(!Check(lines[i]?.clip,"recording "+i))yield break;
-            float[] pcm;
-            var first=lines[0];
-            using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(first.path).AbsoluteUri,AudioType.OGGVORBIS)){
-                ((DownloadHandlerAudioClip)request.downloadHandler).compressed=false;
-                yield return request.SendWebRequest();
-                if(!Check(request.result==UnityWebRequest.Result.Success,"local PCM "+first.file))yield break;
-                var copy=DownloadHandlerAudioClip.GetContent(request);
-                try{
-                    if(copy.loadState==AudioDataLoadState.Unloaded)copy.LoadAudioData();
-                    while(copy.loadState==AudioDataLoadState.Loading&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
-                    pcm=new float[copy.samples*copy.channels];
-                    if(!Check(copy.frequency==first.clip.frequency&&copy.channels==first.clip.channels&&
-                        copy.GetData(pcm,0),"matching PCM sample format"))yield break;
-                }finally{Destroy(copy);}
+            // Keep the original twelve pictures of the first take, then check eleven more performances.
+            var takes=new Voice76.Line76[12];
+            takes[0]=lines[0];
+            int found=1;
+            var first=Voice76.Loop80(lines[0].group,0);
+            for(int i=0;found<takes.Length;i++){
+                var take=Voice76.Loop80(lines[0].group,i);
+                if(take==null||i>0&&take==first)break;
+                if(take.voice==lines[0].voice&&take!=lines[0]&&take.clip)takes[found++]=take;
             }
+            if(!Check(found==takes.Length,"twelve recordings"))yield break;
             Talk16ProbeTakeControl();
             var near=new Vector2(-389.5f,1575);
             Talk16ProbeStand(near,0);
@@ -126,8 +128,6 @@ namespace Amherst
             try{
                 for(int i=0;i<pictures.Length;i++)pictures[i]=new Texture2D(photo.width,photo.height,TextureFormat.RGB24,false);
                 int shots=0,portraits=0;
-                var stats=new Face127Correlation();
-                var measured=new Face127Correlation();
                 for(int i=0;i<cast.Length;i++){
                     var actor=cast[i]=i switch{
                         0=>new CastRig(3,stage.transform),
@@ -148,9 +148,28 @@ namespace Amherst
                     for(int n=0;(n<10||!Face127Ready(actor))&&Time.realtimeSinceStartupAsDouble<deadline;n++)yield return frame;
                     if(!Check(Face127Ready(actor),"ready "+actor.body.name))yield break;
                     Check(Face127Geometry(actor,i==0?baked:null,points,out int upper,out int lower),"shape motion "+actor.body.name);
-                    if(i==0)Check(upper>=0&&lower>=0,"center lip vertices");
-                    if(i<lines.Length){
-                        var line=lines[i];
+                    if(i==0&&!Check(upper>=0&&lower>=0,$"center lip vertices {upper} {lower}"))yield break;
+                    for(int t=0;i<lines.Length&&t<(i==0?takes.Length:1);t++){
+                        var line=i==0?takes[t]:lines[i];
+                        var stats=new Face127Correlation();
+                        var measured=new Face127Correlation();
+                        float[] pcm=null;
+                        if(i==0){
+                            using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(line.path).AbsoluteUri,AudioType.OGGVORBIS)){
+                                ((DownloadHandlerAudioClip)request.downloadHandler).compressed=false;
+                                yield return request.SendWebRequest();
+                                if(!Check(request.result==UnityWebRequest.Result.Success,"local PCM "+line.file))yield break;
+                                var copy=DownloadHandlerAudioClip.GetContent(request);
+                                try{
+                                    deadline=Time.realtimeSinceStartupAsDouble+8;
+                                    if(copy.loadState==AudioDataLoadState.Unloaded)copy.LoadAudioData();
+                                    while(copy.loadState==AudioDataLoadState.Loading&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+                                    pcm=new float[copy.samples*copy.channels];
+                                    if(!Check(copy.frequency==line.clip.frequency&&copy.channels==line.clip.channels&&
+                                        copy.GetData(pcm,0),"matching PCM sample format"))yield break;
+                                }finally{Destroy(copy);}
+                            }
+                        }
                         int key=1270000+i;
                         if(!Check(Voice76.Play76(line,key,2,actor.head.position,35,actor.head),"playing "+line.file))yield break;
                         bool portrait=false,cut=false;
@@ -162,23 +181,28 @@ namespace Amherst
                             last=sample;
                             if(i==0){
                                 stats.Add(open,pcm,sample,line.clip.frequency,line.clip.channels);
-                                if(shots<12&&sample>=(shots+.5f)*line.clip.samples/12){
-                                    stamps[shots]=sample;weights[shots]=open;
-                                    if(upper>=0&&lower>=0){
-                                        var skin=actor.person.skin;
-                                        skin.BakeMesh(baked,false);
-                                        baked.GetVertices(points);
-                                        var span=skin.transform.TransformVector(points[upper]-points[lower]);
-                                        gaps[shots]=1000*Vector3.Dot(span,actor.body.up);
-                                        measured.Add(gaps[shots],pcm,sample,line.clip.frequency,line.clip.channels);
+                                if(measured.count<12&&sample>=(measured.count+.5f)*line.clip.samples/12){
+                                    var skin=actor.person.skin;
+                                    skin.BakeMesh(baked,false);
+                                    baked.GetVertices(points);
+                                    var span=skin.transform.TransformVector(points[upper]-points[lower]);
+                                    float gap=1000*Vector3.Dot(span,actor.body.up);
+                                    measured.Add(gap,pcm,sample,line.clip.frequency,line.clip.channels);
+                                    if(t==0){
+                                        stamps[shots]=sample;weights[shots]=open;gaps[shots]=gap;
+                                        Capture(shots++);
                                     }
-                                    Capture(shots++);
                                 }
                             }
                             if(!portrait&&open>.22f){
-                                Capture(12+i);portrait=true;portraits++;
+                                portrait=true;
+                                if(t==0){Capture(12+i);portraits++;}
                                 if(i==3){Voice76.Hush76(key);cut=true;}
                             }
+                        }
+                        if(i==0){
+                            Check(stats.count>=30&&stats.Value>.7,$"jaw vs RMS r={stats.Value:F3} n={stats.count} {line.file}");
+                            Check(measured.count==12&&measured.Value>.7,$"baked lip separation vs RMS r={measured.Value:F3} n={measured.count} {line.file}");
                         }
                         Check(portrait&&last>0&&(i!=3||cut),$"speaking {line.file} last sample {last}");
                         double until=Time.realtimeSinceStartupAsDouble+.35;
@@ -188,8 +212,6 @@ namespace Amherst
                     }
                     actor.body.gameObject.SetActive(false);
                 }
-                Check(stats.count>=30&&stats.Value>.7,$"jaw vs RMS r={stats.Value:F3} n={stats.count}");
-                Check(measured.count==12&&measured.Value>.7,$"baked lip separation vs RMS r={measured.Value:F3} n={measured.count}");
                 Check(shots==12&&portraits==4,$"sequence {shots}/12 portraits {portraits}/4");
                 // No captures or PNG encoding during the timed pass.
                 HoldCamera(center+front*3.3f+Vector3.up*1.6f,center+Vector3.up*1.6f,81);

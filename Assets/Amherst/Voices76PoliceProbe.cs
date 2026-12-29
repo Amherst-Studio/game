@@ -268,10 +268,7 @@ namespace Amherst
             var dial=radio.Radio125Dial;
             int view=View33;
             float talk=sayLong14;
-            bool frozen=freeze81;
             try{
-                // Keep the car and its loudspeaker in place for the same take on all three passes.
-                freeze81=true;
                 SetView33(ViewSeat);
                 for(int pass=0;pass<3;pass++){
                     bool off=pass==0,cross=pass==2;
@@ -317,11 +314,11 @@ namespace Amherst
                         $"{radio.Radio125Levels()} recovery={Valley.Time-end:F3} steady={steady} overlap={overlap}");
                 }
             }finally{
-                PoliceCut76(2000);freeze81=frozen;sayLong14=talk;radio.Radio125Dial=dial;SetView33(view);
+                PoliceCut76(2000);sayLong14=talk;radio.Radio125Dial=dial;SetView33(view);
             }
         }
 
-        IEnumerator PolicePatrolPicture76(AudioSource[] sources){
+        IEnumerator PolicePatrolPicture76(){
             StreetSetStars(1);
             street13Spawn=999;street13Alert=0;street13Seen=true;
             for(int i=0;i<2;i++){
@@ -331,48 +328,61 @@ namespace Amherst
                 c.map=player+Vector2.up*(8+10*i);c.forward=Vector2.down;c.speed=0;c.repath=999;
                 Street13Place(c);
             }
-            var car=street13Cops[0];
-            Vector3 roof=car.at+car.turn*(Vector3.up*1.52f);
-            var line=Voice76.Pick76("police.pa.stopped.commanding",DriverVoice76(0));
-            yield return Radio125Patrol(line);
-            HoldCamera(roof+car.turn*new Vector3(4,1,5),roof-Vector3.up*.55f,46);
-            CutHistory();
-            PatrolTick76();
-            float start=Valley.Time;
-            var src=PoliceSource76(sources,line);
-            var name="voices76-police-pa.png";
-            var caption=toast??"";
-            float duration=toastUntil-Time.unscaledTime;
-            for(int i=0;i<4;i++)yield return null;
-            yield return new WaitForEndOfFrame();
-            var box=PoliceLabel76(caption);
-            var point=lens.WorldToViewportPoint(roof);
-            SaveView(name);
-            CheckPoliceVoice76(src&&src.maxDistance==140&&(src.transform.position-roof).sqrMagnitude<.5f&&
-                line.text.Length>0&&caption.Contains(line.text)&&duration>0&&duration<=3.01f&&
-                box.width>0&&Mathf.Abs(box.center.x-Hud.W*.5f)<8&&box.y>=0&&box.yMax<Hud.H*.25f&&
-                point.z>0&&point.y<.85f&&point.y>.35f&&Mathf.Abs(point.x-.5f)<.15f,
-                name,$"caption={box} roof={point:F3} seconds={duration:F2}");
-            PoliceCost76();
-            float low=patrolGain76,high=0;
-            bool expired=false;
-            int overlaps=0;
-            bool second=false;
-            float next=patrolClocks76[Coop29Quarry].next;
-            while(Valley.Time-start<15){
-                yield return null;
-                if(Voice76.Speaking76(2000))low=Mathf.Min(low,patrolGain76);
-                else high=Mathf.Max(high,patrolGain76);
-                if(!expired&&Valley.Time-start>3.3f)expired=PoliceLabel76(caption).width==0;
-                int count=0;
-                for(int j=0;j<Street13CopCount;j++)if(Voice76.Speaking76(2000+j))count++;
-                if(count>1)overlaps++;
-                if(patrolClocks76[Coop29Quarry].next!=next&&count==1){second=true;break;}
+            // Keep the drivers seated through both warnings. A real stop can end in an arrest first.
+            bool frozen=freeze81;
+            freeze81=true;
+            try{
+                var line=Voice76.Pick76("police.pa.stopped.commanding",DriverVoice76(0));
+                yield return Radio125Patrol(line);
+                var car=street13Cops[0];
+                var roof=roofs76[0];
+                HoldCamera(roof.position+car.turn*new Vector3(4,1,5),roof.position-Vector3.up*.55f,46);
+                CutHistory();
+                PatrolTick76();
+                float start=Valley.Time;
+                float next=patrolClocks76[Coop29Quarry].next;
+                var name="voices76-police-pa.png";
+                var caption=toast??"";
+                float duration=toastUntil-Time.unscaledTime;
+                for(int i=0;i<4;i++)yield return null;
+                yield return new WaitForEndOfFrame();
+                // Sample the source and its moving parent on the same rendered frame.
+                var src=Voice76.Source76(2000,line,out _);
+                // Banner97 centers the text in a label that spans the HUD.
+                var box=PoliceLabel76(caption);
+                var point=lens.WorldToViewportPoint(roof.position);
+                float error=src?Vector3.Distance(src.transform.position,roof.position):float.PositiveInfinity;
+                SaveView(name);
+                CheckPoliceVoice76(src&&src.isPlaying&&src.maxDistance==140&&error*error<.5f&&
+                    line.text.Length>0&&caption.Contains(line.text)&&duration>0&&duration<=3.01f&&
+                    box.width>0&&Mathf.Abs(box.center.x-Hud.W*.5f)<8&&box.y>=0&&box.yMax<Hud.H*.25f&&
+                    point.z>0&&point.y<.85f&&point.y>.35f&&Mathf.Abs(point.x-.5f)<.15f,
+                    name,$"caption={box} roof={point:F3} sourceError={error:F3} seconds={duration:F2}");
+                PoliceCost76();
+                float low=patrolGain76,high=0;
+                bool expired=false,second=false;
+                int overlaps=0,together=0;
+                var audio=townAudio?.Director23;
+                while(Valley.Time-start<15){
+                    yield return null;
+                    PatrolTick76();
+                    if(Voice76.Speaking76(2000)){
+                        low=Mathf.Min(low,patrolGain76);
+                        if(audio!=null&&Voice76.Audible76(2000,line)&&audio.Siren124Audible(0))together++;
+                    }else high=Mathf.Max(high,patrolGain76);
+                    if(!expired&&Valley.Time-start>3.3f)expired=PoliceLabel76(caption).width==0;
+                    int count=0;
+                    for(int j=0;j<Street13CopCount;j++)if(Voice76.Speaking76(2000+j))count++;
+                    if(count>1)overlaps++;
+                    if(patrolClocks76[Coop29Quarry].next!=next&&count==1){second=true;break;}
+                }
+                float gap=Valley.Time-start;
+                CheckPoliceVoice76(second&&overlaps==0&&together>0&&gap>=7&&gap<=14&&low<.5f&&high>.95f&&expired,
+                    "siren and PA interval",$"gap={gap:F2} concurrentPAs={overlaps} sirenWithPA={together} gain={low:F2}..{high:F2} expired={expired}");
+            }finally{
+                freeze81=frozen;
+                StreetSetStars(0);PatrolTick76();ReleaseCamera();
             }
-            float gap=Valley.Time-start;
-            CheckPoliceVoice76(second&&overlaps==0&&gap>=7&&gap<=14&&low<.5f&&high>.95f&&expired,
-                "siren and PA interval",$"gap={gap:F2} overlapFrames={overlaps} gain={low:F2}..{high:F2} expired={expired}");
-            StreetSetStars(0);PatrolTick76();ReleaseCamera();
         }
 
         IEnumerator PoliceFootPicture76(AudioSource[] sources){
@@ -422,7 +432,7 @@ namespace Amherst
             PoliceInventory76(scenes);
             yield return PoliceSamples76(sources,scenes);
             yield return PoliceRange76(sources);
-            yield return PolicePatrolPicture76(sources);
+            yield return PolicePatrolPicture76();
             yield return PoliceFootPicture76(sources);
         }
     }
