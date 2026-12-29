@@ -41,6 +41,7 @@ namespace Amherst
         }
 
         public sealed class CellData{
+            internal CellData previous;
             public readonly List<Placed> placed=new List<Placed>(64);
             public bool floors;          // built knowing where the porch floors and steps are
             public byte[] solid;          // baked geometry between .35 and 2.2 m above ground, half metre grid
@@ -54,6 +55,8 @@ namespace Amherst
         readonly Neighborhood town;
         public readonly PropField field=new PropField();
         public readonly Dictionary<Vector2Int,CellData> cells=new Dictionary<Vector2Int,CellData>(64);
+        // Keep collision on the visible props until their replacements are ready.
+        internal CellData Standing30(Vector2Int at)=>cells.TryGetValue(at,out var c)?c.previous??c:null;
         readonly HashSet<Vector2Int> resident=new HashSet<Vector2Int>();
         readonly Vector2[] half=new Vector2[(int)Kind.Count];
         public readonly int[] totals=new int[(int)Kind.Count];
@@ -217,7 +220,7 @@ namespace Amherst
                 instances-=old.placed.Count;cells.Remove(k);
                 if(old.done)spare13=new PropField.Bucket();else field.Drop(k);
             }
-            var record=new CellData();
+            var record=new CellData{previous=spare13!=null?old:null};
             cells[k]=record;
             // ---- baked landmark geometry, read back without stalling the frame
             var mesh=town.KerbsideDetails(k);
@@ -314,6 +317,7 @@ namespace Amherst
             }
             if(tile==null)record.floors=true;
             if(spare13!=null){field.Replace13(k,spare13);spare13=null;}
+            record.previous=null;
             record.done=true;
             built++;
             maxPerCell=Mathf.Max(maxPerCell,record.placed.Count);

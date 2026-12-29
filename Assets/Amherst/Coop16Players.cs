@@ -734,7 +734,7 @@ namespace Amherst
             var point=new Vector2(g.at.x,-g.at.z);
             float level=0;
             bool wet=(g.flags&F16Indoors)==0&&Swim21Level(point,out level)&&level>g.at.y&&data.spans.At(point)==null;
-            bool water=wet&&level-g.at.y>1.17f;
+            bool water=wet&&level-g.at.y>Swim30Deep(g.swim30);
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,

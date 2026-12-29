@@ -371,22 +371,17 @@ namespace Amherst
         void Factions28Nudged(Rigidbody other){
             if(other!=null)factions28FightNudgedAt=Valley.Time;
         }
-        // A car that drives or is pushed into a bike knocks it over.
-        void Factions28FightCarBikes(){
-            if(walking||chassis==null||chassis.isKinematic||(factions28FightCentre[1]-player).sqrMagnitude>60*60)return;
-            SolidShell();
-            var right=Life21Right(shellForward);
+        // The nose can rebound before the next yard tick. Use the speed at contact.
+        void Factions28BikeContact(Collider other,Vector3 velocity){
+            if(walking||coop16ServerOn||Factions28NetOff||velocity.sqrMagnitude<1||
+                !(other is BoxCollider)||other.gameObject.layer!=Solid8Layer||(player-factions28FightCentre[1]).sqrMagnitude>60*60)return;
+            // Solid8Set centers the pooled box on the standing bike.
+            var at=SolidMap(other.transform.position);
             for(int b=0;b<factions28Bikes.Length;b++){
                 var bike=factions28Bikes[b];
-                if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
-                // The bike's own box along the car's two axes, and 8 cm: its collider stops the car at its side.
-                var rel=bike.map-shellMap;var nose=Direction(bike.yaw);
-                float along=Mathf.Abs(Vector2.Dot(nose,shellForward)),across=Mathf.Abs(Vector2.Dot(nose,right));
-                if(Mathf.Abs(Vector2.Dot(rel,shellForward))>shellLength*.5f+1.1f*along+.3f*across+.08f||
-                    Mathf.Abs(Vector2.Dot(rel,right))>shellWidth*.5f+1.1f*across+.3f*along+.08f)continue;
-                int h=(factions28FightHead+32-8)%32;          // about a quarter second ago
-                if(Mathf.Abs(speed)<1&&factions28FightWent[h].sqrMagnitude<1)continue;
+                if(bike.fallen||(at-bike.map).sqrMagnitude>.01f)continue;
                 Factions28FightTopple(b,Faction28Hit.Car,Factions28FightFault(bike.map));
+                return;
             }
         }
 
