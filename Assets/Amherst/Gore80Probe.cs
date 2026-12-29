@@ -240,7 +240,7 @@ namespace Amherst
                     if(!b.skins80[k]||!b.skins80[k].enabled)continue;
                     worn107++;if(b.cut80[k]&&b.skins80[k].sharedMesh==b.cut80[k])cut107++;
                 }
-            Check(victim.worn105==Cut104.Denim&&worn107>1&&cut107==worn107,$"dressed body cut={cut107}/{worn107} cloth={victim.worn105}");
+            Check(Dressed105(victim.worn105)&&worn107>1&&cut107==worn107,$"dressed body cut={cut107}/{worn107} cloth={victim.worn105}");
             glassVictim98=null;
             int sweepDrops=GlassDrops80();
             Check(closest98.samples>0&&closest98.body&&(closest98.gap2>.0009f||touched98)&&touched98==(sweepDrops>0),
