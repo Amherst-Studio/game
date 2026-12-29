@@ -82,7 +82,15 @@ namespace Amherst {
         static Vector3 Break61Mouth(CastRig rig,out Vector3 forward){
             var face=rig.head.rotation*rig.face61;
             forward=face*Vector3.forward;
-            return (rig.left.eye.position+rig.right.eye.position)*.5f+face*new Vector3(0,-.067f,.021f)*rig.WorldSize;
+            return rig.head.position+face*rig.mouth61*rig.WorldSize;
+        }
+        // Where the lips meet, in millimeters over and in front of the head bone, measured on each model.
+        static Vector3 Mouth61(string who){
+            var (up,ahead)=who switch{
+                "Aoi"=>(-9f,118f),"Bo"=>(-5,116.5f),"Cameron"=>(-8,124.5f),"Danny"=>(-10,124.5f),"Grace"=>(-12,94.5f),"Jorge"=>(-19,114),
+                "Omari"=>(-13,125),"Sunita"=>(-9,116),"Vivian"=>(-10,111.5f),"Walter"=>(-11,99.5f),"Zuri"=>(-12,117),_=>(-10,117)
+            };
+            return new Vector3(0,up,ahead)*.001f;
         }
         // 0 to 1 and back, as a hand moves.
         static float Break61Ease(float t,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,t));
@@ -103,7 +111,6 @@ namespace Amherst {
 
         // After the sitting pose. The same for the player and for a friend.
         void Break61Pose(Break61Set s,CastRig rig,float dt){
-            if(rig.left.eye==null||rig.right.eye==null)return;
             float t=s.time;
             float size=rig.WorldSize;
             var arm=rig.right;

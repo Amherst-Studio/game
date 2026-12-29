@@ -262,10 +262,11 @@ namespace Amherst
         IEnumerator Break61Views(){
             int original=traveler;
             var turn=shelter28Site.turn;
-            foreach(bool female in new[]{false,true}){
-                int index=Array.FindIndex(travelers,r=>r.person.female==female);
-                if(index<0)continue;
-                string who=female?"woman":"man";
+            int man=Array.FindIndex(travelers,r=>!r.person.female),woman=Array.FindIndex(travelers,r=>r.person.female);
+            // Everybody has another face: the lips are checked on all of them, the rest on one man and one woman.
+            for(int index=0;index<travelers.Length;index++){
+                bool female=travelers[index].person.female,full=index==man||index==woman;
+                string who=index==man?"man":index==woman?"woman":"traveler"+index;
                 ChooseTraveler(index);yield return Shelter28Wait(.6f);
                 Shelter28Check(!Break61Smoking&&shelter28Prompt.Contains("Smoke break"),"smoke break offered "+who,shelter28Prompt);
                 yield return Shelter28Press(GamepadButton.West);
@@ -294,17 +295,21 @@ namespace Amherst
                     yield return Shelter28Shot("smoke-"+who+"-"+what);shotCamera=false;
                 }
                 var side=new Vector3(.95f,.02f,1.05f);
+                if(full){
                 yield return Until(2.35f);yield return Shot("light",side,32);
                 yield return Until(3.7f);yield return Shot("first-breath",side,38);
                 yield return Until(Break61First+2);yield return Shot("rest",new Vector3(1.1f,.1f,1.35f),44);
+                }
                 yield return Until(Break61First+5.8f);yield return Shot("draw",side,30);
-                if(!female){yield return Until(Break61First+Break61Round+5.8f);yield return Shot("draw-front",new Vector3(.12f,.02f,1.2f),30);}
+                if(index==man){yield return Until(Break61First+Break61Round+5.8f);yield return Shot("draw-front",new Vector3(.12f,.02f,1.2f),30);}
+                if(full){
                 yield return Until(s.time+1.9f);yield return Shot("breath",side,40);
                 bool eyes=onFootView;onFootView=true;
                 yield return Until(s.time+2);yield return Shelter28Shot("smoke-"+who+"-eyes-rest");
                 yield return Until(s.time+3.1f);yield return Shelter28Shot("smoke-"+who+"-eyes");
                 onFootView=eyes;
-                Shelter28Check(lips<.012f,"cigarette reaches the lips "+who,FormattableString.Invariant($"closest_mm={1000*lips:F1}"));
+                }
+                Shelter28Check(lips<.008f,"cigarette reaches the lips "+who,FormattableString.Invariant($"closest_mm={1000*lips:F1}"));
                 Shelter28Check(worst<.006f,"cigarette stays between the fingers "+who,FormattableString.Invariant($"off_mm={1000*worst:F1}"));
                 Shelter28Check(jump<2.2f,"the hand moves without a jump "+who,FormattableString.Invariant($"fastest={jump:F2} m/s"));
                 yield return Shelter28Press(GamepadButton.West);

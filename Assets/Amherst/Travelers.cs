@@ -93,6 +93,7 @@ namespace Amherst {
             internal int tool119;
             public readonly Transform body,pelvis,head,spine;
             internal readonly Quaternion face61;          // from the head bone to where the face looks
+            internal readonly Vector3 mouth61;           // between the lips, from the head bone, as the face looks
             public int glance,blink;
             public float lookTime,blinkTime,posture;
             public Vector2 eyes,nod;
@@ -113,7 +114,7 @@ namespace Amherst {
                 stature=prefab.name==people20.source.hero.name?Stature27.HeroImport:Stature27.Worn(person);
                 person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
-                face61=Quaternion.Inverse(head.rotation)*body.rotation;
+                face61=Quaternion.Inverse(head.rotation)*body.rotation;mouth61=Mouth61(prefab.name);
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
                 // Centimeter rigs carry a scale of 100 below the body. Measure it once in bind pose.
