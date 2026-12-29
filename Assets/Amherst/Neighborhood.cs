@@ -291,6 +291,7 @@ namespace Amherst
             public GameObject root;
             public WorldData.Tile tile;
             public Mesh boltwoodShell,boltwoodPaint;
+            public List<Vector4> waterStones;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
             public int glassIndex=-1;
