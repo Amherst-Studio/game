@@ -353,6 +353,15 @@ namespace Amherst
                             Mathf.Abs(Vector2.Dot(other.lane-c.lane,right))<1.8f)facing=true;
                     }
                     nose=facing?nose+ride19Dt:0;maxNose=Mathf.Max(maxNose,nose);
+                    if(run==0&&Mathf.FloorToInt(elapsed/12)!=Mathf.FloorToInt((elapsed-ride19Dt)/12)){
+                        string rows="";
+                        foreach(var c in traffic){
+                            var rel=c.lane-life21At;float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
+                            if(Mathf.Abs(along)>65||Mathf.Abs(side)>6)continue;
+                            rows+=FormattableString.Invariant($"\n   {c.uid} {(Vector2.Dot(c.forward,dir)>0?"with":"against")} along {along:F1} side {side:F1} speed {c.speed:F1} stuck {c.stuck:F0} for '{c.waitReason62}' {c.waitUid62} past {c.crash8Past} want {c.crash8Want:F1} line {c.crash8Swerve:F1} axles {c.offset86:F1} back {c.crash8Back:F1} hold {c.holdFor:F1} yield {c.manners22.yield89:F1} tries {c.steer79.tries86} body {c.crash8!=0} life {c.life21}");
+                        }
+                        Debug.Log(FormattableString.Invariant($"PROBE INFO street at {elapsed:F0}s stage {life21Stage} for {life21Time:F0}s passed {passed}{rows}"));
+                    }
                 }
                 var stage=life21Stage;
                 int bit=1<<(int)stage;
