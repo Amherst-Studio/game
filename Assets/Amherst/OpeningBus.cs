@@ -31,12 +31,14 @@ namespace Amherst
                 front=joints["door_f1"];rear=joints["door_f2"];
                 string[] names={"wheel_fl","wheel_fr","wheel_rl","wheel_rr"};
                 for(int i=0;i<wheels.Length;i++)wheels[i]=joints[names[i]];
-                if(audio!=null&&audio.Live){
-                    var bank=audio.Director23.bank;
-                    var sound=bank.Sounds[bank.Id("engine/diesel/600_off")];
+                // A missing recording costs the bus its sound, never the opening.
+                var sound=audio!=null&&audio.Live?audio.Director23.bank.Cars75?.Get75("diesel_idle_B"):null;
+                if(sound==null)Debug.LogWarning("AMHERST the school bus runs without its engine sound");
+                else{
                     float[] samples=new float[sound.Length[0]];
-                    for(int i=0;i<samples.Length;i++)samples[i]=sound.Pcm[sound.Start[0]+i]/32768f;
-                    var clip=AudioClip.Create("Bus · idle",samples.Length,1,TownSound.Dsp.Rate,false);
+                    float level=Mathf.Min(1,Mathf.Pow(10,(-20-sound.Lufs)/20));
+                    for(int i=0;i<samples.Length;i++)samples[i]=level*sound.Pcm[sound.Start[0]+i]/32768f;
+                    var clip=AudioClip.Create("Bus · idle",samples.Length,1,sound.Rate75,false);
                     owned.Add(clip);
                     clip.SetData(samples,0);
                     diesel=root.gameObject.AddComponent<AudioSource>();
