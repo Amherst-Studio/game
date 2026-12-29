@@ -172,12 +172,13 @@ namespace Amherst
                         eyes=Mathf.Min(eyes,car.InverseTransformPoint(eye).y-(wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)));
                     }
                     steering=0;
-                    string line=Height27F($"at the wheel, car {(touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F1} cm under the roof, eyes {eyes*100:F1} cm over the wheel");
+                    string line=Height27F($"at the wheel, car {(touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F1} cm under the roof, eyes {eyes*100:F1} cm over the wheel, reach made up {reachMissing*100:F1} cm");
                     if(who==0)Height27Line(worst<=Height27Rim&&head>0&&eyes>0,line);
                     else Debug.Log("AMHERST height27 "+line);
                 }
                 ChooseTraveler(0);
                 yield return Settle(10);
+                yield return Height27Look("hands-"+car27,car.TransformPoint(new Vector3(.5f,1.12f,.62f)),car.TransformPoint(new Vector3(-.34f,.86f,.3f)),72);
                 yield return Height27Look("wheel-"+car27,car.TransformPoint(new Vector3(-2.3f,1.25f,1.3f)),car.TransformPoint(new Vector3(-.15f,.7f,.3f)),42);
                 ReleaseCamera();
             }

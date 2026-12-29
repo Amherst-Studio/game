@@ -431,7 +431,7 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
-            if(Taken18)reachMissing=Mathf.Min(.16f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius),ArmShort(rig.right,midpoint,radius))));
+            if(Taken18)reachMissing=Mathf.Min(.14f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius,turn),ArmShort(rig.right,midpoint,radius,turn))));
             PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
@@ -442,7 +442,8 @@ namespace Amherst {
             if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=0;}
             return reachMissing;
         }
-        float ArmShort(BodySide side,Vector3 middle,float radius){
+        // turn: how far the wheel is turned now, 1 at the stop. The driver leans in by up to 8 degrees there by himself.
+        float ArmShort(BodySide side,Vector3 middle,float radius,float turn){
             float arm=((side.lower.position-side.upper.position).magnitude+(side.wrist.position-side.lower.position).magnitude)*.995f;
             float palm=(side.digits[2,0].position-side.wrist.position).magnitude-.01f,worst=-1;
             var axis=car.rotation*Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis));
@@ -450,7 +451,9 @@ namespace Amherst {
                 var frame=axis*Quaternion.AngleAxis(a*66,Vector3.forward);
                 var outwards=frame*Vector3.right*side.sign;
                 var goal=middle+(radius+.026f)*outwards-(frame*Vector3.forward-.11f*outwards).normalized*palm;
-                worst=Mathf.Max(worst,(goal-side.upper.position).magnitude-arm);
+                var lean=Quaternion.AngleAxis(8*(a*a-turn*turn),car.right);
+                var shoulder=driver.position+lean*(side.upper.position-driver.position);
+                worst=Mathf.Max(worst,(goal-shoulder).magnitude-arm);
             }
             return worst;
         }
