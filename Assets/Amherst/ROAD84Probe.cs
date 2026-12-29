@@ -11,6 +11,25 @@ namespace Amherst
         internal void SampleRoad84(Vector2 p,float yaw,float pace,bool brake=false){
             player=p;heading=yaw;speed=pace;handbrakeInput=brake;
         }
+        internal bool StopRoad84(Vector2 at,float face){
+            // Face along traffic with the passenger door toward the sidewalk.
+            var along=WorldData.Direction(face+Mathf.PI*.5f);
+            for(int i=0;i<=20;i++){
+                var near=at+along*((i%2==0?1:-1)*((i+1)/2));
+                if(!LaneNear(near,along,out var p,out float yaw)||(p-at).sqrMagnitude>144||
+                    !Events16Clear(p)||ParkedHitsCar(p,WorldData.Direction(yaw),5,2))continue;
+                var door=p+WorldData.Direction(yaw+Mathf.PI*.5f)*1.55f-WorldData.Direction(yaw)*.48f;
+                bool clear=true;
+                for(int j=1;j<=32;j++){
+                    var step=Vector2.Lerp(at,door,j/32f);
+                    if(!Events16Clear(step)||ParkedAt(step,.3f)){clear=false;break;}
+                }
+                if(!clear)continue;
+                Teleport(p,yaw);
+                return true;
+            }
+            return false;
+        }
         internal void BumpRoad84(){crash8Impacts++;crash8LastDv=6;}
         internal IEnumerator PairRoad84(){
             coop16Probing=true;coop16PeerStage=-1;
@@ -100,7 +119,10 @@ namespace Amherst
             if(!meeting&&id=="tow2")point=g.DriverRoad84;
             if(!meeting&&id=="stunt"&&events16Folk[0].act84>=12)point=events16Prop[1].at;
             var target=g.TownData.World(point,1.05f);
-            if(!meeting){
+            if(meeting&&id=="ride"){
+                var behind=point-WorldData.Direction(g.Events16Heading)*6;
+                g.HoldCamera(g.TownData.World(behind+(g.DriverRoad84-point)*1.4f,3),target,56);
+            }else if(!meeting){
                 var side=WorldData.Direction(g.Events16Heading+Mathf.PI*.5f);
                 g.HoldCamera(g.TownData.World(point+side*6,2.1f),target,56);
             }
@@ -115,7 +137,7 @@ namespace Amherst
             Directory.CreateDirectory(dir);
             ScreenCapture.CaptureScreenshot(Path.Combine(dir,"road84-"+id+"-"+moment+".png"));
             yield return null;
-            if(!meeting)g.ReleaseCamera();
+            if(!meeting||id=="ride")g.ReleaseCamera();
         }
         internal void HerdRoad84(Homecoming g,bool first){
             for(int i=0;i<950&&events16Kind==32&&events16Phase<30;i++){
@@ -139,7 +161,12 @@ namespace Amherst
                         if(k==33)Valley.RequestHour(23,true);
                         g.Teleport(at,face);
                         q.Place(g,out at,out face);
-                        g.Teleport(at+WorldData.Direction(face)*7,face+Mathf.PI);
+                        if(k==30){
+                            yield return null;
+                            bool stopped=g.StopRoad84(at,face);
+                            CheckRoad84(stopped,"ride clear door",g.DriverRoad84.ToString());
+                            if(!stopped)continue;
+                        }else g.Teleport(at+WorldData.Direction(face)*7,face+Mathf.PI);
                         yield return new WaitForSecondsRealtime(.6f);
                         int cash=g.StreetCash;
                         CheckRoad84(BeginRoad84(g,k)&&Foot42(g,at),q.Id+" dry shoulder",$"{at} kind={k}");
@@ -163,14 +190,21 @@ namespace Amherst
                         if(k is 30 or 31 or 34){
                             for(int j=0;j<240&&events16Phase==1;j++)Events16LiveTick(g,.05f);
                             CheckRoad84(events16Phase==2,q.Id+" boarded","phase="+events16Phase);
+                            if(events16Phase!=2)continue;
                         }
                         if(!events16LiveOn)continue;
                         Prize prize=path==0?Prize.Complete:Prize.Keep;
                         if(k==30){
-                            var p=g.DriverRoad84;float yaw=g.Events16Heading;
-                            g.SampleRoad84(p+Vector2.right*22,yaw+1.5f,13);Events16LiveTick(g,.1f);
-                            g.SampleRoad84(p+new Vector2(22,-23),yaw,13);Events16LiveTick(g,.1f);
-                            Events16LiveTick(g,.1f);
+                            // Load the street under the car before sampling each change of heading.
+                            for(int turn=0;turn<2&&events16Phase==2;turn++){
+                                var pin=g.TownData.Pin(events16Goal,"Turn");
+                                float yaw=pin.heading;
+                                if(Mathf.Abs(Events16Angle(g.Events16Heading,yaw))<.94f)yaw+=Mathf.PI;
+                                g.Teleport(pin.position,yaw);
+                                g.SampleRoad84(pin.position,yaw,13);Events16LiveTick(g,.1f);
+                                // The next tick publishes the new marker or records the pursuit.
+                                Events16LiveTick(g,.1f);
+                            }
                         }else if(k==31){
                             Events16LiveTick(g,13);Events16LiveTick(g,4.2f);
                         }else if(k==32)HerdRoad84(g,true);
@@ -189,7 +223,11 @@ namespace Amherst
                         if(path==0)yield return PictureRoad84(g,q.Id,"turn",false);
                         if(k==30){
                             if(path==0)g.Teleport(events16Goal,0);
-                            else if(path==1){g.StreetSetStars(0);Events16LiveTick(g,5);}
+                            else if(path==1){
+                                g.StreetSetStars(0);Events16LiveTick(g,5);
+                                // Losing the patrol only unlocks the payout. The driver must stop.
+                                g.SampleRoad84(g.DriverRoad84,g.Events16Heading,0);
+                            }
                             else{
                                 prize=Prize.Kick;
                                 g.SampleRoad84(g.DriverRoad84,0,17,true);Events16LiveTick(g,.1f);

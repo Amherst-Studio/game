@@ -171,7 +171,8 @@ namespace Amherst
                 d.map81=target-Direction(d.yaw81)*.55f;
                 Resolve81(d,dt);return;
             }
-            if(!FootUp76(d.officer81)||d.officer81.cop!=d.car81){
+            bool handler=FootUp76(d.officer81)&&d.officer81.cop==d.car81;
+            if(!handler){
                 if(d.slot81>=0||d.officer81.guns27Dead||d.officer81.on){Recall81(d);return;}
                 valid=false;
             }
@@ -180,14 +181,15 @@ namespace Amherst
             }
             if(d.scan81<=0){
                 d.scan81=.125f;
-                int slot=valid||d.slot81>=0?Threat81(d.officer81):-1;
+                // The handler can see an attacker even when the player is hidden.
+                int slot=handler?Threat81(d.officer81):-1;
                 if(slot!=d.slot81||slot>=0&&folks[slot].id!=d.id81){
                     d.slot81=slot;d.id81=slot<0?0:folks[slot].id;
                     valid=Target81(d,out target);
                     if(mode==DogMode81.Leap){Change81(d,DogMode81.Run);return;}
                 }
-                d.seen81=valid&&!Heat21Unknown&&Police30.Looks(d.map81,Direction(d.yaw81),target,Police30Range)&&
-                    Police30Line(d.map81,target)&&(slot>=0||street13Seen);
+                d.seen81=valid&&(slot>=0||street13Seen&&!Heat21Unknown)&&
+                    Police30.Looks(d.map81,Direction(d.yaw81),target,Police30Range)&&Police30Line(d.map81,target);
             }
             bool visible=valid&&(d.slot81>=0||street13Seen)&&d.seen81&&d.blocked81<.25f;
             if(d.hop81>0&&mode!=DogMode81.Leap){

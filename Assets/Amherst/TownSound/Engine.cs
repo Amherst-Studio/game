@@ -133,22 +133,32 @@ namespace Amherst.TownSound
             if(far){f=f<.5f?0:1;off=off>.5f?1:0;}
             float pull=Dsp.Sin(.25f+.25f*off);
             double step=rpm75*a[0].Cylinders75/(120.0*Dsp.Rate);
+            float ease=Dsp.Ease(.009f,dt);
             Array.Clear(dst,0,n);
             for(int k=0;k<set.Count75;k++){
                 float to=k==lo?pull*Dsp.Sin(.25f+.25f*f):k==hi?pull*Dsp.Sin(.25f*f):k==coast?Dsp.Sin(.25f*off):0;
                 float w=weight75[k];
                 if(w==0&&to==0)continue;
-                float next=w+(to-w)*Dsp.Ease(.009f,dt);
+                float next=w+(to-w)*ease;
                 if(next<.0001f)next=0;
                 weight75[k]=next;
                 var s=a[k];var p=s.Pcm;
                 double scale=(double)p.Length/s.Fires75,at=(fires75%s.Fires75)*scale,inc=step*scale;
                 float delta=(next-w)/n,unit=s.Gain75/32768;
-                for(int i=0;i<n;i++){
-                    int j=(int)at;
-                    float x=p[j]+(p[j+1==p.Length?0:j+1]-p[j])*(float)(at-j);
-                    w+=delta;dst[i]+=x*w*unit;
-                    at+=inc;if(at>=p.Length)at-=p.Length;
+                // Most blocks never reach the seam.
+                if(at+n*inc<p.Length-1){
+                    for(int i=0;i<n;i++){
+                        int j=(int)at;
+                        float x=p[j]+(p[j+1]-p[j])*(float)(at-j);
+                        w+=delta;dst[i]+=x*w*unit;at+=inc;
+                    }
+                }else{
+                    for(int i=0;i<n;i++){
+                        int j=(int)at;
+                        float x=p[j]+(p[j+1==p.Length?0:j+1]-p[j])*(float)(at-j);
+                        w+=delta;dst[i]+=x*w*unit;
+                        at+=inc;if(at>=p.Length)at-=p.Length;
+                    }
                 }
             }
             fires75+=n*step;

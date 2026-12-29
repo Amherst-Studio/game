@@ -97,6 +97,8 @@ namespace Amherst
                     var look=lens.WorldToViewportPoint(seller);
                     Check80(look.z>0&&look.x>0&&look.x<1&&look.y>0&&look.y<1,"seller screen="+look);
                 }
+                // Start each source's output history before measuring a full second later.
+                foreach(var layer in layers80)if(layer.source80.isPlaying)layer.source80.GetOutputData(samples,0);
                 ticks80=0;frames80=0;
                 yield return Run(1);
                 int active=0;bool cabin=false;
@@ -129,7 +131,8 @@ namespace Amherst
                 double ms=1000.0*ticks80/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,frames80);
                 Check80(active>=2&&active<=10&&frames80>0&&ms<.25&&Mathf.Abs(Valley.Hour-point.hour)<.4f,
                     $"{point.name} hour={Valley.Hour:F2} layers={active} frames={frames80} mean={ms:F4}ms bytes={bytes}");
-                if(roof)Check80(cabin&&Valley.FirstPerson&&ClosedCar76&&Valley.Rain>.05f,$"inside={ClosedCar76} rain={Valley.Rain:F2} roof={cabin}");
+                if(roof)Check80(cabin&&Valley.FirstPerson&&ClosedCar76&&Valley.Rain>.05f&&!AudioListener.pause&&AudioListener.volume>0,
+                    $"inside={ClosedCar76} rain={Valley.Rain:F2} roof={cabin} listener={AudioListener.volume:F3} paused={AudioListener.pause}");
                 yield return Shot("world80-"+point.name);pictures++;
                 if(point.name=="lamps"||point.name=="dealer")ReleaseCamera();
             }

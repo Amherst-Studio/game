@@ -137,10 +137,11 @@ namespace Amherst
                 if(i==1)walking=false;
                 if(i==2)m10State=M10.Swim;
                 int bites=0;
-                for(int j=0;j<610;j++){DogsTick81(.02f);if(d.mode81==DogMode81.Bite)bites++;}
+                for(int j=0;j<700&&d.mode81!=DogMode81.Return;j++){DogsTick81(.02f);if(d.mode81==DogMode81.Bite)bites++;}
                 rooms19Room=null;walking=true;m10State=M10.Ground;
                 Check81(bites==0&&d.mode81==DogMode81.Return,(i==0?"building":i==1?"car":"lake")+" search seconds",d.missing81);
             }
+            Check81(walking&&!Swim21Refuge&&FootUp76(o)&&d.officer81==o,"handler after recall",o.cop);
             for(int i=0;i<2;i++)FighterProbe81(d,o,i==1);
             d.slot81=-1;d.map81=player+guns27Along;Change81(d,DogMode81.Run);
             bool hit=Kick81();
@@ -204,13 +205,15 @@ namespace Amherst
             var f=folks[slot];
             var old=factions28Members[0];
             if(gang){
-                factions28Members[0]=new Faction28Member{slot=slot,present=true,target=0,role=Faction28Role.Attack,map=p};
+                factions28Members[0]=new Faction28Member{slot=slot,present=true,target=Coop29Quarry,role=Faction28Role.Attack,map=p};
                 f.faction28=1;
-            }else street13People[0]=new Street13Person{slot=slot,id=f.id,foe=0,mode=3};
+            }else street13People[0]=new Street13Person{slot=slot,id=f.id,foe=Coop29Quarry,mode=3};
             o.map=player;
             f.wear|=Child22;
             Check81(Threat81(o)<0,"child excluded",Threat81(o));
             f.wear&=unchecked((ushort)~Child22);
+            int threat=Threat81(o);
+            Check81(threat==slot&&Adult81(slot,f),gang?"gang threat":"attacker threat",threat);
             d.map81=p-guns27Along*1.6f;d.yaw81=Heading(guns27Along);d.scan81=d.cool81=d.hop81=d.missing81=d.blocked81=0;
             d.slot81=-1;Change81(d,DogMode81.Run);
             for(int i=0;i<50&&d.mode81!=DogMode81.Bite;i++)DogsTick81(.02f);
