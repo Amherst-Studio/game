@@ -23,13 +23,21 @@ namespace Amherst{
             ReleaseCamera();
             Coop16Done();
         }
+        // Where the round stands: which way the courier is walking and what he has reached.
+        string MailWhere22(Round22 r){
+            var w=r.HasWorker?r.worker:null;
+            if(w==null)return $"[leg {r.leg}, dwell {r.dwell:F0} s, nobody out]";
+            var d=w.map-r.car.lane;var right=RoutineRight22(r.car.forward);
+            return $"[leg {r.leg}, dwell {r.dwell:F0} s, courier {Vector2.Dot(d,r.car.forward):F1} ahead {Vector2.Dot(d,right):F1} right of the van at {w.map:F1}, clear {Clear22(w.map,.22f)}, speed {w.vel.magnitude:F1}]";
+        }
         static bool MailPairCourier(Folk f)=>f!=null&&f.alive&&(f.wear&Worker22)!=0&&(f.wear&Bag22)!=0;
         IEnumerator MailPairHost(){
             // A weekday morning. The guest gets the clock from here.
             missions13Day=routineFallbackDay22=1;routineLastHour22=missions13Hour=9.6f;missions13ClockWait=0;
             Valley.RequestHour(9.6f,true);Valley.RequestWeather(0,true);
             yield return null;
-            Place(new Vector2(420,1250),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
+            // On campus: no mailbox at a curb within reach of the host, so that every van is the guest's.
+            Place(new Vector2(-998,140),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
             var r=rounds22[2];
             float end=Time.realtimeSinceStartup+MailPairStay*MailPairStreets.Length+60;
             int vans=0,most=0,couriers=0,extra=0;bool success=false;string best="no van came";
@@ -40,7 +48,7 @@ namespace Amherst{
                 var van=r.car;int uid=van.uid,visits=mailboxVisits22,outs=0,windows=0;vans++;
                 var guest=coop16Guests[1].map;
                 float toGuest=(r.stop.centre-guest).magnitude,toHost=(r.stop.centre-player).magnitude,beside=99,near=99;
-                bool was=false,stopped=false,back=true,on=false;int counted=0;Vector2 served=default;var last=r.stop.target;
+                string left="";bool was=false,stopped=false,back=true,on=false;int counted=0;Vector2 served=default;var last=r.stop.target;
                 float give=Time.realtimeSinceStartup+150;
                 Debug.Log($"PROBE INFO mail van {vans} uid={uid} stop={r.stop.centre:F0} guest={toGuest:F0} m, host={toHost:F0} m, window={r.stop.window}");
                 while(Time.realtimeSinceStartup<give&&van.uid==uid&&traffic.Contains(van)&&van.crash8==0){
@@ -50,17 +58,17 @@ namespace Amherst{
                         outs++;beside=Mathf.Min(beside,(r.worker.map-van.position).magnitude);
                         near=Mathf.Min(near,(r.worker.map-coop16Guests[1].map).magnitude);
                     }
-                    was=has;
+                    was=has;if(r.HasCar)left=MailWhere22(r);
                     int now=0,alike=0;
                     foreach(var f in folks)if(MailPairCourier(f)&&(f.map-van.position).sqrMagnitude<60*60)now++;
-                    foreach(var c in traffic)if(c.duty22==Duty22.Mail&&Coop16Nearest2(c.position)<160*160)alike++;
+                    foreach(var c in traffic)if(c.duty22==Duty22.Mail&&Coop16Nearest2(c.position)<90*90)alike++;
                     couriers=Mathf.Max(couriers,now);extra=Mathf.Max(extra,alike);
                     if(mailboxVisits22-visits>counted){counted=mailboxVisits22-visits;served=van.position;if(r.HasCar&&r.stop.window)windows++;}
                     back=!DriverOut23(van)&&r.worker==null;
                     if(counted>=2&&back&&van.speed>1&&(van.position-served).sqrMagnitude>1){on=true;break;}
                     yield return null;
                 }
-                string line=$"boxes={counted} on foot={outs} by window={windows} guest={toGuest:F0} m host={toHost:F0} m courier {beside:F1} m from the van, {near:F0} m from the guest aboard={back} droveOn={on}";
+                string line=$"boxes={counted} on foot={outs} by window={windows} guest={toGuest:F0} m host={toHost:F0} m courier {beside:F1} m from the van, {near:F0} m from the guest aboard={back} droveOn={on} {left}";
                 Debug.Log($"PROBE INFO mail van {vans} done: {line}");
                 if(counted>most||vans==1){most=counted;best=line;}
                 success=stopped&&on&&toHost>150&&toGuest<150;
@@ -95,7 +103,7 @@ namespace Amherst{
                     HoldCamera(data.World(stand,2.2f),data.World(look,1),62);
                     yield return null;
                     int now=0,cars=0;Folk courier=null;
-                    foreach(var c in traffic)if(c.duty22==Duty22.Mail&&(c.position-stand).sqrMagnitude<160*160)cars++;
+                    foreach(var c in traffic)if(c.duty22==Duty22.Mail&&(c.position-stand).sqrMagnitude<90*90)cars++;
                     alike=Mathf.Max(alike,cars);
                     foreach(var f in folks){
                         if(!f.alive)continue;

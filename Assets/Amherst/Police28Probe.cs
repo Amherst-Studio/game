@@ -29,9 +29,9 @@ namespace Amherst
         int police28Fails,police28Shots;
         string police28Folder;
         internal void Police28Start()=>StartCoroutine(ShotGuard(Police28Probe()));
-        bool Police28Check(bool pass,string message){
+        bool Police28Check(bool pass,string message,string detail=""){
             if(!pass)police28Fails++;
-            Debug.Log((pass?"PROBE PASS ":"PROBE FAIL ")+"police28 "+message);
+            Debug.Log((pass?"PROBE PASS ":"PROBE FAIL ")+"police28 "+message+(detail==""?"":" "+detail));
             return pass;
         }
 
@@ -199,6 +199,32 @@ namespace Amherst
             spot=lamp;return false;
         }
 
+        // An ordinary car of the patrol model in traffic has a civilian at the wheel, and nobody in the crowd wears the
+        // mugger's dark clothes.
+        IEnumerator Police28Traffic(Vector2 road){
+            int counted=police28Shots;
+            clearDay=true;LightingPreset();Valley.RequestHour(12,true);
+            frozenTraffic=hiddenTraffic=false;player=lastPose=road;
+            yield return Street13Wait(6);
+            Neighbor car=null;
+            foreach(var c in traffic)if(c.duty22==Duty22.None&&c.bus30Leg<0&&(c.position-road).sqrMagnitude<80*80&&(car==null||(c.position-road).sqrMagnitude<(car.position-road).sqrMagnitude))car=c;
+            if(Police28Check(car!=null,"a car in traffic")){
+                car.type=Street13PoliceType;frozenTraffic=true;
+                yield return null;
+                var at=data.World(car.position,0);var f=data.World(car.position+car.forward,0)-at;f.y=0;f.Normalize();var side=Vector3.Cross(Vector3.up,f);
+                yield return Police28Shot("traffic-car",at-side*3.2f+f*2.6f+Vector3.up*1.5f,at+Vector3.up*1.1f,36);
+                var seat=figures23.FirstOrDefault(g=>g!=null&&g.key==car.uid&&g.seat==Seat23.Driver);
+                Police28Check(seat!=null&&seat.body<folk9Bodies&&!Police28Uniform(seat.rig),"civilian at the wheel in traffic",$"body={(seat==null?-1:seat.body)} of {folk9Bodies}");
+            }
+            int people=0,dark=0,with=0;
+            foreach(var rig in FindObjectsByType<People20Rig>(FindObjectsInactive.Exclude)){
+                people++;if(rig.dark)with++;
+                if(rig.dark&&rig.skin&&rig.skin.sharedMaterial==rig.dark)dark++;
+            }
+            Police28Check(people>0&&dark==0,"nobody in the crowd in the mugger's clothes",$"people={people} of his model={with} in dark={dark}");
+            police28Shots=counted;
+        }
+
         IEnumerator Police28Gallery(Vector2 spot,bool night){
             string prefix=night?"night-":"day-";
             clearDay=!night;weather=0;rain=0;LightingPreset();
@@ -222,6 +248,25 @@ namespace Amherst
                 yield return Police28Shot(id+"face",face+forward,face,24);
                 var badge=Vector3.Lerp(rig.pelvis.position,rig.head.position,.69f)-right*.08f+forward*.13f;
                 yield return Police28Shot(id+"badge",badge+forward,badge,22);
+                if(!night&&Valley.Has("-police28Views")){
+                    // The pistol on the belt and in the hands, close up: one holster, one pistol. Not among the 74 pictures.
+                    int counted=police28Shots;
+                    var hip=rig.pelvis.position;
+                    o.on=true;o.cop=i;street13Spawn=100;
+                    yield return Police28Shot(id+"holster",hip+right*1.1f+forward*.5f+up*.1f,hip,34);
+                    Police28Check(!o.guns27Drawn&&o.draw77==0,id+"pistol on the belt",$"draw={o.draw77:F2}");
+                    for(float t=0;t<.6f;t+=Time.deltaTime){o.guns27Drawn=true;yield return null;}
+                    HoldCamera(aim+(right+forward).normalized*2.4f+up*.2f,aim,38);
+                    for(int k=0;k<12;k++){o.guns27Drawn=true;yield return null;}
+                    float drawn=o.draw77;o.guns27Drawn=true;
+                    yield return new WaitForEndOfFrame();
+                    var view=CaptureView();
+                    File.WriteAllBytes(Path.Combine(police28Folder,"police28-"+id+"drawn.png"),view.EncodeToPNG());Destroy(view);ReleaseCamera();
+                    for(float t=0;t<.8f;t+=Time.deltaTime){o.guns27Drawn=false;yield return null;}
+                    Police28Check(drawn>.95f&&o.draw77==0,id+"draws and puts it back",$"drawn={drawn:F2} after={o.draw77:F2}");
+                    o.on=false;Street13Stand(o,0);
+                    police28Shots=counted;
+                }
                 rig.run.Apply(.17f);
                 yield return Police28Shot(id+"running",aim+(right+forward).normalized*3,aim,42);
 
@@ -286,6 +331,7 @@ namespace Amherst
                     if(!Police28Check(Police28Stage(new Vector2(lamp.ground.x,-lamp.ground.z),out var mark),"open ground beside the lamp")){Application.Quit(3);yield break;}
                     yield return Police28Gallery(mark,false);
                     yield return Police28Gallery(mark,true);
+                    if(Valley.Has("-police28Views"))yield return Police28Traffic(road);
                     Police28Check(lamp.lit>0&&police28Shots==74,$"lamp {lamp.lit:F2}, pictures {police28Shots}/74");
                 }
             }
