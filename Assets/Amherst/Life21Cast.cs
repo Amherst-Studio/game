@@ -93,6 +93,25 @@ namespace Amherst
             }
             return true;
         }
+        bool Wreck124WalkClear(Folk f,Vector2 target){
+            var delta=target-f.map;
+            int steps=Mathf.CeilToInt(delta.magnitude/.2f);
+            for(int i=1;i<=steps;i++)if(!Life21ClearStep(f,f.map+delta*((float)i/steps)))return false;
+            return true;
+        }
+        void Wreck124Landing(Folk f){
+            // A follower can stop when the leader arrives, half a step off the walk.
+            // Try the original landing first, then a clear spot beside it.
+            for(int k=-1;k<12;k++){
+                var p=k<0?f.goal:f.map+Direction(k*Mathf.PI/6)*.8f;
+                var d=p-f.map;
+                if(d.sqrMagnitude>4||d.sqrMagnitude<.0001f||folkWalks.Kind(p)!=FolkWalks.Walk||
+                   FolkOnRoad(p)||!Wreck124WalkClear(f,p))continue;
+                f.lead=-1;f.want=Heading(d);f.think=.6f;
+                f.curb100=d.normalized;
+                return;
+            }
+        }
         bool Life21Step(Folk f,float dt){
             long start=System.Diagnostics.Stopwatch.GetTimestamp();
             try{return Life21Move(f,dt);}
@@ -122,11 +141,11 @@ namespace Amherst
                 if(a.moving){
                     float pace=Mathf.Min(a.pace,distance/dt);
                     var dir=delta.normalized;
-                    if(!a.facing&&Vector2.Dot(Direction(f.heading),a.backwards?-dir:dir)<.45f)pace=0;
+                    if(distance>.04f&&!a.facing&&Vector2.Dot(Direction(f.heading),a.backwards?-dir:dir)<.45f)pace=0;
                     move=dir*pace;
                     if(!Life21ClearStep(f,f.map+move*dt)){
                         move=default;
-                        if(a.scene==5){
+                        if(a.scene==5||a.scene==1&&a.road){
                             var side=new Vector2(-dir.y,dir.x)*pace;
                             if(Life21ClearStep(f,f.map+side*dt))move=side;
                             else if(Life21ClearStep(f,f.map-side*dt))move=-side;
@@ -135,7 +154,8 @@ namespace Amherst
                     if(distance<a.best-.08f){a.best=distance;a.blocked=0;}
                     else if((a.blocked+=dt)>=2){
                         a.moving=false;a.blocked=0;
-                        if(++a.stalls>=2&&a.scene!=5){Life21Give(i,Life21Exit.Walk,f.map);return true;}
+                        // Only the crash scene can release a driver on the way back.
+                        if(++a.stalls>=2&&a.scene!=5&&a.scene!=1){Life21Give(i,Life21Exit.Walk,f.map);return true;}
                     }
                 }
                 Rag10Walk(f,move,dt,a.backwards);
@@ -340,7 +360,13 @@ namespace Amherst
             if(!sweep)return;
             for(int slot=0;slot<folks.Length;slot++){
                 var f=folks[slot];
-                if(!f.alive||f.life21==0||Factions28Member(f))continue;
+                if(!f.alive||Factions28Member(f))continue;
+                if(f.life21==0){
+                    if(f.state==FolkState.Walking&&f.act==Doing.None&&f.vel.sqrMagnitude<.04f&&
+                       !f.pinned&&f.rag==null&&f.flee<=0&&f.bump<=0&&f.park100==null&&
+                       folkWalks.Kind(f.map)==FolkWalks.None&&!Life21Claimed(slot,f.id))Wreck124Landing(f);
+                    continue;
+                }
                 bool owned=false;
                 foreach(var a in life21Cast)if(a.scene==f.life21&&a.slot==slot&&a.id==f.id){owned=true;break;}
                 if(!owned&&!Life21Claimed(slot,f.id)){f.Life21Fresh();f.act=Doing.None;}

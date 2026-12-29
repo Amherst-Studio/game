@@ -15,7 +15,9 @@ namespace Amherst
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
             public float crash8Back;      // metres still to back up, to get the nose out
+            internal Wreck124 wreck124;
             public void Crash8Fresh(){
+                wreck124=default;
                 crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
                 steer79=default;odo79=recover79=0;backing79=false;
             }
@@ -330,18 +332,158 @@ namespace Amherst
             }
             return RampRoom(car,WreckOncoming88(car,meters));
         }
-        // Whoever is out round a wreck has the road until back in, as at a ramp: oncoming cars stand 25 m short of it.
-        // One that came on met the passer nose to nose beside the wreck, and neither had room to go back.
+        // One decision for both streams, before any driver moves. Keep the exit even
+        // if the first wreck drives away while somebody is still beside it.
+        internal struct Wreck124 {
+            internal int site,partner;
+            internal float cap,back,batch,release;
+            internal Vector2 exit,axis;
+            internal bool passing=>axis!=default;
+        }
+        static bool Wreck124Body(Neighbor c)=>c.life21!=0&&c.crash8!=0;
+        static bool Wreck124Rounds(Neighbor c,Neighbor o)=>c.wreck124.passing&&
+            (o.uid==c.crash8Past||o.uid==c.wreck124.partner)&&Wreck124Body(o);
+        static void Wreck124Stop(Neighbor c,Neighbor w,float room){
+            float cap=QueueSpeed(QueueStand92+room,0);
+            if(c.wreck124.site!=0&&cap>=c.wreck124.cap)return;
+            c.wreck124.site=w.uid;c.wreck124.cap=cap;
+        }
+        static float Wreck124Pace(Neighbor c,float pace){
+            if(c.wreck124.site!=0)pace=Mathf.Min(pace,c.wreck124.cap);
+            if(c.wreck124.passing)pace=Mathf.Min(pace,PassSpeed89);
+            return pace;
+        }
+        void Wreck124Plan(float dt){
+            foreach(var c in traffic){
+                ref var m=ref c.wreck124;
+                m.site=0;m.back=0;
+                if(!m.passing)continue;
+                float beyond=Vector2.Dot(c.lane-m.exit,m.axis);
+                if(c.crash8!=0||c.gone||c.curving||beyond>BodyLength(c)*.5f+2){
+                    c.crash8Past=0;c.crash8Want=0;
+                    if(c.crash8!=0||c.gone||c.curving||Mathf.Abs(c.crash8Swerve)<.1f||beyond>20)m=default;
+                }
+            }
+            foreach(var w in traffic){
+                if(!Wreck124Body(w))continue;
+                Neighbor mate=null;
+                foreach(var o in traffic){
+                    if(o==w||!Wreck124Body(o)||o.deck!=w.deck||(o.lane-w.lane).sqrMagnitude>81||
+                       Vector2.Dot(w.forward,o.forward)<.8f)continue;
+                    mate=o;break;
+                }
+                if(mate!=null&&mate.uid<w.uid)continue;
+                Wreck124Site(w,mate,dt);
+            }
+        }
+        void Wreck124Site(Neighbor w,Neighbor mate,float dt){
+            var f=w.forward;var right=Life21Right(f);
+            float rear=-BodyLength(w)*.5f,front=-rear,edge=-BodyWidth(w)*.5f;
+            if(mate!=null){
+                var d=mate.lane-w.lane;
+                float a=Vector2.Dot(d,f),half=Half22(mate,right);
+                rear=Mathf.Min(rear,a-half);front=Mathf.Max(front,a+half);
+                edge=Mathf.Min(edge,Vector2.Dot(d,right)-Half22(mate,f));
+            }
+            Neighbor first=null;
+            float nearest=60;
+            bool busy=false,inside=false,opposed=false;
+            foreach(var c in traffic){
+                var d=c.lane-w.lane;
+                if(c.crash8!=0||c.deck!=w.deck||d.sqrMagnitude>85*85)continue;
+                float side=Vector2.Dot(d,right),a=Vector2.Dot(d,f);
+                if(side< -6||side>3)continue;
+                float heading=Vector2.Dot(c.forward,f);
+                if(c.wreck124.passing){
+                    if(heading>.65f&&a<front+21&&a>rear-25)busy=true;
+                    continue;
+                }
+                if(heading<-.65f){
+                    float room=a-front-BodyLength(c)*.5f;
+                    if(a>rear-7&&room<50)opposed=true;
+                    if(a>rear-7&&room<18)inside=true;
+                    continue;
+                }
+                float gap=rear-a-BodyLength(c)*.5f;
+                if(heading<.8f||Mathf.Abs(side)>2.5f||a>=rear||gap>50)continue;
+                Wreck124Stop(c,w,gap-11);
+                if(gap<nearest||gap==nearest&&c.uid<first.uid){nearest=gap;first=c;}
+            }
+            ref var gate=ref w.wreck124;
+            // Let a batch finish, then open the other end long enough to start its queue.
+            if(!busy)gate.release=Mathf.Max(0,gate.release-dt);
+            if(!opposed||gate.release>0)gate.batch=0;
+            else if((busy||first!=null&&nearest<=24)&&(gate.batch+=dt)>=12)gate.release=5;
+            bool ready=first!=null&&!first.gone&&!first.curving&&!first.held&&first.crash8Past==0&&
+                first.manners22.move==Move22.Lane&&first.pull22==0&&first.recover79<=0&&
+                (!first.ride14||!stand14&&retreat14<=0&&passWant14==0);
+            bool open=ready&&nearest<=24&&gate.release<=0&&
+                !Wreck124Leaving(w)&&!Wreck124Leaving(mate);
+            if(open||busy)foreach(var c in traffic){
+                if(c.crash8!=0||c.deck!=w.deck||Vector2.Dot(c.forward,f)>-.65f)continue;
+                var d=c.lane-w.lane;
+                float room=Vector2.Dot(d,f)-front-BodyLength(c)*.5f;
+                if(room>75||Mathf.Abs(Vector2.Dot(d,right))>6)continue;
+                if(room<18){
+                    if(busy&&Vector2.Dot(d,f)>rear-5&&c.stuck>=2)Wreck124Room(c,23-room);
+                    continue;
+                }
+                // Cars past the braking point clear the narrows before we admit anyone.
+                if(!busy&&room-18<c.speed*c.speed/6.8f){inside=true;continue;}
+                Wreck124Stop(c,w,room-23);
+            }
+            if(!ready)return;
+            if(nearest<9&&first.stuck>1.5f){
+                Wreck124Room(first,11-nearest);
+                return;
+            }
+            if(!open||inside||nearest>16||nearest<9||first.speed>8)return;
+            // Keep enough space to follow the preceding car even as it leaves our lane.
+            foreach(var c in traffic){
+                if(c==first||c==w||c==mate||c.deck!=w.deck)continue;
+                var d=c.lane-first.lane;
+                float ahead=Vector2.Dot(d,f);
+                if(ahead>0&&ahead<.5f*(BodyLength(first)+BodyLength(c))+5&&
+                   Mathf.Abs(Vector2.Dot(d,right))<4)return;
+            }
+            float want=Offset89(edge-Vector2.Dot(first.lane-w.lane,right),BodyWidth(first),0);
+            if(want< -4.6f||want>=0)return;
+            first.wreck124.axis=f;first.wreck124.exit=w.lane+f*front;
+            first.wreck124.partner=mate!=null?mate.uid:0;
+            first.wreck124.site=0;
+            first.crash8Past=w.uid;first.crash8Want=want;
+            first.meeting=default;
+        }
+        // Pass the request down the line. Each driver still checks the actual rear clearance.
+        void Wreck124Room(Neighbor c,float need){
+            for(int n=0;n<traffic.Count&&need>0;n++){
+                if(c.curving||c.gone||c.crash8!=0||c.held||c.speed>.2f||c.wreck124.passing||
+                   c.holdFor>0||c.walk12Hit>0||c.ride14&&stand14||
+                   c.duty22!=Duty22.None||c.manners22.move!=Move22.Lane)return;
+                c.wreck124.back=need;
+                Neighbor behind=null;float gap=need+1;
+                foreach(var o in traffic){
+                    if(o==c||o.deck!=c.deck||Vector2.Dot(o.forward,c.forward)<.8f)continue;
+                    var d=c.lane-o.lane;
+                    float a=Vector2.Dot(d,c.forward);
+                    if(a<=0||Mathf.Abs(Vector2.Dot(d,Life21Right(c.forward)))>2.3f)continue;
+                    float room=a-.5f*(BodyLength(c)+BodyLength(o));
+                    if(room<gap){gap=room;behind=o;}
+                }
+                if(behind==null)return;
+                need-=Mathf.Max(0,gap-1);c=behind;
+            }
+        }
         float WreckOncoming88(Neighbor car,float meters){
             if(car.curving)return meters;
             var right=new Vector2(-car.forward.y,car.forward.x);
             for(int k=0;k<traffic.Count;k++){
                 var o=traffic[k];
-                if(o==car||o.crash8Swerve>-.8f||o.crash8Past==RampPast||o.deck!=car.deck||
+                if(o.wreck124.passing||o==car||o.crash8Swerve>-.8f||o.crash8Past==RampPast||o.deck!=car.deck||
                     (o.lane-car.lane).sqrMagnitude>70*70||Vector2.Dot(o.forward,car.forward)>-.8f)continue;
                 for(int i=0;i<traffic.Count;i++){
                     var w=traffic[i];
-                    if(w.crash8==0&&w.life21==0||w.crash8Past!=0||w.deck!=car.deck||(w.lane-o.lane).sqrMagnitude>20*20)continue;
+                    if(w.crash8==0||w.life21!=0||w.crash8Past!=0||w.deck!=car.deck||(w.lane-o.lane).sqrMagnitude>20*20)continue;
                     var at=w.lane-car.lane;
                     if(Mathf.Abs(Vector2.Dot(at,right))>6)continue;
                     float room=Vector2.Dot(at,car.forward)-25;
@@ -471,13 +613,7 @@ namespace Amherst
 
         bool Clear89(Neighbor car,Neighbor van,float ahead,float want,Vector2 right){
             ref var m=ref car.manners22;
-            // Two wrecks bumper to bumper are passed in one go: past the far one.
-            float far=ahead;
-            if(van.life21!=0)for(int k=0;k<traffic.Count;k++){
-                var o=traffic[k];
-                if(o!=van&&o.life21!=0&&o.crash8!=0&&(o.lane-van.lane).sqrMagnitude<64)far=Mathf.Max(far,Vector2.Dot(o.lane-car.lane,car.forward));
-            }
-            float end=far+Return89(BodyLength(car),BodyLength(van))+14;
+            float end=ahead+Return89(BodyLength(car),BodyLength(van))+14;
             float seconds=PassTime89(end,Mathf.Clamp(m.cap,2,PassSpeed89),m.throttle71);
             Neighbor yield=null;
             float nearest=float.PositiveInfinity;
@@ -523,6 +659,7 @@ namespace Amherst
         }
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
+            if(car.wreck124.passing||car.wreck124.site!=0)return;
             if(!coop16ServerOn&&OwnRound16(car))return;
             if(RampAhead(car,0,out float near,out float round)){           // just posed on its lane, not yet offset
                 // Kept up to date: from 45 m back, round a bend, the ramp can look further out of the lane than it is.
@@ -549,7 +686,7 @@ namespace Amherst
                 bool keep=false;
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
-                    if(other.uid!=car.crash8Past&&!Life21Beside(car,other))continue;
+                    if(other.uid!=car.crash8Past)continue;
                     if(other.crash8==0&&!Parked86(other)&&other.manners22.move!=Move22.Merge)continue;
                     // Who still stands behind a bus or van that signals to pull out lets it go first.
                     if(other.manners22.move==Move22.Merge&&car.crash8Swerve==0&&car.speed<.2f)continue;
@@ -571,13 +708,13 @@ namespace Amherst
             }
             ref var m=ref car.manners22;
             if(car.curving||car.held||car.gone||car.crash8Swerve!=0||car.speed>.1f||m.retry>0||
-                car.stuck<Life21Wait35&&!m.Priority)return;
+                car.stuck<1&&!m.Priority)return;
             var right=new Vector2(-car.forward.y,car.forward.x);
             for(int j=0;j<traffic.Count;j++){
                 var wreck=traffic[j];
-                if(wreck==car||wreck.deck!=car.deck||!Parked86(wreck)||Life21Leaving(wreck))continue;
+                if(wreck==car||wreck.deck!=car.deck||!Parked86(wreck)||Wreck124Body(wreck))continue;
                 bool service=Unloading22(wreck)||wreck.gone&&wreck.speed<.1f;
-                if(!service&&car.stuck<3.5f&&wreck.life21==0)continue;
+                if(!service&&car.stuck<3.5f)continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
                 if(ahead<0||Mathf.Abs(side)>(service?ServiceSide92(car,wreck):2.6f))continue;
@@ -598,7 +735,6 @@ namespace Amherst
                 }
                 if(ahead>15)continue;
                 float want=side-Half22(wreck,car.forward)-BodyWidth(car)*.5f-.45f;
-                want=Mathf.Min(want,Life21Round(car,wreck));
                 if(want< -4.6f||want>0)continue;
                 // Nobody coming the other way.
                 bool clear=true;
@@ -607,14 +743,9 @@ namespace Amherst
                     if(o==car||o==wreck||o.crash8!=0)continue;
                     var at=o.lane-car.lane;
                     float a=Vector2.Dot(at,car.forward),b=Vector2.Dot(at,right);
-                    // Life21Queue has stopped this approach beyond our return to lane.
-                    if(wreck.life21==1&&o.deck==car.deck&&o.holdFor>0&&o.speed<.2f&&
-                       Vector2.Dot(o.forward,car.forward)<-.6f&&a>ahead+24)continue;
-                    if(o.deck==car.deck&&a>-5&&a<38+Life21Extra(wreck)&&Mathf.Abs(b-want)<2.1f)clear=false;
+                    if(o.deck==car.deck&&a>-5&&a<38&&Mathf.Abs(b-want)<2.1f)clear=false;
                 }
-                // Nobody holds the other side back once the scene is over: in a steady stream that gap never came.
-                // Then as round a van that unloads: a gap long enough, or a driver who stops and lets this one by.
-                if(!clear&&(wreck.life21==1||!Clear89(car,wreck,ahead,want,right))){
+                if(!clear&&!Clear89(car,wreck,ahead,want,right)){
                     car.waitReason62="passing gap";car.waitUid62=wreck.uid;continue;
                 }
                 car.crash8Past=wreck.uid;car.crash8Want=want;
