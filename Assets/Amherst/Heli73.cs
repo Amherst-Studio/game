@@ -151,7 +151,7 @@ namespace Amherst
         readonly Solid8Shape[] solids73=new Solid8Shape[384];
         bool AirSolid73(Vector2 at,float height){
             if(solid8==null)return false;
-            int n=solid8.Query(at,12,solids73);
+            int n=solid8.Query(at,12,solids73,height-5);
             bool blocked=n==solids73.Length;
             for(int i=0;i<n;i++){
                 var s=solids73[i];solids73[i]=null;
@@ -232,11 +232,16 @@ namespace Amherst
             float ground=data.Height(Flat73(h.pos73));
             float altitude=Mathf.Max(ground+Mathf.Lerp(48,55,Mathf.InverseLerp(18,62,distance)),data.Height(ahead)+48);
             desired.y=Mathf.Clamp((altitude-h.pos73.y)*1.3f,-7,10);
+            // Start braking a stopping distance before the rotor reaches an obstacle.
+            float speed73=h.velocity73.magnitude;
+            float lead73=speed73*(speed73/20+dt)+2;
+            if(speed73>.1f&&(Physics.SphereCast(h.pos73,7,h.velocity73/speed73,out _,lead73,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                ||!ClearFlight73(h.pos73+h.velocity73*(lead73/speed73))))desired=Vector3.up*8;
             var v=Vector3.MoveTowards(h.velocity73,Vector3.ClampMagnitude(desired,h.leaving73||PoliceFoot86?37.5f:26),10*dt);
             var next=h.pos73+v*dt;
-            if(!ClearFlight73(next)||Physics.SphereCast(h.pos73,7,v.normalized,out _,v.magnitude*dt+8,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
-                v=Vector3.up*8;
-                if(Physics.SphereCast(h.pos73,7,Vector3.up,out _,8*dt,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))v=Vector3.zero;
+            if(!ClearFlight73(next)||Physics.SphereCast(h.pos73,7,v.normalized,out _,v.magnitude*dt,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
+                v=Vector3.up*Mathf.Clamp(h.velocity73.y+10*dt,0,8);
+                if(Physics.SphereCast(h.pos73,7,Vector3.up,out _,v.y*dt,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))v=Vector3.zero;
                 next=h.pos73+v*dt;
             }
             var look=h.leaving73?h.exit73:Vector3.Lerp(-radial,tangent,Mathf.Lerp(.54f,0,Mathf.InverseLerp(58,105,distance)));

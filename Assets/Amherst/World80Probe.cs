@@ -36,6 +36,10 @@ namespace Amherst
                     else resident+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(loaded.clip);
                     continue;
                 }
+                // The runtime now retains each compressed loop even when its layer is idle.
+                var loop=Voice76.Loop80(entry.group,entry.voice-500);
+                if(loop==null||!loop.clip||loop.file!=entry.file)missing++;
+                else resident+=System.Math.Max(new FileInfo(path).Length,UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(loop.clip));
                 using var get=UnityWebRequestMultimedia.GetAudioClip(new System.Uri(path).AbsoluteUri,AudioType.OGGVORBIS);
                 yield return get.SendWebRequest();
                 if(get.result!=UnityWebRequest.Result.Success){missing++;continue;}
@@ -113,7 +117,7 @@ namespace Amherst
                     float level=0;
                     foreach(float sample in samples)level=Mathf.Max(level,Mathf.Abs(sample));
                     if(level>1e-7f)active++;
-                    bytes+=src.clip.samples*(long)src.clip.channels*2;     // the profiler knows no sizes in a release build
+                    // Active layers reference the resident bank.
                     Debug.Log($"world80 {point.name} {layer.line80.file} distance={Vector3.Distance(src.transform.position,Valley.CamPos):F2} gain={src.volume:F3} peak={level:F6}");
                     if(layer.line80.group=="fx.raincab"&&level>1e-7f)cabin=true;
                     if(layer.line80.group!="fx.lampbuzz"||point.name!="lamps")continue;

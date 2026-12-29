@@ -101,6 +101,9 @@ namespace Amherst
             gore80=0;
             Crash8Start(20,0,0,0);yield return Rag10Quiet();
             yield return Move10Frames(10);
+            var roadPoint90=Crash8At(25,0);
+            var page90=town.Tile(roadPoint90);
+            Debug.Log($"PROBE gore80 road={town.Street(roadPoint90).id} at={roadPoint90} repairedSamplesInTile={page90?.mended90}");
             var victim=Rag10Person(31,0,Heading(-crash8Along),0,false);
             victim.wear&=~Child22;
             yield return Move10Frames(4);

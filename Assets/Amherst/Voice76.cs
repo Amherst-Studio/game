@@ -51,6 +51,7 @@ namespace Amherst
         internal static int Failed76 {get;private set;}
         internal static int Spoken76 {get;private set;}
         internal static string Last76 {get;private set;}="";
+        internal static bool Loading76=>live76&&!Ready76;
         internal static bool Ready76=>live76&&Loaded76+Failed76==Lines76;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -95,11 +96,7 @@ namespace Amherst
                         cast76.TryAdd((line.text,line.voice),line);
                         heard76[line.text]=-999;
                     }
-                    if(line.loop80){
-                        if(!File.Exists(line.path)){Failed76++;Lines76++;Debug.LogError("Missing world loop "+line.file);}
-                        continue;
-                    }
-                    if(line.world80&&line.voice==500)Homecoming.Register80(line.group);
+                    if(!line.loop80&&line.world80&&line.voice==500)Homecoming.Register80(line.group);
                     waiting76.Enqueue(line);Lines76++;
                 }
             }
@@ -127,7 +124,7 @@ namespace Amherst
 #if AMHERST_TESTS
             long start76=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            Load76();
+            if(!Ready76)Load76();
             Count76(out bool loud);
             Duck80=false;
             foreach(var m in mouths76){
@@ -157,7 +154,12 @@ namespace Amherst
             for(int i=loading76.Count-1;i>=0;i--){
                 var (line,request)=loading76[i];
                 if(!request.isDone)continue;
-                if(request.result==UnityWebRequest.Result.Success)line.clip=DownloadHandlerAudioClip.GetContent(request);
+                if(request.result==UnityWebRequest.Result.Success){
+                    if(!line.clip)line.clip=DownloadHandlerAudioClip.GetContent(request);
+                    if(line.clip&&line.clip.loadState==AudioDataLoadState.Unloaded&&!line.clip.LoadAudioData())line.clip=null;
+                    if(line.clip&&line.clip.loadState==AudioDataLoadState.Loading)continue;
+                    if(line.clip&&line.clip.loadState==AudioDataLoadState.Failed)line.clip=null;
+                }
                 if(line.clip){if(line.world80)line.clip.name=line.file;Loaded76++;}
                 else{Failed76++;Debug.LogError("AMHERST voice missing: "+line.group+" "+line.file);}
                 request.Dispose();loading76.RemoveAt(i);
@@ -165,8 +167,8 @@ namespace Amherst
             while(loading76.Count<Loads&&waiting76.Count>0){
                 var line=waiting76.Dequeue();
                 var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(line.path).AbsoluteUri,AudioType.OGGVORBIS);
-                // Hundreds of short lines stay small in memory and are unpacked while they play.
-                ((DownloadHandlerAudioClip)request.downloadHandler).compressed=true;
+                // Decode the short impact takes up front. Long recordings stay compressed in memory.
+                ((DownloadHandlerAudioClip)request.downloadHandler).compressed=line.voice!=820&&line.voice!=821;
                 request.SendWebRequest();loading76.Add((line,request));
             }
         }
@@ -231,6 +233,12 @@ namespace Amherst
         }
         internal static bool Say76(string group,int voice,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null)=>
             Play76(Pick76(group,voice),speaker,rank,at,reach,follow);
+        internal static AudioSource Source76(int speaker,Line76 line,out AudioLowPassFilter filter){
+            if(live76)foreach(var m in live76.mouths76)if(m.speaker==speaker&&m.line==line){
+                filter=m.filter76;return m.source;
+            }
+            filter=null;return null;
+        }
         internal static bool Playing76(int speaker,Line76 line){
             if(live76)foreach(var m in live76.mouths76)if(m.speaker==speaker&&m.line==line)return true;
             return false;

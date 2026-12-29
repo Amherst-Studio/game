@@ -224,7 +224,8 @@ namespace Amherst
             Valley.RequestHour(13,true);
             yield return Police30Wait(1);
             yield return DamageProbe73();
-            int samples=0,blocked=0;
+            int samples=0,blocked=0,low=0,crowns=0,solids=0,colliders=0,dense=0;
+            var candidates=new Solid8Shape[64];
             long ticks=0,bytes=0;
             for(int sortie=0;sortie<5&&samples<1800;sortie++){
                 Teleport(police30Starts[sortie%3][sortie],0);
@@ -238,11 +239,19 @@ namespace Amherst
                     bytes+=System.GC.GetAllocatedBytesForCurrentThread()-before;
                     if(!heli73.active73)break;
                     var p=heli73.pos73;
-                    if(!ClearFlight73(p)||town.CrownContact73(p)||WildObstruction22(Flat73(p),7,p.y-4,8))blocked++;
+                    // A full wildlife query includes everything at street level.
+                    var map=Flat73(p);
+                    if(solid8!=null&&solid8.Query(map,7,candidates)==candidates.Length)dense++;
+                    int before73=low+crowns+solids+colliders;
+                    if(p.y<data.Height(map)+43)low++;
+                    if(town.CrownContact73(p))crowns++;
+                    if(AirSolid73(map,p.y))solids++;
+                    if(Physics.CheckSphere(p,7,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))colliders++;
+                    if(before73!=low+crowns+solids+colliders)blocked++;
                     samples++;
                 }
             }
-            CheckAir73(samples==1800&&blocked==0,"clearance",$"seconds={samples*.05f:F1} contacts={blocked}");
+            CheckAir73(samples==1800&&blocked==0,"clearance",$"seconds={samples*.05f:F1} contacts={blocked} low={low} crowns={crowns} solids={solids} colliders={colliders} fullGroundQueries={dense}");
             double ms=ticks*1000.0/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,samples);
             CheckAir73(ms<.25&&bytes==0,"flight tick",$"meanMs={ms:F4} bytes={bytes} samples={samples}");
             float scale=Time.timeScale;
