@@ -430,6 +430,8 @@ namespace Amherst
         internal string Hint=>stage==Echo17Stage.Facing?HintText():"";
         internal AudioSource Voice=>voice;
         internal float[] LastSound;
+        internal float Step85=>stride;
+        internal float Speed85=>moveSpeed;
         internal Transform FigureRoot=>figureRoot;
         internal float Lamps=>keyLight!=null&&keyLight.enabled?keyLight.intensity:0;
         internal bool FigureShown=>figureRoot!=null&&figureRoot.gameObject.activeSelf;

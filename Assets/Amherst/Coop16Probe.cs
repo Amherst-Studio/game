@@ -540,7 +540,7 @@ namespace Amherst
             Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0,"server gone, back in single player","cars "+traffic.Count+" "+coop16Why);
             Coop16Done();
         }
-        bool Coop29ProbeSelected=>Valley.Has("-town84Probe")||Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
+        bool Coop29ProbeSelected=>Valley.Has("-town84Probe")||Valley.Has("-friends85Probe")||Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
             Valley.Has("-seenCoop")||Valley.Has("-sceneCoop")||Valley.Has("-guns30Coop");
         int Coop29Expected=>coop16ServerOn||coop16Duo>0||Valley.Has("-coop29Trio")?3:2;
         bool Coop29Lead=>!coop16ServerOn&&(Missions13Value("-coop16Lead")=="guest"?
@@ -565,11 +565,17 @@ namespace Amherst
         }
         IEnumerator Coop29ProbeRun(){
             mute=true;
+            if(Valley.Has("-friends85Probe"))StartCoroutine(Deadline85());
             Application.logMessageReceived+=Coop29Log;
-            if(Valley.Has("-coop16Join"))yield return Coop29Connect();
+            if(Valley.Has("-coop16Join")){
+                if(Valley.Has("-friends85Probe"))use72=true;
+                yield return Coop29Connect();
+                if(Valley.Has("-friends85Probe")&&coop16On)yield return Arrival85("arrival");
+            }
             yield return Coop16Until(Coop29Connected,240);
             Coop16Check(coop16Waited,"all peers connected","seat "+Coop16Me);
             if(!coop16Waited){Coop16Done();yield break;}
+            if(Valley.Has("-friends85Probe")){yield return FriendsProbe85();yield break;}
             bool lead=Coop29Lead;
             Debug.Log($"AMHERST coop29 seat {Coop16Me} lead {lead}");
             yield return Coop16Stage(1);

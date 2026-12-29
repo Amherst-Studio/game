@@ -123,9 +123,17 @@ namespace Amherst
                 if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
             }
         }
+        Damage31 GarageDamage85(int slot){
+            if(!coop16Client)return Wreck31At(DamageKey78(0,slot));
+            var current=Wreck31At(DamageKey78(wreck31GuestSeat,slot));
+            if(current!=null||(cleared85&(1<<slot))!=0)return current;
+            long key=DamageKey78(0,slot);
+            foreach(var saved in wreck31Private)if(saved.car.key==key)return saved.damage;
+            return null;
+        }
         void Wreck31Save(Valley.Store store){
             for(int i=0;i<damageKeys78.Length;i++)
-                store.SetString(damageKeys78[i],Wreck31At(DamageKey78(Coop16Me,i))?.Save()??"");
+                store.SetString(damageKeys78[i],GarageDamage85(i)?.Save()??"");
             store.Remove("wreck31.own");
         }
 
