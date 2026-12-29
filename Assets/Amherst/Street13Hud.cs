@@ -67,6 +67,41 @@ namespace Amherst
             Mathf.Clamp01((Street13OutcomeTime-street13OutcomeClock)/1.2f);
         const float StatusTop88=72,StatusTall88=92;
         internal const float BannerTop88=StatusTop88+StatusTall88+12;
+
+        // A nearby driver can offer a seat before the street car gets the key.
+        bool Arrest125Ride(float own){
+            if(!coop16On)return false;
+            int driver=-1;
+            float best=16;
+            for(int i=0;i<coop16Guests.Length;i++){
+                var g=coop16Guests[i];
+                if(i==Coop16Me||!g.here||!g.heard||Mathf.Abs(g.speed)>2||
+                   !Coop29Phone(g)&&(g.flags&(F16Walking|F16Triumph|F16Riding))!=0)continue;
+                float gap=(player-g.map).sqrMagnitude;
+                if(gap<best){best=gap;driver=i;}
+            }
+            return driver>=0&&best<=own&&!Wreck31Dead(Wreck31Peer(driver));
+        }
+
+        // ToggleCar gets first refusal. Never call the door or alarm handlers from paint.
+        string Arrest125Car(){
+            if(!walking||Coop16Riding||rooms19Room!=null||TriumphDoor()||Lake27Door()||Board18Busy||
+               Move10Busy||Move10Limp||bailRoll70||DealerUp78||dealerBlockedFrame78==Time.frameCount||
+               bus30ExitFrame==Time.frameCount||Near14(out _)||Missions13Claims())return null;
+            float own=(parked-player).sqrMagnitude;
+            if(near78>=0&&own>=9)return null;
+            if(Arrest125Ride(own)||BoltwoodBelow==boltwoodParked&&own<=25&&!Wreck31Dead(Wreck31Active))
+                return Pad16Hints.Either("{EnterExit}   GET IN","{Board}   GET IN");
+            if(!street13WasWalking||coop16On&&(coop16Asked>=0||coop29Pending[Coop29TakeCar].open))return null;
+
+            // The quarter-second street hint can outlive a moving car or a working engine.
+            var found=Street13Nearby();
+            if(found.kind==0||found.kind==1&&coop16Client&&!coop16CarsHeard)return null;
+            long key=found.kind==1?Wreck31Traffic(found.car):Wreck31Park(found.kind==2?found.slot.map:
+                found.kind==3?found.lot.map:new Vector2(found.pose.m03,-found.pose.m23));
+            return Wreck31Dead(key)?null:Manual20Plain;
+        }
+
         partial void PlayHud(){
             if(!street13On||aboard14)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
@@ -87,9 +122,12 @@ namespace Amherst
             if(wheelOpen70)WheelHud70();
             if(street13TickClock>0)Right(street13TickText,x-324,y+34,314,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(!Scene94){
-                if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
+                arrest125Cue=Arrest125Decision();
                 Heat21Hud(x,y);
-                Fight30Hud();
+                if(arrest125Cue==Arrest125Cue.None){
+                    if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
+                    Fight30Hud();
+                }
             }
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;

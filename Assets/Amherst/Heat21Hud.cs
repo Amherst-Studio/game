@@ -64,6 +64,24 @@ namespace Amherst
         }
 
         Texture2D Heat21Star(int i)=>i<street13Stars&&Heat21Hollow?heat21Ring:street13Star;
+        enum Arrest125Cue { None, Dog, Witness, Offer, Hold, Cuffs, Blocked }
+        Arrest125Cue arrest125Cue;
+
+        // Heat21Keys owns the button. Read its result once for both HUD layers.
+        Arrest125Cue Arrest125Decision(){
+            if(street13Outcome==2)return Arrest125Cue.Blocked;
+            if(!Heat21Live||street13Outcome!=0)return Arrest125Cue.None;
+            if(event81!=null)return Arrest125Cue.Dog;
+            if(heat21Give==2)return GameOwnsInput?Arrest125Cue.Cuffs:Arrest125Cue.Blocked;
+            if(heat21Prompt==0)return Arrest125Cue.None;
+            if(!GameOwnsInput)return Arrest125Cue.Blocked;
+            if(heat21Prompt==1)return Arrest125Cue.Witness;
+            // A cuff can end after the prompt was set, or a guest can board later in the tick.
+            if(!Heat21MayGive)return Arrest125Cue.None;
+            if(heat21Give==1||coop16Client&&Coop29Waiting(Coop29GiveUp))return Arrest125Cue.Hold;
+            return Arrest125Cue.Offer;
+        }
+
         // x, y: the corner of the box the stars are in (Street13Hud.cs).
         void Heat21Hud(float x,float y){
             if(!Heat21Live)return;
@@ -86,14 +104,22 @@ namespace Amherst
                 Fill(p.x-16,p.y+19,32,4,Ink);
                 Fill(p.x-16,p.y+19,32*Mathf.Clamp01(heat21Calls[i].clock/Heat21CallTime),4,new Color(.95f,.35f,.3f));
             }
-            if(event81!=null){Ring81();return;}
-            if(heat21Prompt==0)return;
-            string line=heat21Prompt==1?"{Use} TALK THEM OUT OF IT":heat21Give==2?"MASH {Use} TO BREAK FREE":"HOLD {Use} TO GIVE UP";
-            ArrestPrompt81(line);
-            if(heat21Give==0)return;
-            float part=Mathf.Clamp01(heat21GiveClock/(heat21Give==1?Heat21GiveHold:Heat21CuffTime));
+            if(arrest125Cue==Arrest125Cue.Dog){Ring81();return;}
+            if(arrest125Cue==Arrest125Cue.Witness){ArrestPrompt81("{Use} TALK THEM OUT OF IT");return;}
+            if(arrest125Cue is Arrest125Cue.None or Arrest125Cue.Blocked)return;
+            bool cuffs=arrest125Cue==Arrest125Cue.Cuffs;
+            ArrestPrompt81(cuffs?"MASH {Use} TO BREAK FREE":"HOLD {Use} TO GIVE UP");
+            if(arrest125Cue==Arrest125Cue.Offer){
+                string carHint=Arrest125Car();
+                if(carHint!=null){
+                    Fill(W*.5f-150,H-128,300,27,Glass);
+                    Center(Pad16.Text(carHint),W*.5f-150,H-128,300,27,14,Gold,bold);
+                }
+                return;
+            }
+            float part=Mathf.Clamp01(heat21GiveClock/(cuffs?Heat21CuffTime:Heat21GiveHold));
             Fill(W*.5f-80,H-124,160,5,Ink);
-            Fill(W*.5f-80,H-124,160*part,5,heat21Give==1?Mint:new Color(.45f,.66f,1));
+            Fill(W*.5f-80,H-124,160*part,5,cuffs?new Color(.45f,.66f,1):Mint);
         }
         // The circle on the full map (I5aMap.cs).
         void Heat21Map(in Valley.MapView view){
