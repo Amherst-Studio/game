@@ -81,7 +81,8 @@ namespace Amherst
                 text.Append(steps[i]).Append('=').Append((stepPart105[i]*1000.0/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,folkCostFrames)).ToString("F3",System.Globalization.CultureInfo.InvariantCulture)).Append(i<steps.Length-1?" ":"] ");
             for(int i=0;i<folkPart105.Length;i++)
                 text.Append(folkPartNames105[i]).Append('=').Append((folkPart105[i]/Mathf.Max(1,folkCostFrames)).ToString("F3",System.Globalization.CultureInfo.InvariantCulture)).Append(' ');
-            return text.ToString();
+            // The slowest frame: cells, spawning and streets, walking, garbage collections; the rest is drawing.
+            return text.Append("peak=").Append(folkPeakParts.ToString("F2")).ToString();
         }
 #endif
         [System.Diagnostics.Conditional("AMHERST_TESTS")]
