@@ -33,9 +33,16 @@ namespace Amherst
         }
         // Where the robot is, now and then, for a run that stops half way.
         IEnumerator CandidoWatch(){
+            float clock=-1;
             while(true){
                 yield return new WaitForSecondsRealtime(20);
                 Debug.Log($"PROBE NOTE candido at {missions13ProbeClock:F0} s: {candidoBeat} walking {walking} player {player} car {parked} ride {candidoRide?.at} man {candidoMan?.at} stars {StreetStars}");
+                // A menu stops the clock and with it every wait in this run. Say which one, then give the slot back.
+                if(missions13ProbeClock==clock){
+                    Missions13Check(false,"the world keeps running",$"page {page} typing {typing} frozen {World16Frozen} scale {Time.timeScale} pad lost {Pad16.Lost} dealer {DealerUp78} beat {candidoBeat}");
+                    Application.Quit(3);yield break;
+                }
+                clock=missions13ProbeClock;
             }
         }
         IEnumerator CandidoProbeTake(){
