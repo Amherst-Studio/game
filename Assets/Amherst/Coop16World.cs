@@ -38,6 +38,7 @@ namespace Amherst
 
         void Coop16WorldBegin(){
             // Two disjoint snapshots plus the 24 tracks kept for brief dropouts.
+            Array.Clear(stops94,0,stops94.Length);
             if(coop16Client)while(coop16Spare.Count+coop16CarTracks.Count<2*Coop16CarsMost+24)coop16Spare.Push(new Coop16Track());
             if(coop16Client&&bus30Seat!=null)Bus30Leave(false);
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
@@ -58,6 +59,7 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            Array.Clear(stops94,0,stops94.Length);
             if(guest&&bus30Seat!=null)Bus30Leave(false);
             waiting85=false;
             ResetHeli73();
@@ -173,6 +175,7 @@ namespace Amherst
                 m.men|=1<<i;
                 m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=o.impact80>0&& (o.rag!=null||o.coop29Down>0)?o.impact80*.02f:Coop16Wrap(o.heading),
                     cop=o.cop|(o.impact80>0?64:0)|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)|(o.carbine81?128:0)};
+                Pack94(o,ref m.officers[i]);
             }
             PackAir73(ref m,map);
             var w=Coop16Begin16(C16Police);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
@@ -327,10 +330,12 @@ namespace Amherst
                 c.who=(m.heat.own>>i&1)!=0?Coop16Me:-1;
                 t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,arc79:1);
             }
+            Array.Clear(stops94,0,stops94.Length);
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];var t=coop29MenTrack[i];
                 if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
                 var q=m.officers[i];
+                Read94(o,ref q);
                 if(o.cop!=(q.cop&7)||o.coop29Down>0||(q.cop&48)!=0)o.rig.steps48.Clear48();
                 if(!o.on||o.cop!=(q.cop&7)||o.carbine81!=((q.cop&128)!=0))o.Equip81((q.cop&128)!=0?5:0);
                 o.cop=q.cop&7;
@@ -383,7 +388,7 @@ namespace Amherst
             partial void Coop29LocalSight(){
                 var game=Homecoming.Game;
                 if(game==null||!game.coop16Client||seat!=game.Coop16Me)return;
-                pose.carsClear=game.coop29CarsClear;pose.menClear=game.coop29MenClear;
+                pose.carsClear=game.coop29CarsClear|(game.Signal94?128:0);pose.menClear=game.coop29MenClear;
             }
         }
         void Coop29Sight(){

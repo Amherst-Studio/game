@@ -222,7 +222,7 @@ namespace Amherst
         // F was pressed: remember where everything is, before the game changes over.
         void Board18Ask(){
             board18Asked=false;
-            if(testing&&!board18Shown||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
+            if(testing&&!board18Shown&&forceSide94==0||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
             if(walking&&!walker.gameObject.activeSelf||!walking&&hood)return;      // through their own eyes: at once
             board18In=walking;
             board18Rig=activePerson;
@@ -248,7 +248,8 @@ namespace Amherst
             board18Door=motion52.door;
             doors18Side=body!=null?-1:motion52.side<0?0:1;
             board18Walk=motion52.walk;
-            board18Time=0;
+            board18Time=exit94>0?Open18Long:0;
+            if(exit94>0)motion52.Forced94(false);
             if(doors18Side>=0||board18Door>=0)
                 townAudio?.CarDoor23(Out18(board18Stand),body!=null?TownAudio.Vehicle23(street13Other||!board18In&&board18Own?street13Type:OwnShape78):touring?"coupe":"roadster",
                     board18Walk,Board18End-Boarding52.Release55);
@@ -271,6 +272,8 @@ namespace Amherst
         void Board18Doors(){
             var o=Neighborhood.Player18;
             doors18Open=bailSwing70>0&&doors18Side>=0?bailSwing70:Playing55&&doors18Side>=0?Board18Swing:0;
+            float preview=Preview94(Coop16Me,out int side);
+            if(preview>0&&!street13Other&&!FleetOwn78){doors18Side=side<0?0:1;doors18Open=preview;}
             bool street=(street13Other||FleetOwn78&&!missions13Lent)&&(!walking||bailRoll70)||bailSwing70>0&&missions13LoanActor>=0;
             o.on=street||Playing55&&board18Door>=0;
             if(!o.on)return;
@@ -280,10 +283,11 @@ namespace Amherst
             if(probeDoor64>=0){o.door[probeDoor64]=1;return;}
 #endif
             if(bailSwing70>0&&board18Door>=0){o.door[board18Door]=bailSwing70;return;}
+            if(preview>0&&street){Door94(o,Body94(),side,preview);return;}
             if(!Playing55||board18Door<0)return;
             o.door[board18Door]=Board18Swing;
             // Parking was submitted before Street13Leave added the slot this frame.
-            if(!board18In&&board18Time==0&&!bus30Taken){
+            if(!board18In&&(board18Time==0||motion52.forced94&&board18Time==Open18Long)&&!bus30Taken){
                 foreach(var shown in town.passing)
                     if(shown.type==street13Type&&(shown.pose.GetPosition()-board18At).sqrMagnitude<.09f)return;
                 foreach(var slot in street13Left){
@@ -315,7 +319,7 @@ namespace Amherst
         }
         void Board18Camera(){
             if(!Board18Busy)return;
-            float k=Mathf.SmoothStep(0,1,board18Time/(board18In?Mathf.Max(.8f,board18Walk+.75f):.75f));
+            float k=Mathf.SmoothStep(0,1,(board18Time-(motion52.forced94?Open18Long:0))/(board18In?Mathf.Max(.8f,board18Walk+.75f):.75f));
             if(k>=1)return;
             var now=lens.transform;
             // Around the car, not through it: the distance and the direction are blended apart.

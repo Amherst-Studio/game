@@ -142,6 +142,7 @@ namespace Amherst
                 o.from76=o.map;
                 float d=(player-o.map).magnitude;
                 if(o.clock>o.downUntil76)o.down76=false;
+                if(stops94[Coop29Quarry].officer==o)continue;
                 if(d>40||!engage&&!o.down76){FootHush76(o);continue;}
                 bool seen=street13Seen&&Police30.Looks(o.map,Direction(o.heading),player,Police30Range)&&Coop29PoliceLine(2,i,o.map);
                 bool armed=seen&&(Guns27Out||Knife20Drawn||street13Bat);

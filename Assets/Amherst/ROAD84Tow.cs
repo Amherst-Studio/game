@@ -9,6 +9,8 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
+        // The chain stays attached until the leader pulls it clear.
+        internal bool Hitched94=>Events16TakesPart&&events16Phase==2&&Quest84Of(events16Kind) is TowRoad84;
         sealed class TowRoad84:TripRoad84
         {
             internal override string Id=>"tow2";

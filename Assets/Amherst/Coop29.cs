@@ -229,7 +229,9 @@ namespace Amherst
             };
             coop16PoliceFor=seat;
             if(!away)return k;
-            coop29HomeSafe=Coop29Safe(Coop16Me);coop29Home=player;coop29Away=true;
+            coop29HomeSafe=Coop29Safe(Coop16Me);coop29Home=player;coop29HomeSpeed94=speed;
+            if(g.seat==Coop16Me)homeBody94=walking?null:Body94();
+            coop29Away=true;
             if(!coop16Client&&!coop16ServerOn)coop29Records[0]=k.record;
             ref var record=ref coop29Records[seat];
             Coop29LoadRecord(record);

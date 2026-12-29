@@ -165,6 +165,7 @@ namespace Amherst
             if(live81>0)DogsLate81(dt);
             if(!Life21Dedicated){
                 Street13Stagger36(dt);
+                Pose94();
                 Street13Scene32(dt);
                 Life21SlideLate32();
             }
@@ -180,12 +181,14 @@ namespace Amherst
             if(event81!=null){gas=turn=0;run=false;return;}
             Heat21Input(ref gas,ref turn,ref run);
             Shelter28Input(ref gas,ref turn,ref run);
+            if(exit94>0&&walking){gas=turn=0;run=false;}
             if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
             Shelter28Reset();
             StopEvent81();
+            exit94=escape94=0;hint94=forceSide94=0;
             if(!street13On)return;
             if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
             Street13PoliceClear();

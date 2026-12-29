@@ -175,7 +175,7 @@ namespace Amherst
             }
             if(Bitten81(Coop29Quarry))return false;
             bool armed=Weapon86(d);
-            if(!Feet13||street13Outcome!=0||!Police30.Draw(street13Stars,armed,Heat21Attacked||!Quiet65)){
+            if(!Feet13&&street13Stars<4||street13Outcome!=0||!Police30.Draw(street13Stars,armed,Heat21Attacked||!Quiet65)){
                 o.guns27Drawn=o.guns27Warned=false;return false;
             }
             o.guns27Drawn=!o.carbine81;
