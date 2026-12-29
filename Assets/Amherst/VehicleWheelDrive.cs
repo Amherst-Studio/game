@@ -59,10 +59,14 @@ namespace Amherst
             float lateral=.74f+settings.grip*.009f;
             float surfaceGrip=0;
             int contacts=0;
+            // Use the previous complete contact set for differential speed differences.
+            DiffsDrive21(torque,hand);
             for(int i=0;i<4;i++){
                 var wheel=tires[i];
                 int axle=i>>1;
                 bool touching=wheel.GetGroundHit(out var hit);
+                // A bridge or an airborne wheel can skip the stage lookup.
+                underDrive21=default;
                 var surface=touching?Drive10Under(hit.point):Drive10Surface.Asphalt;
                 // Use the measured WheelCollider contact for sound, skid
                 // marks, spray, wheel animation and the gearbox.
@@ -93,17 +97,45 @@ namespace Amherst
                     w.slideSpeed=new Vector2(w.vx-w.omega*wheel.radius,w.vy).magnitude;
                     w.power=w.slideSpeed*w.load*Mathf.Clamp01(Mathf.Abs(hit.forwardSlip)+Mathf.Abs(hit.sidewaysSlip));
                 }
-                float motor=braking?0:torque*row.Drive[axle];
+                // Stage classification above populates underDrive21. Consume it once,
+                // including the worn line, using the same soil data as the rally events.
+                if(touching&&(RallyDrive21||underDrive21.soil!=Rally21Soil.None)){
+                    float soilGrip=grip/Mathf.Max(.001f,tyreGrip),peak=1,shape=1,rolling=0;
+                    TyreDrive21(i,in w,ref soilGrip,ref peak,ref shape,ref rolling,
+                        out float plough,out _,out float tail);
+                    // Absolute Unity curves: no stiffness accumulation or second tyre solver.
+                    var fx=wheel.forwardFriction;var fy=wheel.sidewaysFriction;
+                    fx.extremumSlip=.24f*peak;fx.asymptoteSlip=.76f*peak;
+                    fy.extremumSlip=.18f*peak;fy.asymptoteSlip=.60f*peak;
+                    fx.stiffness=soilGrip*tyreGrip*(.9f+settings.grip*.0075f);
+                    fy.stiffness=soilGrip*tyreGrip*lateral*(axle==0?1:rear);
+                    fy.asymptoteValue=fy.extremumValue*Mathf.Clamp01(1-tail);
+                    wheel.forwardFriction=forward=fx;wheel.sidewaysFriction=fy;
+                    w.peak83=peak;
+                    surfaceGrip+=soilGrip*tyreGrip-grip;
+                    chassis.AddForceAtPosition(-w.forward*(rolling*w.load*Mathf.Clamp(w.vx,-1,1)),w.point);
+                    if(plough>0)PloughDrive21(plough,in w,wheel.radius,w.forward,w.right,w.point,row.LatHeight);
+                }else groundDrive21[i]=default;
+                float bump=BumpDrive21(i,wheel,in hit,touching);
+                if(bump>0)chassis.AddForceAtPosition(chassis.rotation*Vector3.up*bump,wheel.transform.position);
+                float motor=braking?0:torque*ShareDrive21(axle);
                 if(touching&&burnout20Mode==0&&row.TractionControl&&motor>0&&hit.forwardSlip<-.1f){
                     float capacity=hit.force*wheel.radius*forward.extremumValue*forward.stiffness;
                     motor=Mathf.Min(motor,Mathf.Max(0,capacity));
                 }
                 float demand=brake*row.BrakeShare[axle]+(hand?row.Hand[axle]:0);
+                if(RallyDrive21){
+                    WheelDrive21(i,ref motor,ref demand);
+                    if(hand&&row.Hand[axle]<=0&&!service&&Mathf.Abs(p1Along)>1)demand=0;
+                }
                 if(service)demand=ServiceTorque(wheel,forward,demand);
                 if(burnout20Mode!=0)Burnout20Wheel(i,wheel.radius,p1Along,w.omega,ref motor,ref demand);
+                // Countdown hold must be last, including during a burnout.
+                if(motoring)HeldDrive21(ref motor,ref demand);
                 w.drive=wheel.motorTorque=motor;
                 w.demand=wheel.brakeTorque=demand;
             }
+            if(motoring)ContactsDrive21();
             if(burnout20Mode!=0)Burnout20Body(turn,p1Along);
             if(contacts<3||v<3||hand)return;
             var up=chassis.rotation*Vector3.up;
