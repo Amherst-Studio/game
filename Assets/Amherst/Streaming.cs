@@ -48,6 +48,7 @@ namespace Amherst {
             public readonly MeshStaging local=new MeshStaging();
             public MeshStaging mesh;
             public readonly Vector3[] terrain=new Vector3[49*49];
+            public SurveyTerrain survey;
             public readonly StreetPoint[] grid=new StreetPoint[49*49];
             public Bounds gridBounds;
             public List<Vector3> boltwoodPoints;
@@ -175,7 +176,7 @@ namespace Amherst {
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
         }
-        readonly List<MeshCollider> retiringColliders=new List<MeshCollider>();
+        readonly List<Collider> retiringColliders=new List<Collider>();
         void Retire(Vector2Int key){
             RetireHooks(key);
             var b=active[key];
@@ -247,7 +248,8 @@ namespace Amherst {
         }
         static void U2Schedule(U2Contact item){
             long start=Load13.Begin();
-            item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
+            // Native heightfields need no triangle cooking job.
+            if(item.mesh!=null)item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
             item.started=true;
             Load13.End(item.deck?Load13.ColliderDeck:Load13.ColliderGround,start);
         }
@@ -306,9 +308,16 @@ namespace Amherst {
                     item.job.Complete();
                     Load13.Ms[Load13.ContactWait]+=(System.Diagnostics.Stopwatch.GetTimestamp()-wait)*1000.0/System.Diagnostics.Stopwatch.Frequency;
                 }else item.job.Complete();
-                var collider=item.surface.AddComponent<MeshCollider>();
-                collider.cookingOptions=U2Options;
-                collider.sharedMesh=item.mesh;
+                Collider collider;
+                if(item.mesh!=null){
+                    var mesh=item.surface.AddComponent<MeshCollider>();
+                    mesh.cookingOptions=U2Options;
+                    mesh.sharedMesh=item.mesh;
+                    collider=mesh;
+                }else{
+                    collider=item.owner.survey.Attach(item.surface);
+                    item.owner.survey=null;
+                }
                 if(!groundFiltered){groundFiltered=true;Physics.ContactModifyEvent+=GroundFilter;}
                 collider.hasModifiableContacts=true;groundIds.Add(collider.GetEntityId());
                 if(!item.deck){item.owner.contact=collider;StreamEvents|=16;}
@@ -323,6 +332,7 @@ namespace Amherst {
             var points=packet.terrain;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++)
                 points[j*49+i]=data.World(origin+new Vector2(i*3,j*3));
+            packet.survey=new SurveyTerrain(points);
             PrepareGrid(packet);
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;

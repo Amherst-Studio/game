@@ -305,7 +305,8 @@ namespace Amherst
             public readonly List<SignalLamp> lights=new List<SignalLamp>();
             public byte[] mown;
             public GameObject surface;
-            public MeshCollider contact;
+            public Collider contact;
+            public SurveyTerrain survey;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             internal List<(long key,WorldData.Footprint shape)> footings30;
@@ -333,6 +334,7 @@ namespace Amherst
                 if(boltwoodPaint!=null)Object.Destroy(boltwoodPaint);
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
+                if(contact is TerrainCollider terrain&&terrain!=null)Object.Destroy(terrain.terrainData);
                 if(tint!=null)Object.Destroy(tint);
                 if(cover!=null)Object.Destroy(cover);
                 if(paving!=null)Object.Destroy(paving);
@@ -824,9 +826,15 @@ namespace Amherst
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,indices);
-            var ground=tile.scratch.boltwoodPoints!=null?BoltwoodGround(block):PublishGrid(tile.scratch,block.bridgeContact!=null);
-            block.ground=ground;
-            // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
+            // Cut beds and the authored garage have separate collision geometry.
+            if(tile.scratch.boltwoodPoints!=null)block.ground=BoltwoodGround(block);
+            else if(block.bridgeContact!=null)block.ground=PublishGrid(tile.scratch,true);
+            else{
+                block.survey=tile.scratch.survey;
+                if(checkGrid)Object.Destroy(PublishGrid(tile.scratch,false));
+            }
+            tile.scratch.survey=null;
+            // What is seen is cut from the same grid (GroundPaving.cs).
             block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);
             int firstContact=u2Pending.Count;
             if(Distance(previous,cell)<=1)EnableContact(block);
