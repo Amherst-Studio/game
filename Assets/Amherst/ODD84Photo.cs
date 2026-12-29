@@ -4,9 +4,10 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        internal bool FramedOdd84(Vector2 point){
-            if(!Valley.Cam)return false;
-            var chest=data.World(point,town.WalkLift(point)+1.15f);
+        internal bool FramedOdd84(){
+            var man=PerformerOdd84(1,-1);
+            if(!Valley.Cam||man==null||!man.body.gameObject.activeInHierarchy)return false;
+            var chest=man.spine.position;
             var p=Valley.Cam.WorldToViewportPoint(chest);
             return p.z>0&&Mathf.Abs(p.x-.5f)<.21f&&Mathf.Abs(p.y-.5f)<.26f&&!Cover42(chest);
         }
@@ -18,19 +19,21 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        // The app and the shortcut both reach this point only after a successful save.
+        internal int FrameOdd84=>events16LiveOn&&events16Kind==37&&events16Phase is >=1 and <=3?events16Phase:0;
+        internal bool ReadyOdd84(Homecoming g,int frame)=>
+            frame==FrameOdd84&&g.FramedOdd84()&&((PhotoOdd84)Now84).Ready(g);
+
+        // Only a saved picture can advance the quest.
         internal void ExposureOdd84(Homecoming g){
-            if(!events16LiveOn||events16Kind!=37||events16Phase<1||events16Phase>3)return;
-            if(!g.FramedOdd84(events16Folk[1].at)){g.MissedOdd84();return;}
             if(coop29Mirror>=0)g.Coop29Assist(coop29Mirror,0,2);
             else ((PhotoOdd84)Now84).Print(g);
         }
 
         sealed class PhotoOdd84:Quest84
         {
-            // West side of the common, between common_line and common_walk.
-            internal static readonly Vector2 Start=new(-381,1700);
-            static readonly Vector2 Studio=new(-377,1617);
+            // Stay on the continuous west sidewalk across from Spring Street.
+            internal static readonly Vector2 Start=new(-409.25f,1700);
+            static readonly Vector2 Studio=new(Start.x,1617);
             static readonly string[] Shots={"0/3   Leaving","1/3   Halfway","2/3   Dance lesson"};
             static readonly string[] Clock=Clocks();
             static string[] Clocks(){
@@ -59,7 +62,7 @@ namespace Amherst
                 host.Events16FolkAdd(0,at,face,new Color(.55f,.19f,.23f));
                 host.Events16FolkAdd(1,at+Vector2.down*13,WorldData.Heading(Vector2.down),new Color(.2f,.35f,.56f));
                 host.Events16FolkAdd(2,Studio,face,new Color(.35f,.27f,.17f));
-                host.events16GoalLine="Talk to the woman on the common";
+                host.events16GoalLine="Talk to the woman across from the common";
             }
             internal override void Greet(Homecoming g){
                 if(greeted||(g.Events16Player-Start).sqrMagnitude>400)return;
@@ -100,13 +103,15 @@ namespace Amherst
                 for(int i=1;i<8;i++)if(g.Events16Indoors(man.at+to*(i*.125f)))return false;
                 return true;
             }
-            internal void Print(Homecoming g){
+            internal bool Ready(Homecoming g){
                 ref var man=ref host.events16Folk[1];
                 float d=(g.Events16Player-man.at).sqrMagnitude;
-                if(d<64||d>32*32||InSight(g))return;
+                if(d<64||d>32*32||InSight(g))return false;
                 int stage=host.events16Phase;
-                if(stage==2&&man.at.y>1657||stage==3&&man.act84!=1)return;
-                if(stage is <1 or >3)return;
+                return stage==1||stage==2&&man.at.y<=1657||stage==3&&man.act84==1;
+            }
+            internal void Print(Homecoming g){
+                if(!Ready(g))return;
                 if(++host.events16Phase==4){
                     host.events16Mark=host.events16Goal=Start;
                     host.events16GoalLine="3/3   Go back to the woman";
@@ -147,7 +152,7 @@ namespace Amherst
                         phase==2&&man.at.y>1657?Halfway[left]:phase==3&&man.act84==0?Lesson[left]:Clock[(phase-1)*181+left];
                 }
                 if(man.act84==0){
-                    var target=phase==1?new Vector2(-380,1673):phase==2?new Vector2(-379,1639):Studio+Vector2.up*1.45f;
+                    var target=phase==1?new Vector2(Start.x,1673):phase==2?new Vector2(Start.x,1639):Studio+Vector2.up*1.45f;
                     man.goal=target;man.pace=(target-man.at).sqrMagnitude>.25f?1.28f:0;
                     if(phase!=3||man.pace>0)return;
                     man.act84=coach.act84=1;host.SayOdd84(377,0);

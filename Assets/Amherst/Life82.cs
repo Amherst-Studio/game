@@ -385,9 +385,10 @@ namespace Amherst
             if(!ready||!Voice76.Ready76||!folkReady||kerbside==null||townAudio==null||!townAudio.Live){
                 Check82(false,"ready=0");Application.Quit();yield break;
             }
-            mute=false;page=0;Navigate(-1);missions13?.Still(1e6f);
+            page=0;Navigate(-1);missions13?.Still(1e6f);
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             Talk16ProbeTakeControl();
+            mute=false; // The dialogue probe silences all effects.
             Talk16ProbeStand(new Vector2(-389.5f,1575),0);
             for(int i=0;i<300&&(i<60||Talk16ProbeQueued);i++)yield return null;
             var seen=new HashSet<AudioClip>();
@@ -413,7 +414,7 @@ namespace Amherst
                 int mat=i<22?kerb82[i]:i==24?9:25;
                 Mesh mesh=i<22?kerbside.field.Near(i):autumn21?.Mesh82(extra[i-22]);
                 if(!mesh){Check82(false,$"prop={i} meshes=0");continue;}
-                var go=new GameObject("Life prop");
+                var go=new GameObject("Life prop"){layer=Solid8DebrisLayer};
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var view=go.AddComponent<MeshRenderer>().Unbounced();
                 view.sharedMaterial=i<22?kerbside.field.Look(i):autumn21.Ink82;
@@ -421,7 +422,7 @@ namespace Amherst
                 var body=go.AddComponent<Rigidbody>();
                 body.useGravity=false;body.constraints=RigidbodyConstraints.FreezeRotation;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-                var barrier=new GameObject("Contact plane");
+                var barrier=new GameObject("Contact plane"){layer=Solid8Layer};
                 var plane=barrier.AddComponent<BoxCollider>();
                 Life82.Attach82(body,mat,box.size.y,false);
                 var listener=go.GetComponent<Life82>();
@@ -435,8 +436,10 @@ namespace Amherst
                     plane.transform.position=pos+(drop?Vector3.down*.15f:Vector3.right*(box.size.x*.5f+.15f));
                     body.position=pos+Vector3.up*box.size.y*.5f-box.center+
                         (drop?Vector3.up:Vector3.left)*.06f;
-                    body.linearVelocity=drop?Vector3.down*speed:mode==1?Vector3.right*speed:new Vector3(.65f,0,speed);
+                    Physics.SyncTransforms();
                     listener.Reset82();
+                    body.WakeUp();
+                    body.linearVelocity=drop?Vector3.down*speed:mode==1?Vector3.right*speed:new Vector3(.65f,0,speed);
                     float until=Time.realtimeSinceStartup+.7f;
                     while(listener.stamp82<0&&Time.realtimeSinceStartup<until)yield return null;
                     yield return end;

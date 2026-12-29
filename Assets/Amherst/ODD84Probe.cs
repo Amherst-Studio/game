@@ -36,7 +36,7 @@ namespace Amherst
                 h.Forget84();
                 Events16Host.Quest84Of(38).Place(this,out var at,out float face);
                 // The other camera must be outside the spawn clearance until the grant.
-                Teleport(at+Vector2.right*(lead?9:190),0);
+                Teleport(at+Vector2.right*(lead?12:190),0);
                 if(lead){Events16OnFoot();StandOdd84(at+Vector2.up*2,at);}
                 yield return Coop16Wait(2);
                 yield return Coop16Stage(stage,18);
@@ -45,7 +45,7 @@ namespace Amherst
                 if(lead)yield return Coop16Until(()=>h.Events16KindNow==38,10);
                 yield return Coop16Stage(stage+1,15);
                 if(!lead){
-                    Teleport(at+Vector2.right*9,0);Events16OnFoot();
+                    Teleport(at-Vector2.right*12,0);Events16OnFoot();
                     StandOdd84(at-Vector2.up*2,at);
                 }
                 yield return Coop16Until(()=>h.Events16KindNow==38,14);
@@ -90,11 +90,12 @@ namespace Amherst
             var from=g.Events16Player;
             var dir=(target-from).normalized;
             if(dir.sqrMagnitude<.1f)dir=Vector2.up;
-            g.HoldCamera(g.Events20ProbeAt(from-dir*2.6f,1.82f),aim,54);
+            bool photo=label.StartsWith("photo-shot")||label=="photo-turn";
+            g.HoldCamera(g.Events20ProbeAt(photo?from+dir*.7f:from-dir*2.6f,1.82f),aim,54);
             for(int frame=0;frame<5;frame++)yield return null;
             yield return new WaitForEndOfFrame();
             // Measure the animated chest independently of the aim point, including on the ground.
-            int actor=label.StartsWith("photo-shot")||label=="photo-turn"||label.StartsWith("wrestle-")&&!label.EndsWith("meet")?1:0;
+            int actor=photo||label.StartsWith("wrestle-")&&!label.EndsWith("meet")?1:0;
             bool model=height!=1.1f||g.ActorOdd84(actor,out aim);
             var screen=Valley.Cam.WorldToViewportPoint(aim);
             bool visible=model&&screen.z>0&&Mathf.Abs(screen.x-.5f)<.31f&&Mathf.Abs(screen.y-.5f)<.38f&&!g.Cover42(aim);
@@ -139,24 +140,26 @@ namespace Amherst
                     for(int frame=1;frame<=3;frame++){
                         for(int i=0;i<850&&events16LiveOn;i++){
                             var man=events16Folk[1];
-                            g.StandOdd84(man.at+Vector2.up*13,man.at);
+                            // The client starts 13 m behind him.
+                            g.StandOdd84(man.at+Vector2.up*10,man.at);
                             if(frame==1||frame==2&&man.at.y<=1656||frame==3&&man.act84==1)break;
                             Events16LiveTick(g,.05f);
                         }
                         if(frame==1){
-                            g.HoldCamera(g.Events20ProbeAt(g.Events16Player,1.7f),g.Events20ProbeAt(g.Events16Player+Vector2.up*12,1.2f),50);
+                            g.HoldCamera(g.Events20ProbeAt(g.Events16Player+Vector2.up*.7f,1.7f),g.Events20ProbeAt(g.Events16Player+Vector2.up*12,1.2f),50);
                             yield return null;yield return null;
-                            ExposureOdd84(g);
-                            CheckOdd84(events16Phase==1&&!g.FramedOdd84(events16Folk[1].at),id+" wrong direction",$"phase={events16Phase} frames=0");
+                            Events16Help(g);
+                            yield return new WaitForEndOfFrame();yield return null;
+                            CheckOdd84(events16Phase==1&&!g.FramedOdd84(),id+" wrong direction",$"phase={events16Phase} frames=0");
                             g.ReleaseCamera();
                         }
                         yield return ShotOdd84(g,id+(frame==3?"-turn":"-shot"+frame),events16Folk[1].at);
-                        g.HoldCamera(g.Events20ProbeAt(g.Events16Player,1.7f),g.Events20ProbeAt(events16Folk[1].at,1.2f),50);
+                        g.HoldCamera(g.Events20ProbeAt(g.Events16Player+Vector2.down*.7f,1.7f),g.Events20ProbeAt(events16Folk[1].at,1.2f),50);
                         yield return null;yield return null;
                         Events16Help(g);
                         yield return new WaitForEndOfFrame();yield return null;
                         g.ReleaseCamera();
-                        CheckOdd84(events16Phase==frame+1,id+" exposure",$"frame={frame} phase={events16Phase}");
+                        CheckOdd84(events16Phase==frame+1,id+" exposure",$"frame={frame} phase={events16Phase} man={events16Folk[1].at:F2}");
                     }
                     g.StandOdd84(events16Home+Vector2.up*3,events16Home);
                     Events16Help(g);
@@ -201,7 +204,10 @@ namespace Amherst
                 var q=Quest84Of(k);
                 Valley.RequestHour(k==37||k==38?14:23,true);
                 Vector2 near=k==35?new Vector2(-400,1700):default;
-                if(k!=35)q.Place(g,out near,out _);
+                if(k!=35){
+                    q.Place(g,out near,out _);
+                    near+=Vector2.right*12;
+                }
                 g.Teleport(near,Mathf.PI);g.Events16OnFoot();
                 for(int j=0;j<30;j++)yield return null;
                 q.Place(g,out var at,out float face);

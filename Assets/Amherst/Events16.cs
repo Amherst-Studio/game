@@ -1300,7 +1300,7 @@ namespace Amherst
 
         void Events16DrawWorld(){
             if(!events16Ready||events16Game==null||Valley.Failed("events"))return;
-            if(events16Game.Events16Clean||events16Game.Events16Server){events16Game.Events16CastHide();return;}
+            if(events16Game.Events16Server||events16Game.Events16Clean&&!events16Game.exposingOdd84){events16Game.Events16CastHide();return;}
             if(!events16LiveOn){events16Game.Events16CastHide();return;}
             var data=events16Game.TownData;
             if(data==null)return;

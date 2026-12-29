@@ -145,14 +145,14 @@ namespace Amherst
         internal sealed class ValetOdd84 : Quest84
         {
             static readonly string[] chase=ClockOdd84("Catch your car on foot",95);
-            static readonly Vector2 curb=new Vector2(-396,1700);
+            static readonly Vector2 curb=new Vector2(-409.25f,1708);
             internal override string Id=>"valet";
             internal override string Title=>"Complimentary Parking";
             internal override int Weight(Homecoming g,int band,float hour,int weather,int rep)=>
                 g!=null&&(hour>=22||hour<6)&&(g.Events16Player-curb).sqrMagnitude<230*230?16:0;
             internal override bool Place(Homecoming g,out Vector2 at,out float face){
-                face=-Mathf.PI*.5f;
-                if(!g.SidewalkNear(curb,out at))at=curb;
+                face=Mathf.PI*.5f;
+                at=curb;
                 return true;
             }
             internal override int Body(Homecoming g,int folk,byte role)=>g.Events16Body(24,false);

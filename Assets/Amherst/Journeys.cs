@@ -80,22 +80,44 @@ namespace Amherst
             Navigate(target);
         }
         string PhotoFolder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Amherst");
+        internal bool exposingOdd84;
+        readonly List<Renderer> hiddenOdd84=new();
         IEnumerator Postcard(){
+            if(cleanFrame)yield break;
+            var quest=Events16Host.Live;
+            int frame=quest?.FrameOdd84??0;
             cleanFrame=true;
-            yield return new WaitForEndOfFrame();
+            exposingOdd84=frame!=0;
+            try{
+                // Hide the whole local rig, including separate face and hair meshes.
+                if(exposingOdd84&&walker){
+                    walker.GetComponentsInChildren(true,hiddenOdd84);
+                    for(int i=hiddenOdd84.Count-1;i>=0;i--){
+                        var part=hiddenOdd84[i];
+                        if(part.forceRenderingOff)hiddenOdd84.RemoveAt(i);
+                        else part.forceRenderingOff=true;
+                    }
+                }
+                yield return new WaitForEndOfFrame();
+            }finally{
+                foreach(var part in hiddenOdd84)if(part)part.forceRenderingOff=false;
+                hiddenOdd84.Clear();
+                exposingOdd84=cleanFrame=false;
+            }
+            if(frame!=0&&(!quest||!quest.ReadyOdd84(this,frame))){MissedOdd84();yield break;}
             string dir=testing?TestFolder:PhotoFolder;
             bool taken=false;
             try{
                 Directory.CreateDirectory(dir);
                 var image=CaptureView();
                 Ui76("shutter");
-                File.WriteAllBytes(Path.Combine(dir,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff")+".png"),image.EncodeToPNG());
+                string name=frame==0?DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff"):"Sweaty Tuesdays "+frame;
+                File.WriteAllBytes(Path.Combine(dir,name+".png"),image.EncodeToPNG());
                 Destroy(image);taken=true;
             }catch(Exception e){Ui76("error");Tell("Could not save postcard    /    "+e.Message,6);}
-            cleanFrame=false;
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);
-            Events16Host.Live?.ExposureOdd84(this);
+            if(frame!=0)quest.ExposureOdd84(this);
             for(int i=0;i<data.stops.Length;i++)if(Near(i,100)||i==1&&AtBeach)photos|=1<<i;
             if(Tour46&&chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
             Save();
