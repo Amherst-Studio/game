@@ -179,6 +179,9 @@ namespace Amherst
             if(life21ProbeMode&&next==Life21Stage.Back)Debug.Log(System.FormattableString.Invariant(
                 $"LIFE21 back from {life21Stage} at {life21Time:F1} s, drivers at step {life21Pair[0].way}/{life21Pair[1].way}"));
             life21Stage=next;life21Time=0;life21Frame=0;
+#if AMHERST_TESTS
+            if(life21Audit!=null)life21Audit.entered|=1<<(int)next;
+#endif
             if(next==Life21Stage.Talk){life21Turn=0;life21Talker=life21Cause=="tourist"?1:0;}
             if(next==Life21Stage.Approach)life21InterruptedAt=-1;
             if(next==Life21Stage.Back){
