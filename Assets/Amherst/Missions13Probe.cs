@@ -39,9 +39,13 @@ namespace Amherst
         }
         // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
         IEnumerator Missions13Clock(){
-            int money=StreetCash;
+            int money=StreetCash,stars=StreetStars;
             while(true){
                 missions13ProbeClock+=Mathf.Min(Time.deltaTime,.066f);
+                if(stars!=StreetStars){
+                    stars=StreetStars;
+                    Missions13Note($"wanted {stars} at {player} last seen {street13LastSeen} reports {heat21Told} tracked {heat21Tracked} other car {street13Other}");
+                }
                 if(StreetCash!=money){
                     // The money label is the mission's name, not its id.
                     int job=missions13Book.Find(missions13ProbeId);
@@ -426,7 +430,13 @@ namespace Amherst
         IEnumerator Missions13Watch(){
             while(missions13.State!=A13.State.Idle){
                 yield return new WaitForSecondsRealtime(20);
-                if(missions13.State!=A13.State.Idle)Missions13Note($"at {missions13ProbeClock:F0} s: step {missions13.StepIndex} {missions13.Now.Steps[missions13.StepIndex].Id} walking {walking} player {player} speed {speed:F1} stars {StreetStars}");
+                if(missions13.State==A13.State.Idle)yield break;
+                Missions13Note($"at {missions13ProbeClock:F0} s: step {missions13.StepIndex} {missions13.Now.Steps[missions13.StepIndex].Id} walking {walking} player {player} speed {speed:F1} stars {StreetStars}");
+                if(StreetStars>0){
+                    float nearest=float.PositiveInfinity;
+                    foreach(var car13 in street13Cops)if(car13!=null&&car13.on)nearest=Mathf.Min(nearest,Vector2.Distance(car13.map,player));
+                    Missions13Note($"nearest patrol {nearest:F1} m seen {street13Seen} hidden {street13Hidden:F1} pull {exit94:F1} boarding {Board18Busy} other car {street13Other} wreck {Wreck31Current?.Dead==true}");
+                }
             }
         }
         IEnumerator Missions13Play(string id,string sabotage=null){
@@ -531,7 +541,7 @@ namespace Amherst
                 how=id=="rides"?"the passenger left behind":"walked off";
                 if(!walking)yield return Missions13Press(Key.F);
                 player=lastPose=parked+new Vector2(id=="rides"?120:200,0);
-                yield return Missions13Until(30,1);
+                yield return Missions13Until(30);
             }else if(id=="shine"){
                 how="too fast";
                 float end=missions13ProbeClock+40;
@@ -542,11 +552,17 @@ namespace Amherst
                     if(e.State==A13.State.Running&&LaneNear(player,player+Direction(heading)*10,out lane,out bearing))Teleport(lane,bearing);
                 }
                 Missions13LetGo();
-            }else{
-                how=id=="shortcut"?"the rival first":"out of time";
+            }else if(id=="shortcut"){
+                how="the rival first";
+                float scale=Time.timeScale;
                 Time.timeScale=8;
-                yield return Missions13Until(900,8);
-                Time.timeScale=1;
+                yield return Missions13Until(900);
+                Time.timeScale=scale;
+            }else{
+                // The parking timer outlasts the watchdog. Let the game run the final second.
+                how="out of time";
+                e.Skip(e.TimeLeft-1);
+                yield return Missions13Until(5);
             }
             if(e.State==A13.State.Running)Missions13State(id);
             Missions13Check(e.State==A13.State.Stopped&&e.Why.Length>0,"fail "+id+", "+how,e.State+" "+e.Why);
@@ -557,7 +573,7 @@ namespace Amherst
             Missions13Check(e.State==A13.State.Running,"retry "+id,e.State+" "+e.Why);
             missions13ProbeStep=-1;
         }
-        IEnumerator Missions13Until(float seconds,float scale){
+        IEnumerator Missions13Until(float seconds){
             float end=missions13ProbeClock+seconds;
             while(missions13.State==A13.State.Running&&missions13ProbeClock<end)yield return null;
         }
@@ -660,7 +676,7 @@ namespace Amherst
             if(afterFailing){
                 if(!walking)yield return Missions13Press(Key.F);
                 player=lastPose=parked+new Vector2(250,0);
-                yield return Missions13Until(30,1);
+                yield return Missions13Until(30);
                 Missions13Check(e.State==A13.State.Stopped,"lost the pickup",e.State.ToString());
                 yield return Missions13Press(Key.Digit2);
             }else{e.Quit();Missions13Drain();}

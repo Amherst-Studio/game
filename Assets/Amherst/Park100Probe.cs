@@ -147,7 +147,36 @@ namespace Amherst
             ReleaseCamera();
         }
 
+        // Run the whole search once and print it. The map is fixed, so the game reads the result from a table.
+        IEnumerator Park100Places(){
+            mute=true;page=0;testThrottle=false;
+            for(int index=0;index<park100.Length;index++){
+                var survey=park100Survey[index];var site=park100[index];
+                yield return FolkStand(survey.center,0,12,0);
+                float began=Time.realtimeSinceStartup;
+                while(survey.done<8&&Time.realtimeSinceStartup-began<150){
+                    Park100Layout(index,site.spots,site.headings,System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/25);
+                    yield return null;
+                }
+                Debug.Log($"PROBE PLACES site={index} ready={survey.ready} done={survey.done} places={survey.places} trees={survey.trees} cursor={string.Join(",",survey.cursor)}");
+                for(int i=0;i<site.spots.Length;i++)
+                    Debug.Log(System.FormattableString.Invariant($"PROBE PLACE site={index} seat={i} x={site.spots[i].x:F2} y={site.spots[i].y:F2} h={site.headings[i]:F3}"));
+                // One letter per grid point: paving, bare ground, lawn, or a lawn wide enough for a blanket.
+                for(float y=-survey.half.y;y<=survey.half.y;y+=2){
+                    var line=new System.Text.StringBuilder();
+                    for(float x=-survey.half.x;x<=survey.half.x;x+=2){
+                        var q=survey.center+new Vector2(x,y);
+                        town.Park100Gather(q,3);
+                        line.Append(!town.Park100Surface(q)?'#':!town.Park100Lawn(q)?'b':!Park100Footprint(7,q,Vector2.up)?'l':Park100Grass(q,1.94f,false)?'O':'o');
+                    }
+                    Debug.Log($"PROBE PLACEMAP {index} {line}");
+                    yield return null;
+                }
+            }
+        }
+
         IEnumerator RunPark100Probe(){
+            if(Valley.Has("-park100Places")){yield return Settle(12);yield return Park100Places();yield break;}
             var guard=StartCoroutine(Park100Deadline());
             mute=true;page=0;testThrottle=false;
             Directory.CreateDirectory(TestFolder);
