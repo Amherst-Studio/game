@@ -22,6 +22,50 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        int groundPassed96;
+        IEnumerator GroundProbe96(){
+            mute=true;page=0;trafficNone=true;crash8NoParked=true;
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
+            Valley.RequestWeather(0,true);
+            yield return Settle(10);
+            var sites=new Vector2[]{
+                // Six isolated patches, six driveways, then the gravel on road 1558.
+                new Vector2(-3514.5f,12145),new Vector2(-3569,12151),
+                new Vector2(-3545.5f,12163),new Vector2(3974,12348.5f),
+                new Vector2(3924.5f,12376.5f),new Vector2(3876,12403.5f),
+                new Vector2(598.25f,-3362.75f),new Vector2(597.25f,-3034.75f),
+                new Vector2(186.25f,-2683.75f),new Vector2(362.25f,-2668.25f),
+                new Vector2(752.25f,-2561.75f),new Vector2(457.25f,-2345.75f),
+                new Vector2(-8495.85f,-7220.25f)
+            };
+            for(int i=0;i<sites.Length;i++){
+                Vector2 at=sites[i];
+                Valley.RequestHour(12,true);
+                Place(at,0);
+                yield return Settle(6);
+                var road=town.Street(at);
+                Vector2 along=Direction(road.heading);
+                bool highway=i==12;
+                // Look from the street so the entrance is visible in both sets.
+                Vector2 offset=highway?new Vector2(-along.y,along.x)*4:(road.point-at).normalized*7-along*9;
+                Place(at+offset*2,Heading(-offset));
+                // Match the 3-second view after the body slid past the lane stripe.
+                var aim=highway?data.World(new Vector2(-8494.472f,-7219.676f),.075f):data.World(at);
+                HoldCamera(aim+new Vector3(offset.x,highway?1.2f:7,-offset.y),aim,highway?48:62);
+                yield return Settle(24);
+                string id="ground96-"+(i+1);
+                yield return Shot(id);
+                var foot=GroundKind(at);
+                var tire=GroundKind(at,false);
+                bool open=foot==Valley.Ground.Grass||foot==Valley.Ground.Forest;
+                bool paved=foot==Valley.Ground.Asphalt||foot==Valley.Ground.Concrete;
+                bool ok=town.Tile(at)!=null&&foot==tire&&(i<6?open:paved)&&(!highway||road.id==1558);
+                if(ok)groundPassed96++;
+                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} {id} at={at} road={road.id} foot={foot} tire={tire}");
+                ReleaseCamera();
+            }
+        }
+
         const int StuckCases86=10;
         int passed86;
         Neighbor Driver86(Road road,int step,int to,Vector2 point){
