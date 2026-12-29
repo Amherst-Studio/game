@@ -248,7 +248,8 @@ namespace Amherst
                     seen=Coop29OwnCrowd?Coop16Stamp:Coop29Shown(coop16FolkTracks[index]);
                     index=folks[index].id&65535;
                 }
-            }else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
+            }else if(what==3||what==4)index=Net124Material(hit);
+            else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
             else if(what==5)seen=Coop29Shown(coop16Guests[index].track);
             else if(what==6)seen=fleet73[index].seen73;
             var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-muzzle;
@@ -391,6 +392,13 @@ namespace Amherst
                 }
             }
             if(remote)coop29ExpectedShots[seat*256+s.seq]=default;
+            if(fired.verdict==0)for(int i=0;i<s.n;i++){
+                var ray=s.rays[i];int kind=ray.what&7;
+                if(kind!=3&&kind!=4||ray.index>1||ray.distance>gun.range*100)continue;
+                fired.what=kind;fired.hit=ray.index;fired.distance=ray.distance;
+                fired.yaw+=ray.yaw*.01f*Mathf.Deg2Rad;fired.pitch+=ray.pitch*.01f*Mathf.Deg2Rad;
+                break;
+            }
             if(Coop29Host||crowd)Coop29Broadcast(fired);
         }
         void Coop29Confirm(ref Coop29Fired result,Guns27Hit hit){
@@ -452,6 +460,8 @@ namespace Amherst
             var turn=Quaternion.Euler(-fired.pitch*Mathf.Rad2Deg,fired.yaw*Mathf.Rad2Deg,0);
             if(fired.shooter==0&&fired.distance>0){
                 var dir76=turn*Vector3.forward;
+                if(fired.verdict==0&&fired.what is 3 or 4&&fired.hit<=1&&fired.distance<=Arms29.Rows[row].range*100)
+                    Net124Impact(fired.what,fired.hit,at+dir76*(fired.distance*.01f),dir76);
                 var ear76=Valley.CamPos;
                 float along76=Vector3.Dot(ear76-at,dir76);
                 var closest76=at+dir76*along76;

@@ -294,6 +294,7 @@ namespace Amherst
                     case C16Wilhelm20:Wilhelm20Hear(from,r);break;
                     case C16Race:Coop16HearRace(from,r);break;
                     case C16Shelter:Shelter28Hear(from,r);break;
+                    case Net124Street:Net124HearStreet(from,r);break;
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;

@@ -247,6 +247,7 @@ namespace Amherst
                     for(int k=0;k<6;k++)
                         Crash8Emit(Crash8Sparky,life21Point,dir*2+Crash8Scatter()*3+Vector3.up*2,.07f,.32f);
                     Life21Heard(life21Closing>6.5f?"car/bump_hard":"car/bump_mid",life21At,0);
+                    Net124StreetCue(Net124Crash,life21At,0,life21Closing>6.5f);
                     Life21Noise(life21At,Life21Sound.Crash);
                     Life21Gather(life21At,4,30);return;
                 }
@@ -567,7 +568,8 @@ namespace Amherst
         void Life21CrashTick(float dt,Life21Stop stop){
             Life21Cleanup(dt,false);
             if(life21Stage==Life21Stage.Idle){
-                if(Life21Ask(1))Life21Find();
+                // Only the traffic authority can commit both cars to the crash.
+                if(!coop16Client&&Life21Ask(1))Life21Find();
                 return;
             }
             life21Time+=dt;
