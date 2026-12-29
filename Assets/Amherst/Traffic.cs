@@ -169,11 +169,68 @@ namespace Amherst
             if(Mathf.Abs(delta)>.08f&&Obstacle22(c,c.lane+new Vector2(-c.forward.y,c.forward.x)*(c.shift71-next+drift-c.drift71),c.forward))return;
             c.shift71=next;c.drift71=drift;
         }
+        // Cache nearby opposing segments once. Long segments can meet between vertices.
+        List<RoadLink>[] opposite99;
+        void IndexOpposite99(){
+            opposite99=new List<RoadLink>[data.roads.Length];
+            var cells=new Dictionary<Vector2Int,List<RoadLink>>();
+            foreach(var r in data.roads)if(r.type>=1&&data.controls.direction[r.id]!=0)
+            for(int i=1;i<r.points.Length;i++){
+                var p=r.points[i-1];var q=r.points[i];
+                var f=(q-p).normalized*data.controls.direction[r.id];
+                float half=Mathf.Max(HalfRoad(r,i,0),HalfRoad(r,i,1));
+                var low=Cell(Vector2.Min(p,q)-Vector2.one*half);
+                var high=Cell(Vector2.Max(p,q)+Vector2.one*half);
+                for(int u=low.x;u<=high.x;u++)for(int v=low.y;v<=high.y;v++){
+                    var key=new Vector2Int(u,v);
+                    if(!cells.TryGetValue(key,out var segments))cells.Add(key,segments=new List<RoadLink>());
+                    var a=new RoadLink{road=r.id,index=i};
+                    foreach(var b in segments){
+                        if(b.road==a.road)continue;
+                        var other=data.roads[b.road];
+                        var x=other.points[b.index-1];var y=other.points[b.index];
+                        float reach=half+Mathf.Max(HalfRoad(other,b.index,0),HalfRoad(other,b.index,1));
+                        if(Mathf.Min(x.x,y.x)>Mathf.Max(p.x,q.x)+reach||Mathf.Max(x.x,y.x)<Mathf.Min(p.x,q.x)-reach||
+                           Mathf.Min(x.y,y.y)>Mathf.Max(p.y,q.y)+reach||Mathf.Max(x.y,y.y)<Mathf.Min(p.y,q.y)-reach||
+                           Vector2.Dot(f,(y-x).normalized*data.controls.direction[b.road])>-.8f)continue;
+                        var list=opposite99[a.road]??=new List<RoadLink>();
+                        if(!list.Contains(b))list.Add(b);
+                        list=opposite99[b.road]??=new List<RoadLink>();
+                        if(!list.Contains(a))list.Add(a);
+                    }
+                    segments.Add(a);
+                }
+            }
+        }
+        static float Right99(float side,float half,float width,float overlap){
+            float room=Mathf.Max(0,half-width*.5f-.15f);
+            float target=Mathf.Min(room,half*.5f);
+            return Mathf.Clamp(Mathf.SmoothStep(side,Mathf.Max(side,target),overlap),-room,room);
+        }
+        float Split99(Road road,int to,int step,Vector2 p,Vector2 dir,float side,float width){
+            var list=opposite99?[road.id];
+            if(list==null)return side;
+            int i=Mathf.Max(to,to-step);
+            if(i<1||i>=road.points.Length)return side;
+            var start=road.points[i-1];var axis=road.points[i]-start;
+            float half=HalfRoad(road,i,Vector2.Dot(p-start,axis)/Mathf.Max(.001f,axis.sqrMagnitude));
+            float overlap=0;
+            foreach(var link in list){
+                var other=data.roads[link.road];
+                var x=other.points[link.index-1];var d=other.points[link.index]-x;
+                if(Vector2.Dot(dir,d.normalized*data.controls.direction[link.road])>-.8f)continue;
+                float t=Mathf.Clamp01(Vector2.Dot(p-x,d)/Mathf.Max(.001f,d.sqrMagnitude));
+                float span=half+HalfRoad(other,link.index,t);
+                overlap=Mathf.Max(overlap,1-Vector2.Distance(p,x+d*t)/span);
+            }
+            return overlap>0?Right99(side,half,width,overlap):side;
+        }
         Vector2 TrafficLane(Neighbor car,Vector2 p,int to,out Vector2 dir){
             Road road=car.road;
             int step=car.step;
             var points=road.points;
             int id=road.id,from=to-step;
+            var center=p;
             dir=(points[to]-p).normalized;
             // Keep the surveyed Main Street guide, including its turn bays.
             if(WorldData.OnMain(id)){
@@ -199,6 +256,11 @@ namespace Amherst
             var right=new Vector2(-dir.y,dir.x);
             var result=layout.count71>0?p+right*layout.outer71:data.LanePoint(id,p,dir);
             result+=right*(car.drift71-car.shift71);
+            if(opposite99?[id]!=null){
+                // Include bend smoothing in the curb clearance.
+                float side=Vector2.Dot(result-center,right);
+                result+=right*(Split99(road,to,step,center,dir,side,BodyWidth(car))-side);
+            }
             float slant=0;
             if(data.parking17!=null&&data.parking17.On(id))data.parking17.Delta(id,p,dir,data.RightLane(id,p,dir.x),out slant);
             // Living traffic runs both ways, so split one-lane streets.
