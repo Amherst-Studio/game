@@ -57,6 +57,9 @@ namespace Amherst
             public Neighbor car;
             public Folk worker, friend;
             public int uid, person, companion, leg, pick;
+            // Whose street is next, for this round alone: with one count for all, two due rounds took turns
+            // so evenly that the mail always looked at the host and never at a guest.
+            public int eye;
             public Stop22 stop;
             public float elapsed, dwell, pause, cooldown;
             public bool parked, finished;
@@ -71,7 +74,7 @@ namespace Amherst
         readonly Vector2[] doors22 = new Vector2[96], normals22 = new Vector2[96];
         readonly List<Vector2> posts22 = new List<Vector2>(192);
         readonly Vector2[] bins22 = new Vector2[128];
-        int coop29RoundEye,routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
+        int routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
         // Do not collect the same bin twice when a truck recirculates. One
         // weekday's local working set goes away with the session.
         readonly Vector2[] collected22=new Vector2[256];
@@ -357,8 +360,8 @@ namespace Amherst
                 // Services22 dispatches only after the look-ahead confirms a second stop.
                 if (posts22.Count==0) return false;
                 var p=posts22[pick%posts22.Count];
-                if ((p-player).sqrMagnitude<150*150 && MailStop22(p,key,out s) &&
-                    (s.centre-player).sqrMagnitude<135*135 && Approach22(s,MailApproach22,out _,out _) &&
+                if (Coop29RoundDistance(p)<150*150 && MailStop22(p,key,out s) &&
+                    Coop29RoundDistance(s.centre)<135*135 && Approach22(s,MailApproach22,out _,out _) &&
                     MailReach22(ref s)) MailLook22(s);
                 return false;
             }
@@ -458,7 +461,7 @@ namespace Amherst
                 round.duty!=Duty22.Refuse && round.duty!=Duty22.Mail && (s.wait-FolkEye).sqrMagnitude>88*88 ||
                 round.duty==Duty22.Delivery && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
                     (s.first-FolkEye).sqrMagnitude>90*90) ||
-                (s.centre-player).sqrMagnitude>135*135 ||
+                (round.duty==Duty22.Mail ? Coop29RoundDistance(s.centre) : (s.centre-player).sqrMagnitude)>135*135 ||
                 !Approach22(s,round.duty==Duty22.Mail?MailApproach22:26,out int to,out var start) ||
                 !town.Resident(Cell(start))) return false;
             if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
@@ -728,7 +731,7 @@ namespace Amherst
                 var centre=player;
                 if(coop16On){
                     for(int j=0;j<coop16Guests.Length;j++){
-                        int id=coop29RoundEye++%coop16Guests.Length;
+                        int id=r.eye++%coop16Guests.Length;
                         if(id==Coop16Me){if(!coop16ServerOn)break;continue;}
                         var g=coop16Guests[id];
                         if(g.here&&g.heard&&town.Resident(Cell(g.map))){centre=g.map;break;}
@@ -785,6 +788,15 @@ namespace Amherst
             using var sample=Measure22();
             if (other.flash22 && gap<=12 && me.speed<.15f) queueStops22++;
             return gap-(me.duty22==Duty22.Bus?3.5f:0)-(other.duty22==Duty22.Bus?3.5f:0);
+        }
+
+        // A van must not hold off its own courier. It stands until he is aboard, and after three seconds
+        // the rule for people beside a waiting car took back every step toward the driver's door.
+        bool OwnCourier22(Neighbor car,Folk f)
+        {
+            if (car.duty22==Duty22.None || f==null) return false;
+            var r=rounds22[(int)car.duty22-1];
+            return r.Driver && r.car==car && r.worker==f;
         }
 
         // Round the nose of the van, never through it, to the driver's door.

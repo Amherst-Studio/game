@@ -266,7 +266,8 @@ namespace Amherst
             if (!folkReady || folkPrefill != 0 || !folkWalks.Built(Cell(p)) ||
                 !FolkFree(p,.85f) || !Clear22(p,.24f)) return null;
             bool hidden = Hidden22(p,2.5f);
-            if (!hidden && (p-FolkEye).sqrMagnitude < 90*90) return null;
+            // The parked mail van is the visible source of its courier.
+            if (!atVan && !hidden && ((p-FolkEye).sqrMagnitude < 90*90 || coop16On && !coop16Client && Coop16Nearest2(p) < 65*65)) return null;
             if (folkAlive >= Mathf.Min(FolkCapacity-2,folkTarget+coop16FarFolk))
             {
                 int take = -1;
