@@ -9,6 +9,19 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
+        internal float Wave107(Vector2 p)=>waterField.Sample(p);
+        internal bool Shallow107(out Vector2 p){
+            p=default;
+            if(!waterRunning)return false;
+            for(int y=12;y<WN-12;y+=2)for(int x=12;x<WN-12;x+=2){
+                int i=y*WN+x;
+                if(waterField.solid[i]||waterField.depth[i]<.1f)continue;
+                p=waterField.origin+new Vector2(x,y)*WD;
+                if(Data.spans.At(p)==null&&Swim21Surface(p,out float level)&&
+                   level-FortGround(p) is >.1f and <1f&&Wave107(p)>-.08f)return true;
+            }
+            return false;
+        }
         internal bool HasRails100(Vector2 p){
             if(riverRails.TryGetValue(WorldData.Cell(p),out var rails))
                 foreach(var rail in rails)if((rail.centre-p).sqrMagnitude<1)return true;
@@ -286,6 +299,20 @@ namespace Amherst
             }
             return false;
         }
+        bool GuestWade107(Vector2 p){
+            // Seed the receiving side with one new left shoe contact.
+            var root=new GameObject("Guest step");
+            var rig=new CastRig(0,root.transform);
+            var at=new Vector3(p.x,town.FortGround(p),-p.y);
+            var guest=new Coop16Guest{map=p,at=at,rig=rig,flags=F16Walking,speed=1.6f,footFrame76=Time.frameCount-1};
+            rig.body.position=at;
+            rig.left.ankle.position=at+Vector3.up*.08f;
+            rig.steps48.gait.contact=1;
+            float before=town.Wave107(p);
+            PeerSteps76(guest,rig,1f/60);
+            Destroy(root);
+            return town.Wave107(p)<before-.001f;
+        }
         IEnumerator RiverProbe100(){
             StartCoroutine(RiverDeadline100());
             mute=true;page=0;
@@ -308,6 +335,7 @@ namespace Amherst
             else Debug.Log("PROBE INFO river100 no stream within 80 m of shelter");
             sites.Add(("night",new(-1467,5304),new(1,-1)));
             int shot=0;
+            bool tried107=false,wave107=false;
             foreach(var site in sites){
                 shot++;
                 Valley.RequestHour(site.name=="night"?22:12,true);
@@ -353,6 +381,10 @@ namespace Amherst
                 for(int f=0;f<12;f++)yield return null;
                 double visible=(Time.realtimeSinceStartupAsDouble-start)*1000/12;
                 yield return Shot("river100-"+shot);
+                if(!tried107&&town.Shallow107(out var step107)){
+                    tried107=true;
+                    wave107=GuestWade107(step107);
+                }
                 // Reverse toward dry land. Lift the low edge above water from midstream.
                 var away=Vector3.ProjectOnPlane(eye-aim,Vector3.up).normalized;
                 HoldCamera(eye,eye+away+Vector3.up*(afloat?.7f:.1f),63);
@@ -365,6 +397,8 @@ namespace Amherst
                 if(!ok)riverFailures100++;
                 Debug.Log($"PROBE {(ok?"PASS":"FAIL")} river100-{shot} {site.name} at={p} wet={found} banks={left}/{right} gap={ga:F3}/{gb:F3} road={road} rail={rail} lawn={lawn} missing={missing} eye={camera} clear={clear} viewMs={visible:F2} awayMs={awayMs:F2}");
             }
+            if(!wave107)riverFailures100++;
+            Debug.Log($"PROBE {(wave107?"PASS":"FAIL")} river100 guest wading reaches WaterKick shallow={tried107}");
             riverComplete100=true;
             Debug.Log($"PROBE river100 shots={shot} failures={riverFailures100}");
         }

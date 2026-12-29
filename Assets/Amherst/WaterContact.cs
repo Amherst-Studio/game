@@ -11,6 +11,21 @@ namespace Amherst
         double waterSampleTime;
         bool waterLeft, waterLanding;
 
+        bool WaterStep107(Vector3 foot, float floorY, Vector2 along, float speed, float scale = 1f)
+        {
+            var point = new Vector2(foot.x, -foot.z);
+            if (Valley.Headless || !town.WaterNearby(point) || data.spans.At(point) != null ||
+                !town.Swim21Surface(point, out float level)) return false;
+            float depth = level - floorY;
+            if (depth <= 0 || depth >= Swim21Float || level <= town.FortGround(point)) return false;
+            float pace = Mathf.InverseLerp(.25f, 4.5f, speed);
+            float skim = Mathf.Lerp(.35f, 1f, depth / .18f);
+            float power = scale * (.22f + .78f * pace) * skim;
+            town.WaterKick(point, along, power, nearby:true);
+            WaterSpray(point, level, along, power);
+            return true;
+        }
+
         void WaterContact(float dt, float depth, float level)
         {
             Vector2 delta = player - waterLast;

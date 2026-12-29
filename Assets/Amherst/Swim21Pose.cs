@@ -282,10 +282,10 @@ namespace Amherst
         // surface is swimming, and their speed and dive are read off the way they move.
         sealed class Swim30Peer {
             public readonly Swim30State pose=new Swim30State();
-            public Vector3 was;public float speed,climb;public bool seen,swimming;
+            public Vector3 was;public float speed,climb,stroke;public bool seen,swimming;
         }
         // The figure is in its standing or walking pose at 'at'. True while it is shown swimming.
-        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,bool able,float dt){
+        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,float level,float dt){
             if(dt<=0)return g.swimming;
             var moved=g.seen?at-g.was:Vector3.zero;
             g.was=at;g.seen=true;
@@ -293,16 +293,32 @@ namespace Amherst
             float ease=Mathf.Min(1,dt*8);
             g.speed=Mathf.Lerp(g.speed,new Vector2(moved.x,moved.z).magnitude/dt,ease);
             g.climb=Mathf.Lerp(g.climb,moved.y/dt,ease);
-            float level=0;
-            bool swim=able&&Swim21Level(map,out level)&&level-at.y>1.17f;
+            float depth=level-at.y;
             var F=facing*Vector3.forward;var R=facing*Vector3.right;
-            if(!swim){
+            if(depth<=1.17f){
+                if(depth>.12f&&town.WaterNearby(map)&&moved.sqrMagnitude<121f*dt*dt){
+                    var delta=new Vector2(moved.x,-moved.z);
+                    if(delta.sqrMagnitude>.0625f*dt*dt){
+                        var side=new Vector2(R.x,-R.z)*.13f;
+                        town.WaterWade(map-side,map+side,delta);
+                    }
+                }
                 g.swimming=false;
                 Swim30Settle(g.pose,rig,facing,dt);
                 return false;
             }
-            if(!g.swimming){g.swimming=true;g.pose.Start();}
+            bool entering=!g.swimming;
+            if(entering){g.swimming=true;g.pose.Start();g.stroke=0;}
             float dive=Mathf.Clamp(level-1.35f*rig.stature-at.y,0,1.8f);
+            if(dive<.35f&&town.WaterNearby(map)){
+                bool sprint=g.speed>(Swim21Slow+Swim21Fast)*.5f;
+                if(g.speed>.45f)g.stroke+=dt*(sprint?1.7f:1.2f);
+                if(entering||g.stroke>=1){
+                    g.stroke=0;
+                    var along=new Vector2(F.x,-F.z);
+                    Swim21Splash(map,level,entering?8:sprint?7:3,.55f,along);
+                }
+            }
             float tilt=dive>.35f?g.climb>.25f?-32:g.climb<-.25f?22:0:0;
             Swim30Shape(g.pose,rig,F,R,g.speed,g.speed>.45f,level,data.Height(map),dive,tilt,dt);
             Swim30Keep(g.pose,rig,facing);
