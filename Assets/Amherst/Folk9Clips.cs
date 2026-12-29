@@ -129,6 +129,9 @@ namespace Amherst
         float time=1,length=1;
         bool any;
         public bool Blending48=>olds>0&&time<length;
+#if AMHERST_TESTS
+        internal float Step131Weight=>Blending48?Mathf.SmoothStep(0,1,time/length):1;
+#endif
         public void Reset(){any=false;olds=showns=0;time=length=1;}
         // key: what the body is doing. A new one fades in over 'seconds'.
         public void Blend(Folk9Pose pose,int key,float seconds,float dt){
@@ -307,11 +310,12 @@ namespace Amherst
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
-        Quaternion foot124Rotation;
+        internal Vector3 Step131Ankle=>ankleWas;
+        internal Quaternion Step131Rotation {get;set;}
         internal Quaternion Foot124Turn(Quaternion target,float dt){
             // A pivot can unwind in the same direction as the incoming stride.
-            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(foot124Rotation,target,690*dt);
-            return foot124Rotation=target;
+            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(Step131Rotation,target,690*dt);
+            return target;
         }
         internal float Anim128Lip(float lip,float dt){
             // Load the next tread while the toe is still approaching it.

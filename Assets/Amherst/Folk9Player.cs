@@ -79,6 +79,7 @@ namespace Amherst
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
             float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move?metres:0,size,folk9Dt),into=0;
+            var step131From=step20;
             switch(step20){
                 case Step20.Rest:
                     if(wants&&started)Walk23Go(set,fast,rig);
@@ -154,7 +155,8 @@ namespace Amherst
             }
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
             float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
-            folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact);
+            bool step131Settle=step131From!=step20&&(step131From==Step20.Rest||step131From==Step20.Stop||step20==Step20.Rest);
+            folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact,step131Settle);
 #if AMHERST_TESTS
             anim128Probe?.Anim128Layer(rig,1);
 #endif

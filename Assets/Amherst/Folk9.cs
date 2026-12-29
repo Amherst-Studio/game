@@ -408,7 +408,8 @@ namespace Amherst
                 if(guest){
                     s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
                     s.anim128Guest??=new Anim128Motion();
-                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48,fade59,dt,s.gait.contact);
+                    bool step131Settle=move?s.edge48!=null:s.edge48==null;
+                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48,fade59,dt,s.gait.contact,step131Settle);
                     PlantFeet(rig,dt,true);
                 }
                 else Folk9Stand(rig,ref s.soles,s.gait,at.y,scale,dt);

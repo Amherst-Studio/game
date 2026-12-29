@@ -29,18 +29,35 @@ namespace Amherst
             int last;
             bool stride;
             byte support,entrySupport;
+            bool step131Entry,step131Handoff;
+            float step131HipY,step131Carry;
+            Quaternion step131Facing=Quaternion.identity,step131Turn,step131Offset;
+            struct Step131Shoe {
+                internal Vector3 offset;
+                internal Quaternion turn;
+            }
+            Step131Shoe step131Left,step131Right;
+#if AMHERST_TESTS
+            internal float Step131Weight {get;private set;}
+            internal float Step131StanceWeight=>step131Carry;
+#endif
 
             internal void Reset()=>source=null;
-            internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0){
+            float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
+            internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0,bool step131Settle=false){
                 var joints=body.joints;
                 if(history==null||history.Length<joints.Length)history=new Joint[joints.Length];
                 bool cut=source!=body||dt<=0||dt>.25f;
                 bool change=!cut&&last!=key;
                 // Air clips already cross-fade in the mixer. Placed moves have their own keys.
                 bool ground=key>=100;
-                if(cut||change&&(key==0&&last>=100||last==0&&ground))duration=0;
-                else if(change){
+                step131Entry=false;
+                if(cut||change&&(key==0&&last>=100||last==0&&ground)){
+                    duration=0;
+                    step131Facing=body.rig.transform.rotation;
+                }else if(change){
                     stride=ground&&last>=100;
+                    step131Entry=step131Handoff=stride&&step131Settle;
                     entryHip=shownHip;stepHip=shownHip-previousHip;
                     entryInterval=interval;entrySupport=support;
                     duration=seconds;elapsed=0;
@@ -49,8 +66,13 @@ namespace Amherst
                 bool blend=elapsed<duration;
                 float t=blend?elapsed/duration:1;
                 float w=stride?t*t*t*(10+t*(6*t-15)):Mathf.SmoothStep(0,1,t);
-                // Integrate the outgoing velocity with drag. Its initial slope survives an interruption.
-                float advance=blend&&stride&&entryInterval>0?.045f*(1-Mathf.Exp(-elapsed/.045f))/entryInterval:0;
+#if AMHERST_TESTS
+                Step131Weight=w;
+#endif
+                // Keep braking momentum, but never launch from an idle sway or a finished stop.
+                float advance=blend&&stride&&!step131Handoff?Step131Advance(elapsed):0;
+                // Finish transferring the solved stance before the incoming foot takes the load.
+                step131Carry=blend&&step131Handoff&&t<.5f?1-Mathf.SmoothStep(0,1,2*t):0;
                 var root=body.rig.transform;
                 for(int i=0;i<joints.Length;i++){
                     var joint=joints[i];
@@ -58,8 +80,11 @@ namespace Amherst
                     ref var h=ref history[i];
                     var now=joint.localRotation;
                     if(blend){
-                        if(change){h.entry=h.shown;h.step=Quaternion.Inverse(h.previous)*h.shown;}
-                        var carry=h.entry*Quaternion.SlerpUnclamped(Quaternion.identity,h.step,advance);
+                        if(change){
+                            h.entry=h.shown;
+                            if(advance>0)h.step=Quaternion.Inverse(h.previous)*h.shown;
+                        }
+                        var carry=advance>0?h.entry*Quaternion.SlerpUnclamped(Quaternion.identity,h.step,advance):h.entry;
                         joint.localRotation=now=Quaternion.Slerp(carry,now,w);
                     }
                     h.previous=cut?now:h.shown;h.shown=now;
@@ -70,6 +95,46 @@ namespace Amherst
                 last=key;interval=dt;source=body;
                 support=blend&&w<.5f?entrySupport:contact;
                 return support;
+            }
+
+            // Only the player and network guests run this solve. Keep its history out of the clips.
+            internal Quaternion Step131Stance(CastRig rig,Transform mount){
+                var facing=mount.rotation;
+                if(step131Carry>0){
+                    if(step131Entry){
+                        // The root already turned. Continue the last visible pivot with the same drag as the stride.
+                        var turn=Quaternion.SlerpUnclamped(Quaternion.identity,step131Turn,Step131Advance(interval));
+                        step131Offset=turn*step131Facing*Quaternion.Inverse(facing);
+                    }
+                    var offset=Quaternion.Slerp(Quaternion.identity,step131Offset,step131Carry);
+                    var origin=mount.position;
+                    rig.pelvis.SetPositionAndRotation(origin+offset*(rig.pelvis.position-origin),offset*rig.pelvis.rotation);
+                    facing=offset*facing;
+                }
+                step131Turn=facing*Quaternion.Inverse(step131Facing);
+                return step131Facing=facing;
+            }
+            // Fade out just the entry error. Later samples keep their own travel and lift.
+            internal float Step131Height(float y,float previous){
+                if(step131Entry)step131HipY=previous-y;
+                return y+step131HipY*step131Carry;
+            }
+            internal Quaternion Step131Rotation(bool left,Quaternion target,in Folk9Foot foot){
+                if(step131Carry<=0)return target;
+                ref var shoe=ref (left?ref step131Left:ref step131Right);
+                if(step131Entry)shoe.turn=foot.Step131Rotation*Quaternion.Inverse(target);
+                return Quaternion.Slerp(Quaternion.identity,shoe.turn,step131Carry)*target;
+            }
+            internal Vector3 Step131Goal(bool left,Vector3 goal,in Folk9Foot foot,float floor){
+                if(step131Carry<=0)return goal;
+                ref var shoe=ref (left?ref step131Left:ref step131Right);
+                if(step131Entry)shoe.offset=foot.Step131Ankle-goal;
+                // Let the heel or toe pin own horizontal placement through touchdown.
+                if(foot.Planted)shoe.offset.x=shoe.offset.z=0;
+                float low=Mathf.Min(goal.y,floor);
+                goal+=shoe.offset*step131Carry;
+                goal.y=Mathf.Max(goal.y,low);
+                return goal;
             }
         }
         void Move10Ease(Folk9Body body,int key,float seconds,float dt)=>anim128Player.Apply(body,key,seconds,dt);
