@@ -295,6 +295,7 @@ namespace Amherst
             public int[] detailSlots;
             public int glassIndex=-1;
             public List<Mesh> bridgeMeshes;
+            public List<Material> fortMaterials;
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
             public HomeLight[] shops;    // shop windows of the landmark mesh
@@ -334,6 +335,7 @@ namespace Amherst
                 if(tint!=null)Object.Destroy(tint);
                 if(cover!=null)Object.Destroy(cover);
                 if(paving!=null)Object.Destroy(paving);
+                if(fortMaterials!=null)foreach(var finish in fortMaterials)Object.Destroy(finish);
                 if(bridgeMeshes!=null)foreach(var piece in bridgeMeshes)Object.Destroy(piece);
                 Object.Destroy(ground);Object.Destroy(details);Object.Destroy(striping);Object.Destroy(water);Object.Destroy(root);
             }
@@ -620,6 +622,7 @@ namespace Amherst
         // Only the panel triangles survive upload. Check adjacent cells near a
         // seam because the owning tile is determined by the curb midpoint.
         public float WalkLift(Vector2 p){
+            if(FortFloor(p,out float trail))return Mathf.Max(0,trail-Data.Height(p));
             if(Approach78(p)&&DealerFound78)return Mathf.Max(0,ApronHeight78((p.y-2728.9f)*.5f)-Data.Height(p));
             if(DealerLot78.Inside78(p)&&DealerFound78)return Mathf.Max(0,Floor78-Data.Height(p));
             if(p.y>=-2859.7f&&p.y<=-2833.5f){
@@ -693,6 +696,7 @@ namespace Amherst
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
             if(p.x< -10245||p.x>20995||p.y>13095||Lake27Out(p,margin)||Lake27Deep(p))return true;
             var tile=Tile(p);if(tile==null)return true;
+            if(FortBarrier(p,margin,out bool blocked))return blocked;
             if(AtFootbridge(p)){
                 int state=BridgeFloor(p,margin,out _);
                 if(state>=0)return state>0||margin>=.6f;
@@ -968,6 +972,7 @@ namespace Amherst
             PitReport(block,pits);
             YardRules(block);
             Lots10Trees(block);
+            FortCrossing(block);
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
@@ -977,7 +982,7 @@ namespace Amherst
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
-                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p))continue;
+                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p)&&!FortCleared(p))continue;
                 bool present=false;
                 foreach(var tree in block.grove){
                     if(tree.pose.m03!=p.x||tree.pose.m23!=-p.y)continue;
