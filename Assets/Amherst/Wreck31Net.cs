@@ -57,7 +57,9 @@ namespace Amherst
             if(blast){
                 // Welcome precedes the first pose. Safe gives that seat zero harm.
                 for(int i=1;i<coop16Guests.Length;i++)if(coop16.Peers[i].Live){
-                    int end=w.Length;w.F32(Coop29Safe(i)?0:Damage31.Harm((coop16Guests[i].map-c.Map).magnitude));
+                    int end=w.Length;
+                    w.F32(!Coop29Safe(i)&&coop16Guests[i].track.Sample(Coop16Now,out var at,out _)?
+                        Damage31.Harm((at-c.at).magnitude):0);
                     coop16.Send(i,w.Data,w.Length,true);w.Length=end;
                 }
             }else if(to>=0)coop16.Send(to,w.Data,w.Length,true);
@@ -244,9 +246,14 @@ namespace Amherst
                 if(!Deform124Driver(from,id,out var c))return;
                 if(reader.Left!=0)return;
                 if(op==Wreck31RollAsk&&(c.turn*Vector3.up).y>.35f)return;
-                if(op==Wreck31WetAsk&&!town.Swim21Surface(g.map+WorldData.Direction(g.heading)*2,out _))return;
+                if(op==Wreck31WetAsk){
+                    // The car can stop or rebound before its next pose reaches us.
+                    var way=WorldData.Direction(g.heading);
+                    if(!town.Swim21Surface(g.map+way*1.92f,out _)&&!town.Swim21Surface(g.map-way*1.83f,out _))return;
+                }
                 wreck31After[from]=Coop16Now+.8;
-                Wreck31Apply(c,op==Wreck31WetAsk?Damage31.Zone.Water:Damage31.Zone.Roof,0,.2f,-1);
+                if(op==Wreck31WetAsk)Wreck31Apply(c,Damage31.Zone.Water,0,Wet126Damage,-1);
+                else Wreck31Apply(c,Damage31.Zone.Roof,0,.2f,-1);
             }
         }
         bool Deform124Authority(int from,out long id){
