@@ -84,10 +84,14 @@ namespace Amherst
                Mathf.Abs(Vector2.Dot(forward,WorldData.Direction(road.heading)))<.8f)
                 return target+right*(lane-1.8f);
             float current=Vector2.Dot(player-road.point,right);
+            // Once between the streams, switching shoulders is too abrupt
+            // at speed. Stay near the centre until there is room to turn.
+            float reach=Mathf.Lerp(1.35f,4.5f,pass);
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
                 float x=Offset(j);
-                clubCosts[j]=2*Mathf.Abs(x-lane)+.35f*Mathf.Abs(x-current);
+                clubCosts[j]=2*Mathf.Abs(x-lane)+.35f*Mathf.Abs(x-current)+
+                    48*Mathf.Max(0,Mathf.Abs(x)-reach);
             }
             int count=Solid8Around(road.point,16);
             for(int i=0;i<count;i++){
@@ -111,9 +115,18 @@ namespace Amherst
                 if(ahead< -4||ahead>Mathf.Max(16,closing*1.1f))continue;
                 float t=Mathf.Clamp(ahead/Mathf.Max(5,closing),0,.95f);
                 float offset=Vector2.Dot(other.map+other.velocity*t-road.point,right);
+                // Follow each car's lane through a bend. Constant velocity
+                // extrapolation alone projects oncoming cars across the road.
+                if(other.kind==Collide16IsTraffic&&Mathf.Abs(Vector2.Dot(other.forward,forward))>.9f&&
+                   RoadNear(other.map,out var local)&&local.distance<5&&
+                   Mathf.Abs(Vector2.Dot(WorldData.Direction(local.heading),forward))>.9f){
+                    var side=new Vector2(-other.forward.y,other.forward.x);
+                    float track=Vector2.Dot(other.map-local.point,side);
+                    offset=track*Mathf.Sign(Vector2.Dot(other.forward,forward));
+                }
                 for(int j=0;j<clubCosts.Length;j++){
                     float gap=Mathf.Abs(Offset(j)-offset)-other.width*.5f;
-                    float urgency=Mathf.InverseLerp(1.15f,.7f,t);
+                    float urgency=Mathf.InverseLerp(1.05f,.6f,t);
                     clubCosts[j]+=Mathf.Max(0,1.48f-gap)*Mathf.Lerp(10,32,urgency);
                 }
             }
@@ -211,14 +224,18 @@ namespace Amherst
                     // Vary the point at which the driver tucks back in after
                     // passing the three rivals. The mission still owns the road.
                     foreach(var plan in new[]{
-                        (cruise:42f,line:4.5f,merge:56f,exit:0f,corner:135f,brake:17f),
-                        (cruise:41.5f,line:4.5f,merge:46f,exit:.45f,corner:135f,brake:17f),
-                        (cruise:42.5f,line:-4.5f,merge:33f,exit:0f,corner:125f,brake:17f),
-                        (cruise:43f,line:4.5f,merge:67f,exit:-.45f,corner:130f,brake:17f),
-                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:17f),
-                        (cruise:42f,line:4.5f,merge:42f,exit:0f,corner:130f,brake:16f),
-                        (cruise:41.5f,line:-4.5f,merge:40f,exit:-.45f,corner:125f,brake:17f),
-                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,corner:125f,brake:16f)
+                        (cruise:42.5f,line:-4.5f,merge:42f,exit:0f,corner:132f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,corner:136f,brake:16f),
+                        (cruise:41.5f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:17f),
+                        (cruise:43.5f,line:4.5f,merge:48f,exit:0f,corner:132f,brake:16f),
+                        (cruise:42f,line:-4.5f,merge:44f,exit:-.45f,corner:136f,brake:16f),
+                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,corner:135f,brake:17f),
+                        (cruise:44f,line:-4.5f,merge:40f,exit:0f,corner:130f,brake:16f),
+                        (cruise:42f,line:4.5f,merge:50f,exit:-.45f,corner:140f,brake:16f),
+                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:63f,exit:0f,corner:135f,brake:17f),
+                        (cruise:42.5f,line:-4.5f,merge:47f,exit:.45f,corner:132f,brake:16f),
+                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,corner:130f,brake:16f)
                     }){
                         while(street13Outcome!=0)yield return null;
                         street13Health=Street13MaxHealth;
