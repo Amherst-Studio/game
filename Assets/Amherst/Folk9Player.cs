@@ -147,8 +147,8 @@ namespace Amherst
             }
             Move10Ease(body,0,.22f,folk9Dt);
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
-            Anim124Look(folk9Dt);
             Folk9Turn(folk9Dt);
+            Anim124Look(folk9Dt);
             return stair;
         }
         void Walk23Go(Folk9Library.Set set,bool fast,CastRig rig){
@@ -197,7 +197,7 @@ namespace Amherst
         // Only scan occupied near slots, and leave a pause between people.
         void Anim124Look(float dt){
             anim124LookTime-=dt;anim124LookWait-=dt;
-            if(step20!=Step20.Rest||inspecting||guns27Aiming||Board18Busy||folkPoolUser==null){anim124LookTime=0;return;}
+            if(step20!=Step20.Rest||inspecting||Anim125Directed||anim125Talking||folkPoolUser==null){anim124LookTime=0;return;}
             if(anim124LookWait>0)return;
             anim124LookWait=.32f;
             float best=20;int last=anim124Passer;
@@ -225,18 +225,33 @@ namespace Amherst
         }
         // How far a start or stop may run ahead of its own pace to keep up with the ground.
         const float Walk23Rush=1.6f;
-        // A sustained look around calls for a step. A quick glance leaves the feet alone.
+        // These actions set bodyAngle themselves. The planted shoes still step around with the body.
+        bool Anim125Directed=>guns27Aiming||Board18Busy||PondAiming||PondThrowTime>=0||
+            shelter28Doing!=Shelter28Job.None||Hoops21Host.Hoops21Owns||street13Swing>=0||fight30Stomp>=0;
+        bool anim125Talking;
         void Folk9Turn(float dt){
-            if(pace>0||inspecting||floor!=null||guns27Aiming||Board18Busy||m10InDir.sqrMagnitude>.01f){
+            anim125Talking=false;
+            if(pace>0||inspecting||Anim125Directed||m10InDir.sqrMagnitude>.01f){
                 folk9Turning=false;folk9TurnWait=anim124TurnRate=0;return;
             }
-            float off=Angle(bodyAngle,heading+gaze)*Mathf.Rad2Deg;
-            folk9TurnWait=Mathf.Abs(off)>36?folk9TurnWait+dt:0;
-            if(folk9TurnWait>.3f)folk9Turning=true;
-            if(!folk9Turning)return;
-            float step=Mathf.SmoothDampAngle(0,off,ref anim124TurnRate,.15f,180,dt);
+            float target=heading+gaze;
+            if(current22.scene!=null&&current22.Exchange&&TalkBody22(current22.a,out var at,out _)&&
+                (at-player).sqrMagnitude>.01f){
+                target=Heading(at-player);
+                anim125Talking=true;
+            }
+            float off=Angle(bodyAngle,target);
+            if(anim125Talking){
+                folk9Turning=false;folk9TurnWait=0;
+            }else{
+                if(floor!=null){folk9Turning=false;folk9TurnWait=anim124TurnRate=0;return;}
+                folk9TurnWait=Mathf.Abs(off)>1.9f?folk9TurnWait+dt:0;
+                if(folk9TurnWait>.6f)folk9Turning=true;
+                if(!folk9Turning){anim124TurnRate=0;return;}
+            }
+            float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
             bodyAngle+=step*Mathf.Deg2Rad;
-            if(Mathf.Abs(off)<1){folk9Turning=false;anim124TurnRate=0;}
+            if(Mathf.Abs(off)<Mathf.Deg2Rad){folk9Turning=false;anim124TurnRate=0;}
         }
 
     }

@@ -248,9 +248,11 @@ namespace Amherst {
             }
             Vector2 target=glances[rig.glance];
             target*=walking?Mathf.Lerp(1,.25f,pace):.17f;
-            if(walking&&!inspecting){
+            if(walking&&!inspecting&&!guns27Aiming&&!anim125Talking){
                 float yaw=Angle(bodyAngle,heading+gaze)*Mathf.Rad2Deg;
-                if(Mathf.Abs(yaw)<100)target.x+=Mathf.Clamp(yaw,-22,22)*(1-pace);
+                // Ease back to center as the camera comes around to the face.
+                float follow=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(90,155,Mathf.Abs(yaw)));
+                target.x+=Mathf.Clamp(yaw,-22,22)*(1-pace)*follow;
             }
             if(walking&&anim124LookTime>0&&m10State==M10.Ground&&!guns27Aiming&&!inspecting){
                 float glance=Mathf.Sin(Mathf.PI*Mathf.Clamp01(anim124LookTime/.85f));
@@ -261,7 +263,10 @@ namespace Amherst {
             Quaternion frame=walking?walker.rotation:car.rotation;
             var inverse=Quaternion.Inverse(frame);
             var head=rig.nod;
-            rig.head.rotation=frame*Quaternion.Euler(head.y,head.x,0)*inverse*rig.head.rotation;
+            var lookHead=frame*Quaternion.Euler(head.y,head.x,0)*inverse*rig.head.rotation;
+            if(walking&&!inspecting&&m10State==M10.Ground&&!Anim125Directed&&!anim125Talking)
+                rig.spine.rotation=Quaternion.AngleAxis(head.x*.25f*(1-pace),Vector3.up)*rig.spine.rotation;
+            rig.head.rotation=lookHead;
             var eye=Vector2.ClampMagnitude(rig.eyes-head,9);
             if(stair<0)eye.y=Mathf.Min(9,eye.y-.18f*stair);
             var look=frame*Quaternion.Euler(eye.y,eye.x,0)*inverse;
@@ -380,10 +385,13 @@ namespace Amherst {
             float y=data.Height(p)+folkWalks.Lift(p);
             return Mathf.Abs(y-height)<.22f?y:height;
         }
-        static void SetFoot(BodySide side,FootTarget target,Transform mount){
+        static void SetFoot(BodySide side,FootTarget target,Transform mount,ref Folk9Foot foot,float rise,float dt){
             var pole=mount.forward+mount.right*(side.sign*.084f);
-            Reach(side.thigh,side.knee,side.ankle,target.goal,pole);
+            var goal=target.goal;
+            goal.y=foot.Anim125Reach(rise,dt);
+            Reach(side.thigh,side.knee,side.ankle,goal,pole);
             side.ankle.rotation=target.rotation;
+            foot.Anim124Solved(side.ankle.position,side.toe.position);
         }
         void PlantFeet(CastRig rig,float dt,bool guest=false){
             var left=new FootTarget(this,rig.left,guest?rig:null,dt);
@@ -396,11 +404,14 @@ namespace Amherst {
             soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
             rig.pelvis.position+=Vector3.up*(rise-soles.sink);
             float drop=Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
-            rig.pelvis.position-=Vector3.up*soles.Anim124Drop(drop,dt);
+            var hip=rig.pelvis.position;
+            hip.y-=soles.Anim124Drop(drop,dt);
+            rig.pelvis.position=hip;
+            float hipRise=hip.y-soles.anim125HipY;
+            soles.anim125HipY=hip.y;
             var mount=guest?rig.body:walker;
-            SetFoot(rig.left,left,mount);SetFoot(rig.right,right,mount);
-            soles.left.Anim124Solved(rig.left.ankle.position,rig.left.toe.position);
-            soles.right.Anim124Solved(rig.right.ankle.position,rig.right.toe.position);
+            SetFoot(rig.left,left,mount,ref soles.left,hipRise,dt);
+            SetFoot(rig.right,right,mount,ref soles.right,hipRise,dt);
             if(!guest)FootHooks(rig);
         }
 
