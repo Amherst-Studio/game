@@ -682,8 +682,11 @@ namespace Amherst
             }
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)halt14="crash limit";}
             // Pulled up too close to a wreck to get its nose out round it: back, and come at it again.
-            if(halt14=="crash limit"&&car.crash8Past!=0&&block14>3&&retreat14<=0&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
-                retreat14=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
+            if(halt14=="crash limit"&&car.crash8Past!=0&&block14>3&&retreat14<=0&&Mathf.Abs(car.crash8Want-car.offset86)>.3f){
+                // By where the axles are, as in DriveCar: the line was all the way over and the ride stood there for good.
+                car.crash8Swerve=car.offset86;
+                retreat14=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.offset86)*1.5f+2,3,7);
+            }
             // Body against body in a crossing, and neither can go: a few metres back lets the other one out. Twice in one place.
             if(Mathf.Abs(s14-backAt14)>12)backs14=0;
             if(beside!=null&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
