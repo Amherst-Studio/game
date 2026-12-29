@@ -20,7 +20,14 @@ namespace Amherst
             internal Vector2 stops127Exit,stops127Way;
             internal float stops128Wait,stops128Refused,stops128Room;
             internal int stops128Site,stops128Passes;
+#if AMHERST_TESTS
+            internal int stops129Gap,stops129HeldBy,stops129Rear;
+            internal string stops129Reverse;
+#endif
             public void Crash8Fresh(){
+#if AMHERST_TESTS
+                stops129Gap=stops129HeldBy=stops129Rear=0;stops129Reverse=null;
+#endif
                 stops128Wait=stops128Refused=stops128Room=0;
                 stops128Site=stops128Passes=0;waitReason62=null;
                 stops127Back=0;stops127Lead=false;stops127Exit=stops127Way=default;
@@ -543,7 +550,7 @@ namespace Amherst
         bool Stops127Gap(Neighbor car,Vector2 exit,Vector2 way,Neighbor wreck=null,float want=0){
             bool passing=wreck==null;
             var right=Life21Right(way);
-            bool clear=true;
+            Neighbor conflict=null;
             Neighbor stop=null,blocked=null;float nearest=float.PositiveInfinity,inside=18;
             foreach(var o in traffic){
                 if(o==car||o.deck!=car.deck||o.crash8!=0)continue;
@@ -555,30 +562,38 @@ namespace Amherst
                 if(heading>-.65f){
                     if(passing)continue;
                     float side=Vector2.Dot(o.lane-car.lane,right);
-                    if(ahead>0&&ahead<.5f*(BodyLength(car)+BodyLength(o))+5&&Mathf.Abs(side)<4)clear=false;
+                    if(ahead>0&&ahead<.5f*(BodyLength(car)+BodyLength(o))+5&&Mathf.Abs(side)<4)conflict=o;
                     // Keep the original crossing check across both wrecks.
-                    if(heading<.8f&&ahead<38+Life21Extra(wreck)&&Mathf.Abs(side-want)<2.1f)clear=false;
+                    if(heading<.8f&&ahead<38+Life21Extra(wreck)&&Mathf.Abs(side-want)<2.1f)conflict=o;
                     continue;
                 }
                 float room=Vector2.Dot(d,way)-BodyLength(o)*.5f;
                 if(room>75)continue;
-                if(!passing&&Stops128Turn(o,wreck.uid))return false;
-                // Let moving cars past the braking point clear before we pull out.
-                if(room<18+o.speed*o.speed/6.8f){
-                    clear=false;
+                // Give this car its turn, then find the next driver who can yield.
+                if(!passing&&Stops128Turn(o,wreck.uid)){conflict=o;continue;}
+                // Let the next car approach its braking point while the first one clears.
+                float brake=18+o.speed*o.speed/6.8f;
+                if(room<brake){
+                    conflict=o;
                     if(ahead>0&&room<inside&&o.stuck>=2){inside=room;blocked=o;}
-                }else if(room<nearest){nearest=room;stop=o;}
+                }else if(room<=brake+12&&room<nearest){nearest=room;stop=o;}
             }
             // Finish the reverse requests before holding the approaching queue.
             if(blocked!=null&&(passing||car.stuck>1.5f))Stops127Room(blocked,23-inside);
             if(stop!=null){
                 stop.stops128Wait=Mathf.Max(.3f,stop.stops128Wait);
-                if(clear&&!passing){
+#if AMHERST_TESTS
+                stop.stops129HeldBy=car.uid;
+#endif
+                if(conflict==null&&!passing){
                     if(stop.stops128Site!=wreck.uid){stop.stops128Site=wreck.uid;stop.stops128Passes=0;}
                     stop.stops128Passes++;
                 }
             }
-            return clear;
+#if AMHERST_TESTS
+            if(!passing)car.stops129Gap=conflict?.uid??0;
+#endif
+            return conflict==null;
         }
         bool Stops127Enter(Neighbor car,Neighbor wreck,float ahead,float want){
             var way=car.forward;
@@ -588,7 +603,11 @@ namespace Amherst
                 end+=way*Mathf.Max(0,Vector2.Dot(mate.lane-end,way)+BodyLength(mate)*.5f);
             }
             float gap=ahead-.5f*(BodyLength(car)+BodyLength(wreck));
-            if(gap<6&&Stops127CanBack(car)&&car.stops128Refused<2){
+            // Crash8Limit leaves no forward step inside its bumper margin.
+            if(gap<6&&Stops127CanBack(car)&&(gap<.91f||car.stops128Refused<2)){
+#if AMHERST_TESTS
+                car.stops129Gap=wreck.uid;
+#endif
                 if(car.stuck>1.5f){
                     car.stops127Lead=true;
                     Stops127Room(car,11-gap);
@@ -598,6 +617,9 @@ namespace Amherst
             car.stops127Lead=false;
             if(!Stops127Gap(car,end,way,wreck,want)){
                 car.stops128Wait=Mathf.Max(.15f,car.stops128Wait);
+#if AMHERST_TESTS
+                car.stops129HeldBy=car.stops129Gap;
+#endif
                 return false;
             }
             car.stops128Refused=0;car.stops127Way=way;car.stops127Exit=end;
@@ -658,8 +680,9 @@ namespace Amherst
                 return;
             }
             ref var m=ref car.manners22;
-            if(car.curving||car.held||car.gone||car.crash8Swerve!=0||car.speed>.1f||m.retry>0||
-                car.stuck<Life21Wait35&&!m.Priority)return;
+            if(car.curving||car.held||car.gone||car.crash8Swerve!=0||m.retry>0||
+               car.speed>.1f&&(life21Stage==Life21Stage.Idle||car.speed>PassSpeed89||
+                               (car.lane-life21At).sqrMagnitude>26*26))return;
             var right=new Vector2(-car.forward.y,car.forward.x);
             Neighbor nearest=null;
             float distance=0,shift=0;
@@ -667,6 +690,7 @@ namespace Amherst
                 var wreck=traffic[j];
                 if(wreck==car||wreck.deck!=car.deck||!Parked86(wreck)||Life21Leaving(wreck))continue;
                 bool service=Unloading22(wreck)||wreck.gone&&wreck.speed<.1f;
+                if(car.speed>.1f&&(service||wreck.life21==0))continue;
                 if(!service&&car.stuck<3.5f&&wreck.life21==0)continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
@@ -712,7 +736,9 @@ namespace Amherst
                 car.crash8Past=wreck.uid;car.crash8Want=want;
                 return;
             }
-            if(nearest!=null&&!Stops127Enter(car,nearest,distance,shift)){
+            // Roll into a clear gap only with the full run-up. A close car needs to stop and back up.
+            if(nearest!=null&&(car.speed<=.1f||distance>=.5f*(BodyLength(car)+BodyLength(nearest))+6)&&
+               !Stops127Enter(car,nearest,distance,shift)){
                 car.waitReason62="passing gap";car.waitUid62=nearest.uid;
             }
         }

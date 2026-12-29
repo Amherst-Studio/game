@@ -10,6 +10,7 @@ namespace Amherst
             public Neighbor car;
             public int uid,actor,way;
             public float still,phone,side;
+            internal float shove129Wait;
             public bool broken,inside,exited,stolen,phoning;
             public Vector2 door,corner,kerb,gate,spot;
         }
@@ -185,10 +186,11 @@ namespace Amherst
                 for(int i=0;i<2;i++){
                     ref var d=ref life21Pair[i];
                     if(d.car!=null&&d.exited&&!d.inside&&Life21Has(d.actor,out _)){
-                        Life21Points(i);
-                        // Retrace only the legs already walked. A ride can arrive mid-exit.
-                        d.way=3-d.way;
+                        d.way=0;
+                        shove129Routes[i].count=0;
+                        shove129Routes[i].retry=0;
                         life21Cast[d.actor].moving=false;
+                        life21Cast[d.actor].stalls=0;
                     }
                     Life21Pose_(d.actor,Life21Pose.None);
                 }
@@ -294,10 +296,8 @@ namespace Amherst
             float half=.5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,right))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,passing.forward)));
             return Vector2.Dot(c.lane-passing.lane,right)-half-BodyWidth(passing)*.5f-.45f;
         }
-        // Let the next driver look for a gap as soon as the wreck settles.
-        const float Life21Wait35=1;
         bool Life21Queue(out bool stuck){
-            bool passing=false,beside=false,waiting=false;stuck=false;
+            bool passing=false,beside=false;stuck=false;
             // Drivers ready to leave wait for whoever is going round them, but not for a car that is stuck there itself:
             // it waits for them, and both stood until the scene ran out of time.
             bool leaving=life21Stage==Life21Stage.Leave&&life21Time>=12;
@@ -312,24 +312,18 @@ namespace Amherst
                     var rear=life21Pair[1].car??life21Pair[0].car;
                     if(rear!=null&&Standing14(rear)){
                         float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
-                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20))c.stops128Wait=Mathf.Max(.15f,c.stops128Wait);
-                        if(gap>0&&gap<=15&&c.stuck>=Life21Wait35)waiting=true;
+                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20)){
+                            c.stops128Wait=Mathf.Max(.15f,c.stops128Wait);
+#if AMHERST_TESTS
+                            c.stops129HeldBy=rear.uid;
+#endif
+                        }
                     }
                 }
                 bool stands=leaving&&c.speed<.4f&&(c.stuck>6||life21Time>=30);
                 if(!stands&&c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
                 if(!stands&&side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
                 if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
-            }
-            // Make a gap before the first pass. Let cars already too close to stop go through.
-            // At 18 m a passer met the first of them nose to nose, still 2 m out of its lane.
-            if(passing||waiting)foreach(var c in traffic){
-                if(c.deck!=null||Vector2.Dot(c.forward,life21Dir)>-.6f)continue;
-                if(!passing&&(Stops128Turn(c,life21Pair[0].uid)||Stops128Turn(c,life21Pair[1].uid)))continue;
-                var delta=c.lane-life21At;
-                float along=Vector2.Dot(delta,life21Dir);
-                if(along>=26+c.speed*c.speed/20&&along<=63&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
-                    c.stops128Wait=Mathf.Max(.3f,c.stops128Wait);
             }
             return passing||beside;
         }
@@ -387,6 +381,157 @@ namespace Amherst
             Life21Go(d.actor,d.corner,1.65f,true);
             return true;
         }
+        // Only the two crash drivers need a path from the sidewalk to a live door.
+        struct Shove129Point {
+            internal Vector2 at;
+            internal float cost;
+            internal int parent;
+            internal bool visited;
+        }
+        sealed class Shove129Route {
+            internal readonly Shove129Point[] points=new Shove129Point[48];
+            internal int count,source,check,leg;
+            internal float retry;
+            internal Vector2 center,forward;
+            internal void Add(Vector2 p){
+                if(count<points.Length)points[count++]=new Shove129Point{at=p,cost=float.PositiveInfinity};
+            }
+            internal void Around(Vector2 at,Vector2 dir,float length,float width){
+                if((at-center).sqrMagnitude>100||count+4>points.Length)return;
+                var end=dir*(length*.5f+.55f);
+                var side=Life21Right(dir)*(width*.5f+.55f);
+                Add(at+end+side);Add(at+end-side);Add(at-end+side);Add(at-end-side);
+            }
+        }
+        readonly Shove129Route[] shove129Routes={new Shove129Route(),new Shove129Route()};
+
+        bool Shove129Player(Vector2 from,Vector2 next,bool planning){
+            float gap=Coop16Nearest2(next);
+            float radius=planning?.74f:.65f;
+            return gap<radius*radius&&gap<Coop16Nearest2(from)||Shove129Vehicle(next,planning?.39f:.3f);
+        }
+        bool Shove129Vehicle(Vector2 next,float margin,bool playersOnly=false){
+            if(!coop16ServerOn&&car!=null&&Street13BoxGap(next,shellMap,shellForward,shellLength,shellWidth)<margin)return true;
+            if(coop16On)for(int j=0;j<coop29SolidCount;j++){
+                ref var box=ref coop29Solids[j];
+                if(playersOnly&&box.seat<0)continue;
+                if(Street13BoxGap(next,box.map,box.forward,box.size.z,box.size.x)<margin)return true;
+            }
+            return false;
+        }
+        // A player can cover the only door left clear by a parked car.
+        bool Shove129Held(Neighbor c){
+            var offset=Life21Right(c.forward)*(BodyWidth(c)*.5f+.42f);
+            var left=c.lane-offset;var right=c.lane+offset;
+            bool a=Coop16Nearest2(left)<.65f*.65f||Shove129Vehicle(left,.3f,true);
+            bool b=Coop16Nearest2(right)<.65f*.65f||Shove129Vehicle(right,.3f,true);
+            return a&&(b||ParkedAt(right,.24f))||b&&ParkedAt(left,.24f);
+        }
+        void Shove129Start(int i,Folk f,Shove129Route route){
+            ref var d=ref life21Pair[i];
+            var c=d.car;
+            route.center=c.lane;route.forward=c.forward;
+            route.count=route.source=route.leg=0;route.check=1;
+            var right=Life21Right(c.forward);
+            d.side=Vector2.Dot(f.map-c.lane,right)<0?-1:1;
+            Life21Points(i);
+            route.Add(f.map);route.points[0].cost=0;
+            route.Add(d.door);route.Add(c.lane-(d.door-c.lane));
+            route.Around(c.lane,c.forward,BodyLength(c),BodyWidth(c));
+            // A shove toward the driver can leave them against the panel.
+            float along=Vector2.Dot(f.map-c.lane,c.forward);
+            route.Add(d.door+c.forward*along);
+            route.Add(f.map+c.forward*((along<0?-1:1)*(BodyLength(c)*.5f+.55f)-along));
+            route.Add(d.kerb);route.Add(d.gate);
+            if(!coop16ServerOn){
+                if(car!=null)route.Around(shellMap,shellForward,shellLength,shellWidth);
+                if(walking)route.Around(Coop29Home,c.forward,.5f,.5f);
+            }
+            if(coop16On){
+                for(int j=0;j<coop16Guests.Length;j++){
+                    var g=coop16Guests[j];
+                    if(j!=Coop16Me&&g.here&&g.heard&&(g.flags&F16Walking)!=0)route.Around(g.map,c.forward,.5f,.5f);
+                }
+                for(int j=0;j<coop29SolidCount;j++){
+                    ref var box=ref coop29Solids[j];
+                    route.Around(box.map,box.forward,box.size.z,box.size.x);
+                }
+            }
+            foreach(var parkedCar in parkedNear)
+                route.Around(parkedCar.map,parkedCar.forward,parkedCar.length,parkedCar.width);
+        }
+        // Test a few sight lines per tick. Try the nearer door first, then the far one.
+        bool Shove129Plan(Folk f,Shove129Route route){
+            var points=route.points;
+            for(int budget=4;budget>0;){
+                ref var start=ref points[route.source];
+                if(route.check>=route.count){
+                    start.visited=true;
+                    float best=float.PositiveInfinity;
+                    int pick=-1;
+                    for(int n=3;n<route.count;n++){
+                        ref var p=ref points[n];
+                        if(p.visited||p.cost>=best)continue;
+                        float score=p.cost+Mathf.Min(Vector2.Distance(p.at,points[1].at),Vector2.Distance(p.at,points[2].at));
+                        if(score<best){best=score;pick=n;}
+                    }
+                    if(pick<0){route.count=0;route.retry=life21Time+.3f;return false;}
+                    route.source=pick;route.check=1;
+                    continue;
+                }
+                int index=route.check++;
+                ref var end=ref points[index];
+                float cost=start.cost+Vector2.Distance(start.at,end.at);
+                if(index==route.source||end.visited||cost>=end.cost)continue;
+                budget--;
+                if(index<=2&&Coop16Nearest2(end.at)<.65f*.65f)continue;
+                if(!Wreck124WalkClear(f,start.at,end.at,true))continue;
+                end.cost=cost;end.parent=route.source;
+                if(index>2)continue;
+                // Reverse the links so each arrival advances exactly one leg.
+                int next=0;
+                while(index!=0){
+                    int parent=points[index].parent;
+                    points[index].parent=next;next=index;index=parent;
+                }
+                route.leg=next;
+                return true;
+            }
+            return false;
+        }
+        bool Shove129AtDoor(int i,Folk f){
+            ref var d=ref life21Pair[i];
+            ref var a=ref life21Cast[d.actor];
+            var route=shove129Routes[i];
+            var c=d.car;
+            if(route.count>0&&((c.lane-route.center).sqrMagnitude>.0025f||(c.forward-route.forward).sqrMagnitude>.0004f)){
+                route.count=0;a.moving=false;
+            }
+            if(a.moving)return false;
+            if(route.count>0&&route.leg!=0){
+                // A stall also clears moving. Never advance a leg until we got there.
+                if((f.map-a.goal).sqrMagnitude>.0004f)route.count=0;
+                else if(route.leg<=2){
+                    if(Coop16Nearest2(d.door)>=.65f*.65f&&!Shove129Vehicle(d.door,.3f))return true;
+                    route.count=0;
+                }
+                else route.leg=route.points[route.leg].parent;
+            }
+            if(route.count==0){
+                d.way=0;
+                if(life21Time<route.retry)return false;
+                Shove129Start(i,f,route);
+            }
+            if(route.leg==0&&!Shove129Plan(f,route))return false;
+            int leg=route.leg;
+            if(leg<=2){
+                d.side=Vector2.Dot(route.points[leg].at-c.lane,Life21Right(c.forward))<0?-1:1;
+                d.door=route.points[leg].at;
+            }
+            d.way=leg<=2?4:1;
+            Life21Go(d.actor,route.points[leg].at,leg<=2?1.55f:1.7f,true);
+            return false;
+        }
         bool Life21WalkDriver(int i,bool back){
             ref var d=ref life21Pair[i];
             if(d.car==null)return true;
@@ -400,29 +545,10 @@ namespace Amherst
             if(!Life21Has(d.actor,out var f)||f.life21!=1||f.rag!=null||f.flee>0||f.bump>0)return false;
             if(life21Cast[d.actor].slide>0)return false;
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
-            if(back&&d.way==0){
-                if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
-                // A parked car can cut across the diagonal from the sidewalk.
-                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f+.25f&&
-                   Wreck124WalkClear(f,d.door)){
-                    d.way=3;Life21Go(d.actor,d.door,1.55f,true);return false;
-                }
-                d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
-            }
-            if(!Life21There(d.actor))return false;
-            // The car may still be rolling to rest: each leg is taken round where it is now.
-            if(d.way<(back?4:2))Life21Points(i);
             if(back){
-                if(d.way==1){d.way++;Life21Go(d.actor,d.kerb,1.7f,true);return false;}
-                if(d.way==2){d.way++;Life21Go(d.actor,d.corner,1.7f,true);return false;}
-                if(d.way==3){d.way++;Life21Go(d.actor,d.door,1.55f,true);return false;}
-                if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
                 ref var a=ref life21Cast[d.actor];
                 if(a.slide==0){
-                    var was=d.door;Life21Points(i);
-                    if((d.door-was).sqrMagnitude>.04f){Life21Go(d.actor,d.door,1.55f,true);return false;}
-                    // Pushed aside or stopped short: once more to the door, or the driver stands there until the scene ends.
-                    if((f.map-d.door).sqrMagnitude>.09f){Life21Go(d.actor,d.door,1.55f,true);return false;}
+                    if(!Shove129AtDoor(i,f))return false;
                     a.seat=d.car.lane+Life21Right(d.car.forward)*(.36f*d.side);
                     a.slide=-1;a.slid=1;a.door=f.map;Life21Pose_(d.actor,Life21Pose.Crouch);
                 }
@@ -430,6 +556,8 @@ namespace Amherst
                 Life21Release(d.actor,f,true);d.actor=-1;d.inside=true;d.car.away23=0;
                 return true;
             }
+            if(!Life21There(d.actor))return false;
+            if(d.way<2)Life21Points(i);
             if(d.way==0){d.way++;Life21Go(d.actor,d.kerb,1.65f,true);return false;}
             if(d.way==1){d.way++;Life21Go(d.actor,d.gate,1.65f,true);return false;}
             if(d.way==2){d.way++;Life21Go(d.actor,d.spot,1.65f,true);return false;}
@@ -737,12 +865,20 @@ namespace Amherst
                     for(int i=0;i<2;i++){
                         ref var d=ref life21Pair[i];
                         if(d.car==null)continue;
-                        if(!d.broken&&Life21Moving(Life21Loose(d.car))&&life21Time<20){ready=false;continue;}
+                        if(!d.broken&&Life21Moving(Life21Loose(d.car))&&life21Time<20){
+                            if(!d.inside)life21Cast[d.actor].moving=false;
+                            ready=false;continue;
+                        }
                         if(d.broken||!Life21Lane(d.car,Life21Loose(d.car))){
                             if(!d.broken||d.inside||end||stuck||life21Since>=75||life21Time>=20)Life21Abandon(i);
                             else ready=false;
+                        }else if(!d.inside&&life21Cast[d.actor].slide==0&&Shove129Held(d.car)){
+                            // Neither door is available. Wait without spending the walk budget.
+                            life21Cast[d.actor].moving=false;
+                            shove129Routes[i].count=0;
+                            d.shove129Wait+=dt;ready=false;
                         }else if(!Life21WalkDriver(i,true)){
-                            if(life21Time>=20)Life21Abandon(i);else ready=false;
+                            if(life21Time-d.shove129Wait>=20)Life21Abandon(i);else ready=false;
                         }
                     }
                     if(ready)Life21Change(Life21Stage.Leave);

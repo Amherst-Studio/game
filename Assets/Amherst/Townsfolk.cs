@@ -780,11 +780,11 @@ namespace Amherst
             f.lift=Mathf.MoveTowards(f.lift,lift,dt*.9f);
         }
         // A step that would take someone further into a post, bin or bench.
-        bool FolkBumps(Vector2 from,Vector2 to){
+        bool FolkBumps(Vector2 from,Vector2 to,bool shove129Crossing=false){
             if(data.boltwood?.Opening(to,.65f)==true||Rally21Bars(from,to))return true;
             if(!StreetLife)return false;
             // The walk field also contains asphalt. Check the curb only when the half-meter cell changes.
-            if((Mathf.FloorToInt(from.x*2)!=Mathf.FloorToInt(to.x*2)||Mathf.FloorToInt(from.y*2)!=Mathf.FloorToInt(to.y*2))&&
+            if(!shove129Crossing&&(Mathf.FloorToInt(from.x*2)!=Mathf.FloorToInt(to.x*2)||Mathf.FloorToInt(from.y*2)!=Mathf.FloorToInt(to.y*2))&&
                 town.Paving(to)==1&&town.Paving(from)!=1&&FolkOnRoad(to))return true;
             propScratch.Clear();KerbsideProps.Near(to,.14f,propScratch);
             foreach(var hit in propScratch)if((to-hit.position).sqrMagnitude<(from-hit.position).sqrMagnitude)return true;
