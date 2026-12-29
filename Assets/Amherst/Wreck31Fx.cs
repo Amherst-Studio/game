@@ -87,6 +87,7 @@ namespace Amherst
             float spread=d.exploded?Mathf.Clamp01((d.ash-9)/7):1-d.fire/Damage31.Fuse;
             var end=c.turn*Vector3.forward*(d.fuel>=.99f?-1:1);
             var at=c.at+Vector3.up*.83f+end*(c.length*.32f*(fire?1-spread:1));
+            if(fire||d.Stage==Damage31.Step.Smoke)Smoke80(at,fire);
             if(used<wreck31Voices.Length&&(fire||!d.Dead)){
                 Wreck31Pool();var v=wreck31Voices[used++];
                 v.audio.transform.position=at+Vector3.up*.36f;

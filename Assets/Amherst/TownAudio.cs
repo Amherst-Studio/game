@@ -53,6 +53,7 @@ namespace Amherst
             }
             if(!ready75||phase!=1||d==null)return false;
             if(mix.town==null){
+                d.firstBell80=Homecoming.Bell80;
                 mix.town=d.mix;
                 if(!told){told=true;Debug.Log("AMHERST townsounds ready: "+d.bank.Sounds.Length+" sounds, "+T.Dsp.Rate+" Hz");}
             }
@@ -181,6 +182,7 @@ namespace Amherst
             int region=Mathf.Clamp((int)Valley.Region,0,places.Length-1);
             w.District=places[region];w.Canopy=canopy;
             w.Ear=ride==null?T.Ear.Outside:bike?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
+            if(Homecoming.Rooms19Inside)w.Ear=T.Ear.Room;
             w.Kind=ride;w.EngineOn=ride!=null&&(bike||Homecoming.Game?.Wreck31Current?.Power!=0);
             w.Rpm=rpm>=0?rpm:Valley.Rpm;w.Load=load>=0?Mathf.Clamp01(load):Mathf.Clamp01(Valley.Load);w.Speed=speed>=0?speed:Mathf.Abs(Valley.Speed);
             if(carRedline<=0){carIdle=w.Idle;carRedline=w.Redline;}       // what the mixer has for cars, back again after a ride
