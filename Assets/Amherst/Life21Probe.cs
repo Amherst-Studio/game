@@ -209,12 +209,19 @@ namespace Amherst
                 f.jogger=false;f.speed=1.25f;n++;break;
             }
         }
+        bool Traffic128AtCurb(Neighbor c)=>c.life21==2&&Life21Loose(c) is Crash8Car s&&s.wreck&&
+            Life21Rests(c)&&Traffic128CurbRoom(c,out float room)&&room<=.1f&&(Flags22(c)&12)==12;
         string Life21Remaining(){
             if(life21Stage!=Life21Stage.Idle)return life21Stage.ToString();
             foreach(var f in folks)if(f.alive&&(f.life21!=0||f.life21Road||f.life21First!=0||
                 f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))
                 return $" person {f.id} scene {f.life21} at {f.map} pose {f.life21Pose}";
-            foreach(var c in traffic)if(c.life21==1||Crash8Shell(c)!=null)return $" car {c.uid} dent {Crash8Shell(c)!=null} stuck {c.stuck:F1}";
+            foreach(var c in traffic){
+                if(c.life21==0&&Crash8Shell(c)==null)continue;
+                // A disabled car stays visible. It must be out of the travel lane with both signals on.
+                if(Traffic128AtCurb(c))continue;
+                return $" car {c.uid} dent {Crash8Shell(c)!=null} stuck {c.stuck:F1} life {c.life21} near {c.lane}";
+            }
             foreach(var a in life21Cast)if(a.scene!=0)return $" actor {a.id} scene {a.scene}";
             foreach(var s in life21Scenes)if(s.ticket!=0)return $" dispute {s.ticket}";
             foreach(var id in life21Falls)if(id!=0)return $" fall {id}";
@@ -301,7 +308,10 @@ namespace Amherst
             var covered=new bool[2];
             var lastCar=new[]{front.car.lane,rear.car.lane};
             bool[] present={true,true},rejoined={false,false};
-            float feed=2;int shown=0;
+            float feed=2,returnAt=-1;int shown=0;
+            bool frontClear=false,rearClear=false;
+            bool Cleared(Life21Driver d,bool valid)=>!valid||Traffic128AtCurb(d.car)||
+                d.car.life21==0&&d.car.crash8==0&&d.car.speed>.1f;
             Life21MeterStart();
             // A scene cut short by a town event nearby can end late: the game ends it itself, the check waits for that.
             while((elapsed<(miss?7:run==0?150:101)||!miss&&life21Stage!=Life21Stage.Idle&&elapsed<300)&&Life21On){
@@ -362,6 +372,13 @@ namespace Amherst
                 if(life21Stage==Life21Stage.Leave){
                     if(va)beforeA=front.car.lane;
                     if(vb)beforeB=rear.car.lane;
+                }
+                if(run==0&&hit&&(life21Stage>=Life21Stage.Back||life21Stage==Life21Stage.Idle)){
+                    if(returnAt<0)returnAt=elapsed;
+                    if(elapsed-returnAt<=25){
+                        frontClear|=Cleared(front,va);
+                        rearClear|=Cleared(rear,vb);
+                    }
                 }
                 if(hit&&elapsed<60){
                     // Feed the queue outside the shot. DriveCar still decides when and how to pass.
@@ -445,6 +462,7 @@ namespace Amherst
                 if(run==0){
                     queue.Report(controlled);
                     audit.Check(stuck<=50&&maxNose<=10,$"traffic stuck={stuck:F1} nose={maxNose:F1}");
+                    audit.Check(frontClear&&rearClear,$"moving or at curb by 25s {front.uid}={frontClear} {rear.uid}={rearClear}");
                     string left=Life21Remaining();
                     audit.Check(elapsed>=150&&left==null,"release at 150s"+left);
                     if(queue.reached<5&&!controlled){
@@ -542,10 +560,28 @@ namespace Amherst
                 c.lane=wreck.lane-way*(length+10);
                 Wreck124Plan(.06f);
                 life21Audit.Check(other.wreck124.back>0&&!c.wreck124.passing,"oncoming queue makes room before the first pass");
+                var tail=new Neighbor{type=2,uid=1212,forward=-way,lane=wreck.lane+way*(length+19)-side*3.6f};
+                traffic.Insert(0,tail);
+                Wreck124Plan(.06f);
+                life21Audit.Check(tail.wreck124.back>0,"oncoming request reaches the next car");
+                traffic.Remove(tail);
                 other.lane=wreck.lane+way*(length+23)-side*3.6f;
+                other.speed=9;other.stuck=0;
+                Wreck124Plan(.06f);
+                life21Audit.Check(!c.wreck124.passing&&other.wreck124.site==0,"moving car inside braking distance clears first");
+                other.speed=0;
                 Wreck124Plan(.06f);
                 life21Audit.Check(c.wreck124.passing&&c.crash8Past==wreck.uid&&!ride.wreck124.passing,
                     "only the lead car passes once the lane clears");
+                wreck.life21=0;wreck.crash8=0;
+                c.lane=c.wreck124.exit+way*6-side*2.5f;
+                c.crash8Swerve=-2.5f;
+                Wreck124Plan(.06f);
+                life21Audit.Check(c.wreck124.passing&&other.wreck124.site!=0,"oncoming lane stays held through rejoin");
+                life21Audit.Check(wreck.wreck124.site==c.uid,"restarting driver leaves room to merge");
+                c.lane+=side*2.5f;c.crash8Swerve=0;
+                Wreck124Plan(.06f);
+                life21Audit.Check(!c.wreck124.passing&&other.wreck124.site==0,"oncoming lane reopens after rejoin");
             }finally{
                 stops126Car=null;stops126Post=null;
                 traffic.Clear();traffic.AddRange(cars);parkedNear.Clear();parkedNear.AddRange(parkedCars);

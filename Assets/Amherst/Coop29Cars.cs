@@ -175,7 +175,8 @@ namespace Amherst
                 if((car.bus30Leg>=0||car.duty22==Duty22.Mail&&rounds22[2].car==car)!=(pass==0))continue;
                 if(car.ride14&&(aboard14||summon124Active))continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
-                bool thrown=car.crash8!=0&&!Life21Rests(car);
+                // A slow curb push keeps the same tracks and hazard lamps as the stopped wreck.
+                bool thrown=car.crash8!=0&&!Life21Rests(car,car.life21==2?1:.01f);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
                 int look=Cars124Code(car.type,paint);
                 w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));

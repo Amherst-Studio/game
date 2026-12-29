@@ -16,7 +16,7 @@ namespace Amherst
         struct Life21Wreck {
             public Neighbor car;
             public int uid;
-            public float unseen;
+            public float unseen,traffic128Retry;
         }
         readonly Life21Driver[] life21Pair=new Life21Driver[2];
         readonly Life21Wreck[] life21Left=new Life21Wreck[2];
@@ -24,7 +24,7 @@ namespace Amherst
         readonly int[] life21Refused=new int[(int)Life21Refusal.Count];
         Life21Stage life21Stage;
         Vector2 life21At,life21Dir,life21Stand;
-        float life21Time,life21Since,life21InterruptedAt,life21Brake,life21Target,life21Turn,life21Delay,life21Closing;
+        float life21Time,life21Since,life21Brake,life21Target,life21Turn,life21Delay,life21Closing;
         int life21Frame,life21Talker,life21Ticket,life21Push;
         bool life21Near,life21Braking,life21Pushed,life21Quarrel;
         string life21Cause;
@@ -37,10 +37,10 @@ namespace Amherst
             var s=crash8Cars[c.crash8-1];
             return s!=null&&s.active&&s.car==c&&s.uid==c.uid?s:null;
         }
-        bool Life21Rests(Neighbor c){
+        bool Life21Rests(Neighbor c,float speedSquared=.01f){
             if(c.life21==0)return false;
             var s=Life21Loose(c);
-            return s!=null&&s.body.linearVelocity.sqrMagnitude<.01f&&(s.body.rotation*Vector3.up).y>.9f;
+            return s!=null&&s.body.linearVelocity.sqrMagnitude<speedSquared&&(s.body.rotation*Vector3.up).y>.9f;
         }
         bool Life21Drives(Neighbor c,float dt)=>c.life21==1&&life21Stage!=Life21Stage.Idle;
         // Move both cars together after TrafficTick. Their relative speed and bumper gap
@@ -172,7 +172,6 @@ namespace Amherst
                 $"LIFE21 back from {life21Stage} at {life21Time:F1} s, drivers at step {life21Pair[0].way}/{life21Pair[1].way}"));
             life21Stage=next;life21Time=0;life21Frame=0;
             if(next==Life21Stage.Talk){life21Turn=0;life21Talker=life21Cause=="tourist"?1:0;}
-            if(next==Life21Stage.Approach)life21InterruptedAt=-1;
             if(next==Life21Stage.Back){
                 Life21GatherDrop();
                 for(int i=0;i<2;i++){
@@ -192,13 +191,7 @@ namespace Amherst
                     Life21Pose_(d.actor,Life21Pose.None);
                 }
             }
-            if(next==Life21Stage.Leave){
-                life21Delay=0;
-                foreach(var d in life21Pair){
-                    var s=Life21Loose(d.car);
-                    if(s!=null)s.wreck=false;
-                }
-            }
+            if(next==Life21Stage.Leave)life21Delay=0;
         }
         bool Life21Blocked(Neighbor c,float meters){
             if(meters<=0)return false;
@@ -279,10 +272,11 @@ namespace Amherst
             life21Pair[0].car?.uid==life21Pair[0].uid&&life21Pair[1].car?.uid==life21Pair[1].uid&&
             (life21Pair[0].car==c||life21Pair[1].car==c);
         bool Wreck124Leaving(Neighbor c){
-            if(c==null||c.life21!=1||life21Stage!=Life21Stage.Leave)return false;
+            // Drain the passing lane while the drivers walk back to their cars.
+            if(c==null||c.life21!=1||life21Stage<Life21Stage.Back)return false;
             // The player can keep the front driver parked. Leave the passing lane open.
             var first=life21Pair[0].car??life21Pair[1].car;
-            return first==null||(first.lane-player).sqrMagnitude>4.6f*4.6f;
+            return first==null||Coop16Nearest2(first.lane)>4.6f*4.6f;
         }
         bool Life21Queue(out bool stuck){
             bool passing=false;stuck=false;
@@ -292,9 +286,7 @@ namespace Amherst
                 float along=Vector2.Dot(delta,life21Dir),side=Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)));
                 if(side>=6||Mathf.Abs(along)>60)continue;
                 if(c.stuck>35&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
-                // Stop admitting new passes at Leave. Do not wait for a queue waiting on us.
-                if(c.wreck124.passing&&Mathf.Abs(along)<15&&
-                   (c.speed>.2f||life21Time<6||c.stuck<3))passing=true;
+                if(c.wreck124.passing&&Mathf.Abs(along)<15)passing=true;
             }
             return passing;
         }
@@ -477,16 +469,6 @@ namespace Amherst
             d=default;d.actor=-1;
         }
         static bool Life21Moving(Crash8Car s)=>s!=null&&s.body.linearVelocity.sqrMagnitude>=.01f;
-        // The scene has run out of time: whoever sits in a car that can drive, drives on.
-        bool Life21DriveOff(){
-            bool any=false;
-            foreach(var d in life21Pair)any|=d.car!=null&&d.inside&&!d.broken;
-            if(!any)return false;
-            for(int i=0;i<2;i++)if(life21Pair[i].car!=null&&(!life21Pair[i].inside||life21Pair[i].broken))Life21Abandon(i);
-            Life21GatherDrop();
-            Life21Change(Life21Stage.Leave);
-            return true;
-        }
         bool Life21Lane(Neighbor c,Crash8Car s){
             if(s==null||!Life21Route(c))return false;
             var lane=TrafficLane(c,c.position,c.to,out var dir);
@@ -501,19 +483,39 @@ namespace Amherst
             var s=Life21Loose(c);
             if(Life21Moving(s))return;                  // still sliding, or being pushed
             if(!Life21Lane(c,s)){Life21Abandon(i);return;}
-            if((c.lane-player).sqrMagnitude<=4.6f*4.6f)return;
+            if(Coop16Nearest2(c.lane)<=4.6f*4.6f)return;
             Crash8Rejoin(c.crash8-1);c.life21=0;
             d=default;d.actor=-1;
-            if(i==0)life21Delay=life21Time+2.5f;
+            if(i==0)life21Delay=life21Time+1.5f;
+        }
+        // Stop at the paved edge. A parked car or a pedestrian can cut the push short.
+        bool Traffic128CurbRoom(Neighbor c,out float room){
+            room=0;
+            if(c.deck!=null||!RoadNear(c.lane,out var road)||road.id!=c.road.id||
+               Vector2.Dot(Direction(road.heading),c.forward)*c.step<.95f)return false;
+            room=CurbRoom22(road,c.lane,Life21Right(c.forward),BodyWidth(c)*.5f);
+            return true;
+        }
+        float Traffic128Push(Neighbor c){
+            if(!Traffic128CurbRoom(c,out float room)||room<=.06f)return 0;
+            var next=c.lane+Life21Right(c.forward)*Mathf.Min(.18f,room);
+            if(!Surface22(c,next,c.forward,false)||Obstacle22(c,next,c.forward,close:true))return 0;
+            return Mathf.Min(.65f,room*3);
         }
         void Life21Cleanup(float dt,bool reset){
             for(int i=0;i<life21Left.Length;i++){
                 ref var w=ref life21Left[i];
                 if(w.car==null)continue;
-                if(!reset&&Life21Valid(w.car,w.uid)&&Life21Loose(w.car)!=null){
-                    float dist=(w.car.lane-player).sqrMagnitude;
-                    w.unseen=Life21Hidden(w.car.lane)?w.unseen+dt:0;
-                    if(town.Resident(Cell(w.car.lane))&&dist<=300*300&&(dist<=40*40||w.unseen<4))continue;
+                if(!reset&&Life21Valid(w.car,w.uid)&&Life21Loose(w.car) is Crash8Car s){
+                    float dist=Coop16Nearest2(w.car.lane);
+                    w.unseen=!Coop29Keeps(w.car.lane,300)&&Life21Hidden(w.car.lane)?w.unseen+dt:0;
+                    if(town.Resident(Cell(w.car.lane))&&dist<=300*300&&(dist<=40*40||w.unseen<4)){
+                        if((w.traffic128Retry-=dt)<=0&&s.body.IsSleeping()){
+                            w.traffic128Retry=.5f;
+                            if(Traffic128Push(w.car)>0)s.body.WakeUp();
+                        }
+                        continue;
+                    }
                     Crash8Retire(w.car.crash8-1);
                 }
                 if(w.car.uid==w.uid){w.car.life21=0;if(reset)w.car.away23=0;}
@@ -533,7 +535,6 @@ namespace Amherst
             System.Array.Clear(life21Pair,0,life21Pair.Length);
             life21Stage=Life21Stage.Idle;life21Ticket=-1;
             life21Time=life21Since=life21Delay=life21Frame=0;
-            life21InterruptedAt=-1;
             Life21Cleanup(0,true);
             foreach(var c in traffic)c.life21=0;
         }
@@ -564,8 +565,8 @@ namespace Amherst
                 }
                 var s=Life21Loose(c);
                 if(s==null){Life21Abandon(i);end=true;continue;}
-                float dist=(c.lane-player).sqrMagnitude;
-                if(!town.Resident(Cell(c.lane))||dist>300*300||dist>160*160&&Life21Hidden(c.lane)){
+                float dist=Coop16Nearest2(c.lane);
+                if(!town.Resident(Cell(c.lane))||dist>300*300||dist>160*160&&!Coop29Keeps(c.lane,300)&&Life21Hidden(c.lane)){
                     Crash8Retire(c.crash8-1);Life21Abandon(i);end=true;continue;
                 }
                 if(Life21Rests(c)){
@@ -616,7 +617,6 @@ namespace Amherst
                 }
                 return;
             }
-            if(life21Since>=95&&life21Stage!=Life21Stage.Leave&&!Life21DriveOff()){Life21Finish("cap");return;}
             bool passing=Life21Queue(out bool stuck);
             if(!end&&life21Stage>=Life21Stage.Out&&life21Stage<Life21Stage.Watch&&pushed&&!life21Pushed){
                 if(++life21Push>1||!life21Pair[0].exited||!life21Pair[1].exited)end=true;
@@ -627,9 +627,7 @@ namespace Amherst
                 }
             }
             life21Pushed=pushed;
-            if((end||stuck)&&life21InterruptedAt<0)life21InterruptedAt=life21Since;
-            if(life21InterruptedAt>=0&&life21Since-life21InterruptedAt>=14.8f&&life21Stage!=Life21Stage.Leave&&
-               !Life21DriveOff()){Life21Finish("interrupted");return;}
+            // An interruption ends the conversation. Back owns the return deadline, including the door.
             if((end||stuck||life21Since>=75)&&life21Stage<Life21Stage.Back)Life21Change(Life21Stage.Back);
             switch(life21Stage){
                 case Life21Stage.Hit:Life21Hit();break;
@@ -691,7 +689,8 @@ namespace Amherst
                     break;
                 case Life21Stage.Leave:
                     if(life21Time>=240){Life21Finish("cap");return;}      // never held for good, whatever stands in the way
-                    if(passing)return;
+                    // After a short head start the passing car keeps its reservation. DriveCar checks each step.
+                    if(passing&&life21Time<1.5f)return;
                     Life21Leave(0);
                     if(life21Pair[0].car==null&&life21Time>=life21Delay)Life21Leave(1);
                     if(life21Pair[1].car==null&&life21Pair[0].car==null)Life21Finish("rejoined");
