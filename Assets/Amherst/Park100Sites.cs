@@ -99,15 +99,27 @@ namespace Amherst
         }
         readonly Park100Survey[] park100Survey={new(0),new(1),new(2)};
         // Places found by "-park100Probe -park100Places" on this map: x, y and heading of every seat.
-        // Run it again and paste the result when the lawns, paths or trees change. Null: search while playing.
-        static readonly float[][] park100Table={null,
+        // Run it again and paste the result when the lawns, paths or trees change. The search itself only runs there.
+        static readonly float[][] park100Table={
+            // Guitar and students (seats 3, 5, 6) are set by hand on the open west side.
+            new[]{
+                -374f,1670f,0f, -374f,1660f,3.141f, -380f,1665f,0f, -380f,1645f,0.6f,
+                -368f,1635f,2.203f, -383f,1637.9f,0f, -383f,1636.1f,3.142f, -379.19f,1670.35f,-2.247f,
+                -379.84f,1672.03f,-0.153f, -380.97f,1670.62f,1.942f, -343.27f,1629.74f,-0.783f, -345.01f,1629.27f,1.312f,
+                -343.73f,1628f,-2.877f, -347.36f,1671.98f,0.35f, -347.67f,1670.2f,2.444f, -345.98f,1670.82f,-1.745f
+            },
             new[]{
                 -993.6f,133.8f,0f, -993.6f,123.8f,3.141f, -980.4f,123f,0f, -993.6f,208f,2.318f,
                 -984.8f,146.4f,0.185f, -1012.35f,123.59f,0.393f, -1011.66f,121.92f,-2.749f, -1012.23f,128.63f,1.739f,
                 -1010.54f,128f,-2.45f, -1010.84f,129.77f,-0.355f, -1029.51f,208.76f,0.751f, -1029.1f,207.01f,2.846f,
                 -1027.79f,208.23f,-1.343f
             },
-            null};
+            new[]{
+                -182.2f,2147.8f,0f, -182.2f,2137.8f,3.141f, -191f,2128.2f,0f, -182.2f,2125.2f,-0.566f,
+                -182.2f,2094.4f,0.669f, -176.58f,2073.1f,-0.785f, -177.85f,2071.83f,2.356f, -178.5f,2120.03f,2.4f,
+                -176.78f,2120.58f,-1.789f, -178.11f,2121.79f,0.306f, -169f,2148.24f,0f, -169.9f,2146.68f,2.094f,
+                -168.1f,2146.68f,-2.094f
+            }};
         bool park100Searching;
 
         void Park100Layout(int site,Vector2[] spots,float[] headings,long until){
