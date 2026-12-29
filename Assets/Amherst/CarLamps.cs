@@ -430,7 +430,8 @@ namespace Amherst {
                 if(level>.01f){
                     if(item.paint>=11004&&item.paint<12000)continue;
                     var pose=item.pose;
-                    if(Wreck31Finish(pose.GetPosition()) is Wreck31Damage wreck&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
+                    var wreck=Wreck31Finish(pose.GetPosition());
+                    if(wreck!=null&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
                     Vector3 pos=pose.GetColumn(3);
                     float d2=(pos-eye).sqrMagnitude;
                     if(d2>420*420||!Valley.Visible(pos,18)){lampCulled++;continue;}
@@ -441,7 +442,7 @@ namespace Amherst {
                     var h=lampFleetHead[type];var t=lampFleetTail[type];
                     if(item.own){h=town.model14.head;t=town.model14.tail;}
                     for(int s=-1;s<=1;s+=2){
-                        lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(h.x*s,h.y,h.z)),rotation,Vector3.one));
+                        if(!Deform124Dark(wreck,s))lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(h.x*s,h.y,h.z)),rotation,Vector3.one));
                         var rear=Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(t.x*s,t.y,t.z)),back,Vector3.one);
                         if(item.braking)lampGlowBrake.Add(rear);else lampGlowTail.Add(rear);
                     }
@@ -450,7 +451,8 @@ namespace Amherst {
                         bool close=d2<60*60&&Valley.Quality>.6f;
                         var deck=data.spans.At(new Vector2(pos.x,-pos.z));
                         bool upper=deck!=null&&pos.y>data.Height(new Vector2(pos.x,-pos.z))+1;
-                        LampPoolAt(lampPoolAhead,pos,forward,h.z+.2f,h.z+17,6.2f,1,upper,close?6:3);
+                        if(!Deform124Dark(wreck,-1)||!Deform124Dark(wreck,1))
+                            LampPoolAt(lampPoolAhead,pos,forward,h.z+.2f,h.z+17,6.2f,1,upper,close?6:3);
                         LampPoolAt(item.braking?lampPoolBrake:lampPoolTail,pos,forward,t.z+.1f,t.z-(item.braking?5.4f:4.2f),item.braking?4:3.2f,1,upper,close?3:2);
                     }
                 }

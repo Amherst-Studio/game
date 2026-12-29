@@ -212,9 +212,8 @@ namespace Amherst
             foreach(var f in folks)if(f.alive&&(f.life21!=0||f.life21Road||f.life21First!=0||
                 f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))
                 return $" person {f.id} scene {f.life21} at {f.map} pose {f.life21Pose}";
-            foreach(var c in traffic)if(c.life21==1||c.life21Dent!=null)return $" car {c.uid} dent {c.life21Dent!=null} stuck {c.stuck:F1}";
+            foreach(var c in traffic)if(c.life21==1||Crash8Shell(c)!=null)return $" car {c.uid} dent {Crash8Shell(c)!=null} stuck {c.stuck:F1}";
             foreach(var a in life21Cast)if(a.scene!=0)return $" actor {a.id} scene {a.scene}";
-            foreach(var d in life21Dents)if(d.car!=null)return $" dent {d.uid}";
             foreach(var s in life21Scenes)if(s.ticket!=0)return $" dispute {s.ticket}";
             foreach(var id in life21Falls)if(id!=0)return $" fall {id}";
             foreach(var busy in life21Busy)if(busy)return " director busy";

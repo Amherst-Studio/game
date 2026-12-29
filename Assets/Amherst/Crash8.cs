@@ -21,7 +21,7 @@ namespace Amherst
         Vector3 crash8Point,crash8Normal;
         int crash8Stuck;
         bool crash8Told,crash8Kicked;
-        Collider crash8Other,crash8Last;          // of this step, and the last one at all
+        Collider crash8Other,crash8Last;          // strongest in this window, then last seen
         SolidBreakable crash8Break;
         Vector3 crash8BreakPoint,crash8BreakImpulse;
         // Read by the probe.
@@ -60,10 +60,10 @@ namespace Amherst
         }
         // Cabin and rounded nose follow the selected car.
         void Crash8Shape(){
-            if(crash8Touring==touring&&crash8Ride==tune18Key)return;
+            if(crash8Touring==touring&&crash8Ride==tune18Key&&deform124ShellKey==Wreck31Active)return;
             crash8Touring=touring;crash8Ride=tune18Key;
             // Read this car's dentable meshes now, not in the middle of the first hit.
-            if(!Valley.Headless)Crash8Prepare(touring?1:0);
+            if(!Valley.Headless&&tune18Key<0)Crash8Prepare(touring?1:0);
             var shell=chassis.GetComponent<BoxCollider>();
             float top=touring?1.23f:1.17f;
             crash8CabinBox.size=new Vector3(1.46f,top-.94f,touring?1.65f:1.45f);
@@ -78,6 +78,7 @@ namespace Amherst
             float front=shell.center.z+shell.size.z*.5f;
             crash8NoseShape.radius=.2f;crash8NoseShape.height=shell.size.x-.06f;
             crash8NoseShape.center=new Vector3(0,.55f,front-.16f);
+            Deform124Stock(shell);
             // The explicit mass properties survive added colliders; set them again to be certain.
             Tune18Weigh();
         }
@@ -86,7 +87,7 @@ namespace Amherst
             if(!crash8Built)Crash8Build();
             Crash8Shape();
             crash8PreVelocity=chassis.linearVelocity;crash8PreSpin=chassis.angularVelocity;
-            crash8Other=null;
+            if(crash8Window<=0)crash8Other=null;
             var up=chassis.rotation*Vector3.up;
             int grounded=0;
             for(int i=0;i<4;i++)if(tires[i].isGrounded)grounded++;
@@ -128,7 +129,7 @@ namespace Amherst
             float closing=Mathf.Max(0,-Vector3.Dot(crash8PreVelocity+Vector3.Cross(crash8PreSpin,point-chassis.worldCenterOfMass),normal));
             // A jump landed on the wheels is not a crash either: up to a fall of 5 m it is a thump that hurts nobody.
             if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
-            if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
+            if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))),hit);
             if(enter&&other!=null)Rage27ContactBody(other.attachedRigidbody,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal)),closing);
             if(other!=null)Factions28Nudged(other.attachedRigidbody);
             if(!enter||dv<=.025f){
@@ -143,13 +144,13 @@ namespace Amherst
                 crash8Break=fragile;crash8BreakPoint=point;crash8BreakImpulse=hit.impulse;
             }
         }
-        void Crash8Report(Vector3 point,Vector3 normal,float dv,Collider other,float closing){
+        void Crash8Report(Vector3 point,Vector3 normal,float dv,Collider other,float closing,Collision hit){
             if(crash8Window<=0){crash8Window=.05f;crash8Sum=crash8Best=crash8Reach=0;crash8Kicked=false;}
             crash8Sum+=dv;
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
-            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;crash8Other=other;if(other!=null)crash8Last=other;Crash8Struck(other);}
+            if(dv>crash8Best){Deform124Remember(hit,other);crash8Best=dv;crash8Point=point;crash8Normal=normal;crash8Other=other;if(other!=null)crash8Last=other;Crash8Struck(other);}
         }
         // Right after physics.
         void Crash8PostStep(){
@@ -168,7 +169,11 @@ namespace Amherst
             if(crash8SoundWait>0)crash8SoundWait-=Step;
             if(crash8ScrapeWait>0)crash8ScrapeWait-=Step;
             if(crash8Window>0&&!crash8Kicked&&crash8Sum>6){crash8Kicked=true;Crash8Kick(crash8Point,crash8Normal,crash8Sum);}
-            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum,crash8Other&&crash8Other.attachedRigidbody?(byte)1:(byte)0);
+            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f){
+                Deform124Scale(ref deform124Patch,Mathf.Min(40,crash8Sum));
+                Crash8Impact(crash8Point,crash8Normal,crash8Sum,crash8Other&&crash8Other.attachedRigidbody?(byte)1:(byte)0,deform124Patch);
+                deform124Other=default;
+            }
             Crash8Upright();
             long spent=Stopwatch.GetTimestamp()-began;
             crash8StepTicks+=spent;crash8StepCount++;if(spent>crash8StepWorst)crash8StepWorst=spent;
@@ -184,14 +189,13 @@ namespace Amherst
             chassis.angularVelocity+=Vector3.up*Mathf.Clamp(yaw*.35f,-2.4f,2.4f);
         }
         bool hydrant83;
-        void Crash8Impact(Vector3 point,Vector3 normal,float dv,byte kind=0){
+        void Crash8Impact(Vector3 point,Vector3 normal,float dv,byte kind=0,Deform124Patch patch=default){
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
             Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
-            Wreck31Impact(point,normal,dv,kind);
-            Crash8Dent(point,normal,dv);
+            Wreck31Impact(point,normal,dv,kind,patch);
             if(crash8SoundWait<=0){
                 crash8SoundWait=.14f;
                 contact83=kind==Wreck31Post?(hydrant83?4:3):kind==1?1:crash8Other is CapsuleCollider?2:0;
@@ -299,7 +303,8 @@ namespace Amherst
         void Crash8Repair(){
             crash8Window=crash8Hot=crash8Flipped=0;crash8Told=false;crash8Stuck=0;
             crash8Safe=new Vector3(player.x,0,-player.y);
-            if(!street13Other&&!missions13Lent)Crash8Mend(touring?1:0);
+            deform124Other=default;
+            if(!street13Other&&!missions13Lent&&Wreck31Current==null)Crash8Mend(touring?1:0);
         }
     }
     public sealed partial class Neighborhood

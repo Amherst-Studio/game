@@ -155,7 +155,7 @@ namespace Amherst
             public Transform coop29Phone;
             public bool coop29Style;
             public Material coop29Glass,coop29Wheel;
-            public readonly List<Mesh> coop29Meshes=new List<Mesh>();
+            internal Transform deform124Model;
             public Switch30Departure Switch30Leaving;
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
@@ -555,9 +555,10 @@ namespace Amherst
                     g.shell.SetPositionAndRotation(g.at,turn);
                     g.travel+=g.speed*dt;
                 }
+                var alignment124=Wreck31At(Wreck31Own(g.coop29Id));
                 for(int i=0;i<4;i++){
                     var hub=g.hubHome[i]-Vector3.up*g.lift;
-                    var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
+                    var steer=Deform124Alignment(alignment124,i)*Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
                     var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
                     var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
                     if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);

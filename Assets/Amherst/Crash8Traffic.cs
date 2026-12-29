@@ -16,7 +16,7 @@ namespace Amherst
             public Vector2 crash8Blend;   // decaying offset after rejoining
             public float crash8Back;      // metres still to back up, to get the nose out
             public void Crash8Fresh(){
-                crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
+                crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;
                 steer79=default;odo79=recover79=0;backing79=false;
             }
         }
@@ -28,7 +28,6 @@ namespace Amherst
             public long wreck31Key;public float wreck31Wait,wreck31Water;
             public float age,still,unseen,wait,travel,damage;
             public int collide16Owner;     // police car or opponent + 1 (Collide16.cs)
-            public Mesh dent;
             public Car20 kept;            // a bought or worked-on car, to be stood again where it comes to rest (Upgrades20.cs)
         }
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
@@ -270,7 +269,6 @@ namespace Amherst
             s.car=null;s.active=false;
             // Quitting tears the cars down in any order: this one may already be gone.
             if(s.go!=null)s.go.SetActive(false);
-            if(s.dent!=null){Destroy(s.dent);s.dent=null;crash8Dents--;}
         }
         void Crash8Retire(int i){
             var s=crash8Cars[i];
@@ -636,12 +634,16 @@ namespace Amherst
         // Drawn pose of a loose car, and the kerbside cars that have gone loose.
         static Matrix4x4 P1WreckPose(Transform t)=>Matrix4x4.TRS(t.position+Vector3.up*.012f,t.rotation,Vector3.one);
         Matrix4x4 Crash8Pose(Neighbor car)=>P1WreckPose(crash8Cars[car.crash8-1].go.transform);
-        Mesh Crash8Shell(Neighbor car)=>car.crash8==0?car.life21Dent:crash8Cars[car.crash8-1].dent;
+        Mesh Crash8Shell(Neighbor car){
+            if(crash8Dents==0||!wreck31.TryGetValue(Wreck31Traffic(car),out var r))return null;
+            var state=r.deform124;
+            return state!=null&&state.ready&&state.shape!=null&&state.shape.parts.Count>0?state.shape.parts[0].copy:null;
+        }
         void Crash8SubmitParked(){
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||!s.parked)continue;
-                town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,parked=true,dent=s.dent,
+                town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,parked=true,
                     pose=P1WreckPose(s.go.transform)});
             }
         }

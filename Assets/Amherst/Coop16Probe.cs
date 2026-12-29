@@ -89,6 +89,7 @@ namespace Amherst
             coop29Testing=testing&&Coop29ProbeSelected;
             coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(testing&&Valley.Has("-wreck31Probe")&&!coop16Probing)StartCoroutine(Wreck31Probe());
+            if(testing&&Valley.Has("-deform124Probe")&&!coop16Probing)StartCoroutine(Deform124Probe());
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){

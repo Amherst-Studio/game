@@ -347,11 +347,11 @@ namespace Amherst
                 yield return Crash8Crash(run,2,0,0);
                 float dent=Crash8Deepest;bool lamp=Crash8LampBroken(1)||Crash8LampBroken(-1);
                 Crash8Clear();
-                Recover();
+                Crash8Check(run,Wreck31Repair(),"shop declined repair");
                 Crash8Check(run,dent>.08f,"no dent");
                 Crash8Check(run,dent<=Crash8MaxDent+.001f,"dent too deep");
                 Crash8Check(run,lamp,"no broken headlight");
-                Crash8Check(run,Crash8Deepest==0&&!Crash8LampBroken(1)&&!Crash8LampBroken(-1),"not repaired on R");
+                Crash8Check(run,Crash8Deepest==0&&!Crash8LampBroken(1)&&!Crash8LampBroken(-1),"shell or lamps still damaged after repair");
                 run.drivable=10;run.penetration=0;run.gain=0;
                 Crash8Log(run);
                 UnityEngine.Debug.Log($"CRASHPROBE damage: dent {Crash8F(dent)} m, lamp broken {lamp}, after R {Crash8F(Crash8Deepest)} m; worst dent pass {Crash8F((float)crash8DentWorst)} ms over {crash8DentHits} hits");
@@ -671,7 +671,7 @@ namespace Amherst
                 for(int i=0;i<part.work.Length;i++){
                     var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
                     if(Mathf.Abs(rest.x)<.55f||rest.y>.95f)continue;
-                    var off=part.toBody.MultiplyVector(part.off[i]);
+                    var off=part.toBody.MultiplyVector(part.work[i]-part.rest[i]);
                     if(Mathf.Abs(rest.z)<1.6f)deep=Mathf.Max(deep,Mathf.Abs(off.x));
                     if(rest.z>-.55f&&rest.z<.75f)drop=Mathf.Max(drop,Mathf.Abs(off.y));
                     var at=rest+off;
