@@ -1091,7 +1091,7 @@ namespace Amherst
                 if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
                 car.stuck=0;
             }
-            try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
+            try{AdvanceManners22(car,ref meters,dt);}catch(System.Exception e){MannersFault22(e);}
             if(data.boltwood!=null&&meters>0){
                 var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
                 if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){

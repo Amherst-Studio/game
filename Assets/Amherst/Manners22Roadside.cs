@@ -31,12 +31,27 @@ namespace Amherst
         bool Passing22(Neighbor c,int id)=>mannersLive22 && (id!=PlayerPass22 || !walking) && c.manners22.move==Move22.Pass &&
             c.manners22.passing==id && c.manners22.delay<=0;
 
-        // Reject stale blocks, drop-offs, unpaved edges, buildings and parked
-        // bodies. The spatial hash includes poles, transit shelters and trees.
-        bool Surface22(Neighbor c,Vector2 p,Vector2 f,bool apron){
+        // Only an existing flank contact may slide, and only without closing the gap.
+        bool Stops126Parked(Neighbor c,Vector2 p,Vector2 f,float length,float width){
+            foreach(var s in parkedNear){
+                if(!Overlap(p,f,length+.35f,width+.18f,s.map,s.forward,s.length,s.width))continue;
+                float before=BoxGap(c.lane,f,length,width,s.map,s.forward,s.length,s.width,out var normal);
+                float after=BoxGap(p,f,length,width,s.map,s.forward,s.length,s.width,out _);
+                if(before>0 || after<-.2f || after<before-.0001f || Mathf.Abs(Vector2.Dot(f,normal))>.05f ||
+                   Mathf.Abs(Vector2.Dot(f,s.forward))<.99f)return true;
+            }
+            return false;
+        }
+        // Reject stale blocks, drop-offs, unpaved edges, buildings and parked bodies.
+        bool Surface22(Neighbor c,Vector2 p,Vector2 f,bool apron,bool squeeze=false){
+            float length=BodyLength(c),width=BodyWidth(c);
+            if(squeeze?Stops126Parked(c,p,f,length,width):ParkedHitsCar(p,f,length+.35f,width+.18f))return false;
+#if AMHERST_TESTS
+            if(c==stops126Car)return Stops126Surface(p,f,length,width);
+#endif
             var r=Right22(f);
-            float w=BodyWidth(c)*.5f,l=BodyLength(c)*.5f,h=data.Height(p);
-            if(ParkedHitsCar(p,f,l*2+.35f,w*2+.18f) || data.spans.At(p)!=null)return false;
+            float w=width*.5f,l=length*.5f,h=data.Height(p);
+            if(data.spans.At(p)!=null)return false;
             for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
                 var corner=p+f*(l*i*.92f)+r*(w*j*.92f);
                 if(town.Paving(corner)!=1 && !(apron && town.KerbsideDriveway(corner)))return false;
@@ -401,7 +416,7 @@ namespace Amherst
                 for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*m.shift;
             }
         }
-        partial void Shift22(Neighbor c,ref float metres){
+        partial void Shift22(Neighbor c,ref float metres,float dt){
             ref var m=ref c.manners22;
             if(metres<=0)return;
             float aim=m.target;
@@ -441,16 +456,15 @@ namespace Amherst
                 if(m.move==Move22.Approach || m.move==Move22.GiveWay || m.move==Move22.Pass && Mathf.Abs(m.shift)<.6f){
                     Back22(ref m);m.retry=2;m.next=c.traveled+24;
                 }
-                // Someone stands half a meter beside the car: roll past at a walk instead of waiting until they leave.
+                // The speed limit must also shorten this tick's clearance test.
                 if(m.job!=Job22.Bus && m.shift!=0 && c.waitUid62==0){
+                    c.speed=Mathf.Min(c.speed,1.4f);
+                    metres=Mathf.Min(metres,c.speed*dt);
                     var by=c.lane+c.forward*metres;
-                    // Already flank to flank with a parked car: straight on makes it no worse, only its bumper would.
-                    bool parked=ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c)) &&
-                        (!ParkedHitsCar(c.lane,c.Facing,BodyLength(c),BodyWidth(c)) || ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c)-.4f));
-                    bool other=Obstacle22(c,by,c.Facing,false,true);
-                    c.waitReason62=other?"roadside person or car":parked?"roadside parked car":"roadside squeeze";
-                    if(!other && !parked){
-                        c.speed=Mathf.Min(c.speed,1.4f);m.rate=0;c.lane-=m.offset;return;
+                    if(Obstacle22(c,by,c.Facing,close:true))c.waitReason62="roadside person or car";
+                    else if(!Surface22(c,by,c.Facing,m.driveway,true))c.waitReason62="roadside surface";
+                    else{
+                        c.waitReason62="roadside squeeze";m.rate=0;c.lane-=m.offset;return;
                     }
                 }
                 metres=c.speed=0;c.braking=true;m.rate=0;return;

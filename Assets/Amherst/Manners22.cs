@@ -51,7 +51,7 @@ namespace Amherst
 
         partial void ClearManners22();
         partial void Roadside22(Neighbor c,int slot,float dt,bool sample,float junction);
-        partial void Shift22(Neighbor c,ref float metres);
+        partial void Shift22(Neighbor c,ref float metres,float dt);
         partial void ReleaseManners22();
 
         void ResetManners22(){
@@ -327,10 +327,10 @@ namespace Amherst
                     m.driver==Driver22.Student?"Driver  “I’ve got class!”":m.driver==Driver22.Visitor?
                     "Driver  “Is this the way to campus?”":"Driver  “Can I get by?”",2.3f);
         }
-        void AdvanceManners22(Neighbor c,ref float metres){
+        void AdvanceManners22(Neighbor c,ref float metres,float dt){
             if(!mannersLive22 || c.manners22.move==Move22.Lane)return;
             long mark=StartCost22();
-            Shift22(c,ref metres);
+            Shift22(c,ref metres,dt);
             EndCost22(mark);
         }
         void FinishManners22(Neighbor c,float dt){
