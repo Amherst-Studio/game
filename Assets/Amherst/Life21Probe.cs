@@ -553,6 +553,10 @@ namespace Amherst
             // In front of the front car before anybody is back at the wheel.
             player=car.lane+car.forward*4.3f;speed=0;          // not a teleport: that would take the drivers away
             while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
+            for(int i=0;i<2;i++)if(!life21Pair[i].inside){
+                var d=life21Pair[i];bool has=Life21Has(d.actor,out var f);
+                Debug.Log(FormattableString.Invariant($"PROBE INFO shoved driver {i}: way {d.way} actor {d.actor} there {has&&Life21There(d.actor)} state {f?.state} at {f?.map} goal {f?.goal} door {d.door} corner {d.corner} kerb {d.kerb} gate {d.gate} side {d.side} car {d.car?.lane} facing {d.car?.forward} speed {f?.vel.magnitude:F2} life {f?.life21} flee {f?.flee:F1} bump {f?.bump:F1} rag {f?.rag!=null} slide {(has?life21Cast[d.actor].slide:0)}"));
+            }
             a.Check(life21Stage==Life21Stage.Leave&&life21Pair[0].inside&&life21Pair[1].inside,
                 $"shoved: both drivers back in, stage {life21Stage} after {age:F0}s");
             for(age=0;age<18;age+=ride19Dt)yield return null;

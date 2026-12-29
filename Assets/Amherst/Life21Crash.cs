@@ -419,7 +419,8 @@ namespace Amherst
                 if(a.slide==0){
                     var was=d.door;Life21Points(i);
                     if((d.door-was).sqrMagnitude>.04f){Life21Go(d.actor,d.door,1.55f,true);return false;}
-                    if((f.map-d.door).sqrMagnitude>.09f)return false;
+                    // Pushed aside or stopped short: once more to the door, or the driver stands there until the scene ends.
+                    if((f.map-d.door).sqrMagnitude>.09f){Life21Go(d.actor,d.door,1.55f,true);return false;}
                     a.seat=d.car.lane+Life21Right(d.car.forward)*(.36f*d.side);
                     a.slide=-1;a.slid=1;a.door=f.map;Life21Pose_(d.actor,Life21Pose.Crouch);
                 }
