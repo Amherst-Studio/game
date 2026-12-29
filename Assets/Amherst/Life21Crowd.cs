@@ -1,5 +1,9 @@
 using UnityEngine;
 using static Amherst.WorldData;
+#if AMHERST_TESTS
+using Unity.Profiling;
+using Stopwatch = System.Diagnostics.Stopwatch;
+#endif
 
 namespace Amherst
 {
@@ -129,38 +133,79 @@ namespace Amherst
                 life21Choose=life21HornRest=life21QueueCheck=life21Departure=0;life21Listening=false;
             }
         }
+#if AMHERST_TESTS
+        static readonly ProfilerMarker crowd126RecruitMarker=new ProfilerMarker("Life21.Recruit");
+        static readonly ProfilerMarker crowd126SpotMarker=new ProfilerMarker("Life21.Spot");
+        static readonly ProfilerMarker crowd126AssignMarker=new ProfilerMarker("Life21.AssignWitness");
+        int crowd126Attempts,crowd126Hired,crowd126Found,crowd126Missed,crowd126Rooms,crowd126Samples;
+        long crowd126Recruit,crowd126Peak,crowd126Hits,crowd126Misses,crowd126HitPeak,crowd126MissPeak,crowd126Bytes;
+        void Crowd126Report(){
+            double ms=1000.0/Stopwatch.Frequency;
+            Debug.Log($"PROBE INFO Life21 recruitment attempts={crowd126Attempts} assigned={crowd126Hired} total={crowd126Recruit*ms:F3}ms max={crowd126Peak*ms:F3}ms bytes={crowd126Bytes} "+
+                $"spot found={crowd126Found} total={crowd126Hits*ms:F3}ms max={crowd126HitPeak*ms:F3}ms failed={crowd126Missed} total={crowd126Misses*ms:F3}ms max={crowd126MissPeak*ms:F3}ms room={crowd126Rooms} pavement={crowd126Samples}");
+        }
+#endif
         bool Life21Pavement(Vector2 from,Vector2 to){
             var delta=to-from;
             int steps=Mathf.CeilToInt(delta.magnitude*4);
             for(int i=1;i<=steps;i++){
+#if AMHERST_TESTS
+                crowd126Samples++;
+#endif
                 var p=from+delta*((float)i/steps);
                 if(folkWalks.Kind(p)!=FolkWalks.Walk||ParkedAt(p,.26f)||town.InBuilding(p))return false;
             }
             return true;
         }
+        struct Crowd126Point {
+            internal Vector2 point;
+            internal float score;
+        }
+        readonly Crowd126Point[] crowd126Points=new Crowd126Point[17*4];
         bool Life21Spot(Folk f,Vector2 centre,out Vector2 spot){
+#if AMHERST_TESTS
+            using var sample126=crowd126SpotMarker.Auto();
+#endif
             spot=default;
             var away=(centre-FolkEye).normalized;
             if(away.sqrMagnitude<.5f)away=Direction(f.heading);
-            float bearing=Heading(away),best=12*12;
+            float bearing=Heading(away),distance=(f.map-centre).sqrMagnitude;
+            int count=0;
             // Work from the listener's side inwards, keeping the near half of the view clear.
             for(int k=0;k<17;k++){
                 float angle=bearing+(k-8)*.193f+.055f*(Valley.Hash01(f.id,k+215)-.5f);
                 var dir=Direction(angle);
+                float jitter=.16f*Valley.Hash01(f.id,238+k);
                 for(int r=0;r<4;r++){
-                    var p=centre+dir*(4.7f+r*.68f+.16f*Valley.Hash01(f.id,238+k));
+                    var p=centre+dir*(4.7f+r*.68f+jitter);
                     float score=(p-f.map).sqrMagnitude;
-                    if(score>=best||score<.36f||(p-centre).sqrMagnitude>=(f.map-centre).sqrMagnitude||
+                    if(score>=144||score<.36f||(p-centre).sqrMagnitude>=distance||
                        folkWalks.Kind(p)!=FolkWalks.Walk)continue;
-                    bool free=true;
-                    foreach(var w in life21Witnesses)if(w.role!=0&&(w.spot-p).sqrMagnitude<1.4f){free=false;break;}
-                    if(!free||!Street13Line(p,centre)||!StreetRoom(p)||!Life21Pavement(f.map,p))continue;
-                    best=score;spot=p;
+                    // Keep the earlier angle and radius first when distances tie.
+                    int i=count++;
+                    while(i>0&&crowd126Points[i-1].score>score){
+                        crowd126Points[i]=crowd126Points[i-1];i--;
+                    }
+                    crowd126Points[i]=new Crowd126Point{point=p,score=score};
                 }
             }
-            return best<144;
+            for(int i=0;i<count;i++){
+                var p=crowd126Points[i].point;
+                bool free=true;
+                foreach(var w in life21Witnesses)if(w.role!=0&&(w.spot-p).sqrMagnitude<1.4f){free=false;break;}
+                if(!free||!Street13Line(p,centre))continue;
+#if AMHERST_TESTS
+                crowd126Rooms++;
+#endif
+                if(!StreetRoom(p)||!Life21Pavement(f.map,p))continue;
+                spot=p;return true;
+            }
+            return false;
         }
         void Life21Recruit(ref Life21Audience g){
+#if AMHERST_TESTS
+            using var sample126=crowd126RecruitMarker.Auto();
+#endif
             int index=-1;
             for(int i=0;i<life21Witnesses.Length;i++)if(life21Witnesses[i].role==0){index=i;break;}
             if(index<0)return;
@@ -177,7 +222,22 @@ namespace Amherst
             }
             if(choice<0)return;
             var candidate=folks[choice];candidate.life21Attention.next=life21Age+4;
-            if(!Life21Spot(candidate,g.at,out var spot))return;
+#if AMHERST_TESTS
+            long start126=Stopwatch.GetTimestamp();
+#endif
+            bool found=Life21Spot(candidate,g.at,out var spot);
+#if AMHERST_TESTS
+            long elapsed126=Stopwatch.GetTimestamp()-start126;
+            if(found){
+                crowd126Found++;crowd126Hits+=elapsed126;crowd126HitPeak=System.Math.Max(crowd126HitPeak,elapsed126);
+            }else{
+                crowd126Missed++;crowd126Misses+=elapsed126;crowd126MissPeak=System.Math.Max(crowd126MissPeak,elapsed126);
+            }
+#endif
+            if(!found)return;
+#if AMHERST_TESTS
+            using var assign126=crowd126AssignMarker.Auto();
+#endif
             int actor=Life21Take(choice,4,3);
             if(actor<0)return;
             candidate.life21Attention.watching=false;
@@ -302,7 +362,17 @@ namespace Amherst
                 if(g.age>g.length||life21Stop==Life21Stop.EndNow||Life21Event(g.at)){g=default;continue;}
                 if(g.age<g.next||g.taken>=g.wanted||g.attempts>=12||g.age>5)continue;
                 g.attempts++;g.next=g.age+.23f;
+#if AMHERST_TESTS
+                long bytes126=System.GC.GetAllocatedBytesForCurrentThread(),start126=Stopwatch.GetTimestamp();
+                int taken126=g.taken;
+#endif
                 Life21Recruit(ref g);
+#if AMHERST_TESTS
+                long elapsed126=Stopwatch.GetTimestamp()-start126;
+                crowd126Attempts++;crowd126Hired+=g.taken-taken126;
+                crowd126Recruit+=elapsed126;crowd126Peak=System.Math.Max(crowd126Peak,elapsed126);
+                crowd126Bytes+=System.GC.GetAllocatedBytesForCurrentThread()-bytes126;
+#endif
             }
             life21HornRest-=dt;
             if((life21QueueCheck-=dt)<=0){
