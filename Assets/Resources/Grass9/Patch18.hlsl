@@ -47,13 +47,14 @@ void Bend18(float3 root,float high,float t,float own,float give,out float2 push,
     push=0; squash=1.;
     float2 wind=_PlantWind.xy, pw=root.xz;
     float speed=length(wind);
-    float2 dir=speed>.01?wind/speed:float2(1,0);
+    // Continuous through calm without normalizing a zero vector.
+    float2 drift=wind/max(speed,1.);
     float roll=Grass9Noise((pw-_PatchFlow18.xy)*.45);
     // Keep phase local to the blade. Projecting world position onto a changing
     // wind direction made distant fields flicker every time the wind turned.
     float flutter=sin(_PatchFlow18.z*(.9+own*.68)+own*39.);
     float bend=(.05+.09*speed*(.35+_PlantWind.z))*(roll*1.6-.35)+flutter*(.03+.012*speed);
-    push+=dir*bend*high*t*give*saturate(speed);
+    push+=drift*bend*high*t*give;
     float2 away=pw-_Grass9Feet.xz;
     float near=saturate(1.-length(away)/max(_Grass9Feet.w,.01))*step(abs(root.y-_Grass9Feet.y),.7);
     if(near>0.)
