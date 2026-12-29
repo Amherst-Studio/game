@@ -49,7 +49,7 @@ namespace Amherst
             foreach(var l in layers80)if(l!=null){l.Release80();Destroy(l.source80.gameObject);}
             System.Array.Clear(layers80,0,layers80.Length);
         }
-        void Bed80(string group,float gain,bool outside=true,Vector3? at=null,float radius=0,float priority=1){
+        void Bed80(string group,float gain,bool outside=true,Vector3? at=null,float radius=0,float priority=1,float cutoff128=19500){
             float distance=at.HasValue?Vector3.Distance(at.Value,Valley.CamPos):0;
             float far=radius>0?Mathf.Clamp01(distance/radius):0;
             bool shut=outside&&(room80||cabin80);
@@ -69,7 +69,7 @@ namespace Amherst
             n80=Mathf.Min(wanted80.Length,n80+1);
             for(int j=n80-1;j>i;j--)wanted80[j]=wanted80[j-1];
             wanted80[i]=new Want80{group80=group,gain80=gain,score80=score,at80=at??Valley.CamPos,
-                spatial80=at.HasValue,cut80=shut?1250:Mathf.Lerp(19500,1800,far)};
+                spatial80=at.HasValue,cut80=shut?1250:Mathf.Min(cutoff128,Mathf.Lerp(19500,1800,far))};
         }
         void Match80(){
             foreach(var l in layers80)l.target80=0;
@@ -77,7 +77,11 @@ namespace Amherst
                 ref var w=ref wanted80[i];
                 Layer80 slot=null;
                 foreach(var l in layers80){
-                    if(l.line80?.group==w.group80){slot=l;break;}
+                    if(l.line80?.group==w.group80){
+                        // Let a new take fade in before this one reaches its seam.
+                        if(Voice76.Sounds128Line(l.line80)&&(!l.source80.isPlaying||l.source80.time>l.line80.clip.length-.85f))continue;
+                        slot=l;break;
+                    }
                     if(l.line80==null)slot=l;
                 }
                 if(slot==null)continue;
@@ -85,8 +89,9 @@ namespace Amherst
                     if(!takes80.TryGetValue(w.group80,out int index))index=minute80&1;
                     var line=Voice76.Loop80(w.group80,index);
                     if(line==null||!line.loop80||!line.clip)continue;
-                    takes80[w.group80]=1-index;
+                    takes80[w.group80]=Voice76.Sounds128Line(line)?(index+1)%3:1-index;
                     slot.line80=line;
+                    slot.source80.loop=!Voice76.Sounds128Line(line);
                     slot.source80.clip=line.clip;
                     slot.source80.volume=0;
                     slot.source80.Play();
@@ -165,6 +170,7 @@ namespace Amherst
                 float rush=Mathf.Max(Mathf.Abs(Valley.Speed),m10State==M10.Air?Mathf.Abs(m10Vy):0);
                 Bed80("fx.ears",Mathf.Min(.34f,(rush-2.8f)*.024f),false);
             }
+            Sounds128Survey(p,h,dry,chill);
             Objects80(p,rain);
             Passing80(p,h,city,campus,homes,trees,water,pond,chill);
             Car80();

@@ -9,7 +9,7 @@ namespace Amherst
     // Recorded voices and short effects at a place in the world. One player for police, townspeople and everything else.
     // A pack is StreamingAssets/Sound/voices/<pack>/pack.json with its .ogg files beside it.
     // Everybody has the same packs, so a line that travels as text finds its recording by that text.
-    public sealed class Voice76 : MonoBehaviour
+    public sealed partial class Voice76 : MonoBehaviour
     {
         [Serializable] public sealed class Line76
         {
@@ -97,7 +97,7 @@ namespace Amherst
                         heard76[line.text]=-999;
                     }
                     if(!line.loop80&&line.world80&&line.voice==500)Homecoming.Register80(line.group);
-                    waiting76.Enqueue(line);Lines76++;
+                    if(!Sounds128Line(line)){waiting76.Enqueue(line);Lines76++;}
                 }
             }
         }
@@ -170,6 +170,7 @@ namespace Amherst
                 // Decode the short impact takes up front. Long recordings stay compressed in memory.
                 ((DownloadHandlerAudioClip)request.downloadHandler).compressed=line.voice!=820&&line.voice!=821;
                 request.SendWebRequest();loading76.Add((line,request));
+                if(Sounds128Line(line))break;
             }
         }
         static void Shut76(Mouth76 m){m.source.Stop();m.source.clip=null;m.follow=null;m.line=null;m.speaker=0;}

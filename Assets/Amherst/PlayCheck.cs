@@ -253,6 +253,7 @@ namespace Amherst
             "-sidejobs15Probe",
             "-skills16Probe",
             "-world80Probe",
+            "-sounds128Probe",
             "-sounds76Probe",
             "-steps48Probe",
             "-store30Probe",
@@ -429,6 +430,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(Probe80());
                 Application.Quit(passed80?0:3);yield break;
+            }
+            if(Valley.Has("-sounds128Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Sounds128Probe());
+                Application.Quit(sounds128Passed?0:3);yield break;
             }
             if(Valley.Has("-sounds76Probe")){
                 Directory.CreateDirectory(TestFolder);
