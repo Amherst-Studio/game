@@ -117,7 +117,7 @@ namespace Amherst
         }
         void Init80(){
             root80=new GameObject("Impact detail");fearUntil80=0;
-            wet80=Lit80(new Color(.31f,.018f,.024f),.86f);
+            wet80=Lit80(new Color(.31f,.018f,.024f),.34f);     // glossier, a rough cut mirrors the sky white
             dry80=Lit80(new Color(.15f,.036f,.025f),.19f);
             bone80=Lit80(new Color(.57f,.36f,.24f),.35f);
             blot80=Blot80();
@@ -127,7 +127,7 @@ namespace Amherst
             stain80.SetTexture("_BaseMap",puddle80);faded80.SetTexture("_BaseMap",puddle80);
             stain80.SetFloat("_DrawOrder",5);faded80.SetFloat("_DrawOrder",4);
             stain80.SetFloat("_Smoothness",.88f);faded80.SetFloat("_Smoothness",.12f);
-            stain80.SetColor("_BaseColor",new Color(.48f,.027f,.025f));faded80.SetColor("_BaseColor",new Color(.21f,.04f,.022f));
+            stain80.SetColor("_BaseColor",new Color(.23f,.012f,.014f));faded80.SetColor("_BaseColor",new Color(.13f,.026f,.016f));
             for(int i=0;i<marks80.Length;i++){
                 var go=new GameObject("Stain");go.transform.SetParent(root80.transform,false);
                 go.AddComponent<MeshFilter>().sharedMesh=blot80;
@@ -143,10 +143,10 @@ namespace Amherst
             drop80=MaskTexture80(false);
             sprayInk80=Lit80(new Color(.48f,.015f,.026f),.68f);
             sprayInk80.SetTexture("_BaseMap",drop80);
-            sprayInk80.SetFloat("_Surface",1);sprayInk80.SetFloat("_ZWrite",0);
-            sprayInk80.SetFloat("_SrcBlend",5);sprayInk80.SetFloat("_DstBlend",10);
-            sprayInk80.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            sprayInk80.SetOverrideTag("RenderType","Transparent");sprayInk80.renderQueue=3000;
+            // Cut out, not blended: the player build has no see-through variant of a material made at run time.
+            sprayInk80.SetFloat("_AlphaClip",1);sprayInk80.SetFloat("_Cutoff",.45f);
+            sprayInk80.EnableKeyword("_ALPHATEST_ON");
+            sprayInk80.SetOverrideTag("RenderType","TransparentCutout");sprayInk80.renderQueue=2450;
             var draw80=root80.GetComponent<ParticleSystemRenderer>();
             draw80.sharedMaterial=sprayInk80;draw80.renderMode=ParticleSystemRenderMode.Stretch;
             draw80.freeformStretching=true;draw80.lengthScale=1;draw80.velocityScale=.0035f;
