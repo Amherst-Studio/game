@@ -251,7 +251,7 @@ namespace Amherst
                 if(missions13Later>=0&&missions13Book.Activities[missions13Later].By=="person")missions13Later=-1;
             }
             if(missions13Offer>=0&&(Events16First||Switch30Scene)){missions13Later=missions13Offer;missions13Offer=-1;}
-            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;QuestCue76("message");}
+            if(missions13Later>=0&&!BusyCall46()&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;QuestCue76("message");}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
@@ -302,7 +302,7 @@ namespace Amherst
             switch(e.Kind){
                 case A13.EventKind.Message:
                     if(coop16ServerOn)break;
-                    if(RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
+                    if(BusyCall46()||RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
                     else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;QuestCue76("message");}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
