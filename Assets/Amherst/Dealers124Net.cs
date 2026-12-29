@@ -19,18 +19,18 @@ namespace Amherst
             foreach(var title in titles124){
                 if(title.id<100)continue;
                 var damage=Wreck31At(DamageKey78(0,title.damageKey));
-                if(damage==null||damage.Empty)continue;
+                if(damage==null||damage.Empty&&damage.deform124==null)continue;
                 w.Byte(title.damageKey);
-                Wreck31Write(w,damage);
+                Deform124WriteGarage(w,damage);
             }
             Coop16Send(w);
         }
         // Wear starts below the first engine warning and persists through the normal repair system.
-        void Condition124(int seat,int slot,int wear){
-            long key=DamageKey78(seat,slot);
+        void Condition124(int seat,int slot,int wear)=>Dealer126Condition(DamageKey78(seat,slot),slot-4,wear);
+        void Dealer126Condition(long key,int shape,int wear){
             Wreck31Forget(key);
             if(wear==0)return;
-            var record=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity,slot-4));
+            var record=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity,shape));
             record.stored=true;
             record.damage.engine=wear*.002f;
             for(int i=0;i<4;i++)record.damage.wheel[i]=wear*.01f;
@@ -65,8 +65,8 @@ namespace Amherst
             int count=0;
             while(r.Left>0){
                 int slot=r.Byte();
-                if(!r.Ok||slot<4||slot>=saved.Length||!Salable124(slot-4+100)||saved[slot]!=null||++count>=Capacity124)return;
-                saved[slot]=Wreck31Read(r);
+                if(!r.Ok||slot<4||slot>=saved.Length||!Dealer126Model(ModelOfSlot124(slot))||saved[slot]!=null||++count>=Capacity124)return;
+                saved[slot]=Deform124ReadGarage(r);
                 if(!r.Ok)return;
             }
             garageSent124[from]=true;
@@ -75,7 +75,9 @@ namespace Amherst
                 if(saved[i]==null||wreck31.ContainsKey(key))continue;
                 saved[i].Cool();
                 var record=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity,i-4));
-                record.damage=saved[i];record.stored=true;Wreck31Send(record,false,from);
+                record.damage=saved[i];record.stored=true;
+                if(saved[i].deform124!=null)Deform124Restore(record,saved[i].deform124);
+                Wreck31Send(record,false,from);Deform124SendSnapshot(record,from);
             }
         }
     }

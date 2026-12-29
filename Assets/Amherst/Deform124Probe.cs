@@ -31,7 +31,8 @@ namespace Amherst
             yield return Guns27Wait(2);
             frozenTraffic=true;Guns27Empty();
             // The garage only reloads purchased cars. This change lives in the test save.
-            owned78|=1;SelectVehicle(true);Pose(1);
+            if(!Owned78(0))Grant124(0,0,0);
+            SelectVehicle(true);Pose(1);
             if(!crash8Built)Crash8Build();else Crash8Shape();
             Wreck31Forget(Wreck31Active);Wreck31Mend();
             yield return Deform124Wait();

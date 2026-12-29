@@ -664,6 +664,7 @@ namespace Amherst
         readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29AskCount];
         readonly byte[] coop29Seq=new byte[Coop29AskCount+1];
         partial void Decide85(in Coop29Request request,ref bool yes,ref int value);
+        partial void Dealer126RemoteProp(Vector2 at,ref Solid8Shape prop);
         partial void Coop29RemoteBin(in Coop29Request q,Vector2 at,float distance,ref bool yes);
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29AskLaw(in Coop29Request request,ref bool yes,ref int value);

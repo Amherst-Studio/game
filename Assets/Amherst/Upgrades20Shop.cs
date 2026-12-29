@@ -93,7 +93,7 @@ namespace Amherst
         internal void Upgrades20List(List<Listed20> into,Vector2 near){
             into.Clear();
             for(int row=0;row<OwnCount78;row++){
-                int model=ModelAt78(row),slot=model<0?3:model;
+                int model=ModelAt78(row),slot=Slot124(model);
                 into.Add(new Listed20{car=Upgrades20Own(slot),type=-1-slot});
             }
             // Rally cars are as entered: nothing sold here would be fitted to them.
@@ -117,11 +117,11 @@ namespace Amherst
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){
             if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
-                Tune18Row(ShapeOf78(c.own==3?-1:c.own));
+                Tune18Row(ShapeOf78(ModelOfSlot124(c.own)));
             return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
         }
         internal static string Upgrades20Title(in Listed20 l){
-            if(l.type<0)return NameOf78(l.type==-4?-1:-1-l.type);
+            if(l.type<0)return NameOf78(ModelOfSlot124(-1-l.type));
             if(l.type==Cars18.Muscle){
                 int model78=RareModel78(l.type,l.paint);
                 return "Kept "+Models78[model78<0?2:model78];

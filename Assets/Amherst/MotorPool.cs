@@ -173,7 +173,8 @@ namespace Amherst {
         void SelectVehicle(bool useCoupe)=>SelectOwn78(useCoupe?0:1);
 #endif
         void SelectOwn78(int model,int paint=-1){
-            ParkPhysics();wheelAngle=0;steering=0;spray78=0;OwnModel78=model;touring=model==0;
+            ParkPhysics();wheelAngle=0;steering=0;OwnModel78=model;touring=model==0;
+            spray78=Mathf.Clamp((Dealer126Parts(GarageSlot78)?.coat78??0)&255,0,Shops15Places.Paints);
             gtLamps.gameObject.SetActive(model==1);
             concept.gameObject.SetActive(model==1);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);

@@ -297,7 +297,7 @@ namespace Amherst
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
-                person=traveler,selection78=SavedModel78+1,titles124=titles124
+                person=traveler,selection78=SavedModel78+1,titles124=Dealer126Save()
             }));
             SaveHooks();
             U4Save.Flush();

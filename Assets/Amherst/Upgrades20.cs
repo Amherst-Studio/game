@@ -10,7 +10,7 @@ namespace Amherst
     // such a car also stays where it was left from one visit to the next. Saved with the rest of the progress.
     [Serializable] public sealed class Car20
     {
-        public int own=-1;               // 0 coupe, 1 GT, 2 V8, 3 hatch, -1 street
+        public int own=-1;               // 0 coupe, 1 GT, 2 V8, 3 hatch, 4 + shape for dealer stock, -1 street
         public int type,paint,coat78;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
         public string wreck;                // cold mechanical state of a kept street car
@@ -120,6 +120,21 @@ namespace Amherst
             manual20Stalled=false;burnout20Mode=0;tune18Key=int.MinValue;lean20Row=null;gear=Mathf.Max(1,gear);
             Tell("Upgrades, manual gears and burnouts are off after a fault",4);
         }
+        // Old dealer receipts used the model number while the paint shop used the slot.
+        static void Dealer126Receipts(List<Car20> cars){
+            for(int i=cars.Count-1;i>=0;i--){
+                var parts=cars[i];
+                if(parts.own<100||!Dealer126Model(parts.own))continue;
+                int slot=Slot124(parts.own);
+                for(int j=cars.Count-1;j>=0;j--){
+                    if(cars[j].own!=slot)continue;
+                    if(cars[j].coat78!=0)parts.coat78=cars[j].coat78;
+                    cars.RemoveAt(j);
+                    if(j<i)i--;
+                }
+                parts.own=slot;
+            }
+        }
         Car20Book Upgrades20Book{get{
             if(upgrades20Book==null){
                 upgrades20Book=new Car20Book();
@@ -127,6 +142,7 @@ namespace Amherst
                     try{JsonUtility.FromJsonOverwrite(U4Save.Get(Upgrades20Key),upgrades20Book);}
                     catch(Exception e){Debug.LogWarning("AMHERST upgrades save unreadable: "+e.Message);}
                 upgrades20Book.cars??=new List<Car20>();
+                Dealer126Receipts(upgrades20Book.cars);
                 if(!coop16On)foreach(var c in upgrades20Book.cars)Wreck31RestoreKept(c);
             }
             return upgrades20Book;
@@ -167,20 +183,23 @@ namespace Amherst
             U4Save.Set(Upgrades20Key,JsonUtility.ToJson(upgrades20Book));
             return true;
         }
+        Car20 Dealer126Parts(int slot){
+            if(slot>=0&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)if(c.own==slot)return c;
+            return null;
+        }
         internal Car20 Upgrades20Own(int which){
-            foreach(var c in Upgrades20Book.cars)if(c.own==which)return c;
-            var made=new Car20{own=which};upgrades20Book.cars.Add(made);return made;
+            var book=Upgrades20Book;
+            var found=Dealer126Parts(which);
+            if(found!=null)return found;
+            var made=new Car20{own=which};book.cars.Add(made);return made;
         }
         // The record of the car being driven (or last driven, for the player's own).
         internal Car20 Upgrades20Current{get{
-            if(!Upgrades20.On)return null;
+            if(!Upgrades20.On||loaned78)return null;
             if(upgrades20Forced!=null)return upgrades20Forced;
             if(missions13Lent||street13Other&&!walking&&Rally21.Is(Body21))return null;      // rally cars are as entered
             if(street13Other&&!walking)return upgrades20Taken;
-            if(loaned78)return null;
-            int which=OwnSlot78;
-            if(upgrades20Book!=null)foreach(var c in upgrades20Book.cars)if(c.own==which)return c;
-            return null;
+            return Dealer126Parts(GarageSlot78);
         }}
         internal bool Upgrades20Converted=>Upgrades20Current?.manual>0;
         float Upgrades20Lift=>Upgrades20LiftOf(Upgrades20Current,street13Other&&!walking?street13Type:-1);

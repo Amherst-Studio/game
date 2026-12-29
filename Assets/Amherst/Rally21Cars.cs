@@ -90,6 +90,7 @@ namespace Amherst
                     var palette=Table(cells,false);
                     for(int k=0;k<3;k++){
                         var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
+                        paint.SetShaderPassEnabled("MOTIONVECTORS",true);
                         paint.SetTexture("_BaseMap",palette);
                         paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
                         paint.SetTexture("_EmissionMap",k==2?braked:lit);

@@ -26,7 +26,7 @@ namespace Amherst
                 at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
                 yaw=r.Fixed16(10000);speed=r.Fixed16(100);exit=r.U16()*.001f;repair=r.Bool();
                 return r.Ok&&r.Left==0&&seat<Net16Session.MaxPeers&&stamp>=0&&
-                    (model<=2||Salable124(model))&&paint<finishes.Length&&
+                    (model<=2||Dealer126Model(model))&&paint<PaintCount78&&((model!=0&&model!=1)||paint<finishes.Length)&&
                     phase<=Summon124Phase.Canceled&&Mathf.Abs(speed)<80&&exit<Summon124Exit+1;
             }
         }
@@ -54,7 +54,7 @@ namespace Amherst
             int stamp=Coop16Stamp;
             if(summon124Stamp>=0&&!Coop16Newer(stamp,summon124Stamp))stamp=(summon124Stamp+1)&int.MaxValue;
             summon124Stamp=stamp;summon124Next=Coop16Now+.1;
-            var packet=new Summon124Packet{seat=Coop16Me,stamp=stamp,model=summon124Model,paint=summon124Paint,
+            var packet=new Summon124Packet{seat=Coop16Me,stamp=stamp,model=summon124Model,paint=Dealer126DeliveryPaint,
                 at=data.spans.Position(c.lane,c.deck,.012f),yaw=Coop16Wrap(Heading(c.Facing)),phase=phase,
                 speed=c.speed,exit=summon124Exit,repair=summon124Repair};
             var w=Coop16Begin16(C16Summon124);packet.Write(w);Coop16Send(w,reliable);
@@ -132,11 +132,11 @@ namespace Amherst
                 p.travel+=dt*m.speed;
                 if(m.model==0||m.model==1)Summon124Shell(p,m.model,m.paint,p.at,turn,p.travel);
                 else town.passing.Add(new Neighborhood.PassingCar{type=Summon124Shape(m.model),paint=BodyPaint78(m.paint),
-                    travel=p.travel,pose=Matrix4x4.TRS(p.at,turn,Vector3.one),braking=m.speed<.2f});
+                    travel=p.travel,lift=coop16Guests[i].lift,flat=Dealer126Flat(i,m.model,m.repair,p.at),pose=Matrix4x4.TRS(p.at,turn,Vector3.one),braking=m.speed<.2f});
             }
         }
         void Summon124Hide(Summon124Peer p){
-            p.active=false;p.view.Stop52();p.view.rig=null;
+            p.active=false;p.view.shellFinish=-1;p.view.Stop52();p.view.rig=null;
             if(p.view.shell)p.view.shell.gameObject.SetActive(false);
         }
         void Summon124Forget(int seat){

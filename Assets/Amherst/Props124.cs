@@ -254,6 +254,13 @@ namespace Amherst
             return root;
         }
 
+#if AMHERST_TESTS
+        internal static Entry Dealer126Entry(Transform handle)
+        {
+            foreach(var e in placed)if(e.root==handle)return e;
+            return null;
+        }
+#endif
         internal static void SetText(Transform handle,string text)
         {
             foreach(var e in placed)if(e.root==handle){
@@ -392,6 +399,8 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        partial void Dealer126RemoteProp(Vector2 at,ref Solid8Shape prop)=>prop=Props124.Remote(at,solid8);
+
         internal void Props124Changed(Props124.Entry e,bool add)
         {
             if(solid8==null||e.size.x==0)return;
@@ -437,35 +446,8 @@ namespace Amherst
         int props124Next;
         void Props124Site(int i)
         {
-            if(i<props124Sites.Length){
-                var site=props124Sites[i];
-                Props124.Place(site.kind,data.World(Props124Island(i),.15f),site.angle+90);
-                return;
-            }
-            if(!town.DealerFound78)return;
-            var center=DealerLot78.Center78;
-            Vector3 Floor(float x,float z)=>new(center.x+x,town.Floor78+.003f,-center.y+z);
-            Vector3 Apron(float x,float z)=>data.World(new Vector2(center.x+x,center.y-z));
-            switch(i-props124Sites.Length){
-                case 0:Props124.Place(Props124.Kind.Lamp,Apron(-8.32f,12.47f),180);break;
-                case 1:Props124.Place(Props124.Kind.Lamp,Apron(3.68f,12.47f),180);break;
-                case 2:
-                    var left=Apron(-8.32f,12.47f);
-                    var right=Apron(3.68f,12.47f);
-                    var rope=Props124.Place(Props124.Kind.Flags,(left+right)*.5f+Vector3.up*6,0);
-                    rope.rotation=Quaternion.FromToRotation(Vector3.right,(right-left).normalized);
-                    rope.localScale=new Vector3((right-left).magnitude/12,1,1);
-                    break;
-                case 3:Props124.Place(Props124.Kind.Dancer,Apron(.51f,10.86f),180);break;
-                case 4:Props124.Place(Props124.Kind.Feather,Apron(-8.08f,7.24f),180);break;
-                case 5:Props124.Place(Props124.Kind.Brochures,Floor(-.65f,-3.39f),180);break;
-                case 6:Props124.Place(Props124.Kind.Chair,Floor(-7.84f,-4.15f),-90);break;
-                case 7:Props124.Place(Props124.Kind.Chair,Floor(-7.84f,-5.04f),-90);break;
-                case 8:Props124.Place(Props124.Kind.KeyBox,Floor(-2.6f,-6.29f)+Vector3.up*1.53f,180);break;
-                case 9:Props124.Place(Props124.Kind.Tires,Floor(7.73f,4.67f),0);break;
-                case 10:Props124.Place(Props124.Kind.Bucket,Floor(3.74f,4.96f),180);break;
-                case 11:Props124.Place(Props124.Kind.Used,Apron(-.62f,7.32f),181);break;
-            }
+            var site=props124Sites[i];
+            Props124.Place(site.kind,data.World(Props124Island(i),.15f),site.angle+90);
         }
 
         void Props124Tick()
@@ -473,7 +455,7 @@ namespace Amherst
 #if AMHERST_TESTS
             long start=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            if(props124Next<props124Sites.Length+12)Props124Site(props124Next++);
+            if(props124Next<props124Sites.Length)Props124Site(props124Next++);
             Props124.Tick(player,solid8,Valley.Headless||coop16ServerOn);
 #if AMHERST_TESTS
             Props124Sample(start);

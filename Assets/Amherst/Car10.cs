@@ -51,7 +51,7 @@ namespace Amherst {
             }
             // The paint material ships with its motion vector pass switched off.
             void Car10Motion(){
-                foreach(var paint in colors)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
+                foreach(var paint in colors)if(paint)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
             }
         }
     }

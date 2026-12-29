@@ -20,12 +20,22 @@ namespace Amherst
         static readonly string Summon124Short="You need $"+Summon124Fee+" for repairs.";
         bool Summon124Moving=>summon124Active&&rideCar14!=null;
         static int Summon124Shape(int id)=>id>=100?id-100:id==-1?Cars18.Hatchback:Cars18.Muscle;
-        static int Summon124Slot(int id)=>id<0?3:id>=100?4+id-100:id;
-        static long Summon124Key(int seat,int model){
-            int slot=Summon124Slot(model);
-            // A slot without its own damage record must never bill the starter.
-            return slot<damageKeys78.Length?DamageKey78(seat,slot):0;
+        static long Summon124Key(int seat,int model)=>DamageKey78(seat,Slot124(model));
+        int dealer126Tint,dealer126Coat;
+        float dealer126Lift;
+        int Dealer126DeliveryPaint=>summon124Model==0||summon124Model==1?summon124Paint:dealer126Tint;
+        void Dealer126Dispatch(int model){
+            summon124Model=model;
+            summon124Paint=Paint124(model);
+            var parts=Dealer126Parts(Slot124(model));
+            int coat=parts?.coat78??0;
+            int spray=Mathf.Clamp(coat&255,0,Shops15Places.Paints);
+            dealer126Coat=spray==0?0:spray|(Mathf.Min(2,(coat>>8)&3)<<8)|(coat&0x30000)|
+                ((((coat>>24)&255)%Shops15Places.Cloth.Length)<<24);
+            dealer126Tint=spray>0?5+spray:summon124Paint+(TitleFor124(model)?.wear>0?Faded124:0);
+            dealer126Lift=Upgrades20.On?Upgrades20.Lift(parts):0;
         }
+        static int Dealer126Top(int focus,int count)=>Mathf.Clamp(focus-3,0,Mathf.Max(0,count+1-6));
         bool Summon124Wreck(int model)=>Wreck31Dead(Summon124Key(Coop16Me,model));
 
         // A tap still opens the phone. Holding the same button goes straight to Vehicles.
@@ -44,7 +54,7 @@ namespace Amherst
         void Summon124List(){
             Head14("My vehicles");
             int count=OwnCount78,focus=focus14[(int)Screen14.Vehicles];
-            int top=Mathf.Clamp(focus-3,0,Mathf.Max(0,count+1-6));
+            int top=Dealer126Top(focus,count);
             for(int row=top;row<=count&&row<top+6;row++){
                 float y=74+(row-top)*64;
                 bool find=row==count;
@@ -89,9 +99,8 @@ namespace Amherst
             Lower14();
             touch14=0;tooted14=false;
             summon124Active=true;summon124Blocked=false;summon124Elapsed=summon124Exit=0;
-            summon124Traveler=traveler;summon124Prior=OwnModel78;summon124Model=model;
+            summon124Traveler=traveler;summon124Prior=OwnModel78;Dealer126Dispatch(model);
             summon124Repair=Summon124Wreck(model);
-            summon124Paint=Paint124(model);
             summon124PreviousBody=body14;
             int shape=Summon124Shape(model);
             var spec=Cars18.Body(shape);

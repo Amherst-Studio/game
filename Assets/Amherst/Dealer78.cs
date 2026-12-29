@@ -18,13 +18,6 @@ namespace Amherst
             var figures=Upgrades20Figures(row,null);
             return specs78[model]=$"Top {gears[gears.Length-1]*2.237f:F0} mph   /   0-62 mph {figures.sprint:F1} s   /   Grip {row.GripY[0]:F2} g";
         }
-        internal static readonly string[] SalesLines78={
-            "The windows are free. Everything behind them costs extra.",
-            "We take cash. We stopped taking promises.",
-            "Three minutes. The clock has no sense of humor.",
-            "Here are the keys. Yours is out front.",
-            "All four wheels came back. That's a good start."
-        };
         const int Deposit78=500;
         readonly I3Menu counter78=new I3Menu();
         int closedFrame78=-1,choice78,finish78,near78=-1,dealerBlockedFrame78=-1,door78=-1;
@@ -45,14 +38,9 @@ namespace Amherst
         }
 
         void Speak78(int line){
-            if(dealer124!=0){
-                if(!DealerUp78)Talk16Host.Instance?.Talk23(data.World(Shop124.Desk,1.66f),Line124(line),320+dealer124);
-                return;
-            }
-            var head=new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f);
-            // The counter owns the text while the bubble is hidden.
-            if(DealerUp78)Named76(320,SalesLines78[line],4.5f,head);
-            else Talk16Host.Instance?.Talk23(head,SalesLines78[line],320);
+            var head=dealer124==0?new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f):data.World(Shop124.Desk,1.66f);
+            if(DealerUp78)Named76(320+dealer124,Line124(line),4.5f,head);
+            else Talk16Host.Instance?.Talk23(head,Line124(line),320+dealer124);
         }
 
         bool DealerLock78(){
@@ -141,7 +129,7 @@ namespace Amherst
 
         int trade124,compare124=-1;
         bool confirm124;
-        string Line124(int line)=>dealer124==0?SalesLines78[line]:line==0?Shop124.line:line==1?Shop124.shortfall:SalesLines78[line];
+        string Line124(int line)=>Dealers126Lines.Rows[dealer124,line];
         bool Ready124(int index)=>lots124[index]?.built==dealers124[index].count;
         internal void TuningCounter124(int index){
             if(!DealerOpen78||!Ready124(index)){Tell("Sales   /   9 AM to 6 PM");return;}
@@ -209,7 +197,7 @@ namespace Amherst
                 return;
             }
             Release124();StreetPay(credit,"car sale");Street13StageCash();Save();
-            RefreshDealer78();label.text=$"Sold for ${credit:N0}.";
+            RefreshDealer78();Speak78(5);label.text=$"Sold for ${credit:N0}.   {Line124(5)}";
         }
         void RefreshDealer78(){
             var root=counter78.Root;
@@ -257,8 +245,9 @@ namespace Amherst
             if(!DealerUp78||!DealerOpen78||loaned78||!walking||street13Other||missions13Lent||waiting85)return;
             var label=counter78.Root.Q<Label>("said78");
             int id=Id124(choice78),price=Price124(choice78),wear=WearAt124(choice78);
-            if(Owned78(id)){label.text="Already in your garage.";return;}
-            if(buy&&OwnCount78>=Capacity124&&trade124==0){label.text="Garage full. Choose a car to trade or sell.";return;}
+            if(Owned78(id)||Dealer126Stored(id)!=null){label.text="Already in your garage.";return;}
+            if(Wreck31Current?.Burning==true){label.text="Get clear of the fire first.";return;}
+            if(buy&&Dealer126Full&&trade124==0){label.text="Garage full. Choose a car to trade or sell.";return;}
             string busy=Busy21();
             if(busy!=null){label.text=busy;return;}
             int due=buy?price-Credit124():Deposit78;

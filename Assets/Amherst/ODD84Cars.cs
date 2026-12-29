@@ -67,7 +67,7 @@ namespace Amherst
         internal int NightOdd84=>live23?.Day??0;
         internal void WinCarOdd84(){
             if(Owned78(2))return;
-            if(OwnCount78>=Capacity124){StreetPay(Prices78[2],"Car prize");return;}
+            if(Dealer126Full){StreetPay(Prices78[2],"Car prize");return;}
             Grant124(2,1,0);
             Save();
             Tell("Muscle car added to your garage",4);

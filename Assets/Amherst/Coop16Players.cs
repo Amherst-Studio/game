@@ -138,6 +138,7 @@ namespace Amherst
             public string name="";
             internal int shape78=-1;
             internal bool faded124;
+            internal long dealer126Loan;
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
@@ -197,6 +198,7 @@ namespace Amherst
         void Coop16Forget(int id){
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
+            if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
             if(g.double85?.body)Destroy(g.double85.body.gameObject);
@@ -269,6 +271,8 @@ namespace Amherst
             if(left&&!Summon124Moving)flags|=F16Parked;
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
+            // Personal cars use finish for color. FleetPaint78 never emits 11.
+            if(loaned78&&!street13Other&&!missions13Lent)paint=11;
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
             if(!walking&&Drive10On&&!Burnout20Smoking){
                 for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
@@ -330,7 +334,7 @@ namespace Amherst
             if(!p.Read(r))return;
             int id=p.seat,stamp=p.stamp,flags=p.flags,person=p.person,finishNow=p.finish,type=p.type,paint=p.paint;
             int loan=p.loan-1,seat=(p.ride&15)-1,race=p.race-1,gate=p.gate;
-            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=18&&!Salable124(100+(finishNow-18)/12)){r.Ok=false;return;}
+            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=18&&!Dealer126Model(100+(finishNow-18)/12)){r.Ok=false;return;}
             // Six finishes per body group. The personal car remains identifiable while a street car is in use.
             bool faded=finishNow>=18&&(finishNow-18)%12>=6;
             int shape78=finishNow>=18?(finishNow-18)/12:finishNow<6?-1:finishNow<12?Cars18.Hatchback:Cars18.Muscle;
@@ -408,6 +412,12 @@ namespace Amherst
             int rallyLoan=(flags&F16Other)!=0&&loan<0?p.stride:0;
             if(Coop29Host&&g.rallyLoan31!=0&&g.rallyLoan31!=rallyLoan)Wreck31Forget(Wreck31Rally(id));
             g.rallyLoan31=rallyLoan;
+            long demo=paint==11&&(flags&(F16Other|F16Riding|F16Triumph))==0?
+                Dealer126LoanKey(id,shape78>=0?100+shape78:(flags&F16Coupe)!=0?0:1):0;
+            if(demo!=g.dealer126Loan){
+                if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
+                g.dealer126Loan=demo;g.shellFinish=-1;
+            }
             if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
             int coast70=(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&

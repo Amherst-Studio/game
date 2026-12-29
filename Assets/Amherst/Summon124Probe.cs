@@ -70,7 +70,7 @@ namespace Amherst
             StreetSetStars(3);
             Summon124Check(Summon124Reason()=="Lose the police first.","three stars refused");
             StreetSetStars(0);
-            owned78|=1;
+            if(!Owned78(0))Grant124(0,0,0);
             parked=data.Snap(player+Vector2.right*650);parkFloor=null;
             yield return Settle(5);
             Summon124Press(0);
@@ -126,11 +126,11 @@ namespace Amherst
                         Summon124Check(range>=80&&range<=200,"spawn range "+range.ToString("F1")+" m");
                     }
                     if(!guest&&((c.lane-player).sqrMagnitude<55*55||stand14)){
-                        var send=new Summon124Packet{seat=1,stamp=Coop16Stamp,model=model,paint=summon124Paint,
+                        var send=new Summon124Packet{seat=1,stamp=Coop16Stamp,model=model,paint=Dealer126DeliveryPaint,
                             at=CarPose14(c).GetPosition(),yaw=Coop16Wrap(Heading(c.Facing)),speed=c.speed};
                         var w=new Net16Writer(64);send.Write(w);
                         var r=new Net16Reader();var got=new Summon124Packet();
-                        guest=got.Read(r.Set(w.Data,0,w.Length))&&got.model==model&&got.seat==1&&
+                        guest=got.Read(r.Set(w.Data,0,w.Length))&&got.model==model&&got.seat==1&&got.paint==Dealer126DeliveryPaint&&
                             (got.at-send.at).magnitude<.01f&&Mathf.Abs(got.yaw-send.yaw)<.001f&&
                             !got.Read(r.Set(w.Data,0,w.Length-1));
                     }

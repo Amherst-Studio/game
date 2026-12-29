@@ -8,11 +8,24 @@ namespace Amherst {
         [System.Serializable]
         sealed class Title124 {
             public int id,paint,wear,damageKey,paid;
+            [System.NonSerialized] internal string dealer126Damage;
         }
         const int Capacity124=12;
         readonly System.Collections.Generic.List<Title124> titles124=new(Capacity124){
             new Title124{id=-1,paint=3,damageKey=3}
         };
+        readonly System.Collections.Generic.List<Title124> dealer126Away=new();
+        bool Dealer126Full=>OwnCount78+dealer126Away.Count>=Capacity124;
+        Title124 Dealer126Stored(int id){
+            foreach(var title in dealer126Away)if(title.id==id)return title;
+            return null;
+        }
+        System.Collections.Generic.List<Title124> Dealer126Save(){
+            if(dealer126Away.Count==0)return titles124;
+            var all=new System.Collections.Generic.List<Title124>(titles124);
+            all.AddRange(dealer126Away);
+            return all;
+        }
         int previous78,loanWear124;
         bool loaned78,loanManual124;
         int SavedModel78=>loaned78?previous78:OwnModel78;
@@ -30,6 +43,7 @@ namespace Amherst {
             }
         }
         static int Slot124(int id)=>id>=100?id-100+4:id<0?3:id;
+        static int ModelOfSlot124(int slot)=>slot==3?-1:slot>=4?100+slot-4:slot;
         static string NameOf78(int model)=>model<0?"Club hatch":model<3?Models78[model]:StreetName124(model-100);
         string OwnName78=>NameOf78(OwnModel78);
         bool FleetOwn78=>ShapeOf78(OwnModel78)>=0;
@@ -63,7 +77,7 @@ namespace Amherst {
         internal int spray78;
         static int FleetPaint78(int paint)=>paint switch {0=>5,1=>7,2=>3,3=>8,4=>10,_=>1};
         void LoadCar78(Appearance style){
-            titles124.Clear();
+            titles124.Clear();dealer126Away.Clear();
             var old=style.paints78;
             int Paint(int i)=>old!=null&&i<old.Length?old[i]:Paint124(i);
             Grant124(-1,Paint(3),0);
@@ -71,31 +85,49 @@ namespace Amherst {
                 foreach(var entry in style.titles124){
                     if(entry==null)continue;
                     if(entry.id==-1){titles124[0].paint=Mathf.Clamp(entry.paint,0,5);continue;}
-                    if(OwnCount78>=Capacity124||!Salable124(entry.id)||Owned78(entry.id))continue;
+                    if(!Dealer126Model(entry.id)||Owned78(entry.id)||Dealer126Stored(entry.id)!=null)continue;
+                    if(OwnCount78>=Capacity124||!Salable124(entry.id)){
+                        entry.damageKey=Slot124(entry.id);
+                        dealer126Away.Add(entry);
+                        continue;
+                    }
                     Grant124(entry.id,entry.paint,entry.wear);
                     TitleFor124(entry.id).paid=Mathf.Clamp(entry.paid,0,List124(entry.id));
                 }
             }else for(int i=0;i<3;i++)if((style.owned78&(1<<i))!=0)Grant124(i,Paint(i),0);
+            // Fit the saved parts before the first drive, even if the shop hasn't opened.
+            var records=Upgrades20Book.cars;
+            for(int i=records.Count-1;i>=0;i--){
+                int slot=records[i].own;
+                if(slot<4)continue;
+                int id=ModelOfSlot124(slot);
+                if(!Owned78(id)&&Dealer126Stored(id)==null)records.RemoveAt(i);
+            }
             int model=style.selection78-1;
             SelectOwn78(Owned78(model)?model:-1);
             PrepareStored78();
         }
         void Deliver78(int model,int paint,Vector2 location,float heading,bool purchase,int wear=0,bool manual=false){
-            if(!Salable124(model)||loaned78||purchase&&(Owned78(model)||OwnCount78>=Capacity124))return;
+            if(!Salable124(model)||loaned78||purchase&&(Owned78(model)||Dealer126Stored(model)!=null||Dealer126Full))return;
             previous78=OwnModel78;
             loaned78=!purchase;loanWear124=wear;loanManual124=manual;
             if(purchase){
                 Grant124(model,paint,wear);ClaimModel78(model);PrepareStored78();
-                if(manual)Upgrades20Own(model).manual=1;
+                if(manual)Upgrades20Own(Slot124(model)).manual=1;
             }
-            if(!Owned78(model)||purchase)ClearDamage124(Slot124(model),wear);
+            if(purchase)ClearDamage124(Slot124(model),wear);
+            else Dealer126Condition(Dealer126LoanKey(Coop16Me,model),ShapeOf78(model),wear);
             SelectOwn78(model,paint);
             parked=location;parkedHeading=heading;parkFloor=data.spans.Enter(location,WorldData.Direction(heading));
             boltwoodParked=false;Pose(1);
         }
         void RestoreCar78(){
             if(!loaned78)return;
-            loaned78=false;SelectOwn78(previous78);Pose(1);
+            Wreck31Forget(Dealer126LoanKey(Coop16Me,OwnModel78));
+            loaned78=false;loanManual124=false;loanWear124=0;
+            SelectOwn78(previous78);
+            knife20OwnFlat=(byte)(Wreck31Current?.Flats??0);
+            Pose(1);
         }
 
         float travel78;
@@ -118,7 +150,7 @@ namespace Amherst {
             }
             town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),
                 braking=!still&&braking,parked=still,travel=travel78,pose=pose,lift=Upgrades20Body,
-                flat=(byte)(Wreck31Current?.DriveFlats??0)});
+                flat=(byte)(Wreck31Current?.Flats??0)});
         }
         // The old shop stored one shared finish and the current tint and rims, without receipts.
         static int Refund78(Car20Book book,string[] shop,int bought){
