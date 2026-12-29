@@ -278,7 +278,7 @@ namespace Amherst
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
                 if(c.crash8Past==0&&c.crash8Swerve==0&&side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
-                Indicate22(ref m,side,dt);
+                Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
         }

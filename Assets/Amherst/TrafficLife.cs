@@ -328,11 +328,9 @@ namespace Amherst
                 float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=d<520*520&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 // The host's frustum says nothing about a guest's street.
-                // Finished routes and stuck cars still turn over normally.
                 bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
-                if(kept&&car.recover79>0)continue;
-                if(car.bus30Leg>=0&&d>230*230&&car.crash8==0||
-                   !seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
+                if(!seen&&!kept&&(car.bus30Leg>=0&&d>230*230&&car.crash8==0||
+                   car.gone||d>300*300||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
                 if(car.bus30Leg<0&&!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
@@ -652,8 +650,9 @@ namespace Amherst
             for(int j=0;j<traffic.Count&&!blocked;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=car.deck||car.meeting.first==other.uid)continue;
-                // A car that reserved and then broke down, or stands behind us, does not hold the crossing for good.
-                bool holds=other.holding>=0&&!(car.waited>9&&other.speed<.5f)&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
+                // A slow turn still owns the crossing. Only release an abandoned reservation.
+                bool holds=other.holding>=0&&!(car.waited>9&&other.speed<.5f&&
+                    (other.gone||other.crash8!=0||!TrafficInside(other)))&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
                 // Still holding the crossing just behind us, we keep the other from going: then we go first, whoever asked first.
                 bool ours=car.holding>=0&&other.want>=0&&(roadNodes[car.holding].point-roadNodes[other.want].point).sqrMagnitude<22*22;
                 bool first=!holds&&!ours&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
@@ -808,22 +807,24 @@ namespace Amherst
                     float facing=Vector2.Dot(tangent,other.forward);
                     float side=Mathf.Abs(rel.x*tangent.y-rel.y*tangent.x);
                     bool stoppedService=facing>.8f&&other.speed<.2f&&(other.gone||Unloading22(other));
-                    float clearance=stoppedService?.5f*(BodyWidth(car)+BodyWidth(other))+.7f:Mathf.Abs(facing)>.8f?1.9f:2.3f;
+                    float clearance=stoppedService?ServiceSide92(car,other):Mathf.Abs(facing)>.8f?1.9f:2.3f;
                     if(side>clearance)continue;
                     float gap=k*PathStep+along;
                     // Nose to flank, both standing: after 20 s one of the two goes, always the same one.
                     if(facing<.5f&&(gap>14||car.stuck>20&&car.uid<other.uid))break;
                     float lead=Mathf.Max(0,other.speed*facing);
-                    if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
-                    // Keep steering room even after a driver abandons the wreck and Life21Queue ends.
-                    float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
-                    // Leave a steering arc before the rear bumper, even for a long bus.
+                    float queue;
+                    // RunUp89 already includes both bodies, even for a bus.
                     if(stoppedService){
-                        float stop=RunUp89(BodyLength(car),BodyLength(other));
-                        space=Mathf.Max(space,stop-7.25f);
-                        if(car.speed>3&&car.speed*car.speed>12*Mathf.Max(0,gap-stop))wait=true;
+                        // Measure the straight run-up from the same body position used to pull out.
+                        if(!car.curving&&Vector2.Dot(dir,tangent)>.98f)gap=Vector2.Dot(other.lane-lane,dir);
+                        queue=ServiceQueue92(car,other,gap,lead,ref wait);
                     }
-                    float queue=QueueSpeed(gap-space,lead);
+                    else{
+                        if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
+                        float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
+                        queue=QueueSpeed(gap-space,lead);
+                    }
                     if(queue<following&&queue<.2f){
                         car.meeting.blocker=car.waitUid62=other.uid;
                         car.waitReason62=other.crash8!=0?"wreck":"following";
@@ -940,7 +941,9 @@ namespace Amherst
                 if(meters>0&&car.meeting.first!=0){
                     var way=dir;
                     var step=car.curving?OnCurve(car,car.along+meters,out way):lane+dir*meters;
-                    if(Obstacle22(car,step,way)||Obstacle22(car,step,car.Facing)||ParkedHitsCar(step,way,BodyLength(car),BodyWidth(car))){
+                    if(car.meeting.shoulder92>0&&!car.curving)step+=Life21Right(way)*Mathf.Min(meters*.45f,Mathf.Max(0,car.meeting.shoulder92-car.drift71));
+                    if(Obstacle22(car,step,way)||Obstacle22(car,step,car.Facing)||ParkedHitsCar(step,way,BodyLength(car),BodyWidth(car))||
+                       car.meeting.shoulder92>0&&town.Blocked(step+way*(BodyLength(car)*.5f),BodyWidth(car)*.5f)){
                         meters=car.speed=0;car.braking=true;car.waitReason62="meeting";car.waitUid62=car.meeting.first;
                     }
                 }
@@ -977,7 +980,13 @@ namespace Amherst
             PoseCar(car);
             if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}
             if(Crash8On){
-                if(car.pull22==0&&(!mannersLive22||car.manners22.move==Move22.Lane))Crash8Round(car);
+                if(car.pull22==0&&(!mannersLive22||car.manners22.move==Move22.Lane)){
+                    // PoseCar is a steering target. At rest the wheels are still at the old pose.
+                    var target=car.lane;
+                    if(meters==0&&car.crash8Past==0)car.lane=lane;
+                    Crash8Round(car);
+                    car.lane=target;
+                }
                 Crash8Offset(car,meters,dt);
             }
             Collide16Aside(car,meters,dt,signal>=1&&!car.gone&&!car.playerAhead);
