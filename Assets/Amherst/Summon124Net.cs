@@ -154,6 +154,7 @@ namespace Amherst
             }
         }
         void Summon124Mirrors(float dt){
+            System.Array.Clear(summon127Fleet,0,summon127Fleet.Length);
             if(!coop16On||coop16ServerOn)return;
             for(int i=0;i<summon124Peers.Length;i++){
                 var p=summon124Peers[i];

@@ -112,6 +112,17 @@ namespace Amherst
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }
+            // A local delivery already cloned the owner's current panels and cut layers.
+            if(g.coop29Id==Coop16Me){
+                if(summon124Repair)Deform127Stock(model,coupeNow?1:0);
+                return;
+            }
+            var delivery=summon124Peers[g.coop29Id];
+            if(delivery?.view==g){
+                if(delivery.packet.repair){Deform127Stock(model,coupeNow?1:0);return;}
+                // Rebind the parked shell when the driver hands the car back.
+                coop16Guests[g.coop29Id].shellFinish=-1;
+            }
             g.deform124Model=model;
             Deform124Friend(g.dealer126Loan!=0?g.dealer126Loan:Wreck31Own(g.coop29Id,coupeNow),model,coupeNow?1:0);
         }

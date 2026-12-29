@@ -299,8 +299,7 @@ namespace Amherst
         internal bool Crash8LampBroken(int side)=>Deform124Dark(Wreck31Current,side);
         internal float Crash8BeamShare=>1-(Crash8LampBroken(1)?.5f:0)-(Crash8LampBroken(-1)?.5f:0);
 
-        void Deform124Friend(long key,Transform model,int which){
-            deform124Friends[key]=model;
+        void Deform127Stock(Transform model,int which){
             // The source may already have decals from this machine's driver.
             foreach(Transform t in model)if(t.name.StartsWith("Crash8 ",StringComparison.Ordinal))t.gameObject.SetActive(false);
             var local=crash8Bodies[which];
@@ -310,6 +309,12 @@ namespace Amherst
                 if(child.TryGetComponent<MeshFilter>(out var filter))filter.sharedMesh=p.stock;
                 if(p.split!=0)child.GetComponent<MeshRenderer>().sharedMaterials=p.materials;
             }
+        }
+        void Deform124Friend(long key,Transform model,int which){
+            // A friend's delivery and parked shell can alternate under the same title.
+            if(deform124Friends.TryGetValue(key,out var previous)&&previous!=model)Deform124DropFriend(previous);
+            deform124Friends[key]=model;
+            Deform127Stock(model,which);
             if(wreck31.TryGetValue(key,out var r)&&r.deform124!=null&&r.deform124.running==null)Deform124Queue(r,default);
         }
         void Deform124DropFriend(Transform model){
@@ -317,9 +322,10 @@ namespace Amherst
             foreach(var pair in deform124Friends)if(pair.Value==model){key=pair.Key;break;}
             if(key==0)return;
             deform124Friends.Remove(key);
-            if(!wreck31.TryGetValue(key,out var r)||r.deform124==null)return;
+            if(!wreck31.TryGetValue(key,out var r)||r.deform124?.shape is not Crash8Shape_ shape||
+                shape.personal||shape.root!=model)return;
             Deform124Drain(r);
-            if(r.deform124.shape!=null)Deform124Destroy(r.deform124.shape);
+            Deform124Destroy(shape);
             r.deform124.shape=null;r.deform124.ready=false;
         }
         Crash8Shape_ Deform124View(Wreck31Record r){

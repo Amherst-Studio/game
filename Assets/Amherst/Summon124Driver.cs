@@ -5,17 +5,35 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // The two garage bodies have their own meshes. All other models already travel in the fleet.
+        // Traffic submits before the wreck tick rebuilds the display lookup.
+        readonly (long key,Vector3 at)[] summon127Fleet=new (long,Vector3)[Net16.Net16Session.MaxPeers];
+        void Summon127Index(){
+            foreach(var entry in summon127Fleet){
+                if(entry.key==0||!wreck31.TryGetValue(entry.key,out var r))continue;
+                wreck31Look[Coop16CarKey(Move10Map(entry.at))]=r;
+            }
+        }
+        // Publish stored damage to observers without making the title a second target.
+        bool Summon127InTransit(long key){
+            if(!coop16On||coop16Client)return false;
+            if(Summon124Moving&&!summon124Repair&&key==Summon124Key(Coop16Me,summon124Model))return true;
+            for(int i=0;i<summon124Peers.Length;i++){
+                var p=summon124Peers[i];
+                if(p!=null&&p.active&&!p.packet.repair&&key==Summon124Key(i,p.packet.model)&&Coop16Now-p.heard<=3)return true;
+            }
+            return false;
+        }
         byte Dealer126Flat(int seat,int model,bool repair,Vector3 at){
             if(repair||!wreck31.TryGetValue(Summon124Key(seat,model),out var record))return 0;
             // Draw the stored dents. Impacts still belong to the delivery driver until handoff.
             if(record.damage.deform124!=null){
-                if(record.deform124==null){
+                if(record.deform124==null||record.deform124.sleeping){
                     record.car.type=Summon124Shape(model);
                     record.car.at=at;
-                    Deform124Restore(record,record.damage.deform124);
+                    if(record.deform124==null)Deform124Restore(record,record.damage.deform124);
+                    else Deform124Distance(record,(record.car.Map-player).sqrMagnitude);
                 }
-                wreck31Look[Coop16CarKey(Move10Map(at))]=record;
+                summon127Fleet[seat]=(record.car.key,at);
             }
             return (byte)record.damage.Flats;
         }
@@ -29,6 +47,7 @@ namespace Amherst
             Summon124Shell(p,summon124Model,summon124Paint,pose.GetPosition(),pose.rotation,c.traveled);
             return true;
         }
+        bool summon127Pending;
         void Summon124Shell(Summon124Peer p,int model,int paint,Vector3 at,Quaternion turn,float travel){
             var g=p.view;
             g.flags=model==0?F16Coupe:0;g.finish=paint;g.travel=travel;
@@ -36,7 +55,15 @@ namespace Amherst
             bool mine=seat==Coop16Me;
             g.lift=mine?dealer126Lift:coop16Guests[seat].lift;
             bool repair=mine?summon124Repair:p.packet.repair;
-            var damage=repair?null:Wreck31At(Summon124Key(seat,model));
+            var key=Summon124Key(seat,model);
+            var damage=wreck31.TryGetValue(key,out var record)&&!repair?record.damage:null;
+            if(mine&&damage!=null){
+                // A saved body may finish its first mesh upload after dispatch.
+                if(record.deform124==null&&damage.deform124!=null)Deform124Restore(record,damage.deform124);
+                bool pending=record.deform124!=null&&(!record.deform124.ready||record.deform124.running!=null);
+                if(summon127Pending&&!pending)g.shellFinish=-1;
+                summon127Pending=pending;
+            }
             Coop16Shell(g);
             if(!g.shell.gameObject.activeSelf)g.shell.gameObject.SetActive(true);
             g.shell.SetPositionAndRotation(at+Vector3.up*g.lift,turn);
