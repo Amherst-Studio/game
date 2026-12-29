@@ -58,7 +58,7 @@ namespace Amherst
             Missions13Picture13("candido_cvs");
             if(candidoMan==null){Application.Quit(3);yield break;}
             float began=missions13ProbeClock;var shot=new System.Collections.Generic.HashSet<CandidoBeat>();
-            bool walkedOff=false;int lost=0;
+            bool walkedOff=false,boxed=false;int lost=0;
             while(candidoLocked&&missions13ProbeClock-began<900){
                 if(candidoMan==null){
                     // Arrested or lost on the way: back again, as a player would.
@@ -81,6 +81,14 @@ namespace Amherst
                 switch(beat){
                     case CandidoBeat.Waiting:
                         yield return Missions13Travel(candidoMan.at,true,2.4f);
+                        if(!boxed&&walking){
+                            // A car where his has to stand: he sends the player to move it.
+                            boxed=true;parked=CandidoKerb;
+                            yield return Missions13Press(Key.E);
+                            yield return Missions13Wait(1);
+                            Missions13Check(candidoBeat==CandidoBeat.Waiting&&candidoRide==null,"he waits until the car in his spot is moved",candidoBeat.ToString());
+                        }
+                        if(walking&&CandidoBoxed())parked=CandidoKerb+new Vector2(-9.6f,-10.6f);
                         yield return Missions13Press(Key.E);
                         yield return Missions13Wait(1);
                         break;

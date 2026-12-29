@@ -190,6 +190,16 @@ namespace Amherst
             var rel=at-player;float far=rel.magnitude;
             return walking&&far<reach&&far>.01f&&Vector2.Dot(WorldData.Direction(heading),rel/far)>.2f&&(pace>.05f||I1Held(Cmd.Forward));
         }
+        // His car and the carts need the space in front of the shop, and the first yards of its way.
+        static bool CandidoInWay(Vector2 at)=>Mathf.Abs(at.x-CandidoKerb.x)<5.5f&&at.y>CandidoKerb.y-7&&at.y<CandidoKerb.y+13;
+        bool CandidoBoxed(){
+            if(CandidoInWay(parked))return true;
+            if(coop16On)for(int k=0;k<coop16Guests.Length;k++){
+                var g=coop16Guests[k];
+                if(g!=null&&g.here&&g.heard&&(g.flags&F16Parked)!=0&&CandidoInWay(g.parkedMap))return true;
+            }
+            return false;
+        }
         void CandidoStep(float dt){
             var man=candidoMan;bool e=walking&&I1Tap(Cmd.Interact);
             if(candidoBeat==CandidoBeat.Waiting){
@@ -198,6 +208,11 @@ namespace Amherst
                 if(v.sqrMagnitude<14*14&&candidoNag>9&&!CandidoTalking){candidoNag=0;CandidoSay("HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.");}
                 if(!CandidoTurn||!e)return;
                 candidoLines.Clear();candidoLineLeft=0;
+                if(CandidoBoxed()){
+                    candidoNag=0;
+                    CandidoSay("Whose car is that? In front of the shop? That is HER spot. Move it, then we talk.");
+                    return;
+                }
                 var south=WorldData.Heading(Vector2.up);
                 candidoRide=new Missions13Actor{id=41,kind=A13.Stuff.Vehicle,here=true,at=CandidoKerb,target=CandidoKerb,facing=south,shape=0,paint=9};
                 for(int i=0;i<3;i++)candidoCarts[i]=CandidoThing("cart",CandidoKerb+(i==0?new Vector2(-2.2f,-1.2f):i==1?new Vector2(-2.2f,1.3f):new Vector2(-.3f,3.4f)),south+i*.7f);
