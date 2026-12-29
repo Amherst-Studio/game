@@ -258,6 +258,7 @@ namespace Amherst
             }
         }
         public void Own(Mesh mesh)=>owned.Add(mesh);
+        internal void Own104(Object asset)=>owned.Add(asset);
         public void Dispose(){
             foreach(var o in owned)if(o){if(o is RenderTexture rt)rt.Release();Object.Destroy(o);}
             owned.Clear();
