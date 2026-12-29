@@ -910,21 +910,13 @@ namespace Amherst
                     }
                 }
                 if(id>=44&&id<50){
-                    float a=(float)entry[4];
-                    var center=new Vector2((float)entry[1],(float)entry[3]);
-                    if(DealerLot78.Reserved78(center)||Street13Gone(center))continue;   // taken (Street13Cars.cs)
-                    tile.houses.Add(CarFootprint(entry,id,center,a));
-                    var carSeat=Data.World(center,.012f);
-                    // The 3528 lot packs four-tire fits on its sloped asphalt.
-                    // Keep the normal drape if this grade has since changed.
-                    if(cell.x==1&&cell.y==-4&&center.x>=160&&center.x<178&&center.y>=-468&&center.y<=-451){
-                        float fitted=(float)entry[2];
-                        if(Mathf.Abs(fitted-carSeat.y)<=.04f)carSeat.y=fitted;
-                    }
-                    var parkedPose=Matrix4x4.TRS(carSeat,Data.Orientation(center,a),new Vector3((float)entry[5],(float)entry[6],(float)entry[7]));
-                    if(entry is Newtonsoft.Json.Linq.JArray parked&&parked.Count==9){
+                    var car=new Parking128Car(entry,id);
+                    if(!Parking128Open(car.center))continue;
+                    tile.houses.Add(CarFootprint(entry,id,car.center,car.yaw));
+                    var parkedPose=car.Pose(Data,cell);
+                    if(car.Type>=0){
                         block.fixedCars??=new List<(int,Matrix4x4,int)>(5);
-                        block.fixedCars.Add((Cars18.Ordinary78(id-44),parkedPose,(int)parked[8]));
+                        block.fixedCars.Add((car.Type,parkedPose,car.paint));
                     }else block.Add(id,parkedPose);
                     continue;
                 }
@@ -1009,6 +1001,7 @@ namespace Amherst
         void FinishBlock49(Block block,Vector2 origin,ref long t21){
             var tile=block.tile;
             var cell=tile.cell;
+            Parking128Cull(block);
             if(Valley.Headless){
                 ReturnPacket(tile);
                 AttachHooks(block);

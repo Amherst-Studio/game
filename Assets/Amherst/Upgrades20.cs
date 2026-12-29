@@ -14,6 +14,8 @@ namespace Amherst
         public int type,paint,coat78;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
         public string wreck;                // cold mechanical state of a kept street car
+        [NonSerialized] internal int garage128Id;
+        [NonSerialized] internal bool garage128Pending;
         public int spent;                // dollars paid, for selling back
         public float x,y,heading;        // where it stands, for cars not one's own
     }
@@ -158,15 +160,16 @@ namespace Amherst
             if(upgrades20Book==null)return;
             Deform124Flush();
             int seat=coop16Client?wreck31GuestSeat:0;
-            for(int i=0;i<upgrades20Book.cars.Count;i++){
-                var c=upgrades20Book.cars[i];
+            foreach(var c in upgrades20Book.cars){
                 if(c.own>=0)continue;
+                // Parking and driving can both arrive before the last dent.
+                if(coop16Client&&c.garage128Pending)continue;
                 var at=new Vector2(c.x,c.y);
                 long key=Wreck31Park(at);
                 if(c==upgrades20Taken||c==cameBuild21&&reserved21)key=Wreck31Taken(seat);
                 else if(coop16On){
                     int index=Coop29Find(0,at);
-                    if(index<0||coop29Things[index].garage!=((seat<<13)|(i+1)))continue;
+                    if(index<0||c.garage128Id==0||coop29Things[index].garage!=((seat<<13)|c.garage128Id))continue;
                 }else foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept==c){key=s.wreck31Key;break;}
                 c.wreck=Wreck31At(key)?.Save();
             }

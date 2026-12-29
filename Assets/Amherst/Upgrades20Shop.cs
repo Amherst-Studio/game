@@ -54,21 +54,31 @@ namespace Amherst
             for(int p=0;p<Upgrades20.Parts;p++)Upgrades20.Set(car,p,Coop29Part(build,p));
             return car;
         }
+        // Garage IDs follow the car through title sales and reconnects.
+        int garage128Next;
         int Coop29Garage(Car20 c){
-            int index=Upgrades20Cars.IndexOf(c)+1;
-            return index>0&&index<=8191?(Coop16Me<<13)|index:0;
+            if(c==null||c.own>=0||!Upgrades20Cars.Contains(c))return 0;
+            if(c.garage128Id==0){
+                if(garage128Next>=8191)return 0;
+                c.garage128Id=++garage128Next;
+            }
+            return (Coop16Me<<13)|c.garage128Id;
         }
         void Coop29OfferCar(Car20 c,bool driving=false){
             int garage=Coop29Garage(c);
             if(garage==0)return;
+            c.garage128Pending=coop16Client;
             Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0));
         }
+        Car20 Garage128Car(int garage){
+            int id=garage&8191;
+            if(id==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
+            foreach(var c in upgrades20Book.cars)if(c.own<0&&c.garage128Id==id)return c;
+            return null;
+        }
         Car20 Coop29LocalCar(int garage,int appearance){
-            if(garage==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
-            int index=(garage&8191)-1;
-            if((uint)index>=upgrades20Book.cars.Count)return null;
-            var c=upgrades20Book.cars[index];
-            return c.own<0&&Coop29Paint(c.type,c.paint)==appearance?c:null;
+            var c=Garage128Car(garage);
+            return c!=null&&Coop29Paint(c.type,c.paint)==appearance?c:null;
         }
         void Coop29ParkBuild(in Coop29Item t){
             var c=Coop29LocalCar(t.garage,t.data);

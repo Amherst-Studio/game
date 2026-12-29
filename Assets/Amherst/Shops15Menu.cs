@@ -202,10 +202,10 @@ namespace Amherst
         void Shops15GarageMenu()
         {
             var repair=i3Shop.Bind("repair",()=>{
+                if(shops15Game.Repair128Pending){shops15Game.Shops15Tell("Waiting for the garage");return;}
                 if(!shops15Game.Shops15CanRepair){shops15Game.Shops15Tell("This car cannot be repaired");return;}
-                if(!Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair"))return;
-                shops15Game.Shops15Repair();
-                shops15Game.Shops15Tell("Panels set");
+                int price=Skills16.RepairPrice(Shops15Places.RepairPrice);
+                if(Shops15Pay(price,"repair",false))shops15Game.Repair128Order(price);
             });
             I3Menu.FocusShown(repair);
             shops15Paint=Mathf.Max(0,shops15Game.spray78-1);

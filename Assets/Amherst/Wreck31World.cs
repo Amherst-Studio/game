@@ -124,6 +124,7 @@ namespace Amherst
             }
         }
         void Wreck31Tick(float dt){
+            if(coop16On&&!coop16Client)Wreck128Replay();
             Crash8DamageTick();
             Deform126Sweep(dt);
             if(!coop16ServerOn){Wreck31Roll();Wreck31PaintOwn();}
@@ -263,6 +264,22 @@ namespace Amherst
                 body.AddExplosionForce(body.mass>500?6:11,at,12,1.5f,ForceMode.VelocityChange);
             }
         }
+        int Wreck128Crowd(Wreck31Car c){
+            int victim=-1;
+            if(folkReady)for(int i=0;i<folks.Length;i++){
+                var f=folks[i];if(!f.alive||Guns27Dead(f)||Guns27Spared(i,f))continue;
+                var delta=f.map-c.Map;if(delta.sqrMagnitude>=144)continue;
+                float distance=(data.World(f.map,f.lift)-c.at).magnitude;
+                float harm=Damage31.Harm(distance);
+                if(harm<=0)continue;
+                var push=Wreck31Push(delta,Damage31.Pressure(distance),out float impact);
+                if(impact>21)harm=Mathf.Max(Guns27Health,harm);
+                if(Guns27Harm(i,harm,false,push,"blast"))victim=f.id;
+                else if(f.rag==null&&f.alive)Rag10Hit(i,push,3);
+                FolkHit80(f,impact,push);
+            }
+            return victim;
+        }
         readonly System.Collections.Generic.List<(Neighbor car,int uid)> blast126Cars=new(PoolCars);
         void Wreck31Explosion(Wreck31Record source){
             var c=source.car;var at=c.at+Vector3.up*.65f;int seat=source.cause;
@@ -283,18 +300,7 @@ namespace Amherst
                 var r=Wreck31Get(other);r.cause=seat;r.damage.Blast(distance);Wreck31Send(r);
             }
             int stars=c.type==Street13PoliceType?3:1;
-            if(folkReady)for(int i=0;i<folks.Length;i++){
-                var f=folks[i];if(!f.alive||Guns27Dead(f)||Guns27Spared(i,f))continue;
-                var delta=f.map-c.Map;if(delta.sqrMagnitude>=144)continue;
-                float distance=(data.World(f.map,f.lift)-c.at).magnitude;
-                float harm=Damage31.Harm(distance);
-                if(harm<=0)continue;
-                var push=Wreck31Push(delta,Damage31.Pressure(distance),out float impact);
-                if(impact>21)harm=Mathf.Max(Guns27Health,harm);
-                if(Guns27Harm(i,harm,false,push,"blast"))stars=Mathf.Max(stars,2);
-                else if(f.rag==null&&f.alive)Rag10Hit(i,push,3);
-                FolkHit80(f,impact,push);
-            }
+            if(Wreck128Crowd(c)>=0)stars=Mathf.Max(stars,2);
             foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead){
                 var delta=o.map-c.Map;if(delta.sqrMagnitude>=144)continue;
                 float distance=(data.World(o.map,town.WalkLift(o.map))-c.at).magnitude;
