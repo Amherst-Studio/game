@@ -55,10 +55,11 @@ namespace Amherst
             }
             return true;
         }
-        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false){
+        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false,bool close=false){
             // A null driver is the guided player checking its own next step.
             var level=c==null?floor:c.deck;
-            float length=(c==null?shellLength:BodyLength(c))+.32f,width=(c==null?shellWidth:BodyWidth(c))+.28f;
+            float length=(c==null?shellLength:BodyLength(c))+(close?.1f:.32f),width=(c==null?shellWidth:BodyWidth(c))+(close?.1f:.28f);
+            float person=close?.6f:.95f;
             if(c!=null && !coop16ServerOn && level==(walking?parkFloor:floor) && (shellMap-p).sqrMagnitude<144 &&
                 Overlap(p,dir,length,width,shellMap,shellForward,shellLength,shellWidth))return true;
             if(!coop16ServerOn && walking && floor==level && !aboard14 &&
@@ -91,7 +92,7 @@ namespace Amherst
                     Overlap(p,dir,length,width,map,forward,l,w))return true;
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
                 var q=Valley.Walkers[i].map;
-                if((q-p).sqrMagnitude<25 && Overlap(p,dir,length,width,q,dir,.95f,.95f))return true;
+                if((q-p).sqrMagnitude<25 && Overlap(p,dir,length,width,q,dir,person,person))return true;
             }
             return false;
         }
@@ -437,6 +438,13 @@ namespace Amherst
                 }
                 if(m.move==Move22.Approach || m.move==Move22.GiveWay || m.move==Move22.Pass && Mathf.Abs(m.shift)<.6f){
                     Back22(ref m);m.retry=2;m.next=c.traveled+24;
+                }
+                // Someone stands half a meter beside the car: roll past at a walk instead of waiting until they leave.
+                if(m.job!=Job22.Bus && m.shift!=0 && c.waitUid62==0){
+                    var by=c.lane+c.forward*metres;
+                    if(!Obstacle22(c,by,c.Facing,false,true) && !ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c))){
+                        c.speed=Mathf.Min(c.speed,1.4f);m.rate=0;c.lane-=m.offset;return;
+                    }
                 }
                 metres=c.speed=0;c.braking=true;m.rate=0;return;
             }
