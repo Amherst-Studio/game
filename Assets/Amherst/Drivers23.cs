@@ -92,7 +92,7 @@ namespace Amherst
             hips+=new Vector3(0,.13f,-.04f);
             if(seat==Seat23.Driver&&body<folk9Bodies)hips+=Stature27.SeatShift(folk9Stature[body]); // officers keep their size
             if(seat==Seat23.Back){
-                hips+=new Vector3(-.02f,0,-.82f);
+                hips+=new Vector3(-.02f,0,-Cars18.RowGap124(type));
                 // Cabs have no second row.
                 if(type==Cars18.Van||type==Cars18.BoxTruck||type==Cars18.Ambulance||type==Cars18.Pickup||type==Cars18.Muscle){size=0;return false;}
             }

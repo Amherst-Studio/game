@@ -83,7 +83,7 @@ namespace Amherst
         string wreck31GarageSave;
         System.Action<bool,int> Wreck31GarageGrant(Coop29Request q){
             wreck31GarageId=q.value&65535;
-            var c=Coop29LocalCar(wreck31GarageId,Coop29Paint(q.index&15,q.index>>4&15));
+            var c=Coop29LocalCar(wreck31GarageId,Cars124Appearance(q.index));
             if(c==null)return null;
             wreck31GarageSave=c.wreck;
             return wreck31Granted??=Wreck31SendGarage;

@@ -171,7 +171,8 @@ namespace Amherst
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                int look=Cars124Code(car.type,paint);
+                w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
                 // After the records: the round (bits 0-3), the horn, an empty seat and the moving door.
                 float swing=Swing38(car);
                 carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0)|(swing<0?64:swing>0?128:0));
@@ -200,7 +201,9 @@ namespace Amherst
             int count=0;
             for(int i=0;i<n&&r.Ok;i++){
                 var c=new Coop16Car();
-                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
+                c.uid=r.U16();int look=r.Byte();
+                int pair=Cars124Appearance((look>>4)|((look&15)<<4));
+                c.type=pair&255;c.color=pair>>8;c.flags=r.Byte();
                 c.road=r.U16();c.road|=r.Byte()<<16;
                 if((c.flags&2)!=0){
                     c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));

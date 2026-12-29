@@ -89,7 +89,10 @@ namespace Amherst
                 // The local passenger normally has only a chase camera.
                 walker.SetPositionAndRotation(board18At,board18Car);
                 activePerson.seat.Apply(0);
-                activePerson.body.position+=walker.TransformPoint(Coop29Passenger(Coop29SeatNumber(coop16Seat),false))-activePerson.pelvis.position;
+                int shape=(peer.flags&F16Other)!=0?peer.type:peer.shape78;
+                int place=Coop29SeatNumber(coop16Seat);
+                var seat=shape>=Cars18.Juniper124?Cars18.Passenger124(shape,place):Coop29Passenger(place,false);
+                activePerson.body.position+=walker.TransformPoint(seat)-activePerson.pelvis.position;
             }
             motion52.Capture(activePerson,true);
             forceSide94=side;

@@ -99,7 +99,7 @@ namespace Amherst
             return seat>0&&Coop29Keeper(seat)==255;
         }
         static bool Rage27Eligible(Neighbor c)=>!c.gone&&!c.ride14&&c.duty22==Duty22.None&&
-            c.manners22.job==Job22.Car&&c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&c.type<Cars18.WhiteSedan;
+            c.manners22.job==Job22.Car&&c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&(c.type<Cars18.WhiteSedan||c.type>=Cars18.Juniper124);
         static bool Rage27Draw(int uid,int number)=>Valley.Hash01(uid,number)<Rage27Odds;
 
         // Crash8 converts a lane car to a loose body several steps BEFORE a possible
