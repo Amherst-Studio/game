@@ -25,14 +25,19 @@ namespace Amherst
             internal string stops129Reverse;
 #endif
             public void Crash8Fresh(){
+                Stops131ClearPass();
+                crash8=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
+                steer79=default;odo79=recover79=0;backing79=false;
+            }
+            // A car that is hit while passing drops that pass: loose cars rejoin without going through the pool.
+            internal void Stops131ClearPass(){
 #if AMHERST_TESTS
                 stops129Gap=stops129HeldBy=stops129Rear=0;stops129Reverse=null;
 #endif
                 stops128Wait=stops128Refused=stops128Room=0;
                 stops128Site=stops128Passes=0;waitReason62=null;
                 stops127Back=0;stops127Lead=false;stops127Exit=stops127Way=default;
-                crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
-                steer79=default;odo79=recover79=0;backing79=false;
+                crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;
             }
         }
         const int Crash8Slots=16;
@@ -107,7 +112,7 @@ namespace Amherst
             if(s==null)return false;
             s.car=c;s.uid=c.uid;s.color=c.color;s.travel=c.traveled;
             c.crash8=System.Array.IndexOf(crash8Cars,s)+1;
-            c.holding=c.want=-1;c.crash8Past=0;c.crash8Want=0;
+            c.holding=c.want=-1;c.Stops131ClearPass();
             for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
             Physics.SyncTransforms();
             return true;
