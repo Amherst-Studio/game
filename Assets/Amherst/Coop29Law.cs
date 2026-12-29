@@ -239,7 +239,9 @@ namespace Amherst
             }
             return h;
         }
+        int heat132Caller=-1,heat132Other=-1;   // on the phone about me, says the host
         partial void Coop29HearHeat(in Coop29Heat h){
+            heat132Caller=h.n>0?h.id0:-1;heat132Other=h.n>1?h.id1:-1;
             heat21Tracked=(h.status&1)!=0;heat21Sighted=(h.bits&1)==0;
             heat21LookTrue=heat21LookKnown=(h.bits&2)!=0;heat21CarTrue=heat21CarKnown=(h.bits&4)!=0;
             heat21Circle=(h.bits&8)!=0;heat21CircleAt=new Vector2(h.x,h.y);
