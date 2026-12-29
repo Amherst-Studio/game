@@ -158,7 +158,7 @@ namespace Amherst
                         Mathf.Lerp(life21Open36,life21Clear36,Exit125Phase(cross));
                     if(cross<.015f&&rise<.012f)
                         t=panel?Mathf.Min(t,Mathf.Abs(Angle(Heading(car.forward),f.heading))/(5*1.15f)):0;
-                    if(rise>.988f)t=panel?Mathf.Lerp(1,life21Stand36,Mathf.Abs(guestDoor38)):1;
+                    if(rise>.988f)t=panel?Mathf.Lerp(1,life21Stand36,Exit125Phase(Mathf.Abs(guestDoor38))):1;
                     Exit125Pose(f,rig,car,side,door,t,0);
                     break;
                 }
@@ -176,6 +176,7 @@ namespace Amherst
             internal Vector3 origin,ahead,outward,seat,stand,bench;
             internal Quaternion frame;
             internal float side,t,swing;
+            internal float anim128Arc;
             internal Cars18Body body;
             internal Cars18Piece panel;
             internal Vector3 Local(Vector3 p)=>Quaternion.Inverse(frame)*(p-origin);
@@ -224,6 +225,8 @@ namespace Amherst
             };
             foreach(var part in d.body.pieces)if(part.part==(side<0?"door_fl":"door_fr")){d.panel=part;break;}
 
+            if(d.panel!=null&&d.panel.kind!="slide"&&d.panel.panel52.box.size.z>=.1f)
+                d.anim128Arc=Exit125Ease(Exit125Both,Exit125Release,t);
             d.bench=data.World(car.lane+Life21Right(car.forward)*(.36f*side))-d.seat;
             Door127Pose(ref d,rig,data.World(f.map),f.scale,f.life21Pose==Life21Pose.Crouch?
                 34*Mathf.SmoothStep(0,1,f.life21PoseIn):0);
@@ -250,7 +253,9 @@ namespace Amherst
             hips-=ahead*(.105f*size*load);
             float tall=standing.y-rig.body.position.y;
             hips.y=Mathf.Lerp(d.seat.y,d.stand.y+tall,rise);
-            rig.pelvis.position=Vector3.Lerp(hips,standing,release);
+            // Carry the shoulders behind the swinging edge while both shoes bear weight.
+            var back=ahead*(.17f*size*d.anim128Arc*(1-Exit125Ease(.94f,1,t)));
+            rig.pelvis.position=Vector3.Lerp(hips,standing,release)-back;
 
             float pitch=(Mathf.Lerp(-5,34,turn)*(1-rise)+5*load-crouch)*(1-release);
             rig.spine.rotation=Quaternion.AngleAxis(pitch,rig.body.right)*rig.spine.rotation;
@@ -326,11 +331,50 @@ namespace Amherst
             var upper=arm.upper.localRotation;
             var lower=arm.lower.localRotation;
             var wrist=arm.wrist.localRotation;
-            ArmTo(arm,goal+d.Clear(goal,.14f),outside-Vector3.up-rig.body.forward*.4f);
+            if(d.anim128Arc<1)goal+=d.Clear(goal,.14f)*(1-d.anim128Arc);
+            ArmTo(arm,goal,outside-Vector3.up-rig.body.forward*.4f);
             float release=Exit125Ease(Exit125Release,1,d.t);
             arm.upper.localRotation=Quaternion.Slerp(arm.upper.localRotation,upper,release);
             arm.lower.localRotation=Quaternion.Slerp(arm.lower.localRotation,lower,release);
             arm.wrist.localRotation=Quaternion.Slerp(arm.wrist.localRotation,wrist,release);
+            if(d.anim128Arc>0)Anim128ClearPalm(in d,arm,size);
+        }
+
+        // A short arm can miss the wrist target. The returning walk can move it again.
+        static void Anim128ClearPalm(in Exit125Door d,BodySide arm,float size){
+            // Walk the contact around the rear edge, never across the door to the nearer face.
+            float angle=Mathf.PI*Mathf.InverseLerp(1,Exit125Release,d.t);
+            var normal=new Vector3(d.side*Mathf.Cos(angle),0,-Mathf.Sin(angle));
+            var box=d.panel.panel52.box;
+            var palm=Arms29Palm(arm);
+            var point=d.PanelPoint(palm);
+            var corner=box.min;
+            if(normal.x>0)corner.x=box.max.x;
+            float depth=Vector3.Dot(corner-point,normal)+.05f+.015f*size;
+            if(depth<=0)return;
+            // The free hand can be behind the tangent plane but clear of the actual door.
+            float move=depth<.02f?25*depth*depth:depth-.01f;
+            move*=Exit125Ease(0,.25f,d.anim128Arc)*(1-Exit125Ease(.1f,.45f,Mathf.Sqrt(box.SqrDistance(point))));
+            if(move<.00001f)return;
+            normal=d.frame*(Quaternion.AngleAxis(-d.side*d.panel.open*d.swing,Vector3.up)*normal);
+            // Tuck the fingers first. Half a palm limits this turn to 30 degrees.
+            var fingers=palm-arm.wrist.position;
+            var curl=Quaternion.FromToRotation(fingers,fingers+normal*(.5f*fingers.magnitude*Exit125Ease(0,.25f,move)));
+            var hand=curl*arm.wrist.rotation;
+            move-=Vector3.Dot(curl*fingers-fingers,normal);
+            var shoulder=arm.upper.position;
+            var reach=arm.wrist.position-shoulder;
+            float along=Vector3.Dot(reach,normal);
+            var tangent=reach-normal*along;
+            along+=move;
+            // Keep the elbow bent as the hand slides along the panel.
+            float limit=Mathf.Max(reach.magnitude,Reach64(arm,20));
+            float near=Mathf.Sqrt(Mathf.Max(0,reach.sqrMagnitude-along*along));
+            float span=Mathf.Sqrt(Mathf.Max(0,limit*limit-along*along));
+            var goal=shoulder+normal*along+tangent.normalized*Mathf.Clamp(tangent.magnitude,near,span);
+            var pole=Quaternion.FromToRotation(reach,goal-shoulder)*(arm.lower.position-shoulder);
+            ArmTo(arm,goal,pole);
+            arm.wrist.rotation=hand;
         }
     }
 }

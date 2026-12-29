@@ -25,6 +25,7 @@ namespace Amherst
             public float clock;
             public int user=-1;
             public readonly Folk9Fade fade48=new Folk9Fade();
+            internal Anim128Motion anim128Guest;
             public Vector3 at48;
             public Quaternion facing48;
             public int frame48=-2,key48;
@@ -42,6 +43,7 @@ namespace Amherst
             public void Clear48(){
                 Eyes125Clear();
                 fade48.Reset();soles.Clear();edge48=idle=anim124Limp=null;
+                anim128Guest?.Reset();
                 anim124Weight=default;anim124Yaw=anim124YawRate=anim124StrideRate=0;anim124Stride=1;
                 frame48=-2;visible48=moving48=false;aim48=brake48=seat48=cheer59=phase48=0;
             }
@@ -288,16 +290,11 @@ namespace Amherst
         }
         static bool InView48(Vector3 at)=>!Valley.Headless&&(at-Valley.CamPos).sqrMagnitude<=1600&&Valley.Visible(at+Vector3.up*.9f,1.2f);
 
-        // Start with the trailing shoe, including a restart halfway through braking.
+        // Both starts open with the left ankle ahead. The run's first lift comes later.
         static Folk9Clip StartClip48(CastRig rig,Folk9Library.Set set,bool fast){
-            var clip=set[fast?"run_start":"walk_start"];
             bool leftBehind=Vector3.Dot(rig.left.ankle.position-rig.right.ankle.position,rig.body.forward)<0;
-            foreach(byte contact in clip.contact){
-                if((contact&3)==3)continue;
-                if(((contact&1)==0)!=leftBehind)return set[fast?"run_start_other":"walk_start_other"];
-                break;
-            }
-            return clip;
+            if(fast)return set[leftBehind?"run_start_other":"run_start"];
+            return set[leftBehind?"walk_start_other":"walk_start"];
         }
         // Only the mesh turns here. Sight, aim and hits use the simulation heading.
         void FolkSteps48(CastRig rig,float clock,float dt,float speed,Folk9Clip idle=null,Folk gang=null,
@@ -377,7 +374,7 @@ namespace Amherst
             if(edge!=null){
                 if(move){
                     s.phase48=Mathf.Min(edge.PhaseAt(edge.Travelled(s.phase48)+metres/size),s.phase48+Walk23Rush*dt/edge.length);
-                    s.gait.phase=edge.StrideAt(s.phase48);
+                    s.gait.Anim128Phase(edge.StrideAt(s.phase48));
                 }else s.phase48+=dt/edge.length;
                 if(s.phase48>=.97f||move&&s.gait.phase-edge.StrideAt(.01f)>(speed>2.3f?.32f:.65f)){
                     s.edge48=edge=null;s.key48++;
@@ -391,7 +388,8 @@ namespace Amherst
             if(special!=null){pose.Begin(true);pose.Add(special,Mathf.Min(.98f,fraction),1);}
             bool social59=cadence59>0||gang!=null&&gang.faction28==0;
             float fade59=special!=null?.15f:social59?.25f:move?.18f:.23f;
-            s.fade48.Blend(pose,special!=null?-action:s.key48,fade59,dt);
+            bool stride128=guest&&grounded&&!seat&&special==null&&!boarding52;
+            s.fade48.Blend(pose,special!=null?-action:stride128?0:s.key48,fade59,dt);
             s.gait.contact=s.fade48.Anim124Contact(pose,s.gait.contact);
             if(gang!=null&&Life21On)Life21Over(gang,set,pose);
             pose.Apply(rig.person);
@@ -400,12 +398,18 @@ namespace Amherst
                 left59.Blend(rig.left,under59);right59.Blend(rig.right,under59);
             }
             if(s.brake48>0)rig.spine.rotation=Quaternion.AngleAxis(-8*s.brake48,root.right)*rig.spine.rotation;
+            if(!stride128)s.anim128Guest?.Reset();
             if(!grounded||seat||special!=null){s.soles.Clear();s.anim124Weight=default;}
             // Boarding blends the incoming pose before it plants the shoes.
             else if(boarding52)return;
             else{
                 s.anim124Weight.Apply(rig,root,speed,clock,dt,ref s.soles.left,ref s.soles.right,lean);
-                if(guest)PlantFeet(rig,dt,true);
+                if(guest){
+                    s.body??=new Folk9Body(folk9Library,rig.person.female?1:0,root,rig.named);
+                    s.anim128Guest??=new Anim128Motion();
+                    s.gait.contact=s.anim128Guest.Apply(s.body,100+s.key48,fade59,dt,s.gait.contact);
+                    PlantFeet(rig,dt,true);
+                }
                 else Folk9Stand(rig,ref s.soles,s.gait,at.y,scale,dt);
             }
         }
@@ -459,7 +463,7 @@ namespace Amherst
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
-            toe=foot.Turn(ankle,toe,Mathf.Min(heelClear,toeClear),down,dt);
+            toe=foot.Turn(ankle,toe,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heelClear,toeClear),down,dt);
             var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
@@ -476,7 +480,7 @@ namespace Amherst
             return goal;
         }
         // How far the hips must come down for a leg to reach its spot.
-        static float Folk9Drop(BodySide side,Vector3 goal){
+        static float Folk9Drop(BodySide side,Vector3 goal,float room=.11f){
             Vector3 hip=side.thigh.position,knee=side.knee.position;
             float leg=(knee-hip).magnitude+(side.ankle.position-knee).magnitude;
             Vector3 line=hip-goal;
@@ -485,7 +489,7 @@ namespace Amherst
             float from=leg*.988f,give=leg*.0108f;
             if(far<=from)return 0;
             leg=from+give*(1-Mathf.Exp((from-far)/give));
-            return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
+            return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,room);
         }
         // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
         void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
