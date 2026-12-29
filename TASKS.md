@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #236 Ground diagnostics | Codex | Assets/Amherst/Held18.cs | In progress |
 | #236 Native ground | Codex | Assets/Amherst/Streaming.cs, Assets/Amherst/Neighborhood.cs, Assets/Amherst/SurveyTerrain.cs, Assets/Amherst/SurveyTerrain.cs.meta, Assets/Amherst.unity, Assets/Editor/SurveyTerrainCheck.cs, Assets/Editor/SurveyTerrainCheck.cs.meta | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
