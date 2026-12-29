@@ -325,10 +325,7 @@ namespace Amherst
                 p.spin80=lateral*(10+2*i)+dir*(4-i)+Vector3.up*(2-2*i);
             }
             d.root.GetComponentsInChildren(false,b.skins80);
-            foreach(var skin in b.skins80){
-                if(!skin.enabled||!skin.sharedMesh||!models80.TryGetValue(skin.sharedMesh,out var model))continue;
-                Ready80(b,model);
-            }
+            // TickCuts80 queues missing masks under its time budget, one layer at a time.
             for(int i=0;i<count;i++)if(b.loose80[i].joint80==3){
                 d.bone[3].GetComponentsInChildren(false,b.props80);
                 for(int j=b.props80.Count-1;j>=0;j--)
