@@ -23,15 +23,17 @@ namespace Amherst
         }
         void Civic124Table(){
             var ids=new HashSet<string>();
-            Civic124Check(Events20TotalKinds==52,"52 slots");
-            for(int k=20;k<52;k++){
+            for(int k=0;k<Quest84First;k++)ids.Add(Id84(k));
+            Civic124Check(Quest84First==Events16KindCount+Events20KindCount&&
+                Events20TotalKinds==Quest84First+Quest84Count&&Events20TotalKinds==64,"combined event slots");
+            for(int k=Quest84First;k<Events20TotalKinds;k++){
                 var q=Quest84Of(k);
                 if(q==null){
-                    Civic124Check(k>=43&&Closed84(k),"uninstalled slot "+k);
+                    Civic124Check(k>=43&&Closed84(k)&&!Scene128Installed(k),"uninstalled slot "+k);
                     continue;
                 }
-                Civic124Check(q.kind==k&&!string.IsNullOrEmpty(q.Id)&&ids.Add(q.Id)&&!string.IsNullOrEmpty(q.Title),"registration "+k);
-                if(k<40)continue;
+                Civic124Check(Scene128Installed(k)&&q.kind==k&&!string.IsNullOrEmpty(q.Id)&&ids.Add(q.Id)&&!string.IsNullOrEmpty(q.Title),"registration "+k);
+                if(k<40||k>51)continue;
                 Civic124Check(Events16Reward(k,Prize.Answer1,933,null)>0&&Events16Reward(k,Prize.Answer2,347,null)>0&&
                     q.Reward(Prize.Complete,23)==0,"server payout "+k);
             }

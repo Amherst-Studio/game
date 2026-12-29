@@ -22,13 +22,15 @@ namespace Amherst
         // Readers tick on both sides of DayStep. Wait for the snap before consuming a night.
         int sleep124Nights;
         float sleep124From;
-        internal void Sleep124Night(){
+        internal void Sleep124Night(int nights=1){
             sleep124From=Valley.Hour;
-            sleep124Nights++;
+            sleep124Nights=unchecked(sleep124Nights+nights);
         }
         internal bool Sleep124Passed(ref int seen){
             if(seen==sleep124Nights||Valley.Hour==sleep124From)return false;
-            seen=sleep124Nights;
+            // Each reader handles one day per tick, including a midnight on this snap.
+            sleep124From=-1;
+            seen=unchecked(seen+1);
             return true;
         }
         internal int Shops15Travelers=>travelers!=null&&travelers.Length>0?travelers.Length:3;

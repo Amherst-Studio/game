@@ -337,6 +337,43 @@ namespace Amherst
             None,Complete,Keep,Heckle,Brawl,Blame,HelpThief,SideWithTow,Kick,
             Answer0,Answer1,Answer2,Answer3,Crate1,Crate2,Crate3,Crate4,Crate5
         }
+        internal static bool Scene128Installed(int kind)=>
+            (uint)kind<Events20TotalKinds&&(kind<Quest84First||Quest84Of(kind)!=null);
+
+        // Some quests price a default ending for any prize. Check the actual ending first.
+        internal static bool Scene128Ending(int kind,int phase,Prize result){
+            bool second=result==Prize.Answer2;
+            return kind switch {
+                Events16Bag or Events16Visitor or Events16Dog or Events16Wallet or Events16Taxi or Events20Proposal=>phase==2,
+                Events16Stranded or Events16Sprint or Events16Crates or Events16Student or
+                    Events20Influencer or Events20LostStudent or Events20Cousin or Events20Prophet=>phase==1,
+                Events20Protest or Events20Tow=>phase==0,
+                Events20Dent=>phase==(result==Prize.Brawl?0:1),
+                Events20Turkey=>phase==(result==Prize.HelpThief?0:2),
+                >=20 and <=24=>phase==31,
+                25=>phase==30&&result==Prize.Complete,
+                26=>phase==29&&result==Prize.Complete,
+                28=>phase==30&&result is Prize.Complete or Prize.Brawl,
+                29=>phase==30&&result is Prize.Complete or Prize.Keep or Prize.Heckle,
+                30=>phase==30&&result is Prize.Complete or Prize.Keep or Prize.Kick,
+                27 or 31 or 32 or 33 or 34=>phase==30&&result is Prize.Complete or Prize.Keep,
+                35=>phase==4,
+                36=>phase==(result==Prize.Keep?6:5),
+                37=>phase==6,
+                38=>phase==(result==Prize.Keep?6:7),
+                39=>phase==5,
+                >=40 and <=42=>phase==(second?12:11),
+                >=43 and <=45=>phase==(second?26:25),
+                >=46 and <=48=>phase==(second?6:5),
+                >=49 and <=51=>phase==(second?24:23),
+                52=>phase==15, // Vanish, after the final line.
+                _=>kind>=53&&phase>0&&Scene128Installed(kind)
+            };
+        }
+        internal void Scene128Award(Homecoming game,int kind,int dollars,bool leader,Prize result){
+            Won84(game,kind,dollars,leader,result);
+            if(leader&&Settles84(kind,result))Mark84(kind);
+        }
         static int Events16WalletCash(int number)=>12+Valley.HashInt(number==0?Valley.Frame:number,19);
         internal static int Events16Reward(int kind,Prize result,int number,Events16Host host){
             if(Quest84Of(kind) is Quest84 quest)return Settles84(kind,result)?Mathf.Clamp(quest.Reward(result,number),0,5000):0;     // paid is completed, for friends too
@@ -382,12 +419,16 @@ namespace Amherst
         };
         void Events16Finish(Homecoming game,Prize result,int rep,string why){
             if(result!=Prize.None){
-                if(coop29Number!=0)game.Coop29PayHelpers(result);
+                if(coop29Number!=0){
+                    // A one-tap alternate choice can finish without going through Help.
+                    if(events16Phase==0&&Scene128Ending(events16Kind,0,result))events16Joined=true;
+                    game.Coop29PayHelpers(result);
+                }
                 else{
                     int dollars=Events16Reward(events16Kind,result,0,this);
-                    Events16Pay(game,dollars,RewardLabel88(events16Kind));Won84(game,events16Kind,dollars,true,result);
+                    Events16Pay(game,dollars,RewardLabel88(events16Kind));
+                    Scene128Award(game,events16Kind,dollars,true,result);
                 }
-                if(Settles84(events16Kind,result))Mark84(events16Kind);
             }
             if(rep!=0)Events16AddRep(rep);
             Events16Clear(why);

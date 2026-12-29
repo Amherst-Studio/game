@@ -228,7 +228,11 @@ namespace Amherst
             if(r.Ok&&r.Left==1){
                 int nights=r.Byte();
                 if(sleep124Host<0)Coop28HoldDays();
-                else if(nights!=sleep124Host){Sleep124Night();slept=true;}
+                else if(nights!=sleep124Host){
+                    // The packet stamp already ruled out older clocks.
+                    Sleep124Night((nights-sleep124Host)&255);
+                    slept=true;
+                }
                 sleep124Host=nights;
             }
             if(slept||Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
