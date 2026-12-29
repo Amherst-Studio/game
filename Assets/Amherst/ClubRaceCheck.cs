@@ -54,6 +54,10 @@ namespace Amherst
                 float bend=Vector2.Angle(b-a,c-b)*Mathf.Deg2Rad;
                 if(bend>.04f)desired=Mathf.Min(desired,Mathf.Sqrt(game.ClubCornerLimit/bend+game.ClubBrakeRate*offset));
             }
+            // Lift on approach to gate six. Waiting
+            // for the hairpin alone leaves too little room to react.
+            if(side15Race==2&&s<521)
+                desired=Mathf.Min(desired,Mathf.Sqrt(23*23+15*Mathf.Max(0,495-s)));
             if(Mathf.Abs(error)>.65f)desired=Mathf.Min(desired,10);
             gas=v>desired+1?-1:v<desired?1:0;
         }
@@ -81,7 +85,7 @@ namespace Amherst
             float pass=Mathf.InverseLerp(clubMerge+23,clubMerge,along);
             // On the long sweeping section set up outside the traffic stream
             // before turning in. Finish the pass well before the hairpin.
-            float sweep=clubBend==0?0:Mathf.InverseLerp(274,310,along)*Mathf.InverseLerp(459,421,along);
+            float sweep=clubBend==0?0:Mathf.InverseLerp(274,310,along)*Mathf.InverseLerp(501,467,along);
             float lane=Mathf.Lerp(clubExit,clubLine,pass)*Mathf.InverseLerp(34,10,bendAhead);
             lane=Mathf.Lerp(lane,clubBend,sweep);
             if(!RoadNear(target,out var road)||road.distance>6||
@@ -91,6 +95,10 @@ namespace Amherst
             // Once between the streams, switching shoulders is too abrupt
             // at speed. Stay near the centre until there is room to turn.
             float reach=Mathf.Lerp(1.35f,4.5f,Mathf.Max(pass,sweep));
+            if(clubBend!=0&&along>=490&&along<533){
+                lane=.45f;
+                reach=.9f;
+            }
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
                 float x=Offset(j);
@@ -227,34 +235,9 @@ namespace Amherst
                 foreach(int id in new[]{2,5}){
                     // Vary the point at which the driver tucks back in after
                     // passing the three rivals. The mission still owns the road.
-                    var plans=id==2?new[]{
-                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:-4.5f,corner:135f,brake:16f),
-                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:4.5f,corner:135f,brake:17f),
-                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:4.5f,corner:135f,brake:16f),
-                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:-4.5f,corner:135f,brake:17f),
-                        (cruise:42f,line:4.5f,merge:56f,exit:.45f,bend:-1.35f,corner:140f,brake:16f),
-                        (cruise:43.5f,line:4.5f,merge:53f,exit:0f,bend:4.5f,corner:134f,brake:16f),
-                        (cruise:42.5f,line:4.5f,merge:56f,exit:.45f,bend:-4.05f,corner:126f,brake:17f),
-                        (cruise:42f,line:4.5f,merge:56f,exit:.45f,bend:4.05f,corner:136f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:54f,exit:.45f,bend:-4.5f,corner:128f,brake:15f),
-                        (cruise:44f,line:4.5f,merge:56f,exit:-.45f,bend:4.5f,corner:125f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:58f,exit:.45f,bend:-1.35f,corner:130f,brake:16f),
-                        (cruise:42f,line:4.5f,merge:53f,exit:.45f,bend:1.35f,corner:135f,brake:17f)
-                    }:new[]{
-                        (cruise:42.5f,line:-4.5f,merge:42f,exit:0f,bend:0f,corner:132f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:0f,corner:136f,brake:16f),
-                        (cruise:41.5f,line:-4.5f,merge:49f,exit:.45f,bend:0f,corner:135f,brake:17f),
-                        (cruise:43.5f,line:4.5f,merge:48f,exit:0f,bend:0f,corner:132f,brake:16f),
-                        (cruise:42f,line:-4.5f,merge:44f,exit:-.45f,bend:0f,corner:136f,brake:16f),
-                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:0f,corner:135f,brake:17f),
-                        (cruise:44f,line:-4.5f,merge:40f,exit:0f,bend:0f,corner:130f,brake:16f),
-                        (cruise:42f,line:4.5f,merge:50f,exit:-.45f,bend:0f,corner:140f,brake:16f),
-                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,bend:0f,corner:135f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:63f,exit:0f,bend:0f,corner:135f,brake:17f),
-                        (cruise:42.5f,line:-4.5f,merge:47f,exit:.45f,bend:0f,corner:132f,brake:16f),
-                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,bend:0f,corner:130f,brake:16f)
-                    };
-                    foreach(var plan in plans){
+                    // Keep the passing side, merge point and cruising
+                    // speed paired. Each attempt starts a fresh mission.
+                    foreach(var plan in DrivingPlans(id)){
                         while(street13Outcome!=0)yield return null;
                         street13Health=Street13MaxHealth;
                         clubLine=plan.line;
@@ -272,6 +255,26 @@ namespace Amherst
                 }
             }
             ClubChecksDone=true;
+        }
+
+        static System.Collections.Generic.IEnumerable<(float cruise,float line,float merge,float exit,float bend,float corner,float brake)> DrivingPlans(int id){
+            if(id==2){
+                foreach(float side in new[]{4.5f,-4.5f,4.05f,-4.05f}){
+                    yield return (43.5f,4.5f,53,0,side,135,17);
+                    yield return (42f,4.5f,56,.45f,side,136,16);
+                    yield return (44f,4.5f,54,.45f,side,130,16);
+                    yield return (43f,4.5f,56,.45f,side,135,16);
+                }
+            }else{
+                foreach(float side in new[]{-4.5f,4.5f}){
+                    yield return (44,side,40,0,0,130,16);
+                    yield return (41.5f,side,49,.45f,0,135,17);
+                    yield return (42.5f,side,42,0,0,132,16);
+                    yield return (43,side,56,.45f,0,136,16);
+                    yield return (42,side,44,-.45f,0,136,16);
+                    yield return (41.5f,side,54,.45f,0,135,17);
+                }
+            }
         }
 
         public bool ClubRaceAvailable=>ClubHatchAvailable&&Side15Host.ClubHost&&Side15Host.ClubHost.ClubCanEnter;
