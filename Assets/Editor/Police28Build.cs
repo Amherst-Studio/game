@@ -65,7 +65,7 @@ public static class Police28Build
         rig.female=source.female;
         var all=rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         var holster=all.Single(s=>s.name=="Holster");
-        // One empty shell for both distances. Guns27 can disable it with transform.Find("Holster").
+        // One empty shell for both distances. The pistol is drawn into it (Police28.cs).
         holster.transform.SetParent(rig.transform,true);
         var near=all.Where(s=>s!=rig.mid&&s!=holster).ToArray();
         foreach(var s in all)
@@ -83,9 +83,10 @@ public static class Police28Build
         Debug.Log($"POLICE28 {rig.name} {source.name} female={rig.female} triangles={close}/{mid}");
     }
 
-    // The only serialized references to the fourth sheet are the civilian prefab and its roster entry.
+    // The fourth sheet was the painted police uniform. Its references are the civilian prefab and its roster entry.
     static void RetirePaint(People20Library library){
         foreach(var person in library.people){
+            if(person.name=="Jorge")continue;          // his is the mugger's dark sheet (People20Rig.dark)
             string dir=People+person.name+"/",path=dir+"look3.mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!paint)continue;
