@@ -126,18 +126,16 @@ namespace Amherst
             yield return Visit22(centre,1,11);
             // The old fixed place is inside a wall since the streets have their real widths.
             if (ProbePavement22(centre,out var walk22,out _)) { centre=walk22; yield return Visit22(centre,1,11); }
-            // Keep the camera and residents in place through the lunch rush.
+            // Jobs are assigned on arrival. Sample fresh crowds at the same spot for both hours.
             const int samples62=100;
             int before62=0,lunch62=0;
             for(int period62=0;period62<2;period62++)
             {
                 if(period62==1)
                 {
-                    routineLastHour22=missions13Hour=12.25f;
-                    Valley.RequestHour(12.25f,true);
+                    yield return Visit22(centre,1,12.25f);
                 }
-                // Lunch roles go to new arrivals. Give the morning walkers time to leave.
-                for(int i=0;i<samples62 || (period62==1 && i<480 && Count22(Lunch22,true)<3);i++) yield return null;
+                for(int i=0;i<samples62;i++)yield return null;
                 for(int i=0;i<samples62;i++)
                 {
                     yield return null;
@@ -147,7 +145,8 @@ namespace Amherst
                 Debug.Log($"PROBE INFO downtown {Valley.Hour:F2} mean={(period62==0?before62:lunch62)/(float)samples62:F2} target={folkTarget} moving lunch={Count22(Lunch22,true)}");
             }
             int lunch=folkAlive;
-            Check22(lunch62>before62 && Count22(Lunch22,true)>2,"downtown lunch",$"{before62/(float)samples62:F2} to {lunch62/(float)samples62:F2}");
+            int moving124Lunch=Count22(Lunch22,true);
+            Check22(lunch62>before62 && moving124Lunch>2,"downtown lunch",$"{before62/(float)samples62:F2} to {lunch62/(float)samples62:F2}, moving lunch={moving124Lunch}");
             yield return Picture22("lunch");
             yield return Visit22(centre,1,1.25f);
             Check22(folkAlive<lunch/3 && folkTarget<=2,"after midnight",$"alive={folkAlive} target={folkTarget}");

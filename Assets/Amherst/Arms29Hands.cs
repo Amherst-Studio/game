@@ -544,6 +544,13 @@ namespace Amherst
                 center+turn*(g.trigger77-g.right77)*scale,aimed,g.flare77*scale,row,turn*g.axis77,view,short79,right,stockAim,tracker:rig);
             if(ready<=0)TrackElbow79(rig,arm,view,view,radius);
             var actual=Center77(arm,radius);
+            // Ease the shotgun wrist after anchoring the stock and support hand.
+            if(view&&row==9&&ready>=1){
+                var fingers=arm.digits[2,0].position-arm.wrist.position;
+                var forearm=arm.wrist.position-arm.lower.position;
+                float excess=Mathf.Min(1,Vector3.Angle(fingers,forearm)-59);
+                if(excess>0)arm.wrist.rotation=Quaternion.AngleAxis(excess,Vector3.Cross(fingers,forearm))*arm.wrist.rotation;
+            }
             rig.grip116=space.InverseTransformPoint(actual);
             var origin=actual-turn*g.right77*scale;
             if(g.leftRadius77>0&&release<1)
