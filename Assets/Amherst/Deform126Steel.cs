@@ -12,6 +12,13 @@ namespace Amherst
         internal Vector3 lamp;
         internal int flags;
         internal bool deck,trim;
+        // The first panel can start as soon as the solver finishes.
+        internal void Deform129Finish(S.Result result){
+            bend=result;
+            flags|=result.parts;
+            bend.crack.y=Mathf.Clamp(bend.crack.y,.87f,height-.07f);
+            bend.crack.x=Mathf.Clamp(bend.crack.x,-.7f,.7f);
+        }
         internal float Hinge=>Math.Max(jamb+.12f,length*.54f);
         internal float Cap=>lamp.y+.16f;
         internal static float Unit(float x)=>Math.Max(0,Math.Min(x,1));

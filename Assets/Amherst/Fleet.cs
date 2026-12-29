@@ -38,7 +38,7 @@ namespace Amherst {
             // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
             Transform home18;
             Transform Home18=>home18?home18:home18=new GameObject("Street cars").transform;
-            sealed class Dented18 {
+            internal sealed class Dented18 {
                 public Mesh shell,deform124Pane;
                 public int finish=-1,state=-1;
                 public bool wanted,deform124Dark;
@@ -244,6 +244,7 @@ namespace Amherst {
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
+                if(d<45*45)Homecoming.Game?.Deform129Near(id,d);
                 if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
 #if AMHERST_TESTS
                 Hitch36.Current?.Vehicle(id);
@@ -387,17 +388,21 @@ namespace Amherst {
                 view.SetSharedMaterials(deform124Wear);
                 view.SetPropertyBlock(dark&&state>0?Deform124Dark(paint,state):null,0);
             }
+            internal Dented18 Deform129Stand(Mesh shell,Mesh pane){
+                var d=new Dented18{shell=shell,deform124Pane=pane};
+                d.view=Doors18.Stand(Home18,shell,ShadowCastingMode.On);
+                d.view.gameObject.SetActive(false);
+                if(pane)d.deform124Window=Doors18.Stand(d.view.transform,pane,ShadowCastingMode.Off,glass);
+                dents18.Add(d);
+                return d;
+            }
             void Dented18Pose(){
                 foreach(var d in dents18)d.wanted=false;
                 foreach(var car in dented){
                     Car10Count(car.shell,1);
                     Dented18 d=null;
                     foreach(var one in dents18)if(one.shell==car.shell){d=one;break;}
-                    if(d==null){
-                        dents18.Add(d=new Dented18{shell=car.shell});
-                        d.view=Doors18.Stand(Home18,car.shell,ShadowCastingMode.On);
-                        d.view.gameObject.SetActive(false);
-                    }
+                    d??=Deform129Stand(car.shell,car.pane);
                     d.wanted=true;
                     var view=d.view;
                     var changed=d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark;
@@ -447,7 +452,13 @@ namespace Amherst {
                     Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
+#if AMHERST_TESTS
+                long deform129Start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 Dented18Pose();
+#if AMHERST_TESTS
+                if(dented.Count>0)Homecoming.Game?.Deform129FleetTime(deform129Start);
+#endif
 #if AMHERST_TESTS
                 long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif

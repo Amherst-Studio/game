@@ -42,7 +42,15 @@ namespace Amherst
             public int hits;
             public bool gt,personal,fleet;
             internal Crash8Shape_ template;
-            internal int next;
+            internal int next,deform129Type;
+            internal Crash8Part deform129Lead;
+            internal readonly Cars128Bend deform129Plates=new Cars128Bend();
+            internal void Deform129Add(Crash8Part part){
+                parts.Add(part);
+                if(part.glass)return;
+                if(deform129Lead==null||part.paint&&!deform129Lead.paint||
+                    part.paint==deform129Lead.paint&&part.rest.Length>deform129Lead.rest.Length)deform129Lead=part;
+            }
             internal Pane80 pane80;
         }
         struct Crash8Blow { public Vector3 centre,inward,slide;public float dv;public bool scrape; }
@@ -90,8 +98,8 @@ namespace Amherst
                 if(part.glass)SamplePane80(made.pane80,copy.vertices,copy.triangles,part.toBody);
                 part.copy.name=stock.name;
                 // Buffers exist before the first hit, so the swap costs nothing then.
-                copy.MarkDynamic();copy.UploadMeshData(false);
-                made.parts.Add(part);
+                part.skin.Deform129Prepare(copy);copy.UploadMeshData(false);
+                made.Deform129Add(part);
             }
             foreach(Transform child in root){
                 var filter=child.GetComponent<MeshFilter>();
@@ -110,6 +118,9 @@ namespace Amherst
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             int verts=0;foreach(var part in made.parts)verts+=part.rest.Length;
             UnityEngine.Debug.Log($"AMHERST crash body {(which==1?"coupe":"GT")}: {made.parts.Count} parts, {verts} vertices can dent");
+            // JIT the decal entry points while setting up this car's empty sheet.
+            Car10Mark(made,default);
+            Car10Upload(made);
             return made;
         }
         void Crash8Cover(Crash8Layer layer,Transform root,string name,Material ink){
@@ -223,73 +234,152 @@ namespace Amherst
             if(deform124Friends.TryGetValue(key,out var previous)&&previous!=model)Deform124DropFriend(previous);
             deform124Friends[key]=model;
             Deform127Stock(model,which);
-            if(wreck31.TryGetValue(key,out var r)&&r.deform124!=null&&r.deform124.running==null)Deform124Queue(r,default);
+            if(wreck31.TryGetValue(key,out var r)&&r.deform124!=null){
+                if(r.deform124.running==null)Deform124Queue(r,default);
+            }else if(!deform129Peers.ContainsKey(key))deform129Peers.Add(key,null);
         }
         void Deform124DropFriend(Transform model){
             long key=0;
             foreach(var pair in deform124Friends)if(pair.Value==model){key=pair.Key;break;}
             if(key==0)return;
             deform124Friends.Remove(key);
+            if(deform129Peers.TryGetValue(key,out var spare)){
+                if(spare!=null)Deform124Destroy(spare);
+                deform129Peers.Remove(key);
+            }
             if(!wreck31.TryGetValue(key,out var r)||r.deform124?.shape is not Crash8Shape_ shape||
                 shape.personal||shape.root!=model)return;
             Deform124Drain(r,true);
             Deform124Destroy(shape);
             r.deform124.shape=null;r.deform124.ready=false;
         }
-        Crash8Shape_ Deform124View(Wreck31Record r){
-            int which=Deform124Model(r.car.key);
-            if(which>=0&&(r.car.key==Wreck31Own(Coop16Me,which==1)||
-                loaned78&&r.car.key==Dealer126LoanKey(Coop16Me,OwnModel78)))return Crash8Prepare(which);
-            if(which>=0&&!deform124Friends.ContainsKey(r.car.key))return null;
-            var shape=new Crash8Shape_();
-            if(which>=0){
-                if(!deform124Friends.TryGetValue(r.car.key,out var model)||!model)return null;
-                var stock=Crash8Prepare(which);
-                shape.root=model;shape.gt=stock.gt;
-                shape.template=stock;
-                Crash8Cover(shape.lamp,model,"Crash8 lamp cracks",crash8CrackInk);
-                Crash8Cover(shape.screen,model,"Crash8 window cracks",crash8CrackInk);
-            }else{
-                if(r.car.type<0||town==null)return null;
-                var shell=town.Deform124Stock(r.car.type);
-                if(!shell||!shell.isReadable)return null;
-                void Add(Mesh m,bool pane){
-                    if(!m||!m.isReadable||m.vertexCount==0)return;
-                    var copy=Instantiate(m);copy.MarkDynamic();
-                    var part=new Crash8Part{stock=m,copy=copy,toBody=Matrix4x4.identity,bounds=m.bounds,glass=pane};
-                    part.skin=new Deform124Skin(copy,part.toBody,r.deform124.bounds);
-                    shape.parts.Add(part);
-                }
-                Add(shell,false);Add(town.Deform124Windows(r.car.type),true);
-                shape.fleet=true;crash8Dents++;
-                Crash8Inked();
-                Deform124Layers(shape);
-                Crash8Cover(shape.screen,transform,"Crash8 fleet cracks",crash8CrackInk);
-                shape.screen.go.layer=0;
-                shape.screen.go.GetComponent<MeshRenderer>().enabled=false;
-            }
+        // A spare belongs to a model until a hit takes it. Never share writable buffers.
+        readonly Crash8Shape_[] deform129Spare=new Crash8Shape_[Cars18.Count];
+        readonly Dictionary<long,Crash8Shape_> deform129Peers=new Dictionary<long,Crash8Shape_>(5);
+        readonly float[] deform129Near=new float[Cars18.Count];
+        int deform129Pending=-1;
+        internal void Deform129Near(int id,float distance){
+            if((uint)id>=Cars18.Count||deform129Spare[id]!=null)return;
+            float d=distance+1;
+            if(deform129Near[id]==0||deform129Near[id]>d)deform129Near[id]=d;
+        }
+        Crash8Shape_ Deform129Peer(long key,int which){
+            if(!deform124Friends.TryGetValue(key,out var model)||!model)return null;
+            var stock=Crash8Prepare(which);
+            var shape=new Crash8Shape_{root=model,gt=stock.gt,template=stock};
+            var cage=Deform124Bounds(new Wreck31Car(key,default,Quaternion.identity));
+            if(stock.deform129Lead!=null)Deform129Panel(shape,stock.deform129Lead,cage);
+            Crash8Cover(shape.lamp,model,"Crash8 lamp cracks",crash8CrackInk);
+            Crash8Cover(shape.screen,model,"Crash8 window cracks",crash8CrackInk);
             return shape;
         }
-        // Remote models can have dozens of renderers. Bind one per available slice.
-        void Deform124BindPeer(Crash8Shape_ shape,Wreck31Record r){
+        Crash8Shape_ Deform124View(Wreck31Record r){
+            int which=Deform124Model(r.car.key);
+            if(which>=0){
+                if(r.car.key==Wreck31Own(Coop16Me,which==1)||
+                    loaned78&&r.car.key==Dealer126LoanKey(Coop16Me,OwnModel78))return Crash8Prepare(which);
+                deform129Peers.TryGetValue(r.car.key,out var peer);
+                deform129Peers.Remove(r.car.key);
+                return peer??Deform129Peer(r.car.key,which);
+            }
+            int id=r.car.type;
+            if((uint)id>=Cars18.Count||town==null)return null;
+            var shape=deform129Spare[id];
+            deform129Spare[id]=null;
+            if(shape==null)shape=Deform129Shell(id,r.deform124.bounds);
+            if(shape!=null)crash8Dents++;
+            return shape;
+        }
+        static void Deform129Copy(Crash8Shape_ shape,Mesh source,bool glass,Bounds cage){
+            var copy=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=source.name};
+            var part=new Crash8Part{stock=source,copy=copy,toBody=Matrix4x4.identity,bounds=source.bounds,glass=glass};
+            part.skin=new Deform124Skin(source,part.toBody,cage);
+            part.skin.Deform129Prepare(copy);
+            shape.Deform129Add(part);
+        }
+        Crash8Shape_ Deform129Shell(int id,Bounds cage){
+            var shell=town.Deform124Stock(id);
+            if(!shell||!shell.isReadable)return null;
+            var shape=new Crash8Shape_{fleet=true,deform129Type=id};
+            Deform129Copy(shape,shell,false,cage);
+            return shape;
+        }
+        void Deform129Glass(Crash8Shape_ shape,Bounds cage){
+            var pane=town.Deform124Windows(shape.deform129Type);
+            if(pane&&pane.isReadable&&pane.vertexCount!=0)Deform129Copy(shape,pane,true,cage);
+            Crash8Inked();
+            Crash8Cover(shape.screen,transform,"Crash8 fleet cracks",crash8CrackInk);
+            shape.screen.go.layer=0;
+            if(shape.parent126)shape.screen.go.transform.SetParent(shape.parent126,false);
+            shape.screen.go.GetComponent<MeshRenderer>().enabled=shape.parent126;
+        }
+        Bounds Deform129Cage(int type)=>Deform124Bounds(new Wreck31Car(1,default,Quaternion.identity,type));
+        void Deform129Nearby(){
+            if(!crash8Built||town==null||Valley.Headless)return;
+            if(deform129Pending>=0){
+                var spare=deform129Spare[deform129Pending];
+                deform129Pending=-1;
+                if(spare!=null){
+                    Deform129Glass(spare,Deform129Cage(spare.deform129Type));
+                    town.Deform129Stand(spare.parts[0].copy,spare.parts.Count>1?spare.parts[1].copy:null);
+                }
+                return;
+            }
+            foreach(var pair in deform129Peers){
+                int which=Deform124Model(pair.Key);
+                if(which<0)continue;
+                if(pair.Value==null){deform129Peers[pair.Key]=Deform129Peer(pair.Key,which);return;}
+                if(pair.Value.template==null)continue;
+                Deform124BindPeer(pair.Value,Deform124Bounds(new Wreck31Car(pair.Key,default,Quaternion.identity)));
+                return;
+            }
+            if(tune18Key>=0)Deform129Near(tune18Key,0);
+            float best=float.MaxValue;
+            int id=-1;
+            for(int i=0;i<deform129Near.Length;i++){
+                if(deform129Near[i]>0&&deform129Near[i]<best&&deform129Spare[i]==null){
+                    best=deform129Near[i];id=i;
+                }
+                deform129Near[i]=0;
+            }
+            if(id<0)return;
+            deform129Spare[id]=Deform129Shell(id,Deform129Cage(id));
+            deform129Pending=id;
+        }
+        void Deform129Free(){
+            foreach(var shape in deform129Peers.Values)if(shape!=null)Deform124Destroy(shape);
+            deform129Peers.Clear();
+            foreach(var spare in deform129Spare)if(spare!=null){
+                spare.fleet=false;
+                Deform124Destroy(spare);
+            }
+            Array.Clear(deform129Spare,0,deform129Spare.Length);
+            deform129Pending=-1;
+        }
+        static bool Deform129Panel(Crash8Shape_ shape,Crash8Part p,Bounds cage){
+            if(!p.filter||p.filter.transform.parent!=shape.template.root)return false;
+            var child=shape.root.GetChild(p.filter.transform.GetSiblingIndex());
+            if(!child.TryGetComponent<MeshFilter>(out var filter))return false;
+            var copy=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=p.stock.name};
+            p.skin.Deform129Prepare(copy);
+            var view=child.GetComponent<MeshRenderer>();
+            var one=new Crash8Part{filter=filter,view=view,copy=copy,stock=p.stock,materials=view.sharedMaterials,
+                toBody=p.toBody,bounds=p.bounds,glass=p.glass,lens=p.lens,paint=p.paint};
+            one.skin=new Deform124Skin(copy,p.toBody,cage);
+            shape.Deform129Add(one);
+            return true;
+        }
+        void Deform124BindPeer(Crash8Shape_ shape,Bounds cage){
             var stock=shape.template;
-            var model=shape.root;
             while(shape.next<stock.parts.Count){
                 var p=stock.parts[shape.next++];
-                if(!p.filter||p.filter.transform.parent!=stock.root)continue;
-                var child=model.GetChild(p.filter.transform.GetSiblingIndex());
-                if(!child.TryGetComponent<MeshFilter>(out var filter))continue;
-                var copy=Instantiate(p.copy);
-                copy.name=p.stock.name;copy.SetVertices(p.rest);copy.SetNormals(p.flat);p.skin.RestoreTangents(copy);
-                if(p.split!=0){copy.subMeshCount=1;copy.SetIndices(p.triangles,MeshTopology.Triangles,0);}
-                p.skin.Indices126(copy,true);
-                copy.RecalculateBounds();
-                var view=child.GetComponent<MeshRenderer>();
-                var one=new Crash8Part{filter=filter,view=view,copy=copy,stock=p.stock,materials=view.sharedMaterials,
-                    toBody=p.toBody,bounds=p.bounds,glass=p.glass,lens=p.lens,paint=p.paint};
-                one.skin=new Deform124Skin(copy,p.toBody,r.deform124.bounds);
-                shape.parts.Add(one);
-                return;
+                if(p==stock.deform129Lead&&shape.deform129Lead?.stock==p.stock){
+                    // Bind paint first but keep cut order and tied plate samples identical.
+                    shape.parts.Remove(shape.deform129Lead);
+                    shape.parts.Add(shape.deform129Lead);
+                    continue;
+                }
+                if(Deform129Panel(shape,p,cage))return;
             }
             shape.template=null;
             Deform124Layers(shape);
@@ -310,7 +400,12 @@ namespace Amherst
                 var shape=r.deform124?.shape;
                 if(shape==null||shape.root||shape.parts.Count==0||shape.parts[0].copy!=shell)continue;
                 shape.parent126=parent;
+#if AMHERST_TESTS
+                if(deform129Tracing&&r.deform124.deform129First<0&&shape.deform129Lead.skin.Deform129Moved)
+                    r.deform124.deform129First=Time.frameCount;
+#endif
                 if(Deform126Trim(r.car.type))shape.trim126=trim;
+                if(!shape.screen.go)break;
                 shape.screen.go.transform.SetParent(parent,false);
                 Deform126Parent(shape,parent);
                 shape.screen.go.GetComponent<MeshRenderer>().enabled=true;
@@ -334,8 +429,7 @@ namespace Amherst
                 if(!p.filter)continue;
                 p.filter.sharedMesh=p.stock;p.moved=false;
                 if(p.split!=0){
-                    p.split=0;p.copy.subMeshCount=1;
-                    p.copy.SetIndices(p.triangles,MeshTopology.Triangles,0);
+                    p.split=0;
                     p.view.sharedMaterials=p.materials;
                 }
             }
@@ -344,7 +438,7 @@ namespace Amherst
             var body=crash8Bodies[which];
             if(body==null)return;
             Car10Clear(body);
-            if(body.hits==0&&body.deepest==0&&(body.parts.Count==0||!body.parts[0].moved))return;
+            if(body.hits==0&&body.deepest==0&&body.deform129Lead?.moved!=true)return;
             Deform124Reset(body);
             Deform126Clear(body,false);
             foreach(var p in body.parts)p.skin.Reset(p.copy);
@@ -377,6 +471,7 @@ namespace Amherst
     }
     public sealed partial class Neighborhood
     {
+        internal void Deform129Stand(Mesh shell,Mesh pane)=>fleet.Deform129Stand(shell,pane);
         internal Mesh Deform124Stock(int type)=>fleet?.Crash8Shell(type);
         internal Mesh Deform124Windows(int type)=>fleet?.Deform124Glass(type);
     }
