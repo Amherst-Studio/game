@@ -550,8 +550,8 @@ namespace Amherst
             var side=new Vector2(-way.y,way.x)*(body.width*.9f);
             if(town.InBuilding(bumper)||town.InBuilding(bumper+side)||town.InBuilding(bumper-side)){
                 steer=was;pace=0;
-                if(sign>0)steer.Block79();
-                else {steer.CancelRoll79();steer.phase79=3;}
+                if(sign>0)steer.Block79(at);
+                else {steer.Forward86();}
                 return;
             }
             at=next;forward=way;

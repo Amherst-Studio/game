@@ -232,6 +232,7 @@ namespace Amherst
             "-swim30Probe",
             "-talk16Probe",
             "-talk22Probe",
+            "-stuck86Probe",
             "-town71Probe",
             "-triumphProbe",
             "triumphProbe",
@@ -283,6 +284,11 @@ namespace Amherst
             if(Valley.Has("-sound75Probe")){
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
+            }
+            if(Valley.Has("-stuck86Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(StuckProbe86());
+                Application.Quit(passed86==8?0:3);yield break;
             }
             if(Valley.Has("-town71Probe")){
                 Directory.CreateDirectory(TestFolder);

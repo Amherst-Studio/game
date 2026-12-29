@@ -203,6 +203,7 @@ namespace Amherst
         struct TrafficWait {
             public int blocker,previous,first,yieldTo;
             public float seconds,left,back;
+            internal bool tried86;
             public void Tick(float dt,bool stopped){
                 if(left>0){
                     if((left-=dt)<=0)this=default;
@@ -212,7 +213,7 @@ namespace Amherst
                 previous=blocker;
             }
             public void Meet(int uid,bool go){
-                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;
+                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;tried86=false;
             }
         }
         TrafficWait guideWait;
@@ -310,30 +311,47 @@ namespace Amherst
             var facing=other==null?shellForward:other.forward;
             if(Vector2.Dot(c.lane-at,facing)<-4||(c.lane-at).sqrMagnitude>16*16){m=default;return;}
             if(m.back<=0||c.deck!=null||other!=null&&other.curving&&CurveClears18(other,c.lane,c.Facing,BodyLength(c),BodyWidth(c)))return;
-            float step=Mathf.Min(m.back,dt*1.2f);
+            if(!m.tried86){
+                m.tried86=true;
+                if(!c.steer79.Try86(c.lane)){m.back=0;return;}
+                if(c.hornIn<=0){Sound(c,1,.75f);c.hornIn=8;}
+            }
+            Reverse86(c,ref m.back,dt,0,1.2f);
+        }
+
+        // Test the wheel path before committing either the route or the body.
+        bool Reverse86(Neighbor c,ref float left,float dt,float offset,float rate){
+            float step=Mathf.Min(left,dt*rate);
             var p=c.position;int to=c.to;
-            Vector2 next,dir;
+            Vector2 point,dir;
             if(c.curving){
                 step=Mathf.Min(step,c.along);
-                next=OnCurve(c,c.along-step,out dir);
+                point=OnCurve(c,c.along-step,out dir);
             }else{
                 var line=c.road.points;
                 int from=to-c.step;
-                if((uint)from>=line.Length)return;
+                if((uint)from>=line.Length)return false;
                 if((line[from]-p).sqrMagnitude<.000001f){
                     to=from;from-=c.step;
-                    if((uint)from>=line.Length)return;
+                    if((uint)from>=line.Length)return false;
                 }
                 step=Mathf.Min(step,Vector2.Distance(p,line[from]));
                 p=Vector2.MoveTowards(p,line[from],step);
-                next=TrafficLane(c,p,to,out dir);
+                point=TrafficLane(c,p,to,out dir);
             }
-            Vector2 body=c.Facing;
-            if(step<=0||(next-c.lane).sqrMagnitude>4*step*step||Obstacle22(c,next,body)||
-               ParkedHitsCar(next,body,BodyLength(c),BodyWidth(c))||town.Blocked(next-body*(BodyLength(c)*.5f),BodyWidth(c)*.5f))return;
+            if(step<=0||dir==default||c.facing18==default)return false;
+            var next=c.at18;var body=c.Facing;var steer=c.steer79;
+            point+=new Vector2(-dir.y,dir.x)*offset;
+            steer.Lane79(ref next,ref body,point,dir,-step,c.type,dt,this,c.duty22==Duty22.Bus,c.Service79);
+            float length=BodyLength(c),width=BodyWidth(c);
+            if(Obstacle22(c,next,body)||ParkedHitsCar(next,body,length,width)||
+               !Collide16NotInto(c,c.at18,next)||town.Blocked(next-body*(length*.5f),width*.5f))return false;
             if(c.curving)c.along-=step;
             else{c.position=p;c.to=to;}
-            c.traveled-=step;m.back-=step;c.lane=next;c.forward=dir;
+            c.traveled+=steer.travel79-c.steer79.travel79;
+            c.steer79=steer;c.at18=c.lane=next;c.facing18=body;c.forward=dir;
+            c.speed=0;c.braking=true;left-=step;
+            return true;
         }
         float TrafficGuideLimit(float limit){
             guideWait.blocker=0;

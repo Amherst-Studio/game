@@ -472,7 +472,11 @@ namespace Amherst
 #endif
             bool police=driver==null;
             float length=police?Collide16CopLength:BodyLength(driver),width=police?Collide16CopWidth:BodyWidth(driver);
-            if(police&&Collide16Live&&Blocked79(index)&&!c.sent)c.steer79.Block79();
+            if(police&&Collide16Live&&Blocked79(index)&&!c.sent)c.steer79.Block79(c.map);
+            if(!police){
+                c.stuck=stopped79[index]==Time.frameCount&&Mathf.Abs(c.speed)<.2f?c.stuck+dt:0;
+                if(c.stuck>2){c.steer79.Block79(c.map,collide16PassSide[index]);c.stuck=0;}
+            }
             var next=c.map;var f=c.forward;
             // Use the same stopping distance as the road planner before reaching a wall.
             if(c.speed>1&&want>0){
@@ -487,17 +491,20 @@ namespace Amherst
             var nose=next+f*(Mathf.Sign(meters)*length*.5f);
             var edge=new Vector2(-f.y,f.x)*(width*.45f);
             if(meters!=0&&(town.InBuilding(nose)||town.InBuilding(nose-edge)||town.InBuilding(nose+edge)||
-                Swim21Holds(nose)||!police&&ParkedHitsCar(next,f,length,width))){
+                Swim21Holds(nose)||!police&&(ParkedHitsCar(next,f,length,width)||meters<0&&Obstacle22(driver,next,f)))){
                 c.steer79=old;
-                if(meters>0)c.steer79.Block79();
-                else {c.steer79.CancelRoll79();c.steer79.phase79=3;}
+                if(meters>0)c.steer79.Block79(c.map);
+                else {c.steer79.Forward86();}
                 c.speed=0;next=c.map;f=c.forward;c.repath=Mathf.Min(c.repath,.3f);
             }
             var proposed=next;
             bool whole=!police||!Collide16Live||Collide16Move(index,c.map,ref next,f,ref c.speed,length,width);
             if(whole){
                 float fraction=next==proposed?1:Mathf.Clamp01((next-c.map).magnitude/Mathf.Max(.00001f,(proposed-c.map).magnitude));
-                if(fraction<1)c.steer79.CancelRoll79();
+                if(fraction<1){
+                    c.steer79.CancelRoll79();
+                    if(meters<0)c.steer79.Forward86();
+                }
                 c.forward=Vector2.Lerp(c.forward,f,fraction).normalized;
                 c.travel+=Mathf.Sign(meters)*(next-c.map).magnitude;c.map=next;
             }
