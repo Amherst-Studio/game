@@ -1614,14 +1614,16 @@ namespace Amherst
             }
             for(int i=0;i<n;i++){
                 int a=o+i*4,b=a+4;
-                Events16Tri(v,strap,a,b,a+1,Vector3.forward);
-                Events16Tri(v,strap,a+1,b,b+1,Vector3.forward);
-                Events16Tri(v,strap,a+2,a+3,b+2,Vector3.back);
-                Events16Tri(v,strap,a+3,b+3,b+2,Vector3.back);
-                Events16Tri(v,strap,a,a+2,b,Vector3.left);
-                Events16Tri(v,strap,a+2,b+2,b,Vector3.left);
-                Events16Tri(v,strap,a+1,b+1,a+3,Vector3.right);
-                Events16Tri(v,strap,a+3,b+1,b+3,Vector3.right);
+                // The inside and outside follow the arch, while the edges face along Z.
+                var outward=Vector3.Cross(v[b]-v[a],Vector3.forward);
+                Events16Tri(v,strap,a,b,a+1,-outward);
+                Events16Tri(v,strap,a+1,b,b+1,-outward);
+                Events16Tri(v,strap,a+2,a+3,b+2,outward);
+                Events16Tri(v,strap,a+3,b+3,b+2,outward);
+                Events16Tri(v,strap,a,a+2,b,Vector3.back);
+                Events16Tri(v,strap,a+2,b+2,b,Vector3.back);
+                Events16Tri(v,strap,a+1,b+1,a+3,Vector3.forward);
+                Events16Tri(v,strap,a+3,b+1,b+3,Vector3.forward);
             }
             return Events16Finish("events16 bag",v,body,strap);
         }

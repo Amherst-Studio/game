@@ -198,6 +198,8 @@ namespace Amherst
             go.transform.SetParent(root,false);
             go.AddComponent<MeshFilter>().sharedMesh=meshes[k/palette.Length];
             var view=go.AddComponent<MeshRenderer>().Unbounced();           // it moves with its wearer
+            // Keep the probe's worn props out of the GPU Resident Drawer for same-frame layer changes.
+            if(Valley.Probe("-grip77Probe"))view.sortingOrder=1;
             view.sharedMaterial=cloth[k%palette.Length];view.enabled=false;
             view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=true;
             view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;

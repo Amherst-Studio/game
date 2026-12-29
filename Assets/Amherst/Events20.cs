@@ -84,12 +84,47 @@ namespace Amherst
         // Where a sign is held: below the chin, or a short person has the pole across the face.
         static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f*cr.WorldSize,cr.head.position.y-cr.body.position.y-.24f*cr.WorldSize):1.3f*cr.WorldSize;
 
+        // Flat handles need clearance at the corners as well as against each face.
+        static void EventPads116(BodySide hand,Quaternion turn,Vector3 center,int row){
+            var inverse=Quaternion.Inverse(turn);
+            bool strap=row==19;
+            float half=strap?.006f:row==17?.016f:.012f;
+            float depth=strap?.015f:row==17?.009f:.012f;
+            for(int i=0;i<5;i++){
+                float skin=Skin77(hand,i);
+                for(int j=2;j>=0;j--){
+                    var pad=Pad77(hand,i);
+                    var p=inverse*(pad-center);
+                    // The strap falls away on either side of its crown.
+                    float drop=strap?(.16f*(1-Mathf.Sqrt(Mathf.Max(0,1-p.x*p.x/(.125f*.125f))))):0;
+                    var radial=new Vector2(strap?p.y+drop:p.x,p.z);
+                    var edge=new Vector2(Mathf.Clamp(radial.x,-half,half),Mathf.Clamp(radial.y,-depth,depth));
+                    var normal=radial-edge;
+                    if(normal.sqrMagnitude<1e-10f){
+                        if(half-Mathf.Abs(radial.x)<depth-Mathf.Abs(radial.y)){
+                            normal=Vector2.right*Mathf.Sign(radial.x);edge.x=normal.x*half;
+                        }else{
+                            normal=Vector2.up*Mathf.Sign(radial.y);edge.y=normal.y*depth;
+                        }
+                    }
+                    var move=edge+normal.normalized*(skin+.001f)-radial;
+                    var shift=turn*(strap?new Vector3(0,move.x,move.y):new Vector3(move.x,0,move.y));
+                    var joint=hand.digits[i,j];
+                    var from=pad-joint.position;
+                    var q=Quaternion.FromToRotation(from,from+shift);
+                    joint.rotation=Quaternion.RotateTowards(Quaternion.identity,q,22)*joint.rotation;
+                }
+            }
+        }
+
         static Vector3 EventBag77(CastRig cr,Quaternion handRot){
             ref readonly var bag=ref grips77[19];
             var side=cr.body.right;
             var goal=cr.right.thigh.position+side*.23f+cr.body.forward*.095f;
             Grip77(cr.right,goal,side-cr.body.forward,Vector3.down,handRot*bag.axis77,bag.radius77);
-            return Center77(cr.right,bag.radius77)-handRot*bag.right77;
+            var center=Center77(cr.right,bag.radius77);
+            EventPads116(cr.right,handRot,center,19);
+            return center-handRot*bag.right77;
         }
 
         static Vector3 EventPole77(CastRig rig,float bob,int row,Quaternion turn){
@@ -98,7 +133,9 @@ namespace Amherst
             var r=rig.body.right;
             var goal=rig.body.position+Vector3.up*(Events20Grip(rig)+bob)+(f*.28f+r*.29f)*rig.WorldSize;
             Grip77(rig.right,goal,r-Vector3.up*.45f-f*.35f,f,turn*grip.axis77,grip.radius77);
-            return Center77(rig.right,grip.radius77)-turn*grip.right77;
+            var center=Center77(rig.right,grip.radius77);
+            EventPads116(rig.right,turn,center,row);
+            return center-turn*grip.right77;
         }
 
         // Pose the player's right hand when marching in the protest with a sign.
