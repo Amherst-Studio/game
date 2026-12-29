@@ -23,14 +23,15 @@ namespace Amherst
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
-            if(!Valley.Has("-police30Probe"))return;
+            if(!Valley.Has("-police30Probe")&&(!Valley.Has("-pull94Probe")||Valley.Has("-coop16Probe")))return;
             var go=new GameObject("Police30Probe");
             DontDestroyOnLoad(go);go.AddComponent<Police30Host>();
         }
         void Update(){
             var game=Homecoming.Game;
             if(!game||!game.Side15Alive||Valley.Frame<60)return;
-            enabled=false;game.Police30Start();
+            enabled=false;
+            if(Valley.Has("-pull94Probe"))game.Start94();else game.Police30Start();
         }
     }
 

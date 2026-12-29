@@ -158,6 +158,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-gore80Probe",
+            "-ground96Probe",
             "-odd84Probe",
             "-pond84Probe",
             "-road84Probe",
@@ -210,7 +211,7 @@ namespace Amherst
             "-parking17Probe",
             "-phone31Probe",
             "-quest74Probe",
-            "-police30Probe","-heli73Probe","-dogs81Probe",
+            "-pull94Probe","-police30Probe","-heli73Probe","-dogs81Probe",
             "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
@@ -293,6 +294,11 @@ namespace Amherst
             if(Valley.Has("-sound75Probe")){
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
+            }
+            if(Valley.Has("-ground96Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(GroundProbe96());
+                Application.Quit(groundPassed96==13?0:3);yield break;
             }
             if(Valley.Has("-stuck86Probe")){
                 Directory.CreateDirectory(TestFolder);
