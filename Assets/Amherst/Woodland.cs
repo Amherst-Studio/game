@@ -256,7 +256,10 @@ namespace Amherst
                         int sapling=6+random.Next(4);
                         var low=Matrix4x4.TRS(Data.World(p,-.2f),Quaternion.Euler(0,360*R(),0),
                             new Vector3(spread,spread*(.32f+.4f*R()),spread));
-                        if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p))items.Add(new Tree(sapling,low));
+                        if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p)){
+                            var local=Data.Nearest(tile,p);
+                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low));
+                        }
                     }
                 }
             }

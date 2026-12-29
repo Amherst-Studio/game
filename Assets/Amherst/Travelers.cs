@@ -352,6 +352,9 @@ namespace Amherst {
                     game.FootSurface(b+mount.forward*.14f)-toeFloor:0;
                 lift+=foot.Anim128Lip(lip,dt)*Mathf.SmoothStep(0,1,lift/.03f);
                 bodyRise=lift>0?0:raise;
+                // The hero's shoe extends 14.79 mm below the bind origin. Correct the foot, leaving the hips alone.
+                if((guest??game.activePerson).person.hero)
+                    raise=Mathf.Max(raise,Mathf.Min(.209f,.01479f*Stature27.HeroImport-low));
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
                 if(guest==null&&game.floor==null){
                     var placed=goal;

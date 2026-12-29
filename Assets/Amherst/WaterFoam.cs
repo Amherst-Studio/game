@@ -4,17 +4,17 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        const int FoamN=WaterField.N, FoamRoom=900;
+        const int FoamN=WaterField.N, FoamRoom=1600, CrestRoom=960;
         const float FoamDx=WaterField.Dx;
         readonly System.Random foamRng=new System.Random(1829);
-        ParticleSystem foamPS;
-        ParticleSystem.Particle[] foamDrops;
-        Vector2 foamOrigin;
+        ParticleSystem foamPS, waterCrest;
+        Material waterInk;
         float foamDue,foamTime;
-        bool foamMesh,foamMissing;
+        bool foamMissing;
+        float foamTravel;
         float FoamRand()=>(float)foamRng.NextDouble();
 
-        Texture2D waterFroth;
+        Texture2D waterFroth, waterFlecks;
         // Seamless, broken rafts of bubbles. The falls keep their streaked sheet.
         Texture2D FrothMap(){
             if(waterFroth)return waterFroth;
@@ -42,50 +42,19 @@ namespace Amherst
             waterFroth=new Texture2D(side,side,TextureFormat.RGBA32,true,true){
                 name="River bubbles",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear};
             waterFroth.SetPixels32(pixels);waterFroth.Apply(true,true);
-            return waterFroth;
-        }
-
-        void MakeFoam(){
-            var ink=Resources.Load<Material>("Spray18/TyreSpray");
-            if(!ink||!ink.shader||!ink.shader.isSupported){
-                Debug.LogError("AMHERST missing or unsupported Spray18/TyreSpray");
-                foamMissing=true;return;
+            // The surface repeats seamlessly. The particle atlas needs a transparent
+            // gutter around each of its 4 x 4 tiles so its quads never show.
+            const int tile=side/4;
+            for(int y=0;y<side;y++)
+            for(int x=0;x<side;x++){
+                float u=((x%tile)+.5f)*2/tile-1, v=((y%tile)+.5f)*2/tile-1;
+                int i=x+y*side;
+                pixels[i].a=(byte)(pixels[i].a*Mathf.SmoothStep(0,1,1.3f-1.68f*(u*u+v*v)));
             }
-            var go=new GameObject("Water foam");
-            go.SetActive(false);go.transform.SetParent(transform,false);
-            foamPS=go.AddComponent<ParticleSystem>();
-            var main=foamPS.main;
-            main.playOnAwake=false;main.loop=true;main.maxParticles=FoamRoom;
-            main.simulationSpace=ParticleSystemSimulationSpace.World;
-            main.scalingMode=ParticleSystemScalingMode.Local;
-            main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
-            main.startSpeed=0;main.gravityModifier=0;main.startSize3D=true;
-            var emission=foamPS.emission;emission.enabled=false;
-            var shape=foamPS.shape;shape.enabled=false;
-            var fade=foamPS.colorOverLifetime;
-            var g=new Gradient();
-            g.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
-                new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.09f),
-                      new GradientAlphaKey(.76f,.48f),new GradientAlphaKey(0,1)});
-            fade.enabled=true;fade.color=g;
-            var look=go.GetComponent<ParticleSystemRenderer>();
-            look.sharedMaterial=ink;look.sortingOrder=1;
-            look.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;look.receiveShadows=false;
-            var props=new MaterialPropertyBlock();
-            props.SetColor("_BaseColor",Color.white);
-            props.SetVector("_CameraFadeParams",new Vector4(0,10,0,0));
-            var sheet=foamPS.textureSheetAnimation;
-            sheet.enabled=true;sheet.numTilesY=4;
-            sheet.animation=ParticleSystemAnimationType.SingleRow;
-            sheet.rowMode=ParticleSystemAnimationRowMode.Random;
-            props.SetVector("_SoftParticleFadeParams",new Vector4(0,100,0,0));
-            look.SetPropertyBlock(props);
-            // Flat bubbles if the spray material has no alpha texture to mask a quad.
-            foamMesh=!ink.mainTexture||ink.mainTexture.width<=2;
-            look.renderMode=foamMesh?ParticleSystemRenderMode.Mesh:ParticleSystemRenderMode.HorizontalBillboard;
-            if(foamMesh)look.mesh=Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
-            foamDrops=new ParticleSystem.Particle[FoamRoom];
-            go.SetActive(true);foamPS.Play(false);
+            waterFlecks=new Texture2D(side,side,TextureFormat.RGBA32,true,true){
+                name="Foam atlas",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            waterFlecks.SetPixels32(pixels);waterFlecks.Apply(true,true);
+            return waterFroth;
         }
 
         static int FoamCell(WaterField f,Vector2 p){
@@ -97,99 +66,189 @@ namespace Amherst
         }
         Vector3 FoamPoint(Vector2 p)=>new Vector3(p.x,WaterY(p)+.014f,-p.y);
 
-        void WaterFoam(WaterField field,float dt){
-            if(Valley.Headless||foamMissing)return;
-            if(field==null){
-                if(foamPS)foamPS.Clear(false);
-                foamDue=-1;return;
+        static Color WaterLight(float alpha)
+        {
+            float light = Mathf.Lerp(1,.29f,Valley.Night);
+            return new Color(.91f*light,.96f*light,light,alpha);
+        }
+
+        bool EnsureWaterFoam()
+        {
+            if (foamPS) return true;
+            if (Valley.Headless || foamMissing) return false;
+            waterInk = Resources.Load<Material>("Spray18/Rain");
+            if (!waterInk || !waterInk.shader || !waterInk.shader.isSupported)
+            {
+                Debug.LogError("AMHERST water needs the Spray18/Rain material");
+                foamMissing = true;
+                return false;
             }
-            bool reset=!foamPS||foamDue<0||(field.origin-foamOrigin).sqrMagnitude>16||dt>.5f;
-            if(!foamPS){MakeFoam();if(!foamPS)return;}
-            foamOrigin=field.origin;
-            if(!foamPS.isPlaying)foamPS.Play(false);
-            if(reset){foamPS.Clear(false);foamDue=0;}
-            dt=Mathf.Clamp(dt,0,.15f);
-            int live=foamPS.GetParticles(foamDrops),count=0;
-            for(int j=0;j<live;j++){
-                var drop=foamDrops[j];
-                Vector2 p=new Vector2(drop.position.x,-drop.position.z);
-                int i=FoamCell(field,p);
-                if(i<0)continue;
-                float spin=(drop.randomSeed%101)*.02f-1;
-                Vector2 v=field.flow[i]*(.38f+.14f*spin);
-                v+=new Vector2(.022f*spin,.014f*Mathf.Sin(foamTime+spin*4));
-                Vector2 step=Vector2.ClampMagnitude(v,.7f)*dt;
-                if(FoamCell(field,p+step)<0){
-                    // Split the raft sideways at a stone instead of sinking into it.
-                    step=new Vector2(-step.y,step.x)*(spin<0?-.65f:.65f);
+            FrothMap();
+            foamPS = WaterEmitter("Current foam", transform, FoamRoom, true);
+            var main = foamPS.main;
+            main.startSize3D = true;
+            var noise = foamPS.noise;
+            noise.enabled = true;
+            noise.separateAxes = true;
+            noise.strengthX = .055f;
+            noise.strengthY = 0;
+            noise.strengthZ = .055f;
+            noise.frequency = 2.3f;
+            noise.scrollSpeed = .28f;
+            noise.quality = ParticleSystemNoiseQuality.Medium;
+            var size = foamPS.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.66f,1,1.28f));
+            // A short-lived layer stays on the wet edge while the longer-lived
+            // patches are carried downstream. Keep their emission budgets separate.
+            waterCrest = WaterEmitter("Obstacle crest", transform, CrestRoom, true);
+            var crest = waterCrest.main;
+            crest.startSize3D = true;
+            crest.startLifetime = new ParticleSystem.MinMaxCurve(.24f,.4f);
+            waterCrest.gameObject.SetActive(true);
+            waterCrest.Play(false);
+            foamPS.gameObject.SetActive(true);
+            foamPS.Play(false);
+            return true;
+        }
+
+        void ReleaseWaterParticles()
+        {
+            if (waterFlecks) Destroy(waterFlecks);
+            if (foamPS) Destroy(foamPS.gameObject);
+            if (waterCrest) Destroy(waterCrest.gameObject);
+            if (waterFan) Destroy(waterFan.gameObject);
+            if (waterPlane) Destroy(waterPlane.gameObject);
+        }
+
+        void ClearWaterParticles()
+        {
+            if (foamPS) foamPS.Clear(false);
+            if (waterCrest) waterCrest.Clear(false);
+            if (waterFan) waterFan.Clear(true);
+            foamDue = foamTravel = 0;
+        }
+
+        // Sample the river at birth. World-space velocity, noise and fade are
+        // handled by Unity even after the actor and camera have moved on.
+        void FoamDrift(Vector2 p, Vector2 velocity, float span, float life, float alpha)
+        {
+            if (FoamCell(waterField,p) < 0) return;
+            foamPS.Emit(new ParticleSystem.EmitParams{
+                position=FoamPoint(p),
+                velocity=new Vector3(velocity.x,0,-velocity.y),
+                startSize3D=new Vector3(span,span*(.46f+.51f*FoamRand()),span),
+                startLifetime=life, startColor=WaterLight(alpha)
+            },1);
+        }
+
+        void ShoeFoam(Vector2 p, Vector2 direction, float force)
+        {
+            KickSpray(p,direction,force);
+            int i = FoamCell(waterField,p);
+            if (!foamPS || i < 0 || force <= 0) return;
+            var d = direction.normalized;
+            var side = new Vector2(-d.y,d.x);
+            for (int j=0;j<6+force*9;j++)
+            {
+                var outwards = side * ((j&1)==0 ? -1 : 1);
+                var at = p + outwards*(.055f+.07f*FoamRand()) + d*(FoamRand()-.5f)*.23f;
+                var jet = outwards*(.13f+.37f*force) + d*(FoamRand()-.35f)*force;
+                FoamDrift(at,waterField.Current(i)*.62f+jet,.067f+.095f*FoamRand(),.27f+.33f*FoamRand(),.48f);
+            }
+        }
+
+        void WaterWake(Vector2 left, Vector2 right, Vector2 delta)
+        {
+            if (!foamPS || delta.sqrMagnitude < 1e-9f) return;
+            foamTravel += Mathf.Min(.14f,delta.magnitude);
+            if (foamTravel < .052f) return;
+            var d = delta.normalized;
+            var side = new Vector2(-d.y,d.x);
+            while (foamTravel >= .052f)
+            {
+                foamTravel -= .052f;
+                for (int j=0;j<2;j++)
+                {
+                    var edge = j==0 ? -side : side;
+                    var p = (j==0 ? left : right) - foamTravel*d + edge*(.056f+.04f*FoamRand());
+                    int i = FoamCell(waterField,p);
+                    if (i < 0) continue;
+                    FoamDrift(p,waterField.Current(i)*.65f+.16f*edge,.073f+.053f*FoamRand(),.28f+.27f*FoamRand(),.45f);
                 }
-                if(FoamCell(field,p+step)>=0)p+=step;
-                drop.position=FoamPoint(p);
-                foamDrops[count++]=drop;
-            }
-            foamTime+=dt;foamDue+=dt;
-            if(reset||foamDue>=.12f)count=AddWaterFoam(field,count,reset);
-            foamPS.SetParticles(foamDrops,count);
-        }
-
-        // The disturbance leaves short-lived bubbles on both sides of the shoe.
-        // Reuse the shore particles so they ride the crest and drift away with it.
-        void ShoeFoam(Vector2 at,Vector2 direction,float force){
-            if(!foamPS)return;
-            Vector2 d=direction.sqrMagnitude>.01f?direction.normalized:Vector2.right;
-            var side=new Vector2(-d.y,d.x);
-            for(int i=0;i<22+40*force;i++){
-                Vector2 p=at+d*((FoamRand()-.5f)*.46f)+side*((i%2==0?-1:1)*(.08f+.19f*FoamRand()));
-                if(FoamCell(waterField,p)<0)continue;
-                float size=.019f+.066f*FoamRand()*force;
-                foamPS.Emit(new ParticleSystem.EmitParams{
-                    position=FoamPoint(p),startSize3D=new Vector3(size,.73f*size,size),
-                    startColor=new Color(.94f,.97f,1,.88f),rotation=360*FoamRand(),
-                    startLifetime=.23f+.64f*FoamRand()},1);
             }
         }
 
-        int AddWaterFoam(WaterField field,int count,bool reset){
-            float seconds=reset ? .85f:foamDue;foamDue=0;
-            int first=foamRng.Next(1,FoamN-1);
-            for(int row=0;row<FoamN-2&&count<FoamRoom;row++){
+        void WaterFoam(WaterField field,float dt)
+        {
+            if (field==null) { ClearWaterParticles(); return; }
+            if (!EnsureWaterFoam()) return;
+            foamTime += dt;
+            foamDue += Mathf.Min(dt,.14f);
+            if (foamDue < .085f) return;
+            float elapsed = foamDue;
+            foamDue = 0;
+            int space = FoamRoom - foamPS.particleCount;
+            int crestSpace = CrestRoom - waterCrest.particleCount;
+            // Rotate the start row so a full pool cannot starve a particular bank.
+            int first = foamRng.Next(1,FoamN-1);
+            for (int row=0;row<FoamN-2 && (space>160 || crestSpace>0);row++)
+            {
                 int z=1+(first+row)%(FoamN-2);
-                for(int x=1;x<FoamN-1&&count<FoamRoom;x++){
+                for (int x=1;x<FoamN-1 && (space>160 || crestSpace>0);x++)
+                {
                     int i=z*FoamN+x;
-                    if(field.depth[i]<=0||field.solid[i])continue;
-                    for(int side=0;side<4;side++){
+                    if (field.depth[i]<=0 || field.solid[i]) continue;
+                    for (int side=0;side<4;side++)
+                    {
                         int offset=side==0?1:side==1?-1:side==2?FoamN:-FoamN;
-                        bool rock=field.solid[i+offset];
-                        if(!rock&&(field.depth[i+offset]>0||count>FoamRoom*2/5))continue;
+                        bool obstacle=field.solid[i+offset];
+                        if (!obstacle && (field.depth[i+offset]>0 || space<FoamRoom/2)) continue;
                         Vector2 n=side<2?new Vector2(offset,0):new Vector2(0,offset/FoamN);
                         Vector2 p=field.origin+new Vector2(x,z)*FoamDx;
-                        Vector2 flow=field.flow[i];
-                        // The simulation may already have turned the nearest current along the wall.
-                        float hit=Mathf.Max(0,Vector2.Dot(n,flow));
-                        if(!field.solid[i-offset]&&field.depth[i-offset]>0)
-                            hit=Mathf.Max(hit,.85f*Vector2.Dot(n,field.flow[i-offset]));
-                        float pool=Mathf.PerlinNoise(p.x*1.34f+foamTime*.16f,p.y*1.34f);
-                        float rate=rock ? 1.2f+4.1f*hit+.72f*flow.magnitude:.14f+.65f*hit+.26f*flow.magnitude;
-                        if(FoamRand()>seconds*rate*(.06f+6.8f*pool*pool*pool))continue;
-                        Vector2 along=new Vector2(-n.y,n.x);
-                        p+=along*((FoamRand()-.5f)*FoamDx)-n*(FoamRand()*.09f);
-                        int group=foamRng.Next(4,rock?13:9);
-                        for(int k=0;k<group&&count<FoamRoom;k++){
-                            Vector2 q=p+along*((FoamRand()-.5f)*.24f)+n*((FoamRand()-.5f)*.095f);
-                            if(FoamCell(field,q)<0)continue;
-                            float size=.022f+.105f*FoamRand()*FoamRand(),width=size*(.45f+.5f*FoamRand());
-                            float life=.75f+FoamRand()*1.45f,angle=360*FoamRand();
-                            foamDrops[count++]=new ParticleSystem.Particle{
-                                position=FoamPoint(q),randomSeed=(uint)foamRng.Next(1,int.MaxValue),
-                                startLifetime=life,remainingLifetime=life*(reset ? .35f+.5f*FoamRand():1),
-                                startColor=new Color(.94f,.99f,1,.63f+.37f*FoamRand()),
-                                startSize3D=foamMesh?new Vector3(size,.012f,width):new Vector3(size,width,size),
-                                rotation3D=foamMesh?new Vector3(0,angle,0):new Vector3(0,0,angle)};
+                        Vector2 flow=field.Current(i);
+                        float speed=flow.magnitude;
+                        if (speed<.08f) continue;
+                        Vector2 tangent=new Vector2(-n.y,n.x);
+                        float normal=Vector2.Dot(flow,n);
+                        float hit=Mathf.Max(0,normal);
+                        float slide=Vector2.Dot(flow,tangent);
+                        if (obstacle && crestSpace>0 && speed>.24f)
+                        {
+                            // A face lies halfway between its fluid and solid nodes.
+                            // Use the wet node's height, even right on the boundary.
+                            Vector2 lip=p+n*(FoamDx*.43f)+tangent*((FoamRand()-.5f)*FoamDx);
+                            Vector2 carry=tangent*(slide*.65f+(FoamRand()-.5f)*hit)-n*(.055f+hit*.09f);
+                            float width=.18f+FoamRand()*.12f;
+                            float strength=Mathf.Clamp01(.5f*speed+.55f*Mathf.Abs(normal));
+                            waterCrest.Emit(new ParticleSystem.EmitParams{
+                                position=new Vector3(lip.x,WaterY(p)+.014f,-lip.y),
+                                velocity=new Vector3(carry.x,0,-carry.y),
+                                startSize3D=new Vector3(width,.063f+.078f*strength,width),
+                                rotation=(side<2?90:0)+FoamRand()*23-11,
+                                startColor=WaterLight(.44f+.37f*strength)
+                            },1);
+                            crestSpace--;
+                        }
+                        if (space<165) continue;
+                        float rate=obstacle ? 2.7f*speed+5*hit : .43f*speed+1.28f*hit;
+                        float pool=Mathf.PerlinNoise(p.x*1.62f+foamTime*.26f,p.y*1.62f);
+                        if (FoamRand()>elapsed*rate*(.28f+2.6f*pool*pool)) continue;
+                        // Surface flow slides down the wall. At the nose it divides
+                        // into two streams. Leave the lee open for drifting bubbles.
+                        int group=obstacle ? 3 : 2;
+                        for (int k=0;k<group;k++)
+                        {
+                            float along=slide + hit*((k&1)==0 ? .66f : -.66f);
+                            Vector2 v=tangent*along + n*(Mathf.Min(0,normal)-.12f*speed);
+                            Vector2 at=p+tangent*((FoamRand()-.5f)*.175f)-n*(FoamRand()*.095f);
+                            float life=obstacle ? .53f+FoamRand()*.95f : .46f+FoamRand()*.42f;
+                            FoamDrift(at,v*(.57f+.47f*FoamRand()),.083f+.15f*FoamRand(),life,obstacle?.58f:.44f);
+                            space--;
                         }
                     }
                 }
             }
-            return count;
         }
     }
 }
