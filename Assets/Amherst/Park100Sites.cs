@@ -5,35 +5,62 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        // College paths can be painted in the land raster without a sidewalk survey.
-        internal bool Park100Lawn(Vector2 p)
-        {
-            var tile=Tile(p);
-            if(tile==null||Paving(p)>0||HandPaved(p,0))return false;
-            var local=p-WorldData.Origin(tile.cell);
-            if(Groundwork.Owns(tile.ground,local,out _))return !Groundwork.Paved(tile.ground,local,.13f);
-            var c=tile.At(p);
-            return c.g>c.b*1.75f&&c.r<c.g*1.28f&&!FolkWalks.Footpath(c);
+        // Gather the same plaza, campus and floor triangles as a grass patch.
+        internal void Park100Gather(Vector2 p,float reach){
+            var pad=Vector2.one*reach;
+            GatherSolid(WorldData.Cell(p),p-pad,p+pad);
+            GatherTrunks(p);
         }
 
-        // Use the final grove, including the cuts made for roads and buildings.
-        internal bool Park100Shade(Vector2 p, out Vector2 trunk)
-        {
-            trunk=default;
-            float best=4.2f*4.2f;
-            var first=WorldData.Cell(p-Vector2.one*4.2f);
-            var last=WorldData.Cell(p+Vector2.one*4.2f);
+        internal bool Park100Surface(Vector2 p){
+            var tile=Tile(p);
+            return tile!=null&&Paving(p)<=0&&!HandPaved(p,0)&&!FolkWalks.Footpath(tile.At(p))&&
+                !Groundwork.Paved(tile.ground,p-WorldData.Origin(tile.cell),.15f);
+        }
+
+        internal bool Park100Lawn(Vector2 p){
+            var key=WorldData.Cell(p);
+            return active.TryGetValue(key,out var block)&&Park100Surface(p)&&Grass9Clear(block,key,p,true,.15f);
+        }
+
+        internal int Park100Trees(Vector2Int key,Vector2[] roots,int count,Vector2 center,Vector2 half){
+            if(!active.TryGetValue(key,out var block)||block.grove==null)return count;
+            foreach(var tree in block.grove){
+                if(tree.brushRange>0||(uint)tree.species>=18||Canopy.Heights[tree.species]*tree.pose.m11<5)continue;
+                var p=new Vector2(tree.pose.m03,-tree.pose.m23);
+                var d=p-center;
+                if(Mathf.Abs(d.x)>half.x||Mathf.Abs(d.y)>half.y)continue;
+                roots[count++]=p;
+                if(count==roots.Length)break;
+            }
+            return count;
+        }
+
+        // A long throw reaches beyond the grass patch's trunk search at either end.
+        internal bool Park100Corridor(Vector2 a,Vector2 b){
+            var line=b-a;
+            var first=WorldData.Cell(Vector2.Min(a,b)-Vector2.one*10);
+            var last=WorldData.Cell(Vector2.Max(a,b)+Vector2.one*10);
             for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
-                if(!active.TryGetValue(new Vector2Int(x,y),out var block)||block.grove==null)continue;
-                foreach(var tree in block.grove){
-                    if(tree.brushRange>0||(uint)tree.species>=18||Canopy.Heights[tree.species]*tree.pose.m11<5)continue;
-                    var root=new Vector2(tree.pose.m03,-tree.pose.m23);
-                    float d=(root-p).sqrMagnitude;
-                    if(d>=best)continue;
-                    best=d;trunk=root;
+                if(!active.TryGetValue(new Vector2Int(x,y),out var block)||block.grove==null)return false;
+                foreach(var t in block.grove){
+                    if(t.brushRange>0||(uint)t.species>=18)continue;
+                    var m=t.pose;
+                    var off=new Vector2(m.m03,-m.m23)-a;
+                    float width=new Vector2(m.m00,m.m20).magnitude;
+                    float r=1.5f+Mathf.Min(8.5f,width*(t.species>=15?3.9f:5.2f));
+                    if((off-line*Mathf.Clamp01(Vector2.Dot(off,line)/line.sqrMagnitude)).sqrMagnitude<r*r)return false;
                 }
             }
-            return best<4.2f*4.2f;
+            return true;
+        }
+
+        // Hold a candidate's gathered triangles across frames without borrowing another patch's lists.
+        readonly Scratch21[] park100Scratch={new(),new(),new()};
+        internal void Park100Swap(int site){
+            var saved=Near21;
+            scratch21=park100Scratch[site];
+            park100Scratch[site]=saved;
         }
     }
 
@@ -48,82 +75,135 @@ namespace Amherst
             (p-new Vector2(-362,1712)).sqrMagnitude<(13+r)*(13+r)||
             (p-new Vector2(-365,1668)).sqrMagnitude<(7+r)*(7+r);
 
-        struct Park100Survey
-        {
-            internal int group,cursor;
-            internal readonly int[] attempts;
-            internal Park100Survey(int count){group=cursor=0;attempts=new int[count];}
-        }
-        readonly Park100Survey[] park100Survey={new(8),new(7),new(7)};
-        static readonly int[] park100Order={0,2,5,7,10,3,4,13};
-
-        // Only the host surveys. A fixed sequence keeps the result independent of frame rate.
-        void Park100Layout(int site,Vector2[] spots,float[] headings)
-        {
-            ref var survey=ref park100Survey[site];
-            int count=site==0?8:7;
-            if(survey.group==count)return;
-            var center=Park100Center(site);
-            var half=site==0?new Vector2(18,31):new Vector2(44,44);
-            if(site==0)center.y=1648;
-            var first=Cell(center-half-Vector2.one*9);
-            var last=Cell(center+half+Vector2.one*9);
-            for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
-                var key=new Vector2Int(x,y);
-                if(!town.Resident(key))return;
+        // Try long lanes first, before a single reader can divide the lawn.
+        static readonly int[] park100Order={0,2,5,7,10,13,3,4};
+        sealed class Park100Survey {
+            internal readonly Vector2[] roots=new Vector2[256];
+            internal readonly Vector2[] points;
+            internal readonly Vector2 center,half;
+            internal readonly int[] cursor=new int[8];
+            internal int trees,group,done,stage,places;
+            internal bool ready;
+            internal Park100Survey(int site){
+                center=Park100Center(site);
+                half=site==0?new Vector2(21,39):new Vector2(44,44);
+                int nx=site==0?15:21,ny=site==0?27:21;
+                points=new Vector2[nx*ny];
+                // A coprime stride visits every grid point once, starting on the open green.
+                for(int i=0;i<points.Length;i++){
+                    int k=(i*137+points.Length/2)%points.Length;
+                    points[i]=center+new Vector2((2f*(k%nx)/(nx-1)-1)*half.x,(2f*(k/nx)/(ny-1)-1)*half.y);
+                }
             }
-            // A slow search for shade must not block the other groups.
-            int group;
-            do{
-                group=survey.cursor;
-                survey.cursor=(survey.cursor+1)%count;
-            }while(spots[park100Order[group]]!=default);
-            int slot=park100Order[group];
-            for(int i=0;i<8;i++){
-                int seed=site*10007+slot*881+survey.attempts[group]++;
-                var p=center+new Vector2((Valley.Hash01(seed,293)*2-1)*half.x,(Valley.Hash01(seed,197)*2-1)*half.y);
-                float yaw=Valley.Hash01(seed,149)*6.2831853f;
-                if(!Park100Place(site,spots,headings,group,p,yaw))continue;
-                survey.group++;return;
+        }
+        readonly Park100Survey[] park100Survey={new(0),new(1),new(2)};
+
+        void Park100Layout(int site,Vector2[] spots,float[] headings,long until){
+            var survey=park100Survey[site];
+            if(survey.done==8)return;
+            if(!survey.ready){
+                var first=Cell(survey.center-survey.half-Vector2.one*10);
+                var last=Cell(survey.center+survey.half+Vector2.one*10);
+                for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++)
+                    if(!town.Resident(new Vector2Int(x,y)))return;
+                for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++)
+                    if(survey.trees<survey.roots.Length)
+                        survey.trees=town.Park100Trees(new Vector2Int(x,y),survey.roots,survey.trees,survey.center,survey.half);
+                survey.ready=true;
+            }
+            town.Park100Swap(site);
+            try{Park100Candidates(site,spots,headings,survey,until);}
+            finally{town.Park100Swap(site);}
+        }
+
+        void Park100Candidates(int site,Vector2[] spots,float[] headings,Park100Survey survey,long until){
+            while(survey.done<8&&System.Diagnostics.Stopwatch.GetTimestamp()<until){
+                int group=survey.group;
+                survey.group=(group+1)%8;
+                int slot=park100Order[group];
+                if(survey.cursor[group]<0)continue;
+                int n=survey.cursor[group]++;
+                int limit=slot==5?survey.trees*16:survey.points.Length*(slot<=2?6:1);
+                if(slot<spots.Length&&n<limit){
+                    float yaw=(n/survey.points.Length)*Mathf.PI/6;
+                    Vector2 p;
+                    if(slot==5){
+                        var radial=Direction((n/survey.trees)*Mathf.PI/8);
+                        p=survey.roots[n%survey.trees]+radial*3.25f;
+                        yaw=Heading(new Vector2(-radial.y,radial.x));
+                    }else{
+                        p=survey.points[(n+group*47)%survey.points.Length];
+                        if(slot>2)yaw=n*2.399963f;
+                    }
+                    bool? found=Park100Place(site,spots,headings,group,p,yaw,ref survey.stage,until);
+                    if(!found.HasValue){
+                        survey.cursor[group]--;survey.group=group;
+                        return;
+                    }
+                    survey.stage=0;
+                    if(!found.Value)continue;
+                    survey.places+=slot>=7?3:slot==0||slot==5?2:1;
+                }
+                survey.cursor[group]=-1;survey.done++;
             }
         }
 
         static float Park100Gap(Vector2 p,Vector2 a,Vector2 b)
         {
             var span=b-a;
-            return (p-a-span*Mathf.Clamp01(Vector2.Dot(p-a,span)/span.sqrMagnitude)).sqrMagnitude;
+            return (p-a-span*Mathf.Clamp01(Vector2.Dot(p-a,span)/Mathf.Max(.0001f,span.sqrMagnitude))).sqrMagnitude;
         }
 
-        bool Park100Place(int site,Vector2[] spots,float[] headings,int group,Vector2 p,float yaw)
+        bool? Park100Place(int site,Vector2[] spots,float[] headings,int group,Vector2 p,float yaw,ref int stage,long until)
         {
             int slot=park100Order[group];
             bool game=slot==0||slot==2;
             float span=slot==0?6.7f:slot==2?3:0;
-            float radius=game?.86f:slot>=7?1.94f:slot==5?1.7f:1.23f;
-            if(!town.Park100Lawn(p)||site==0&&Park100Reserved(p,radius))return false;
+            float radius=game?.86f:slot>=7?1.94f:slot==5?1.7f:slot==4?1.55f:1.23f;
             var dir=Direction(yaw);
-            if(slot==5){
-                if(!town.Park100Shade(p,out var trunk))return false;
-                var away=(p-trunk).normalized;
-                dir=new Vector2(-away.y,away.x);
-                yaw=Heading(dir);
-            }
-            int steps=slot==0?10:slot==2?5:0;
-            for(int i=0;i<=steps;i++){
-                var q=game?p+dir*Mathf.Lerp(-span,span,(float)i/steps):p;
-                if(site==0&&Park100Reserved(q,radius))return false;
-                // Groups settle in any order, so compare with every one that has a place.
+            int steps=slot==0?20:slot==2?10:0;
+            if(stage==0){
+                if(site==0&&Park100Reserved(p,radius)||!town.Park100Surface(p)||town.KerbsideDriveway(p))return false;
+                var a=p-dir*span;var b=p+dir*span;
+                if(site==0&&game&&(
+                    Park100Gap(new(-355,1648),a,b)<196||Park100Gap(new(-362,1712),a,b)<196||
+                    Park100Gap(new(-365,1668),a,b)<64))return false;
                 for(int j=0;j<park100Order.Length;j++){
                     int other=park100Order[j];
                     if(j==group||other>=spots.Length||spots[other]==default)continue;
+                    var start=spots[other];var end=start;
                     if(other==0){
                         var extra=Direction(headings[0])*1.7f;
-                        if(Park100Gap(q,spots[0]-extra,spots[1]+extra)<25)return false;
-                    }else if(other==2){
-                        if(Park100Gap(q,spots[2],spots[2]+Direction(headings[2])*6)<25)return false;
-                    }else if((spots[other]-q).sqrMagnitude<36)return false;
+                        start-=extra;end=spots[1]+extra;
+                    }else if(other==2)end+=Direction(headings[2])*6;
+                    else if(other>=7)start=end=start+Direction(headings[other])*1.04f;
+                    else if(other==5)start=end=(start+spots[6])*.5f;
+                    float gap=other<=2||game?16:20.25f;
+                    if(Park100Gap(start,a,b)<gap||Park100Gap(end,a,b)<gap||
+                       Park100Gap(a,start,end)<gap||Park100Gap(b,start,end)<gap)return false;
+                    if(game&&other<=2)for(int k=1;k<5;k++)
+                        if(Park100Gap(Vector2.Lerp(a,b,k*.2f),start,end)<gap)return false;
                 }
+                if(game&&(!town.Park100Surface(a)||!town.Park100Surface(b)))return false;
+                if(slot==0&&!town.Park100Corridor(a,b))return false;
+                stage=1;
+            }
+            if(stage==1){
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)return null;
+                town.Park100Gather(p,span+radius);
+                stage=2;
+            }
+            if(stage==2){
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)return null;
+                if(!Park100Footprint(slot,p,dir))return false;
+                stage=3;
+            }
+            for(int i=stage-3;i<=steps;i++){
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)return null;
+                var q=game?p+dir*Mathf.Lerp(-span,span,(float)i/steps):p;
                 if(!Park100Grass(q,radius,game))return false;
+                if(slot==0&&(WildWall22(q,1.55f)||WildObstruction22(q,1.55f,data.Height(q)+.95f,2.25f)))return false;
+                stage++;
             }
             if(slot>=7){
                 for(int j=0;j<3;j++){
@@ -138,6 +218,26 @@ namespace Amherst
                 spots[slot]=p-dir*span;headings[slot]=yaw;
             }
             return true;
+        }
+
+        bool Park100Footprint(int slot,Vector2 p,Vector2 dir){
+            var side=new Vector2(-dir.y,dir.x);
+            if(slot==4){
+                for(int i=-6;i<=6;i++)for(int j=-2;j<=2;j++)
+                    if(!town.Park100Lawn(p+dir*(i*.25f)+side*(j*.36f)))return false;
+            }else if(slot>=7){
+                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+                    if(!town.Park100Lawn(p+(dir*i+side*j)*1.29f))return false;
+                for(int i=0;i<3;i++)if(!town.Park100Lawn(p-Direction(Heading(dir)+i*2.0943951f)*1.04f))return false;
+            }else if(slot==5){
+                if(!town.Park100Lawn(p-dir*.9f)||!town.Park100Lawn(p+dir*.9f))return false;
+            }else if(slot<3){
+                float span=slot==0?6.7f:3;
+                int steps=slot==0?54:24;
+                for(int i=0;i<=steps;i++)if(!town.Park100Lawn(p+dir*Mathf.Lerp(-span,span,(float)i/steps)))return false;
+                if(slot==0&&(!town.Park100Lawn(p-dir*5)||!town.Park100Lawn(p+dir*5)))return false;
+            }
+            return town.Park100Lawn(p);
         }
 
         bool Park100Grass(Vector2 p,float radius,bool game)

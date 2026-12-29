@@ -510,7 +510,6 @@ namespace Amherst
                         if(exchange)replace--;
                         if(exchange||(d>FolkRetire&&!CrowdSeen99(f.map))||(extra>0&&!seen&&!f.pinned&&d>20&&f.act!=Doing.Bus)||(!seen&&d>(Crowd71?104:90)&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
-                    if(StreetLife&&Crowd71)CrowdOutfits99();
                     if(!downtown)for(int n=0;n<(StreetLife?4:3)&&folkAlive-Factions28Bodies-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                     Load13.End(Load13.FolkCrowd,h17);
                 }
@@ -518,6 +517,7 @@ namespace Amherst
             if(StreetLife&&folkPrefill==0&&Crowd71&&folkAlive-coop16FarFolk-Factions28Bodies<folkTarget&&
                 DistrictOf(eye)==Valley.District.Downtown)FolkSpawn(eye,false);
             if(StreetLife&&folkPrefill==0){
+                if(Crowd71)CrowdOutfits99();
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
@@ -977,7 +977,11 @@ namespace Amherst
                 Vector3 at=data.World(f.map,f.lift);
                 float distance=Mathf.Sqrt(Valley.CamDistance2(at));
                 float d=Life21RigDistance(f,distance);
-                if(f.park100!=null&&f.park100.role<2&&distance<22&&InView48(at))d-=18;
+                if(f.park100 is Park100Seat seat){
+                    if(distance>(seat.role<2?22:12)||!InView48(at))continue;
+                    if(seat.role<2)d-=18;
+                    else if(distance<9)d-=6;
+                }
                 // A baked walk frame cannot turn its head.
                 if(f.life21Attention.event49&&distance<=40&&Valley.Visible(at+Vector3.up,1))d-=40;
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;

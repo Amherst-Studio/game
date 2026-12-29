@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -9,7 +10,7 @@ namespace Amherst
         {
             internal Vector3 hand;
             internal float groundError;
-            internal bool grounded100;
+            internal bool grounded100,settled;
         }
 
         // Props have a stable owner even when the crowd changes detail levels.
@@ -17,7 +18,30 @@ namespace Amherst
         readonly Transform[] park100Discs=new Transform[3];
         readonly Transform[,] park100Sheets=new Transform[3,3];
         readonly Dog81[] park100Dogs=new Dog81[3];
-        readonly Material[] park100Ink=new Material[9];
+        readonly Material[] park100Fur=new Material[3];
+        readonly List<Mesh> park100Meshes=new(12);
+        Material park100Ink;
+        Texture2D park100Palette;
+
+        // The torso and neck have their own atlas tiles. Keep the plain neck band,
+        // but discard the chest straps, metal tag, pack and both lettering panels.
+        Mesh Park100Coat(Mesh source){
+            var mesh=Instantiate(source);
+            var v=mesh.vertices;var uv=mesh.uv;var indices=mesh.triangles;
+            int count=0;
+            for(int i=0;i<indices.Length;i+=3){
+                int a=indices[i],b=indices[i+1],c=indices[i+2];
+                var tile=(uv[a]+uv[b]+uv[c])/3;
+                var center=(v[a]+v[b]+v[c])/3;
+                bool fur=tile.y>.62f&&tile.y<.88f&&tile.x<.75f;
+                bool band=tile.x>.25f&&tile.x<.5f&&tile.y<.5f&&center.y>.55f&&center.z>.17f;
+                if(!fur&&!band)continue;
+                indices[count++]=a;indices[count++]=b;indices[count++]=c;
+            }
+            mesh.SetTriangles(indices,0,count,0);
+            park100Meshes.Add(mesh);
+            return mesh;
+        }
         Mesh park100Box,park100Round;
         Transform park100Root;
 
@@ -35,27 +59,57 @@ namespace Amherst
             Color[] tones={new(.12f,.09f,.08f),new(.93f,.86f,.68f),new(.75f,.29f,.075f),
                 new(.045f,.34f,.38f),new(.92f,.19f,.025f),new(.63f,.13f,.08f),
                 new(.42f,.53f,.63f),new(.13f,.22f,.45f),new(.73f,.85f,.12f)};
-            for(int i=0;i<tones.Length;i++)park100Ink[i]=Street13Paint(tones[i],.32f);
+            // URP Lit reads the vertex palette through UV0.
+            park100Palette=new Texture2D(tones.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+            park100Palette.SetPixels(tones);park100Palette.Apply(false,true);
+            park100Ink=Street13Paint(Color.white,.32f);
+            park100Ink.SetTexture("_BaseMap",park100Palette);
+            var pieces=new List<CombineInstance>(20);
+            var colors=new List<Color32>();
+            var coords=new List<Vector2>();
+            var models=new Dictionary<string,Mesh>();
+            Transform current=null;
+            void Finish(){
+                if(!current)return;
+                if(!models.TryGetValue(current.name,out var mesh)){
+                    mesh=new Mesh{name=current.name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    mesh.CombineMeshes(pieces.ToArray());
+                    mesh.SetColors(colors);mesh.SetUVs(0,coords);
+                    models.Add(current.name,mesh);park100Meshes.Add(mesh);
+                }
+                current.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+                current.gameObject.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=park100Ink;
+                pieces.Clear();colors.Clear();coords.Clear();
+            }
+            void Piece(Transform parent,int dye,Vector3 p,Vector3 size,bool oval=false,float pitch=0){
+                if(models.ContainsKey(parent.name))return;
+                var shape=oval?park100Round:park100Box;
+                pieces.Add(new CombineInstance{mesh=shape,transform=Matrix4x4.TRS(p,Quaternion.Euler(pitch,0,0),size)});
+                for(int i=0;i<shape.vertexCount;i++){
+                    colors.Add(tones[dye]);coords.Add(new Vector2((dye+.5f)/tones.Length,.5f));
+                }
+            }
             var dog=Resources.Load<GameObject>("Props32Town/Shepherd81");
             var fur=Resources.Load<Material>("Props32Town/Wild");
             if(!dog||!fur)Debug.LogError("Lawn dog or coat material missing");
             var parts=dog&&fur?dog.GetComponentsInChildren<MeshFilter>(true):null;
+            Mesh coat=null;
+            if(parts!=null)foreach(var part in parts)if(part.name=="Coat81"&&part.sharedMesh&&part.sharedMesh.isReadable)
+                coat=Park100Coat(part.sharedMesh);
+            if(!coat)Debug.LogError("Fetch coat needs a readable Shepherd81 import");
             for(int site=0;site<3;site++){
-                if(parts!=null)park100Dogs[site]=new Dog81{view81=new DogView81(park100Root,parts,fur)};
-                Transform Group(string label){
-                    var root=new GameObject(label).transform;
-                    root.SetParent(park100Root,false);
-                    root.gameObject.SetActive(false);
-                    return root;
+                if(coat){
+                    var tint=park100Fur[site]=new Material(fur);
+                    tint.SetColor("_BaseColor",site==0?new Color(1,.84f,.68f):site==1?new Color(.63f,.53f,.48f):new Color(.89f,.93f,1));
+                    var view=new DogView81(park100Root,parts,tint,coat);
+                    park100Dogs[site]=new Dog81{view81=view};
                 }
-                void Piece(Transform parent,int dye,Vector3 p,Vector3 size,bool oval=false,float pitch=0){
-                    var go=new GameObject("Detail");
-                    go.transform.SetParent(parent,false);
-                    go.transform.localPosition=p;
-                    go.transform.localRotation=Quaternion.Euler(pitch,0,0);
-                    go.transform.localScale=size;
-                    go.AddComponent<MeshFilter>().sharedMesh=oval?park100Round:park100Box;
-                    go.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=park100Ink[dye];
+                Transform Group(string label){
+                    Finish();
+                    current=new GameObject(label).transform;
+                    current.SetParent(park100Root,false);
+                    current.gameObject.SetActive(false);
+                    return current;
                 }
                 var disc=park100Discs[site]=Group("Flying disc");
                 Piece(disc,4,default,new(.27f,.029f,.27f),true);
@@ -75,7 +129,7 @@ namespace Amherst
                     Piece(g,6,new(-.605f-j%3*.041f,j<3?.046f:-.046f,.027f),new(.014f,.028f,.015f));
                 }
                 for(int k=4;k<=6;k+=2){
-                    var book=park100Items[site,k]=Group("Paperback");
+                    var book=park100Items[site,k]=Group(k==4?"Paperback":"Textbook");
                     Piece(book,k==4?7:5,new(0,0,.008f),new(.303f,.207f,.009f));
                     for(int j=-1;j<=1;j+=2){
                         Piece(book,1,new(j*.075f,0,-.006f),new(.143f,.199f,.019f));
@@ -90,7 +144,7 @@ namespace Amherst
                 Piece(pc,7,new(0,.11f,.136f),new(.319f,.207f,.006f),false,18);
                 Piece(pc,1,new(-.041f,.119f,.134f),new(.121f,.161f,.005f),false,18);
                 for(int j=0;j<3;j++){
-                    var mat=park100Sheets[site,j]=Group("Picnic");
+                    var mat=park100Sheets[site,j]=Group("Picnic "+j);
                     Piece(mat,j==0?3:j==1?5:7,new(0,.005f,0),new(2.58f,.009f,2.58f));
                     for(int side=-1;side<=1;side+=2){
                         Piece(mat,1,new(side*1.16f,.01f,0),new(.052f,.003f,2.57f));
@@ -106,12 +160,51 @@ namespace Amherst
                     Piece(snack,1,default,new(.141f,.022f,.129f),true);
                 }
             }
+            Finish();
+        }
+
+        readonly Vector4[] park100Clear=new Vector4[7];
+        static readonly int park100ClearId=Shader.PropertyToID("_Park100Clear");
+        static readonly int park100CountId=Shader.PropertyToID("_Park100Count");
+        int park100Mask=-1;
+        bool park100Dirty=true;
+
+        void Park100Flatten(){
+            var eye=new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
+            int index=-1;
+            for(int i=0;i<park100.Length;i++)
+                if((eye-Park100Center(i)).sqrMagnitude<165*165){index=i;break;}
+            if(index==park100Mask&&!park100Dirty)return;
+            park100Mask=index;park100Dirty=false;
+            int count=0;
+            if(index>=0)foreach(var s in park100[index].seats){
+                if(s.role<3||s.role>=7&&(s.role-7)%3!=0)continue;
+                Vector2 p;
+                if(s.slot>=0){
+                    var f=folks[s.slot];
+                    p=f.map;
+                    if(s.role>=7)p+=Direction(f.heading)*1.04f;
+                }else if(s.role>=7&&park100Sheets[index,(s.role-7)/3].gameObject.activeSelf){
+                    var pos=park100Sheets[index,(s.role-7)/3].position;
+                    p=new Vector2(pos.x,-pos.z);
+                }else continue;
+                float r=s.role>=7?2.06f:s.role==4?1.36f:1.06f;
+                park100Clear[count++]=new Vector4(p.x,p.y,r*r,0);
+            }
+            if(count>0)Shader.SetGlobalVectorArray(park100ClearId,park100Clear);
+            Shader.SetGlobalInteger(park100CountId,count);
         }
 
         void Park100ArtDrop(){
+            Shader.SetGlobalInteger(park100CountId,0);
+            park100Dirty=true;
             if(park100Root)Destroy(park100Root.gameObject);
             if(park100Box)Destroy(park100Box);
-            foreach(var ink in park100Ink)if(ink)Destroy(ink);
+            foreach(var mesh in park100Meshes)Destroy(mesh);
+            park100Meshes.Clear();
+            foreach(var ink in park100Fur)if(ink)Destroy(ink);
+            if(park100Ink)Destroy(park100Ink);
+            if(park100Palette)Destroy(park100Palette);
         }
 
         static void Park100Show(Transform prop,Vector3 p,Quaternion q){
@@ -121,6 +214,7 @@ namespace Amherst
 
         void Park100Hide(Park100Seat s,bool drop){
             if(!park100Root)return;
+            park100Dirty=true;
             int i=s.site,k=s.role;
             if(k==2)park100Dogs[i]?.view81.Show81(false);
             if(k>=7&&(k-7)%3==0&&!drop)park100Sheets[i,(k-7)/3].gameObject.SetActive(false);
@@ -259,6 +353,13 @@ namespace Amherst
 
         void Park100Pose(Folk f,CastRig rig,Park100Seat s){
             if(!park100Root)return;
+            if(rig==null&&s.role==2&&Valley.CamDistance2(data.World(f.map))>32*32&&
+               park100Items[s.site,2].gameObject.activeSelf&&(Valley.Frame&1)!=0)return;
+            if(s.role>=3){
+                bool still=rig==null&&s.blend>=1;
+                if(still&&s.settled)return;
+                s.settled=still;
+            }
             if(s.role>=3&&s.blend<=0){Park100Hide(s,false);return;}
             var o=data.World(f.map);
             var q=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
@@ -308,7 +409,7 @@ namespace Amherst
             float dip=Mathf.SmoothStep(0,1,(t-1.89f)/.27f)-Mathf.SmoothStep(0,1,(t-2.18f)/.27f);
             if(dip>0){
                 // Bow through the front legs so the muzzle can reach the ball.
-                var ground=Ground81(d.map81);
+                var ground=DogFloor81(v,d.map81);
                 var facing=Quaternion.Euler(0,d.yaw81*Mathf.Rad2Deg,0);
                 var body=v.coat81.rotation*Quaternion.Euler(30*dip,0,0);
                 var center=Vector3.Lerp(v.coat81.TransformPoint(0,.52f,0),ground+Vector3.up*.264f,dip);
