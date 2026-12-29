@@ -112,7 +112,7 @@ namespace Amherst
                 near=new Renderer[names.Length];far=new Renderer[names.Length];
                 source=root.AddComponent<AudioSource>();
                 source.playOnAwake=false;source.spatialBlend=1;source.dopplerLevel=0;
-                source.minDistance=4;source.maxDistance=30;source.volume=.55f;
+                source.minDistance=4;source.maxDistance=30;
             }
             internal bool Ready(){
                 if(ready)return true;
@@ -178,6 +178,7 @@ namespace Amherst
             internal void Place(Vector3 at,float face,int phase,float t){
                 root.transform.SetPositionAndRotation(at,Quaternion.Euler(0,face*Mathf.Rad2Deg,0));
                 if(!root.activeSelf)root.SetActive(true);
+                source.volume=Valley.Muted?0:.55f*MixBus.AmbienceVolume;
                 bool changed=lastPhase!=phase;
                 if(changed||lastTime>t){
                     lastTime=-.01f;

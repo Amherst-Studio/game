@@ -54,12 +54,14 @@ namespace Amherst
             public int quiz126Prompt;
             internal bool scene128Joined;
             internal int scene128Idle;
+            internal readonly int[] scene124Pending=new int[Net16Session.MaxPeers];
             public readonly float[] times=new float[6];
             public Coop29Scene frame=new Coop29Scene{pictures=new Coop29Picture[24],points=new Coop29Mark[4],field=new Coop29FieldCar[6]};
             public void Reset(){
                 number=helpers=audience=roster=paid=quiz126Prompt=0;seen=next=over=0;text=board=null;
                 frame.part=frame.stamp=scene128Idle=0;
                 scene128Joined=false;kind=-1;
+                Array.Clear(scene124Pending,0,scene124Pending.Length);
             }
             internal bool Scene128Finish(Homecoming game,in Coop29Scene report){
                 ref var f=ref frame;
@@ -126,6 +128,7 @@ namespace Amherst
             for(int i=0;i<coop16Drove.Length;i++)if(coop16Drove[i]==seat)coop16Drove[i]=0;
             foreach(var a in coop29Leases){
                 a.helpers&=~(1<<seat);a.audience&=~(1<<seat);
+                a.scene124Pending[seat]=0;
                 if(a.number==0)continue;
                 if(a.leader==seat)Coop29Close(a);
                 else if(a==coop29Bay)Coop29Withdraw(a,seat);
@@ -136,6 +139,10 @@ namespace Amherst
             if(seat==Coop16Me)return !coop16ServerOn;
             if(!Coop29PlayerSeat(seat))return false;
             var g=coop16Guests[seat];at=g.map;return g.here&&g.heard;
+        }
+        internal bool Scene124LeaderNear(int seat,int kind,Vector2 origin){
+            int radius=kind switch {>=40 and <=42=>32,>=49 and <=51=>28,_=>0};
+            return radius==0||Coop29Position(seat,out var here)&&(here-origin).sqrMagnitude<=radius*radius;
         }
         internal bool SceneRoom42(int kind,Vector2 at,int seat){
             // The authority has positions, but no camera for another player.
@@ -276,6 +283,48 @@ namespace Amherst
             if(coop16Client)Coop29SendScene(s);
             else Coop29HearScene(Coop16Me,s);
         }
+        int scene124Serial;
+        void Scene124Assist(Coop29Lease a,Coop29Scene s,int from){
+            // A guest leader echoes only the requests it actually used. Never credit the leader as a helper.
+            if(s.seat==a.leader){
+                int seat=(s.stamp>>5)&7;
+                if(Coop29Host&&from==a.leader&&seat!=a.leader&&Coop29PlayerSeat(seat)&&
+                    a.scene124Pending[seat]!=0&&a.scene124Pending[seat]==(s.stamp&~31)){
+                    a.scene124Pending[seat]=0;
+                    a.helpers|=1<<seat;
+                }
+                return;
+            }
+            var host=Events16Host.Live;
+            if(host==null)return;
+            var at=new Vector2(s.x,s.y);
+            int phase=s.stamp&31;
+            if(Coop29Host){
+                if(!Coop29Position(s.seat,out var here)||(here-at).sqrMagnitude>6*6||
+                    (here-a.at).sqrMagnitude>150*150||!Coop29InReach(a,s,here))return;
+                if(s.key!=5&&(s.seat==Coop16Me?!RacingPond84:
+                    (coop16Guests[s.seat].flags&(F16Walking|F16Triumph|F16Riding|F16Down))!=F16Walking))return;
+                if(a.leader!=Coop16Me){
+                    var view=new Coop29View(this,a.leader);
+                    if(phase!=(view.Phase&31)||phase==0&&!Scene124LeaderNear(a.leader,a.kind,a.at)||
+                        !host.Scene124Reach(this,view,s.key,s.how,here,at,a.text))return;
+                    // Keep the receipt valid if two presses cross the first reply in transit.
+                    if(a.scene124Pending[s.seat]==0&&(a.helpers&(1<<s.seat))==0){
+                        scene124Serial=scene124Serial%0x7fffff+1;
+                        a.scene124Pending[s.seat]=(scene124Serial<<8)|(s.seat<<5);
+                    }
+                    s.stamp=a.scene124Pending[s.seat]|phase;
+                    Coop29SendScene(s,a.leader);
+                    return;
+                }
+                if(!host.Scene124Action(this,a.number,phase,s.key,s.how,here))return;
+            }
+            if(a.leader!=Coop16Me||!host.Scene124Action(this,a.number,phase,s.key,s.how,at))return;
+            host.Coop29Help(this,s.key,s.how,at);
+            if(!host.Scene124Used(a.number,phase,s.key))return;
+            if(Coop29Host)a.helpers|=1<<s.seat;
+            else if(s.stamp>=256){s.seat=a.leader;Coop29SendScene(s);}
+        }
         partial void Coop29HearScene(int from,in Coop29Scene scene){
             var s=scene;
             var a=coop29Leases[s.leader];
@@ -296,6 +345,7 @@ namespace Amherst
             if(a.number!=s.number&&a.scene128Idle!=s.number)return;
             if(s.part==5){Coop29Close(a);return;}
             if(s.part==3){
+                if(a.kind is >=40 and <=52){Scene124Assist(a,s,from);return;}
                 if(a==coop29Bay||s.seat==a.leader)return;
                 if(a.kind==Events16Host.Events16Visitor&&s.key is >=2 and <=4&&
                     (s.stamp==0||s.stamp!=a.quiz126Prompt))return;
@@ -405,6 +455,7 @@ namespace Amherst
             var a=coop29Leases[leader];
             if(a.number==0)return;
             var s=Coop29Part(a,3);s.key=key;s.seat=Coop16Me;s.how=how;s.x=player.x;s.y=player.y;
+            if(a.kind is >=40 and <=52)s.stamp=a.frame.phase&31;
             if(a.kind==Events16Host.Events16Visitor&&key is >=2 and <=4)s.stamp=a.quiz126Prompt;
             Coop29Publish(a,s);
         }
@@ -714,7 +765,7 @@ namespace Amherst
             bool changedOdd84=events16Say!=At(2);
             events16Who=At(1);events16Say=At(2);events16SayLeft=events16Say.Length>0?5:0;
             if(changedOdd84)SpeakOdd84();
-            events16Near=At(3);events16GoalLine=At(4);events16AskQ=At(5);
+            events16Near=Scene124OnFoot?"":At(3);events16GoalLine=At(4);events16AskQ=At(5);
             events16Ask0=At(6);events16Ask1=At(7);events16Ask2=At(8);
         }
         internal bool Coop29Mirror(int leader,Homecoming.Coop29View s,string line){
@@ -782,14 +833,24 @@ namespace Amherst
         int late42;float since42,asked42;
         void Coop29Input(Homecoming game,float dt){
             for(int i=0;i<events20Cars.Length;i++)game.SampleEvent79(i,ref events20Cars[i]);
+            if(Scene124OnFoot){
+                bool asking=events16Kind==Lord124Kind&&events20Asking;
+                if(Events16KeyTaken(game)||Events16Menu(game)||Pad16.Lost||
+                    (asking?lord124Shown!=Lord124Page||!Scene124ReplyNear(game):!Events16Reach(game))){
+                    events16Near="";events16HoldArmed=false;events16Hold=0;return;
+                }
+                events16Near=asking?"":Events20NearText(game);
+            }
             // The helper can reach the cow or key while the leader is farther away.
-            if(events16Kind==32||events16Kind==33&&events16Phase<5||events16Kind==Lord124Kind&&!events20Asking)
+            else if(events16Kind==32||events16Kind==33&&events16Phase<5)
                 events16Near=Events16Reach(game)?Events20NearText(game):"";
             if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
                 events16HoldArmed=false;return;
             }
             if(Events16Asking){
-                for(int i=0;i<3;i++)if(game.Events16Tap(Cmd.Answer1+i)){game.Coop29Assist(coop29Mirror,2+i,0);return;}
+                for(int i=0;i<Events16AskCount;i++)if(game.Events16Tap(Cmd.Answer1+i)){
+                    game.Coop29Assist(coop29Mirror,2+i,events16Kind==Lord124Kind?lord124Shown:0);return;
+                }
                 return;
             }
             if(events16Kind==25&&!game.Events16Walking&&game.Events16Tap(Cmd.Horn)){
@@ -810,6 +871,52 @@ namespace Amherst
             }
             game.Coop29Assist(coop29Mirror,events16Hold>=Events16HoldNeed?1:0,game.Events16Walking?0:1);
             events16HoldArmed=false;
+        }
+        bool Scene124ReplyNear(Homecoming game)=>(game.Events16Player-events16Folk[0].at).sqrMagnitude<=6*6;
+        bool Scene124Button(Homecoming game,int key,int how,int page,bool third){
+            if(key==5)return how!=255||events16Kind==Lord124Kind&&
+                (game.Events16Player-events16Folk[0].at).sqrMagnitude<=25*25;
+            if(events20Asking)return events16Kind==Lord124Kind&&events16Phase==Lord124.Talk&&
+                key is >=2 and <=4&&(key!=4||third)&&how==page&&Scene124ReplyNear(game);
+            return how==0&&(key==0||key==1&&Now84.HasAlt)&&Now84.Reach(game);
+        }
+        internal bool Scene124Action(Homecoming game,int number,int phase,int key,int how,Vector2 at){
+            if(!events16LiveOn||coop29Number!=number||events16Phase!=phase||!Scene124OnFoot||
+                phase==0&&!game.Scene124LeaderNear(game.SceneSeat42,events16Kind,events16At))return false;
+            game.coop29Helper=at;
+            try{return Scene124Button(game,key,how,Lord124Page,events16Ask2.Length!=0);}
+            finally{game.coop29Helper=null;}
+        }
+        internal bool Scene124Used(int number,int phase,int key)=>coop29Number==number&&
+            (key==5?events16Kind==Lord124Kind&&phase!=Lord124.Flight&&events16Phase==Lord124.Flight:
+                events16Phase!=phase||key>=2&&events20Asking);
+
+        // Borrow only the inputs to Quest84.Reach so a dedicated host uses the same stations and sides.
+        internal bool Scene124Reach(Homecoming game,Homecoming.Coop29View view,int key,int how,Vector2 here,Vector2 at,string line){
+            if(view.People==0||view.Kind is >=46 and <=51&&view.Props==0)return false;
+            var saved=(events16Kind,events16Phase,events20Asking,events16At,events16Home,events16Mark);
+            var actor=events16Folk[0];var prop=events16Prop[0];
+            try{
+                events16Kind=view.Kind;events16Phase=view.Phase&31;events20Asking=(view.Phase&128)!=0;
+                events16At=view.Point(0);events16Mark=view.Point(1);events16Home=view.Point(3);
+                var man=view.Get(0);
+                events16Folk[0].at=new Vector2(man.x,man.y);
+                if(view.Props>0){
+                    var stage=view.Get(12);
+                    events16Prop[0].face=stage.face;events16Prop[0].speed=stage.speed*.1f;
+                }
+                if(events20Asking&&string.IsNullOrEmpty(line))return false;
+                int page=events20Asking&&line.EndsWith("|"+Lord124.Lord124More,StringComparison.Ordinal)?1:2;
+                bool third=events20Asking&&line[line.Length-1]!='|';
+                game.coop29Helper=here;
+                if(!Scene124Button(game,key,how,page,third))return false;
+                game.coop29Helper=at;
+                return Scene124Button(game,key,how,page,third);
+            }finally{
+                game.coop29Helper=null;
+                (events16Kind,events16Phase,events20Asking,events16At,events16Home,events16Mark)=saved;
+                events16Folk[0]=actor;events16Prop[0]=prop;
+            }
         }
         internal void Coop29Help(Homecoming game,int key,int how,Vector2 at){
             if(!events16LiveOn||coop29Number==0)return;

@@ -147,16 +147,17 @@ namespace Amherst
             bool Near(Homecoming g,Vector2 at,float distance)=>(g.Events16Player-at).sqrMagnitude<=distance*distance;
             internal override bool Reach(Homecoming g)=>!host.events20Asking&&(g.Events16Afoot||g.coop29Helper.HasValue)&&
                 (phase==Arrival?Near(g,man.at,4):phase is Shop or Meter or Bus or Report or Search or Return&&Near(g,host.events16Mark,phase==Search?2.3f:4));
-            internal override string Prompt(Homecoming g)=>phase switch{
+            internal override string Prompt(Homecoming g)=>!Reach(g)?"":phase switch{
                 Arrival=>"{Use} Talk to Lord Amherst",Shop=>"{Use} Ask for tribute",Meter=>"{Use} Read the meter its rights",
                 Bus=>"{Use} Hail the prison coach",Report=>"{Use} Report for duty",Search=>"{Use} Pick up the watch",
                 Return=>"{Use} Wind the watch",_=>""
             };
+            internal const string Lord124More="More replies";
             void Ask(int start){
                 page=start;
                 int n=count-start;
                 host.Ask84("Lord Amherst",options[choices[start]],n>1?options[choices[start+1]]:"Walk away",
-                    n>3?"More replies":n==3?options[choices[start+2]]:start>0?"Back":"");
+                    n>3?Lord124More:n==3?options[choices[start+2]]:start>0?"Back":"");
             }
             internal override void Use(Homecoming g){
                 if(!Reach(g))return;

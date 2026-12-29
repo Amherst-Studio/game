@@ -161,6 +161,8 @@ namespace Amherst
         }
         // Dollars and things for one who took part. A friend completes the quest too.
         internal void Won84(Homecoming g,int kind,int dollars,bool leader,Prize result){
+            // Both Mark84 and Lord's ending can flush the save immediately.
+            if(dollars>0)g.Street13StageCash();
             if(!leader&&Settles84(kind,result))Mark84(kind);
             var q=Quest84Of(kind);
             if(q==null)return;
