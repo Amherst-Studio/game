@@ -9,8 +9,8 @@ namespace Amherst
     {
         // ------------------------------------------------------------ by star, 0 to 5
         internal static readonly int[] Cars={0,1,2,3,4,6};
-        // Seconds out of everybody's sight until all stars go out together.
-        internal static readonly float[] Shake={0,15,25,40,55,75};
+        // Only confirmed ground sightings delay release.
+        internal static readonly float[] Shake={0,25,40,60,90,130};
         // Metres a second on a straight, watts a kilogram, and metres a second squared to the side in a bend.
         internal static readonly float[] Pace={24,30,32,40,43,48};
         // The same in the small streets, where people live.
@@ -31,7 +31,40 @@ namespace Amherst
         internal const float Near=25,Day=90,Dark=60,ConeCos=.5f;       // 120 degrees
         internal const float Glance=.5f,LostCar=3,LostFoot=2;
         internal const float Cover=14;                                  // metres of wood nobody sees through
-        internal const float Leave=350,Arrive=40,Dispatch=60,FirstRoad=330;
+        internal const float Leave=350,Arrive=40,Dispatch=12,FirstRoad=330;
+        internal const float AirSearch=10,AirRange=180,AirCar=105,Join=120,FirstFoot=35,FirstFootMax=60;
+
+        // ------------------------------------------------------------ the clock
+        internal enum Turn{None,Glimpsed,Sighted,Searching,Free}
+        internal struct Chase{
+            internal float Earned,Unseen,Glimpse,Wait;
+            internal bool Seen,Searching;
+            internal void Begin(){this=default(Chase);Wait=Dispatch;}
+            // view: an officer has a clear line now. near: within 25 m. arrived: a car stands where the report was.
+            internal Turn Step(float dt,int stars,bool view,bool near,bool foot,bool changed,bool arrived){
+                if(view){
+                    Glimpse+=dt;
+                    if(!Seen&&!near&&Glimpse<Glance)return Turn.Glimpsed;
+                    if(Searching)Earned*=.5f;               // once per sighting
+                    else Earned=System.Math.Max(0,Earned-dt);     // and what is left goes while they keep looking
+                    Seen=true;Searching=false;Unseen=Wait=0;
+                    return Turn.Sighted;
+                }
+                Seen=false;
+                Glimpse=0;
+                // Dispatch directs the first car without delaying escape.
+                Wait=arrived?0:System.Math.Max(0,Wait-dt);
+                Unseen+=dt;Earned+=changed?2*dt:dt;              // another car or other clothes: the rest in half the time
+                if(Earned>=Shake[stars])return Turn.Free;
+                bool began=!Searching&&Unseen>=(foot?LostFoot:LostCar);
+                Searching|=began;
+                return began?Turn.Searching:Turn.None;
+            }
+        }
+
+        internal static bool Draw(int stars,bool weapon,bool resisting){
+            return stars>=4||stars>0&&(weapon||stars>=2&&resisting);
+        }
 
         internal static float Range(float night,bool lamps)=>lamps?Day:Mathf.Lerp(Day,Dark,night);
         // Geometry only: what stands between is asked of the town.
@@ -41,37 +74,6 @@ namespace Amherst
             if(d2>range*range)return false;
             float along=Vector2.Dot(to,forward);
             return along>0&&along*along>ConeCos*ConeCos*d2;
-        }
-
-        // ------------------------------------------------------------ the clock
-        internal enum Turn{None,Glimpsed,Sighted,Searching,Free}
-        internal struct Chase{
-            internal float Earned,Unseen,Glimpse,Wait;
-            internal bool Seen,Searching;
-            internal void Begin(){this=default;Wait=Dispatch;}
-            // view: an officer has a clear line now. near: within 25 m. arrived: a car stands where the report was.
-            internal Turn Step(float dt,int stars,bool view,bool near,bool foot,bool changed,bool arrived){
-                if(view){
-                    Glimpse+=dt;
-                    if(!Seen&&!near&&Glimpse<Glance)return Turn.Glimpsed;
-                    if(Searching)Earned*=.5f;               // once per sighting
-                    else Earned=Mathf.Max(0,Earned-dt);     // and what is left goes while they keep looking
-                    Seen=true;Searching=false;Unseen=Wait=0;
-                    return Turn.Sighted;
-                }
-                Seen=false;
-                Glimpse=0;
-                if(Wait>0){
-                    // Nobody has had a look yet: the clock waits until a car has arrived, and Dispatch seconds at most.
-                    Wait=arrived?0:Wait-dt;
-                    return Turn.None;
-                }
-                Unseen+=dt;Earned+=changed?2*dt:dt;              // another car or other clothes: the rest in half the time
-                if(Earned>=Shake[stars])return Turn.Free;
-                bool began=!Searching&&Unseen>=(foot?LostFoot:LostCar);
-                Searching|=began;
-                return began?Turn.Searching:Turn.None;
-            }
         }
 
         // ------------------------------------------------------------ driving
@@ -88,7 +90,6 @@ namespace Amherst
         }
         internal static float Before(float corner,float metres)=>Mathf.Sqrt(corner*corner+2*Brake*Mathf.Max(0,metres));
         internal static float Gain(float speed,int stars)=>Mathf.Min(Launch,Pull[stars]/Mathf.Max(1,speed));
-        internal static float Swing(float speed,int stars)=>Mathf.Min(3.2f,Hold[stars]*1.25f/Mathf.Max(.1f,speed));
 
         // ------------------------------------------------------------ who joins, and where
         // at: a place on a road. going: where the player is heading, or nothing. looked: somebody has been there to look.
@@ -97,9 +98,9 @@ namespace Amherst
         // met from behind up to three stars.
         internal static bool Joins(Vector2 at,Vector2 player,Vector2 going,Vector2 last,bool seen,bool looked,int stars){
             var off=at-player;float d=off.magnitude;
-            if(d<120||d>Leave-30)return false;
-            if(!looked)return (at-last).sqrMagnitude<250*250;
+            if(d<Join||d>Leave-30)return false;
             bool ahead=Vector2.Dot(off,going)>.2f*d;
+            if(!looked)return !ahead&&(at-last).sqrMagnitude<250*250;
             if(seen)return d<250&&(stars>3||!ahead);
             return !ahead&&(at-last).sqrMagnitude<Area[stars]*Area[stars];
         }

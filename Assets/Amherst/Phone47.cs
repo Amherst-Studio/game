@@ -91,7 +91,8 @@ namespace Amherst
         bool SideRunning74=>!Running74&&Side15Host.Events16SideBusy;
         bool Running74=>missions13?.State==Activities.State.Running;
         int tab74=1,filter74;
-        readonly int[] last74=new int[3];
+        readonly int[] last74=new int[4];
+        int JournalTabs88=>Events16Host.Live?.Done84("special")==true?4:3;
         float stepUntil74,confirmUntil74;
         int priorStep74=-1,priorJob74=-1;
         void SaveQuest74(Valley.Store s){
@@ -158,6 +159,8 @@ namespace Amherst
         }
         void PressJob47(int row){
             if(row>=-3&&row<0){Tab74(-row-1);return;}
+            if(row==-6&&JournalTabs88==4){Tab74(3);return;}
+            if(tab74==3)return;
             if(row==-5){
                 if(tab74==1){filter74=(filter74+1)%filters74.Length;Tab74(1);focus14[(int)Screen14.Journal]=0;}
                 return;
@@ -178,6 +181,7 @@ namespace Amherst
                         Lower14();Tell("Follow the marked route.");
                     }
                 }else if(row==2&&GiverIndex74()>=0){
+                    if(RefuseOdd84(LaneOdd84.Call))return;
                     giver47=GiverIndex74();ringUntil74=Time.unscaledTime+.9f;if(!silent14)voice14?.Ring(ring14Kind);Go14(Screen14.Giver);
                 }else if(!Running74&&!SideRunning74){Toggle74(quest74);Tab74(1);}
                 else if(Time.unscaledTime>=confirmUntil74)confirmUntil74=Time.unscaledTime+3;

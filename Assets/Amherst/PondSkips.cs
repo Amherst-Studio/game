@@ -170,6 +170,7 @@ namespace Amherst {
                     int count=shot.extra;
                     if(span<=0||span>1||count>7){f.shot=default;continue;}
                     for(int n=0;age>=span;n++){
+                        if(age-dt<span)Ripple82(at+velocity*span,n);
                         if(n>=count){f.shot=default;break;}
                         at+=velocity*span;at.y=PondY;age-=span;
                         span=SkipRound.Hit(n+1)-SkipRound.Hit(n);
@@ -209,13 +210,14 @@ namespace Amherst {
             ReadSkips();
             if(stone.phase==SkipPhase.Aim&&((player-throwFrom).sqrMagnitude>.16f||
                Vector2.Dot(WorldData.Direction(heading),stoneDir)<.78f))stone=default;
+            Skip82(Mathf.Min(.066f,Time.deltaTime));
             if(stone.phase!=SkipPhase.Idle&&stone.Tick(Mathf.Min(.066f,Time.deltaTime))){
                 int old=skipRecords;
                 skipRecords=KeepRecord(old,beach-1,stone.count);
                 newSkipBest=old!=skipRecords;
                 if(newSkipBest){U4Save.Set(SkipKey,skipRecords.ToString(System.Globalization.CultureInfo.InvariantCulture));U4Save.Flush();}
             }
-            if(!Tap(Key.U)||stone.phase==SkipPhase.Flight)return;
+            if(!Tap(Key.U)||stone.phase==SkipPhase.Flight||RefuseOdd84(LaneOdd84.Stones))return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
                 Tell("Walk closer to the water, then "+Pad16Hints.Either("press {Stones}","use Stones on the {Wheel} wheel"));return;
             }
@@ -264,7 +266,7 @@ namespace Amherst {
         (int count,bool both,bool record) skipResultKey;
         string skipResultCaption;
         void DrawPondSkips(){
-            if(shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
+            if(QuestOn84||shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;

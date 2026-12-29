@@ -6,6 +6,13 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        readonly Coop16Track[] events79={new Coop16Track(),new Coop16Track(),new Coop16Track(),new Coop16Track()};
+        internal void SampleEvent79(int i,ref Events16Host.Events20Car car){
+            if(!car.on||!events79[i].Sample(Coop16Now,out var p,out float yaw))return;
+            var map=new Vector2(p.x,p.z);
+            if((map-car.at).sqrMagnitude<400)car.travel+=Vector2.Dot(map-car.at,WorldData.Direction(yaw));
+            car.at=map;car.face=yaw;
+        }
         // Let the encounter host fill and consume the retained frame without
         // exposing the private Net16 types or allocating a second set of arrays.
         internal readonly struct Coop29View {
@@ -18,6 +25,9 @@ namespace Amherst
             internal int Phase=>Frame.phase;
             internal int People=>Frame.n;
             internal int Props=>Frame.props;
+            internal void EventCar79(int slot,Vector2 at,float yaw,int type){
+                game.events79[slot].Add(Frame.stamp,Coop16Now,new Vector3(at.x,0,at.y),yaw,Number*256+type,arc79:1);
+            }
             internal void Start(int kind,int phase,int people){
                 Frame.part=1;Frame.kind=kind;Frame.phase=phase;Frame.n=people;Frame.props=0;Frame.marks=4;
             }
@@ -104,7 +114,7 @@ namespace Amherst
         }
         internal bool SceneRoom42(int kind,Vector2 at,int seat){
             // The authority has positions, but no camera for another player.
-            if(kind==Events16Host.Events16Wallet)return true;
+            if(kind==Events16Host.Events16Wallet||kind==26)return true;
             float clearance=kind switch {
                 Events16Host.Events20Prophet=>195,
                 Events16Host.Events16Crates=>190,
@@ -127,12 +137,12 @@ namespace Amherst
             }
             if(!Coop29Position(seat,out var here)||Events16MissionBusy)return;
             if(request.sub==Coop29Night){
-                if(request.index!=2||!Side15Host.Coop29AtGate(2,here)||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
+                if(SharedOdd84(false)||request.index!=2||!Side15Host.Coop29AtGate(2,here)||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
                 Valley.RequestHour(21.4f,true);yes=true;return;
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
             bool bay=request.kind==Coop29Circuit;
-            if(!bay&&(!Calm31||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
+            if(!bay&&(GuestBusyOdd84(seat,here)||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
             var at=bay?Circuit23.Arch:new Vector2(request.x,request.y);
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>(bay?160*160:240*240))return;
             if(bay&&coop29Bay!=null){
@@ -144,9 +154,9 @@ namespace Amherst
                 }
                 return;
             }
+            if(NearOdd84(at))return;
             foreach(var other in coop29Leases){
                 if(other.number==0)continue;
-                if((other.at-at).sqrMagnitude<400*400)return;
                 // Two friends can be driving away from each other on the same block.
                 if(!bay&&other!=coop29Bay&&Coop29Position(other.leader,out var leader)
                     &&(leader-here).sqrMagnitude<150*150)return;
@@ -211,15 +221,24 @@ namespace Amherst
             ref var f=ref a.frame;
             if(f.part!=1)return false;
             bool hit=help.key==5;
-            if(hit!=(a.kind==Events16Host.Events20Mugger))return false;
+            bool quest=a.kind>=Events16Host.Quest84First;
+            if(a.kind==38&&hit&&(f.phase&32)==0)return false;
+            if(quest&&hit&&help.how!=255){
+                int who=help.how&15;
+                if(who>=f.n||(f.pictures[who].pose&5)!=1)return false;
+                var target=f.pictures[who];
+                float radius=help.how/16 is >=7 and <=13?140:6;
+                return (here-new Vector2(target.x,target.y)).sqrMagnitude<=radius*radius;
+            }
+            if(!quest&&hit!=(a.kind==Events16Host.Events20Mugger))return false;
             // Allow for one picture in transit. The leader checks the exact
             // distance and action again against its current encounter.
             if(!hit)for(int i=0;i<f.marks;i++)
                 if((here-new Vector2(f.points[i].x,f.points[i].y)).sqrMagnitude<35*35)return true;
             for(int i=0;i<f.n;i++){
                 var p=f.pictures[i];
-                if((p.pose&1)==0||hit&&p.body!=Events16Host.Events20RoleMugger)continue;
-                if((here-new Vector2(p.x,p.y)).sqrMagnitude<(hit?6*6:35*35))return true;
+                if((p.pose&1)==0||hit&&!quest&&p.body!=Events16Host.Events20RoleMugger)continue;
+                if((here-new Vector2(p.x,p.y)).sqrMagnitude<(hit?quest?140*140:6*6:35*35))return true;
             }
             for(int i=0;!hit&&i<f.props;i++){
                 var p=f.pictures[12+i];
@@ -263,7 +282,10 @@ namespace Amherst
                 if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)
                     if(i==a.leader||(a.helpers&(1<<i))!=0)Coop29SendScene(s,i);
                 if(!coop16ServerOn&&(coop16Client||a.leader==0||(a.helpers&1)!=0))
-                    StreetPay(s.reward,a.leader==Coop16Me?"Street encounter":"Helping a friend");
+{
+                    StreetPay(s.reward,Events16Host.RewardLabel88(a.kind));
+                    Events16Host.Live?.Won84(this,a.kind,s.reward,a.leader==Coop16Me);
+                }
                 return;
             }
             if(s.part==2){
@@ -289,6 +311,7 @@ namespace Amherst
                 if(a==coop29Bay||Coop29Host&&a.kind!=s.kind)return;
                 var at=new Vector2(s.points[0].x,s.points[0].y);
                 if(Coop29Host&&(a.at-at).sqrMagnitude>350*350)return;
+                if(Coop29Host&&NearOdd84(at,a)){Coop29Close(a);return;}
                 a.kind=s.kind;a.at=at;
                 if(Coop29Host&&a.leader==leader46)SceneStarted46(a.kind);
             }else if(s.part!=6||a!=coop29Bay)return;
@@ -383,6 +406,19 @@ namespace Amherst
             string coop29Result;
             readonly int[] coop29Seats=new int[Cars];
             readonly double[] coop29Sample=new double[Cars];
+            readonly Coop16Track[] field79={new Coop16Track(),new Coop16Track(),new Coop16Track(),
+                new Coop16Track(),new Coop16Track(),new Coop16Track()};
+            bool SampleField79(Car c,float dt){
+                if(!Coop29Remote||race==null||race!=coop29Copy||race.Over||c.slot<0)return false;
+                if(!field79[c.slot].Sample(Coop16Now,out var point,out float yaw))return false;
+                ref var state=ref race.Cars[c.slot];
+                var map=new Vector2(point.x,point.z);
+                c.travel+=g.Roll79(map-c.map,WorldData.Direction(c.yaw),WorldData.Direction(yaw),c.shown,dt,ref c.steer79);
+                c.mode=race.Time<0?(int)Mode.Slot:(int)Mode.Run;
+                c.slew=state.slew;c.map=map;c.yaw=yaw;c.along=state.along;c.across=state.across;
+                c.braking=state.speed<c.speed-.5f;c.speed=state.speed;
+                return true;
+            }
             public int Coop29Me=>coop29Grid>=0?coop29Grid:Me;
             bool Coop29Remote=>g.coop29Bay!=null&&g.coop29Bay.leader!=g.Coop16Me&&(Now==State.Idle||!Timed);
             public string Coop29Name(int slot){
@@ -455,8 +491,14 @@ namespace Amherst
                 int hash=race.Over?1:0;
                 for(int i=0;i<Cars;i++){
                     var c=race.Cars[i];
-                    s.field[i]=new Coop29FieldCar{x=Mathf.Clamp(Mathf.RoundToInt(c.along/L*8000),-32767,32767),
-                        y=Mathf.Clamp(Mathf.RoundToInt(c.across*100),-32767,32767),yaw=Coop29Yaw(c.slew)};
+                    float along=c.along,across=c.across,slew=c.slew;
+                    // The race clock can run ahead of a car that has gone off the line.
+                    if(c.driver>=0&&cars[c.driver] is Car shown&&shown.slot==i){
+                        along=Project(shown.map,c.along,24,out across);
+                        slew=shown.yaw-WorldData.Heading(Way(along));
+                    }
+                    s.field[i]=new Coop29FieldCar{x=Mathf.Clamp(Mathf.RoundToInt(along/L*8000),-32767,32767),
+                        y=Mathf.Clamp(Mathf.RoundToInt(across*100),-32767,32767),yaw=Coop29Yaw(slew)};
                     hash=unchecked(hash*397+race.Order[i]*32+(c.driver+1)*2+(c.finish>0?1:0));
                 }
                 if(hash!=coop29BoardHash){
@@ -494,6 +536,11 @@ namespace Amherst
                     var f=a.frame.field[i];float along=f.x*L/8000;
                     c.speed=Mathf.Clamp((along-c.along)/elapsed,0,90);
                     c.along=along;c.across=f.y*.01f;c.slew=f.yaw;c.finish=a.times[i];
+                    if(id>=0){
+                        var map=Beside(c.along,c.across);
+                        field79[i].Add(a.frame.stamp,a.seen,new Vector3(map.x,0,map.y),
+                            WorldData.Heading(Way(c.along))+c.slew,a.number*Cars+id,arc79:1);
+                    }else field79[i].Clear();
                     c.lap=Mathf.Clamp(Mathf.FloorToInt(along/L)+1,1,Race23.Laps);
                     c.mood=c.finish>0?RaceMood23.Finished:clock<0?RaceMood23.Grid:RaceMood23.Race;
                 }
@@ -524,7 +571,7 @@ namespace Amherst
                     // picture can be seen again after walking back into range.
                     if(coop16Client&&a!=coop29Bay&&a.frame.part==1&&(player-a.at).sqrMagnitude>240*240)
                         coop29Scenes[a.number]=default;
-                    if(coop29Watching==a.leader&&(player-a.at).sqrMagnitude>240*240){
+                    if(coop29Watching==a.leader&&((player-a.at).sqrMagnitude>240*240||!QuestOn84&&LeavesOdd84())){
                         coop29Watching=-1;Events16Host.Live?.Events16Clear("fresh");
                     }
                     continue;
@@ -564,7 +611,7 @@ namespace Amherst
             for(int i=0;i<count;i++){
                 var f=events16Folk[i];Color.RGBToHSV(f.tint,out float hue,out _,out _);
                 s.Put(i,f.role,Mathf.RoundToInt(hue*255),f.at,f.face,
-                    (f.on?1:0)|(f.down?2:0)|(f.aboard?4:0),f.pace);
+                    (f.on?1:0)|(f.down?2:0)|(f.aboard?4:0)|(f.act84&31)<<3,f.pace);
             }
             for(int i=0;i<12;i++){
                 var p=events16Prop[i];if(p.on)s.Put(-1,p.kind,0,p.at,p.face,p.on?1:0,p.speed);
@@ -590,7 +637,9 @@ namespace Amherst
             coop29Line=line;
             var bits=line.Split('|');
             string At(int i)=>i<bits.Length?bits[i]:"";
+            bool changedOdd84=events16Say!=At(2);
             events16Who=At(1);events16Say=At(2);events16SayLeft=events16Say.Length>0?5:0;
+            if(changedOdd84)SpeakOdd84();
             events16Near=At(3);events16GoalLine=At(4);events16AskQ=At(5);
             events16Ask0=At(6);events16Ask1=At(7);events16Ask2=At(8);
         }
@@ -598,6 +647,7 @@ namespace Amherst
             int number=s.Number,kind=s.Kind,phase=s.Phase,n=s.People,props=s.Props;
             if(!events16Ready||events16Game==null||coop29Number!=0)return false;
             if(coop29Mirror>=0&&coop29Mirror!=leader)return false;
+            if(!events16Joined&&events16Game.LeavesOdd84())return false;
             if(coop29Mirror!=leader||!events16LiveOn||events16Kind!=kind||coop29MirrorNumber!=number){
                 // A delayed first picture may arrive after the observer has rounded a corner.
                 if(n>0&&!events16Game.Events16FolkReady)return false;
@@ -627,10 +677,9 @@ namespace Amherst
             events16At=At(0);events16Mark=At(1);events16Goal=At(2);events16Home=At(3);
             events16FolkN=n;events16PropN=0;
             Array.Clear(events16Folk,0,events16Folk.Length);Array.Clear(events16Prop,0,events16Prop.Length);
-            Array.Clear(events20Cars,0,events20Cars.Length);
             for(int i=0;i<n;i++){
                 var p=s.Get(i);
-                events16Folk[i]=new Events16Folk{role=(byte)p.body,on=(p.pose&1)!=0,down=(p.pose&2)!=0,aboard=(p.pose&4)!=0,
+                events16Folk[i]=new Events16Folk{role=(byte)p.body,on=(p.pose&1)!=0,down=(p.pose&2)!=0,aboard=(p.pose&4)!=0,act84=(byte)(p.pose>>3),
                     at=new Vector2(p.x,p.y),face=p.face,pace=p.speed*.1f,tint=Color.HSVToRGB(p.tint/255f,.7f,.55f)};
                 if(kind==Events20Mugger&&p.body==Events20RoleMugger){
                     mugger20Folk=i;mugger20State=events16Phase;mugger20DropAt=events16Mark;
@@ -644,16 +693,21 @@ namespace Amherst
                 }else if(p.pose==16){
                     if(kind==Events20Influencer&&events20RampGo==null&&(at-events16At).sqrMagnitude<150*150)Events20PlaceRamp(events16Game,at,p.face);
                 }else if((p.pose&8)!=0){
-                    if(cars<events20Cars.Length)
-                        events20Cars[cars++]=new Events20Car{on=true,type=p.body,paint=p.tint,at=at,face=p.face,speed=p.speed*.1f,
-                            parked=(p.pose&2)!=0,braking=(p.pose&4)!=0};
+                    if(cars<events20Cars.Length){
+                        s.EventCar79(cars,at,p.face,p.body);
+                        ref var car=ref events20Cars[cars++];
+                        if(!car.on||car.type!=p.body)car=new Events20Car{on=true,type=p.body,at=at,face=p.face};
+                        car.paint=p.tint;car.speed=p.speed*.1f;car.parked=(p.pose&2)!=0;car.braking=(p.pose&4)!=0;
+                    }
                 }else events16Prop[events16PropN++]=new Events16Prop{on=p.pose==1,kind=(byte)p.body,at=at,face=p.face,speed=p.speed*.1f};
             }
+            Array.Clear(events20Cars,cars,events20Cars.Length-cars);
             Coop29Words(line);Notify42();return true;
         }
         int coop29MirrorNumber;
         int late42;float since42,asked42;
         void Coop29Input(Homecoming game,float dt){
+            for(int i=0;i<events20Cars.Length;i++)game.SampleEvent79(i,ref events20Cars[i]);
             if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
                 events16HoldArmed=false;return;
             }
@@ -661,8 +715,12 @@ namespace Amherst
                 for(int i=0;i<3;i++)if(game.Events16Tap(Cmd.Answer1+i)){game.Coop29Assist(coop29Mirror,2+i,0);return;}
                 return;
             }
+            if(events16Kind==25&&!game.Events16Walking&&game.Events16Tap(Cmd.Horn)){
+                game.Coop29Assist(coop29Mirror,0,2);return;
+            }
             if(Events16KeyTaken(game)){events16HoldArmed=false;return;}
             if(Events16TapUse(game)){
+                if(events16Kind==37&&events16Phase is >=1 and <=3){game.SnapOdd84();return;}
                 if(!Events16HasAlt()){
                     game.Coop29Assist(coop29Mirror,0,game.Events16Walking?0:1);return;
                 }
@@ -680,9 +738,19 @@ namespace Amherst
             if(!events16LiveOn||coop29Number==0)return;
             game.coop29Helper=at;
             try{
+                if(events16Kind==37&&key==0&&how==2){
+                    ((PhotoOdd84)Now84).Print(game);
+                    return;
+                }
                 if(events16Kind==Events20Mugger){
-                    if(key==5&&mugger20Folk>=0)Mugger20OnPlayerHit(game,(events16Folk[mugger20Folk].at-at).normalized,how==1,
+                    if(key==5&&how<=2&&mugger20Folk>=0)Mugger20OnPlayerHit(game,(events16Folk[mugger20Folk].at-at).normalized,how==1,
                         how==1?Homecoming.Knife20Strength:how==2?2:1,out _);
+                    return;
+                }
+                if(events16Kind==25&&key==0&&how==2){TownHorn84(game);return;}
+                if(key==5&&events16Kind>=Quest84First){
+                    if(how==255)TownAir84(game);
+                    else TownImpact84(game,how%16,how/16);
                     return;
                 }
                 if(key>=2&&key<=4&&Events16Asking){

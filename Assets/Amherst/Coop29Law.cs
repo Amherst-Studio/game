@@ -16,7 +16,7 @@ namespace Amherst
             return driver;
         }
         int Coop29Stars(int seat)=>seat==0?(coop29Away?coop29Records[0].street13Stars:street13Stars):coop16Guests[seat].stars;
-        void Coop29CopyStars(int seat,int stars,float heat,Vector2 at){
+        void Coop29SetStars(int seat,int stars,float heat,Vector2 at){
             if(seat==Coop29Quarry){
                 if(stars>0&&street13Stars==0){Police30Fresh();street13LastSeen=at;}
                 street13Stars=stars;street13Heat=heat;street13Hidden=0;street13Changed=false;
@@ -32,13 +32,11 @@ namespace Amherst
         }
         void Coop16Raise(int seat,float weight,float least){
             if(!Coop29Present(seat))return;
-            int driver=Coop29Driver(seat);
-            float old=driver==Coop29Quarry?street13Heat:driver==0?coop29Records[0].street13Heat:coop16Heat[driver];
+            float old=seat==Coop29Quarry?street13Heat:seat==0?coop29Records[0].street13Heat:coop16Heat[seat];
             float heat=Mathf.Min(5.5f,Mathf.Max(old+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(heat));
             Vector2 at=seat==0?Coop29Home:coop16Guests[seat].map;
-            for(int i=0;i<coop16Guests.Length;i++)
-                if(Coop29Present(i)&&Coop29Driver(i)==driver)Coop29CopyStars(i,stars,heat,at);
+            Coop29SetStars(seat,stars,heat,at);
         }
         // Fight30 and Factions28 still pass the guest's exact map point.
         void Coop16Raise(Vector2 at,float weight,float least){
@@ -132,7 +130,7 @@ namespace Amherst
             int left=Street13CopCount;
             for(int i=0;i<coop29Need.Length;i++){
                 coop29Need[i]=0;
-                if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
+                if(!Coop29Present(i))continue;
                 if(Coop29OutOfChase(i))continue;
                 int stars=Coop29Stars(i);
                 coop29Need[i]=stars>0?Police30.Cars[stars]:(i==0?heat21Circle:coop29Records[i].heat21Circle)?-1:0;
@@ -161,7 +159,7 @@ namespace Amherst
             Coop29Allocate();
             coop16Chasing=Coop16GuestWanted();
             for(int i=0;i<coop16Guests.Length;i++){
-                if(!Coop29Present(i)||Coop29Driver(i)!=i){
+                if(!Coop29Present(i)){
                     RetireHeli73(i,dt);continue;
                 }
                 if(Coop29OutOfChase(i)&&!(i==0?rooms19Room!=null:(coop16Guests[i].flags&F16Indoors)!=0)){
@@ -175,15 +173,7 @@ namespace Amherst
                     if(street13Outcome==0)Heat21Tick(dt);
                 }finally{Coop29Back(k);}
             }
-            for(int i=0;i<coop16Guests.Length;i++){
-                if(!Coop29Present(i))continue;
-                int driver=Coop29Driver(i);
-                if(driver==i)continue;
-                Coop29CopyStars(i,Coop29Stars(driver),driver==0?street13Heat:coop16Heat[driver],driver==0?player:coop16Guests[driver].map);
-                // Whoever gets out is looked for where the car was last seen, not where the ride began.
-                var seenAt=driver==0?street13LastSeen:coop29Records[driver].street13LastSeen;
-                if(i==Coop29Quarry)street13LastSeen=seenAt;else coop29Records[i].street13LastSeen=seenAt;
-            }
+            SendDogs81();
         }
         int coop29LifeSeat;
         partial void Coop29LawTick(float dt){

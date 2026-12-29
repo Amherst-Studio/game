@@ -642,7 +642,7 @@ namespace Amherst
                 if(s==null)return;
                 pad16Dead=Mathf.Clamp(s.dead,.05f,.4f);pad16Curve=Mathf.Clamp(s.curve,.7f,2.2f);
                 pad16LookX=Mathf.Clamp(s.lookX,.6f,5f);pad16LookY=Mathf.Clamp(s.lookY,.6f,5f);
-                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;
+                pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;hold81=s.hold81;
             }catch(Exception){}
         }
         internal void Pad16Save(){
@@ -650,13 +650,14 @@ namespace Amherst
             try{
                 PlayerPrefs.SetString(Pad16.SaveKey,JsonUtility.ToJson(new Pad16Saved{
                     dead=pad16Dead,curve=pad16Curve,lookX=pad16LookX,lookY=pad16LookY,
-                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe}));
+                    invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe,hold81=hold81}));
                 PlayerPrefs.Save();
             }catch(Exception){}
         }
 
         [Serializable] class Pad16Saved
         {
+            public bool hold81;
             public bool shiftForMe;             // manual cars shift themselves
             public float dead=.18f,curve=1.35f,lookX=2.4f,lookY=1.8f;
             public bool invert,rumble=true,southpaw;

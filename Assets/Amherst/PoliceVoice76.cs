@@ -6,7 +6,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         [System.Serializable] sealed class PoliceBook76 { [SerializeField] internal Voice76.Line76[] lines; }
-        PoliceBook76 serverBook76;
+        PoliceBook76 serverBook76,serverDogs81;
         readonly Transform[] roofs76=new Transform[Street13CopCount];
         string captionPolice76;
         int captionSpeaker76;
@@ -15,6 +15,8 @@ namespace Amherst
             // Dedicated hosts need the words, but never decode a clip.
             if(Valley.Headless){
                 var path=Path.Combine(Application.streamingAssetsPath,"Sound","voices","police","pack.json");
+                var dogs=Path.Combine(Application.streamingAssetsPath,"Sound","voices","dogs","pack.json");
+                if(File.Exists(dogs))serverDogs81=JsonUtility.FromJson<PoliceBook76>(File.ReadAllText(dogs));
                 if(File.Exists(path))serverBook76=JsonUtility.FromJson<PoliceBook76>(File.ReadAllText(path));
                 return;
             }
@@ -26,9 +28,10 @@ namespace Amherst
         }
         Voice76.Line76 PolicePick76(string group,int voice){
             if(!Valley.Headless)return Voice76.Pick76(group,voice);
-            if(serverBook76?.lines==null)return null;
+            var book=group.StartsWith("police.dog.",System.StringComparison.Ordinal)?serverDogs81:serverBook76;
+            if(book?.lines==null)return null;
             Voice76.Line76 best=null;
-            foreach(var l in serverBook76.lines)
+            foreach(var l in book.lines)
                 if(l.voice==voice&&l.group==group&&(best==null||l.last<best.last))best=l;
             if(best!=null)best.last=Time.unscaledTime;
             return best;
@@ -139,7 +142,15 @@ namespace Amherst
             if(speaker>=2000&&speaker<=2200&&(at-Valley.CamPos).sqrMagnitude<=reach*reach)
                 Voice76.Hush76(2201);
             if(!Voice76.Play76(l,speaker,rank,at,reach,follow))return false;
-            if(speaker==2100)airSource76=source;
+            if(speaker==2100){
+                airSource76=source;
+                var d83=townAudio?.Director23;
+                if(d83!=null){
+                    float h83=at.y-Valley.CamPos.y+d83.world.Height;
+                    d83.Once83("cars/d83radio0",at.x,-at.z,h83,-6,0);
+                    d83.Once83("cars/d83radio1",at.x,-at.z,h83,-6,l.clip.length);
+                }
+            }
             if(speaker==2200)dispatchSource76=source;
             PatrolSpeaking76(speaker);
             float duration=Mathf.Clamp(l.clip.length+.3f,1.4f,3);

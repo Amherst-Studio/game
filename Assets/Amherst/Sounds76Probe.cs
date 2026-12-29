@@ -86,6 +86,7 @@ namespace Amherst
             }
             foreach(var pair in cues76){
                 var cue=pair.Value;
+                if(Voice76.Loop80(cue.group,0)?.world80==true)continue;
                 AudioClip last=null;
                 for(int i=0;i<cue.count;i++){
                     if(Time.realtimeSinceStartupAsDouble>deadline){Debug.Log("PROBE FAIL sounds76 timeout=420");yield break;}

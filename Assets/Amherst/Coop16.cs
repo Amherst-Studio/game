@@ -30,7 +30,8 @@ namespace Amherst
         bool coop16Background,coop16Awake;     // the old setting, and whether it is ours to put back
 
         internal bool Coop16Runs=>coop16On;
-        int Coop16Me=>coop16==null?0:coop16.MyId;
+        // Until the host has answered, a joining player still plays alone: number 0, as without a session.
+        int Coop16Me=>coop16==null||coop16.MyId<0?0:coop16.MyId;
         static double Coop16Now=>Time.realtimeSinceStartupAsDouble;
         static int Coop16Stamp=>(int)((long)(Time.realtimeSinceStartupAsDouble*1000)&0x7fffffff);
 
@@ -156,7 +157,7 @@ namespace Amherst
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
-            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
+            ResetDogs81();Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
         }
         // A session, and the call back to a lost one, go on while the player is in another window.
         void Coop16Awake(){
@@ -184,7 +185,7 @@ namespace Amherst
             Coop29End(guest);
             Window16Shut();
             Coop16MissionEnd(guest);
-            Coop16WorldEnd(guest);
+            ResetDogs81();Coop16WorldEnd(guest);
             Coop16PlayersEnd();
         }
         void Coop16Dispose(){
@@ -246,9 +247,10 @@ namespace Amherst
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            saleUntil85[id]=0;
+            Heist29Left(id);
             Coop29Gone(id);
             Factions28Left(id);
-            Heist29Left(id);
             Coop16Forget(id);coop16RosterClock=0;
         }
         Net16Writer Coop16Begin16(byte kind){
@@ -293,6 +295,7 @@ namespace Amherst
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
+                    case C16Dogs81:HearDogs81(from,r);break;
                     case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:{

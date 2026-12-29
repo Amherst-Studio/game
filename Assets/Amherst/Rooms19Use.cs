@@ -98,7 +98,11 @@ namespace Amherst
             if(Fading||Shops15Host.Pad16MenuUp||!game.Rooms19Free)return;
             if(inside==null){
                 int i=AtDoor(game.Rooms19Player,out int d,out _);
-                if(i<0)return;
+                if(i<0||game.CandidoBefore(doors[i][d]))return;
+                if(game.QuestOn84){
+                    if(game.I3MenuTap(Cmd.Interact))game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
+                    return;
+                }
                 var r=book.rooms[i];
                 offerRoom=i;offerDoor=d;
                 if(r.Open(Valley.Hour)){
@@ -136,15 +140,18 @@ namespace Amherst
             if(inside==null)return;
             var r=inside.room;
             var a=r.actions[index];
-            if(a.verb=="ride"){Leave();return;}
+            var point80=r.Map(a.x,a.y);
+            var at80=new Vector3(point80.x,inside.floorY+1,-point80.y);
+            if(a.verb=="ride"){Homecoming.Fx76("lift",at80,.58f);Leave();return;}
+            if(a.verb=="read")Homecoming.Fx76("page",at80,.32f);
+            if(a.service=="looks")Homecoming.Fx76("scissors",at80,.34f);
             // The gun counter: a screen of its own, and a clerk who may say no.
             if(a.service=="guns"){CloseCard();Shops15Host.Store30Open(r.title);return;}
             int shop=ShopOf(r,a);
             if(shop>=0&&Shops15Host.Rooms19Open(shop,r.title,a.service=="looks")){CloseCard();return;}
             if(Card.Length>0){CloseCard();return;}
             Show(r.title,Words(r,a));
-            // Reading a while, or an hour of study: time passes. A guest in another's town does not move its clock.
-            if(a.label.Contains("time passes")&&!game.Rooms19Guest_)Valley.RequestHour(Mathf.Repeat(Valley.Hour+1,24),true);
+            if(a.label.Contains("time passes"))game.Study85(insideAt,index);
         }
         static string Capital(string s)=>s.Length==0?s:char.ToUpperInvariant(s[0])+s.Substring(1);
         static string Words(Rooms19Room r,Rooms19Action a){
@@ -253,6 +260,5 @@ namespace Amherst
     }
     public sealed partial class Homecoming
     {
-        internal bool Rooms19Guest_=>coop16Client;
     }
 }

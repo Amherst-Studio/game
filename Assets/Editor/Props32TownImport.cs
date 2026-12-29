@@ -52,8 +52,10 @@ sealed class Props32TownAssets:AssetPostprocessor {
         if(!Ours)return;
         var m=(ModelImporter)assetImporter;
         m.materialImportMode=ModelImporterMaterialImportMode.None;
-        m.importAnimation=false;m.animationType=ModelImporterAnimationType.None;
-        m.importCameras=m.importLights=false;m.isReadable=Porch||
+        m.importAnimation=false;
+        // Without a rig Unity drops the bone weights. The cyclist's coat hangs on the body's bones.
+        m.animationType=assetPath.EndsWith("/Rider88.fbx")?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
+        m.importCameras=m.importLights=false;m.isReadable=Porch||assetPath.EndsWith("/Rider88.fbx")||
             assetPath.EndsWith("/FarmStand.fbx")||assetPath.EndsWith("/Wheelbarrow.fbx")||assetPath.EndsWith("/YardSign.fbx");
         // The export already points every front along +Z. Baking the axes again turns it around.
         m.bakeAxisConversion=false;m.useFileScale=true;

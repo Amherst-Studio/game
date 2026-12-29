@@ -42,12 +42,11 @@ namespace Amherst.TownSound
 
         // Audio thread. bus: 8 buffers, left and right of each bus; n at most Dsp.Block. Adds to what is there.
         public void Render(float[][] bus,int n){
-            Array.Clear(send,0,n);
             Array.Clear(scratchL,0,n);Array.Clear(scratchR,0,n);
             Engine.Render(scratchL,scratchR,n);
             float es=EngineSend*.5f,rs=RoadSend*.5f;
             float[] l=bus[0],r=bus[1];
-            for(int i=0;i<n;i++){l[i]+=scratchL[i];r[i]+=scratchR[i];send[i]+=(scratchL[i]+scratchR[i])*es;}
+            for(int i=0;i<n;i++){l[i]+=scratchL[i];r[i]+=scratchR[i];send[i]=(scratchL[i]+scratchR[i])*es;}
             Array.Clear(scratchL,0,n);Array.Clear(scratchR,0,n);
             Road.Render(scratchL,scratchR,n);
             l=bus[2];r=bus[3];
@@ -84,7 +83,7 @@ namespace Amherst.TownSound
                 v.scale75=Dsp.Db(s.Lufs-take75.Lufs);
                 v.pcm=take75.Pcm;v.from=s.Start[v.variant];v.length=s.Length[v.variant];v.loop=s.Loop;v.two=v.wide&&s.Loop;v.bus=s.Bus;
                 // A bed begins somewhere in the middle and is read at two places: two ears, one mono file.
-                v.at=s.Loop?(double)((uint)start*7919u%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
+                v.at=s.Loop?(double)(((uint)start*7919u+(uint)(v.rate*1000003))%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
                 v.gl=v.left;v.gr=v.right;v.gs=v.send;v.step=v.rate;v.cut=Dsp.Coef(v.hz);v.low=v.low2=v.rlow=v.rlow2=0;
                 v.fade=s.Loop?0:1;v.fadeTo=1;v.playing=true;v.stopped=0;
             }
@@ -99,22 +98,32 @@ namespace Amherst.TownSound
             float gl0=v.gl*fade0,gr0=v.gr*fade0,gs0=v.gs*fade0;
             v.gl+=(v.left-v.gl)*k;v.gr+=(v.right-v.gr)*k;v.gs+=(v.send-v.gs)*k;v.step+=(v.rate-v.step)*k;v.cut+=(Dsp.Coef(v.hz)-v.cut)*k;
             float dl=(v.gl*v.fade-gl0)*inv,dr=(v.gr*v.fade-gr0)*inv,ds=(v.gs*v.fade-gs0)*inv;
-            // Spans of exactly the right length: the compiler then leaves the range checks out.
-            var l=new Span<float>(bus[v.bus*2],0,n);var r=new Span<float>(bus[v.bus*2+1],0,n);var to=new Span<float>(send,0,n);var p=new ReadOnlySpan<short>(v.pcm,v.from,v.length);
+            float[] l=bus[v.bus*2],r=bus[v.bus*2+1],to=send;
             float unit=v.scale75/32767f;
-            float a=v.cut;int length=p.Length;float step=v.step*v.sound.Rate75/Dsp.Rate;bool done=false,open=v.hz>=17000&&a>.85f;
+            float a=v.cut,step=v.step*v.sound.Rate75/Dsp.Rate;bool done=false,open=v.hz>=17000&&a>.85f;
             int m=n;
             if(v.sound.Set75!=null){
                 v.Motor75.Render75(v.sound.Set75,tone,n,step,v.Load75,v.Far75);
                 unit=1;
-            }else m=Fill(p,ref v.at,step,v.loop,ref done,n);
-            Dull(m,a,open,ref v.low,ref v.low2);
-            for(int i=0;i<m;i++){float x=tone[i]*unit;gl0+=dl;gs0+=ds;l[i]+=x*gl0;to[i]+=x*gs0;}
+            }else m=Fill(new ReadOnlySpan<short>(v.pcm,v.from,v.length),ref v.at,step,v.loop,ref done,n);
             if(v.two){
+                Dull(m,a,open,ref v.low,ref v.low2);
+                for(int i=0;i<m;i++){float x=tone[i]*unit;gl0+=dl;gs0+=ds;l[i]+=x*gl0;to[i]+=x*gs0;}
                 // the other ear hears the same bed elsewhere, a touch slower, so the two never line up again
-                Fill(p,ref v.at2,step*.983f,true,ref done,n);Dull(n,a,open,ref v.rlow,ref v.rlow2);
+                Fill(new ReadOnlySpan<short>(v.pcm,v.from,v.length),ref v.at2,step*.983f,true,ref done,n);Dull(n,a,open,ref v.rlow,ref v.rlow2);
+                for(int i=0;i<m;i++){gr0+=dr;r[i]+=tone[i]*unit*gr0;}
+            }else if(m>0){
+                // A moving source feeds both ears and the room from one filtered sample.
+                float x=v.low,y=v.low2;
+                for(int i=0;i<m;i++){
+                    float sample=tone[i];
+                    if(!open){x+=(sample-x)*a;y+=(x-y)*a;sample=y;}
+                    sample*=unit;
+                    gl0+=dl;gr0+=dr;gs0+=ds;
+                    l[i]+=sample*gl0;r[i]+=sample*gr0;to[i]+=sample*gs0;
+                }
+                v.low=open?tone[m-1]:x+1e-20f;v.low2=open?tone[m-1]:y+1e-20f;
             }
-            for(int i=0;i<m;i++){gr0+=dr;r[i]+=tone[i]*unit*gr0;}
             if(done||v.fade<=0&&v.fadeTo==0){v.playing=false;v.ended=v.started;}
             return true;
         }

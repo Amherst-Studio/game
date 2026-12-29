@@ -601,7 +601,7 @@ namespace Amherst
             if (Valley.Paused || Valley.Page != 0) return true;
             if (game.Talk16Clean || game.Talk16Inspecting || game.Talk16Typing) return true;
             if (game.Talk16PhoneUp || game.Talk16PhoneSpeaking || game.Talk16Aboard) return true;
-            if (game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
+            if (game.QuestOn84 || game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
             return false;
         }
 
@@ -1075,7 +1075,7 @@ namespace Amherst
             if (game.Talk16ToastUp)
                 talk16KeepOut[n++] = new Rect(W * 0.5f - 330f, 0f, 660f, 68f);
             if (game.Talk16BannerUp)
-                talk16KeepOut[n++] = new Rect(W - 356f, 68f, 356f, 76f);
+                talk16KeepOut[n++] = new Rect(W - 356f, Homecoming.BannerTop88 - 6f, 356f, 90f);
             return n;
         }
 

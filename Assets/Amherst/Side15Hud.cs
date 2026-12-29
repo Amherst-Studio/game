@@ -17,6 +17,7 @@ namespace Amherst
         }
 
         void Side15DrawPlay(){
+            if(side15Game.QuestOn84)return;
             // Left column, under the mission card and the shop prompt.
             float x=26,y=168,w=280;
             if(side15Game.SideTask46&&side15JobOn&&side15JobLine.Length>0){
@@ -40,7 +41,7 @@ namespace Amherst
                 var c=Side15Mint;c.a=a;
                 if(side15LineCash!=side15ComboCash||side15LineMul!=side15ComboMul){
                     side15LineCash=side15ComboCash;side15LineMul=side15ComboMul;
-                    side15LineDraw=side15ComboCash>0?side15Line+"    $"+side15ComboCash+"  x"+side15ComboMul:side15Line;
+                    side15LineDraw=side15ComboCash>0?side15Line+"    "+side15ComboCash+"  x"+side15ComboMul:side15Line;
                 }
                 Side15Text(side15LineDraw,Hud.W*.5f-180,Hud.H-214,360,24,16,c,true,TextAnchor.MiddleCenter);
             }
@@ -63,7 +64,7 @@ namespace Amherst
                 side15Stat[2]="Races won  "+side15RaceWins+" / 6";
                 side15Stat[3]="Jumps  "+side15JumpsFound+" / 12";
                 side15Stat[4]="Finds  "+side15FindsFound+" / 40";
-                side15Stat[5]="Stunt pays  "+side15StuntPays+"     best combo "+side15BestCombo;
+                side15Stat[5]="Stunts landed  "+side15StuntPays+"     best combo "+side15BestCombo;
                 side15Stat[6]=Pad16Hints.Either("Hold {Taxi} taxi    Hold {Supper} supper    {Race} race    {SideStats} this page","{Wheel} wheel: Taxi, Supper (hold), Race, Side stats");
                 side15Stat[7]="";
                 for(int i=0;i<6;i++){

@@ -69,7 +69,8 @@ namespace Amherst
         internal void Rooms19In(Rooms19Live room){
             var r=room.room;
             rooms19Room=room;
-            if(!r.lift)Fx76("shop",new Vector3(r.x,room.floorY+1,-r.y),.7f);
+            if(r.lift)Fx76("lift",new Vector3(r.x,room.floorY+1,-r.y));
+            else Fx76("shop",new Vector3(r.x,room.floorY+1,-r.y),.7f);
             player=lastPose=r.Map(r.spawnX,r.spawnY);
             floor=null;
             heading=bodyAngle=yaw=(r.heading+180-r.spawnYaw)*Mathf.Deg2Rad;

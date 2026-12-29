@@ -8,12 +8,359 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
+    public sealed partial class Side15Host
+    {
+        internal float RivalSlide79(int index)=>side15Rival[index].steer79.slide79;
+    }
     // -amherstTest -detail -trafficProbe [-probeShort]
     // Parks the player beside busy junctions under a fixed overhead camera and
     // measures the living traffic every frame, reporting once a second.
     public sealed partial class Homecoming
     {
         int townFailures71;
+        // Sample after drawing so crash handoffs and the final lane pose are both visible.
+        struct Sample79 {
+            internal Vector2 at79,way79;
+            internal int frame79,id79;
+            internal float hit79;
+        }
+        struct Worst79 {
+            internal string path79;
+            internal float ratio79,yaw79,side79,speed79,time79;
+            internal int id79;
+        }
+        int failures79,frames79,samples79,trafficFrames79,chaseFrames79,visible79,violations79;
+        long lastTraffic79,lastChase79,totalTraffic79,totalChase79;
+        double peakTraffic79,peakChase79;
+        Sample79[] previous79;
+        Worst79[] worst79;
+        float[] hit79,ground79;
+        BinaryWriter log79;
+        readonly string[] paths79={"TrafficLife","Street13Police","Side15Races","Live23Cars","Phone14Car","Bus30","Mail","Rage27","Crash8Traffic","Missions13","TrafficCurve","TrafficBack","TrafficPass","Events16","Events20"};
+        void Check79(bool good,string line){
+            if(!good)failures79++;
+            Debug.Log($"PROBE {(good?"PASS":"FAIL")} steer79 {line}");
+        }
+        internal void ProbeContact79(int slot,Collision hit,bool enter){
+            if(log79==null)return;
+            for(int i=0;i<hit.contactCount;i++){
+                var p=hit.GetContact(i);
+                if(p.normal.y>.65f&&p.thisCollider is SphereCollider)ground79[slot]=Valley.Time;
+                else if(enter&&p.normal.y<.65f)hit79[slot]=Valley.Time;
+            }
+        }
+        void Observe79(int slot,int id,int path,Vector2 at,Vector2 way,int loose,float slide){
+            bool ground=true;
+            ref var old=ref previous79[slot];
+            bool continuous=old.id79==id&&old.frame79==frames79-1&&frames79>1;
+            float impact=continuous?old.hit79:-100;
+            if(loose!=0){
+                int k=loose-1;
+                var car=crash8Cars[k];
+                var t=car.go.transform;
+                at=SolidMap(t.position);way=Collide16Flat(t.rotation,way);
+                ground=Valley.Time-ground79[k]<.1f||car.body.IsSleeping()&&t.up.y>.9f;
+                impact=Mathf.Max(impact,hit79[k]);
+            }
+            if((at-player).sqrMagnitude>150*150)return;
+            var screen=lens.WorldToViewportPoint(data.World(at,.8f));
+            bool visible=InView71(screen);
+            if(visible)visible79++;
+            float dt=ride19Dt;
+            var delta=continuous?at-old.at79:Vector2.zero;
+            float turn=continuous?Vector2.SignedAngle(old.way79,way)*Mathf.Deg2Rad:0;
+            var mid=(old.way79+way).normalized;
+            float v=delta.magnitude/dt,yaw=Mathf.Abs(turn)/dt,side=Mathf.Abs(Vector2.Dot(delta,Life21Right(mid)))/dt;
+            old=new Sample79{at79=at,way79=way,id79=id,frame79=frames79,hit79=impact};
+            bool recent=Valley.Time-impact<=.9f;         // a hard hit turns a car this long before its tires hold
+            bool sliding=Mathf.Abs(slide)>.01f;
+            bool valid=continuous&&ground&&!recent;
+            float ratio=valid?Mathf.Max(yaw/(v/3.7f+.03f),sliding?0:side/1.2f):0;
+            if(valid)samples79++;
+            if(ratio>1||!float.IsFinite(ratio)){
+                violations79++;
+                Check79(false,$"frame={frames79} {paths79[path]} id={id} xy={at} yaw={yaw:F4} speed={v:F3} side={side:F3} slide={slide:F2} screen={screen}");
+            }
+            if(ratio>worst79[9].ratio79){
+                int i=9;
+                while(i>0&&ratio>worst79[i-1].ratio79){worst79[i]=worst79[i-1];i--;}
+                worst79[i]=new Worst79{path79=paths79[path],id79=id,ratio79=ratio,yaw79=yaw,side79=side,speed79=v,time79=Valley.Time};
+            }
+            log79.Write(frames79);log79.Write(id);log79.Write(path);log79.Write(Valley.Time);
+            log79.Write(at.x);log79.Write(at.y);log79.Write(Heading(way));log79.Write(v);
+            log79.Write(yaw);log79.Write(side);log79.Write(slide);log79.Write(screen.x);log79.Write(screen.y);
+            log79.Write((visible?1:0)|(ground?2:0)|(recent?4:0)|(continuous?8:0)|(loose!=0?16:0));
+        }
+        void Measure79(long value,ref long last,ref long sum,ref int frames,ref double peak){
+            long ticks=value-last;last=value;
+            if(ticks<=0)return;
+            sum+=ticks;frames++;
+            peak=Math.Max(peak,1000.0*ticks/System.Diagnostics.Stopwatch.Frequency);
+        }
+        IEnumerator Watch79(){
+            var end=new WaitForEndOfFrame();
+            int jobs=Collide16Movers+PoolCars+1;
+            while(log79!=null){
+                yield return end;
+                if(log79==null||ride19Dt<=0)continue;
+                frames79++;
+                Measure79(trafficTicks79,ref lastTraffic79,ref totalTraffic79,ref trafficFrames79,ref peakTraffic79);
+                Measure79(chaseTicks79,ref lastChase79,ref totalChase79,ref chaseFrames79,ref peakChase79);
+                for(int m=0;m<Collide16Movers;m++){
+                    if(!Collide16State(m,out var p,out var f,out _,out _,out _))continue;
+                    if(m<6){p=SolidMap(street13Cops[m].at);f=Collide16Flat(street13Cops[m].turn,f);}
+                    float slide=m<6?street13Cops[m].steer79.slide79:m<9?Side15Host.Market15Live.RivalSlide79(m-6):live23.cars[m-9].steer79.slide79;
+                    Observe79(m,-1-m,m<6?1:m<9?2:3,p,f,collide16Slot[m],slide);
+                }
+                foreach(var c in traffic){
+                    int i=c==own14?PoolCars:Array.IndexOf(carPool,c);
+                    if(i<0)continue;
+                    int path=c==rage27Car?7:c.ride14?4:c.bus30Leg>=0||c.duty22==Duty22.Bus?5:c.duty22==Duty22.Mail?6:
+                        c.crash8!=0?8:c.curving?10:c.backing79?11:Mathf.Abs(c.collide16Over)>.1f?12:0;
+                    Observe79(Collide16Movers+i,c.uid,path,c.lane,c.Facing,c.crash8,c.steer79.slide79);
+                }
+                var host=Events16Host.Live;
+                if(host!=null){
+                    int base79=jobs+missions13Actors.Length+32;
+                    for(int i=0;host.Events16Car(i,out bool on,out _,out var p,out float yaw,out _);i++)
+                        if(on)Observe79(base79+i,-201-i,13,p,Direction(yaw),0,0);
+                    for(int i=0;host.Events20CarRead(i,out bool live,out _,out _,out _,out _,out var at,out float face,out _);i++)
+                        if(live)Observe79(base79+Events16Host.Events16PropMax+i,-301-i,14,at,Direction(face),0,0);
+                }
+                if(missions13==null)continue;
+                for(int k=0;k<missions13.CastCount;k++){
+                    var a=missions13Actors[k];
+                    if(a!=null&&a.here&&!a.aboard&&a.kind==Activities.Stuff.Vehicle&&a.model!="bicycle"&&k!=missions13LoanActor&&!Coop16Loaned(k))
+                        Observe79(jobs+k,-101-k,9,a.at,Direction(a.facing),0,a.steer79.slide79);
+                }
+                for(int j=0;j<missions13Leaving.Count&&j<32;j++){
+                    var a=missions13Leaving[j];
+                    if(a.kind==Activities.Stuff.Vehicle)
+                        Observe79(jobs+missions13Actors.Length+j,a.GetHashCode(),9,a.at,Direction(a.facing),0,a.steer79.slide79);
+                }
+            }
+        }
+
+        IEnumerator Deadline79(){
+            yield return new WaitForSecondsRealtime(450);
+            Check79(false,$"timeout frames={frames79} samples={samples79}");
+            log79?.Close();log79=null;
+            Application.Quit(3);
+        }
+        IEnumerator Downtown79(){
+            var center=new Vector2(-392,1530);
+            Road best=null;int index=0;float distance=float.MaxValue;
+            foreach(var r in data.roads){
+                if(r.type<2||data.controls.direction[r.id]!=0||string.IsNullOrEmpty(r.name))continue;
+                for(int k=1;k<r.points.Length;k++){
+                    var middle=(r.points[k]+r.points[k-1])*.5f;
+                    float d=(middle-center).sqrMagnitude;
+                    if(d>=distance||(r.points[k]-r.points[k-1]).sqrMagnitude<20*20)continue;
+                    best=r;index=k;distance=d;
+                }
+            }
+            Check79(best!=null,$"downtown segment={index} distance={Mathf.Sqrt(distance):F1}");
+            if(best==null)yield break;
+            var way=(best.points[index]-best.points[index-1]).normalized;
+            var at=(best.points[index]+best.points[index-1])*.5f;
+            var eye=at+Life21Right(way)*(HalfRoad(best,index,.5f)+.85f);
+            Place(eye-way*3,Heading(way));walking=true;parked=eye-way*350;
+            HoldCamera(data.World(eye,1.65f),data.World(at+way*35,1.2f),62);
+            yield return Settle(10);
+            float start=Valley.Time;
+            yield return TownTraffic71(new StreetSample71{name71=best.name,way71=way,center71=at},6);
+            Check79(townFailures71==0,$"town71 flow failures={townFailures71} road={best.name}");
+            int crashes=0,rejoined=0,pictures=0,shown=0;
+            var ids=new int[10];
+            float last=start;
+            while(crashes<10&&Valley.Time-start<177){
+                yield return null;
+                Neighbor target=null;
+                float near=85*85;
+                foreach(var c in traffic){
+                    float d=(c.lane-player).sqrMagnitude;
+                    if(c.life21!=0||c.crash8!=0||c.duty22!=Duty22.None||c.ride14||c.speed<2||c.curving||
+                        d>=near||Array.IndexOf(ids,c.uid)>=0||!town.Resident(Cell(c.lane)))continue;
+                    near=d;target=c;
+                }
+                if(target==null||!Crash8Wake(target))continue;
+                int uid=target.uid,slot=target.crash8-1;
+                var body=crash8Cars[slot].body;
+                // The off-center kick seeds a real loose body, including its spin and recovery.
+                ids[crashes++]=uid;
+                last=hit79[slot]=Valley.Time;
+                var t=body.transform;
+                body.AddForceAtPosition(t.right*(crashes%2==0?3:-3),body.worldCenterOfMass+t.forward*1.9f,ForceMode.VelocityChange);
+                bool photograph=crashes==1;
+                float duration=photograph?12:7;
+                while(Valley.Time-last<duration&&target.uid==uid&&traffic.Contains(target)){
+                    if(photograph){
+                        var point=target.crash8!=0?t.position:data.spans.Position(target.lane,target.deck,0);
+                        HoldCamera(point+new Vector3(0,11,-5),point,53);
+                        if(pictures<4&&Valley.Time-last>=pictures*2.5f+.25f){
+                            yield return Shot("steer79-after-crash-"+(++pictures));
+                            var ahead=target.crash8!=0?t.forward:new Vector3(target.Facing.x,0,-target.Facing.y);
+                            var centerShot=lens.WorldToViewportPoint(point);
+                            var noseShot=lens.WorldToViewportPoint(point+ahead*BodyLength(target)*.45f);
+                            var separation79=((Vector2)(noseShot-centerShot)).magnitude;
+                            bool seen=InView71(centerShot)&&InView71(noseShot)&&separation79>.03f;
+                            if(seen)shown++;
+                            Check79(seen,$"after crash shot={pictures} uid={uid} time={Valley.Time-last:F2} center={centerShot} nose={noseShot} loose={target.crash8}");
+                        }
+                    }
+                    yield return null;
+                }
+                if(target.uid==uid&&traffic.Contains(target)&&target.crash8==0)rejoined++;
+            }
+            HoldCamera(data.World(eye,5),data.World(at+way*15,1.2f),62);
+            while(Valley.Time-start<360||Valley.Time-last<180)yield return null;
+            ReleaseCamera();
+            Check79(crashes==10&&rejoined>0&&shown==4,$"downtown={Valley.Time-start:F1}s impacts={crashes} rejoined={rejoined} visibleShots={shown} after={Valley.Time-last:F1}s");
+        }
+        IEnumerator Chases79(){
+            Road road=null;int to=0;float best=0;
+            foreach(var r in data.roads){
+                if(r.type<2||data.controls.direction[r.id]!=0||data.controls.lanes[r.id]!=2)continue;
+                for(int k=1;k<r.points.Length;k++){
+                    var middle=(r.points[k]+r.points[k-1])*.5f;
+                    float length=Vector2.Distance(r.points[k],r.points[k-1]);
+                    if(length<=best||length>600||(middle-new Vector2(0,500)).sqrMagnitude>2500*2500||data.spans.At(middle)!=null)continue;
+                    road=r;to=k;best=length;
+                }
+            }
+            Check79(best>=125,$"two-lane straight={best:F1}m");
+            if(road==null)yield break;
+            var dir=(road.points[to]-road.points[to-1]).normalized;
+            var start=road.points[to-1]+dir*15;
+            var lane=data.LanePoint(road.id,start,dir);
+            Place(lane,Heading(dir));yield return Settle(12);
+            Crash8CarsClear();ProbeQuiet();StreetSetStars(0);yield return null;
+            crash8Scripted=true;
+            StreetSetStars(2);street13Spawn=1e9f;street13Alert=0;
+            var origin=lane+dir*22;
+            var cop=Collide16Cop(0,origin,dir,false);
+            cop.steer79=default;cop.who=Coop29Quarry;
+            cop.route[1]=lane;cop.next=1;
+            HoldCamera(data.World(origin,15)+new Vector3(0,0,-6),data.World(origin,.6f),59);
+            var began=Valley.Time;int shot=0;
+            bool reverse=false,exit=false;
+            float finish=99,screenDot=1,extent79=0;
+            Vector2 first=default;
+            while(Valley.Time-began<14&&cop.on){
+                yield return null;
+                float along=Vector2.Dot(cop.forward,dir);
+                extent79=Mathf.Max(extent79,Mathf.Abs(Vector2.Dot(cop.map-start,Life21Right(dir))));
+                reverse|=cop.speed<-.1f;
+                exit|=reverse&&cop.speed>.1f;
+                if(shot==0||shot==1&&reverse||shot==2&&exit||shot==3&&along<-.90f||shot<4&&Valley.Time-began>10+shot){
+                    yield return Shot("steer79-police-uturn-"+(++shot));
+                    var center=lens.WorldToViewportPoint(cop.at);
+                    var nose=lens.WorldToViewportPoint(cop.at+cop.turn*Vector3.forward*2);
+                    var projected=((Vector2)(nose-center)).normalized;
+                    if(shot==1)first=projected;
+                    screenDot=Vector2.Dot(first,projected);
+                    Check79(InView71(center)&&InView71(nose),$"turn shot={shot} time={Valley.Time-began:F2} center={center} nose={nose} speed={cop.speed:F2}");
+                }
+                if(exit&&along<-.90f&&shot==4){finish=Valley.Time-began;break;}
+            }
+            ReleaseCamera();
+            float width79=HalfRoad(road,to,.5f);
+            Check79(finish<=14&&reverse&&exit&&shot==4&&screenDot<-.75f&&extent79<=width79,$"turn={finish:F2}s maxOffset={extent79:F2} halfWidth={width79:F2} reverse={reverse} exit={exit} pictures={shot} projectedDot={screenDot:F3}");
+            StreetSetStars(0);yield return null;
+            foreach(int stars in new[]{2,3,5})for(int foot=0;foot<=1;foot++){
+                ProbeMove(lane+dir*40,Heading(dir));walking=foot==1;parked=lane-dir*8;
+                StreetSetStars(stars);street13Spawn=1e9f;street13Alert=0;
+                cop=Collide16Cop(0,lane,dir,false);cop.who=Coop29Quarry;cop.steer79=default;
+                began=Valley.Time;
+                while(Valley.Time-began<5){
+                    speed=walking?0:10;pace=walking?4:0;
+                    player=lastPose=lane+dir*(40+(Valley.Time-began)*(walking?4:10));
+                    street13Health=Street13MaxHealth;
+                    yield return null;
+                }
+                Check79(cop.on&&cop.travel>3&&street13Stars==stars,$"stars={stars} foot={foot} travel={cop.travel:F2} gap={(player-cop.map).magnitude:F1}");
+                StreetSetStars(0);yield return null;
+            }
+            walking=false;ProbeMove(lane,Heading(dir));Rage27Reset();rage27Ready=0;
+            var angry=Life21TestCar(road,to,1,start,0,1);
+            if(angry!=null){
+                while(!Rage27Draw(angry.uid,rage27Serial+1))rage27Serial++;
+                Rage27Hit(angry,4,4);
+                began=Valley.Time;
+                while(Valley.Time-began<7){
+                    speed=8;player=lastPose=lane+dir*(28+8*(Valley.Time-began));
+                    yield return null;
+                }
+            }
+            Check79(angry!=null&&rage27Car==angry&&angry.traveled>3,$"Rage27 uid={rage27Uid} travel={angry?.traveled:F2}");
+            Rage27Reset();ProbeQuiet();ProbeMove(lane,Heading(dir));
+            var side=Side15Host.Market15Live;float longest=0;int count=0;
+            if(side!=null){
+                side.Collide16ProbeRace(this,lane,lane+dir*(best-22));side.Collide16ProbeGo();
+                began=Valley.Time;
+                while(Valley.Time-began<7){
+                    player=lastPose=lane+dir*(10*(Valley.Time-began));speed=10;
+                    yield return null;
+                    int active=0;
+                    for(int i=0;i<3;i++)if(side.Collide16ProbeRival(i,out var map,out _,out _)){
+                        active++;longest=Mathf.Max(longest,Vector2.Dot(map-lane,dir));
+                    }
+                    count=Mathf.Max(count,active);
+                }
+                side.Collide16ProbeEnd();
+            }
+            Check79(count==3&&longest>5,$"race rivals={count} ahead={longest:F1}m");
+        }
+        // The normal pool can be smaller than the requested worst case.
+        void Budget79(){
+            const int count=128,runs=64;
+            var cars=new Steer79[count];var at=new Vector2[count];var way=new Vector2[count];
+            var pace=new float[7];
+            for(int i=0;i<count;i++){at[i]=player;way[i]=Vector2.up;}
+            for(int group=0;group<2;group++){
+                long elapsed=0,bytes=0;
+                for(int r=-1;r<runs;r++){
+                    long allocated=GC.GetAllocatedBytesForCurrentThread();
+                    long mark=System.Diagnostics.Stopwatch.GetTimestamp();
+                    if(group==0){
+                        for(int i=0;i<count;i++)
+                            cars[i].Lane79(ref at[i],ref way[i],at[i]+new Vector2(.05f,.2f),Vector2.up,.2f,i%Cars18.Town,.02f,this);
+                    }else{
+                        for(int i=0;i<pace.Length;i++)
+                            cars[i].Drive79(ref at[i],ref way[i],ref pace[i],at[i]+new Vector2(2,10),16,
+                                i<6?Street13PoliceType:Cars18.Sedan,.02f,this);
+                    }
+                    long ticks=System.Diagnostics.Stopwatch.GetTimestamp()-mark;
+                    if(r<0)continue;
+                    elapsed+=ticks;bytes+=GC.GetAllocatedBytesForCurrentThread()-allocated;
+                }
+                double ms=elapsed*1000.0/System.Diagnostics.Stopwatch.Frequency/runs;
+                Check79(bytes==0&&ms<(group==0?.15:.25),$"model cars={(group==0?count:pace.Length)} steps={runs} meanMs={ms:F4} allocatedBytes={bytes}");
+            }
+        }
+        IEnumerator SteerProbe79(){
+            mute=true;page=0;ProbeOffscreen();
+            Valley.RequestWeather(0,true);Valley.RequestHour(17.5f,true);
+            float saved=Time.captureDeltaTime;Time.captureDeltaTime=.06f;
+            StartCoroutine(Deadline79());
+            Budget79();
+            previous79=new Sample79[Collide16Movers+PoolCars+1+missions13Actors.Length+32+Events16Host.Events16PropMax+Events16Host.Events20CarMax];
+            worst79=new Worst79[10];hit79=new float[Crash8Slots];ground79=new float[Crash8Slots];
+            lastTraffic79=trafficTicks79;lastChase79=chaseTicks79;
+            using(log79=new BinaryWriter(new FileStream(Path.Combine(TestFolder,"steer79.bin"),FileMode.Create,FileAccess.Write,FileShare.Read,65536))){
+                log79.Write("i32 frame,id,path f32 time,x,y,bearing,speed,yawRate,side,slide,screenX,screenY i32 flags(view,ground,hit,continuous,loose) paths="+string.Join(",",paths79));
+                StartCoroutine(ShotGuard(Watch79()));
+                yield return Downtown79();
+                yield return Chases79();
+            }
+            log79=null;Time.captureDeltaTime=saved;crash8Scripted=false;
+            foreach(var w in worst79)Debug.Log($"PROBE INFO steer79 worst {w.path79} id={w.id79} t={w.time79:F2} ratio={w.ratio79:F3} yaw={w.yaw79:F4} speed={w.speed79:F3} side={w.side79:F3}");
+            double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
+            double trafficMs=totalTraffic79*ms/Math.Max(1,trafficFrames79),chaseMs=totalChase79*ms/Math.Max(1,chaseFrames79);
+            Check79(trafficFrames79>0&&trafficMs<.15,$"traffic frames={trafficFrames79} meanMs={trafficMs:F4} peakMs={peakTraffic79:F4}");
+            Check79(chaseFrames79>0&&chaseMs<.25,$"chase frames={chaseFrames79} meanMs={chaseMs:F4} peakMs={peakChase79:F4}");
+            Check79(samples79>0&&visible79>0&&violations79==0,$"frames={frames79} samples={samples79} visible={visible79} violations={violations79} failures={failures79}");
+        }
         void TownCheck71(bool ok,string result){
             if(!ok)townFailures71++;
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} town71 {result}");

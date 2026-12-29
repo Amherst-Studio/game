@@ -46,7 +46,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-store30Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-start72Probe")||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-store30Probe")||Valley.Has("-town84Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-wheel70Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -420,6 +420,7 @@ namespace Amherst
             StepSound76(ground,point,speed>=2.4f,.52f);
         }
         internal static void StepSound76(Valley.Ground ground,Vector3 at,bool run,float gain){
+            if(Game&&Game.Surface80(ground,at,run,gain))return;
             string key=ground switch{
                 Valley.Ground.Grass or Valley.Ground.Sand=>run?"run_grass":"walk_grass",
                 Valley.Ground.Forest=>run?"run_leaves":"walk_leaves",
@@ -678,6 +679,7 @@ namespace Amherst
                 var p=player+Move10Turn(lead,m10Rounds[k%7]*1.1f+(k==7?Mathf.PI:0))*r;
                 if(Move10Thin(p,m10Y)||Move10Top(p,m10Y,m10Y+.02f,.05f)>m10Y-.2f)continue;
                 if(Move10House(p,.16f)||!Move10Legal(p,m10Y)||!Move10Path(player,p,m10Y))continue;
+                Fx76("fence",walker.position,.56f);
                 player=p;m10Vy=0;m10State=M10.Air;m10Slips++;
                 return true;
             }

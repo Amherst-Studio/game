@@ -8,12 +8,12 @@ static void Check(bool ok,string message){
 }
 static void Steps(int count,float amount,bool shot){
     var d=new D();
-    int[] marks=shot?new[]{2,5,7,10,12}:new[]{1,2,3,4,5};
+    int[] marks=shot?new[]{2,5,7,10}:new[]{1,2,3,4};
     int stage=0;
     for(int i=1;i<=count;i++){
         d.Impact(D.Zone.Front,0,amount,shot);
-        if(marks[stage]!=i){Check((int)d.Stage==stage,"no early transition "+i);continue;}
-        stage++;
+        if(stage>=5||marks[stage]!=i){Check((int)d.Stage==stage,"no early transition "+i);continue;}
+        stage+=stage==3?2:1;      // breaking down is catching fire
         Check((int)d.Stage==stage,$"{(shot?"shots":"hits")} {i} {d.Stage} {d.engine:F4}");
         if(stage==3){
             d.Advance(4.1f);Check(d.Stalled&&d.Power==0,"stall");
@@ -24,9 +24,9 @@ static void Steps(int count,float amount,bool shot){
     var cold=D.Load(d.Save());
     Check(cold.Dead&&!cold.Burning&&!cold.exploded,"no saved fire");
     var mirror=D.Load(d.Save());mirror.fire=d.fire;
-    Check(!mirror.Advance(11,false)&&mirror.Burning,"guest waits for host");
+    Check(!mirror.Advance(16,false)&&mirror.Burning,"guest waits for host");
     d.Impact(D.Zone.Rear,3,1,true);
-    Check(!d.Advance(9.9f)&&d.Advance(.11f)&&!d.Advance(50)&&d.exploded&&d.ash==0,"one explosion, burnout");
+    Check(!d.Advance(D.Fuse-.1f)&&d.Advance(.11f)&&!d.Advance(50)&&d.exploded&&d.ash==0,"one explosion, burnout");
     Check(D.Load(d.Save()).exploded,"wreck survives save");
 }
 Check(D.Energy(5)==0&&D.Energy(60)<=.21f,"bumps ignored, impact cap");
@@ -73,12 +73,15 @@ for(int i=0;i<10;i++)car.Impact(D.Zone.Water,0,.22f);
 Check(car.Dead&&!car.Burning,"flood");
 var crushed=new D();
 for(int i=0;i<4;i++)crushed.Impact(D.Zone.Front,0,D.Energy(16));
-Check(crushed.Dead&&!crushed.Burning,"four heavy impacts disable");
-crushed.Advance(4);
-Check(crushed.Burning&&crushed.fire==D.Fuse,"hot engine ignites after stopping");
+Check(crushed.Dead&&crushed.Burning&&crushed.fire==15,"four heavy impacts stop it, light it and start 15 seconds");
+foreach(var zone in new[]{D.Zone.Front,D.Zone.Rear,D.Zone.Left,D.Zone.Right,D.Zone.Roof}){
+    var worn=new D();int hits=0;
+    while(!worn.Burning&&hits<60){worn.Impact(zone,0,D.Energy(12));hits++;}
+    Check(worn.Burning,$"{zone}: {hits} hits at 12 m/s end in fire");
+}
 var joining=new D{fire=crushed.fire-.1f};
-Check(!joining.Advance(12,false)&&joining.Burning&&crushed.Advance(D.Fuse)&&!crushed.Advance(1),
+Check(!joining.Advance(16,false)&&joining.Burning&&crushed.Advance(D.Fuse)&&!crushed.Advance(1),
     "late join waits for a single authority blast");
 var next=new D();next.Blast(3);next.Advance(5);next.Blast(2);
-Check(next.Burning&&!next.Advance(4.9f)&&next.Advance(.11f),"chain does not reset fuse");
+Check(next.Burning&&!next.Advance(9.9f)&&next.Advance(.11f),"chain does not reset fuse");
 foreach(int m in new[]{2,6,12})Check(Math.Abs(D.Harm(m)-(120-10*m))<.001f,$"{m}m harm {D.Harm(m)}");

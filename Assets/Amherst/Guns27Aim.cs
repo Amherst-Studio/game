@@ -8,7 +8,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Guns27Cadence=1f/3,Guns27ReloadTime=1.2f,Guns27Range=90,Guns27AimBlend=6,Guns27AimFov=45,Guns27AimEyeFov=48;
-        const float Guns27CamUp=1.72f,Guns27CamSide=.55f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=78;
+        const float Guns27CamUp=1.68f,Guns27CamSide=.50f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=78;
         const float Guns27RushTime=12,Guns27RunTime=8;
 
         bool guns27Aiming,guns27Clicking;
@@ -28,13 +28,13 @@ namespace Amherst
             guns27Out=guns27Aiming=guns27Clicking=false;guns27Reload=0;
             TalkFirearm22=false;
         }
-        // A pistol taken from the dead: it is not drawn by itself.
-        void Guns27Give(int rounds){
+        // Never draw a dropped weapon automatically.
+        void Guns27Give(int rounds,int row81=7){
             int held=arms29Held;
-            if(!Arms29Give(7,rounds))return;
+            if(!Arms29Give(row81,rounds))return;
             if(held==0)arms29Held=0;
             Fx76("slide",data.World(player,1),.7f);
-            Tell(Pad16.Text($"Pistol, {rounds} rounds   /   H to draw"),3);
+            Tell(Pad16.Text($"{Arms29.Rows[row81].name}, {rounds} rounds   /   {{Knife}} to draw"),3);
             if(!Valley.Testing)Save();
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
@@ -44,7 +44,7 @@ namespace Amherst
         }
         // ------------------------------------------------------------ the shot
         struct Guns27Hit {
-            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter
+            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter, 7 dog
             public int part73;
             public int index;public bool head,flatable,built76;
             public Wreck31Car wreck31Car;
@@ -54,10 +54,10 @@ namespace Amherst
         Matrix4x4 ShotPose70{
             get{
                 int row=Arms29Gun;
-                if(poseRow70==row&&(guns27Aiming&&arms29Aimed>=.99f||onFootView))return arms29Pose;
+                if(poseRow70==row&&guns27Aiming&&arms29Aimed>=.99f)return arms29Pose;
                 var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
-                var grip=shoulder+turn*(row>8?-grips77[row].butt77:Vector3.forward*.48f-grips77[row].right77)*PlayerSize;
+                var grip=shoulder+turn*(row>8?-WeaponGrip81(row).butt77:Vector3.forward*.48f-WeaponGrip81(row).right77)*PlayerSize;
                 return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
             }
         }
@@ -158,9 +158,11 @@ namespace Amherst
                 bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.64f*s),.17f*s,least,ref best);
                 if(head||Guns27Post(from,dir,foot,.28f*s,1.52f*s,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
             }
+            TownTrace84(from,dir,least,ref best,ref hit);
             if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             TraceHeli73(from,dir,least,ref best,ref hit);
+            TraceDogs81(from,dir,least,ref best,ref hit);
             if(hit.kind==0)return hit;
             if(best<range)hit.distance=best;
             hit.point=from+dir*hit.distance;
@@ -275,6 +277,11 @@ namespace Amherst
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
         void Guns27Camera(float dt,bool eyes){
             guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
+            // Sight from the stock pocket so the butt stays clear of the chest.
+            if(eyes&&onFootView&&arms29Held>0&&walking){
+                var offset=arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f;
+                lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*offset*PlayerSize;
+            }
             if(guns27AimW<=0||!walking)return;
             float elevation=Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost);
             var turn=Quaternion.Euler(-elevation,yaw*Mathf.Rad2Deg,0);

@@ -13,12 +13,12 @@ namespace Amherst
         const int F16Safe=8192,F16Smoke1=16384,F16Smoke2=32768;
         const int Coop29Pickup=1,Coop29Call=2,Coop29GiveUp=3,Coop29Escape=4,Coop29Hold=5,Coop29Release=6,
             Coop29Insult=7,Coop29Night=8,Coop29StartScene=9,Coop29FinishScene=10,Coop29Tyre=11,Coop29Break=12,
-            Coop29LeaveCar=13,Coop29TakeCar=14,Coop29BoardBus=15,Coop29AskCount=Coop29BoardBus;
+            Coop29LeaveCar=13,Coop29TakeCar=14,Coop29BoardBus=15,Coop29Stock85=16,Coop29Study85=17,Coop29Skip85=18,Coop29Bay85=19,Coop29Sleep85=20,Coop29AskCount=Coop29Sleep85;
         static bool Coop29Done(Net16Reader r,bool valid=true)=>r.Ok=r.Ok&&valid&&r.Left==0;
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
         static bool Coop29Target(int kind,int index)=>kind<=6&&(kind!=2||index<Street13OfficerCount)&&(kind<5||Coop29Seat(index));
-        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,_=>0};
+        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,40=>125,41=>130,_=>0};
         static bool Coop29Weapon(int w)=>w<=2||w>=32&&w<=63;
         static float Coop29Limit(float value,float min,float max)=>float.IsNaN(value)?0:Math.Clamp(value,min,max);
         static float Coop29Coord(float value)=>Coop29Limit(value,-Coop16Edge,Coop16Edge);
@@ -33,17 +33,44 @@ namespace Amherst
         }
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
-            public bool Gun=>held==2||held>=36&&held<=39;
+            public bool Gun=>held==2||held>=36&&held<=41;
             public void Write(Net16Writer w){
                 w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte(lamps&15);w.Byte(carsClear);w.Byte(menClear);
             }
-            public bool Read(Net16Reader r){
+            public bool Read(Net16Reader r,bool player85=false){
                 pose=r.Byte();phase=r.Byte();held=r.Byte();aim=r.Byte();lamps=r.Byte();carsClear=r.Byte();menClear=r.Byte();
                 // Future poses and held items are legal. Draw unknown ones as empty.
-                return Coop29Done(r,aim<=180&&lamps<16);
+                return r.Ok=r.Ok&&aim<=180&&lamps<16&&(player85||r.Left==0);
+            }
+        }
+        struct Path85 {
+            internal float ax85,ay85,bx85,by85,x85,y85,down85;
+            internal void Write85(Net16Writer w){
+                w.Fixed16(ax85,100);w.Fixed16(ay85,100);w.Fixed16(bx85,100);w.Fixed16(by85,100);
+                w.Fixed16(x85,100);w.Fixed16(y85,100);w.Byte((int)Math.Clamp(down85*100,0,255));
+            }
+            internal void Read85(Net16Reader r){
+                ax85=r.Fixed16(100);ay85=r.Fixed16(100);bx85=r.Fixed16(100);by85=r.Fixed16(100);
+                x85=r.Fixed16(100);y85=r.Fixed16(100);down85=r.Byte()*.01f;
+                if(Math.Abs(ax85)>250||Math.Abs(ay85)>250||Math.Abs(bx85)>250||Math.Abs(by85)>250||
+                    Math.Abs(x85)>250||Math.Abs(y85)>250)r.Ok=false;
             }
         }
         partial struct Coop29Player {
+            internal bool echo85,back85;
+            internal float ex85,ey85,turn85,clock85;
+            internal int gait85,step85,seed85,state85,count85;
+            internal Path85 first85,second85,third85,fourth85,fifth85;
+            internal Path85 Route85(int i)=>i switch {0=>first85,1=>second85,2=>third85,3=>fourth85,_=>fifth85};
+            internal void SetRoute85(int i,Path85 path){
+                switch(i){
+                    case 0:first85=path;break;
+                    case 1:second85=path;break;
+                    case 2:third85=path;break;
+                    case 3:fourth85=path;break;
+                    default:fifth85=path;break;
+                }
+            }
             partial void Coop29LocalSight();
             public int seat,stamp,flags,person,finish,type,paint,loan,ride,pace,run,stride,lean,race,gate;
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
@@ -55,6 +82,15 @@ namespace Amherst
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
                 w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
+                if(!echo85&&count85==0)return;
+                w.Byte(85);w.Byte(count85|(echo85?8:0));
+                if(echo85){
+                    w.Fixed16(ex85,100);w.Fixed16(ey85,100);w.Fixed16(Coop29Yaw(turn85),10000);
+                    w.Byte(gait85);w.Byte(step85);
+                }
+                if(count85==0)return;
+                w.I32(seed85);w.Byte(state85|(back85?8:0));w.U16((int)Math.Clamp(clock85*100,0,65535));
+                for(int i=0;i<count85;i++)Route85(i).Write85(w);
             }
             public bool Read(Net16Reader r){
                 seat=r.Byte();stamp=r.I32();flags=r.U16();person=r.Byte();finish=r.Byte();type=r.Byte();paint=r.Byte();
@@ -64,7 +100,25 @@ namespace Amherst
                 yaw=Coop29Angle(r);pitch=r.Fixed16(100);roll=r.Fixed16(100);speed=r.Fixed16(200);steer=r.Fixed16(100);
                 pace=r.Byte();run=r.Byte();stride=r.Byte();parkX=r.Fixed32(200,Coop16Edge);parkY=r.Fixed32(200,Coop16Edge);
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
-                pose=default;if(r.Left>0)pose.Read(r);
+                pose=default;echo85=false;count85=0;
+                if(r.Left>0&&!pose.Read(r,true))return false;
+                if(r.Left>0){
+                    if(r.Byte()!=85)return r.Ok=false;
+                    int kinds=r.Byte();
+                    count85=kinds&7;echo85=(kinds&8)!=0;
+                    if(kinds==0||kinds>=16||count85>5)return r.Ok=false;
+                    if(echo85){
+                        ex85=r.Fixed16(100);ey85=r.Fixed16(100);turn85=Coop29Angle(r);
+                        gait85=r.Byte();step85=r.Byte();
+                        if(ex85*ex85+ey85*ey85>120*120)return r.Ok=false;
+                    }
+                    if(count85!=0){
+                        seed85=r.I32();int mode=r.Byte();back85=(mode&8)!=0;state85=mode&7;
+                        clock85=r.U16()*.01f;
+                        if(mode>=16||state85>4)return r.Ok=false;
+                        for(int i=0;i<count85;i++){Path85 path=default;path.Read85(r);SetRoute85(i,path);}
+                    }
+                }
                 return Coop29Done(r,Coop29Seat(seat)&&stamp>=0&&paint<12&&
                     (type<Cars18.Loaded||type==Bike29Type&&(flags&(F16Triumph|F16Other))==F16Triumph&&(ride&64)==0)&&
                     loan<=Activities.Book.MaxActors&&(ride&15)<=Net16Session.MaxPeers&&
@@ -175,7 +229,7 @@ namespace Amherst
                 w.I32(stamp);w.Byte(Math.Clamp(stars,0,5));w.Byte(mask&((1<<Street13CopCount)-1));
                 for(int i=0;i<Street13CopCount;i++)if((mask>>i&1)!=0)cars[i].Write(w);
                 w.Byte(men&((1<<Street13OfficerCount)-1));
-                for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){officers[i].Write(w);w.Byte((officers[i].cop&120)|Math.Min(officers[i].cop&7,Street13CopCount-1));}
+                for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){officers[i].Write(w);w.Byte((officers[i].cop&248)|Math.Min(officers[i].cop&7,Street13CopCount-1));}
                 heat.Write(w);
                 if(mask73!=0){
                     w.Byte(73);w.Byte(mask73);
@@ -188,7 +242,7 @@ namespace Amherst
                 men=r.Byte();
                 for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){
                     officers[i].Read(r);int c=officers[i].cop=r.Byte();
-                    if(c>=128||(c&7)>=Street13CopCount)r.Ok=false;
+                    if((c&7)>=Street13CopCount)r.Ok=false;
                 }
                 heat=default;if(r.Left>0)heat.Read(r,true);
                 mask73=0;
@@ -201,7 +255,7 @@ namespace Amherst
                 return Coop29Done(r,stamp>=0&&stars<=5&&mask<1<<Street13CopCount&&men<1<<Street13OfficerCount);
             }
         }
-        // 32..39 are assigned to Arms29. Reserve the last extension code for the boot.
+        // 32..40 are assigned to Arms29. Reserve the last extension code for the boot.
         const int Fight30Kick=63;
         partial void Coop29Contact(in Coop29Blow blow,int slot,ref bool fall);
         struct Coop29Blow {
@@ -284,7 +338,7 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 what=r.Byte();index=r.U16();distance=r.U16();yaw=r.I16();pitch=r.I16();seen=r.I32();
-                if(what>=32||!Coop29Target(what&7,index)||seen<0)r.Ok=false;
+                if(what>=32||!((what&7)==7?index<2:Coop29Target(what&7,index))||seen<0)r.Ok=false;
             }
         }
         struct Coop29Shot {
@@ -321,7 +375,7 @@ namespace Amherst
                 }
                 // A rejected burst must not lock out the next in-order packet.
                 last=shot.seq;
-                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,_=>3};
+                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,40=>10,41=>5,_=>3};
                 double left=started?Math.Min(2+rate*(shot.weapon==39?.34:0),credit+(now-at)*rate):Math.Max(2,bullets);
                 if(left+.000001<bullets)return false;
                 credit=left-bullets;at=now;started=true;
@@ -379,10 +433,13 @@ namespace Amherst
                 else{kind=r.Byte();index=r.U16();x=Coop29Coord(r);y=Coop29Coord(r);}
                 value=r.I32();
                 if(answer&&yes){
+                    if(sub==Coop29Sleep85&&value!=0||sub==Coop29Bay85&&(uint)value>=3||sub==Coop29Skip85&&(uint)value>=256||sub>=Coop29Stock85&&sub<Coop29Skip85&&value!=0)return r.Ok=false;
                     if(sub==Coop29TakeCar&&(!Coop29Fleet(value&65535)||(uint)value>>16>=Coop29Item.BuildCount)||sub==Coop29Pickup&&(uint)value>65535)return r.Ok=false;
                     if(sub==Coop29StartScene&&((value&255)==0||value>255&&
                         (!Coop29Seat((value>>8)&15)||(value>>12)<2||(value>>12)>5)||value<0))return r.Ok=false;
                 }else if(!answer){
+                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=3||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
+                        sub==Coop29Study85&&value!=0||sub==Coop29Skip85&&(kind!=0||value!=0))return r.Ok=false;
                     if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
                         sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;
                 }
@@ -458,10 +515,10 @@ namespace Amherst
                         break;
                     case 3:
                         seat=r.Byte();key=r.Byte();x=Coop29Coord(r);y=Coop29Coord(r);how=r.Byte();
-                        if(!Coop29Seat(seat)||key>5||how>2)r.Ok=false;break;
+                        if(!Coop29Seat(seat)||key>5||key!=5&&how>2)r.Ok=false;break;
                     case 4:
                         reward=r.I32();
-                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>60)r.Ok=false;
+                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>5000)r.Ok=false;
                         break;
                     case 5:break;
                     case 6:for(int i=0;i<6;i++){field[i].x=r.I16();field[i].y=r.I16();field[i].yaw=Coop29Angle(r);}break;
@@ -601,6 +658,7 @@ namespace Amherst
         // A receipt is separate from the last answer for each seat and sub-code.
         readonly Coop29Grant[] coop29Grants=new Coop29Grant[Net16Session.MaxPeers*Coop29AskCount];
         readonly byte[] coop29Seq=new byte[Coop29AskCount+1];
+        partial void Decide85(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29RemoteBin(in Coop29Request q,Vector2 at,float distance,ref bool yes);
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value);
         partial void Coop29AskLaw(in Coop29Request request,ref bool yes,ref int value);
@@ -634,7 +692,8 @@ namespace Amherst
             if(testing&&coop29Testing&&request.kind==254&&request.sub==7){yes=true;value=++coop29GrantsTest;}
             else
 #endif
-            if(request.sub==Coop29BoardBus)yes=Bus30Approve(request);
+            if(request.sub>=Coop29Stock85)Decide85(request,ref yes,ref value);
+            else if(request.sub==Coop29BoardBus)yes=Bus30Approve(request);
             else if(request.sub==1||request.sub>=11)Coop29AskSeen(request,ref yes,ref value);
             else if(request.sub<=7)Coop29AskLaw(request,ref yes,ref value);
             else Coop29AskScene(request,ref yes,ref value);

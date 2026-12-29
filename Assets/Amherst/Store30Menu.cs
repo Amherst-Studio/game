@@ -49,8 +49,10 @@ namespace Amherst
             var boxes=new Button[Arms29.Count];
             var prices=new Label[Arms29.Count];
             var rounds=new Label[Arms29.Count];
+            bool redeem=Events16Host.Live?.SlipTown84==true&&!game.HasTown84;
             for(int i=1;i<Arms29.Count;i++){
                 int row=i;
+                if(row>=Store30.Price.Length&&row!=Arms29.SpecialTown84)continue;
                 var line=new VisualElement();
                 line.AddToClassList("weapon");
                 var picture=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -59,7 +61,7 @@ namespace Amherst
                 line.Add(picture);
                 void Column(string kind,string text){var label=new Label(text);label.AddToClassList(kind);line.Add(label);}
                 Column("name",Arms29.Rows[row].name);
-                Column("harm",Store30.Damage(row));
+                Column("harm",row==Arms29.SpecialTown84?redeem?"Hand over the slip":"Heavy recoil":Store30.Damage(row));
                 var held=rounds[row]=new Label();held.AddToClassList("magazine");line.Add(held);
                 prices[row]=new Label();prices[row].AddToClassList("price");line.Add(prices[row]);
                 var buy=buys[row]=new Button{name="buy-"+row};
@@ -72,7 +74,8 @@ namespace Amherst
                 line.RegisterCallback<FocusInEvent>(_=>{
                     foreach(var other in rows.Children())other.EnableInClassList("selected",other==line);
                 });
-                rows.Add(line);
+                if(redeem&&row==Arms29.SpecialTown84)rows.Insert(0,line);
+                else rows.Add(line);
             }
             var cash=root.Q<Label>("cash");
             var said=root.Q<Label>("said");
@@ -93,26 +96,31 @@ namespace Amherst
                 cash.text="Cash $"+money;
                 note.text=holstered?"Guns stay holstered while a friend is in the game.":"Ammunition is sold by the box.";
                 for(int row=1;row<Arms29.Count;row++){
+                    if(buys[row]==null)continue;
+                    bool special=row==Arms29.SpecialTown84;
                     bool has=(owned&1<<row)!=0;
-                    prices[row].text="$"+Skills16.ShopPrice(Store30.Price[row]);
-                    buys[row].text=has?"OWNED":"BUY";
+                    if(special)buys[row].parent.style.display=has||Events16Host.Live?.SlipTown84==true?DisplayStyle.Flex:DisplayStyle.None;
+                    prices[row].text=special?"":"$"+Skills16.ShopPrice(Store30.Price[row]);
+                    buys[row].text=has?"OWNED":special?"GIVE":"BUY";
                     // Flat text where there is nothing to press for.
                     buys[row].EnableInClassList("primary",!has);buys[row].EnableInClassList("owned",has);
                     if(!Store30.Gun(row))continue;
                     I3Menu.Text(rounds[row],has?"you have "+game.Store30Rounds(row):"holds "+Arms29.Rows[row].magazine);
                     bool fits=game.Store30Fits(row);
-                    boxes[row].text=has&&!fits?"FULL":Arms29.Rows[row].pickup+" ROUNDS  $"+Skills16.ShopPrice(Store30.Ammo[row]);
+                    boxes[row].text=has&&!fits?"FULL":Arms29.Rows[row].pickup+" ROUNDS  $"+Skills16.ShopPrice(special?55:Store30.Ammo[row]);
                     // Grey without the gun. A full one can still be pressed and says why.
+                    if(special&&!has)boxes[row].style.display=DisplayStyle.None;
                     boxes[row].SetEnabled(has);
                 }
             };
-            I3Menu.FocusShown(buys[1]);
+            I3Menu.FocusShown(buys[redeem?Arms29.SpecialTown84:1]);
             store30Menu.Sync();
         }
 
         void Store30Deal(int row,bool ammo){
             store30Said=shops15Game.Store30Buy(row,ammo,out bool sold);
             if(!sold)return;
+            if(row==Arms29.SpecialTown84&&!ammo){Shops15Close();return;}
             Shops15Store();
             shops15Game.Shops15SaveGame();
             Debug.Log("AMHERST store30 sold row "+row+(ammo?" ammunition":"")+", cash "+shops15Game.StreetCash);
@@ -130,6 +138,12 @@ namespace Amherst
         }
         static void Store30Draw(Painter2D p,int row){
             var s=Store30Steel;var w=Store30Wood;var d=Store30Dark;
+            if(row==Arms29.SpecialTown84){
+                Store30Shape(p,w,4,14,38,13,41,20,4,26);
+                Store30Shape(p,s,36,11,119,11,119,15,64,15,63,19,36,19);
+                Store30Shape(p,d,51,18,60,18,62,27,69,34,61,37,54,29);
+                Store30Shape(p,w,66,10,88,10,88,18,66,18);return;
+            }
             switch(row){
                 case 1:Store30Shape(p,w,22,17,50,17,50,25,22,25);Store30Shape(p,d,50,13,54,13,54,29,50,29);
                     Store30Shape(p,s,54,16,96,16,108,19,94,26,54,26);break;

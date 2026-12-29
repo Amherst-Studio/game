@@ -39,7 +39,7 @@ namespace Amherst
             for(int i=1;i<=5;i++){
                 Wreck31Crash(target,nose,16,0);
                 var d=Wreck31Current;
-                Wreck31Check(d!=null&&(int)d.Stage==i,$"frontal impacts {i} at 16 m/s, {d?.Stage}");
+                Wreck31Check(d!=null&&(int)d.Stage==(i==4?5:i),$"frontal impacts {i} at 16 m/s, {d?.Stage}");
                 if(i==3){
                     Wreck31Save(store);string before=d.Save();Wreck31Load(store);
                     Wreck31Check(Wreck31Current?.Save()==before,"save and load");
@@ -57,14 +57,14 @@ namespace Amherst
             yield return null;
             int stage=0;
             var ray=target.turn*Vector3.back;
-            for(int i=1;i<=12;i++){
+            for(int i=1;i<=10;i++){
                 var hit=Guns27Block(nose-ray*4,ray,8,true);
                 Wreck31Check(hit.kind==3&&hit.wreck31Car.key==target.key,"shot ray "+i);
                 Wreck31Shoot(hit,7,0);
                 var d=Wreck31Current;
                 if(d==null||stage==(int)d.Stage)continue;
                 stage=(int)d.Stage;
-                Wreck31Check(stage>=1&&stage<=5&&i==new[]{0,2,5,7,10,12}[stage],$"shot {i} {d.Stage}");
+                Wreck31Check(stage>=1&&stage<=5&&i==new[]{0,2,5,7,0,10}[stage],$"shot {i} {d.Stage}");
                 if(stage<5){yield return Guns27Wait(.6f);yield return Wreck31Picture("shot-"+stage);}
             }
             if(Wreck31Current?.Burning!=true){Wreck31Check(false,"fire");Application.Quit(3);yield break;}
@@ -80,7 +80,7 @@ namespace Amherst
                 yield return null;
             }
             float elapsed=Valley.Time-start;
-            Wreck31Check(wreck31Blasts==blasts+1&&elapsed>=8&&elapsed<=12,$"one blast after {elapsed:F2}s");
+            Wreck31Check(wreck31Blasts==blasts+1&&elapsed>=14&&elapsed<=17,$"one blast after {elapsed:F2}s");
             for(int i=0;i<3;i++){
                 var f=folks[slots[i]];float hurt=Guns27Dead(f)?100:f.guns27HurtId==f.id?f.guns27Hurt:0;
                 Wreck31Check(Mathf.Abs(hurt-Damage31.Harm(distances[i]))<1,$"person {f.id} at {distances[i]}m hurt {hurt:F1}");
@@ -94,7 +94,7 @@ namespace Amherst
             Physics.SyncTransforms();
             Wreck31Check(box&&box.enabled&&!box.isTrigger&&box.Raycast(new Ray(target.at+Vector3.up*4,Vector3.down),out _,6)&&Wreck31Blocked(baseMap),"wreck solid");
             Wreck31Check(!Wreck31Repair(),"wreck cannot be repaired");
-            yield return Guns27Wait(11);
+            yield return Guns27Wait(16);
             Wreck31Check(next!=null&&next.exploded&&wreck31Blasts==blasts+2,"two blasts total");
             yield return Guns27Wait(6);yield return Wreck31Picture("burnt");
             Wreck31Check(Wreck31Current.exploded&&Wreck31Current.ash==0&&box,"burnt wreck remains");

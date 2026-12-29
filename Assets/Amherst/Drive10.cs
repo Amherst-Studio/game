@@ -25,6 +25,7 @@ namespace Amherst
         struct Drive10Wheel {
             public Drive10Slip slip;
             public float omega,load,fx,fy,slideSpeed,power,demand,drive,vx,vy;
+            internal float peak83;
             public bool grounded;
             public Vector3 point,normal,forward,right;
             public Drive10Surface surface;
@@ -99,10 +100,10 @@ namespace Amherst
                 default:grip=Mathf.Lerp(1,Drive10WetGrip,wet);rolling=.013f;break;
             }
         }
-        Drive10Surface Drive10Under(Vector3 at){
+        Drive10Surface Drive10Under(Vector3 at,bool own79=true){
             if(drive10Forced>=0)return (Drive10Surface)drive10Forced;
             if(drive10OnPad)return Drive10Surface.Asphalt;
-            if(floor!=null)return Drive10Surface.Asphalt;
+            if(own79&&floor!=null)return Drive10Surface.Asphalt;
             if(UnderDrive21(at,out var stage))return stage;
             var p=new Vector2(at.x,-at.z);
             var patch=town.Tile(p);Color32 c=patch?.At(p)??default;
@@ -208,6 +209,7 @@ namespace Amherst
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
                     muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*(front||row.LooseRear<=0||w.surface==Drive10Surface.Asphalt?row.GripY[i>>1]:row.LooseRear)*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape,knob=knob,tail=tail};
+                w.peak83=peak;
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
                 // ABS lets the rear wheels go at half the slip of the front ones, and the front ones sooner the more they are turned:

@@ -81,9 +81,9 @@ namespace Amherst.TownSound
             }
             Sounds=all.ToArray();
             void Replace75(string name,params string[] cuts){
+                foreach(string cut in cuts)if(cars.Get75(cut)==null)return;
                 int id=Id(name);
                 var s=Sounds[id];
-                foreach(string cut in cuts)if(cars.Get75(cut)==null)return;
                 if(cuts.Length==1){
                     var sample=cars.Get75(cuts[0]);
                     s.Pcm=sample.Pcm;s.Rate75=sample.Rate75;s.Lufs=sample.Lufs;s.Start=sample.Start;s.Length=sample.Length;
@@ -102,9 +102,18 @@ namespace Amherst.TownSound
             }
             foreach(string key in new[]{"pop","clutch","blow","chirp","stones","puddle","thump","curb","creak","glass"})
                 Replace75("cars/"+key,key,key+"1",key+"2");
-            Replace75("car/bump_soft","soft","soft1","soft2","soft3");
-            Replace75("car/bump_mid","mid","mid1","mid2","mid3");
-            Replace75("car/bump_hard","hard","hard1","hard2","hard3");
+            foreach(string key in new[]{"cough","rise","alarm","wreck","blades","relay","roll","settle","shards","drip","bag","belt","cargo","diff","horn","down"}){
+                string k="d83"+key;
+                Replace75("cars/"+k+"0",k+"0",k+"1");
+            }
+            foreach(string key in new[]{"body","crumple","plastic","glass","parts","tree","pole","hydrant","masonry","auto"}){
+                string k="d83"+key;
+                Replace75("cars/"+k+"00",k+"00",k+"01",k+"10",cars.Get75(k+"11")!=null?k+"11":"d83body01",k+"20");
+            }
+            Replace75("cars/d83hitA0","d83hitA0","d83hitA1","d83hitB0","d83hitB1","d83hitC0","d83hitC1","d83hitD0","d83hitD1");
+            Replace75("car/bump_soft","soft","soft1","soft2","soft3","d83plastic01");
+            Replace75("car/bump_mid","mid","mid1","mid2","mid3","d83body10");
+            Replace75("car/bump_hard","hard","hard1","hard2","hard3","d83crumple20");
             Replace75("car/scrape_metal","scrape");
             Replace75("car/tick","tick","tick","tick","tick","tick","tick");
             Replace75("horn/small","hornSmall");Replace75("horn/car","hornSedan");
@@ -172,6 +181,27 @@ namespace Amherst.TownSound
                 Fires75=(int)Json.Num(row,"fires"),Coast75=name.Contains("_coast")};
             if(pcm.Length==0||s.Gain75<=0)throw new FormatException(name);
             Sounds75.Add(name,s);
+            if(name.StartsWith("d83",StringComparison.Ordinal)){
+                s.Bus=1;
+                // Close the decoded seam after resampling, including Vorbis edge error.
+                if(s.Loop&&pcm.Length>96){
+                    for(int i=0;i<48;i++){
+                        float fade=Dsp.Smooth(i,0,47);
+                        pcm[i]=(short)(pcm[i]*fade);
+                        int tail83=pcm.Length-1-i;
+                        pcm[tail83]=(short)(pcm[tail83]*fade);
+                    }
+                }
+                string tag=name.Substring(3,name.Length-4);
+                if(tag is "near" or "mid" or "far" or "turn" or "turbine" or "tail" or "wash" or "hitA" or "hitB" or "hitC" or "hitD"
+                    or "pane" or "relay" or "radio" or "fall" or "gust" or "flame" or "wreck" or "rise" or "alarm" or "blades" or "cough" or "steam"){
+                    s.Ref=32;s.Near=21;s.Reach=650;s.Order=27;s.Bus=0;
+                }
+            }
+            if(name=="wail"||name=="yelp"||name.StartsWith("d83firetruck",StringComparison.Ordinal)||
+                name.StartsWith("d83medic",StringComparison.Ordinal)||name.StartsWith("d83horn",StringComparison.Ordinal)||name.StartsWith("d83down",StringComparison.Ordinal)){
+                s.Ref=17;s.Near=11;s.Reach=275;s.Order=32;s.Level=-23;
+            }
             if(name=="near"||name=="far"){s.Reach=400;s.Ref=5;s.Order=30;}
             if(name=="chirp"||name=="puddle"||name=="stones"||name=="thump"||name=="curb")s.Bus=1;
             if(s.Cylinders75==0)return;

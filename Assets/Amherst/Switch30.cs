@@ -154,8 +154,8 @@ namespace Amherst {
                 wanted=StreetStars>0,chased=chase14||pursued||street13Searching,
                 holdup=events!=null&&events.Switch30Holdup,fight=fighting,
                 carry=Guns27HandsFull||Side15Host.Switch30Carrying||missions13!=null&&missions13.Cargo>=0,
-                mission=Events16MissionBusy||Side15Host.Events16SideBusy,
-                allowed=missions13?.Now?.Switch30Allowed==true&&!Side15Host.Events16SideBusy,
+                mission=QuestOn84||Events16MissionBusy||Side15Host.Events16SideBusy,
+                allowed=!QuestOn84&&missions13?.Now?.Switch30Allowed==true&&!Side15Host.Events16SideBusy,
                 motorcycle=TriumphRiding?TriumphSpeed:0,bicycle=Bike29Riding?Bike29Core.Speed:0,
                 boat=lake27Riding?Lake27Speed:0,car=walking||Lake27Mounted?0:cruise?1:speed
             }.Reason();

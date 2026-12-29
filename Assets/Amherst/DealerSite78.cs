@@ -178,7 +178,7 @@ namespace Amherst
             shape.Box(new(0,.02f,0),new(.44f,.04f,.34f),Live23.Ink.Black);
             shape.Box(new(0,.96f,0),new(1.32f,.55f,.055f),Live23.Ink.Black);
             shape.Words(Models78[i],new(0,1.065f,-.031f),1.19f,.115f,Live23.Ink.White);
-            shape.Words("$"+Prices78[i],new(0,.86f,-.031f),1.1f,.15f,Live23.Ink.White);
+            shape.Words($"${Prices78[i]/1000}K",new(0,.86f,-.031f),1.1f,.15f,Live23.Ink.White);
             var t=Surface78(shape,"Price",parent);t.localPosition=at;t.localRotation=Quaternion.Euler(0,180,0);
         }
         void Shop78(){

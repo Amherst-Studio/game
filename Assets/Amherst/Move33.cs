@@ -6,7 +6,7 @@ namespace Amherst
     internal struct Move33
     {
         const float Degree=(float)Math.PI/180;
-        internal const float Walk=1.6f,Jog=3.6f,Sprint=6.2f; // Unmodified gait speeds in m/s.
+        internal const float Walk=1.6f,Jog=3.6f,Sprint=6.9f; // Gait speeds in m/s. The stride follows the distance, so feet stay planted.
         internal const float RunDelay=.8f;                 // Holding run beyond this many seconds starts sprinting.
         internal const float Brake=10;                      // m/s² for a stop or a plant.
         const float Push=9,SprintPush=5.5f;                 // m/s² up to a jog, then up to a sprint.

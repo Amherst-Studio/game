@@ -47,13 +47,22 @@ namespace Amherst
         }
         void Wreck31Joined(int seat){
             wreck31After[seat]=0;
+            // On reconnect an absent record can mean the host already repaired it.
+            if(wreck31Brought[seat])for(int i=0;i<damageKeys78.Length;i++){
+                long key=DamageKey78(seat,i);
+                if(wreck31.ContainsKey(key))continue;
+                var w=Coop16Begin16(C31Damage);
+                w.Byte(Wreck31Clear);w.I32((int)key);w.I32((int)(key>>32));
+                coop16.Send(seat,w.Data,w.Length,true);
+            }
             foreach(var item in wreck31Live)
                 if(!item.stored||item.car.key==Wreck31Own(seat,true)||item.car.key==Wreck31Own(seat,false)||item.car.key==DamageKey78(seat,2)||item.car.key==DamageKey78(seat,3))
                     Wreck31Send(item,false,seat);
         }
         int wreck31GuestSeat;
+        int cleared85;
         void Wreck31BeginGuest(){
-            wreck31GuestSeat=Coop16Me; // Net16 clears MyId before the disconnect callback.
+            cleared85=0;wreck31GuestSeat=Coop16Me; // Net16 clears MyId before the disconnect callback.
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);
             for(int i=0;i<damageKeys78.Length;i++)Wreck31Write(w,Wreck31At(DamageKey78(0,i))??new Damage31());
             // Kept cars return at their latest positions with the state saved by the garage.
@@ -112,8 +121,10 @@ namespace Amherst
             }
             for(int i=0;i<records78.Length;i++){
                 long id=DamageKey78(0,i);
-                Wreck31Forget(id);
+                // A missing snapshot may still be in flight when the guest leaves.
                 var d=records78[i];
+                if(d==null&&(cleared85&(1<<i))==0)continue;
+                Wreck31Forget(id);
                 if(d!=null)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=d;
             }
         }
@@ -138,6 +149,8 @@ namespace Amherst
                 if(!reader.Ok||key==0)return;
                 if(op==Wreck31Clear){
                     if(reader.Left!=0)return;
+                    for(int i=0;i<damageKeys78.Length;i++)
+                        if(key==DamageKey78(wreck31GuestSeat,i))cleared85|=1<<i;
                     Wreck31Forget(key);
                     if(key==Wreck31Active)Wreck31Mend();
                     return;

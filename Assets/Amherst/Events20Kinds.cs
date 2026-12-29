@@ -90,6 +90,7 @@ namespace Amherst
         static int Events20Weight(Homecoming game,int kind,int band,float hour,int weather,int rep){
             bool day=hour>=7.5f&&hour<19.5f;
             bool wet=weather==2||weather==3;
+            if(Quest84Of(kind) is Quest84 quest)return quest.Weight(game,band,hour,weather,rep);
             switch(kind){
                 case Events20Protest:{
                     if(!day||wet)return 0;
@@ -127,6 +128,7 @@ namespace Amherst
 
         float Events20IgnoreSeconds(){
             if(events16Kind<Events16KindCount)return Events16Ignore;
+            if(Now84 is Quest84 quest)return quest.Ignore;
             switch(events16Kind){
                 case Events20Protest:return 115f;
                 case Events20Dent:return 40f;
@@ -140,6 +142,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ greetings & prompts
         void Events20Greet(Homecoming game,int kind){
+            Now84?.Greet(game);
             switch(kind){
                 case Events20Protest:{
                     var c=Events20Causes[events20Cause];
@@ -164,6 +167,7 @@ namespace Amherst
         }
 
         string Events20NearText(Homecoming game){
+            if(Now84 is Quest84 quest)return events20Asking?Events16AnswerPrompt:quest.Prompt(game);
             switch(events16Kind){
                 case Events20Protest:
                     if(events20Fought)return "Police are coming—everybody scattered!";
@@ -200,6 +204,7 @@ namespace Amherst
 
         void Events20RefreshNear(Homecoming game){
             if(events16Kind<Events16KindCount)return;
+            if(events16Kind>=Quest84First){if(!Events16KeyTaken(game)&&(events20Asking||Events20Reach(game)))events16Near=Events20NearText(game);return;}
             if(events16Kind==Events20Mugger&&!Events16KeyTaken(game))
                 events16Near=Mugger20NearText();
             else if(events16Kind==Events20Protest&&game!=null&&(game.Events16Player-events16At).sqrMagnitude<30f*30f&&!Events16KeyTaken(game))
@@ -210,11 +215,12 @@ namespace Amherst
                 events16Near=Events20NearText(game);
         }
 
-        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin)||Mugger20IsAsking();
+        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin||events16Kind>=Quest84First)||Mugger20IsAsking();
 
         bool Events20Reach(Homecoming game){
             if(!events16LiveOn||game==null)return false;
             if(events16Kind==Events20Mugger)return Mugger20Reach(game);
+            if(Now84 is Quest84 quest)return quest.Reach(game);
             var me=game.Events16Player;
             bool Within(Vector2 at,float r)=>(me-at).sqrMagnitude<r*r;
             switch(events16Kind){
@@ -245,6 +251,7 @@ namespace Amherst
 
         bool Events20HasAlt(Homecoming game){
             if(!events16LiveOn)return false;
+            if(Now84 is Quest84 quest)return quest.HasAlt;
             switch(events16Kind){
                 case Events20Protest:return !events20Fought&&(game==null||game.Events16Walking);
                 case Events20Dent:return !events16Joined;
@@ -322,6 +329,7 @@ namespace Amherst
         void Events20SpawnKind(Homecoming game,int kind,Vector2 at,float face){
             Events20SafeFootSpot(game,at,at,out at);
             events16At=at;events16Home=at;events16Mark=at;events16Goal=at;
+            if(Now84 is Quest84 quest){quest.Begin(game,at,face);return;}
             switch(kind){
                 case Events20Protest:Events20SpawnProtest(game,at,face);break;
                 case Events20Dent:Events20SpawnDent(game,at,face);break;
@@ -521,6 +529,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ joining, help, alt, answers
         void Events20JoinKind(Homecoming game){
+            if(events16Kind>=Quest84First){events16Joined=false;Now84?.Use(game);return;}      // Use decides who takes part
             switch(events16Kind){
                 case Events20Protest:
                     if(!game.Events16Walking){Events20ProtestHonk(game);events16Joined=false;return;}
@@ -582,7 +591,7 @@ namespace Amherst
                     break;
                 case Events20Prophet:
                     events16Phase=1;events20Timer=0;
-                    if(game.StreetCash>=20&&Events16Pay(game,-20,"prophet bet")){
+                    if(game.StreetCash>=20&&Events16Pay(game,-20,"Bet")){
                         events16Stake=20;
                         Events16Say("Prophet","Twenty down! Watch the road—five seconds!",3f);
                     }else{
@@ -596,11 +605,13 @@ namespace Amherst
         }
 
         void Events20HelpKind(Homecoming game){
+            if(Now84 is Quest84 quest){quest.Use(game);return;}
             if(events16Kind==Events20Turkey&&events16Phase==2)Events20ReturnTurkey(game);
             else if(events16Kind==Events20Protest&&Events20NearSuit(game)&&!events20Fought)Events20ProtestBribe(game);
         }
 
         void Events20AltKind(Homecoming game){
+            if(Now84 is Quest84 quest){quest.Alt(game);return;}
             switch(events16Kind){
                 case Events20Protest:
                     if(events20Fought)return;
@@ -666,7 +677,7 @@ namespace Amherst
                     Events16Finish(game,0,-8,"ruined proposal");
                     break;
                 case Events20Prophet:
-                    if(game.StreetCash>=10)Events16Pay(game,-10,"prophet tip");
+                    if(game.StreetCash>=10)Events16Pay(game,-10,"Tip");
                     events16Joined=true;events16Phase=2;events20Timer=0;
                     events16GoalLine="Witness the prophecy";
                     Events16Say("Prophet","Wise soul. Stand back and behold the crunch!",3f);
@@ -676,9 +687,10 @@ namespace Amherst
         }
 
         internal void Events20Answer(Homecoming game,int pick){
-            if(!events20Asking)return;
+            if(!events20Asking||events16Kind>=Quest84First&&(pick<0||pick>2||pick==2&&string.IsNullOrEmpty(events16Ask2)))return;
             events20Asking=false;
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
+            if(Now84 is Quest84 quest){quest.Answer(game,pick);return;}
             if(events16Kind==Events20Dent){
                 if(pick==0){
                     Events16Say("Driver B","Finally, someone with eyes! Here's twenty.",2.8f);
@@ -692,7 +704,7 @@ namespace Amherst
                 }
             }else if(events16Kind==Events20Cousin){
                 if(pick==0){
-                    if(!Events16Pay(game,-35,"cousin")){
+                    if(!Events16Pay(game,-35,"Loan")){
                         Events16Say("Cousin","Not even thirty-five on you? Classic Donny.",2.8f);
                         Events16Finish(game,0,1,"cousin broke");
                         return;
@@ -764,14 +776,16 @@ namespace Amherst
                 float left=to.magnitude;
                 float step=Mathf.Min(left,events20Cars[i].speed*dt);
                 if(left>.05f){
-                    events20Cars[i].at+=to/left*step;
-                    events20Cars[i].face=WorldData.Heading(to);
-                    events20Cars[i].travel+=step;
+                    ref var car=ref events20Cars[i];
+                    var f=WorldData.Direction(car.face);
+                    car.steer79.Lane79(ref car.at,ref f,car.at+to/left*step,to/left,step,car.type,dt,game);
+                    car.face=WorldData.Heading(f);car.travel=car.steer79.travel79;
                 }else events20Cars[i].speed=0;
             }
         }
 
         void Events20KindTick(Homecoming game,float dt){
+            if(events16Kind>=Quest84First){Tick84(game,dt);return;}
             switch(events16Kind){
                 case Events20Protest:Events20TickProtest(game,dt);break;
                 case Events20Dent:Events20TickDent(game,dt);break;
@@ -1068,8 +1082,8 @@ namespace Amherst
                 if(events20SubStep==0&&events20Timer>=1.2f){events20SubStep=1;Events20BubbleSay(0,"THREE... TWO... ONE...",2.2f);}
                 if(sep<=5.5f||events20Timer>=3.8f){
                     events20Crashed=true;events20EndClock=2.4f;
-                    events20Cars[0].speed=0;events20Cars[0].parked=true;events20Cars[0].face+=.32f;
-                    events20Cars[1].speed=0;events20Cars[1].parked=true;events20Cars[1].face-=.28f;
+                    events20Cars[0].speed=0;events20Cars[0].parked=true;
+                    events20Cars[1].speed=0;events20Cars[1].parked=true;
                     game.Events20CrashSound(events20CrashAt);
                     Events20BubbleSay(0,"BEHOLD! THE TRAFFIC ORACLE NEVER MISSES!",3f);
                     if(events16Phase==1){
@@ -1088,6 +1102,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ fail & ignored short endings
         void Events20FailKind(Homecoming game,string why){
+            Now84?.Failed(game,why);
             switch(events16Kind){
                 case Events20Protest:Events16Say("Protester","Walked off the line? Fine, we'll chant louder.",2.8f);break;
                 case Events20Dent:Events16Say("Driver A","Forget it! Talk to my cousin's lawyer!",2.8f);break;
@@ -1105,6 +1120,7 @@ namespace Amherst
 
         void Events20Ignored(Homecoming game){
             if(events16Kind<Events16KindCount)return;
+            Now84?.Ignored(game);
             switch(events16Kind){
                 case Events20Protest:Events16Say("Protester","Alright, same time Tuesday! Bring snacks!",2.8f);break;
                 case Events20Dent:Events16Say("Driver B","Forget it! I'm calling insurance—and my mom!",2.8f);break;

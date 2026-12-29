@@ -22,7 +22,8 @@ namespace Amherst
                 public float offAlong,offAcross;                    // what is left of the way to the race's own place
                 internal Vector2 p0,p1,p2,p3;internal float t,long_;internal int part;internal bool back;
                 public Vector2 map;public bool braking,loose,retired,lit;
-                public float lean,pitch,lastSpeed,steer;
+                internal Steer79 steer79;
+                internal Motion18 motion79;
                 public Transform root,shell;public Transform[] wheels=new Transform[4];
                 public MeshRenderer paint;public Material[] normal,brake;
                 public Vector4 axles;
@@ -258,6 +259,7 @@ namespace Amherst
                 for(int i=0;i<Cars;i++){
                     var c=cars[i];if(c==null)continue;
                     c.mode=Wanted(c);c.delay=0;c.offAlong=c.offAcross=c.speed=c.slew=0;c.loose=c.retired=false;
+                    c.steer79=default;c.motion79=default;
                     if(c.mode==(int)Mode.Slot){c.along=SlotAlong(c.slot);c.across=SlotAcross(c.slot);}
                     else if(c.mode==(int)Mode.Run||c.mode==(int)Mode.Home&&race!=null&&c.slot>=0){
                         Between(c.slot,out c.along,out c.across,out c.speed,out c.slew,out _);
@@ -278,6 +280,7 @@ namespace Amherst
                         if(g.collide16Slot[9+i]!=0)continue;
                         c.loose=false;c.root.gameObject.SetActive(true);foreach(var t in c.trails)t.Clear();
                     }
+                    if(SampleField79(c,dt))continue;
                     Drive(c,dt);
                 }
             }
@@ -285,7 +288,7 @@ namespace Amherst
             void Drive(Car c,float dt){
                 int want=Wanted(c);
                 var mode=(Mode)c.mode;
-                Vector2 before=c.map;float slew=0;c.braking=false;
+                float before=c.along,slew=0;c.braking=false;
                 switch(mode){
                     case Mode.Bay:
                         c.speed=0;
@@ -337,7 +340,7 @@ namespace Amherst
                             c.speed=Mathf.MoveTowards(c.speed,goal,(goal<c.speed?7:3)*dt);
                             float step=Mathf.Min(left,c.speed*dt);
                             c.along+=step;
-                            c.across=Mathf.MoveTowards(c.across,aside,Mathf.Min(1.5f,c.speed*.3f+(slot?.1f:0))*dt);
+                            c.across=Mathf.MoveTowards(c.across,aside,Mathf.Min(1.5f,c.speed*.3f)*dt);
                             if(!slot&&left<=.3f){
                                 Vector2 way=Way(c.along),bay=Circuit23.Bays[c.driver],outward=-WorldData.Direction(Circuit23.BayBearing);
                                 c.mode=(int)Mode.In;c.part=0;c.back=false;
@@ -346,21 +349,21 @@ namespace Amherst
                         }
                         break;
                 }
-                if((Mode)c.mode==Mode.Run||(Mode)c.mode==Mode.Slot||(Mode)c.mode==Mode.Home){
-                    c.map=Beside(c.along,c.across);
-                    var moved=c.map-before;
-                    float heading=WorldData.Heading(Way(c.along));
-                    // The nose points where the car goes, and in a slide beside it.
-                    if(c.speed>1.5f&&moved.sqrMagnitude>1e-6f){
-                        float off=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,WorldData.Heading(moved)*Mathf.Rad2Deg);
-                        heading+=Mathf.Clamp(off,-14,14)*Mathf.Deg2Rad;
-                    }
-                    float yaw=heading+slew;
-                    float turn=Mathf.DeltaAngle(c.yaw*Mathf.Rad2Deg,yaw*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-                    c.yaw+=Mathf.Clamp(turn,-8*dt,8*dt);
+                if(mode==Mode.Run||mode==Mode.Slot||mode==Mode.Home){
+                    // The race supplies the line and pace. Its clock can run ahead after a hit.
+                    float meters=mode==Mode.Run?c.speed*dt:Mathf.Max(0,Apart(c.along-before));
+                    if(c.retired)meters=0;
+                    Roll79(c,Beside(c.along,c.across),Way(c.along),meters,dt);
                 }
                 c.slew=slew;
-                c.travel+=c.speed*(c.back&&((Mode)c.mode==Mode.Out)?-dt:dt);
+            }
+
+            void Roll79(Car c,Vector2 point,Vector2 tangent,float meters,float dt){
+                float before=c.steer79.travel79;
+                var forward=WorldData.Direction(c.yaw);
+                c.steer79.Lane79(ref c.map,ref forward,point,tangent,meters,c.shown,dt,g);
+                c.yaw=WorldData.Heading(forward);
+                c.travel+=c.steer79.travel79-before;
             }
 
             void Leave(Car c){
@@ -384,12 +387,9 @@ namespace Amherst
                 Vector2 slope=(c.p1-c.p0)*(3*u*u)+(c.p2-c.p1)*(6*u*c.t)+(c.p3-c.p2)*(3*c.t*c.t);
                 c.speed=speed;
                 c.t=Mathf.Min(1,c.t+speed*dt/Mathf.Max(c.long_*.4f,Mathf.Lerp(c.long_,slope.magnitude,.8f)));
-                c.map=Bezier(c,c.t);
-                if(slope.sqrMagnitude>.01f){
-                    float yaw=WorldData.Heading(c.back?-slope:slope);
-                    float turn=Mathf.DeltaAngle(c.yaw*Mathf.Rad2Deg,yaw*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-                    c.yaw+=Mathf.Clamp(turn,-3*dt,3*dt);
-                }
+                var point=Bezier(c,c.t);
+                float roll=Mathf.Min(speed*dt,Vector2.Distance(c.map,point));
+                Roll79(c,point,(c.back?-slope:slope).normalized,c.back?-roll:roll,dt);
             }
             // ---- a player on foot: the race cars steer round them, and brake when there is no room yet
             // Is the walker just ahead of a car that stands or creeps off the course?
@@ -479,23 +479,15 @@ namespace Amherst
                 var at=new Vector3(c.map.x,high,-c.map.y);
                 c.root.SetPositionAndRotation(at,tilt);
                 // The body leans out of a bend and dips under the brakes; the wheels stay on the ground.
-                bool track_=c.mode==(int)Mode.Run||c.mode==(int)Mode.Slot||c.mode==(int)Mode.Home;
-                float bend=track_?track.bend[(int)(Wrap(c.along)/2)%track.bend.Length]:0;
-                if(dt>0){
-                    float ease=1-Mathf.Exp(-dt*6);
-                    float side=Mathf.Clamp(c.speed*c.speed*bend*.28f,-4.5f,4.5f);
-                    float dip=Mathf.Clamp(-(c.speed-c.lastSpeed)/dt*.28f,-2,2.4f);
-                    c.lean=Mathf.Lerp(c.lean,side,ease);c.pitch=Mathf.Lerp(c.pitch,dip,ease);
-                    // Opposite lock in a slide.
-                    float lock_=Mathf.Atan(bend*2.6f)*Mathf.Rad2Deg-c.slew*Mathf.Rad2Deg*.8f;
-                    c.steer=Mathf.MoveTowards(c.steer,Mathf.Clamp(lock_,-32,32),110*dt);
-                    c.lastSpeed=c.speed;
-                }
-                c.shell.localRotation=Quaternion.Euler(c.pitch,0,c.lean);
+                var pose=Matrix4x4.TRS(at,tilt,Vector3.one);
+                c.motion79.lean=Lean20Shape(c.shown);
+                c.motion79.Step(in pose,front-rear,dt);
+                c.motion79.steer=c.steer79.wheel79*Mathf.Rad2Deg;
+                c.shell.localRotation=Quaternion.Euler(-c.motion79.pitch,0,c.motion79.roll);
                 var spin=Quaternion.AngleAxis(c.travel/Mathf.Max(.2f,radius)*Mathf.Rad2Deg,Vector3.right);
                 for(int w=0;w<4;w++){
                     var foot=w==0?w0:w==1?w1:w==2?w2:w3;
-                    var lead=(w<2?Quaternion.Euler(0,c.steer,0):Quaternion.identity)*spin;
+                    var lead=c.motion79.Lead(w)*spin;
                     if((w&1)==1)lead*=Quaternion.Euler(0,180,0);
                     c.wheels[w].SetPositionAndRotation(foot+new Vector3(0,radius,0),tilt*lead);
                 }
@@ -565,7 +557,7 @@ namespace Amherst
             public bool Rival(int i,out Vector2 map,out Vector2 forward,out float pace,out int shape){
                 var c=Built?cars[i]:null;
                 if(c==null||c.mode==(int)Mode.Bay){map=default;forward=Vector2.up;pace=0;shape=0;return false;}
-                map=c.map;forward=WorldData.Direction(c.yaw);pace=c.speed;shape=c.shown;
+                map=c.map;forward=WorldData.Direction(c.yaw);pace=c.mode==(int)Mode.Out&&c.back?-c.speed:c.speed;shape=c.shown;
                 return true;
             }
             // The body takes over: this car hides, the crash fleet draws it in the same paint.
@@ -584,6 +576,7 @@ namespace Amherst
             public void RivalPlace(int i,Vector2 map,Vector2 forward,float pace,bool wreck){
                 var c=Built?cars[i]:null;if(c==null)return;
                 c.map=map;c.yaw=WorldData.Heading(forward);c.speed=pace;c.offAlong=c.offAcross=0;
+                c.steer79=default;
                 c.along=Project(map,c.along,20,out c.across);
                 c.across=Mathf.Clamp(c.across,-Circuit23.Half-2,Circuit23.Half+2);
                 if(c.mode!=(int)Mode.Run&&c.mode!=(int)Mode.Slot)c.mode=(int)Mode.Home;

@@ -7,26 +7,6 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    public sealed partial class Neighborhood
-    {
-        // The drawn crowns can be taller and wider than their trunk colliders.
-        internal bool CrownContact73(Vector3 center){
-            var at=new Vector2(center.x,-center.z);
-            var lo=Cell(at-Vector2.one*19);
-            var hi=Cell(at+Vector2.one*19);
-            for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
-                if(!active.TryGetValue(new Vector2Int(x,y),out var block))continue;
-                foreach(var tree in block.grove){
-                    if(tree.brushRange>0||(uint)tree.species>=18)continue;
-                    var m=tree.pose;
-                    if(m.m13+Canopy.Heights[tree.species]*m.m11<center.y-4)continue;
-                    if((at-new Vector2(m.m03,-m.m23)).sqrMagnitude<144)return true;
-                }
-            }
-            return false;
-        }
-    }
-
     sealed partial class Rooms19Host
     {
         // Enter without teleporting, which would reset the chase.
@@ -68,7 +48,7 @@ namespace Amherst
                     float value=image.GetPixel(Mathf.Clamp(x+i,0,image.width-1),Mathf.Clamp(y+j,0,image.height-1)).grayscale;
                     lo=Mathf.Min(lo,value);hi=Mathf.Max(hi,value);
                 }
-                File.WriteAllBytes(Path.Combine(TestFolder,"heli73-"+name+".png"),image.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(TestFolder,(name.StartsWith("drive83-")?name:"heli73-"+name)+".png"),image.EncodeToPNG());
                 Destroy(image);
             }
             CheckAir73(visible&&center.z>0&&Mathf.Abs(center.x-.5f)<.4f&&Mathf.Abs(center.y-.5f)<.4f&&hi-lo>.035f,
@@ -148,18 +128,16 @@ namespace Amherst
                 yield return Police30Wait(.5f);
                 ProbeDispatch73();
                 bool arrived=heli73.active73;
-                // Start from a confirmed sighting so the dispatch wait cannot mask lost sight.
-                yield return Police30Post(player-Direction(heading)*20,Direction(heading),1);
-                street13Spawn=0;
+                // Air search ends independently of the longer ground pursuit.
                 float began=police30Clock,broken=-1;
                 int arrests=street13Arrests;
-                bool tracked=heli73.seeing73,covered=false,confirmed=street13Seen;
+                bool tracked=heli73.seeing73,covered=false;
                 if(route==0)yield return rooms.Diner73();
                 IEnumerator robot=route==1?Police30Drive(3,1,run):Police30Hike();
-                while(street13Stars!=0&&street13Outcome==0&&police30Clock-began<105&&Time.realtimeSinceStartup<deadline73){
+                while(street13Stars!=0&&street13Outcome==0&&heli73.active73&&!heli73.leaving73&&police30Clock-began<45&&Time.realtimeSinceStartup<deadline73){
                     if(route==0){
                         // Inside the diner the player waits. Run the same police tick between frames.
-                        for(int i=0;i<20&&street13Stars>0&&rooms19Room!=null;i++){
+                        for(int i=0;i<20&&!heli73.leaving73&&street13Stars>0&&rooms19Room!=null;i++){
                             Street13PoliceTick(.05f);
                             police30Clock+=.05f;
                         }
@@ -168,16 +146,15 @@ namespace Amherst
                     else if(robot.MoveNext())yield return robot.Current;
                     else break;
                     tracked|=heli73.seeing73;
-                    confirmed|=street13Seen;
+                    if(broken<0&&heli73.search73>0)broken=heli73.age73-(Search73-heli73.search73);
                     covered|=route==0?rooms19Room!=null:route==2?Police30Wood(player):Mathf.Abs(speed)>10;
-                    if(broken<0&&street13Searching)broken=police30Clock-police30Unseen;
-                    if(broken>=0&&police30Clock-broken>=45)break;
                 }
                 castHeld.Clear();
-                float took=broken<0?-1:police30Clock-broken;
-                bool free=confirmed&&arrived&&covered&&broken>=0&&took<45&&street13Stars==0&&street13Outcome==0&&street13Arrests==arrests;
+                float took=broken<0?-1:heli73.age73-broken;
+                bool free=arrived&&covered&&broken>=0&&heli73.leaving73&&!heli73.seeing73&&
+                    Mathf.Abs(took-Search73)<.25f&&heli73.age73<45&&street13Outcome==0&&street13Arrests==arrests;
                 if(free)wins++;
-                Debug.Log($"PROBE NOTE heli73 route={route} run={run} saw={tracked} confirmed={confirmed} cover={covered} seconds={took:F2} free={free}");
+                Debug.Log($"PROBE NOTE heli73 route={route} run={run} saw={tracked} groundSeen={street13Seen} cover={covered} seconds={took:F2} airFree={free}");
                 if(rooms19Room!=null)yield return rooms.CoopLeave();
                 for(float end=police30Clock+8;street13Outcome!=0&&police30Clock<end;)yield return Police30Frame();
             }

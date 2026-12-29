@@ -15,6 +15,19 @@ namespace Amherst
         }
         // Each recording has a slot. Cycling slots avoids repeats even during a burst.
         static readonly Dictionary<string,Cue76> cues76=new Dictionary<string,Cue76>{
+            {"gore_light",new Cue76("fx.gore_light",2)},
+            {"gore_heavy",new Cue76("fx.gore_heavy",2)},
+            {"gore_snap",new Cue76("fx.gore_snap",2)},
+            {"gore_tear",new Cue76("fx.gore_tear",2)},
+            {"gore_burst",new Cue76("fx.gore_burst",2)},
+            {"gore_road",new Cue76("fx.gore_road",2)},
+            {"gore_grass",new Cue76("fx.gore_grass",2)},
+            {"gore_hood",new Cue76("fx.gore_hood",2)},
+            {"gore_slide",new Cue76("fx.gore_slide",2)},
+            {"gore_drop",new Cue76("fx.gore_drop",2)},
+            {"gore_glass",new Cue76("fx.gore_glass",2)},
+            {"gore_crush",new Cue76("fx.gore_crush",2)},
+            {"gore_spray",new Cue76("fx.gore_spray",2)},
             {"fist",new Cue76("fx.fist",3)},
             {"face",new Cue76("fx.face",4)},
             {"kick",new Cue76("fx.kick",2)},
@@ -50,6 +63,9 @@ namespace Amherst
             {"rifle_far",new Cue76("fx.rifle_far",2)},
             {"smg",new Cue76("fx.smg",3)},
             {"smg_far",new Cue76("fx.smg_far",2)},
+            {"carbine.single",new Cue76("fx.carbine.single",2)},
+            {"carbine.burst",new Cue76("fx.carbine.burst",2)},
+            {"carbine_far",new Cue76("fx.carbine.far",2)},
             {"open",new Cue76("ui.open",2)},
             {"close",new Cue76("ui.close",2)},
             {"move",new Cue76("ui.move",2)},
@@ -132,15 +148,29 @@ namespace Amherst
             {"run_leaves",new Cue76("fx.run_leaves",8)},
             {"walk_wood",new Cue76("fx.walk_wood",8)},
             {"run_wood",new Cue76("fx.run_wood",8)},
+            {"dog.bark",new Cue76("fx.dog.bark",4)},
+            {"dog.far",new Cue76("fx.dog.far",4)},
+            {"dog.growl",new Cue76("fx.dog.growl",1)},
+            {"dog.pant",new Cue76("fx.dog.pant",1)},
+            {"dog.claws",new Cue76("fx.dog.claws",1)},
+            {"dog.snarl",new Cue76("fx.dog.snarl",1)},
+            {"dog.leap",new Cue76("fx.dog.leap",2)},
+            {"dog.bite",new Cue76("fx.dog.bite",2)},
+            {"dog.yelp",new Cue76("fx.dog.yelp",2)},
+            {"dog.whimper",new Cue76("fx.dog.whimper",2)},
+            {"dog.collar",new Cue76("fx.dog.collar",2)},
         };
 
-        internal static void Fx76(string key,Vector3 at,float strength=1)=>Effect76(key,at,strength,false);
+        internal static void Register80(string group){
+            cues76[group.Substring(3)]=new Cue76(group,2);
+        }
+        internal static void Fx76(string key,Vector3 at,float strength=1){Effect76(key,at,strength,false);Game?.Layer82(key,at,strength);}
         internal bool InterfaceMuted76=>mute;
         internal static void Ui76(string key)=>Effect76(key,Valley.CamPos,1,true);
 
         static bool Effect76(string key,Vector3 at,float strength,bool ui){
             if(Valley.Headless||strength<=0||!cues76.TryGetValue(key,out var cue))return false;
-            float reach=ui?8:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
+            float reach=ui?8:key=="train"?1600:key=="dog.far"?145:key=="stands"||key=="tower"||key=="bell"?280:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
             if(!ui&&Game&&Game.rooms19Room!=null)reach*=.5f;
             if((at-Valley.CamPos).sqrMagnitude>reach*reach)return false;
             var line=Voice76.Pick76(cue.group,500+cue.next);
@@ -148,7 +178,15 @@ namespace Amherst
             if(cue.baseGain==0)cue.baseGain=line.gain;
             line.gain=cue.baseGain*Mathf.Clamp(strength,0,1.5f)*((cue.next&1)==0?1:.96f);
             // A shot may take the place of a footstep when everything sounds at once.
-            int rank=key.StartsWith("walk_",System.StringComparison.Ordinal)||key.StartsWith("run_",System.StringComparison.Ordinal)||key=="shell"?0:1;
+            int rank=key switch{
+                "pistol" or "rifle" or "smg" or "shotgun" or "revolver" or "thunder"=>2,
+                "train" or "bell" or "cafe" or "market" or "playground" or "pond" or "rain" or "storm" or "leaves" or "crickets" or "distant"=>-1,
+                "wetshoe" or "wetheel" or "parkwet" or "wetjog" or "shell"=>0,
+                _=>line.world80?-1:key.StartsWith("walk_",System.StringComparison.Ordinal)||key.StartsWith("run_",System.StringComparison.Ordinal)?0:
+                    key.EndsWith("_far",System.StringComparison.Ordinal)?2:1
+            };
+            if(key=="train")line.near=125;
+            else if(key=="bell"||key=="tower"||key=="stands")line.near=25;
             bool played=ui?Game&&!Game.mute&&Game.voice14&&Game.voice14.Cue76(line,cue.next):
                 Voice76.Play76(line,0,rank,at,reach);
             if(played)cue.next=(cue.next+1)%cue.count;

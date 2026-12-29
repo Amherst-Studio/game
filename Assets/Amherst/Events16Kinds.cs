@@ -339,6 +339,7 @@ namespace Amherst
         }
         static int Events16WalletCash(int number)=>12+Valley.HashInt(number==0?Valley.Frame:number,19);
         internal static int Events16Reward(int kind,Prize result,int number,Events16Host host){
+            if(Quest84Of(kind) is Quest84 quest)return Settles84(kind,result)?Mathf.Clamp(quest.Reward(result,number),0,5000):0;     // paid is completed, for friends too
             int Tip(int amount)=>host==null?amount:host.Events16Tip(amount);
             return (kind,result) switch {
                 (Events16Bag,Prize.Complete)=>Tip(24),
@@ -372,10 +373,21 @@ namespace Amherst
                 _=>0
             };
         }
+        internal static string RewardLabel88(int kind)=>kind switch{
+            Events16Sprint or Events20Prophet=>"Bet",
+            Events16Taxi or Events16Student or Events20LostStudent=>"Fare",
+            Events16Crates=>"Delivery",
+            Events16Music=>"Tip",
+            _=>Quest84Of(kind)?.Title??"Reward"
+        };
         void Events16Finish(Homecoming game,Prize result,int rep,string why){
             if(result!=Prize.None){
                 if(coop29Number!=0)game.Coop29PayHelpers(result);
-                else Events16Pay(game,Events16Reward(events16Kind,result,0,this),why);
+                else{
+                    int dollars=Events16Reward(events16Kind,result,0,this);
+                    Events16Pay(game,dollars,RewardLabel88(events16Kind));Won84(game,events16Kind,dollars,true);
+                }
+                if(Settles84(events16Kind,result))Mark84(events16Kind);
             }
             if(rep!=0)Events16AddRep(rep);
             Events16Clear(why);
@@ -558,7 +570,7 @@ namespace Amherst
         void Events16TipMusic(Homecoming game){
             int tip=events16Rep>=25?3:events16Rep<=-25?6:4;
             if(game.StreetCash<tip){Events16Say("Player","Yikes. Keep your coins, you need 'em more.",2.2f);events16Joined=false;return;}
-            if(!Events16Pay(game,-tip,"tip"))return;
+            if(!Events16Pay(game,-tip,"Tip"))return;
             Events16AddRep(4);
             events16Phase=1;events16Beat=0;
             Events16Say("Player",events16Rep>=20?"My favorite patron! Stick around for this.":"Hell yeah! Hang on, this chorus slaps.",2.6f);
@@ -584,7 +596,7 @@ namespace Amherst
             events16Stake=10;
             if(game.StreetCash<events16Stake){Events16Say("Runner","Ten bucks up front, champ. No IOUs.",2.2f);events16Joined=false;return;}
             if(!game.Events16Afoot){Events16Say("Runner","On foot, genius. No engines allowed.",2.2f);events16Joined=false;return;}
-            if(!Events16Pay(game,-events16Stake,"bet")){events16Joined=false;return;}
+            if(!Events16Pay(game,-events16Stake,"Bet")){events16Joined=false;return;}
             events16Phase=1;events16Play=0;
             events16Mark=events16Corner;events16Goal=events16Corner;
             events16GoalLine="Corner ahead";
@@ -624,6 +636,7 @@ namespace Amherst
             for(int i=0;i<Events16PropMax;i++){
                 if(!events16Prop[i].on||events16Prop[i].kind!=1)continue;
                 if((game.Events16Player-events16Prop[i].at).sqrMagnitude>2.1f*2.1f)continue;
+                Homecoming.LifeFx82("fx.cratetap82",game.StandingPoint(events16Prop[i].at,.35f),.27f);
                 Events16PropDrop(i);
                 events16Got++;
                 events16GoalLine="Crates  "+events16Got+" / 6";
@@ -645,7 +658,7 @@ namespace Amherst
                 if(!events16Prop[i].on||events16Prop[i].kind!=3)continue;
                 for(int c=0;c<Events16PropMax;c++){
                     if(!events16Prop[c].on||events16Prop[c].kind!=1)continue;
-                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f)Events16PropDrop(c);
+                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f){Homecoming.LifeFx82("fx.cratehit82",game.StandingPoint(events16Prop[c].at,.35f));Events16PropDrop(c);}
                 }
             }
             int left=0;

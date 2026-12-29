@@ -65,12 +65,14 @@ namespace Amherst
         float Street13FadeStart32=>street13Outcome==2?2f:1.4f;
         float Street13Dark32=>(outcomeSkip36?1:Mathf.Clamp01((street13OutcomeClock-Street13FadeStart32)/(Street13MoveAt-Street13FadeStart32-.1f)))*
             Mathf.Clamp01((Street13OutcomeTime-street13OutcomeClock)/1.2f);
+        const float StatusTop88=72,StatusTall88=92;
+        internal const float BannerTop88=StatusTop88+StatusTall88+12;
         partial void PlayHud(){
             if(!street13On||aboard14)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
-            float x=W-222,y=72;
+            float x=W-222,y=StatusTop88;
             bool weapon=Arms29Any;
-            Fill(x,y,196,weapon?92:76,shade);
+            Fill(x,y,196,weapon?StatusTall88:76,shade);
             for(int i=0;i<5;i++){
                 Color c=new Color(.3f,.32f,.36f,.7f);
                 if(i<street13Stars)c=street13Searching&&Mathf.Repeat(Time.unscaledTime*2,1)<.5f?new Color(Gold.r,Gold.g,Gold.b,.28f):Gold;
@@ -83,7 +85,7 @@ namespace Amherst
             Fill(x+66,y+62,122*part,8,street13Flash>0||part<.3f?new Color(.93f,.27f,.19f):Mint);
             Arms29Hud(x,y+74);
             if(wheelOpen70)WheelHud70();
-            if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
+            if(street13TickClock>0)Right(street13TickText,x-324,y+34,314,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
             Heat21Hud(x,y);
             Fight30Hud();

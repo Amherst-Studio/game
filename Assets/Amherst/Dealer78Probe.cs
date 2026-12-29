@@ -77,6 +77,7 @@ namespace Amherst
             yield return Settle(6);
             var host=Pad16.Host;
             host.pad16ProbeStarted=host.pad16Probe=true;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
             host.pad16Virtual=InputSystem.AddDevice<Gamepad>();
             host.pad16UsingPad=false;
             var key=Actions.Legacy(Cmd.Interact);

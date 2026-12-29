@@ -35,7 +35,7 @@ namespace Amherst
             guns27Light.range=7;guns27Light.intensity=900;guns27Light.shadows=LightShadows.None;guns27Light.enabled=false;
         }
         void Guns27ArtDispose(){
-            guns27Props.Dispose();
+            DisposeTown84();guns27Props.Dispose();
             if(guns27Mesh)Destroy(guns27Mesh);
             if(guns27Holder)Destroy(guns27Holder);
             if(guns27Steel)Destroy(guns27Steel);
@@ -71,21 +71,23 @@ namespace Amherst
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }
-        static void Report76(int row,Vector3 at){
+        static void Report76(int row,Vector3 at,bool burst81=false){
             if(Valley.Headless)return;
             float distance76=(Valley.CamPos-at).sqrMagnitude,reach76=Arms29.Rows[row].heard;
             if(distance76>reach76*reach76)return;
             bool far76=distance76>35*35;
             string key76=row switch{
+                _ when row==Arms29.SpecialTown84=>far76?"rifle_far":"rifle",
                 8=>far76?"revolver_far":"revolver",
                 9=>far76?"shotgun_far":"shotgun",
                 10=>far76?"rifle_far":"rifle",
                 11=>far76?"smg_far":"smg",
+                Arms29.Carbine81=>far76?"carbine_far":burst81?"carbine.burst":"carbine.single",
                 _=>far76?"pistol_far":"pistol"
             };
-            Fx76(key76,at);
+            Fx76(key76,at,row==Arms29.SpecialTown84?1.25f:1);
         }
-        readonly float[] reloadPhase76=new float[Net16.Net16Session.MaxPeers+1];
+        readonly float[] reloadPhase76=new float[Net16.Net16Session.MaxPeers+1+Street13CopCount];
         // Both the local grip and a friend's grip open at 20 percent and close at 90.
         void ReloadSound76(int seat,int row,float phase,Vector3 at){
             float before=reloadPhase76[seat];
@@ -182,6 +184,10 @@ namespace Amherst
                 var side=o.rag==null?body.right:hips.forward;
                 var up=o.rag==null?Vector3.up:hips.right;
                 o.draw77=Mathf.MoveTowards(o.draw77,o.guns27Drawn?1:0,dt*5);
+                if(o.carbine81){
+                    if(o.rag==null&&!o.guns27Dead&&o.coop29Down<=0)HoldCarbine81(o,forward);
+                    continue;
+                }
                 if(o.rag==null&&!o.guns27Dead&&(o.guns27Drawn||o.draw77>0))
                     Guns27Put(Arms29HoldShort(o.rig,7,forward,0,Mathf.SmoothStep(0,1,o.draw77),0));
                 var at=hips.position+(side*.175f-up*.06f)*o.rig.stature;
@@ -192,7 +198,7 @@ namespace Amherst
             // The armed townsperson, only once it is out.
             if(guns27Shooter.state==2||guns27Shooter.state==3){
                 var f=folks[guns27Shooter.slot];
-                if(f.alive&&f.id==guns27Shooter.id&&f.near>=0&&f.rag==null){
+                if(f.alive&&f.id==guns27Shooter.id&&f.near>=0&&f.rag==null&&!HeldFolk81(f)){
                     var rig=folkPool[f.near];
                     var aim=rig.body.forward;
                     float draw=guns27Shooter.state==2?Mathf.SmoothStep(0,1,guns27Shooter.clock/Guns27DrawTime):1;
@@ -214,7 +220,7 @@ namespace Amherst
             for(int i=0;i<guns27Drops.Length;i++){
                 if(!guns27Drops[i].on||!Valley.Visible(guns27Drops[i].at,.4f))continue;
                 var pose=Matrix4x4.TRS(guns27Drops[i].at,Quaternion.Euler(0,guns27Drops[i].yaw,90),Vector3.one);
-                Guns27Put(pose);
+                Arms29Put(guns27Props,guns27Drops[i].row81,pose,0,false);
                 if(knife20GlintMesh!=null&&knife20GlintMat!=null){
                     float pulse=.75f+.45f*Mathf.Sin(Valley.Time*9f);
                     guns27Props.Put(knife20GlintMesh,knife20GlintMat,Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(0,.055f,.12f)),

@@ -474,7 +474,7 @@ namespace Amherst
                         case Valley.Sys.Night:NightStart();break;
                         case Valley.Sys.Traffic:TrafficStart();try{Drivers23Start();}catch(Exception e){Debug.LogException(e);}break;
                         case Valley.Sys.CarFeel:CarFeelStart();CarFeelLoad(extras);break;
-                        case Valley.Sys.Audio:AudioStart();break;
+                        case Valley.Sys.Audio:AudioStart();Init82();break;
                         case Valley.Sys.Kerbside:KerbsideStart();break;
                         case Valley.Sys.Play:PlayStart();PlayLoad(extras);break;
                         case Valley.Sys.Errands:ErrandsStart();ErrandsLoad(extras);break;
@@ -521,7 +521,10 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkLate(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysLate+2,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficLate(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysLate+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelLate(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysLate+4,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
+#if AMHERST_TESTS
+            Stage82();
+#endif
+            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);Late82(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
@@ -717,7 +720,7 @@ namespace Amherst
         }
         void Footfall(int side,Vector3 position){
             Valley.FootfallCount++;Valley.FootfallSide=side;Valley.FootfallPos=position;Valley.FootfallGround=Valley.OnSurface;
-            if(On(Valley.Sys.Audio))try{AudioFootfall(side,position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
+            if(On(Valley.Sys.Audio))try{AudioFootfall(side,position,Valley.OnSurface,runWeight);Stride82(position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
 
         // ---- HUD and menus ----

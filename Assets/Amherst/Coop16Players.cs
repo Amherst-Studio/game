@@ -23,11 +23,15 @@ namespace Amherst
             readonly byte[] armed34=new byte[Keep];
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
-            public void Clear(){count=head=0;Shown=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0){
-                if(count>0&&ids[head]!=id)Clear();
+            int plane79;
+            public void Clear(){count=head=0;Shown=0;plane79=0;}
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
+                if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
+                // Car packets use map Y (+1) or world Z (-1). Keep the bearing while parked.
+                plane79=arc79;
+                if(arc79!=0&&count>0&&p.x==at[head].x&&p.z==at[head].z)yaw=turn[head];
                 double sample=now-t;
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
@@ -54,8 +58,7 @@ namespace Amherst
                     if(when[a]<=t){
                         float u=a==b?0:(float)((t-when[a])/(when[b]-when[a]));
                         if((at[b]-at[a]).sqrMagnitude>900)u=1;
-                        p=Vector3.Lerp(at[a],at[b],u);
-                        yaw=turn[a]+Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad*u;
+                        Between79(a,b,u,out p,out yaw);
                         return true;
                     }
                     b=a;
@@ -71,6 +74,23 @@ namespace Amherst
                 }
                 return false;
             }
+            // Advance position and bearing through the same fraction of a circular arc.
+            void Between79(int a,int b,float f,out Vector3 p,out float yaw){
+                float angle=Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+                p=Vector3.LerpUnclamped(at[a],at[b],f);
+                yaw=turn[a]+angle*f;
+                if(plane79==0||Mathf.Abs(angle)<.0001f)return;
+                var chord=at[b]-at[a];
+                float half=angle*.5f,offset=(2*f-1)*half;
+                float along=f,side=-half*f*(1-f);
+                if(Mathf.Abs(half)>.025f){
+                    float inv=.5f/Mathf.Sin(half);
+                    along=.5f+Mathf.Sin(offset)*inv;
+                    side=(Mathf.Cos(half)-Mathf.Cos(offset))*inv;
+                }
+                p.x=at[a].x+along*chord.x-side*plane79*chord.z;
+                p.z=at[a].z+along*chord.z+side*plane79*chord.x;
+            }
             // About 100 ms behind what was last heard.
             public bool Sample(double now,out Vector3 p,out float yaw){
                 p=default;yaw=0;if(count==0)return false;
@@ -84,8 +104,7 @@ namespace Amherst
                         Shown=t;
                         // a jump of this size is a teleport, not a movement
                         if((at[newer]-at[older]).sqrMagnitude>30*30){p=at[newer];yaw=turn[newer];return true;}
-                        p=Vector3.LerpUnclamped(at[older],at[newer],f);
-                        yaw=turn[older]+Mathf.DeltaAngle(turn[older]*Mathf.Rad2Deg,turn[newer]*Mathf.Rad2Deg)*Mathf.Deg2Rad*f;
+                        Between79(older,newer,f,out p,out yaw);
                         return true;
                     }
                     newer=older;
@@ -94,6 +113,11 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal CastRig double85;
+            internal Vector2 echoAt85;
+            internal float echoYaw85,echoStep85,echoSpeed85;
+            internal int echoPerson85=-1;
+            internal bool echoOn85;
             internal int motion77,sample77;
             internal float progress77,firedAt77=-1;
             internal int bailKind70;
@@ -173,6 +197,7 @@ namespace Amherst
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
+            if(g.double85?.body)Destroy(g.double85.body.gameObject);
             Shelter28Guest(g,null);
             g.Stop52();
             Coop29DisposeGuest(g);coop29Dressed[id]=false;
@@ -190,7 +215,7 @@ namespace Amherst
         float coop16MyStride;
         int lastPoseStamp34=-1;
         void Coop16SendPlayers(bool firing=false){
-            if(Coop16Me<0)return;
+            if(coop16==null||coop16.MyId<0)return;
             bool triumph=TriumphRiding||Bike29Riding,riding=Coop16Riding,phone=aboard14&&rideCar14!=null;
             bool foot=walking&&!triumph&&!phone&&!lake27Riding&&bus30Seat==null;
             int flags=(foot?F16Walking:0)|(triumph?F16Triumph:0)|(touring?F16Coupe:0)|(riding||aboard14?F16Riding:0);
@@ -233,7 +258,7 @@ namespace Amherst
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
-            if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
+            if(QuestOn84||Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
             if(rooms19Room!=null)flags|=F16Indoors;
@@ -266,6 +291,7 @@ namespace Amherst
                 parkYaw=Coop16Wrap(street13Other?street13OwnHeading:parkedHeading),lean=(int)(Mathf.Clamp01(missions13Lean/2)*255),
                 pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
             };
+            if(foot&&(flags&F16Down)!=0)p.pace=playerHit80;
             p.race=Coop16RaceNow(out p.gate)+1;
             if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
             else Coop29SendPose(ref p.pose);
@@ -289,6 +315,7 @@ namespace Amherst
                     else if(missions13LoanActor>=0){p.type=missions13LoanShape;p.paint=3;}
                 }
             }
+            Pack85(ref p);
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,firing);
         }
@@ -336,6 +363,7 @@ namespace Amherst
                     var body=fleet78>=0?Cars18.Body(fleet78):null;
                     var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
                     var motion=g.boarding52;
+                    if(into)Fx76("seat",g.rig.pelvis.position,.4f);
                     motion.Capture(g.rig,Mathf.Abs(g.speed)<.1f);
                     motion.Begin(into,body,(vehicle&F16Coupe)!=0,g.shell?g.shell.GetChild(0):null,
                         into?at:g.at,turn,into?g.rig.pelvis.position:at);
@@ -385,6 +413,7 @@ namespace Amherst
                     if(coast70==32&&loan<0){parkAt=g.parkedMap;parkYaw=g.parkedHeading;}
                 }
             }
+            PeerHeld82(g,flags,p.pose.held,at);
             g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
@@ -393,7 +422,8 @@ namespace Amherst
             guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon);
+            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
+            Hear85(g,in p);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -437,7 +467,12 @@ namespace Amherst
                 if(!g.here||!g.heard||id==Coop16Me)continue;
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
+                var previous79=g.at;
                 g.track.Sample(now,out g.at,out g.yaw);
+                if(Coop29Phone(g)){
+                    var delta=g.at-previous79;
+                    if(delta.sqrMagnitude<400)g.travel+=delta.magnitude*Mathf.Sign(Vector2.Dot(new Vector2(delta.x,-delta.z),Direction(g.yaw)));
+                }
                 if(g.elapsed52>=0){
                     if(g.elapsed52>=g.boarding52.walk+Open18Long+Climb18Long+Shut18Long||
                        (g.flags&(F16Down|F16Triumph|F16Riding))!=0||g.person!=g.rigPerson)g.Stop52();
@@ -447,6 +482,7 @@ namespace Amherst
                 }
                 if(g.Switch30Leaving!=null&&g.Switch30Leaving.Tick(dt))g.Switch30Leaving=null;
                 Coop16ShowPlayer(g,dt);
+                ShowEcho85(g,late);
             }
             coop16KnifeProps.Finish();
             if(Coop16Riding)Coop16RideAlong();
@@ -461,7 +497,7 @@ namespace Amherst
             bool own=!foot&&!triumph&&!riding&&g.pose.pose!=Lake27BoatPose&&(g.flags&F16Other)==0;
             bool parked=!own&&(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
             if((!foot&&!triumph&&!riding&&!own&&g.pose.pose!=Lake27BoatPose||phone)&&near){
-                g.travel+=g.speed*dt;
+                if(!phone)g.travel+=g.speed*dt;
                 var pose=Matrix4x4.TRS(g.at,turn,Vector3.one);
                 // Their place already counts the height: the wheels go back down to the road.
                 if(!phone&&g.takenLift!=0){
@@ -652,6 +688,8 @@ namespace Amherst
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
+                int code80=Mathf.RoundToInt(g.pace*255);
+                if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
                 return;
             }

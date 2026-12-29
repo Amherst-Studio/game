@@ -15,7 +15,10 @@ namespace Amherst
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
             public float crash8Back;      // metres still to back up, to get the nose out
-            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;}
+            public void Crash8Fresh(){
+                crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
+                steer79=default;odo79=recover79=0;backing79=false;
+            }
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
@@ -182,6 +185,8 @@ namespace Amherst
                 body.AddForce(-right*Mathf.Clamp(across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
                 var spin=body.angularVelocity;
                 spin.y*=1-1.6f*Step;
+                // Four tires scrub a standing car's turn to a stop. In a fast slide they are busy with the slide.
+                spin.y=Mathf.MoveTowards(spin.y,0,(eased?1.2f:5.5f/(1+v.magnitude/6))*Step);
                 body.angularVelocity=spin;
             }
         }
@@ -237,20 +242,23 @@ namespace Amherst
             if(s.damage>=2.5f||s.car!=null&&Wreck31Dead(Wreck31Traffic(s.car)))return false;
             var turn=s.body.rotation;
             if((turn*Vector3.up).y<.9f)return false;
-            var rel=SolidMap(s.body.position)-s.car.lane;
-            var dir=s.car.forward;
-            var f=SolidMap(turn*Vector3.forward).normalized;
-            return Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.4f&&Mathf.Abs(Vector2.Dot(rel,dir))<12&&Vector2.Dot(f,dir)>.8f;
+            var c=s.car;
+            if(c.ride14)return true;
+            var lane=c.curving?OnCurve(c,c.along,out var dir):TrafficLane(c,c.position,c.to,out dir);
+            var rel=SolidMap(s.body.position)-lane;
+            return Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<4&&Mathf.Abs(Vector2.Dot(rel,dir))<12;
         }
         void Crash8Rejoin(int i){
             var s=crash8Cars[i];var c=s.car;
-            if(c.life21==1&&!c.ride14)PoseCar(c);
+            if(!c.ride14)PoseCar(c);
             var map=SolidMap(s.body.position);
+            c.facing18=SolidMap(s.body.rotation*Vector3.forward).normalized;
+            c.at18=map;c.odo79=c.traveled;c.steer79=default;
             float ahead=Vector2.Dot(map-c.lane,c.forward);
             Crash8Release(i);
             if(ahead>0&&!c.curving&&!c.ride14){MoveCar(c,ahead);PoseCar(c);}
-            c.crash8Blend=Vector2.ClampMagnitude(map-c.lane,6);
-            c.lane+=c.crash8Blend;
+            c.crash8Blend=map-c.lane;c.lane=map;
+            if(!c.ride14&&Vector2.Dot(c.forward,c.Facing)<.91f)c.recover79=.001f;
             c.speed=c.startSpeed=0;c.holdFor=.8f;c.stuck=0;
             crash8Rejoined++;
         }
@@ -356,12 +364,16 @@ namespace Amherst
         }
         float RampRoom(Neighbor car,float meters){
             meters=RampOncoming(car,meters);
-            if(!RampAhead(car,car.crash8Swerve,out float ahead,out float want)||ahead<0||(want<0?car.crash8Swerve<want+.2f:car.crash8Swerve>want-.2f))return meters;
+            // Compare the actual body to the ramp, even when the wheels trail the lane target.
+            float actual=car.crash8Past==RampPast?car.offset86:car.crash8Swerve;
+            if(!RampAhead(car,actual,out float ahead,out float want)||ahead<0)return meters;
+            if(car.crash8Past==RampPast&&want*car.crash8Want<0)
+                want+=Mathf.Sign(car.crash8Want)*(Side15Host.Side15RampWide+BodyWidth(car)+.7f);
+            if(want<0?actual<want+.2f:actual>want-.2f)return meters;
             // Not yet cleared to pull out: wait far enough back to do it, since the car only moves across while rolling.
-            float across=car.crash8Past==RampPast?0:Mathf.Abs(want-car.crash8Swerve)/.7f+1;
+            float across=car.crash8Past==RampPast?0:Mathf.Abs(want-car.crash8Swerve)/.45f+4;
             float room=Mathf.Max(0,ahead-(Side15Host.Side15RampLen+BodyLength(car))*.5f-1.5f-across);
-            // Cleared, but already too close to roll: ease across where it stands, or it is there for good.
-            if(room<=0&&car.stuck>2&&car.crash8Past==RampPast)car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,want,.8f*Valley.Dt);
+            if(room<.01f)room=0;
             if(room>=meters+car.speed*car.speed/12)return meters;
             car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));car.braking=true;
             return Mathf.Min(meters,room);
@@ -389,24 +401,21 @@ namespace Amherst
         // Pulled up too close to get its nose out: back, as a driver would, and come at it again.
         bool Crash8Back(Neighbor c,float dt){
             if(c.crash8Back<=0)return false;
-            int from=c.to-c.step;var points=c.road.points;
-            float step=Mathf.Min(c.crash8Back,1.2f*dt);
-            if(c.crash8Past==0||c.curving||(uint)from>=points.Length||!Collide16BehindFree(c,step+.3f)){c.crash8Back=0;return false;}
-            var line=(points[c.to]-points[from]).normalized;
-            var back=c.position-line*step;
-            if(Vector2.Dot(back-points[from],line)<=0){
-                int before=from-c.step;
-                if((uint)before>=points.Length){c.crash8Back=0;return false;}
-                c.to=from;back=points[from];
-            }
-            c.position=back;c.crash8Back-=step;c.traveled-=step;
-            c.speed=0;c.braking=true;c.stuck+=dt;
-            PoseCar(c);Crash8Offset(c,0,dt);
+            if(c.crash8Past==0||c.curving){c.crash8Back=0;return false;}
+            // Back with opposite lock so the nose points toward the opening.
+            var right=new Vector2(-c.forward.y,c.forward.x);
+            var lane=TrafficLane(c,c.position,c.to,out _);
+            float actual=Vector2.Dot(c.at18-lane,right);
+            float offset=actual-Mathf.Sign(c.crash8Want-actual)*.75f;
+            if(!Reverse86(c,ref c.crash8Back,dt,offset,1.2f)){c.crash8Back=0;return false;}
+            c.offset86=Vector2.Dot(c.at18-lane,right);
+            c.stuck+=dt;
             return true;
         }
         // Going round one wreck, it goes round whatever else stands on that side of it too.
+        bool Parked86(Neighbor c)=>Standing14(c)||Unloading22(c)||c.gone&&c.speed<.1f;
         bool Rounds22(Neighbor c,Neighbor other){
-            if(c.crash8Past==0||c.crash8Past==RampPast||!Standing14(other))return false;
+            if(c.crash8Past==0||c.crash8Past==RampPast||!Parked86(other))return false;
             var right=new Vector2(-c.forward.y,c.forward.x);
             float side=Vector2.Dot(other.lane-c.lane,right)+c.crash8Swerve-c.crash8Want;   // from the line it is moving to
             return side>Half22(other,c.forward)+BodyWidth(c)*.5f+.1f;
@@ -414,19 +423,85 @@ namespace Amherst
         // Half of a body's width as seen along a heading.
         static float Half22(Neighbor c,Vector2 along)=>
             .5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,new Vector2(-along.y,along.x)))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,along)));
+        const float PassSpeed89=5.5f;
+        static float RunUp89(float length,float obstacle)=>.5f*(length+obstacle)+11;
+        static float Return89(float length,float obstacle)=>.5f*(length+obstacle)+2;
+        static float Offset89(float side,float width,float half)=>side-half-width*.5f-1.15f;
+        static float PassTime89(float distance,float pace,float throttle){
+            // From rest, allow for the throttle ramp and time to straighten.
+            return distance/pace+.5f*pace/Mathf.Max(1.5f,throttle)+1;
+        }
+        static bool Gap89(float ahead,float speed,float end,float seconds)=>
+            ahead>=end+speed*seconds;
+
+        static float YieldSpeed89(Neighbor car){
+            return Mathf.Sqrt(5*Mathf.Max(0,car.manners22.stop89-car.traveled));
+        }
+
+        bool Clear89(Neighbor car,Neighbor van,float ahead,float want,Vector2 right){
+            ref var m=ref car.manners22;
+            float end=ahead+Return89(BodyLength(car),BodyLength(van))+14;
+            float seconds=PassTime89(end,Mathf.Clamp(m.cap,2,PassSpeed89),m.throttle71);
+            Neighbor yield=null;
+            float nearest=float.PositiveInfinity;
+            bool blocked=false;
+            for(int k=0;k<traffic.Count;k++){
+                var o=traffic[k];
+                if(o==car||o==van||o.deck!=car.deck)continue;
+                var at=o.lane-car.lane;
+                float a=Vector2.Dot(at,car.forward),b=Vector2.Dot(at,right);
+                float half=.5f*(BodyLength(o)+BodyLength(car));
+                if(a< -half-1)continue;
+                float width=.5f*(BodyWidth(car)+BodyWidth(o))+.7f;
+                if(Mathf.Abs(b-want)>width){
+                    // Leave the queue in order and keep the return lane clear.
+                    if(a>0&&a<end&&Mathf.Abs(b)<width&&o.crash8Past!=van.uid)blocked=true;
+                    continue;
+                }
+                float facing=Vector2.Dot(o.forward,car.forward);
+                if(facing>.8f&&o.crash8Past==van.uid&&a>half+4)continue;
+                float room=a-half-end;
+                if(facing>-.8f||o.crash8!=0){
+                    if(room<0)blocked=true;
+                    continue;
+                }
+                if(room<0){blocked=true;continue;}
+                if(o.manners22.yield89<=0&&Gap89(a-half,Mathf.Max(o.speed,5),end,seconds))continue;
+                // A driver too close to stop must go through before the one who yields.
+                if(room<o.speed*o.speed/6&&o.manners22.yield89<=0){blocked=true;continue;}
+                if(room<nearest){nearest=room;yield=o;}
+            }
+            if(yield==null)return !blocked;
+            if(car.stuck<20&&yield.manners22.yield89<=0||yield.duty22!=Duty22.None||yield.manners22.Priority||yield.ride14||
+                yield.manners22.move!=Move22.Lane)return false;
+            // Ask the next driver who can brake comfortably. The queue behind follows.
+            ref var offer=ref yield.manners22;
+            if(offer.yield89<=0)offer.stop89=yield.traveled+Mathf.Max(0,nearest-5);
+            offer.yield89=Mathf.Max(.6f,offer.yield89);
+            if(blocked||yield.speed>.15f||YieldSpeed89(yield)>0)return false;
+            offer.yield89=Mathf.Max(seconds,offer.yield89);
+            Flash22(yield);
+            return true;
+        }
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
             if(!coop16ServerOn&&OwnRound16(car))return;
             if(RampAhead(car,0,out float near,out float round)){           // just posed on its lane, not yet offset
                 // Kept up to date: from 45 m back, round a bend, the ramp can look further out of the lane than it is.
-                if(car.crash8Past==RampPast){if(round*car.crash8Want>0)car.crash8Want=round;return;}
+                if(car.crash8Past==RampPast){
+                    if(round*car.crash8Want<0)round+=Mathf.Sign(car.crash8Want)*(Side15Host.Side15RampWide+BodyWidth(car)+.7f);
+                    car.crash8Want=round;return;
+                }
                 // Only into a free lane; until then the car waits in front of the ramp (see RampRoom).
                 var across=new Vector2(-car.forward.y,car.forward.x);
                 for(int k=0;k<traffic.Count;k++){
                     var o=traffic[k];if(o==car||o.deck!=car.deck)continue;
                     var at=o.lane-car.lane;
                     float a=Vector2.Dot(at,car.forward),b=Vector2.Dot(at,across);
-                    if(a>-6&&a<near+45&&Mathf.Abs(b-round)<2.1f&&Vector2.Dot(o.forward,car.forward)<.5f)return;
+                    if(a>-6&&a<near+45&&Mathf.Abs(b-round)<2.1f&&Vector2.Dot(o.forward,car.forward)<.5f){
+                        if(o.speed<.2f&&a>near+24)continue;
+                        car.waitReason62="oncoming";car.waitUid62=o.uid;return;
+                    }
                 }
                 car.crash8Past=RampPast;car.crash8Want=round;
                 return;
@@ -436,31 +511,51 @@ namespace Amherst
                 bool keep=false;
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
-                    if(other.uid!=car.crash8Past&&!Life21Beside(car,other)||other.crash8==0&&!Standing14(other))continue;
-                    keep=Life21On&&keep||Vector2.Dot(other.lane-car.lane,car.forward)>-6.5f&&(other.lane-car.lane).sqrMagnitude<20*20;
+                    if(other.uid!=car.crash8Past&&!Life21Beside(car,other))continue;
+                    if(other.crash8==0&&!Parked86(other)&&other.manners22.move!=Move22.Merge)continue;
+                    float tail=Return89(BodyLength(car),BodyLength(other));
+                    keep|=Vector2.Dot(other.lane-car.lane,car.forward)>-tail&&(other.lane-car.lane).sqrMagnitude<26*26;
                 }
                 if(!keep){car.crash8Past=0;car.crash8Want=0;return;}
                 var across=new Vector2(-car.forward.y,car.forward.x);
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
-                    if(other==car||other.deck!=car.deck||!Standing14(other))continue;
+                    if(other==car||other.deck!=car.deck||!Parked86(other))continue;
                     var rel=other.lane-car.lane;
                     float ahead=Vector2.Dot(rel,car.forward);
                     if(ahead<0||ahead>13)continue;
-                    float want=Vector2.Dot(rel,across)-Half22(other,car.forward)-BodyWidth(car)*.5f-.45f;
+                    float want=Offset89(Vector2.Dot(rel,across),BodyWidth(car),Half22(other,car.forward));
                     if(want<car.crash8Want&&want>=-4.6f&&Mathf.Abs(Vector2.Dot(rel,across))<2.6f)car.crash8Want=want;
                 }
                 return;
             }
-            if(car.stuck<Life21Wait35||car.curving)return;
+            ref var m=ref car.manners22;
+            if(car.curving||car.held||car.gone||car.crash8Swerve!=0||car.speed>.1f||m.retry>0||
+                car.stuck<Life21Wait35&&!m.Priority)return;
             var right=new Vector2(-car.forward.y,car.forward.x);
             for(int j=0;j<traffic.Count;j++){
                 var wreck=traffic[j];
-                if(wreck==car||wreck.deck!=car.deck||!Standing14(wreck)||Life21Leaving(wreck))continue;
-                if(car.stuck<3.5f&&wreck.life21==0)continue;
+                if(wreck==car||wreck.deck!=car.deck||!Parked86(wreck)||Life21Leaving(wreck))continue;
+                bool service=Unloading22(wreck)||wreck.gone&&wreck.speed<.1f;
+                if(!service&&car.stuck<3.5f&&wreck.life21==0)continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
-                if(ahead<0||ahead>13||Mathf.Abs(side)>2.6f)continue;
+                if(ahead<0||Mathf.Abs(side)>(service?.5f*(BodyWidth(car)+BodyWidth(wreck))+.7f:2.6f))continue;
+                if(service){
+                    if(ahead>RunUp89(BodyLength(car),BodyLength(wreck))+1||
+                        Vector2.Dot(car.forward,wreck.forward)<.8f)continue;
+                    float wait=m.driver==Driver22.Hurried?1:m.driver==Driver22.Careful||m.driver==Driver22.Senior71?3:2;
+                    if(!m.Priority&&car.stuck<wait+Valley.Hash01(car.uid,89))continue;
+                    float offset=Offset89(side,BodyWidth(car),Half22(wreck,car.forward));
+                    if(offset< -4.6f||offset>0)continue;
+                    if(car.duty22==Duty22.None&&!car.ride14)m.retry=.25f;
+                    if(!Clear89(car,wreck,ahead,offset,right)){
+                        car.waitReason62="passing gap";car.waitUid62=wreck.uid;continue;
+                    }
+                    car.crash8Past=wreck.uid;car.crash8Want=offset;
+                    return;
+                }
+                if(ahead>13)continue;
                 float want=side-Half22(wreck,car.forward)-BodyWidth(car)*.5f-.45f;
                 want=Mathf.Min(want,Life21Round(car,wreck));
                 if(want< -4.6f||want>0)continue;

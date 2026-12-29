@@ -135,8 +135,9 @@ namespace Amherst
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=Feet13&&!Coop16Riding&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
+            bool can=event81==null&&Feet13&&!Coop16Riding&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
             bool punch=Street13PunchPressed(),boot=Fight30StompKey();
+            if(can&&boot&&Kick81())return;
             // Keep swinging at a standing attacker over a fallen one. An explicit stomp still wins.
             bool free=(punch||boot)&&can&&street13Swing<0&&fight30Stomp<0;
             if(free&&(boot||Knife20Drawn||!Street13Threat34(Street13Target(Direction(bodyAngle))))&&Fight30Begin())punch=false;
@@ -191,6 +192,8 @@ namespace Amherst
             var dir=Direction(bodyAngle);
             if(!Knife20Drawn&&!coop29Away&&walker)PlayerBody76("punch",walker.position+Vector3.up*1.5f);
             if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
+            if(Punch81(dir))return;
+            if(TownStrike84(dir,Knife20Drawn?1:Arms29Tool?arms29Held:street13Combo==3?14:0))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
             int w=Arms29Tool?arms29Held:0;
             ref readonly var blowRow=ref Arms29.Rows[w];
@@ -292,6 +295,7 @@ namespace Amherst
             }
         }
         void Coop29FighterStep(ref Street13Person p,Folk f,float dt){
+            if(HeldFolk81(f)){p.swing=0;return;}
             p.clock+=dt;p.swing=Mathf.Max(0,p.swing-dt);
             if(p.mode==1&&p.clock>6)p.mode=0;
             else if(p.mode==2&&f.rag==null&&f.coop29Down<=0){

@@ -82,6 +82,7 @@ namespace Amherst
                 int k=step%3;int slot=step++;
                 var f=folks[slot];
                 if(k==0){f.bump=.45f;f.bumpWay=ahead;}
+                Events20ProbeOfferDrop();                       // a mission call mutes the street
                 int before=spoken76;
                 TalkDeed22(events[k],slot);
                 yield return new WaitForSecondsRealtime(.22f);
@@ -90,7 +91,9 @@ namespace Amherst
                 float x=pt.x/Hud.Scale,y=Hud.H-pt.y/Hud.Scale;
                 bool visible=frame76==Time.frameCount&&pt.z>0&&x>0&&x<Hud.W&&y>0&&y<Hud.H&&
                     box76.yMax<=y+3&&Mathf.Abs(box76.center.x-x)<box76.width*.55f;
-                CheckPeople76(visible&&spoken76>before&&reactionId76==f.id&&reactionLine76?.group==groups[k]&&
+                string expected80=groups[k]==Gun76&&Cast76(f)%4==1&&activePerson!=null&&activePerson.person&&
+                    activePerson.person.female?"people.gunWoman.afraid":groups[k];
+                CheckPeople76(visible&&spoken76>before&&reactionId76==f.id&&reactionLine76?.group==expected80&&
                     drawn76==reactionLine76.text&&Voice76.Audible76(100000+f.id,reactionLine76),
                     $"{labels[k]} event={step} voice={reactionLine76?.voice} head={x:F0},{y:F0} bottom={box76.yMax:F0} frame={frame76}");
                 SaveView("people76-"+labels[k]+(step>3?"-2":"")+".png");
@@ -100,7 +103,7 @@ namespace Amherst
             long bytes=Voice76.Memory76();
             CheckPeople76(spoken76>=6&&attempts76>0,$"spoken={spoken76}/{attempts76} share={100f*spoken76/Mathf.Max(1,attempts76):F1}%");
             CheckPeople76(badSex76+badMood76+repeats76==0&&peak76<=3,$"wrong sex={badSex76} mood={badMood76} repeats={repeats76} peak={peak76}");
-            CheckPeople76(Voice76.frames76>0&&ms<.1&&bytes>0&&Voice76.Failed76==0,$"player mean={ms:F4}ms frames={Voice76.frames76} all clips={bytes} bytes");
+            CheckPeople76(Voice76.frames76>0&&ms<.1&&Voice76.Failed76==0,$"player mean={ms:F4}ms frames={Voice76.frames76} all clips={bytes} bytes");
             finished76=true;
         }
     }

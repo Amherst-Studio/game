@@ -11,17 +11,23 @@ namespace Amherst
         partial void Arms29ArtPut(Street20Props into,int row,Matrix4x4 at,float work,bool far)=>
             Wheels32Put(into,row,at,work,far?2:0);
 
-        void Wheels32Put(Street20Props into,int row,Matrix4x4 at,float work,int level){
+        void Wheels32Put(Street20Props into,int row,Matrix4x4 at,float work,int level,float kick81=0){
             bool far=level==2;
             if(Valley.Headless)return;
             if(row==1){if(knife20Mesh)into.Put(knife20Mesh,knife20Brass,at,knife20Steel,cast:!far);return;}
             if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:!far);return;}
             if(row<=0||row>=Arms29.Count)return;
+            if(row==Arms29.SpecialTown84){RifleTown84(into,at,work);return;}
             var levels=Wheels32Load(Arms29.Rows[row].art);
             if(levels==null)return;
             float open=Mathf.Clamp01((Mathf.Min(work,1-work)-.1f)*10);
             foreach(var p in levels[level]){
-                var pose=open>0&&p.part!="Body"?at*Arms29Moved(row,p.part,open)*p.local:at*p.local;
+                float motion81=open;
+                if(row==Arms29.Carbine81){
+                    if(p.part=="Trigger")motion81=kick81;
+                    if(p.part=="Bolt")motion81=Mathf.Max(open,kick81);
+                }
+                var pose=motion81>0&&p.part!="Body"?at*Arms29Moved(row,p.part,motion81)*p.local:at*p.local;
                 into.Put(p.mesh,wheels32Found,pose,cast:level!=2&&p.mesh.bounds.size.sqrMagnitude>=.0225f);
             }
         }
@@ -31,10 +37,12 @@ namespace Amherst
                 8=>new Vector3(0,.044f,.068f),
                 9=>new Vector3(0,.005f,.190f),
                 10=>new Vector3(0,.074f,.120f),
+                Arms29.Carbine81=>new Vector3(0,.038f,.051f),
                 _=>Vector3.zero
             };
             Matrix4x4 About(Quaternion turn)=>Matrix4x4.Translate(hinge)*Matrix4x4.Rotate(turn)*Matrix4x4.Translate(-hinge);
             switch(part){
+                case "Trigger" when row==Arms29.Carbine81:return About(Quaternion.Euler(16*work,0,0));
                 case "Barrels":return About(Quaternion.Euler(35*work,0,0));
                 case "Cylinder":return Matrix4x4.Translate(Vector3.left*(.042f*work))*About(Quaternion.Euler(0,0,80*work));
                 case "Magazine":return Matrix4x4.Translate(new Vector3(0,-.2f*work,0));
