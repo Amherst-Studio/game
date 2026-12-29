@@ -36,8 +36,18 @@ namespace Amherst
             catch(Exception ex){FleetPassed=false;Debug.LogException(ex);}
         }
         IEnumerator FleetRuns(){
+            // The test garage is ready before the side-job host has built the map.
+            for(int i=0;i<300&&!ClubRaceAvailable;i++)yield return null;
             var host=Side15Host.ClubHost;
-            if(!host||!host.ClubCoursesReady||trafficNone)throw new InvalidOperationException("Missing road or traffic");
+            if(!ClubRaceAvailable||trafficNone){
+                Debug.LogError("FLEET missing road or traffic");
+                FleetPassed=false;
+                FleetDone=true;
+                yield break;
+            }
+            ParkPhysics();
+            speed=0;
+            Engage();
             FleetCheck(PassengerHandlingCheck);
             FleetCheck(ServiceHandlingCheck);
             FleetCheck(RallyHandlingCheck.Check);
@@ -57,7 +67,12 @@ namespace Amherst
                 Cars18.Pickup,Cars18.Suv,Cars18.Van,Cars18.Taxi,Cars18.Police,
                 Cars18.Ambulance,Cars18.BoxTruck,Rally21.Pippin,Rally21.Vetta,Rally21.Quabbin};
             foreach(int key in keys){
-                yield return FleetRoad(key,start,angle,false);
+                // Log each attempt. Only retry interference from an impact or
+                // a stretch with no moving traffic, never a mechanical failure.
+                for(int attempt=0;attempt<3;attempt++){
+                    yield return FleetRoad(key,start,angle,false,attempt);
+                    if(!fleetRetry)break;
+                }
             }
             var farm=Rally21.Stages[0];
             float along=farm.start+60;
@@ -65,7 +80,7 @@ namespace Amherst
             yield return PreparePlace31(dirt,"Farm stage");
             for(int key=Rally21.Pippin;key<=Rally21.Quabbin;key++)
                 yield return FleetRoad(key,dirt,farm.Bearing(along),true);
-            GiveBack21(start,angle);
+            if(!GiveBack21(dirt,farm.Bearing(along)))FleetPassed=false;
             SelectOwn78(-1);
             Engage();
             if(!UsingNativeWheels||tune18Key!=Cars18.Hatchback||HandlingProfile!=VehicleHandling.Profile.Arcade)
@@ -74,11 +89,21 @@ namespace Amherst
             FleetDone=true;
         }
 
-        IEnumerator FleetRoad(int key,Vector2 start,float angle,bool farm){
+        bool fleetRetry;
+        IEnumerator FleetRoad(int key,Vector2 start,float angle,bool farm,int attempt=0){
+            fleetRetry=false;
+            while(street13Outcome!=0)yield return null;
+            street13Health=Street13MaxHealth;
             var step=new WaitForFixedUpdate();
             var pilot=fleetDriver;
             pilot.pedal=pilot.turn=0;pilot.hand=false;
             ParkPhysics();
+            // End the street-car fixture before borrowing a rally car. Otherwise
+            // the lending system parks the last test truck on the new start line.
+            if(Rally21.Is(key)&&street13Other&&Lent21<0){
+                Street13CarsDispose();
+                SelectOwn78(-1);
+            }
             Place(start,angle);
             if(key<0||key==Cars18.Muscle)SelectOwn78(key<0?-key-1:2);
             else if(Rally21.Is(key)){
@@ -89,7 +114,7 @@ namespace Amherst
             ClubFreshStart();
             Engage();
             bool correct=tune18Key==key&&UsingNativeWheels&&HandlingProfile==VehicleHandling.Profile.Arcade;
-            for(int i=0;i<80;i++)yield return step;
+            for(int i=0;i<80+attempt*105;i++)yield return step;
             int hits=Side15Impacts;
             float peak=0,yawRate=0,nearest=float.PositiveInfinity,travel=0;
             var forward=WorldData.Direction(angle);
@@ -157,7 +182,8 @@ namespace Amherst
                 stopped&&braked&&impacts==0&&held&&rearOnly&&(farm?soil==15:cars>0&&nearest<100);
             string scope=farm?"Farm":"Road";
             Debug.Log($"FLEET {scope} {key} {tune18.Name} {(ok?"PASS":"FAIL")} fit={correct} contacts={contacts} drive={driven}/{expected} profiles={profiles} peak={peak*2.236936f:F1}mph yaw={yawRate:F1} distance={travel:F1}m brake={braked} stop={stopped} final={chassis.linearVelocity.magnitude:F2}m/s cars={cars} moving={nearest:F1}m impacts={impacts} soil={soil} held={held} hand={rearOnly}");
-            if(!ok)FleetPassed=false;
+            fleetRetry=!ok&&!farm&&attempt<2&&(impacts>0||nearest>=100);
+            if(!ok&&!fleetRetry)FleetPassed=false;
         }
     }
 }

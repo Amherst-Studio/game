@@ -35,12 +35,18 @@ namespace AmherstEditor
                 if(!began){
                     began=true;
                     Time.captureDeltaTime=.05f;
+                    Application.logMessageReceived+=OnLog;
                     game.FleetBegin();
                 }
                 if(game.FleetDone)Finish(game.FleetPassed?0:2);
             }catch(Exception ex){Debug.LogException(ex);Finish(2);}
         }
+        static void OnLog(string message,string trace,LogType type){
+            if(type==LogType.Exception&&trace.Contains("FleetRuns")&&!trace.Contains("FleetCheck ("))
+                EditorApplication.delayCall+=()=>Finish(2);
+        }
         static void Finish(int code){
+            Application.logMessageReceived-=OnLog;
             EditorApplication.update-=Tick;
             SessionState.EraseBool(Key);
             EditorApplication.Exit(code);
