@@ -14,6 +14,9 @@ namespace Amherst
     internal sealed class I3Menu
     {
         UIDocument document;
+#if AMHERST_TESTS
+        internal UIDocument Document74=>document;
+#endif
         StyleSheet styles;
         bool missing;
         Label hint;

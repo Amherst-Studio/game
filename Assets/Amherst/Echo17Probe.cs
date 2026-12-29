@@ -927,9 +927,10 @@ namespace Amherst
             Line(host.Lamps==0,"by day and in fog no light of its own",host.Lamps.ToString("0.00"));
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.2f);
             yield return Wait(1.2f);
+            string wait=host.StepWait;
             yield return Picture("face-to-face");
             yield return Measure("seen-face");
-            Line(seenShare>=.7f,"seen face to face",Seen_());
+            Line(seenShare>=.7f,"seen face to face",Seen_()+(seenShare<.7f?" "+wait:""));
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));      // first person, for a clear look
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
             yield return Wait(.6f);
@@ -1066,7 +1067,7 @@ namespace Amherst
             Line(seenContrast>=NightDifference&&seenContrast>seenAround*2,"at night it stands out from what is behind it",
                 "difference "+seenContrast.ToString("0.0")+" of 255, figure "+seenFigure.ToString("0.0")+" against "+seenBehind.ToString("0.0")+", beside it "+seenAround.ToString("0.0"));
             yield return Until(()=>host.Line.Length>0,8);
-            Line(host.Line.StartsWith("“",StringComparison.Ordinal)&&host.LastSound!=null&&host.LastSound.Length>1,"the last line in quotes, with a sound",host.Line);
+            Line(host.Line.StartsWith("“",StringComparison.Ordinal)&&host.LineSamples>1,"the last line in quotes, with a sound",host.Line+" samples="+host.LineSamples);
             yield return Picture("night");
             host.probePose=false;
             yield return Until(()=>host.Ended.Length>0,14);
