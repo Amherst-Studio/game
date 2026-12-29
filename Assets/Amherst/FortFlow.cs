@@ -128,11 +128,13 @@ namespace Amherst
                 }
                 var mesh=new Mesh{name="Fort River",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
-                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.UploadMeshData(true);
+                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.UploadMeshData(false);
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
                 var view=Make(block.root.transform,mesh.name,mesh,stream18).GetComponent<MeshRenderer>();
                 view.Unbounced();view.shadowCastingMode=ShadowCastingMode.Off;
+                WaterRegister(view.gameObject,Vector2.zero,true);
                 FortFinish(mesh,view);
+                WaterBed(block,quads);
                 FortGravel(block,quads);
             }
             if(fortPlants.TryGetValue(cell,out var plants))

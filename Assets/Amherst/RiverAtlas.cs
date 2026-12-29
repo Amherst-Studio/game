@@ -163,6 +163,7 @@ namespace Amherst
         {
             if(Valley.Headless || !riverTiles.TryGetValue(block.tile.cell,out var batches))return;
             block.grove.RemoveAll(tree=>RiverWetRoot(new Vector2(tree.pose.m03,-tree.pose.m23)));
+            if(batches.Exists(b=>b.kind==0))AtlasBed(block);
             foreach(var batch in batches){
                 int kind=batch.kind;
                 var points=batch.points;
@@ -183,10 +184,11 @@ namespace Amherst
                     }
                     mesh.uv=uv;mesh.RecalculateTangents();
                 }
-                mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                mesh.RecalculateBounds();mesh.UploadMeshData(kind>=2);
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
                 var go=Make(block.root.transform,mesh.name,mesh,riverFinish[kind]);
                 if(kind>=2)continue;
+                WaterRegister(go,kind==0?new Vector2(batch.velocity.x,-batch.velocity.y):Vector2.zero);
                 var view=go.GetComponent<MeshRenderer>();
                 view.Unbounced();view.shadowCastingMode=ShadowCastingMode.Off;
                 if(kind==0){
