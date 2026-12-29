@@ -891,8 +891,7 @@ namespace Amherst
                     else{
                         if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
                         // Room to steer out round the wreck, and behind that car room to back up for a second try.
-                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+
-                            (other.speed<1&&(other.crash8Past>0||other.waitReason62=="passing gap"||other.waitReason62=="wreck")?3:0);
+                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+PassRoom88(other);
                         queue=QueueSpeed(gap-space,lead);
                     }
                     if(queue<following&&queue<.2f){
@@ -1054,7 +1053,8 @@ namespace Amherst
                     if(!soon&&car.speed>1.5f&&(other.lane-lane).sqrMagnitude<400&&other.speed*Vector2.Dot(dir,other.forward)<car.speed*.5f&&
                        Overlap(reach,reachDir,BodyLength(car),BodyWidth(car),other.lane,other.Facing,BodyLength(other),BodyWidth(other)))soon=true;
                     // Leave a metre of daylight behind a car going our way.
-                    float margin=Vector2.Dot(dir,other.forward)>.8f&&Vector2.Dot(other.lane-lane,dir)>2?2:.2f;
+                    // Round a wreck Crash8Limit keeps the distance, and only while the car is still behind it.
+                    float margin=car.crash8Past!=other.uid&&Vector2.Dot(dir,other.forward)>.8f&&Vector2.Dot(other.lane-lane,dir)>2?2:.2f;
                     if(Overlap(next,dir,BodyLength(car)+margin,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){
                         // Only the daylight is gone, not the last hand's width: brake for it.
                         if(margin>1&&car.speed>.3f&&!Overlap(next,dir,BodyLength(car)+.2f,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){soon=true;continue;}
@@ -1129,6 +1129,9 @@ namespace Amherst
             Collide16Aside(car,meters,dt,signal>=1&&!car.gone&&!car.playerAhead);
             FinishManners22(car,dt);
         }
+        // Behind a car that is about to go round something: room for it to back up and try again.
+        static float PassRoom88(Neighbor other)=>
+            other.speed<1&&(other.crash8Past>0||other.waitReason62=="passing gap"||other.waitReason62=="wreck")?3:0;
         void PoseCar(Neighbor car){
             if(car.curving)car.lane=OnCurve(car,car.along,out car.forward);
             else car.lane=TrafficLane(car,car.position,car.to,out car.forward);
