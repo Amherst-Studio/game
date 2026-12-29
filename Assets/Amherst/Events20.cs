@@ -41,7 +41,7 @@ namespace Amherst
             for(int i=0;host.Events20CarRead(i,out bool on,out int type,out int paint,out bool parked,out bool braking,out var at,out float face,out float travel);i++){
                 if(!on)continue;
                 town.passing.Add(new Neighborhood.PassingCar{
-                    type=type,paint=paint,parked=parked,braking=braking,travel=travel,
+                    type=type,cars128Id=23000+i,paint=paint,parked=parked,braking=braking,travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)
                 });
             }

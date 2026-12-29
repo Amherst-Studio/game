@@ -20,7 +20,7 @@ namespace Amherst {
             int car10Before,car10Count,car10Frame=-1;
             public int car10Draws,car10Triangles;
             public long car10Ticks;
-            void Car10Count(Mesh mesh,int instances){car10Draws++;car10Triangles+=(int)(mesh.GetIndexCount(0)/3)*instances;}
+            void Car10Count(Mesh mesh,int instances,int part=0){car10Draws++;car10Triangles+=(int)(mesh.GetIndexCount(part)/3)*instances;}
             void Car10Turn(){
                 car10Draws=car10Triangles=0;car10Ticks=0;
                 if(Time.frameCount!=car10Frame){

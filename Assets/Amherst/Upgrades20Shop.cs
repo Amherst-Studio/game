@@ -61,7 +61,7 @@ namespace Amherst
         void Coop29OfferCar(Car20 c,bool driving=false){
             int garage=Coop29Garage(c);
             if(garage==0)return;
-            Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0));
+            Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0),c.cars128Id);
         }
         Car20 Coop29LocalCar(int garage,int appearance){
             if(garage==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
@@ -73,7 +73,7 @@ namespace Amherst
         void Coop29ParkBuild(in Coop29Item t){
             var c=Coop29LocalCar(t.garage,t.data);
             if(c==null)return;
-            c.x=t.x;c.y=t.y;c.heading=t.yaw;
+            c.x=t.x;c.y=t.y;c.heading=t.yaw;c.cars128Id=t.cars128Id;
         }
         internal bool Coop29CanFit(in Listed20 l){
             if(!coop16On||l.type<0)return true;
@@ -112,7 +112,7 @@ namespace Amherst
         internal Car20 Upgrades20Keep(in Listed20 l,float heading0){
             if(l.car!=null)return l.car;
             var made=new Car20{type=l.type,paint=l.paint,x=l.at.x,y=l.at.y,heading=heading0};
-            foreach(var slot in street13Left)if((slot.map-l.at).sqrMagnitude<.01f)made.heading=Heading(slot.forward);
+            foreach(var slot in street13Left)if((slot.map-l.at).sqrMagnitude<.01f){made.heading=Heading(slot.forward);made.cars128Id=slot.cars128Id;}
             Upgrades20Cars.Add(made);return made;
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){

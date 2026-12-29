@@ -131,7 +131,7 @@ namespace Amherst
                 var turn=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);
                 p.travel+=dt*m.speed;
                 if(m.model==0||m.model==1)Summon124Shell(p,m.model,m.paint,p.at,turn,p.travel);
-                else town.passing.Add(new Neighborhood.PassingCar{type=Summon124Shape(m.model),paint=BodyPaint78(m.paint),
+                else town.passing.Add(new Neighborhood.PassingCar{type=Summon124Shape(m.model),paint=BodyPaint78(m.paint),cars128Id=Cars128Own(i,Summon124Shape(m.model)),
                     travel=p.travel,lift=coop16Guests[i].lift,flat=Dealer126Flat(i,m.model,m.repair,p.at),pose=Matrix4x4.TRS(p.at,turn,Vector3.one),braking=m.speed<.2f});
             }
         }

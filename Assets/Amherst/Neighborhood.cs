@@ -620,10 +620,6 @@ namespace Amherst
             sign.transform.localScale=new Vector3(width,height,1);
             return sign.transform;
         }
-        public void Plate(Transform parent){
-            var badge=Label("AMHERST",parent,.351f,.108f);badge.GetComponent<MeshRenderer>().Unbounced();      // it moves with the car
-            badge.localPosition=new Vector3(0,.313f,-1.924f);
-        }
         public WorldData.Tile Tile(Vector2 p)=>active.TryGetValue(WorldData.Cell(p),out var b)?b.tile:null;
         public IEnumerable<WorldData.Tile> VisibleTiles(){foreach(var b in active.Values)yield return b.tile;}
         public WorldData.Match Street(Vector2 p,Overpasses.Deck above=null)=>Data.Nearest(Tile(p),p,above,true);
@@ -1205,13 +1201,13 @@ namespace Amherst
             WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
-            fleet.Reset();
+            fleet.Reset(eye);
             sales124?.SubmitLots124(this,eye,planes);
             if(lotCar78.m33!=0)fleet.Add(Cars18.Muscle,lotCar78,Homecoming.BodyPaint78(lotPaint78),false,false,0,eye,planes);
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79);
+            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat,car.lift,car.rack79,car.cars128Id);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){

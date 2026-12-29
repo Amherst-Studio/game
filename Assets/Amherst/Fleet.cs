@@ -206,6 +206,12 @@ namespace Amherst {
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Street fleet length");
                 }
+                if(!Valley.Headless){
+                    cars128Kit=new Cars128Kit(Home18,owned);
+                    yield return true;
+                    cars128Kit.Prepare();
+                    yield return true;
+                }
                 Tailor64(Resources.Load<Material>("AutoFinish"));
             }
             // A finish of its own colour, for the cars of a race.
@@ -224,7 +230,8 @@ namespace Amherst {
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
-            public void Reset(){
+            public void Reset(Vector3 eye){
+                cars128Kit?.Begin(eye);
                 Homecoming.Game?.BeginBodies78();
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
                 requested38=Player18.preparing38=false;
@@ -232,7 +239,7 @@ namespace Amherst {
                 Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -274,25 +281,31 @@ namespace Amherst {
                 // A dented car is cut while somebody walks up to it, not when the door already swings. Shut, it is drawn
                 // whole: its dents may still change.
                 if(pieces&&dent!=null&&open52.Wide<=0){pieces=false;Prepare38(id,dent,pane)?.root.gameObject.SetActive(false);}
+                if(cars128Id==0)cars128Id=Homecoming.Cars128Park(new Vector2(pos.x,-pos.z));
+                uint style128=Cars128Kit.Style(cars128Id);
+                int fabric128=(int)((style128>>12)%3);
+                float show128=burnt||cars128Kit==null?0:Mathf.Clamp01((48-Mathf.Sqrt(d))*.1f);
                 int rare78=Homecoming.RareModel78(id,color);
                 if(rare78>=0&&Homecoming.Game!=null){
+                    if(show128>0)cars128Kit.Sport(body,rare78,style128,show128);
                     Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
+                if(show128>0)cars128Kit.Body(id,body,style128,show128);
                 if(burnt){
                     if(dent)dented.Add((dent,pane,finish,-1,body,false,false));
                     else q.burnt.Add(at);
                 }
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
-                    opened18.Add((id,finish,state,body,ready,open52));
+                    opened18.Add((id,finish,state,body,ready,open52,fabric128));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
                     if(dent)dented.Add((dent,pane,finish,state,body,false,true));
-                    if(open52.Wide<=0)Queue64(id,finish,at,open52==Player18);
+                    if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
                 }
                 else{
                     if(pieces)open52.preparing38=true;
-                    if(d<196||open52!=null)Queue64(id,finish,at,open52==Player18);
+                    if(d<196||open52!=null)Queue64(id,fabric128,at,open52==Player18);
                     const int bulbs=Deform124Solver.LeftLamp|Deform124Solver.RightLamp;
                     if(dent!=null)dented.Add((dent,pane,finish,state,body,(broken&bulbs)==bulbs,false));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
@@ -314,6 +327,7 @@ namespace Amherst {
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
                     if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
+                    if(show128>0)cars128Kit.Wheel(id,tire,style128,show128);
                     q.tires.Add(new Car10Pose{objectToWorld=tire,
                         prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
@@ -333,7 +347,7 @@ namespace Amherst {
                 for(int at=0;at<batch.Count;at+=poses.Length){
                     int count=Math.Min(poses.Length,batch.Count-at);
                     batch.CopyTo(at,poses,0,count);
-                    Car10Count(mesh,count);
+                    Car10Count(mesh,count,part);
                     Graphics.RenderMeshInstanced(rp,mesh,part,poses,count);
                 }
             }
@@ -412,6 +426,11 @@ namespace Amherst {
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
+                if(cars128Kit!=null){
+                    Homecoming.Game?.Cars128Garage(cars128Kit);
+                    cars128Kit.Flush();
+                    if(cars128Kit.Triangles>0){car10Draws++;car10Triangles+=cars128Kit.Triangles;}
+                }
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
@@ -446,6 +465,7 @@ namespace Amherst {
         }
         public struct PassingCar {
             public int type,paint;
+            internal int cars128Id;
             public Matrix4x4 pose;
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;

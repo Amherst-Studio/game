@@ -135,7 +135,7 @@ namespace Amherst {
             if(!FleetOwn78||missions13Lent||!car.gameObject.activeInHierarchy)return;
             if(street13Other){
                 if((street13OwnMap-player).sqrMagnitude<400*400)
-                    town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),
+                    town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),cars128Id=Cars128Own(Coop16Me,OwnShape78),
                         parked=true,travel=travel78,pose=Matrix4x4.TRS(data.spans.Position(street13OwnMap,street13OwnDeck,-.012f),
                             data.spans.Rotation(street13OwnMap,street13OwnHeading,street13OwnDeck),Vector3.one)});
                 return;
@@ -148,7 +148,7 @@ namespace Amherst {
                 var motion=Tune18Motion(dt);
                 Neighborhood.Motion18Give(in pose,in motion);
             }
-            town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),
+            town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),cars128Id=Cars128Own(Coop16Me,OwnShape78),
                 braking=!still&&braking,parked=still,travel=travel78,pose=pose,lift=Upgrades20Body,
                 flat=(byte)(Wreck31Current?.Flats??0)});
         }

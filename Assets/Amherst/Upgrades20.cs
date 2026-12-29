@@ -11,7 +11,7 @@ namespace Amherst
     [Serializable] public sealed class Car20
     {
         public int own=-1;               // 0 coupe, 1 GT, 2 V8, 3 hatch, 4 + shape for dealer stock, -1 street
-        public int type,paint,coat78;
+        public int type,paint,coat78,cars128Id;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
         public string wreck;                // cold mechanical state of a kept street car
         public int spent;                // dollars paid, for selling back
@@ -279,7 +279,8 @@ namespace Amherst
             var at=new Vector2(c.x,c.y);
             if(!parkedCells.TryGetValue(WorldData.Cell(at),out var list)){if(!upgrades20Waiting.Contains(c))upgrades20Waiting.Add(c);return;}
             var deck=data.spans.Enter(at,Direction(c.heading));
-            var slot=new ParkedSlot{map=at,forward=Direction(c.heading),type=c.type,paint=c.paint,roll=0,
+            if(c.cars128Id==0)c.cars128Id=Cars128Park(at);
+            var slot=new ParkedSlot{cars128Id=c.cars128Id,map=at,forward=Direction(c.heading),type=c.type,paint=c.paint,roll=0,
                 length=Valley.CarLength[c.type],width=Valley.CarWidth[c.type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,c.heading,deck),Vector3.one)};
             street13Left.Add(slot);

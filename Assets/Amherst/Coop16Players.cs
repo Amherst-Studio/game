@@ -113,6 +113,7 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal int cars128Id;
             internal CastRig double85;
             internal Vector2 echoAt85;
             internal float echoYaw85,echoStep85,echoSpeed85;
@@ -326,6 +327,7 @@ namespace Amherst
                     else if(missions13LoanActor>=0){p.type=missions13LoanShape;p.paint=3;}
                 }
             }
+            if(street13Other)p.cars128Id=cars128Taken;
             Pack85(ref p);
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,firing);
@@ -454,6 +456,13 @@ namespace Amherst
             g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
+            if(p.cars128Id!=0){
+                if(!coop16Client&&coop29HeldCar[id]!=0&&rallyLoan==0){
+                    if(coop29Loans[id].cars128Id==0)coop29Loans[id].cars128Id=p.cars128Id;
+                    p.cars128Id=coop29Loans[id].cars128Id;
+                }
+                g.cars128Id=p.cars128Id;
+            }
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
@@ -549,7 +558,7 @@ namespace Amherst
                     g.motion.lift=Vector4.one*-g.takenLift;
                     Neighborhood.Motion18Give(in pose,in g.motion);
                 }
-                if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
+                if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,cars128Id=phone?Cars128Phone(g.coop29Id):g.loan>=0?21000+g.loan:g.cars128Id,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
             }
             bool shell=own&&near||parked;
             var shellAt=g.at;
@@ -564,7 +573,7 @@ namespace Amherst
                     g.motion.lift=Vector4.one*-g.lift;Neighborhood.Motion18Give(in pose,in g.motion);
                 }
                 int spray78=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id].paint:0;
-                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,paint=11600+(spray78>0?5+spray78:g.finish+(g.faded124?Faded124:0)),travel=g.travel,
+                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,cars128Id=Cars128Own(g.coop29Id,g.shape78),paint=11600+(spray78>0?5+spray78:g.finish+(g.faded124?Faded124:0)),travel=g.travel,
                     braking=!parked&&(g.flags&F16Braking)!=0,parked=parked,pose=pose,lift=parked?g.lift:0});
             }
             if(g.elapsed52<0&&g.open52.on&&Preview94(g.coop29Id,out _)<=0&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
@@ -582,7 +591,7 @@ namespace Amherst
                             g.open52.at=pose.GetPosition();g.open52.door[door]=g.bailDoor70;
                         }
                     }
-                    town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,pose=pose});
+                    town.passing.Add(new Neighborhood.PassingCar{type=g.type,cars128Id=g.cars128Id,paint=11004+g.paint,travel=g.travel,pose=pose});
                 }
             }
             if(shell){
