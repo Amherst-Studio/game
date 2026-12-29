@@ -267,7 +267,7 @@ namespace Amherst
             bool stopped=false,success=false,ground=true,ran=false,queued=false,visible=false;
             int visits=mailboxVisits22,parcels=deliveries22,collections=pickupStops22;
             int attempts=0;
-            bool aboard=false,departed=false,hazards=false;
+            bool aboard=false,departed=false,hazards=false;string trail22="";
             foreach (var at in sites)
             {
                 yield return Visit22(at,1,hour);
@@ -357,6 +357,7 @@ namespace Amherst
                         if (!r.HasCar && observed>=2) { yield return null; continue; }
                     }
                     if (!r.HasCar) break;
+                    if (mail) trail22=MailWhere22(r);
                     if (r.parked && r.car.speed<.1f && (r.car.position-stop.centre).sqrMagnitude<2.25f)
                         stopped=true;
                     if (r.HasWorker)
@@ -399,6 +400,7 @@ namespace Amherst
                     yield return RoutineWatch22(stop.first-RoutineRight22(stop.forward)*3+stop.forward*2,stop.box,1.45f);
                     yield return Picture22("doorstep");
                 }
+                if (mail && !success) Debug.Log($"PROBE INFO mail attempt {attempts} at {at:F0}: boxes={mailboxVisits22-visits} {trail22}");
                 if (r.car!=null) EndRound22(r);
                 if (success) break;
             }
