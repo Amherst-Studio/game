@@ -232,6 +232,7 @@ namespace Amherst
         }
         internal readonly PizzaFront pizzaFront;
         internal readonly BoltwoodGarage boltwood;
+        internal readonly ServiceTunnels tunnels;
         public WorldData(string root,string rules)
         {
             Site13.data=this;
@@ -336,6 +337,7 @@ namespace Amherst
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
             boltwood=BoltwoodGarage.Load(root,this);
+            if(spans.buried.Length>0)tunnels=new ServiceTunnels(this);
             parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));

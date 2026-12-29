@@ -157,7 +157,7 @@ namespace Amherst {
             ParkPhysics();ResetSlide();ResetTiming();
             Switch30Stand(s);
             parked=s.car;parkedHeading=s.bearing;parkFloor=s.deck>0?data.spans.At(parked):null;
-            boltwoodParked=s.deck==BoltwoodLayer;
+            RestoreParked(s.deck);
             Load13.Next(Load13.Stand44,ref part44);
             int model78=s.selection78-1;
             SelectOwn78(Owned78(model78)?model78:-1);

@@ -29,7 +29,7 @@ namespace Amherst
                 crash8=life21=0;crash8Blend=facing18=default;
                 steer79=default;odo79=recover79=0;backing79=false;
             }
-            // A loose car can rejoin without going through the pool.
+            // A car that is hit while passing drops that pass: loose cars rejoin without going through the pool.
             internal void Stops131ClearPass(){
 #if AMHERST_TESTS
                 stops129Gap=stops129HeldBy=stops129Rear=0;stops129Reverse=null;

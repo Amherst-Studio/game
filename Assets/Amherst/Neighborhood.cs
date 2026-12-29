@@ -291,6 +291,7 @@ namespace Amherst
             public GameObject root;
             public WorldData.Tile tile;
             public Mesh boltwoodShell,boltwoodPaint;
+            public Material tunnelLamp;
             public List<Vector4> waterStones;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
@@ -330,6 +331,7 @@ namespace Amherst
             }
             public void Release(){
                 grove21?.Drop();grove21=null;
+                if(tunnelLamp!=null)Object.Destroy(tunnelLamp);
                 if(boltwoodShell!=null)Object.Destroy(boltwoodShell);
                 if(boltwoodPaint!=null)Object.Destroy(boltwoodPaint);
                 if(repairs!=null)Object.Destroy(repairs);
@@ -917,6 +919,7 @@ namespace Amherst
             }
             Load13.Next(Load13.AttachShore,ref t21);
             AttachOverpasses(block);
+            if(cell==ServiceTunnels.Cell&&Data.tunnels!=null)AttachTunnels(block);
             U2Dispatch31(firstContact,player);
             Load13.Next(Load13.AttachRoads,ref t21);
         }

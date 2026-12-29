@@ -65,6 +65,7 @@ namespace Amherst
             }
         }
         IEnumerator ShotRows(){
+            if(Valley.Has("-tunnelProbe")){yield return TunnelSurvey();yield break;}
             string list=Environment.GetEnvironmentVariable("AMHERST_SHOTS");
             Require(!string.IsNullOrEmpty(list)&&File.Exists(list),"shot list AMHERST_SHOTS not found: "+list);
             var rows=ReadShots(list);

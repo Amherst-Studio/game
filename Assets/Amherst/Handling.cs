@@ -48,6 +48,7 @@ namespace Amherst
         void ParkPhysics(){
             bailRoll70=bailOpen70=false;bailSwing70=0;
             if(motoring){
+                VehicleRestoreCollision();
                 SetServiceSteps(false);
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
                 chassis.isKinematic=true;chassis.gameObject.SetActive(false);
@@ -96,6 +97,7 @@ namespace Amherst
             rackDirection=command;
             var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
+            if(vehicleNative)rate*=Mathf.Lerp(.64f,2.4f,settingsForVehicle.response*.01f);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
             float limit=Drive10Lock(v);
             steerDegrees=Drive10Follow(limit*steering);
@@ -293,6 +295,7 @@ namespace Amherst
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
+                if(vehicleNative)drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
                 SteerRack(turn,v);
                 gas=Burnout20Gas(gas,u,handbrake);
                 bool opposite=gas*u<-.12f||p1MenuBrake>0;
@@ -323,8 +326,8 @@ namespace Amherst
                 if(burnout20Mode==Burnout20Stand||burnout20Mode==Burnout20Slide){throttle=burnout20Go;braking=true;brake=0;}
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
-                SetServiceSteps(service&&!Drive10On);
-                for(int i=0;i<4&&!Drive10On;i++){
+                SetServiceSteps(service&&(vehicleNative||!Drive10On));
+                for(int i=0;i<4&&!vehicleNative&&!Drive10On;i++){
                     var tire=tires[i];
                     bool front=i<2;
                     var pos=chassis.position+rot*tire.transform.localPosition;
@@ -342,12 +345,14 @@ namespace Amherst
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
                 pinPedal60=handbrake||p1MenuBrake>0||damage?.Dead==true?0:gas;
                 Crash8PreStep();
-                if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
+                if(vehicleNative)VehicleWheels(torque,brake,handbrake,service,turn);
+                else if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
         }
         void P1FinishDrive(){
                 float u=p1Along;
                 Crash8PostStep();
-                if(Drive10On)Drive10After();
+                if(vehicleNative)Drive10Mark();
+                else if(Drive10On)Drive10After();
                 var p=chassis.position;var dir=chassis.rotation*Vector3.forward;
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
