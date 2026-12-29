@@ -103,7 +103,7 @@ namespace Amherst
             near78=-1;
             bool desk=false;
             if(walking&&!up14&&!typing&&!window16&&page==0&&!Switch30Transition&&!Move10Limp&&
-                !Bike29Riding&&!aboard14&&!Coop16Riding&&!loaned78){
+                !Bike29Riding&&!aboard14&&!Coop16Riding&&!loaned78&&!CandidoTalkable){      // he waits beside Torque Lane's row: he is asked before the dealer
                 float best=8.41f;
                 for(int index=0;index<dealers124.Length;index++){
                     var shop=dealers124[index];
