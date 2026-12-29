@@ -2,6 +2,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
 using static Amherst.WorldData;
 
 // -heat21Probe (with -amherstTest -detail): the callers, the clues, the circle and giving up,
@@ -60,12 +61,14 @@ namespace Amherst
             yield return Street13Wait(.6f);
         }
         // A car beside the walker, taken with F.
-        IEnumerator Heat21TakeCar(int type,int paint){
+        ParkedSlot Arrest125Slot(int type,int paint){
             var across=new Vector2(-heat21Along.y,heat21Along.x);
             var at=player-across*(Valley.CarWidth[type]*.5f+.8f);   // the side away from a car just left
-            var slot=new ParkedSlot{map=at,forward=heat21Along,type=type,paint=paint,length=Valley.CarLength[type],width=Valley.CarWidth[type],
+            return new ParkedSlot{map=at,forward=heat21Along,type=type,paint=paint,length=Valley.CarLength[type],width=Valley.CarWidth[type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,Heading(heat21Along),null),Vector3.one)};
-            street13Left.Add(slot);
+        }
+        IEnumerator Heat21TakeCar(int type,int paint){
+            street13Left.Add(Arrest125Slot(type,paint));
             yield return Street13Wait(.4f);
             yield return Street13Tap(Key.F);
             yield return Street13Wait(.4f);
@@ -91,6 +94,69 @@ namespace Amherst
             yield return Heat21Fresh();
             yield return Heat21Punch(9);
             yield return Street13Wait(Heat21CallTime+.3f);
+        }
+
+        // Read the painted labels. A correct decision alone can't catch a second strip.
+        IEnumerator Arrest125Frame(string name,Arrest125Cue cue,bool take=false){
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            int hold=0,cuffs=0,cars=0,strip=0;
+            string button=Actions.Label(Pad16.UsingPad?Cmd.Board:Cmd.EnterExit);
+            string use=Actions.Label(Pad16.UsingPad?Cmd.Talk:Cmd.Interact);
+            bool fit=true,buttons=true;
+            foreach(var label in Icons29Texts()){
+                var line=label.text;
+                if(line.Contains(" CAR     ")&&line.Contains(" MAP"))strip++;
+                if(line.EndsWith(" TO GIVE UP")){hold++;buttons&=line=="HOLD "+use+" TO GIVE UP";}
+                else if(line.EndsWith(" TO BREAK FREE")){cuffs++;buttons&=line=="MASH "+use+" TO BREAK FREE";}
+                else if(line.Contains("   TAKE CAR")||line.EndsWith("   GET IN")){cars++;buttons&=line.StartsWith(button+"   TAKE CAR");}
+                else continue;
+                var r=label.worldBound;
+                fit&=r.xMin>=0&&r.xMax<=W+1&&r.yMin>=0&&r.yMax<=H+1&&Hud.Measure(line,label.resolvedStyle.fontSize,true).x<=r.width+1;
+            }
+            bool giving=cue is Arrest125Cue.Offer or Arrest125Cue.Hold;
+            Heat21Check(arrest125Cue==cue&&fit&&buttons&&hold==(giving?1:0)&&cuffs==(cue==Arrest125Cue.Cuffs?1:0)&&
+                cars==(take?1:0)&&strip==(cue==Arrest125Cue.None?1:0),"arrest125 "+name,
+                $"{Screen.width}x{Screen.height} cue={arrest125Cue} hold={hold} cuffs={cuffs} cars={cars} strip={strip} fit={fit} buttons={buttons} "+Heat21State());
+            string folder=System.Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            if(!string.IsNullOrEmpty(folder))ScreenCapture.CaptureScreenshot(folder+"/arrest125-"+Screen.width+"-"+name+".png");
+        }
+
+        void Arrest125Cost(){
+            long bytes=0,start=0;
+            for(int i=-2;i<32;i++){
+                if(i==0){start=System.Diagnostics.Stopwatch.GetTimestamp();bytes=System.GC.GetAllocatedBytesForCurrentThread();}
+                if(Arrest125Decision()==Arrest125Cue.Offer)Pad16.Text(Arrest125Car());
+            }
+            bytes=System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency/32;
+            Heat21Check(bytes==0,$"arrest125 warm offer {ms:F4} ms each, {bytes} B over 32 reads",Heat21State());
+        }
+
+        IEnumerator Arrest125Devices(){
+            var host=Pad16.Host;
+            Heat21Check(Pad16.On,"arrest125 controller ready",Heat21State());
+            if(!Pad16.On)yield break;
+            host.Heat21Pad(true);
+            var pad=host.pad16Virtual;
+            var sense=InputSystem.AddDevice<DualSenseGamepadHID>();
+            try{
+                yield return Arrest125Frame("xbox",Arrest125Cue.Offer,true);
+                Heat21Check(Pad16.UsingPad&&Actions.Label(Cmd.Board)==PadGlyph.All["xb_y"],"arrest125 north button",Heat21State());
+                host.pad16Virtual=sense;
+                yield return Arrest125Frame("dualsense",Arrest125Cue.Offer,true);
+                Heat21Check(Pad16.UsingPad&&Actions.Label(Cmd.Board)==PadGlyph.All["ps_triangle"],"arrest125 triangle",Heat21State());
+            }finally{
+                host.pad16Virtual=pad;
+                InputSystem.RemoveDevice(sense);
+                host.Heat21Pad(false);
+            }
+            try{
+                Actions.Override(Cmd.EnterExit,"<Keyboard>/j");
+                yield return Arrest125Frame("rebound",Arrest125Cue.Offer,true);
+                Heat21Check(!Pad16.UsingPad&&Actions.Label(Cmd.EnterExit)==PadGlyph.All["key_j"],"arrest125 rebound cap",Heat21State());
+            }finally{Actions.Standard();}
+            yield return Arrest125Frame("keys",Arrest125Cue.Offer,true);
         }
 
         IEnumerator Heat21Probe(){
@@ -327,33 +393,89 @@ namespace Amherst
             Heat21Check(round2&&!heat21Circle&&!heat21Tracked,"waiting ends the circle",Heat21State()+" before="+round2);
 
             // 9. Giving up: half the fine and the bat stays; mashing breaks free with a star more.
+            var originalSize=new Vector2Int(Screen.width,Screen.height);
+            var originalMode=Screen.fullScreenMode;
             for(int round=0;round<2;round++){
+                var size=round==0?new Vector2Int(1280,720):new Vector2Int(3440,1440);
+                Screen.SetResolution(size.x,size.y,false);
                 yield return Heat21Fresh();
+                Heat21Check(Screen.width==size.x&&Screen.height==size.y,"arrest125 resolution "+size,$"{Screen.width}x{Screen.height}");
+                // Leave the cars from the clue tests behind. Keep the framing across the decision.
+                player=lastPose=heat21Spot+heat21Along*24;
+                var slot=Arrest125Slot(2,3);
+                street13Left.Add(slot);Coop29List(slot);
+                var eye=data.World(player-heat21Along*4+across*2,1.5f);
+                HoldCamera(eye,data.World(player+heat21Along*1.5f,1.5f),42);
+                yield return Street13Wait(.35f);
+                if(round==0)yield return Arrest125Frame("approach",Arrest125Cue.None,true);
                 StreetPay(1000,"probe");
                 StreetSetStars(2);street13Spawn=1e9f;street13Bat=true;
                 Street13Deploy(Heat21PoliceAt(player+heat21Along*6),0);
                 yield return Street13Wait(.2f);
                 Heat21Check(heat21Prompt==2,"the prompt to give up",Heat21State());
-                if(round==0)yield return Heat21Shot("give-up");
+                if(round==0){
+                    yield return Arrest125Frame("give-up",Arrest125Cue.Offer,true);
+                    Arrest125Cost();
+                    castTaps.Add(Key.E);
+                    yield return Arrest125Frame("tap",Arrest125Cue.Hold);
+                    castTaps.Remove(Key.E);
+                    yield return Arrest125Frame("release",Arrest125Cue.Offer,true);
+                    var wreck=Wreck31Standing(slot.pose,slot.type);
+                    Wreck31Get(wreck).damage.engine=Wreck31Damage.Breakdown;
+                    yield return Arrest125Frame("dead-engine",Arrest125Cue.Offer);
+                    yield return Street13Tap(Key.F);
+                    Heat21Check(walking&&street13CarNear,"arrest125 dead car in reach stays parked",Heat21State());
+                    Wreck31Forget(wreck.key);
+                }
+                yield return Arrest125Devices();
                 int cash=StreetCash,arrests=street13Arrests;
-                castTaps.Add(Key.E);castHeld.Add(Key.E);
+                var controller=round==1&&Pad16.On?Pad16.Host:null;
+                if(controller!=null){controller.Heat21Pad(true);controller.Heat21Press(true);}
+                else{castTaps.Add(Key.E);castHeld.Add(Key.E);}
                 yield return null;
                 castTaps.Remove(Key.E);
+                yield return Street13Wait(.22f);
+                yield return Arrest125Frame("holding",Arrest125Cue.Hold);
+                Heat21Check(heat21GiveClock>0&&heat21GiveClock<Heat21GiveHold,"arrest125 partial hold",Heat21State());
                 for(t=0;t<2&&heat21Give!=2;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
+                if(controller!=null)controller.Heat21Press(false);
                 castHeld.Remove(Key.E);
-                Heat21Check(heat21Give==2,"holding E starts the cuffs",Heat21State());
+                Heat21Check(heat21Give==2,"holding the button starts the cuffs",Heat21State());
+                yield return Arrest125Frame(round==0?"cuffing":"before-escape",Arrest125Cue.Cuffs);
+                ReleaseCamera();
                 if(round==0){
-                    yield return Heat21Shot("cuffing");
+                    Street13Unlist(slot.map);street13Left.Remove(slot);
                     for(t=0;t<6&&street13Arrests==arrests;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
                     for(t=0;t<8&&street13Outcome!=0;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
                     Heat21Check(street13Arrests==arrests+1&&cash-StreetCash==Street13ArrestPerStar&&street13Bat&&street13Stars==0,
                         "giving up costs half and keeps the rest",$"fine={cash-StreetCash} bat={street13Bat} "+Heat21State());
                 }else{
-                    for(int i=0;i<Heat21Mashes;i++)yield return Street13Tap(Key.E);
+                    for(int i=0;i<Heat21Mashes;i++){
+                        if(controller==null){yield return Street13Tap(Key.E);continue;}
+                        controller.Heat21Press(true);yield return null;
+                        controller.Heat21Press(false);yield return null;
+                    }
+                    if(controller!=null)controller.Heat21Pad(false);
                     Heat21Check(street13Stars==3&&heat21Give==0&&street13Arrests==arrests&&street13Outcome==0,
                         "mashing breaks free and adds a star",$"arrests={street13Arrests-arrests} "+Heat21State());
+                    yield return Arrest125Frame("free",Arrest125Cue.Offer,true);
+                    var besideCar=player;
+                    player=lastPose=besideCar-heat21Along*14;
+                    yield return Street13Wait(.3f);
+                    yield return Arrest125Frame("departure",Arrest125Cue.None);
+                    player=lastPose=besideCar;
+                    yield return Arrest125Frame("return",Arrest125Cue.Offer,true);
+                    yield return Street13Tap(Key.F);
+                    Heat21Check(!walking&&StreetInOtherCar&&street13Type==slot.type&&heat21Give==0,
+                        "arrest125 the offered car drives away",Heat21State());
+                    StreetSetStars(0);
+                    yield return Street13Wait(2);
+                    if(!walking)yield return Street13Tap(Key.F);
+                    yield return Street13Wait(2);
+                    Street13Unlist(slot.map);street13Left.Remove(slot);
                 }
             }
+            Screen.SetResolution(originalSize.x,originalSize.y,originalMode);
             yield return Heat21Fresh();
             StreetSetStars(2);street13Spawn=1e9f;
             yield return Street13Tap(Key.Z);
