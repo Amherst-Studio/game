@@ -272,7 +272,7 @@ namespace Amherst
                 back.meeting.shoulder92=Shoulder92(back,-5);
             }else if(back.meeting.Hazards92)back.meeting.shoulder92=Shoulder92(back,-5);
         }
-        readonly Neighbor[] ring95=new Neighbor[4];
+        readonly Neighbor[] ring95=new Neighbor[PoolCars];
         // Read one completed step. Never let a queue feeding a ring claim priority.
         void ResolveRing95(Neighbor start){
             Neighbor c=start,go=null,back=null;
@@ -284,7 +284,11 @@ namespace Amherst
                 if(next==null||next.speed>=.2f||next.deck!=start.deck||next.meeting.left>0||
                    !TrafficCanYield(next)||next.playerAhead)return;
                 c=next;
-                if(c!=start)continue;
+                if(c!=start){
+                    // A tail can feed a cycle that never comes back to this driver.
+                    for(int i=1;i<link;i++)if(ring95[i]==c)return;
+                    continue;
+                }
                 if(link<2)return;
                 // Prefer room to roll, then a driver stopped only by a reservation.
                 for(int i=0;i<link;i++){

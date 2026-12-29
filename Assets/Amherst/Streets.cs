@@ -211,6 +211,10 @@ namespace Amherst
         // following car permission to move. Signal phase is shared globally.
         public sealed class Driver {
             Approach passed,waiting;
+#if AMHERST_TESTS
+            internal string Light86(float clock)=>waiting?.kind==3?
+                waiting.Aspect(clock) switch{2=>"green",1=>"yellow",_=>"red"}:"none";
+#endif
             float dwell;
             internal float reaction71,green71,yellow71;
             internal bool rolls71;

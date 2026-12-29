@@ -237,8 +237,11 @@ namespace Amherst
             foreach(var m in marks80)if(m.car80&&m.life80>0)Hide80(m);
         }
         // Cache points on the actual pane. The chassis collider stops at hood height.
+        // On sloped glass, wide rows leave gaps large enough for a forearm.
+        const int Columns80=25,Rows80=25;
+        const float Base80=.92f,Pitch80=.02f,Across80=.05f;
         sealed class Pane80 {
-            internal readonly Vector3[] points=new Vector3[13*5],normals=new Vector3[13*5];
+            internal readonly Vector3[] points=new Vector3[Columns80*Rows80],normals=new Vector3[Columns80*Rows80];
         }
         static readonly Pane80[] fleetPane80=new Pane80[Cars18.Count];
         internal static void FleetPane80(int id,Vector3[] vertices,int[] tri){
@@ -254,7 +257,7 @@ namespace Amherst
                 if(n.z<.2f||n.y<.2f||a.z+b.z+c.z<.3f)continue;
                 var plane=new Plane(n,a);
                 for(int j=0;j<pane.points.Length;j++){
-                    var ray=new Ray(new Vector3((j%13-6)*.1f,.92f+j/13*.08f,0),Vector3.forward);
+                    var ray=new Ray(new Vector3((j%Columns80-Columns80/2)*Across80,Base80+j/Columns80*Pitch80,0),Vector3.forward);
                     if(!plane.Raycast(ray,out float d)||d<.1f||d>1.5f)continue;
                     var p=ray.GetPoint(d);
                     float u=Vector3.Dot(Vector3.Cross(b-a,p-a),n);
@@ -267,11 +270,14 @@ namespace Amherst
         }
         Vector3 glassFrom80;
         Quaternion glassTurn80;
-        void GlassContact80(){
+        Pane80 DrivenPane80(out Transform root){
             bool fleet=Taken18;
             var body=fleet?null:crash8Bodies[touring?1:0];
-            var pane=fleet?fleetPane80[DrivenShape56]:body?.pane80;
-            var root=fleet?car:body?.root;
+            root=fleet?car:body?.root;
+            return fleet?fleetPane80[DrivenShape56]:body?.pane80;
+        }
+        void GlassContact80(){
+            var pane=DrivenPane80(out var root);
             if(pane==null||!root||!root.gameObject.activeInHierarchy)return;
             var origin=chassis.position;
             var rotation=chassis.rotation;
@@ -294,12 +300,12 @@ namespace Amherst
                     var lo=Vector3.Min(before,local)-radius;
                     var hi=Vector3.Max(before,local)+radius;
                     if(lo.z>1.5f||hi.z<.1f||lo.x>.6f||hi.x<-.6f)continue;
-                    int first=Mathf.Max(0,Mathf.CeilToInt((lo.y-.92f)/.08f));
-                    int last=Mathf.Min(4,Mathf.FloorToInt((hi.y-.92f)/.08f));
-                    int left=Mathf.Max(0,Mathf.CeilToInt(lo.x*10)+6);
-                    int right=Mathf.Min(12,Mathf.FloorToInt(hi.x*10)+6);
+                    int first=Mathf.Max(0,Mathf.CeilToInt((lo.y-Base80)/Pitch80));
+                    int last=Mathf.Min(Rows80-1,Mathf.FloorToInt((hi.y-Base80)/Pitch80));
+                    int left=Mathf.Max(0,Mathf.CeilToInt(lo.x/Across80)+Columns80/2);
+                    int right=Mathf.Min(Columns80-1,Mathf.FloorToInt(hi.x/Across80)+Columns80/2);
                     for(int y=first;y<=last&&!b.glass80;y++)for(int x=left;x<=right;x++){
-                        int j=y*13+x;
+                        int j=y*Columns80+x;
                         var sample=pane.points[j];
                         if(sample.z==0||sample.z<lo.z||sample.z>hi.z)continue;
                         var point=origin+rotation*sample;
@@ -310,12 +316,14 @@ namespace Amherst
                             float length=path.magnitude;
                             if(!bounds.IntersectRay(ray,out float entry)||entry>length||!shape.Raycast(ray,out _,length))continue;
                         }
+#if AMHERST_TESTS
+                        if(glassVictim98?.rag==b.rag80)touched98=true;
+#endif
                         b.glass80=true;
                         // Face the seat so the glass reflection doesn't cover the drops.
-                        int across=j%13;
                         for(int i=0;i<5;i++){
-                            int row=i==0?j/13:Mathf.Clamp(j/13+i%3-1,0,4);
-                            int at=row*13+across+(across>=5?-i:i);
+                            int row=i==0?y:Mathf.Clamp(y+4*(i%3-1),0,Rows80-1);
+                            int at=row*Columns80+x+(x>=Columns80/2?-2*i:2*i);
                             if(pane.points[at].z==0)continue;
                             MarkAt80(root.TransformPoint(pane.points[at]),-root.TransformDirection(pane.normals[at]),
                                 .021f+.024f*Valley.Hash01(i,83),1.4f,root,true,glass:true);
