@@ -26,6 +26,7 @@ namespace Amherst
             internal byte[] verts;
             internal Task<List<int>> sorting;
             internal byte[] raw;
+            internal readonly List<(int start,Array original,Array folded)> ranges=new();
             internal List<int> cut;             // the first index of every triangle that goes
         }
         readonly Homecoming game;
@@ -41,6 +42,7 @@ namespace Amherst
         public int Triangles;                   // folded away now
         public double Worst;                    // ms, the longest frame of this work
         public string WorstStep="";
+        readonly System.Diagnostics.Stopwatch clock=new();
         void Note(System.Diagnostics.Stopwatch clock,string what){
             double ms=clock.Elapsed.TotalMilliseconds;
             if(ms>Worst){Worst=ms;WorstStep=what;}
@@ -85,7 +87,7 @@ namespace Amherst
         }
         // Once a frame. With show the found triangles are folded away, also those of parts that stream in later.
         public void Tick(float dt,bool show){
-            var clock=System.Diagnostics.Stopwatch.StartNew();
+            clock.Restart();
             string did="look";
             shown|=show;
             look-=dt;
@@ -197,25 +199,30 @@ namespace Amherst
                     if(inside)found.Add(t);
                 }
             }
+            // Pack nearby cuts on the worker. Keep the gaps intact in both copies.
+            int size=p.wide?4:2;
+            for(int i=0;i<found.Count;){
+                int first=i,start=found[i++];
+                while(i<found.Count&&found[i]-found[i-1]<=96)i++;
+                int count=found[i-1]+3-start;
+                Array original=p.wide?new uint[count]:new ushort[count];
+                Buffer.BlockCopy(raw,start*size,original,0,count*size);
+                var folded=(Array)original.Clone();
+                for(int j=first;j<i;j++){
+                    int offset=(found[j]-start)*size;
+                    Buffer.BlockCopy(folded,offset,folded,offset+size,size);
+                    Buffer.BlockCopy(folded,offset,folded,offset+2*size,size);
+                }
+                p.ranges.Add((start,original,folded));
+            }
             return found;
         }
-        // Folds the triangles away, or puts them back; neighbouring ones in one write.
         void Write(Piece p,bool fold){
             p.written=fold;
             if(!p.mesh||p.cut==null||p.cut.Count==0)return;
             using var buffer=p.mesh.GetIndexBuffer();
-            int size=p.wide?4:2;
-            for(int i=0;i<p.cut.Count;){
-                int from=p.cut[i],count=3;
-                for(i++;i<p.cut.Count&&p.cut[i]==from+count;i++)count+=3;
-                var bytes=new NativeArray<byte>(count*size,Allocator.Temp);
-                for(int t=0;t<count;t+=3)
-                    for(int k=0;k<3;k++)
-                        NativeArray<byte>.Copy(p.raw,(from+t+(fold?0:k))*size,bytes,(t+k)*size,size);
-                if(p.wide)buffer.SetData(bytes.Reinterpret<uint>(1),0,from,count);
-                else buffer.SetData(bytes.Reinterpret<ushort>(1),0,from,count);
-                bytes.Dispose();
-            }
+            foreach(var range in p.ranges)
+                buffer.SetData(fold?range.folded:range.original,0,range.start,range.original.Length);
             Triangles+=(fold?1:-1)*p.cut.Count;
         }
         // Everything as it was.

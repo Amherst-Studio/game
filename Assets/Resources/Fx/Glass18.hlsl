@@ -259,7 +259,7 @@ void Glass18Shop(float3 world,float3 normal,float4 uv0,float4 uv1,out float3 pai
   }
   // The room's own light: open shops are lit, closed ones keep a little by the back wall. NightTown.cs has the same hours.
   float hour=_ValleyShops.x;
-  float closes=kind<.5?23.5:kind>2.5&&kind<3.5?23.:kind>4.5&&kind<5.5?18.:seed>14.5?20.:21.75+frac(seed*.29)*1.75;
+  float closes=kind<.5?23.5:kind>2.5&&kind<3.5?23.:kind>4.5&&kind<5.5?18.:seed>14.5?20.:22.+floor(frac(seed*.29)*4.)*.5;
   float open=hour>=31.||hour<closes?1.:0.;
   bool warm=kind>2.5&&kind<4.5||kind>5.5&&kind<6.5||kind>.5&&kind<1.5&&seed<8.;
   float3 tint=warm?float3(1.10,.90,.66):kind>6.5||kind>.5&&kind<1.5?float3(1.02,.98,.90):float3(.90,.98,1.05);
@@ -398,8 +398,8 @@ void Glass18Places(float kind,Glass18Ray i,out float3 paint,out float3 glow){
     room+=lamp*float3(.185,.128,.068);
     // Most close near 22:00, one in four later. NightTown.cs has the same rule for the light on the sidewalk.
     if(_ValleyShops.y>.5){
-      float closes=seed<.75?21.75+seed*.66:23.+(seed-.75)*4.;
-      shopOpen=max(1.-smoothstep(closes-.04,closes+.04,_ValleyShops.x),smoothstep(30.9,31.1,_ValleyShops.x));
+      float closes=seed<.75?22.:seed<.875?23.:23.5;
+      shopOpen=(_ValleyShops.x>=31.||_ValleyShops.x<closes)?1.:0.;
       float3 wall=lerp(float3(.50,.33,.17),float3(.44,.36,.25),Glass18Noise(shop+31.));
       wall*=(.55+.55*smoothstep(.2,2.9,mid.y))*(1.-.45*timber);
       shopRoom=wall+room*1.7+gold*(pool*.3+fixture*shade*.9)+lamp*float3(.3,.24,.16);

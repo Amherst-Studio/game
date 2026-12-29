@@ -15,15 +15,17 @@ namespace Amherst
             internal bool planted81;
             internal float sit81,bank81,yaw81;
 
-            internal DogView81(Transform parent,MeshFilter[] parts,Material fur){
-                root81=new GameObject("Police shepherd");
+            internal readonly bool lawn;
+            internal DogView81(Transform parent,MeshFilter[] parts,Material fur,Mesh coat=null){
+                lawn=coat!=null;
+                root81=new GameObject(lawn?"Fetch dog":"Police shepherd");
                 root81.transform.SetParent(parent,false);
                 root81.SetActive(false);
                 Transform Part81(string name){
                     var go=new GameObject(name);
                     go.transform.SetParent(root81.transform,false);
                     foreach(var part in parts)if(part.name==name){
-                        go.AddComponent<MeshFilter>().sharedMesh=part.sharedMesh;
+                        go.AddComponent<MeshFilter>().sharedMesh=lawn&&name=="Coat81"?coat:part.sharedMesh;
                         go.AddComponent<MeshRenderer>().sharedMaterial=fur;
                         break;
                     }
@@ -68,6 +70,9 @@ namespace Amherst
             }
         }
 
+        // Fetch lanes have already excluded every raised walk.
+        Vector3 DogFloor81(DogView81 v,Vector2 p)=>v.lawn?data.World(p,.009f):Ground81(p);
+
         void DrawDog81(Dog81 d,float dt,Vector3 bitePoint){
             var v=d.view81;
             if(v==null)return;
@@ -95,7 +100,7 @@ namespace Amherst
             if(roll)bank=360*t/.54f;
             if(mode==DogMode81.Toss&&!roll)bob-=.2f*Mathf.Clamp01((1.24f-t)*1.7f);
             if(bite){pitch=d.leg81?19:-24;bank=(d==event81&&Right81?-1:1)*9*pull;}
-            var ground=Ground81(d.map81);
+            var ground=DogFloor81(v,d.map81);
             var facing=Quaternion.Euler(0,yaw,0);
             var body=facing*Quaternion.Euler(pitch,0,bank);
             var center=ground+Vector3.up*(.52f+Lift81(d)+bob-.153f*sit+.005f*breath);
@@ -156,11 +161,13 @@ namespace Amherst
                 // Keep a world anchor through the stance, even when the dog turns.
                 if(!v.grounded81[i]||(v.anchors81[i]-foot).sqrMagnitude>.36f){
                     var delta=foot-ground;
-                    foot.y=Ground81(map+new Vector2(delta.x,-delta.z)).y+.04f;
+                    foot.y=DogFloor81(v,map+new Vector2(delta.x,-delta.z)).y+.04f;
                     v.anchors81[i]=foot;
                 }
                 foot=v.anchors81[i];
             }
+            if(contact&&move&&fore&&!v.grounded81[i])
+                WaterStep107(foot,foot.y-.04f,new Vector2(forward.x,-forward.z),fast?5:2,.4f);
             v.grounded81[i]=contact;
             var axis=foot-hip;
             float length=Mathf.Max(.001f,axis.magnitude);

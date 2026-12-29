@@ -16,14 +16,12 @@ namespace Amherst {
         internal float glow,hold,flip;
         internal Vector3 normal;
         internal byte attempt;
-        // Retained until this near page leaves. A shop has a board, four
-        // digits and a turning word. Other sites need at most two pieces.
-        internal Props22.Slot main,second,tens,ones,minute,word;
+        // Retained until this near page leaves. A shop has a sign, hours and a turning word. Other sites need at most two pieces.
+        internal Props22.Slot main,second,word;
         internal float drawnScale,drawnFade,drawnFlip;
         internal void Hide(){
             if(drawnScale==0)return;
-            main?.Show(false);second?.Show(false);tens?.Show(false);
-            ones?.Show(false);minute?.Show(false);word?.Show(false);
+            main?.Show(false);second?.Show(false);word?.Show(false);
             drawnScale=0;
         }
         internal bool Ground=>kind==FrontKind22.Drive||kind==FrontKind22.Laundry||kind==FrontKind22.Rake||
@@ -164,7 +162,7 @@ namespace Amherst {
             foreach(var p in group.panes)
                 if(p.b-p.a>=.82f&&(best==null||p.b-p.a>best.b-best.a))best=p;
             if(best==null)return;
-            float close=kind==0?23.5f:kind==3?23:kind==5?18:seed==15?20:21.75f+Mathf.Repeat(seed*.29f,1)*1.75f;
+            float close=kind==0?23.5f:kind==3?23:kind==5?18:seed==15?20:22+Mathf.Floor(Mathf.Repeat(seed*.29f,1)*4)*.5f;
             var centre=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72))-shift;
             var xz=best.t*(best.a+.46f)+best.n*(best.o+.025f);
             var face=new Vector3(best.n.x,0,best.n.y);

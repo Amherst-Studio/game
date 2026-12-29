@@ -97,11 +97,13 @@ namespace Amherst
                 chain86[n++]=c;
                 int id=Blocker86(c);
                 string light=c.driver.Light86(town.RoadTime);
+                var person=c.waitReason62=="walker"&&c.walker100>=0?published100[c.walker100]:null;
+                string detail=person==null?"":$" walker={person.id} state={person.state} act={person.act} place={person.map} distance={Vector2.Distance(person.map,c.lane):F2}m";
                 bool service=c.speed<.2f&&(Unloading22(c)||c.duty22==Duty22.Bus&&c.flash22);
                 string stop=service?(c.duty22==Duty22.Bus||c.manners22.job==Job22.Bus?"bus":
                     c.duty22==Duty22.Refuse?"refuse":"delivery"):
                     light=="red"&&c.waitReason62=="signal or stop"?"red":"none";
-                Debug.Log($"PROBE INFO stuck86 chain={seconds}s link={n} uid={c.uid} at={c.lane} forward={c.forward} road={c.road.id} wait={c.waitReason62} blocker={id} holding={c.holding} want={c.want} held={c.held} planned={c.planned} node={c.planNode} exit={c.exit?.id} light={light} reaction={c.driver.green71:F2} speed={c.speed:F3} duty={c.duty22} job={c.manners22.job} move={c.manners22.move} stop={stop} stuck={c.stuck:F2}");
+                Debug.Log($"PROBE INFO stuck86 chain={seconds}s link={n} uid={c.uid} at={c.lane} forward={c.forward} road={c.road.id} wait={c.waitReason62} blocker={id}{detail} holding={c.holding} want={c.want} held={c.held} planned={c.planned} node={c.planNode} exit={c.exit?.id} light={light} reaction={c.driver.green71:F2} speed={c.speed:F3} duty={c.duty22} job={c.manners22.job} move={c.manners22.move} stop={stop} stuck={c.stuck:F2}");
                 if(id<=0)return;
                 c=ById22(id);
                 if(c==null)Debug.Log($"PROBE INFO stuck86 chain={seconds}s missing={id}");
@@ -200,7 +202,7 @@ namespace Amherst
                                 var peer=ById22(c.meeting.first);
                                 if(peer!=null)Trace86(peer);
                             }
-                            if(k==0)SampleChain98(c);
+                            SampleChain98(c);
                             if(c.stuck<=longest)continue;
                             var head=Lead86(c);
                             longest=c.stuck;tailId=c.uid;leadId=head.uid;
@@ -280,7 +282,7 @@ namespace Amherst
                             break;
                         }
                         if(townSite){
-                            if(k==0)SampleChain98(car);
+                            SampleChain98(car);
                             longestStop98=Mathf.Max(longestStop98,car.stuck);
                         }
                         if(van!=null){

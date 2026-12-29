@@ -69,6 +69,8 @@ namespace Amherst
             public int cause=-1;
             public bool outOfCar,warned,rolled,looseParked,stored;
             public float emit,alarm,missing;
+            internal double detonate;
+            internal bool burstShown;
             public BoxCollider solid;
         }
         readonly Dictionary<long,Wreck31Record> wreck31=new Dictionary<long,Wreck31Record>(128);

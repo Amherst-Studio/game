@@ -126,7 +126,8 @@ namespace Amherst
             if (tap==Cmd.EnterExit) state=state.WithButton(GamepadButton.North);
             if (tap==Cmd.Interact) state=state.WithButton(GamepadButton.DpadRight);
             if (tap==Cmd.Answer1 || tap==Cmd.Answer2) {
-                state=state.WithButton(GamepadButton.LeftShoulder);
+                // On foot the left shoulder opens the weapons, the right one this wheel.
+                state=state.WithButton(Bike29Riding?GamepadButton.LeftShoulder:GamepadButton.RightShoulder);
                 float angle=2*Mathf.PI*(tap==Cmd.Answer1?8.5f:9.5f)/(Pad16.Skills?13:12);
                 state.rightStick=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
             }
@@ -463,6 +464,8 @@ namespace Amherst
             if (missions13Offer!=id) yield return Bike29Press(Cmd.Interact);
             if (missions13Offer==id) yield return Bike29Press(Cmd.Answer1);
             bool started=e.State==A13.State.Running && e.Now.Index==id && Bike29Actor>=0;
+            if (!started) Debug.Log($"PROBE NOTE bike29 {mode} offer {missions13Offer} wanted {id} state {e.State} actor {Bike29Actor} "+
+                $"away {(player-flag).magnitude:F1} m walking {walking} riding {Bike29Riding} stars {street13Stars}");
             Bike29Check(started,mode+" accepted railtrail");
             if (!started) yield break;
             for (int i=0;i<320 && (player-Bike29At).magnitude>1.1f;i++) {
