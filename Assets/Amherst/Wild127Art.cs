@@ -111,7 +111,7 @@ namespace Amherst
                     close=new Renderer[parts.Length];far=new Renderer[parts.Length];
                     source=root.gameObject.AddComponent<AudioSource>();
                     source.clip=audio.asset as AudioClip;source.playOnAwake=false;
-                    source.spatialBlend=1;source.dopplerLevel=0;source.volume=.5f;
+                    source.spatialBlend=1;source.dopplerLevel=0;
                     source.minDistance=3;source.maxDistance=28;
                     return false;
                 }
@@ -149,6 +149,7 @@ namespace Amherst
                     }
                 }
                 if(!Prepare())return;
+                source.volume=Valley.Muted?0:.5f*MixBus.AmbienceVolume;
                 root.SetPositionAndRotation(data.World(At,g.TownView.WalkLift(At)),data.Orientation(At,host.events16Prop[0].face));
                 if(Apple&&!chair){
                     var seat=Station(1.47f,-.91f);

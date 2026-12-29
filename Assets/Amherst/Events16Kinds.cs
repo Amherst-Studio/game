@@ -343,6 +343,14 @@ namespace Amherst
         // Some quests price a default ending for any prize. Check the actual ending first.
         internal static bool Scene128Ending(int kind,int phase,Prize result){
             bool second=result==Prize.Answer2;
+            if(Scene128OnFoot(kind)&&kind!=Lord124Kind){
+                if(!second&&result!=Prize.Answer1)return false;
+                int first=Quest84Of(kind) switch {
+                    Civic124Story=>11,Routes124Story=>25,StoryCampus124=>5,
+                    ShowExhibits124=>23,ShowValley127=>21,_=>-1
+                };
+                return first>0&&phase==first+(second?1:0);
+            }
             return kind switch {
                 Events16Bag or Events16Visitor or Events16Dog or Events16Wallet or Events16Taxi or Events20Proposal=>phase==2,
                 Events16Stranded or Events16Sprint or Events16Crates or Events16Student or
@@ -362,12 +370,8 @@ namespace Amherst
                 37=>phase==6,
                 38=>phase==(result==Prize.Keep?6:7),
                 39=>phase==5,
-                >=40 and <=42=>phase==(second?12:11),
-                >=43 and <=45=>phase==(second?26:25),
-                >=46 and <=48=>phase==(second?6:5),
-                >=49 and <=51=>phase==(second?24:23),
                 52=>phase==15, // Vanish, after the final line.
-                _=>kind>=53&&phase>0&&Scene128Installed(kind)
+                _=>false
             };
         }
         internal void Scene128Award(Homecoming game,int kind,int dollars,bool leader,Prize result){

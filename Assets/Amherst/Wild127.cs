@@ -162,15 +162,17 @@ namespace Amherst
                 if(Phase==Choose)return Close(g,Decision,1.48f)?Choice:"";
                 return TaskHint(g);
             }
-            int Target(Homecoming g){
+            internal override bool Scene128SameStation(Vector2 a,Vector2 b)=>Scene128Target(a)==Scene128Target(b);
+            int Scene128Target(Vector2 p){
                 if(Phase is not (2 or 3 or 4))return -1;
-                if(Tenant&&Vector2.Dot(g.Events16Player-At,Inward)>-.51f)return -1;
+                if(Tenant&&Vector2.Dot(p-At,Inward)>-.51f)return -1;
                 if(Phase!=2&&Clock<(Apple?1.45f:3.4f))return -1;
-                if(Phase!=3&&Close(g,Peg(0),Tenant?1.12f:1.39f))return 0;
-                if((!Apple||Phase==3)&&Phase!=4&&Close(g,Peg(1),Tenant?1.12f:1.39f))return 1;
+                float r=Tenant?1.12f:1.39f;
+                if(Phase!=3&&(p-Peg(0)).sqrMagnitude<=r*r)return 0;
+                if((!Apple||Phase==3)&&Phase!=4&&(p-Peg(1)).sqrMagnitude<=r*r)return 1;
                 return -1;
             }
-            protected override string TaskHint(Homecoming g)=>Target(g) switch{
+            protected override string TaskHint(Homecoming g)=>Scene128Target(g.Events16Player) switch{
                 0=>Moose?"{Use} Sight peg one":Tenant?"{Use} Push the gold pin":"{Use} Roll the round apple",
                 1=>Moose?"{Use} Sight peg two":Tenant?"{Use} Push the green pin":"{Use} Roll the crooked apple",
                 _=>""
@@ -185,7 +187,7 @@ namespace Amherst
             protected override void StartTask()=>Cue(1,Entry,Moose?"[Wheel squeaks] Watch the hedge":
                 Tenant?"[Knocking] Watch the roof":"Watch the judge polish the dent");
             protected override void Tap(Homecoming g){
-                int hit=Target(g);
+                int hit=Scene128Target(g.Events16Player);
                 if(hit<0)return;
                 host.events16Prop[0].kind=(byte)(27+hit);
                 if(Phase==2){

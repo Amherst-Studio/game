@@ -220,6 +220,7 @@ namespace Amherst
             "-coop28Extra",
             "-scene31Probe",
             "-events16Probe",
+            "-events128Coop",
             "-events20Probe",
             "-face127Probe",
             "-fight30Probe",
