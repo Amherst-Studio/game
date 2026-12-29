@@ -25,6 +25,7 @@ namespace Amherst
             if(!live14)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             SeatHud14();
+            ReadSlip88();
             Market15BannerTick();FeedBannerTick21();
             if(lift14<=0){Banner14();Market15DrawBanner();FeedDrawBanner21();}
             else if(i5bApp!=null)i4Layer.Block(i5bDisplay.x/scale,i5bDisplay.y/scale,i5bDisplay.width/scale,i5bDisplay.height/scale,0,Color.white,i5bTexture);
@@ -436,7 +437,7 @@ namespace Amherst
             if(banner14==null||bannerTime14>6.2f)return;
             float t=Mathf.Clamp01(bannerTime14*4)*Mathf.Clamp01((6.2f-bannerTime14)*4);t=t*t*(3-2*t);
             var f=Friends14.All[banner14.friend];
-            float w=318,h=62,x=W-w*t-26*t,y=74;
+            float w=318,h=62,x=W-w*t-26*t,y=BannerTop88;
             i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
             i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
             if(!Danny27Face(i4Layer,f,x+12,y+12,38)){

@@ -5,8 +5,58 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        // Use the streamed crowns, including planted trees that aren't in the survey.
+        internal bool ClearSkyOdd84(Vector2 at){
+            var first=WorldData.Cell(at-new Vector2(86,106));
+            var last=WorldData.Cell(at+new Vector2(86,46));
+            float ground=Data.Height(at);
+            for(int y=first.y;y<=last.y;y++)for(int x=first.x;x<=last.x;x++){
+                if(!active.TryGetValue(new Vector2Int(x,y),out var block))return false;
+                if(block.grove==null)continue;
+                foreach(var tree in block.grove){
+                    if(tree.species>=18||tree.model13>Trees13)continue;
+                    var m=tree.pose;
+                    float east=Mathf.Abs(m.m03-at.x),north=m.m23+at.y;
+                    if(north< -46||north>106||east>86||east>46&&east>north*1.15f+22)continue;
+                    int model=Which18(tree.model13);
+                    var pose=Pose18(model,tree.species,tree.treeWell,m,out float height);
+                    float radius=.5f*kinds18[model].width*Mathf.Sqrt(pose.m00*pose.m00+pose.m20*pose.m20);
+                    // Include the walker's six-meter freedom around the mark.
+                    float distance=Mathf.Sqrt(east*east+north*north)-radius-6;
+                    if(distance<25)return false;
+                    if(north>0&&east<north*1.15f+radius+6&&m.m13+height-ground>1.5f+distance*.38f)return false;
+                }
+            }
+            return true;
+        }
+    }
+
     public sealed partial class Homecoming
     {
+        float watchIdleOdd84;
+        internal void WatchOdd84(Vector3 center,Vector2 mark){
+            if(!Events16Afoot||Valley.Paused||page!=0||up14||!GameOwnsInput||inspecting||guns27Aiming||wheelOpen70||
+               (player-mark).sqrMagnitude>36||pace>.02f||Actions.Vector(Cmd.Motion).sqrMagnitude>.01f||
+               Pad16.On&&Mathf.Max(Actions.Vector(Cmd.Look).sqrMagnitude,Actions.Vector(Cmd.Move).sqrMagnitude)>
+                   Pad16.Host.pad16Dead*Pad16.Host.pad16Dead||
+               I1Tap(Cmd.Camera)||lookingBack||Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary)){
+                watchIdleOdd84=0;return;
+            }
+            float dt=Valley.Dt;
+            watchIdleOdd84+=dt;
+            if(watchIdleOdd84<3)return;
+            var delta=center-data.World(player,1.6f);
+            float bearing=Mathf.Atan2(delta.x,delta.z);
+            float slope=delta.y/Mathf.Max(1,new Vector2(delta.x,delta.z).magnitude);
+            // In chase view raising the aim starts after the camera reaches the ground.
+            float tilt=onFootView?(3+Mathf.Atan(slope)*Mathf.Rad2Deg)/12:
+                -.9f-((footDistance+2.34f)*slope+(1.53f-StrollAim33)*PlayerSize)/1.64f;
+            float blend=1-Mathf.Exp(-3*dt);
+            heading+=Mathf.Clamp(Angle(heading+gaze,bearing)*blend,-dt*1.25f,dt*1.25f);
+            pitch+=Mathf.Clamp((Mathf.Clamp(tilt,-4,4)-pitch)*blend,-dt*1.8f,dt*1.8f);
+        }
         internal void ExitForWatchOdd84()=>Tell("Step out to take the bet.",3);
         internal void FailedOdd84()=>Tell("Failed. Try again in 20 minutes.",4);
         internal Vector2 CarOdd84=>parked;
@@ -122,6 +172,7 @@ namespace Amherst
             patrolOdd84.Show73(point,Quaternion.Euler(4,90,-5),target,true,false,false,Valley.Paused?0:Valley.Dt);
         }
         internal void EndPatrolOdd84(){
+            watchIdleOdd84=0;
             patrolOdd84?.Dispose73();
             patrolOdd84=null;
         }
@@ -359,19 +410,35 @@ namespace Amherst
             internal override bool Reach(Homecoming g)=>
                 !host.events20Asking&&(host.events16Phase<=1||host.events16Phase==4)&&
                 (g.Events16Player-host.events16Mark).sqrMagnitude<25;
+            bool FieldEdge(Homecoming g,out Vector2 spot){
+                // Stay on the field side of the public pull-off. Only the leader picks the mark.
+                for(int distance=42;distance<=98;distance+=8)for(int i=0;i<7;i++){
+                    var d=Direction(.15f+((i+1)/2)*((i&1)==1?.16f:-.16f));
+                    spot=field+d*distance;
+                    if(!g.TownView.ClearSkyOdd84(spot)||!host.Foot42(g,spot))continue;
+                    bool clear=true;
+                    for(int step=1;step<distance;step++){
+                        if(!host.Foot42(g,field+d*step)){clear=false;break;}
+                    }
+                    if(clear)return true;
+                }
+                spot=default;return false;
+            }
             internal override void Use(Homecoming g){
                 if(!Reach(g))return;
                 if(host.events16Phase==0){
                     if(!g.Events16Afoot){g.ExitForWatchOdd84();return;}
+                    if(!FieldEdge(g,out var spot)){host.Events16Clear("field blocked");return;}
                     host.events16Joined=true;
                     host.events16Phase=1;
                     host.SayOdd84(376,1);
                     ref var actor=ref host.events16Folk[0];
-                    actor.goal=field+host.LaneOdd84(g,field,-.35f,18)*18;
-                    actor.pace=1.6f;
+                    actor.goal=spot;
+                    actor.pace=1.9f;
                     host.MarkOdd84(actor.goal,walk[150]);
                 }else if(host.events16Phase==1){
                     host.events16Phase=2;
+                    host.events16At=host.events16Goal+new Vector2(-43,-76);
                     clock=0;
                 }else if(host.events16Phase==4){
                     host.Ask84("He bet the car.","Take the car","Let him keep it");
@@ -414,10 +481,8 @@ namespace Amherst
                     host.events16GoalLine=watch[Mathf.Clamp(Mathf.CeilToInt(50-clock),0,50)];
                     if(clock<50){
                         // Pinpricks on the horizon converge before there is enough light to identify them.
-                        if(clock>8){
-                            f.act84=1;
-                            host.events16At=host.events16Goal+new Vector2(-43,-56-(50-clock)*1.75f);
-                        }
+                        f.act84=1;
+                        host.events16At=host.events16Goal+new Vector2(-43,-56-(50-clock)*.4f);
                         return;
                     }
                     host.events16Phase=3;
@@ -458,10 +523,11 @@ namespace Amherst
                 var target=data.World(host.events16Goal,0);
                 var path=host.events16At-host.events16Goal;
                 var center=target+new Vector3(path.x,39,-path.y);
+                if(host.events16Phase is 2 or 3)g.WatchOdd84(center,host.events16Goal);
                 if(act==1){
                     float spread=(-path.y-56)*.36f;
                     for(int i=-1;i<=1;i++){
-                        var p=center+new Vector3(i*spread,-spread,0);
+                        var p=center+new Vector3(i*spread,0,0);
                         host.events20Props.Put(bulb,host.events20GoldMat,Matrix4x4.TRS(p,Quaternion.identity,Vector3.one*.38f));
                     }
                     return;

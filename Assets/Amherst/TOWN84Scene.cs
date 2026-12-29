@@ -41,7 +41,76 @@ namespace Amherst
         CastRig styledTown84;
         internal int BodyTown84(int role)=>folk9Prefabs.Length+Mathf.Clamp(role-20,0,3);
         internal byte LikenessTown84=>(byte)(20+traveler);
-        Transform beardTown84,coatTown84,cartTown84;
+        Transform coatTown84,cartTown84;
+
+        // The jacket shares Walter's shoulder, sleeve and head weights.
+        internal int CyclistTown84(){
+            for(int i=0;i<folk9Prefabs.Length;i++)if(folk9Prefabs[i]&&folk9Prefabs[i].name=="Walter")return i;
+            return Events16Body(475,false);
+        }
+        void UndressTown84(){
+            if(coatTown84)Destroy(coatTown84.gameObject);
+            if(styledTown84!=null&&styledTown84.body)Mugger20Hair(styledTown84,true);
+            coatTown84=null;
+        }
+        void DressTown84(CastRig rig){
+            if(styledTown84==rig)return;
+            UndressTown84();
+            styledTown84=rig;
+            var model=Resources.Load<GameObject>("Props32Town/Rider88");
+            var source=model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var bones=source.bones;
+            var names=new Dictionary<string,Transform>();
+            foreach(var t in rig.person.animator.GetComponentsInChildren<Transform>(true))names.TryAdd(t.name,t);
+            for(int i=0;i<bones.Length;i++)bones[i]=names[bones[i].name];
+            var skin=rig.person.skin;
+            coatTown84=new GameObject("Field coat").transform;
+            coatTown84.SetParent(skin.transform.parent,false);
+            coatTown84.SetLocalPositionAndRotation(skin.transform.localPosition,skin.transform.localRotation);
+            coatTown84.localScale=skin.transform.localScale;
+            var outfit=coatTown84.gameObject.AddComponent<SkinnedMeshRenderer>();
+            outfit.sharedMesh=source.sharedMesh;
+            outfit.bones=bones;
+            outfit.rootBone=skin.rootBone;
+            outfit.localBounds=skin.localBounds;
+            var cloth=PaintTown84(Color.white);
+            cloth.SetTexture("_BaseMap",Resources.Load<Texture2D>("Props32Town/Rider88Cloth"));
+            cloth.SetFloat("_Smoothness",.09f);
+            cloth.SetFloat("_Cull",0);
+            outfit.sharedMaterial=cloth;
+            Mugger20Hair(rig,false);
+        }
+        float readStart88=-1;
+        Rect receipt88;
+
+        // Keep the paper in the gap between the objective, phone and subtitle.
+        void ReadSlip88(){
+            var host=Events16Host.Live;
+            if(host==null||!host.Who84(0,out int kind,out _,out byte act)||kind!=25||act!=14){
+                readStart88=-1;receipt88=default;return;
+            }
+            if(readStart88<0)readStart88=Time.time;
+            float age=Time.time-readStart88;
+            float t=Mathf.SmoothStep(0,1,Mathf.Min(age,4-age)/.28f);
+            receipt88=new Rect(W*.5f-176,H*.34f-99+26*(1-t),352,198);
+            Slip88(i4Layer,receipt88,t);
+        }
+
+        static void Slip88(ScreenLayer layer,Rect r,float alpha){
+            float x=r.x,y=r.y,u=r.width/200;
+            var ink=new Color(.16f,.16f,.19f,alpha);
+            var stamp=new Color(.62f,.15f,.1f,alpha);
+            layer.Block(x+2*u,y+4*u,r.width,r.height,2,new Color(0,0,0,.35f*alpha));
+            layer.Block(x,y,r.width,r.height,2,new Color(.96f,.91f,.79f,alpha));
+            layer.Word("SPECIAL ORDER",x+12*u,y+7*u,176*u,27*u,21*u,ink,"heavy");
+            layer.Block(x+12*u,y+36*u,176*u,u,0,ink);
+            layer.Word("GUN COUNTER",x+12*u,y+40*u,176*u,19*u,13*u,ink,"heavy");
+            layer.Word("Special order rifle",x+12*u,y+62*u,107*u,18*u,11*u,ink);
+            layer.Word("30 rounds",x+12*u,y+80*u,105*u,17*u,11*u,ink);
+            layer.Block(x+123*u,y+64*u,64*u,31*u,2,stamp,null,2*u);
+            layer.Word("PAID",x+123*u,y+64*u,64*u,31*u,18*u,stamp,"heavy",TextAnchor.MiddleCenter);
+        }
+
         Transform caseTown84,lidTown84,signTown84;
         Transform setTown84,slipTown84,ballTown84;
         Bike29Model cycleTown84;
@@ -66,30 +135,31 @@ namespace Amherst
             var dark=PaintTown84(new Color(.16f,.13f,.1f));
             var red=PaintTown84(new Color(.87f,.11f,.034f));
             if(kind==25){
-                var gray=PaintTown84(new Color(.38f,.34f,.28f));
-                beardTown84=new GameObject("Whiskers").transform;beardTown84.SetParent(setTown84,false);
-                for(int i=-4;i<=4;i++){
-                    var tuft=PieceTown84(beardTown84,(i&1)==0?gray:dark,
-                        new(i*.015f,Mathf.Abs(i)*.012f,.095f-.002f*i*i),new(.046f,.15f-.009f*Mathf.Abs(i),.056f),PrimitiveType.Sphere);
-                    tuft.localRotation=Quaternion.Euler(-15,0,i*6);
-                }
-                coatTown84=new GameObject("Winter layers").transform;coatTown84.SetParent(setTown84,false);
-                var olive=PaintTown84(new Color(.18f,.22f,.13f));
-                for(int i=0;i<3;i++)PieceTown84(coatTown84,i==0?dark:i==1?olive:gray,new(0,.05f*i-.025f,0),
-                    new(.39f+.019f*i,.66f-.03f*i,.305f+.012f*i),PrimitiveType.Sphere);
                 if(Bike29Prefab){
                     cycleTown84=new Bike29Model(Bike29Prefab,setTown84);
                     var bike=cycleTown84.Bike29Root;
+                    var wax=PaintTown84(new Color(.29f,.28f,.18f));
+                    var crate=PaintTown84(new Color(.12f,.25f,.24f));
+                    PieceTown84(bike,dark,new(0,.827f,-.62f),new(.43f,.025f,.38f));
                     for(int s=-1;s<=1;s+=2){
-                        PieceTown84(bike,dark,new(.17f*s,.61f,-.62f),new(.21f,.36f,.41f));
-                        PieceTown84(bike,red,new(.17f*s,.78f,-.62f),new(.22f,.035f,.43f));
+                        PieceTown84(bike,wax,new(.19f*s,.62f,-.62f),new(.19f,.33f,.36f));
+                        PieceTown84(bike,dark,new(.19f*s,.785f,-.62f),new(.2f,.05f,.38f));
+                        for(int z=-1;z<=1;z+=2){
+                            PieceTown84(bike,dark,new(.289f*s,.65f,-.62f+.105f*z),new(.014f,.31f,.026f));
+                            PieceTown84(bike,crate,new(.202f*s,.942f,-.62f+.179f*z),new(.028f,.227f,.029f));
+                        }
+                        for(int i=0;i<4;i++){
+                            float y=.86f+.058f*i;
+                            PieceTown84(bike,crate,new(.2f*s,y,-.62f),new(.022f,.036f,.37f));
+                            PieceTown84(bike,crate,new(0,y,-.62f+.18f*s),new(.4f,.036f,.022f));
+                        }
                     }
                     PieceTown84(bike,dark,new(.14f,1.25f,-.76f),new(.013f,1.37f,.013f));
                     PieceTown84(bike,red,new(.14f,1.85f,-.9f),new(.009f,.18f,.29f));
                 }
                 var paper=PaintTown84(Color.white);
                 paperTown84=Events16Host.PaperTown84();paper.SetTexture("_BaseMap",paperTown84);
-                slipTown84=PieceTown84(setTown84,paper,default,new(.22f,.124f,.003f));slipTown84.gameObject.SetActive(false);
+                slipTown84=PieceTown84(setTown84,paper,default,new(.22f,.124f,1),PrimitiveType.Quad);slipTown84.gameObject.SetActive(false);
             }else if(kind==28){
                 var stone=PaintTown84(new Color(.44f,.42f,.39f));
                 var tin=PaintTown84(new Color(.23f,.45f,.51f));
@@ -152,6 +222,7 @@ namespace Amherst
             }
         }
         internal void ClearTown84(){
+            if(coatTown84)UndressTown84();
             if(cartTown84)Destroy(cartTown84.gameObject);
             if(setTown84)Destroy(setTown84.gameObject);
             foreach(var m in paintsTown84)Destroy(m);
@@ -182,7 +253,7 @@ namespace Amherst
             SetTown84(kind);
             var root=rig.body.parent;
             if(kind==25){
-                Vector3 up;Quaternion facing;
+                DressTown84(rig);
                 if(act==1&&cycleTown84!=null){
                     var bike=cycleTown84.Bike29Root;
                     bike.SetPositionAndRotation(root.position,root.rotation);
@@ -191,13 +262,9 @@ namespace Amherst
                     cycleTown84.Bike29Pose(0,rollTown84,rollTown84,rollTown84*.42f,false);
                     cycleTown84.Bike29Seat(rig,false,.25f);
                 }
-                up=(rig.head.position-rig.pelvis.position).normalized;
-                facing=Quaternion.LookRotation(Vector3.Cross(root.right,up),up);
-                beardTown84.SetPositionAndRotation(rig.head.position-up*.06f,facing);
-                coatTown84.SetPositionAndRotation(rig.pelvis.position+up*.16f,facing);
                 if(act is 2 or 3 or 14 or 15){
                     Life21Gesture(rig,rig.right,Life21Pose.Shove,1,0);
-                    slipTown84.gameObject.SetActive(true);
+                    slipTown84.gameObject.SetActive(act!=14);
                     var hand=rig.right;
                     bool mine=Events16Host.Live.LeaderTown84<0;
                     if(act>=14&&mine&&activePerson!=null)hand=activePerson.right;
@@ -205,8 +272,6 @@ namespace Amherst
                     if(hand==rig.right)Grip77(hand,hand.wrist.position+root.forward*.065f,root.right-Vector3.up,turn*Vector3.up,turn*Vector3.right,.009f);
                     var grip=Center77(hand,.01f);
                     slipTown84.SetPositionAndRotation(grip+turn*Vector3.right*.09f,turn);
-                    if(act==14&&mine)
-                        slipTown84.position=Valley.Cam.transform.TransformPoint(0,-.045f,.37f);
                 }
             }else if(kind==27&&act==4)Street13Arm(rig,1,Mathf.Repeat(Valley.Time,1));
             else if(kind==28){

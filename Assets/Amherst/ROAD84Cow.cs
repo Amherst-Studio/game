@@ -85,32 +85,108 @@ namespace Amherst
                 Goal(gate,Phase==2?"Call her back!":"Herd her to the farm stand");
                 if(Near(c.at,gate,3))Finish(honks>10?Prize.Keep:Prize.Complete,15);
             }
+            sealed class Duchess88
+            {
+                readonly GameObject root=new GameObject("Duchess");
+                readonly Transform[] bones=new Transform[16];
+                Material coat;
+                float cycle,walk,graze;
+
+                internal Duchess88(){
+                    var model=Resources.Load<GameObject>("Props32Town/Duchess88");
+                    var parts=model.GetComponentsInChildren<MeshFilter>(true);
+                    coat=Valley.NewMaterial("Lit");
+                    coat.SetTexture("_BaseMap",Resources.Load<Texture2D>("Props32Town/Duchess88_Base"));
+                    coat.SetFloat("_Smoothness",.16f);
+                    string[] names={"Barrel","Neck","Skull","Switch","Shoulder","Knee","Hoof","Shoulder","Knee","Hoof",
+                        "Rump","Hock","Hoof","Rump","Hock","Hoof"};
+                    var lods=new LOD[2];
+                    for(int level=0;level<2;level++){
+                        var renderers=new Renderer[bones.Length];
+                        for(int i=0;i<bones.Length;i++){
+                            if(level==0){
+                                bones[i]=new GameObject(names[i]).transform;
+                                bones[i].SetParent(root.transform,false);
+                            }
+                            var name=names[i]+(level==0?"Near":"Far");
+                            var obj=new GameObject(name);
+                            obj.transform.SetParent(bones[i],false);
+                            foreach(var p in parts)if(p.name==name){
+                                obj.AddComponent<MeshFilter>().sharedMesh=p.sharedMesh;
+                                break;
+                            }
+                            var r=obj.AddComponent<MeshRenderer>();
+                            r.sharedMaterial=coat;
+                            renderers[i]=r;
+                        }
+                        lods[level]=new LOD(level==0?.102f:.004f,renderers);
+                    }
+                    var group=root.AddComponent<LODGroup>();
+                    group.SetLODs(lods);
+                    group.localReferencePoint=new Vector3(0,.85f,.25f);
+                    group.size=2.85f;
+                }
+
+                internal void Pose(Vector3 at,Quaternion face,float speed,bool curious){
+                    root.transform.SetPositionAndRotation(at,face);
+                    float dt=Time.deltaTime,t=Time.time;
+                    cycle=Mathf.Repeat(cycle+dt*speed/1.42f,1);
+                    walk=Mathf.MoveTowards(walk,speed>.05f?1:0,dt*4);
+                    float idle=Mathf.Sin(.58f*t);
+                    graze=Mathf.MoveTowards(graze,speed<.05f&&!curious&&idle>.22f?1:0,dt*(speed>.05f?2:.7f));
+                    float bend=Mathf.SmoothStep(0,1,graze);
+                    float beat=Mathf.Sin(4*Mathf.PI*cycle)*walk;
+                    var rise=Vector3.up*(.012f*beat+.005f*Mathf.Sin(t*2));
+                    bones[0].localPosition=rise;
+                    var shoulder=rise+new Vector3(0,1.145f,.55f);
+                    float turn=(1-bend)*(curious?20*Mathf.Sin(2*t):13*Mathf.Sin(t*.91f)*(1-walk));
+                    var neck=Quaternion.Euler(79*bend+3*beat,turn*.48f,0);
+                    bones[1].SetLocalPositionAndRotation(shoulder,neck);
+                    var skull=shoulder+neck*new Vector3(0,.19f,.56f);
+                    var look=Quaternion.Euler(44*bend+2*Mathf.Sin(t*3)+(curious?-11:0),turn,3*Mathf.Sin(1.4f*t));
+                    bones[2].SetLocalPositionAndRotation(skull,look);
+                    bones[3].SetLocalPositionAndRotation(rise+new Vector3(0,1.332f,-.861f),
+                        Quaternion.Euler(4+3*Mathf.Sin(t*3),0,Mathf.Sin(t*3.7f)*(8+12*Mathf.Max(0,idle))));
+                    for(int i=0;i<4;i++){
+                        bool front=i<2;
+                        float side=(i&1)==0?-1:1;
+                        float p=Mathf.Repeat(cycle+(side<0?.5f:0)+(front?0:.22f),1);
+                        float swing=Mathf.Clamp01((p-.57f)/.43f);
+                        float reach=1.42f*(p<.57f?.285f-p:-.285f*Mathf.Cos(Mathf.PI*swing));
+                        float lift=.13f*Mathf.Sin(swing*Mathf.PI)*walk;
+                        float x=side*(front?.199f:.216f),z=front?.565f:-.597f;
+                        float step=Mathf.Lerp(side*(front?-.082f:.106f),reach,walk);
+                        var hip=rise+new Vector3(x,1,z);
+                        var joint=new Vector3(x,.445f+lift*.49f,(front?.574f:-.728f)+step*.48f+(front?lift:-lift));
+                        var foot=new Vector3(x,.086f+lift,z+step);
+                        int j=4+3*i;
+                        Segment(bones[j],hip,joint,new Vector3(0,-.555f,front?.009f:-.131f));
+                        Segment(bones[j+1],joint,foot,new Vector3(0,-.359f,front?-.009f:.131f));
+                        bones[j+2].SetLocalPositionAndRotation(foot,Quaternion.Euler(lift*135,0,0));
+                    }
+                }
+
+                static void Segment(Transform bone,Vector3 a,Vector3 b,Vector3 rest){
+                    var delta=b-a;
+                    float stretch=Mathf.Sqrt(Mathf.Max(.01f,delta.sqrMagnitude-rest.z*rest.z))/-rest.y;
+                    var axis=new Vector3(0,rest.y*stretch,rest.z);
+                    bone.SetLocalPositionAndRotation(a,Quaternion.FromToRotation(axis,delta));
+                    bone.localScale=new Vector3(1,stretch,1);
+                }
+
+                internal void Clear(){
+                    Object.Destroy(root);
+                    Events16Drop(ref coat);
+                }
+            }
+            Duchess88 duchess;
             internal override void Draw(Homecoming g,WorldData data){
                 base.Draw(g,data);
                 ref var c=ref Prop(0);
                 g.YieldRoad84(c.at,c.at+Forward(c.face)*c.speed);
-                var body=Matrix4x4.TRS(data.World(c.at,0),Quaternion.Euler(0,c.face*Mathf.Rad2Deg,0),Vector3.one);
-                var cream=H.events16CoatD;var dark=H.events16CoatC;
-                void Round(Material mat,float x,float y,float z,float w,float h,float length,float tilt=0){
-                    H.Events16Put(H.events16Ball,mat,body*Matrix4x4.TRS(new Vector3(x,y,z),Quaternion.Euler(tilt,0,0),new Vector3(w,h,length)));
-                }
-                float gait=Vector2.Dot(c.at-Start,Forward(.05236f))*4;
-                Round(cream,0,.99f,0,.83f,.92f,1.81f);
-                Round(dark,0,1.06f,-.43f,.84f,.87f,.97f);
-                Round(dark,0,1.14f,.63f,.68f,.72f,.88f,-32);
-                Round(cream,0,1.3f,1.02f,.44f,.54f,.63f,32);
-                Round(H.events16CoatB,0,1.15f,1.27f,.41f,.24f,.24f);
-                Round(dark,0,.77f,-.93f,.055f,.82f,.055f);
-                Round(H.events16Apple,0,1.28f,.76f,.7f,.69f,.09f,-32);
-                for(int s=-1;s<=1;s+=2){
-                    Round(dark,s*.19f,1.34f,1.12f,.096f,.09f,.08f);
-                    Round(dark,s*.28f,1.47f,.93f,.29f,.11f,.16f);
-                    Round(dark,s*.1f,1.17f,1.38f,.06f,.04f,.03f);
-                    for(int k=-1;k<=1;k+=2){
-                        float swing=Mathf.Sin(gait)*s*k*.125f;
-                        Round(k==s?dark:cream,s*.235f,.53f,k*.53f+swing*.5f,.18f,.95f,.21f,-swing*60);
-                        Round(dark,s*.235f,.09f,k*.53f+swing,.19f,.18f,.24f);
-                    }
+                if(!Valley.Headless){
+                    duchess??=new Duchess88();
+                    duchess.Pose(data.World(c.at),data.Orientation(c.at,c.face),c.speed,Phase==2);
                 }
                 var fence=Matrix4x4.TRS(data.World(Prop(2).at,0),Quaternion.Euler(0,Prop(2).face*Mathf.Rad2Deg,0),Vector3.one);
                 for(int side=-1;side<=1;side+=2){
@@ -124,7 +200,7 @@ namespace Amherst
                 coach.Add(-84,2,Matrix4x4.TRS(data.World(bus.at,.01f),data.Orientation(bus.at,bus.face),Vector3.one),busTravel,0);
                 coach.Draw();
             }
-            internal override void Cleared(){base.Cleared();coach?.Dispose();coach=null;}
+            internal override void Cleared(){base.Cleared();coach?.Dispose();coach=null;duchess?.Clear();duchess=null;}
         }
     }
 }
