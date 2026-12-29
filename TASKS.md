@@ -24,7 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Amherst water atlas | Codex | Assets/Amherst/RiverAtlas.cs, Assets/Amherst/RiverAtlas.cs.meta, Assets/Amherst/Neighborhood.cs, Assets/Amherst/Swim21Water.cs, Assets/Amherst/WorldData.cs, Assets/Resources/RiverAtlas.bytes, Assets/Resources/RiverAtlas.bytes.meta | In progress |
+| Amherst water atlas | Codex | Assets/Amherst/RiverAtlas.cs, Assets/Amherst/RiverAtlas.cs.meta, Assets/Amherst/Neighborhood.cs, Assets/Amherst/Swim21Water.cs, Assets/Amherst/WorldData.cs, Assets/StreamingAssets/RiverAtlas.bytes, Assets/StreamingAssets/RiverAtlas.bytes.meta | In progress |
 
 ## Grok-Build
 
