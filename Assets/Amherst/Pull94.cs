@@ -20,33 +20,44 @@ namespace Amherst
             internal Vector2 away94;
         }
         const float Open94=1.65f,Grab94=Open94+Open18Long+.30f;
-        const string Warn94="Police approaching   Drive away or {EnterExit} get out";
+        static readonly string Warn94=Pad16Hints.Either("Police approaching   Drive away or {EnterExit} get out",
+            "Police approaching   Drive away or {Board} get out");
         const string Free94="{Use}   Break free";
-        const string Aim94="Police have you covered   Drive away or {EnterExit} get out";
+        static readonly string Aim94=Pad16Hints.Either("Police have you covered   Drive away or {EnterExit} get out",
+            "Police have you covered   Drive away or {Board} get out");
         float escape94,exit94;
-        int hint94;
+        internal bool Scene94 {
+            get {
+                if(exit94>0||street13Outcome==2&&!street13Moved)return true;
+                ref var s=ref stops94[Coop16Me];
+                return s.time>=0&&FootUp76(s.officer)&&escape94<=0&&!PoliceFoot86&&street13Stars is >=1 and <=3;
+            }
+        }
+        static bool CanBreak94(in Stop94 s)=>!s.high&&!s.spent&&!s.gripped&&s.time>=0&&s.time<Open94;
+        string Notice94(){
+            if(street13Outcome!=0)return null;
+            ref var s=ref stops94[Coop16Me];
+            return exit94>0?"Police have you":s.high?Aim94:CanBreak94(s)?Free94:Warn94;
+        }
         int forceSide94;
         bool Signal94=>PoliceFoot86?exit94>0:Safe94||escape94>0;
         void Local94(float dt){
             escape94=Mathf.Max(0,escape94-dt);
             exit94=Mathf.Max(0,exit94-dt);
             ref var s=ref stops94[Coop16Me];
-            if(!FootUp76(s.officer)||street13Stars is <1 or >3||PoliceFoot86||Safe94||Speed94()>=1||escape94>0){
-                if(hint94!=0&&(toast==Free94||toast==Warn94||toast==Aim94))toastUntil=0;
-                hint94=0;return;
-            }
-            bool prompt=!s.spent&&s.time>=0&&s.time<Open94&&!s.gripped;
-            int hint=prompt?2:s.high?3:1;
-            if(hint94!=hint||prompt&&toast!=Free94){
-                hint94=hint;
-                Tell(prompt?Free94:s.high?Aim94:Warn94,prompt?Open94-s.time:s.high?10:4);
-            }
-            if(prompt&&I1Tap(Cmd.Interact)){
+            if(Scene94&&TriumphRiding)onFootView=false;
+            if(!FootUp76(s.officer)||street13Stars is <1 or >3||PoliceFoot86||Safe94||Speed94()>=1||escape94>0)return;
+            if(CanBreak94(s)&&I1Tap(Cmd.Interact)){
                 escape94=.8f;
                 Tell("You broke free   Get moving!",2);
                 return;
             }
             if(!s.gripped||I1Tap(Cmd.EnterExit))return;
+            var body=Body94();
+            var baseAt=Coop16Riding?coop16Guests[coop16Seat].at:data.spans.Position(player,floor,0);
+            var turn=Quaternion.Euler(0,(Coop16Riding?coop16Guests[coop16Seat].yaw:heading)*Mathf.Rad2Deg,0);
+            var half=TriumphRiding?new Vector3(.36f,.65f,1.15f):
+                new Vector3(body?.width??1,(body?.height??1.6f)*.5f,body?.length??2.4f);
             if(TriumphRiding||Coop16Riding){
                 if(s.high)Coop16GetOut(true);
                 else if(!SeatExit94(s.side))return;
@@ -63,7 +74,8 @@ namespace Amherst
                 }
             }
             exit94=2.5f;
-            Tell("Police have you",1.2f);
+            vehicle97=baseAt;rotation97=turn;half97=half;
+            toastUntil=0;
         }
 
         bool SeatExit94(int side){
@@ -125,6 +137,7 @@ namespace Amherst
         }
         float Preview94(int driver,out int side){
             side=0;
+            if(driver==Coop16Me&&TriumphRiding)return 0;
             for(int seat=0;seat<stops94.Length;seat++){
                 ref var s=ref stops94[seat];
                 if(s.officer==null||s.driver!=driver||s.high||s.time<Open94)continue;
@@ -156,32 +169,77 @@ namespace Amherst
                 Door94(open,Cars18.Body(shape),side,swing);
             }else if(g.shell)g.swing52.Pose(g.shell.GetChild(0),g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,side<0?0:1,swing);
         }
+        Vector3 SoleGoal97(BodySide leg,Vector3 at,float scale,Quaternion turn){
+            leg.ankle.rotation=turn*leg.restFoot;
+            var toe=leg.toe.position-leg.ankle.position;
+            at.y=Mathf.Max(FootSurface(at)+leg.heelHeight*scale,
+                FootSurface(at+toe)+leg.toeHeight*scale-toe.y)+.004f;
+            return at;
+        }
+        void Plant97(CastRig rig,bool left,bool right,bool stance){
+            if(!left&&!right)return;
+            var root=rig.body;
+            var spread=root.right*.145f+root.forward*.075f;
+            var a=rig.left;var b=rig.right;
+            var l=left?SoleGoal97(a,stance?root.position-spread:a.ankle.position,root.lossyScale.y,root.rotation):default;
+            var r=right?SoleGoal97(b,stance?root.position+spread:b.ankle.position,root.lossyScale.y,root.rotation):default;
+            // Lower the hips before asking a straight knee to reach farther.
+            rig.pelvis.position-=Vector3.up*Mathf.Max(left?Folk9Drop(a,l):0,right?Folk9Drop(b,r):0);
+            if(left)Boarding52.Plant53(a,l,a.ankle.rotation);
+            if(right)Boarding52.Plant53(b,r,b.ankle.rotation);
+        }
+        static Vector3 Grip97(BodySide arm)=>Vector3.Lerp(arm.upper.position,arm.lower.position,.84f);
+        static void Tuck97(CastRig rig,BodySide arm,float weight){
+            var shoulder=arm.upper.position;
+            var wrist=shoulder-rig.body.up*.42f+rig.body.forward*.09f;
+            TriumphLimb(arm.upper,arm.lower,arm.wrist,Vector3.Lerp(arm.wrist.position,wrist,weight),
+                -rig.body.forward+rig.body.right*(arm.sign*.28f));
+        }
         void Pose94(){
             for(int i=0;i<stops94.Length;i++){
                 ref var s=ref stops94[i];
-                if(s.high||s.time<0||!FootUp76(s.officer))continue;
+                if(s.time<0||!FootUp76(s.officer))continue;
+                var rig=s.officer.rig;
+                if(!s.gripped||!rig.steps48.moving48)Plant97(rig,true,true,true);
+                if(s.high)continue;
                 bool local=i==Coop16Me;
                 var peer=local?null:coop16Guests[i];
                 if(!local&&(peer==null||!peer.here))continue;
                 if(local&&(escape94>0||!s.gripped&&(Safe94||Speed94()>=1||PoliceFoot86)))continue;
-                var rig=s.officer.rig;
                 var target=local?activePerson:peer.rig;
                 if(target==null||!target.body.gameObject.activeInHierarchy)continue;
                 var arm=s.side<0?target.left:target.right;
                 var hand=s.side<0?rig.right:rig.left;
                 float t=s.gripped?Mathf.Max(0,(local?board18Time:peer.elapsed52)-Open18Long):s.time-Grab94;
-                if(t>Climb18Long||s.gripped&&(local?exit94>0&&!Playing55:peer.elapsed52<0&&(peer.flags&(F16Walking|F16Riding))==F16Walking))continue;
-                float weight=Mathf.SmoothStep(0,1,(t+.30f)/.30f)*Mathf.SmoothStep(0,1,(Climb18Long-t)/.14f);
-                if(weight<=0)continue;
-                // Move both shoulders toward the grip. Neither root follows the car.
-                Boarding52.Lean94(rig,hand,arm.lower.position,weight,false);
+                if(s.gripped&&(local?exit94>0&&!Playing55:peer.elapsed52<0&&(peer.flags&(F16Walking|F16Riding))==F16Walking))continue;
+                float tuck=Mathf.SmoothStep(0,1,(t+.32f)/.32f)*(1-Mathf.SmoothStep(0,1,(t-Climb18Long)/Shut18Long));
+                if(tuck<=0)continue;
+                float weight=tuck*(1-Mathf.SmoothStep(0,1,(t-Climb18Long)/.17f));
+                Boarding52.Lean94(rig,hand,Grip97(arm),weight,false);
                 Boarding52.Lean94(target,arm,hand.upper.position,weight,false);
+                Tuck97(target,s.side<0?target.right:target.left,tuck);
+                Tuck97(rig,s.side<0?rig.left:rig.right,tuck);
+                Tuck97(target,arm,tuck);
+                Tuck97(rig,hand,tuck);
+                if(weight<=0)continue;
+                // Offer the upper arm, keeping the forearm folded away from the swinging edge.
                 var toward=hand.upper.position-arm.upper.position;
-                var wrist=arm.upper.position+toward*.54f;
-                TriumphLimb(arm.upper,arm.lower,arm.wrist,Vector3.Lerp(arm.wrist.position,wrist,weight),
-                    Vector3.down+target.body.right*(arm.sign*.35f));
-                var grip=Vector3.Lerp(arm.lower.position,arm.wrist.position,.76f);
+                var elbow=Vector3.Slerp(Vector3.down,toward.normalized,Mathf.InverseLerp(.38f,.86f,toward.magnitude));
+                arm.upper.rotation=Quaternion.Slerp(Quaternion.identity,
+                    Quaternion.FromToRotation(arm.lower.position-arm.upper.position,elbow),weight)*arm.upper.rotation;
+                arm.lower.rotation=Quaternion.Slerp(Quaternion.identity,
+                    Quaternion.FromToRotation(arm.wrist.position-arm.lower.position,Vector3.down+target.body.forward*.18f),weight)*arm.lower.rotation;
+                var grip=Grip97(arm);
+                Boarding52.Lean94(rig,hand,grip,weight,false);
                 var palm=Arms29Palm(hand);
+                // Across the bench, slide the seated hips only until the elbow is in reach.
+                var reach=Vector3.Distance(hand.upper.position,hand.lower.position)+Vector3.Distance(hand.lower.position,palm);
+                var line=hand.upper.position-grip;
+                if(line.magnitude>reach&&t<.44f){
+                    float slide=weight*(1-Mathf.SmoothStep(0,1,(t-.22f)/.22f));
+                    var shift=line.normalized*(Mathf.Min(.36f,line.magnitude-reach+.005f)*slide);
+                    target.body.position+=shift;grip+=shift;
+                }
                 var point=Vector3.Lerp(palm,grip,weight);
                 var pole=Vector3.down+rig.body.right*(hand.sign*.4f);
                 TriumphReach94(hand.upper,hand.lower,palm,point,pole);
@@ -189,7 +247,7 @@ namespace Amherst
             }
         }
         bool Safe94=>active72||Switch30Scene||Switch30Protected||inspecting||aboard14||Bike29Riding||
-            Lake27Mounted||coop29OnBoat||Events16Host.Live?.Hitched94==true||board18Asked||Playing55||bailRoll70||Move10Limp||
+            lake27Riding||coop29OnBoat||Events16Host.Live?.Hitched94==true||board18Asked||Playing55||bailRoll70||Move10Limp||
             street13Outcome!=0||missions13FadeLeft>0||Heist29Fades()||page!=0||
             (shotCamera&&!testing&&!Coop16Riding&&!TriumphRiding)||openingOn||missions13Wrapping||
             (!TriumphRiding&&Wreck31At(Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true);
@@ -203,7 +261,8 @@ namespace Amherst
         float coop29HomeSpeed94;
         Cars18Body homeBody94;
         bool DoorClear94(int side,float z){
-            var point=player+Direction(heading+Mathf.PI*.5f)*(side*1.94f);
+            var point=player+Direction(heading+Mathf.PI*.5f)*(side*(TriumphRiding?.95f:1.94f));
+            if(TriumphRiding&&!coop29Away&&!TriumphStandable(point,.3f))return false;
             var center=data.spans.Position(point,floor,1);
             return !Physics.CheckSphere(center,.28f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
                 &&!BoltwoodDoorBlocked(point)&&!BridgeBarrier(point,.3f)&&(floor==null||floor.Contains(point))
@@ -315,19 +374,19 @@ namespace Amherst
             if(s.gripped){
                 // Back toward the cuffing mark while the outside shoe plants.
                 float step=0;
-                if(s.wait>.32f){
+                if(s.wait>.10f){
                     var goal94=player-Direction(heading)*.82f;
                     var next=Vector2.MoveTowards(o.map,goal94,dt*1.75f);
                     if(OpenStep65(next)){step=(next-o.map).magnitude;o.map=next;}
-                    o.heading=FolkTurn(o.heading,heading,dt*6);
+                    if(s.wait>.55f)o.heading=FolkTurn(o.heading,heading,dt*6);
                 }
-                Street13Stand(o,step,dt,true);return true;
+                Street13Stand(o,step,dt,step==0);return true;
             }
             var f=Direction(heading);var r=Direction(heading+Mathf.PI*.5f);
             var body=Body94();
             float width=TriumphRiding?.36f:body?.width??.98f;
-            float z=TriumphRiding?-.25f:body?.Stand.z??.12f;
-            var goal=player+r*(s.side*(width+.49f))+f*(z-.46f);
+            float z=TriumphRiding?.16f:body?.Stand.z??.12f;
+            var goal=player+r*(s.side*(width+(TriumphRiding?.34f:.40f)))+f*(z-.46f);
             float x=Vector2.Dot(o.map-player,r)*s.side;
             float along=Vector2.Dot(o.map-player,f);
             float end=TriumphRiding?1.48f:(body?.length??2.18f)+.46f;
