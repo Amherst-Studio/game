@@ -48,7 +48,7 @@ namespace Amherst
             new(0,"Conductor","M",52,"puzzled","Is that a table for two on my knee?"),
             new(0,"Trainee","F",24,"tired","He's been making change for zero since lunch."),
             new(1,"Magician","M",66,"suave","Pick an ear. Any ear."),
-            new(0,"Trainee","F",24,"brisk","Get in through the poles. Show him the tray."),
+            new(0,"Trainee","F",24,"brisk","Turn the tray around. He hasn't seen the fare."),
             new(1,"Magician","M",66,"wounded","You mean I've been doing this for free?"),
             new(0,"Trainee","F",24,"deadpan","Sir, your shoes are jingling."),
             new(1,"Magician","M",66,"cheerful","I've got enough in the left one for a sandwich."),
@@ -342,9 +342,9 @@ namespace Amherst
             internal override string Title=>"Exact Change for Nothing";
             internal override int Reward(Prize prize,int number)=>prize switch{Prize.Answer1=>16,Prize.Answer2=>20,_=>0};
             protected override float Length=>7;
-            protected override string Offer=>"{Use} Step through the practice door";
-            protected override string Options=>"{Use} Tip tray   Hold {Use} Drop sign";
-            protected override string Action=>Phase==3?"{Use} Reveal the fare":null;
+            protected override string Offer=>"{Use} Board the pretend bus";
+            protected override string Options=>"{Use} Tip coins into hat   Hold {Use} Drop fare sign";
+            protected override string Action=>Phase==3?"{Use} Show him the $0 fare":null;
             protected override bool Survey(Homecoming g,bool offer,out Vector2 at,out float yaw){
                 at=default;yaw=0;
                 if(!g.Routes124Stop(out var pole,out var front)||(pole-g.Events16Player).sqrMagnitude>260*260)return false;
@@ -364,24 +364,24 @@ namespace Amherst
                 Actor(1).act84=8;
             }
             protected override void Advance(){
-                if(Phase==0)Step(1,1,"Walk through the poles toward the tray");
+                if(Phase==0)Step(1,7,"Walk through the poles to the magician's coins");
                 else if(Phase==3){
-                    Step(4,7,"Watch the tray   Count what's left");
+                    Step(4,7,"[Clink] Watch the coins spell out his fare");
                     Actor(1).act84=4;
                 }
             }
             protected override void Play(){
                 if(Phase==1&&Clock>=8.5f){
-                    Say(2);Step(2,7,"Walk over to the coin tray");
+                    Say(2);Step(2,7,"Stand by the tray while he finishes the trick");
                     Actor(2).goal=At(-.56f);Actor(2).pace=.7f;
                     Actor(3).goal=At(-1.64f);Actor(3).pace=.7f;
-                }else if(Phase==2&&Clock>=5){
+                }else if(Phase==2&&Clock>=3.6f){
                     Actor(2).pace=Actor(3).pace=0;
-                    Step(3,7,"At the tray   {Use} Reveal the fare");
+                    Step(3,7,"At the tray   {Use} Show him the $0 fare");
                 }else if(Phase==4&&Clock>=4){
                     Step(5,7,"Fare $0   Watch his face");Say(3);
                 }else if(Phase==5&&Clock>=5){
-                    Step(Choice,7,"At the tray   {Use} Tip   Hold {Use} Drop sign");
+                    Step(Choice,7,"At the tray, tip the coins or drop the fare sign");
                 }
             }
             protected override void Finale(bool second){

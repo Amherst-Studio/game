@@ -19,7 +19,7 @@ namespace Amherst
         static readonly (int actor,string mood,string text)[] linesExhibits124={
             (0,"beckoning","Quick. He's about to propose to a scoop."),
             (1,"dreamy","Pistachio. I can hear the little shells opening."),
-            (0,"whisper","Take it round the back. Don't let him smell the farm."),
+            (0,"whisper","Around back. Fourteen seconds till it's soup."),
             (1,"puzzled","There's a second flavor. Somebody just mowed it."),
             (0,"innocent","Hadley grass. You still giving asparagus a ten?"),
             (1,"chewing","Ten. Is the rest of this ballot edible?"),
@@ -75,7 +75,7 @@ namespace Amherst
 
             static float Ground(Homecoming g,Vector2 p)=>g.TownData.Height(p)+g.TownView.WalkLift(p);
             bool Dry(Homecoming g,Vector2 p)=>host.Foot42(g,p)&&g.ClearPond84(p)&&!g.TownView.Swim21Surface(p,out _);
-            bool Room(Homecoming g,Vector2 at,Vector2 f){
+            protected virtual bool Room(Homecoming g,Vector2 at,Vector2 f){
                 if(!Dry(g,at)||kind==51&&g.DistrictOf(at)!=Valley.District.College)return false;
                 var r=new Vector2(-f.y,f.x);
                 float y=Ground(g,at),dx=(Ground(g,at+r*3)-Ground(g,at-r*3))/6;
@@ -83,7 +83,7 @@ namespace Amherst
                 if(Mathf.Abs(dx)>.12f||Mathf.Abs(dz)>.12f)return false;
                 for(int z=-2;z<=2;z++)for(int x=-4;x<=4;x++){
                     var p=at+r*x+f*z;
-                    if(!Dry(g,p)||Mathf.Abs(Ground(g,p)-y-dx*x-dz*z)>(kind==51?.085f:.19f))return false;
+                    if(!Dry(g,p)||Mathf.Abs(Ground(g,p)-y-dx*x-dz*z)>(kind is 51 or 62?.085f:.19f))return false;
                 }
                 return true;
             }
@@ -118,7 +118,8 @@ namespace Amherst
                 at=site;turn=face;return true;
             }
             internal override int Body(Homecoming g,int folk,byte role)=>g.Events16Body(12+(kind-49)*4+folk*8,castExhibits124[(kind-49)*2+folk].sex=="F");
-            protected void Say(int i){
+            protected virtual string CallerName=>castExhibits124[(kind-49)*2].name;
+            protected virtual void Say(int i){
                 var row=linesExhibits124[(kind-49)*8+i];
                 host.Events16Say(castExhibits124[row.actor].name,row.text,4);
             }
@@ -204,7 +205,7 @@ namespace Amherst
             float elapsed;
             Vector2 Drum=>At(-1.76f,.62f);
             protected override string Offer=>"{Use} Help with the blind tasting";
-            protected override string Choice=>"{Use} Raise flag   Hold {Use} Lock ten";
+            protected override string Choice=>"{Use} Reveal flavor   Hold {Use} Lock in his ten";
             protected override string Action=>Phase switch{
                 2=>"{Use} Turn the freezer crank",7=>"{Use} Serve the critic",_=>null};
             protected override void StartShow(){
@@ -214,9 +215,9 @@ namespace Amherst
             }
             protected override void Press(Homecoming g){
                 if(Phase==2){
-                    Say(2);Step(3,Drum,"[Ratchet] Pick up the curl at the drum",2,1);
+                    Say(2);Step(3,Drum,"[Ratchet] Stay by the drum to catch the scoop",2,1);
                 }else if(Phase==7){
-                    Say(3);Step(9,Partner,"[Click] The flag caught halfway",3,2);
+                    Say(3);Step(9,Partner,"[Click] He gave it a ten. Head to the flagpole",3,2);
                 }
             }
             protected override void Advance(Homecoming g,float dt){
@@ -241,7 +242,7 @@ namespace Amherst
                     if(elapsed>10)host.events16GoalLine=Phase==7?"Serve now! The curl is melting":
                         Phase==4?"Melting! Round the freezer":Phase==5?"Melting! Behind the counter":"Melting! Reach the critic";
                 }else if(Phase==8&&Beat>=1.8f)Step(2,Drum,"Turn the freezer crank for a free refill",1,1);
-                else if(Phase==9&&Beat>=5.6f)Decide(At(1.35f,.94f),"At the pole, reveal first or lock the ten");
+                else if(Phase==9&&Beat>=4.3f)Decide(At(1.35f,.94f),"At the pole, reveal the flavor or save his score first");
             }
             protected override void Finale(bool second){
                 host.events16GoalLine=second?"[Stamp] Score locked":"[Ratchet] Hadley grass!";

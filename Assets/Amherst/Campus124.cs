@@ -39,7 +39,7 @@ namespace Amherst
                 (1,"wistful","Can I get a roll of those for the office?"),
                 (0,"resigned","Fine. I'll put it in lost and found."),
                 (1,"recorded","Quiet, please. This is a quiet floor."),
-                (0,"brisk","Far end. Give that wheel a turn.")
+                (0,"brisk","Other end of the desk. Print his call.")
             },
             new (int,string,string)[]{
                 (2,"grand","The guest of honor is in one of these."),
@@ -236,7 +236,7 @@ namespace Amherst
                 else if(host.events16Play>=host.events16Limit){host.Events16FailKind(g,"campus timeout");return;}
                 Rig.speed+=dt;
                 if(Open&&T>=24)Rig.speed-=24;
-                if(Phase==1&&T>=7.6f)Set(2);
+                if(Phase==1&&T>=(kind==46?6.6f:7.6f))Set(2);
                 else if(Phase==3&&T>=(kind==46?11.4f:7.6f))Set(4);
                 else if(Phase is >=7 and <=9&&T>=4.5f)Set(10);
                 else if(Finale&&T>=Show){
@@ -279,14 +279,15 @@ namespace Amherst
             protected override Vector2 Decision=>Point(.91f,.8f);
             internal override int Reward(Prize p,int number)=>p==Prize.Answer1?18:p==Prize.Answer2?20:0;
             protected override string Hint=>Phase switch {
-                0=>"{Use} Answer line two",2=>"{Use} Feed paper",
-                _=>"{Use} Return to sender   Hold {Use} Mail the pause"
+                0=>"{Use} Answer line two",2=>"{Use} Print the voicemail",
+                _=>"{Use} Ring his pocket   Hold {Use} Mail five seconds of silence"
             };
             protected override string Objective=>Phase switch {
                 0=>"Answer the ringing desk phone",
-                1 or 2=>"Turn the feed wheel at the far end",
-                3=>"Read the strip as it prints",
-                4=>"At the slot, return the call or mail the pause",
+                1=>"Walk to the wheel at the other end of the desk",
+                2=>"Turn the wheel to print his voicemail",
+                3=>T<4?"Watch the message unroll":"That long blank stretch is one breath",
+                4=>"At the slot, send back the call or just the silence",
                 5=>T<3?"Returning the call":"[Ringing in his pocket]",
                 _=>T<2?"[Perforator clicks]":T<3?"Quiet   5":T<4?"Quiet   4":T<5?"Quiet   3":
                     T<6?"Quiet   2":T<7?"Quiet   1":"One pause delivered"
@@ -298,7 +299,7 @@ namespace Amherst
             protected override void Act(){
                 Acts(Phase==0?(byte)1:Phase==6&&T>=2&&T<7?(byte)3:(byte)2,
                     Phase==5&&T>=3?(byte)4:Phase==6&&T>=2&&T<7?(byte)3:(byte)0,Phase==0?0:.66f,-.56f);
-                if(Phase==1)Say(T<3.8f?1:10);
+                if(Phase==1)Say(T<3?1:10);
                 if(Phase==3)Say(T<3.8f?9:T<7.6f?2:3);
                 if(Phase==5&&T>=2)Say(T<7?4:5);
                 if(Phase==6&&T>=7)Say(T<10.4f?6:7);
