@@ -131,7 +131,7 @@ namespace Amherst
                     if(c.curving && c.turnKind!=0 && turning.Add(c.uid)){
                         if(f<90)continue; // already turning on arrival
                         entries++;
-                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind)missed++;
+                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind){missed++;Debug.Log(System.FormattableString.Invariant($"PROBE INFO manners22 no signal: car {c.uid} at {c.lane} on {c.road?.name} turn {c.turnKind} seen {kind} blink {c.manners22.blink} move {c.manners22.move} job {c.manners22.job} duty {c.duty22} past {c.crash8Past} swerve {c.crash8Swerve:F1} speed {c.speed:F1} life {c.life21} for {c.waitReason62}"));}
                     }
                     if(!c.curving && c.manners22.blink==0 && turning.Remove(c.uid)){pending.Remove(c.uid);cancels++;}
                 }
@@ -149,7 +149,7 @@ namespace Amherst
                     if(c.planned && !c.curving && c.exit!=null && c.turnKind!=0 && c.manners22.blink==c.turnKind)pending[c.uid]=c.turnKind;
                     if(c.curving && c.turnKind!=0 && turning.Add(c.uid)){
                         entries++;
-                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind)missed++;
+                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind){missed++;Debug.Log(System.FormattableString.Invariant($"PROBE INFO manners22 no signal: car {c.uid} at {c.lane} on {c.road?.name} turn {c.turnKind} seen {kind} blink {c.manners22.blink} move {c.manners22.move} job {c.manners22.job} duty {c.duty22} past {c.crash8Past} swerve {c.crash8Swerve:F1} speed {c.speed:F1} life {c.life21} for {c.waitReason62}"));}
                     }
                     if(!c.curving && c.manners22.blink==0 && turning.Remove(c.uid)){pending.Remove(c.uid);cancels++;}
                 }
