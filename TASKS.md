@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| #522 field bearings | Codex | Assets/StreamingAssets/Amherst/rural.json | In progress |
 | #522 valley inspection | Codex | Assets/Amherst/Woodland.cs, Assets/Resources/Grass9/Patch18.hlsl | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
