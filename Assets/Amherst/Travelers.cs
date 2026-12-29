@@ -465,7 +465,8 @@ namespace Amherst {
             eye=driver.position+Quaternion.AngleAxis(-8*turn*turn,car.right)*(eye-driver.position);
             var head=driver.position+Quaternion.AngleAxis(8*(1-turn*turn),car.right)*(rig.head.position-driver.position);
             float low=wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)+.02f-car.InverseTransformPoint(eye).y;
-            float roof=Taken18?Body18.roofInside-.03f:(touring?1.14f:1.023f)-.015f;
+            // The coupe is open: only the hair has to stay under the edge of the windshield frame.
+            float roof=Taken18?Body18.roofInside-.03f:touring?1.17f:1.008f;
             return Mathf.Min(low,roof-car.InverseTransformPoint(head).y-TravelerCrown);
         }
         static void PlaceArm(BodySide side,Vector3 grip,Quaternion frame,Quaternion vehicle52){
@@ -504,7 +505,7 @@ namespace Amherst {
         float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f)*PlayerSize*driver.localScale.y;
         float TravelerHeadroom(){
             float crown=car.InverseTransformPoint(activePerson.head.position).y+TravelerCrown;
-            return (Taken18?Body18.roofInside:touring?1.14f:1.023f)-crown;
+            return (Taken18?Body18.roofInside:touring?1.17f:1.023f)-crown;
         }
         float TravelerSole(bool left){
             var side=left?activePerson.left:activePerson.right;
