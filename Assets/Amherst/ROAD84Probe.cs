@@ -31,54 +31,137 @@ namespace Amherst
             return false;
         }
         internal void BumpRoad84(){crash8Impacts++;crash8LastDv=6;}
-        internal IEnumerator PairRoad84(){
-            coop16Probing=true;coop16PeerStage=-1;
-            if(Valley.Has("-coop16Join"))yield return Coop29Connect();
-            yield return Coop16Until(Coop29Connected,70);
-            Coop16Check(coop16Waited,"road pair connected","seat "+Coop16Me);
-            if(!coop16Waited){Coop16Done();yield break;}
+        internal static bool PairRoad84Selected=>Valley.Has("-road84Probe")&&
+            (Valley.Has("-coop16Host")||Valley.Has("-coop16Join")||Coop16ServerArgs());
+        IEnumerator PairRoad84(bool first){
+            stage46=Start46.Free;
+            yield return Coop16Until(()=>coop16ServerOn||Events16Host.Live&&Events16Host.Live.Events16FolkReadyNow,45);
+            Coop16Check(coop16Waited,"road84 ready");
+            if(!coop16Waited)yield break;
             var h=Events16Host.Live;
             for(int run=0;run<2;run++){
-                bool lead=(run==0)==!coop16Client;
-                var p=new Vector2(886.7f,5135);
-                Coop16Place(p+Vector2.up*6+Vector2.right*(lead?0:4),0);
-                yield return Coop16Wait(2);
-                h.PrepareRoad84();
-                Events16Host.Quest84Of(32).Place(this,out var shoulder,out _);
-                Coop16Place(p+Vector2.up*6+Vector2.right*(lead?0:4),WorldData.Heading(shoulder-player));
+                bool tow=run==0,lead=!coop16ServerOn&&first==tow;
+                int k=tow?33:32,stage=2+run*7;
+                var q=Events16Host.Quest84Of(k);
+                var corner=tow?new Vector2(-1465,690):new Vector2(886.7f,5135);
+                if(!coop16ServerOn){
+                    h.PrepareRoad84();
+                    Coop16Place(corner+Vector2.right*(lead?-12:190),0);
+                    if(lead&&tow)Events16OnFoot();
+                }
+                yield return Coop16Wait(3);
+                yield return Coop16Stage(stage,24);
                 int cash=StreetCash;
-                yield return Coop16Stage(10+5*run,20);
-                if(lead)h.BeginRoad84(this,32);
-                yield return Coop16Until(()=>h.Events16KindNow==32,12);
-                if(lead)h.EarnRoad84();
-                Coop16Check(coop16Waited,"road cow visible","kind "+h.Events16KindNow);
-                yield return h.PictureRoad84(this,"cow","pair"+run+"-meet",true);
-                yield return Coop16Stage(11+5*run,20);
-                if(!lead&&coop29Watching>=0)Coop29Assist(coop29Watching,0,1);
-                yield return Coop16Until(()=>h.Events16PhaseNow==1,6);
-                Coop16Check(coop16Waited,"road guest starts bet","phase "+h.Events16PhaseNow);
-                yield return Coop16Stage(12+5*run,20);
-                if(lead)h.HerdRoad84(this,true);
-                yield return Coop16Until(()=>h.Events16PhaseNow==2,6);
-                Coop16Check(coop16Waited,"road bus turn","phase "+h.Events16PhaseNow);
-                yield return h.PictureRoad84(this,"cow","pair"+run+"-bus",false);
-                yield return Coop16Stage(13+5*run,20);
-                if(lead)h.HerdRoad84(this,false);
-                yield return Coop16Until(()=>!h.Events16Active,12);
-                Coop16Check(coop16Waited&&StreetCash==cash+100&&h.Done84(32),"road payout","delta "+(StreetCash-cash));
-                yield return Coop16Stage(14+5*run,20);
+                if(lead){
+                    h.BeginRoad84(this,k);
+                    yield return Coop16Until(()=>h.Events16KindNow==k,12);
+                    Coop16Check(coop16Waited,"road84 granted",q.Id);
+                }
+                yield return Coop16Stage(stage+1,24);
+                if(!lead&&!coop16ServerOn){
+                    Coop16Place(corner+Vector2.right*14,0);
+                    Events16OnFoot();
+                }
+                yield return Coop16Until(()=>coop16ServerOn?Coop29ProbeLease():h.Events16KindNow==k&&(lead||coop29Watching>=0),16);
+                Coop16Check(coop16Waited,"road84 shared meeting",q.Id);
+                if(!coop16Waited)yield break;
+                int receipts=0,paid=0;
+                void Receipt(int amount,string why){
+                    if(why!=q.Title)return;
+                    receipts++;paid+=amount;
+                }
+                if(!coop16ServerOn){
+                    StreetWallet.Changed+=Receipt;
+                    h.EarnRoad84();
+                    var focus=h.Events16FolkAt(0);
+                    if(!lead)StandOdd84(focus+Vector2.up*3,focus);
+                    else if(tow)StandOdd84(focus+(focus-(corner+new Vector2(4,-2))).normalized*11,focus);
+                    yield return Coop16Wait(.7f);
+                    yield return h.MeetingRoad84(this,q.Id,corner);
+                }
+                yield return Coop16Stage(stage+2,24);
+                if(tow&&lead)h.Events16Help(this);
+                if(!tow&&!lead&&!coop16ServerOn&&coop29Watching>=0)Coop29Assist(coop29Watching,0,0);
+                if(!coop16ServerOn){
+                    yield return Coop16Until(()=>h.Events16PhaseNow==1,8);
+                    Coop16Check(coop16Waited,"road84 accepted",q.Id);
+                }
+                yield return Coop16Stage(stage+3,18);
+                if(tow&&!lead&&!coop16ServerOn){
+                    StandOdd84(corner+new Vector2(4,-2),corner);
+                    yield return Coop16Wait(.8f);
+                    Coop16Check(h.Events16NearNow.Contains("Take key"),"road84 helper sees key");
+                    if(coop29Watching>=0)Coop29Assist(coop29Watching,0,0);
+                }
+                if(!tow&&lead)h.HerdRoad84(this,true);
+                if(!coop16ServerOn){
+                    yield return Coop16Until(()=>h.Events16PhaseNow==(tow?3:2),8);
+                    Coop16Check(coop16Waited,"road84 shared turn",q.Id+" "+h.Events16PhaseNow);
+                    if(!tow)yield return h.PictureRoad84(this,q.Id,"pair-bus",false);
+                }
+                yield return Coop16Stage(stage+4,22);
+                if(tow&&!coop16ServerOn){
+                    if(lead){
+                        StandOdd84(corner+Vector2.right*2,corner);
+                        h.Events16Help(this);
+                        Coop16Check(h.Events16PhaseNow==4,"road84 pickup unlocked");
+                    }
+                    // Keep the helper in range as the truck travels to the drop.
+                    Coop16Place(new Vector2(-1454+(lead?0:12),895),Mathf.PI);
+                    yield return Coop16Wait(.8f);
+                }
+                yield return Coop16Stage(stage+5,22);
+                if(tow&&!coop16ServerOn){
+                    Coop16Place(new Vector2(-1454+(lead?0:12),1100),Mathf.PI);
+                    yield return Coop16Until(()=>h.Events16Asking,14);
+                    Coop16Check(coop16Waited,"road84 shared choice");
+                    if(!lead&&coop29Watching>=0)Coop29Assist(coop29Watching,2,1);
+                }
+                if(!tow&&lead)h.HerdRoad84(this,false);
+                // A guest can close locally before the host sends the reward.
+                yield return Coop16Until(()=>!Coop29ProbeLease()&&(coop16ServerOn||
+                    !h.Events16Active&&h.Done84(k)&&receipts>0),22);
+                yield return Coop16Wait(1);
+                if(!coop16ServerOn)StreetWallet.Changed-=Receipt;
+                Coop16Check(coop16Waited&&(coop16ServerOn||receipts==1&&StreetCash-cash==paid&&paid==q.Reward(Events16Host.Prize.Complete,0)),
+                    "road84 paid once and closed",$"{q.Id} lead={lead} paid={paid} receipts={receipts} balance change={StreetCash-cash}");
+                yield return Coop16Stage(stage+6,45);
             }
-            Coop16Done();
+            if(!coop16ServerOn)Coop16Check(h.ErrorsRoad84==0,"road84 pair pictures","errors="+h.ErrorsRoad84);
+            yield return Coop16Wait(1);
         }
     }
 
     public sealed partial class Events16Host
     {
         internal void EarnRoad84()=>forced84=false;
+        internal int ErrorsRoad84=>errorsRoad84;
+        internal IEnumerator MeetingRoad84(Homecoming g,string id,Vector2 corner){
+            Quest84Of(events16Kind).Place(g,out var at,out _);
+            var person=events16Folk[0];
+            bool same=person.on&&person.role==10&&(person.at-at).sqrMagnitude<.04f;
+            Vector2 other;
+            if(events16Kind==33){
+                var car=events20Cars[0];other=car.at;
+                same&=car.on&&car.type==Cars18.Pickup&&car.paint==7&&(other-corner).sqrMagnitude<.04f;
+            }else{
+                var cow=events16Prop[0];other=cow.at;
+                g.RoadNear(corner,out var lane);
+                var forward=WorldData.Direction(lane.heading);
+                if(forward.y>0)forward=-forward;
+                var expected=lane.point+WorldData.Direction(WorldData.Heading(forward)+Mathf.PI*.5f)*1.3f;
+                same&=cow.on&&cow.kind==20&&(other-expected).sqrMagnitude<.04f;
+            }
+            CheckRoad84(same,id+" shared positions",$"person={person.at:F2} object={other:F2}");
+            var center=(person.at+other)*.5f;
+            g.HoldCamera(g.TownData.World(center+Vector2.up*11,4),g.TownData.World(center,1),58);
+            yield return PictureRoad84(g,id,"pair-meet",true);
+            g.ReleaseCamera();
+        }
         int errorsRoad84;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void BootRoad84(){
-            if(!Valley.Probe("-road84Probe"))return;
+            if(!Valley.Probe("-road84Probe")||Homecoming.PairRoad84Selected)return;
             var runner=new GameObject("Road quest checks").AddComponent<RoadRunner84>();
             DontDestroyOnLoad(runner.gameObject);
         }
@@ -89,10 +172,6 @@ namespace Amherst
                 while(!Live||!Live.events16Ready||!Live.Events16FolkReadyNow){
                     if(Time.realtimeSinceStartup>end){Debug.Log("PROBE FAIL road84 startup 90");Application.Quit(3);yield break;}
                     yield return null;
-                }
-                if(Valley.Has("-coop16Host")||Valley.Has("-coop16Join")){
-                    if(!Valley.Has("-coop16Probe"))yield return Homecoming.Game.PairRoad84();
-                    yield break;
                 }
                 yield return Live.SoloRoad84(Homecoming.Game);
             }

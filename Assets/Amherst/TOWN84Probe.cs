@@ -75,7 +75,13 @@ namespace Amherst
                     g.Store30TestStand(at+WorldData.Direction(face)*2,face+Mathf.PI);
                     Events16Begin(g,k,at,face,true);forced84=false;
                     Events16Help(g);
-                    int cash=g.StreetCash;
+                    int cash=g.StreetCash,clinic=0,payments=0,reward=0;
+                    // A knockout can add a clinic fee while we wait for the cyclist.
+                    void TrackPayment(int moved,string why){
+                        if(why=="clinic")clinic+=moved;
+                        if(why==RewardLabel88(k)){payments++;reward+=moved;}
+                    }
+                    g.StreetWallet.Changed+=TrackPayment;
                     if(k==25){
                         yield return WaitTown84(2,33);
                         yield return LookTown84("special-turn");
@@ -116,10 +122,12 @@ namespace Amherst
                     }
                     float stopAt=Time.realtimeSinceStartup+9;
                     while(events16LiveOn&&Time.realtimeSinceStartup<stopAt)yield return null;
-                    int award=g.StreetCash-cash;
+                    g.StreetWallet.Changed-=TrackPayment;
+                    int award=g.StreetCash-cash-clinic;
                     int expected=k==25?path==2?-35:5:k==27?path==0?5:75:k==28?path==0?60:10:path==0?20:path==1?15:45;
                     Save84();Forget84();Load84();
-                    CheckTown84(award==expected&&Done84(k)&&Events20TooSoon(k),q.Id+" paid once and closed",$"{award}/{expected}");
+                    CheckTown84(award==expected&&payments==1&&reward==(k==25?5:expected)&&Done84(k)&&Events20TooSoon(k),
+                        q.Id+" paid once and closed",$"{award}/{expected} payments={payments} reward={reward} clinic={clinic}");
                     Events16Clear("probe");
                 }
             }

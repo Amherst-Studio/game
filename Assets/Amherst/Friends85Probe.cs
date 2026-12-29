@@ -194,18 +194,32 @@ namespace Amherst
                 Store30TestStand(stop.wait+stop.forward*.95f,Heading(-Right22(stop.forward)));
             }
             yield return Coop16Stage(243,25);
+            float nearest85=float.PositiveInfinity;
+            int seen85=-1,open85=-1;
+            bool WatchBus85(bool done){
+                foreach(var bus in traffic){
+                    if(bus.manners22.job!=Job22.Bus)continue;
+                    float distance=(bus.lane-bus30Calls[2].point).sqrMagnitude;
+                    if(distance<nearest85){nearest85=distance;seen85=bus.uid&65535;}
+                    if(distance<=121&&Bus30Open(bus))open85=bus.uid&65535;
+                }
+                return done;
+            }
             if(second){
                 StreetWallet.RestoreCash(4);
-                yield return Coop16Until(()=>bus30Door!=null,50);
-                if(bus30Door!=null)Bus30Board();
+                yield return Coop16Until(()=>WatchBus85(bus30Door!=null),50);
+                bool asked=bus30Door!=null&&Bus30Board();
+                Coop16Check(asked,"friends85 bus door",$"seen={seen85} nearest={Mathf.Sqrt(nearest85):F2} open={open85} eligible={Bus30CanBoard}");
                 yield return Coop16Until(()=>bus30Seat!=null&&bus30Seat.speed>2,18);
+                Coop16Check(coop16Waited&&StreetCash==3,"friends85 ride",$"uid={bus30Seat?.uid} cash={StreetCash}");
                 if(coop16Waited)yield return Bus30Skip();
                 Coop16Check(!aboard14&&StreetCash==3&&(player-bus30Calls[3].wait).sqrMagnitude<9,
                     "friends85 skip",$"cash={StreetCash} distance={(player-bus30Calls[3].wait).magnitude:F2}");
             }else{
                 int id=coop16ServerOn||coop16Duo>0?2:1;
-                yield return Coop16Until(()=>coop16Guests[id].bus30Ride>=0,55);
+                yield return Coop16Until(()=>WatchBus85(coop16Guests[id].bus30Ride>=0),55);
                 int uid=coop16Guests[id].bus30Ride;
+                Debug.Log($"PROBE INFO friends85 bus seen={seen85} nearest={Mathf.Sqrt(nearest85):F2} open={open85} rider={uid}");
                 yield return Coop16Until(()=>coop16Guests[id].bus30Ride<0&&(coop16Guests[id].map-bus30Calls[3].wait).sqrMagnitude<16,22);
                 Coop16Check(coop16Waited&&uid>=0&&(!Coop29Host||Bus30Find(uid)!=null),"friends85 rider off, bus stays","uid="+uid);
             }

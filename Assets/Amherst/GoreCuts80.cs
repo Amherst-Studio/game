@@ -158,7 +158,8 @@ namespace Amherst
             internal Rag10Body rag80;
             internal float age80;
             internal int count80,next80,code80,piece80;
-            internal bool revealed80;
+            internal bool revealed80,glass80;
+            internal MeshFilter pending80;
             internal readonly List<MeshRenderer> props80=new List<MeshRenderer>(8);
             internal readonly List<Transform> parents80=new List<Transform>(8);
             internal readonly List<Vector3> offsets80=new List<Vector3>(8);
@@ -277,6 +278,7 @@ namespace Amherst
             int slot=bodyNext80++%bodies80.Length;
             var b=bodies80[slot];Clear80(b);
             b.rag80=r;b.age80=0;b.pool80=b.slide80=false;b.last80=at;b.next80=b.piece80=0;b.revealed80=false;b.count80=count;b.code80=code;
+            b.pending80=null;b.glass80=false;
             Burst80(at,dir,count>0?60:20,carried);Fx76(count>0?"gore_heavy":"gore_light",at);
             fearUntil80=Valley.Time+14;
             if(car&&level>=2)Splash80();
@@ -346,6 +348,16 @@ namespace Amherst
             int k=b.next80;
             if(b.piece80==0)skin.GetSharedMaterials(b.saved80[k]);
             var mats=b.saved80[k];if(mats.Count==0)return true;
+            // Keep the index upload out of the CPU skinning frame.
+            if(b.pending80){
+                var layer=b.pending80;b.pending80=null;
+                int mask=b.mask80[b.piece80-1]&model.present80;
+                Slice80(layer.sharedMesh,model,mask,true,layer.GetComponent<MeshRenderer>(),mats);
+#if !AMHERST_TESTS
+                layer.sharedMesh.UploadMeshData(true);
+#endif
+                return false;
+            }
             while(b.piece80<b.count80){
                 int i=b.piece80++;
                 var p=b.loose80[i];
@@ -362,20 +374,19 @@ namespace Amherst
                 filter.transform.localPosition=inverse*(skin.transform.position-anchor.position);
                 filter.transform.localRotation=inverse*skin.transform.rotation;
                 filter.transform.localScale=skin.transform.lossyScale;
-                var mesh=filter.sharedMesh=new Mesh();skin.BakeMesh(mesh);
-                Slice80(mesh,model,mask,true,filter.GetComponent<MeshRenderer>(),mats);
-#if !AMHERST_TESTS
-                // The frozen pose is only read back for the topology probe.
-                mesh.UploadMeshData(true);
-#endif
+                // The layer transform already carries the imported rig scale.
+                filter.sharedMesh=new Mesh();skin.BakeMesh(filter.sharedMesh,true);
+                b.pending80=filter;
                 return false;
             }
             int all=0;
             for(int i=0;i<b.count80;i++)all|=b.mask80[i]&model.present80;
             if(all!=0){
-                var copy=Instantiate(skin.sharedMesh);
-                Slice80(copy,model,all,false,null,mats);
-                b.cut80[k]=copy;
+                if(!b.cut80[k]){
+                    b.cut80[k]=Instantiate(skin.sharedMesh);
+                    return false;
+                }
+                Slice80(b.cut80[k],model,all,false,null,mats);
             }
             return true;
         }
@@ -416,6 +427,7 @@ namespace Amherst
                 var r=b.rag80;if(r==null)continue;
                 if(!r.used||r.rising||r.doll==null){Clear80(b);continue;}
                 b.age80+=dt;live80=true;
+                bool staged=b.next80<b.skins80.Count;
                 while(b.next80<b.skins80.Count&&System.Diagnostics.Stopwatch.GetTimestamp()-start<System.Diagnostics.Stopwatch.Frequency/6000){
                     var skin=b.skins80[b.next80];
                     var model=skin&&skin.enabled?Prepare80(skin,r.doll):null;
@@ -424,10 +436,10 @@ namespace Amherst
                         if(b.next80==b.saved80.Count)b.saved80.Add(new List<Material>(12));
                         b.original80.Add(skin?skin.sharedMesh:null);b.cut80.Add(null);
                     }
-                    if(model!=null&&model.ready80.IsCompletedSuccessfully&&!GoreLayer80(b,skin,model))continue;
+                    if(model!=null&&model.ready80.IsCompletedSuccessfully&&!GoreLayer80(b,skin,model))break;
                     b.next80++;b.piece80=0;
                 }
-                if(!b.revealed80&&b.next80==b.skins80.Count)Reveal80(b);
+                if(!staged&&!b.revealed80)Reveal80(b);
                 if(r==m10Doll&&b.count80>0){
                     // Keep the trailing eye clear when a fast body overtakes it.
                     var delta=m10CamEye-r.doll.hips.position;
