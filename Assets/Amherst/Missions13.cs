@@ -222,7 +222,8 @@ namespace Amherst
         float calls125Left;
         int calls125Shown=-1;
         bool Calls125Held()=>I1Held(Cmd.Answer1)||I1Held(Cmd.Answer2)||Pad16.On&&Pad16.Host.pad16Wheel;
-        bool Calls125Blocked()=>QuestOn84||RaceBusy23||Events16First||Switch30Scene||InTalk36||window16||
+        bool Calls125Blocked()=>page!=0||typing||inspecting||Hoops21Host.Hoops21Owns||
+            QuestOn84||RaceBusy23||Events16First||Switch30Scene||InTalk36||window16||
             openingOn||active72||Intro30Covers||CandidoTalking||up14||ride14.OnCall||
             missions13SaidLeft>0||missions13DoneUp||Calls125Local();
 
