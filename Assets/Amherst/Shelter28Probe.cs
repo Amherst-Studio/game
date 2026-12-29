@@ -258,6 +258,68 @@ namespace Amherst
             }
             ChooseTraveler(original);
         }
+        // The smoke break: light it, draw, breathe out, rest, put it out. A man and a woman, from the side and through their eyes.
+        IEnumerator Break61Views(){
+            int original=traveler;
+            var turn=shelter28Site.turn;
+            foreach(bool female in new[]{false,true}){
+                int index=Array.FindIndex(travelers,r=>r.person.female==female);
+                if(index<0)continue;
+                string who=female?"woman":"man";
+                ChooseTraveler(index);yield return Shelter28Wait(.6f);
+                Shelter28Check(!Break61Smoking&&shelter28Prompt.Contains("Smoke break"),"smoke break offered "+who,shelter28Prompt);
+                yield return Shelter28Press(GamepadButton.West);
+                yield return null;yield return new WaitForEndOfFrame();
+                var s=break61Sets[break61Sets.Length-1];
+                Shelter28Check(Break61Smoking&&s!=null&&s.root.gameObject.activeSelf,"smoke break starts "+who,$"doing={shelter28Doing}");
+                if(!Break61Smoking||s==null)continue;
+                float worst=0,jump=0,lips=9,step=0;var before=Vector3.zero;bool seen=false;
+                IEnumerator Until(float time){
+                    for(float real=Time.realtimeSinceStartup;s.time<time&&Break61Smoking&&Time.realtimeSinceStartup-real<30;){
+                        yield return new WaitForEndOfFrame();
+                        var gap=Break61Gap(activePerson.right);
+                        if(s.paper.gameObject.activeSelf){
+                            var line=s.emberEnd-s.mouthEnd;
+                            worst=Mathf.Max(worst,Vector3.Cross(gap-s.mouthEnd,line.normalized).magnitude);
+                            if(seen&&Time.deltaTime<.05f){step=Vector3.Distance(gap,before)/Mathf.Max(.001f,Time.deltaTime);jump=Mathf.Max(jump,step);}
+                            before=gap;seen=true;
+                        }
+                        lips=Mathf.Min(lips,Vector3.Distance(s.mouthEnd,Break61Mouth(activePerson,out _)));
+                    }
+                }
+                IEnumerator Shot(string what,Vector3 from,float fov){
+                    var face=activePerson.head.position;
+                    shotCamera=true;shotFov=fov;shotEye=face+turn*from;shotRotation=Quaternion.LookRotation(face-Vector3.up*(what=="rest"?.28f:.02f)-shotEye);
+                    yield return Shelter28Shot("smoke-"+who+"-"+what);shotCamera=false;
+                }
+                var side=new Vector3(.95f,.02f,1.05f);
+                yield return Until(2.35f);yield return Shot("light",side,32);
+                yield return Until(3.7f);yield return Shot("first-breath",side,38);
+                yield return Until(Break61First+2);yield return Shot("rest",new Vector3(1.1f,.1f,1.35f),44);
+                yield return Until(Break61First+5.8f);yield return Shot("draw",side,30);
+                if(!female){yield return Until(Break61First+Break61Round+5.8f);yield return Shot("draw-front",new Vector3(.12f,.02f,1.2f),30);}
+                yield return Until(s.time+1.9f);yield return Shot("breath",side,40);
+                bool eyes=onFootView;onFootView=true;
+                yield return Until(s.time+2);yield return Shelter28Shot("smoke-"+who+"-eyes-rest");
+                yield return Until(s.time+3.1f);yield return Shelter28Shot("smoke-"+who+"-eyes");
+                onFootView=eyes;
+                Shelter28Check(lips<.012f,"cigarette reaches the lips "+who,FormattableString.Invariant($"closest_mm={1000*lips:F1}"));
+                Shelter28Check(worst<.006f,"cigarette stays between the fingers "+who,FormattableString.Invariant($"off_mm={1000*worst:F1}"));
+                Shelter28Check(jump<2.2f,"the hand moves without a jump "+who,FormattableString.Invariant($"fastest={jump:F2} m/s"));
+                yield return Shelter28Press(GamepadButton.West);
+                for(float t=0;t<12&&Break61Smoking;t+=Time.deltaTime)yield return null;
+                yield return null;yield return null;
+                Shelter28Check(!Break61Smoking&&!s.root.gameObject.activeSelf&&shelter28Doing==Shelter28Job.Sit,"put out, still sitting "+who,$"doing={shelter28Doing} time={s.time:F1}");
+            }
+            // Getting up in the middle of it leaves nothing in the hand.
+            yield return Shelter28Press(GamepadButton.West);yield return Shelter28Wait(2);
+            bool lit=Break61Smoking;
+            Shelter28Stick(new Vector2(0,1));yield return Shelter28Wait(.3f);Shelter28Stick(default);yield return null;yield return null;
+            Shelter28Check(lit&&!Break61Smoking&&!break61Sets[break61Sets.Length-1].root.gameObject.activeSelf,"getting up ends the smoke break",$"lit={lit} doing={shelter28Doing}");
+            yield return Shelter28Go(Shelter28SeatMap(1)+(shelter28Site.Map(0,1)-shelter28Site.centre).normalized*.9f,Shelter28SeatMap(1));
+            yield return Shelter28Press(GamepadButton.DpadRight);yield return Shelter28Wait(.7f);
+            ChooseTraveler(original);
+        }
         IEnumerator Shelter28Probe(){
             Shelter28PadUp();
             page=0;
@@ -361,6 +423,7 @@ namespace Amherst
                             yield return Shelter28Person(view,turn,3);
                         }
                         Shelter28Check(shelter28AxeHeld.activeSelf&&Shelter28Hands,"the axe is in the hands at the tree",$"busy={shelter28Busy}");
+                        Shelter28Check(Shelter28Building,"the building song may play",$"near={shelter28Near}");
                     }
                     yield return Shelter28Wait(.55f);
                 }
@@ -494,6 +557,7 @@ namespace Amherst
             }
             yield return Shelter28Wait(1);
             Shelter28Check(Shelter28NextTask()<0,"every stage built",FormattableString.Invariant($"jobs={done}/{shelter28Tasks.Count} crooked={shelter28State.crooked.Count} seconds={Time.time-buildStart:F0}"));
+            Shelter28Check(!Shelter28Building,"the building song ends with the last nail",$"paid={shelter28State.paid}");
             Shelter28Check(StreetCash==money+Shelter28Pay,"paid once",$"before={money} after={StreetCash}");
 
             // Onto the floor by the steps.
@@ -556,6 +620,7 @@ namespace Amherst
                 shotCamera=false;
             }
             yield return Shelter28SeatedViews();
+            yield return Break61Views();
             Shelter28Stick(new Vector2(0,1));yield return Shelter28Wait(.3f);Shelter28Stick(default);
             Shelter28Check(shelter28Doing==Shelter28Job.None,"and gets up",$"doing={shelter28Doing}");
             yield return Shelter28Go(shelter28Site.Map(0,18),shelter28Site.centre);
@@ -922,9 +987,13 @@ namespace Amherst
                 yield return Shelter28Press(GamepadButton.DpadRight);
                 yield return Shelter28Wait(1);
                 Shelter28Check(shelter28Doing==Shelter28Job.Sit,"coop: guest sits",shelter28Prompt);
+                yield return Shelter28Press(GamepadButton.West);yield return Shelter28Wait(.3f);
+                Shelter28Check(Break61Smoking,"coop: guest smokes",shelter28Prompt);
             }else{
                 yield return Coop16Until(()=>coop16Guests[1].pose.pose==16,10);
                 Shelter28Check(coop16Waited,"coop: host sees sitting pose","pose="+coop16Guests[1].pose.pose);
+                yield return Coop16Until(()=>break61Sets[1]!=null&&break61Sets[1].root.gameObject.activeSelf&&break61Sets[1].time>2.4f,15);
+                Shelter28Check(coop16Waited&&coop16Guests[1].pose.held==Break61Held,"coop: host sees the guest smoke","held="+coop16Guests[1].pose.held);
                 shotCamera=true;shotEye=site.World(-.4f,1.35f,-1);shotFov=48;
                 shotRotation=Quaternion.LookRotation(site.World(-.8f,.7f,-3.7f)-shotEye);
                 yield return Shelter28Shot("coop-guest-sitting");shotCamera=false;
