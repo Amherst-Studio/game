@@ -103,13 +103,21 @@ namespace Amherst
                         var v=shape.vertices;var weights=skin.sharedMesh.boneWeights;var bones=skin.bones;
                         var pose=skin.transform.localToWorldMatrix;
                         float headY=g.rig.head.position.y;
-                        int outside=0,seen=0;
+                        int outside=0,seen=0,gaps=0;float gapAt=0;
                         var frame=Quaternion.Euler(Mathf.Atan2(c.wheelAxis[1],-c.wheelAxis[2])*Mathf.Rad2Deg,0,0);
                         for(int i=0;i<v.Length;i+=3){
                             var p=pose.MultiplyPoint3x4(v[i]);
                             seen++;
                             float up=upward.Hit(p,1),across=sideways.Hit(p,p.x<0?-1:1);
-                            if(up<0||across<0)outside++;
+                            if(up<0||across<0){
+                                // A line through a gap between two panels meets nothing. Beside the gap there is body again.
+                                bool gap=false;
+                                for(int e=-1;e<=1&&!gap;e+=2){
+                                    var near=p+Vector3.forward*(.015f*e);
+                                    gap=upward.Hit(near,1)>=0&&sideways.Hit(near,near.x<0?-1:1)>=0;
+                                }
+                                if(gap){gaps++;gapAt=p.z;}else outside++;
+                            }
                             if(p.y>headY&&up>=0)clear=Mathf.Min(clear,up);
                             if(p.y>headY&&up<0)clear=Mathf.Min(clear,-1);
                             if(seat==Seat23.Driver&&i<weights.Length){
@@ -121,6 +129,7 @@ namespace Amherst
                             }
                         }
                         checkedPoints+=seen;out_+=outside;
+                        if(gaps>0)Debug.Log($"PROBE INFO drivers23 {c.name} {seat} body {body}: {gaps} points under a gap between panels, last at z {gapAt:F3}, {outside} outside");
                         float share=outside/(float)Mathf.Max(1,seen);
                         if(share>worstOut){worstOut=share;worst=body;}
                         if(seat==Seat23.Driver)foreach(var side in new[]{g.rig.left,g.rig.right}){
