@@ -328,7 +328,31 @@ namespace Amherst
                 car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));
                 car.braking=true;
             }
-            return RampRoom(car,meters);
+            return RampRoom(car,WreckOncoming88(car,meters));
+        }
+        // Whoever is out round a wreck has the road until back in, as at a ramp: oncoming cars stand 25 m short of it.
+        // One that came on met the passer nose to nose beside the wreck, and neither had room to go back.
+        float WreckOncoming88(Neighbor car,float meters){
+            if(car.curving)return meters;
+            var right=new Vector2(-car.forward.y,car.forward.x);
+            for(int k=0;k<traffic.Count;k++){
+                var o=traffic[k];
+                if(o==car||o.crash8Swerve>-.8f||o.crash8Past==RampPast||o.deck!=car.deck||
+                    (o.lane-car.lane).sqrMagnitude>70*70||Vector2.Dot(o.forward,car.forward)>-.8f)continue;
+                for(int i=0;i<traffic.Count;i++){
+                    var w=traffic[i];
+                    if(w.crash8==0&&w.life21==0||w.crash8Past!=0||w.deck!=car.deck||(w.lane-o.lane).sqrMagnitude>20*20)continue;
+                    var at=w.lane-car.lane;
+                    if(Mathf.Abs(Vector2.Dot(at,right))>6)continue;
+                    float room=Vector2.Dot(at,car.forward)-25;
+                    if(room<0&&room>-4&&car.speed<.5f)room=0;      // stands there already, a little too far on
+                    // Too close to stop: through, before the passer comes that far.
+                    if(room<car.speed*car.speed/16||room>=meters+car.speed*car.speed/12)continue;
+                    car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));car.braking=true;
+                    meters=Mathf.Min(meters,room);
+                }
+            }
+            return meters;
         }
         // Halfway round a corner "straight ahead" is not where a car goes, and it cannot swerve there either: a wreck
         // beside the bend held it, and everyone behind it, for good. Does its own path lead past that box?
@@ -447,7 +471,13 @@ namespace Amherst
 
         bool Clear89(Neighbor car,Neighbor van,float ahead,float want,Vector2 right){
             ref var m=ref car.manners22;
-            float end=ahead+Return89(BodyLength(car),BodyLength(van))+14;
+            // Two wrecks bumper to bumper are passed in one go: past the far one.
+            float far=ahead;
+            if(van.life21!=0)for(int k=0;k<traffic.Count;k++){
+                var o=traffic[k];
+                if(o!=van&&o.life21!=0&&o.crash8!=0&&(o.lane-van.lane).sqrMagnitude<64)far=Mathf.Max(far,Vector2.Dot(o.lane-car.lane,car.forward));
+            }
+            float end=far+Return89(BodyLength(car),BodyLength(van))+14;
             float seconds=PassTime89(end,Mathf.Clamp(m.cap,2,PassSpeed89),m.throttle71);
             Neighbor yield=null;
             float nearest=float.PositiveInfinity;
