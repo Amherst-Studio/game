@@ -1001,12 +1001,24 @@ namespace Amherst
                 bool dressed=Dressed105(cut);
                 var mesh=dressed?wardrobe105.poses[f.rig,Shape105(cut),frame]:folkLooks.meshes[f.rig,tier,frame];
                 if(dressed&&!mesh)mesh=wardrobe105.poses[f.rig,0,frame];
-                var set=f.faction28!=0?Factions28Set(f):dressed?wardrobe105.sets[Key104(f),Finish105(cut)]:folkLooks.materials[Key104(f)];
+                var set=f.faction28!=0?Factions28Set(f):dressed?wardrobe105.baked[Key104(f),Finish105(cut)]:folkLooks.materials[Key104(f)];
                 float fade=RoutineOn22?Range22(d2):1;
-                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade));
-                for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
+                var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade));
+                // The full rig pool can fill up before the sidewalk leaves close range.
+                bool close=dressed&&d2<=25*25;
+                int parts=dressed?(close?3:1):Mathf.Min(set.Length,mesh.subMeshCount);
+                for(int s=0;s<parts;s++){
+                    int sub=dressed?(close&&s==0?1:0):s;
+                    folkOne[0]=pose;
                     caster.material=set[s];
-                    Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
+                    if(close&&s>0){
+                        var w=wardrobe105;
+                        mesh=s==1?w.face[f.rig]:w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0];
+                        var bind=w.headPose[f.rig,Folk9Share(frame)]*w.toHead[f.rig,s-1];
+                        folkOne[0].objectToWorld=pose.objectToWorld*bind;
+                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*bind;
+                    }
+                    Graphics.RenderMeshInstanced(caster,mesh,sub,folkOne,1);
                 }
             }
             FolkMark105(10);

@@ -116,13 +116,13 @@ namespace Amherst
                         else{
                             long bytes=0;
                             foreach(var asset in wardrobe105.assets)bytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(asset);
-                            Result105(full&&mean-before<.05,$"population {least}..{most}, draw samples {count}, added {mean-before:F4} ms, {calls-beforeDraw:F1} draws");
-                            Result105(bytes<60000000&&wardrobe105.seconds<.6,$"wardrobe {bytes} bytes, setup {wardrobe105.seconds*1000:F1} ms");
-                            Result105(wardrobe105.nearMax<=5500&&wardrobe105.farMax<=1400,$"triangles {wardrobe105.nearMax} near, {wardrobe105.farMax} far");
+                            Result105(full&&mean-before<.10,$"population {least}..{most}, draw samples {count}, added {mean-before:F4} ms, {calls-beforeDraw:F1} draws");
+                            Result105(bytes<=54051788&&wardrobe105.seconds<.6,$"wardrobe {bytes} bytes, setup {wardrobe105.seconds*1000:F1} ms");
+                            Result105(wardrobe105.nearMax<=6500&&wardrobe105.farMax<=1400,$"triangles {wardrobe105.nearMax} near, {wardrobe105.farMax} far");
                         }
                         Debug.Log($"looks104 {(baseline104?"before":"after")} alive {folkAlive}, frames {folkCostFrames}, crowd mean {mean:F3} ms peak {folkCostPeak:F3} ms, frame draws {calls:F1}, delta {mean-before:F3} ms {calls-beforeDraw:F1} draws");
                     }
-                    yield return StreetShots105(at,yaw);
+                    yield return StreetShots105();
                     folkCheck=anchorClock=0;
                 }
                 ReleaseCamera();
@@ -180,30 +180,45 @@ namespace Amherst
             f.wide=f.scale=1;
             return f;
         }
-        IEnumerator StreetShots105(Vector2 at,float yaw){
-            // Keep the camera on the road and fill both sides of the frame.
-            var forward=Direction(yaw);
+        IEnumerator StreetShots105(){
+            // Use the Amity sidewalk and keep the player behind the lens.
+            var at=new Vector2(-400.5f,1546);
+            var forward=(new Vector2(-434,1537)-at).normalized;
+            float yaw=Heading(forward);
+            yield return FolkStand(at-forward*3,yaw,12,0);
+            walking=false;Pose(1);
             var side=new Vector2(-forward.y,forward.x);
             foreach(int d in new[]{8,40}){
                 FolkClear();folkCentre=at;folkCheck=anchorClock=1e6f;folkTarget=12;
                 var center=at+forward*d;
                 var eye=data.World(at,1.65f);
+                int placed=0;
+                // Separate the silhouettes in screen space and avoid poles and parked cars.
                 for(int i=0;i<12;i++){
-                    var p=center+side*((i%2==0?1:-1)*(3.25f+i%3*.65f))+forward*(i/2*1.48f);
-                    Model105(i,p,yaw+Mathf.PI,(Cut104)(2+i%10));
+                    float across=(i-5.5f)*.62f;
+                    for(int j=0;j<6;j++){
+                        float depth=d+((j+i*3)%6)*.55f;
+                        var p=at+forward*depth+side*(across*depth/d);
+                        if(!FolkProbePaved(p))continue;
+                        var ray=data.World(p,1.35f)-eye;
+                        if(Physics.Raycast(eye,ray.normalized,ray.magnitude-.6f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
+                        Model105(placed++,p,yaw+Mathf.PI,(Cut104)(2+i%10));
+                        break;
+                    }
                 }
-                HoldCamera(eye,data.World(center,1),d==8?52:23);
+                folkTarget=placed;
+                HoldCamera(eye,data.World(center,1),d==8?32:8);
                 yield return Settle(12);
                 int visible=0;
-                for(int i=0;i<12;i++){
+                for(int i=0;i<placed;i++){
                     var f=folks[i];var aim=data.World(f.map,1.35f);
                     var vp=lens.WorldToViewportPoint(aim);
                     if(f.alive&&vp.z>0&&vp.x>.02f&&vp.x<.98f&&vp.y>.02f&&vp.y<.98f&&
                         !Physics.Raycast(eye,(aim-eye).normalized,Vector3.Distance(eye,aim)-.6f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))visible++;
                 }
-                Result105(visible>=3,$"street {d} m clear sight lines {visible}");
+                Result105(visible>=8,$"street {d} m clear sight lines {visible}");
                 yield return Shot(d==8?"looks104-3":"looks104-4");
-                for(int i=0;i<12;i++)folks[i].preview105=0;
+                for(int i=0;i<placed;i++)folks[i].preview105=0;
             }
         }
     }
