@@ -351,7 +351,7 @@ namespace Amherst
         // From where the car is now: it may have been pushed since its driver got out.
         bool Life21Points(int i){
             ref var d=ref life21Pair[i];
-            var c=d.car;var right=Life21Right(c.forward);
+            var c=d.car;var right=Life21Right(c.forward);          // a loose car's lane and heading are its body's
             d.door=c.lane+right*((BodyWidth(c)*.5f+.42f)*d.side);
             var end=c.lane+c.forward*((BodyLength(c)*.5f+.65f)*(i==0?1:-1));
             d.corner=end+right*(1.45f*d.side);
@@ -401,9 +401,15 @@ namespace Amherst
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
+                // Still on the door's side of the car: straight to the door. Round by the pavement would be through the car.
+                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f){
+                    d.way=3;Life21Go(d.actor,d.door,1.55f,true);return false;
+                }
                 d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
             }
             if(!Life21There(d.actor))return false;
+            // The car may still be rolling to rest: each leg is taken round where it is now.
+            if(d.way<(back?4:2))Life21Points(i);
             if(back){
                 if(d.way==1){d.way++;Life21Go(d.actor,d.kerb,1.7f,true);return false;}
                 if(d.way==2){d.way++;Life21Go(d.actor,d.corner,1.7f,true);return false;}

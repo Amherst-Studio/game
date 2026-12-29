@@ -136,6 +136,7 @@ namespace Amherst
                 a.longest=Mathf.Max(a.longest,a.off[i]);
                 if(a.off[i]>10&&a.off[i]-ride19Dt<=10){
                     a.offenders++;
+                    Debug.Log($"PROBE INFO Life21 stood off Walk at {f.map} life {f.life21} stage {life21Stage} state {f.state} goal {f.goal}");
                     if(a.offNotes++<25)Debug.Log(FormattableString.Invariant($"PROBE INFO stands off the walk: id {f.id} at {f.map.x:F1},{f.map.y:F1} kind {folkWalks.Kind(f.map)} state {f.state} act {f.act} life {f.life21} road {f.life21Road} pose {f.life21Pose} rag {f.rag!=null}, on the road {FolkOnRoad(f.map)}, {Vector2.Distance(f.map,player):F0} m from the player"));
                 }
             }
@@ -234,6 +235,8 @@ namespace Amherst
             if(walking)ParkAside(player-dir*18,dir);
             Life21Camera(middle,right);
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+            // The game calls an accident off beside a town event: that is not what these runs are about.
+            Events16Host.Live?.Events16ProbeHush();
             // A live incident has priority over the staged approach, including after a jump.
             // An unattended street event may take 115 game seconds to clear.
             float until=Time.time+120;
@@ -262,7 +265,8 @@ namespace Amherst
             bool[] present={true,true},rejoined={false,false};
             float feed=2;int shown=0;
             Life21MeterStart();
-            while(elapsed<(miss?7:run==0?150:101)&&Life21On){
+            // A scene cut short by a town event nearby can end late: the game ends it itself, the check waits for that.
+            while((elapsed<(miss?7:run==0?150:101)||!miss&&life21Stage!=Life21Stage.Idle&&elapsed<300)&&Life21On){
                 var prior=life21Stage;
                 yield return null;
                 elapsed+=ride19Dt;
@@ -399,7 +403,7 @@ namespace Amherst
             else{
                 audit.rejoined|=rejoined[0]||rejoined[1];
                 audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle,
-                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");
+                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin} stage={life21Stage} after {elapsed:F0}s ways={life21Pair[0].way},{life21Pair[1].way} actors={life21Pair[0].actor},{life21Pair[1].actor}");
                 if(run==0){
                     audit.Check(opposite&&passed>=5&&stuck<=50&&maxNose<=10,$"traffic passed={passed} opposing={opposite} stuck={stuck:F1} nose={maxNose:F1}");
                     string left=Life21Remaining();
