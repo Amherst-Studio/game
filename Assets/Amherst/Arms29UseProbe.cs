@@ -931,12 +931,12 @@ namespace Amherst
             yield return Arms30Range();
             StreetSetStars(1);Street13Begin(2);
             yield return Guns27Wait(Street13OutcomeTime+1);
-            Arms30Check(arms29Own==1<<1&&arms29Rounds[7]+arms29Rounds[10]==0,"arrest takes all but the knife",$"own={arms29Own}");
+            Arms30Check(arms29Own==(1<<1|1<<Arms29.SpecialTown84)&&arms29Rounds[7]+arms29Rounds[10]==0,"arrest takes all but the knife and the one-off rifle",$"own={arms29Own}");
             Knife20Load(store);Guns27Load(store);
             yield return Arms30Range();
             StreetSetStars(1);heat21Gave=true;heat21HadBat=false;Street13Begin(2);
             yield return Guns27Wait(Street13OutcomeTime+1);
-            Arms30Check(arms29Own==(own&0x7E),"giving up: the tools stay, the guns go",$"own={arms29Own} want={own&0x7E}");
+            Arms30Check(arms29Own==(own&(0x7E|1<<Arms29.SpecialTown84)),"giving up: the tools and the one-off rifle stay, the guns go",$"own={arms29Own} want={own&(0x7E|1<<Arms29.SpecialTown84)}");
 
             host.Heat21Pad(false);
             Debug.Log($"AMHERST arms30 probe finished, {arms30Fails} failed");
