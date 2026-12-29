@@ -105,6 +105,8 @@ namespace Amherst
 
     public sealed partial class Neighborhood
     {
+        internal void Blur131Garage(int model,float radius,Color[] samples)=>
+            fleet.cars128Kit?.Blur131Garage(model,radius,samples);
         internal void Cars128Mounts(int id,int model,ref Cars128Surface surface)=>
             fleet?.cars128Kit?.Cars128Mounts(id,model,ref surface);
         sealed partial class StreetFleet
@@ -262,7 +264,7 @@ namespace Amherst
             internal Vector3 point,normal;
             internal Vector2 uv;
             internal Vertex(Vector3 p,Vector3 n,float x,float y){
-                point=p;normal=n;uv=new Vector2(x/512,1-y/640);
+                point=p;normal=n;uv=new Vector2(x/512,1-y/512);
             }
         }
         sealed class Fit {
@@ -276,7 +278,7 @@ namespace Amherst
         readonly MeshRenderer view;
         int count;
         Bounds bounds;
-        internal int Triangles=>(count+blur129Vertices)/2;
+        internal int Triangles=>count/2+blur131Triangles;
         byte[] blur129Pixels;
         // A world-space batch has one stationary transform. Moving details need the
         // same rigid frames as their shell and axles, even if distance sorting changes.
@@ -292,67 +294,148 @@ namespace Amherst
             internal readonly Vector3[] spoke=new Vector3[4];
         }
         readonly Blur129Car[] blur129Cars=new Blur129Car[64];
-        readonly Mesh[] blur129Faces=new Mesh[7];
+        readonly Mesh[] blur129Faces=new Mesh[3+Blur131Rows];
         readonly MaterialPropertyBlock blur130RimBlock=new MaterialPropertyBlock();
         static readonly int Blur130RimTint=Shader.PropertyToID("_BaseColor");
         Material[] blur130Spokes,blur130Alloy,blur130Overlay;
         internal int blur129Draws;
-        int blur129Vertices;
+        int blur131Triangles;
         const MeshUpdateFlags Blur129Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
 
-        // Once per atlas, integrate the existing spokes by radius. A long straight
-        // velocity sample cannot follow a spoke around its hub.
-        static void Blur129Disc(byte[] pixels,int style){
+        // Near wheels in Cars18 order. Face depth (mm), lip (% of fit), then 6%-wide rings.
+        // Projected fleet, rally and cars124 triangles, averaging linear luminance including gaps.
+        static readonly byte[,] Blur131Stock={
+            {106,105,211,208,186,163,137,165,157,145,141,140,140,140,140,177,243,203,196,238,0,0},
+            {114,100,143,143,142,142,142,141,141,142,142,26,89,112,97,91,30,65,107,0,0,0},
+            {107,105,211,208,186,163,137,165,157,145,141,140,140,140,140,177,243,203,196,238,0,0},
+            {128,98,50,43,32,15,8,31,65,95,136,156,149,147,153,136,68,132,135,0,0,0},
+            {148,113,244,244,197,209,160,73,57,107,110,104,102,83,25,154,189,88,181,222,237,0},
+            {116,105,211,208,186,163,137,165,157,145,141,140,140,140,140,177,243,203,196,238,0,0},
+            {137,98,239,237,161,41,93,160,209,246,255,254,248,199,83,167,248,242,167,0,0,0},
+            {129,99,240,241,241,241,111,192,240,191,197,241,241,231,106,118,195,229,244,0,0,0},
+            {128,113,211,207,128,113,88,25,6,87,105,106,107,87,4,4,73,53,101,194,233,0},
+            {127,113,211,207,130,115,92,95,119,116,126,121,120,108,81,77,119,109,56,134,223,0},
+            {135,98,239,237,161,41,92,160,208,246,255,254,249,200,79,165,248,243,170,0,0,0},
+            {128,98,50,43,32,15,8,31,65,95,136,156,149,147,153,136,68,132,135,0,0,0},
+            {97,105,157,157,184,191,180,192,175,168,166,164,163,148,119,117,142,185,193,191,0,0},
+            {91,114,230,230,230,230,230,230,230,221,192,183,177,172,168,169,172,194,230,230,230,0},
+            {93,114,188,188,198,232,222,227,199,166,160,156,151,148,145,143,140,191,232,232,232,0},
+            {127,93,37,37,31,71,102,21,25,32,33,33,34,33,22,21,21,25,0,0,0,0},
+            {122,103,72,72,108,139,85,130,143,145,146,146,146,146,146,119,85,134,192,158,0,0},
+            {141,90,72,72,137,111,97,131,134,136,138,139,140,127,86,139,177,0,0,0,0,0},
+            {121,82,72,72,83,146,161,157,157,137,105,136,157,157,164,192,0,0,0,0,0,0},
+        };
+        const int Blur131Sides=40,Blur131Rows=Cars18.Count*4+2,Blur131Width=100;
+        // Follow: 83 vs 155 sRGB at mid-radius, with stock vs trim albedos of .27 vs .15.
+        const float Blur131Chrome=.15f;
+        Texture2D blur131Rings;
+
+        static Vector4[] Blur131Trim(byte[] pixels,int style){
             var rings=new Vector4[86];
             for(int y=0;y<170;y++)for(int x=0;x<170;x++){
                 float dx=x-84.5f,dy=y-84.5f;
                 int r=(int)Mathf.Sqrt(dx*dx+dy*dy);
                 if(r>=85)continue;
-                int at=((639-210-y)*512+style*170+x)*4;
-                float alpha=pixels[at+3]/255f;
-                // Count the dark recesses in the linear exposure.
-                rings[r]+=new Vector4(Mathf.GammaToLinearSpace(pixels[at]/255f)*alpha,
-                    Mathf.GammaToLinearSpace(pixels[at+1]/255f)*alpha,
-                    Mathf.GammaToLinearSpace(pixels[at+2]/255f)*alpha,1);
+                int at=((511-210-y)*512+style*170+x)*4;
+                var c=new Color32(pixels[at],pixels[at+1],pixels[at+2],pixels[at+3]);
+                var color=((Color)c).linear;
+                rings[r]+=new Vector4(color.r*color.a,color.g*color.a,color.b*color.a,1);
             }
-            for(int i=0;i<85;i++)rings[i]/=Mathf.Max(1,rings[i].w);
-            for(int y=0;y<128;y++)for(int x=0;x<128;x++){
-                float dx=x-63.5f,dy=y-63.5f;
-                float radius=Mathf.Sqrt(dx*dx+dy*dy)*(85f/64);
-                int r=(int)radius;
-                if(r>=83)continue;
-                var color=(rings[Mathf.Max(0,r-1)]+rings[r]*2+rings[r+1])*.25f;
-                // Leave the actual hub and some brake detail visible through the sweep.
-                float cover=Mathf.SmoothStep(.16f,.88f,Mathf.InverseLerp(9,28,radius))*
-                    Mathf.InverseLerp(83,78,radius);
-                int at=(y*512+style*128+x)*4;
-                pixels[at]=(byte)(255*Mathf.LinearToGammaSpace(color.x));
-                pixels[at+1]=(byte)(255*Mathf.LinearToGammaSpace(color.y));
-                pixels[at+2]=(byte)(255*Mathf.LinearToGammaSpace(color.z));
-                pixels[at+3]=(byte)(255*cover);
+            return rings;
+        }
+
+        // The decorative cutout ends inside the stock lip. Keep that last metal ring.
+        void Blur131Profile(int row,Vector4[] trim){
+            int model=row/4;
+            float lip=Mathf.Max(trim==null?0:.96f,Blur131Stock[model,1]*.01f);
+            for(int x=0;x<Blur131Width;x++){
+                float r=x*(1.2f/(Blur131Width-1));
+                float bin=Mathf.Clamp(r/.06f-.5f,0,(Blur131Stock[model,1]-1)/6);
+                int i=(int)bin;
+                float a=Mathf.GammaToLinearSpace(Blur131Stock[model,i+2]/255f);
+                float b=Mathf.GammaToLinearSpace(Blur131Stock[model,Mathf.Min(21,i+3)]/255f);
+                // Match the recessed chrome's exposure to the flat Lit surface.
+                Color c=Color.white*(Mathf.Lerp(a,b,bin-i)*Blur131Chrome);
+                if(trim!=null&&r<1){
+                    int k=(int)(85*r);
+                    var t=trim[Mathf.Max(0,k-1)]+trim[k]*2+trim[k+1];
+                    if(t.w>0)c=Color.Lerp(c,(Color)(t/t.w),Mathf.InverseLerp(.96f,.93f,r));
+                }
+                c.a=Mathf.InverseLerp(lip+.045f,lip+.006f,r);
+                blur131Rings.SetPixel(x,row,c.gamma);
             }
+        }
+
+        internal void Blur131Garage(int model,float radius,Color[] samples){
+            if(radius<=0)return;
+            int side=Homecoming.Blur131Grid;
+            for(int x=0;x<Blur131Width;x++){
+                float r=x*(1.2f/(Blur131Width-1));
+                Color c=Color.clear;
+                for(int n=0;n<128;n++){
+                    float angle=n*Mathf.PI/64,scale=radius*r*side/.72f;
+                    int u=(int)(side/2+scale*Mathf.Cos(angle)),v=(int)(side/2+scale*Mathf.Sin(angle));
+                    if((uint)u<side&&(uint)v<side)c+=samples[v*side+u];
+                }
+                c*=Blur131Chrome/128;
+                c.a=Mathf.InverseLerp(1.07f,1.025f,r);
+                blur131Rings.SetPixel(x,Cars18.Count*4+model,c.gamma);
+            }
+            blur131Rings.Apply(false,model==1);
+        }
+
+        // Radial UVs and normals are invariant under spin. No corner can touch the tire.
+        void Blur131Disc(Mesh face,int row,int style){
+            if(style>0){
+                int x=(style-1)*170;
+                var u=Vector3.forward;var v=Vector3.up;
+                Quad(-u-v,-u+v,u+v,u-v,x,210,x+170,380);
+            }
+            int center=count;
+            float y=(row+.5f)/Blur131Rows;
+            int[] indices=null;
+            if(row>=0){
+                indices=new int[Blur131Sides*3];
+                // Clear the cutout even when the two triangulations round depth differently.
+                var front=Vector3.right*.012f;
+                vertices[count++]=new Vertex{point=front,normal=Vector3.right,uv=new Vector2(.5f/Blur131Width,y)};
+                for(int n=0;n<Blur131Sides;n++){
+                    float angle=2*Mathf.PI*n/Blur131Sides;
+                    var radial=new Vector3(0,Mathf.Cos(angle),Mathf.Sin(angle));
+                    vertices[count++]=new Vertex{point=front+radial*1.2f,normal=(Vector3.right+radial*.38f).normalized,
+                        uv=new Vector2(1-.5f/Blur131Width,y)};
+                    indices[n*3]=center;indices[n*3+1]=center+1+n;indices[n*3+2]=center+1+(n+1)%Blur131Sides;
+                }
+            }
+            bool layered=style>0&&row>=0;
+            face.SetVertexBufferParams(count,new VertexAttributeDescriptor(VertexAttribute.Position),
+                new VertexAttributeDescriptor(VertexAttribute.Normal),new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+            face.SetVertexBufferData(vertices,0,0,count);
+            face.subMeshCount=layered?2:1;
+            if(style>0)face.SetTriangles(new[]{0,1,2,0,2,3},0);
+            if(row>=0)face.SetTriangles(indices,layered?1:0);
         }
 
         internal IEnumerable<bool> Blur129Prepare(List<Object> owned){
             var finish=view.sharedMaterial;
-            for(int i=0;i<3;i++){
-                Blur129Disc(blur129Pixels,i);
+            var trim=new Vector4[4][];
+            for(int i=1;i<=3;i++){
+                trim[i]=Blur131Trim(blur129Pixels,i-1);
                 yield return true;
             }
             var atlas=(Texture2D)finish.GetTexture("_BaseMap");
             atlas.SetPixelData(blur129Pixels,0);atlas.Apply(true,true);
             blur129Pixels=null;
             Blur129.MaterialPass(finish);
-            var alloy=Valley.NewMaterial("LitTransparent");
+            blur131Rings=new Texture2D(Blur131Width,Blur131Rows,TextureFormat.RGBA32,false){name="Rim averages",wrapMode=TextureWrapMode.Clamp};
+            owned.Add(blur131Rings);
+            // Use the shipped straight-alpha Lit variant so reflections fade with the spokes.
+            var alloy=new Material(Resources.Load<Material>("ShelterGlass")){enableInstancing=true};
             owned.Add(alloy);
-            alloy.SetTexture("_BaseMap",atlas);
-            alloy.SetFloat("_Metallic",.78f);
-            alloy.SetFloat("_Smoothness",.4f);
+            alloy.SetTexture("_BaseMap",blur131Rings);
+            alloy.SetFloat("_Metallic",.32f);
+            alloy.SetFloat("_Smoothness",.36f);
             alloy.SetFloat("_Cull",(float)CullMode.Back);
-            // Fade reflections too, or even empty corners catch the sun.
-            alloy.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            alloy.SetFloat("_BlendModePreserveSpecular",0);
-            alloy.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha);
             blur130Spokes=new[]{finish};
             blur130Alloy=new[]{alloy};
             blur130Overlay=new[]{finish,alloy};
@@ -360,21 +443,14 @@ namespace Amherst
             for(int i=0;i<blur129Faces.Length;i++){
                 var face=blur129Faces[i]=new Mesh{name="Wheel face",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 owned.Add(face);
-                bool layered=i>=3&&i<6;
-                var u=Vector3.forward;var v=Vector3.up;
-                int x=i%3*170;
-                if(i<6)Quad(-u-v,-u+v,u+v,u-v,x,210,x+170,380);
-                x=i%3*128;
-                if(i>=3)Quad(-u-v,-u+v,u+v,u-v,x,512,x+128,640);
-                face.SetVertexBufferParams(count,new VertexAttributeDescriptor(VertexAttribute.Position),
-                    new VertexAttributeDescriptor(VertexAttribute.Normal),new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
-                face.SetVertexBufferData(vertices,0,0,count);
-                face.subMeshCount=layered?2:1;
-                face.SetTriangles(new[]{0,1,2,0,2,3},0);
-                if(layered)face.SetTriangles(new[]{4,5,6,4,6,7},1);
+                int row=i-3,style=row<0?i+1:row>=Cars18.Count*4?0:row%4;
+                if(row>=0&&row<Cars18.Count*4)Blur131Profile(row,trim[style]);
+                Blur131Disc(face,row,style);
                 face.UploadMeshData(true);
                 count=0;
+                if((i&15)==15)yield return true;
             }
+            blur131Rings.Apply(false);
             var indices=new ushort[128*6];
             for(int i=0,j=0;i<128*4;i+=4){
                 indices[j++]=(ushort)i;indices[j++]=(ushort)(i+1);indices[j++]=(ushort)(i+2);
@@ -459,7 +535,7 @@ namespace Amherst
             }
             if(visible){
                 Blur129Place(selected,0,car.pose,same);
-                blur129Vertices+=length;
+                blur131Triangles+=length/2;
             }else selected.view[0].enabled=false;
             for(int i=0;i<4;i++){
                 if((car.mask&(1<<i))==0){
@@ -479,10 +555,14 @@ namespace Amherst
                 int face=car.id<0?-1:(int)((car.style>>4)&3)-1;
                 var rim=selected.view[i+1];
                 if(face<0&&fade==0){if(rim.enabled)rim.enabled=false;continue;}
-                var wheel=blur129Faces[face<0?6:face+(fade>0?3:0)];
+                int row=car.id<0?Cars18.Count*4-1-car.id:car.id*4+face+1;
+                var wheel=blur129Faces[fade>0?3+row:face];
                 var filter=selected.filter[i+1];
                 if(filter.sharedMesh!=wheel){
-                    if(filter.sharedMesh==blur129Faces[6])rim.SetPropertyBlock(null,0);
+                    if(filter.sharedMesh){
+                        if(filter.sharedMesh.subMeshCount==2)rim.SetPropertyBlock(null,1);
+                        else rim.SetPropertyBlock(null,0);
+                    }
                     filter.sharedMesh=wheel;
                     rim.sharedMaterials=face<0?blur130Alloy:fade>0?blur130Overlay:blur130Spokes;
                 }
@@ -493,11 +573,12 @@ namespace Amherst
                 var pose=axle;
                 if(car.id>=0){
                     var fit=fits[car.id];
-                    var offset=Vector3.right*(fit.offset-(1-car.show)*.085f);
+                    float depth=Mathf.Lerp(fit.offset,Mathf.Max(fit.offset,.001f*Blur131Stock[car.id,0]),fade);
+                    var offset=Vector3.right*(depth-(1-car.show)*.085f);
                     pose*=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one*fit.radius);
                 }
                 Blur129Place(selected,i+1,pose,same);
-                blur129Vertices+=face>=0&&fade>0?8:4;
+                blur131Triangles+=(face>=0?2:0)+(fade>0?Blur131Sides:0);
                 if(face>=0&&fade>0)blur129Draws++;
             }
         }
@@ -513,10 +594,9 @@ namespace Amherst
                 for(int j=0;j<fit.plates.Length;j++)fit.plates[j]=new Cars128Mount{center=Read(),across=Read(),up=Read()};
                 for(int j=0;j<fit.sides.Length;j++)fit.sides[j]=new Vector4(input.ReadSingle(),input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             }
-            var atlas=new Texture2D(512,640,TextureFormat.RGBA32,true){name="Car details",wrapMode=TextureWrapMode.Clamp};
+            var atlas=new Texture2D(512,512,TextureFormat.RGBA32,true){name="Car details",wrapMode=TextureWrapMode.Clamp};
             owned.Add(atlas);
-            blur129Pixels=new byte[512*640*4];
-            input.ReadBytes(512*512*4).CopyTo(blur129Pixels,512*128*4);
+            blur129Pixels=input.ReadBytes(512*512*4);
             var finish=Valley.NewMaterial("LitCutout");
             owned.Add(finish);
             finish.SetTexture("_BaseMap",atlas);
@@ -625,7 +705,7 @@ namespace Amherst
             cars128First=-1;
 #endif
             cars128Overflow=false;
-            blur129Vertices=blur129Draws=0;
+            blur131Triangles=blur129Draws=0;
             for(int j=0;j<cars128Used;j++){
                 int slot=cars128Order[j];
                 ref var car=ref cars128Cars[slot];

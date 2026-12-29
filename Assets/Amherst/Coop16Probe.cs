@@ -887,7 +887,7 @@ namespace Amherst
                     if(!Missions13Offered(i))continue;
                     bool guest=at++%2==1;                 // counted over all, so a short run keeps its leader
                     if(!Coop16Plays(id))continue;
-                    yield return Coop28Play(id,id=="change_job"||guest);
+                    yield return Coop28Play(id,id!="railtrail"&&(id=="change_job"||guest));
                 }
                 Debug.Log($"AMHERST coop28 finished {coop28Done} of {coop28Tried}");
             }
@@ -969,6 +969,13 @@ namespace Amherst
                 Coop28Aside();
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
+                if(coop16Waited&&id=="railtrail"){
+                    // One bicycle. Follow the host's loan through the halfway checkpoint.
+                    var host=coop16Guests[Coop16Other()];
+                    yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage||
+                        e.StepIndex==3&&Bike29Peer(host)&&host.loan>=0,600);
+                    Coop16Check(e.StepIndex==3&&Bike29Peer(host)&&host.loan>=0,"sees the host riding west");
+                }
                 if(coop16Waited&&id=="change_job"){
                     // Join the guest at the other post. Leave all driving and dialogue to the guest.
                     yield return Coop16Until(()=>e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id=="rock",900);
