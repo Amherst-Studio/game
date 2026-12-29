@@ -19,10 +19,10 @@ namespace Amherst
             new (int,string,string)[]{
                 (0,"calling","Mountain Day! The college just called off gravity!"),
                 (1,"sleepy","That bell used to get me out of chemistry."),
-                (0,"proud","We folded the Notch down to a carry-on."),
-                (1,"coaching","See the thumb on the hamper leaf? Find its twin."),
+                (0,"proud","Got the Notch down to a carry-on."),
+                (1,"coaching","Thumb on the hamper leaf. Find its twin."),
                 (0,"pleased","There's the whole valley. How are your knees?"),
-                (1,"relieved","First summit I've made with my coffee still hot."),
+                (1,"relieved","First summit. Coffee's still hot."),
                 (1,"amazed","One apple hauled both flags up there."),
                 (0,"dry","Good. Next year we send it in our place."),
                 (1,"kind","No thumb. That's the one we took notes on."),
@@ -31,7 +31,7 @@ namespace Amherst
             },
             new (int,string,string)[]{
                 (2,"calling","Anybody here insured against a left hook?"),
-                (3,"confident","Eleven out of ten. Completely out of reach."),
+                (3,"confident","Eleven out of ten. Can't touch it."),
                 (2,"patient","You measured him with his elbow bent."),
                 (3,"quietly","I may have to redraw the yard."),
                 (2,"delighted","He's taken up birding."),
@@ -45,7 +45,7 @@ namespace Amherst
             new (int,string,string)[]{
                 (4,"calling","Two show-offs, one window. Crank's out back."),
                 (5,"grand","One of us has dressed this window for sixteen years."),
-                (4,"conspiratorial","He sees a rival in the glass. Try both samples."),
+                (4,"conspiratorial","He's posing at the glass. Try both samples."),
                 (5,"hurt","I thought he came in for the ties."),
                 (4,"relieved","There he goes. You can drop the pose."),
                 (5,"wistful","At least he stayed for both fittings."),
