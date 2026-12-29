@@ -273,7 +273,7 @@ namespace Amherst
             public bool crossing;    // on a carriageway: traffic should yield
         }
         // Ambient pedestrians. The folk builder writes these every Tick; traffic, audio and errands read them.
-        public static readonly Walker[] Walkers=new Walker[128];
+        public static readonly Walker[] Walkers=new Walker[Homecoming.FolkCapacity+1];
         public static int WalkerCount;
 
         // The player's most recent footfall. Count goes up by one per step; poll it, or implement AudioFootfall.
