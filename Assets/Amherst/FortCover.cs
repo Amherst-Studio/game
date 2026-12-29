@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Amherst
+{
+    public sealed partial class Neighborhood
+    {
+        // Use the existing granite kit and its distance-limited renderer. Small
+        // pockets of gravel gather on low shelves, leaving open sand between.
+        void FortGravel(Block block,List<Vector2Int> cells){
+            var cell=block.tile.cell;
+            var groups=new List<Matrix4x4>[stones.Length];
+            foreach(var key in cells){
+                var start=(Vector2)key*3;
+                float cluster=Mathf.PerlinNoise(start.x*.091f,start.y*.091f);
+                if(cluster<.51f)continue;
+                var rng=new System.Random(unchecked(key.x*73856093^key.y*19349663));
+                float R()=>(float)rng.NextDouble();
+                for(int k=0;k<8;k++){
+                    var p=start+new Vector2(R(),R())*3;
+                    if(!FortSample(p,out float level,out float bed)||bed-level>.47f||level-bed>.27f)continue;
+                    if(Mathf.Abs(Data.Height(p)-bed)>.06f||Data.Nearest(block.tile,p).distance<7)continue;
+                    float w=.11f+.67f*R()*R()*(k==0?1.65f:1);
+                    float h=w*(.5f+.39f*R());
+                    var turn=Quaternion.Euler(R()*26-13,R()*360,R()*22-11);
+                    var pose=Matrix4x4.TRS(Data.World(p,-h*.085f),turn,new Vector3(w,h,w*(.63f+.5f*R())));
+                    (groups[rng.Next(groups.Length)]??=new List<Matrix4x4>()).Add(pose);
+                }
+            }
+            var prior=block.shingle;
+            block.shingle=null;
+            for(int i=0;i<groups.Length;i++){
+                if(groups[i]==null)continue;
+                (block.shingle??=new List<(int,Matrix4x4[])>()).Add((i,groups[i].ToArray()));
+            }
+            BedStones18(block,WorldData.Origin(cell));
+            block.shingle=prior;
+        }
+
+        void FortCover(Block block, Vector2 centre, Vector2 along, float half, float level, int seed)
+        {
+            if(Valley.Headless)return;
+            var cell=block.tile.cell;
+            var random=new System.Random(seed);
+            float R()=>(float)random.NextDouble();
+
+            // Long runs of shade change banks, with occasional open views through both.
+            float bend=Mathf.Sin(centre.x*.091f+centre.y*.064f)+.55f*Mathf.Sin(centre.y*.157f);
+            int dense=bend+R()-.5f>0 ? 1 : -1;
+            bool clearing=Mathf.Sin(centre.x*.115f+centre.y*.079f)+.42f*R()>1.08f;
+            for(int bank=-1;bank<=1;bank+=2){
+                var outwards=new Vector2(along.y,-along.x)*bank;
+                float drift=1.6f*R()-.8f;
+                bool shade=bank==dense&&!clearing;
+                bool canopy=R()<(shade ? .94f : clearing ? .21f : .48f);
+                int count=shade ? 5+random.Next(3) : 2+random.Next(3);
+                int patch=24+random.Next(3);
+
+                // Draw the whole candidate before any cell-dependent rejection.
+                for(int i=canopy ? -1 : 0;i<count;i++){
+                    bool tree=i<0;
+                    bool fringe=!tree&&i%2==0;
+                    float t=drift+(tree ? R()-.5f : (i-(count-1)*.5f)*.83f+.45f*(R()-.5f));
+                    float back=tree ? 1.1f+2.7f*R() : fringe ? .07f+.48f*R() : .82f+1.08f*R();
+                    float h=tree ? .83f+.65f*R() : fringe ? .16f+.13f*R() : .23f+.23f*R();
+                    float spread=h*(tree ? 1.02f+.27f*R() : 1.65f+.55f*R());
+                    int id=tree ? 6+random.Next(9) : R()<.68f ? patch : 24+random.Next(3);
+                    var turn=Quaternion.Euler(0,360*R(),0);
+                    if(tree){
+                        // Positive tilt about up x inward reaches across the water.
+                        var axis=new Vector3(outwards.y,0,outwards.x);
+                        turn=Quaternion.AngleAxis(9+15*R(),axis)*turn;
+                    }
+
+                    var q=centre+along*t+outwards*(half+back);
+                    float sink=tree ? .17f : fringe ? .05f : .09f;
+                    // Follow shallow shelves a little uphill. Never move a rejected
+                    // root across a tile seam based on which tile is loading.
+                    for(int step=0;step<5&&Data.Height(q)<level+sink+.04f;step++)
+                        q+=outwards*.48f;
+                    if(WorldData.Cell(q)!=cell)continue;
+                    var root=Data.World(q,-sink);
+                    float water=level;
+                    if(RiverAtlasLevel(q,out float local))water=Mathf.Max(water,local);
+                    if(root.y<water+.04f)continue;
+                    float margin=tree ? 3.5f : 1.5f;
+                    if(FortLocal(q,out _,out float width)&&width<margin+2.2f)continue;
+                    if(Data.Nearest(block.tile,q).distance<8.5f+(tree ? 4f : 0f)||
+                       FabricOccupies(cell,q,margin)||RiverRailHit(q,margin))continue;
+
+                    var scale=new Vector3(spread,h,spread*(tree ? .97f : .82f));
+                    var pose=Matrix4x4.TRS(root,turn,scale);
+                    if(tree)block.grove.Add(new Tree(id,pose));
+                    else block.grove.Add(new Tree(id,pose,shrub: id==24 ? Evergreen13 : Rhodo13));
+                }
+            }
+        }
+    }
+}

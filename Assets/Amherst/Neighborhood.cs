@@ -377,7 +377,9 @@ namespace Amherst
             InitSkyline();yield return null;
             LoadCollege();yield return null;
             LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();yield return null;
-            LoadRiver();ReadRiverAtlas();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
+            LoadRiver();ReadRiverAtlas();yield return null;
+            ReadFort();yield return null;
+            ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
             LoadWayside();
@@ -1192,6 +1194,7 @@ namespace Amherst
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
+            FortReflection(eye);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();
