@@ -303,6 +303,76 @@ namespace Amherst
                         items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
                 }
             }
+            // Home blocks get their authored footprints later. Leave their beds alone.
+            if(tile.scratch.planted)Woods128Groups(tile,origin,items);
+        }
+        static Vector2 Woods128Root(in Tree t)=>new Vector2(t.pose.m03,-t.pose.m23);
+        // Keep the local slope, heading and planting depth at each root.
+        static Tree Woods128Fit(in Tree root,in Tree shape){
+            var size=shape.pose.lossyScale;
+            var at=(Vector3)root.pose.GetColumn(3);
+            at.y+=.39f*(root.pose.lossyScale.y-size.y);
+            return new Tree(shape.species+6,Matrix4x4.TRS(at,root.pose.rotation,size));
+        }
+        bool Woods128Room(WorldData.Tile tile,Vector2 origin,Vector2 p){
+            var local=p-origin;
+            // The neighboring tile's trunks aren't available to this read job.
+            if(local.x<3||local.x>WorldData.Size-3||local.y<3||local.y>WorldData.Size-3||
+               (p-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude<18*18||
+               FittedLots(p)||WayBlocked(tile,p,1.2f))return false;
+            for(int i=0;i<4;i++){
+                var q=p+(i<2?Vector2.right:Vector2.up)*(i%2==0?1.25f:-1.25f);
+                if(Data.rural.TrackRoot(tile.cell,q)||RiverOpening(q))return false;
+            }
+            foreach(var t in tile.scratch.stand)
+                if(t.brushRange==0&&(Woods128Root(t)-p).sqrMagnitude<9)return false;
+            return true;
+        }
+        void Woods128Groups(WorldData.Tile tile,Vector2 origin,List<Tree> items){
+            // These banks have their own planting plans.
+            if(tile.bank!=null&&tile.bank[0].y>0||Data.lake27!=null&&Data.lake27.Strip(tile.cell)||
+               origin.x>=-576&&origin.x<0&&origin.y>=-3312&&origin.y< -2736)return;
+            int donor=items.Count;
+            for(int i=0;i+1<items.Count;i++){
+                var a=items[i];
+                if(a.model13!=Evergreen13||a.species>=21)continue;
+                var p=Woods128Root(a);
+                // Leave gaps wider than a single survey patch, even across tile seams.
+                if(Valley.Hash01(Mathf.FloorToInt(p.x/12),Mathf.FloorToInt(p.y/12))<.31f)continue;
+                var road=Data.Nearest(tile,p);
+                float depth=road.distance-road.width;
+                if(depth<4||depth>18)continue;
+                // A thin patch may have a bare twig between its two leafy plants.
+                int tall=-1,end=i;
+                for(int j=i+1;j<=i+3&&j<items.Count;j++){
+                    var b=items[j];
+                    if(b.model13!=Evergreen13||b.species>=21)continue;
+                    var q=Woods128Root(b);
+                    float span=(p-q).sqrMagnitude;
+                    if(span<1||span>9)continue;
+                    var other=Data.Nearest(tile,q);
+                    float next=other.distance-other.width;
+                    if(next<4||next>18||(other.point-road.point).sqrMagnitude<1)continue;
+                    if((next>depth?a:b).pose.m11<.09f)continue;
+                    tall=next>depth?j:i;
+                    end=j;
+                    break;
+                }
+                if(tall<0||!Woods128Room(tile,origin,Woods128Root(items[tall])))continue;
+                // Walk the back of the stand just once. No new random draws.
+                while(true){
+                    if(--donor<0)return;
+                    var cane=items[donor];
+                    if(cane.species<21||cane.model13!=Evergreen13||cane.pose.m11<.145f)continue;
+                    var back=Data.Nearest(tile,Woods128Root(cane));
+                    if(back.distance-back.width<23)continue;
+                    var shortPlant=items[tall];
+                    items[tall]=Woods128Fit(shortPlant,cane);
+                    items[donor]=Woods128Fit(cane,shortPlant);
+                    break;
+                }
+                i=end;
+            }
         }
         void StampRoots(Block b,Vector2 origin){
             StampMargins(b,origin);
