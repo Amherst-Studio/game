@@ -76,6 +76,9 @@ namespace Amherst {
         }
         static Vector3 Break61Gap(BodySide hand)=>
             (hand.digits[1,1].position+hand.digits[1,2].position+hand.digits[2,1].position+hand.digits[2,2].position)*.25f;
+        // Which way the cigarette points: out of the back of the hand, square to the two fingers.
+        static Vector3 Break61Axis(BodySide hand,Quaternion frame)=>Vector3.ProjectOnPlane(-(frame*Vector3.forward),
+            hand.digits[1,2].position-hand.digits[1,1].position+hand.digits[2,2].position-hand.digits[2,1].position).normalized;
         static Vector3 Break61Mouth(CastRig rig,out Vector3 forward){
             var face=rig.head.rotation*rig.face61;
             forward=face*Vector3.forward;
@@ -142,6 +145,8 @@ namespace Amherst {
             var rotation=turn*Quaternion.Inverse(Hand())*arm.wrist.rotation;
             arm.wrist.rotation=rotation;
             Break61Fingers(arm,way,palm,weight);
+            // At the lips it is the end of the filter that has to arrive, whatever the fingers' bend does to it.
+            at+=(mouth-outward*(.004f*size)-lipAt+Break61Axis(arm,Hand())*(.028f*size))*lift;
             var offset=Break61Gap(arm)-arm.wrist.position;
             var root=arm.upper.position;
             var goal=root+Vector3.ClampMagnitude(at-offset-root,ArmLength79(arm)*.985f);
@@ -161,9 +166,7 @@ namespace Amherst {
             bool there=t>.6f&&t<Break61Length+.45f;
             Break61Show(s.paper,there);Break61Show(s.filter,there);Break61Show(s.ember,there);
             var gap=Break61Gap(arm);
-            var finger=(arm.digits[1,2].position-arm.digits[1,1].position+arm.digits[2,2].position-arm.digits[2,1].position).normalized;
-            var hand=Hand();
-            var axis=Vector3.ProjectOnPlane(-(hand*Vector3.forward),finger).normalized;
+            var axis=Break61Axis(arm,Hand());
             s.mouthEnd=gap-axis*(.028f*size);
             var joint=s.mouthEnd+axis*(Break61Filter*size);
             s.emberEnd=s.mouthEnd+axis*rest;
@@ -172,7 +175,7 @@ namespace Amherst {
             Break61Rod(s.paper,joint,ash,Break61Thick*size);
             Break61Rod(s.ember,ash,s.emberEnd,Break61Thick*.94f*size);
             bool lit=t>Break61Lit&&t<Break61Length+.2f;
-            if(s.glow)LitGlow.Shown(s.glow,lit?new Color(1.5f,.34f,.06f)*(.55f+draw*2.6f):Color.black);
+            if(s.glow)LitGlow.Shown(s.glow,lit?new Color(1.3f,.24f,.03f)*(.55f+draw*.95f):Color.black);
 
             // The lighter in the left hand.
             float left=Break61Ease(t,1,1.7f)*(1-Break61Ease(t,2.75f,3.4f));
@@ -198,10 +201,10 @@ namespace Amherst {
             if(spray==null||dt<=0)return;
             Vector3 Any()=>UnityEngine.Random.insideUnitSphere;
             if(lit)for(s.wisp+=dt;s.wisp>.07f;s.wisp-=.07f)
-                spray.Break61(s.emberEnd,Vector3.up*.13f+Any()*.012f,.011f*size,2.1f,.3f);
+                spray.Break61(s.emberEnd,Vector3.up*.13f+Any()*.012f,.015f*size,2.1f,.42f);
             else s.wisp=0;
             if(breath)for(s.breath+=dt;s.breath>.035f;s.breath-=.035f)
-                spray.Break61(mouth+face*(.02f*size),face*(.75f+.25f*UnityEngine.Random.value)-Vector3.up*.12f+Any()*.09f,.03f*size,1.9f,.24f);
+                spray.Break61(mouth+face*(.02f*size),face*(.75f+.25f*UnityEngine.Random.value)-Vector3.up*.12f+Any()*.09f,.042f*size,1.9f,.36f);
             else s.breath=0;
         }
 
@@ -236,7 +239,13 @@ namespace Amherst {
     }
     internal sealed partial class Spray18 {
         ParticleSystem break61Smoke;
-        void Break61Init(){break61Smoke=Puffs("Cigarette smoke","TyreSmoke",420,2.1f,1.3f,.16f,8,.12f,CrashFade);}
+        void Break61Init(){
+            break61Smoke=Puffs("Cigarette smoke","TyreSmoke",420,2.1f,1.3f,.16f,8,.12f,CrashFade);
+            // Tire smoke fades out within three meters of the camera and next to anything solid. This is always there.
+            var ink=break61Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            softInks.Remove(ink);
+            ink.SetVector(SoftFade,Vector4.zero);ink.SetVector(NearFade,new Vector4(.2f,1/.3f,0,0));
+        }
         internal void Break61(Vector3 at,Vector3 velocity,float size,float life,float alpha){
             break61Smoke.Emit(new ParticleSystem.EmitParams{position=at,velocity=velocity,startSize=size,
                 startLifetime=life*(.85f+.3f*UnityEngine.Random.value),startColor=new Color(.93f,.94f,.96f,alpha)},1);
