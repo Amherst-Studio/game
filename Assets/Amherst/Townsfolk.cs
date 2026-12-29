@@ -659,13 +659,16 @@ namespace Amherst
                         if(sameWay||index>j)wanted*=sameWay?Mathf.Clamp01((ahead-.45f)*2):.35f;
                     }
                 }
-                Vector2 you=Coop29Nearest(f.map)-f.map;
-                float near=Bike29Riding?4.5f:walking?3f:5f;
+                // The server's streaming center always looks like a walker.
+                Vector2 you=Coop29Nearest(f.map,out var peer)-f.map;
+                bool bike=peer==null?Bike29Riding:Bike29Peer(peer);
+                bool foot=peer==null?walking:(peer.flags&(F16Walking|F16Riding))==F16Walking;
+                float near=bike?4.5f:foot?3f:5f;
                 if((coop16On||!BoltwoodBelow)&&you.sqrMagnitude<near*near){
                     float ahead=Vector2.Dot(you,forward),across=Vector2.Dot(you,right);
-                    if(ahead>-.2f&&Mathf.Abs(across)<(Bike29Riding?1.35f:walking?1f:2.2f)){
+                    if(ahead>-.2f&&Mathf.Abs(across)<(bike?1.35f:foot?1f:2.2f)){
                         nudge+=(across>0?-1:1)*1.3f;
-                        wanted*=Mathf.Clamp01((you.magnitude-(Bike29Riding?1.5f:walking?.7f:3f))/1.6f)*.85f+(walking?.15f:0);
+                        wanted*=Mathf.Clamp01((you.magnitude-(bike?1.5f:foot?.7f:3f))/1.6f)*.85f+(foot?.15f:0);
                     }
                 }
             }
@@ -832,10 +835,14 @@ namespace Amherst
                 if(d.sqrMagnitude>30*30)continue;
                 if(d.sqrMagnitude<5*5||(car.speed>.4f&&Vector2.Dot(Direction(car.heading),d.normalized)>.45f))return false;
             }
-            if(!walking){
-                Vector2 d=mid-player;
-                if(d.sqrMagnitude<30*30&&(d.sqrMagnitude<6*6||Vector2.Dot(Direction(heading)*speed,d.normalized)>1))return false;
+            if(!coop16ServerOn&&!walking&&Approaching(mid-player,heading,speed))return false;
+            if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
+                if(i==Coop16Me||!Coop29Present(i))continue;
+                var g=coop16Guests[i];
+                if((g.flags&(F16Walking|F16Riding|F16Indoors))==0&&Approaching(mid-g.map,g.heading,g.speed))return false;
             }
+            static bool Approaching(Vector2 d,float yaw,float pace)=>d.sqrMagnitude<30*30&&
+                (d.sqrMagnitude<6*6||Vector2.Dot(Direction(yaw)*pace,d.normalized)>1);
             return !FolkCarAcross(from,to);
         }
         readonly Folk[] published100=new Folk[FolkCapacity+1];

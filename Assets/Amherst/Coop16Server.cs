@@ -17,7 +17,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         bool coop16ServerOn,coop16ServerProbe,coop16ServerFailed,coop16ServerStopped,coop16ServerIdleSeen,coop16ServerStreamed,coop16ServerSaved;
-        int coop16ServerPort,coop16ServerSlots,coop16ServerCentreId=-1,coop16ServerStarter=-1,coop16ServerAnswer=-1,coop16ServerFaults,coop16ServerFrames;
+        int coop16ServerPort,coop16ServerSlots,coop16ServerCentreId=-1,coop16ServerFaults,coop16ServerFrames;
         uint coop16Bind;
         Vector2 coop16ServerSpawn,coop16ServerFilled;float coop16ServerSpawnHeading;
         float coop16ServerAlive,coop16ServerPoll,coop16ServerSave=60,coop16ServerLog=60,coop16ServerBadLog,coop16ServerSum,coop16ServerWorst;
@@ -104,6 +104,9 @@ namespace Amherst
             Coop16Begin(false);
             Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name}");
 #if AMHERST_TESTS
+            coop16ReportMission=Valley.Probe("-coop16Probe")&&!Coop29ProbeSelected;
+            // Match the hosted pair's actor speed on the machine that moves them.
+            if(coop16ReportMission)missions13Haste=2;
             if(coop16ServerProbe)StartCoroutine(Coop16ServerProbeRun());
             else if(testing&&Coop29ProbeSelected)Coop16ProbeStart();
 #endif
@@ -203,7 +206,7 @@ namespace Amherst
             if(!street13On)return;
             street13Stars=0;street13Heat=0;
             Guns27Corpses();Fight30HealTick(dt);
-            // One force, after whoever is wanted most; nobody wanted, nobody out.
+            // Each guest has a separate chase.
             Coop16Police(dt);
             CabinTick76();
         }
@@ -218,13 +221,15 @@ namespace Amherst
             // Coop16Fill puts the player who best fits the step over these.
             w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=0;w.Vehicle=-1;w.Car=-1;w.Driving=false;w.Lean=0;
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
-            w.Answer=coop16ServerAnswer;coop16ServerAnswer=-1;
             Missions13Sense(dt);
             Coop16Fill(e);
             Heist29Sense();
             Missions13Report();
             Calls46(dt);
             e.Step(dt);
+#if AMHERST_TESTS
+            Coop16ServerProgress();
+#endif
             Missions13Drain();
             Missions13ActorsTick(dt);
             Heist29Tick(dt);
@@ -291,7 +296,6 @@ namespace Amherst
             var peer=coop16.Peers[id];
             if(why==Net16Reason.BadPackets)Coop16ServerBad(id);
             Debug.Log($"AMHERST server {(why==Net16Reason.Kicked?"kick":"leave")} {peer.Name} {Coop16ServerShort(peer.Address)} ({why})");
-            if(coop16ServerStarter==id)coop16ServerStarter=-1;
             for(int k=0;k<coop16Drove.Length;k++)if(coop16Drove[k]==id)coop16Drove[k]=0;       // a newcomer may get this number
         }
 
