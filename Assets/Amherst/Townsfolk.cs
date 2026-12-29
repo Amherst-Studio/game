@@ -59,6 +59,26 @@ namespace Amherst
         double folkCellsMs,folkSpawnMs;Vector4 folkPeakParts;
         readonly System.Diagnostics.Stopwatch folkWatch=new System.Diagnostics.Stopwatch();
         double folkTickCost;
+#if AMHERST_TESTS
+        // Where the crowd's time goes, for the tests: summed since the last reset.
+        static readonly string[] folkPartNames105={"round","lawn","cells","check","spawn","street","rag","step","publish","rigs","people","disc","kit","routine"};
+        readonly double[] folkPart105=new double[14];
+        double folkMark105;
+        string FolkParts105(){
+            var text=new System.Text.StringBuilder();
+            for(int i=0;i<folkPart105.Length;i++)
+                text.Append(folkPartNames105[i]).Append('=').Append((folkPart105[i]/Mathf.Max(1,folkCostFrames)).ToString("F3",System.Globalization.CultureInfo.InvariantCulture)).Append(' ');
+            return text.ToString();
+        }
+#endif
+        [System.Diagnostics.Conditional("AMHERST_TESTS")]
+        void FolkMark105(int part){
+#if AMHERST_TESTS
+            double now=folkWatch.Elapsed.TotalMilliseconds;
+            if(folkCostFrames==0&&(part==0||part==9))System.Array.Clear(folkPart105,0,folkPart105.Length);
+            folkPart105[part]+=now-(part==0||part==9?0:folkMark105);folkMark105=now;
+#endif
+        }
 
         IEnumerator<object> FolkStart(){
             if(activePerson==null)yield break;
@@ -459,12 +479,14 @@ namespace Amherst
             folkWatch.Restart();
             // A guest has no local rounds or door visits for mirrored actors.
             if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
+            FolkMark105(0);
             if(coop16Client&&Coop16MirrorFolk(dt)){folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
             Vector2 eye=FolkEye;
             // A camera cut across the same block can leave both views on the same walkers.
             if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
             if(StreetLife&&folkPrefill<=1)Park100Tick(dt,folkPrefill==1);
+            FolkMark105(1);
             if(folkPrefill>0){
                 if(--folkPrefill==0){
                     long h17=Load13.Begin();FolkCells(eye,true);Load13.End(Load13.FolkRaster,h17);
@@ -484,6 +506,7 @@ namespace Amherst
             }else{
                 long h17=Load13.Begin();FolkCells(eye,false);Load13.End(Load13.FolkRaster,h17);
                 folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
+                FolkMark105(2);
                 folkCheck-=dt;
                 if(folkCheck<=0){
                     folkCheck=.25f;
@@ -514,15 +537,19 @@ namespace Amherst
                     Load13.End(Load13.FolkCrowd,h17);
                 }
             }
+            FolkMark105(3);
             if(StreetLife&&folkPrefill==0&&Crowd71&&folkAlive-coop16FarFolk-Factions28Bodies<folkTarget&&
                 DistrictOf(eye)==Valley.District.Downtown)FolkSpawn(eye,false);
+            FolkMark105(4);
             if(StreetLife&&folkPrefill==0){
                 if(Crowd71)CrowdOutfits99();
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
+            FolkMark105(5);
             if(coop16On&&Coop29OwnCrowd&&folkPrefill==0)Coop16FolkAround();
             long r17=Load13.Begin();Rag10Tick(dt);Load13.End(Load13.FolkRag,r17);r17=Load13.Begin();
+            FolkMark105(6);
             peopleNear22.frame=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
@@ -536,7 +563,9 @@ namespace Amherst
                 f.guard100=f.otherGuard100=default;
             }
             Load13.End(Load13.FolkStep,r17);r17=Load13.Begin();
+            FolkMark105(7);
             FolkPublish();Load13.End(Load13.FolkPublish,r17);
+            FolkMark105(8);
             folkTickCost=folkWatch.Elapsed.TotalMilliseconds;
         }
         static float FolkTurn(float from,float to,float step){
@@ -899,6 +928,7 @@ namespace Amherst
             if(!folkReady)return;
             folkWatch.Restart();
             FolkAssignRigs();
+            FolkMark105(9);
             var caster=new RenderParams{receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
                 renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask,motionVectorMode=MotionVectorGenerationMode.Object};
             folkDrawnMid=folkDrawnFar=0;
@@ -945,11 +975,15 @@ namespace Amherst
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
                 }
             }
+            FolkMark105(10);
             if(StreetLife)Park100Draw();
+            FolkMark105(11);
             folkFrame72=Time.frameCount;
             Rag10Late();
             streetKit?.Draw();
+            FolkMark105(12);
             if(RoutineOn22)try{RoutineLate22(dt);}catch(System.Exception e){RoutineFault22(e);}
+            FolkMark105(13);
             double cost=folkWatch.Elapsed.TotalMilliseconds+(dt>0?folkTickCost:0);
             folkCostSum+=cost;folkCostFrames++;if(cost>5)folkHitches++;
             if(cost>folkCostPeak){

@@ -119,6 +119,7 @@ namespace Amherst
                 folkCostSum=folkCostPeak=0;folkCostFrames=0;
                 while(Valley.Time<end)yield return null;
                 double mean=folkCostSum/Mathf.Max(1,folkCostFrames);
+                Debug.Log($"PROBE NOTE park100 site={index} disc people={folkAlive} target={folkTarget} {FolkParts105()}");
                 Park100Check(mean>0&&mean<=1&&folkCostPeak<=1.8,
                     $"site={index} disc folkCpuMs={mean:F3} peakMs={folkCostPeak:F3} frames={folkCostFrames}");
                 Park100Check(site.throws>release&&site.catches>catchCount&&site.throwError<=.05f&&site.catchError<=.05f,
@@ -208,6 +209,7 @@ namespace Amherst
                     pops+=TownPops99(eye,ids,seen,true);
                 }
                 double mean=folkCostSum/Mathf.Max(1,folkCostFrames);
+                Debug.Log($"PROBE NOTE park100 site={index} still people={folkAlive} target={folkTarget} {FolkParts105()}");
                 Park100Check(mean>0&&mean<=1&&folkCostPeak<=1.8&&pops==0,
                     $"site={index} folkCpuMs={mean:F3} peakMs={folkCostPeak:F3} frames={folkCostFrames} pops90={pops}");
                 Park100Census(index,eye);
