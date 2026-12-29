@@ -1,0 +1,1084 @@
+{
+ "lines": [
+  {
+   "group": "fx.bintap82",
+   "voice": 820,
+   "female": false,
+   "file": "bintap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.bintap82",
+   "voice": 821,
+   "female": false,
+   "file": "bintap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binhit82",
+   "voice": 820,
+   "female": false,
+   "file": "binhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binhit82",
+   "voice": 821,
+   "female": false,
+   "file": "binhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binfall82",
+   "voice": 820,
+   "female": false,
+   "file": "binfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binfall82",
+   "voice": 821,
+   "female": false,
+   "file": "binfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binroll82",
+   "voice": 820,
+   "female": false,
+   "file": "binroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.binroll82",
+   "voice": 821,
+   "female": false,
+   "file": "binroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recycletap82",
+   "voice": 820,
+   "female": false,
+   "file": "recycletap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recycletap82",
+   "voice": 821,
+   "female": false,
+   "file": "recycletap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclehit82",
+   "voice": 820,
+   "female": false,
+   "file": "recyclehit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclehit82",
+   "voice": 821,
+   "female": false,
+   "file": "recyclehit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclerub82",
+   "voice": 820,
+   "female": false,
+   "file": "recyclerub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclerub82",
+   "voice": 821,
+   "female": false,
+   "file": "recyclerub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclefall82",
+   "voice": 820,
+   "female": false,
+   "file": "recyclefall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recyclefall82",
+   "voice": 821,
+   "female": false,
+   "file": "recyclefall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recycleroll82",
+   "voice": 820,
+   "female": false,
+   "file": "recycleroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.recycleroll82",
+   "voice": 821,
+   "female": false,
+   "file": "recycleroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steeltap82",
+   "voice": 820,
+   "female": false,
+   "file": "steeltap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steeltap82",
+   "voice": 821,
+   "female": false,
+   "file": "steeltap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelhit82",
+   "voice": 820,
+   "female": false,
+   "file": "steelhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelhit82",
+   "voice": 821,
+   "female": false,
+   "file": "steelhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelrub82",
+   "voice": 820,
+   "female": false,
+   "file": "steelrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelrub82",
+   "voice": 821,
+   "female": false,
+   "file": "steelrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelfall82",
+   "voice": 820,
+   "female": false,
+   "file": "steelfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelfall82",
+   "voice": 821,
+   "female": false,
+   "file": "steelfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelroll82",
+   "voice": 820,
+   "female": false,
+   "file": "steelroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.steelroll82",
+   "voice": 821,
+   "female": false,
+   "file": "steelroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailtap82",
+   "voice": 820,
+   "female": false,
+   "file": "mailtap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailtap82",
+   "voice": 821,
+   "female": false,
+   "file": "mailtap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailhit82",
+   "voice": 820,
+   "female": false,
+   "file": "mailhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailhit82",
+   "voice": 821,
+   "female": false,
+   "file": "mailhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailrub82",
+   "voice": 820,
+   "female": false,
+   "file": "mailrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailrub82",
+   "voice": 821,
+   "female": false,
+   "file": "mailrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailfall82",
+   "voice": 820,
+   "female": false,
+   "file": "mailfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailfall82",
+   "voice": 821,
+   "female": false,
+   "file": "mailfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailroll82",
+   "voice": 820,
+   "female": false,
+   "file": "mailroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.mailroll82",
+   "voice": 821,
+   "female": false,
+   "file": "mailroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratetap82",
+   "voice": 820,
+   "female": false,
+   "file": "cratetap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratetap82",
+   "voice": 821,
+   "female": false,
+   "file": "cratetap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratehit82",
+   "voice": 820,
+   "female": false,
+   "file": "cratehit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratehit82",
+   "voice": 821,
+   "female": false,
+   "file": "cratehit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.craterub82",
+   "voice": 820,
+   "female": false,
+   "file": "craterub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.craterub82",
+   "voice": 821,
+   "female": false,
+   "file": "craterub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratefall82",
+   "voice": 820,
+   "female": false,
+   "file": "cratefall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cratefall82",
+   "voice": 821,
+   "female": false,
+   "file": "cratefall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.crateroll82",
+   "voice": 820,
+   "female": false,
+   "file": "crateroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.crateroll82",
+   "voice": 821,
+   "female": false,
+   "file": "crateroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.posttap82",
+   "voice": 820,
+   "female": false,
+   "file": "posttap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.posttap82",
+   "voice": 821,
+   "female": false,
+   "file": "posttap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.posthit82",
+   "voice": 820,
+   "female": false,
+   "file": "posthit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.posthit82",
+   "voice": 821,
+   "female": false,
+   "file": "posthit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.postrub82",
+   "voice": 820,
+   "female": false,
+   "file": "postrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.postrub82",
+   "voice": 821,
+   "female": false,
+   "file": "postrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.postfall82",
+   "voice": 820,
+   "female": false,
+   "file": "postfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.postfall82",
+   "voice": 821,
+   "female": false,
+   "file": "postfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newstap82",
+   "voice": 820,
+   "female": false,
+   "file": "newstap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newstap82",
+   "voice": 821,
+   "female": false,
+   "file": "newstap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newshit82",
+   "voice": 820,
+   "female": false,
+   "file": "newshit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newshit82",
+   "voice": 821,
+   "female": false,
+   "file": "newshit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsrub82",
+   "voice": 820,
+   "female": false,
+   "file": "newsrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsrub82",
+   "voice": 821,
+   "female": false,
+   "file": "newsrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsfall82",
+   "voice": 820,
+   "female": false,
+   "file": "newsfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsfall82",
+   "voice": 821,
+   "female": false,
+   "file": "newsfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsroll82",
+   "voice": 820,
+   "female": false,
+   "file": "newsroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.newsroll82",
+   "voice": 821,
+   "female": false,
+   "file": "newsroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tabletap82",
+   "voice": 820,
+   "female": false,
+   "file": "tabletap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tabletap82",
+   "voice": 821,
+   "female": false,
+   "file": "tabletap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablehit82",
+   "voice": 820,
+   "female": false,
+   "file": "tablehit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablehit82",
+   "voice": 821,
+   "female": false,
+   "file": "tablehit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablerub82",
+   "voice": 820,
+   "female": false,
+   "file": "tablerub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablerub82",
+   "voice": 821,
+   "female": false,
+   "file": "tablerub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablefall82",
+   "voice": 820,
+   "female": false,
+   "file": "tablefall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tablefall82",
+   "voice": 821,
+   "female": false,
+   "file": "tablefall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tableroll82",
+   "voice": 820,
+   "female": false,
+   "file": "tableroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.tableroll82",
+   "voice": 821,
+   "female": false,
+   "file": "tableroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardtap82",
+   "voice": 820,
+   "female": false,
+   "file": "boardtap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardtap82",
+   "voice": 821,
+   "female": false,
+   "file": "boardtap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardhit82",
+   "voice": 820,
+   "female": false,
+   "file": "boardhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardhit82",
+   "voice": 821,
+   "female": false,
+   "file": "boardhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardrub82",
+   "voice": 820,
+   "female": false,
+   "file": "boardrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardrub82",
+   "voice": 821,
+   "female": false,
+   "file": "boardrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardfall82",
+   "voice": 820,
+   "female": false,
+   "file": "boardfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardfall82",
+   "voice": 821,
+   "female": false,
+   "file": "boardfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardroll82",
+   "voice": 820,
+   "female": false,
+   "file": "boardroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.boardroll82",
+   "voice": 821,
+   "female": false,
+   "file": "boardroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashtap82",
+   "voice": 820,
+   "female": false,
+   "file": "squashtap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashtap82",
+   "voice": 821,
+   "female": false,
+   "file": "squashtap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashhit82",
+   "voice": 820,
+   "female": false,
+   "file": "squashhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashhit82",
+   "voice": 821,
+   "female": false,
+   "file": "squashhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashrub82",
+   "voice": 820,
+   "female": false,
+   "file": "squashrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashrub82",
+   "voice": 821,
+   "female": false,
+   "file": "squashrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashfall82",
+   "voice": 820,
+   "female": false,
+   "file": "squashfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashfall82",
+   "voice": 821,
+   "female": false,
+   "file": "squashfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashroll82",
+   "voice": 820,
+   "female": false,
+   "file": "squashroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.squashroll82",
+   "voice": 821,
+   "female": false,
+   "file": "squashroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.corntap82",
+   "voice": 820,
+   "female": false,
+   "file": "corntap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.corntap82",
+   "voice": 821,
+   "female": false,
+   "file": "corntap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornhit82",
+   "voice": 820,
+   "female": false,
+   "file": "cornhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornhit82",
+   "voice": 821,
+   "female": false,
+   "file": "cornhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornrub82",
+   "voice": 820,
+   "female": false,
+   "file": "cornrub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornrub82",
+   "voice": 821,
+   "female": false,
+   "file": "cornrub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornfall82",
+   "voice": 820,
+   "female": false,
+   "file": "cornfall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornfall82",
+   "voice": 821,
+   "female": false,
+   "file": "cornfall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornroll82",
+   "voice": 820,
+   "female": false,
+   "file": "cornroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.cornroll82",
+   "voice": 821,
+   "female": false,
+   "file": "cornroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosetap82",
+   "voice": 820,
+   "female": false,
+   "file": "hosetap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosetap82",
+   "voice": 821,
+   "female": false,
+   "file": "hosetap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosehit82",
+   "voice": 820,
+   "female": false,
+   "file": "hosehit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosehit82",
+   "voice": 821,
+   "female": false,
+   "file": "hosehit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hoserub82",
+   "voice": 820,
+   "female": false,
+   "file": "hoserub_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hoserub82",
+   "voice": 821,
+   "female": false,
+   "file": "hoserub_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosefall82",
+   "voice": 820,
+   "female": false,
+   "file": "hosefall_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hosefall82",
+   "voice": 821,
+   "female": false,
+   "file": "hosefall_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hoseroll82",
+   "voice": 820,
+   "female": false,
+   "file": "hoseroll_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.hoseroll82",
+   "voice": 821,
+   "female": false,
+   "file": "hoseroll_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.chairtap82",
+   "voice": 820,
+   "female": false,
+   "file": "chairtap_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.chairtap82",
+   "voice": 821,
+   "female": false,
+   "file": "chairtap_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.chairhit82",
+   "voice": 820,
+   "female": false,
+   "file": "chairhit_0.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  },
+  {
+   "group": "fx.chairhit82",
+   "voice": 821,
+   "female": false,
+   "file": "chairhit_1.ogg",
+   "gain": 0.42,
+   "near": 3,
+   "text": ""
+  }
+ ]
+}

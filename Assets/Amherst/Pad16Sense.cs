@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.DualShock;
@@ -9,18 +8,11 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace Amherst
 {
-    // What Sony's pads need beyond Unity's Input System, which reads all of them by itself: the names printed on
-    // their buttons, and vibration of a DualSense over Bluetooth. Test: -senseProbe (Pad16SenseProbe.cs).
+    // What Sony's pads need beyond Unity's Input System, which reads all of them by itself: vibration of a DualSense over
+    // Bluetooth. Test: -senseProbe (Pad16SenseProbe.cs).
     public static class Pad16Sense
     {
         internal static bool Sony(Gamepad pad)=>pad is DualShockGamepad;
-
-        // ---- names
-        static readonly Regex names=new Regex(@"\b(LB|RB|LT|RT|LS|RS)\b");
-        // A text written for an Xbox pad, in the words of the pad in use.
-        public static string Words(string s)=>string.IsNullOrEmpty(s)||Pad16Hints.Kind()!=1?s:Own(s);
-        internal static string Own(string s)=>names.Replace(s.Replace("L-stick click","L3").Replace("R-stick click","R3"),
-            m=>m.Value=="LB"?"L1":m.Value=="RB"?"R1":m.Value=="LT"?"L2":m.Value=="RT"?"R2":m.Value=="LS"?"L3":"R3");
 
         // ---- vibration
         static float low=-1,high=-1,sentAt;static int sentTo=-1;static byte turn;

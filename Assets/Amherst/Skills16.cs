@@ -253,7 +253,7 @@ namespace Amherst
             "Stand your ground and win street scuffles.",
             "Try fresh haircuts and outfits at the shops.",
             "Sell shares on the exchange at a profit.",
-            "Press P for postcards around town landmarks.",
+            Pad16Hints.Either("Press {Postcard} for postcards around town landmarks.","Use Postcard on the {Wheel} wheel for postcards around town landmarks."),
             "Explore new streets you have never driven."
         };
 
@@ -301,9 +301,6 @@ namespace Amherst
         float skills16NoticeLeft, skills16NoticeCool;
         string skills16NoticeText = "";
 
-        // Gentle procedural chime (respects Valley.Muted)
-        AudioSource skills16Voice;
-        AudioClip skills16Chime;
 
         // Probe overrides
         bool skills16ProbeSubs;
@@ -382,7 +379,6 @@ namespace Amherst
             Hud.Paint -= Skills16Paint;
             if (Skills16CanSave()) Skills16SaveNow();
             Skills16ClosePage();
-            Skills16DisposeAudio();
             skills16Ready = false;
             skills16Active = false;
             if (!skills16Fault) Array.Clear(skills16Val, 0, skills16Val.Length);
@@ -480,7 +476,6 @@ namespace Amherst
             Skills16ResetLocal();
             Skills16ResetData();
             Skills16Load();
-            Skills16MakeAudio();
             skills16Active = true;
             skills16Ready = true;
             skills16UiDirty = true;
@@ -935,7 +930,7 @@ namespace Amherst
             skills16NoticeText = Skills16Names[skill].ToUpperInvariant() + "  " + level + "   ·   " + Skills16Titles[skill, Mathf.Clamp(tier, 0, 5)];
             skills16NoticeLeft = Skills16NoticeDuration;
             skills16NoticeCool = Skills16NoticeCooldown;
-            Skills16PlayChime();
+            if (!skills16Probe) Homecoming.Ui76("passed");
         }
 
         // ------------------------------------------------------------ page input
@@ -978,41 +973,6 @@ namespace Amherst
             i3Skills.Close();
             if (skills16Game != null) skills16Game.Window16Close();
             if (Skills16CanSave()) Skills16SaveNow();
-        }
-
-        // ------------------------------------------------------------ audio
-        void Skills16MakeAudio()
-        {
-            if (Valley.Headless || skills16Probe || skills16Voice != null) return;
-            const int rate = 22050;
-            int n = Mathf.RoundToInt(0.24f * rate);
-            var samples = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)rate;
-                float u = i / (float)(n - 1);
-                float env = Mathf.Sin(Mathf.PI * u) * (1f - 0.35f * u);
-                float freq = u < 0.45f ? 587.33f : 880f;
-                samples[i] = Mathf.Sin(t * freq * Mathf.PI * 2f) * env * 0.25f;
-            }
-            skills16Chime = AudioClip.Create("skills16 level", n, 1, rate, false);
-            skills16Chime.SetData(samples, 0);
-            skills16Voice = gameObject.AddComponent<AudioSource>();
-            skills16Voice.playOnAwake = false;
-            skills16Voice.loop = false;
-            skills16Voice.spatialBlend = 0f;
-        }
-
-        void Skills16PlayChime()
-        {
-            if (skills16Voice == null || skills16Chime == null || Valley.Muted || Valley.Headless || skills16Probe) return;
-            skills16Voice.PlayOneShot(skills16Chime, 0.55f);
-        }
-
-        void Skills16DisposeAudio()
-        {
-            if (skills16Chime != null) { Destroy(skills16Chime); skills16Chime = null; }
-            if (skills16Voice != null) { Destroy(skills16Voice); skills16Voice = null; }
         }
 
         // ------------------------------------------------------------ save / load

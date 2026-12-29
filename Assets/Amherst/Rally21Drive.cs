@@ -64,16 +64,29 @@ namespace Amherst
             for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
         }
+        // Some wheelspin raises the revs, no more: a box that took spinning wheels for road speed went up into fourth at
+        // 30 km/h in mud and left the engine without revs when the tyres gripped again.
+        const float SpinShift21=8;
         void ShiftDrive21(ref float v,ref float wait){
             if(!RallyDrive21)return;
-            v=Mathf.Max(v,DrivenDrive21(v));wait=tune18.ShiftGap;
+            float driven=DrivenDrive21(v);
+            // Rear drive holds its slide on spinning wheels: its box goes by them as before.
+            v=Mathf.Max(v,tune18.Drive[0]>0?Mathf.Min(driven,v+SpinShift21):driven);wait=tune18.ShiftGap;
+        }
+        // On loose ground the turbo is kept turning off the throttle (anti-lag), so it pulls out of a bend at once. In a
+        // slide it gives that up again, from 10 degrees and wholly at 30: more engine there pushed the car off the road.
+        const float AntiLag21=.85f,AntiLagUp21=.5f;
+        bool LooseDrive21(){
+            for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&(drive10Wheels[i].surface==Drive10Surface.Gravel||drive10Wheels[i].surface==Drive10Surface.Mud))return true;
+            return false;
         }
         void TorqueDrive21(bool handbrake,ref float torque){
             var row=tune18;
             if(!RallyDrive21){boostDrive21=0;return;}
             if(row.TurboShare>0){
-                float to=Mathf.Clamp01(throttle)*Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline);
-                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?row.TurboUp:row.TurboDown));
+                float revs=Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline),to=Mathf.Clamp01(throttle)*revs,up=row.TurboUp;
+                if(LooseDrive21()){to=Mathf.Max(to,AntiLag21*revs*(1-Mathf.InverseLerp(10,30,Mathf.Abs(Drive10Slide()))));up*=AntiLagUp21;}
+                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?up:row.TurboDown));
                 if(torque>0)torque*=1-row.TurboShare*(1-boostDrive21);
             }
             var top=Gears.top;
@@ -152,6 +165,15 @@ namespace Amherst
         readonly Rally21Ground[] groundDrive21=new Rally21Ground[4];
         bool UnderDrive21(Vector3 at,out Drive10Surface surface){
             surface=Drive10Surface.Gravel;
+#if AMHERST_TESTS
+            // The probe lays a soil on a straight paved road, the same stretch for every surface.
+            if(Dirt29.Laid){
+                if(Dirt29.Soil==Rally21Soil.None){underDrive21=default;underDrive21.stage=-1;surface=Drive10Surface.Asphalt;return true;}
+                underDrive21=new Rally21Ground{soil=Dirt29.Soil,loose=.4f,stage=-2};
+                if(Dirt29.Soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
+                return true;
+            }
+#endif
             if(!Rally21.On||!town.Rally21Drawn(new Vector2(at.x,-at.z),out underDrive21)){underDrive21=default;underDrive21.stage=-1;return false;}
             if(underDrive21.soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
             return true;
@@ -170,6 +192,13 @@ namespace Amherst
                 var s=Rally21.Surface(knob?Body21:-1,under.soil,loose,drive10Wetness);
                 grip=s.grip;peak=s.peak;shape=s.shape;rolling=s.rolling+.01f*rut;plough=s.plough+.06f*rut;tail=s.tail;
                 if(knob)grip*=Mathf.Clamp(1.03f-.0022f*v,.94f,1.03f);
+#if AMHERST_TESTS
+            }else if(under.stage==-2){
+                groundDrive21[i].stage=-1;
+                var s=Rally21.Surface(knob?Body21:-1,under.soil,under.loose,drive10Wetness);
+                grip=s.grip;peak=s.peak;shape=s.shape;rolling=s.rolling;plough=s.plough;tail=s.tail;
+                if(knob)grip*=Mathf.Clamp(1.03f-.0022f*v,.94f,1.03f);
+#endif
             }else if(knob){
                 Tyre.Knob((Ground)(int)w.surface,drive10Wetness,loose,v,out grip,out peak,out shape,out rolling,out plough);
                 tail=w.surface==Drive10Surface.Asphalt?.22f:w.surface==Drive10Surface.Mud?.02f:Mathf.Lerp(.12f,.04f,loose);
@@ -179,6 +208,9 @@ namespace Amherst
         // The earth in front of a wheel that slides sideways or is slowed pushes back.
         void PloughDrive21(float plough,in Drive10Wheel w,float radius,Vector3 forward,Vector3 right,Vector3 at,float height){
             float skid=Mathf.Max(0,Mathf.Abs(w.vx)-Mathf.Abs(w.omega)*radius)*Mathf.Sign(w.vx);
+#if AMHERST_TESTS
+            Dirt29.Plough(chassis.linearVelocity,forward*(-plough*w.load*Mathf.Clamp(skid/5,-1,1))+right*(-plough*w.load*Mathf.Clamp(w.vy/5,-1,1)));
+#endif
             chassis.AddForceAtPosition(forward*(-plough*w.load*Mathf.Clamp(skid/5,-1,1)),at);
             chassis.AddForceAtPosition(right*(-plough*w.load*Mathf.Clamp(w.vy/5,-1,1)),at+chassis.rotation*Vector3.up*height);
         }

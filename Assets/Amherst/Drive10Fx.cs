@@ -64,6 +64,19 @@ namespace Amherst
             }
             if(OnSpray18){
                 if(live&&dt>0)Drive10Sources(dt);
+                if(coop16On&&dt>0)foreach(var g in coop16Guests){
+                    if(!g.heard||(g.flags&(F16Smoke1|F16Smoke2))==0||(g.map-player).sqrMagnitude>100*100)continue;
+                    g.coop29Smoke+=dt*22;
+                    if(g.coop29Smoke<1)continue;
+                    g.coop29Smoke%=1;
+                    var turn=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
+                    float lift=(g.flags&F16Other)!=0?g.takenLift:g.lift;
+                    for(int k=0;k<4;k++){
+                        if((g.flags&(k<2?F16Smoke2:F16Smoke1))==0)continue;
+                        var at=g.at+turn*new Vector3(k%2==0?-.79f:.79f,.18f-lift,k<2?1.35f:-1.25f);
+                        kitSpray18.Tyre(0,at,turn*Vector3.forward*(g.speed*.12f)+Vector3.up*.5f,.4f,1.6f,.26f);
+                    }
+                }
                 TyreFrameSpray18(dt);
             }
             long spent=Stopwatch.GetTimestamp()-began;

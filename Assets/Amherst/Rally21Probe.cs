@@ -143,7 +143,7 @@ namespace Amherst
             push=Valley.Has("-rally21Fast")?.93f:Valley.Has("-rally21Brisk")?.84f:.72f;
             Rally21.Landed+=Seen.Landed;
             g.Pad16Board();
-            Line(e.Icons()==0,"no icon before the player has been near",e.Icons().ToString());
+            Line(e.Icons()==Rally21.Stages.Length,"all stage starts on the map",e.Icons().ToString());
             g.StreetSetStars(1);
             yield return Stand(g,pad,0);
             Line(e.Icons()>0,"icon after the player has been near",e.Icons().ToString());
@@ -237,6 +237,14 @@ namespace Amherst
         static IEnumerator Faults(Homecoming g,Pad16Host pad,Rally21Event e){
             if(e.Now!=Rally21Event.State.Card){Line(false,"faults: no card");yield break;}
             var s=Rally21.Stages[0];
+            pad.Drive21(0,0,true,false,0);yield return null;
+            for(int f=0;f<5&&e.Fade==0;f++){pad.Drive21(0,0,false,false,0);yield return null;}
+            Line(e.Fade>0&&e.Now==Rally21Event.State.Card,"start fade in progress");
+            g.StreetSetStars(1);
+            yield return Wait(pad,.5f);
+            Line(g.Up21(3)&&e.Now==Rally21Event.State.Idle&&e.Stage<0,"invalidated start cancels the fade");
+            g.StreetSetStars(0);
+            yield return Wait(pad,.5f);
             yield return Press(pad,true,false,0);
             float t=0;
             while(t<12&&e.Now!=Rally21Event.State.Run){t+=Time.deltaTime;pad.Drive21(0,0,false,false,0);yield return null;}
@@ -290,16 +298,27 @@ namespace Amherst
 
         // An open, flat field: can a slide of 20 degrees be held on the throttle, as a player would with the stick?
         static IEnumerator Slides(Homecoming g,Pad16Host pad){
-            var farm=Rally21.Stages[0];Vector2 field=farm.Point(1000);float best=1e9f;
+            var farm=Rally21.Stages[0];Vector2 field=default;float best=float.PositiveInfinity;
+            // Both turns start on the same four patches. Check the wheel tracks before scoring the field.
             for(float x=farm.low.x;x<farm.high.x;x+=20)for(float y=farm.low.y;y<farm.high.y;y+=20){
                 var p=new Vector2(x,y);float bad=0,h=g.GroundHeight(p);
                 if(g.GroundKind(p,true)!=Valley.Ground.Dirt)continue;
-                for(int k=0;k<16;k++)for(int r=20;r<=80;r+=20){
-                    var q=p+WorldData.Direction(k*Mathf.PI/8)*r;
+                float spread=0;
+                for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
+                    var q=p+new Vector2(axle>0?1.655f:-1.435f,side*.78f);
+                    spread=Mathf.Max(spread,Mathf.Abs(g.GroundHeight(q)-h));
+                }
+                if(spread>.01f)continue;
+                for(int k=-4;k<=4;k++)for(int r=10;r<=80;r+=10){
+                    var q=p+WorldData.Direction(Mathf.PI/2+k*Mathf.PI/8)*r;
                     bad+=Mathf.Abs(g.GroundHeight(q)-h)*.3f+(g.GroundKind(q,true)!=Valley.Ground.Dirt?3:0);
                 }
                 if(bad<best){best=bad;field=p;}
             }
+            if(float.IsInfinity(best)){Line(false,"level slide start","none found");yield break;}
+            float grade=(g.GroundHeight(field+Vector2.right*1.655f)-g.GroundHeight(field-Vector2.right*1.435f))/3.09f;
+            float bank=(g.GroundHeight(field+Vector2.up*.78f)-g.GroundHeight(field-Vector2.up*.78f))/1.56f;
+            Debug.Log($"PROBE NUMBERS slide start {field} grade {100*grade:F2}% bank {100*bank:F2}%");
             for(int car=0;car<3;car++)for(int half=0;half<2;half++){
                 if(half==0){
                     g.PutBack21(0,farm.start+60,0);yield return Wait(pad,1);
@@ -308,7 +327,7 @@ namespace Amherst
                 }
                 float way=half==0?1:-1,bestHold=0,bestGas=0,bestMean=0,bestSpeed=0;string soil="";
                 foreach(float gas in new[]{.35f,.5f,.7f,1f}){
-                    g.SetPlace21(field+new Vector2(0,way*30),Mathf.PI/2);yield return Wait(pad,1.2f);
+                    g.SetPlace21(field,Mathf.PI/2);yield return Wait(pad,1.2f);
                     pad.Drive21(.3f,0,false,false,0);yield return null;yield return null;
                     g.Throw21(16,20*way,-.5f*way);
                     float t=0,held=0,sum=0,speed=0,last=20*way;int n=0;

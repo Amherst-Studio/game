@@ -3,6 +3,7 @@
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.inputsystem": "6.7.0",
+    "com.unity.modules.video": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.metalfx": "1.0.0",
     "com.unity.modules.nvidia": "1.0.0",
@@ -18,7 +19,6 @@
     "com.unity.modules.terrainphysics": "1.0.0",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.particlesystem": "1.0.0",
-    "com.unity.modules.video": "1.0.0",
     "com.unity.modules.unitywebrequest": "1.0.0",
     "com.unity.modules.unitywebrequestaudio": "1.0.0"
   }

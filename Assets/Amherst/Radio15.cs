@@ -159,6 +159,7 @@ namespace Amherst
                 if((friend-Valley.PlayerPos).sqrMagnitude<(radio15CarAt-Valley.PlayerPos).sqrMagnitude)
                     radio15CarAt=friend;
             }else radio15CarAt=Valley.CarPos;
+            if(cabin&&!radio15WasCabin&&!Valley.Testing)Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
             Radio15Input(game,cabin);
             Radio15Mix(game,cabin,dt);
             Radio15Captions();
@@ -235,6 +236,17 @@ namespace Amherst
             return (int)(ang/(Mathf.PI*2)*slots+.5f)%slots;
         }
 
+        const float Radio15Silent=.2f;
+        // Whoever drove it last left the dial somewhere: a random station, or in one car of five the radio is off.
+        void Radio15Enter(float quiet,float dial){
+            if(radio15DialCount<=0)return;
+            int pick=quiet<Radio15Silent?0:1+Mathf.Min(radio15DialCount-1,(int)(dial*radio15DialCount));
+            radio15On=pick>0;
+            if(radio15On)radio15Station=radio15Dial[pick-1];
+            radio15Show=4;radio15Fade=1;radio15HostCap=false;
+            Radio15RefreshText(false);
+        }
+
         void Radio15Choose(int pick){
             int slots=Radio15Slots();
             pick=Mathf.Clamp(pick,0,slots-1);
@@ -270,14 +282,15 @@ namespace Amherst
             radio15Gain+=(want-radio15Gain)*k;
             radio15Cut+=(cut-radio15Cut)*k;
             if(radio15Filter!=null)radio15Filter.cutoffFrequency=radio15Cut;
-            bool pause=Valley.Paused||!hear||station<0;
-            Radio15Follow(station,hear,pause);
+            // Out of earshot it plays on in silence. Finding its place in the file again holds up the game for 40 ms.
+            bool pause=Valley.Paused||station<0;
+            Radio15Follow(station,pause);
             Radio15ApplyGain(pause);
         }
 
-        void Radio15Follow(int station,bool hear,bool pause){
+        void Radio15Follow(int station,bool pause){
             if(radio15Speaker==null)return;
-            if(station<0||!hear){
+            if(station<0){
                 Radio15HoldSources(true);
                 return;
             }
@@ -299,7 +312,12 @@ namespace Amherst
                 var src=Radio15Src(cur);
                 if(src!=null&&src.clip!=null&&!pause){
                     float at=src.time;
-                    if(Mathf.Abs(at-local)>0.35f&&local<src.clip.length-0.05f)src.time=local;
+                    // The station keeps the song's time, not the other way round.
+                    // A big gap is the end of the song, where the source has begun again, or a jump of the clock.
+                    // Never quite back to its first moment: rounding could fall into the song before.
+                    float gap=Mathf.Max(at,.001f)-local;
+                    if(Mathf.Abs(gap)<10){if(src.isPlaying)st.Clock=Math.Max(0,st.Clock+gap);}
+                    else if(local<src.clip.length-0.05f)src.time=local;
                 }
                 Radio15Correct(station,track,radio15Clip[cur]);
             }
@@ -332,7 +350,8 @@ namespace Amherst
             if(src==null)return;
             src.clip=radio15Clip[slot];
             if(!pause){if(!src.isPlaying)src.Play();}
-            if(src.clip!=null&&local>0&&src.clip.length>0.05f)src.time=Mathf.Min(local,src.clip.length-0.02f);
+            // A song that follows another begins at its beginning.
+            if(src.clip!=null&&local>.35f&&src.clip.length>0.05f)src.time=Mathf.Min(local,src.clip.length-0.02f);
             if(prev!=slot){
                 radio15Crossing=true;radio15CrossT=0;
             }
@@ -401,6 +420,9 @@ namespace Amherst
 
         static UnityWebRequest Radio15OpenClip(string uri,AudioType type){
             var req=UnityWebRequestMultimedia.GetAudioClip(uri,type);
+#if AMHERST_TESTS
+            Hitch36.Current?.Sound(uri);
+#endif
             ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio=true;
             return req;
         }
@@ -466,9 +488,9 @@ namespace Amherst
             bool songChanged=radio15Station==radio15HeardStation&&slot!=radio15HeardSlot&&radio15HeardSlot>=0;
             if(radio15Station!=radio15HeardStation||track!=radio15HeardTrack||slot!=radio15HeardSlot){
                 radio15HeardStation=radio15Station;radio15HeardTrack=track;radio15HeardSlot=slot;
-                radio15HostCap=songChanged;
+                radio15HostCap=songChanged&&radio15Game.Calm31;
                 radio15Show=radio15HostCap?Radio15Talk.Radio15HostSeconds:4;Radio15RefreshText(radio15HostCap);
-            }else if(radio15HostCap&&local>=Radio15Talk.Radio15HostSeconds){
+            }else if(radio15HostCap&&(!radio15Game.Calm31||local>=Radio15Talk.Radio15HostSeconds)){
                 radio15HostCap=false;radio15Show=4;Radio15RefreshText(false);
             }
             if(radio15Show>0)radio15Show=Mathf.Max(0,radio15Show-(Valley.Paused?0:Valley.RealDt));
@@ -505,7 +527,7 @@ namespace Amherst
         void Radio15DrawCard(){
             float a=radio15Fade;
             var shade=new Color(.018f,.03f,.044f,.88f*a);
-            float x=26,y=Hud.H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
+            float x=26,w=radio15HostCap?372:300,h=radio15HostCap?66:50,y=Hud.H-244-h;
             Radio15Fill(x,y,w,h,shade);
             Color dial=new Color(.68f,.765f,.77f);
             if(radio15On&&Radio15LiveIndex(radio15Station)>=0)dial=radio15Book[radio15Station].Dial;
@@ -601,7 +623,7 @@ namespace Amherst
                     int track=st.Order[k];st.Clock=start+1;
                     float until=Time.realtimeSinceStartup+6;bool plays=false;
                     while(!plays&&Time.realtimeSinceStartup<until){
-                        Radio15PumpLoads();Radio15Follow(at,true,false);radio15Gain=.3f;Radio15ApplyGain(false);
+                        Radio15PumpLoads();Radio15Follow(at,false);radio15Gain=.3f;Radio15ApplyGain(false);
                         var src=Radio15Src(radio15Cur);
                         plays=radio15SlotTrack[radio15Cur]==track&&radio15SlotStation[radio15Cur]==at&&src.clip!=null&&src.isPlaying&&src.time>1.3f&&src.volume>.1f;
                         st.Clock+=Time.unscaledDeltaTime;yield return null;
@@ -614,7 +636,7 @@ namespace Amherst
                 if(st.LiveCount<2)continue;
                 st.Clock=st.Tracks[st.Order[0]].Seconds-1.5;float end=Time.realtimeSinceStartup+7;bool next=false;
                 while(!next&&Time.realtimeSinceStartup<end){
-                    Radio15PumpLoads();Radio15Follow(at,true,false);Radio15ApplyGain(false);
+                    Radio15PumpLoads();Radio15Follow(at,false);Radio15ApplyGain(false);
                     next=st.Clock>st.Tracks[st.Order[0]].Seconds&&radio15SlotTrack[radio15Cur]==st.Order[1]&&Radio15Src(radio15Cur).time>.3f&&!radio15Crossing;
                     st.Clock+=Time.unscaledDeltaTime;yield return null;
                 }
@@ -623,6 +645,15 @@ namespace Amherst
             }
             if(radio15DialCount!=6||songs<18)fails++;
             Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
+            // Getting in: off in one of five, else every station can come up.
+            int silent=0;var came=new int[radio15DialCount];
+            for(int n=0;n<1000;n++){
+                Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
+                if(radio15On)came[Radio15LiveIndex(radio15Station)]++;else silent++;
+            }
+            bool mixed=silent>140&&silent<260&&Array.TrueForAll(came,n=>n>70);
+            if(!mixed)fails++;
+            Debug.Log((mixed?"PROBE PASS ":"PROBE FAIL ")+"getting in 1000 times: off "+silent+", stations "+string.Join(" ",came));
             // The wheel over the game, once on a station and once on "Radio off".
             string shots=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             // The listening above ran without the game: let the radio find it again, or it draws nothing.

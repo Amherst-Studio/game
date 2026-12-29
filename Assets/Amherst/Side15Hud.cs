@@ -17,16 +17,19 @@ namespace Amherst
         }
 
         void Side15DrawPlay(){
+            if(side15Game.QuestOn84)return;
             // Left column, under the mission card and the shop prompt.
             float x=26,y=168,w=280;
-            if(side15JobOn&&side15JobLine.Length>0){
+            if(side15Game.SideTask46&&side15JobOn&&side15JobLine.Length>0){
+                side15Game.Task46();
                 Side15Fill(x,y,w,52,Side15Shade);
                 Side15Fill(x,y,3,52,side15JobFood?Side15Mint:Side15Gold);
                 Side15Text(side15JobLine,x+14,y+4,w-22,22,15,Side15Milk,true);
                 Side15Text(side15JobSub,x+14,y+26,w-22,20,13,Side15Mute,false);
                 y+=58;
             }
-            if(side15RaceLine.Length>0){
+            else if(side15RaceLine.Length>0&&(side15RaceOn?side15Game.SideTask46:side15Game.RacePrompt46)){
+                side15Game.Task46();
                 Side15Fill(x,y,w,52,Side15Shade);
                 Side15Fill(x,y,3,52,Side15Gold);
                 Side15Text(side15RaceLine,x+14,y+4,w-22,22,16,Side15Gold,true);
@@ -38,7 +41,7 @@ namespace Amherst
                 var c=Side15Mint;c.a=a;
                 if(side15LineCash!=side15ComboCash||side15LineMul!=side15ComboMul){
                     side15LineCash=side15ComboCash;side15LineMul=side15ComboMul;
-                    side15LineDraw=side15ComboCash>0?side15Line+"    $"+side15ComboCash+"  x"+side15ComboMul:side15Line;
+                    side15LineDraw=side15ComboCash>0?side15Line+"    "+side15ComboCash+"  x"+side15ComboMul:side15Line;
                 }
                 Side15Text(side15LineDraw,Hud.W*.5f-180,Hud.H-214,360,24,16,c,true,TextAnchor.MiddleCenter);
             }
@@ -61,8 +64,8 @@ namespace Amherst
                 side15Stat[2]="Races won  "+side15RaceWins+" / 6";
                 side15Stat[3]="Jumps  "+side15JumpsFound+" / 12";
                 side15Stat[4]="Finds  "+side15FindsFound+" / 40";
-                side15Stat[5]="Stunt pays  "+side15StuntPays+"     best combo "+side15BestCombo;
-                side15Stat[6]="Hold 5 taxi    Hold 6 supper    8 race    7 this page";
+                side15Stat[5]="Stunts landed  "+side15StuntPays+"     best combo "+side15BestCombo;
+                side15Stat[6]=Pad16Hints.Either("Hold {Taxi} taxi    Hold {Supper} supper    {Race} race    {SideStats} this page","{Wheel} wheel: Taxi, Supper (hold), Race, Side stats");
                 side15Stat[7]="";
                 for(int i=0;i<6;i++){
                     if(i>0)side15Stat[7]+= "   ";

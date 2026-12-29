@@ -18,6 +18,7 @@ namespace Amherst
         }
         readonly Dictionary<int,Mesh> plates=new Dictionary<int,Mesh>();
         readonly Mesh[] solids=new Mesh[3];
+        Material stripes39;
         Material metal,black,print,stripeFinish;
         readonly Material[] lamps=new Material[3];
         Material Solid(Color color,float gloss=.34f){
@@ -28,6 +29,12 @@ namespace Amherst
             LoadSignals();
             // Pigment colour from the palette in UV0.
             stripeFinish=Lit(swatches,.3f);
+            // Garage and lot paint has no lane survey.
+            if(!Valley.Headless){
+                stripes39=new Material(Resources.Load<Shader>("GroundLayers/Stripe39")){name="Stripe39"};
+                stripes39.SetTexture("_BaseMap",swatches);
+                stripes39.SetFloat("_Smoothness",.3f);
+            }
             print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
             metal=Solid(new Color(.51f,.52f,.51f),.5f);
             black=Solid(new Color(.087f,.094f,.088f));
@@ -40,7 +47,7 @@ namespace Amherst
         }
         void ReleaseRoads(){
             ReleaseSignals();
-            Destroy(print);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
+            Destroy(stripes39);Destroy(print);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
             foreach(var l in lamps)Destroy(l);
             foreach(var sign in plates.Values)Destroy(sign);
         }
@@ -59,8 +66,10 @@ namespace Amherst
             var m=new Mesh();m.SetVertices(pts);m.SetUVs(0,uv);m.SetTriangles(tris,0);
             m.RecalculateNormals();m.RecalculateBounds();plates[id]=m;return m;
         }
-        static Transform Frame(Transform parent,Vector3 p,Vector2 f){
+        static long Sign30Key(Vector3 p)=>Homecoming.Key30(new Vector2(p.x,-p.z),Solid8Source.Post);
+        Transform Frame(Transform parent,Vector3 p,Vector2 f){
             var root=new GameObject("Road control").transform;root.SetParent(parent,false);
+            if(Broken30!=null&&Broken30.broken.Contains(Sign30Key(p)))root.gameObject.SetActive(false);
             root.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(f.x,0,-f.y)));return root;
         }
         Block fitting;
@@ -74,8 +83,11 @@ namespace Amherst
         // walk signs stand in SignalHardware.cs.
         Solid18.Part StandHardware18(Block block,int id,List<Matrix4x4> poses){
             var mesh=solids[id==-1?1:0];var surface=id==-3?black:metal;
-            return Solid18.Load(block.root.transform,"Road hardware",poses.Count,(home,i)=>
-                Solid18.Stand(home,"Hardware",mesh,surface,poses[i],ShadowCastingMode.On).gameObject);
+            return Solid18.Load(block.root.transform,"Road hardware",poses.Count,(home,i)=>{
+                var go=Solid18.Stand(home,"Hardware",mesh,surface,poses[i],ShadowCastingMode.On).gameObject;
+                if(id!=-3&&Broken30!=null&&Broken30.broken.Contains(Sign30Key(poses[i].GetPosition())))go.SetActive(false);
+                return go;
+            });
         }
         void Plate(Transform parent,int id,float y,float width,float height){
             var go=Make(parent,"Plate",Face(id),print);
@@ -103,6 +115,7 @@ namespace Amherst
             public Vector3[] p,normals;
             public Vector4[] tangents;
             public Vector2[] uv,grit;
+            internal Color32[] wear39;
             public int[] faces;
             public PaintData(int n){
                 p=new Vector3[n];normals=new Vector3[n];uv=new Vector2[n];grit=new Vector2[n];
@@ -181,15 +194,15 @@ namespace Amherst
             Transform parent=block.root.transform;
             foreach(var s in area.buttons)Corner(parent,s);
             var buffers=tile.paint;
-            if(buffers!=null){
+            if(buffers!=null&&!Valley.Headless){
                 int n=buffers.count;
                 var paintMesh=block.striping=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
                 paintMesh.SetVertices(buffers.p,0,n);
-                paintMesh.SetUVs(0,buffers.uv,0,n);paintMesh.SetUVs(1,buffers.grit,0,n);
+                paintMesh.SetUVs(0,buffers.uv,0,n);paintMesh.SetColors(buffers.wear39,0,n);
                 paintMesh.SetTangents(buffers.tangents,0,n);paintMesh.SetNormals(buffers.normals,0,n);
                 paintMesh.SetTriangles(buffers.faces,0,n,0,true);
                 paintMesh.UploadMeshData(true);
-                Make(parent,"Pavement markings",paintMesh,stripeFinish).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                Make(parent,"Pavement markings",paintMesh,stripes39).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 tile.paint=null;
             }
             foreach(var a in area.streets){

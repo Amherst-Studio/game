@@ -59,9 +59,12 @@ namespace Amherst
                 glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
             if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,700,Valley.Night));
-            float w=hold14*hold14*(3-2*hold14);
+            Coop29HoldPhone(rig,walker,slab14,hold14,show);
+        }
+        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show){
+            float w=weight*weight*(3-2*weight);
             var arm=rig.right;
-            Vector3 right=walker.right,up=Vector3.up,ahead=walker.forward;
+            Vector3 right=frame.right,up=Vector3.up,ahead=frame.forward;
             Quaternion a=arm.upper.rotation,b=arm.lower.rotation,c=arm.wrist.rotation;
             float size=rig.WorldSize;
             // The face first, so that the phone lies on the line of sight.
@@ -77,10 +80,36 @@ namespace Amherst
             Quaternion a1=arm.upper.rotation,b1=arm.lower.rotation;
             arm.upper.rotation=Quaternion.Slerp(a,a1,w);arm.lower.rotation=Quaternion.Slerp(b,b1,w);arm.wrist.rotation=Quaternion.Slerp(c,flat,w);
             if(!show)return;
-            // The glass faces the head; the slab lies on the palm.
-            Vector3 centre=arm.wrist.position+arm.wrist.rotation*Quaternion.Inverse(flat)*(fingers*.105f+tilt*-ahead*.024f+tilt*up*.02f);
-            var look=arm.wrist.rotation*Quaternion.Inverse(flat)*Quaternion.LookRotation(tilt*ahead,tilt*up);
-            slab14.SetPositionAndRotation(centre,look);
+            var pose=PhonePose77(arm,.0042f);
+            slab.SetPositionAndRotation(pose.position,pose.rotation);
+        }
+        // The case rests on the fingers. The thumb comes around the edge to the glass.
+        static UnityEngine.Pose PhonePose77(BodySide arm,float halfDepth){
+            var digits=arm.digits;
+            var middle=digits[2,0].position;
+            var along=(middle-arm.wrist.position).normalized;
+            var normal=Vector3.Cross(along,Across77(arm)).normalized;
+            var across=Vector3.Cross(normal,along);
+            var turn=Quaternion.LookRotation(-normal,along*.88f+across*.47f);
+            var center=middle+along*.023f+normal*(halfDepth+Skin77(arm,2)*1.6f);
+            for(int finger=1;finger<=4;finger++){
+                var start=digits[finger,0].position;
+                var depth=Vector3.Dot(center-start,normal)-halfDepth-Skin77(arm,finger);
+                var length=(digits[finger,1].position-start).magnitude;
+                var direction=along+normal*Mathf.Clamp(depth/Mathf.Max(length,.001f),-.3f,.5f);
+                for(int j=0;j<3;j++){
+                    var bone=digits[finger,j];
+                    var next=j==2?Pad77(arm,finger):digits[finger,j+1].position;
+                    bone.rotation=Quaternion.FromToRotation(next-bone.position,j==0?direction:along)*bone.rotation;
+                }
+            }
+            var thumb=digits[0,0];
+            var edge=center+turn*new Vector3(.042f,-.028f,0);
+            thumb.rotation=Quaternion.FromToRotation(digits[0,1].position-thumb.position,edge-thumb.position)*thumb.rotation;
+            var hinge=digits[0,1];
+            var touch=center+turn*new Vector3(.018f,-.012f,-halfDepth-Skin77(arm,0));
+            hinge.rotation=Quaternion.FromToRotation(Pad77(arm,0)-hinge.position,touch-hinge.position)*hinge.rotation;
+            return new UnityEngine.Pose(center,turn);
         }
     }
 }

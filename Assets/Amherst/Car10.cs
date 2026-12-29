@@ -33,7 +33,7 @@ namespace Amherst {
                 car10Count=0;
             }
             // The fleet list carries no identity: the nearest car of the same body and colour a moment ago is the same car.
-            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled,ref Motion18 before,ref Motion18 motion){
+            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled,ref Motion18 before,ref Motion18 motion,float? rack79){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
                 int best=-1;float nearest=9;
                 for(int i=0;i<car10Before;i++){
@@ -44,6 +44,7 @@ namespace Amherst {
                 }
                 if(best>=0){car10Was[best].taken=true;was=car10Was[best].pose;rolled=car10Was[best].travel;before=motion=car10Was[best].motion;}
                 Motion18Now(shape,in pose,ref motion);
+                if(rack79.HasValue)motion.steer=rack79.Value*Mathf.Rad2Deg;
                 if(best<0)before=motion;
                 if(car10Count<car10Now.Length)car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,pose=pose,travel=travel,motion=motion};
                 car10Ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;

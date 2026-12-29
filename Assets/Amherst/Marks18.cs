@@ -41,6 +41,11 @@ namespace Amherst
 
         static Marks18 live;
         internal static bool Live=>live;
+        internal static void Stain80(DecalProjector decal,int index,bool track){
+            var tile=live.tiles[track?Tyre:Oil+index%Oils];
+            decal.uvScale=tile.scale;decal.uvBias=tile.bias;
+            decal.startAngleFade=Steep(40);decal.endAngleFade=Steep(65);
+        }
 
         WorldData data;
         Tile[] tiles;
@@ -59,11 +64,13 @@ namespace Amherst
         // ---------------------------------------------------------------- loading
         internal static void Begin(Transform town,WorldData data,Lots10 lots){
             try{
-                var ink=Resources.Load<Material>("Marks18/Marks18");
+                var ink=Resources.Load<Material>("Marks18/Marks18Look");
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst","marks18.bin");
-                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18");return;}
+                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18Look");return;}
                 if(!ink.shader||!ink.shader.isSupported){Debug.LogError("AMHERST marks18 needs a supported decal shader");return;}
                 if(!File.Exists(path)){Debug.LogError("AMHERST marks18 missing marks18.bin");return;}
+                // Without the picture every mark is a solid white shape.
+                if(!ink.GetTexture("_BaseMap")){Debug.LogError("AMHERST marks18 material without its picture");return;}
                 if(!Feature()){Debug.LogError("AMHERST marks18 needs an active URP Decal Renderer Feature");return;}
                 var go=new GameObject("Marks on the ground");go.transform.SetParent(town,false);
                 var marks=go.AddComponent<Marks18>();marks.data=data;
@@ -128,6 +135,30 @@ namespace Amherst
             var key=new Vector2Int(Mathf.FloorToInt(p.x/Span),Mathf.FloorToInt(p.y/Span));
             if(!field.TryGetValue(key,out var square))field[key]=square=new Square{key=key,far=far};
             square.marks.Add(new Mark{tile=(byte)tile,p=p,a=a,w=w,l=l});
+        }
+        // Only test the two nearby decal grids that contain covers and paint.
+        internal static int Contact83(Vector2 at){
+            if(!live)return 0;
+            int x=Mathf.FloorToInt(at.x/Span),y=Mathf.FloorToInt(at.y/Span);
+            for(int layer=0;layer<2;layer++){
+                if(!live.fields.TryGetValue(layer==0?95:150,out var field))continue;
+                int nx=Mathf.RoundToInt(at.x/Span),ny=Mathf.RoundToInt(at.y/Span);
+                int x1=Mathf.Abs(at.x-nx*Span)<4?2*nx-x-1:x;
+                int y1=Mathf.Abs(at.y-ny*Span)<4?2*ny-y-1:y;
+                for(int i=Mathf.Min(x,x1);i<=Mathf.Max(x,x1);i++)
+                for(int j=Mathf.Min(y,y1);j<=Mathf.Max(y,y1);j++){
+                    if(!field.TryGetValue(new Vector2Int(i,j),out var square))continue;
+                    foreach(var m in square.marks){
+                        if(m.tile<26||m.tile>=Access)continue;
+                        var delta=at-m.p;
+                        if(delta.sqrMagnitude>16)continue;
+                        var u=Lots10.U(m.a);
+                        if(Mathf.Abs(Vector2.Dot(u,delta))<=m.l*.5f+.08f&&
+                            Mathf.Abs(u.x*delta.y-u.y*delta.x)<=m.w*.5f+.08f)return m.tile<Arrow?1:2;
+                    }
+                }
+            }
+            return 0;
         }
         void OnDestroy(){
             if(live==this)live=null;
@@ -282,6 +313,7 @@ namespace Amherst
         bool triedMarks18;
         // Once a frame, from Lots10Draw.
         void FollowMarks18(Vector3 eye){
+            Quality39();
             if(!triedMarks18){triedMarks18=true;Marks18.Begin(transform,Data,Lots10Data());}
             Marks18.Follow(eye,stripeFinish.GetFloat("_Smoothness"),asphaltWork.GetFloat("_Smoothness"),asphaltWork.GetColor("_BaseColor"));
         }

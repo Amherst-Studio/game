@@ -21,7 +21,6 @@ namespace Amherst
 
         internal float Burnout20Buzz=>burnout20Mode==0?0:Mathf.Clamp01((burnout20Spin-1)/9);
         internal bool Burnout20Smoking=>burnout20Mode!=0&&burnout20Spin>2.5f;
-        internal bool Burnout20SmokingFront=>burnout20Drive==Burnout20Front;
         // Somebody near may say something about it (Talk16.cs), once for each long one.
         internal bool Burnout20TakeCheer(){bool say=burnout20Cheer;burnout20Cheer=false;return say;}
         bool Burnout20Wanted=>Upgrades20.On&&!RallyDrive21&&burnout20Go>.35f&&burnout20Stop>.15f;
@@ -231,14 +230,5 @@ namespace Amherst
         }
         // Standing still a tire scrubs a patch: the mark point is walked back and forth once.
         Vector3 Burnout20Scrub(in Vector3 forward)=>burnout20Mode==Burnout20Stand?forward*Mathf.Clamp(burnout20Age*.9f-.45f,-.45f,.2f):Vector3.zero;
-        // A partner's car: the channel says only that it smokes, and from which end.
-        void Burnout20Partner(in Matrix4x4 pose,bool front,float dt){
-            if(Valley.Headless||!OnSpray18)return;
-            for(int s=0;s<2;s++){
-                var at=pose.MultiplyPoint3x4(new Vector3(s==0?-.82f:.82f,.22f,front?1.35f:-1.55f));
-                if((at-lens.transform.position).sqrMagnitude<150*150)Drive10Emit(0,s,24,dt,at,
-                    Valley.Wind*.45f-pose.MultiplyVector(Vector3.forward)*2+Vector3.down*.5f,.24f,1.8f,.2f);
-            }
-        }
     }
 }

@@ -1,0 +1,481 @@
+{
+  "lines": [
+    {
+      "group": "fx.dog.bark",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "bark_0.ogg",
+      "near": 4,
+      "gain": 0.71
+    },
+    {
+      "group": "fx.dog.bark",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "bark_1.ogg",
+      "near": 4,
+      "gain": 0.71
+    },
+    {
+      "group": "fx.dog.bark",
+      "voice": 502,
+      "female": false,
+      "text": "",
+      "file": "barkpair_0.ogg",
+      "near": 4,
+      "gain": 0.71
+    },
+    {
+      "group": "fx.dog.bark",
+      "voice": 503,
+      "female": false,
+      "text": "",
+      "file": "barkpair_1.ogg",
+      "near": 4,
+      "gain": 0.71
+    },
+    {
+      "group": "fx.dog.far",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "far_0.ogg",
+      "near": 9,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.far",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "far_1.ogg",
+      "near": 9,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.far",
+      "voice": 502,
+      "female": false,
+      "text": "",
+      "file": "farone_0.ogg",
+      "near": 9,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.far",
+      "voice": 503,
+      "female": false,
+      "text": "",
+      "file": "farone_1.ogg",
+      "near": 9,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.growl",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "growl_0.ogg",
+      "near": 4,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.pant",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "pant_0.ogg",
+      "near": 4,
+      "gain": 0.37
+    },
+    {
+      "group": "fx.dog.claws",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "claws_0.ogg",
+      "near": 4,
+      "gain": 0.41
+    },
+    {
+      "group": "fx.dog.leap",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "leap_0.ogg",
+      "near": 4,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.leap",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "leap_1.ogg",
+      "near": 4,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.dog.bite",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "bite_0.ogg",
+      "near": 4,
+      "gain": 0.83
+    },
+    {
+      "group": "fx.dog.bite",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "bite_1.ogg",
+      "near": 4,
+      "gain": 0.83
+    },
+    {
+      "group": "fx.dog.snarl",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "snarl_0.ogg",
+      "near": 4,
+      "gain": 0.66
+    },
+    {
+      "group": "fx.dog.yelp",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "yelp_0.ogg",
+      "near": 4,
+      "gain": 0.6
+    },
+    {
+      "group": "fx.dog.yelp",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "yelp_1.ogg",
+      "near": 4,
+      "gain": 0.6
+    },
+    {
+      "group": "fx.dog.whimper",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "whimper_0.ogg",
+      "near": 4,
+      "gain": 0.44
+    },
+    {
+      "group": "fx.dog.whimper",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "whimper_1.ogg",
+      "near": 4,
+      "gain": 0.44
+    },
+    {
+      "group": "fx.dog.collar",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "collar_0.ogg",
+      "near": 4,
+      "gain": 0.35
+    },
+    {
+      "group": "fx.dog.collar",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "collar_1.ogg",
+      "near": 4,
+      "gain": 0.35
+    },
+    {
+      "group": "fx.carbine.far",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "distant_0.ogg",
+      "near": 12,
+      "gain": 0.55
+    },
+    {
+      "group": "fx.carbine.far",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "distant_1.ogg",
+      "near": 12,
+      "gain": 0.55
+    },
+    {
+      "group": "police.dog.send",
+      "voice": 100,
+      "female": false,
+      "text": "Go!",
+      "file": "voice0_send.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.off",
+      "voice": 100,
+      "female": false,
+      "text": "Out! Heel!",
+      "file": "voice0_off.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.praise",
+      "voice": 100,
+      "female": false,
+      "text": "Good boy!",
+      "file": "voice0_praise.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.warn",
+      "voice": 100,
+      "female": false,
+      "text": "Police! Stop or I send the dog!",
+      "file": "voice0_warn.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.hurt",
+      "voice": 100,
+      "female": false,
+      "text": "Hey! You hurt my dog!",
+      "file": "voice0_hurt.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.send",
+      "voice": 101,
+      "female": false,
+      "text": "Go! Get 'em!",
+      "file": "voice1_send.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.off",
+      "voice": 101,
+      "female": false,
+      "text": "Leave it! Here!",
+      "file": "voice1_off.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.praise",
+      "voice": 101,
+      "female": false,
+      "text": "That's a good boy.",
+      "file": "voice1_praise.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.warn",
+      "voice": 101,
+      "female": false,
+      "text": "Police! Stop, or I send the dog!",
+      "file": "voice1_warn.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.hurt",
+      "voice": 101,
+      "female": false,
+      "text": "Whoa! He's hurt!",
+      "file": "voice1_hurt.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.send",
+      "voice": 102,
+      "female": false,
+      "text": "Get 'em, boy!",
+      "file": "voice2_send.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.off",
+      "voice": 102,
+      "female": false,
+      "text": "Back! Come here!",
+      "file": "voice2_off.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.praise",
+      "voice": 102,
+      "female": false,
+      "text": "Good work, buddy.",
+      "file": "voice2_praise.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.warn",
+      "voice": 102,
+      "female": false,
+      "text": "Police! Stop or I send the dog.",
+      "file": "voice2_warn.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.hurt",
+      "voice": 102,
+      "female": false,
+      "text": "What happened to my dog?",
+      "file": "voice2_hurt.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.send",
+      "voice": 103,
+      "female": true,
+      "text": "Go on! Get 'em!",
+      "file": "voice3_send.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.off",
+      "voice": 103,
+      "female": true,
+      "text": "Release! Heel!",
+      "file": "voice3_off.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.praise",
+      "voice": 103,
+      "female": true,
+      "text": "Good dog!",
+      "file": "voice3_praise.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.warn",
+      "voice": 103,
+      "female": true,
+      "text": "Police! Stop, or I send the dog.",
+      "file": "voice3_warn.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.hurt",
+      "voice": 103,
+      "female": true,
+      "text": "Oh no! Are you hurt?",
+      "file": "voice3_hurt.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.send",
+      "voice": 104,
+      "female": true,
+      "text": "Go get 'em!",
+      "file": "voice4_send.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.off",
+      "voice": 104,
+      "female": true,
+      "text": "Out! Come back!",
+      "file": "voice4_off.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.praise",
+      "voice": 104,
+      "female": true,
+      "text": "That's my boy!",
+      "file": "voice4_praise.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.warn",
+      "voice": 104,
+      "female": true,
+      "text": "Police! Stop! Or I send the dog!",
+      "file": "voice4_warn.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "police.dog.hurt",
+      "voice": 104,
+      "female": true,
+      "text": "Hey! What'd you do to him?",
+      "file": "voice4_hurt.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "group": "fx.carbine.burst",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "burst_0.ogg",
+      "near": 12,
+      "gain": 0.91
+    },
+    {
+      "group": "fx.carbine.single",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "crack_0.ogg",
+      "near": 12,
+      "gain": 0.91
+    },
+    {
+      "group": "fx.carbine.burst",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "burst_1.ogg",
+      "near": 12,
+      "gain": 0.91
+    },
+    {
+      "group": "fx.carbine.single",
+      "voice": 501,
+      "female": false,
+      "text": "",
+      "file": "crack_1.ogg",
+      "near": 12,
+      "gain": 0.91
+    }
+  ]
+}

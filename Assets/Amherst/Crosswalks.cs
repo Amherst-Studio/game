@@ -86,7 +86,7 @@ namespace Amherst
             if(c==null)return;
             var state=c.At(town.RoadTime);
             string cue=state switch {
-                Streets.Indication.Idle=>"X     Request crossing",
+                Streets.Indication.Idle=>Pad16Hints.Either("{Crossing} Request crossing","{Wheel} + {Look}: Request crossing"),
                 Streets.Indication.Requested=>"Wait for WALK",
                 Streets.Indication.Walk=>"WALK",
                 Streets.Indication.Clearance=>"Finish crossing    "+c.Left(town.RoadTime),

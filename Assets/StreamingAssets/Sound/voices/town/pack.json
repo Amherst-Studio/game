@@ -1,0 +1,250 @@
+{
+  "lines": [
+    {
+      "group": "town.town0",
+      "voice": 350,
+      "female": false,
+      "text": "Bring a coat! Forty percent chance the sky spits on you!",
+      "file": "town0.ogg"
+    },
+    {
+      "group": "town.town1",
+      "voice": 350,
+      "female": false,
+      "text": "You feed those pigeons and they still walk home. That's on you.",
+      "file": "town1.ogg"
+    },
+    {
+      "group": "town.town2",
+      "voice": 351,
+      "female": false,
+      "text": "Keep pedaling, loudmouth.",
+      "file": "town2.ogg"
+    },
+    {
+      "group": "town.town3",
+      "voice": 350,
+      "female": false,
+      "text": "Look at that meter. Got a better hourly rate than you!",
+      "file": "town3.ogg"
+    },
+    {
+      "group": "town.town4",
+      "voice": 350,
+      "female": false,
+      "text": "Hey, nice haircut! Did you lose a bet with a lawn mower?",
+      "file": "town4.ogg"
+    },
+    {
+      "group": "town.town5",
+      "voice": 351,
+      "female": false,
+      "text": "Get off that bike!",
+      "file": "town5.ogg"
+    },
+    {
+      "group": "town.town6",
+      "voice": 350,
+      "female": false,
+      "text": "Hey! Bad haircut! Help me out here!",
+      "file": "town6.ogg"
+    },
+    {
+      "group": "town.town7",
+      "voice": 350,
+      "female": false,
+      "text": "Five bucks in change. And here, out of my sock. Special order. Take it to the gun counter.",
+      "file": "town7.ogg"
+    },
+    {
+      "group": "town.town8",
+      "voice": 350,
+      "female": false,
+      "text": "You killed him? Thanks. Jesus. Five bucks and this slip. Gun counter.",
+      "file": "town8.ogg"
+    },
+    {
+      "group": "town.town9",
+      "voice": 350,
+      "female": false,
+      "text": "Hell of a crowd. Should've sold tickets.",
+      "file": "town9.ogg"
+    },
+    {
+      "group": "town.town10",
+      "voice": 352,
+      "female": false,
+      "text": "Where'd you get this? Give me a minute.",
+      "file": "town10.ogg"
+    },
+    {
+      "group": "town.town11",
+      "voice": 352,
+      "female": false,
+      "text": "He paid it off in quarters. Took him eleven years.",
+      "file": "town11.ogg"
+    },
+    {
+      "group": "town.town12",
+      "voice": 352,
+      "female": false,
+      "text": "Thirty rounds. Keep the paper. That's his receipt.",
+      "file": "town12.ogg"
+    },
+    {
+      "group": "town.town13",
+      "voice": 353,
+      "female": false,
+      "text": "That meter ate my money! Run it over before she gets back!",
+      "file": "town13.ogg"
+    },
+    {
+      "group": "town.town14",
+      "voice": 353,
+      "female": false,
+      "text": "That's my quarter! The other six hundred are yours!",
+      "file": "town14.ogg"
+    },
+    {
+      "group": "town.town15",
+      "voice": 354,
+      "female": true,
+      "text": "Pull over! You're leaking city money!",
+      "file": "town15.ogg"
+    },
+    {
+      "group": "town.town16",
+      "voice": 353,
+      "female": false,
+      "text": "You just made the first withdrawal in the history of parking!",
+      "file": "town16.ogg"
+    },
+    {
+      "group": "town.town17",
+      "voice": 353,
+      "female": false,
+      "text": "Fine. I'll pay again. You happy?",
+      "file": "town17.ogg"
+    },
+    {
+      "group": "town.town18",
+      "voice": 355,
+      "female": false,
+      "text": "Ten bucks. Three cups. Follow the red ball.",
+      "file": "town18.ogg"
+    },
+    {
+      "group": "town.town19",
+      "voice": 355,
+      "female": false,
+      "text": "Little faster now. Watch the cups.",
+      "file": "town19.ogg"
+    },
+    {
+      "group": "town.town20",
+      "voice": 355,
+      "female": false,
+      "text": "Last one. Keep your eyes off my sleeves.",
+      "file": "town20.ogg"
+    },
+    {
+      "group": "town.town21",
+      "voice": 355,
+      "female": false,
+      "text": "Let go of my wrist! Fine. Take the whole pot.",
+      "file": "town21.ogg"
+    },
+    {
+      "group": "town.town22",
+      "voice": 355,
+      "female": false,
+      "text": "Tuition's due. My cousin collects.",
+      "file": "town22.ogg"
+    },
+    {
+      "group": "town.town23",
+      "voice": 355,
+      "female": false,
+      "text": "All right! You win by a technical knockout.",
+      "file": "town23.ogg"
+    },
+    {
+      "group": "town.town24",
+      "voice": 356,
+      "female": false,
+      "text": "Thanks for the free coffee! They think I'm you!",
+      "file": "town24.ogg"
+    },
+    {
+      "group": "town.town25",
+      "voice": 356,
+      "female": false,
+      "text": "Oh, and you parked in a loading zone. Better run!",
+      "file": "town25.ogg"
+    },
+    {
+      "group": "town.town26",
+      "voice": 356,
+      "female": false,
+      "text": "Okay, okay! It's a wig! What do you want?",
+      "file": "town26.ogg"
+    },
+    {
+      "group": "town.town27",
+      "voice": 356,
+      "female": false,
+      "text": "I start Monday. Which one of us is late?",
+      "file": "town27.ogg"
+    },
+    {
+      "group": "town.town28",
+      "voice": 356,
+      "female": false,
+      "text": "You'll never see your face again. I mean mine.",
+      "file": "town28.ogg"
+    },
+    {
+      "group": "town.town29",
+      "voice": 356,
+      "female": false,
+      "text": "Half the tips, half the tickets. Deal.",
+      "file": "town29.ogg"
+    },
+    {
+      "group": "fx.rifle",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "town30.ogg",
+      "gain": 0.91,
+      "near": 12
+    },
+    {
+      "group": "fx.rifle_far",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "town31.ogg",
+      "gain": 0.55,
+      "near": 12
+    },
+    {
+      "group": "fx.slide",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "town32.ogg",
+      "gain": 0.55,
+      "near": 4
+    },
+    {
+      "group": "fx.magin",
+      "voice": 500,
+      "female": false,
+      "text": "",
+      "file": "town33.ogg",
+      "gain": 0.55,
+      "near": 4
+    }
+  ]
+}

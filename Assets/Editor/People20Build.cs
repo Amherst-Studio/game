@@ -87,7 +87,7 @@ public static class People20Build
                 if(!kind.StartsWith("body_")&&!wanted.Contains(Work+"Clips/"+kind+"/"+Path.GetFileName(f)))continue;
                 Copy(f,kind.StartsWith("body_")?Work+"Clips/"+kind+".fbx":Work+"Clips/"+kind+"/"+Path.GetFileName(f));
             }
-            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.Contains("picture")&&!f.EndsWith(".blend")))
+            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.EndsWith("_look3.png")&&!f.Contains("picture")&&!f.EndsWith(".blend")))
                 Copy(f,$"{Work}People/{n}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fine))foreach(var f in Directory.GetFiles(Fine,Hero+"_*"))Copy(f,$"{Work}People/{Hero}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fab)){
@@ -191,32 +191,105 @@ public static class People20Build
         t.anisoLevel=4;t.filterMode=FilterMode.Trilinear;t.mipmapEnabled=true;t.streamingMipmaps=true;t.textureCompression=TextureImporterCompression.Compressed;
         if(EditorUtility.IsDirty(t))t.SaveAndReimport();
         var m=AssetDatabase.LoadAssetAtPath<Material>(at);
-        if(!m){m=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(m,at);}
+        if(!m){m=new Material(PeopleShader37("SkinLit"));AssetDatabase.CreateAsset(m,at);}
         m.name=kind;m.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(look));m.SetColor("_BaseColor",Color.white);
-        m.SetTexture("_BumpMap",normal);m.EnableKeyword("_NORMALMAP");m.SetFloat("_BumpScale",1);
+        m.SetTexture("_BumpMap",normal);m.SetFloat("_BumpScale",1);
         // Smoothness is painted in the alpha of the colour sheet.
-        m.SetFloat("_Metallic",0);m.SetFloat("_Smoothness",1);m.SetFloat("_SmoothnessTextureChannel",1);m.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+        m.SetFloat("_Smoothness",1);
         m.enableInstancing=true;EditorUtility.SetDirty(m);
         return m;
     }
-    // Hair and eyebrows: strips with cut-out strands, matte, seen from both sides.
+    static Shader PeopleShader37(string graph){
+        var shader=AssetDatabase.LoadAssetAtPath<Shader>(Out+graph+".shadergraph");
+        if(!shader||ShaderUtil.ShaderHasError(shader))throw new InvalidDataException(graph);
+        return shader;
+    }
+
+    // Read the source once at import. Runtime textures stay compressed and unreadable.
+    static Color HairMean37(Texture map,bool atlas){
+        var raw=new Texture2D(2,2,TextureFormat.RGBA32,false,true);
+        try{
+            var path=AssetDatabase.GetAssetPath(map);
+            if(!raw.LoadImage(File.ReadAllBytes(path)))throw new InvalidDataException(path);
+            int w=raw.width,h=raw.height;
+            var pixels=raw.GetPixels32();
+            Color sum=Color.clear;
+            int count=0;
+            // Mid meshes sample the square above the shoes. Exclude the padding around it.
+            for(int y=atlas?h*9/32:0;y<(atlas?h*15/32:h);y+=3)
+                for(int x=atlas?w*25/32:0;x<(atlas?w*31/32:w);x+=3){
+                    Color32 c=pixels[y*w+x];
+                    if(!atlas&&c.a<90)continue;
+                    sum+=((Color)c).linear;
+                    count++;
+                }
+            if(count==0)throw new InvalidDataException(path);
+            return sum/count;
+        }finally{UnityEngine.Object.DestroyImmediate(raw);}
+    }
+
+    // Keep the material GUIDs. Officers borrow the same look0 and hair as their civilian bodies.
+    static void Dress37(string name){
+        string dir=Work+"People/"+name+"/";
+        Material Read(string part)=>AssetDatabase.LoadAssetAtPath<Material>(dir+part+".mat");
+        var hair=Read("hair");
+        if(!hair)throw new InvalidDataException(dir+"hair.mat");
+        var map=hair.GetTexture("_BaseMap");
+        var mean=HairMean37(map,false);
+        bool separate=name==Hero||name=="Danny";
+        var tone=separate?mean:HairMean37(Read("look0").GetTexture("_BaseMap"),true);
+        tone.a=1;
+        var color=tone.gamma;
+        hair.shader=PeopleShader37("HairLit");
+        hair.shaderKeywords=Array.Empty<string>();
+        hair.SetTexture("_BaseMap",map);
+        var strand=color;
+        strand.a=mean.r*.2126f+mean.g*.7152f+mean.b*.0722f;
+        hair.SetColor("_BaseColor",strand);
+        hair.SetFloat("_Rows",name switch{
+            "Vivian"=>1,"Sunita" or "Omari"=>2,"Aoi" or "Grace" or "Walter" or "Zuri"=>3,_=>5});
+        hair.SetOverrideTag("RenderType","TransparentCutout");
+        hair.renderQueue=2450;hair.doubleSidedGI=true;hair.enableInstancing=true;
+        EditorUtility.SetDirty(hair);
+
+        var skin=PeopleShader37("SkinLit");
+        void Face(string part,int layout){
+            var m=Read(part);
+            if(!m)throw new InvalidDataException(dir+part+".mat");
+            var sheet=m.GetTexture("_BaseMap");
+            var normal=m.GetTexture("_BumpMap");
+            m.shader=skin;m.shaderKeywords=Array.Empty<string>();
+            m.SetTexture("_BaseMap",sheet);m.SetTexture("_BumpMap",normal);
+            m.SetFloat("_Layout",layout);m.SetColor("_HairTone",color);
+            m.SetFloat("_Grazing",1);m.SetFloat("_Scalp",1);
+            EditorUtility.SetDirty(m);
+        }
+        if(separate)Face("head",1);
+        else for(int i=0;i<People20Rig.Outfits;i++)Face("look"+i,2);
+        if(name==Hero){Face("headeyeL",3);Face("headeyeR",3);}
+    }
+
+    // No external export, animation import or prefab rebuild for a material change.
+    public static void Hair37(){
+        Dress37(Hero);
+        Dress37("Danny");
+        var library=AssetDatabase.LoadAssetAtPath<People20Library>(Out+"library.asset");
+        foreach(var person in library.people)Dress37(person.name);
+        AssetDatabase.SaveAssets();
+        Debug.Log("HAIR37 OK");
+    }
+
     static Material Strands(string name){
         string at=$"{Work}People/{name}/hair.mat",sheet=$"{Work}People/{name}/{name}_hair.png";
         var t=(TextureImporter)AssetImporter.GetAtPath(sheet);
         t.sRGBTexture=true;t.alphaSource=TextureImporterAlphaSource.FromInput;t.alphaIsTransparency=true;t.mipmapEnabled=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.35f;
         t.maxTextureSize=name==Hero?2048:1024;t.anisoLevel=4;t.filterMode=FilterMode.Trilinear;t.textureCompression=TextureImporterCompression.Compressed;t.SaveAndReimport();
         var m=AssetDatabase.LoadAssetAtPath<Material>(at);
-        if(!m){m=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(m,at);}
-        m.name="hair";
-        // Left over from a colour sheet, the shine switch makes URP ignore the cut-out: every strip is then a full rectangle.
-        foreach(var k in new[]{"_NORMALMAP","_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"})m.DisableKeyword(k);
-        m.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(sheet));m.SetTexture("_BumpMap",null);m.SetColor("_BaseColor",Color.white);
-        m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",.35f);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;
-        m.SetFloat("_Cull",0);m.doubleSidedGI=true;m.SetFloat("_Metallic",0);m.SetFloat("_Smoothness",.22f);m.SetFloat("_SmoothnessTextureChannel",0);
-        if(m.IsKeywordEnabled("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A")||!m.IsKeywordEnabled("_ALPHATEST_ON"))throw new Exception("the hair is not cut out: "+at);
-        m.enableInstancing=true;EditorUtility.SetDirty(m);
+        if(!m){m=new Material(PeopleShader37("HairLit"));AssetDatabase.CreateAsset(m,at);}
+        m.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(sheet));
         return m;
     }
+
     // One part of the High quality hero with URP's own Lit shader: colour, bumps and shine from Epic's maps, fine pores or weave on top.
     static Material Epic(string kind,bool fab=false){
         fab&=kind=="coat"||kind=="trousers"||kind=="headshoes";
@@ -237,13 +310,14 @@ public static class People20Build
         // Written into the same file, so its id and everything that points at it stay.
         // Skin wears SkinLit.shadergraph: URP Lit, plus the sunlight that travels a little way through it.
         bool skin=part=="face"||part=="body";
-        var shader=skin?AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/People20/SkinLit.shadergraph"):Shader.Find("Universal Render Pipeline/Lit");
+        var shader=part=="hair"?PeopleShader37("HairLit"):skin||part.StartsWith("eye")?PeopleShader37("SkinLit"):Shader.Find("Universal Render Pipeline/Lit");
         var m=AssetDatabase.LoadAssetAtPath<Material>(at);
         if(!m){m=new Material(shader);AssetDatabase.CreateAsset(m,at);}
         else{var fresh=new Material(shader);m.shader=fresh.shader;m.CopyPropertiesFromMaterial(fresh);m.shaderKeywords=new string[0];UnityEngine.Object.DestroyImmediate(fresh);}
         m.name=kind;var look=Map(part+"_color",true);if(look)m.SetTexture("_BaseMap",look);
+        if(part=="hair")return m;
         m.SetColor("_BaseColor",part switch{"shirt"=>new Color32(0x5b,0x6b,0x5a,255),"shorts"=>new Color32(0x3a,0x46,0x57,255),"hoodie"=>new Color32(0x2c,0x37,0x4a,255),"jeans"=>new Color32(0x5e,0x71,0x8c,255),_=>Color.white});
-        m.SetFloat("_Metallic",0);
+        if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);
         var bumps=Map(part+"_normal",false,true);if(bumps){m.SetTexture("_BumpMap",bumps);m.EnableKeyword("_NORMALMAP");}
         var mask=Map(part+"_mask",false);
         if(skin){if(mask)m.SetTexture("_MaskMap",mask);m.SetFloat("_Smoothness",mask?1:.35f);}   // the body's shine is the middle of the face's: Epic's map of it comes out blank
@@ -262,8 +336,9 @@ public static class People20Build
         }
         m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
     }
-    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null){
-        string dir=fab?Wardrobe:$"{Work}People/{name}/",near=$"{dir}{name}_near.fbx",mid=$"{dir}{name}_mid.fbx";
+    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null,string modelStem=null){
+        string dir=fab?Wardrobe:$"{Work}People/{name}/",stem=modelStem??(dir+name);
+        string near=stem+"_near.fbx",mid=stem+"_mid.fbx";
         foreach(var f in new[]{near,mid}){
             var m=(ModelImporter)AssetImporter.GetAtPath(f);
             Plain(m);m.importAnimation=false;m.isReadable=true;m.importNormals=ModelImporterNormals.Import;m.importTangents=ModelImporterTangents.CalculateMikk;
@@ -279,7 +354,7 @@ public static class People20Build
             var n=(TextureImporter)AssetImporter.GetAtPath(bump);
             if(n.textureType!=TextureImporterType.NormalMap){n.textureType=TextureImporterType.NormalMap;n.maxTextureSize=name==Hero?2048:1024;n.SaveAndReimport();}
             normal=AssetDatabase.LoadAssetAtPath<Texture2D>(bump);
-            sheets=Directory.GetFiles(dir,name+"_look*.png").OrderBy(f=>f).Select(f=>f.Replace('\\','/')).ToArray();
+            sheets=Directory.GetFiles(dir,name+"_look*.png").OrderBy(f=>f).Take(People20Rig.Outfits).Select(f=>f.Replace('\\','/')).ToArray();
         }
 
         var body=new GameObject(name);
@@ -290,13 +365,14 @@ public static class People20Build
         if(!avatar)throw new Exception("no skeleton for "+name);rig.animator.avatar=avatar;rig.animator.applyRootMotion=false;rig.female=Women.Contains(name);rig.hero=hero;
         var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         foreach(var s in skins){
-            string part=s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
+            string part=s.name=="Holster"?"Holster":s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
             s.sharedMaterials=outfit?.Invoke(part)??new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
             s.quality=SkinQuality.Bone4;s.updateWhenOffscreen=false;
             if(part=="head"){rig.skin=s;s.transform.SetAsFirstSibling();}
         }
         if(!rig.skin)rig.skin=skins[0];
         if(!hero)rig.looks=sheets.Select((f,i)=>Sheet(name,f,normal,"look"+i)).ToArray();
+        if(outfit==null||name=="Danny")Dress37(name);
         // The middle mesh hangs on the same bones; the crowd is drawn from it.
         var other=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(mid));
         var from=other.GetComponentInChildren<SkinnedMeshRenderer>(true);

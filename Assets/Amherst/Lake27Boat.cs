@@ -25,7 +25,6 @@ namespace Amherst
         internal int Bumps;internal float LastBump;
         Vector3 inertia;
         Homecoming game;
-        Lake27Model model;
         Transform motor,kick,screw,grip;
         Quaternion gripRest;
         readonly List<SpringJoint> ropes=new List<SpringJoint>();
@@ -62,27 +61,47 @@ namespace Amherst
             Untie();
             if(body)Destroy(body.gameObject);
             if(cord)Destroy(cord);
-            model?.Release();
-            model=null;body=null;cord=null;placed=false;Manned=false;
+            body=null;cord=null;placed=false;Manned=coop29Replica=false;
         }
 
         // True while the boat is in the world. It lies at its berth until somebody takes it, stays where it is left, and
         // is back at the berth once the player has gone far away.
+        bool coop29Replica;
+        internal void Coop29Local(){
+            if(!coop29Replica)return;
+            coop29Replica=false;body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.Continuous;
+        }
+        internal void Coop29Park(Vector2 at,float yaw){
+            if(!placed||!body)return;
+            Coop29Local();Untie();Set(at,yaw);Leave();
+        }
         bool Stand(){
             var town=game.TownView;
             var berth=game.TownData.lake27?.Berth;
             if(town==null||berth==null)return false;
             var map=placed?Map(body.position):berth.at;
+            bool shared=game.Coop29Moored(out var moored,out float yaw);
+            bool other=game.Coop29BoatPlace(out var p,out var q,out float height);
+            if(other)map=p;else if(!placed&&shared)map=moored;
             float away=Vector2.Distance(Valley.PlayerMap,map);
             if(!placed){
                 if(away>Reach||town.Tile(map)==null)return false;
-                Build();Moor(berth);placed=true;
+                Build();placed=true;
+                if(shared)Coop29Park(moored,yaw);else Moor(berth);
                 Debug.Log(FormattableString.Invariant($"AMHERST lake boat ready at {berth.at.x:F1},{berth.at.y:F1}"));
             }
+            if(other){
+                if(!coop29Replica){
+                    Untie();body.collisionDetectionMode=CollisionDetectionMode.Discrete;
+                    body.isKinematic=true;coop29Replica=true;
+                }
+                body.position=new Vector3(p.x,height,-p.y);body.rotation=q;
+                Afloat=Water(p,q,ref height);Level=height;
+            }else if(coop29Replica)Coop29Park(moored,yaw);
             if(Manned)return true;
             bool near=away<Reach&&town.Tile(map)!=null;
             if(near!=body.gameObject.activeSelf)body.gameObject.SetActive(near);
-            if(away>Homeward&&(map-berth.at).sqrMagnitude>9)Moor(berth);
+            if(!shared&&away>Homeward&&(map-berth.at).sqrMagnitude>9)Moor(berth);
             return near;
         }
         static Vector2 Map(Vector3 w)=>new Vector2(w.x,-w.z);
@@ -98,7 +117,7 @@ namespace Amherst
                 var b=go.AddComponent<BoxCollider>();b.center=new Vector3(x,y,z);b.size=new Vector3(wide,high,deep);b.sharedMaterial=skin;
             }
             Box(0,.3f,-.35f,1.34f,.52f,1.9f);Box(0,.29f,-1.72f,1.24f,.54f,.85f);Box(0,.34f,1.02f,1.06f,.56f,.86f);Box(0,.45f,1.78f,.5f,.6f,.62f);
-            model=Lake27Model.Load("boat");
+            var model=game.TownView.lakeBoat36;
             if(model!=null){
                 var found=new Dictionary<string,Transform>();
                 model.Make(go.transform,null,found);
@@ -152,7 +171,9 @@ namespace Amherst
             lines.Add(line);
         }
         void Untie(){
-            foreach(var j in ropes)if(j)Destroy(j);
+            // Destroy waits for the end of the frame. Until then a physics step would pull a moved boat back to the old dock,
+            // and a rope stretched over kilometres throws it off the map.
+            foreach(var j in ropes)if(j){j.spring=j.damper=0;j.maxDistance=float.MaxValue;Destroy(j);}
             foreach(var l in lines)if(l)Destroy(l.gameObject);
             ropes.Clear();lines.Clear();
         }
@@ -183,8 +204,15 @@ namespace Amherst
             return false;
         }
         void FixedUpdate(){
-            if(failed||!placed||!body||!body.gameObject.activeInHierarchy||game==null||game.TownView==null)return;
+            if(coop29Replica||failed||!placed||!body||!body.gameObject.activeInHierarchy||game==null||game.TownView==null)return;
             var at=body.position;var turn=body.rotation;
+            float sane=at.sqrMagnitude+body.linearVelocity.sqrMagnitude+turn.x+turn.w;
+            if(!(sane<1e12f)||at.y<-900){                 // not a number, or lost: back to the dock
+                var home=game.TownData.lake27?.Berth;
+                Debug.LogWarning("AMHERST lake boat was lost at "+at+", back to its dock");
+                if(home!=null)Moor(home);
+                return;
+            }
             float level=float.NegativeInfinity;
             Afloat=Water(Map(at),turn,ref level);Level=Afloat?level:-1e4f;
             var tip=at+turn*new Vector3(0,-.27f,-2.45f);

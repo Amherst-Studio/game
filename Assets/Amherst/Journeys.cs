@@ -28,17 +28,17 @@ namespace Amherst
         bool Near(int id,float meters)=>(Destination(id).position-player).sqrMagnitude<meters*meters;
         bool AtBeach=>Vector2.Distance(player,Beach)<10||town.OnSand(player);
         int SuggestedStop(){
-            if(chapter<tour.Length&&!Near(tour[chapter],18))return tour[chapter];
+            if(Tour46&&chapter<tour.Length&&!Near(tour[chapter],18))return tour[chapter];
             for(int i=0;i<data.stops.Length;i++)if((visited&(1<<i))==0)return i;
             return Near(0,20)?1:0;
         }
         string Objective(){
             if(chapter==0&&walking&&AtBeach)
-                return onFootView?"C   Third person    /    P   Photo":"C   Camera view    /    P   Photo";
+                return onFootView?Pad16Hints.Either("{Camera} Third person    /    {Postcard} Photo","{Wheel} + {Look}: View (third person), Postcard"):Pad16Hints.Either("{Camera} Camera view    /    {Postcard} Photo","{Wheel} + {Look}: View, Postcard");
             if(chapter==0&&town.NearShore(player)=="North Beach")
-                return walking?"Follow the path to the sand":"Stop and press F to step out";
+                return walking?"Follow the path to the sand":Pad16Hints.Either("Stop and press {EnterExit} to step out","Stop and press {Board} to step out");
             if(chapter==0&&Near(1,102)){
-                if(!walking)return "Stop and press F to step out";
+                if(!walking)return Pad16Hints.Either("Stop and press {EnterExit} to step out","Stop and press {Board} to step out");
                 return "Walk north to South Beach";
             }
             return chapter==tour.Length?"All five trips complete":"Visit "+data.stops[tour[chapter]].name;
@@ -46,6 +46,7 @@ namespace Amherst
         void CompleteStep(){
             int before=Act;
             chapter++;
+            QuestCue76(chapter<tour.Length?"step":"passed");
             if(chapter<tour.Length){
                 Navigate(tour[chapter]);
                 Tell((before!=Act?chapters[before]+" complete":"Next stop")+"    /    "+data.stops[target].name,5);
@@ -57,7 +58,7 @@ namespace Amherst
         void Discover(int id){
             if(id==PinId)return;
             visited|=1<<id;
-            if(chapter>0&&chapter<tour.Length&&tour[chapter]==id)CompleteStep();
+            if(Tour46&&chapter>0&&chapter<tour.Length&&tour[chapter]==id)CompleteStep();
         }
         void Arrive(){
             if(target<0)return;
@@ -65,12 +66,12 @@ namespace Amherst
             if(id==PinId&&Mathf.Abs(speed)<.1f)FaceFront(pin.name);
             if(id==PinId&&pin.name==HallName&&Mathf.Abs(speed)<.1f)FaceTownHall();
             if(id==PinId&&pin.name==Waterfall&&Mathf.Abs(speed)<.1f)FaceWaterfall();
-            Tell(id==1&&chapter==0?"Puffer’s Pond    /    F to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
+            if(Calm31)Tell(Tour46&&id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
             Discover(id);
         }
         void Track(){
             TickPondSkips();
-            if(!cruise&&target>=0&&Near(target,12))Arrive();
+            if(!cruise&&target>=0&&Near(target,12)&&(target==PinId||tourOff46||Tour46||chapter>=tour.Length||target!=tour[chapter]))Arrive();
             for(int i=0;i<data.stops.Length;i++){
                 if(i==target||!Near(i,12))continue;
                 if((visited&(1<<i))==0||(chapter>0&&chapter<tour.Length&&tour[chapter]==i))Discover(i);
@@ -79,22 +80,46 @@ namespace Amherst
             Navigate(target);
         }
         string PhotoFolder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Amherst");
+        internal bool exposingOdd84;
+        readonly List<Renderer> hiddenOdd84=new();
         IEnumerator Postcard(){
+            if(cleanFrame)yield break;
+            var quest=Events16Host.Live;
+            int frame=quest?.FrameOdd84??0;
             cleanFrame=true;
-            yield return new WaitForEndOfFrame();
+            exposingOdd84=frame!=0;
+            try{
+                // Hide the whole local rig, including separate face and hair meshes.
+                if(exposingOdd84&&walker){
+                    walker.GetComponentsInChildren(true,hiddenOdd84);
+                    for(int i=hiddenOdd84.Count-1;i>=0;i--){
+                        var part=hiddenOdd84[i];
+                        if(part.forceRenderingOff)hiddenOdd84.RemoveAt(i);
+                        else part.forceRenderingOff=true;
+                    }
+                }
+                yield return new WaitForEndOfFrame();
+            }finally{
+                foreach(var part in hiddenOdd84)if(part)part.forceRenderingOff=false;
+                hiddenOdd84.Clear();
+                exposingOdd84=cleanFrame=false;
+            }
+            if(frame!=0&&(!quest||!quest.ReadyOdd84(this,frame))){MissedOdd84();yield break;}
             string dir=testing?TestFolder:PhotoFolder;
             bool taken=false;
             try{
                 Directory.CreateDirectory(dir);
                 var image=CaptureView();
-                File.WriteAllBytes(Path.Combine(dir,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff")+".png"),image.EncodeToPNG());
+                Ui76("shutter");
+                string name=frame==0?DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff"):"Sweaty Tuesdays "+frame;
+                File.WriteAllBytes(Path.Combine(dir,name+".png"),image.EncodeToPNG());
                 Destroy(image);taken=true;
-            }catch(Exception e){Tell("Could not save postcard    /    "+e.Message,6);}
-            cleanFrame=false;
+            }catch(Exception e){Ui76("error");Tell("Could not save postcard    /    "+e.Message,6);}
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);
+            if(frame!=0)quest.ExposureOdd84(this);
             for(int i=0;i<data.stops.Length;i++)if(Near(i,100)||i==1&&AtBeach)photos|=1<<i;
-            if(chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
+            if(Tour46&&chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
             Save();
         }
     }

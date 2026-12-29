@@ -39,8 +39,8 @@ namespace Amherst
             return n;
         }
 
-        internal void Mugger20StabPlayer(int damage){
-            Street13Hurt(damage);
+        internal void Mugger20StabPlayer(int damage,float bearing){
+            Street13Blow32(damage,bearing);
             Street13Thump(player);
         }
 
@@ -174,7 +174,7 @@ namespace Amherst
                         Street13Bend(cr.right.upper,cr.right.lower,(f*.55f+r*.25f-u*.35f).normalized,.85f);
                         Street13Bend(cr.right.lower,cr.right.wrist,(f*.98f-r*.08f+u*.12f).normalized,.92f);
                     }
-                    Knife20DrawInRig(props,cr,lunge>0,lunge>0?1f-lunge/.22f:0,glint);
+                    Knife20RenderMesh(props,Attach77(cr,1),glint);
                 }
             }
         }
@@ -195,12 +195,12 @@ namespace Amherst
         internal const float Mugger20StabInterval=1.6f;
         internal const float Mugger20WindupTime=.4f;
         internal const float Mugger20StabReach=1.75f;
-        internal const int Mugger20MaxHp=5;
+        internal const int Mugger20MaxHp=9;
         internal const int Mugger20RepeatCash=12;
 #if AMHERST_TESTS
         internal const string Mugger20ForceSwitch="-forceMugger20";
 #endif
-        static readonly string Mugger20DropCashPrompt="E Pick up $"+Mugger20RepeatCash;
+        static readonly string Mugger20DropCashPrompt="{Use} Pick up $"+Mugger20RepeatCash;
 
         // Mugger states: 0 Approach, 1 Holdup, 2 FleeingWithCash, 3 Fighting, 4 DownLoot.
         internal const int Mugger20Approach=0,Mugger20Holdup=1,Mugger20Flee=2,Mugger20Fight=3,Mugger20Down=4;
@@ -229,8 +229,6 @@ namespace Amherst
         string mugger20LastPhoneLine="";
         Mesh mugger20HoodMesh;
         Material mugger20HoodMat;
-        AudioSource mugger20StepSrc;
-        AudioClip mugger20StepClip;
 
         internal bool Mugger20Disabled=>Valley.Failed("mugger20")
 #if AMHERST_TESTS
@@ -260,44 +258,17 @@ namespace Amherst
                 mugger20HoodMat.SetColor("_BaseColor",new Color(.025f,.028f,.036f));
                 mugger20HoodMat.SetFloat("_Smoothness",.08f);
             }
-            mugger20StepClip=Mugger20MakeStepClip();
-            var go=new GameObject("Mugger20 steps");
-            go.transform.SetParent(transform,false);
-            mugger20StepSrc=go.AddComponent<AudioSource>();
-            mugger20StepSrc.playOnAwake=false;mugger20StepSrc.spatialBlend=1;
-            mugger20StepSrc.minDistance=2.5f;mugger20StepSrc.maxDistance=24f;
-            mugger20StepSrc.rolloffMode=AudioRolloffMode.Linear;
         }
 
         void Mugger20DropAssets(){
             Events16Drop(ref mugger20HoodMat);
             Events16DropMesh(ref mugger20HoodMesh);
-            if(mugger20StepClip){Object.Destroy(mugger20StepClip);mugger20StepClip=null;}
-            if(mugger20StepSrc){Object.Destroy(mugger20StepSrc.gameObject);mugger20StepSrc=null;}
-        }
-
-        static AudioClip Mugger20MakeStepClip(){
-            const int rate=22050;
-            var s=new float[(int)(rate*.09f)];
-            uint rng=0x7F4A7C15u;
-            float lp=0;
-            for(int i=0;i<s.Length;i++){
-                rng=rng*1664525u+1013904223u;
-                float n=((rng>>9)&0xFFFF)/32768f-1f;
-                float t=(float)i/rate;
-                float thud=Mathf.Sin(t*2*Mathf.PI*(140f-t*650f))*Mathf.Exp(-t*42f);
-                lp+=(n-lp)*.22f;
-                float scuff=lp*Mathf.Exp(-t*32f)*.45f;
-                s[i]=Mathf.Clamp((thud*.75f+scuff)*.7f,-1,1);
-            }
-            var c=AudioClip.Create("Mugger20 step",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
         }
 
         // ------------------------------------------------------------ gating & rarity (~1 in 25, mostly night)
         internal bool Mugger20Eligible(Homecoming game){
             if(Mugger20Disabled||game==null)return false;
-            if(!game.Events16Afoot||game.Events16Guest)return false;
+            if(!game.Events16Afoot||game.Events16Server)return false;
             if(game.Events16MissionBusy||Side15Host.Events16SideBusy)return false;
             if(Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp)return false;
             if(game.Mugger20InConversation||game.Mugger20InWater)return false;
@@ -314,7 +285,7 @@ namespace Amherst
 #if AMHERST_TESTS
         bool Mugger20Force(Homecoming game){
             if(mugger20ForcedDone||!Valley.Probe(Mugger20ForceSwitch)||Mugger20Disabled||
-                !game.Events16Afoot||game.Events16Guest||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
+                !game.Events16Afoot||game.Events16Server||!game.Events16FolkReady||!game.Events16Resident(game.Events16Player))return false;
             if(!Mugger20FindSpotBehind(game,out var spot,out float facing))return false;
             mugger20ForcedDone=true;
             return Events16Begin(game,Events20Mugger,spot,facing,true);
@@ -331,17 +302,17 @@ namespace Amherst
             return Events16Begin(game,Events20Mugger,spot,facing,false);
         }
 
+        static readonly float[] distances67={13.5f,12.5f,14.5f,12.2f,15f};
+        static readonly float[] offsets67={0f,1.4f,-1.4f,2.6f,-2.6f};
         internal bool Mugger20FindSpotBehind(Homecoming game,out Vector2 spot,out float face){
             if(game==null){spot=default;face=0;return false;}
             spot=game.Events16Player;face=game.Events16Heading;
             var me=game.Events16Player;
             var back=-WorldData.Direction(game.Events16Heading);
             var side=new Vector2(-back.y,back.x);
-            float[] dists={13.5f,12.5f,14.5f,12.2f,15f};
-            float[] offsets={0f,1.4f,-1.4f,2.6f,-2.6f};
-            for(int i=0;i<dists.Length;i++)for(int j=0;j<offsets.Length;j++){
-                var guess=me+back*dists[i]+side*offsets[j];
-                if(Events20FootSafe(game,guess)){
+            foreach(float distance in distances67)foreach(float offset in offsets67){
+                var guess=me+back*distance+side*offset;
+                if(Foot42(game,guess)){
                     float d=Vector2.Distance(me,guess);
                     if(d>=11.5f&&d<=16f){spot=guess;face=WorldData.Heading(me-guess);return true;}
                 }
@@ -407,7 +378,6 @@ namespace Amherst
             mugger20Stolen=0;
             mugger20GoalSec=-1;
             mugger20DropTaken=false;
-            if(mugger20StepSrc!=null&&mugger20StepSrc.isPlaying)mugger20StepSrc.Stop();
         }
 
         // ------------------------------------------------------------ prompts & input
@@ -415,7 +385,7 @@ namespace Amherst
 
         string Mugger20NearText(){
             if(mugger20State==Mugger20Down&&!mugger20DropTaken)
-                return mugger20DropIsKnife?"E Pick up knife":Mugger20DropCashPrompt;
+                return mugger20DropIsKnife?"{Use} Pick up knife":Mugger20DropCashPrompt;
             return "";
         }
 
@@ -534,6 +504,7 @@ namespace Amherst
             if(rel.sqrMagnitude>reach*reach)return false;
             if(rel.sqrMagnitude>.09f&&Vector2.Dot(rel.normalized,dir)<.1f)return false;
             hitAt=at;
+            if(coop29Mirror>=0){game.Coop29Assist(coop29Mirror,5,isKnife?1:damage>1?2:0);return true;}
             // Interrupting the visible 0.4 s wind-up cancels the stab and staggers him.
             if(mugger20State==Mugger20Fight&&mugger20Windup>0){
                 mugger20Windup=0;
@@ -589,7 +560,7 @@ namespace Amherst
             mugger20Clock=90f;
             events16Mark=mugger20DropAt;
             events16MarkOn=true;
-            events16GoalLine=mugger20DropIsKnife?"Pick up the dropped knife (E)":"Pick up his $"+Mugger20RepeatCash+" (E)";
+            events16GoalLine=mugger20DropIsKnife?"Pick up the dropped knife ({Use})":"Pick up his $"+Mugger20RepeatCash+" ({Use})";
             Events20BubbleSay(mugger20Folk,"Ugh... alright, I'm done...",3f);
             Events16Say("Mugger",before?"Ugh... fine. That's last time's money, too.":"Ugh... keep the wallet. Keep everything.",3.2f);
         }
@@ -599,8 +570,8 @@ namespace Amherst
             mugger20DropTaken=true;
             if(mugger20DropIsKnife){
                 game.Knife20Give();
-                Events16Say("PARTING GIFT",Pad16.Text("He won't be needing a folding knife where he's limping. Press H to draw."),4.8f);
-                game.Mugger20Tell(Pad16.Text("PARTING GIFT  /  H to draw knife"),4.5f);
+                Events16Say("PARTING GIFT","He won't be needing a folding knife where he's limping. Press {Draw} to draw.",4.8f);
+                game.Mugger20Tell("PARTING GIFT  /  {Draw} to draw knife",4.5f);
             }else{
                 game.StreetPay(Mugger20RepeatCash,"mugger's cash");
                 Events16Say("Mugger","Twelve bucks and a bruised ego. Fair trade.",3.2f);
@@ -639,10 +610,9 @@ namespace Amherst
                     m.goal=me;
                     m.pace=4.9f;
                     mugger20StepClock-=dt;
-                    if(mugger20StepClock<=0&&mugger20StepSrc!=null&&mugger20StepClip!=null&&!Valley.Muted&&game.TownData!=null){
+                    if(mugger20StepClock<=0&&!Valley.Muted&&game.TownData!=null){
                         mugger20StepClock=.25f;
-                        mugger20StepSrc.transform.position=game.TownData.World(m.at,.1f);
-                        mugger20StepSrc.PlayOneShot(mugger20StepClip,.8f*Mathf.Max(.3f,MixBus.AmbienceVolume));
+                        Homecoming.StepSound76(game.GroundKind(m.at),game.TownData.World(m.at,.1f),true,.8f);
                     }
                     if(dist<=1.55f){
                         // Stop at ~1.3 m behind/facing player and hold them up.
@@ -719,7 +689,7 @@ namespace Amherst
                             if(dist<=Mugger20StabReach&&game.Events16Afoot){
                                 int dmg=20+Valley.HashInt(Valley.Frame*23+mugger20Stabs*13+5,6);
                                 mugger20Stabs++;
-                                game.Mugger20StabPlayer(dmg);
+                                game.Mugger20StabPlayer(dmg,m.face);
                                 if(game.Mugger20PlayerHealth<=0){
                                     // Losing the fight: normal clinic outcome handles KO; any cash already taken stays lost.
                                     Events16Say("Mugger","Should've just handed it over.",3.4f);
@@ -801,6 +771,7 @@ namespace Amherst
 #if AMHERST_TESTS
     public sealed partial class Shops15Host
     {
+        internal static bool Mugger20BankOpen=>shops15Live!=null&&shops15Live.shops15Ready;
         internal static int Mugger20BankNow=>shops15Live!=null?shops15Live.shops15Bank:0;
         internal static void Mugger20SetBankForProbe(int v){if(shops15Live!=null)shops15Live.shops15Wallet.RestoreBank(v);}
         internal static void Mugger20SetNearForProbe(int near){if(shops15Live!=null)shops15Live.shops15Near=near;}

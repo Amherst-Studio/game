@@ -16,6 +16,9 @@ namespace Amherst
         static readonly float[] DaySteps={6.95f,12.5f,17.25f,18.3f,22.5f};
         static readonly string[] DayStepNames={"Dawn","Noon","Golden hour","Dusk","Night"};
 
+#if AMHERST_TESTS
+        float haze32=1;
+#endif
         float dayHour=16.75f,dayRate,hourFrom,hourSpan,hourBlend=1;
         Vector4 skyMix=new Vector4(1,0,0,0);      // fair, overcast, rain, valley fog
         float dayRainSeen,sunElevation,climateClock;
@@ -56,7 +59,7 @@ namespace Amherst
             DayStep(0);
         }
         partial void LightSave(Valley.Store store){
-            if(dayReady)store.SetFloat("light.hour",hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
+            if(dayReady)store.SetFloat("light.hour",coop16Client?coop28Hour:hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
         }
         partial void LightPreset(ref bool handled){
             if(!dayReady)return;
@@ -130,7 +133,10 @@ namespace Amherst
             rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
 
             // Exponential fog; on a fair day hills a few miles off are still seen.
-            float density=fair*.00028f+skyMix.y/1060+shower/375+mist/113;
+            float density=fair*.00028f+skyMix.y/1600+shower/450+mist/140;
+#if AMHERST_TESTS
+            density*=haze32;
+#endif
             var fogColor=rig.Horizon;fogColor.a=1;       // the haze is as bright as the sky behind it
 
             Valley.Hour=dayHour;Valley.Night=night;Valley.Dusk=dusk;

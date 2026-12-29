@@ -14,6 +14,7 @@ namespace Amherst
     sealed class Rooms19Live
     {
         public Rooms19Room room;
+        public string sign36;
         public Transform root,shell,people;
         public Task<Rooms19Part[]> reading;
         public Rooms19Part[] parts;
@@ -35,9 +36,10 @@ namespace Amherst
     static class Rooms19Look
     {
         static Material[] shared;
-        static readonly Dictionary<string,Texture2D> pictures=new Dictionary<string,Texture2D>();
-        static readonly Dictionary<string,ResourceRequest> asked=new Dictionary<string,ResourceRequest>();
+        static readonly Dictionary<string,Texture2D> pictures=new Dictionary<string,Texture2D>(32);
+        static readonly Dictionary<string,ResourceRequest> asked=new Dictionary<string,ResourceRequest>(32);
         static readonly string[] Surfaces={"grain","boards","tile","tin","weave","stucco","brick","concrete"};
+        static readonly string[] normals36=Array.ConvertAll(Surfaces,s=>s+"_normal");
         static readonly float[] Smooth={.45f,.82f,.62f,.9f,.35f,.42f,.5f,.7f,.4f,.1f,.15f,.18f,.3f,.3f,.25f,.35f,.95f,.97f,.5f};
         static readonly float[] Metallic={0,0,.85f,1,0,0,0,0,.1f,0,0,0,0,0,0,0,0,1,0};
         public static double Worst;             // ms, the longest single step of putting a room up
@@ -52,8 +54,11 @@ namespace Amherst
             if(!t)throw new FileNotFoundException("Rooms19 picture missing: "+name);
             return pictures[name]=t;
         }
+        static readonly string[] finishes36={"Glow","Clear","Solid","Surface"};
+        static readonly Dictionary<string,Material> templates36=new(4);
+        static readonly ResourceRequest[] requests36=new ResourceRequest[finishes36.Length];
         static Material Clone(string template){
-            var source=Resources.Load<Material>("Rooms19/"+template);
+            var source=templates36[template];
             if(!source)throw new FileNotFoundException("Rooms19 material missing: "+template);
             return new Material(source){enableInstancing=true};
         }
@@ -65,8 +70,8 @@ namespace Amherst
             m.SetFloat("_Smoothness",Smooth[kind]);m.SetFloat("_Metallic",Metallic[kind]);
             m.SetFloat("_Cull",kind==Rooms19File.Leaf||kind==Rooms19File.Weave||kind==Rooms19File.Pane?0:2);
             if(textured){
-                string name=Surfaces[kind-Rooms19File.Grain];
-                m.SetTexture("_BaseMap",pictures[name]);m.SetTexture("_BumpMap",pictures[name+"_normal"]);
+                int index=kind-Rooms19File.Grain;
+                m.SetTexture("_BaseMap",pictures[Surfaces[index]]);m.SetTexture("_BumpMap",pictures[normals36[index]]);
                 m.EnableKeyword("_NORMALMAP");
                 m.SetColor("_BaseColor",Linear(2));          // the grey map is stored half as large (pack.py)
             }else m.SetColor("_BaseColor",Color.white);
@@ -75,13 +80,28 @@ namespace Amherst
             if(kind==Rooms19File.Pane){m.SetColor("_BaseColor",new Color(1,1,1,.09f));m.renderQueue=3010;}
             return m;
         }
-        // The materials every room uses. True when done; does at most one thing a call.
+        // The first doorway used to start 18 textures and clone every finish in traffic.
+        internal static System.Collections.IEnumerator Warm36(){
+            if(shared!=null||!Rooms19Host.Live||Rooms19Host.Live.Count==0)yield break;
+            while(true){
+                bool done;
+                try{done=Shared();}
+                catch(Exception e){UnityEngine.Debug.LogException(e);yield break;}
+                if(done)yield break;
+                yield return null;
+            }
+        }
         static bool Shared(){
             if(shared!=null)return true;
             bool all=true;
-            foreach(var s in Surfaces){all&=Picture(s)!=null;all&=Picture(s+"_normal")!=null;}
+            for(int i=0;i<finishes36.Length;i++){
+                requests36[i]??=Resources.LoadAsync<Material>("Rooms19/"+finishes36[i]);
+                all&=requests36[i].isDone;
+            }
+            for(int i=0;i<Surfaces.Length;i++){all&=Picture(Surfaces[i])!=null;all&=Picture(normals36[i])!=null;}
             all&=Picture("print")!=null;all&=Picture("decal")!=null;
             if(!all)return false;
+            for(int i=0;i<finishes36.Length;i++)templates36[finishes36[i]]=requests36[i].asset as Material;
             var made=new Material[Rooms19File.Kinds];
             for(int k=0;k<made.Length;k++)
                 if(k!=Rooms19File.Sign&&k!=Rooms19File.Glow)
@@ -91,7 +111,7 @@ namespace Amherst
         }
 
         public static Rooms19Live Start(Rooms19Room room,float floorY,Transform parent){
-            var live=new Rooms19Live{room=room,floorY=floorY};
+            var live=new Rooms19Live{room=room,floorY=floorY,sign36="sign_"+room.name};
             var root=new GameObject("Room "+room.name).transform;
             root.SetParent(parent,false);
             root.SetPositionAndRotation(new Vector3(room.x,floorY,-room.y),Quaternion.Euler(0,room.heading,0));
@@ -113,14 +133,14 @@ namespace Amherst
                 live.parts=live.reading.Result;live.reading=null;
                 return false;
             }
-            var clock=Stopwatch.StartNew();
+            long clock=Stopwatch.GetTimestamp();
             string did;
             if(!Shared()){Note(clock,"materials");return false;}
-            var sign=Picture("sign_"+live.room.name);
+            var sign=Picture(live.sign36);
             if(!sign)return false;
             if(live.step<live.parts.Length){
                 Put(live,live.parts[live.step],sign);
-                did="part "+live.parts[live.step].kind;
+                did="part";
                 live.parts[live.step]=null;
             }else if(live.step<live.parts.Length+live.room.lights.Length){
                 Lamp(live,live.room.lights[live.step-live.parts.Length]);
@@ -134,8 +154,8 @@ namespace Amherst
             Note(clock,did);
             return live.ready;
         }
-        static void Note(Stopwatch clock,string what){
-            double ms=clock.Elapsed.TotalMilliseconds;
+        static void Note(long clock,string what){
+            double ms=(Stopwatch.GetTimestamp()-clock)*1000.0/Stopwatch.Frequency;
             if(ms>Worst){Worst=ms;WorstStep=what;}
         }
         static void Put(Rooms19Live live,Rooms19Part part,Texture2D sign){
@@ -231,6 +251,25 @@ namespace Amherst
             }
         }
 
+        // A mesh without a room, seen from the street (Store30's front): a part a call.
+        public static void Stand(Rooms19Live live){
+            if(live.parts==null){
+                if(!live.reading.IsCompleted)return;
+                if(live.reading.IsFaulted)throw live.reading.Exception;
+                live.parts=live.reading.Result;live.reading=null;
+                return;
+            }
+            if(!Shared())return;
+            if(live.step<live.parts.Length){Put(live,live.parts[live.step],null);live.parts[live.step++]=null;return;}
+            live.root.gameObject.SetActive(true);
+            live.ready=true;
+        }
+        public static void Lit(Rooms19Live live){
+            if(!live.glow||Mathf.Abs(Valley.Night-live.shotNight)<.05f)return;
+            live.shotNight=Valley.Night;
+            live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(.9f,1.6f,live.shotNight)));
+        }
+
         public static void Drop(Rooms19Live live){
             foreach(var m in live.meshes)Object.Destroy(m);
             foreach(var m in live.own)Object.Destroy(m);
@@ -238,7 +277,8 @@ namespace Amherst
         }
         public static void Release(){
             if(shared!=null)foreach(var m in shared)if(m)Object.Destroy(m);
-            shared=null;pictures.Clear();asked.Clear();
+            shared=null;pictures.Clear();asked.Clear();templates36.Clear();
+            Array.Clear(requests36,0,requests36.Length);
         }
     }
 }

@@ -62,6 +62,8 @@ namespace Amherst
         internal bool Swim21Surface(Vector2 p,out float level){
             float bed=Data.Height(p);
             if(p.y<Lake27Data.Seam){level=0;return Data.lake27!=null&&Data.lake27.Water(p,out level)&&level>bed;}
+            if(FortSample(p,out level,out float bottom)&&level>bottom)return true;
+            if(RiverAtlasLevel(p,out level)&&level>bed)return true;
             if(Swim21River(p,out level)&&level>bed)return true;
             if(Data.lakes.Nearby(WorldData.Cell(p)))
                 return Data.lakes.Distance(p)>0&&Data.lakes.Swim21Level(p,out level)&&level>bed;

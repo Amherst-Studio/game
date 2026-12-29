@@ -418,8 +418,7 @@ namespace Amherst {
             var lobby=new Vector2(-312.9f,1513.4f);
             var landing=BoltwoodBelow?lobby:plaza;
             if((player-landing).sqrMagnitude>1.6f*1.6f)return;
-            string label=Actions.Label(Cmd.Interact,"E");
-            Tell(label+(BoltwoodBelow?"   Lift to plaza":"   Lift to parking"),.4f);
+                Tell(BoltwoodBelow?"{Use}   Lift to plaza":"{Use}   Lift to parking",.4f);
             if(!I1Tap(Cmd.Interact))return;
             bool down=!BoltwoodBelow;
             landing=down?lobby:plaza;

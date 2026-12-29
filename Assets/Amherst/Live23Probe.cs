@@ -345,6 +345,10 @@ namespace Amherst
             Line23(gap23<.04f,"cars on the ground",(gap23*100).ToString("0.0")+" cm");
             Line23(jump23<.4f,"no jump",jump23.ToString("0.00")+" m beyond speed x frame time, limit 0.40 m");
             double cost=e.CostFrames>0?e.CostSum/e.CostFrames:0;
+            double crowd59=e.crowdTicks59*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            double mean59=crowd59/System.Math.Max(1,e.crowdFrames59);
+            Line23(e.crowdPoses59>0&&mean59<.3,"crowd and drivers",
+                $"mean {mean59:F4} ms/frame, {crowd59/System.Math.Max(1,e.crowdPoses59):F5} ms/person over {e.crowdFrames59} frames");
             Line23(cost<.6,"cost","mean "+cost.ToString("0.000")+" ms, most "+e.CostMost.ToString("0.00")+" ms over "+e.CostFrames+" frames");
 
             SetPlace21(Circuit23.View+new Vector2(900,-900),0);

@@ -58,7 +58,9 @@ namespace Amherst
                 for(int i=0;i<count;i++)homes.Add(Address(reader.ReadSingle(),reader.ReadSingle()));
                 while(reader.BaseStream.Position<reader.BaseStream.Length){
                     var k=new Vector2Int(reader.ReadInt32(),reader.ReadInt32());
-                    var roof=DecodeSurface(reader.ReadBytes(reader.ReadInt32()),textured?-3:-1);
+                    var raw=reader.ReadBytes(reader.ReadInt32());
+                    if(resource=="ShopRoof" && k==PizzaFront.Cell)raw=Data.pizzaFront.Fit(raw,raw.Length,true);
+                    var roof=DecodeSurface(raw,textured?-3:-1);
                     var mesh=UploadSurface(roof,textured?-3:-1);
                     var slots=UsedSlots(roof.groups,roof.groupCount);
                     ridgeBlocks.Add((k,mesh));

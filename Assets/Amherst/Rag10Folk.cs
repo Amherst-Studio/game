@@ -11,12 +11,14 @@ namespace Amherst
     {
         partial class Folk {
             public Rag10Body rag;
+            public float coop29Down;
             public bool hurt,pinned,backing,sprinted,wasJogger;
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
-                rag=null;hurt=pinned=backing=sprinted=false;
+                impact80=0;coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
+                faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
                 Life21Fresh();
             }
@@ -34,6 +36,10 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Detect();
+            if(motoring&&live80&&Valley.Time<until80){
+                glassFrom80=chassis.position;glassTurn80=chassis.rotation;
+                Rag10Keep();
+            }
             // Both player and pedestrian dolls have been activated by now.
             for(int k=0;k<Rag10Live;k++){
                 var r=rag10[k];
@@ -48,6 +54,10 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Settle(Step);
+#if AMHERST_TESTS
+            if(glassVictim98!=null)MeasureGlass98();
+#endif
+            if(live80&&motoring&&Valley.Time<until80)GlassContact80();
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
             if(rag10Probing)Rag10Measure();
         }
@@ -69,9 +79,18 @@ namespace Amherst
         void Rag10Thump(Vector3 point,float v){
             rag10Thumps++;
             if(!On(Valley.Sys.Audio))return;
-            var impact=new Valley.Impact{point=player,probe=new Vector2(point.x,-point.z),heading=heading,
-                forwardSpeed=Mathf.Clamp(v*.28f,.6f,5.5f),front=true,safePosition=chassis.position,safeRotation=chassis.rotation};
-            AudioImpact(in impact);
+            Fx76("fist",point,Mathf.Clamp(v*.1f,.35f,1));
+        }
+        void FallSound76(Vector3 at,float speed76){
+            var map=Move10Map(at);
+            var ground=FrontDeck(map)>.02f||Neighborhood.AtFootbridge(map)?Valley.Ground.Wood:GroundKind(map);
+            string key=ground switch{
+                Valley.Ground.Water=>"water",
+                Valley.Ground.Wood=>"fall_wood",
+                Valley.Ground.Grass or Valley.Ground.Forest or Valley.Ground.Dirt or Valley.Ground.Sand=>"fall_grass",
+                _=>town!=null&&town.InBuilding(map)?"fall_wood":"fall_asphalt"
+            };
+            Fx76(key,at,Mathf.Clamp(speed76*.18f,.25f,1));
         }
 
         // ---------------------------------------------------------- who is struck
@@ -104,7 +123,7 @@ namespace Amherst
             float quick=velocity.magnitude;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive)continue;
+                if(!f.alive||f.coop29Down>0)continue;
                 float dx=f.map.x-at.x,dz=-f.map.y-at.z;
                 if(dx*dx+dz*dz>36)continue;
                 float ground=data.Height(f.map)+f.lift;
@@ -130,9 +149,25 @@ namespace Amherst
                     if(speedIn<=Rag10HitSpeed)continue;
                     Rag10End(f.rag);f.rag=null;
                 }
-                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn)){Guns27RunDown(i,car,speedIn);continue;}
+                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
+                    // A member's harm is counted by Factions28, which may put them down itself.
+                    if(f.faction28!=0){Factions28Car(i,car,speedIn);
+                        if(!f.alive||f.rag!=null){if(f.alive)FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);continue;}}
+                    if(car==chassis&&Coop29ReportFolk(f,4,Direction(bailRoll70?parkedHeading:heading),speedIn)){
+                        f.spared=Valley.Time+.5f;
+                        continue;
+                    }
+                    if(Rag10Hit(i,default,speedIn)){
+                        FolkHit80(f,speedIn,near,car==chassis,at.y+middle.y-ground>1.1f);
+                        if(f.faction28==0||speedIn>21&&car!=chassis)Guns27RunDown(i,car,speedIn);
+                        continue;
+                    }
+                }
                 // Too slow, or nobody left to fall: still out of the car's way.
-                if(speedIn>.15f||inside&&quick>.15f)Rag10Bump(f,turn*out_,speedIn);
+                if(speedIn>.15f||inside&&quick>.15f){
+                    if(Factions28Member(f)&&Factions28Bump(i,car,turn*out_,speedIn))continue;
+                    Rag10Bump(f,turn*out_,speedIn);
+                }
             }
         }
         // Too slow to knock anyone down: they stagger out of the way.
@@ -157,6 +192,7 @@ namespace Amherst
             if(f.near>=0)return true;
             int pick=-1;
             for(int s=f.rig*folkRigsPerPerson;s<(f.rig+1)*folkRigsPerPerson;s++){
+                if(coop16ServerOn&&folkPool[s]==null)continue;
                 int user=folkPoolUser[s];
                 if(user<0){pick=s;break;}
                 if(folks[user].rag==null)pick=s;
@@ -169,11 +205,28 @@ namespace Amherst
         }
         bool Rag10Hit(int index,Vector3 push,float speedIn){
             var f=folks[index];
-            var r=Rag10Free();
-            if(r==null||!Rag10GiveRig(index)){rag10Refused++;f.spared=Valley.Time+1;return false;}
-            var rig=folkPool[f.near];
-            var d=Rag10DollFor(rig);
-            if(d==null)return false;
+            if(f.coop29Down>0)return false;
+            f.impact80=0;
+            bool available=!coop16ServerOn||Rag10On;
+#if AMHERST_TESTS
+            if(coop16ServerOn&&coop29TestMissingRig)available=false;
+#endif
+            var r=available?Rag10Free():null;
+            bool readyForHit=r!=null&&folkPool!=null&&Rag10GiveRig(index);
+            var rig=readyForHit?folkPool[f.near]:null;
+            var d=rig!=null?Rag10DollFor(rig):null;
+            if(d==null){
+                if(coop16ServerOn){
+                    // No usable rig or free doll. Keep the same id and place in message 6.
+                    if(f.near>=0)FolkRelease(f.near);
+                    f.coop29Down=6;f.vel=default;f.pace=0;f.hurt=false;Rag10Free(f);
+                    f.bump=f.flee=f.gawk=f.flinch=0;
+                    Rag10Alarm(index,f.map,speedIn);
+                    return true;
+                }
+                if(!readyForHit){rag10Refused++;f.spared=Valley.Time+1;}
+                return false;
+            }
             r.folk=f;r.folkId=f.id;r.hitSpeed=speedIn;r.hard=speedIn>=Rag10Hard;
             r.skeleton=folk9States[f.near].body;
             Rag10Free(f);
@@ -182,7 +235,9 @@ namespace Amherst
             Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
             rag10Hits++;rag10LastHit=Valley.Time;
+            Wilhelm20Hit(f.map,f.lift,push,speedIn);
             Rag10Alarm(index,f.map,speedIn);
+            if(f.faction28!=0)Factions28Fell(index);
             return true;
         }
         // Those nearby turn to look, step back, or run.
@@ -194,7 +249,9 @@ namespace Amherst
                 float d=(f.map-at).magnitude;
                 if(d>(speedIn>Rag10Hard?22:15))continue;
                 float roll=Valley.Hash01(f.id,61);
-                if(roll<.2f&&d<10){
+                bool fear80=speedIn>=11&&gore80!=2&&(folks[victim].wear&Child22)==0;
+                if(fear80&&d<12&&roll<.3f&&!Valley.Headless)React76(i,Fear76);
+                if(fear80?roll<.82f:roll<.2f&&d<10){
                     var away=(f.map-at).sqrMagnitude>.01f?(f.map-at).normalized:Direction(f.heading);
                     f.fleeWay=away;f.fleeWait=.2f+Valley.Hash01(f.id,62)*.6f;f.flee=1.8f+2*roll*4;f.gawkAt=at;
                 }else{
@@ -246,7 +303,7 @@ namespace Amherst
                 if(motoring){
                     var v=chassis.linearVelocity;
                     var way=new Vector2(v.x,-v.z);float quick=way.magnitude;
-                    if(quick>4.5f)Rag10Threat(player,way/quick,quick,quick*1.6f+3,1.65f);
+                    if(quick>4.5f)Rag10Threat(bailRoll70?parked:player,way/quick,quick,quick*1.6f+3,1.65f);
                 }
                 for(int i=0;i<Crash8Slots;i++){
                     var s=crash8Cars[i];
@@ -266,12 +323,25 @@ namespace Amherst
                 var f=r.folk;
                 if(f==null){if(r.frozen)r.down+=dt;continue;}
                 if(!f.alive||f.id!=r.folkId){Rag10End(r);continue;}
+                if(!Coop29OwnCrowd&&f.faction28==0){
+                    // A mirror waits for the authoritative recovery instead of
+                    // its own ragdoll clock (including a server's timed fall).
+                    int slot=System.Array.IndexOf(folks,f);
+                    if(slot>=0&&coop16Folk[slot].on&&coop16Folk[slot].id==(f.id&65535)){
+                        var snapshot=coop16Folk[slot];
+                        if(snapshot.dead||(snapshot.flags&2)!=0)continue;
+                        if(r.frozen&&!r.rising)Rag10Rise(r);
+                        continue;
+                    }
+                }
                 if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
+                if(f.faction28!=0){if(Factions28MayRise(f))Rag10Rise(r);continue;}   // the roster decides, and no removal by distance
                 r.down+=dt;
                 var spot=r.doll.now[0];
-                float far=(new Vector2(spot.x,-spot.z)-player).magnitude;
+                var map=new Vector2(spot.x,-spot.z);
+                float far=(map-Coop29Nearest(map)).magnitude;
                 bool seen=far<200&&Valley.Visible(spot,1.2f);
                 if(r.hard?far>60/rag10Hurry&&!seen||r.down>45/rag10Hurry&&!seen||r.down>90/rag10Hurry||far>110:far>110){
                     rag10Cleared++;Rag10Drop(r);continue;
@@ -305,16 +375,22 @@ namespace Amherst
         void Rag10Down(Folk f,float dt){
             var r=f.rag;
             if(!r.rising){P1DrawDoll(r);return;}
+            Coop29Rise(f,r,dt);
+        }
+        void Coop29Rise(Folk f,Rag10Body r,float dt){
             if(!Rag10Rising(r,dt))return;
             var p=r.doll.hips.position;
             f.map=new Vector2(p.x,-p.z);
             f.heading=f.want=r.yaw*Mathf.Deg2Rad;
             f.lift=folkWalks.Kind(f.map)!=FolkWalks.None?folkWalks.Lift(f.map):0;
+            float gait28=f.speed;
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
-            var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.soles.Clear();
+            var s=folk9States[f.near];s.Clear48();s.gait.Reset48(0,0);
             Rag10End(r);
+            if(coop16ServerOn)FolkRelease(f.near);
             rag10Recovered++;
+            if(f.faction28!=0){f.hurt=false;f.speed=gait28;f.gawk=0;Factions28Up(f);}   // no limp, no staring
         }
         // Cost and limb speeds, once a frame after posing.
         void Rag10Late(){
@@ -329,10 +405,11 @@ namespace Amherst
         }
         int Rag10Count(){int n=0;for(int i=0;i<Rag10Live;i++)if(rag10[i]!=null&&rag10[i].used)n++;return n;}
         // Takes over one person's step. False: the ordinary walk goes on.
-        bool Rag10Step(Folk f,float dt){
+        bool Rag10Step(Folk f,float dt,int slot76){
             if(f.rag!=null){
                 var p=f.rag.doll.now[0];
                 f.map=new Vector2(p.x,-p.z);f.vel=default;f.pace=0;
+                if(coop16ServerOn&&f.rag.rising)Coop29Rise(f,f.rag,dt);
                 return true;
             }
             f.flinch=Mathf.MoveTowards(f.flinch,0,dt*1.6f);
@@ -349,6 +426,9 @@ namespace Amherst
                 if(f.fleeWait>0){
                     // The moment of seeing it: head round first.
                     f.fleeWait-=dt;
+                    if(f.fleeWait<=0&&Valley.Time>=nextCrowd76&&(f.map-player).sqrMagnitude<18*18){
+                        React76(slot76,Fear76);
+                    }
                     if(f.gawkAt!=default)f.heading=FolkTurn(f.heading,Heading(f.gawkAt-f.map),5*dt);
                     Rag10Walk(f,default,dt,false);
                     return true;
@@ -358,6 +438,10 @@ namespace Amherst
                 f.heading=FolkTurn(f.heading,Heading(f.fleeWay),12*dt);
                 float now=Mathf.MoveTowards(f.vel.magnitude,4.4f,14*dt);
                 Rag10Walk(f,f.fleeWay*now,dt,false);
+                if(f.flee>1&&now>3&&Valley.Time>=nextCrowd76&&(f.map-player).sqrMagnitude<12*12){
+                    nextCrowd76=Valley.Time+2;
+                    React76(slot76,Run76);
+                }
                 if(f.flee<=0){
                     f.sprinted=false;f.jogger=f.wasJogger;f.want=f.heading;
                     if(f.gawkAt!=default){f.gawk=2.5f+2*Valley.Hash01(f.id,68);f.gawkWait=0;f.backing=false;}

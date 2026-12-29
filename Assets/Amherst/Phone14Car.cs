@@ -249,6 +249,7 @@ namespace Amherst
         }
         void Leave14(){
             if(rideCar14==null)return;
+            if(!coop16Client)Wreck31Reuse(Wreck31Phone(Coop16Me));
             if(rideCar14.crash8!=0)Crash8Release(rideCar14.crash8-1);
             rideCar14.ride14=false;
             traffic.Remove(rideCar14);rideCar14=null;track14=null;stand14=false;
@@ -658,6 +659,7 @@ namespace Amherst
             if(!yields)yield14=null;else if(retreat14<=0)wait=true;
             // Backing up, it gives no throttle.
             float desired=wait||retreat14>0?0:Mathf.Min(Mathf.Min(signal,free),Mathf.Min(pace,stop));
+            if(Wreck31At(Wreck31Traffic(car)) is Wreck31Damage damage)desired*=damage.Power*(damage.Flats==0?1:.45f);
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||stop<free&&car.speed>.2f;
             car.speed=Mathf.MoveTowards(car.speed,desired,dt*(wait?14:desired<car.speed?signal<stop||firm?6:3.4f:1.9f+.8f*Mathf.Clamp01(1-car.speed/8)));

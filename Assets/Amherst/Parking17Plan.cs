@@ -225,7 +225,7 @@ namespace Amherst
                                Within(crossings,kerb,11,32)||Stands(data,kerb))continue;
                             int seed=unchecked(road.id*9176+serial*31);
                             street.spaces.Add(new Space{s=s,point=p,along=way,half=width,roll=Roll(),
-                                type=Valley.HashInt(seed,6),paint=Valley.HashInt(seed+17,12),
+                                type=Cars18.Ordinary78(Valley.HashInt(seed,6)),paint=Valley.HashInt(seed+17,12),
                                 gap=.17f+.16f*Roll(),wobble=(Roll()-.5f)*.05f,nudge=(Roll()-.5f)*.3f});
                             if(first>=0&&s-last>45){runs.Add(first-Lead);runs.Add(last+Lead);first=-1;}
                             if(first<0)first=s;

@@ -165,6 +165,10 @@ namespace Amherst
                 }
             }
             b.a = b.feet; b.b = data.World(to);
+            if(root80&&gore80!=2&&Code80(pace,Vector3.zero)!=0){
+                Burst80(b.feet+Vector3.up*.76f,new Vector3(d.x,0,-d.y),pace>21?36:16);
+                Road80(b.feet,.28f);Road80(b.b,.84f,true);Fx76("gore_heavy",b.feet);
+            }
             b.from = b.feet;
             b.roll = Vector2.Dot(WildMap22(b.facing * Vector3.right), d) > 0 ? -1 : 1;
             b.down = .0001f;

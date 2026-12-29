@@ -30,23 +30,12 @@ namespace Amherst
             return audio;
         }
 
-        public bool Live=>phase==1&&d!=null;
+        public bool Live=>ready75&&phase==1&&d!=null;
         public T.Mixer Mixer{get{var made=d;return made!=null?made.mix:null;}}
 
         void Load(){
             try{
                 var made=T.Bank.Load23(folder);
-                // Convert PCM off the main thread. Only Unity object creation needs the main thread.
-                foreach(string name in events23){
-                    int id=made.bank.Id(name);
-                    var sound=made.bank.Sounds[id];
-                    var variants=new float[sound.Length.Length][];
-                    samples23[id]=variants;
-                    for(int k=0;k<variants.Length;k++){
-                        var samples=variants[k]=new float[sound.Length[k]];
-                        for(int j=0;j<samples.Length;j++)samples[j]=sound.Pcm[sound.Start[k]+j]/32768f;
-                    }
-                }
                 d=made;
                 if(Interlocked.CompareExchange(ref phase,1,0)!=0)d=null;
             }catch(Exception e){
@@ -62,9 +51,9 @@ namespace Amherst
                 if(!told){told=true;Debug.LogWarning("AMHERST town sound unavailable. Run scripts/restore-assets. "+fault);}
                 return false;
             }
-            if(phase!=1||d==null)return false;
+            if(!ready75||phase!=1||d==null)return false;
             if(mix.town==null){
-                Prepare23(d.bank);
+                d.firstBell80=Homecoming.Bell80;
                 mix.town=d.mix;
                 if(!told){told=true;Debug.Log("AMHERST townsounds ready: "+d.bank.Sounds.Length+" sounds, "+T.Dsp.Rate+" Hz");}
             }
@@ -72,16 +61,16 @@ namespace Amherst
         }
 
         internal static string Vehicle23(int type)=>type switch{
-            Cars18.Wagon=>"wagon",Cars18.Hatchback=>"hatchback",Cars18.Pickup=>"pickup",
+            Rally21.Pippin=>"rally",Rally21.Vetta=>"box",Rally21.Quabbin=>"pickup",Cars18.Wagon=>"wagon",Cars18.Hatchback=>"hatchback",Cars18.Pickup=>"pickup",
             Cars18.Muscle=>"muscle",Cars18.Suv=>"suv",Cars18.Van=>"van",Cars18.Taxi=>"taxi",
             Cars18.Police=>"police",Cars18.Ambulance=>"ambulance",Cars18.BoxTruck=>"truck",_=>"sedan"};
 
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
         static readonly string[] events23={
             "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
-            "door/shop_bell","bike/freewheel",
+            "door/shop_bell","bike/freewheel","cars/bell","cars/d83prop0","cars/d83propFar0","cars/d83jet0","cars/d83jetFar0","cars/fire","cars/hiss","cars/implement","cars/open3","cars/close3",
             "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
-        float[][][] samples23=new float[T.Bank.Expected23][][];
+
         AudioClip[][] clips23;
         AudioSource[] pool23;
         readonly float[] gains23=new float[16];
@@ -93,16 +82,19 @@ namespace Amherst
         void Prepare23(T.Bank bank){
             clips23=new AudioClip[bank.Sounds.Length][];
             foreach(string name in events23){
-                int id=bank.Id(name);
+                int id=bank.Find(name);if(id<0)continue;
                 var s=bank.Sounds[id];
                 var variants=clips23[id]=new AudioClip[s.Length.Length];
                 for(int k=0;k<variants.Length;k++){
-                    var samples=samples23[id][k];
-                    var clip=variants[k]=AudioClip.Create(name,samples.Length,1,T.Dsp.Rate,false);
+                    var samples=new float[s.Length[k]];
+                    var take75=s.Variants75==null?s:s.Variants75[k];
+                    float gain75=T.Dsp.Db(s.Lufs-take75.Lufs)/32768f;
+                    for(int j=0;j<samples.Length;j++)samples[j]=take75.Pcm[s.Start[k]+j]*gain75;
+                    var clip=variants[k]=AudioClip.Create(name,samples.Length,1,s.Rate75,false);
                     if(!clip.SetData(samples,0))throw new InvalidOperationException("Cannot load "+name);
                 }
             }
-            samples23=null;
+
             pool23=new AudioSource[gains23.Length];
             for(int i=0;i<pool23.Length;i++){
                 var source=pool23[i]=new GameObject("Town one shot").AddComponent<AudioSource>();
@@ -110,18 +102,22 @@ namespace Amherst
                 source.rolloffMode=AudioRolloffMode.Logarithmic;
             }
         }
+        internal AudioClip Clip75(string name){
+            int id=d.bank.Find(name);
+            return id<0?null:clips23[id]?[0];
+        }
         void Stop23(){
             if(pool23!=null)foreach(var source in pool23)source.Stop();
         }
         float Volume23(int i)=>gains23[i]*(buses23[i]==0?engine23:ambient23);
-        internal void Level23(bool muted){
-            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume)return;
-            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume;
+        internal void Level23(bool muted,float distance){
+            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume*distance)return;
+            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume*distance;
             for(int i=0;i<pool23.Length;i++){pool23[i].mute=muted;pool23[i].volume=Volume23(i);}
         }
         bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1,float pitch=1){
             if(pool23==null||Valley.Muted)return false;
-            int id=d.bank.Id(name);
+            int id=d.bank.Find(name);if(id<0||clips23[id]==null)return false;
             var s=d.bank.Sounds[id];
             if((new Vector2(position.x,-position.z)-Valley.PlayerMap).sqrMagnitude>s.Reach*s.Reach)return false;
             for(int n=0;n<pool23.Length;n++){
@@ -153,8 +149,11 @@ namespace Amherst
 #endif
         }
         internal void CarDoor23(Vector3 at,string vehicle,float open,float shut){
+            if(vehicle=="van"&&d!=null&&d.bank.Find("cars/open3")>=0&&d.bank.Find("cars/close3")>=0){
+                Play23("cars/open3",at,open);Play23("cars/close3",at,shut);return;
+            }
             bool heavy=vehicle=="pickup"||vehicle=="van"||T.EngineKind.For(vehicle)==T.EngineKind.Diesel;
-            bool old=vehicle=="roadster"||vehicle=="muscle";
+            bool old=vehicle=="hatchback"||vehicle=="roadster"||vehicle=="muscle";
             Play23(heavy?"car/open_truck":old?"car/open_old":"car/open_car",at,open);
             Play23(heavy?"car/shut_truck":old?"car/shut_old":"car/shut_car",at,shut);
         }
@@ -183,34 +182,50 @@ namespace Amherst
             int region=Mathf.Clamp((int)Valley.Region,0,places.Length-1);
             w.District=places[region];w.Canopy=canopy;
             w.Ear=ride==null?T.Ear.Outside:bike?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
-            w.Kind=ride;w.EngineOn=ride!=null;
+            if(Homecoming.Rooms19Inside)w.Ear=T.Ear.Room;
+            w.Kind=ride;w.EngineOn=ride!=null&&(bike||Homecoming.Game?.Wreck31Current?.Power!=0);
             w.Rpm=rpm>=0?rpm:Valley.Rpm;w.Load=load>=0?Mathf.Clamp01(load):Mathf.Clamp01(Valley.Load);w.Speed=speed>=0?speed:Mathf.Abs(Valley.Speed);
             if(carRedline<=0){carIdle=w.Idle;carRedline=w.Redline;}       // what the mixer has for cars, back again after a ride
             bool twin=vehicle=="motorcycle";
             w.Idle=twin?VehicleTables.Motorcycle.Idle:carIdle;w.Redline=twin?VehicleTables.Motorcycle.Redline:carRedline;
             w.SlipFront=Slip(0);w.SlipRear=Slip(2);w.GroundRight=Under(Valley.WheelSurface[0]);w.GroundLeft=Under(Valley.WheelSurface[1]);
             w.Grounded=Valley.WheelGrounded[0]||Valley.WheelGrounded[1]||Valley.WheelGrounded[2]||Valley.WheelGrounded[3];
-            w.Horn=ownHorn>0;w.HornType=ride==T.EngineKind.Diesel?"air":bike?vehicle:ride==T.EngineKind.Eight?"big":"car";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
+            w.Horn=ownHorn>0;w.HornType=ride==T.EngineKind.Diesel?"bus":bike?vehicle:ride==T.EngineKind.Old75?"big":vehicle=="hatchback"?"small":"car";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
             int near=0;for(int i=0;i<Valley.WalkerCount;i++)if((Valley.Walkers[i].map-Valley.PlayerMap).sqrMagnitude<1600)near++;
             w.People=near;w.Talk=.6f;
             ownHorn=Mathf.Max(0,ownHorn-dt);
             for(int i=0;i<Valley.CarCount;i++){
                 ref var c=ref Valley.Cars[i];
-                Traffic(c,dt,Vehicle23(c.type),c.horn23);
+                if(Homecoming.Game?.Wreck31Finish(new Vector3(c.map.x,0,-c.map.y))?.Dead!=true)Traffic(c,dt,TrafficVehicle75(c),c.horn23);
             }
             for(int i=0;i<who.Length;i++)if(!w.Movers[i].Live)who[i]=0;
+            Homecoming.Game?.Wheels75(w,bike,dt);
             d.Update(dt);
         }
 
+        internal static string TrafficVehicle75(in Valley.Car c)=>c.role75 switch{
+            2=>"bus",5=>"fire_engine",6=>"tractor",_=>Vehicle23(c.type)};
+        readonly float[] yaw83=new float[48];
         internal void Traffic(in Valley.Car c,float dt,string vehicle,bool horn){
             if((c.map-Valley.PlayerMap).sqrMagnitude>270*270)return;
             int at=-1,free=-1;                                                                       // the same place for as long as the car lives
             for(int i=0;i<who.Length;i++){if(who[i]==c.id+1){at=i;break;}if(free<0&&who[i]==0)free=i;}
-            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;was[at]=Mathf.Abs(c.speed);gears[at]=default;}
+            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;yaw83[at]=c.heading;d.world.Movers[at].Skid83=d.world.Movers[at].Under83=0;was[at]=Mathf.Abs(c.speed);gears[at]=default;}
             ref var m=ref d.world.Movers[at];float v=Mathf.Abs(c.speed);
-            m.Live=true;m.Kind=T.EngineKind.For(vehicle);
+            m.Live=true;m.Fire75=vehicle=="fire_engine";m.Kind=T.EngineKind.For(vehicle);
             m.X=c.map.x;m.Y=c.map.y;m.Vx=Mathf.Sin(c.heading)*c.speed;m.Vy=-Mathf.Cos(c.heading)*c.speed;
-            m.Horn=horn;m.Ground=T.Ground.Asphalt;
+            m.Horn=horn;
+            m.Under83-=dt;
+            if(m.Under83<=0){
+                m.Ground=c.upper?T.Ground.Asphalt:Homecoming.Game.Under83(c.map);
+                m.Under83=.16f+.01f*(at%5);
+            }
+            if(dt>0){
+                float turn83=Mathf.Abs(Mathf.Sin(c.heading-yaw83[at]))*v/dt;
+                float brake83=(was[at]-v)/dt*(c.braking?1:.65f);
+                m.Skid83=Mathf.Lerp(m.Skid83,Mathf.InverseLerp(5,13,Mathf.Max(turn83,brake83)),dt*12);
+            }
+            yaw83[at]=c.heading;
             gears[at].Step(m.Kind,v,dt>0?(v-was[at])/dt:0,dt,out m.Rpm,out m.Load);was[at]=v;
         }
 
@@ -236,7 +251,9 @@ namespace Amherst
                 Valley.Ground.Grass=>trees?"leaves_dry":"grass",Valley.Ground.Sand=>"grass",Valley.Ground.Water=>null,_=>"asphalt"};
             if(s!=null)d.Step(s,gait,side,Valley.PlayerMap.x,Valley.PlayerMap.y,true,.85f+.3f*Mathf.Clamp01(pace));
         }
-        public void At(string sound,Vector2 map,float gain){if(Live)d.Once(sound,map.x,map.y,.6f,gain);}
+        public void At(string sound,Vector2 map,float gain,bool scene=false){
+            if(Live)d.Once(d.bank.Id(sound),map.x,map.y,.6f,gain,scene:scene);
+        }
         public void Bump(float strength){if(Live)d.Bump(Mathf.Clamp01(strength));}
         public void Reset(){
             if(!Live)return;
