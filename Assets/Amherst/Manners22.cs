@@ -278,11 +278,12 @@ namespace Amherst
                 int side=Signal22(c);
                 if(side==0&&m.move==Move22.Lane)side=m.laneSignal71;
                 float lead=m.driver==Driver22.Hurried?1.3f:m.driver==Driver22.Visitor?1.65f:m.driver==Driver22.Careful?3.5f:2.5f;
-                if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
-                    m.blink==c.turnKind))side=c.turnKind;
+                bool turn=c.planned&&c.exit!=null&&c.turnKind!=0&&(c.curving||
+                    junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead)||m.blink==c.turnKind);
+                if(turn&&(c.curving||m.move==Move22.Lane&&c.crash8Past==0||side==0))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
                 if(c.crash8Past==0&&c.crash8Swerve==0&&m.move!=Move22.Pass&&m.move!=Move22.Return&&
-                    side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
+                    side!=3&&(m.forget71||!turn&&m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
