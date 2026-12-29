@@ -29,6 +29,11 @@ namespace Amherst
             w.Byte(blast?Wreck31Blast:Wreck31State);w.I32((int)c.key);w.I32((int)(c.key>>32));
             w.F32(c.at.x);w.F32(c.at.y);w.F32(c.at.z);w.F32(c.turn.eulerAngles.y);w.Byte(c.type+1);
             w.Byte(record.cause+1);Wreck31Write(w,record.damage);
+            if(record.damage.Burning){
+                // Use the same wrapping millisecond clock as the packet header.
+                if(record.detonate==0)record.detonate=Coop16Now+record.damage.fire;
+                w.U16((int)((long)(record.detonate*1000)&65535));
+            }
             if(blast){
                 // Welcome precedes the first pose. Safe gives that seat zero harm.
                 for(int i=1;i<coop16Guests.Length;i++)if(coop16.Peers[i].Live){
@@ -158,13 +163,22 @@ namespace Amherst
                 var at=new Vector3(reader.F32(),reader.F32(),reader.F32());
                 float angle=reader.F32();int type=reader.Byte()-1,cause=reader.Byte()-1;
                 var d=Wreck31Read(reader);float harm=op==Wreck31Blast?reader.F32(0,120):0;
+                int deadline=d.Burning?reader.U16():0;
                 if(!reader.Ok||reader.Left!=0||type>=Valley.CarWidth.Length||op==Wreck31Blast&&!d.exploded)return;
                 bool was=Wreck31At(key)?.exploded==true;
                 var rec=Wreck31Get(new Wreck31Car(key,at,Quaternion.Euler(0,angle,0),type));
-                if(d.Burning&&!rec.damage.Burning)rec.warned=false;
+                if(d.Burning){
+                    // The packet timestamp moves forward on a retry, the deadline stays fixed.
+                    var host=coop16.Peers[0];
+                    float left=Mathf.Clamp(unchecked((short)(deadline-host.echo))*.001f-host.Ping*.0005f,0,d.fire);
+                    double due=Coop16Now+left;
+                    if(!rec.damage.Burning){rec.warned=false;rec.burstShown=false;rec.detonate=due;}
+                    else rec.detonate=System.Math.Min(rec.detonate,due);
+                    d.fire=Mathf.Max(.001f,(float)(rec.detonate-Coop16Now));
+                }else rec.detonate=0;
                 rec.damage=d;rec.cause=cause;
                 if(d.Flats!=0&&!d.exploded)Wreck31Flat(rec);
-                if(!was&&op==Wreck31Blast)Wreck31Shock(at+Vector3.up*.65f,harm);
+                if(!was&&op==Wreck31Blast)Wreck31Shock(at+Vector3.up*.65f,harm,rec.burstShown);
                 return;
             }
             if(from<=0||from>=coop16Guests.Length||!reader.Ok||!coop16.Peers[from].Live)return;

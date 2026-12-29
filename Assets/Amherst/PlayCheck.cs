@@ -7,6 +7,28 @@ using UnityEngine;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        internal float Wave107(Vector2 p)=>waterField.Sample(p);
+        internal bool Shallow107(out Vector2 p){
+            p=default;
+            if(!waterRunning)return false;
+            for(int y=12;y<WN-12;y+=2)for(int x=12;x<WN-12;x+=2){
+                int i=y*WN+x;
+                if(waterField.solid[i]||waterField.depth[i]<.1f)continue;
+                p=waterField.origin+new Vector2(x,y)*WD;
+                if(Data.spans.At(p)==null&&Swim21Surface(p,out float level)&&
+                   level-FortGround(p) is >.1f and <1f&&Wave107(p)>-.08f)return true;
+            }
+            return false;
+        }
+        internal bool HasRails100(Vector2 p){
+            if(riverRails.TryGetValue(WorldData.Cell(p),out var rails))
+                foreach(var rail in rails)if((rail.centre-p).sqrMagnitude<1)return true;
+            return false;
+        }
+        internal bool Rail100(Vector2 p)=>RiverRailHit(p,.13f)||Data.spans.ApproachRail(p,.13f);
+    }
     public sealed partial class Homecoming
     {
         List<Vector2> testLine;
@@ -160,7 +182,7 @@ namespace Amherst
             "-gore80Probe",
             "-ground96Probe",
             "-odd84Probe",
-            "-pond84Probe",
+            "-pond84Probe","-park100Probe",
             "-road84Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
@@ -234,6 +256,7 @@ namespace Amherst
             "-talk16Probe",
             "-talk22Probe",
             "-stuck86Probe",
+            "-river100Probe",
             "-town71Probe",
             "-triumphProbe",
             "triumphProbe",
@@ -242,7 +265,150 @@ namespace Amherst
             "-dash22Probe",
             "-wild22Probe",
         };
+        int riverFailures100;
+        bool riverComplete100;
+        IEnumerator RiverDeadline100(){
+            yield return new WaitForSecondsRealtime(145);
+            if(!riverComplete100){Debug.LogError("PROBE FAIL river100 timeout");Application.Quit(3);}
+        }
+        bool RiverNear100(Vector2 origin,int radius,out Vector2 wet){
+            wet=origin;
+            float best=float.MaxValue;
+            for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++){
+                int d=x*x+y*y;
+                if(d>=best||d>radius*radius)continue;
+                var p=origin+new Vector2(x,y);
+                if(town.Swim21Surface(p,out float h)&&h-town.FortGround(p)>.15f){best=d;wet=p;}
+            }
+            return best<float.MaxValue;
+        }
+        // Locate the last wet point independently on each side of the channel.
+        bool RiverBank100(Vector2 p,Vector2 dir,out Vector2 bank,out float gap){
+            bank=p;gap=float.PositiveInfinity;
+            if(!town.Swim21Surface(p,out float h))return false;
+            for(int j=1;j<=1200;j++){
+                var q=p+dir*(j*.25f);
+                if(town.Swim21Surface(q,out float level)){bank=q;h=level;continue;}
+                for(int i=0;i<10;i++){
+                    var mid=(bank+q)*.5f;
+                    if(town.Swim21Surface(mid,out level)){bank=mid;h=level;}else q=mid;
+                }
+                gap=Mathf.Abs(h-town.FortGround(q));
+                bank=q+dir*.75f;
+                return town.FortGround(bank)>h;
+            }
+            return false;
+        }
+        bool GuestWade107(Vector2 p){
+            // Seed the receiving side with one new left shoe contact.
+            var root=new GameObject("Guest step");
+            var rig=new CastRig(0,root.transform);
+            var at=new Vector3(p.x,town.FortGround(p),-p.y);
+            var guest=new Coop16Guest{map=p,at=at,rig=rig,flags=F16Walking,speed=1.6f,footFrame76=Time.frameCount-1};
+            rig.body.position=at;
+            rig.left.ankle.position=at+Vector3.up*.08f;
+            rig.steps48.gait.contact=1;
+            float before=town.Wave107(p);
+            PeerSteps76(guest,rig,1f/60);
+            Destroy(root);
+            return town.Wave107(p)<before-.001f;
+        }
+        IEnumerator RiverProbe100(){
+            StartCoroutine(RiverDeadline100());
+            mute=true;page=0;
+            Valley.RequestWeather(0,true);
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
+            // FortFlow center samples at bends, then the exported deck and rail axes.
+            var sites=new List<(string name,Vector2 at,Vector2 across)>{
+                ("bend east",new(1770,1227),new(-1,1)),
+                ("bend south",new(2130,2682),new(-1,1)),
+                ("bend west",new(1314,3393),new(1,1)),
+                ("bend north",new(-996,5256),new(-1,-1)),
+                ("water",new(291,3435),new(1,1)),
+                ("under",new(866.49f,3579.02f),new(.11f,-.99f)),
+                ("atlas north",new(1652.76f,1467.66f),new(1,.06f)),
+                ("atlas south",new(2065.77f,2862.51f),new(-.63f,-.78f)),
+                ("beach",Beach,new(.43f,.903f))
+            };
+            var shelter=new Vector2(Shelter28Site.MapX,Shelter28Site.MapY);
+            if(RiverNear100(shelter,80,out var stream))sites.Add(("shelter",stream,(shelter-stream).normalized));
+            else Debug.Log("PROBE INFO river100 no stream within 80 m of shelter");
+            sites.Add(("night",new(-1467,5304),new(1,-1)));
+            int shot=0;
+            bool tried107=false,wave107=false;
+            foreach(var site in sites){
+                shot++;
+                Valley.RequestHour(site.name=="night"?22:12,true);
+                var across=site.across.normalized;
+                var along=new Vector2(-across.y,across.x);
+                bool found=RiverNear100(site.at,site.name=="beach"?45:12,out var p);
+                bool left=RiverBank100(p,across,out var a,out float ga);
+                bool right=RiverBank100(p,-across,out var b,out float gb);
+                bool afloat=site.name=="under"||site.name=="water";
+                bool bridge=site.name.StartsWith("atlas",StringComparison.Ordinal);
+                var eyeMap=afloat?p:site.name=="beach"?Beach:a+across*1.5f;
+                // Stand outside the rail so the deck cannot hide the river.
+                if(bridge)eyeMap+=along*(site.name=="atlas north"?10:15);
+                var aimMap=afloat?p+along*12:bridge?site.at:p+along*2;
+                Place(eyeMap+across*4,WorldData.Heading(-across));
+                walking=true;parked=eyeMap+across*350;
+                town.Swim21Surface(p,out float water);
+                float floorY=afloat?water:data.Height(eyeMap);
+                var eye=new Vector3(eyeMap.x,floorY+1.65f,-eyeMap.y);
+                var aim=new Vector3(aimMap.x,bridge?data.Height(site.at)-.5f:water+.35f,-aimMap.y);
+                HoldCamera(eye,aim,63);
+                for(int f=0;f<90&&(f<14||town.Queued>0);f++)yield return null;
+                int road=0,rail=0,lawn=0,missing=0;
+                // Sweep a six-meter corridor across the banks and the camera path.
+                void Scan(Vector2 start,Vector2 end){
+                    int count=Mathf.Max(1,Mathf.CeilToInt(Vector2.Distance(start,end)*4));
+                    var d=(end-start).normalized;
+                    var side=new Vector2(-d.y,d.x);
+                    for(int i=0;i<=count;i++)for(int k=-12;k<=12;k++){
+                        var q=Vector2.Lerp(start,end,(float)i/count)+side*(k*.25f);
+                        if(town.Tile(q)==null){missing++;continue;}
+                        if(!town.Swim21Surface(q,out float level)||level<=data.Height(q))continue;
+                        if(FolkOnRoad(q)||town.Paving(q)==1)road++;
+                        if(town.Rail100(q))rail++;
+                        if(GroundKind(q)==Valley.Ground.Grass)lawn++;
+                    }
+                }
+                Scan(a,b);Scan(eyeMap,aimMap);
+                var camera=lens.transform.position;
+                bool clear=camera.y>town.FortGround(new Vector2(camera.x,-camera.z))&&
+                    (camera-eye).sqrMagnitude<.01f&&(site.name!="under"||camera.y<data.Height(eyeMap)-.3f);
+                double start=Time.realtimeSinceStartupAsDouble;
+                for(int f=0;f<12;f++)yield return null;
+                double visible=(Time.realtimeSinceStartupAsDouble-start)*1000/12;
+                yield return Shot("river100-"+shot);
+                if(!tried107&&town.Shallow107(out var step107)){
+                    tried107=true;
+                    wave107=GuestWade107(step107);
+                }
+                // Reverse toward dry land. Lift the low edge above water from midstream.
+                var away=Vector3.ProjectOnPlane(eye-aim,Vector3.up).normalized;
+                HoldCamera(eye,eye+away+Vector3.up*(afloat?.7f:.1f),63);
+                for(int f=0;f<6;f++)yield return null;
+                start=Time.realtimeSinceStartupAsDouble;
+                for(int f=0;f<12;f++)yield return null;
+                double awayMs=(Time.realtimeSinceStartupAsDouble-start)*1000/12;
+                ReleaseCamera();
+                bool ok=found&&(!bridge||town.HasRails100(site.at))&&left&&right&&ga<=.05f&&gb<=.05f&&clear&&missing+road+rail+lawn==0;
+                if(!ok)riverFailures100++;
+                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} river100-{shot} {site.name} at={p} wet={found} banks={left}/{right} gap={ga:F3}/{gb:F3} road={road} rail={rail} lawn={lawn} missing={missing} eye={camera} clear={clear} viewMs={visible:F2} awayMs={awayMs:F2}");
+            }
+            if(!wave107)riverFailures100++;
+            Debug.Log($"PROBE {(wave107?"PASS":"FAIL")} river100 guest wading reaches WaterKick shallow={tried107}");
+            riverComplete100=true;
+            Debug.Log($"PROBE river100 shots={shot} failures={riverFailures100}");
+        }
+
         IEnumerator DriveTest(){
+            if(Valley.Has("-park100Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(RunPark100Probe());
+                Application.Quit(park100Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-steer79Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(SteerProbe79());
@@ -304,6 +470,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(StuckProbe86());
                 Application.Quit(passed86==StuckCases86?0:3);yield break;
+            }
+            if(Valley.Has("-river100Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(RiverProbe100());
+                Application.Quit(riverComplete100&&riverFailures100==0?0:3);yield break;
             }
             if(Valley.Has("-town71Probe")){
                 Directory.CreateDirectory(TestFolder);

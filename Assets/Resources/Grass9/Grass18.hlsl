@@ -8,6 +8,10 @@
 // colour (random, unused, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.
 #include "Assets/Resources/Grass9/Patch18.hlsl"
 
+// Map center, squared radius. Covers the nearest lawn without rebuilding patches.
+int _Park100Count;
+float4 _Park100Clear[7];
+
 float3 Page18(float2 p, UnityTexture2D page, float4 cell, float4 wetTint){
     return SAMPLE_TEXTURE2D_LOD(page.tex,sampler_LinearClamp,(p-cell.xy)/144.,1.).rgb*wetTint.rgb;
 }
@@ -44,6 +48,11 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     float green=Green18(tint);
     // No blade where the page under its root is painted as drive, walk or bare soil.
     if(kind!=3.) alive*=step(.3,green);
+
+    [loop] for(int lawn=0;lawn<_Park100Count;lawn++){
+        float2 delta=p-_Park100Clear[lawn].xy;
+        alive*=step(_Park100Clear[lawn].z,dot(delta,delta));
+    }
 
     float3 offset=float3(0,0,0), n=float3(0,1,0);
     colour=float4(tint,1);
