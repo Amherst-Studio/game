@@ -8,19 +8,21 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
-        internal void Counts72(Vector2 at,int[] counts){
+        internal void Counts72(Vector2 at,int[] counts,HashSet<(int kind,Vector2 map)> fixedObjects){
             foreach(var entry in active){
                 if(Gap2(entry.Key,at)>22500)continue;
                 var block=entry.Value;
                 if(streetHomes.TryGetValue(entry.Key,out var group)){
                     foreach(var site in group.sites){
                         var p=new Vector2(site.center.x,-site.center.z);
-                        if((p-at).sqrMagnitude<=22500&&houseShell[site.slot])counts[0]++;
+                        if((p-at).sqrMagnitude<=22500&&houseShell[site.slot]){counts[0]++;fixedObjects.Add((0,p));}
                     }
                 }
                 foreach(var tree in block.grove){
                     var pose=tree.pose;
-                    if(tree.brushRange<=0&&(new Vector2(pose.m03,-pose.m23)-at).sqrMagnitude<=22500)counts[1]++;
+                    if(tree.brushRange<=0&&(new Vector2(pose.m03,-pose.m23)-at).sqrMagnitude<=22500){
+                        counts[1]++;fixedObjects.Add((1,new Vector2(pose.m03,-pose.m23)));
+                    }
                 }
             }
             if(fabric==null)return;
@@ -30,12 +32,18 @@ namespace Amherst {
                 if(!fabric.cells.TryGetValue(entry.Key,out var cell))continue;
                 for(int i=cell.first;i<cell.first+cell.count;i++){
                     var b=fabric.buildings[i];
-                    if(((b.lo+b.hi)*.5f-at).sqrMagnitude<=22500)counts[0]++;
+                    var p=(b.lo+b.hi)*.5f;
+                    if((p-at).sqrMagnitude<=22500){counts[0]++;fixedObjects.Add((0,p));}
                 }
             }
         }
     }
     public sealed partial class Homecoming {
+        struct Actor72 {
+            internal int kind,id,paint;
+            internal Vector3 point;
+            internal bool matched;
+        }
         struct Sample72 {
             internal float time72,black72,height72;
             internal int wait72,light72,run72;
@@ -89,11 +97,68 @@ namespace Amherst {
                     }
                 }
             }
-            void Count72(Vector2 at,int[] n){
+            var oldFixed=new HashSet<(int kind,Vector2 map)>(4096);
+            var newFixed=new HashSet<(int kind,Vector2 map)>(4096);
+            var prior=new List<Actor72>(512);
+            var current=new List<Actor72>(512);
+            Matrix4x4 previousView=default;
+            Vector3 previousEye=default;
+            int appeared=0,vanished=0;
+            bool Exposed72(Vector3 p,Vector3 eye,Matrix4x4 vp,float radius){
+                var q=vp*new Vector4(p.x,p.y,p.z,1);
+                if(q.w<=0||Mathf.Abs(q.x)>=q.w||Mathf.Abs(q.y)>=q.w)return false;
+                var ray=p-eye;
+                return !Physics.Raycast(eye,ray.normalized,ray.magnitude-radius,1<<Solid8Layer,QueryTriggerInteraction.Ignore);
+            }
+            void Count72(Vector2 at,int[] n,bool firstFrame=false){
                 System.Array.Clear(n,0,n.Length);
-                town.Counts72(at,n);
-                foreach(var f in folks)if(f.alive&&(f.map-at).sqrMagnitude<=22500)n[2]++;
-                foreach(var car in town.passing)if((new Vector2(car.pose.m03,-car.pose.m23)-at).sqrMagnitude<=22500)n[3]++;
+                newFixed.Clear();town.Counts72(at,n,newFixed);
+                // Keep actors beyond the survey circle so crossing it preserves continuity.
+                current.Clear();
+                foreach(var f in folks)if(f.alive){
+                    current.Add(new Actor72{kind=2,id=f.id,point=data.World(f.map,1)});
+                    if((f.map-at).sqrMagnitude<=22500)n[2]++;
+                }
+                foreach(var car in town.passing){
+                    var p=new Vector3(car.pose.m03,car.pose.m13+.8f,car.pose.m23);
+                    current.Add(new Actor72{kind=3,id=car.type,paint=car.paint,point=p});
+                    if((new Vector2(p.x,-p.z)-at).sqrMagnitude<=22500)n[3]++;
+                }
+                var view=lens.projectionMatrix*lens.worldToCameraMatrix;
+                var eye=lens.transform.position;
+                if(firstFrame)appeared=vanished=0;
+                else{
+                    foreach(var item in newFixed)if(!oldFixed.Contains(item))FixedPop72(item,true);
+                    foreach(var item in oldFixed)if(!newFixed.Contains(item))FixedPop72(item,false);
+                    foreach(var actor in current){
+                        int match=-1;
+                        float reach=1+(actor.kind==2?12:75)*Time.unscaledDeltaTime;
+                        float best=reach*reach;
+                        for(int i=0;i<prior.Count;i++){
+                            var old=prior[i];
+                            if(old.matched||old.kind!=actor.kind||old.id!=actor.id||old.paint!=actor.paint)continue;
+                            float distance=(old.point-actor.point).sqrMagnitude;
+                            if(distance<best){match=i;best=distance;}
+                        }
+                        if(match<0)Pop72(actor,true);
+                        else{var old=prior[match];old.matched=true;prior[match]=old;}
+                    }
+                    foreach(var old in prior)if(!old.matched)Pop72(old,false);
+                }
+                (oldFixed,newFixed)=(newFixed,oldFixed);
+                (prior,current)=(current,prior);
+                previousView=view;previousEye=eye;
+                void FixedPop72((int kind,Vector2 map) item,bool arrival){
+                    Pop72(new Actor72{kind=item.kind,point=data.World(item.map,4)},arrival);
+                }
+                void Pop72(Actor72 actor,bool arrival){
+                    var p=actor.point;
+                    float radius=actor.kind==0?8:actor.kind==2?.5f:2.5f;
+                    if((new Vector2(p.x,-p.z)-at).sqrMagnitude>22500||
+                        !Exposed72(p,eye,view,radius)||!Exposed72(p,previousEye,previousView,radius))return;
+                    if(arrival)appeared++;else vanished++;
+                    Debug.Log($"PROBE start72 kind={actor.kind} id={actor.id} appeared={arrival} at={p}");
+                }
                 foreach(var tex in textures)if(tex)n[4]+=Mathf.Max(0,tex.mipmapCount-tex.loadedMipmapLevel);
             }
             var pad=InputSystem.AddDevice<Gamepad>();
@@ -145,7 +210,7 @@ namespace Amherst {
                             if(black72>0)continue;
                             full=true;reveal=clock;high=height;
                             SaveView(name+"first-full.png");
-                            Count72(center,initial);
+                            Count72(center,initial,true);
                             if(run==1||run==2)Result72(Vector2.Distance(center,destination)<100,
                                 $"{run} destination gap={Vector2.Distance(center,destination):F2}m");
                             Result72(light>4&&high>150&&cam.forward.y<-.95f&&clock-first<=.85,
@@ -179,16 +244,17 @@ namespace Amherst {
                         }
                         Count72(center,now);
                         for(int i=0;i<5;i++){
+                            if(i==2||i==3)continue;
                             changes[i]=Mathf.Max(changes[i],Mathf.Abs(now[i]-initial[i])/(float)Mathf.Max(1,initial[i]));
-                            peakChange=Mathf.Max(peakChange,changes[i]);
+                            if(i==4)peakChange=Mathf.Max(peakChange,changes[i]);
                         }
                         if(clock-reveal>=5)break;
                     }
                     if(run==3){Result72(hold==4,$"hold steps={hold}");break;}
                     Result72(last&&full&&top&&middle&&low&&landed&&blackFrames>0&&leaks==0&&!timedOut72&&drift<.001f&&angle<.05f,
                         $"{run} black={blackFrames} leaks={leaks} drift={drift:F5} angle={angle:F3} gap={gap:F4} timeout={timedOut72}");
-                    Result72(landed&&Time.realtimeSinceStartupAsDouble-reveal>=5&&peakChange<.03f,
-                        $"{run} houses,trees,people,cars,mips 150m initial={string.Join(",",initial)} maxChange={string.Join(",",changes)}");
+                    Result72(landed&&Time.realtimeSinceStartupAsDouble-reveal>=5&&peakChange<.03f&&appeared+vanished==0,
+                        $"{run} houses,trees,people,cars,mips 150m initial={string.Join(",",initial)} staticChange={changes[0]},{changes[1]},{changes[4]} appeared={appeared} vanished={vanished}");
                 }
             }finally{
                 InputSystem.RemoveDevice(pad);

@@ -137,12 +137,13 @@ namespace Amherst
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
-        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
+        internal void Build(in Sources s,WorldData.Tile tile,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
             long clock=System.Diagnostics.Stopwatch.GetTimestamp();
             Array.Copy(from,grid,grid.Length);
             town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             if(hasLots32)TrimLots32(town.Data,origin);
+            MendRoad90(town.Data,tile,origin,s.loose);
             Cut();
             AsphaltUV(origin);
             took=(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000f/System.Diagnostics.Stopwatch.Frequency;
@@ -419,6 +420,47 @@ namespace Amherst
                 }
             }
         }
+        // Close small material holes only where asphalt surrounds a paved travel lane.
+        // Reuse the cut buffers before tessellation. Leave shoulders and dirt tracks intact.
+        const byte Seen90=5;
+        void MendRoad90(WorldData data,WorldData.Tile tile,Vector2 origin,byte[] loose){
+#if AMHERST_TESTS
+            tile.mended90=0;
+#endif
+            if(tile.roadIds.Length==0)return;
+            for(int start=Side+1;start<surface32.Length-Side-1;start++){
+                if(surface32[start]!=(byte)Kind.Open||surface32[start-1]!=(byte)Kind.Asphalt||
+                   surface32[start-Side]!=(byte)Kind.Asphalt)continue;
+                int count=1;
+                lattice[0]=start;surface32[start]=Seen90;
+                bool enclosed=true;
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    if(x==0||x==Side-1||z==0||z==Side-1||loose!=null&&loose[k]>=128){enclosed=false;break;}
+                    Visit(k-1);Visit(k+1);Visit(k-Side);Visit(k+Side);
+                }
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i];
+                    var p=origin+new Vector2(k%Side,k/Side)*.5f;
+                    var road=data.Nearest(tile,p);
+                    if(road.distance>road.width-.75f||data.spans.At(p)!=null)enclosed=false;
+                }
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    surface32[k]=(byte)(enclosed?Kind.Asphalt:Kind.Open);
+                    if(enclosed)a[k]=1;
+                }
+#if AMHERST_TESTS
+                if(enclosed)tile.mended90+=count;
+#endif
+                void Visit(int k){
+                    byte kind=surface32[k];
+                    if(kind==Seen90||kind==(byte)Kind.Asphalt)return;
+                    if(kind!=(byte)Kind.Open||count>=16){enclosed=false;return;}
+                    surface32[k]=Seen90;lattice[count++]=k;
+                }
+            }
+        }
         static float Sq(float v)=>v*v;
         static bool Near(Vector3 v,float r,float g,float b,float reach)=>Sq(v.x-r)+Sq(v.y-g)+Sq(v.z-b)<reach*reach;
         // Courts, tracks and pitches have drawn surfaces of their own.
@@ -637,7 +679,7 @@ namespace Amherst
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
             if(Valley.Headless)return;
-            packet.cut.Build(GroundSources43(tile),origin,packet.grid,this);
+            packet.cut.Build(GroundSources43(tile),tile,origin,packet.grid,this);
             packet.cut.Wear39(Data,tile,origin);
         }
         static readonly VertexAttributeDescriptor[] pavingLayout39={

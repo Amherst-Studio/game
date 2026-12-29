@@ -322,14 +322,24 @@ namespace Amherst
         // Police need no streamed cell (roads and heights are always loaded), so residency is not asked.
         int street13Dry,street13FarOff,street13Indoors,street13InView,street13Crowded;
         float street13LogAt;
+        bool PoliceVisible90(Vector2 at){
+            if(!coop16ServerOn&&Valley.Visible(data.spans.Position(at,null,1),4))return true;
+            if(!coop16On)return false;
+            for(int i=coop16ServerOn?1:0;i<coop16Guests.Length;i++){
+                var guest=coop16Guests[i];
+                if(i==Coop16Me||!guest.here||!guest.heard)continue;
+                var delta=at-guest.map;
+                // Allow for the chase camera and its quantized heading.
+                var forward=Direction((guest.pose.menClear>>4)*Mathf.PI/8);
+                if(delta.sqrMagnitude<20*20||delta.sqrMagnitude<600*600&&Vector2.Dot(delta,forward)>-.25f*delta.magnitude)return true;
+            }
+            return false;
+        }
         bool Street13SpawnCop(){
             Street13Cop free=null;
             foreach(var c in street13Cops)if(!c.on){free=c;break;}
             if(free==null){Street13SpawnNote("no free car");return false;}
-            // By road and out of sight: about the player while he is in view, else about the place last seen or reported
-            // and never ahead of somebody they lost (Police30.Joins). After three seconds without such a place, one
-            // in plain view if it is far enough to pass.
-            bool patrol=street13Stars==0,looked=street13Alert<=0,wide=street13Dry>=12,about=!patrol&&(street13Seen||!looked);
+            bool patrol=street13Stars==0,looked=street13Alert<=0,about=!patrol&&(street13Seen||!looked);
             var centre=street13Seen&&!patrol?player:street13LastSeen;
             // A nearby patrol can reach a compliant pedestrian quickly.
             bool local=!patrol&&!looked&&street13Stars==1&&Quiet65&&!Heat21Unknown&&(player-centre).sqrMagnitude<9;
@@ -349,7 +359,7 @@ namespace Amherst
                     Police30.Joins(q,player,going,street13LastSeen,street13Seen,looked,street13Stars);
                 if(!allowed){street13FarOff++;continue;}
                 if(town.InBuilding(q)){street13Indoors++;continue;}
-                if((!wide||d<180)&&(coop29Away?Vector2.Dot(Direction(heading),q-player)>0:Valley.Visible(data.World(q,1),3)&&Street13Line(player,q))){street13InView++;continue;}
+                if(PoliceVisible90(q)){street13InView++;continue;}
                 bool taken=false;
                 foreach(var c in street13Cops)if(c.on&&(c.map-q).sqrMagnitude<100)taken=true;
                 // Nor on top of anything that drives here.

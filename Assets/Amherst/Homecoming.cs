@@ -258,6 +258,7 @@ namespace Amherst
             if(!coop16ServerOn&&townAudio!=null){
                 long start75=Load13.Begin();
                 yield return townAudio.LoadCars75();
+                while(Voice76.Loading76)yield return null;
                 if(townAudio.Live){
                     wreck31Loops[0]=townAudio.Clip75("cars/implement");
                     wreck31Loops[1]=townAudio.Clip75("cars/hiss");
