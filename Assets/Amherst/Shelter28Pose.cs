@@ -239,7 +239,7 @@ namespace Amherst {
         void Shelter28SendPose(ref Coop29Pose p){
             if(shelter28View==null||!shelter28Near||arms29Held!=0)return;
             switch(shelter28Doing){
-                case Shelter28Job.Sit:p.pose=16;p.held=Break61Smoking?Break61Held:0;p.phase=Coop29Phase(Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));return;
+                case Shelter28Job.Sit:p.pose=16;if(Break61Smoking){p.held=Break61Held;p.aim=Break61Clock;}p.phase=Coop29Phase(Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));return;
                 case Shelter28Job.Saw:p.pose=25;p.held=12;p.phase=Coop29Phase((shelter28SawAt+1)*.5f);return;
                 case Shelter28Job.Hammer:p.pose=26;p.held=13;p.phase=Coop29Phase(shelter28Since/Shelter28Swing);return;
             }
@@ -253,7 +253,7 @@ namespace Amherst {
             if(!Shelter28Built)return false;
             for(int i=0;i<shelter28Seats.Length;i++)if((g.map-Shelter28SeatMap(i)).sqrMagnitude<.25f){
                 Shelter28Sit(rig,i,phase);
-                if(g.pose.held==Break61Held)Break61Frame(g.coop29Id,rig,Time.deltaTime);
+                if(g.pose.held==Break61Held)Break61Frame(g.coop29Id,rig,Time.deltaTime,g.pose.aim);
                 return true;
             }
             return false;
@@ -263,6 +263,7 @@ namespace Amherst {
             if(shelter28View==null)return;
             int id=guest.coop29Id;
             var p=guest.pose;float phase=p.phase/255f;
+            if(rig==null||p.held!=Break61Held)Break61Hide(id);
             int tool=rig!=null&&coop16On&&shelter28Near?p.held-11:-1;
             GameObject held=null;
             for(int i=0;i<3;i++){
