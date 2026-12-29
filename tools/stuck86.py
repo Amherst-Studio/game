@@ -1,16 +1,31 @@
-"""Run from the worktree root with Python and the installed .NET SDK. No Unity."""
+"""Run from the worktree root with Python and .NET. Use --before for the HEAD baseline."""
 from pathlib import Path
-import os, subprocess, tempfile
+import json, os, subprocess, sys, tempfile
+
+def blob(path):
+    return subprocess.check_output(['git','show','HEAD:'+path])
+
+def source(name):
+    p = 'Assets/Amherst/'+name+'.cs'
+    return (blob(p) if '--before' in sys.argv else Path(p).read_bytes()).decode('utf8').replace('\r\n','\n')
+
+fleet = blob('Assets/StreamingAssets/Cars18/fleet.bytes')
+bodies = json.loads(fleet[8:8+int.from_bytes(fleet[4:8],'little')])['bodies']
+rules = json.loads(blob('Assets/Resources/RoadRules.json'))
+# The 40 mph marker by the first junction is on the first pavement profile.
+widths = rules['profile'][0][3]
+half = (widths[0]+widths[1])/4
+assert rules['profile'][0][:3]==[0,2,40] and half<=4.2
 
 path = 'Assets/Amherst/Facing18.cs'
 before = subprocess.check_output(['git','show','HEAD:'+path], text=True)
-after = Path(path).read_text()
+after = source('Facing18')
 def model(src, name):
     start = src.index('internal struct Steer79')
     code = src[start:src.index('        partial class Neighbor',start)]
     return code.replace('Steer79',name).replace('Mathf.', 'M.')
 
-# Fleet and surface assets are external. Use fixed dimensions and dry pavement.
+# Dry pavement. The ramp and generic steering checks use the original fixture.
 support = r"""
 using System;
 using System.Diagnostics;
@@ -49,8 +64,12 @@ class Math86 {
  public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);
  public static float MoveTowards(float a,float b,float d)=>a+Clamp(b-a,-d,d);
 }
-class Cars18 {public static (float front,float back,float length,float tread) Body(int i)=>(1.35f,-1.25f,2.25f,1.5f);}
-class Valley {public const float Wet=0,Time=0;}
+class Cars18 {
+ static readonly (float,float,float,float)[] axles={""" + ','.join(
+    '('+','.join(str(x[k])+'f' for k in ('front','back','length','tread'))+')' for x in bodies) + r"""};
+ public static (float front,float back,float length,float tread) Body(int i)=>i==0?(1.35f,-1.25f,2.25f,1.5f):axles[i-1];
+}
+class Valley {public const float Wet=0,Time=0;public static float Hash01(int id,int seed)=>.999f;}
 enum Drive10Surface {Asphalt}
 class Drive10Pacejka {public static float Curve79(float shape,float ratio)=>1;}
 class Wreck31Damage { public float Power=1,steeringOffset=0;public int Flats=0;public float[] wheel=new float[4]; }
@@ -65,7 +84,7 @@ class Test {
  static Homecoming game=new();
 """
 # Use the actual ramp envelope and stop calculation on an unobstructed road.
-traffic = Path('Assets/Amherst/Crash8Traffic.cs').read_text()
+traffic = source('Crash8Traffic')
 ramp = traffic[traffic.index('        const int RampPast'):traffic.index('        // A car that is out round')]
 support += r"""
  class Side15Host {
@@ -74,12 +93,15 @@ support += r"""
   public static Vector2[] Side15RampAt={new(0,0)},Side15RampWay={new(1,0)};
  }
  enum Duty22 { None }
- enum Move22 { Lane }
+ enum Move22 { Lane, Dwell, Merge }
+ enum Driver22 { Local, Hurried, Careful, Senior71, Student, Visitor }
  struct Intent {
   public float cap,throttle71,yield89,stop89,brake71,coast71,acceleration71;
   public bool late71;
   public bool Priority;
   public Move22 move;
+  public Driver22 driver;
+  public float retry;
  }
  readonly System.Collections.Generic.List<Neighbor> traffic=new();
  static void Flash22(Neighbor c){}
@@ -92,6 +114,11 @@ support += r"""
   public Vector2 lane,forward=new(1,0);
   public float speed,offset86,crash8Want,crash8Swerve;
   public bool curving=false,braking;
+  public bool held=false,gone=false;public float holdFor=0;
+  public int life21=0,waitUid62;
+  public string waitReason62;
+  public TrafficWait meeting;
+
   public int crash8Past=RampPast;
  }
  static float BodyWidth(Neighbor c)=>c.width;
@@ -117,13 +144,197 @@ support += r"""
   Check(car.lane.x>=12,"ramp timeout");
  }
 """ + ramp.replace('Mathf.', 'M.')
-manners = Path('Assets/Amherst/Manners22.cs').read_text()
-queue = Path('Assets/Amherst/Traffic.cs').read_text()
+manners = source('Manners22')
+queue = source('Traffic')
 support += manners[manners.index('        static void Accelerate71'):manners.index('        bool Farm22')].replace('Mathf.', 'M.')
-support += queue[queue.index('        static float QueueSpeed'):queue.index('        // Cars step')].replace('Mathf.', 'M.')
-solid = Path('Assets/Amherst/TrafficSolid.cs').read_text()
+support += queue[queue.index('        // Solve v*t'):queue.index('        // Cars step')].replace('Mathf.', 'M.')
+solid = source('TrafficSolid')
 support += solid[solid.index('        static float BoxGap'):solid.index("        // A traffic car will")].replace('Mathf.', 'M.')
-support += traffic[traffic.index('        const float PassSpeed89'):traffic.index('        // Held up behind a wreck:')].replace('Mathf.', 'M.')
+support += traffic[traffic.index('        static float Half22'):traffic.index('        // After the lane pose')].replace('Mathf.', 'M.')
+support += solid[solid.index('        struct TrafficWait'):solid.index('        TrafficWait guideWait')]
+probe = source('Stuck86Probe')
+# Clear terrain for the two drivers. Extract the pair decision and shoulder distance.
+if 'void MeetPair92' in solid:
+    support += solid[solid.index('        void MeetPair92'):solid.index('        void SolidStep')]
+    support += 'float Shoulder92(Neighbor c,float travel){'+solid[solid.index('            return 1.2f;',solid.index('float Shoulder92')):solid.index('        void MeetPair92')]
+    support += 'float Target92(Neighbor c)=>c.meeting.shoulder92;'
+else:
+    support += 'void MeetPair92(Neighbor go,Neighbor back){go.meeting.Meet(back.uid,true);back.meeting.Meet(go.uid,false);} float Target92(Neighbor c)=>0;'
+
+life = source('TrafficLife')
+decision = life[life.index('                if(car.pull22==0&&'):life.index('                Crash8Offset(car,meters,dt);')]
+support += 'void Decide92(Neighbor car,Vector2 lane,float meters){'+decision[decision.index('))')+2:]+'}\n'
+if 'ServiceQueue92' not in traffic:
+    old = life[life.index('                        float stop=RunUp89'):life.index('                    float queue=QueueSpeed(gap-space')]
+    support += 'float ServiceQueue92(Neighbor car,Neighbor other,float gap,float lead,ref bool wait){float space=0;'
+    support += old.rsplit('}',1)[0].replace('Mathf.', 'M.')+'return QueueSpeed(gap-space,lead);}'
+support += 'static readonly Vector2 road92=new('+','.join(str(x)+'f' for x in rules['marker'][0][2:4])+');'
+support += traffic[traffic.index('        void Crash8Offset'):traffic.index('            if(car.crash8Blend!=default')].replace('Mathf.', 'M.')+'}\n'
+
+
+support += ' static readonly (float length,float width)[] fleet={'+','.join(
+    f"({2*b['length']}f,{2*b['width']}f)" for b in bodies)+'};\n'
+support += f' const float half92={half}f;\n'
+support += r"""
+ const bool coop16ServerOn=false;
+ const float Life21Wait35=1;
+ bool OwnRound16(Neighbor c)=>false;
+ bool Unloading22(Neighbor c)=>c.manners22.move==Move22.Dwell;
+ bool Parked86(Neighbor c)=>Unloading22(c)||c.gone;
+ bool Life21Leaving(Neighbor c)=>false;
+ bool Life21Beside(Neighbor a,Neighbor b)=>false;
+ float Life21Extra(Neighbor c)=>0;
+ float Life21Round(Neighbor a,Neighbor b)=>float.PositiveInfinity;
+ Neighbor Van92(){
+  var van=new Neighbor{uid=4,crash8Past=0,length=fleet[11].length,width=fleet[11].width};
+  van.manners22.move=Move22.Dwell;
+  return van;
+ }
+ void Approach92(){
+  Side15Host.Side15RampsUp=false;
+  const float dt=.05f;
+  Vector2 f=road92.normalized,right=new(-f.y,f.x);
+  float lane=M.Min(1.77f,.44f*half92);
+  var at=new Vector2(-3558.43f,12158.08f);
+  var van=Van92();
+  van.forward=f;van.lane=at+f*RunUp89(fleet[2].length,van.length);
+  float worst=0,minGap=99;
+  for(int shape=0;shape<fleet.Length;shape++)foreach(bool first in new[]{true,false})foreach(float vigor in new[]{0f,1f}){
+   var body=fleet[shape];traffic.Clear();
+   var car=new Neighbor{uid=1,length=body.length,width=body.width,crash8Past=0,speed=8,
+    forward=f,lane=van.lane-f*30};
+   var axis=car.lane-right*lane;
+   car.manners22.cap=18;car.manners22.throttle71=1.55f+1.9f*vigor;
+   car.manners22.brake71=6.4f+vigor;
+   traffic.Add(first?van:car);traffic.Add(first?car:van);
+   New steer=default;var facing=f;
+   bool passed=false;float t=0;
+   for(;t<24;t+=dt){
+    car.manners22.retry-=dt;
+    bool wait=false;
+    float gap=Vector2.Dot(van.lane-car.lane,f);
+    float cap=car.crash8Past!=0?PassSpeed89:gap<0?12:ServiceQueue92(car,van,gap,0,ref wait);
+    Accelerate71(car,wait?0:cap,wait,dt);
+    float roll=car.speed*dt;
+    car.stuck=car.speed<.1f?car.stuck+dt:0;
+    var actual=car.lane;
+    axis+=f*roll;car.lane=axis+right*lane;
+    Decide92(car,actual,roll);
+    Crash8Offset(car,roll,dt);
+    steer.Lane79(ref actual,ref facing,car.lane,f,roll,shape+1,dt,game);
+    car.lane=actual;
+    minGap=M.Min(minGap,BoxGap(actual,facing,body.length,body.width,van.lane,f,van.length,van.width,out _));
+    if(gap< -12&&M.Abs(Vector2.Dot(actual-van.lane,right))<.4f){passed=true;break;}
+   }
+   Check(passed,$"approach {body} stuck={car.stuck} speed={car.speed} wait={car.waitReason62}");
+   worst=M.Max(worst,t);
+  }
+  Console.WriteLine($"52 straight approaches: longest={worst:F2} minGap={minGap:F2}");
+  Check(minGap>=.7f,"service clearance");
+  Side15Host.Side15RampsUp=true;
+ }
+ void Solo92(){
+  Side15Host.Side15RampsUp=false;
+  var van=Van92();
+  float lane=M.Min(1.77f,.44f*half92);
+  Console.WriteLine($"road 0 half={half92} lane={lane} truck={fleet[11]} hatch={fleet[2]}");
+  // The stopped body can lead its route target. No roll means Lane79 cannot close the error.
+  foreach(float extra in new[]{0f,1.5f})foreach(float error in new[]{0f,1.1f})foreach(var body in fleet)
+  foreach(Driver22 style in Enum.GetValues<Driver22>())foreach(bool first in new[]{false,true}){
+   traffic.Clear();
+   float stop=RunUp89(body.length,van.length);
+   var car=new Neighbor{uid=1,length=body.length,width=body.width,crash8Past=0,
+    lane=new(-stop-extra-error,0),stuck=0};
+   car.manners22.driver=style;car.manners22.cap=18;
+   traffic.Add(first?van:car);traffic.Add(first?car:van);
+   bool brake=false;Check(ServiceQueue92(car,van,stop,0,ref brake)==0,"queue standstill");
+   for(int tick=0;tick<85&&car.crash8Past==0;tick++){
+    car.manners22.retry-=.05f;
+    car.stuck+=.05f;
+    Decide92(car,new(-stop-extra,0),0);
+   }
+   Check(car.crash8Past==4&&car.crash8Want>=-4.6f&&car.crash8Want<0,$"solo extra={extra} targetError={error} body={body}");
+  }
+  // A replenished oncoming lane can veto the same 11 m stop on every retry.
+  traffic.Clear();
+  var hatch=new Neighbor{uid=1,crash8Past=0,stuck=6,length=fleet[2].length,width=fleet[2].width};
+  hatch.lane=new(-RunUp89(hatch.length,van.length),0);
+  var opposing=new Neighbor{uid=9,lane=new(4,-2*lane),forward=new(-1,0),speed=10};
+  traffic.Add(hatch);traffic.Add(van);traffic.Add(opposing);
+  Crash8Round(hatch);
+  Check(hatch.crash8Past==0&&hatch.waitReason62=="passing gap","unsafe opposing lane");
+  opposing.lane=new(-24,-2*lane);
+  for(int j=0;j<8;j++){hatch.manners22.retry-=.05f;Crash8Round(hatch);}
+  Check(hatch.crash8Past==4,"oncoming tail cleared");
+  Side15Host.Side15RampsUp=true;
+ }
+ void Queue92(){
+  Side15Host.Side15RampsUp=false;
+  var van=Van92();
+  var cars=new Neighbor[3];
+  for(int i=0;i<3;i++){
+   cars[i]=new(){uid=i+1,length=fleet[2].length,width=fleet[2].width,stuck=5,crash8Past=0};
+   traffic.Add(cars[i]);
+  }
+  traffic.Add(van);
+  float run=RunUp89(cars[0].length,van.length);
+  for(int i=0;i<3;i++){
+   for(int j=i;j<3;j++)cars[j].lane=new(-run-7.25f*(j-i),0);
+   for(int j=2;j>=i;j--)Crash8Round(cars[j]);
+   Check(cars[i].crash8Past==4,"queue blocked");
+   for(int j=i+1;j<3;j++)Check(cars[j].crash8Past==0,"jumped queue");
+   cars[i].lane=new(30+10*(3-i),0);
+   Crash8Round(cars[i]);
+  }
+  // Use the shot's 16:9 frustum and the retirement sphere on a level road.
+  Vector2 way=new(1,0),goal=default,p=new(-9,Offset89(0,cars[0].width,van.width*.5f));
+  Vector2 Life21Right(Vector2 v)=>new(-v.y,v.x);
+  Vector3 World(Vector2 v,float h)=>new(v.x,h,v.y);
+  void HoldCamera(Vector3 eye,Vector3 target,int angle){
+   var forward=Vector3.Normalize(target-eye);
+   var right=Vector3.Normalize(Vector3.Cross(forward,Vector3.UnitY));
+   var up=Vector3.Cross(right,forward);
+   float slope=M.Tan(angle*M.Deg2Rad*.5f);
+   // The leader signaled back, so the second car can close up to the truck.
+   for(int j=1;j<=2;j++){
+    var to=new Vector3(-run-7.25f*(j-1),.9f,0)-eye;
+    float z=Vector3.Dot(to,forward);
+    bool Inside(Vector3 axis,float t)=>M.Abs(Vector3.Dot(to,axis))<=z*t+4*M.Sqrt(1+t*t);
+    bool seen=z>=-4&&Inside(right,slope*16/9)&&Inside(up,slope);
+    Console.WriteLine($"queued driver {j+1}: seen={seen} distance={114-run-(j-1)*7.25f:F1}");
+    Check(seen,$"driver {j+1} eligible for retirement after 35 s");
+   }
+  }
+  int k=9;_ = k;_ = goal;
+""" + probe[probe.index('                    if(!shot'):probe.index('                        yield return Shot')].split('{',1)[1].replace('data.World(', 'World(') + """
+  Side15Host.Side15RampsUp=true;
+ }
+ void King92(){
+  var leader=new Neighbor{uid=5};var peer=new Neighbor{uid=7,forward=new(-1,0)};
+  ref var a=ref leader.meeting;ref var b=ref peer.meeting;a.blocker=7;b.blocker=5;
+  for(int i=0;i<4;i++){
+   if(i%2==1)MeetPair92(leader,peer);else MeetPair92(peer,leader);
+  }
+  Check(b.yieldTo==5&&b.back>5&&b.left>=6&&b.left<=10,"no shoulder retry");
+  // Two opposite cars sharing a centerline with five meters clear behind.
+  New go=default,back=default;
+  Vector2 p=new(0,0),q=new(7.25f,0),f=new(1,0),r=new(-1,0);
+  float x=0,y=q.x,shift=0,min=99;
+  for(int j=0;j<320;j++){
+   float roll=.05f*1.25f,reverse=M.Min(.05f*1.2f,M.Max(0,12.25f-y));
+   y+=reverse;x+=roll;
+   shift=M.MoveTowards(shift,Target92(leader),roll*.45f);
+   back.Lane79(ref q,ref r,new(y,-Target92(peer)),new(-1,0),-reverse,3,.05f,game);
+   go.Lane79(ref p,ref f,new(x,shift),new(1,0),roll,3,.05f,game);
+   min=M.Min(min,BoxGap(p,f,fleet[2].length,fleet[2].width,q,r,fleet[2].length,fleet[2].width,out _));
+   if(p.x>q.x+5)break;
+  }
+  Check(min>.15f&&p.x>q.x+5,"head-on clearance");
+  Console.WriteLine($"King shared lane minGap={min:F2}");
+  for(int t=0;t<161;t++){a.Tick(.05f,true);b.Tick(.05f,true);}
+  Check(a.first==0&&b.yieldTo==0,"hazards never released");
+ }
+"""
 support += r"""
  const float Walk12Brake=10;
  void Delivery(float dt,float length){
@@ -203,6 +414,12 @@ tests = r"""
   try{Run();}catch(Exception e){Console.Error.WriteLine(e);Environment.ExitCode=1;}
  }
  static void Run(){
+  int failures=0;
+  foreach(var test in new Action[]{new Test().Approach92,new Test().Solo92,new Test().Queue92,new Test().King92}){
+   try{test();Console.WriteLine(test.Method.Name+" passed");}
+   catch(Exception ex){Console.WriteLine(test.Method.Name+" FAILED "+ex.Message);failures++;}
+  }
+  Check(failures==0,"VAN92");
   var track=new Amherst.RaceTrack23{step=5,length=1000,half=5,pace=new float[200],bend=new float[200]};
   Array.Fill(track.pace,15);Array.Fill(track.bend,.001f);
   var race=new Amherst.Race23(track,13,true);
@@ -266,4 +483,5 @@ with tempfile.TemporaryDirectory(dir='.') as temp:
     subprocess.run(['dotnet',base/ver/'Roslyn/bincore/csc.dll','-nologo','-optimize+',
                     '-out:'+str(dll),'Assets/Amherst/Race23.cs',*['-r:'+str(p) for p in refs.glob('*.dll')],cs],check=True)
     (tmp/'test.runtimeconfig.json').write_text('{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}')
-    subprocess.run(['dotnet',dll],env=dict(os.environ,DOTNET_TieredCompilation='0'),check=True)
+    status = subprocess.run(['dotnet',dll],env=dict(os.environ,DOTNET_TieredCompilation='0')).returncode
+sys.exit(status)
