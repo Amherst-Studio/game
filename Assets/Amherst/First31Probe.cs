@@ -62,9 +62,48 @@ namespace Amherst
                 yield return Settle(5);
                 Missions13Check(walking&&stage46==Start46.Hattie&&chapter==0&&target<0,$"first31 school walking={walking} chapter={chapter} target={target}");
                 yield return Minute46(0);
+                // Check the seat before the wreck update can put the driver on the sidewalk.
+                var mine=Wreck31Here();
+                var saved=Wreck31At(mine.key);
+                try{
+                    walking=false;
+                    Calls46(0);
+                    Missions13Check(!missions13.In.HoldCalls36&&missions13.In.Request46==hattie46,
+                        "first31 Hattie due before fire");
+                    Wreck31Get(mine).damage=new Wreck31Damage();
+                    Wreck31Apply(mine,Wreck31Damage.Zone.Front,0,1,-1);
+                    Calls46(0);
+                    Missions13Check(Wreck31Current.Burning&&BusyCall46()&&missions13.In.HoldCalls36&&
+                        missions13.In.Request46<0&&!missions13.Offered[hattie46],"first31 fire in seat holds Hattie");
+                }finally{
+                    walking=true;
+                    if(saved==null)Wreck31Forget(mine.key);
+                    else Wreck31Get(mine).damage=saved;
+                }
+                // Another car burns beside the walker. Hattie is due even without getting in.
+                var spot=player+Vector2.right*3;
+                var beside=new Wreck31Car(Wreck31Park(spot),data.World(spot),Quaternion.identity);
+                var guestX=Vector4.positiveInfinity;
+                var guestY=Vector4.positiveInfinity;
+                guestX.w=spot.x+3;guestY.w=spot.y;
+                bool held=GuestFire46(spot,guestX,guestY);
+                guestX.w=spot.x+13;
+                Missions13Check(held&&!GuestFire46(spot,guestX,guestY),"first31 fourth guest leaves fire radius");
+                float before=elapsed46;
+                try{
+                    Wreck31Apply(beside,Wreck31Damage.Zone.Front,0,1,-1);
+                    yield return Missions13Frames(3);
+                    elapsed46=90;
+                    yield return Missions13Frames(5);
+                    Missions13Check(walking&&Clear46&&Wreck31At(beside.key)?.Burning==true&&
+                        missions13.In.HoldCalls36&&!missions13.Offered[hattie46]&&ring46<0,"first31 nearby fire holds Hattie");
+                }finally{
+                    Wreck31Forget(beside.key);
+                    elapsed46=before;
+                }
                 yield return Missions13Enter();
                 while(sat46>=0&&ring46<0&&Time.realtimeSinceStartup-sat46<5)yield return null;
-                Missions13Check(sat46>=0&&ring46>=sat46&&ring46-sat46<=5,$"first31 seat={sat46:F3} ring={ring46:F3} delay={ring46-sat46:F3}");
+                Missions13Check(sat46>=0&&ring46>=sat46&&ring46-sat46<=5&&missions13.Offered[hattie46],$"first31 fire clear seat={sat46:F3} ring={ring46:F3} delay={ring46-sat46:F3}");
                 yield return Minute46(1);
                 float yes=Time.realtimeSinceStartup;
                 yield return Missions13Press(missions13Digits[0]);
