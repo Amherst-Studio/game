@@ -129,7 +129,8 @@ namespace Amherst
             public int slot,id,rig,look,state,act,flags,pace,phase,scale,wide,wear,coat,trim;
             public float x,y,yaw,lift;
             public void Write(Net16Writer w){
-                w.Byte(slot);w.U16(id);w.Byte(rig);w.Byte(look);w.Byte(state);w.Byte(act);w.Byte(flags);
+                // Bit six is spare between the held and pursuit flags.
+                w.Byte(slot&255);w.U16(id);w.Byte(rig);w.Byte(look);w.Byte(state|((slot>>8)&1)<<6);w.Byte(act);w.Byte(flags);
                 w.Fixed32(Coop29Coord(x),100);w.Fixed32(Coop29Coord(y),100);w.Fixed16(Coop29Yaw(yaw),10000);
                 w.Byte(pace);w.Byte(phase);w.Byte(scale);w.Byte(wide);w.Fixed16(lift,100);
                 w.U16(wear);w.Byte(coat);w.Byte(trim);
@@ -139,6 +140,7 @@ namespace Amherst
                 x=Coop29Coord(r);y=Coop29Coord(r);yaw=Coop29Angle(r);
                 pace=r.Byte();phase=r.Byte();scale=r.Byte();wide=r.Byte();lift=r.Fixed16(100);
                 wear=r.U16();coat=r.Byte();trim=r.Byte();
+                slot|=(state&64)<<2;state&=~64;
                 if(slot>=FolkCapacity||rig>=FolkLooks.Rigs||look>=FolkLooks.PerRig||(state&71)>4||act>(int)Doing.Bus)r.Ok=false;
             }
         }
@@ -157,11 +159,12 @@ namespace Amherst
             public bool Read(Net16Reader r){
                 stamp=r.I32();int flag=r.Byte();local=flag==1;n=r.Byte();
                 if(flag>1||n>Coop16FolkMost||r.Left+7>Net16Session.Part)return r.Ok=false;
-                ulong low=0,high=0;
+                Span<ulong> slots=stackalloc ulong[(FolkCapacity+63)/64];
+                slots.Clear();
                 for(int i=0;i<n&&r.Ok;i++){
                     people[i].Read(r);int slot=people[i].slot;
                     if(!r.Ok)return false; // includes slot >= FolkCapacity
-                    ref ulong used=ref (slot<64?ref low:ref high);
+                    ref ulong used=ref slots[slot>>6];
                     ulong bit=1UL<<(slot&63);if((used&bit)!=0)return r.Ok=false;used|=bit;
                 }
                 keeper=255;serial=0;
