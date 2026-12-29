@@ -69,10 +69,17 @@ namespace Amherst
         Life21Audit life21Audit;
         bool Life21InCar(Neighbor c,Vector2 p)=>Mathf.Abs(Vector2.Dot(p-c.lane,Life21Right(c.forward)))<BodyWidth(c)*.5f&&
             Mathf.Abs(Vector2.Dot(p-c.lane,c.forward))<BodyLength(c)*.5f;
-        // -life21Part roads,disputes,poses,stops,soak runs only these parts. The soak is not part of the full run.
-        static bool Life21Part(string name){
-            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-life21Part");
-            return at<0||at+1>=args.Length?name!="soak":Array.IndexOf(args[at+1].Split(','),name)>=0;
+        // -life21Only roads,disputes,poses,stops,soak runs only these parts. The soak is not part of the full run.
+        static string[] Life21Parts35(){
+            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-life21Only");
+            if(at<0)at=Array.IndexOf(args,"-life21Part");
+            if(at<0)return new[]{"roads","disputes","poses","stops"};
+            if(at+1>=args.Length)throw new ArgumentException("Missing -life21Only part");
+            var parts=args[at+1].Split(',');
+            foreach(var part in parts)
+                if(part!="roads"&&part!="disputes"&&part!="poses"&&part!="stops"&&part!="soak")
+                    throw new ArgumentException("Unknown -life21Only part "+part);
+            return parts;
         }
         // The widening of the streets moved many pavements: the nearest one with six clear metres both ways.
         internal bool ProbePavement22(Vector2 near,out Vector2 spot,out float bearing){
@@ -227,6 +234,18 @@ namespace Amherst
             if(walking)ParkAside(player-dir*18,dir);
             Life21Camera(middle,right);
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+            // A live incident has priority over the staged approach, including after a jump.
+            // An unattended street event may take 115 game seconds to clear.
+            float until=Time.time+120;
+            while(Life21Gate(out _)==Life21Stop.EndNow||Life21Ride||Life21Event(middle)||
+                  rideCar14!=null&&(rideCar14.lane-middle).sqrMagnitude<80*80){
+                if(Time.time>=until){
+                    Life21Gate(out var reason);
+                    audit.Check(false,$"road {road.id} busy: {reason}, ride {Life21Ride}, event {Life21Event(middle)}");
+                    yield break;
+                }
+                yield return null;
+            }
             if(!Life21ForceRoad(road,to,miss)){audit.Check(false,"road fixture "+road.id);yield break;}
             Life21Camera(life21At,right);
             var front=life21Pair[0];var rear=life21Pair[1];
@@ -498,10 +517,17 @@ namespace Amherst
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
             if(!Life21ForceRoad(road,to,false)){a.Check(false,"shoved fixture");yield break;}
             StreetSetStars(0);
-            for(int i=0;i<1800&&!(life21Pair[0].exited&&life21Pair[1].exited)&&life21Stage!=Life21Stage.Idle;i++)yield return null;
+            // Exited is set when the door opens. Both drivers must be clear of their seats.
+            bool outside=false;
+            for(int i=0;i<1800&&life21Stage!=Life21Stage.Idle;i++){
+                var first=life21Pair[0];var second=life21Pair[1];
+                if(first.exited&&second.exited&&Life21Has(first.actor,out _)&&Life21Has(second.actor,out _)&&
+                   life21Cast[first.actor].slide==0&&life21Cast[second.actor].slide==0){outside=true;break;}
+                yield return null;
+            }
             var front=life21Pair[0];
             var loose=front.car==null?null:Life21Loose(front.car);
-            if(!life21Pair[0].exited||!life21Pair[1].exited||loose==null){a.Check(false,"shoved: drivers not out, stage "+life21Stage);yield break;}
+            if(!outside||loose==null){a.Check(false,"shoved: drivers not out, stage "+life21Stage);yield break;}
             var car=front.car;
             var other=life21Pair[1].car;
             // Neither too badly hurt to drive: that dice roll is not what is tested here.
@@ -590,6 +616,7 @@ namespace Amherst
             page=0;
             var at=new Vector2(place.x,place.z);
             var look=(new Vector2(place.tx,place.tz)-at).normalized;
+            ReleaseCamera(); // The walk raster follows the camera, which may still be at the crash.
             Place(at,Heading(look));
             yield return Settle(6);
             walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
@@ -817,6 +844,8 @@ namespace Amherst
             life21Audit.Check(crashes>0&&misses>0&&quarrels>1&&fights>0,$"soak 44 min: crashes {crashes}, near misses {misses}, quarrels {quarrels}, fights {fights}, falls {falls}");
         }
         internal IEnumerator Life21Probe(){
+            var parts=Life21Parts35();
+            bool Life21Part(string name)=>Array.IndexOf(parts,name)>=0;
             var a=life21Audit=new Life21Audit();
             a.path=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")??Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             if(string.IsNullOrWhiteSpace(a.path)||Valley.Headless)a.path=null;

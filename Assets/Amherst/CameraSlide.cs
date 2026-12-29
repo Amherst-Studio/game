@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amherst {
-    // The walking camera when something is behind the traveler: swing round to the clearer side, step out
-    // over a shoulder and rise, instead of closing in on the back of the coat. With nothing in the way every
-    // value below is zero and the picture is the one the chase camera always drew.
+    // Normal framing must not engage the wall slide, which holds a world bearing through turns.
     public sealed partial class Homecoming {
         const bool noSlide=false;
         float slideTurn,slideSide,slideLift,goalSide,heldBearing,lastBehind;
+        float shoulder32,blocked32,clear32,runPhase32,run32;
+        bool preferLeft32;
         bool slid,seeded;
         bool slideHidden,boxedIn;
         float floorLift;
@@ -17,7 +17,24 @@ namespace Amherst {
         static readonly float[] slideSides={0,.35f,-.35f,.6f,-.6f};
         const float Comfort=2.3f,Outlook=9;
 
-        void ResetSlide(){slideTurn=slideSide=slideLift=goalSide=0;slid=seeded=false;slideHidden=boxedIn=false;floorLift=0;steady=false;}
+        void ResetSlide(){
+            shoulder32=blocked32=clear32=runPhase32=run32=0;preferLeft32=false;
+            slideTurn=slideSide=slideLift=goalSide=0;slid=seeded=false;slideHidden=boxedIn=false;floorLift=0;steady=false;
+        }
+        bool ShoulderOpen32(Vector2 step,Vector2 back,float range,float straight){
+            return ShoulderFree(player+step)&&ShoulderFree(player+step*.5f)
+                &&Room(player+step,back,range)>=straight-.15f;
+        }
+        float ShoulderWish32(float dt,Vector2 lateral,Vector2 back,float range,float straight){
+            float step=.42f*(stroll33==ViewClose?.8f:stroll33==ViewFar?1.2f:1);
+            bool right=ShoulderOpen32(-step*lateral,back,range,straight);
+            blocked32=right?0:blocked32+dt;
+            clear32=right?clear32+dt:0;
+            if(blocked32>=.3f)preferLeft32=true;
+            if(clear32>=1)preferLeft32=false;
+            if(!preferLeft32)return right?-step:0;
+            return ShoulderOpen32(step*lateral,back,range,straight)?step:0;
+        }
         void LeafCutOff(){Shader.SetGlobalVector("_AmherstLeafCut",Vector4.zero);}
         static Vector2 Swing(Vector2 v,float a){
             float c=Mathf.Cos(a),s=Mathf.Sin(a);
@@ -78,7 +95,7 @@ namespace Amherst {
         }
         // The camera holds a direction in the world while it is slid, so turning the traveler does not
         // drag the lens through the wall beside them; it follows again once the way back is clear.
-        void SlideCamera(float dt,float range,ref Vector2 pivot,ref Vector2 offset,out float tight){
+        void SlideCamera(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight){
             tight=0;
             town.NearObstacles(player,Mathf.Max(range+1.6f,Outlook+1),slideWalls,slidePosts);
             float behind=Bearing(-offset);
@@ -139,7 +156,14 @@ namespace Amherst {
             else offset=-Toward(heldBearing);
             // Never step the shoulder into a wall on the way.
             var lateral=new Vector2(offset.y,-offset.x);
-            float reach=slideSide;
+            // Close has some lift even in open space. Only excess lift means a squeeze.
+            float baseline=Mathf.Clamp01((Comfort-.1f-range)/1.3f);
+            float centerLift=Mathf.Clamp01((Comfort-.1f-Mathf.Min(footDistance,straight))/1.3f);
+            bool free=onFoot&&!slid&&Mathf.Max(slideLift,centerLift)<=baseline+.05f;
+            float wish=free?ShoulderWish32(dt,lateral,-offset,range,straight):0;
+            if(!free){blocked32=clear32=0;preferLeft32=false;}
+            shoulder32=jump?wish:Mathf.MoveTowards(shoulder32,wish,dt*1.2f);
+            float reach=slideSide+(free?shoulder32:0);
             for(int i=0;i<3&&reach!=0&&!ShoulderFree(player+lateral*reach);i++)reach*=.5f;
             if(reach!=0&&!ShoulderFree(player+lateral*reach))reach=0;
             pivot=player+lateral*reach;
@@ -229,7 +253,7 @@ namespace Amherst {
             var eye=lens.transform.position;
             float gap=walker?Vector3.Distance(eye,walker.position+Vector3.up*(1.62f*PlayerSize)):0;
             return System.FormattableString.Invariant(
-                $"turn {slideTurn:F2} side {slideSide:F2} lift {slideLift:F2} range {footDistance:F2} headGap {gap:F2} hidden {(slideHidden?1:0)} player {player.x:F1},{player.y:F1} posts {slidePosts.Count} walls {slideWalls.Count}");
+                $"turn {slideTurn:F2} side {slideSide:F2} shoulder32 {shoulder32:F3} lift {slideLift:F2} range {footDistance:F2} headGap {gap:F2} hidden {(slideHidden?1:0)} player {player.x:F1},{player.y:F1} posts {slidePosts.Count} walls {slideWalls.Count}");
         }
     }
     public sealed partial class Neighborhood {

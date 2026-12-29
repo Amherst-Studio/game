@@ -51,6 +51,7 @@ Poly Haven artwork released under CC0
 https://polyhaven.com/license
 Qwantani Sunset Pure Sky by Greg Zaal and Jarod Guest
 Leafy Grass by Charlotte Baglioni
+forest_leaves_32: forest_leaves_02 by Poly Haven (CC0), large blotches taken out
 Clean Asphalt by Dimitrios Savva
 Worn Asphalt by Amal Kumar
 Grass Medium 01 by Rob Tuytel and Rico Cilliers
@@ -149,6 +150,10 @@ finishes and partly obscured paint are estimates.
 Radio songs and background music
 Made with Google Flow Music, an AI music tool. Artists, stations and hosts are invented.
 
+A scream you may know
+Take 4 of "Man eaten by alligator; screams", recorded for a 1951 film. From the Sunset
+Editorial collection, digitized by Craig Smith for USC Cinema, freesound.org/s/675810 (CC0).
+
 Additional characters, animations, vehicle models and adaptations
 See CastNotices.txt in this folder for the complete credits and licenses.
 
@@ -177,3 +182,8 @@ Potted Plant 02 by Rico Cilliers
 
 Lake Wyola: terrain, shore, roads, buildings and land cover from USGS 3D Elevation Program (public domain); MassGIS, MassDOT, MassDEP, MassWildlife.
 Houses, docks, boats and small things there are interpretations.
+
+Vehicle sound effects made with ElevenLabs (elevenlabs.io)
+
+Police
+Voices and sound effects made with ElevenLabs (elevenlabs.io)

@@ -18,8 +18,15 @@ namespace Amherst
             public FolkState state;
             public Vector2 map,vel,goal,from;
             public float heading,want,speed,pace,scale,phase,lift,clock,think,look2,hidden,side;
+            internal int poseTick71,poseFrame71;
+            internal float visit71;
         }
-        const int FolkCapacity=96;
+        // Four separated crowds, with room for encounters and all twelve faction members.
+        internal const int FolkCapacity=352;
+        const int CrowdLimit99=FolkCapacity-16-12;
+        int CrowdRoom99=>CrowdLimit99-(folkAlive-Factions28Bodies);
+        float CrowdScale99=>Mathf.Lerp(.45f,1,Mathf.InverseLerp(.5f,1,CrowdQuality71));
+        static readonly float[] downtown99={12,7,2,2,8,30,58,78,100,110,100,110,110,75,60,60,60,25,12};
         int folkRigsPerPerson=3;
         const float FolkNearRange=30,FolkMidRange=55,FolkDrawRange=135,FolkRetire=120;
         Folk[] folks;
@@ -35,6 +42,12 @@ namespace Amherst
         readonly int[] folkNearPick=new int[8];
         int folkSerial,folkAlive,folkTarget,folkSpawnSerial,folkPrefill;
         float folkCheck,folkScale=1;
+#if AMHERST_TESTS
+        internal bool townBaseline71;
+        bool Crowd71=>!townBaseline71;
+#else
+        bool Crowd71=>true;
+#endif
         Vector2 folkCentre;
         bool folkReady,folkAnnounced,streetFill;
         // counters read by the probe
@@ -45,9 +58,10 @@ namespace Amherst
         readonly System.Diagnostics.Stopwatch folkWatch=new System.Diagnostics.Stopwatch();
         double folkTickCost;
 
-        partial void FolkStart(){
-            if(activePerson==null)return;
+        IEnumerator<object> FolkStart(){
+            if(activePerson==null)yield break;
             float began=Time.realtimeSinceStartup;
+            double until=Time.realtimeSinceStartupAsDouble+.006;
             folkRoot=new GameObject("Townsfolk").transform;
             folkWalks=new FolkWalks(this);
             folks=new Folk[FolkCapacity];
@@ -55,25 +69,34 @@ namespace Amherst
             Folk9Sizes();
             int pooled=FolkLooks.Rigs*folkRigsPerPerson;
             folkPool=new CastRig[pooled];folkSkins=new SkinnedMeshRenderer[pooled];folkPoolUser=new int[pooled];folkPoolLook=new int[pooled];
-            Folk9Pool();
+            foreach(var step in Folk9Pool()){
+                if(Time.realtimeSinceStartupAsDouble<until)continue;
+                yield return null;
+                until=Time.realtimeSinceStartupAsDouble+.006;
+            }
             folkLooks=new FolkLooks();
             Folk9Materials();
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
-            FolkBake();
+            yield return null;
+            var baked=new Mesh();
+            try{foreach(var step in FolkBake(baked))yield return null;}
+            finally{Destroy(baked);}
             folkReady=true;folkPrefill=3;
             if(RoutineOn22)try{RoutineStart22();}catch(System.Exception e){RoutineFault22(e);}
             Rag10Init();
             Debug.Log($"AMHERST folk ready: {folkLooks.materials.Length} looks, {FolkLooks.Frames} poses x 2 tiers x {FolkLooks.Rigs} bodies ({folkLooks.Triangles0}/{folkLooks.Triangles1} tris), "+
                 $"{folkPool.Length} pooled rigs, setup {(Time.realtimeSinceStartup-began)*1000:F0} ms");
         }
-        void FolkBake(){
-            var baked=new Mesh();
+        System.Collections.IEnumerable FolkBake(Mesh baked){
+            double until=Time.realtimeSinceStartupAsDouble+.006;
             var vertices=new List<Vector3>(20000);var normals=new List<Vector3>(20000);var tangents=new List<Vector4>(20000);
             var uvs=new List<Vector2>(20000);
             for(int rig=0;rig<FolkLooks.Rigs;rig++){
                 var person=folkPool[rig*folkRigsPerPerson];
                 var skin=person.person.mid;
                 var shared=skin.sharedMesh;
+                // Both reductions consume the pose synchronously. Reuse its three arrays for every frame of this rig.
+                var v=new Vector3[shared.vertexCount];var n=new Vector3[v.Length];var t=new Vector4[v.Length];
                 shared.GetUVs(0,uvs);
                 var subs=new int[shared.subMeshCount][];
                 var coarse=new float[subs.Length];var rough=new float[subs.Length];
@@ -89,6 +112,12 @@ namespace Amherst
                 // Frame -1 is the standing pose that defines the clusters.
                 int frames=StreetLife?FolkLooks.Frames:FolkLooks.BaseFrames;
                 for(int f=-1;f<frames;f++){
+                    if(Time.realtimeSinceStartupAsDouble>=until){
+                        person.body.gameObject.SetActive(false);
+                        yield return null;
+                        until=Time.realtimeSinceStartupAsDouble+.006;
+                        person.body.gameObject.SetActive(true);
+                    }
                     if(f>=0&&Folk9Share(f)!=f){
                         int same=Folk9Share(f);
                         folkLooks.meshes[rig,0,f]=folkLooks.meshes[rig,0,same];folkLooks.meshes[rig,1,f]=folkLooks.meshes[rig,1,same];
@@ -100,7 +129,7 @@ namespace Amherst
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
                     var pose=skin.transform.localToWorldMatrix;
-                    var v=vertices.ToArray();var n=normals.ToArray();var t=tangents.ToArray();
+                    vertices.CopyTo(v);normals.CopyTo(n);tangents.CopyTo(t);
                     for(int i=0;i<v.Length;i++){
                         v[i]=pose.MultiplyPoint3x4(v[i]);
                         n[i]=pose.MultiplyVector(n[i]).normalized;
@@ -120,7 +149,6 @@ namespace Amherst
                 folkLooks.Triangles1=Mathf.Max(folkLooks.Triangles1,far.TriangleCount);
                 person.body.gameObject.SetActive(false);
             }
-            Destroy(baked);
         }
         partial void Rag10Tick(float dt);
         partial void FolkDispose(){
@@ -136,8 +164,17 @@ namespace Amherst
         partial void FolkCellRetired(in Valley.Cell cell){folkWalks?.Retire(cell.key);}
         partial void FolkReset(){
             if(!folkReady)return;
-            FolkClear();
+            Coop29ResetFolk();
             folkPrefill=3;   // once the camera has settled, fill the streets at once
+        }
+        void Coop29ResetFolk(){
+            if(!coop16On){FolkClear();return;}
+            // Kept slots still own their ids, rigs, conversations and routes.
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(f.alive&&!Coop29Keeps(f.map))FolkRemove(i);
+            }
+            Valley.WalkerCount=0;peopleNear22.frame=-1;
         }
         void FolkClear(){
             if(RoutineOn22)Unlink22();
@@ -149,6 +186,8 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            Voice76.StopCivilian76(100000+f.id);
+            f.poseTick71=-1;f.visit71=0;
             f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
             f.dogOwner22=0;f.grow22=1;
             if(wildDogs22!=null)for(int j=0;j<wildDogs22.Length;j++)
@@ -191,6 +230,7 @@ namespace Amherst
         // Peak heads within the walk raster, by part of town and hour.
         static readonly float[] streetHours={0,1,3,5,6,7,8,9,11,12,14,17,18,19,20,21,22,23,24};
         static readonly float[] streetCrowd={.1f,.05f,.02f,.02f,.08f,.3f,.62f,.75f,.95f,1,.88f,1,.95f,.82f,.6f,.45f,.3f,.18f,.1f};
+        float CrowdQuality71=>coop16ServerOn?1:Valley.Has("-quality")?Valley.Quality:gfx15.crowd;
         int StreetWanted(Vector2 at){
             var district=DistrictOf(at);
             float peak,late=1;
@@ -212,9 +252,19 @@ namespace Amherst
             if((district==Valley.District.Campus||district==Valley.District.College)&&hour>8&&hour<18&&Mathf.Repeat(hour,1)<.2f)day*=1.2f;
             if(hour>=20||hour<6)day*=late;
             float sky=Valley.Weather==2?.55f:Valley.Weather==3?.75f:Valley.Weather==1?.92f:1;
-            return Mathf.Min(FolkCapacity-16,Mathf.RoundToInt(peak*day*sky*Mathf.Lerp(.55f,1,Mathf.InverseLerp(.35f,1,Valley.Quality))*folkScale));
+            float quality=Mathf.Lerp(.55f,1,Mathf.InverseLerp(.35f,1,Valley.Quality));
+            if(Crowd71&&district==Valley.District.Downtown){
+                peak=1;quality=CrowdScale99;
+                for(int i=1;i<streetHours.Length;i++)if(hour<=streetHours[i]){
+                    day=Mathf.Lerp(downtown99[i-1],downtown99[i],Mathf.InverseLerp(streetHours[i-1],streetHours[i],hour));break;
+                }
+            }else if(Crowd71&&district==Valley.District.Campus){
+                peak=70;quality=CrowdScale99;
+                if(hour>=8&&hour<18)day=1;
+            }
+            return Mathf.Min(FolkCapacity-16-Factions28Bodies,Mathf.RoundToInt(peak*day*sky*quality*folkScale));
         }
-        Vector2 FolkEye=>new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
+        Vector2 FolkEye=>active72&&!bus72?player:new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
         // Build the walk raster around the camera, one cell a frame unless asked for all.
         void FolkCells(Vector2 eye,bool all){
             var mid=Cell(eye);
@@ -237,7 +287,7 @@ namespace Amherst
             for(int i=0;i<16;i++){
                 float a=i*Mathf.PI/8;
                 float run=FolkRun(p,Direction(a),9);
-                if(run>best+.01f){best=run;bearing=a;}
+                if(run>best+.01f){best=run;bearing=a;if(best>=9)break;}
             }
             return best;
         }
@@ -252,20 +302,43 @@ namespace Amherst
             return (p-player).sqrMagnitude>2.2f*2.2f;
         }
         int FolkSlot(){for(int i=0;i<folks.Length;i++)if(!folks[i].alive)return i;return -1;}
-        bool FolkSpawn(Vector2 eye,bool anywhere){
+        int CrowdRadius99(Vector2 eye,int target,out int count){
+            int near=0,mid=0;count=0;
+            foreach(var f in folks){
+                if(!f.alive||Factions28Member(f))continue;
+                float d=(f.map-eye).sqrMagnitude;
+                if(d<120*120)count++;
+                if(d<52*52)mid++;
+                if(d<27*27)near++;
+            }
+            if(near<Mathf.CeilToInt(target*.13f))return 27;
+            return mid<Mathf.CeilToInt(target*.30f)?52:0;
+        }
+        bool CrowdSeen99(Vector2 p,float radius=2){
+            return !coop16ServerOn&&(p-FolkEye).sqrMagnitude<94*94&&Valley.Visible(data.World(p,1),radius);
+        }
+        bool FolkSpawn(Vector2 eye,bool anywhere,int target99=0,int remaining99=0){
+            if(CrowdRoom99<=0)return false;
             var mid=Cell(eye);
-            float inner=anywhere?4:40,outer=anywhere?85:90;
+            bool downtown=Crowd71&&StreetLife&&DistrictOf(eye)==Valley.District.Downtown;
+            int radius=downtown?CrowdRadius99(eye,target99>0?target99:folkTarget,out _):0;
+            float inner=anywhere?4:downtown?7:40,outer=downtown?112:anywhere?85:90;
             int total=0;
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var c=folkWalks.Get(mid+new Vector2Int(i,j));
                 if(c!=null)total+=c.spots.Count;
             }
             if(total==0)return false;
-            for(int attempt=0;attempt<(anywhere?90:24);attempt++){
+            // Sample the nearby sidewalk directly before looking in all nine cells.
+            int local=radius==0?0:anywhere?180:48;
+            for(int attempt=0;attempt<local+(anywhere?100:downtown?48:24);attempt++){
                 int serial=++folkSpawnSerial;
                 int pick=Valley.HashInt(serial*7919+17,total);
                 Vector2 p=default;
-                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                if(attempt<local){
+                    p=eye+new Vector2(Valley.Hash01(serial,73)*2-1,Valley.Hash01(serial,74)*2-1)*radius;
+                    if((p-eye).sqrMagnitude>radius*radius||folkWalks.Kind(p)!=FolkWalks.Walk)continue;
+                }else for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                     var c=folkWalks.Get(mid+new Vector2Int(i,j));
                     if(c==null||pick<0)continue;
                     if(pick<c.spots.Count){p=c.spots[pick];pick=-1;}else pick-=c.spots.Count;
@@ -275,19 +348,28 @@ namespace Amherst
                 // Favour the nearer streets: life should be where it can be seen.
                 float keep=StreetLife?(d<40?1:d<55?.6f:d<70?.22f:.07f):d<45?1:d<62?.45f:.18f;
                 // Open greens have few walks close by: fill from further off.
-                if(StreetLife&&folkAlive<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
+                if(downtown)keep=d<50?1:d<74?.7f:.45f;
+                else if(StreetLife&&folkAlive-Factions28Bodies<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
                 if(Valley.Hash01(serial,31)>keep)continue;
-                if(!anywhere&&(d<90||RoutineOn22&&!coop16ServerOn)&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there
+                if(!anywhere&&CrowdSeen99(p,4))continue;
+                // Seed the view during a covered load, before filling behind the camera.
+                if(anywhere&&attempt<local/2&&!coop16ServerOn&&!Valley.Visible(data.World(p,1),.5f))continue;
+                if(coop16On&&Coop16Nearest2(p)<4*4)continue;
+                if(downtown&&(folkWalks.Kind(p)!=FolkWalks.Walk||town.Paving(p)==1||FolkOnRoad(p)))continue;
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
-                if(data.boltwood?.Opening(p,.65f)==true||!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
+                if(data.boltwood?.Opening(p,.65f)==true||!Folk9Roomy(p)||!FolkFree(p,downtown?1.85f:2.3f)||FolkBestRun(p,out float bearing)<(downtown?3.5f:5)||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;
                 if(FolkRun(p,Direction(bearing),3)<1.5f)bearing+=Mathf.PI;
                 int slot=FolkSlot();
                 if(slot<0)return false;
                 var f=FolkMake(slot,p,bearing);
                 if(RoutineOn22)try{if(RoutineCompany22(f))return true;}catch(System.Exception e){RoutineFault22(e);}
-                if(StreetLife){StreetCompany(slot,f,p,bearing);return true;}
-                if(!f.jogger&&Valley.Hash01(f.id,11)<.16f&&folkAlive<folkTarget){
+                if(StreetLife){
+                    int room=target99>0?remaining99-1:folkTarget+coop16FarFolk+Factions28Bodies-folkAlive;
+                    StreetCompany(slot,f,p,bearing,Mathf.Min(room,CrowdRoom99));
+                    return true;
+                }
+                if(!f.jogger&&Valley.Hash01(f.id,11)<.16f&&folkAlive-Factions28Bodies<folkTarget){
                     // Two acquaintances who have stopped to talk, along the walk.
                     var q=p+Direction(bearing)*.95f;
                     int other=FolkSlot();
@@ -315,6 +397,9 @@ namespace Amherst
             var f=folks[slot];
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
+#if AMHERST_TESTS
+            Hitch36.Current?.Person(f.id);
+#endif
             f.rig=(f.id+Valley.HashInt(f.id,2))%FolkLooks.Rigs;
             f.look=Valley.HashInt(f.id*31+5,FolkLooks.PerRig);
             f.scale=Mathf.Lerp(.94f,1.06f,Valley.Hash01(f.id,2));
@@ -325,7 +410,7 @@ namespace Amherst
             f.phase=Valley.Hash01(f.id,6);
             f.side=Mathf.Lerp(.4f,.75f,Valley.Hash01(f.id,7));
             f.map=f.from=f.goal=p;f.heading=f.want=bearing;f.vel=default;
-            Folk9Cast(f);
+            if(!StreetLife)Folk9Cast(f);
             f.state=FolkState.Walking;f.pace=1;f.partner=-1;f.near=-1;
             f.lift=folkWalks.Lift(p);
             f.clock=0;f.think=Valley.Hash01(f.id,8)*.2f;f.hidden=0;f.look2=Valley.Hash01(f.id,9)*9;
@@ -334,7 +419,7 @@ namespace Amherst
                 if(!f.jogger){
                     // Strollers, the ordinary and people who are late.
                     float gait=Valley.Hash01(f.id,4);
-                    f.speed=Mathf.Lerp(.85f,1.75f,gait*gait*(3-2*gait))*(Valley.Weather==2?1.15f:1);
+                    f.speed=Mathf.Lerp(1.1f,1.6f,gait);
                 }
                 StreetDress(f);
             }
@@ -347,22 +432,28 @@ namespace Amherst
         // ---------------------------------------------------------------
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
-            // A guest has no local rounds or door visits for mirrored actors.
-            if(mirroredCrowd22&&!TalkMirrored22){FolkClear();folkPrefill=1;}
-            mirroredCrowd22=TalkMirrored22&&(RoutineOn22||mannersLive22);
-            if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
             folkWatch.Restart();
-            if(coop16Client&&Coop16MirrorFolk(dt))return;
+            // A guest has no local rounds or door visits for mirrored actors.
+            if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
+            if(coop16Client&&Coop16MirrorFolk(dt)){folkTickCost=folkWatch.Elapsed.TotalMilliseconds;return;}
             Vector2 eye=FolkEye;
-            if((eye-folkCentre).sqrMagnitude>45*45){FolkClear();folkPrefill=Mathf.Max(folkPrefill,1);}
+            // A camera cut across the same block can leave both views on the same walkers.
+            if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
             if(folkPrefill>0){
                 if(--folkPrefill==0){
                     long h17=Load13.Begin();FolkCells(eye,true);Load13.End(Load13.FolkRaster,h17);
                     streetFill=true;
                     folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
-                    h17=Load13.Begin();folkTarget=FolkWanted(eye);
-                    for(int tries=0;tries<FolkCapacity*2&&folkAlive<folkTarget;tries++)if(!FolkSpawn(eye,true))break;
+                    h17=Load13.Begin();folkTarget=CrowdShare99(eye);
+                    // A missed sample in the nine raster cells need not end the whole fill.
+                    int misses=0,limit=Crowd71&&StreetLife&&DistrictOf(eye)==Valley.District.Downtown?12:3;
+                    CrowdRadius99(eye,folkTarget,out int present);
+                    for(int tries=0;tries<FolkCapacity*2&&present<folkTarget;tries++){
+                        int was=folkAlive;
+                        if(FolkSpawn(eye,true)){misses=0;present+=folkAlive-was;}
+                        else if(++misses>=limit)break;
+                    }
                     Load13.End(Load13.FolkCrowd,h17);
                 }
             }else{
@@ -372,27 +463,42 @@ namespace Amherst
                 if(folkCheck<=0){
                     folkCheck=.25f;
                     h17=Load13.Begin();
-                    folkTarget=FolkWanted(eye);
-                    int extra=folkAlive-coop16FarFolk-folkTarget;
+                    folkTarget=CrowdShare99(eye);
+                    int extra=folkAlive-Factions28Bodies-coop16FarFolk-folkTarget;
+                    bool downtown=Crowd71&&StreetLife&&DistrictOf(eye)==Valley.District.Downtown;
+                    int radius=downtown?CrowdRadius99(eye,folkTarget,out _):0;
+                    int replace=radius>0&&extra>=0?1:0;
+                    if(downtown&&!coop16On)extra-=folkTarget/24;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||f.rag!=null||f.life21!=0)continue;
-                        if(Protected22(i,f)||Rage27Driver(f.id))continue;
-                        float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
-                        bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
+                        if(!f.alive||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
+                        if(Protected22(i,f)||Rage27Driver(f.id)||Coop29Held(i)||Heat21OnPhone(f))continue;
+                        float d=coop16On&&Coop29OwnCrowd?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
+                        // The guest can see the crowd we send even when the host
+                        // looks away. Let people who walk out of range retire.
+                        bool seen=coop16On&&Coop29OwnCrowd&&Coop29Keeps(f.map,94)||
+                            !coop16ServerOn&&d<(Crowd71?120:95)&&Valley.Visible(data.World(f.map,1),1.5f);
+                        if(coop16On&&(f.map-eye).sqrMagnitude>120*120&&d<=120)continue;
                         f.hidden=seen?0:f.hidden+.25f;
-                        if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
+                        // A pinned actor still has a job even when the crowd target drops.
+                        bool exchange=replace>0&&!seen&&d>65&&!f.pinned&&f.act==Doing.None&&f.lead<0&&f.state==FolkState.Walking;
+                        if(exchange)replace--;
+                        if(exchange||(d>FolkRetire&&!CrowdSeen99(f.map))||(extra>0&&!seen&&!f.pinned&&d>20&&f.act!=Doing.Bus)||(!seen&&d>(Crowd71?104:90)&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
-                    for(int n=0;n<(StreetLife?4:3)&&folkAlive-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
+                    if(downtown)CrowdOutfits99();
+                    if(!downtown)for(int n=0;n<(StreetLife?4:3)&&folkAlive-Factions28Bodies-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                     Load13.End(Load13.FolkCrowd,h17);
                 }
             }
+            if(StreetLife&&folkPrefill==0&&Crowd71&&folkAlive-coop16FarFolk-Factions28Bodies<folkTarget&&
+                DistrictOf(eye)==Valley.District.Downtown)FolkSpawn(eye,false);
             if(StreetLife&&folkPrefill==0){
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
-            if(coop16On&&!coop16Client&&folkPrefill==0)Coop16FolkAround();
+            if(coop16On&&Coop29OwnCrowd&&folkPrefill==0)Coop16FolkAround();
             long r17=Load13.Begin();Rag10Tick(dt);Load13.End(Load13.FolkRag,r17);r17=Load13.Begin();
+            peopleNear22.frame=-1;
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkStep(i,folks[i],dt);
             Load13.End(Load13.FolkStep,r17);r17=Load13.Begin();
             FolkPublish();Load13.End(Load13.FolkPublish,r17);
@@ -403,16 +509,46 @@ namespace Amherst
             return from+Mathf.Clamp(a,-step,step);
         }
         void FolkStep(int index,Folk f,float dt){
+            if(f.coop29Down>0){
+                if(Guns27Dead(f)){
+                    if(Guns27BodyGone(f.guns27DiedAt,data.World(f.map,f.lift)))FolkRemove(index);
+                    return;
+                }
+                f.coop29Down=Mathf.Max(0,f.coop29Down-dt);
+                if(f.coop29Down==0){f.spared=Valley.Time+1.5f;f.hurt=true;rag10Recovered++;}
+                return;
+            }
             Vector2 before=f.map;
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;
             if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
-            if(Rag10On&&Rag10Step(f,dt)){f.seasonJump22=0;return;}
+            if(f.faction28!=0&&f.rag==null&&Factions28Step(f))return;
+            if(Rag10On&&Rag10Step(f,dt,index)){f.seasonJump22=0;return;}
             if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
             if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
+            if(coop16On&&Coop29HoldStep(index,f,dt))return;
             if(RoutineOn22)try{if(RoutineFoot22(f,dt))return;}catch(System.Exception e){RoutineFault22(e);}
             if(memory22!=null)try{if(TalkStand22(index,f,dt))return;}catch(System.Exception e){TalkFault22(e);}
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
+            if(f.visit71>0){
+                if(Interrupted22(f)||f.state!=FolkState.Walking||f.act!=Doing.None||f.life21!=0)f.visit71=0;
+                else{
+                    var to=f.face-f.map;
+                    f.visit71-=dt;
+                    if(to.sqrMagnitude<1.3f*1.3f||f.visit71<=0||FolkRun(f.map,to.normalized,.7f)<.7f){
+                        // Browse a window. A customer can disappear inside only out of view.
+                        if(to.sqrMagnitude<1.3f*1.3f&&!coop16On&&!Protected22(index,f)&&Hidden22(f.map,2)){
+                            FolkRemove(index);return;
+                        }
+                        f.visit71=-1;f.state=FolkState.Standing;
+                        f.clock=4+Valley.Hash01(f.id,74)*12;
+                        f.want=Heading(to);
+                    }else{
+                        f.think=.2f;f.want=Heading(to);
+                        if(Vector2.Dot(Direction(f.heading),to.normalized)<.7f)wanted=0;
+                    }
+                }
+            }
             float aside=0;
             bool follows=StreetLife&&StreetFollow(f,ref wanted,ref aside,dt);
             if(!follows)switch(f.state){
@@ -420,8 +556,10 @@ namespace Amherst
                     wanted=0;
                     if(f.partner>=0)f.heading=FolkTurn(f.heading,Heading(folks[f.partner].map-f.map),3*dt);
                     else if(f.act!=Doing.None)f.heading=FolkTurn(f.heading,Heading(f.face-f.map),3*dt);
-                    if(f.clock<=0||f.partner<0&&f.act==Doing.None){
+                    else if(f.visit71<0)f.heading=FolkTurn(f.heading,f.want,3*dt);
+                    if(f.clock<=0||f.partner<0&&f.act==Doing.None&&f.visit71>=0){
                         f.state=FolkState.Walking;
+                        f.visit71=0;
                         // The two leave together-ish, in opposite directions.
                         f.want=f.heading+Mathf.PI;f.think=0;f.partner=-1;f.act=Doing.None;
                     }
@@ -445,16 +583,22 @@ namespace Amherst
                     break;
                 }
                 default:
-                    if(f.think<=0){f.think=.16f;FolkSteer(f);}
+                    if(f.think<=0){
+                        bool far=Crowd71&&(f.map-folkCentre).sqrMagnitude>30*30&&(!coop16On||Coop16Nearest2(f.map)>30*30);
+                        f.think=far?.26f+.06f*Valley.Hash01(f.id,71):.16f;
+                        FolkSteer(f);
+                    }
                     f.heading=FolkTurn(f.heading,f.want,(f.jogger?3.2f:4.2f)*dt);
                     break;
             }
             if(f.state==FolkState.Crossing)FolkRound(f,ref wanted,dt);      // FolkCars.cs
             // Manners: the player and other people.
             Vector2 forward=Direction(f.heading),right=new Vector2(-forward.y,forward.x);
+            // One neighborhood query covers passing, companions and separation.
+            var neighbors=NearPeople22(f.map,10);
             float nudge=aside;
             if(f.state!=FolkState.Standing){
-                for(int j=0;j<folks.Length;j++){
+                foreach(int j in neighbors){
                     var g=folks[j];
                     if(j==index||!g.alive||j==f.lead||g.lead==index)continue;
                     Vector2 d=g.map-f.map;
@@ -467,9 +611,9 @@ namespace Amherst
                         if(sameWay||index>j)wanted*=sameWay?Mathf.Clamp01((ahead-.45f)*2):.35f;
                     }
                 }
-                Vector2 you=player-f.map;
+                Vector2 you=Coop29Nearest(f.map)-f.map;
                 float near=Bike29Riding?4.5f:walking?3f:5f;
-                if(!BoltwoodBelow&&you.sqrMagnitude<near*near){
+                if((coop16On||!BoltwoodBelow)&&you.sqrMagnitude<near*near){
                     float ahead=Vector2.Dot(you,forward),across=Vector2.Dot(you,right);
                     if(ahead>-.2f&&Mathf.Abs(across)<(Bike29Riding?1.35f:walking?1f:2.2f)){
                         nudge+=(across>0?-1:1)*1.3f;
@@ -478,7 +622,7 @@ namespace Amherst
                 }
             }
             // The one in front eases off for a companion who has dropped back.
-            if(StreetLife&&f.lead<0)for(int j=0;j<folks.Length;j++){
+            if(StreetLife&&f.lead<0)foreach(int j in neighbors){
                 var g=folks[j];
                 if(g.alive&&g.lead==index&&g.leadId==f.id&&Vector2.Dot(f.map-g.map,forward)>1.3f){wanted*=.7f;break;}
             }
@@ -488,6 +632,11 @@ namespace Amherst
                 Vector2 move=forward*speed+right*Mathf.Clamp(nudge,-.8f,.8f)*Mathf.Min(1,speed);
                 Vector2 next=f.map+move*dt;
                 if(f.state==FolkState.Crossing){if(!FolkCarStep(f.map,next))f.map=next;}
+                else if(f.state==FolkState.Walking&&folkWalks.Kind(f.map)==FolkWalks.None){
+                    // The normal step rejects every point until we reach the mask.
+                    if(Vector2.Dot(forward,Direction(f.want))>.7f&&Life21ClearStep(f,next))f.map=next;
+                    else f.think=0;
+                }
                 else if(folkWalks.Kind(next)!=FolkWalks.None&&!FolkBumps(f.map,next))f.map=next;
                 else if(folkWalks.Kind(f.map+forward*speed*dt)!=FolkWalks.None&&!FolkBumps(f.map,f.map+forward*speed*dt))f.map+=forward*speed*dt;
                 else{
@@ -497,16 +646,17 @@ namespace Amherst
                     else f.heading=FolkTurn(f.heading,f.want,7*dt);
                 }
             }
+            Organizer30Space(ref f.map);
             // Never stand inside one another.
-            for(int j=0;j<folks.Length;j++){
+            foreach(int j in neighbors){
                 var g=folks[j];
                 if(j==index||!g.alive||g.state==FolkState.Sitting)continue;
                 Vector2 d=f.map-g.map;float m=d.sqrMagnitude;
-                float room=.68f;
+                float room=f.state==FolkState.Waiting?.9f:.68f;
                 if(m>room*room)continue;
                 Vector2 push=m>1e-5f?d/Mathf.Sqrt(m):right;
                 Vector2 q=f.map+push*Mathf.Min(room-Mathf.Sqrt(m),1.2f*dt);
-                if(f.state==FolkState.Crossing||folkWalks.Kind(q)!=FolkWalks.None)f.map=q;
+                if(f.state==FolkState.Crossing||folkWalks.Kind(q)!=FolkWalks.None&&!FolkBumps(f.map,q))f.map=q;
             }
             if(data.boltwood?.Opening(f.map,.65f)==true)f.map=before;
             f.vel=(f.map-before)/dt;
@@ -521,6 +671,9 @@ namespace Amherst
         bool FolkBumps(Vector2 from,Vector2 to){
             if(data.boltwood?.Opening(to,.65f)==true||Rally21Bars(from,to))return true;
             if(!StreetLife)return false;
+            // The walk field also contains asphalt. Check the curb only when the half-meter cell changes.
+            if((Mathf.FloorToInt(from.x*2)!=Mathf.FloorToInt(to.x*2)||Mathf.FloorToInt(from.y*2)!=Mathf.FloorToInt(to.y*2))&&
+                town.Paving(to)==1&&town.Paving(from)!=1&&FolkOnRoad(to))return true;
             propScratch.Clear();KerbsideProps.Near(to,.14f,propScratch);
             foreach(var hit in propScratch)if((to-hit.position).sqrMagnitude<(from-hit.position).sqrMagnitude)return true;
             return false;
@@ -529,19 +682,24 @@ namespace Amherst
             Vector2 p=f.map;
             if(folkWalks.Kind(p)==FolkWalks.None){
                 // Pushed or rebuilt off the walk: head for the nearest piece of it.
-                for(float r=.5f;r<=5;r+=.5f)for(int i=0;i<12;i++){
+                for(float r=.5f;r<=12;r+=.5f)for(int i=0;i<12;i++){
                     var d=Direction(i*Mathf.PI/6);
-                    if(folkWalks.Kind(p+d*r)==FolkWalks.None)continue;
-                    f.want=f.heading=Heading(d);f.map=p+d*Mathf.Min(r,.25f);return;
+                    var goal=p+d*r;
+                    if(folkWalks.Kind(goal)!=FolkWalks.Walk||!Life21ClearStep(f,p+d*.1f))continue;
+                    if(!FolkOnRoad(p)&&FolkOnRoad(p+d*(r*.5f)))continue;
+                    // Stay in the walking state while returning across unmapped ground.
+                    f.want=Heading(d);return;
                 }
-                return;
+                f.want=f.heading+Mathf.PI;return;
             }
-            float best=float.NegativeInfinity,bearing=f.want,bestRun=0,ahead=FolkRun(p,Direction(f.heading),3);
+            float best=float.NegativeInfinity,bearing=f.want,bestRun=0,ahead=FolkRun(p,Direction(f.heading),4.5f);
             // Which way to turn at a junction changes every few seconds.
             float fancy=Valley.Hash01(f.id,(int)(Valley.Time/7))-.5f;
-            for(int i=-7;i<=7;i++){
+            // A clear straight path already wins the turn score.
+            if(ahead>=4.5f){bestRun=4.5f;bearing=f.heading;}
+            else for(int i=-7;i<=7;i++){
                 float turn=i*.22f;
-                float run=FolkRun(p,Direction(f.heading+turn),4.5f);
+                float run=i==0?ahead:FolkRun(p,Direction(f.heading+turn),4.5f);
                 float score=run-Mathf.Abs(turn)*1.15f+turn*fancy*.5f;
                 if(score>best){best=score;bearing=f.heading+turn;bestRun=run;}
             }
@@ -591,7 +749,7 @@ namespace Amherst
                     if(!gap||!sawRoad||d<3)continue;
                     var landing=q+dir*.6f;
                     if(folkWalks.Kind(landing)==FolkWalks.None)landing=q;
-                    if(town.Blocked(landing,.2f))break;
+                    if(town.Blocked(landing,.2f)||FolkOnRoad(landing))break;
                     if(StreetLife){
                         bool car=false;
                         for(float u=0;u<=1&&!car;u+=.05f)car=ParkedAt(Vector2.Lerp(f.map,landing,u),.3f);
@@ -603,6 +761,12 @@ namespace Amherst
                             thing=propScratch.Count>0;
                         }
                         if(thing)break;
+                    }
+                    // Leave a busy crossing to the people already waiting there.
+                    int waiting=0;
+                    foreach(int j in NearPeople22(f.map,4)){
+                        var other=folks[j];
+                        if(other.state==FolkState.Waiting&&(other.map-f.map).sqrMagnitude<9&&++waiting>=2)return false;
                     }
                     f.goal=landing;f.state=FolkState.Waiting;f.from=f.map;
                     f.clock=.5f+Valley.Hash01(f.id,(int)(Valley.Time*3))*1.1f;f.think=.2f;
@@ -654,7 +818,13 @@ namespace Amherst
             var right=new Vector2(-forward.y,forward.x);
             float way=forwardSpeed<0?-1:1;
             // A car left at the kerb, ahead in the direction of travel. With solid bodies the solver has that one (Crash8.cs).
-            if(StreetLife&&!(SolidWorldLive&&Crash8On)&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){blocked=true;return;}
+            if(StreetLife&&!(SolidWorldLive&&Crash8On)&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){
+#if AMHERST_TESTS
+                // Other stops and recoveries also park the chassis.
+                parkedStops60++;
+#endif
+                blocked=true;return;
+            }
             // With ragdolls the car does not stop short of anyone (Rag10Folk.cs).
             if(!Rag10On)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
@@ -675,39 +845,46 @@ namespace Amherst
             var caster=new RenderParams{receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
                 renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask,motionVectorMode=MotionVectorGenerationMode.Object};
             folkDrawnMid=folkDrawnFar=0;
+            float shadeReach=Mathf.Max(60,Neighborhood.gfx15CarShade);
+            float shadeReach2=shadeReach*shadeReach;
             streetKit?.Begin();
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive)continue;
                 Vector3 at=data.World(f.map,f.lift+.004f);
                 float d2=Valley.CamDistance2(at);
+                if(f.near<0&&((RoutineOn22?d2>=(Crowd71?120*120:95*95):d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,1.3f)))continue;
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 if(f.near>=0){
                     FolkPose(f,at,dt);
                     if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near]);
                     continue;
                 }
-                if((RoutineOn22?d2>=95*95:d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,1.3f))continue;
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
                 // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion.
-                caster.shadowCastingMode=d2<60*60?ShadowCastingMode.On:ShadowCastingMode.Off;
+                caster.shadowCastingMode=d2<shadeReach2?ShadowCastingMode.On:ShadowCastingMode.Off;
                 if(tier==0)folkDrawnMid++;else folkDrawnFar++;
-                int frame=f.pace<.3f?FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames)
-                    :f.jogger?FolkLooks.FirstRun+(int)(f.phase*FolkLooks.RunFrames)%FolkLooks.RunFrames
-                    :(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
-                if(StreetLife){
-                    int posed=StreetFrame(f);
-                    if(posed>=0)frame=posed;
-                    if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
+                // Stagger the distant baked poses. Keep movement continuous.
+                int tick=Mathf.FloorToInt(Valley.Time*(tier==0?12:6)+(i%7)/7f);
+                if(!Crowd71||d2<30*30||f.poseTick71!=tick){
+                    f.poseTick71=tick;
+                    int posed=StreetLife?StreetFrame(f):-1;
+                    f.poseFrame71=posed>=0?posed:
+                        f.pace<.3f?FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames)
+                        :f.jogger?FolkLooks.FirstRun+(int)(f.phase*FolkLooks.RunFrames)%FolkLooks.RunFrames
+                        :(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
                 }
+                int frame=f.poseFrame71;
+                if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
-                var set=folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
+                var set=f.faction28!=0?Factions28Set(f):folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
                 folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)));
                 for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
                     caster.material=set[s];
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
                 }
             }
+            folkFrame72=Time.frameCount;
             Rag10Late();
             streetKit?.Draw();
             if(RoutineOn22)try{RoutineLate22(dt);}catch(System.Exception e){RoutineFault22(e);}
@@ -729,13 +906,20 @@ namespace Amherst
         // Give the nearest visible people a full rig.
         void FolkAssignRigs(){
             int wanted=Mathf.Clamp(Mathf.RoundToInt(6*Valley.Quality),3,7),count=0;
+            // Fighting poses need a full rig, whatever the quality. A guest hears the pose, not the role.
+            foreach(var m in factions28Members)
+                if(m!=null&&m.slot>=0&&(m.role>=Faction28Role.Attack&&m.role<=Faction28Role.Cover||m.pose==Life21Pose.Guard)){wanted=Mathf.Max(wanted,5);break;}
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null)continue;
                 Vector3 at=data.World(f.map,f.lift);
-                float d=Life21RigDistance(f,Mathf.Sqrt(Valley.CamDistance2(at)));
+                float distance=Mathf.Sqrt(Valley.CamDistance2(at));
+                float d=Life21RigDistance(f,distance);
+                // A baked walk frame cannot turn its head.
+                if(f.life21Attention.event49&&distance<=40&&Valley.Visible(at+Vector3.up,1))d-=40;
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;
                 if(f.near>=0)d-=3;else if(d>FolkNearRange)continue;
+                if(f.faction28!=0&&distance<=15&&InView48(at)){wanted=7;d-=32;}
                 d-=f.life21First;
                 // insertion into the short list, at most FolkRigsPerPerson of one body
                 int same=0,worst=-1;
@@ -771,8 +955,12 @@ namespace Amherst
             var f=folks[index];
             folkPoolUser[s]=index;f.near=s;
             var person=folkPool[s];
-            int look=f.rig*FolkLooks.PerRig+f.look;
-            if(folkPoolLook[s]!=look){folkPoolLook[s]=look;folkSkins[s].sharedMaterials=folkLooks.materials[look];}
+            int look=f.faction28!=0?Factions28LookKey(f):f.rig*FolkLooks.PerRig+f.look;
+            if(folkPoolLook[s]!=look){
+                if(look>=1000||folkPoolLook[s]>=1000)Factions28Fit(f,folkSkins[s]);
+                else folkSkins[s].sharedMaterials=folkLooks.materials[look];
+                folkPoolLook[s]=look;
+            }
             person.left.planted=person.right.planted=false;
             person.body.localScale=new Vector3(f.wide,f.scale,f.wide);
             person.body.gameObject.SetActive(true);
@@ -781,6 +969,7 @@ namespace Amherst
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
             Folk9Near(f,at,dt);
+            if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
             if(Life21On)Life21Body(f,folkPool[f.near],dt);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }

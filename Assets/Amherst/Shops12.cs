@@ -45,7 +45,7 @@ namespace Amherst {
                     m.SetFloat("_Smoothness",.42f);m.SetFloat("_Metallic",0);
                     shops12Signs[k]=m;slots[first+k]=Shops12Book.SlotNames[k];mats[first+k]=m;
                 }
-                shops12Glass=Valley.NewMaterial("Shops12Glass");
+                shops12Glass=Valley.NewMaterial("Shops12GlassLook");
                 bool glass=shops12Glass!=null&&shops12Glass.shader.isSupported&&shops12Glass.shader.name=="Amherst/Fx/Shops12Glass";
                 Shops12Book.rooms=glass;
                 if(!glass){Debug.LogError("AMHERST shops12: no shop glass shader in this build");if(shops12Glass)Destroy(shops12Glass);shops12Glass=null;}

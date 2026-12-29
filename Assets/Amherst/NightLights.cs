@@ -92,6 +92,8 @@ namespace Amherst
             if(up<=0||muted){Sleep();return;}
             clock.Restart();
             int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality),4,MaxLights);
+            want=Mathf.Max(0,want-Homecoming.ActiveLights73);
+            if(want==0){Sleep();return;}
             var flat=new Vector3(forward.x,0,forward.z);
             flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
             var focus=eye+flat*15;
@@ -140,7 +142,7 @@ namespace Amherst
                     float x=s.lamp.lens.x-eye.x,z=s.lamp.lens.z-eye.z;
                     level=s.weight*up*(1-Ramp(52,73,Mathf.Sqrt(x*x+z*z)));
                 }
-                bool on=level>.002f;
+                bool on=level>.002f&&activeLights<MaxLights-Homecoming.ActiveLights73;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
                 if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(200000)*level*s.lamp.power;}
@@ -342,8 +344,12 @@ namespace Amherst
             var found=new List<NightRig.Lamp>();
             if(block.tile.roadside!=null)foreach(var part in block.tile.roadside)
                 if(part.kind==7)found.Add(NightLamp(part.pose.MultiplyPoint3x4(nightLensCentre),2));
+            // The lantern, bracket and road arm lamps stand where their posts are found in the drawn town: the list in
+            // NightLamps is from before the streets were widened. Only the other kinds still come from it.
             if(nightModelled.TryGetValue(cell,out var modelled))foreach(var v in modelled)
-                found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
+                if(v.w>2.5f)found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
+            if(block.tile.posts30!=null)foreach(var post in block.tile.posts30)
+                if(Broken30==null||!Broken30.broken.Contains(Homecoming.Key30(post.map,Solid8Source.Pole)))found.Add(NightLamp(post.head,post.kind));
             if(nightPoles.TryGetValue(cell,out var poles)){
                 if(!Valley.Headless&&!u5Arms.ContainsKey(cell)){
                     var arms=new GameObject("Lamp arms");

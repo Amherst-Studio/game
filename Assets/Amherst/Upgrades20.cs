@@ -10,9 +10,10 @@ namespace Amherst
     // such a car also stays where it was left from one visit to the next. Saved with the rest of the progress.
     [Serializable] public sealed class Car20
     {
-        public int own=-1;               // 0 the coupe, 1 the GT, -1 any other car
-        public int type,paint;
+        public int own=-1;               // 0 coupe, 1 GT, 2 V8, 3 hatch, -1 street
+        public int type,paint,coat78;
         public int engine,turbo,brakes,tires,box,manual,weight,height,stiff;
+        public string wreck;                // cold mechanical state of a kept street car
         public int spent;                // dollars paid, for selling back
         public float x,y,heading;        // where it stands, for cars not one's own
     }
@@ -68,7 +69,8 @@ namespace Amherst
             }
             return sum;
         }
-        public static float Lift(Car20 c)=>c==null?0:lifts[Mathf.Clamp(c.height,0,lifts.Length-1)];
+        public static float Lift(Car20 c)=>Lift(c?.height??0);
+        public static float Lift(int height)=>lifts[Mathf.Clamp(height,0,lifts.Length-1)];
         public static float Roll(Car20 c)=>c==null?1:c.stiff==1?1.25f:c.stiff==2?.7f:1;
         public static float Power(Car20 c)=>c==null?1:(1+.08f*Mathf.Clamp(c.engine,0,3))*(c.turbo>0?1.16f:1);
         public static float Grip(Car20 c,Drive10Surface surface){
@@ -125,9 +127,33 @@ namespace Amherst
                     try{JsonUtility.FromJsonOverwrite(U4Save.Get(Upgrades20Key),upgrades20Book);}
                     catch(Exception e){Debug.LogWarning("AMHERST upgrades save unreadable: "+e.Message);}
                 upgrades20Book.cars??=new List<Car20>();
+                if(!coop16On)foreach(var c in upgrades20Book.cars)Wreck31RestoreKept(c);
             }
             return upgrades20Book;
         }}
+        void Wreck31RestoreKept(Car20 c){
+            if(c.own>=0||string.IsNullOrEmpty(c.wreck)||(uint)c.type>=Valley.CarLength.Length)return;
+            var at=new Vector2(c.x,c.y);
+            long key=Wreck31Park(at);
+            if(!wreck31.ContainsKey(key))
+                Wreck31Get(new Wreck31Car(key,data.World(at,0),data.Orientation(at,c.heading),c.type)).damage=Wreck31Damage.Load(c.wreck);
+        }
+        void Wreck31SaveKept(){
+            if(upgrades20Book==null)return;
+            int seat=coop16Client?wreck31GuestSeat:0;
+            for(int i=0;i<upgrades20Book.cars.Count;i++){
+                var c=upgrades20Book.cars[i];
+                if(c.own>=0)continue;
+                var at=new Vector2(c.x,c.y);
+                long key=Wreck31Park(at);
+                if(c==upgrades20Taken||c==cameBuild21&&reserved21)key=Wreck31Taken(seat);
+                else if(coop16On){
+                    int index=Coop29Find(0,at);
+                    if(index<0||coop29Things[index].garage!=((seat<<13)|(i+1)))continue;
+                }else foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept==c){key=s.wreck31Key;break;}
+                c.wreck=Wreck31At(key)?.Save();
+            }
+        }
         internal List<Car20> Upgrades20Cars=>Upgrades20Book.cars;
         internal void Upgrades20Save(){
             if(!Upgrades20Write())return;
@@ -136,7 +162,7 @@ namespace Amherst
         // Into the progress file, not yet on disk: Homecoming.Save does that (CarFeelSave).
         bool Upgrades20Write(){
             if(testing||Valley.Testing||coop16ServerOn||upgrades20Book==null||U4Save==null)return false;
-            Upgrades20LooseNow();
+            Upgrades20LooseNow();Wreck31SaveKept();
             U4Save.Set(Upgrades20Key,JsonUtility.ToJson(upgrades20Book));
             return true;
         }
@@ -150,7 +176,8 @@ namespace Amherst
             if(upgrades20Forced!=null)return upgrades20Forced;
             if(missions13Lent||street13Other&&!walking&&Rally21.Is(Body21))return null;      // rally cars are as entered
             if(street13Other&&!walking)return upgrades20Taken;
-            int which=touring?0:1;
+            if(loaned78)return null;
+            int which=OwnSlot78;
             if(upgrades20Book!=null)foreach(var c in upgrades20Book.cars)if(c.own==which)return c;
             return null;
         }}
@@ -186,8 +213,8 @@ namespace Amherst
         }
         // The wheel mounts go down by the lift: the body then stands that much higher on its WheelColliders.
         // A body is lowered no further than leaves it 7 cm over the road, whatever its shape (-1: your own two).
-        float Upgrades20LiftOf(Car20 c,int shape){
-            float lift=Upgrades20.Lift(c);
+        float Upgrades20LiftOf(Car20 c,int shape)=>Upgrades20LiftOf(Upgrades20.Lift(c),shape);
+        float Upgrades20LiftOf(float lift,int shape){
             if(lift>=0||shape<0)return lift;
             var shell=town?.Street13Shell(shape%tune18Kind.Length);
             return shell==null?lift:Mathf.Max(lift,Mathf.Min(0,.072f-shell.bounds.min.y));
@@ -200,21 +227,22 @@ namespace Amherst
         // A car was got into (Street13Enter). One that has a record is known by where it stands.
         void Upgrades20Entered(Vector2 at,int type,int paint){
             upgrades20Taken=null;
-            if(Upgrades20.On)foreach(var c in Upgrades20Book.cars)
+            if(Upgrades20.On&&!coop16On)foreach(var c in Upgrades20Book.cars)
                 if(c.own<0&&c.type==type&&c.paint==paint&&(new Vector2(c.x,c.y)-at).sqrMagnitude<2.25f){upgrades20Taken=c;break;}
             tune18Key=int.MinValue;
         }
         // Left where it now is (Street13Leave).
         void Upgrades20Left(Vector2 at,float facing){
             var c=upgrades20Taken;
-            if(c!=null){c.x=at.x;c.y=at.y;c.heading=facing;Upgrades20Save();}
             upgrades20Taken=null;tune18Key=int.MinValue;
+            if(c!=null&&!coop16On){c.x=at.x;c.y=at.y;c.heading=facing;Upgrades20Save();}
         }
         // Cars with a record stand where they were left, after loading too.
         internal void Upgrades20Place(){
+            if(coop16On)return; // session cars come exclusively from the numbered list
             if(!upgrades20Placed){
                 upgrades20Placed=true;
-                foreach(var c in Upgrades20Book.cars)if(c.own<0)upgrades20Waiting.Add(c);
+                foreach(var c in Upgrades20Book.cars)if(c.own<0&&c!=upgrades20Taken)upgrades20Waiting.Add(c);
             }
             // A street's parked cars are made when its cell first loads: adding to a cell before that would
             // leave the street without its own, so a kept car waits for its cell.
@@ -227,6 +255,7 @@ namespace Amherst
         }
         internal void Upgrades20Stand(Car20 c){
             if(c.type<0||c.type>=Valley.CarLength.Length)return;
+            if(coop16On){Coop29OfferCar(c);return;}
             var at=new Vector2(c.x,c.y);
             if(!parkedCells.TryGetValue(WorldData.Cell(at),out var list)){if(!upgrades20Waiting.Contains(c))upgrades20Waiting.Add(c);return;}
             var deck=data.spans.Enter(at,Direction(c.heading));
@@ -265,6 +294,7 @@ namespace Amherst
             try{
                 Upgrades20Where(s);
                 var c=s.kept;s.kept=null;
+                Wreck31Move(s.wreck31Key,Wreck31Park(new Vector2(c.x,c.y)));
                 Upgrades20Stand(c);
                 Upgrades20Save();
             }catch(Exception e){s.kept=null;Debug.LogException(e);Cars20Fail(e);}
@@ -278,7 +308,9 @@ namespace Amherst
         }
         // How much higher a kept car's body is drawn where it is parked.
         float Upgrades20Parked(in ParkedSlot s){
-            if(!Upgrades20.On||upgrades20Book==null)return 0;
+            if(!Upgrades20.On)return 0;
+            if(coop16On)return s.build==0?0:Upgrades20LiftOf(Upgrades20.Lift(Coop29Part(s.build,Upgrades20.Height)),s.type);
+            if(upgrades20Book==null)return 0;
             foreach(var c in upgrades20Book.cars)
                 if(c.own<0&&c.height!=0&&c.type==s.type&&c.paint==s.paint&&(new Vector2(c.x,c.y)-s.map).sqrMagnitude<2.25f)return Upgrades20LiftOf(c,c.type);
             return 0;
@@ -290,7 +322,7 @@ namespace Amherst
         }
 
         // ---- "F TAKE CAR" says what kind of car it is
-        const string Manual20Plain="F   TAKE CAR";
+        static readonly string Manual20Plain=Pad16Hints.Either("{EnterExit}   TAKE CAR","{Board}   TAKE CAR");
         string manual20Prompt=Manual20Plain;
         int manual20Named=-1;
         bool Manual20Near(Street13Find found){
@@ -301,8 +333,8 @@ namespace Amherst
             else if(found.kind==2){type=found.slot.type;paint=found.slot.paint;}
             else if(found.kind==3){type=found.lot.type;paint=found.lot.paint;}
             else{type=found.type;paint=found.paint;}
-            bool converted=false;
-            if(found.kind==2&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
+            bool converted=coop16On&&found.kind==2&&Coop29Part(found.slot.build,Upgrades20.Manual)!=0;
+            if(!coop16On&&found.kind==2&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
                 if(c.own<0&&c.manual>0&&(new Vector2(c.x,c.y)-found.slot.map).sqrMagnitude<2.25f){converted=true;break;}
             int named=converted||Manual20.Trim(type,paint)?type:-1;
             if(named!=manual20Named){

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Amherst {
     public sealed partial class Homecoming {
         // The Rocketbox source clips are sampled offline (TravelBake). One rig
-        // per person, reparented at the F transition. Only one can be visible.
+        // per person, shared between the walker, driver and local street scenes.
         Transform walker,driver,castStore;
         int traveler;
         float stride,pace,runWeight,idleTime,seatTime;
@@ -29,9 +29,13 @@ namespace Amherst {
             }
         }
         sealed class BodySide {
+            internal int frame79=-2;
+            internal Vector3 elbow79;
             public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,lid,bottom,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
+            // Distal joints have no child. Keep the last measured direction in bind space.
+            internal readonly Vector3[] distal77=new Vector3[5];
             public readonly int sign;
             public readonly Quaternion restFoot;
             public bool planted;
@@ -56,6 +60,8 @@ namespace Amherst {
                 thigh=Find("Thigh");knee=Find("Calf");ankle=Find("Foot");toe=Find("Toe0");
                 for(int i=0;i<5;i++)for(int j=0;j<3;j++)
                     digits[i,j]=Find("Finger"+i+(j==0?"":j.ToString()));
+                for(int i=0;i<5;i++)
+                    distal77[i]=digits[i,2].InverseTransformDirection((digits[i,2].position-digits[i,1].position).normalized);
                 lookup.TryGetValue(side+"EyeBlinkTop",out lid);
                 lookup.TryGetValue(side+"EyeBlinkBottom",out bottom);
                 lookup.TryGetValue(side+"Eye",out eye);
@@ -76,6 +82,9 @@ namespace Amherst {
             }
         }
         sealed class CastRig {
+            internal int frame79=-2;
+            internal Vector3 last79;
+            internal float plant79;
             public readonly Transform body,pelvis,head,spine;
             public int glance,blink;
             public float lookTime,blinkTime,posture;
@@ -86,6 +95,8 @@ namespace Amherst {
             public readonly People20Rig person;
             // Cameron's bones were resized at import. Crowd variation is already on the outer transform.
             public readonly float stature;
+            public readonly Folk9State steps48=new Folk9State();
+            public readonly float boneScale48,stepSize48;
             public float WorldSize=>stature*body.lossyScale.y;
             public CastRig(GameObject prefab,Transform store,int id,bool crowd=false){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
@@ -97,7 +108,12 @@ namespace Amherst {
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
+                // Centimeter rigs carry a scale of 100 below the body. Measure it once in bind pose.
+                boneScale48=pelvis.lossyScale.y/body.lossyScale.y;
+                stepSize48=Mathf.Clamp(person.animator.avatar.isHuman?person.animator.humanScale/people20.source.humanScale:1,.8f,1.2f)*
+                    Mathf.Clamp(stature,.8f,1.2f);
                 var set=people20.sets[person.female?1:0];
+                steps48.gait.Prepare48(set);
                 idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
                 run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 Cull(body,pelvis);
@@ -118,13 +134,13 @@ namespace Amherst {
                 }
             }
         }
-        void CreateTravelers(){
+        void CreateTravelers(People20Library source){
             walker=new GameObject("On foot").transform;
             driver=new GameObject("At the wheel").transform;
             driver.SetParent(car,false);
             castStore=new GameObject("Travelers at rest").transform;
             castStore.gameObject.SetActive(false);
-            Folk9Load();
+            Folk9Load(source);
             travelers=new CastRig[CandidoTravelers()];
             for(int i=0;i<travelers.Length;i++)travelers[i]=new CastRig(i,castStore);
             ChooseTraveler(0);
@@ -135,13 +151,14 @@ namespace Amherst {
                 activePerson.body.gameObject.SetActive(false);
                 activePerson.body.SetParent(castStore,false);
             }
+            Switch30Visible[index]=false;
+            travelers[index].body.localRotation=Quaternion.identity;
             traveler=index;
             CandidoChosen();
             activePerson=travelers[traveler];
             PosePerson(0);
             activePerson.body.gameObject.SetActive(true);
         }
-        void NextTraveler()=>ChooseTraveler((traveler+1)%CandidoRoster);
         internal float PlayerSize=>activePerson?.stature??1;
         void AdvanceStride(float amount,bool running){
             // Per-cycle horizontal travel, measured from the original FBX
@@ -155,6 +172,7 @@ namespace Amherst {
             folk9Metres+=amount;
         }
         void PosePerson(float dt){
+            RestoreShoulders79();
             skipPoseWeight=0;
             CandidoGreet(dt);
             var rig=activePerson;
@@ -168,7 +186,8 @@ namespace Amherst {
             }
             if(driver.gameObject.activeSelf==walking)driver.gameObject.SetActive(!walking);
             if(walking&&Move10Limp)return;   // the rag doll has them (Move10Rag.cs)
-            rig.body.localPosition=Vector3.zero;
+            if(Board18Busy&&rig==board18Rig)rig.body.localScale=board18Size;
+            rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(walking){
                 idleTime=Mathf.Repeat(idleTime+dt,rig.idle.duration);
                 if(!walker.gameObject.activeSelf){
@@ -185,7 +204,11 @@ namespace Amherst {
             }
             Attention(rig,dt,stair);
             if(walking){SkipGesture(rig);Hold14(rig,dt);}
-            Board18Pose(rig);
+            Board18Pose(rig,dt);
+            if(Switch30Lives!=null){
+                if(walking)Switch30Act(traveler,Switch30Weight);
+                else if(Switch30Weight>0)rig.head.rotation=Quaternion.AngleAxis(30*Switch30Weight,Vector3.up)*rig.head.rotation;
+            }
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,
@@ -268,20 +291,41 @@ namespace Amherst {
             public readonly Vector3 goal;
             public readonly Quaternion rotation;
             public readonly float bodyRise,settle;
-            public FootTarget(Homecoming game,BodySide side){
+            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt){
                 Vector3 a=side.ankle.position,b=side.toe.position;
-                float baseY=game.walker.position.y;
-                float lift=game.landingSide==side.sign?game.landingLift:0;
-                var pin=game.Folk9Pin(side,a,b,baseY,out lift);
-                a+=pin;b+=pin;
-                float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
+                float baseY=guest==null?game.walker.position.y:guest.body.position.y;
+                float lift,grip,floor,toeFloor;
+                bool onToe;
+                Quaternion turn;
+                Vector3 pin;
+                if(guest==null){
+                    pin=game.Folk9Pin(side,a,ref b,baseY,out lift,out turn);
+                    grip=game.Folk9Grip(side);onToe=game.Folk9OnToe(side);
+                    a+=pin;b+=pin;
+                    floor=game.FootSurface(a);toeFloor=game.FootSurface(b);
+                }else{
+                    // A guest can be on a different floor. Use their own contacts and height.
+                    var s=guest.steps48;
+                    bool left=side.sign<0;
+                    ref var foot=ref (left?ref s.soles.left:ref s.soles.right);
+                    bool down=(s.gait.contact&(left?1:2))!=0;
+                    bool free=left?!s.soles.right.Stepping:!s.soles.left.Stepping;
+                    float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
+                    b=foot.Turn(a,b,Mathf.Min(heel,toe),down,dt);
+                    turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
+                    pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,guest.body.forward),
+                        down,s.gait.move>.5f?.24f:.12f,free,dt);
+                    lift=foot.lift;grip=foot.Grip;onToe=foot.OnToe;
+                    a+=pin;b+=pin;
+                    floor=game.GuestFloor48(a,baseY);toeFloor=game.GuestFloor48(b,baseY);
+                }
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
                 // Tilt planted feet onto ramps. On discontinuous stair risers
                 // lift the foot to the higher tread instead of tipping it 90°.
                 float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
                 float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
                 // A shoe the clip has down is put right down.
-                settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
+                settle=clearance>0?Folk9Foot.Settle(clearance,grip):0;
                 a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
@@ -290,15 +334,15 @@ namespace Amherst {
                     tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
                 // It turns about the toe when that is what stands.
-                if(game.Folk9OnToe(side)){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
-                rotation=tilt*side.ankle.rotation;
+                if(onToe){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
+                rotation=tilt*turn*side.ankle.rotation;
                 float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.
                 float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);
                 if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));
                 bodyRise=lift>0?0:raise;
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
-                if(game.floor==null){
+                if(guest==null&&game.floor==null){
                     var placed=goal;
                     var mount=game.walker;
                     float weight=game.town.HawthornSole(mount.position,mount.forward,side.sign,
@@ -311,24 +355,34 @@ namespace Amherst {
                 }
             }
         }
-        void SetFoot(BodySide side,FootTarget target){
-            var pole=walker.forward+walker.right*(side.sign*.084f);
+        float GuestFloor48(Vector3 point,float height){
+            var p=new Vector2(point.x,-point.z);
+            if(folkWalks==null||folkWalks.Kind(p)==FolkWalks.None)return height;
+            float y=data.Height(p)+folkWalks.Lift(p);
+            return Mathf.Abs(y-height)<.22f?y:height;
+        }
+        static void SetFoot(BodySide side,FootTarget target,Transform mount){
+            var pole=mount.forward+mount.right*(side.sign*.084f);
             Reach(side.thigh,side.knee,side.ankle,target.goal,pole);
             side.ankle.rotation=target.rotation;
         }
-        void PlantFeet(CastRig rig,float dt){
-            var left=new FootTarget(this,rig.left);
-            var right=new FootTarget(this,rig.right);
+        void PlantFeet(CastRig rig,float dt,bool guest=false){
+            var left=new FootTarget(this,rig.left,guest?rig:null,dt);
+            var right=new FootTarget(this,rig.right,guest?rig:null,dt);
             // The lower planted foot limits how far down the hips can sit
             // before reaching the leg extension limit.
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
             float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
-            walk23Sink=Folk9Foot.Sink(walk23Sink,ref walk23SinkSpeed,Mathf.Max(left.settle,right.settle),dt);
+            ref float sink=ref (guest?ref rig.steps48.soles.sink:ref walk23Sink);
+            ref float rate=ref (guest?ref rig.steps48.soles.sinkSpeed:ref walk23SinkSpeed);
+            sink=Folk9Foot.Sink(sink,ref rate,Mathf.Max(left.settle,right.settle),dt);
             rig.body.position+=Vector3.up*rise;
-            rig.pelvis.position+=Vector3.down*walk23Sink;
+            rig.pelvis.position+=Vector3.down*sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
-            SetFoot(rig.left,left);SetFoot(rig.right,right);FootHooks(rig);
+            var mount=guest?rig.body:walker;
+            SetFoot(rig.left,left,mount);SetFoot(rig.right,right,mount);
+            if(!guest)FootHooks(rig);
         }
 
         Vector3 leftGrip,rightGrip;
@@ -363,10 +417,10 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
-            PlaceArm(rig.left,leftGrip,frame);PlaceArm(rig.right,rightGrip,frame);
+            PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
-        void PlaceArm(BodySide side,Vector3 grip,Quaternion frame){
+        static void PlaceArm(BodySide side,Vector3 grip,Quaternion frame,Quaternion vehicle52){
             var hand=side.wrist;
             var fingers=side.digits;
             Vector3 toMiddle=fingers[2,0].position-hand.position;
@@ -376,7 +430,7 @@ namespace Amherst {
             Vector3 direction=(forward-.11f*outwards).normalized;
             Quaternion hold=Quaternion.LookRotation(direction,up)*Quaternion.Inverse(palm)*hand.rotation;
             Vector3 goal=grip+.026f*outwards-direction*(toMiddle.magnitude-.01f);
-            Reach(side.upper,side.lower,hand,goal,car.right*(.64f*side.sign)-car.up-car.forward*.32f);
+            Reach(side.upper,side.lower,hand,goal,vehicle52*new Vector3(.64f*side.sign,-1,-.32f));
             hand.rotation=hold;
             // Pose fingers around the rim in hand space, irrespective of the
             // authored bone roll or which side of the wheel is being gripped.

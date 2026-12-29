@@ -1,0 +1,16 @@
+{
+ "id":"change_ticket","rank":32,"kind":"job","title":"Validated","giver":"sterling","plan":"change_job","cash":25,
+ "blurb":"Take Blaine's parking tour to earn a lifetime pass through the barrier.",
+ "offer":{"by":"person","at":"lantern_3","after":["change_case"],"message":"I only validate people who appreciate parking. Care for a tasting?","yes":"I'll drive.","no":"I'm full."},
+ "actors":[{"id":"sterling","person":"sterling","at":"lantern_3"}],
+ "barks":{"wrong":[["sterling","Close. Try it again with your eyes shut. Now that we've stopped."]]},
+ "steps":[
+  {"id":"sample","goal":"Park a car for four seconds in each lot","set":{"sterling":"ride"},"say":[["sterling","Three lots. Four seconds in each. Let the engine settle. Listen to the ground."]],
+   "need":[{"is":"drive","types":["car"]},{"is":"collect","places":["bay_middle","bay_lane","bay_south"],"order":true,"keep":true,"stop":true,"hold":4}]},
+  {"id":"taste","goal":"Join Blaine beside the last lot","checkpoint":true,"set":{"sterling":"stand:change_taste"},"need":[{"is":"foot"},{"is":"talk","actor":"sterling"}]},
+  {"id":"answer","goal":"Describe the last space","say":[["sterling","What do you get from this one?"]],"need":[{"is":"heard"},{"is":"answer","options":["Asphalt.","Freedom.","Gravel, with a little regret."],"right":3}]},
+  {"id":"ticket","goal":"Collect the ticket","say":[["sterling","You have the palate. One ticket, validated for life."]],"need":[{"is":"heard"},{"is":"answer","options":["Whose life?","How long is that?"]}]}
+ ],
+ "bonus":[{"text":"No collisions","hits":0},{"text":"First try","fails":0}],
+ "ending":[["sterling","Read the back."]]
+}

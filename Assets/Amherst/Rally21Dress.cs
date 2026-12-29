@@ -12,7 +12,12 @@ namespace Amherst
         internal sealed class Item {
             public int kind,stage;public Vector2 a,b;   // the line it takes up on the map: equal ends for a small thing
             public Vector3 at;public Quaternion turn;
-            public Mesh mesh;                           // only for kind Single
+            public string model;
+            public float archScale;
+            public Mesh near,far;
+            public MeshFilter filter;
+            public MeshRenderer renderer;
+            public bool close;
             public float broken=-1;public Vector3 push;
             public Transform body;
         }
@@ -23,25 +28,22 @@ namespace Amherst
         internal readonly List<Car> cars=new List<Car>();
         internal readonly List<Vector3> clear=new List<Vector3>();      // x, y on the map and radius kept free of plants
         internal readonly Dictionary<Vector2Int,List<int>> bins=new Dictionary<Vector2Int,List<int>>();
-        internal readonly Mesh[] shapes=new Mesh[Kinds];
-        readonly List<Mesh> own=new List<Mesh>();
+        static readonly string[] Models={"RallyRight","RallyLeft","RallyFence","RallyTape","Bale","RallyTable","RallyBarrier"};
         readonly WorldData data;
         List<Vector4> road;List<float> roadHalf;
 
         static Rally21Props cached;
         internal static Rally21Props For(WorldData data){
-            if(cached==null||cached.data!=data){cached?.Release();cached=new Rally21Props(data);}
+            if(cached==null||cached.data!=data){cached=new Rally21Props(data);}
             return cached;
         }
-        void Release(){foreach(var m in own)Object.Destroy(m);own.Clear();}
 
         Rally21Props(WorldData data){
             this.data=data;
-            Shapes();
             Roads();
             foreach(var stage in Rally21.Stages){
-                Arch(stage,stage.start,"START",Ink.Green);Arch(stage,stage.finish,"FINISH",Ink.Green);
-                for(int k=0;k<stage.splits.Length;k++)Arch(stage,stage.splits[k],"SPLIT "+(k+1),Ink.Blue);
+                Arch(stage,stage.start,"START");Arch(stage,stage.finish,"FINISH");
+                for(int k=0;k<stage.splits.Length;k++)Arch(stage,stage.splits[k],"SPLIT "+(k+1));
                 StartArea(stage);
                 Boards(stage);
                 Corners(stage);
@@ -49,6 +51,7 @@ namespace Amherst
                 Drops(stage);
             }
             for(int i=0;i<items.Count;i++){
+                if(items[i].kind!=Single)items[i].model=Models[items[i].kind];
                 var key=Bin((items[i].a+items[i].b)*.5f);
                 if(!bins.TryGetValue(key,out var list))bins[key]=list=new List<int>(8);
                 list.Add(i);
@@ -114,23 +117,16 @@ namespace Amherst
             solids.Add(new WorldData.Footprint{low=true,rally=true,tall=tall,center=p,half=new Vector2(halfAcross,halfAlong),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
         }
 
-        void Arch(Rally21Stage s,float along,string word,Ink beam){
+        void Arch(Rally21Stage s,float along,string word){
             Vector2 p=s.Point(along),way=s.Way(along);
             float post=Edge(s,along)+1;
-            var m=new Build();
             foreach(int side in new[]{-1,1}){
-                m.Box(new Vector3(side*post-.14f,-.4f,-.14f),new Vector3(side*post+.14f,4.75f,.14f),Ink.White);
-                for(int k=0;k<4;k++)m.Box(new Vector3(side*post-.15f,.3f+k*1.1f,-.15f),new Vector3(side*post+.15f,.85f+k*1.1f,.15f),Ink.Red);
                 var at=s.Beside(along,side*post);
                 Solid(at,way,.2f,.2f);clear.Add(new Vector3(at.x,at.y,1.5f));
             }
-            m.Box(new Vector3(-post,3.55f,-.1f),new Vector3(post,4.85f,.1f),beam);
-            float wide=post*2-.5f;
-            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.48f,-.11f),wide,.5f,Ink.White,false);
-            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.48f,.11f),wide,.5f,Ink.White,true);
-            m.Words(word,new Vector3(0,3.88f,-.11f),wide,.42f,Ink.Yellow,false);
-            m.Words(word,new Vector3(0,3.88f,.11f),wide,.42f,Ink.Yellow,true);
-            Put(Single,s,p,way).mesh=Keep(m.Mesh("rally arch"));
+            var arch=Put(Single,s,p,way);
+            arch.model="Rally"+word.Replace(" ","");
+            arch.archScale=post/4f;
         }
 
         // Orange snow fence along both sides, the farm stand on the left, cars of spectators behind the fence.
@@ -155,7 +151,7 @@ namespace Amherst
                 if(!Free(p,3)||!Free(p+across*2.3f,1)||!Free(p-across*2.3f,.6f))continue;
                 if(Mathf.Abs(data.Height(p+across*2)-data.Height(p-across*2))>.7f)continue;
                 float a=WorldData.Heading(across);
-                cars.Add(new Car{map=p,pose=Matrix4x4.TRS(World(p,.012f),data.Orientation(p,a),Vector3.one),type=(s.index+parked*2)%6,paint=(s.index*3+parked*5)%12});
+                cars.Add(new Car{map=p,pose=Matrix4x4.TRS(World(p,.012f),data.Orientation(p,a),Vector3.one),type=Cars18.Ordinary78((s.index+parked*2)%6),paint=(s.index*3+parked*5)%12});
                 Solid(p,across,1,2.43f);clear.Add(new Vector3(p.x,p.y,3.2f));
                 parked++;
             }
@@ -167,11 +163,7 @@ namespace Amherst
                 float along=s.start+n*250;
                 Vector2 p=s.Beside(along,Edge(s,along)+1.1f);
                 if(!Free(p,.6f))continue;
-                var m=new Build();
-                m.Box(new Vector3(-.05f,-.3f,-.03f),new Vector3(.05f,1,.03f),Ink.Wood);
-                m.Box(new Vector3(-.55f,1,-.04f),new Vector3(.55f,1.55f,.04f),Ink.White);
-                m.Words((n*250).ToString(),new Vector3(0,1.275f,-.05f),.95f,.36f,Ink.Black,false);
-                Put(Single,s,p,s.Way(along)).mesh=Keep(m.Mesh("rally distance"));
+                Put(Single,s,p,s.Way(along)).model="Distance"+(n*250);
                 clear.Add(new Vector3(p.x,p.y,1));
             }
         }
@@ -242,12 +234,7 @@ namespace Amherst
             if(along<4||along>s.length-4)return;
             Vector2 way=s.Way(along)*ahead,right=new Vector2(-way.y,way.x),p=s.Point(along)+right*(Edge(s,along)+1.1f);
             if(!Free(p,.6f))return;
-            var m=new Build();
-            m.Box(new Vector3(-.05f,-.3f,-.03f),new Vector3(.05f,1,.03f),Ink.Wood);
-            m.Box(new Vector3(-.6f,1,-.04f),new Vector3(.6f,1.75f,.04f),Ink.Yellow);
-            m.Words("ROAD",new Vector3(0,1.5f,-.05f),1,.3f,Ink.Black,false);
-            m.Words("SLOW",new Vector3(0,1.15f,-.05f),1,.24f,Ink.Red,false);
-            Put(Single,s,p,way).mesh=Keep(m.Mesh("rally warning"));
+            Put(Single,s,p,way).model="RallyWarning";
             clear.Add(new Vector3(p.x,p.y,1));
         }
 
@@ -267,125 +254,12 @@ namespace Amherst
             }
         }
 
-        // ---- the shapes. Local space: -z faces the driver, x to the right, y up.
-        Mesh Keep(Mesh m){own.Add(m);return m;}
-        void Shapes(){
-            for(int side=0;side<2;side++){
-                var m=new Build();
-                m.Box(new Vector3(-.55f,-.3f,-.02f),new Vector3(-.47f,.7f,.04f),Ink.Wood);
-                m.Box(new Vector3(.47f,-.3f,-.02f),new Vector3(.55f,.7f,.04f),Ink.Wood);
-                m.Box(new Vector3(-.75f,.55f,-.04f),new Vector3(.75f,1.35f,.02f),Ink.Yellow);
-                float to=side==0?1:-1;
-                for(int c=-1;c<=1;c++){
-                    float x=c*.42f;
-                    Vector3 P(float along,float y)=>new Vector3(x+along*to,y,-.045f);
-                    // Mirrored for a left arrow, so the corners go round the other way to keep the front in front.
-                    void Half(Vector3 p,Vector3 q,Vector3 r,Vector3 w){if(to>0)m.Flat(p,q,r,w,Ink.Black);else m.Flat(w,r,q,p,Ink.Black);}
-                    Half(P(-.2f,1.24f),P(.02f,1.24f),P(.2f,.95f),P(-.02f,.95f));
-                    Half(P(-.02f,.95f),P(.2f,.95f),P(.02f,.66f),P(-.2f,.66f));
-                }
-                shapes[side==0?ArrowRight:ArrowLeft]=Keep(m.Mesh("rally arrow"));
-            }
-            var fence=new Build();
-            for(int k=0;k<=2;k++)fence.Box(new Vector3(-2+k*2-.03f,-.3f,-.03f),new Vector3(-2+k*2+.03f,1.15f,.03f),Ink.Wood);
-            for(int k=0;k<4;k++)fence.Box(new Vector3(-2,.22f+k*.24f,-.012f),new Vector3(2,.31f+k*.24f,.012f),Ink.Orange);
-            for(int k=0;k<20;k++)fence.Box(new Vector3(-1.93f+k*.2f,.22f,-.01f),new Vector3(-1.89f+k*.2f,1.03f,.01f),Ink.Orange);
-            shapes[Fence]=Keep(fence.Mesh("rally fence"));
-            var tape=new Build();
-            tape.Box(new Vector3(-2.03f,-.3f,-.03f),new Vector3(-1.97f,1,.03f),Ink.Wood);
-            for(int k=0;k<10;k++)tape.Box(new Vector3(-2+k*.4f,.86f,-.006f),new Vector3(-1.6f+k*.4f,.94f,.006f),(k&1)==0?Ink.Red:Ink.White);
-            shapes[Tape]=Keep(tape.Mesh("rally tape"));
-            var bale=new Build();                          // lies along the track
-            bale.Box(new Vector3(-.3f,-.05f,-.6f),new Vector3(.3f,.55f,.6f),Ink.Straw);
-            bale.Box(new Vector3(-.31f,-.04f,-.33f),new Vector3(.31f,.56f,-.29f),Ink.Wood);
-            bale.Box(new Vector3(-.31f,-.04f,.29f),new Vector3(.31f,.56f,.33f),Ink.Wood);
-            // Loose stalks all over it, or it reads as a parcel.
-            for(int k=0;k<150;k++){
-                float a=Valley.Hash01(k,2101),b=Valley.Hash01(k,2102),c=Valley.Hash01(k,2103),l=.025f+.05f*Valley.Hash01(k,2104),z=-.56f+1.12f*a;
-                var ink=k%3==0?Ink.Straw:Ink.Chaff;int face=k%4;
-                var at=face==0?new Vector3(-.28f+.56f*b,.555f,z):face==3?new Vector3(-.28f+.56f*b,.02f+.5f*c,k%8==3?-.605f:.605f):new Vector3(face==1?-.305f:.305f,.02f+.5f*b,z);
-                var half=face==3?new Vector3(k%16<8?l:.005f,k%16<8?.005f:l,.01f):face==0?new Vector3(c<.4f?l:.005f,.01f,c<.4f?.005f:l):new Vector3(.01f,c<.4f?l:.005f,c<.4f?.005f:l);
-                bale.Box(at-half,at+half,ink);
-            }
-            shapes[Bale]=Keep(bale.Mesh("rally bale"));
-            var table=new Build();                         // the farm stand: apples and pumpkins on boards
-            foreach(float x in new[]{-.85f,.79f})foreach(float z in new[]{-.4f,.34f})table.Box(new Vector3(x,-.3f,z),new Vector3(x+.06f,.82f,z+.06f),Ink.Wood);
-            table.Box(new Vector3(-.95f,.82f,-.48f),new Vector3(.95f,.88f,.48f),Ink.Wood);
-            for(int k=0;k<5;k++)table.Box(new Vector3(-.82f+k*.22f,.88f,-.3f),new Vector3(-.68f+k*.22f,1.01f,-.16f),Ink.Red);
-            for(int k=0;k<3;k++)table.Box(new Vector3(-.7f+k*.55f,.88f,.04f),new Vector3(-.38f+k*.55f,1.12f,.36f),Ink.Orange);
-            foreach(float x in new[]{-.95f,.89f})table.Box(new Vector3(x,.82f,.42f),new Vector3(x+.06f,1.9f,.48f),Ink.Wood);
-            table.Box(new Vector3(-.95f,1.6f,.42f),new Vector3(.95f,1.9f,.46f),Ink.White);
-            table.Words("APPLES",new Vector3(0,1.75f,.41f),1.7f,.22f,Ink.Green,false);
-            shapes[Table]=Keep(table.Mesh("rally stand"));
-            var bar=new Build();
-            for(int k=0;k<=2;k++)bar.Box(new Vector3(-2+k*2-.08f,-.5f,-.08f),new Vector3(-2+k*2+.08f,.8f,.08f),Ink.Wood);
-            bar.Box(new Vector3(-2,.42f,-.11f),new Vector3(2,.72f,.11f),Ink.Wood);
-            shapes[Barrier]=Keep(bar.Mesh("rally barrier"));
-        }
-
-        internal enum Ink { White,Black,Red,Yellow,Orange,Straw,Wood,Green,Blue,Chaff }
-        internal const int Inks=10;
-
-        // Boxes and flat faces coloured from a palette of one row, so that every shape needs one material.
-        sealed class Build
-        {
-            readonly List<Vector3> v=new List<Vector3>();
-            readonly List<Vector2> uv=new List<Vector2>();
-            readonly List<int> t=new List<int>();
-            // Corners clockwise as seen from the front.
-            public void Flat(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Ink ink){
-                int n=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
-                var at=new Vector2(((int)ink+.5f)/Inks,.5f);
-                for(int i=0;i<4;i++)uv.Add(at);
-                t.Add(n);t.Add(n+1);t.Add(n+2);t.Add(n);t.Add(n+2);t.Add(n+3);
-            }
-            public void Box(Vector3 a,Vector3 b,Ink ink){
-                Vector3 P(int x,int y,int z)=>new Vector3(x==0?a.x:b.x,y==0?a.y:b.y,z==0?a.z:b.z);
-                Flat(P(0,0,0),P(0,1,0),P(1,1,0),P(1,0,0),ink);Flat(P(1,0,1),P(1,1,1),P(0,1,1),P(0,0,1),ink);
-                Flat(P(0,0,1),P(0,1,1),P(0,1,0),P(0,0,0),ink);Flat(P(1,0,0),P(1,1,0),P(1,1,1),P(1,0,1),ink);
-                Flat(P(0,1,0),P(0,1,1),P(1,1,1),P(1,1,0),ink);
-            }
-            // Letters of 3 by 5 dots, centred at 'mid', no wider than 'wide'. back: read from +z.
-            public void Words(string text,Vector3 mid,float wide,float tall,Ink ink,bool back){
-                float dot=Mathf.Min(tall/5,wide/(text.Length*4-1));
-                float flip=back?-1:1,x=-(text.Length*4-1)*dot*.5f;
-                foreach(char ch in text){
-                    int bits=Glyph(ch);
-                    for(int row=0;row<5;row++)for(int col=0;col<3;col++){
-                        if((bits>>(14-row*3-col)&1)==0)continue;
-                        float x0=(x+col*dot)*flip,x1=(x+(col+1)*dot)*flip,y1=mid.y+(2.5f-row)*dot,y0=y1-dot;
-                        float lo=back?x1:x0,hi=back?x0:x1,z=mid.z+(back?.004f:-.004f);
-                        if(back)Flat(new Vector3(mid.x+hi,y0,z),new Vector3(mid.x+hi,y1,z),new Vector3(mid.x+lo,y1,z),new Vector3(mid.x+lo,y0,z),ink);
-                        else Flat(new Vector3(mid.x+lo,y0,z),new Vector3(mid.x+lo,y1,z),new Vector3(mid.x+hi,y1,z),new Vector3(mid.x+hi,y0,z),ink);
-                    }
-                    x+=4*dot;
-                }
-            }
-            static int Glyph(char c){
-                switch(c){
-                    case '0':return 0x7B6F;case '1':return 0x2C97;case '2':return 0x73E7;case '3':return 0x73CF;case '4':return 0x5BC9;
-                    case '5':return 0x79CF;case '6':return 0x79EF;case '7':return 0x7249;case '8':return 0x7BEF;case '9':return 0x7BCF;
-                    case 'A':return 0x2BED;case 'B':return 0x6BAE;case 'C':return 0x3923;case 'D':return 0x6B6E;case 'E':return 0x79A7;
-                    case 'F':return 0x79A4;case 'H':return 0x5BED;case 'I':return 0x7497;case 'L':return 0x4927;case 'N':return 0x6B6D;
-                    case 'O':return 0x2B6A;case 'P':return 0x6BA4;case 'Q':return 0x2B73;case 'R':return 0x6BAD;case 'S':return 0x388E;
-                    case 'T':return 0x7492;case 'U':return 0x5B6F;case 'W':return 0x5BFD;case 'Y':return 0x5A92;
-                    default:return 0;
-                }
-            }
-            public Mesh Mesh(string name){
-                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
-                m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(t,0);
-                m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
-                return m;
-            }
-        }
     }
 
     public sealed partial class Homecoming
     {
         Rally21Props rally21Props;
-        Material rally21Paint;
-        Texture2D rally21Ink;
+        readonly List<Rally21Props.Item> rally32Close=new(64);
         GameObject[] rally21Roots;          // what stands along each stage
         readonly List<Rally21Props.Item> rally21Down=new List<Rally21Props.Item>(64);
         int rally21Ran=-1;
@@ -394,16 +268,9 @@ namespace Amherst
 
         partial void TrackStart21(){
             rally21Props=Rally21Props.For(data);
-            rally21Paint=Valley.NewMaterial("Lit");
-            rally21Ink=new Texture2D(Rally21Props.Inks,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            rally21Ink.SetPixels32(new[]{
-                new Color32(225,225,218,255),new Color32(24,24,26,255),new Color32(184,36,30,255),new Color32(238,190,26,255),
-                new Color32(235,98,16,255),new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255),new Color32(28,66,128,255),new Color32(168,134,68,255)});
-            rally21Ink.Apply(false,true);
-            if(rally21Paint!=null){
-                rally21Paint.SetTexture("_BaseMap",rally21Ink);rally21Paint.SetColor("_BaseColor",Color.white);
-                rally21Paint.SetFloat("_Smoothness",.12f);
-            }
+            var paint=Valley.Headless?null:Resources.Load<Material>(Props32Path+"Rally");
+            var straw=Valley.Headless?null:Resources.Load<Material>(Props32Path+"Timber");
+            if(!Valley.Headless&&(!paint||!straw))Debug.LogError("Missing rally prop material");
             rally21Roots=new GameObject[Rally21.Stages.Length];
             foreach(var stage in Rally21.Stages){
                 var root=rally21Roots[stage.index]=new GameObject("Rally "+stage.name);
@@ -413,8 +280,24 @@ namespace Amherst
                 var thing=new GameObject("Rally prop");
                 item.body=thing.transform;item.body.SetParent(rally21Roots[item.stage].transform,false);
                 item.body.SetPositionAndRotation(item.at,item.turn);
-                thing.AddComponent<MeshFilter>().sharedMesh=item.kind==Rally21Props.Single?item.mesh:rally21Props.shapes[item.kind];
-                thing.AddComponent<MeshRenderer>().sharedMaterial=rally21Paint;
+                if(Valley.Headless)continue;
+                var model=Props32Load(item.model);
+                bool bale=item.kind==Rally21Props.Bale;
+                if(!model.near||!model.far||!(bale?straw:paint))continue;
+                if(item.archScale>0)item.body.localScale=new Vector3(item.archScale,1,1);
+                if(bale){
+                    // The reusable barn bale lies crosswise. Keep the fall pivot on the road.
+                    thing=new GameObject("Straw");
+                    thing.transform.SetParent(item.body,false);
+                    thing.transform.localRotation=Quaternion.Euler(0,90,0);
+                    thing.transform.localPosition=Vector3.down*.05f;
+                }
+                item.near=model.near;
+                item.far=model.far;
+                item.filter=thing.AddComponent<MeshFilter>();
+                item.renderer=thing.AddComponent<MeshRenderer>();
+                item.renderer.sharedMaterial=bale?straw:paint;
+                Rally32Level(item,false);
             }
             rally21Ran=-1;rally21Down.Clear();
             foreach(var item in rally21Props.items)item.broken=-1;
@@ -422,9 +305,11 @@ namespace Amherst
         partial void TrackDispose21(){
             if(rally21Roots!=null)foreach(var root in rally21Roots)if(root)Destroy(root);
             rally21Roots=null;
-            if(rally21Paint!=null)Destroy(rally21Paint);
-            if(rally21Ink!=null)Destroy(rally21Ink);
-            rally21Paint=null;rally21Ink=null;rally21Props=null;rally21Down.Clear();
+            rally32Close.Clear();
+            if(rally21Props!=null)foreach(var item in rally21Props.items){
+                item.filter=null;item.renderer=null;item.near=item.far=null;item.close=false;
+            }
+            rally21Props=null;rally21Down.Clear();
         }
         partial void TrackTick21(float dt){
             if(rally21Props==null||dt<=0)return;
@@ -444,7 +329,7 @@ namespace Amherst
                     var item=rally21Props.items[list[k]];
                     if(item.broken>=0||item.kind==Rally21Props.Barrier)continue;
                     // Arches stand on their own posts.
-                    if(item.kind==Rally21Props.Single&&item.mesh.bounds.size.y>3)continue;
+                    if(item.archScale>0)continue;
                     float reach=item.kind==Rally21Props.Bale?1.25f:item.kind==Rally21Props.Table?1.7f:1.05f;
                     float gap=Mathf.Min(Mathf.Min(Rally21Gap(front,back,item.a),Rally21Gap(front,back,item.b)),
                         Mathf.Min(Rally21Gap(item.a,item.b,front),Rally21Gap(item.a,item.b,back)));
@@ -479,11 +364,36 @@ namespace Amherst
             item.body.SetPositionAndRotation(item.at+(fall>0?item.push*(fall*(bale?1.6f:.8f))+Vector3.up*(.08f*fall):Vector3.zero),
                 Quaternion.AngleAxis((bale?35:82)*fall*fall,axis)*item.turn);
         }
+        static void Rally32Level(Rally21Props.Item item,bool close){
+            item.close=close;
+            item.filter.sharedMesh=close?item.near:item.far;
+            if(item.kind==Rally21Props.Fence)
+                item.renderer.shadowCastingMode=close?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         // A stage stands there while the eye is near it.
         partial void TrackLate21(float dt){
             if(rally21Roots==null||lens==null)return;
             Vector3 eye=lens.transform.position;
             Vector2 seen=new Vector2(eye.x,-eye.z);
+            if(!Valley.Headless){
+                for(int i=rally32Close.Count-1;i>=0;i--){
+                    var item=rally32Close[i];
+                    if((item.at-eye).sqrMagnitude<=400)continue;
+                    Rally32Level(item,false);
+                    rally32Close.RemoveAt(i);
+                }
+                var cell=Rally21Props.Bin(seen);
+                for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++){
+                    if(!rally21Props.bins.TryGetValue(new Vector2Int(cell.x+x,cell.y+y),out var list))continue;
+                    foreach(int index in list){
+                        var item=rally21Props.items[index];
+                        if(item.close||!item.filter||(item.at-eye).sqrMagnitude>400)continue;
+                        Rally32Level(item,true);
+                        rally32Close.Add(item);
+                    }
+                }
+            }
             foreach(var stage in Rally21.Stages){
                 bool near=seen.x>stage.low.x-Rally21Far&&seen.y>stage.low.y-Rally21Far&&seen.x<stage.high.x+Rally21Far&&seen.y<stage.high.y+Rally21Far;
                 if(rally21Roots[stage.index].activeSelf!=near)rally21Roots[stage.index].SetActive(near);

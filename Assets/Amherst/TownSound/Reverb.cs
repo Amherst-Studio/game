@@ -43,6 +43,8 @@ namespace Amherst.TownSound
             wantAt[0]=Dsp.Clamp(leftMetres*2/343*Dsp.Rate,90,Early-900);wantAt[1]=Dsp.Clamp(rightMetres*2/343*Dsp.Rate,90,Early-900);
         }
         public void Render(float[] send,float[] left,float[] right,int n){
+            // No return or reflections exist until the first space is selected.
+            if(Current==null)return;
             float loud=0;for(int i=0;i<n;i++)loud+=MathF.Abs(send[i]);
             quiet=loud>1e-6f?0:quiet+n;
             if(quiet>Dsp.Rate*6)return;
@@ -56,15 +58,23 @@ namespace Amherst.TownSound
                 float g=MathF.Pow(10,-3*t/seconds),h=MathF.Pow(10,-3*t/(seconds*dull));     // decay low and high
                 fb[j]=g;lp[j]=Dsp.Clamp((g-h)/(g+h+1e-6f),0,.95f);
             }
-            for(int j=0;j<MaxTaps;j++){tapL[j]+=(wantL[j]-tapL[j])*k;tapR[j]+=(wantR[j]-tapR[j])*k;if(wantL[j]+wantR[j]>0&&tapL[j]+tapR[j]<1e-3f)tapAt[j]=wantAt[j];}
+            // Tap gains stay fixed for the whole block, including while a room fades.
+            Span<int> active=stackalloc int[MaxTaps];
+            int count=0;
+            for(int j=0;j<MaxTaps;j++){
+                tapL[j]+=(wantL[j]-tapL[j])*k;tapR[j]+=(wantR[j]-tapR[j])*k;
+                float gain=tapL[j]+tapR[j];
+                if(wantL[j]+wantR[j]>0&&gain<1e-3f)tapAt[j]=wantAt[j];
+                if(gain>=1e-4f)active[count++]=j;
+            }
             float kt=Dsp.Ease(.25f,1f/Dsp.Rate);
             float spread=.35f;
             for(int i=0;i<n;i++){
                 float x=send[i],o=x-hpIn+(1-cut)*hp;hpIn=x;hp=o+1e-20f;x=hp;
                 early[at&(Early-1)]=x;
                 float l=0,r=0;
-                for(int j=0;j<MaxTaps;j++){
-                    if(tapL[j]+tapR[j]<1e-4f)continue;
+                for(int t=0;t<count;t++){
+                    int j=active[t];
                     tapAt[j]+=(wantAt[j]-tapAt[j])*kt;
                     float e=Read(early,0,Early-1,(at&(Early-1))+Early-tapAt[j]);l+=e*tapL[j];r+=e*tapR[j];
                 }
@@ -72,18 +82,26 @@ namespace Amherst.TownSound
                 float v=early[(at-(int)pre)&(Early-1)];
                 for(int j=0;j<2;j++){int q=(j<<10)+((at-(j==0?347:773))&1023);float z=diffuse[q];int w=(j<<10)+(at&1023);float u=v-.62f*z;diffuse[w]=u;v=z+.62f*u;}
                 float sum=0;
+                int pos=at&(Long-1);
                 for(int j=0;j<Lines;j++){
-                    float z=Read(line,j*Long,Long-1,(at&(Long-1))+Long-d[j]);
-                    damp[j]=z*(1-lp[j])+damp[j]*lp[j]+1e-20f;y[j]=damp[j]*fb[j];sum+=y[j];
+                    float z=Read(line,j*Long,Long-1,pos+Long-d[j]);
+                    float low=z*(1-lp[j])+damp[j]*lp[j]+1e-20f;
+                    damp[j]=low;
+                    float value=low*fb[j];y[j]=value;sum+=value;
                 }
                 sum*=2f/Lines;
-                for(int j=0;j<Lines;j++)line[j*Long+(at&(Long-1))]=y[j]-sum+v*((j&1)==0?.35f:-.35f);
+                float feed=v*.35f;
+                for(int j=0;j<Lines;j+=2){
+                    line[j*Long+pos]=y[j]-sum+feed;
+                    line[(j+1)*Long+pos]=y[j+1]-sum-feed;
+                }
                 float a=y[0]+y[2]-y[4]+y[6],b=y[1]-y[3]+y[5]+y[7];
                 left[i]+=l+(a+spread*b)*tail;right[i]+=r+(b-spread*a)*tail;
                 at++;
             }
             if(at>1<<28)at&=(1<<20)-1;
         }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         static float Read(float[] a,int from,int mask,float p){int i=(int)p;float f=p-i;return a[from+(i&mask)]*(1-f)+a[from+((i+1)&mask)]*f;}
     }
 }

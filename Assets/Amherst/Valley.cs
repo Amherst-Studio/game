@@ -40,7 +40,7 @@ namespace Amherst
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
 
         static Valley(){
-            Testing=Probe("-amherstTest");
+            Testing=Probe("-start72Probe")||Probe("-amherstTest")||Probe("-switch30Probe")||Probe("-sound75Probe");
             int q=Array.FindIndex(args,a=>string.Equals(a,"-quality",StringComparison.OrdinalIgnoreCase));
             if(q>=0&&q+1<args.Length&&float.TryParse(args[q+1],System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out float pinned))Quality=pinned;
@@ -252,6 +252,7 @@ namespace Amherst
             public Vector2 map;           // map position
             public float heading,speed;   // map heading (radians), m/s
             public bool horn23;
+            internal int role75;
             public bool braking,upper;    // slowing down; on a bridge deck
             public int type,id;           // fleet shape 0..5; stable id while the car lives
             public float length,width;    // metres
@@ -272,7 +273,7 @@ namespace Amherst
             public bool crossing;    // on a carriageway: traffic should yield
         }
         // Ambient pedestrians. The folk builder writes these every Tick; traffic, audio and errands read them.
-        public static readonly Walker[] Walkers=new Walker[128];
+        public static readonly Walker[] Walkers=new Walker[Homecoming.FolkCapacity+1];
         public static int WalkerCount;
 
         // The player's most recent footfall. Count goes up by one per step; poll it, or implement AudioFootfall.
@@ -384,6 +385,8 @@ namespace Amherst
         // ---------------------------------------------------------------
         static readonly Dictionary<string,Material> templates=new Dictionary<string,Material>();
         // The shared serialized template "Resources/Fx/<name>.mat". Never modify it: clone it with NewMaterial.
+        // A material must not have the name of a shader graph beside it: the graph brings an empty material of its own name,
+        // and Resources.Load gives back either of the two. So those end in "Look".
         public static Material Template(string name){
             if(templates.TryGetValue(name,out var found)&&found!=null)return found;
             found=Resources.Load<Material>("Fx/"+name);

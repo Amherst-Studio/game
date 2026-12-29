@@ -96,6 +96,7 @@ namespace Amherst
                 Restore();
 #if AMHERST_TESTS
                 if(Valley.Has("-rooms19Probe"))StartCoroutine(Probe());
+                if(Valley.Has("-store30Probe"))StartCoroutine(Store30Probe());
 #endif
             }
             float dt=Time.unscaledDeltaTime;
@@ -114,8 +115,11 @@ namespace Amherst
                 var room=live[i];
                 if(room==null||room.failed||room.ready&&room.seats.Count==0)continue;
                 try{
+                    long start=Load13.Begin();
+                    int part=room.ready?Load13.RoomSeat:Load13.RoomPart;
                     if(!room.ready)Rooms19Look.Step(room);
                     else Seat(room);
+                    Load13.End(part,start);
                 }catch(Exception e){
                     // One room that cannot be put up stays shut; the others open.
                     room.failed=true;
@@ -132,6 +136,7 @@ namespace Amherst
                     Closing(dt);
                 }
             }
+            Store30Tick();
             Use();
         }
 
@@ -159,8 +164,13 @@ namespace Amherst
         public void Load(int i){
             if(live[i]!=null)return;
             var r=book.rooms[i];
+#if AMHERST_TESTS
+            Hitch36.Current?.Room(r.name);
+#endif
+            long start=Load13.Begin();
             live[i]=Rooms19Look.Start(r,game.Rooms19FloorY(r),transform);
             Plan(live[i]);
+            Load13.End(Load13.RoomStart,start);
             Debug.Log("AMHERST rooms19 load "+r.name+" floor "+live[i].floorY.ToString("F2")+" ground "+game.Rooms19Ground(doors[i][0]).ToString("F2"));
         }
         void Drop(int i){

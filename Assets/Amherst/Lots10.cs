@@ -81,7 +81,9 @@ namespace Amherst
                         rec.a=r.ReadSingle();rec.b=r.ReadSingle();rec.c=r.ReadSingle();
                         if(White(rec)){rec.v=0;rec.c=0;}        // there at every hour; the town's white, which cars further off take
                         int id=lots.records.Count;
-                        lots.records.Add(rec);list.Add(id);count[(int)rec.kind]++;
+                        lots.records.Add(rec); // Keep the wire IDs even for empty bays.
+                        if(rec.kind==Kind.Car&&DealerLot78.Reserved78(rec.p))continue;
+                        list.Add(id);count[(int)rec.kind]++;
                         if(rec.kind==Kind.Island)lots.IslandAdd(rec);
                         var key=At(rec.p);
                         if(!lots.tiles.TryGetValue(key,out var tile))lots.tiles[key]=tile=new List<int>(64);
@@ -352,6 +354,25 @@ namespace Amherst
         internal double lots10Sum,lots10Worst,lots10BuildWorst,lots10BuildSum,lots10GatherWorst,lots10SolidWorst;
         internal int lots10Frames,lots10Builds,lots10Far;
 
+        internal bool Coop29LotExists(Vector2 at,int id,out int paint){
+            paint=0;var lots=Lots10Data();
+            if(lots==null||(uint)id>=lots.records.Count||lots.gone.Contains(id))return false;
+            var r=lots.records[id];
+            if(r.kind!=Lots10.Kind.Car||Street13Key(r.p)!=Street13Key(at))return false;
+            paint=Lots10.Type(r)|((int)r.c<<8);return true;
+        }
+        internal void Coop29Lot(Vector2 at,int low,bool gone){
+            var lots=Lots10Data();if(lots==null)return;
+            for(int id=low;id<lots.records.Count;id+=65536){
+                var r=lots.records[id];
+                if(r.kind!=Lots10.Kind.Car||Street13Key(r.p)!=Street13Key(at))continue;
+                if(gone)lots.gone.Add(id);else lots.gone.Remove(id);
+                if(lots.built.TryGetValue(Lots10.At(r.p),out var tile))
+                    foreach(var car in tile.cars)if(car.id==id)car.gone=gone;
+                lots10Stale=true;lots10Wait=0;break;
+            }
+        }
+        internal Lots10 RareLots78=>Lots10Data();
         Lots10 Lots10Data(){
             if(!lots10Tried){
                 lots10Tried=true;
@@ -442,7 +463,7 @@ namespace Amherst
             tile.slab=lots10Slab.Take("Lots10 slabs");
             foreach(int id in job.list){
                 var r=lots.records[id];
-                if(r.kind==Lots10.Kind.Pole)kit.Pole(r.p,Lots10.U(r.a));
+                if(r.kind==Lots10.Kind.Pole&&!Lot30Broken(r.p))kit.Pole(r.p,Lots10.U(r.a));
             }
             tile.poles=kit.Take("Lots10 poles");
             Lots10Raise(tile);
@@ -479,16 +500,18 @@ namespace Amherst
         }
         // One group for each distance at which something of the tile goes. The middle of a 48 m tile is up to 34 m
         // further away than its edge.
+        void Lots10RaisePoles(Lots10.Tile tile){
+            var go=new GameObject("Poles");go.transform.SetParent(tile.root.transform,false);
+            Solid18.Reach(go,tile.centre,Lots10.PoleFar+34,
+                Solid18.Stand(go.transform,"Poles",tile.poles,lots10Surface,Matrix4x4.identity,ShadowCastingMode.On));
+        }
         void Lots10Raise(Lots10.Tile tile){
             const float Edge=34;
             tile.root=new GameObject("Lot "+tile.key);tile.root.transform.SetParent(transform,false);
             MeshRenderer Stand(Transform home,string title,Mesh mesh,Material material,ShadowCastingMode shadows)=>
                 mesh?Solid18.Stand(home,title,mesh,material,Matrix4x4.identity,shadows):null;
             GameObject Group(string title){var go=new GameObject(title);go.transform.SetParent(tile.root.transform,false);return go;}
-            if(tile.poles){
-                var go=Group("Poles");
-                Solid18.Reach(go,tile.centre,Lots10.PoleFar+Edge,Stand(go.transform,"Poles",tile.poles,lots10Surface,ShadowCastingMode.On));
-            }
+            if(tile.poles)Lots10RaisePoles(tile);
             if(tile.paint){
                 var go=Group("Paint");
                 Solid18.Reach(go,tile.centre,tile.paintFar+Edge,Stand(go.transform,"Paint",tile.paint,lots10Paint,ShadowCastingMode.Off));
@@ -696,13 +719,17 @@ namespace Amherst
                 if(r.kind!=Lots10.Kind.Pole&&r.kind!=Lots10.Kind.Corral&&r.kind!=Lots10.Kind.Car)continue;
                 var u=Lots10.U(r.a);
                 float g=Data.Height(r.p);
-                if(r.kind==Lots10.Kind.Pole)Solid8Circle(w,into,Solid8Source.Pole,r.p,.3f,g-.4f,g+8,.24f);
+                if(r.kind==Lots10.Kind.Pole){
+                    var pole=new Solid8Shape{circle=true,c=r.p,r=.3f,y0=g-.4f,y1=g+8,walk=.24f,source=Solid8Source.Pole,
+                        strength=Homecoming.Give30Strength,give=Homecoming.Give30Lamp,cell=key,element=id};
+                    if(!w.broken.Contains(pole.Key))w.Add(into,pole);
+                }
                 else if(r.kind==Lots10.Kind.Corral)Solid8Rect(w,into,Solid8Source.Prop,r.p,u,r.c*.5f,r.b*.5f,g-.2f,g+1.1f,.22f);
                 else{
-                    if(r.v/255f>share)continue;
+                    if(r.v/255f>share||lots.gone.Contains(id))continue;
                     var tileKey=Lots10.At(r.p);
                     Lots10.Car car=null;
-                    if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if((c.map-r.p).sqrMagnitude<.01f){car=c;break;}
+                    if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if(Street13Key(c.map)==Street13Key(r.p)){car=c;break;}
                     if(car!=null&&car.gone)continue;
                     int type=Lots10.Type(r);
                     Solid8Rect(w,into,Solid8Source.Car,r.p,new Vector2(-u.y,u.x),Valley.CarWidth[type]*.5f-.04f,
@@ -717,7 +744,7 @@ namespace Amherst
             if(lots==null||!lots.cells.TryGetValue(cell,out var list))return;
             foreach(int id in list){
                 var r=lots.records[id];
-                if(r.kind!=Lots10.Kind.Pole)continue;
+                if(r.kind!=Lots10.Kind.Pole||Lot30Broken(r.p))continue;
                 var lamp=NightLamp(Data.World(r.p,8.2f),2);
                 // A shop lot is lit several times brighter than a street, and the pools of its poles overlap.
                 lamp.reach=21;lamp.range=44;lamp.angle=162;lamp.power=2.6f;
@@ -748,9 +775,10 @@ namespace Amherst
                     if(gap>=Shove18Gap||Vector2.Dot(mine.normalized,normal)<=Pin18Side)continue;
                 }else if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
                 var slot=new ParkedSlot{map=car.map,forward=car.forward,type=car.type,paint=car.paint,pose=car.pose,length=car.length,width=car.width};
+                if(coop16On)return Coop29Shove(slot,9,car.id);
                 Solid8Shape shape=null;
                 int found=solid8.Query(car.map,.5f,solid8Found);
-                for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&(solid8Found[i].c-car.map).sqrMagnitude<.01f){shape=solid8Found[i];break;}
+                for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&Coop16CarKey(solid8Found[i].c)==Coop16CarKey(car.map)){shape=solid8Found[i];break;}
                 // Its static box first, so the loose car is not born inside it.
                 if(shape!=null&&shape.slot>=0&&shape.slot<solid8Pool[0].Count&&solid8Pool[0][shape.slot].shape==shape)Solid8Release(solid8Pool[0][shape.slot],0);
                 if(!Crash8WakeParked(in slot))return false;

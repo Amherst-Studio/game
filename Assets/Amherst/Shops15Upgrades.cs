@@ -49,7 +49,7 @@ namespace Amherst
             var root=i3Shop.Root;
             if(page==1){
                 shops15Game.Upgrades20List(upgrades20Cars,Shops15Places.All[shops15Near].park);
-                upgrades20Car=Mathf.Clamp(shops15Game.Shops15Touring?0:1,0,upgrades20Cars.Count-1);
+                upgrades20Car=Mathf.Clamp(shops15Game.ShopRow78,0,upgrades20Cars.Count-1);
                 upgrades20Part=-1;Upgrades20Count();
             }
             if(page==2)Upgrades20Sales();
@@ -123,7 +123,7 @@ namespace Amherst
         }
         internal bool Upgrades20Buy(int part,int value){
             var listed=upgrades20Cars[upgrades20Car];
-            if(value<=0)return false;
+            if(value<=0||!shops15Game.Coop29CanFit(listed))return false;
             int price=Skills16.ShopPrice(Upgrades20.Price(part,value));
             if(!Shops15Pay(price,"upgrade"))return false;
             var c=shops15Game.Upgrades20Keep(listed,0);
@@ -137,8 +137,9 @@ namespace Amherst
             return true;
         }
         internal void Upgrades20Sell(int part){
-            var c=upgrades20Cars[upgrades20Car].car;
-            if(c==null)return;
+            var listed=upgrades20Cars[upgrades20Car];
+            var c=listed.car;
+            if(c==null||!shops15Game.Coop29CanFit(listed))return;
             int have=Upgrades20.Get(c,part);
             if(have<=0)return;
             shops15Game.StreetPay(Skills16.ShopPrice(Upgrades20.Price(part,have))/2,"sold part");
@@ -147,6 +148,7 @@ namespace Amherst
         }
         void Upgrades20Done(){
             upgrades20Part=-1;
+            shops15Game.Coop29Fit(upgrades20Cars[upgrades20Car]);
             shops15Game.Upgrades20Refit();
             shops15Game.Upgrades20Save();
             Upgrades20Count();Upgrades20Fill();

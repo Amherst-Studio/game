@@ -764,7 +764,7 @@ namespace Amherst
             pin = data.Pin(at, string.IsNullOrEmpty(name) ? "Quad pin" : name);
             previewPin = pin;
             Navigate(PinId);
-            if (target == PinId) Tell("Pin set: " + pin.name, 2.8f);
+            if (target == PinId) Tell("", 2.8f, literal: "Pin set: " + pin.name);
             return target == PinId;
         }
 

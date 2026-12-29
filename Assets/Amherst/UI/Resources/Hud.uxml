@@ -1,5 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="hud" picking-mode="Ignore">
+        <ui:VisualElement name="world31" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="radar31" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="radar-icons31" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="talk" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="town" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="pond" class="layer" picking-mode="Ignore" />
@@ -11,6 +14,7 @@
         <ui:VisualElement name="doors" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="skills" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="radio" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="shelter28" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="street" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="phone" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="missions" class="layer" picking-mode="Ignore" />
@@ -18,6 +22,8 @@
         <ui:VisualElement name="messages" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="rooms" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="pad" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="switch" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="caption36" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="loading" class="layer" picking-mode="Ignore" />
         <ui:Label name="ruler" picking-mode="Ignore" enable-rich-text="false" />
         <ui:Label name="heavy-ruler" class="heavy" picking-mode="Ignore" enable-rich-text="false" />

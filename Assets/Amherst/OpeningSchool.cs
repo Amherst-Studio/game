@@ -5,7 +5,7 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // The opening: the film, then the school bus. It plays once for every saved game. A new game goes on at the
+    // The opening: the film (Intro30.cs), then the school bus. It plays once for every saved game. A new game goes on at the
     // school, a saved one returns to its place. The pause menu can play it again (Opening.cs).
     // Test builds: -amherstTest -shotTour -afterSchool, with -schoolCheck, -schoolFilm or -schoolSkip.
     public sealed partial class Homecoming
@@ -33,7 +33,7 @@ namespace Amherst
             float bar=Mathf.Max(0,(h-w/2.22f)*.5f)*(1-SchoolEase(14,17.2f,t));
             panel.Block(0,0,w,bar,0,Color.black);
             panel.Block(0,h-bar,w,bar,0,Color.black);
-            float dark=Mathf.Max(openingDark,1-SchoolEase(.28f,1.55f,t));
+            float dark=openingDark;
             if(dark>0)panel.Block(0,0,w,h,0,new Color(0,0,0,dark));
             float a=SchoolEase(1.26f,1.97f,t)*(1-SchoolEase(4.35f,4.95f,t));
             if(a>0){
@@ -43,7 +43,6 @@ namespace Amherst
                 panel.Word("Amherst Regional High School",x,y+10,616,41,31,new Color(1,.98f,.9f,a),"heavy");
                 panel.Word("AMHERST, MA     /     4:18 PM",x+1,y+55,520,19,13,new Color(1,.99f,.94f,a),"heavy");
             }
-            OpeningHint(panel);
         }
 
         // Keep the wheel contact patches on the road, including the gentle approach grade.
@@ -163,13 +162,13 @@ namespace Amherst
         // The postcard trip is a separate activity. Keep its dashboard off the
         // screen until the first walk is over, then hand it back without advancing it.
         void SchoolGuidance(){
-            if(!walking||Vector2.Distance(parked,SchoolBay)>5){
+            if(!walking||Vector2.Distance(parked,SchoolBay)>5||Missions13OnJob){
                 Hud.Paint-=SchoolGuidance;
                 Hud.Paint+=I4Paint;
                 I4Paint();
                 return;
             }
-            if(page!=0||cleanFrame||inspecting||rooms19Room!=null||up14||missions13Offer>=0){
+            if(page!=0||cleanFrame||inspecting||rooms19Room!=null||up14||!SchoolTask46){
                 I4Paint();
                 return;
             }
@@ -186,7 +185,8 @@ namespace Amherst
             Fill(40,40,284,73,Ink);
             Fill(40,40,4,73,Gold);
             Text("01    /    THE USUAL",61,48,248,24,14,Gold,bold);
-            Text(distance>5?"Walk to your car":Pad16.Text("F   Get in your car"),61,70,248,32,21,Milk,bold);
+            Task46();
+            Text(distance>5?"Walk to your car":Pad16.Text(Pad16Hints.Either("{EnterExit}   Get in your car","{Board}   Get in your car")),61,70,248,32,21,Milk,bold);
         }
 
         // back: the saved game that the player returns to, or null for a new game.
@@ -194,7 +194,7 @@ namespace Amherst
             bool film=false,check=false,fast=false;
 #if AMHERST_TESTS
             film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
-            fast=Valley.Has("-schoolSkip");
+            fast=Valley.Has("-schoolSkip")||Valley.Has("-first31Probe");
             if(openingProbe)fast=false;
             else if(testing){
             Directory.CreateDirectory(TestFolder);
@@ -218,34 +218,43 @@ namespace Amherst
             Navigate(-1);
             page=0;inspecting=cockpit=false;
             Valley.RequestHour(16.3f,true);Valley.RequestWeather(0,true);
+            schoolTime=0;
+            cleanFrame=true;
+            ParkPhysics();
+            yield return PreparePlace31(SchoolBay,"school");
             Place(SchoolBay,SchoolBearing+.08f);
             parked=SchoolBay;
             walking=true;player=SchoolPath(0);floor=null;
             heading=yaw=bodyAngle=SchoolBearing+Mathf.PI*.5f;
             lastPose=player;
             Pose(1);
-            schoolTime=0;
-            cleanFrame=true;
             Hud.Paint+=SchoolTitles;
             OpeningBus bus=null;
             var end=new WaitForEndOfFrame();
             try{
                 // Keep loading, rig creation and the first material upload under black.
-                yield return OpeningSettle();
-                bus=new OpeningBus(town.SchoolBusWindows,townAudio);
+                var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
+                var model=System.Threading.Tasks.Task.Run(()=>OpeningBus.Read(file));
+                if(!use72)yield return OpeningSettle();
+                double wait31=Time.realtimeSinceStartupAsDouble;
+                while(!model.IsCompleted)yield return null;
+                double build31=Time.realtimeSinceStartupAsDouble;
+                bus=new OpeningBus(town.SchoolBusWindows,townAudio,model.GetAwaiter().GetResult());
+                if(testing)Debug.Log($"AMHERST bus31 afterSettle={(build31-wait31)*1000:F1}ms publish={(Time.realtimeSinceStartupAsDouble-build31)*1000:F2}ms");
                 SchoolBusAt(bus,0);
                 for(int i=0;i<8;i++){
                     SchoolActor(0,1f/30);SchoolCamera(0,SchoolTravel(0),0);
                     yield return null;
                 }
                 Debug.Log($"AMHERST school opening ready. Bay {parked}, curb {SchoolPath(SchoolLength)}, hour {Valley.Hour:F2}");
-                if(!film&&!fast&&!OpeningFilmOff)yield return SquadIntro(check);
+                if(use72)Begin72(true,false);
+                while(Intro30Covers||active72)yield return null;
                 int frame=0,oldShot=-1;
                 float last=-1;
                 Vector3 door=SchoolRoad(0)+SchoolSlope(0)*new Vector3(1.2f,1,2.01f);
                 while(schoolTime<SchoolLength){
                     float t=schoolTime;
-                    if(fast||(!check&&Actions.Tap(Cmd.JumpBrake)))break;
+                    if(fast||(!check&&Intro30Skipped))break;
                     int shot=t<5.04f?0:t<7.22f?1:t<10.36f?2:3;
                     if(shot!=oldShot){CutCamera();oldShot=shot;}
                     SchoolBusAt(bus,t);
@@ -270,14 +279,20 @@ namespace Amherst
                     schoolTime=check?frame/24f:t+Mathf.Min(.08f,Time.unscaledDeltaTime);
                 }
                 bool skipped=schoolTime<SchoolLength;
-                SquadStop();
                 if(back!=null){
                     // A saved game goes on exactly where it was.
                     openingDark=1;
                     bus.Dispose();bus=null;
+                    // Stream the walker's cell on return. The car stays in the life record.
+                    var life=back.lives!=null&&traveler<back.lives.Length?back.lives[traveler]:null;
+                    bool foot=Switch30Valid(life)&&life.onFoot;
+                    if(foot){back.x=life.map.x;back.z=life.map.y;back.heading=life.yaw;back.layer=life.layer;}
                     Valley.RequestHour(hourBefore,true);Valley.RequestWeather(weatherBefore,true);
+                    yield return PreparePlace31(new Vector2(back.x,back.z),"return");
                     Place(new Vector2(back.x,back.z),back.heading,back.layer);
-                    if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
+                    if(foot)Switch30RestoreFoot(life);
+                    if(back.goal==PinId)RestorePin31(back);
+                    else if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
                     CutCamera();
                     yield return OpeningSettle();
                     OpeningDone();
@@ -318,7 +333,7 @@ namespace Amherst
                     // Input now comes from the player. Valley.Testing and U4Save retain
                     // the isolated rehearsal profile selected before scene startup.
                     // Leave the live ride log and its retention policy alone.
-                    if(testing&&!openingProbe){ride18Off=driveOff=true;testing=false;}
+                    if(testing&&!openingProbe&&!Valley.Has("-first31Probe")){ride18Off=driveOff=true;testing=false;}
 #endif
                     for(float t=SchoolLength;bus!=null&&t<22;t+=Time.deltaTime){
                         SchoolBusAt(bus,t);
@@ -343,7 +358,7 @@ namespace Amherst
 #if AMHERST_TESTS
         void SchoolFrame(int frame){
             var image=ScreenCapture.CaptureScreenshotAsTexture();
-            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+".jpg"),image.EncodeToJPG(94));}
+            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+(Intro30Covers&&intro30Studio==null?"-film":"")+".jpg"),image.EncodeToJPG(94));}
             finally{Destroy(image);}
         }
 #endif

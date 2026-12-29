@@ -16,7 +16,7 @@ namespace Amherst
     internal sealed partial class KerbsideProps
     {
         public struct Hit{public Vector2 position;public float radius;public bool loose;}
-        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;}
+        public struct Placed{public Vector2 position,forward;public Kind kind;public bool urban;public float lift;public long postKey;}
         // Benches within 'radius' metres of a map point. Appends.
         public static void Benches(Vector2 map,float radius,List<Placed> into){
             if(current==null)return;
@@ -32,6 +32,7 @@ namespace Amherst
             for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
                 if(!current.cells.TryGetValue(new Vector2Int(x,y),out var cell))continue;
                 foreach(var p in cell.placed){
+                    if(p.postKey!=0&&current.game.solid8?.broken.Contains(p.postKey)==true)continue;
                     var info=KerbsideKit.Info[(int)p.kind];
                     float reach=radius+info.radius;
                     if((p.position-map).sqrMagnitude<=reach*reach)into.Add(new Hit{position=p.position,radius=info.radius,loose=info.loose});
@@ -83,20 +84,34 @@ namespace Amherst
             material.enableInstancing=true;
             field.material=material;
             for(int i=0;i<(int)Kind.Count;i++){
-                var near=KerbsideKit.Build((Kind)i,false);
-                var far=KerbsideKit.Build((Kind)i,true);
-                // Ready-made models where there is one (Poly Haven, Resources/Props29); they stand on the same places.
-                string name="Props29/"+(Kind)i+"/"+(Kind)i;
-                var model=Resources.Load<GameObject>(name);
+                var kind=(Kind)i;
+                bool authored=Props32Town.Furniture(kind,out var bounds);
+                Mesh near=null,far=null;
+                string name="Props29/"+kind+"/"+kind;
+                var model=Valley.Headless?null:Resources.Load<GameObject>(name);
                 if(model){
-                    foreach(var part in model.GetComponentsInChildren<MeshFilter>()){
-                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
+                    foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;
+                        else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
                     }
                 }
-                var box=near.bounds;
+                var own=model?Resources.Load<Material>(name):null;
+                if(authored){
+                    if(!Valley.Headless&&(!near||!far||!own))UnityEngine.Debug.LogError("Incomplete town prop "+name);
+                    // PropField owns its meshes. Keep the imported assets alive across world restarts.
+                    if(near&&far&&own){
+                        near=UnityEngine.Object.Instantiate(near);far=UnityEngine.Object.Instantiate(far);
+                    }else{
+                        near=new Mesh{bounds=bounds};far=new Mesh{bounds=bounds};
+                    }
+                }else{
+                    if(!near)near=KerbsideKit.Build(kind,false);
+                    if(!far)far=KerbsideKit.Build(kind,true);
+                }
+                var box=authored?bounds:near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
                 int type=field.Register(near,far,KerbsideKit.Info[i].reach);
-                if(model)field.Own(type,Resources.Load<Material>(name));
+                if(own)field.Own(type,own);
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
@@ -393,6 +408,8 @@ namespace Amherst
                 var houses=town.Houses(n);
                 if(houses!=null)solids.AddRange(houses);
                 town.KerbsideMailboxes(n,boxes);
+                var lamps=town.Posts30At(n);
+                if(lamps!=null)foreach(var post in lamps)posts.Add(post.map);
                 var district=data.controls.Get(n);
                 if(district!=null){
                     foreach(var row in district.streets)posts.Add(Streets.ReadPair(row,0));
@@ -467,12 +484,17 @@ namespace Amherst
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
             var position=data.World(p,lift-.005f);
             var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one);
-            field.Add(spare13??field.Cell(key),(int)kind,pose);
-            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift});
+            long postKey=0;
+            if(kind==Kind.Hydrant||kind==Kind.Meter)
+                postKey=Homecoming.Key30(Centre30(p,forward.normalized,field.Near((int)kind).bounds.center),Solid8Source.Prop);
+            field.Add(spare13??field.Cell(key),(int)kind,pose,postKey);
+            cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift,postKey=postKey});
             totals[(int)kind]++;instances++;
             return true;
         }
 
+        internal static Vector2 Centre30(Vector2 p,Vector2 forward,Vector3 center)=>
+            p+new Vector2(forward.y,-forward.x)*center.x+forward*center.z;
         public static bool Urban(Vector2 p)=>p.x>-470&&p.x<-285&&p.y>1225&&p.y<1765;
 
         // Where the pavement lies, walking out from the centre line along 'out'.
@@ -658,11 +680,11 @@ namespace Amherst
             var along=WorldData.Direction(road.heading);
             int side=Vector2.Dot(new Vector2(-along.y,along.x),h.center-road.point)<0?-1:1;
             var outward=new Vector2(-along.y,along.x)*side;
-            if(Valley.Hash01(road.id,7)<.75f&&Roll(2)<.85f){
+            if(Valley.Hash01(road.id,7)<.9f&&Roll(2)<.95f){
                 float shift=hand*(width*.7f+1);
                 Curb(Kind.BinGrey,road.point,along,side,road.width,false,road.name,-1,false,shift);
                 yield return false;
-                if(Roll(3)<.75f)Curb(Kind.BinBlue,road.point,along,side,road.width,false,road.name,-1,false,shift+hand*.85f);
+                if(Roll(3)<.9f)Curb(Kind.BinBlue,road.point,along,side,road.width,false,road.name,-1,false,shift+hand*.85f);
                 yield return false;
                 if(Roll(4)<.45f)Curb(Kind.Crate,road.point,along,side,road.width,false,road.name,-1,false,shift-hand*.8f);
                 yield return false;
@@ -673,6 +695,9 @@ namespace Amherst
                 foreach(var box in boxes)if((box-at).sqrMagnitude<15*15){taken=true;break;}
                 if(!taken)Curb(Kind.Mailbox,road.point,along,side,road.width,false,road.name,-1,false,-hand*(width*.6f+.8f));
             }
+            // A spare bin standing by the side of the house.
+            if(Roll(11)<.45f)Place(Kind.BinGrey,h.center+right*(hand*(width+.6f))+front*(depth*.35f),right*hand,false,null,true);
+            yield return false;
             // By the porch and in the yard.
             var porch=h.center+front*(depth+.55f);
             if(Roll(6)<.65f)Place(Kind.Pumpkins,porch+right*(hand*1.5f),front,false,null,true);

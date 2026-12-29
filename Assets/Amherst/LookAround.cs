@@ -104,7 +104,7 @@ namespace Amherst {
             Fill(30,y,303,69,dark);Fill(30,y,4,69,Gold);
             Text(walking?"ON FOOT":"PARKED",49,y+8,122,20,13,Mint,bold);
             Right(StreetName(),136,y+8,180,20,14,Milk);
-            Text(walking?$"Traveler  {traveler+1} / {CandidoRoster}":touring?"Touring coupe":"Valley GT",48,y+24,224,37,26,Milk,bold);
+            Text(walking?Switch30Name(traveler):Radar15RideName(),48,y+24,224,37,26,Milk,bold);
             if(!walking){
                 if(inspectPaint!=enamel){
                     inspectPaint=enamel;
@@ -113,10 +113,12 @@ namespace Amherst {
                 Fill(274,y+35,41,13,Muted);Fill(275,y+36,39,11,paintChip);
             }
             bool nearby=!walking||(player-parked).sqrMagnitude<=25;
-            string hints=nearby?"N   TRAVELER      B   CAR      K   PAINT      F   "+(walking?"ENTER":"STEP OUT"):"N   TRAVELER";
+            string hints=!nearby?Pad16Hints.Either("{Traveler} SWITCH","{Wheel} + {Look}: SWITCH"):
+                walking?Pad16Hints.Either("{Traveler} SWITCH      {SwapCar} CAR      {Paint} PAINT      {EnterExit} ENTER","{Wheel} + {Look}: SWITCH, CAR, PAINT      {Board} ENTER"):
+                Pad16Hints.Either("{Traveler} SWITCH      {SwapCar} CAR      {Paint} PAINT      {EnterExit} STEP OUT","{Wheel} + {Look}: SWITCH, CAR, PAINT      {Board} STEP OUT");
             Fill(W-488,y,458,69,dark);
             Right(Pad16.Text(hints),W-600,y+7,552,25,15,Milk,bold);
-            Right(Pad16.Text("DRAG OR Q E   ORBIT       SCROLL OR Z   ZOOM       TAB   BACK"),W-600,y+34,552,25,14,Mint,bold);
+            Right(Pad16.Text(Pad16Hints.Either("{Primary} DRAG OR {LookBack} {Interact} ORBIT       {Scroll} OR {Zoom} ZOOM       {Inspect} BACK","{Look} ORBIT       {Brake} {Gas} ZOOM       {LeaveInspect} BACK")),W-600,y+34,552,25,14,Mint,bold);
             Text("© OpenStreetMap contributors  ·  ODbL",30,H-27,272,22,12,Milk);
         }
     }

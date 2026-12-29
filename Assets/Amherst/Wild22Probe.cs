@@ -466,6 +466,10 @@ namespace Amherst
             WildApproach22(ref notice, Vector2.right * 30, 24, Vector2.right, false, false, true, true);
             WildCheck22(notice.beam && notice.unsafeRoad, "late approach is unsafe for crossing");
 
+            // Another car within 19 m vetoes the early crossing during the freeze.
+            trafficNone = true;
+            ResetTraffic();
+            PublishCars();
             WildGroup22 doe = null;
             var approaches = new[] { new Vector2(-2029.37f, 4580.90f), new Vector2(-4561.39f, -4486.34f),
                 new Vector2(-3473.59f, -839.59f) };
@@ -508,11 +512,13 @@ namespace Amherst
                     if (doe.state == WildState22.Freeze && b.alert > .85f && b.speed < .12f) froze = true;
                     if (doe.state == WildState22.Moving && b.speed > 4) bounded = true;
                     if (!entered) warning += Valley.Dt;
-                    var lane = data.Nearest(tile, WildMap22(b.feet));
+                    var feet = WildMap22(b.feet);
+                    var lane = data.Nearest(town.Tile(feet), feet);
                     if (lane.distance < lane.width) { entered = true; break; }
                 }
                 WildCheck22(lit && froze && bounded, "headlight freeze and bound");
                 wildDashNext22 = 0;
+                if (!entered) Debug.Log($"PROBE NOTE wild22 at {road.point}, feet {WildMap22(doe.bodies[0].feet)}, crossing {doe.site.crossing}, mind {doe.mind}, blocked {doe.blocked}, speed {speed}");
                 WildCheck22(entered && warning > 1.2f, $"crossing warning {warning:F2} s");
                 if (entered)
                 {

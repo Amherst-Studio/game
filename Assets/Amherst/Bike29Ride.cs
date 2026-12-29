@@ -115,14 +115,13 @@ namespace Amherst
             pace = runWeight = gaze = pitch = speed = 0;
             player = lastPose = Bike29At;
             heading = bodyAngle = Bike29Bearing;
-            Tell(Pad16.UsingPad ? "RT Pedal   LT Brake   RB Sprint   L3 Bell   Y Get off" :
-                Actions.Label(Cmd.Forward,"W")+" Pedal   "+Actions.Label(Cmd.ReverseDrop,"S")+" Brake   "+
-                Actions.Label(Cmd.Run,"Shift")+" Sprint   "+Actions.Label(Cmd.Interact,"E")+" Bell   "+
-                Actions.Label(Cmd.EnterExit,"F")+" Get off",5);
+            Tell(Pad16Hints.Either("{Forward} Pedal   {ReverseDrop} Brake   {Run} Sprint   {Interact} Bell   {EnterExit} Get off",
+                "{Gas} Pedal   {Brake} Brake   {Tune} Sprint   {Horn} Bell   {Dismount} Get off"),5);
         }
 
         void Bike29Leave()
         {
+            Coop29ParkMount(1,Bike29At,Bike29Bearing);
             Bike29Prompt = Bike29Riding = Bike29Sprint = Bike29RearBrake = false;
             Bike29Gas = Bike29Way = 0;
             onFootView = Bike29View;
@@ -130,8 +129,9 @@ namespace Amherst
             ReleaseCamera();
         }
 
-        void Bike29Off(bool fall)
+        void Bike29Off(bool fall,bool jump70=false)
         {
+            float carry70=Bike29Core.Speed;
             var f = Direction(Bike29Bearing);
             var r = new Vector2(-f.y,f.x);
             var spot = Bike29At;
@@ -149,6 +149,7 @@ namespace Amherst
             Bike29Body.gameObject.SetActive(false);
             if (!fall) return;
             onFootView = false;
+            if(jump70){BailKnock70(new Vector3(f.x,0,-f.y)*carry70,Vector2.Dot(spot-Bike29At,r)>0?1:-1);return;}
             if (Move10On) {
                 Move10Begin();
                 Move10Knock(new Vector3(f.x,.42f,-f.y)*1.35f,default,default,"bike");
@@ -180,6 +181,10 @@ namespace Amherst
                 if (Bike29Actor>=0 && (Bike29Actor>=missions13.CastCount || !missions13Actors[Bike29Actor].here ||
                     missions13Actors[Bike29Actor].model!="bicycle")) Bike29Actor=-1;
                 if (Bike29Elsewhere()) return;
+                if (Coop29Remote(1) && Bike29Actor<0) {
+                    if (Bike29Body.gameObject.activeSelf) Bike29Body.gameObject.SetActive(false);
+                    return;
+                }
                 if (!Bike29Riding) {
                     if (Bike29Actor>=0 && coop16Client) {
                         var a = missions13Actors[Bike29Actor];
@@ -202,17 +207,18 @@ namespace Amherst
                     if (Bike29Core!=null) Bike29Core.Stamina = Mathf.Min(1,Bike29Core.Stamina+dt*.014f);
                     bool near = Bike29Live && Bike29Nearby();
                     if (near && !Bike29Prompt)
-                        Tell((Pad16.UsingPad ? "Y" : Actions.Label(Cmd.EnterExit,"F"))+
+                        Tell(Pad16Hints.Either("{EnterExit}","{Board}")+
                              (Bike29Down ? "   Pick up and ride" : "   Ride town bicycle"),3);
                     Bike29Prompt = near;
                     if (!near || !I1Tap(Cmd.EnterExit)) return;
                     Bike29Claim = true;
-                    Bike29Mount();
+                    if (coop16On && Bike29Actor<0) Coop29RequestMount(1,Bike29At,Bike29Bearing);
+                    else Bike29Mount();
                 } else if (Bike29Core.Down!=Fall.None) {
                     Bike29Off(true);
                 } else if (Bike29Live && I1Tap(Cmd.EnterExit)) {
                     Bike29Claim = true;
-                    if (Bike29Core.Speed>1.5f) Tell("Brake to get off",2);
+                    if (Bike29Core.Speed>BailSpeed70) Bike29Off(true,true);
                     else Bike29Off(false);
                 }
             } catch (Exception e) { Bike29Fault(e); }
@@ -301,7 +307,7 @@ namespace Amherst
     {
         internal void Bike29Sound(Vector3 at,bool bell)
         {
-            Play23(bell ? "door/shop_bell" : "bike/freewheel",at,0,bell ? -2 : -4,pitch:bell ? 1.6f : 1);
+            Play23(bell ? "cars/bell" : "bike/freewheel",at,0,bell ? -2 : -4,pitch:1);
         }
     }
 }

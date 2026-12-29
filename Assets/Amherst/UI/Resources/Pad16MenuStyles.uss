@@ -1,7 +1,7 @@
 @import url("Screens.uss");
 #pad-settings { position: absolute; left: 134px; top: 118px; width: 520px; }
 #pad-settings Slider, #pad-settings Toggle {
-    height: 46px; margin: 0; padding: 0 12px;
+    height: 41px; margin: 0; padding: 0 12px;
     border-width: 2px; border-color: transparent; align-items: center;
 }
 #pad-settings Slider:focus, #pad-settings Toggle:focus { border-color: var(--mint); }

@@ -29,8 +29,8 @@ namespace Amherst {
         // the horizon nor a trip's starting gate waits for speculative I/O.
         const int MaxReads=3;
         const int Window=(NearCells*2+1)*(NearCells*2+1);
-        readonly List<Vector2Int> retiring=new List<Vector2Int>(16);
-        readonly List<Vector2Int> discard=new List<Vector2Int>(MaxReads);
+        readonly List<Vector2Int> retiring=new List<Vector2Int>(Window);
+        readonly List<Vector2Int> discard=new List<Vector2Int>(Intro32Readers);
         readonly Vector2[] gridUV=new Vector2[49*49];
         readonly int[] gridIndices=new int[48*48*6];
         int unfilled;
@@ -53,8 +53,10 @@ namespace Amherst {
             public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
+            internal List<TreePit> pits44;
+            internal HomeLight[] shops44;
         }
-        readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(MaxReads+1);
+        readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
         // Only the main thread lends storage. Jump requests may bypass the
         // pool if all readers are busy, but they cannot wait for a loan.
@@ -134,9 +136,10 @@ namespace Amherst {
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
             packet.apronPage=packet.walkPage=packet.groundPage=null;
             packet.planted=false;
+            packet.pits44=null;packet.shops44=null;
             packet.stand.Clear();
             packet.understory.Clear();
-            if(packets.Count<=MaxReads)packets.Push(packet);
+            if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
         }
         Vector2 samplePosition,velocityHint;
         public int StreamEvents{get;private set;}
@@ -159,13 +162,17 @@ namespace Amherst {
             }
         }
         void ReleaseStream(){
+            Intro32Release();
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
         }
+        readonly List<MeshCollider> retiringColliders=new List<MeshCollider>();
         void Retire(Vector2Int key){
             RetireHooks(key);
             var b=active[key];
-            foreach(var c in b.root.GetComponentsInChildren<MeshCollider>(true))groundIds.Remove(c.GetEntityId());     // ground and decks
+            b.root.GetComponentsInChildren(true,retiringColliders);
+            foreach(var c in retiringColliders)groundIds.Remove(c.GetEntityId());     // ground and decks
+            retiringColliders.Clear();
             for(int i=u2Pending.Count-1;i>=0;i--){
                 if(u2Pending[i].owner!=b)continue;
                 u2Pending[i].job.Complete();
@@ -229,9 +236,27 @@ namespace Amherst {
             u2Pending.Add(new U2Contact{owner=b,surface=b.surface,mesh=b.bridgeContact!=null?b.bridgeContact:b.ground,
                 center=WorldData.Origin(b.tile.cell)+half,half=half});
         }
+        static void U2Schedule(U2Contact item){
+            long start=Load13.Begin();
+            item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
+            item.started=true;
+            Load13.End(item.deck?Load13.ColliderDeck:Load13.ColliderGround,start);
+        }
+        // Give the job the rest of Attach (roads, landmarks and texture uploads)
+        // to finish before the urgent check. No collision mesh changes after this point.
+        void U2Dispatch31(int first,Vector2 player){
+            bool scheduled=false;
+            for(int i=first;i<u2Pending.Count;i++){
+                var item=u2Pending[i];
+                if(item.Gap(player)>185*185)continue;
+                U2Schedule(item);
+                scheduled=true;
+            }
+            if(scheduled)JobHandle.ScheduleBatchedJobs();
+        }
         int u2Turn;
-        void U2Refresh(Vector2 player){
-            if(u2Pending.Count==0)return;
+        bool U2Refresh(Vector2 player,bool covered){
+            if(u2Pending.Count==0)return true;
             long whole=Load13.Begin();
             u2Cars.Clear();
             var game=GetComponent<Homecoming>();
@@ -241,7 +266,7 @@ namespace Amherst {
             bool scheduled=false;
             foreach(var item in u2Pending){
                 float gap=item.Gap(player);
-                item.urgent=gap<=60*60;
+                item.urgent=gap<=60*60||Intro32On&&item.Gap(intro32Foot)<=60*60;
                 bool soon=item.urgent||Mathf.Min(gap,item.Gap(ahead))<=185*185;
                 if(!item.urgent)for(int i=0;i<u2Cars.Count;i++){
                     if(i>=loosely&&(soon||item.started))break;
@@ -251,17 +276,17 @@ namespace Amherst {
                     if(i<loosely){item.urgent=true;break;}
                 }
                 if(item.started||!soon)continue;
-                int timer=item.deck?Load13.ColliderDeck:Load13.ColliderGround;
-                long start=Load13.Begin();
-                item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
-                item.started=scheduled=true;
-                Load13.End(timer,start);
+                U2Schedule(item);
+                scheduled=true;
             }
             // Dispatch the whole batch before waiting for any one urgent surface.
             if(scheduled)JobHandle.ScheduleBatchedJobs();
             int taken=0;
+            bool ready=true;
             for(int i=u2Pending.Count-1;i>=0;i--){
                 var item=u2Pending[i];
+                // With the simulation parked under the opening, poll even the landing surfaces.
+                if((covered||Intro32On||host!=null&&host.Switch30Landing31&&!host.Coop16Runs)&&item.urgent&&!item.job.IsCompleted){ready=false;continue;}
                 // At most two a frame that nobody is waiting for.
                 if(!item.started||(!item.urgent&&(taken>1||!item.job.IsCompleted)))continue;
                 if(!item.urgent)taken++;
@@ -271,8 +296,7 @@ namespace Amherst {
                     long wait=System.Diagnostics.Stopwatch.GetTimestamp();
                     item.job.Complete();
                     Load13.Ms[Load13.ContactWait]+=(System.Diagnostics.Stopwatch.GetTimestamp()-wait)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-                }
-                item.job.Complete();
+                }else item.job.Complete();
                 var collider=item.surface.AddComponent<MeshCollider>();
                 collider.cookingOptions=U2Options;
                 collider.sharedMesh=item.mesh;
@@ -283,6 +307,7 @@ namespace Amherst {
                 u2Pending.RemoveAt(i);
             }
             Load13.End(Load13.ContactAll,whole);
+            return ready;
         }
         WorldData.Tile Prepare(WorldData data,Vector2Int cell,ReadBuffers packet,byte[] pixels){
             var origin=WorldData.Origin(cell);
@@ -293,6 +318,7 @@ namespace Amherst {
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;
             FabricReplace(tile,data);
+            tile.posts30=Lamps30.Cut(tile.surfaces,data.controls,cell);
             if(tile.surfaces!=null)tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
             if(tile.surfaces!=null){
                 // Retain only bounded buffers between reads. Outsize civic
@@ -307,9 +333,15 @@ namespace Amherst {
             data.rural.Prepare(data,tile);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Heist29Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
+            if(!Valley.Headless)packet.cut.Collect36();
+            // Read the downtown triangle lists while this packet still belongs to the worker.
+            packet.pits44=FindTreePits(tile);
+            packet.shops44=tile.surfaces==null?null:ShopsRead(tile.surfaces);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;
@@ -339,22 +371,26 @@ namespace Amherst {
             }
         }
         void Request(Vector2Int key){
+#if AMHERST_TESTS
+            Hitch36.Current?.Read(key);
+#endif
             var data=Data;
             var packet=ForCell(key);
             var pixels=TakePixels();
             jobs.Add(key,Task.Run(()=>Prepare(data,key,packet,pixels)));
         }
-        void FillJobs(Vector2 player,Vector2Int target,bool ahead){
+        void FillJobs(Vector2 player,Vector2Int target,bool ahead,int radius=NearCells){
             // Each slot owns one decoded packet, even while waiting for upload.
             // Distance to the tile edge, with a small lead in the travel direction.
-            var focus=player+velocityHint*58;
-            while(jobs.Count<MaxReads){
+            var focus=radius==1?player:player+velocityHint*58;
+            int limit=Intro32On?Mathf.Min(Intro32Limit,unfilled-intro32Held):MaxReads;
+            while(jobs.Count<limit){
                 float best=float.PositiveInfinity;var next=target;
-                for(int i=-NearCells;i<=NearCells;i++)for(int j=-NearCells;j<=NearCells;j++){
+                for(int i=-radius;i<=radius;i++)for(int j=-radius;j<=radius;j++){
                     var k=target+new Vector2Int(i,j);
                     if(ahead&&Distance(k,previous)<=NearCells)continue;
                     if(active.ContainsKey(k)||jobs.ContainsKey(k))continue;
-                    float d=Gap2(k,focus);
+                    float d=Intro32On?Intro32Order(k):Gap2(k,focus);
                     if(d<best){best=d;next=k;}
                 }
                 if(float.IsInfinity(best))break;
@@ -362,26 +398,59 @@ namespace Amherst {
                 if(ahead)SpeculativeReads++;
             }
         }
-        void StreamRing(Vector2 player,Vector2Int center,bool jump){
+        // The opening and save restore can yield before Place. Keep the same three
+        // readers and packet pool as a drive. A frame publishes at most one tile.
+        internal bool PreparePlace31(Vector2 at){
+            Patches21Stop();
+            double until=Time.realtimeSinceStartupAsDouble+.004;
+            if(!StreamRing(at,WorldData.Cell(at),false,true))return false;
+            return Fill18(until);
+        }
+        bool Intro32Baking(Block block){
+            foreach(var item in u2Pending)
+                if(item.owner==block&&item.started&&!item.job.IsCompleted)return true;
+            return false;
+        }
+        bool StreamRing(Vector2 player,Vector2Int center,bool jump,bool covered=false){
+            if(Intro32On&&!covered){
+                Intro32Step();
+                return true;
+            }
+            return StreamRingCore(player,center,jump,covered);
+        }
+        void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
+            long start=Load13.Begin();
+            bool done=Attach(jobs[key].GetAwaiter().GetResult(),player,slice);
+            Load13.End(Load13.Attach,start);
+            if(!done)return;
+            jobs.Remove(key);unfilled--;
+            if(Distance(previous,key)>1)EnableContact(active[key]);
+            StreamEvents|=2;
+        }
+        bool StreamRingCore(Vector2 player,Vector2Int center,bool jump,bool covered){
             StreamEvents=0;
             var delta=player-samplePosition;samplePosition=player;
-            if(jump)velocityHint=Vector2.zero;
+            if(jump||covered||Intro32On)velocityHint=Vector2.zero;
             else if(delta.sqrMagnitude>.000001f)velocityHint=delta.normalized;
             bool move=jump||center!=previous;
+            if(move&&building49!=null)PublishBlock49(building49.tile.cell,player,false);
             if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
+            if(covered)delayed=0;
             var look=WorldData.Cell(player+velocityHint*38);
             // Drop completed stale results. Keep unfinished ones counted
             // against the same hard cap, even after repeated map jumps.
+            bool landing44=!covered&&host!=null&&host.Flying44&&host.Switch30Landing31&&!Switch30Ground(player);
             discard.Clear();
             Vector2Int next=default;float best=float.PositiveInfinity;
             foreach(var entry in jobs){
+                if(building49!=null&&entry.Key==building49.tile.cell)continue;
                 if(!entry.Value.IsCompleted)continue;
                 if(entry.Value.IsFaulted)throw entry.Value.Exception.GetBaseException();
-                if(Distance(entry.Key,center)>NearCells){
-                    if(unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
+                if(Distance(entry.Key,center)>(landing44?1:NearCells)||Intro32On&&unfilled==intro32Held){
+                    if(Intro32On||unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
                     continue;
                 }
-                float d=Gap2(entry.Key,player);
+                float d=Intro32On?Intro32Order(entry.Key):Gap2(entry.Key,player);
                 if(d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
@@ -397,25 +466,48 @@ namespace Amherst {
             // Keep the old blocks until a completed packet is ready. Lend
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
-            if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
-                int nextOut=0;
-                float furthest=-1;
+            if(building49!=null){
+                PublishBlock49(building49.tile.cell,player,!covered);
+            }else if(covered&&retiring.Count>0){
+                double until=Time.realtimeSinceStartupAsDouble+.003;
+                do{
+                    int last=retiring.Count-1;
+                    var key=retiring[last];
+                    if(Intro32Baking(active[key]))break;
+                    Retire(key);retiring.RemoveAt(last);
+                }while(retiring.Count>0&&Time.realtimeSinceStartupAsDouble<until);
+            }else if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
+                int nextOut=-1,edge44=-1;
+                float furthest=-1,gap44=-1;
                 for(int i=0;i<retiring.Count;i++){
+                    if((Intro32On||host!=null&&host.Flying44)&&Intro32Baking(active[retiring[i]]))continue;
+                    if(Switch30Keep(retiring[i])){
+                        // A reversed trip may already own outer destination cells. Give up only the
+                        // farthest padding if all other slots are in use and a landing tile is ready.
+                        if(landing44&&!Intro32On&&!InTakeoff49(retiring[i])){
+                            float d=Gap2(retiring[i],host.Eye44);
+                            if(d>gap44){edge44=i;gap44=d;}
+                        }
+                        continue;
+                    }
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
-                long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);
+                if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
+                if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
             }else if(!float.IsInfinity(best)){
-                var ready=jobs[next];jobs.Remove(next);
-                long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;
-                // Attach itself registers the inner 3x3, including jump destinations.
-                if(Distance(previous,next)>1)EnableContact(active[next]);
-                StreamEvents|=2;
+                PublishBlock49(next,player,!covered&&host!=null&&host.Flying44);
             }
-            U2Refresh(player);
-            if(unfilled>0)FillJobs(player,center,false);
+            bool contacts=U2Refresh(player,covered);
+            if(unfilled>0){
+                // Give all nine landing cells first refusal, even on the trailing side of the flight.
+                if(covered||host!=null&&host.Switch30Landing31)FillJobs(player,center,false,1);
+                if(!covered&&!landing44)FillJobs(player,center,false);
+            }
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
-            long h13=Load13.Begin();UpdateHorizon(center,move,jump);Load13.End(Load13.Horizon,h13);
+            long h13=Load13.Begin();UpdateHorizon(center,move,jump,covered);Load13.End(Load13.Horizon,h13);
+            if(covered)return contacts&&retiring.Count==0&&pendingRidge==null&&Switch30Ground(player);
+            return contacts;
         }
     }
 }

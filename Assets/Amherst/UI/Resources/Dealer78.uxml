@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="dealer78" class="card">
+            <ui:Label name="brand78" text="ZBYLUT MOTOR WORKS    /    EUROPEAN" />
+            <ui:Label name="name78" class="title" />
+            <ui:Label name="price78" />
+            <ui:Label name="stats78" />
+            <ui:Button name="model78" text="NEXT CAR" />
+            <ui:Button name="paint78" />
+            <ui:Button name="sit78" />
+            <ui:Button name="drive78" text="TEST DRIVE    /    3 MIN    /    $500 DEPOSIT" />
+            <ui:Button name="buy78" class="primary" />
+            <ui:Label name="said78" />
+            <ui:Label name="close-hint" />
+            <ui:Button name="close78" text="CLOSE" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

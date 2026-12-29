@@ -24,10 +24,10 @@ namespace Amherst
         readonly Transform front,rear;
         readonly AudioSource diesel;
 
-        public OpeningBus(Material glass,TownAudio audio){
+        internal OpeningBus(Material glass,TownAudio audio,(Color32[] colors,Surface[] surfaces) model){
             root=new GameObject("Amherst · Route 42").transform;
             try{
-                Load(glass);
+                Load(glass,model.colors,model.surfaces);
                 front=joints["door_f1"];rear=joints["door_f2"];
                 string[] names={"wheel_fl","wheel_fr","wheel_rl","wheel_rr"};
                 for(int i=0;i<wheels.Length;i++)wheels[i]=joints[names[i]];
@@ -52,8 +52,16 @@ namespace Amherst
             }catch{Dispose();throw;}
         }
 
-        void Load(Material glass){
-            var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
+        internal sealed class Surface {
+            internal string name;
+            internal int finish;
+            internal Vector3 pivot;
+            internal Vector3[] points,normals;
+            internal Vector2[] uv;
+            internal int[] indices;
+        }
+        // Binary decoding overlaps the street reads. Only Load touches Unity objects.
+        internal static (Color32[],Surface[]) Read(string file){
             using var input=new BinaryReader(File.OpenRead(file));
             Vector3 Point()=>new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             if(input.ReadUInt32()!=0x31535542)throw new InvalidDataException("Expected Route 42 bus data");
@@ -61,6 +69,26 @@ namespace Amherst
             if(width<1||width>256||count>64)throw new InvalidDataException("Invalid bus palette or group count");
             var colors=new Color32[width];
             for(int i=0;i<width;i++)colors[i]=new Color32(input.ReadByte(),input.ReadByte(),input.ReadByte(),255);
+            var surfaces=new Surface[count];
+            for(int g=0;g<count;g++){
+                string name=input.ReadString();
+                int finish=input.ReadByte();
+                Vector3 pivot=Point();
+                int n=input.ReadInt32();
+                if(n<=0||n>150000||n%3!=0||finish>3)throw new InvalidDataException("Invalid bus surface");
+                var points=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var indices=new int[n];
+                for(int i=0;i<n;i++){
+                    points[i]=Point()-pivot;
+                    normals[i]=Point();
+                    uv[i]=new Vector2((input.ReadByte()+.5f)/width,.5f);
+                    indices[i]=i; // +Y forward to +Z forward also reverses winding
+                }
+                surfaces[g]=new Surface{name=name,finish=finish,pivot=pivot,points=points,normals=normals,uv=uv,indices=indices};
+            }
+            return (colors,surfaces);
+        }
+        void Load(Material glass,Color32[] colors,Surface[] surfaces){
+            int width=colors.Length;
             var palette=new Texture2D(width,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             owned.Add(palette);
             palette.SetPixels32(colors);palette.Apply(false,true);
@@ -72,27 +100,17 @@ namespace Amherst
                 if(i==3)mat.SetFloat("_Metallic",.55f);
                 materials[i]=mat;
             }
-            for(int g=0;g<count;g++){
-                string name=input.ReadString();
-                int finish=input.ReadByte();
-                Vector3 pivot=Point();
-                int n=input.ReadInt32();
-                if(n<=0||n>150000||n%3!=0||finish>3)throw new InvalidDataException("Invalid bus surface");
+            foreach(var surface in surfaces){
+                string name=surface.name;
+                int finish=surface.finish;
                 if(!joints.TryGetValue(name,out var joint)){
                     joint=new GameObject(name).transform;
-                    joint.SetParent(root,false);joint.localPosition=pivot;
+                    joint.SetParent(root,false);joint.localPosition=surface.pivot;
                     joints.Add(name,joint);
                 }
-                var points=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var indices=new int[n];
-                for(int i=0;i<n;i++){
-                    points[i]=Point()-pivot;
-                    normals[i]=Point();
-                    uv[i]=new Vector2((input.ReadByte()+.5f)/width,.5f);
-                    indices[i]=i; // +Y forward to +Z forward also reverses winding
-                }
-                var mesh=new Mesh{name=name,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                var mesh=new Mesh{name=name,indexFormat=surface.points.Length>65535?IndexFormat.UInt32:IndexFormat.UInt16};
                 owned.Add(mesh);
-                mesh.vertices=points;mesh.normals=normals;mesh.uv=uv;mesh.triangles=indices;
+                mesh.vertices=surface.points;mesh.normals=surface.normals;mesh.uv=surface.uv;mesh.triangles=surface.indices;
                 mesh.UploadMeshData(true);
                 var child=new GameObject(name+" surface");
                 child.transform.SetParent(joint,false);

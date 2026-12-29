@@ -22,15 +22,24 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     Tuft18 tuft=Read18(instance);
     float2 slope=tuft.shape.xy;
     float turn=tuft.place.w, seed=tuft.shape.w;
-    float2 foot=Turn18(uv1.xy,turn);
+    float kind=floor(uv0.x+.5), t=saturate(uv0.y);
+    float woods=kind==3.?saturate(_Plants18.w):0.;
+    float group=woods*_Plants18.z;
+    // Pull the three fans together and offset their common center inside the square.
+    float2 foot=Turn18(lerp(uv1.xy,uv1.xy*.39+float2(.077,0),group),turn);
     float3 root=tuft.place.xyz+float3(foot.x,dot(slope,foot),foot.y);
     float2 p=float2(root.x,-root.z);
-    float kind=floor(uv0.x+.5), t=saturate(uv0.y);
     float rand=frac(data.r+seed), dry=data.b;
     float3 cam=GetCameraPositionWS();
     float d=length(root.xz-cam.xz), x=d/max(_Range18.w,.1);
     // One distance for the whole tuft, the same that Grass18.cs counts with.
     float alive=Alive18(instance,length(tuft.place.xz-cam.xz));
+    // All fans share one fixed clearing mask, independent of camera and wind.
+    float stand=0.;
+    if(group>0.){
+        stand=Grass9Noise(tuft.place.xz*.77+23.);
+        alive*=lerp(1.,smoothstep(.43,.62,stand+.24*(seed-.5)),group);
+    }
     float3 tint=Page18(p,page,cell,wetTint);
     float green=Green18(tint);
     // No blade where the page under its root is painted as drive, walk or bare soil.
@@ -46,7 +55,8 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         // Fewer blades far off, each wider, and never thinner than about a pixel (1080p, 60 degrees): thinner ones flicker.
         float wide=max(1.+min(max(0.,d-2.5)*.16,3.2),d*.118);
         // Clumps about half a metre across, on a slower swell: not one even nap.
-        float tall=.45+1.05*smoothstep(.25,.75,Grass9Noise(p*1.9+3.))+.45*(Grass9Noise(p*.4)-.5);
+        if(group==0.) stand=Grass9Noise(p*.4);
+        float tall=.45+1.05*smoothstep(.25,.75,Grass9Noise(p*1.9+3.))+.45*(stand-.5);
         offset*=float3(1,tall*tuft.shape.z,1)*alive;
         float2 push; float squash;
         Bend18(root,offset.y,t,rand,kind==2.?1.5:1.1,push,squash);
@@ -66,7 +76,13 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         if(kind==2.){
             float tan_=smoothstep(.34,.62,clump+(rand-.5)*.35);
             blade=lerp(blade,straw*lerp(.6,1.25,t),tan_*.85);
-        }else if(kind==3.) blade=lerp(turf*.7,lum*float3(1.5,1.2,.65),dead)*lerp(.6,1.3,t);
+        }else if(kind==3.){
+            blade=lerp(turf*.7,lum*float3(1.5,1.2,.65),dead)*lerp(.6,1.3,t);
+            // The page describes dark litter. A live blade reflects more green than its bed.
+            float strawMix=smoothstep(.38,.78,clump+.37*(rand-.5));
+            float3 reed=lerp(float3(.103,.146,.051),float3(.206,.174,.086),strawMix);
+            blade=lerp(blade,reed*wetTint.rgb*lerp(.76,1.24,t)*(.88+.24*rand),woods);
+        }
         if(kind!=3.) blade=lerp(blade,straw*lerp(.7,1.15,t),dead);
         // Meadow keeps its own look longer, because it stands above the ground, but it too ends in the ground's colour.
         float melt=far*(kind==2.?lerp(.6,1.,smoothstep(.7,1.,x)):1.);
@@ -86,7 +102,8 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         float lamps=1.-saturate(sun.y*8.);
         n=normalize(lerp(n,ground,max(.35+.6*far,.88*lamps)));
         n=normalize(lerp(n,sun,back*.45));
-        colour=float4(max(albedo,0.),lerp(lerp(.42,.75,far),1.,saturate(t*1.3)));
+        float rootAO=lerp(.42,.73,woods);
+        colour=float4(max(albedo,0.),lerp(lerp(rootAO,.75,far),1.,saturate(t*1.3)));
     }
     // The tufts are placed in the world. Going back through the object's own matrix is right whatever Unity puts there.
     position=TransformWorldToObject(root+offset);

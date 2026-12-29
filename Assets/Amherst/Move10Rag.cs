@@ -14,7 +14,7 @@ namespace Amherst
     {
         const float Move10HitSpeed=2.5f;
         Rag10Body m10Doll;CastRig m10DollRig;
-        bool Move10Limp=>m10Doll!=null;
+        bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
         float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
         Vector3 m10CamEye,m10CamLook,m10LookSpeed;
@@ -26,10 +26,11 @@ namespace Amherst
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled){
             var down=new Vector3(velocity.x,Mathf.Max(velocity.y,-6f),velocity.z);
             handled=Move10Knock(down,default,default,"fall");
+            if(handled)PlayerHit80(-velocity.y,velocity);
         }
         // False: no rag doll to be had.
         bool Move10Knock(Vector3 velocity,Vector3 impulse,Vector3 at,string why){
-            if(m10Doll!=null||walker==null||activePerson==null)return false;
+            if(active72||m10Doll!=null||walker==null||activePerson==null)return false;
             var rig=activePerson;
             // The walker has not been placed yet this frame.
             float surface=data.spans.Position(player,floor,0).y;
@@ -57,10 +58,45 @@ namespace Amherst
             Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
             return true;
         }
-        bool m10Warm;
+        bool m10Warm,m10WalkWarm56;
+#if ENABLE_MONO
+        delegate bool Move10CarCall58(Vector2 velocity,Vector2 at,Vector2 forward,float length,float width,float ground,float dt,out bool knocked);
+        // Ask Mono to compile the entry points without simulating a step or a collision.
+        static void Move10Compile56(Delegate method)=>method.Method.MethodHandle.GetFunctionPointer();
+#endif
         // The first doll and the first get-up cost several milliseconds (the code is
         // compiled then): pay for them on stepping out of the car, not on impact.
         void Move10Warm(){
+            if(!m10WalkWarm56){
+                m10WalkWarm56=true;
+#if ENABLE_MONO
+                Move10Compile56((Action<float>)Move10Step10);
+                Move10Compile56((Func<float,float>)Move10Grounded);
+                Move10Compile56((Func<float,bool>)Move10Cars);
+                Move10Compile56((Move10CarCall58)Move10Car);
+                Move10Compile56((Func<Vector2,float,bool>)Move10Blocked);
+                Move10Compile56((Func<Vector2,float,bool>)town.Blocked);
+                Move10Compile56((Func<Vector2,bool>)Rooms19Apron);
+                Move10Compile56((Action<float>)Swim21Watch);
+                Move10Compile56((Func<Vector2,float,bool>)Move10House1);
+                if(walk12Hits&&Rag10On){
+                    Move10Compile56((Func<Vector2,Vector2,Vector2,float,float,float,float,Vector3,bool>)Walk12Knock);
+                    Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
+                }
+                Move10Travel(default,false,out _);
+                Move33 mover=default;
+                float speed=0,angle=0;
+                mover.Step(0,0,0,ref speed,ref angle,out _,out _);
+#endif
+                // Read each shell once before a driver can hit the walker.
+                if(walk12Hits&&Rag10On){
+                    if(!walk12Car)Walk12Build();
+                    if(walk12Hulls)for(int i=0;i<walk12Profile.Length;i++)Walk12Hull(i);
+                }
+            }
+            // A new neighborhood can take a different path through the barriers.
+            town.Blocked(player,M10Radius);
+            Rooms19Apron(player);
             if(m10Warm||m10Doll!=null||!Rag10On||activePerson==null)return;
             m10Warm=true;
             var rig=activePerson;var turn=rig.body.localRotation;
@@ -196,6 +232,18 @@ namespace Amherst
                 }
             }
             walk12Striker=null;
+            if(coop16On&&!Coop29Safe(Coop16Me))for(int i=0;Coop29CarAt(i,out var box);i++){
+                if(box.seat<0||Mathf.Abs(box.speed)<.3f||(box.map-player).sqrMagnitude>64)continue;
+                if(!Move10Car(box.forward*box.speed,box.map,box.forward,box.size.z,box.size.x,box.at.y,dt,out bool knocked)||!knocked)continue;
+                // Charge this hit while the driver is known. Street13Damage
+                // must not count the same knock or stagger a second time.
+                street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
+                if(street13Health>0){
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
+                    Coop29Knockout(box.seat);
+                }
+                return true;
+            }
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active)continue;
@@ -225,6 +273,7 @@ namespace Amherst
             float overX=Mathf.Abs(across)-hw,overZ=Mathf.Abs(along)-hl;
             bool flank=overX>overZ;
             var n=flank?side*Mathf.Sign(across):f*Mathf.Sign(along);
+            float normal80=Vector2.Dot(vel-m10Vel,n);
             float car=Vector2.Dot(vel,n);
             float closing=car+Mathf.Max(0,-Vector2.Dot(m10Vel,n))*(car>0?.5f:0);
             // Walking into the flank of a car that is going by.
@@ -242,14 +291,14 @@ namespace Amherst
             m10HitWait=.6f;m10LastHit=closing;knocked=true;
             if(!flank&&n==f){
                 var shin=data.spans.Position(player,floor,0);shin.y=m10Y+.45f;
-                if(Walk12Knock(vel,at,f,length,width,ground,closing,shin))return true;
+                if(Walk12Knock(vel,at,f,length,width,ground,normal80,shin))return true;
             }
             var carried=new Vector3(vel.x,0,-vel.y);
             var out_=new Vector3(n.x,0,-n.y);
             var push=(flank?carried*.45f+out_*Mathf.Min(closing,4)*.9f:carried*1.08f)+Vector3.up*Mathf.Clamp(closing*.2f,1,3);
             var low=data.spans.Position(player,floor,0);low.y=m10Y+.45f;
             if(pen>0&&Move10Legal(player+n*Mathf.Min(pen,.3f),m10Y))player+=n*Mathf.Min(pen,.3f);
-            if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){Rag10Thump(low,closing);return true;}
+            if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){PlayerHit80(normal80,carried);Rag10Thump(low,closing);return true;}
             // No doll to be had: knocked back on their feet.
             m10Staggers++;
             m10State=M10.Stagger;m10Time=0;m10Length=1.6f;m10Impact=1;

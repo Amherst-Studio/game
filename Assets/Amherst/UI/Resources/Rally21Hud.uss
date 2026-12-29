@@ -59,7 +59,7 @@
 #rally #card-sky { top: 209px; }
 #rally #card-car, #rally #card-mode, #rally #card-sky { height: 24px; font-size: 16px; -unity-font: var(--heavy); }
 #rally #card-sky.fixed { color: var(--muted); }
-#rally #card-keys { top: 239px; height: 20px; font-size: 13px; color: var(--muted); }
+#rally #card-keys { top: 238px; height: 23px; font-size: 16px; color: var(--muted); }
 #rally #card-start { top: 261px; height: 28px; font-size: 19px; color: var(--gold); -unity-font: var(--heavy); }
 #rally #result-title { top: 9px; height: 28px; font-size: 20px; color: var(--gold); -unity-font: var(--heavy); }
 #rally #result-time { top: 41px; height: 40px; font-size: 32px; -unity-font: var(--heavy); }

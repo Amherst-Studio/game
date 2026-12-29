@@ -1,0 +1,81 @@
+{
+  "lines": [
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Good evening. Complimentary valet for the restaurant.",
+      "file": "odd370_0.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "The slippers? Quiet on the gravel.",
+      "file": "odd370_1.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Oh, this one's got heated seats!",
+      "file": "odd370_2.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Terribly sorry! Which pedal makes it park?",
+      "file": "odd370_3.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Your car, as promised. I took the liberty of moving it.",
+      "file": "odd370_4.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Fine. You caught me. Keep the tips.",
+      "file": "odd370_5.ogg"
+    },
+    {
+      "group": "odd.valet",
+      "voice": 370,
+      "female": false,
+      "text": "Thank you. I'll steal something with a bus pass next time.",
+      "file": "odd370_6.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 371,
+      "female": false,
+      "text": "Hey! Hold this light! Something in there just asked for my mother.",
+      "file": "odd371_0.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 371,
+      "female": false,
+      "text": "Keep it on that noise. My meter just peed a little.",
+      "file": "odd371_1.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 371,
+      "female": false,
+      "text": "It's a raccoon. That's a hell of a vocabulary.",
+      "file": "odd371_2.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 371,
+      "female": false,
+      "text": "Fine! Keep the light! I'll grow new eyes!",
+      "file": "odd371_3.ogg"
+    }
+  ]
+}

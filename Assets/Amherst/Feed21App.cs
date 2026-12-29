@@ -393,7 +393,7 @@ namespace Amherst
 
                 Color badge = rem.kind == Feed21Host.RemMission ? AppColor14[2] :
                               rem.kind == Feed21Host.RemTill ? Green14 :
-                              rem.kind == Feed21Host.RemHome ? AppColor14[7] : Blue14;
+                              rem.kind == Feed21Host.RemHome ? AppColor14[8] : Blue14;
                 Texture2D icon = rem.kind == Feed21Host.RemTill ? Icons14.Market :
                                  rem.kind == Feed21Host.RemRace ? Icons14.Wheel : Icons14.Pin;
                 Block14(18, y + 10, 28, 28, 14, badge, Icons14.Shade);
@@ -571,6 +571,17 @@ namespace Amherst
         {
             var h = feed21;
             if (h == null) { feedBannerBody21 = null; return; }
+            // A mission accepted on the next frame must not discard the waiting post.
+            if (QueueBanners36)
+            {
+                if (h.feed21BannerPending)
+                {
+                    banners36.Enqueue((null, h.feed21BannerBody, h.feed21BannerHead, h.feed21BannerAuthor));
+                    h.feed21BannerPending = false;
+                }
+                if (!HoldNotices36) feedBannerLeft21 += Valley.Dt > 0 ? Valley.Dt : Valley.RealDt;
+                return;
+            }
             // Another banner, a wanted level or a mission: nothing starts, and one that is up slides out.
             bool other = banner14 != null && bannerTime14 <= 6.2f || market15BannerShown != null && market15BannerLeft <= 6.2f;
             bool quiet = StreetStars > 0 || FeedInMission21;
@@ -582,7 +593,7 @@ namespace Amherst
                 feedBannerHead21 = h.feed21BannerHead;
                 feedBannerBody21 = h.feed21BannerBody;
                 feedBannerLeft21 = 0f;
-                if (!silent14) voice14?.Chime(.55f);
+                if (!silent14) voice14?.Chime();
             }
             if ((other || quiet) && feedBannerLeft21 < 5.95f) feedBannerLeft21 = 5.95f;
             feedBannerLeft21 += Valley.Dt > 0 ? Valley.Dt : Valley.RealDt;
@@ -598,14 +609,14 @@ namespace Amherst
             if (feed21 == null || feedBannerBody21 == null || feedBannerLeft21 > 6.2f || up14) return;
             float t = Mathf.Clamp01(feedBannerLeft21 * 4f) * Mathf.Clamp01((6.2f - feedBannerLeft21) * 4f);
             t = t * t * (3f - 2f * t);
-            float w = 318f, h = 78f, x = W - w * t - 26f * t, y = 74f;
+            float w = 318f, h = 78f, x = W - w * t - 26f * t, y = BannerTop88;
             i4Layer.Block(x, y + 3f, w, h, 17f, new Color(0, 0, 0, .25f));
             i4Layer.Block(x, y, w, h, 16f, new Color(.05f, .062f, .085f, .95f));
             var who = Feed21Posts.Cast[Mathf.Clamp(feedBannerAuthor21, 0, Feed21Posts.Cast.Length - 1)];
             i4Layer.Block(x + 12f, y + 20f, 38f, 38f, 19f, who.color, Icons14.Shade);
             i4Layer.Word(who.initials, x + 12f, y + 20f, 38f, 38f, 15f, White14, "heavy", TextAnchor.MiddleCenter);
             i4Layer.Word(feedBannerHead21, x + 60f, y + 7f, 170f, 18f, 12.5f, White14, "heavy");
-            i4Layer.Word(Pad16.Text("O  phone"), x + w - 86f, y + 7f, 72f, 18f, 10.5f, Dim14, "heavy", TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")), x + w - 86f, y + 7f, 72f, 18f, 10.5f, Dim14, "heavy", TextAnchor.MiddleRight);
             i4Layer.Word(feedBannerBody21, x + 60f, y + 23f, w - 74f, 50f, 11.5f, White14, null, TextAnchor.UpperLeft, true);
         }
     }

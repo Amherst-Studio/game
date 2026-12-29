@@ -24,6 +24,7 @@ namespace Amherst
         // ------------------------------------------------------------ doors
         // F was pressed. True when it was about the friend's car.
         bool Door14(){
+            if(bus30Seat!=null){Bus30Request();return true;}
             if(!live14||!walking||skipping14)return live14&&skipping14;
             if(aboard14){
                 if(rideCar14==null||rideCar14.speed<.5f&&(stand14||ride14.state==Ride14.Arriving||pending14||block14>3))StepOut14();
@@ -38,7 +39,7 @@ namespace Amherst
         bool Near14(out bool behind){
             behind=false;
             var c=rideCar14;
-            if(c==null||ride14.state!=Ride14.Waiting||!walking||aboard14||Move10Busy||Move10Limp||c.deck!=floor)return false;
+            if(c==null||Wreck31Dead(Wreck31Traffic(c))||ride14.state!=Ride14.Waiting||!walking||aboard14||Move10Busy||Move10Limp||c.deck!=floor)return false;
             var rel=player-c.lane;
             float along=Vector2.Dot(rel,c.forward),across=Vector2.Dot(rel,Right14(c.forward));
             float x=Mathf.Max(0,Mathf.Abs(across)-body14.width*.5f),z=Mathf.Max(0,Mathf.Abs(along)-body14.length*.5f);
@@ -85,6 +86,7 @@ namespace Amherst
         }
         // Out without a choice: the car was wrecked, or the player was taken elsewhere.
         void Eject14(){
+            if(bus30Seat!=null){Bus30Leave(false);return;}
             if(!aboard14)return;
             if(walking&&rideCar14!=null&&(rideCar14.lane-player).sqrMagnitude<9){
                 bool stood=stand14;stand14=true;
@@ -165,6 +167,12 @@ namespace Amherst
 
         // ------------------------------------------------------------ the lens
         partial void ErrandsCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
+            if(bus30Seat!=null){
+                var bus=CarPose14(bus30Seat);
+                eye=bus.MultiplyPoint3x4(Bus30Place(Coop16Me)+Vector3.up*.75f);
+                aim=eye+bus.rotation*Quaternion.Euler(-pitch*12,look14*Mathf.Rad2Deg,0)*Vector3.forward*8;
+                fov=73;handled=true;return;
+            }
             if(!live14||!aboard14&&blend14>=1)return;
             if(aboard14&&rideCar14!=null){
                 var pose=CarPose14(rideCar14);
@@ -242,13 +250,14 @@ namespace Amherst
 
         // ------------------------------------------------------------ over the picture
         void Pill14(string text,float y,bool bright){
-            float w=text.Length*8.2f+34,x=W*.5f-w*.5f;
+            float w=Mathf.Ceil(Hud.Measure(text,14,true).x)+34,x=W*.5f-w*.5f;
             i4Layer.Block(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
             i4Layer.Word(text,x,y,w,31,14,bright?Gold:Milk,"heavy",TextAnchor.MiddleCenter);
         }
         void SeatHud14(){
+            if(Bus30Hud())return;
             if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
-            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),H-132,true);
+            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?Pad16Hints.Either("{EnterExit} Get in, back seat","{Board} Get in, back seat"):Pad16Hints.Either("{EnterExit} Get in, front seat","{Board} Get in, front seat")),H-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(W-w)*.5f,y=H-(aboard14?118:92);
@@ -257,16 +266,18 @@ namespace Amherst
                 i4Layer.Word(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),null,TextAnchor.MiddleCenter);
             }
             if(!aboard14||fade14>.6f)return;
-            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),H-54,true);
+            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text(Pad16Hints.Either("{EnterExit} Get out","{Board} Get out")),H-54,true);
             else{
-                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),H-54,false);
+                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?
+                    Pad16Hints.Either("{EnterExit} Let me out        {Camera} View        hold {JumpBrake} Skip ahead","{Board} Let me out        {View} View        hold {Handbrake} Skip ahead"):
+                    Pad16Hints.Either("{EnterExit} Let me out        {Camera} View","{Board} Let me out        {View} View")),H-54,false);
                 if(skipHeld14>.06f){
                     float w=220,x=(W-w)*.5f;
                     i4Layer.Block(x,H-64,w,4,2,new Color(1,1,1,.25f));i4Layer.Block(x,H-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
                 }
             }
         }
-        string Hint14=>!live14?null:up14?"":aboard14?Pad16.Text("O   PHONE     M   MAP     ESC   MENU"):null;
+        string Hint14=>!live14?null:up14?"":aboard14?Pad16.Text(Pad16Hints.Either("{Phone} PHONE     {Map} MAP     {Pause} MENU","{Raise} PHONE     {OpenMap} MAP     {Menu} MENU")):null;
 
         // ------------------------------------------------------------ lamps
         // Hazards while standing, and the indicator when it pulls in or out. Called while the lamps are gathered.
@@ -292,7 +303,7 @@ namespace Amherst
         // ------------------------------------------------------------ at the wheel
         void Driver14(float dt){
             var c=rideCar14;
-            bool show=c!=null&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
+            bool show=c!=null&&!Wreck31Dead(Wreck31Traffic(c))&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
             bool danny=Danny27Friend(friend14);
@@ -318,12 +329,7 @@ namespace Amherst
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);
             rig.head.rotation=Quaternion.AngleAxis(38*g,up)*Quaternion.AngleAxis(4,right)*rig.head.rotation;
-            float steer=0;
-            if(track14!=null&&!stand14){
-                track14.Sample(s14+3.2f,out float then,out _,out _);track14.Sample(s14,out float now,out _,out _);
-                steer=Mathf.Clamp(Angle(now,then)*160,-75,75);
-            }
-            wheelTurn14=Mathf.Lerp(wheelTurn14,steer,1-Mathf.Exp(-dt*7));
+            wheelTurn14=Mathf.Clamp(c.steer79.wheel79*Mathf.Rad2Deg/.36f,-75,75);
             var frame=turn*Quaternion.Euler(body14.wheelTilt,0,0)*Quaternion.AngleAxis(-wheelTurn14,Vector3.forward);
             var hub=pose.MultiplyPoint3x4(body14.wheel);
             if(danny)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,Danny27Crown,Danny27Roof);

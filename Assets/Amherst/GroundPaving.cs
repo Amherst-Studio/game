@@ -23,15 +23,101 @@ namespace Amherst
             floor=new Vector3(.085f,.052f,.026f),earth=new Vector3(.11f,.08f,.05f);
 
         readonly float[] a=new float[Side*Side],c=new float[Side*Side],g=new float[Side*Side];
-        readonly byte[] kinds=new byte[Side*Side];
+        readonly byte[] surface32=new byte[Side*Side];
+        readonly float[] underLot32=new float[Side*Side];
+        const byte Lot32=4,Visiting96=6;
+        bool hasLots32;
         readonly int[] lattice=new int[Side*Side];
         readonly bool[] split=new bool[Half*Half],whole=new bool[48*48];
         readonly List<Point> ins=new List<Point>(12),outs=new List<Point>(12);
         internal readonly Color32[] cover=new Color32[Side*Side];   // weights: lawn, dry grass, forest floor, earth
+#if AMHERST_TESTS
+        internal float painted43;
+#endif
         internal readonly Color32[] tint=new Color32[288*288];      // what the grass blades take their colour from
         internal readonly List<Neighborhood.StreetPoint> points=new List<Neighborhood.StreetPoint>(16384);
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
         internal bool beach;
+        internal List<Color32> wear39;
+        List<Streets.Approach> bars39;
+
+        // Interpolate across the whole road. Folding at each lane here would
+        // lose both tire paths inside a single three-meter triangle.
+        Color32 Lane39(WorldData data,WorldData.Tile tile,Vector3 vertex){
+            var p=new Vector2(vertex.x,-vertex.z);
+            var road=data.Nearest(tile,p);
+            if(road.distance>road.width+4)return new Color32(128,1,0,0);
+            int lanes=Mathf.Max(1,data.controls.lanes[road.id]);
+            float pitch=Mathf.Clamp((road.width*2-.9f)/lanes,2.65f,3.54f);
+            float side=Vector2.Dot(p-road.point,new Vector2(Mathf.Cos(road.heading),Mathf.Sin(road.heading)));
+            float phase=side/pitch+((lanes&1)==0?.5f:0);
+            float brake=0;
+            foreach(var bar in bars39){
+                var delta=bar.point-p;
+                float ahead=Vector2.Dot(delta,bar.forward);
+                if(ahead< -6||ahead>26)continue;
+                float across=Mathf.Abs(delta.x*bar.forward.y-delta.y*bar.forward.x);
+                float near=Step(26,4,ahead)*Step(-6,-1,ahead)*Step(bar.width+4,bar.width,across);
+                brake=Mathf.Max(brake,near);
+            }
+            float use=road.type==0?.19f:road.type==1?.42f:.76f;
+            // Speed limits distinguish through highways from downtown stretches of the same route.
+            bool highway=data.controls.limit[road.id]>=40||road.type==4||
+                (road.type>=3&&tile.fields!=null&&data.controls.limit[road.id]==0);
+            float newer=highway?.3f:1;
+            float edge=Step(lanes*.5f*pitch+1,lanes*.5f*pitch-.55f,road.distance);
+            float strength=Mathf.Lerp(use,road.type<=1?.68f:1,brake)*newer*edge;
+            return new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(128+phase*32),0,255),
+                (byte)Mathf.RoundToInt(pitch*64),(byte)Mathf.RoundToInt(255*strength),
+                (byte)Mathf.RoundToInt(255*newer*Step(road.width+.8f,road.width-.6f,road.distance)));
+        }
+
+        internal void Wear39(WorldData data,WorldData.Tile tile,Vector2 origin){
+            wear39??=new List<Color32>(16384);
+            bars39??=new List<Streets.Approach>(32);
+            wear39.Clear();
+            bars39.Clear();
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                var district=data.controls.Get(tile.cell+new Vector2Int(i,j));
+                if(district==null)continue;
+                foreach(var bar in district.bars){
+                    var d=bar.point-origin;
+                    if(d.x>=-32&&d.x<=176&&d.y>=-32&&d.y<=176)bars39.Add(bar);
+                }
+            }
+            var paint=tile.paint;
+            if(paint!=null){
+                if(paint.wear39==null)paint.wear39=new Color32[paint.p.Length];
+                for(int i=0;i<paint.count;i++)paint.wear39[i]=Lane39(data,tile,paint.p[i]);
+            }
+            for(int i=0;i<points.Count;i++)wear39.Add(default);
+            foreach(int v in faces[(int)Kind.Asphalt]){
+                if(wear39[v].g!=0)continue;
+                wear39[v]=Lane39(data,tile,points[v].p);
+            }
+        }
+        internal readonly SubMeshDescriptor[] ranges36=new SubMeshDescriptor[4];
+        internal int indexCount36,parts36;
+
+        // After the garage cut, each material has its final index span.
+        internal void Collect36(){
+            // The garage can append clipped vertices after the road survey.
+            while(wear39!=null&&wear39.Count<points.Count)wear39.Add(default);
+            indexCount36=parts36=0;
+            foreach(var list in faces){
+                if(list.Count==0)continue;
+                int first=points.Count,last=0;
+                Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
+                foreach(int i in list){
+                    var p=points[i].p;
+                    first=Math.Min(first,i);last=Math.Max(last,i);
+                    lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
+                }
+                var box=new Bounds();box.SetMinMax(lo,hi);
+                ranges36[parts36++]=new SubMeshDescriptor(indexCount36,list.Count){firstVertex=first,vertexCount=last-first+1,bounds=box};
+                indexCount36+=list.Count;
+            }
+        }
         internal float took;
         readonly Neighborhood.StreetPoint[] grid=new Neighborhood.StreetPoint[49*49];
 
@@ -46,28 +132,53 @@ namespace Amherst
 
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
+            internal float forms;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
-        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
-            var clock=System.Diagnostics.Stopwatch.StartNew();
+        internal void Build(in Sources s,WorldData.Tile tile,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
+            long clock=System.Diagnostics.Stopwatch.GetTimestamp();
+            Classify(s,origin,Valley.Headless);
+            if(hasLots32)TrimLots32(town.Data,tile,origin);
+            if(Valley.Headless)return;
             Array.Copy(from,grid,grid.Length);
             town.ShareBorderNormals(grid,origin);
-            Classify(s,origin);
+            MendRoad90(town.Data,tile,origin,s.loose);
             Cut();
             AsphaltUV(origin);
-            took=(float)clock.Elapsed.TotalMilliseconds;
+            took=(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000f/System.Diagnostics.Stopwatch.Frequency;
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
-        void Classify(in Sources s,Vector2 origin){
+        internal void Classify(in Sources s,Vector2 origin,bool physicsOnly=false){
+#if AMHERST_TESTS
+            painted43=s.forms;
+#endif
             const int row=4*Aprons.Side;
             beach=false;
+            hasLots32=false;
+            // Servers need the same tire surface. Skip 8 m blocks beyond the tent and its contact ring.
+            Span<int> blocks=stackalloc int[19];
+            if(physicsOnly){
+                if(s.pixels==null)return;
+                blocks.Clear();
+                bool any=false;
+                for(int z=0;z<288;z++)for(int x=0;x<288;x++){
+                    if(s.pixels[4*(z*288+x)+3]!=2)continue;
+                    any=true;
+                    int mask=(1<<(Math.Max(0,x-3)>>4))|(1<<((x+3)>>4));
+                    blocks[Math.Max(0,z-3)>>4]|=mask;
+                    blocks[(z+3)>>4]|=mask;
+                }
+                if(!any)return;
+                Array.Clear(surface32,0,surface32.Length);
+            }
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
+                if(physicsOnly&&(blocks[z>>4]&(1<<(x>>4)))==0){x|=15;continue;}
                 int k=z*Side+x,q=4*(z*Aprons.Side+x);
                 float mx=origin.x+x*.5f,mz=origin.y+z*.5f;
                 Vector3 colour=new Vector3(linear[146],linear[155],linear[67]);
@@ -92,7 +203,9 @@ namespace Amherst
                     lot/=9;wood/=9;
                 }
                 bool own=s.survey!=null&&Mean(s.survey,q+3,row,4)>=128;
-                bool water=colour.z>colour.x*1.65f;
+                // The darkest asphalt stripe passes the water test in linear light.
+                // Clamping at a tile edge can repeat it across all four samples.
+                bool water=colour.z>colour.x*1.65f&&!Near(colour,linear[79],linear[86],linear[101],.001f);
                 bool field=Near(colour,.47932f,.36131f,.08022f,.055f);
                 bool path=Near(colour,.61f,.462f,.266f,.122f)||Near(colour,.395f,.318f,.201f,.089f);
                 float ratio=Mathf.Min(colour.z/(colour.x+.001f),colour.z/(colour.y+.001f));
@@ -111,7 +224,7 @@ namespace Amherst
                 }
                 float yard=Mathf.Max(0,1-Mathf.Max(0,Mathf.Sqrt(Sq((mx-663)/98)+Sq((mz+1077)/76))-1)*8);
 
-                float asphalt,concrete=-1,gravel=-1;
+                float asphalt,concrete=-1,gravel=-1,base32=0;
                 if(own){
                     asphalt=(Mean(s.survey,q,row,4)-128)/60;concrete=(Mean(s.survey,q+1,row,4)-128)/60;gravel=(Mean(s.survey,q+2,row,4)-128)/60;
                 }else{
@@ -127,18 +240,25 @@ namespace Amherst
                         if(island>168){float inside=(208-island)/38.4f;asphalt=Mathf.Min(asphalt,inside);gravel=Mathf.Min(gravel,inside);concrete=Mathf.Min(concrete,inside);}
                     }
                     // Parking the survey does not have: where the land cover says so and nobody keeps a lawn.
-                    if(green&&lot>.3f&&verge<.3f&&mapped==0&&kept<.2f&&yard==0&&!Sport(mx,mz))asphalt=Mathf.Max(asphalt,lot-.55f);
+                    if(green&&lot>.3f&&verge<.3f&&mapped==0&&kept<.2f&&yard==0&&!Sport(mx,mz)){
+                        base32=asphalt;
+                        asphalt=Mathf.Max(asphalt,lot-.55f);
+                    }
                     if(s.shoulder!=null){
                         const int band=2*Aprons.Side;
                         int e=2*(z*Aprons.Side+x);
                         float gap=Mean(s.shoulder,e,band,2)/255*4.75f-1.75f,sure=Mean(s.shoulder,e+1,band,2)/255;
-                        if(gap>-1.2f&&gap<2.2f)asphalt=Mathf.Lerp(asphalt,-gap,sure);
+                        if(gap>-1.2f&&gap<2.2f){
+                            asphalt=Mathf.Lerp(asphalt,-gap,sure);
+                            if(sure>0)base32=0;
+                        }
                     }
                     if(origin.x>13744&&origin.x<14436&&origin.y>11364&&origin.y<12166)Dam(mx,mz,ref asphalt);
                 }
 
                 // The open ground: how much forest floor, how much bare earth, how dry the grass.
-                float leaves=green&&verge<.3f&&yard==0?Step(.3f,.85f,wood+.5f*(Noise(mx*.27f,mz*.27f)-.5f)):0;
+                float woodland=green&&yard==0&&verge<.66f?Step(.3f,.85f,wood+.5f*(Noise(mx*.27f,mz*.27f)-.5f)):0;
+                float leaves=verge<.3f?woodland:0;
                 float soil=green?0:1;
                 if(field)soil=Step(.35f,.65f,Noise(mx*.23f,mz*.064f));
                 soil=Mathf.Max(soil,.85f*Step(.31f,.66f,bed));
@@ -162,6 +282,9 @@ namespace Amherst
                     float wide=stony?6:mx<-860?6.3f:shoal?10:17;
                     float near=1-Step(wide*.55f,wide,shore+1.2f*(Noise(mx*.4f,mz*.4f)-.5f));
                     soil=Mathf.Max(soil,near);sand|=shoal&&near>.1f;
+                    // A tile has one texture for all its bare earth. Every tile with water of Puffer's Pond takes
+                    // the sand: one without a beach had a dark bed, which showed through the water as a square.
+                    beach|=!stony&&mx>-860&&shore<0;
                     if(near>.5f&&!own){asphalt=Mathf.Min(asphalt,.5f-near);concrete=Mathf.Min(concrete,.5f-near);gravel=Mathf.Min(gravel,.5f-near);}
                 }
                 if(pond){
@@ -200,16 +323,230 @@ namespace Amherst
                     }
                 }
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
-                kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
+                surface32[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
+                if(base32<0&&asphalt==lot-.55f&&black<0&&concrete<0&&gravel<0){
+                    if(!hasLots32){LotRows32(s);hasLots32=true;}
+                    underLot32[k]=Mathf.Max(base32,black);
+                    a[k]=Mathf.Max(underLot32[k],LotWeight32(x,z)-.55f);
+                    // Negative samples also move the cut between the lawn and a paved neighbor.
+                    surface32[k]=Lot32;
+                }
 
+                if(physicsOnly)continue;
+                // Inferred lots need the ground underneath if the island is removed.
+                bool openCover=surface32[k]==0||surface32[k]==Lot32;
+                // Keep the grass tint independent of the bare patches under trees.
+                float plantSoil=soil;
+                float broad=0,detail=0;
+                if(leaves>0&&!field&&!sand&&!(own&&rally)){
+                    broad=Noise(mx*.14f,mz*.14f);
+                    detail=Noise(mx*.5f,mz*.5f);
+                    float bare=Step(.42f,.74f,.65f*broad+.35f*detail);
+                    soil=Mathf.Max(soil,.5f*bare*leaves);
+                }
                 float hayish=field?1:.7f*Step(.42f,.72f,Noise(mx*.085f,mz*.085f)*.7f+Noise(mx*.31f,mz*.31f)*.3f)*(1-.5f*kept);
                 float grass=(1-leaves)*(1-soil);
                 float w0=grass*(1-hayish),w1=grass*hayish,w2=leaves*(1-soil),w3=soil;
-                cover[k]=new Color(w0,w1,w2,w3);
+                Color weights=new Color(w0,w1,w2,w3);
+                if(woodland>0&&!field&&!sand&&!(own&&rally)&&openCover){
+                    // Keep plant placement independent of the litter reaching into the verge.
+                    if(leaves==0){broad=Noise(mx*.14f,mz*.14f);detail=Noise(mx*.5f,mz*.5f);}
+                    float edge=verge+.38f*(detail-.5f);
+                    float litter=verge<.3f?leaves:woodland*(1-Step(26,128,s.loose==null?0:s.loose[k]));
+                    litter*=1-Step(.04f,.54f,edge);
+                    float open=1-plantSoil;
+                    float mat=litter*open;
+                    // Overlapping, differently oriented stands break up the half-meter survey grid.
+                    float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
+                    float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
+                    float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
+                    float turf=open-mat;
+                    // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
+                    float shade=1-mat*(.14f*wood+.33f*Step(.32f,.68f,.7f*broad+.3f*damp));
+                    var mix=new Color(turf*(1-hayish)+mat*moss,turf*hayish,mat*(1-moss-humus),plantSoil+mat*humus);
+                    weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
+                }
+                cover[k]=weights;
                 if(x<288&&z<288){
-                    var t=lawn*w0+hay*w1+floor*w2+earth*w3;
-                    tint[z*288+x]=kinds[k]!=0?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
+                    float blades=(1-leaves)*(1-plantSoil);
+                    var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
+                    tint[z*288+x]=!openCover?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
+                }
+            }
+        }
+        // Separable 2.5 m tent. Reuse the lattice until the mesh needs its vertex indices.
+        void LotRows32(in Sources s){
+            for(int z=0;z<288;z++){
+                int row=z*Side,alpha=4*z*288+3;
+                int v0=0,v1=0,v2=0,v3=0;
+                for(int x=-2;x<Side;x++){
+                    int col=Mathf.Min(x+2,287);
+                    int v4=s.pixels[alpha+4*col]==2&&(s.loose==null||s.loose[row+col]==0)?1:0;
+                    if(x==-2)v2=v3=v4;
+                    if(x>=0)lattice[row+x]=v0+2*v1+3*v2+2*v3+v4;
+                    v0=v1;v1=v2;v2=v3;v3=v4;
+                }
+            }
+        }
+        float LotWeight32(int x,int z){
+            int Row(int j)=>lattice[Mathf.Clamp(j,0,287)*Side+x];
+            return (Row(z-2)+2*Row(z-1)+3*Row(z)+2*Row(z+1)+Row(z+2))/81f;
+        }
+
+        void TrimLots32(WorldData data,WorldData.Tile tile,Vector2 origin){
+            // Developed land includes the road itself. Reserve one parking depth along its profile.
+            // The curb index includes segments across tile boundaries, even on a tile with no road IDs.
+            const float depth=5;
+            const int step=2*Kerb17.Grid;
+            var near=Kerb17.Index(data);
+            for(int j=0;j<Side;j+=step)for(int i=0;i<Side;i+=step){
+                var key=new Vector2Int((int)(origin.x+i*.5f)/Kerb17.Grid,(int)(origin.y+j*.5f)/Kerb17.Grid);
+                if(!near.TryGetValue(key,out var segments))continue;
+                int endX=Mathf.Min(Side,i+step),endZ=Mathf.Min(Side,j+step);
+                for(int z=j;z<endZ;z++)for(int x=i;x<endX;x++){
+                    int k=z*Side+x;
+                    if(surface32[k]!=Lot32)continue;
+                    var p=origin+new Vector2(x*.5f,z*.5f);
+                    foreach(var (road,n) in segments){
+                        float d=Kerb17.Away(p,road.points[n-1],road.points[n],out float t);
+                        float gap=d-WorldData.HalfRoad(road,n,t);
+                        if(gap<0||gap>=depth)continue;
+                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        break;
+                    }
+                }
+            }
+            // Reuse the mesh index buffer before Cut. Each sample represents a quarter square meter.
+            for(int start=0;start<surface32.Length;start++){
+                if(surface32[start]!=Lot32)continue;
+                if(a[start]<=0){surface32[start]=(byte)Kind.Open;continue;}
+                int count=1,perimeter=0,contact=-1;
+                int left=Side,right=0,top=Side,bottom=0;
+                bool linked=false;
+                int woods=0,rim=0;
+                lattice[0]=start;surface32[start]=Visiting96;
+                for(int i=0;i<count;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    left=Math.Min(left,x);right=Math.Max(right,x);
+                    top=Math.Min(top,z);bottom=Math.Max(bottom,z);
+                    // The rest of a lot can lie on the next tile. Judging this corner alone would cut it off straight.
+                    if((x==0||z==0||x>=288||z>=288)&&++rim>3)linked=true;
+                    if(z>0)Visit(k-Side);
+                    if(z<Side-1)Visit(k+Side);
+                    if(x>0)Visit(k-1);
+                    if(x<Side-1)Visit(k+1);
+                }
+                // Keep compact yards. A long thin strip or a broken outline can exceed 150 square meters.
+                int span=Math.Max(right-left,bottom-top)+1;
+                bool ragged=span>=24&&count<span*16&&(span*span>count*5||(long)perimeter*perimeter>count*48);
+                bool remove=count<24;
+                if(!remove&&!linked&&(count<600||ragged)){
+                    var mid=origin+new Vector2(left+right,top+bottom)*.25f;
+                    bool campus=(mid-new Vector2(-1155,83)).sqrMagnitude<=760*760;
+                    remove=!campus&&!AtHouse96(tile,origin,count,mid,span*.36f);
+                    if(remove&&contact>=0){
+                        // A single tip on a road is not a destination. Keep even narrow walks and drives.
+                        var road=data.Nearest(tile,origin+new Vector2(contact%Side,contact/Side)*.5f);
+                        remove=road.distance<=road.width+.75f;
+                    }
+                }
+                for(int i=0;i<count;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    if(remove){
+                        float lotDepth=a[k];
+                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        if(x<288&&z<288){
+                            // Tile.At feeds wheels, footsteps and plant placement after the worker returns.
+                            int alpha=4*(z*288+x)+3;
+                            bool forest=woods*2>perimeter;
+                            if(tile.pixels[alpha]==2)tile.pixels[alpha]=forest?(byte)9:(byte)4;
+                            if(forest&&!Valley.Headless){
+                                // Carry litter across a canopy shadow without replacing the grass at its edge.
+                                float mix=Step(.15f,.45f,lotDepth);
+                                cover[k]=Color32.Lerp(cover[k],new Color32(0,0,255,0),mix);
+                                tint[z*288+x]=Color32.Lerp(tint[z*288+x],(Color32)new Color(floor.x,floor.y,floor.z,1).gamma,mix);
+                            }
+                        }
+                    }else{
+                        surface32[k]=(byte)Kind.Asphalt;
+                        if(x<288&&z<288)tint[z*288+x]=new Color32(96,96,98,255);
+                    }
+                }
+                void Visit(int k){
+                    byte kind=surface32[k];
+                    if(kind==Lot32&&a[k]>0){
+                        lattice[count++]=k;surface32[k]=Visiting96;
+                        return;
+                    }
+                    if(kind==Visiting96)return;
+                    perimeter++;
+                    if(kind==Lot32||kind==0){
+                        int x=k%Side,z=k/Side;
+                        if(x<288&&z<288){
+                            byte land=tile.pixels[4*(z*288+x)+3];
+                            if(land==9||land==10||land==13)woods++;
+                        }
+                        return;
+                    }
+                    if(kind!=(byte)Kind.Asphalt)linked=true;
+                    else if(contact<0)contact=k;
+                    else if(Math.Abs(k%Side-contact%Side)>3||Math.Abs(k/Side-contact/Side)>3)linked=true;
+                }
+            }
+        }
+        bool AtHouse96(WorldData.Tile tile,Vector2 origin,int count,Vector2 mid,float radius){
+            foreach(var house in tile.houses){
+                if(house.low||house.rally)continue;
+                float reach=radius+house.half.x+house.half.y+2;
+                if((house.center-mid).sqrMagnitude>reach*reach)continue;
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    var d=origin+new Vector2(k%Side,k/Side)*.5f-house.center;
+                    if(Mathf.Abs(d.x*house.cos+d.y*house.sin)<=house.half.x+2&&
+                       Mathf.Abs(d.y*house.cos-d.x*house.sin)<=house.half.y+2)return true;
+                }
+            }
+            return false;
+        }
+        // Close small material holes only where asphalt surrounds a paved travel lane.
+        // Reuse the cut buffers before tessellation. Leave shoulders and dirt tracks intact.
+        const byte Seen90=5;
+        void MendRoad90(WorldData data,WorldData.Tile tile,Vector2 origin,byte[] loose){
+#if AMHERST_TESTS
+            tile.mended90=0;
+#endif
+            if(tile.roadIds.Length==0)return;
+            for(int start=Side+1;start<surface32.Length-Side-1;start++){
+                if(surface32[start]!=(byte)Kind.Open||surface32[start-1]!=(byte)Kind.Asphalt||
+                   surface32[start-Side]!=(byte)Kind.Asphalt)continue;
+                int count=1;
+                lattice[0]=start;surface32[start]=Seen90;
+                bool enclosed=true;
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    if(x==0||x==Side-1||z==0||z==Side-1||loose!=null&&loose[k]>=128){enclosed=false;break;}
+                    Visit(k-1);Visit(k+1);Visit(k-Side);Visit(k+Side);
+                }
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i];
+                    var p=origin+new Vector2(k%Side,k/Side)*.5f;
+                    var road=data.Nearest(tile,p);
+                    if(road.distance>road.width-.75f||data.spans.At(p)!=null)enclosed=false;
+                }
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    surface32[k]=(byte)(enclosed?Kind.Asphalt:Kind.Open);
+                    if(enclosed)a[k]=1;
+                }
+#if AMHERST_TESTS
+                if(enclosed)tile.mended90+=count;
+#endif
+                void Visit(int k){
+                    byte kind=surface32[k];
+                    if(kind==Seen90||kind==(byte)Kind.Asphalt)return;
+                    if(kind!=(byte)Kind.Open||count>=16){enclosed=false;return;}
+                    surface32[k]=Seen90;lattice[count++]=k;
                 }
             }
         }
@@ -289,8 +626,8 @@ namespace Amherst
         }
         int At(in Point p)=>p.at>=0?Node(p.at%Side,p.at/Side):Add(p.x,p.z);
         bool Uniform(int x0,int z0,int size){
-            byte kind=kinds[z0*Side+x0];
-            for(int z=0;z<=size;z++)for(int x=0;x<=size;x++)if(kinds[(z0+z)*Side+x0+x]!=kind)return false;
+            byte kind=surface32[z0*Side+x0];
+            for(int z=0;z<=size;z++)for(int x=0;x<=size;x++)if(surface32[(z0+z)*Side+x0+x]!=kind)return false;
             return true;
         }
         // Whether the 1.5 m quad beside this one is cut finely. Over the border nobody knows, and both sides then
@@ -354,7 +691,7 @@ namespace Amherst
         // One quad of a single kind: two triangles, or a fan from its middle where a neighbour has more points.
         readonly List<int> ring=new List<int>(28);
         void Fan(int x,int z,int size){
-            var f=faces[kinds[z*Side+x]];
+            var f=faces[surface32[z*Side+x]];
             ring.Clear();
             Edge(x,z,1,0,0,-1,size);Edge(x+size,z,0,1,0,0,size);Edge(x+size,z+size,-1,0,0,0,size);Edge(x,z+size,0,-1,-1,0,size);
             if(ring.Count==4){
@@ -380,6 +717,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         Material[] groundLooks;                         // open ground, asphalt, concrete, gravel
+        Material[] paving32,dryGround32;
         MaterialPropertyBlock groundLayers;
         Texture2D groundSoil,groundSand;
         Color groundWet=Color.white;                    // how much rain darkens the ground; the plants on it follow
@@ -387,66 +725,165 @@ namespace Amherst
         int groundSquares;
         static readonly string[] groundNames={"Turf","Asphalt","Concrete","Gravel"};
 
+        internal volatile float floorForms43=1;
+        internal float floorTone43=1;
+        Vector4 LeafTone43()=>Vector4.Lerp(new Vector4(.66f,.66f,.70f,1),new Vector4(.43f,.53f,.65f,1),floorTone43);
+#if AMHERST_TESTS
+        // Terrain Lit takes its mix from a texture. Repaint only on an explicit live order.
+        internal void PaintFloor43(float forms,float tone){
+            bool repaint=forms!=floorForms43;
+            floorForms43=forms;floorTone43=tone;
+            groundLayers.SetVector("_DiffuseRemapScale2",LeafTone43());
+            var props=new MaterialPropertyBlock();
+            var cut=repaint?new GroundCut():null;
+            foreach(var block in active.Values){
+                if(!block.cover)continue;
+                var view=block.root.transform.Find("Ground").GetComponent<MeshRenderer>();
+                view.GetPropertyBlock(props,0);
+                props.SetVector("_DiffuseRemapScale2",LeafTone43());
+                if(repaint){
+                    var origin=WorldData.Origin(block.tile.cell);
+                    cut.Classify(GroundSources43(block.tile),origin);
+                    RootField43(block,origin);
+                    ShadeRoots(cut.cover);
+                    Destroy(block.cover);
+                    block.cover=Control43(cut.cover);
+                    props.SetTexture("_Control",block.cover);
+                }
+                view.SetPropertyBlock(props,0);
+            }
+        }
+#endif
+        static Texture2D Control43(Color32[] weights){
+            var map=new Texture2D(GroundCut.Side,GroundCut.Side,TextureFormat.RGBA32,true,true){name="Ground control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            map.SetPixelData(weights,0);map.Apply(true,true);
+            return map;
+        }
+        GroundCut.Sources GroundSources43(WorldData.Tile tile){
+            shoulders.TryGetValue(tile.cell,out var shoulder);
+            return new GroundCut.Sources{forms=floorForms43,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+                // The Mill Street square has never shown its garden beds.
+                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank};
+        }
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
-            if(Valley.Headless)return;
-            // The clipped material mesh uses both sides of a streaming seam.
-            // Leave the independently cooked collision grid untouched.
-            shoulders.TryGetValue(tile.cell,out var shoulder);
-            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
-                // The Mill Street square has never shown its garden beds.
-                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
+            packet.cut.Build(GroundSources43(tile),tile,origin,packet.grid,this);
+            if(!Valley.Headless)packet.cut.Wear39(Data,tile,origin);
         }
+        static readonly VertexAttributeDescriptor[] pavingLayout39={
+            new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3),
+            new VertexAttributeDescriptor(VertexAttribute.Tangent,VertexAttributeFormat.Float32,4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
+            new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4,1)
+        };
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
+#if AMHERST_TESTS
+            // A live order may have arrived while the worker was cutting this tile.
+            if(cut.painted43!=floorForms43)cut.Classify(GroundSources43(block.tile),origin);
+#endif
             ShadeRoots(cut.cover);
+            long start=Load13.Begin();
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            mesh.SetVertexBufferParams(cut.points.Count,groundLayout);
+            mesh.SetVertexBufferParams(cut.points.Count,pavingLayout39);
             mesh.SetVertexBufferData(cut.points,0,0,cut.points.Count,0,flags);
-            int parts=0;foreach(var f in cut.faces)if(f.Count>0)parts++;
-            mesh.subMeshCount=parts;
-            var looks=new Material[parts];parts=0;
-            for(int k=0;k<4;k++)if(cut.faces[k].Count>0){mesh.SetTriangles(cut.faces[k],parts,false);looks[parts++]=groundLooks[k];}
+            mesh.SetVertexBufferData(cut.wear39,0,0,cut.points.Count,1,flags);
+            // One allocation for the entire buffer instead of resizing after each material.
+            mesh.SetIndexBufferParams(cut.indexCount36,IndexFormat.UInt32);
+            var looks=new Material[cut.parts36];
+            for(int k=0,part=0;k<cut.faces.Length;k++){
+                var faces=cut.faces[k];
+                if(faces.Count==0)continue;
+                mesh.SetIndexBufferData(faces,0,cut.ranges36[part].indexStart,faces.Count,flags);
+                looks[part++]=paving32[k];
+            }
+            mesh.SetSubMeshes(cut.ranges36,0,cut.parts36,flags);
             mesh.bounds=packet.gridBounds;
             var view=Make(block.root.transform,"Ground",mesh,looks[0]).GetComponent<MeshRenderer>();
             view.sharedMaterials=looks;view.shadowCastingMode=ShadowCastingMode.Off;
 
+            Load13.Next(Load13.GroundMesh,ref start);
             block.tint=new Texture2D(288,288,TextureFormat.RGBA32,true,false){name="Ground tint",wrapMode=TextureWrapMode.Clamp};
-            block.tint.SetPixels32(cut.tint);block.tint.Apply(true,true);
+            block.tint.SetPixelData(cut.tint,0);block.tint.Apply(true,true);
             if(cut.faces[0].Count>0){
-                block.cover=new Texture2D(GroundCut.Side,GroundCut.Side,TextureFormat.RGBA32,true,true){name="Ground control",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-                block.cover.SetPixels32(cut.cover);block.cover.Apply(true,true);
+                block.cover=Control43(cut.cover);
                 groundLayers.SetTexture("_Control",block.cover);
                 groundLayers.SetTexture("_Splat3",cut.beach?groundSand:groundSoil);
                 groundLayers.SetVector("_DiffuseRemapScale3",(cut.beach?new Vector4(2.4f,2.7f,3.2f,1):new Vector4(.74f,.76f,.83f,1)));
                 view.SetPropertyBlock(groundLayers,0);
             }
+            Load13.End(Load13.GroundMaps,start);
             groundWorst=Mathf.Max(groundWorst,cut.took);groundTotal+=cut.took;
             if(++groundSquares%49==0)Debug.Log(FormattableString.Invariant(
                 $"AMHERST ground {groundSquares} squares cut off the main thread, mean {groundTotal/groundSquares:F1} ms, worst {groundWorst:F1} ms, last {cut.points.Count} points"));
         }
         // Leaves gather and grass thins at the foot of trees and shrubs.
         void ShadeRoots(Color32[] cover){
+            float strength=floorForms43;
             for(int z=0;z<288;z++)for(int x=0;x<288;x++){
                 int root=contactField[z*288+x];
                 if(root<8)continue;
                 ref var w=ref cover[z*GroundCut.Side+x];
-                int take=root*180/255,keep=255-take;
-                w.r=(byte)(w.r*keep/255);w.g=(byte)(w.g*keep/255);w.a=(byte)(w.a*keep/255);w.b=(byte)(255-w.r-w.g-w.a);
+                // Preserve canopy shade and deepen the litter at the trunk.
+                int sum=w.r+w.g+w.b+w.a;
+                int light=255-(int)(strength*(255-sum+root*.21f));
+                int keep=255-root*180/255;
+                w.r=(byte)(w.r*keep/255);w.g=(byte)(w.g*keep/255);w.a=(byte)(w.a*keep/255);
+                w.b=(byte)Mathf.Clamp(light-w.r-w.g-w.a,0,255);
             }
         }
+        Texture2D scars39;
+        Shader walkShader39;
+        static readonly int[] walks39={12,22,30};
+        int level39=-1;
+
+        void Finish39(Material material,Shader graph,string label){
+            material.shader=graph;
+            material.name="Road39"+label;
+            material.SetTexture("_ScarsMap",scars39);
+            material.SetFloat("_Visible",QualitySettings.GetQualityLevel()==0?0:1);
+        }
+
+        // Raised walks load after the ground. Their materials also serve the far meshes.
+        void Quality39(){
+            if(Valley.Headless)return;
+            int level=QualitySettings.GetQualityLevel();
+            if(level39==level)return;
+            if(level39<0)foreach(int k in walks39)Finish39(fronts[k],walkShader39,"Walk"+k);
+            level39=level;
+            float visible=level==0?0:1;
+            paving32[1].SetFloat("_Visible",visible);
+            paving32[2].SetFloat("_Visible",visible);
+            foreach(int k in walks39)fronts[k].SetFloat("_Visible",visible);
+        }
+
         // The four open layers, as a Terrain hands them to its shader.
         void InitGround(){
             ReadBendEdge();
             groundLooks=new Material[4];
-            for(int k=0;k<4;k++)groundLooks[k]=new Material(Resources.Load<Material>("GroundLayers/"+groundNames[k]));
+            paving32=new Material[4];
+            dryGround32=new Material[4];
+            for(int k=0;k<4;k++){
+                var dry=dryGround32[k]=Resources.Load<Material>("GroundLayers/"+groundNames[k]);
+                groundLooks[k]=new Material(dry);
+                // The garage shell and Mill Street mesh keep their own rain response.
+                paving32[k]=k==1||k==2?new Material(dry):groundLooks[k];
+            }
+            if(!Valley.Headless){
+                scars39=Resources.Load<Texture2D>("GroundLayers/Scars39");
+                walkShader39=Resources.Load<Shader>("GroundLayers/Walk39");
+                Finish39(paving32[1],Resources.Load<Shader>("GroundLayers/Road39"),"Asphalt");
+                Finish39(paving32[2],Resources.Load<Shader>("GroundLayers/Slab39"),"Concrete");
+            }
             Texture2D grass=Resources.Load<Texture2D>("leafy_grass"),bumps=Resources.Load<Texture2D>("GroundLayers/turf_normal");
             groundSoil=groundSand=Resources.Load<Texture2D>("forest_ground_04");
             Shader.SetGlobalTexture("_GroundGrass",grass);      // the blades of YardCover.hlsl
-            var looks=new[]{grass,grass,Resources.Load<Texture2D>("forest_leaves_02"),groundSoil};
-            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),new Vector4(.8f,.78f,.75f,1),new Vector4(.74f,.76f,.83f,1)};
-            float[] tiles={1.8f,2.4f,2f,2.4f},smooth={.07f,.07f,.08f,.1f},bump={.8f,.8f,.5f,.5f};
+            var looks=new[]{grass,grass,Resources.Load<Texture2D>("forest_leaves_32"),groundSoil};
+            looks[2].anisoLevel=8;
+            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),LeafTone43(),new Vector4(.74f,.76f,.83f,1)};
+            float[] tiles={1.8f,2.4f,3f,2.4f},smooth={.07f,.07f,.08f,.1f},bump={.8f,.8f,.5f,.5f};
             var b=groundLayers=new MaterialPropertyBlock();
             for(int k=0;k<4;k++){
                 b.SetTexture("_Splat"+k,looks[k]);b.SetTexture("_Normal"+k,bumps);
@@ -459,15 +896,27 @@ namespace Amherst
             }
             b.SetFloat("_NumLayersCount",4);
         }
-        // Rain darkens the paving and gives it an even sheen. There is no standing water.
+        // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
+            if(stripes39)stripes39.SetFloat("_Smoothness",.31f+wet*.32f);
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
             for(int k=1;k<4;k++){
-                var dry=Resources.Load<Material>("GroundLayers/"+groundNames[k]);
-                groundLooks[k].SetColor("_BaseColor",dry.GetColor("_BaseColor")*groundWet);
-                groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(dry.GetFloat("_Smoothness"),k==3?.3f:.55f,wet));
+                var dry=dryGround32[k];
+                Color color=dry.GetColor("_BaseColor");
+                float smooth=dry.GetFloat("_Smoothness");
+                groundLooks[k].SetColor("_BaseColor",color*groundWet);
+                groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==3?.3f:.55f,wet));
+                if(k==3)continue;
+                Color shade=k==1?Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet):groundWet;
+                paving32[k].SetColor("_BaseColor",color*shade);
+                paving32[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==1?.86f:.68f,wet));
+                paving32[k].SetFloat("_BumpScale",Mathf.Lerp(dry.GetFloat("_BumpScale"),k==1?.08f:.14f,wet));
             }
         }
-        void ReleaseGround(){if(groundLooks!=null)foreach(var look in groundLooks)Destroy(look);}
+        void ReleaseGround(){
+            if(groundLooks==null)return;
+            foreach(var look in groundLooks)Destroy(look);
+            Destroy(paving32[1]);Destroy(paving32[2]);
+        }
     }
 }

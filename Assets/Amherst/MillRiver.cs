@@ -92,9 +92,10 @@ namespace Amherst {
                 if(k==4){WaterFrame(mesh,v);Swim21Keep(v,order);}
                 else {mesh.RecalculateNormals();mesh.RecalculateTangents();}
                 mesh.RecalculateBounds();
-                if(k!=3)mesh.UploadMeshData(true);
+                if(k!=3)mesh.UploadMeshData(k!=4);
                 if(k==5)continue;
                 var part=Make(river.transform,names[k],mesh,k==4?stream:k==3?cascade:masonry);
+                if(k==4)WaterRegister(part,new Vector2(-.72f,.12f));
                 if(k==3)part.GetComponent<MeshRenderer>().sharedMaterials=new[]{cascade,Resources.Load<Material>("Fx/Spray")};
                 if(k>=3)part.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
@@ -108,6 +109,7 @@ namespace Amherst {
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
                 mesh.RecalculateBounds();
                 var water=Make(river.transform,"Mill River",mesh,stream);
+                WaterRegister(water,new Vector2(-.53f,.1f));
                 water.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
             Pool(6,-386,-2870,-348,-2827,-34.09f);
@@ -119,7 +121,7 @@ namespace Amherst {
         // remains the tyre collider and the baked deck uses identical triangles.
         // On a reading thread, so that the ground of this square is cut once.
         void LowerBridgeBed(Vector2Int cell,ReadBuffers packet){
-            if(cell!=millBridge)return;
+            if(cell!=millBridge){FortLower(cell,packet);return;}
             var vertices=packet.terrain;
             packet.contact=(Vector3[])vertices.Clone();
             for(int j=0;j<vertices.Length;j++){
@@ -129,9 +131,9 @@ namespace Amherst {
             PrepareGrid(packet);
         }
         void BridgeBed(Block block,int[] triangles){
-            if(block.tile.cell!=millBridge)return;
+            if(block.tile.cell!=millBridge&&!fortCuts.Contains(block.tile.cell))return;
             block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=block.tile.scratch.contact,triangles=triangles};
-            Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
+            if(block.tile.cell==millBridge)Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
         }
         void ReleaseRiver(){
             foreach(var mesh in riverMeshes)Destroy(mesh);
@@ -158,7 +160,11 @@ namespace Amherst {
             return Mathf.Lerp(a.x,b.x,(z-a.y)/(b.y-a.y));
         }
         static float Radius(float x)=>6.25f+.65f*Mathf.Sin(x*.344f)+.45f*Mathf.Sin(x*.923f)+Mathf.Clamp((-x-452)*.74f,0,5);
-        static bool RiverOpening(Vector2 p){
+        bool RiverOpening(Vector2 p){
+            // Share the drawn river footprint with ground cover and tree
+            // placement. Preserve reeds planted deliberately at the margin.
+            if(fortQuads.ContainsKey(WorldData.Cell(p))&&FortSample(p,out float level,out float bed)&&bed<level+.09f)return true;
+            if(RiverWetRoot(p))return true;
             if(p.y< -2919||p.y> -2770)return false;
             if(p.x> -475&&p.x< -344){
                 if(p.x< -398)return Mathf.Abs(p.y-Course(p.x))<Radius(p.x)+1.35f;

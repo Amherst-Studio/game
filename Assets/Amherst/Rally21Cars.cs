@@ -96,7 +96,7 @@ namespace Amherst
                             var label="Amherst "+car.name+" / "+k;
                             // The wheels are coloured by the car's own palette, not by the town's.
                             var alloy=colors[own18[i]];
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0)),alloy=alloy,
+                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),alloy=alloy,
                               windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
                             parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,alloy=alloy};
                         }
@@ -129,7 +129,9 @@ namespace Amherst
         readonly bool[] placed21=new bool[12];
         float look21;
         Vector2 loanAt21;                  // where the car on loan was last seen
-        bool came21;                       // they came in a street car: it waits at wait21
+        bool came21,reserved21;            // in co-op the driver keeps the original grant during a loan
+        Car20 cameBuild21;
+        bool cameBus21;
         int cameShape21,camePaint21;Vector2 wait21;
 
         // Whether a car can be lent right now.
@@ -187,12 +189,15 @@ namespace Amherst
         }
 
         // ---- the car on loan
-        bool InLoan21=>street13Other&&!walking&&street13Type==Rally21.Shown(lent21);
+        int rallyLoanId31;
+        bool UsingLoan31=>lent21>=0&&street13Other&&street13Type==Rally21.Shown(lent21);
+        bool InLoan21=>UsingLoan31&&!walking;
         // It stays theirs while they stand beside it; walking away, or taking another car, ends the loan.
         void Loan21Watch(){
+            if(bailRoll70&&UsingLoan31){loanAt21=parked;return;}
             if(InLoan21){loanAt21=player;return;}
             if(walking&&(player-loanAt21).sqrMagnitude<40*40)return;
-            lent21=-1;came21=false;
+            lent21=-1;came21=reserved21=false;cameBuild21=null;
         }
         void Unboard21(){
             board18Asked=false;
@@ -202,7 +207,7 @@ namespace Amherst
         // Takes a slot of the player's own out of the world.
         void Unpark21(Vector2 at){
             Street13Unlist(at);
-            for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-at).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+            for(int i=street13Left.Count-1;i>=0;i--)if(Coop16CarKey(street13Left[i].map)==Coop16CarKey(at))street13Left.RemoveAt(i);
             Street13Unsolid(at);
         }
         // Beside the start arch of the stage that starts near 'map', where there is room; else the yard's fourth place.
@@ -229,6 +234,12 @@ namespace Amherst
             for(int b=0;b<bays;b++)if((Bay21At(stage,b)-p).sqrMagnitude<near*near)return true;
             return false;
         }
+        // Where a loan sets a street car aside: a paddock bay, or beside a stage's start.
+        bool Coop29LoanSpot(Vector2 at){
+            foreach(var bay in Circuit23.Bays)if((bay-at).sqrMagnitude<1)return true;
+            foreach(var s in Rally21.Stages)if((s.Point(s.start)-at).sqrMagnitude<120*120)return true;
+            return false;
+        }
         bool Room21(Vector2 p){
             if(town.InBuilding(p)||town.Blocked(p,1.3f)||town.Paving(p)==1||(p-player).sqrMagnitude<4*4)return false;
             return solid8==null||solid8.Query(p,1.7f,solid8Found)==0;
@@ -237,15 +248,24 @@ namespace Amherst
         partial void Lend21Cars(int body,Vector2 map,float bearing){
             Unboard21();
             var from=player;
-            bool inLoan=lent21>=0&&InLoan21;
-            if(lent21>=0&&!inLoan)Unpark21(loanAt21);          // stood beside it: it goes back before the fresh one
+            rallyLoanId31=rallyLoanId31%255+1;
+            bool inLoan=InLoan21;
+            if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
+            if(lent21>=0&&!inLoan&&!coop16On){
+                Unpark21(loanAt21);Wreck31Forget(Wreck31Park(loanAt21));
+            }
             if(!inLoan&&lent21<0){
                 came21=false;
                 bool room=Wait21(map,out var spot,out float facing);
                 if(street13Other&&!walking){
-                    came21=true;cameShape21=street13Type;camePaint21=street13Paint;
-                    wait21=room?spot:player;
-                    Street13Leave(wait21,room?facing:heading,room?null:floor);
+                    came21=true;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
+                    // A shared parking return would release the grant, possibly far from this driver.
+                    reserved21=coop16On;
+                    if(reserved21)Street13BoxRestore();
+                    else{
+                        wait21=room?spot:player;
+                        Street13Leave(wait21,room?facing:heading,room?null:floor);
+                    }
                 }else{
                     if(!walking){parked=player;parkedHeading=heading;parkFloor=floor;}
                     if(room){parked=spot;parkedHeading=facing;parkFloor=null;}
@@ -254,7 +274,7 @@ namespace Amherst
             }
             walking=false;                                     // Street13Enter keeps the own car only for one on foot
             Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0);
-            loanAt21=map;
+            upgrades20Taken=null;loanAt21=map;
             Settle21(from);
         }
         // A forced stream also rebuilds the whole horizon at once (some 50 ms): only for a car that has been moved far.
@@ -267,13 +287,20 @@ namespace Amherst
         partial void GiveBack21Cars(Vector2 map,float bearing){
             Unboard21();
             var from=player;
+            if(!coop16Client)Wreck31Forget(Wreck31Rally(Coop16Me));
             if(InLoan21){street13Other=false;Street13Show();Street13BoxRestore();}
-            else if(walking)Unpark21(loanAt21);
+            else if(walking&&!coop16On){Unpark21(loanAt21);Wreck31Forget(Wreck31Park(loanAt21));}
             if(came21){
-                // Their street car, unless somebody drove it off in the meantime.
-                Unpark21(wait21);
+                if(!reserved21){
+                    if(cameBuild21!=null)wait21=new Vector2(cameBuild21.x,cameBuild21.y);
+                    Unpark21(wait21);
+                    Wreck31Move(Wreck31Park(wait21),Wreck31Taken(Coop16Me));
+                }
+                reserved21=false;
                 ParkPhysics();walking=false;
                 Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21);
+                upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
+                Upgrades20Refit();
                 came21=false;
             }else{
                 ParkPhysics();

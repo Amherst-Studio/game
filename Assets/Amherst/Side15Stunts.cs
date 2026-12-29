@@ -16,7 +16,8 @@ namespace Amherst
             "Orchard crest","Mill rise","Campus lip","River brow","East bank","South pitch",
             "Quarry lip","North saddle","Pond shoulder","College hump","Ridge step","Home rise"
         };
-        const float Side15JumpRun=80f,Side15JumpLand=50f,Side15JumpWide=5f,Side15JumpStep=2f;
+        const float Side15JumpLand=45f,Side15JumpWide=5f,
+            Side15RollOut=75f;   // at 57 mph the wheels touch down after 30 m, and nobody steers at once
 
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];
@@ -54,6 +55,17 @@ namespace Amherst
             (-641.7f,4091.4f,28.7f,"East Hadley Road"),
             (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };
+        // The power grid is planned before the ramp objects exist.
+        internal static bool Side15Landing56(Vector2 p){
+            foreach(var jump in Side15JumpTable){
+                var off=p-new Vector2(jump.x,jump.y);
+                if(off.sqrMagnitude>Side15RollOut*Side15RollOut)continue;
+                var way=WorldData.Direction(jump.turn*Mathf.Deg2Rad);
+                float along=Vector2.Dot(off,way)+Side15RampLen;
+                if(along>=0&&along<=Side15RollOut&&Mathf.Abs(off.x*way.y-off.y*way.x)<=Side15JumpWide*.5f)return true;
+            }
+            return false;
+        }
         // On the run-up, the ramp or the landing of a jump: no car may be parked there (Parking17Plan).
         internal static bool Side15OnRun(Vector2 p){
             foreach(var jump in Side15JumpTable){
@@ -125,7 +137,7 @@ namespace Amherst
         void Side15StuntsTick(Homecoming game,float dt){
             if(dt<=0){Side15LineFade(dt);return;}
             // On foot, not driving, or in a circuit race: passing race cars closely is no stunt.
-            if(game.Side15Walking||!Valley.Motoring||game.Live23Racing){
+            if(game.QuestOn84||game.Side15Walking||!Valley.Motoring||game.Live23Racing){
                 if(side15ComboCash>0)Side15StuntBank(game);
                 side15WasAir=false;side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;
                 Side15LineFade(Valley.RealDt);return;
@@ -245,11 +257,10 @@ namespace Amherst
 
         void Side15StuntBank(Homecoming game){
             if(side15ComboCash<=0){side15ComboMul=1;return;}
-            int pay=side15ComboCash*side15ComboMul;
-            Side15Pay(game,pay,"stunt");
-            side15StuntPays++;
-            if(Rally21.Running<0)game.Side15Tell("Stunt  $"+pay+"   x"+side15ComboMul);     // the stage clock stands there
-            if(side15Air>=40)Feed21.Tell("stunt",pay);   // a second or more off the ground
+            int score=side15ComboCash*side15ComboMul;
+            side15StuntPays++;      // points and driving skill only, no money
+            if(!game.QuestOn84&&Rally21.Running<0)game.Side15Tell("Stunt  "+score+" points   x"+side15ComboMul);     // the stage clock stands there
+            if(side15Air>=40)Feed21.Tell("stunt",score);   // a second or more off the ground
             side15ComboCash=0;side15ComboMul=1;side15ComboLeft=0;
             side15Air=side15Drift=side15Near=side15Two=side15Top=0;
         }
@@ -291,7 +302,7 @@ namespace Amherst
                 int prize=70+i*8;
                 Side15Pay(game,prize,"jump");
                 Side15BeginSlow(game);
-                Side15ChimePlay(side15FindClip,.5f);
+                Homecoming.Ui76("step");
                 game.Side15Tell(side15JumpName[i]+"   $"+prize);
                 Side15StuntNote(side15JumpName[i]);
                 return;
@@ -338,6 +349,10 @@ namespace Amherst
             var c=side15ProbeCar;if(c==null||c.uid!=side15ProbeCarUid||!traffic.Contains(c))return false;
             gap=Mathf.Min(gap,BoxGap(c.lane,c.forward,BodyLength(c),BodyWidth(c),lip-way*(Side15Host.Side15RampLen*.5f),way,Side15Host.Side15RampLen,Side15Host.Side15RampWide,out _));
             past=Vector2.Dot(c.lane-lip,way);return true;
+        }
+        internal string Side15ProbeCarWhy(){
+            var c=side15ProbeCar;
+            return c==null?"no car":$"{(traffic.Contains(c)?"in traffic":"taken out")} speed {c.speed:F1} stuck {c.stuck:F0} wait {c.waitReason62} on {c.waitUid62} gone {c.gone} held {c.held} road {c.road.name} at {c.lane}";
         }
         internal void Side15ProbeEmpty(){
             for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0&&(traffic[i].lane-player).sqrMagnitude<220*220)traffic.RemoveAt(i);

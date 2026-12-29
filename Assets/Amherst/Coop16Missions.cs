@@ -11,9 +11,10 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6;
-        const byte C16Answered=100;
+        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6,C16Paid=7;
+        const byte C16Answered=100,C16NotTaken=101;
 
+        int coop29Starter,coop29CashDue=-1;
         int coop16Subject;                                 // whose answers the engine is getting
         readonly int[] coop16Carrier=new int[A13.Book.MaxActors];
         int coop16Talker=-1,coop16TalkActor=-1,coop16Shooter=-1,coop28Answerer;float coop16ShotHeading,coop16ShotWidth;
@@ -25,9 +26,12 @@ namespace Amherst
         int coop16AirFrom;float coop16AirTime;
 
         void Coop16MissionBegin(){
+            coop29Starter=0;coop29CashDue=-1;
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
+            Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
             coop16Stays=Coop16Stays;
+            System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             coop16OwnSave=null;
             if(coop16Client&&missions13!=null){
                 // Our own activities are put by until we leave.
@@ -37,7 +41,16 @@ namespace Amherst
             }
         }
         void Coop16MissionEnd(bool guest){
+            coop29Starter=0;
             coop16Subject=0;
+            Heist29Reset();
+            // A chase that was a friend's, or waiting for a new driver, is the host's from now on.
+            if(!guest&&(heist29Pending>0||missions13HotStars&&missions13HotGuest>0)){
+                int stars=heist29Pending>0?heist29Pending:coop16Guests[missions13HotGuest]?.stars??0;
+                heist29Pending=0;heist29Taken=false;
+                if(stars>0)StreetSetStars(Mathf.Max(StreetStars,stars));
+            }
+            missions13HotGuest=0;
             for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
             if(!guest||missions13==null)return;
             Coop16ClearMission();
@@ -54,7 +67,7 @@ namespace Amherst
                 Missions13Destroy(missions13Actors[k].body);missions13Actors[k].body=null;missions13Actors[k].here=false;
             }
             Missions13ClearGivers();Missions13ClearCard();
-            missions13Offer=-1;missions13RouteDirty=true;
+            missions13Offer=missions13Tracked=-1;dismissDob47=false;missions13RouteDirty=true;
         }
 
         // ------------------------------------------------------------ what a player is
@@ -90,7 +103,7 @@ namespace Amherst
             if(!coop16On)return false;
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&(g.flags&F16Walking)==0)return true;
+                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&((g.flags&F16Walking)==0||g.bailKind70==32))return true;
             }
             return false;
         }
@@ -120,7 +133,7 @@ namespace Amherst
                     if(missions13Actors[c.Actor].aboard&&coop16Carrier[c.Actor]==id)score+=40000;
                     else if(!missions13Actors[c.Actor].aboard){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}
                     break;
-                case A13.Is.Near:case A13.Is.Talk:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
+                case A13.Is.Near:case A13.Is.Talk:case A13.Is.Posts:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
                 case A13.Is.Photo:if(c.Actor>=0){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}break;
             }
             // "Drive and it is lost": judged on somebody who is walking, not on the other one in their car.
@@ -151,6 +164,7 @@ namespace Amherst
             if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
             if(e.State!=A13.State.Running){coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
             var step=e.Now.Steps[e.StepIndex];
+            Coop16Drivers();
             int best=0;float most=float.MinValue;
             for(int id=0;id<coop16Guests.Length;id++){
                 if(!Coop16Read(id,out var one))continue;
@@ -203,7 +217,10 @@ namespace Amherst
             if(!coop16On||coop16Client)return;
             int holder=a.kind==A13.Stuff.Vehicle?Coop16LoanHolder(k):-1;
             int id=holder>0?holder:a.aboard?coop16Carrier[k]:0;
-            if(id>0&&Coop16Read(id,out var who)){at=who.walking?who.parked:who.map;facing=who.heading;}
+            if(id>0&&Coop16Read(id,out var who)){
+                at=who.walking?who.parked:who.map;
+                facing=who.walking&&coop16Guests[id].bailKind70==32?coop16Guests[id].bailYaw70:who.heading;
+            }
         }
         // Where somebody getting out appears: beside the vehicle that carried them.
         Vector2 Coop16Out(Missions13Actor a){
@@ -267,6 +284,29 @@ namespace Amherst
             drives=!walking;return player;
         }
 
+        // ------------------------------------------------------------ the wheel after a retry
+        // Keep track of the last driver even while the retry card is open.
+        readonly int[] coop16Drove=new int[A13.Book.MaxActors];
+        void Coop16Drivers(){
+            for(int k=0;k<missions13.CastCount;k++){int id=Coop16LoanHolder(k);if(id>0)coop16Drove[k]=id;else if(!coop16ServerOn&&missions13LoanActor==k&&!walking)coop16Drove[k]=0;}
+        }
+        int Coop16Wheel(int k,int by){
+            int who=by;
+            if(!coop16On)return 0;
+            if(by<0||!Coop16Read(by,out _)||(by==0?Coop16Riding:(coop16Guests[by].flags&F16Riding)!=0)){
+                who=coop16Drove[k];
+                if(!Coop16Read(who,out _))who=coop16ServerOn?Coop16ServerFirst():0;
+            }
+            if(coop16On)for(int i=0;i<missions13.CastCount;i++)if(missions13Actors[i].here&&missions13Actors[i].aboard)coop16Carrier[i]=who;
+            return who;
+        }
+        // Guest: the wheel is ours. No PutActor is carried out here, so the vehicle may be missing.
+        void Coop16TakeWheel(int k){
+            if(missions13.Now==null||k>=missions13.Now.Actors.Length)return;
+            if(!missions13Actors[k].here)Missions13Create(missions13Actors[k],missions13.Now.Actors[k],player,heading);
+            Missions13TakeWheel(k);
+        }
+
         // ------------------------------------------------------------ host: sending
         static readonly byte[] coop16Utf=new byte[1024];
         static void Coop16Text(Net16Writer w,string s){
@@ -303,6 +343,7 @@ namespace Amherst
                 w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
                 w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
             }
+            w.Byte((int)stage46);w.Byte(leader46);
             Coop16Send(w,false);
         }
 
@@ -312,27 +353,49 @@ namespace Amherst
             int stamp=r.I32();
             var e=missions13;
             if(coop16MissionHeard&&!Coop16Newer(stamp,coop16MissionStamp))return;
-            if(!e.Coop16Read(r)){r.Ok=false;return;}
-            coop16MissionHeard=true;coop16MissionStamp=stamp;
+            if(!e.Coop16Read(r,(int)Start46.Free,coop16Guests.Length)){r.Ok=false;return;}
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();
                 float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge),facing=r.Fixed16(10000),pace=r.Byte()*.1f;
                 if(!r.Ok)return;
                 coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
-                coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing);
+                if((flags&1)==0)coop16ActorTracks[k].Clear();
+                else coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing,
+                    arc79:e.Now.Actors[k].Is==A13.Stuff.Vehicle&&e.Now.Actors[k].Model!="bicycle"?1:0);
             }
+            int phase=r.Byte(),leader=r.Byte();
+            if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
+            remote46=(Start46)phase;leader46=leader;
+            coop16MissionHeard=true;coop16MissionStamp=stamp;
+        }
+        // Done and its optional Cash follow each other on the reliable channel.
+        bool Coop29ReadResult(int activity,int index,int stars){
+            if(index!=activity||stars<1||stars>3)return false;
+            coop29CashDue=activity;return true;
+        }
+        bool Coop29ReadCash(int activity,int amount,int pay,int tip){
+            if(activity!=coop29CashDue||amount<=0||amount<pay||amount-pay>tip)return false;
+            coop29CashDue=-1;return true;
         }
         void Coop16HearEvent(Net16Reader r){
             if(missions13==null)return;
             int kind=r.Byte();
             if(kind==C16Answered){var chose=Coop16Text(r);if(r.Ok)Missions13Sign(chose);return;}
+            if(kind==C16NotTaken){Heist29Refund();return;}
             var e=new A13.Event{Kind=(A13.EventKind)kind,A=r.I32(),B=r.I32(),C=r.I32()};
             e.X=r.F32(-Coop16Edge,Coop16Edge);e.Y=r.F32(-Coop16Edge,Coop16Edge);e.Heading=r.F32();e.Seconds=r.F32();
             int activity=r.Byte();e.Text=Coop16Text(r);e.Who=Coop16Text(r);
             int activities=missions13Book.Activities.Length,actors=A13.Book.MaxActors;
-            if(!r.Ok||kind>(int)A13.EventKind.Quit||activity>=activities){r.Ok=false;return;}
+            if(!r.Ok||r.Left!=0||kind>(int)A13.EventKind.Quit||activity>=activities){r.Ok=false;return;}
             switch(e.Kind){
+                case A13.EventKind.Done:
+                    if(!Coop29ReadResult(activity,e.A,e.B)){r.Ok=false;return;}
+                    break;
+                case A13.EventKind.Cash:
+                    var job=missions13Book.Activities[activity];
+                    if(!Coop29ReadCash(activity,e.A,job.Cash,job.Tip)){r.Ok=false;return;}
+                    break;
                 case A13.EventKind.Message:if(e.A<0||e.A>=activities){r.Ok=false;return;}break;
                 case A13.EventKind.Release:
                     if(e.A<0||e.A>=actors){r.Ok=false;return;}
@@ -341,18 +404,24 @@ namespace Amherst
                 case A13.EventKind.PutActor:return;          // the actors come with the state
                 case A13.EventKind.Clock:return;             // the clock is the host's already
                 case A13.EventKind.PutPlayer:{
+                    if(e.A>=0&&e.B>=0&&(e.B>=actors||!Coop29Seat(e.C))){r.Ok=false;return;}
                     if(e.A==Bike29Type&&e.B>=0){
-                        if(e.B>=actors){r.Ok=false;return;}
                         Bike29Retry(e.B,new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad,e.C);
                         return;
                     }
                     // Everybody goes back together, on foot beside the host.
                     Missions13DropLoan();
+                    // C: who is put at the wheel itself (Coop16Wheel).
+                    if(e.A>=0&&e.B>=0&&e.C==Coop16Me){
+                        Coop16Place(new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad);
+                        Coop16TakeWheel(e.B);
+                        return;
+                    }
                     var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*(1.6f+Coop16Me);
                     var at=new Vector2(e.X,e.Y)+side;
                     if(town.Blocked(at,.3f))at=new Vector2(e.X,e.Y)-side;
                     Coop16Place(at,e.Heading*Mathf.Deg2Rad);
-                    if(e.A<0)Missions13StepOut();
+                    Missions13StepOut();
                     return;
                 }
             }
@@ -392,12 +461,20 @@ namespace Amherst
             double now=Coop16Now;
             for(int k=0;k<A13.Book.MaxActors;k++){
                 var a=missions13Actors[k];
-                bool wanted=e.State!=A13.State.Idle&&k<e.CastCount&&(coop16ActorFlags[k]&1)!=0&&coop16ActorTracks[k].Sample(now,out var p,out float facing);
-                if(!wanted){if(a.here)Missions13Release(k);continue;}
-                coop16ActorTracks[k].Sample(now,out p,out facing);
+                if(e.State==A13.State.Idle||k>=e.CastCount||(coop16ActorFlags[k]&1)==0||
+                    !coop16ActorTracks[k].Sample(now,out var p,out float facing)){
+                    if(a.here)Missions13Release(k);
+                    continue;
+                }
                 var at=new Vector2(p.x,p.z);
                 if(!a.here)Missions13Create(a,e.Now.Actors[k],at,facing);
-                a.at=a.target=at;a.facing=facing;a.speed=coop16ActorSpeed[k];a.travel+=a.speed*dt;
+                a.speed=coop16ActorSpeed[k];
+                if(a.kind==A13.Stuff.Vehicle&&a.model!="bicycle"){
+                    float roll=Roll79(at-a.at,WorldData.Direction(a.facing),WorldData.Direction(facing),a.shape,dt,ref a.steer79);
+                    a.travel+=roll;
+                    if(dt>0)a.speed=roll/dt;
+                }else a.travel+=a.speed*dt;
+                a.at=a.target=at;a.facing=facing;
                 a.aboard=(coop16ActorFlags[k]&2)!=0;a.arrived=(coop16ActorFlags[k]&4)!=0;a.down=(coop16ActorFlags[k]&8)!=0;
                 // Fallen off the outside: thrown once, here as on the host.
                 bool off=(coop16ActorFlags[k]&16)!=0;
@@ -438,10 +515,11 @@ namespace Amherst
                 }break;
                 case C16Begin:{
                     int i=r.Byte();
-                    if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
+                    if(r.Ok&&SharedOdd84(false))Coop28Sign(from,"Wait for the street encounter to end");
+                    else if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
                     else if(r.Ok&&i<missions13Book.Activities.Length){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
-                        if(Missions13Begin(i)&&coop16ServerOn){
+                        if(Missions13Begin(i,from)&&coop16ServerOn){
                             coop16ServerStarter=from;
                             Debug.Log("AMHERST server mission started "+missions13Book.Activities[i].Id);
                         }
@@ -456,12 +534,13 @@ namespace Amherst
                     else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
                 }break;
                 case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
-                case C16Retry:Missions13Retry(from);break;
+                case C16Retry:if(Heist29Fades())Coop28Sign(from,"ONE MOMENT");else Missions13Retry(from);break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){
                     if(missions13.State==A13.State.Running){string line=g.name+" ended the job";Coop16Say(line);var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);}
                     missions13.Quit();Missions13Drain();
                 }break;
+                case C16Paid:Heist29HearPay(from);break;
                 default:r.Ok=false;break;
             }
         }

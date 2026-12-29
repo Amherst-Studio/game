@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amherst
@@ -17,6 +17,7 @@ namespace Amherst
 
         sealed class Rig
         {
+            internal Rig far;
             internal Mesh coat, neck, head, fore, hind, tail, left, right, lead;
             internal Vector3 shoulder, hip, root, dock;
             internal float size = 1, neckLength, graze;
@@ -24,8 +25,12 @@ namespace Amherst
 
         readonly Rig[] rigs = new Rig[(int)WildKind22.Chicken + 1];
         readonly List<Mesh> parts = new List<Mesh>(48);
-        Material material;
+        Material material, fur, brush, activeInk;
+        Mesh activeBrush;
         Texture2D atlas;
+#if AMHERST_TESTS
+        internal bool HasRig32(WildKind22 kind) => rigs[(int)kind]?.far != null;
+#endif
         internal bool Ready => material != null;
         internal bool Exhausted=>bodies?.Exhausted==true||feetPool?.Exhausted==true;
         internal int VisibleParts { get; private set; }
@@ -43,6 +48,8 @@ namespace Amherst
                 material.SetTexture("_BaseMap", atlas);
                 material.SetColor("_BaseColor", Color.white);
                 material.SetFloat("_Smoothness", .17f);
+                fur = Resources.Load<Material>("Props32Town/Wild");
+                brush = Resources.Load<Material>("Props32Town/WildFringe");
                 var b = new Builder(parts);
                 for (int i = 0; i < rigs.Length; ++i)
                 {
@@ -50,10 +57,9 @@ namespace Amherst
                     switch ((WildKind22)i)
                     {
                         case WildKind22.Deer: break;      // Wild22Doe.cs
-                        case WildKind22.Dog: Dog(b, r); break;
                         case WildKind22.Cat: Cat(b, r); break;
-                        case WildKind22.Squirrel: Squirrel(b, r); break;
-                        default: Bird(b, r, (WildKind22)i); break;
+                        case WildKind22.Goose: Goose(b, r); break;
+                        default: LoadAnimal((WildKind22)i, r); break;
                     }
                 }
             }
@@ -78,7 +84,7 @@ namespace Amherst
             bodies.End();
             feetPool.End();
         }
-        void Put(Mesh part, in Matrix4x4 pose) => bodies.Next(part, material, pose);
+        void Put(Mesh part, in Matrix4x4 pose) => bodies.Next(part, part == activeBrush ? brush : activeInk, pose);
 
         static Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
         static Quaternion Pitch(float angle) => Quaternion.AngleAxis(angle, Vector3.right);
@@ -90,6 +96,10 @@ namespace Amherst
         {
             if (!material || scale <= .001f) return;
             var r = rigs[(int)kind];
+            if (!r.coat) return;
+            activeInk = r.far == null ? material : fur;
+            if (r.far != null && Valley.CamDistance2(feet) > 15 * 15) r = r.far;
+            activeBrush = kind == WildKind22.Squirrel ? r.tail : null;
             var ground = Matrix4x4.TRS(feet, facing, Vector3.one * (r.size * scale));
             float s = Mathf.Sin(phase), c = Mathf.Cos(phase);
             float look = Mathf.Sin(phase + .64f);
@@ -174,7 +184,7 @@ namespace Amherst
             pose.m11 += (bob - lift) / socket.y;
             pose.m21 = -reach / socket.y;
             if (flight > 0) pose *= Matrix4x4.Rotate(Pitch(80 * flight));
-            feetPool.Next(part, material, body * pose);
+            feetPool.Next(part, activeInk, body * pose);
         }
 
         // Each six-digit coat colour gets a patch of directional fleck with
@@ -295,64 +305,98 @@ namespace Amherst
             }
         }
 
-        static void Bird(Builder b, Rig r, WildKind22 kind)
+        // Only shared meshes are read from the FBX. Add supplies the original
+        // joint transforms, including the shear that keeps each paw planted.
+        void LoadAnimal(WildKind22 kind, Rig near)
         {
-            bool goose=kind==WildKind22.Goose, hen=kind==WildKind22.Chicken, pigeon=kind==WildKind22.Pigeon;
-            int back=goose ? Taupe : hen ? Rust : pigeon ? Dove : Jet;
-            int belly=goose ? Sand : hen ? Ginger : pigeon ? Dove : Slate;
-            int hood=hen ? Ginger : pigeon ? Blue : Jet;
-            int shank=hen ? Gold : pigeon ? Rose : Ink;
-            r.size=goose ? 2.21f : hen ? 1.26f : pigeon ? .82f : 1;
+            var model = Resources.Load<GameObject>("Props32Town/" + kind);
+            var far = new Rig();
+            if (model && fur && (kind != WildKind22.Squirrel || brush))
+            {
+                foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var labels = filter.name.Split('_');
+                    if (labels.Length != 3) continue;
+                    var level = labels[2] == "LOD0" ? near : far;
+                    var mesh = filter.sharedMesh;
+                    switch (labels[1])
+                    {
+                        case "Coat": level.coat = mesh; break;
+                        case "Fore": level.fore = mesh; break;
+                        case "Hind": level.hind = mesh; break;
+                        case "Head": level.head = mesh; break;
+                        case "Tail": level.tail = mesh; break;
+                        case "Left": level.left = mesh; break;
+                        case "Right": level.right = mesh; break;
+                        case "Neck": level.neck = mesh; break;
+                        case "Lead": level.lead = mesh; break;
+                    }
+                }
+            }
+            bool Bind(Rig r)
+            {
+                if (!r.coat || !r.head || !r.fore) return false;
+                if (kind == WildKind22.Squirrel)
+                {
+                    r.shoulder=P(.024f,.072f,.068f); r.hip=P(.036f,.078f,-.071f);
+                    r.root=P(0,.109f,.092f); r.dock=P(0,.086f,-.101f);
+                    return r.hind && r.tail;
+                }
+                if (kind == WildKind22.Dog)
+                {
+                    r.shoulder=P(.081f,.366f,.15f); r.hip=P(.081f,.366f,-.169f);
+                    r.root=P(0,.507f,.262f); r.dock=P(0,.445f,-.259f);
+                    return r.hind && r.tail && r.lead;
+                }
+                bool hen=kind==WildKind22.Chicken, pigeon=kind==WildKind22.Pigeon;
+                r.shoulder=P(.033f,.136f,0); r.root=P(0,.19f,.066f);
+                r.size=hen ? 1.26f : pigeon ? .82f : 1;
+                r.neckLength=.123f; r.graze=pigeon || hen ? 156 : 136;
+                return r.neck && (hen || r.left && r.right);
+            }
+            if (Bind(near) && Bind(far)) near.far=far;
+            else
+            {
+                near.coat=null;
+                Debug.LogError("Missing town animal parts or atlas for " + kind);
+            }
+        }
+
+        static void Goose(Builder b, Rig r)
+        {
+            const int back=Taupe, belly=Sand, hood=Jet, shank=Ink;
+            r.size=2.21f;
             r.shoulder=P(.033f,.136f,0);
             r.root=P(0,.19f,.066f);
-            r.neckLength=goose ? .21f : .123f;
-            r.graze=goose ? 113 : pigeon || hen ? 156 : 136;
+            r.neckLength=.21f;
+            r.graze=113;
 
-            b.Oval(goose ? Snow : back,P(0,.144f,-.09f),.052f,.052f,.089f,-17);
+            b.Oval(Snow,P(0,.144f,-.09f),.052f,.052f,.089f,-17);
             b.Oval(back,P(0,.173f,0),.077f,.082f,.153f,-15,n:12);
             b.Oval(belly,P(0,.143f,.035f),.07f,.066f,.11f,-21,n:10);
             for (int i=-2;i<=2;++i)
             {
-                float tail=hen ? .232f + .011f*i : .119f;
-                b.Oval(hen ? Teal : Ink,P(i*.014f,tail,hen ? -.136f : -.162f),
-                    .021f,.011f,.081f-Mathf.Abs(i)*.007f,hen ? 47 : -16);
+                b.Oval(Ink,P(i*.014f,.119f,-.162f),.021f,.011f,.081f-Mathf.Abs(i)*.007f,-16);
             }
-            if (hen)
-                for (int side=-1;side<=1;side+=2)
-                    b.Oval(Chestnut,P(side*.056f,.169f,-.024f),.029f,.059f,.111f,-21);
             r.coat=b.Seal("plumage");
 
             var tip=P(0,r.neckLength,0);
-            b.Taper(pigeon ? Green : hood,P(0,-.028f,0),tip,goose ? .035f : .058f,goose ? .022f : .036f);
-            if (goose) b.Oval(Sand,P(0,0,0),.052f,.051f,.052f);
+            b.Taper(hood,P(0,-.028f,0),tip,.035f,.022f);
+            b.Oval(Sand,P(0,0,0),.052f,.051f,.052f);
             r.neck=b.Seal("neck");
 
             b.Oval(hood,P(0,0,.011f),.042f,.047f,.054f,n:10);
-            if (goose)
-            {
-                b.Oval(Snow,P(0,-.024f,.014f),.046f,.022f,.037f,18);
-                b.Oval(Ink,P(0,-.006f,.077f),.024f,.014f,.044f,7);
-            }
-            else
-            {
-                b.Taper(hen ? Gold : Ink,P(0,-.007f,.04f),P(0,-.014f,pigeon || hen ? .077f : .11f),.022f,.004f,.77f);
-                if (pigeon) b.Oval(Cream,P(0,.004f,.06f),.012f,.008f,.01f);
-                if (hen)
-                {
-                    b.Oval(Red,P(0,-.047f,.043f),.012f,.024f,.012f);
-                    for (int j=-1;j<=1;++j) b.Oval(Red,P(0,.045f,.012f+.017f*j),.008f,.024f-.004f*j,.014f,-16);
-                }
-            }
-            b.Eyes(.036f,.007f,.031f,.007f,pigeon ? Gold : Slate);
+            b.Oval(Snow,P(0,-.024f,.014f),.046f,.022f,.037f,18);
+            b.Oval(Ink,P(0,-.006f,.077f),.024f,.014f,.044f,7);
+            b.Eyes(.036f,.007f,.031f,.007f,Slate);
             r.head=b.Seal("bill and head");
 
             b.Taper(shank,default,P(0,-.072f,-.02f),.009f,.006f);
             b.Taper(shank,P(0,-.069f,-.02f),P(0,-.132f,0),.0065f,.005f);
             for (int i=-1;i<=1;++i)
                 b.Taper(shank,P(0,-.131f,0),P(.022f*i,-.133f,.038f),.004f,.002f);
-            if (goose) b.Oval(Ink,P(0,-.131f,.023f),.02f,.004f,.026f);
+            b.Oval(Ink,P(0,-.131f,.023f),.02f,.004f,.026f);
             r.fore=b.Seal("feet");
-            if (hen) return;
             for (int side=-1;side<=1;side+=2)
             {
                 // A swept leading edge, stepped secondaries and separated primary tips.
@@ -364,87 +408,9 @@ namespace Amherst
                 }
                 b.Oval(hood,P(.103f*side,.001f,-.04f),.012f,.13f,.07f,0,side*-86);
                 b.Oval(back,P(.108f*side,.013f,.009f),.018f,.132f,.071f,0,side*-87);
-                if (pigeon)
-                    for (int i=0;i<2;++i)
-                        b.Oval(Slate,P((.128f+.038f*i)*side,.032f,0),.011f,.005f,.062f,-2);
                 if (side<0) r.left=b.Seal("left wing");
                 else r.right=b.Seal("right wing");
             }
-        }
-
-        static void Squirrel(Builder b, Rig r)
-        {
-            r.shoulder=P(.024f,.072f,.068f);
-            r.hip=P(.036f,.078f,-.071f);
-            r.root=P(0,.109f,.092f);
-            r.dock=P(0,.086f,-.101f);
-            b.Oval(Stone,P(0,.095f,-.009f),.05f,.051f,.119f,-5);
-            b.Oval(Silver,P(0,.075f,.012f),.048f,.042f,.104f,-5);
-            b.Oval(Cream,P(0,.061f,.051f),.033f,.028f,.062f);
-            r.coat=b.Seal("grey squirrel");
-            b.Oval(Ash,P(0,.012f,.018f),.039f,.04f,.052f);
-            b.Oval(Cream,P(0,-.004f,.057f),.026f,.017f,.026f);
-            b.Oval(Umber,P(0,.004f,.079f),.009f,.006f,.007f);
-            for (int side=-1;side<=1;side+=2)
-                b.Oval(Stone,P(.026f*side,.048f,-.003f),.014f,.025f,.011f,-14,-8*side);
-            b.Eyes(.033f,.022f,.038f,.009f,Cream);
-            r.head=b.Seal("squirrel head");
-
-            // The silver guard hairs trace the outside of the S-shaped brush.
-            b.Oval(Stone,P(0,.031f,-.049f),.032f,.038f,.08f,39);
-            b.Oval(Silver,P(0,.115f,-.097f),.053f,.104f,.055f,4);
-            b.Oval(Ash,P(0,.118f,-.082f),.055f,.098f,.056f,5);
-            b.Oval(Silver,P(0,.195f,-.044f),.05f,.053f,.11f,-22);
-            b.Oval(Stone,P(0,.186f,-.037f),.049f,.042f,.105f,-22);
-            b.Oval(Silver,P(0,.204f,.047f),.034f,.034f,.053f,32);
-            r.tail=b.Seal("brush");
-            for (int i=0;i<2;++i)
-            {
-                float h=i==0 ? r.shoulder.y : r.hip.y;
-                if (i==1) b.Oval(Stone,P(0,.004f,.001f),.03f,.056f,.049f,-20);
-                b.Taper(Ash,default,P(0,-h+.01f,0),.019f,.008f);
-                b.Oval(Sand,P(0,-h+.008f,.011f),.011f,.008f,i==0 ? .018f : .027f);
-                if (i==0) r.fore=b.Seal("paws");
-                else r.hind=b.Seal("haunches");
-            }
-        }
-
-        static void Dog(Builder b, Rig r)
-        {
-            r.shoulder=P(.081f,.366f,.15f);
-            r.hip=P(.081f,.366f,-.169f);
-            r.root=P(0,.507f,.262f);
-            r.dock=P(0,.445f,-.259f);
-            b.Oval(Buff,P(0,.388f,-.006f),.125f,.142f,.312f,-4,n:10);
-            b.Oval(Chocolate,P(0,.445f,-.072f),.122f,.104f,.227f);
-            b.Oval(Snow,P(0,.384f,.141f),.109f,.164f,.129f,16);
-            b.Taper(Buff,P(0,.355f,.15f),r.root,.118f,.084f);
-            b.Taper(Red,P(0,.441f,.211f),P(0,.469f,.231f),.108f,.103f);
-            b.Oval(Gold,P(0,.392f,.306f),.017f,.021f,.009f);
-            r.coat=b.Seal("dog");
-            b.Oval(Buff,P(0,.025f,.028f),.098f,.103f,.121f,5,n:10);
-            b.Oval(Snow,P(0,.051f,.108f),.027f,.076f,.034f,-18);
-            b.Oval(Snow,P(0,-.007f,.133f),.071f,.054f,.087f,5);
-            b.Oval(Ink,P(0,.011f,.207f),.036f,.024f,.023f);
-            for (int side=-1;side<=1;side+=2)
-                b.Oval(Chocolate,P(.09f*side,.008f,-.016f),.033f,.101f,.058f,14,side*10);
-            b.Eyes(.061f,.055f,.114f,.014f,Umber);
-            r.head=b.Seal("dog head");
-            b.Taper(Buff,default,P(0,.098f,-.211f),.049f,.029f);
-            b.Taper(Snow,P(0,.09f,-.199f),P(0,.182f,-.263f),.032f,.012f);
-            r.tail=b.Seal("dog tail");
-            for (int i=0;i<2;++i)
-            {
-                float z=i==0 ? -.018f : .039f;
-                b.Oval(Buff,P(0,-.047f,z*.5f),.061f,.122f,.068f);
-                b.Taper(Buff,P(0,-.063f,z),P(0,-.244f,-z),.045f,.024f);
-                b.Taper(Snow,P(0,-.24f,-z),P(0,-.355f,0),.026f,.017f);
-                b.Oval(Snow,P(0,.025f-r.shoulder.y,.016f),.03f,.025f,.044f);
-                if (i==0) r.fore=b.Seal("dog forelegs");
-                else r.hind=b.Seal("dog hind legs");
-            }
-            b.Taper(Red,default,Vector3.up,.007f,.007f);
-            r.lead=b.Seal("lead");
         }
 
         static void Cat(Builder b, Rig r)

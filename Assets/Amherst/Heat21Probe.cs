@@ -192,12 +192,12 @@ namespace Amherst
             yield return Heat21Punch(9);
             Heat21Check(street13Stars>=1&&Heat21Count()==0&&!Heat21Hollow,"an officer sees it: star at once, solid",Heat21State());
 
-            // 5. LOOK: another traveler does not clear it, a new haircut does.
+            // 5. LOOK: the traveler switch is locked, a new haircut does.
             yield return Heat21Reported();
             int before=traveler;
             yield return Street13Tap(Key.N);
             yield return Street13Wait(.5f);
-            Heat21Check(traveler!=before&&heat21LookTrue,"switching traveler keeps LOOK",Heat21State()+$" traveler={before}>{traveler}");
+            Heat21Check(traveler==before&&heat21LookTrue,"wanted blocks a traveler switch",Heat21State()+$" traveler={before}>{traveler}");
             bool shops=Shops15Host.Heat21ProbeHair(traveler);
             yield return Street13Wait(.5f);
             Heat21Check(shops&&!heat21LookTrue,"a barber puts LOOK out",Heat21State()+" shops="+shops);
@@ -208,20 +208,25 @@ namespace Amherst
             Street13PoliceClear();street13Spawn=1e9f;
             ResetTraffic();              // the probe has stood in this road for minutes: a queue nobody can drive out of
             var near=Heat21PoliceAt(heat21Spot+heat21Along*14);near.forward=heat21Along;
+            // Give the patrol a straight route so a random turn cannot outlast the stars.
+            near.goal=near.map+heat21Along*45;
             Street13Deploy(near,0);
             Street13Officer officer=null;
             foreach(var o in street13Officers)if(o.on&&o.cop==0){officer=o;break;}
             if(officer!=null)officer.map=player+heat21Along*2;
             float from0=Vector2.Distance(near.map,player),farthest=from0;
             int caught=street13Arrests;
-            bool prompted=false;
+            bool prompted=false,unknown57=Heat21Unknown,seen57=street13Seen;
             for(t=0;t<14&&(officer!=null&&officer.on||farthest<from0+10);t+=Mathf.Min(.066f,Time.deltaTime)){
                 yield return null;
-                farthest=near.on?Mathf.Max(farthest,Vector2.Distance(near.map,player)):from0+100;
+                unknown57&=Heat21Unknown;
+                seen57|=street13Seen;
                 prompted|=heat21Prompt==2;
+                if(!near.on)break;
+                farthest=Mathf.Max(farthest,Vector2.Distance(near.map,player));
             }
-            Heat21Check(officer!=null&&!officer.on&&farthest>=from0+10&&street13Arrests==caught&&!prompted&&Heat21Unknown&&!street13Seen,
-                "no clue left: they drive past",Heat21State()+$" officer={(officer!=null&&officer.on)} car={from0:F0}>{farthest:F0} arrests={street13Arrests-caught} prompted={prompted}");
+            Heat21Check(officer!=null&&!officer.on&&farthest>=from0+10&&street13Arrests==caught&&!prompted&&unknown57&&!seen57,
+                "no clue left: they drive past",Heat21State()+$" deployed={officer!=null} active={officer?.on} unknown={Heat21Unknown} seen={street13Seen} alwaysUnknown={unknown57} everSeen={seen57} carOn={near.on} car={from0:F0}>{farthest:F0} arrests={street13Arrests-caught} prompted={prompted}");
             yield return Heat21Shot("drive-past");
 
             // 7. CAR from the player's own car: the free paint keeps it, the other car and a respray do not.
@@ -294,7 +299,7 @@ namespace Amherst
             street13Stars=3;street13Heat=3;
             yield return Street13Wait(.2f);
             yield return Heat21RunOut();
-            Heat21Check(street13Stars==0&&heat21Circle&&heat21CircleLevel==2&&Heat21CircleOn,"the circle after losing them",Heat21State()+" level="+heat21CircleLevel);
+            Heat21Check(street13Stars==0&&heat21Circle&&heat21CircleLevel==1&&Heat21CircleOn,"the circle after losing them",Heat21State()+" level="+heat21CircleLevel);
             yield return Street13Tap(Key.M);
             for(int n=0;n<30;n++)yield return null;        // the game stands still behind the map: no seconds pass
             yield return Heat21Shot("circle-map");
@@ -303,16 +308,18 @@ namespace Amherst
             for(t=0;t<25&&!street13Cops[0].on&&heat21Circle;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Heat21Check(street13Cops[0].on||!heat21Circle,"a patrol comes round",Heat21State());
             if(heat21Circle)Heat21PoliceAt(player+heat21Along*20);
-            yield return Street13Wait(.6f);
-            Heat21Check(street13Stars==2&&!heat21Circle,"seen inside it: one star fewer comes back",Heat21State());
+            yield return Street13Wait(Heat21Stare+.6f);
+            Heat21Check(street13Stars==1&&!heat21Circle,"seen inside it: two stars fewer come back",Heat21State());
 
             yield return Heat21Reported();
+            street13Stars=2;street13Heat=2;yield return Street13Wait(.2f);      // one star leaves no circle
             yield return Heat21RunOut();
             bool round1=heat21Circle;
             Shops15Host.Heat21ProbeHair(traveler);
             yield return Street13Wait(.5f);
             Heat21Check(round1&&!heat21Circle,"clearing the clue ends the circle",Heat21State()+" before="+round1);
             yield return Heat21Reported();
+            street13Stars=2;street13Heat=2;yield return Street13Wait(.2f);      // one star leaves no circle
             yield return Heat21RunOut();
             bool round2=heat21Circle;
             heat21CircleLeft=.3f;
@@ -354,6 +361,27 @@ namespace Amherst
             Street13Deploy(Heat21PoliceAt(player+heat21Along*7),0);
             yield return Street13Wait(.2f);
             Heat21Check(heat21Prompt!=2,"no giving up right after a punch",Heat21State());
+
+            // Cuffing stops a ready pistol, even after the warning has expired.
+            yield return Heat21Fresh();
+            StreetSetStars(4);street13Spawn=1e9f;
+            var guard=Guns27Cop(0,player+heat21Along*6);
+            guard.guns27Warned=true;guard.guns27Cool=0;
+            int shots=guns27CopShots;
+            heat21Give=2;heat21GiveClock=0;
+            Guns27Officer(guard,.016f,player-guard.map,6);
+            Heat21Check(guns27CopShots==shots&&guard.guns27Cool<=0,"no shot during cuffing",Heat21State());
+            heat21Give=0;
+            Guns27Officer(guard,.016f,player-guard.map,6);
+            Heat21Check(guns27CopShots==shots+1,"same officer can fire outside cuffing",Heat21State());
+            for(int attack=0;attack<2;attack++){
+                StreetSetStars(2);heat21Give=2;heat21GiveClock=0;
+                if(attack==0)fight30Stomp=0;else guns27FiredAt=Valley.Time;
+                Heat21CuffTick(.016f,false);
+                Heat21Check(heat21Give==0&&street13Stars==3&&!Heat21MayGive&&!heat21Gave,
+                    "stomping or firing breaks surrender",$"attack={attack} "+Heat21State());
+                fight30Stomp=-1;guns27FiredAt=-99;heat21Grace=0;
+            }
 
             // 10. The same context button on a pad: D-pad right talks a caller out of it.
             yield return Heat21Fresh();

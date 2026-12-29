@@ -30,7 +30,9 @@ public static class BuildWindows
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 extraScriptingDefines=BuildAmherst.Tests23?new[]{"AMHERST_TESTS"}:null,
                 scenes=scenes,locationPathName=Path.GetFullPath(Output),
-                target=Target,options=BuildOptions.CompressWithLz4
+                target=Target,options=BuildOptions.CompressWithLz4|
+                    // Only a development player can record what the card is asked for (-traceAmherst, Resources/Warmup).
+                    (System.Environment.GetEnvironmentVariable("AMHERST_TRACE")=="1"?BuildOptions.Development:BuildOptions.None)
             });
         }finally{
             PlayerSettings.SetStaticBatchingForPlatform(Target,staticBatching);

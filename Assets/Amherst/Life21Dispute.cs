@@ -537,7 +537,7 @@ namespace Amherst
             }
         }
         partial void Life21DisputeTick(float dt,Life21Stop stop){
-            if(!Life21On||coop16Client||dt<=0)return;
+            if(!Life21On||!Coop29OwnCrowd||dt<=0)return;
             Life21LoadLines();
             for(int i=0;i<life21Scenes.Length;i++)if(life21Scenes[i].ticket!=0)
                 Life21Advance(ref life21Scenes[i],dt,stop);
