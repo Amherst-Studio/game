@@ -87,38 +87,48 @@ namespace Amherst
             return false;
         }
 
-        // One roof and one side panel, whole or parted by a gap at z = 0.
-        static Mesh Drivers232Shell(float gap){
+        // A roof at y = 2 and a panel on either side at x = 1 and -1, 2.2 high. The panels are parted from z = open to z = shut.
+        static Grid23[] Drivers232Shell(float open,float shut,float roofEnd=1){
             var v=new List<Vector3>();var t=new List<int>();
             void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d){
                 int n=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
                 t.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
             }
-            Quad(new Vector3(-1.2f,2,-1),new Vector3(1.2f,2,-1),new Vector3(1.2f,2,1),new Vector3(-1.2f,2,1));
-            Quad(new Vector3(1,0,-1),new Vector3(1,2,-1),new Vector3(1,2,-gap/2),new Vector3(1,0,-gap/2));
-            Quad(new Vector3(1,0,gap/2),new Vector3(1,2,gap/2),new Vector3(1,2,1),new Vector3(1,0,1));
+            void Side(float x,float from,float to){
+                if(to>from)Quad(new Vector3(x,0,from),new Vector3(x,2.2f,from),new Vector3(x,2.2f,to),new Vector3(x,0,to));
+            }
+            Quad(new Vector3(-1.2f,2,-1),new Vector3(1.2f,2,-1),new Vector3(1.2f,2,roofEnd),new Vector3(-1.2f,2,roofEnd));
+            for(int sign=-1;sign<=1;sign+=2){Side(sign,-1,open);Side(sign,shut,1);}
             var mesh=new Mesh();mesh.SetVertices(v);mesh.SetTriangles(t,0);
-            return mesh;
+            var grids=new[]{new Grid23(1,mesh),new Grid23(0,mesh)};
+            Destroy(mesh);
+            return grids;
+        }
+        // The point misses the shell. Does the seam rule take it back in?
+        static bool Drivers232Taken(Grid23[] shell,Vector3 p,ref int missed){
+            if(shell[0].Hit(p,1)<0||shell[1].Hit(p,p.x<0?-1:1)<0)missed++;
+            return Drivers232Seam(p,shell[0],shell[1]);
         }
         static void Drivers232Controls(){
-            Mesh whole=Drivers232Shell(0),parted=Drivers232Shell(.004f);
-            var none=new Mesh();
-            bool Miss(Vector3 p,Grid23 up,Grid23 side)=>up.Hit(p,1)<0||side.Hit(p,1)<0;
-            // Off the z = 0 edge as well, where the whole panel has no edge at all.
-            Grid23 up=new Grid23(1,whole,none),side=new Grid23(0,whole,none);
-            int through=0,hidden=0,tried=0;
-            foreach(float z in new[]{-.5f,0,.37f})foreach(float out_ in new[]{.005f,.01f,.02f}){
-                var p=new Vector3(1+out_,1,z);tried++;
-                if(Miss(p,up,side))through++;
-                if(Drivers232Seam(p,up,side))hidden++;
+            var whole=Drivers232Shell(1,1);
+            int tried=0,missed=0,hidden=0;
+            foreach(int sign in new[]{-1,1})foreach(float z in new[]{-.5f,0,.37f}){
+                foreach(float through in new[]{.005f,.01f,.02f}){
+                    tried++;if(Drivers232Taken(whole,new Vector3(sign*(1+through),1,z),ref missed))hidden++;
+                }
+                tried++;if(Drivers232Taken(whole,new Vector3(sign*.5f,2.01f,z),ref missed))hidden++;
             }
-            Drivers23Line(through==tried&&hidden==0,$"negative control intact panel: {tried} points 0.5 to 2 cm through it, missed {through}, hidden by the seam rule {hidden}");
-            up=new Grid23(1,parted,none);side=new Grid23(0,parted,none);
-            var seam=new Vector3(.95f,1,0);
-            var beyond=new Vector3(1.01f,1,0);
-            bool found=Miss(seam,up,side)&&Drivers232Seam(seam,up,side),refused=Miss(beyond,up,side)&&!Drivers232Seam(beyond,up,side);
-            Drivers23Line(found&&refused,$"positive control 4 mm seam: point 5 cm inside recovered {found}, point 1 cm outside refused {refused}");
-            Destroy(whole);Destroy(parted);Destroy(none);
+            Drivers23Line(missed==tried&&hidden==0,$"negative control intact shell: {tried} points through doors and roof, missed {missed}, hidden by the seam rule {hidden}");
+            var seam=Drivers232Shell(-.002f,.002f);
+            int inside=0,outside=0,hole=0,split=0;
+            bool found=Drivers232Taken(seam,new Vector3(.95f,1,0),ref inside)&&Drivers232Taken(seam,new Vector3(-.95f,1,0),ref inside);
+            bool beyond=Drivers232Taken(seam,new Vector3(1.01f,1,0),ref outside);
+            // Wider than the step: a real hole. Then a roof and a panel that no single neighbor meets together.
+            bool wide=Drivers232Taken(Drivers232Shell(-.02f,.02f),new Vector3(.95f,1,0),ref hole);
+            bool mixed=Drivers232Taken(Drivers232Shell(-1,.001f,0),new Vector3(.5f,1,.0005f),ref split);
+            Drivers23Line(found&&inside==2,$"positive control 4 mm seam: points 5 cm inside either door recovered {found}, raw misses {inside}");
+            Drivers23Line(!beyond&&!wide&&!mixed&&outside==1&&hole==1&&split==1,
+                $"negative control at gaps: 1 cm outside a seam {beyond}, 4 cm hole {wide}, hits from different neighbors {mixed} (all must be False)");
         }
 
         void Drivers23Fit(){
