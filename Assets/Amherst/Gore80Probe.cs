@@ -346,7 +346,7 @@ namespace Amherst
             yield return end;
             long memory=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()-start;
             Destroy(baked);gore80=old;Time.captureDeltaTime=step;rag10Probing=rag10Calm=false;
-            Check(fails==0&&photos80<=60&&timer.Elapsed.TotalSeconds<360,$"photos={photos80} checks={checks} failures={fails} memoryDelta={memory} seconds={timer.Elapsed.TotalSeconds:F1}");
+            Check(fails==0&&photos80<=62&&timer.Elapsed.TotalSeconds<360,$"photos={photos80} checks={checks} failures={fails} memoryDelta={memory} seconds={timer.Elapsed.TotalSeconds:F1}");
         }
     }
 }

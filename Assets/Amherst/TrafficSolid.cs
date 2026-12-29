@@ -256,6 +256,19 @@ namespace Amherst
         static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
             c.duty22==Duty22.None&&c.manners22.move==Move22.Lane&&c.crash8Past==0&&
             c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0;
+        bool RearBlocked99(Neighbor c){
+            var f=c.forward;
+            float reach=c.holding>=0&&c.holding==c.returnNode99?12:5;
+            for(int i=0;i<traffic.Count;i++){
+                var o=traffic[i];
+                if(o==c||o.deck!=c.deck)continue;
+                var d=c.lane-o.lane;
+                float behind=Vector2.Dot(d,f);
+                if(behind>0&&behind<reach+(BodyLength(c)+BodyLength(o))*.5f&&
+                   Mathf.Abs(d.x*f.y-d.y*f.x)<(BodyWidth(c)+BodyWidth(o))*.5f+.2f)return true;
+            }
+            return false;
+        }
         float Shoulder92(Neighbor c,float travel){
             if(c.curving||c.deck!=null||Coop16Nearest2(c.lane)>175*175)return 0;
             var right=Life21Right(c.forward);
@@ -264,8 +277,19 @@ namespace Amherst
             return 1.2f;
         }
         void MeetPair92(Neighbor go,Neighbor back){
+            bool pinned=RearBlocked99(back);
+            if(pinned&&!RearBlocked99(go)){
+                (go,back)=(back,go);
+                pinned=false;
+            }
             go.meeting.Meet(back.uid,true);
             back.meeting.Meet(go.uid,false);
+            if(pinned)back.meeting.back=0;
+            else if(back.holding>=0&&back.holding==back.returnNode99){
+                // Leave enough time to reverse past the middle of the turn.
+                back.meeting.back=12;
+                go.meeting.left=back.meeting.left=15;
+            }
             // Backing straight down a shared line gives neither driver room to pass.
             if(Vector2.Dot(go.forward,back.forward)<-.8f){
                 go.meeting.shoulder92=Shoulder92(go,5);
@@ -273,6 +297,7 @@ namespace Amherst
             }else if(back.meeting.Hazards92)back.meeting.shoulder92=Shoulder92(back,-5);
         }
         readonly Neighbor[] ring95=new Neighbor[PoolCars];
+        partial class Neighbor { internal int rings99; }
         // Read one completed step. Never let a queue feeding a ring claim priority.
         void ResolveRing95(Neighbor start){
             Neighbor c=start,go=null,back=null;
@@ -300,10 +325,15 @@ namespace Amherst
                         if(Obstacle22(c,p,way)||ParkedHitsCar(p,way,BodyLength(c),BodyWidth(c)))break;
                         score+=4;
                     }
-                    if(score>best||score==best&&c.uid<go.uid){best=score;go=c;back=next;}
+                    // The one that went last time and did not get out lets another try.
+                    score=Mathf.Max(0,score-5*c.rings99);
+                    if(score>best||score==best&&(c.rings99<go.rings99||c.rings99==go.rings99&&c.uid<go.uid)){best=score;go=c;back=next;}
                 }
+                go.rings99++;
                 MeetPair92(go,back);
-                if(Vector2.Dot(go.forward,back.forward)>.7f)back.meeting.back=0;
+                if(Vector2.Dot(go.forward,back.forward)>.7f){
+                    go.meeting.back=back.meeting.back=0;
+                }
                 return;
             }
         }
@@ -323,6 +353,7 @@ namespace Amherst
                     m=default;continue;
                 }
                 m.Tick(dt,c.speed<.2f&&(m.blocker!=OwnUid16||Mathf.Abs(speed)<.2f));
+                if(c.speed>3)c.rings99=0;
                 // Given the way and still unable to take it: this one backs instead.
                 if(m.first!=0&&(m.first==OwnUid16||m.turns88<4)&&c.speed<.2f&&(m.left<5||
                    // At the start of its way the guided car has nowhere to back to.
@@ -379,6 +410,15 @@ namespace Amherst
                 m.tried86=true;
                 if(!c.steer79.Try86(c.lane)){m.back=0;return;}
                 if(c.hornIn<=0){Sound(c,1,.75f);c.hornIn=8;}
+            }
+            // Resume the completed turn at its exit while we still own the node.
+            if(!c.curving&&c.holding>=0&&c.holding==c.returnNode99&&c.to==c.returnTo99&&
+               Vector2.Dot(c.position-c.exitPosition,c.forward)<=dt*1.2f){
+                for(int i=0;i<traffic.Count;i++)
+                    if(traffic[i]!=c&&traffic[i].deck==c.deck&&traffic[i].holding==c.holding){m.back=0;return;}
+                c.exit=c.road;c.exitTo=c.to;c.exitStep=c.step;
+                c.nodePoint=roadNodes[c.holding].point;
+                c.planNode=c.holding;c.want=-1;c.planned=c.curving=true;c.along=c.arc[CurveSteps];
             }
             if(!Reverse86(c,ref m.back,dt,m.shoulder92,1.2f))m.back=0;
         }

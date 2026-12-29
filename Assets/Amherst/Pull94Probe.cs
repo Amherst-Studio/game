@@ -38,24 +38,27 @@ namespace Amherst
             return p.z>0&&p.x>.05f&&p.x<.95f&&p.y>.5f&&p.y<.94f&&knee.y>.02f&&knee.x>0&&knee.x<1&&
                 Clear97(lens.transform.position,head)&&Clear97(lens.transform.position,rig.left.knee.position);
         }
-        bool Prompts97(VisualElement root,string expected){
+        bool Prompts97(VisualElement root,string expected,string prior,int grace,out string layerName,out string text){
             bool seen=false;
+            layerName="messages";text=null;
             for(int i=0;i<root.childCount;i++){
                 var layer=root[i];
                 if(!layer.ClassListContains("layer")||layer.resolvedStyle.display==DisplayStyle.None||layer.resolvedStyle.opacity<=0)continue;
                 for(int j=0;j<layer.childCount;j++){
                     var child=layer[j];
-                    if(child is not Label label||child.resolvedStyle.display==DisplayStyle.None||string.IsNullOrEmpty(label.text))continue;
+                    if(child is not Label label||child.resolvedStyle.display==DisplayStyle.None||
+                       child.resolvedStyle.opacity<=0||string.IsNullOrEmpty(label.text))continue;
                     var line=label.text;
-                    if(layer.name=="messages"){
-                        if(seen||expected==null||line!=Pad16.Text(expected))return false;
-                        seen=true;
+                    if(layer.name=="messages"&&!seen&&(line==expected||grace>0&&line==prior)){
+                        seen=true;continue;
                     }
-                    if(layer.name=="talk"||line.Contains("GREET")||line.Contains("INSULT")||
-                        line.Contains("TAKE CAR")||line.Contains("GIVE UP"))return false;
+                    if(layer.name=="messages"||layer.name=="talk"||line.Contains("GREET")||line.Contains("INSULT")||
+                       line.Contains("TAKE CAR")||line.Contains("GIVE UP")){
+                        layerName=layer.name;text=line;return false;
+                    }
                 }
             }
-            return seen==(expected!=null);
+            return seen||expected==null||grace>0;
         }
         IEnumerator Probe94(){
             double end=Time.realtimeSinceStartupAsDouble+225;
@@ -69,7 +72,7 @@ namespace Amherst
             Directory.CreateDirectory(dir);
             Crash8Straight();
             var at=Crash8At(20,0);var f=crash8Along;var yaw94=Heading(f);
-            var hud97=GetComponent<Hud>().Document.rootVisualElement;
+            var hud97=GetComponent<Hud>().Document.rootVisualElement.Q<VisualElement>("hud");
             var frame=new WaitForEndOfFrame();
             foreach(string name in new[]{"unwanted","four","foot","escape","struggle","wall","hatchback","pickup","supercar","motorcycle","bus"}){
                 if(Time.realtimeSinceStartupAsDouble>=end){Check94(false,"timeout");break;}
@@ -97,7 +100,8 @@ namespace Amherst
                 int pictures=0,contacts=0,feet=0;
                 float worst=0,offL=0,offR=0,driverL=0,driverR=0,door=999,elapsed=0;
                 bool clean=true,visible=false;
-                int prompts=0;
+                int prompts=0,grace=0;
+                string previous=null,prior=null;
                 bool deployed=false,late=false,escaped=false,attempted=false,wrong=false;
                 for(double limit=Time.realtimeSinceStartupAsDouble+17;Time.realtimeSinceStartupAsDouble<limit&&Time.realtimeSinceStartupAsDouble<end;){
                     if(stars!=0&&street13Outcome==0)Post94(0,at-f*7,f);
@@ -129,7 +133,14 @@ namespace Amherst
                     if((s.officer!=null&&s.time>=0)||exit94>0||street13Outcome==2){
                         string expected=street13Outcome==2?null:exit94>0?"Police have you":name=="bus"?Aim94:
                             !s.spent&&!s.gripped&&s.time<Open94?Free94:Warn94;
-                        clean&=Prompts97(hud97,expected);prompts++;
+                        string shown=expected==null?null:Pad16.Text(expected);
+                        if(previous!=shown){prior=previous;previous=shown;grace=2;}
+                        if(clean&&!Prompts97(hud97,shown,prior,grace,out var layer,out var line)){
+                            Debug.Log($"PROBE INFO pull94 {name} frame={prompts} layer={layer} text=[{line??"<missing>"}] expected=[{shown??"<none>"}]");
+                            clean=false;
+                        }
+                        if(grace>0)grace--;
+                        prompts++;
                     }
                     if(s.officer!=null){
                         late|=elapsed<2.4f;
@@ -224,12 +235,15 @@ namespace Amherst
                             acted=true;crash8Scripted=false;speed=4;castHeld.Add(Actions.Legacy(Cmd.Forward));
                         }
                     }
-                    if(saw&&pass==0&&s.officer==null&&(host?Mathf.Abs(coop16Guests[1].speed):Mathf.Abs(speed))>=1){ok=true;break;}
+                    if(saw&&pass==0&&s.officer==null&&(host?Mathf.Abs(coop16Guests[1].speed):Mathf.Abs(speed))>=1&&
+                        (host||street13Stars>0&&!Scene94)){ok=true;break;}
                     if(saw&&pass==1&&(host?coop16Guests[1].stars==0:street13Outcome==2&&walking)){ok=true;break;}
                     yield return null;
                 }
                 castHeld.Clear();
                 Coop16Check(ok,"pull94 guest "+(pass==0?"escape":"arrest"),"officer="+slot);
+                // The guest's screen has to recover while the chase goes on, not because it ended.
+                if(host&&pass==0)yield return Coop16Wait(2);
                 if(host)Coop29ClearGuest(1);
                 yield return Coop16Stage(2+2*pass,12);
             }

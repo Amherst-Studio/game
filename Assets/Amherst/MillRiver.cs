@@ -119,7 +119,7 @@ namespace Amherst {
         // remains the tyre collider and the baked deck uses identical triangles.
         // On a reading thread, so that the ground of this square is cut once.
         void LowerBridgeBed(Vector2Int cell,ReadBuffers packet){
-            if(cell!=millBridge)return;
+            if(cell!=millBridge){FortLower(cell,packet);return;}
             var vertices=packet.terrain;
             packet.contact=(Vector3[])vertices.Clone();
             for(int j=0;j<vertices.Length;j++){
@@ -129,9 +129,9 @@ namespace Amherst {
             PrepareGrid(packet);
         }
         void BridgeBed(Block block,int[] triangles){
-            if(block.tile.cell!=millBridge)return;
+            if(block.tile.cell!=millBridge&&!fortCuts.Contains(block.tile.cell))return;
             block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=block.tile.scratch.contact,triangles=triangles};
-            Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
+            if(block.tile.cell==millBridge)Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
         }
         void ReleaseRiver(){
             foreach(var mesh in riverMeshes)Destroy(mesh);

@@ -9,7 +9,7 @@ namespace Amherst
     // dozen colours, each a pooled renderer that is moved to its wearer every frame. No files.
     internal sealed class StreetKit
     {
-        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Count}
+        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Coffee,Lid,Count}
         // Linear albedo. Autumn cloth first, then the dark ones used for phones.
         static readonly Color[] palette={
             new Color(.012f,.012f,.015f),new Color(.015f,.04f,.13f),new Color(.19f,.02f,.025f),new Color(.02f,.075f,.035f),
@@ -156,6 +156,28 @@ namespace Amherst
             }
             Box(new Vector3(0,.035f,.035f),new Vector3(.072f,.142f,.011f),.25f);
             Make(Item.Phone);
+            // Taper the paper cup so the lid sits above the fingers.
+            void Cup(float bottom,float top,float low,float high,Item item,int color){
+                const int sides=12;
+                for(int i=0;i<sides;i++){
+                    float a=i*2*Mathf.PI/sides;
+                    var edge=new Vector3(Mathf.Sin(a),0,Mathf.Cos(a));
+                    v.Add(edge*bottom+Vector3.up*low);
+                    v.Add(edge*top+Vector3.up*high);
+                    int b=i*2,c=(b+2)%(sides*2);
+                    t.Add(b);t.Add(c);t.Add(b+1);t.Add(b+1);t.Add(c);t.Add(c+1);
+                    if(i>0&&i<sides-1){
+                        t.Add(1);t.Add(b+1);t.Add(c+1);
+                        t.Add(0);t.Add(c);t.Add(b);
+                    }
+                }
+                Make(item);
+                int key=(int)item*palette.Length+color;
+                var pool=pools[key]=new List<MeshRenderer>(8);
+                for(int i=0;i<8;i++)this.Make(key,pool);
+            }
+            Cup(.032f,.045f,-.062f,.076f,Item.Coffee,7);
+            Cup(.048f,.046f,.073f,.088f,Item.Lid,0);
             return true;
         }
         public void Begin(){System.Array.Clear(used,0,used.Length);drawn=0;}

@@ -377,7 +377,9 @@ namespace Amherst
             InitSkyline();yield return null;
             LoadCollege();yield return null;
             LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();yield return null;
-            LoadRiver();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
+            LoadRiver();ReadRiverAtlas();yield return null;
+            ReadFort();yield return null;
+            ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
             LoadWayside();
@@ -696,6 +698,7 @@ namespace Amherst
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
             if(p.x< -10245||p.x>20995||p.y>13095||Lake27Out(p,margin)||Lake27Deep(p))return true;
             var tile=Tile(p);if(tile==null)return true;
+            if(RiverRailHit(p,margin))return true;
             if(FortBarrier(p,margin,out bool blocked))return blocked;
             if(AtFootbridge(p)){
                 int state=BridgeFloor(p,margin,out _);
@@ -973,6 +976,7 @@ namespace Amherst
             YardRules(block);
             Lots10Trees(block);
             FortCrossing(block);
+            RiverAtlasTile(block);
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
@@ -1190,6 +1194,7 @@ namespace Amherst
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
+            FortReflection(eye);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();
@@ -1256,6 +1261,7 @@ namespace Amherst
             ReleaseStream();
             ReleaseTransit();
             Destroy(streetLens);
+            for(int i=2;i<riverFinish.Length;i++)Destroy(riverFinish[i]);
             ReleaseRiver();ReleaseFields();ReleaseTrail();ReleaseGround();
             Destroy(sashGlass);Destroy(asphaltWork);
             ReleaseRoads();ReleaseHorizon();ReleaseHomes();foreach(var mesh in silhouette)Destroy(mesh);
