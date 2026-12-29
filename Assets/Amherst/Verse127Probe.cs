@@ -56,7 +56,12 @@ namespace Amherst
                     var q=(ShowVerse127)Quest84Of(k);
                     bool poem=k==62;
                     yield return g.VisitPond84(q.Seed);
-                    if(!q.Survey(g,96)){Verse127Check(false,q.Id+" placement");continue;}
+                    bool found=false;
+                    for(int i=0;i<(poem?96:512)&&!found;i+=8){
+                        found=q.Survey(g,8);
+                        yield return null;
+                    }
+                    if(!found){Verse127Check(false,q.Id+" placement");continue;}
                     q.Place(g,out var at,out float yaw);
                     var f=WorldData.Direction(yaw);
                     Debug.Log($"verse127 {k} at {at} library distance {Vector2.Distance(at,g.TownView.Campus124Library):F1}");
@@ -70,7 +75,10 @@ namespace Amherst
                         for(int i=0;i<240&&pending49;i++)ContinueLayout49(g);
                         Verse127Check(began&&events16LiveOn&&events16Kind==k,q.Id+" offer "+run);
                         if(!events16LiveOn)continue;
-                        if(run==0)yield return Verse127Photo(q,"hook",0,9);
+                        if(run==0){
+                            yield return Verse127Photo(q,"hook",0,9);
+                            yield return Events128Approach(g,q.Id,f);
+                        }
                         g.StandPond84(events16Mark+f,at);
                         Routes124Press(g);
                         Verse127Check(events16Joined&&events16Phase==1&&events16Limit==120,q.Id+" join");
@@ -121,10 +129,9 @@ namespace Amherst
                             else Verse127Check(q.Shown124("Title")==other&&q.Shown124("Badge1")!=other&&
                                 !q.Shown124("Hood")&&(q.Local124("Boot0").x<0)==other,"perch or parade");
                         }
-                        float duration=events16Play;
                         Exhibits124Step(5);Events16Help(g);
                         int pay=poem?(other?19:17):(other?18:15);
-                        Verse127Check(duration+3>=30&&duration<120&&!events16LiveOn&&!q.Visible124&&
+                        Verse127Check(events16Play>=30&&events16Play<120&&!events16LiveOn&&!q.Visible124&&
                             events16Near==""&&g.StreetCash-before==pay,q.Id+" paid once "+pay);
                         if(other){
                             Forget84();Load84();

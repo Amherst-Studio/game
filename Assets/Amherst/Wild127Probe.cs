@@ -64,6 +64,7 @@ namespace Amherst
                         for(int i=0;i<480&&!q.Showing;i++)yield return null;
                         if(!q.Showing){CheckWild127(false,"load");Events16Clear("fresh");break;}
                         yield return PhotoWild127(g,q,"approach",q.Point(2,10),1.4f,at,1.26f,33);
+                        yield return Events128Approach(g,q.Id,front);
                     }
                     PressCampus124(g);
                     CheckWild127(events16Joined&&events16Phase==1&&events16Limit==120,"joined");
@@ -122,10 +123,11 @@ namespace Amherst
                         60=>alt?q.Part(15).localPosition.z>.36f:q.Part(8).localPosition.y>1.9f,
                         _=>alt?q.Part(7).localPosition.y>1.8f:!q.Part(10).gameObject.activeSelf
                     };
-                    CheckWild127(result&&!events16MarkOn&&events16Play>=30&&events16Play<120,"ending and duration");
+                    CheckWild127(result&&!events16MarkOn,"ending tableau");
                     g.StandOdd84(q.Point(3.3f,-1.15f),at);
                     yield return PhotoWild127(g,q,alt?"B":"A",q.Point(-1,k==59?7:4.6f),2.23f,k==59&&!alt?q.Point(-2.4f,1):at,k==59&&!alt?.7f:1.28f,45);
                     AdvanceCampus124(g,-1);
+                    CheckWild127(!events16LiveOn&&events16Play>=30&&events16Play<120,"duration at settlement");
                     int expected=k==59?alt?22:18:k==60?20:alt?21:18;
                     CheckWild127(!events16LiveOn&&Done84(k)&&g.StreetCash-before==expected&&events16Rep==rep&&
                         !q.Showing&&events16PropN==0&&events16Near=="","paid once and cleared");

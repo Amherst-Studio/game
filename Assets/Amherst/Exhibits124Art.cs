@@ -96,7 +96,8 @@ namespace Amherst
             protected Transform Set(string name,Vector3 point,Quaternion rotation,bool show=true){
                 var t=pivots[name];
                 if(t.gameObject.activeSelf!=show)t.gameObject.SetActive(show);
-                if(show)t.SetLocalPositionAndRotation(point,rotation);
+                // The shutter can hide the block on the tick it reaches its destination.
+                t.SetLocalPositionAndRotation(point,rotation);
                 return t;
             }
             protected void Wear(string name,Vector3 point,Quaternion rotation,bool show){
@@ -301,8 +302,10 @@ namespace Amherst
                 Set("Bird",body,Quaternion.Euler(0,0,9*bob),bird);
                 for(int j=0;j<2;j++){
                     float side=j==0?-1:1;
-                    float flap=Feed&&(step&1)==j?23*Mathf.Sin(t*5):Phase==0?14*Mathf.Sin(Valley.Time*3+j):0;
-                    Set(j==0?"Paddle0":"Paddle1",new Vector3(side*2.88f,1.94f,-1.38f),Quaternion.Euler(-90,0,flap));
+                    // The two oversized footprints demonstrate the left-right rhythm before play.
+                    float flap=Feed&&(step&1)==j?32*Mathf.Sin(t*5):Phase==0?side*38*Mathf.Sin(Valley.Time*3):0;
+                    Set(j==0?"Paddle0":"Paddle1",new Vector3(side*2.88f,1.94f,-1.38f),
+                        Quaternion.Euler(-90,0,flap)).localScale=Vector3.one*1.45f;
                     int index=j;
                     while(index<j+4&&stride>index+2)index+=2;
                     var from=index<2?new Vector3(-3.03f,.057f,side*.4f):Heel(index-2);

@@ -81,15 +81,20 @@ namespace Amherst
             protected abstract bool Survey(Homecoming g,bool offer,out Vector2 at,out float yaw);
 
             // Keep the whole strip on one bank, including the moving performers.
-            protected bool Strip(Homecoming g,Vector2 at,Vector2 dir,bool offer){
+            protected bool Strip(Homecoming g,Vector2 at,Vector2 dir,bool offer,Vector2? trail128Approach=null){
                 float d=(at-g.Events16Player).sqrMagnitude;
                 if(offer&&(d<45*45||d>240*240))return false;
                 var end=at+dir*Length;
-                if(!g.Events16Resident(end)||!g.Events16Resident(at)||!g.RoadNear(at,out var road)||
-                    road.distance>35||offer&&(!host.Unseen42(g,at)||!host.Unseen42(g,end)))return false;
+                if(!g.Events16Resident(end)||!g.Events16Resident(at)||
+                    offer&&(!host.Unseen42(g,at)||!host.Unseen42(g,end)))return false;
+                // The bike trail isn't in the car road table.
+                Vector2 approach;
+                if(trail128Approach.HasValue)approach=trail128Approach.Value;
+                else if(g.RoadNear(at,out var road)&&road.distance<=35)approach=road.point;
+                else return false;
                 var side=Side(dir);
                 var view=g.TownData.World(at,1.65f);
-                var sight=g.TownData.World(road.point,1.5f)-view;
+                var sight=g.TownData.World(approach,1.5f)-view;
                 if(g.TownView.Guns27Built(view,sight.normalized,0,sight.magnitude)<sight.magnitude)return false;
                 int min=kind==45?-3:-2,max=(int)Length+(kind==43?2:4);
                 float last=g.TownData.Height(at+dir*min);
@@ -104,7 +109,7 @@ namespace Amherst
                             !g.ClearPond84(sample)||Mathf.Abs(g.TownData.Height(sample)-h)>.31f)return false;
                     }
                 }
-                return true;
+                return g.Events128Room(at+dir*((min+max)*.5f),dir,(max-min)*.5f,1.45f);
             }
             internal sealed override int Weight(Homecoming g,int band,float hour,int weather,int rep){
                 if(g==null||!Live||g.OccupiedOdd84())return 0;
@@ -265,21 +270,28 @@ namespace Amherst
             protected override string Options=>"{Use} Local   Hold {Use} Express";
             protected override string Action=>Phase is 2 or 4 or 6 or 8?"{Use} Hook the window":null;
             // Straight stretches only. Neither roller reaches the riding line or a crossing.
-            static readonly Vector2[] trail={new(-1138.1f,2670.3f),new(-1239.4f,2924.1f),
+            internal static readonly Vector2[] trail={new(-1138.1f,2670.3f),new(-1239.4f,2924.1f),
                 new(-1315.4f,3069),new(-1462.1f,3274.4f),new(-1630.5f,3505.1f),new(-1694.8f,3590.7f),
                 new(-1953.9f,3766.9f),new(-2544.6f,3947),new(-2989.3f,4083.5f)};
+            int events128Pass;
             protected override bool Survey(Homecoming g,bool offer,out Vector2 at,out float yaw){
                 at=default;yaw=0;
+                int pass=events128Pass++%24;
                 for(int k=0;k<trail.Length-1;k++){
                     if(k is 1 or 5)continue;
                     var axis=(trail[k+1]-trail[k]).normalized;
                     float span=Vector2.Distance(trail[k],trail[k+1]);
                     float near=Vector2.Dot(g.Events16Player-trail[k],axis);
-                    for(int j=0;j<6;j++){
-                        float mid=Mathf.Clamp(near+(offer?(j<2?183:j<4?-183:0):j/2*12),26,span-26);
+                    // Sweep both verges over successive calls instead of retesting the same clamped point.
+                    float offset=offer?52+((pass+6)%8)*23:(pass%8)*13;
+                    float gap=5+2*(pass/8);
+                    for(int j=0;j<4;j++){
+                        float mid=near+(j<2?offset:-offset);
+                        if(mid<26||mid>span-26||j>=2&&offset==0)continue;
                         var dir=j%2==0?axis:-axis;
-                        var p=trail[k]+axis*mid-dir*8-Side(dir)*6;
-                        if((p-g.Events16Player).sqrMagnitude>240*240||!Strip(g,p,dir,offer))continue;
+                        var path=trail[k]+axis*mid-dir*8;
+                        var p=path-Side(dir)*gap;
+                        if((p-g.Events16Player).sqrMagnitude>240*240||!Strip(g,p,dir,offer,path))continue;
                         at=p;yaw=WorldData.Heading(dir);return true;
                     }
                 }

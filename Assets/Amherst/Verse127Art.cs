@@ -102,14 +102,17 @@ namespace Amherst
                 float t=Beat;
                 for(int i=0;i<2;i++){
                     bool raised=Phase==(i==0?3:6);
-                    float tilt=raised?Ease(0,.34f,t)*(20+4*Mathf.Sin(t*5)):
+                    float tilt=Phase==0?42*Campus124Beat(Mathf.Repeat(t+3*i,6),0,2.5f):
+                        raised?Ease(0,.34f,t)*(20+4*Mathf.Sin(t*5)):
                         Phase==(i==0?4:7)?20*(1-Ease(0,.23f,t)):0;
                     Set(i==0?"Pedal0":"Pedal1",new Vector3(i==0?-1.6f:1.04f,.097f,-.405f),Quaternion.Euler(-tilt,0,0));
                 }
                 float turn=Ending?Ease(0,1.2f,t):0;
                 Set("Dot",new Vector3(3.05f,0,-.25f),Quaternion.Euler(0,360*turn,0));
-                float lean=Ending?(Other?0:-90*turn):Phase==0?9*Mathf.Sin(t*Mathf.PI):0;
-                Set("Hook",new Vector3(3.05f,.44f,-.79f),Quaternion.Euler(lean,Other?360*turn:0,0));
+                float lean=Ending?(Other?0:-90*turn):0;
+                float sway=Phase==0?15*Mathf.Sin(t*Mathf.PI/1.5f):0;
+                Set("Hook",new Vector3(3.05f,.44f,-.79f),Quaternion.Euler(lean,Other?360*turn:0,sway))
+                    .localScale=Vector3.one*(1.42f-.42f*turn);
                 Wear("Folio",First.left+First.turn*new Vector3(.109f,.095f,0),First.turn*Quaternion.Euler(-18,12,0),First.Seen);
             }
         }

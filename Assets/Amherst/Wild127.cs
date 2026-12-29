@@ -136,7 +136,7 @@ namespace Amherst
                     if(!host.Foot42(g,v)||!g.ClearPond84(v)||g.TownView.Swim21Surface(v,out _)||
                         Mathf.Abs(Ground(g,v)-h-x*dx-z*dz)>.105f+.026f*(Mathf.Abs(x)+Mathf.Abs(z)))return false;
                 }
-                return true;
+                return g.Events128Room(Moose?p+f:p,f,Moose?3:2,Moose?4.2f:2.1f);
             }
 
             internal override void Begin(Homecoming g,Vector2 at,float face){

@@ -62,6 +62,7 @@ namespace Amherst
                         for(int i=0;i<360&&!q.Visible;i++)yield return null;
                         CheckValley127(q.Visible&&events16FolkN==2,"model and cast");
                         yield return PictureCampus124(g,q.Id+"-hook");
+                        yield return Events128Approach(g,q.Id,front);
                         if(k==58)yield return PictureCampus124(g,q.Id+"-controls",true);
                     }
                     PressCampus124(g);

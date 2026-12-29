@@ -15,6 +15,24 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
+        // University walks don't appear in the car network. Sample the paving itself.
+        static bool Events128Plaza(Homecoming g,Vector2 center,int index,float radius,out Vector2 p,out Vector2 front){
+            // Cover the outer walks in the first batch instead of starting inside the library.
+            index=index*149%512;
+            var ray=WorldData.Direction(index*2.399963f);
+            p=center+ray*(radius*Mathf.Sqrt(index/512f));
+            front=default;
+            if(g.TownView.Paving(p)!=2)return false;
+            // Face an open approach along the walk, leaving space for passersby.
+            for(int i=0;i<8;i++){
+                var f=WorldData.Direction(((i+index)&7)*(Mathf.PI/4));
+                var walk=p+f*4;
+                if(g.TownView.Paving(walk)!=2||!g.ClearPond84(walk)||!g.Civic124View(walk,p))continue;
+                front=f;return true;
+            }
+            return false;
+        }
+
         static partial void Campus124(Quest84[] q){
             q[46-Quest84First]=new StampCampus124();
             q[47-Quest84First]=new HayCampus124();
@@ -119,6 +137,12 @@ namespace Amherst
                 var center=Center(g);
                 if(float.IsInfinity(center.x))return false;
                 for(int k=0;k<budget;k++){
+                    if(kind==48){
+                        if(!Events128Plaza(g,center,cursor++%512,129,out var plaza,out var front))continue;
+                        float bearing=WorldData.Heading(front);
+                        if(!Valid(g,plaza,bearing))continue;
+                        site=plaza;yaw=bearing;found=true;return true;
+                    }
                     int n=cursor++%256;
                     var seed=center+WorldData.Direction(n*2.399963f)*(6*Mathf.Sqrt(n));
                     if(!g.RoadNear(seed,out var road)||road.type>3||road.width<1.2f)continue;
@@ -150,6 +174,11 @@ namespace Amherst
                     var v=p+r*x+f*z;
                     if(town.Paving(v)==1||!host.Foot42(g,v)||
                         Mathf.Abs(g.TownData.Height(v)+town.WalkLift(v)-height)>.12f+.041f*Mathf.Abs(x))return false;
+                }
+                if(!g.Events128Room(p,f,lawn?2.8f:2,span+.2f))return false;
+                if(kind==48){
+                    for(int z=3;z<=5;z++)if(!host.Foot42(g,p+f*z))return false;
+                    return g.Civic124View(p+f*5,p);
                 }
                 // The audience in a passing car should see the whole prop.
                 for(int z=3;z<=9;z++){

@@ -118,7 +118,7 @@ namespace Amherst
                     if(!host.Foot42(g,v)||!g.ClearPond84(v)||g.TownView.Swim21Surface(v,out _)||
                         Mathf.Abs(g.TownData.Height(v)+g.TownView.WalkLift(v)-h)>.13f+.025f*Mathf.Abs(x))return false;
                 }
-                return true;
+                return g.Events128Room(p,f,2,4.15f);
             }
             internal override int Weight(Homecoming g,int band,float hour,int weather,int rep){
                 if(g==null||!Live||hour<8||hour>=19.5f||weather is 2 or 3||
