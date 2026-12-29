@@ -10,6 +10,27 @@ using Stopwatch=System.Diagnostics.Stopwatch;
 
 namespace Amherst
 {
+    public sealed partial class Radio15
+    {
+        internal float radio125Target;
+        internal static Radio15 Radio125Live=>radio15Live;
+        internal bool Radio125Ready=>radio15Ready&&radio15DialCount>=2&&radio15Speaker&&radio15CrossSrc;
+        internal (bool on,int station,float save) Radio125Dial{
+            get=>(radio15On,radio15Station,radio15SaveWait);
+            set=>(radio15On,radio15Station,radio15SaveWait)=value;
+        }
+        // Keep the probe's temporary choice out of the player's save.
+        internal void Radio125Tune(int dial)=>Radio125Dial=(dial>=0,radio15Dial[Math.Max(0,dial)],float.PositiveInfinity);
+        internal Radio15Talk.Radio15Station Radio125Station=>radio15Book[radio15Station];
+        internal bool Radio125Playing=>Radio15Src(radio15Cur).isPlaying&&radio15PlayStation==radio15Station;
+        internal bool Radio125Settled=>radio15On?Radio125Playing&&!radio15Crossing:!radio15Speaker.isPlaying&&!radio15CrossSrc.isPlaying;
+        internal float Radio125Sum=>radio15Speaker.volume+radio15CrossSrc.volume;
+        internal bool Radio125Both=>radio15Speaker.isPlaying&&radio15CrossSrc.isPlaying&&
+            radio15Speaker.volume>.01f&&radio15CrossSrc.volume>.01f;
+        internal string Radio125Levels()=>
+            $"target={radio125Target:F4} a={radio15Speaker.volume:F4} b={radio15CrossSrc.volume:F4} clock={Radio125Station.Clock:F3}";
+    }
+
     public sealed partial class Homecoming
     {
         int policeFailures76;
@@ -220,9 +241,11 @@ namespace Amherst
 
         void PoliceCost76(){
             // Measure a fresh scan every time so the throttle cannot hide an expensive check.
+            float gain=patrolGain76,speech=Radio125SpeechGain,radio=speech;
             void Scan(){
                 patrolClocks76[Coop29Quarry].scan=0;
                 PatrolTick76();FootTick76();CabinTick76();
+                radio=Radio125SpeechGain;
             }
             for(int i=0;i<32;i++)Scan();
             long before=GC.GetAllocatedBytesForCurrentThread();
@@ -231,7 +254,71 @@ namespace Amherst
             long ticks=Stopwatch.GetTimestamp()-from;
             long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
             double ms=ticks*1000d/Stopwatch.Frequency/512;
+            CheckPoliceVoice76(gain==patrolGain76&&radio==speech&&bytes==0,"radio125 read only",
+                $"patrol={gain:F3} radio={radio:F3} bytes={bytes}");
             CheckPoliceVoice76(ms<.1&&bytes==0,"active patrol scan",$"meanMs={ms:F5} bytes={bytes} samples=512");
+        }
+
+        IEnumerator Radio125Patrol(Voice76.Line76 line){
+            var radio=Radio15.Radio125Live;
+            if(!radio||!radio.Radio125Ready||!Radio15InCabin||line==null||!line.clip){
+                CheckPoliceVoice76(false,"radio125 setup","needs a driver, a PA take and two live stations");
+                yield break;
+            }
+            var dial=radio.Radio125Dial;
+            int view=View33;
+            float talk=sayLong14;
+            bool frozen=freeze81;
+            try{
+                // Keep the car and its loudspeaker in place for the same take on all three passes.
+                freeze81=true;
+                SetView33(ViewSeat);
+                for(int pass=0;pass<3;pass++){
+                    bool off=pass==0,cross=pass==2;
+                    string label=off?"radio125 off":cross?"radio125 crossfade":"radio125 normal";
+                    radio.Radio125Tune(off?-1:0);
+                    float full=off?0:.86f;
+                    float limit=Time.realtimeSinceStartup+6;
+                    do{yield return null;}while(Time.realtimeSinceStartup<limit&&
+                        (Mathf.Abs(radio.Radio125Sum-full)>.005f||!radio.Radio125Settled||patrolGain76<1));
+                    bool far=PolicePlay76(line,2000,2000,Valley.CamPos+Vector3.forward*141,2);
+                    CheckPoliceVoice76(!far&&patrolMouth76==0&&Mathf.Abs(radio.radio125Target-full)<.001f&&
+                        Mathf.Abs(radio.Radio125Sum-full)<.006f&&radio.Radio125Settled,label+" before",radio.Radio125Levels());
+                    if(pass==1){yield return new WaitForEndOfFrame();SaveView("radio125-before.png");}
+                    var station=radio.Radio125Station;
+                    double clock=station.Clock;
+                    if(!PolicePlay76(line,2000,2000,roofs76[0].position,2)){
+                        CheckPoliceVoice76(false,label,"PA did not start");yield break;
+                    }
+                    float start=Valley.Time,previous=radio.Radio125Sum;
+                    bool sampled=false,steady=true,overlap=false,changed=false;
+                    while(Voice76.Speaking76(2000)&&Valley.Time-start<5){
+                        yield return null;
+                        if(!Voice76.Speaking76(2000))break;
+                        float sum=radio.Radio125Sum;
+                        steady&=sum<=previous+.001f&&sum>=full*(changed?.18f:.22f)-.001f;
+                        previous=sum;
+                        if(!sampled&&Valley.Time-start>=.4f&&(!cross||radio.Radio125Both)){
+                            sampled=true;
+                            CheckPoliceVoice76(Voice76.Audible76(2000,line)&&Mathf.Abs(radio.radio125Target-full*.22f)<.001f&&
+                                Mathf.Abs(sum-full*.22f)<.055f&&(off||radio.Radio125Playing),label+" during",radio.Radio125Levels());
+                            if(pass==1){yield return new WaitForEndOfFrame();SaveView("radio125-during.png");}
+                            if(cross){sayLong14=sayTime14+5;changed=true;}
+                        }
+                        if(cross&&Valley.Time-start>=.32f&&radio.Radio125Station==station)
+                            radio.Radio125Tune(1);
+                        if(changed&&Mathf.Abs(radio.radio125Target-full*.18f)<.001f)overlap=true;
+                    }
+                    sayLong14=talk;
+                    float end=Valley.Time;
+                    while(Valley.Time-end<1&&(patrolGain76<1||Mathf.Abs(radio.Radio125Sum-full)>.01f))yield return null;
+                    CheckPoliceVoice76(sampled&&steady&&(!cross||overlap)&&station.Clock>clock&&Valley.Time-end<=1&&
+                        Mathf.Abs(radio.radio125Target-full)<.001f&&Mathf.Abs(radio.Radio125Sum-full)<=.01f&&radio.Radio125Settled,label+" after",
+                        $"{radio.Radio125Levels()} recovery={Valley.Time-end:F3} steady={steady} overlap={overlap}");
+                }
+            }finally{
+                PoliceCut76(2000);freeze81=frozen;sayLong14=talk;radio.Radio125Dial=dial;SetView33(view);
+            }
         }
 
         IEnumerator PolicePatrolPicture76(AudioSource[] sources){
@@ -246,11 +333,12 @@ namespace Amherst
             }
             var car=street13Cops[0];
             Vector3 roof=car.at+car.turn*(Vector3.up*1.52f);
+            var line=Voice76.Pick76("police.pa.stopped.commanding",DriverVoice76(0));
+            yield return Radio125Patrol(line);
             HoldCamera(roof+car.turn*new Vector3(4,1,5),roof-Vector3.up*.55f,46);
             CutHistory();
             PatrolTick76();
             float start=Valley.Time;
-            var line=Voice76.Pick76("police.pa.stopped.commanding",DriverVoice76(0));
             var src=PoliceSource76(sources,line);
             var name="voices76-police-pa.png";
             var caption=toast??"";
