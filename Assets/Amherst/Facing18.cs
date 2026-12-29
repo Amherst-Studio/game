@@ -17,11 +17,14 @@ namespace Amherst
             bool wall79;
             Vector2 start86;
             int tries86;
+            float rest86;
             internal bool Try86(Vector2 at){
                 // A shuffle in place is still the same obstruction.
-                if(tries86==0||(at-start86).sqrMagnitude>100){start86=at;tries86=0;}
+                // After five he gives it a rest, then looks again: what was in the way may have gone.
+                float now=Valley.Time;
+                if(tries86==0||(at-start86).sqrMagnitude>100||now-rest86>20){start86=at;tries86=0;}
                 if(tries86>=5)return false;
-                tries86++;
+                tries86++;rest86=now;
                 return true;
             }
             internal void Forward86(){
