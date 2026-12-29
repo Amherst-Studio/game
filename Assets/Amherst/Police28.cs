@@ -11,8 +11,22 @@ namespace Amherst
             ??throw new System.IO.FileNotFoundException($"Officer{slot} missing. Run Police28Build.Batch.");
 
         void Street13Uniforms(){
-            for(int i=0;i<street13Officers.Length;i++)
-                street13Officers[i]=new Street13Officer{rig=new CastRig(Police28Prefab(i),street13Root,i)};
+            for(int i=0;i<street13Officers.Length;i++){
+                var rig=new CastRig(Police28Prefab(i),street13Root,i);
+                street13Officers[i]=new Street13Officer{rig=rig,holstered=Police28Holstered(rig)};
+            }
+        }
+        partial class Street13Officer { public Matrix4x4 holstered; }     // the pistol in its holster, from the pelvis
+
+        // Muzzle down and grip to the back, inside the modelled holster. That mesh hangs on the pelvis alone, so the
+        // place is worked out once in the mesh's own rest pose and then goes with the bone, also in a ragdoll.
+        static Matrix4x4 Police28Holstered(CastRig rig){
+            var shell=rig.body.Find("Holster").GetComponent<SkinnedMeshRenderer>();
+            var mesh=shell.sharedMesh;var rest=shell.transform.localToWorldMatrix;
+            var up=rig.body.up;var forward=rig.body.forward;
+            var at=rest.MultiplyPoint3x4(mesh.bounds.center)+up*.058f-forward*.04f;
+            var pistol=Matrix4x4.TRS(at,Quaternion.LookRotation(-up,forward),Vector3.one);
+            return mesh.bindposes[System.Array.IndexOf(shell.bones,rig.pelvis)]*rest.inverse*pistol;
         }
 
         int Police28Seat(int key,Seat23 seat){
