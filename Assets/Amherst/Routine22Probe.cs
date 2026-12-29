@@ -136,7 +136,8 @@ namespace Amherst
                     routineLastHour22=missions13Hour=12.25f;
                     Valley.RequestHour(12.25f,true);
                 }
-                for(int i=0;i<samples62;i++) yield return null;
+                // Lunch roles go to new arrivals. Give the morning walkers time to leave.
+                for(int i=0;i<samples62 || (period62==1 && i<480 && Count22(Lunch22,true)<3);i++) yield return null;
                 for(int i=0;i<samples62;i++)
                 {
                     yield return null;
