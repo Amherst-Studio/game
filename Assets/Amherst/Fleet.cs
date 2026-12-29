@@ -150,20 +150,10 @@ namespace Amherst {
                         trim.SetTexture("_EmissionMap",page[k==2?3:2]);
                         LitGlow.Set(trim,k==0?Color.black:Color.white*6200);
                     }
-                    for(int i=0;i<Cars18.Town;i++){
-                        var car=head.bodies[i];
-                        sizes[i]=new Size{width=car.width,length=car.length,radius=car.radius,track=car.track,front=-car.front,back=-car.back};
-                        for(int k=0;k<Levels;k++){
-                            var label="Amherst "+car.name+" / "+k;
-                            // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),sheet=car.sheet,
-                              windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
-                            parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
-                        }
-                    }
+                    for(int i=0;i<Cars18.Town;i++)
+                        for(int k=0;k<Levels;k++)ImportStreet124(input,i,k);
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
                     Load21();
-                    Tailor64(template);
                 }
                 Car10Motion();
                 glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
@@ -189,6 +179,26 @@ namespace Amherst {
                     new Vector3(w,0,l),new Vector3(w,0,-l)},
                     uv=new[]{new Vector2(-w,-l),new Vector2(-w,l),new Vector2(w,l),new Vector2(w,-l)},triangles=new[]{0,1,2,2,3,0}});
                 ground.UploadMeshData(true);
+            }
+            void ImportStreet124(BinaryReader input,int i,int k){
+                var car=Cars18.Body(i);
+                if(k==0)sizes[i]=new Size{width=car.width,length=car.length,radius=car.radius,track=car.track,front=-car.front,back=-car.back};
+                var label="Amherst "+car.name+" / "+k;
+                // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
+                var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),sheet=car.sheet,
+                  windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
+                parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
+            }
+            // Finish one level per frame before the cabin fitter reads the near shells.
+            internal IEnumerable<bool> Cars124(){
+                using(var input=Cars18.Open124(false)){
+                    for(int i=Cars18.Juniper124;i<Shapes;i++)for(int k=0;k<Levels;k++){
+                        ImportStreet124(input,i,k);
+                        yield return true;
+                    }
+                    if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Street fleet length");
+                }
+                Tailor64(Resources.Load<Material>("AutoFinish"));
             }
             // A finish of its own colour, for the cars of a race.
             readonly Color32[] cells18,mask18;readonly Texture2D coat18;

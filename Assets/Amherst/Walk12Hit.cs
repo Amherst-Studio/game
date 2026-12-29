@@ -25,7 +25,7 @@ namespace Amherst
         // six bodies let a walker sink 30 cm into the taller bonnets. -nohull13 gives the old shape.
         static readonly bool walk12Hulls=!Valley.Has("-nohull13");
         const float Walk12Slice=.1f;                        // m between heights along the drawn shell
-        readonly float[][] walk12Profile=new float[8][];
+        readonly float[][] walk12Profile=new float[Cars18.Count][];
         // How far back from the nose each slab of the solid car starts, in slices.
         static readonly int[] walk12Cuts={1,3,6,9,12,15,18,21,26,32};
         const float Walk12Brake=7;                          // m/s2, the rate TrafficLife brakes this car at

@@ -87,7 +87,7 @@ namespace Amherst
             town.FleetSizes(Valley.CarLength,Valley.CarWidth);
             rareSchedule78.Start78(System.Environment.TickCount);
             // Build the shared rows before the first chase.
-            for(int shape79=0;shape79<tune18Kind.Length;shape79++)Tune18Row(shape79);
+            for(int shape79=0;shape79<tune18Kind.Length;shape79++)if(!Rally21.Is(shape79))Tune18Row(shape79);
             trafficLive=true;Valley.CarsOwned=true;
             SolidStart();
             Bus30Start();
