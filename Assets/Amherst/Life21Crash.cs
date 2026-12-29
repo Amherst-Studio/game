@@ -307,13 +307,13 @@ namespace Amherst
                 float along=Vector2.Dot(delta,life21Dir),side=Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)));
                 // Crash8Offset can turn only .7 m per metre rolled. A normal
                 // 7.25 m queue gap can leave less than 1.3 m to turn before
-                // Crash8Limit stops the passer. Brake at 10.5 m plus stopping distance.
+                // Crash8Limit stops the passer. Brake at 12.5 m plus stopping distance.
                 if(c.crash8==0&&c.crash8Past==0&&side<1.9f&&along<0&&Vector2.Dot(c.forward,life21Dir)>.9f){
                     var rear=life21Pair[1].car??life21Pair[0].car;
                     if(rear!=null&&Standing14(rear)){
                         float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
-                        if(gap>0&&gap<=10.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
-                        if(gap>0&&gap<=13&&c.stuck>=Life21Wait35)waiting=true;
+                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
+                        if(gap>0&&gap<=15&&c.stuck>=Life21Wait35)waiting=true;
                     }
                 }
                 bool stands=leaving&&c.speed<.4f&&(c.stuck>6||life21Time>=30);
@@ -322,11 +322,12 @@ namespace Amherst
                 if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
             }
             // Make a gap before the first pass. Let cars already too close to stop go through.
+            // At 18 m a passer met the first of them nose to nose, still 2 m out of its lane.
             if(passing||waiting)foreach(var c in traffic){
                 if(c.deck!=null||Vector2.Dot(c.forward,life21Dir)>-.6f)continue;
                 var delta=c.lane-life21At;
                 float along=Vector2.Dot(delta,life21Dir);
-                if(along>=18+c.speed*c.speed/20&&along<=55&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
+                if(along>=26+c.speed*c.speed/20&&along<=63&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
                     c.holdFor=Mathf.Max(.3f,c.holdFor);
             }
             return passing||beside;
