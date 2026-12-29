@@ -166,6 +166,8 @@ namespace Amherst
                 }
                 foot=v.anchors81[i];
             }
+            if(contact&&move&&fore&&!v.grounded81[i])
+                WaterStep107(foot,foot.y-.04f,new Vector2(forward.x,-forward.z),fast?5:2,.4f);
             v.grounded81[i]=contact;
             var axis=foot-hip;
             float length=Mathf.Max(.001f,axis.magnitude);

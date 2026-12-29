@@ -146,10 +146,18 @@ namespace Amherst
             waterField.Push(right,delta);
         }
 
-        internal void WaterKick(Vector2 p,Vector2 direction,float power){
+        internal bool WaterNearby(Vector2 p)=>waterRunning&&
+            Mathf.Abs(p.x-waterCentre.x)<8&&Mathf.Abs(p.y-waterCentre.y)<8;
+
+        internal void WaterKick(Vector2 p,Vector2 direction,float power,bool nearby=false){
             if(Valley.Headless)return;
-            waterTouch=p;waterTouched=Time.time;
-            if(!waterRunning||(p-waterCentre).sqrMagnitude>9)WaterFocus(p);
+            // Only the local player can move the camera's water window.
+            if(nearby){
+                if(!WaterNearby(p))return;
+            }else{
+                waterTouch=p;waterTouched=Time.time;
+                if(!waterRunning||(p-waterCentre).sqrMagnitude>9)WaterFocus(p);
+            }
             if(waterRunning){
                 waterSettle=5;
                 waterField.Kick(p,direction,power);

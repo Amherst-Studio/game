@@ -77,7 +77,8 @@ namespace Amherst
             int count=arrest?street13Arrests:street13KnockOuts;
             if(arrest){StreetSetStars(1);Street13Begin(2);}
             else{street13Health=1;Street13Blow32(Street13FighterPunch,bodyAngle+Mathf.PI*.5f);}
-            var eye=shotEye;var turn=shotRotation;
+            Vector3 eye=default;Quaternion turn=default;
+            bool framed=false;
             float dark=-1,cut=-1,narrow=58,elapsed=0;
             bool seen=false,steady=true,pressed=false;
             int picture=0;
@@ -89,7 +90,11 @@ namespace Amherst
                 if(street13Outcome==0)break;
                 if(!street13Moved){
                     if(arrest){
-                        steady&=arrestShot32&&shotCamera&&Vector3.Distance(lens.transform.position,eye)<.01f&&
+                        // Frame97 chooses the shot once both figures are posed.
+                        if(!framed&&shotCamera){
+                            eye=shotEye;turn=shotRotation;narrow=shotFov;framed=true;
+                        }
+                        steady&=arrestShot32&&shotCamera&&Mathf.Abs(lens.fieldOfView-narrow)<.1f&&Vector3.Distance(lens.transform.position,eye)<.01f&&
                             Quaternion.Angle(lens.transform.rotation,turn)<.1f;
                         var rig=activePerson;
                         seen|=t>.5f&&t<2&&arrestOfficer32!=null&&

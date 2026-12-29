@@ -731,12 +731,15 @@ namespace Amherst
         void CoopSteps48(Coop16Guest g,CastRig rig,float dt){
             g.idle+=dt;
             var facing=rig.body.rotation;
-            bool water=Swim21Level(g.map,out float level)&&level-g.at.y>1.17f;
+            var point=new Vector2(g.at.x,-g.at.z);
+            float level=0;
+            bool wet=(g.flags&F16Indoors)==0&&Swim21Level(point,out level)&&level>g.at.y&&data.spans.At(point)==null;
+            bool water=wet&&level-g.at.y>1.17f;
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
                 grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
-            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,g.at,facing,true,dt);
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,dt);
         }
         // ------------------------------------------------------------ riding along
         // F on foot beside another player's car. True when the key was about that.
