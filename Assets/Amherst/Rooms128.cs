@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Amherst
+{
+    sealed partial class Rooms19Host
+    {
+        // Prefer a small turn across a nearby table over a straight stare or a twisted neck.
+        static bool Rooms128Pair(Rooms19Room room,Rooms19Spot a,Rooms19Spot b,ref float best){
+            var p=new Vector2(a.x,a.y);
+            var q=new Vector2(b.x,b.y);
+            var d=q-p;
+            if(d.sqrMagnitude<1||d.sqrMagnitude>=4)return false;
+            float angle=Mathf.Atan2(d.x,-d.y)*Mathf.Rad2Deg;
+            float yaw=Mathf.Abs(Mathf.DeltaAngle(a.yaw,angle));
+            float other=Mathf.Abs(Mathf.DeltaAngle(b.yaw,angle+180));
+            if(yaw>45||other>45)return false;
+            float score=Mathf.Abs((yaw+other)*.5f-24)+.15f*(p+q).sqrMagnitude;
+            if(score>=best||!Counter125Clear(room,p,q,1.24f))return false;
+            best=score;
+            return true;
+        }
+
+        static void Rooms128Seats(Rooms19Live live,List<int> others,ref int guests){
+            var r=live.room;
+            if(r.name is "diner" or "store"){
+                live.seats.Add(-1);
+                guests--;
+            }
+            if(guests<2||r.name is not ("antonios" or "diner" or "lookout" or "franklin"))return;
+            // Reserve a pair across a table before scattered single seats fill the room.
+            int left=-1,right=-1;
+            float best=float.MaxValue;
+            foreach(int i in others){
+                var a=r.spots[i];
+                if(!a.sit)continue;
+                foreach(int j in others){
+                    if(j==i)break;
+                    var b=r.spots[j];
+                    if(b.sit&&Rooms128Pair(r,a,b,ref best)){left=i;right=j;}
+                }
+            }
+            if(left<0)return;
+            live.seats.Add(left);live.seats.Add(right);guests-=2;
+        }
+
+        void Rooms128Plan(Rooms19Live live){
+            var r=live.room;
+            Rooms19Guest greeter=null;
+            float best=64;
+            var door=new Vector2(r.spawnX,r.spawnY);
+            bool phone=false,cup=false;
+            foreach(var g in live.guests){
+                if(g.spot.staff&&!g.spot.sit){
+                    var d=door-g.Counter125At;
+                    float angle=Mathf.Abs(Vector2.SignedAngle(d,g.Counter125Forward));
+                    float score=d.sqrMagnitude+(g.Counter125Desk==null?6:0);
+                    if(angle<=112&&score<best&&Counter125Clear(r,g.Counter125At,door,1.58f)){
+                        best=score;greeter=g;
+                    }
+                }
+                if(!g.spot.sit||g.spot.staff)continue;
+                if(!cup&&g.Counter125Lead!=null&&g.Counter125Lead!=g&&
+                    r.name is "antonios" or "diner" or "lookout" or "franklin"){
+                    game.Rooms128Equip(g,true);
+                    cup=true;
+                }else if(!phone&&g.Counter125Lead==null){
+                    game.Rooms128Equip(g,false);
+                    phone=true;
+                }
+            }
+            if(greeter!=null)greeter.Rooms128Door=true;
+        }
+
+        void Rooms128Notice(Rooms19Live live,Rooms19Guest g,float dt,System.ReadOnlySpan<Vector2> visitors){
+            var r=live.room;
+            // A preview can hide the shopper. Keep the counter's memory until it closes.
+            if(Shops15Host.Pad16MenuUp&&!game.Coop16Runs)return;
+            if(g.Counter125Desk!=null)Counter125Choose(r,g,dt,visitors);
+            if(!g.Rooms128Door)return;
+            var door=new Vector2(r.spawnX,r.spawnY);
+            int present=0,arrival=-1;
+            for(int i=0;i<visitors.Length;i++){
+                var p=visitors[i];
+                if(float.IsInfinity(p.x))continue;
+                present|=1<<i;
+                if(arrival<0&&(g.Rooms128DoorMask&(1<<i))==0&&(p-door).sqrMagnitude<1.45f)
+                    arrival=i;
+            }
+            g.Rooms128DoorMask=present;
+            if(arrival<0||g.clock-g.Counter125Start<2.5f)return;
+            var at=visitors[arrival];
+            if(!Counter125Clear(r,g.Counter125At,at,1.58f))return;
+            g.Counter125Yaw=Mathf.Clamp(Vector2.SignedAngle(at-g.Counter125At,g.Counter125Forward),-68,68);
+            g.Counter125Start=g.clock+.12f;
+            g.Rooms128Last=g.Counter125Start;
+        }
+
+        void Rooms128Speak(Rooms19Guest g,float time){
+            if(g.Rooms128Door){
+                float age=g.clock-g.Rooms128Last;
+                if(age<.24f||age>.65f)return;
+                g.Rooms128Last=-100;
+                int variant=g.Rooms128Voice%4;
+                string hello=variant switch{0=>"Hey, how's it going?",1=>"Oh, hey there.",2=>"Good to see you.",_=>"How you doing?"};
+                if(!Shops15Host.Pad16MenuUp&&!game.Rooms19Talking)
+                    Rooms128Line(g,hello,1,true);
+                return;
+            }
+            var lead=g.Counter125Lead;
+            if(lead==null)return;
+            float t=time-g.Counter125Offset;
+            int beat=Mathf.FloorToInt(t/8.7f);
+            if(g.Rooms128Beat==beat||Mathf.Abs(t-beat*8.7f-.42f)>.16f)return;
+            g.Rooms128Beat=beat;
+            bool ask=lead==g;
+            string words=ask?"You eat yet?":"Just coffee. Does that count?";
+            // Keep most of the conversation below earshot. Never answer a question the room missed.
+            bool audible=!Shops15Host.Pad16MenuUp&&!game.Rooms19Talking&&
+                (ask||time-lead.Rooms128Last<2.6f&&!Voice76.Speaking76(lead.Rooms128Speaker));
+            if(Rooms128Line(g,words,0,audible)&&ask)g.Rooms128Last=time;
+        }
+
+        bool Rooms128Line(Rooms19Guest g,string words,int rank,bool audible){
+            var head=g.Rooms128Head;
+            int voice=rank==0&&g.Counter125Lead!=g?g.Rooms128Voice/4*4:g.Rooms128Voice;
+            var line=Voice76.Find76(words,voice);
+            if(audible&&Voice76.Play76(line,g.Rooms128Speaker,rank,head.position,12,head))return true;
+            game.Face127Say(g.Rooms128Speaker,head,head.position,words,"calm",duration:1.15f);
+            return false;
+        }
+
+        static void Rooms128Leave(Rooms19Live live){
+            foreach(var g in live.guests){
+                Voice76.Hush76(g.Rooms128Speaker);
+                g.Counter125Reset();
+                g.Rooms128DoorMask=0;
+                g.Rooms128Last=-100;
+                g.Rooms128Phase=-1;
+            }
+        }
+
+        static Rooms19Spot Rooms128Start(Rooms19Room r)=>r.name=="diner"
+            ?new Rooms19Spot{x=.52f,y=.78f,yaw=180}
+            :new Rooms19Spot{x=-.55f,y=.86f,yaw=180};
+
+        // Walk from the entrance to a booth or a shelf and back. Turn while stopped at the aisle.
+        static void Rooms128Step(Rooms19Live live,Rooms19Guest g,float time,float dt,System.ReadOnlySpan<Vector2> visitors){
+            bool diner=live.room.name=="diner";
+            float leg=diner?1.52f:3.19f,side=diner?5.03f:-3f;
+            float t=Mathf.Repeat(time,32);
+            bool back=t>=16;
+            float u=back?30-t:t;
+            float target=Mathf.SmoothStep(0,leg,u/3)+Mathf.SmoothStep(0,Mathf.Abs(side),(u-4)/(diner?6:4));
+            var at=g.Counter125At;
+            // Recover along the aisle after waiting for a friend, never across a shelf.
+            float distance=at.y-g.spot.y+Mathf.Abs(at.x-g.spot.x);
+            bool entering=g.Rooms128Phase<0;
+            float step=entering?target:Mathf.MoveTowards(distance,target,1.65f*dt);
+            var next=new Vector2(g.spot.x+Mathf.Sign(side)*Mathf.Max(0,step-leg),g.spot.y+Mathf.Min(leg,step));
+            if(!entering)foreach(var p in visitors){
+                float gap=(next-p).sqrMagnitude;
+                if(gap<.49f*.49f&&gap<(at-p).sqrMagnitude){next=at;break;}
+            }
+            g.Counter125At=next;
+            g.floor=live.World(next.x,next.y,.006f);
+            float turn=(diner?90:-90)*Mathf.SmoothStep(0,1,u-3);
+            turn+=180*(Mathf.SmoothStep(0,1,t-15)+Mathf.SmoothStep(0,1,t-30.5f));
+            if(!entering&&Mathf.Abs(distance-target)>.1f){
+                var travel=next-at;
+                if(travel.sqrMagnitude<1e-8f)return;
+                turn=Mathf.Atan2(travel.x,travel.y)*Mathf.Rad2Deg;
+            }
+            g.turn=Quaternion.Euler(0,live.room.heading+turn,0);
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal float Rooms128Time=>town.RoadTime;
+
+        internal void Rooms128Equip(Rooms19Guest g,bool cup){
+            if(streetKit==null)return;
+            g.Rooms128Cup=cup;
+            g.Rooms128Item=streetKit.Rooms128Carry(cup?StreetKit.Item.Coffee:StreetKit.Item.Phone,cup?7:0,g.body.transform);
+            g.Rooms128Item.localScale=Vector3.one/g.body.transform.lossyScale.y;
+            if(cup)streetKit.Rooms128Carry(StreetKit.Item.Lid,0,g.Rooms128Item);
+        }
+
+        static void Rooms128Hold(Rooms19Guest g,CastRig rig){
+            var item=g.Rooms128Item;
+            if(!g.Rooms128Cup){
+                Coop29HoldPhone(rig,rig.body,item,1,true);
+                item.position-=item.rotation*new Vector3(0,.035f,.035f);
+                return;
+            }
+            var arm=rig.right;
+            var up=Vector3.up;
+            var f=g.turn*Vector3.forward;
+            var right=g.turn*Vector3.right;
+            float lift=.5f+.5f*Mathf.Sin(g.Rooms128Phase*1.24f+g.Counter125Offset);
+            var center=arm.upper.position+f*.32f-right*.035f-up*(.15f-.06f*lift);
+            Grip77(arm,center,right-up,f,up,.042f);
+            item.SetPositionAndRotation(Center77(arm,.042f),g.turn);
+        }
+    }
+}
