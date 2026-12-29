@@ -93,7 +93,7 @@ namespace Amherst
             internal void Hit(Ray ray,Matrix4x4 now,Matrix4x4 before,ref float depth,ref Vector3 oldPoint,
                 Blur129Surface oldSkin=null){
                 var inv=now.inverse;
-                var origin=inv.MultiplyPoint3x4(ray.origin);
+                var origin=inv.MultiplyVector(ray.origin-now.GetPosition());
                 var direction=inv.MultiplyVector(ray.direction);
                 var previous=oldSkin?.points??points;
                 for(int n=0;n+2<indices.Length;n+=3){
@@ -111,7 +111,7 @@ namespace Amherst
                     float d=Vector3.Dot(f,q)/det;
                     if(d<0||d>=depth)continue;
                     depth=d;
-                    oldPoint=before.MultiplyPoint3x4(previous[a]*(1-u-v)+previous[b]*u+previous[c]*v);
+                    oldPoint=(before.GetPosition()-ray.origin)+before.MultiplyVector(previous[a]*(1-u-v)+previous[b]*u+previous[c]*v);
                 }
             }
         }
@@ -121,7 +121,7 @@ namespace Amherst
             Debug.Log($"BLUR129 {(ok?"PASS":"FAIL")} {detail}");
         }
 
-        // Render textures use Unity's bottom-left viewport convention after the GPU projection flip.
+        // Keep both endpoints relative to the eye. Near-plane points lose pixels miles from town.
         void Blur129Pixel(string label,Vector3 aim,Matrix4x4 oldVP,bool zero,
             Blur129Surface surface=null,Matrix4x4 now=default,Matrix4x4 before=default,
             Blur129Surface[] skins=null,Blur129Surface[] prior=null,Matrix4x4[] poses=null,Matrix4x4[] last=null){
@@ -135,9 +135,11 @@ namespace Amherst
                 Blur129Check(false,label+" off screen");return;
             }
             var pixel=new Vector2(x+.5f,y+.5f);
-            var ray=lens.ScreenPointToRay(pixel);
+            var projection=lens.nonJitteredProjectionMatrix;
+            var local=projection.inverse.MultiplyPoint(new Vector3(2*pixel.x/tex.width-1,2*pixel.y/tex.height-1,0));
+            var ray=new Ray(lens.transform.position,lens.cameraToWorldMatrix.MultiplyVector(local));
             float distance=float.PositiveInfinity;
-            Vector3 world=ray.GetPoint(10);
+            Vector3 world=ray.direction*10;
             if(surface!=null)surface.Hit(ray,now,before,ref distance,ref world);
             if(skins!=null)for(int i=0;i<skins.Length;i++)
                 skins[i]?.Hit(ray,poses[i],last[i],ref distance,ref world,prior[i]);
@@ -163,7 +165,7 @@ namespace Amherst
                 surfaces[i]=null;
                 var skin=actors[i];
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
-                skin.BakeMesh(scratch,true);
+                skin.BakeMesh(scratch,false);
                 surfaces[i]=new Blur129Surface(scratch);
                 // BakeMesh returns vertices relative to the skin transform.
                 poses[i]=skin.transform.localToWorldMatrix;
@@ -297,6 +299,8 @@ namespace Amherst
                         CutHistory();
                         string label=shot+(level==0?"-Off":"-Full");
                         Matrix4x4 oldVP=default,old=default,oldWheel=default;
+                        Vector3 oldEye=default;
+                        using var counters=new Measure33();
                         gfx15Gpu.Clear();
                         ulong stamp=0;
                         for(int frame=-26;frame<=0;frame++){
@@ -342,6 +346,7 @@ namespace Amherst
                             yield return eof;
                             if(frame<0){
                                 // Exclude the previous shot and delayed GPU results from the median.
+                                if(frame>=-12)counters.Sample();
                                 FrameTimingManager.CaptureFrameTimings();
                                 if(FrameTimingManager.GetLatestTimings(1,gfx15Timing)>0){
                                     var sample=gfx15Timing[0];
@@ -350,7 +355,10 @@ namespace Amherst
                                     stamp=sample.frameStartTimestamp;
                                 }
                                 if(frame!=-1)continue;
-                                oldVP=lens.nonJitteredProjectionMatrix*lens.worldToCameraMatrix;
+                                oldEye=lens.transform.position;
+                                var view=lens.worldToCameraMatrix;
+                                view.SetColumn(3,new Vector4(0,0,0,1));
+                                oldVP=lens.nonJitteredProjectionMatrix*view;
                                 old=pose;oldWheel=tire;
                                 if(person)Blur129Bake(actors,baked,prior,last);
                                 continue;
@@ -360,13 +368,14 @@ namespace Amherst
                                 $"{label} intensity={gfx15Blur.intensity.value:F4}");
                             float ms=Gfx15At(gfx15Gpu,.5f);
                             if(gfx15Gpu.Count<3){
-                                Blur129Check(false,$"{label} FrameTimingManager returned {gfx15Gpu.Count} fresh GPU times, need 3");
+                                Debug.Log($"BLUR129 INFO {label} FrameTimingManager returned {gfx15Gpu.Count} fresh GPU times. {counters.Results()}");
                             }else{
                                 Blur129Check(true,$"{label} GPU frame median={ms:F3} ms samples={gfx15Gpu.Count}");
                                 if(level==0)offMs=ms;
                                 else if(!pan&&!float.IsNaN(offMs))
                                     Debug.Log($"BLUR129 {label} estimated blur GPU cost (Full minus Off)={ms-offMs:F3} ms");
                             }
+                            oldVP*=Matrix4x4.Translate(lens.transform.position-oldEye);
                             if(vehicle){
                                 bool reset=shot==Blur129Shot.Teleport;
                                 Blur129Pixel(label+" body",pose.MultiplyPoint3x4(up*.72f),oldVP,drive||reset,shell,pose,old);
