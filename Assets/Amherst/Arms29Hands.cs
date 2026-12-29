@@ -7,9 +7,9 @@ namespace Amherst
     {
         // Model space, in meters from the grip. Positive Z runs out the barrel.
         static readonly Vector3[] muzzle70={default,default,default,default,default,default,default,
-            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f),new(0,.067f,.534f)};
+            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f),new(0,.067f,.534f),new(0,.085f,.643f)};
         static readonly Vector3[] chamber70={default,default,default,default,default,default,default,
-            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f),new(0,.067f,.103f)};
+            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f),new(0,.067f,.103f),new(0,.085f,.120f)};
         int poseRow70;
 
         readonly Street20Props arms29Props=new();
@@ -88,7 +88,7 @@ namespace Amherst
         };
 
         // Work tools already occupy grip slots 12 through 19.
-        static ref readonly Frame77 WeaponGrip81(int row)=>ref grips77[row==Arms29.Carbine81?20:row];
+        static ref readonly Frame77 WeaponGrip81(int row)=>ref row==Arms29.SpecialTown84?ref frameTown84:ref grips77[row==Arms29.Carbine81?20:row];
         static Vector3 Across77(BodySide h)=>(h.digits[1,0].position-h.digits[4,0].position).normalized;
         static Vector3 Along77(BodySide h)=>Vector3.ProjectOnPlane(h.digits[2,0].position-h.wrist.position,Across77(h));
         static Vector3 Center77(BodySide h,float radius){
@@ -314,6 +314,7 @@ namespace Amherst
                     float away=Mathf.SmoothStep(0,1,Mathf.Min(reload,1-reload)*5);
                     float open=Mathf.Clamp01((Mathf.Min(reload,1-reload)-.1f)*10);
                     var target=row switch{
+                        _ when row==Arms29.SpecialTown84=>RockTown84(open).MultiplyPoint3x4(new Vector3(0,-.075f,.145f)),
                         7=>g.right77-g.axis77*.082f,
                         8=>Arms29Moved(row,"Cylinder",open).MultiplyPoint3x4(chamber70[row]),
                         9=>Arms29Moved(row,"Barrels",open).MultiplyPoint3x4(chamber70[row]),
@@ -322,7 +323,7 @@ namespace Amherst
                     };
                     local=Vector3.Lerp(local,target,away);
                     second=Mathf.Lerp(second,.017f,away);
-                    if(row==11||row==Arms29.Carbine81){
+                    if(row==11||row==Arms29.Carbine81||row==Arms29.SpecialTown84){
                         supportAxis=Vector3.Slerp(forward,turn*Vector3.up,away);
                         direction=Vector3.Slerp(direction,forward,away);
                     }

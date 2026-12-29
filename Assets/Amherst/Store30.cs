@@ -102,10 +102,14 @@ namespace Amherst
             if(no!=null)return no;
             if(!ammo&&Arms29Owns(row))return "You own that one already";
             if(ammo&&!Arms29Owns(row))return "Buy the gun first";
+            if(row==Arms29.SpecialTown84&&!ammo){
+                if(Events16Host.Live?.RedeemTown84(this)!=true)return "Bring the special order slip";
+                sold=true;return "Give me a minute.";
+            }
             ref readonly var r=ref Arms29.Rows[row];
             // A box is sold whole or not at all.
             if(ammo&&!Store30Fits(row))return "You cannot carry more";
-            int price=Skills16.ShopPrice(ammo?Store30.Ammo[row]:Store30.Price[row]);
+            int price=Skills16.ShopPrice(row==Arms29.SpecialTown84?55:ammo?Store30.Ammo[row]:Store30.Price[row]);
             if(price>StreetWallet.Cash)return "Not enough cash";
             if(!Arms29Give(row,Store30.Gun(row)?r.pickup:0))return "You cannot carry more";
             StreetWallet.TrySpend(price,ammo?r.name+" ammunition":r.name);

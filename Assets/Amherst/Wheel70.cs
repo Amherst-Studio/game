@@ -99,6 +99,7 @@ namespace Amherst
                 for(int row=1;row<Arms29.Count;row++){
                     Wheels32Piece[] parts;
                     if(row==1||row==7)parts=new[]{new Wheels32Piece{mesh=row==1?knife20Mesh:guns27Mesh,local=Matrix4x4.identity}};
+                    else if(row==Arms29.SpecialTown84)parts=ProfileTown84();
                     else parts=Wheels32Load(Arms29.Rows[row].art)?[0];
                     if(parts==null||parts.Length==0||!parts[0].mesh)continue;
                     var bounds=new Bounds(parts[0].local.MultiplyPoint3x4(parts[0].mesh.bounds.center),Vector3.zero);

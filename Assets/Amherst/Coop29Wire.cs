@@ -18,7 +18,7 @@ namespace Amherst
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
         static bool Coop29Target(int kind,int index)=>kind<=6&&(kind!=2||index<Street13OfficerCount)&&(kind<5||Coop29Seat(index));
-        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,40=>125,_=>0};
+        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,40=>125,41=>130,_=>0};
         static bool Coop29Weapon(int w)=>w<=2||w>=32&&w<=63;
         static float Coop29Limit(float value,float min,float max)=>float.IsNaN(value)?0:Math.Clamp(value,min,max);
         static float Coop29Coord(float value)=>Coop29Limit(value,-Coop16Edge,Coop16Edge);
@@ -33,7 +33,7 @@ namespace Amherst
         }
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
-            public bool Gun=>held==2||held>=36&&held<=40;
+            public bool Gun=>held==2||held>=36&&held<=41;
             public void Write(Net16Writer w){
                 w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte(lamps&15);w.Byte(carsClear);w.Byte(menClear);
             }
@@ -321,7 +321,7 @@ namespace Amherst
                 }
                 // A rejected burst must not lock out the next in-order packet.
                 last=shot.seq;
-                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,40=>10,_=>3};
+                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,40=>10,41=>5,_=>3};
                 double left=started?Math.Min(2+rate*(shot.weapon==39?.34:0),credit+(now-at)*rate):Math.Max(2,bullets);
                 if(left+.000001<bullets)return false;
                 credit=left-bullets;at=now;started=true;
@@ -458,7 +458,7 @@ namespace Amherst
                         break;
                     case 3:
                         seat=r.Byte();key=r.Byte();x=Coop29Coord(r);y=Coop29Coord(r);how=r.Byte();
-                        if(!Coop29Seat(seat)||key>5||how>2)r.Ok=false;break;
+                        if(!Coop29Seat(seat)||key>5||key!=5&&how>2)r.Ok=false;break;
                     case 4:
                         reward=r.I32();
                         if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>5000)r.Ok=false;

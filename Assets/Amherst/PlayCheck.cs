@@ -160,6 +160,8 @@ namespace Amherst
             "-gore80Probe",
             "-odd84Probe",
             "-pond84Probe",
+            "-road84Probe",
+            "-town84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe",
             "-steer79Probe",

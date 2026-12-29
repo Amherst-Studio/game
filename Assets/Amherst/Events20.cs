@@ -191,7 +191,7 @@ namespace Amherst
         void Events20OnBegin(int kind,bool force){
             Events20EnsureHistory();
             if(!force&&(uint)kind<Events20TotalKinds)events20LastAt[kind]=Valley.Time;
-            forced84=force;for(int i=0;i<health84.Length;i++)health84[i]=100;
+            ResetTownFight84();forced84=force;for(int i=0;i<health84.Length;i++)health84[i]=100;
             events20SubStep=0;events20Honks=0;events20SuitFolk=-1;events20CounterFolk=-1;
             events20PlayerSign=false;events20Honked=false;events20Fought=false;
             events20Crashed=false;events20Prevented=false;events20Asking=false;

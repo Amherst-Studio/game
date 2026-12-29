@@ -540,7 +540,7 @@ namespace Amherst
             Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0,"server gone, back in single player","cars "+traffic.Count+" "+coop16Why);
             Coop16Done();
         }
-        bool Coop29ProbeSelected=>Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
+        bool Coop29ProbeSelected=>Valley.Has("-town84Probe")||Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
             Valley.Has("-seenCoop")||Valley.Has("-sceneCoop")||Valley.Has("-guns30Coop");
         int Coop29Expected=>coop16ServerOn||coop16Duo>0||Valley.Has("-coop29Trio")?3:2;
         bool Coop29Lead=>!coop16ServerOn&&(Missions13Value("-coop16Lead")=="guest"?
@@ -577,6 +577,7 @@ namespace Amherst
             var bytes=new long[Net16Session.MaxPeers];
             for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
             double start=Coop16Now;float played=Time.time;
+            if(Valley.Has("-town84Probe")){yield return PairTown84(lead);Coop16Done();yield break;}
             if(Valley.Has("-coop29Base")){coop29Part=1;yield return Coop29BaseProbe(lead);}
             // Its own short run: two players, and no leaving and joining again after it.
             if(Valley.Has("-guns30Coop")){yield return Guns30CoopProbe();yield break;}

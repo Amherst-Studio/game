@@ -28,7 +28,7 @@ namespace Amherst
             var parts=(s.GetString(Arms29Key,"")??"").Split(';');
             int Read(int i)=>i<parts.Length&&int.TryParse(parts[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out int v)?v:0;
             // The original layout had four pairs before the place timers.
-            int rows81=Read(0)==1?12:Arms29.Count;
+            int rows81=Read(0)==1?12:Math.Clamp((parts.Length-2-Arms29.PlaceCount-Arms29.BoxCount)/2+8,12,Arms29.Count);
             bool known=Read(0) is 1 or 2;
             if(known){
                 arms29Own|=Read(1)&Arms29OwnMask&((1<<rows81)-1);

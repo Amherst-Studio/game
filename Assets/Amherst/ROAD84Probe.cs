@@ -8,10 +8,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // Extend the test list without taking ownership of the other teams' registrations.
-        static Homecoming(){
-            var list=new string[ownTests.Length+1];
-            ownTests.CopyTo(list,0);list[ownTests.Length]="-road84Probe";ownTests=list;
-        }
         internal void SampleRoad84(Vector2 p,float yaw,float pace,bool brake=false){
             player=p;heading=yaw;speed=pace;handbrakeInput=brake;
         }

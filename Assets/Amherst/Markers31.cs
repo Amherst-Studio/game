@@ -147,6 +147,8 @@ namespace Amherst
                 if(marks31.Count>0)eventRim31=0;
                 return;
             }
+            if(ev?.SlipTown84==true)Add31(Kind31.Job,Store30.Approach,"Special order",
+                "Hand over the slip at the gun counter, 9 AM to 9 PM.","Special order rifle",160);
             bool racing=RaceBusy23;
             for(int i=0,n=Icons21;i<n;i++){
                 bool finish=n==1&&event21.Stage>=0;
