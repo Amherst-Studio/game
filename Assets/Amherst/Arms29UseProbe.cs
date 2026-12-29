@@ -423,7 +423,7 @@ namespace Amherst
                             ok&=trigger>0&&Vector3.Dot(pad-side.digits[1,0].position,forward)>0;
                         }else ok&=trigger>=-.004f&&trigger<.008f;
                     }
-                    pads+=$" {finger}={error*1000:F1}";
+                    pads+=$" {finger}={error*1000:F1}"; if(finger==0&&!other&&gun&&error<-.004f){Vector3 At(Vector3 w)=>inverse.MultiplyPoint3x4(w)*1000;pads+=$" thumb={At(pad):F0} joints={At(side.digits[0,0].position):F0}{At(side.digits[0,1].position):F0}{At(side.digits[0,2].position):F0} palm={At(palm):F0}";}
                     ok&=error>=-.004f&&error<.008f;
                 }
                 var vp=lens.WorldToViewportPoint(palm);
