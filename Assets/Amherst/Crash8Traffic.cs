@@ -185,7 +185,10 @@ namespace Amherst
                 if(v.y>1.5f)continue;
                 bool eased=Shove18Eases(body.position);
                 float hold=(eased?1.2f:7)*Step,roll=(eased?1:s.parked?5f:3.5f)*Step;
-                body.AddForce(-right*Mathf.Clamp(across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
+                // Ease an abandoned wreck sideways under its own collision checks. Never steer a live impact.
+                float push=s.car!=null&&s.car.life21==2&&s.wreck&&v.sqrMagnitude<1&&
+                    body.angularVelocity.sqrMagnitude<.01f&&(turn*Vector3.up).y>.9f?Traffic128Push(s.car):0;
+                body.AddForce(right*Mathf.Clamp(push-across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
                 var spin=body.angularVelocity;
                 spin.y*=1-1.6f*Step;
                 // Four tires scrub a standing car's turn to a stop. In a fast slide they are busy with the slide.
@@ -365,7 +368,7 @@ namespace Amherst
                 float beyond=Vector2.Dot(c.lane-m.exit,m.axis);
                 if(c.crash8!=0||c.gone||c.curving||beyond>BodyLength(c)*.5f+2){
                     c.crash8Past=0;c.crash8Want=0;
-                    if(c.crash8!=0||c.gone||c.curving||Mathf.Abs(c.crash8Swerve)<.1f||beyond>20)m=default;
+                    if(c.crash8!=0||c.gone||c.curving||Mathf.Abs(c.crash8Swerve)<.1f)m=default;
                 }
             }
             foreach(var w in traffic){
@@ -379,6 +382,41 @@ namespace Amherst
                 if(mate!=null&&mate.uid<w.uid)continue;
                 Wreck124Site(w,mate,dt);
             }
+            // A rejoining wreck can shorten or remove the site while the last driver is still passing.
+            foreach(var c in traffic){
+                ref var m=ref c.wreck124;
+                if(m.passing)Traffic128Gap(c,m.exit,m.axis,c.lane,true,true);
+            }
+        }
+        bool Traffic128Gap(Neighbor owner,Vector2 exit,Vector2 axis,Vector2 from,bool passing,bool ask){
+            bool clear=true;
+            foreach(var c in traffic){
+                if(c==owner||c.crash8!=0||c.deck!=owner.deck)continue;
+                var d=c.lane-exit;
+                float heading=Vector2.Dot(c.forward,axis);
+                if(heading>-.65f){
+                    // Keep the merge slot clear when a driver restarts beside the last passing car.
+                    if(passing&&heading>.8f&&!c.wreck124.passing&&Mathf.Abs(Vector2.Dot(d,Life21Right(axis)))<2.5f){
+                        float gap=Vector2.Dot(from-c.lane,axis);
+                        if(gap>0&&gap<32)Wreck124Stop(c,owner,gap-QueueStand92);
+                    }
+                    continue;
+                }
+                float room=Vector2.Dot(d,axis)-BodyLength(c)*.5f;
+                if(room>75||Mathf.Abs(Vector2.Dot(d,Life21Right(axis)))>6||Vector2.Dot(c.lane-from,axis)<=0)continue;
+                if(room<18){
+                    clear=false;
+                    if(ask&&c.stuck>=2){
+                        Wreck124Room(c,23-room);
+                        if(!passing&&c.backing79)owner.wreck124.batch=0;
+                    }
+                    continue;
+                }
+                // Let moving traffic inside braking distance clear before the first pass.
+                if(!passing&&room-18<c.speed*c.speed/6.8f){clear=false;continue;}
+                Wreck124Stop(c,owner,room-23);
+            }
+            return clear;
         }
         void Wreck124Site(Neighbor w,Neighbor mate,float dt){
             var f=w.forward;var right=Life21Right(f);
@@ -391,7 +429,7 @@ namespace Amherst
             }
             Neighbor first=null;
             float nearest=60;
-            bool busy=false,inside=false,opposed=false;
+            bool busy=false,opposed=false;
             foreach(var c in traffic){
                 var d=c.lane-w.lane;
                 if(c.crash8!=0||c.deck!=w.deck||d.sqrMagnitude>85*85)continue;
@@ -405,11 +443,11 @@ namespace Amherst
                 if(heading<-.65f){
                     float room=a-front-BodyLength(c)*.5f;
                     if(a>rear-7&&room<50)opposed=true;
-                    if(a>rear-7&&room<18)inside=true;
                     continue;
                 }
                 float gap=rear-a-BodyLength(c)*.5f;
                 if(heading<.8f||Mathf.Abs(side)>2.5f||a>=rear||gap>50)continue;
+                if(side+BodyWidth(c)*.5f+.3f<edge)continue;
                 Wreck124Stop(c,w,gap-11);
                 if(gap<nearest||gap==nearest&&c.uid<first.uid){nearest=gap;first=c;}
             }
@@ -424,30 +462,15 @@ namespace Amherst
             bool open=ready&&nearest<=24&&gate.release<=0&&
                 !Wreck124Leaving(w)&&!Wreck124Leaving(mate);
             bool linedUp=open&&nearest>=9&&nearest<=16&&first.speed<=8;
-            if(open||busy)foreach(var c in traffic){
-                if(c.crash8!=0||c.deck!=w.deck||Vector2.Dot(c.forward,f)>-.65f)continue;
-                var d=c.lane-w.lane;
-                float room=Vector2.Dot(d,f)-front-BodyLength(c)*.5f;
-                if(room>75||Mathf.Abs(Vector2.Dot(d,right))>6)continue;
-                if(room<18){
-                    // A stalled oncoming car can prevent the very first pass.
-                    if((busy||linedUp&&first.stuck>1.5f)&&Vector2.Dot(d,f)>rear-7&&c.stuck>=2){
-                        Wreck124Room(c,23-room);
-                        // Time spent making room isn't a turn through the opening.
-                        if(!busy&&c.backing79)gate.batch=0;
-                    }
-                    continue;
-                }
-                // Cars past the braking point clear the narrows before we admit anyone.
-                if(!busy&&room-18<c.speed*c.speed/6.8f){inside=true;continue;}
-                Wreck124Stop(c,w,room-23);
-            }
+            bool clear=open&&Traffic128Gap(w,w.lane+f*front,f,w.lane+f*(rear-7),false,linedUp&&first.stuck>1.5f);
             if(!ready)return;
             if(nearest<9&&first.stuck>1.5f){
                 Wreck124Room(first,11-nearest);
                 return;
             }
-            if(!linedUp||inside)return;
+            if(!linedUp||!clear)return;
+            float want=Offset89(edge-Vector2.Dot(first.lane-w.lane,right),BodyWidth(first),0);
+            if(want< -4.6f||want>=0)return;
             // Keep enough space to follow the preceding car even as it leaves our lane.
             foreach(var c in traffic){
                 if(c==first||c==w||c==mate||c.deck!=w.deck)continue;
@@ -455,9 +478,10 @@ namespace Amherst
                 float ahead=Vector2.Dot(d,f);
                 if(ahead>0&&ahead<.5f*(BodyLength(first)+BodyLength(c))+5&&
                    Mathf.Abs(Vector2.Dot(d,right))<4)return;
+                float heading=Vector2.Dot(c.forward,f);
+                if(heading>-.65f&&heading<.8f&&ahead> -5&&ahead<front-rear+38&&
+                   Mathf.Abs(Vector2.Dot(d,right)-want)<2.1f)return;
             }
-            float want=Offset89(edge-Vector2.Dot(first.lane-w.lane,right),BodyWidth(first),0);
-            if(want< -4.6f||want>=0)return;
             first.wreck124.axis=f;first.wreck124.exit=w.lane+f*front;
             first.wreck124.partner=mate!=null?mate.uid:0;
             first.wreck124.site=0;
@@ -470,7 +494,7 @@ namespace Amherst
                 if(c.curving||c.gone||c.crash8!=0||c.held||c.speed>.2f||c.wreck124.passing||
                    c.holdFor>0||c.walk12Hit>0||c.ride14&&stand14||
                    c.duty22!=Duty22.None||c.manners22.move!=Move22.Lane)return;
-                c.wreck124.back=need;
+                c.wreck124.back=Mathf.Max(c.wreck124.back,need);
                 Neighbor behind=null;float gap=need+1;
                 foreach(var o in traffic){
                     if(o==c||o.deck!=c.deck||Vector2.Dot(o.forward,c.forward)<.8f)continue;

@@ -369,7 +369,7 @@ namespace Amherst
         // a bus with doors opening. No packet size or version change.
         static int Flags22(Neighbor c){
             if(!mannersLive22)return 0;
-            if(c.crash8!=0)return c.manners22.Special?(int)c.manners22.job<<4:0;
+            if(c.crash8!=0)return Wreck124Body(c)?3<<2:c.manners22.Special?(int)c.manners22.job<<4:0;
             ref var m=ref c.manners22;
             int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell>0 && m.dwell<11.2f?7:(int)m.job;
             return (m.blink<<2) | (role<<4) | (m.flash>0?128:0);
