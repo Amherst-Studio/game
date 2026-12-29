@@ -261,12 +261,14 @@ namespace Amherst
             bool bus=r.duty==Duty22.Bus, refuse=r.duty==Duty22.Refuse, mail=r.duty==Duty22.Mail;
             float hour=bus?7.5f:refuse?6.5f:mail?9.5f:13.25f;
             var sites=bus ? new[]{new Vector2(283,1523),new Vector2(-1370,1725),new Vector2(-460,-197)} :
+                // Mail: streets with two or more boxes along one side (Blue Hills Road, Brigham Lane, Columbia Drive, Western Lane).
+                mail ? new[]{new Vector2(-1087,1992),new Vector2(-1148,1301),new Vector2(-1285,3998),new Vector2(-1684,5888)} :
                 new[]{new Vector2(660,-1045),new Vector2(-179,676),new Vector2(265,1540),
                     new Vector2(-186,1321),new Vector2(-511,1693)};
             bool stopped=false,success=false,ground=true,ran=false,queued=false,visible=false;
             int visits=mailboxVisits22,parcels=deliveries22,collections=pickupStops22;
             int attempts=0;
-            bool aboard=false,departed=false,hazards=false;
+            bool aboard=false,departed=false,hazards=false;string trail22="";
             foreach (var at in sites)
             {
                 yield return Visit22(at,1,hour);
@@ -356,6 +358,7 @@ namespace Amherst
                         if (!r.HasCar && observed>=2) { yield return null; continue; }
                     }
                     if (!r.HasCar) break;
+                    if (mail) trail22=MailWhere22(r);
                     if (r.parked && r.car.speed<.1f && (r.car.position-stop.centre).sqrMagnitude<2.25f)
                         stopped=true;
                     if (r.HasWorker)
@@ -398,6 +401,7 @@ namespace Amherst
                     yield return RoutineWatch22(stop.first-RoutineRight22(stop.forward)*3+stop.forward*2,stop.box,1.45f);
                     yield return Picture22("doorstep");
                 }
+                if (mail && !success) Debug.Log($"PROBE INFO mail attempt {attempts} at {at:F0}: boxes={mailboxVisits22-visits} {trail22}");
                 if (r.car!=null) EndRound22(r);
                 if (success) break;
             }

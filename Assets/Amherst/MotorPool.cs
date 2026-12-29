@@ -27,7 +27,11 @@ namespace Amherst {
         static readonly float[] flakes18={0,.35f,0,.5f,0,.3f};
         static void Flaked18(Material m,int finish){m.SetFloat("_Metallic",flakes18[finish]);m.SetFloat("_Smoothness",flakes18[finish]>0?.62f:.22f);}
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
-        float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
+        float CabinSteer=>
+#if AMHERST_TESTS
+            height124Angle?? // A parked car normally stops at 48.4 degrees.
+#endif
+            -Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
             if(Taken18){Cabin18(out pelvis,out wheel,out radius,out scale);return;}
             pelvis=touring?new Vector3(-.355f,.386f,.111f):new Vector3(0,.266f,.499f);

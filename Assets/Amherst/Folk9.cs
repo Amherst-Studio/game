@@ -14,6 +14,7 @@ namespace Amherst
         readonly Folk9Pose folk9Blend=new Folk9Pose();
         GameObject[] folk9Prefabs;
         int[] folk9Female;
+        float[] folk9Stature;      // Stature27.Of each body, kept because reading a prefab's name allocates
         bool folk9On;
 
         sealed class Folk9State {
@@ -43,8 +44,8 @@ namespace Amherst
             people20=Folk9Library.Load(source);
             if(people20==null)throw new System.IO.FileNotFoundException("The people are missing: Assets/Resources/People20 is not in Git. See PEOPLE.md.");
             var all=people20.source.people;
-            folk9Bodies=all.Length;folk9Prefabs=new GameObject[all.Length];folk9Female=new int[all.Length];
-            for(int i=0;i<all.Length;i++){folk9Prefabs[i]=all[i].prefab;folk9Female[i]=all[i].female?1:0;}
+            folk9Bodies=all.Length;folk9Prefabs=new GameObject[all.Length];folk9Female=new int[all.Length];folk9Stature=new float[all.Length];
+            for(int i=0;i<all.Length;i++){folk9Prefabs[i]=all[i].prefab;folk9Female[i]=all[i].female?1:0;folk9Stature[i]=Stature27.Of(all[i].prefab.name);}
             folk9On=true;
         }
         // The one the player is: the hero, or a townsperson (1 is a woman, as the seats and strides expect).

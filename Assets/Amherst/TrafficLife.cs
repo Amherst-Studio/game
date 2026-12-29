@@ -940,6 +940,7 @@ namespace Amherst
                 var walker=published100[w];
                 bool crossing=Valley.Walkers[w].crossing;
                 if(!crossing&&(walker==null||level!=null))continue;
+                if(OwnCourier22(car,walker))continue;
                 var person=Valley.Walkers[w].map;
                 if((person-lane).sqrMagnitude>(crossing?30*30:13*13))continue;
                 for(int k=0;k<8;k++){

@@ -90,7 +90,7 @@ namespace Amherst
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
-            if(seat==Seat23.Driver&&body<folk9Bodies)hips+=Stature27.SeatShift(Stature27.Of(folk9Prefabs[body].name)); // officers keep their size
+            if(seat==Seat23.Driver&&body<folk9Bodies)hips+=Stature27.SeatShift(folk9Stature[body]); // officers keep their size
             if(seat==Seat23.Back){
                 hips+=new Vector3(-.02f,0,-.82f);
                 // Cabs have no second row.
@@ -127,7 +127,7 @@ namespace Amherst
         void Drivers23Add(int key,int type,Vector3 at,Quaternion turn,float speed,Vector3 eye,bool police=false,bool driverOut=false){
             float away=(at-eye).magnitude;
             if(away>Far23+NearSlack23||rideCount23==Rides23)return;
-            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police||type==Street13PoliceType,driverOut=driverOut};
+            rides23[rideCount23++]=new Ride23{key=key,type=type,at=at,turn=turn,speed=speed,away=away,police=police,driverOut=driverOut};
         }
         void Drivers23Cars(){
             rideCount23=0;
