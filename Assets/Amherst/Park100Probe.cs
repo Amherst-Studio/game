@@ -149,9 +149,10 @@ namespace Amherst
 
         // Run the whole search once and print it. The map is fixed, so the game reads the result from a table.
         IEnumerator Park100Places(){
-            mute=true;page=0;testThrottle=false;
+            mute=true;page=0;testThrottle=false;park100Searching=true;
             for(int index=0;index<park100.Length;index++){
-                var survey=park100Survey[index];var site=park100[index];
+                var survey=park100Survey[index]=new Park100Survey(index);var site=park100[index];
+                System.Array.Clear(site.spots,0,site.spots.Length);
                 yield return FolkStand(survey.center,0,12,0);
                 float began=Time.realtimeSinceStartup;
                 while(survey.done<8&&Time.realtimeSinceStartup-began<150){

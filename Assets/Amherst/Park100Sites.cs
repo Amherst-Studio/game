@@ -48,7 +48,8 @@ namespace Amherst
                     var m=t.pose;
                     var off=new Vector2(m.m03,-m.m23)-a;
                     float width=new Vector2(m.m00,m.m20).magnitude;
-                    float r=1.5f+Mathf.Min(8.5f,width*(t.species>=15?3.9f:5.2f));
+                    // The disc stays below 2 m, under the crowns of street trees. Conifers branch from the ground.
+                    float r=1.5f+(t.species>=15?Mathf.Min(8.5f,width*3.9f):0);
                     if((off-line*Mathf.Clamp01(Vector2.Dot(off,line)/line.sqrMagnitude)).sqrMagnitude<r*r)return false;
                 }
             }
@@ -97,10 +98,28 @@ namespace Amherst
             }
         }
         readonly Park100Survey[] park100Survey={new(0),new(1),new(2)};
+        // Places found by "-park100Probe -park100Places" on this map: x, y and heading of every seat.
+        // Run it again and paste the result when the lawns, paths or trees change. Null: search while playing.
+        static readonly float[][] park100Table={null,
+            new[]{
+                -993.6f,133.8f,0f, -993.6f,123.8f,3.141f, -980.4f,123f,0f, -993.6f,208f,2.318f,
+                -984.8f,146.4f,0.185f, -1012.35f,123.59f,0.393f, -1011.66f,121.92f,-2.749f, -1012.23f,128.63f,1.739f,
+                -1010.54f,128f,-2.45f, -1010.84f,129.77f,-0.355f, -1029.51f,208.76f,0.751f, -1029.1f,207.01f,2.846f,
+                -1027.79f,208.23f,-1.343f
+            },
+            null};
+        bool park100Searching;
 
         void Park100Layout(int site,Vector2[] spots,float[] headings,long until){
             var survey=park100Survey[site];
             if(survey.done==8)return;
+            if(!park100Searching&&park100Table[site] is float[] table){
+                for(int i=0;i<spots.Length;i++){
+                    spots[i]=new Vector2(table[3*i],table[3*i+1]);headings[i]=table[3*i+2];
+                    if(spots[i]!=default)survey.places++;
+                }
+                survey.done=8;return;
+            }
             if(!survey.ready){
                 var first=Cell(survey.center-survey.half-Vector2.one*10);
                 var last=Cell(survey.center+survey.half+Vector2.one*10);
@@ -255,13 +274,13 @@ namespace Amherst
             var slope=Vector2.zero;
             if(radius>1.9f){
                 slope=new Vector2(data.Height(p+Vector2.right)-y,data.Height(p+Vector2.up)-y);
-                if(slope.sqrMagnitude>.045f*.045f)return false;
+                if(slope.sqrMagnitude>.08f*.08f)return false;
             }
             for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
                 if(i*i+j*j>n*n+1||i==0&&j==0)continue;
                 var q=p+new Vector2(i,j)*(radius/n);
                 if(!town.Park100Lawn(q)||kerbside!=null&&kerbside.RoutineSolid22(q)||
-                   Mathf.Abs(data.Height(q)-y-Vector2.Dot(slope,q-p))>(game?.11f:radius>1.9f?.018f:.05f))return false;
+                   Mathf.Abs(data.Height(q)-y-Vector2.Dot(slope,q-p))>(game?.11f:radius>1.9f?.028f:.07f))return false;
             }
             return true;
         }
