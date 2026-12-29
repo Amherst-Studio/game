@@ -592,7 +592,7 @@ namespace Amherst
                 float gap=Ahead14(car,other.lane,at,Mathf.Abs(facing)>.8f?1.9f:2.3f);
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
                 float lead=Mathf.Max(0,other.speed*facing);
-                following=Mathf.Min(following,QueueSpeed(gap,lead));
+                following=Mathf.Min(following,QueueSpeed(gap-PassRoom88(other),lead));
                 // One that has stood longer than any light lasts is stuck itself: no queue worth waiting three times as long for.
                 if(facing>.7f&&gap<12&&other.speed<1&&other.stuck<45)queue=true;
                 if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
