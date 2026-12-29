@@ -614,9 +614,9 @@ namespace Amherst
         }
         readonly float[] coop29Aimed=new float[Net16Session.MaxPeers],coop29Ran=new float[Net16Session.MaxPeers];
         // A friend's hold goes from one to the other in the time one's own does.
-        void Coop29Ready(in Coop29Pose p,int seat,float speed77,out float aimed,out float run){
+        void Coop29Ready(in Coop29Pose p,int seat,float speed77,float kick,out float aimed,out float run){
             bool gun=p.pose>=5&&p.pose<=7,shown=p.pose==5||p.pose==6;
-            coop29Aimed[seat]=Mathf.MoveTowards(coop29Aimed[seat],gun&&shown&&p.phase>=192?1:0,Time.deltaTime*6);
+            coop29Aimed[seat]=Mathf.MoveTowards(coop29Aimed[seat],gun&&(shown&&p.phase>=192||kick>0)?1:0,Time.deltaTime*6);
             bool running=shown?p.phase>=64&&p.phase<192:!gun&&speed77>2.8f;
             coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],running?1:0,Time.deltaTime*5);
             aimed=coop29Aimed[seat];run=coop29Ran[seat];
@@ -635,7 +635,8 @@ namespace Amherst
         }
         // A peer sends the held row and swing phase. Solve against the receiving rig.
         bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat,Coop16Guest guest77=null,float dt77=0){
-            Coop29Ready(p,seat,guest77?.speed??0,out float aimed,out float run);
+            float kick=guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f);
+            Coop29Ready(p,seat,guest77?.speed??0,kick,out float aimed,out float run);
             if(p.pose==7)ReloadSound76(seat,Arms29.OfWire(p.held),p.phase/255f,rig.right.wrist.position);
             else reloadPhase76[seat]=0;
             int row=Arms29.OfWire(p.held);
@@ -648,13 +649,11 @@ namespace Amherst
                 pose=Arms29HoldTool(rig,row,swing,run);
             }else{
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
-                float kick=guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f);
-                if(kick>0)coop29Aimed[seat]=aimed=1;
                 pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
                 OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
             // Friends render after the local pool has reset its write cursor.
-            Wheels32Put(coop16KnifeProps,row,pose,reload,0,guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f));
+            Wheels32Put(coop16KnifeProps,row,pose,reload,0,kick);
             return true;
         }
     }

@@ -91,12 +91,17 @@ namespace Amherst {
             // Keep the knuckles ahead of the wrist, even when the shaft crosses horizontal.
             var along=row==14?turn*Vector3.forward:Vector3.Cross(r,axis);
             if(along.sqrMagnitude<.05f)along=Vector3.ProjectOnPlane(f-u,axis);
-            Grip77(rig.right,target,r*.8f-u,along,axis,grip.radius77);
+            // Roll the fists toward each other as the handle tips below horizontal.
+            float roll=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.5f,-.6f,Vector3.Dot(axis,u)));
+            var across=Vector3.ProjectOnPlane(r,axis).normalized;
+            var lead=row==14?along:Vector3.Slerp(along,-across,roll*.52f);
+            Grip77(rig.right,target,r*.8f-u,lead,axis,grip.radius77,flare:grip.flare77);
             var palm=Center77(rig.right,grip.radius77);
             tool.transform.SetPositionAndRotation(palm-turn*grip.right77,turn);
             if(!both)return;
             var support=palm+turn*(grip.left77-grip.right77);
-            Grip77(rig.left,support,-r*.8f-u,along,axis,grip.leftRadius77);
+            var under=Vector3.Slerp(along,across,roll);
+            Grip77(rig.left,support,-r*.8f-u,under,axis,grip.leftRadius77,flare:.008f);
         }
         Vector3 shelter28Contact;
 
@@ -122,7 +127,7 @@ namespace Amherst {
             (Vector3 at,Vector3 way) wind=flat?(hips+u*.3f+r*.2f+f*.18f,(r*.75f-f*.45f+u*.4f).normalized):(hips+u*.55f+f*.18f+r*.04f,(u-f*.3f+r*.12f).normalized);
             var way=(f+r*.09f-u*.13f).normalized;
             var grip=contact-Shelter28Turn(way,-r)*(Shelter28Blade-grips77[12].right77);
-            (Vector3 at,Vector3 way) hit=flat?(grip,way):(hips+u*.02f+f*.4f,(f*.75f-u*.65f).normalized);
+            (Vector3 at,Vector3 way) hit=flat?(grip,way):(hips+u*.02f+f*.43f,(f*.75f-u*.65f).normalized);
             (Vector3 at,Vector3 way) Mix((Vector3 at,Vector3 way) a,(Vector3 at,Vector3 way) b,float t){
                 t=Mathf.Clamp01(t);
                 return (Vector3.Lerp(a.at,b.at,t),Vector3.Slerp(a.way,b.way,t));

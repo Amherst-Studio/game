@@ -21,7 +21,11 @@ namespace Amherst
             if(!mesh||!first)return;
             if(used==slots.Count){
                 var go=new GameObject("Street prop");
-                slots.Add((go.AddComponent<MeshFilter>(),go.AddComponent<MeshRenderer>().Unbounced(),null,null));
+                var filter=go.AddComponent<MeshFilter>();
+                var renderer=go.AddComponent<MeshRenderer>().Unbounced();
+                // The probe changes layers between renders, after GPU culling has been prepared.
+                if(Valley.Probe("-grip77Probe"))renderer.sortingOrder=1;
+                slots.Add((filter,renderer,null,null));
             }
             var slot=slots[used];
             if(slot.filter.sharedMesh!=mesh)slot.filter.sharedMesh=mesh;
