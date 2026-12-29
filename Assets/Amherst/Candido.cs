@@ -265,7 +265,8 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Start);
                     break;
                 case CandidoBeat.Start:
-                    if(e&&Vector2.Distance(player,candidoRide.at)<=3.4f){
+                    // A cart that was pushed aside can stand between the player and the door.
+                    if(e&&Vector2.Distance(player,candidoRide.at)<=4.4f){
                         Missions13Bit13(data.World(candidoRide.at,.5f),new Vector3(0,.8f,0),.9f,2.5f,new Color(.1f,.1f,.1f),false,-.6f,.5f,true);
                         candidoLines.Clear();
                         CandidoSay("Hrrk. Hrrk. Pfff.","The car");
