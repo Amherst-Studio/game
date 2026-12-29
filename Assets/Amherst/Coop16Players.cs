@@ -155,7 +155,7 @@ namespace Amherst
             public Transform coop29Phone;
             public bool coop29Style;
             public Material coop29Glass,coop29Wheel;
-            public readonly List<Mesh> coop29Meshes=new List<Mesh>();
+            internal Transform deform124Model;
             public Switch30Departure Switch30Leaving;
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
@@ -556,7 +556,7 @@ namespace Amherst
                     g.shell.SetPositionAndRotation(g.at,turn);
                     g.travel+=g.speed*dt;
                 }
-                Summon124Wheels(g,parked);
+                Summon124Wheels(g,parked,Wreck31At(Wreck31Own(g.coop29Id)));
             }
             if(shell){
                 var damage=Wreck31At(Wreck31Own(g.coop29Id));

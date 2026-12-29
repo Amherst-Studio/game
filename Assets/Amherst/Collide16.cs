@@ -356,11 +356,15 @@ namespace Amherst
             if(m<6&&!coop16Client){
                 var c=street13Cops[m];
                 var point=data.World(c.map+normal*2,.65f);
-                float loss=Wreck31Damage.Energy(closing*.65f);
-                Wreck31Hit(new Wreck31Car(Wreck31Police(m),c.at,c.turn,Street13PoliceType),point,loss,-1);
-                if(e.kind==Collide16IsTraffic)Wreck31Hit(Wreck31Lane(e.car),point,loss,-1);
+                float dv=closing*.65f;
+                var axis=new Vector3(normal.x,0,-normal.y);
+                void Hit(Wreck31Car car,Vector3 n){
+                    Deform124Impact(car,Deform124Local(car,point,n,dv),Wreck31Damage.Energy(dv),-1);
+                }
+                Hit(new Wreck31Car(Wreck31Police(m),c.at,c.turn,Street13PoliceType),-axis);
+                if(e.kind==Collide16IsTraffic)Hit(Wreck31Lane(e.car),axis);
                 if(e.kind==Collide16IsParked&&Coop29KerbAt(e.map,out var parkedCar))
-                    Wreck31Hit(Wreck31Standing(parkedCar.pose,parkedCar.type),point,loss,-1);
+                    Hit(Wreck31Standing(parkedCar.pose,parkedCar.type),axis);
             }
             switch(e.kind){
                 case Collide16IsTraffic:
@@ -410,8 +414,6 @@ namespace Amherst
             // A remote collision has a location and cannot fire the listener's airbag.
             if(townAudio!=null&&townAudio.Live&&On(Valley.Sys.Audio))
                 townAudio.Director23.RemoteImpact83(point.x,-point.z,closing);
-            crash8Other=null;
-            Crash8DentOther(point,-n,closing*.55f);
         }
         // Leaning on an opponent that is still loose counts as the same scuffle.
         void Collide16Touched(Collider other){

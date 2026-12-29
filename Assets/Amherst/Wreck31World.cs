@@ -29,11 +29,12 @@ namespace Amherst
             var contact=hit.GetContact(0);
             if(contact.normal.y>.8f&&(s.body.rotation*Vector3.up).y>.7f)return;
             float dv=Mathf.Min(hit.impulse.magnitude/s.body.mass,hit.relativeVelocity.magnitude*1.25f);
-            if(dv<=5)return;
+            if(dv<2.5f)return;
             long key=Wreck31LooseKey(s);
             if(key==0)return;
             s.wreck31Wait=.18f;
-            Wreck31Hit(new Wreck31Car(key,s.body.position,s.body.rotation,s.type),contact.point,Damage31.Energy(dv),-1);
+            var loose=new Wreck31Car(key,s.body.position,s.body.rotation,s.type);
+            Deform124Impact(loose,Deform124Capture(hit,loose,Mathf.Min(40,dv),1),Damage31.Energy(dv),-1);
         }
         void Wreck31LooseTick(float dt){
             foreach(var s in crash8Cars){
@@ -126,6 +127,7 @@ namespace Amherst
             }
         }
         void Wreck31Tick(float dt){
+            Crash8DamageTick();
             if(!coop16ServerOn){Wreck31Roll();Wreck31PaintOwn();}
             if(!coop16Client)Wreck31LooseTick(dt);
             fireNear46=false;
@@ -140,7 +142,7 @@ namespace Amherst
                 else r.missing+=dt;
                 if(r.stored){
                     if(!present)continue;
-                    r.stored=false;Wreck31Send(r);
+                    r.stored=false;Wreck31Send(r);Deform124SendSnapshot(r);
                 }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
@@ -185,7 +187,9 @@ namespace Amherst
                 if(d.exploded)Wreck31Solid(r);
                 if(!present&&(c.key< -20||r.looseParked)&&c.type>=0&&!coop16ServerOn&&(d.exploded||d.Burning)&&(c.Map-player).sqrMagnitude<400*400)
                     town.passing.Add(new Neighborhood.PassingCar{type=c.type,parked=true,pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});
-                if(!coop16ServerOn&&(d.Dead||d.Flats!=0))wreck31Look[Coop16CarKey(c.Map)]=r;
+                if(r.deform124==null&&d.deform124!=null&&(present||!GarageKey78(c.key)))Deform124Restore(r,d.deform124);
+                if(!Valley.Headless&&r.deform124!=null)Deform124Distance(r,(c.Map-player).sqrMagnitude);
+                if(!coop16ServerOn&&(d.Dead||d.Flats!=0||r.deform124!=null))wreck31Look[Coop16CarKey(c.Map)]=r;
                 if(!Valley.Headless&&(c.Map-player).sqrMagnitude<160*160)Wreck31Fx(r,dt,ref fx);
             }
             Wreck31Quiet(fx);

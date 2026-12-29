@@ -207,7 +207,7 @@ namespace Amherst {
             }
             if(paint){Clean80();enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }
-        void MotorPose(float dt){
+        void MotorPose(float dt,Wreck31Damage damage){
             var distant=touring?parkedModel:parkedGT;
             bool far=walking&&(parked-player).sqrMagnitude>(distant.gameObject.activeSelf?49f*49f:57f*57f);
             if(distant.gameObject.activeSelf!=far){
@@ -233,6 +233,7 @@ namespace Amherst {
                     hub.localPosition=sockets[i];hub.localRotation=steer*Quaternion.AngleAxis(wheelAngle,Vector3.right);
                     if(coupeCarriers[i])coupeCarriers[i].SetLocalPositionAndRotation(sockets[i],steer);
                 }
+                Deform124Hub(damage,i,hub,coupeCarriers[i]);
             }
             steeringRim.localRotation=Quaternion.AngleAxis(CabinSteer,columnAxis);
             LitGlow.Set(coachwork[20],braking?new Color(11200,86,8):new Color(810,8,2));

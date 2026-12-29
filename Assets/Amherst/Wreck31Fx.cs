@@ -73,6 +73,7 @@ namespace Amherst
         void Wreck31Dispose(){
             foreach(var v in wreck31Voices)if(v!=null&&v.audio)Destroy(v.audio.gameObject);
             foreach(var r in wreck31Live)if(r.solid)Destroy(r.solid.gameObject);
+            Deform124Dispose();
             wreck31Live.Clear();wreck31.Clear();wreck31Look.Clear();
         }
         internal Damage31 Wreck31Finish(Vector3 p){

@@ -6,10 +6,7 @@ using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // One crash behind the opening card. The first draw of a material makes Metal compile its
-    // pipeline on the spot, so sparks, dust, glass, scrapes, cracks, a dented car and a knocked
-    // over sapling together froze the first hit for a second. Here they are all drawn once, small
-    // and just in front of the lens, before the player has the wheel.
+    // Prime the particle materials behind the opening card without damaging a live car.
     public sealed partial class Homecoming
     {
         internal double crash16Warm;
@@ -33,17 +30,6 @@ namespace Amherst
                 if(asleep)chassis.gameObject.SetActive(false);
                 crash8Touring=!touring;      // the first step sets the live body up again
                 at=lens.transform.position+lens.transform.forward*4;
-                // Everything the player's car can show: folded panels, scrapes, a cracked screen, a dead lamp.
-                crash8Blows.Enqueue(new Crash8Blow{which=touring?1:0,centre=new Vector3(.6f,.55f,2.2f),inward=Vector3.back,dv=16});
-                var shell=town.Crash8FleetShell(0);
-                if(shell!=null){
-                    var bent=Instantiate(shell);spare.Add(bent);
-                    var view=town.Crash16Fleet(bent).gameObject;
-                    view.transform.position=at;view.transform.localScale=Vector3.one*.02f;
-                    spare.Add(view);loose.Add(view.transform);
-                    crash8Folds.Enqueue(new Crash8Fold{mesh=bent,slot=0,rest=shell.vertices,verts=shell.vertices,normals=shell.normals,triangles=shell.triangles,
-                        centre=new Vector3(0,.8f,2),inward=Vector3.back,push=.15f,seed=1});
-                }
                 town.Crash16Loose((mesh,material)=>{
                     var go=new GameObject("Crash16 warm"){layer=Solid8DebrisLayer};
                     go.transform.position=at;go.transform.localScale=Vector3.one*.02f;
@@ -54,10 +40,6 @@ namespace Amherst
                     spare.Add(go);loose.Add(go.transform);
                 });
             }catch(Exception e){UnityEngine.Debug.LogWarning("AMHERST crashwarm disabled: "+e.Message);}
-            while(clock.ElapsedMilliseconds<4000&&(crash8Task!=null||crash8Blows.Count>0||crash8Folds.Count>0)){
-                Crash8DamageTick();
-                if(crash8Task!=null&&!crash8Task.IsCompleted)yield return null;
-            }
             double ready=clock.Elapsed.TotalMilliseconds;
             // Something that moves is also drawn into the motion picture, so everything shifts a little each frame.
             for(int frame=0;frame<4;frame++){
@@ -82,9 +64,8 @@ namespace Amherst
             car.position=carAt;
             foreach(var thing in spare)Destroy(thing);
             crash8Seed=0;crash8DentWorst=0;car10PaintWorst=car10LoadWorst=0;
-            Crash8Mend();
             crash16Warm=clock.Elapsed.TotalMilliseconds;
-            UnityEngine.Debug.Log($"AMHERST crash warm: {loose.Count} loose parts, {crash16Warm:F0} ms behind the card, {ready:F0} of them reading and folding");
+            UnityEngine.Debug.Log($"AMHERST crash warm: {loose.Count} loose parts, {crash16Warm:F0} ms behind the card, {ready:F0} of them preparing effects");
         }
     }
     public sealed partial class Neighborhood
@@ -104,6 +85,5 @@ namespace Amherst
                 if(seen.Add(k.leaf))Add(k.leaves,k.leaf);
             }
         }
-        internal MeshRenderer Crash16Fleet(Mesh shell)=>fleet.Dented(null,shell,0,0);
     }
 }

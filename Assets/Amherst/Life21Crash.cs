@@ -18,15 +18,8 @@ namespace Amherst
             public int uid;
             public float unseen;
         }
-        struct Life21Dent {
-            public Neighbor car;
-            public int uid;
-            public Mesh mesh;
-            public float unseen;
-        }
         readonly Life21Driver[] life21Pair=new Life21Driver[2];
         readonly Life21Wreck[] life21Left=new Life21Wreck[2];
-        readonly Life21Dent[] life21Dents=new Life21Dent[4];
         enum Life21Refusal { Gate, Slots, Range, Sight, Pair, Bend, Ground, Traffic, Room, Repeat, Braking, Count }
         readonly int[] life21Refused=new int[(int)Life21Refusal.Count];
         Life21Stage life21Stage;
@@ -122,12 +115,12 @@ namespace Amherst
             if(free<6){life21Refused[(int)Life21Refusal.Slots]++;return;}
             bool visible=life21Search[1]<=15;
             foreach(var a in traffic){
-                if(a.life21!=0||a.life21Dent!=null||!Life21Candidate(a))continue;
+                if(a.life21!=0||Crash8Shell(a)!=null||!Life21Candidate(a))continue;
                 float d=(a.lane-player).sqrMagnitude;
                 if(d<35*35||d>(visible?70*70:60*60)){life21Refused[(int)Life21Refusal.Range]++;continue;}
                 if(visible==Life21Hidden(a.lane)||visible&&!Street13Line(player,a.lane)){life21Refused[(int)Life21Refusal.Sight]++;continue;}
                 foreach(var b in traffic){
-                    if(a==b||b.road!=a.road||b.step!=a.step||b.life21!=0||b.life21Dent!=null||b.speed<7.5f||
+                    if(a==b||b.road!=a.road||b.step!=a.step||b.life21!=0||Crash8Shell(b)!=null||b.speed<7.5f||
                        !Life21Candidate(b))continue;
                     float gap=Vector2.Dot(a.lane-b.lane,a.forward);
                     if(gap<9||gap>16||!Life21Aligned(a,b)){
@@ -267,12 +260,8 @@ namespace Amherst
             var s=Life21Loose(life21Pair[i].car);
             if(s==null){Life21Finish("lost body");return;}
             var normal=new Vector3(life21Dir.x,0,-life21Dir.y)*(i==0?-1:1);
-            var prior=crash8Other;
-            try{
-                crash8Other=s.box;
-                Crash8DentOther(life21Point,normal,life21Closing);
-                Wreck31Hit(Wreck31Lane(s.car),life21Point,Wreck31Damage.Energy(life21Closing),-1);
-            }finally{crash8Other=prior;}
+            var vehicle=Wreck31Lane(s.car);
+            Deform124Impact(vehicle,Deform124Local(vehicle,life21Point,-normal,life21Closing),Wreck31Damage.Energy(life21Closing),-1);
             if(i==0)return;
             int places=0;
             foreach(var w in life21Left)if(w.car==null)places++;
@@ -513,10 +502,6 @@ namespace Amherst
             if(Life21Moving(s))return;                  // still sliding, or being pushed
             if(!Life21Lane(c,s)){Life21Abandon(i);return;}
             if((c.lane-player).sqrMagnitude<=4.6f*4.6f)return;
-            if(s.dent!=null)for(int j=0;j<life21Dents.Length;j++)if(life21Dents[j].car==null){
-                life21Dents[j]=new Life21Dent{car=c,uid=c.uid,mesh=s.dent};
-                c.life21Dent=s.dent;s.dent=null;break;
-            }
             Crash8Rejoin(c.crash8-1);c.life21=0;
             d=default;d.actor=-1;
             if(i==0)life21Delay=life21Time+2.5f;
@@ -533,18 +518,6 @@ namespace Amherst
                 }
                 if(w.car.uid==w.uid){w.car.life21=0;if(reset)w.car.away23=0;}
                 w=default;
-            }
-            for(int i=0;i<life21Dents.Length;i++){
-                ref var d=ref life21Dents[i];
-                if(d.car==null)continue;
-                if(!reset&&Life21Valid(d.car,d.uid)){
-                    // A rejoined car can stay in the stream long after its scene ends.
-                    d.unseen=Valley.Visible(data.World(d.car.lane,1),4)?0:d.unseen+dt;
-                    if(d.unseen<4)continue;
-                }
-                if(d.car.uid==d.uid&&d.car.life21Dent==d.mesh)d.car.life21Dent=null;
-                if(d.mesh!=null){Destroy(d.mesh);crash8Dents--;}
-                d=default;
             }
         }
         void Life21Finish(string why){

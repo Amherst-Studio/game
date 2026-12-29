@@ -275,6 +275,7 @@ namespace Amherst
                 if(!coop16On)return;
                 switch(kind){
                     case C31Damage:Wreck31Hear(from,r);break;
+                    case C16Deform124:Deform124Hear(from,r);break;
                     case C16Player:Coop16HearPlayer(from,r);break;
                     case C16Start:if(fromHost)Coop16HearStart(r);break;
                     case C16Roster:if(fromHost)Coop16HearRoster(r);break;

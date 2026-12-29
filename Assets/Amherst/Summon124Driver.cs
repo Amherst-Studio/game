@@ -20,10 +20,10 @@ namespace Amherst
             g.shell.SetPositionAndRotation(at,turn);
             Summon124Wheels(g,false);
         }
-        static void Summon124Wheels(Coop16Guest g,bool parked){
+        static void Summon124Wheels(Coop16Guest g,bool parked,Wreck31Damage alignment124=null){
             for(int i=0;i<4;i++){
                 var hub=g.hubHome[i]-Vector3.up*g.lift;
-                var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
+                var steer=Deform124Alignment(alignment124,i)*Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
                 var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
                 var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
                 if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
