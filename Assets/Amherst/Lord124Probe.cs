@@ -8,6 +8,16 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        // Independent runners all own the player and quit the process on completion.
+        internal static bool Lord127Exclusive(string name){
+            foreach(var other in ownTests){
+                if(other==name||!Valley.Has(other))continue;
+                Debug.LogError($"PROBE FAIL run {name} and {other} in separate players");
+                Application.Quit(3);
+                return false;
+            }
+            return true;
+        }
         internal bool Lord124Fitted=>lord124Skin&&lord124Skin.sharedMesh==lord124Kit.parts[0].near&&
             lord124Actor.person.skin.sharedMesh==lord124Kit.parts[1].near&&lord124Hat?.filter&&lord124Hat.filter.sharedMesh;
         internal int Lord126Triangles(bool far){
@@ -27,6 +37,7 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         IEnumerator RunLord124(){
+            if(!Homecoming.Lord127Exclusive("-lord124Probe"))yield break;
             int errors=0;
             void Check(bool pass,string what){
                 if(!pass)errors++;
@@ -48,16 +59,19 @@ namespace Amherst
             Check(q is Lord124&&q.kind==52,"kind 52");
             for(int k=40;k<52;k++)if(Quest84Of(k)==null)Check(Closed84(k),"reserved "+k);
             int[] amounts={30,16,20,12,25};
+            string[] replies={"Take his orders","Dispute his title","Tell him what people think","Scare him off","Send him home"};
             IEnumerator Picture(string name,Vector2 target,float h=1.17f){
                 var aim=g.Events20ProbeAt(target,h);
-                g.HoldCamera(g.Events20ProbeAt(target+new Vector2(1.2f,h<.3f?.48f:3.2f),h+.58f),aim,43);
+                var offset=h<.3f?new Vector2(.58f,.42f):new Vector2(2.05f,3.55f);
+                g.HoldCamera(g.Events20ProbeAt(target+offset,h+.48f),aim,43);
                 for(int i=0;i<4;i++)yield return null;
                 yield return new WaitForEndOfFrame();
                 var dir=Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Application.temporaryCachePath;
                 Directory.CreateDirectory(dir);
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir,"lord124-"+name+".png"));
                 var screen=Valley.Cam.WorldToViewportPoint(aim);
-                Check(screen.z>0&&Mathf.Abs(screen.x-.5f)<.3f&&!g.Cover42(aim),name+" visible");
+                Check(screen.z>0&&Mathf.Abs(screen.x-.5f)<.3f&&!g.Cover42(aim)&&
+                    (h<.3f||g.ActorOdd84(0,out _)),name+" visible");
                 yield return null;yield return null;
                 g.ReleaseCamera();
             }
@@ -87,8 +101,9 @@ namespace Amherst
                     Check(g.Lord126Triangles(false)<=45000,"near budget");
                     Check(g.Lord126Triangles(true)<=6000,"far budget");
                 }
-                UntilOdd84(g,()=>events16Folk[0].travel>3.2f,5);
+                UntilOdd84(g,()=>events16Folk[0].travel>3.2f&&events16Folk[0].pace==0,5);
                 g.StandOdd84(events16Folk[0].at+Vector2.up*2,at);
+                yield return new WaitForSeconds(.6f);
                 yield return Picture("arrival-"+(run+2),events16Folk[0].at);
                 Events16Help(g);
                 Check(events20Asking,"reply");
@@ -119,16 +134,29 @@ namespace Amherst
                     events20LastAt[Lord124Kind]=-9999;
                     continue;
                 }
-                // Each prior first choice has been removed from the list.
+                // A failed route must never turn the next test into a replay.
+                int mask=Lord124Mask,visits=0;
+                for(int bits=mask;bits!=0;bits&=bits-1)visits++;
                 if(route==3)Harm84(g,0,120);
-                else Events20Answer(g,0);
+                else{
+                    string reply=replies[route];
+                    if(events16Ask0!=reply&&events16Ask1!=reply&&events16Ask2=="More replies")Events20Answer(g,2);
+                    int pick=events16Ask0==reply?0:events16Ask1==reply?1:events16Ask2==reply?2:-1;
+                    Check(events20Asking&&pick>=0&&(mask&(1<<route))==0,"available "+reply);
+                    Events20Answer(g,pick);
+                }
                 if(route==0){
                     for(int step=0;step<4;step++){
-                        Check(events16Phase==Lord124.Shop+step,"order "+step);
-                        g.StandOdd84(events16Mark,at);
+                        Check(events16Phase==Lord124.Shop+step,$"order {step} phase={events16Phase} at={events16Mark}");
+                        if(step==2)Check(Foot42(g,events16Mark)&&(events16Mark-at).sqrMagnitude<=145*145,"coach on foot");
+                        g.StandOdd84(events16Mark+(step==3?Vector2.up*2:Vector2.zero),at);
                         Events16Help(g);
                     }
-                }else if(route==1)UntilOdd84(g,()=>events16Folk[0].act84==3,10);
+                    Check(events16Phase==Lord124.Orders,"report accepted");
+                }else if(route==1){
+                    UntilOdd84(g,()=>events16Folk[0].act84==3,10);
+                    Check(events16Phase==Lord124.Duel&&events16Folk[0].act84==3&&events16Say==Lord124Lines[30].text,"duel draw");
+                }
                 else if(route==2)UntilOdd84(g,()=>events16Say==Lord124Lines[37].text,26);
                 else if(route==4){
                     UntilOdd84(g,()=>events16Phase==Lord124.Search,4);
@@ -140,18 +168,21 @@ namespace Amherst
                     Events16Help(g);
                 }
                 yield return Picture(Lord124Ids[route],events16Folk[0].at);
-                UntilOdd84(g,()=>events16Phase==Lord124.Vanish&&events16Say==Lord124Lines[49+route%3].text,45);
-                Check(events16LiveOn&&events16Folk[0].act84==5&&events16SayLeft>0,"last line stays live");
+                string last=Lord124Lines[49+visits%3].text;
+                UntilOdd84(g,()=>events16Phase==Lord124.Vanish&&events16Say==last,45);
+                Check(events16LiveOn&&events16Phase==Lord124.Vanish&&events16Folk[0].act84==5&&
+                    events16Say==last&&events16SayLeft>0&&g.StreetCash==before,"last line stays live");
                 UntilOdd84(g,()=>!events16LiveOn,6);
                 Check(!events16LiveOn&&g.StreetCash-before==amounts[route],"payout "+route);
                 Save84();Forget84();Load84();
-                Check(Lord124Mask==(2<<route)-1&&g.Lord124Owned&&Wait84(Lord124Kind)>1190,"saved ending "+route);
+                Check(Lord124Mask==(2<<route)-1&&Lord124Mask==(mask|1<<route)&&Done84(Lord124Ids[route])&&
+                    g.Lord124Owned&&Wait84(Lord124Kind)>1190,"saved ending "+route);
                 if(route==0)g.Lord124Toggle();
                 Check(!g.Lord124Wearing,"hat stays off after first award");
                 events20LastAt[Lord124Kind]=-9999;
-                if(events16LiveOn)break;
+                if(events16LiveOn)Events16Clear("fresh");
             }
-            Check(Done84(Lord124Kind)&&Events20TooSoon(Lord124Kind),"all five retired");
+            Check(Lord124Mask==31&&Done84(Lord124Kind)&&Events20TooSoon(Lord124Kind),"all five retired");
             Events16Clear("fresh");Forget84();Homecoming.U4Save.Set(Quest84Key,original);Load84();
             g.Lord124Restore(hat);events16Rep=rep;
             if(cash!=g.StreetCash)g.StreetPay(cash-g.StreetCash,"Probe");

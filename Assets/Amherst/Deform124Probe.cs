@@ -9,10 +9,20 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        int deform127ImpactFrame=-1;
+        double deform127ImpactMs,deform127PeakMs;
+        void Deform127Measure(int frame,double milliseconds){
+            if(frame==deform127ImpactFrame)milliseconds+=deform127ImpactMs;
+            deform127PeakMs=System.Math.Max(deform127PeakMs,milliseconds);
+        }
+
         IEnumerator Deform124Pictures(Wreck31Car target,string name){
             var aim=target.at+target.turn*new Vector3(0,.68f,.08f);
             for(int side=-1;side<=1;side+=2){
-                var eye=aim+target.turn*(side<0?new Vector3(-5.2f,1.95f,2.8f):new Vector3(3.9f,3.1f,5.3f));
+                var offset=side<0?new Vector3(-5.6f,1.95f,3.2f):new Vector3(4.3f,3.1f,5.7f);
+                if(name=="rear")offset.z=-offset.z;
+                if(name=="roll"&&side>0)offset=new Vector3(1.5f,6.6f,2.4f);
+                var eye=aim+target.turn*offset;
                 HoldCamera(eye,aim,36);CutHistory();
                 yield return null;
                 yield return Crash8Shot(TestFolder,"deform124-"+name+(side<0?"-left":"-right"),eye,aim);
@@ -83,6 +93,7 @@ namespace Amherst
 
         // Replay the offline contact patches through the live queue, renderer and garage.
         IEnumerator Deform124Probe(){
+            if(!Lord127Exclusive("-deform124Probe"))yield break;
             while(!ready||!street13On||!folkReady)yield return null;
             testThrottle=false;page=0;mute=true;crash8Scripted=true;
             Directory.CreateDirectory(TestFolder);
@@ -108,6 +119,8 @@ namespace Amherst
             string[] names={"pole","side","head","roll","small","rear"};
             for(int test=0;test<names.Length;test++){
                 string name=names[test];
+                deform127PeakMs=0;
+                int firstFrame=Time.frameCount;
                 var patch=Deform124Solver.Case(test,box);
                 float dv=0;
                 for(int k=0;k<patch.count;k++)dv+=patch[k].dv;
@@ -116,7 +129,11 @@ namespace Amherst
                 bool dissipated=true;
                 Deform124Solver.Result r=default;
                 for(int h=0;h<hits;h++){
+                    deform127ImpactFrame=Time.frameCount;
+                    long start=System.Diagnostics.Stopwatch.GetTimestamp();
                     Deform124Impact(target,patch,Wreck31Damage.Energy(dv),-1);
+                    deform127ImpactMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                    Deform127Measure(deform127ImpactFrame,0);
                     yield return Deform124Wait();
                     if(Deform124Busy||!wreck31.TryGetValue(target.key,out var record)||record.deform124==null){
                         Check(false,$"{name} could not finish hit {h+1}");
@@ -128,6 +145,8 @@ namespace Amherst
                     dissipated&=r.remaining>=0&&r.remaining<r.initial&&r.peak>0;
                 }
                 float bend=test==1?r.left:test==3?r.top:test==5?r.rear:r.front;
+                Check(deform127PeakMs>0&&deform127PeakMs<=1.5,
+                    $"{name} impact and queue peak={deform127PeakMs:F3} ms frames={Time.frameCount-firstFrame}");
                 Check(dissipated&&ratio<=1.00001f&&cage<=.02801f&&bend>0,
                     $"{name} hits={hits} last J={r.initial:F1} to {r.remaining:F1} limit={ratio:P1} cage={cage:F3} m bend={bend:F3} m");
                 if(test==4)Check(first<.05f&&r.peak>first&&Wreck31Current.Power>0,
@@ -150,10 +169,13 @@ namespace Amherst
                     Check(!Deform124Busy&&Wreck31Current?.deform124?.Length==Deform124Bytes&&Wreck31Current.Save()==saved&&
                         Mathf.Abs(Crash8Deepest-dent)<.002f,"garage restores node offsets and visible depth");
                 }
+                bool steam=Wreck31Current.Stage>=Wreck31Damage.Step.Steam;
                 bool repaired=Wreck31Repair();
                 yield return Deform124Wait();
                 Check(repaired&&!Deform124Busy&&Wreck31Current==null&&Crash8Deepest==0&&
                     !Crash8LampBroken(1)&&!Crash8LampBroken(-1),name+" shop repair");
+                // Let this car's last steam particles expire before the next impact.
+                if(steam)yield return new WaitForSeconds(1.7f);
             }
             Check(crash8DentWorst>0&&crash8DentWorst<=.6,$"main thread peak={crash8DentWorst:F3} ms");
             ReleaseCamera();

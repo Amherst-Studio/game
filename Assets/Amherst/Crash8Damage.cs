@@ -24,16 +24,10 @@ namespace Amherst
             internal Bounds bounds;
             internal bool paint,lens,glass,moved;
             internal int split;
-            internal int[] lampIndices;
         }
         // Triangles laid just proud of the body: scrapes and cracks.
         sealed class Crash8Layer {
-            public readonly List<Vector3> points=new List<Vector3>(),normals=new List<Vector3>();
-            public readonly List<Vector2> uv=new List<Vector2>();
-            public readonly List<int> indices=new List<int>();
-            public bool dirty;
             public GameObject go;public Mesh mesh;
-            public void Clear(){points.Clear();normals.Clear();uv.Clear();indices.Clear();dirty=true;}
         }
         sealed class Crash8Shape_ {
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
@@ -49,7 +43,6 @@ namespace Amherst
             public bool gt,personal,fleet;
             internal Crash8Shape_ template;
             internal int next;
-            public Vector3 screenAt;
             internal Pane80 pane80;
         }
         struct Crash8Blow { public Vector3 centre,inward,slide;public float dv;public bool scrape; }
@@ -141,17 +134,7 @@ namespace Amherst
             return p.bounds=new Bounds(p.toBody.MultiplyPoint3x4(box.center),2*(Abs(a)+Abs(b)+Abs(c)));
         }
         void Deform124Layers(Crash8Shape_ body){
-            int panes=0,bulbs=0;
-            foreach(var p in body.parts){
-                if(p.glass)panes+=p.triangles.Length*2;
-                if(!p.lens)continue;
-                bulbs+=p.triangles.Length;p.lampIndices=new int[p.triangles.Length];
-                p.broken=new[]{p.materials[0],crash8DeadLamp};
-            }
-            static void Reserve(Crash8Layer layer,int count){
-                layer.points.Capacity=layer.normals.Capacity=layer.uv.Capacity=layer.indices.Capacity=count;
-            }
-            Reserve(body.screen,panes);Reserve(body.lamp,bulbs);
+            foreach(var p in body.parts)if(p.lens)p.broken=new[]{p.materials[0],crash8DeadLamp};
         }
         void Crash8Scar(Vector3 point,Vector3 slide){
             if(Valley.Headless||FleetOwn78||street13Other||missions13Lent||!chassis)return;
@@ -163,17 +146,6 @@ namespace Amherst
             var back=Quaternion.Inverse(chassis.rotation);
             Deform124Queue(r,default,new Crash8Blow{centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true});
         }
-        static bool Crash8Lay(Crash8Layer layer){
-            if(!layer.dirty)return false;
-            layer.dirty=false;
-            layer.mesh.Clear();
-            if(layer.indices.Count==0){layer.go.SetActive(false);return true;}
-            layer.mesh.SetVertices(layer.points);layer.mesh.SetNormals(layer.normals);layer.mesh.SetUVs(0,layer.uv);
-            layer.mesh.SetTriangles(layer.indices,0);
-            layer.mesh.RecalculateBounds();
-            layer.go.SetActive(true);
-            return true;
-        }
 
 #if AMHERST_TESTS
         static float Crash8Axle(Vector3 p,bool gt,out float axle){
@@ -183,70 +155,6 @@ namespace Amherst
             return Mathf.Sqrt(Mathf.Min(a,b));
         }
 #endif
-        // Both faces of the glass in front, so the web shows from the driver's side too.
-        void Crash8Screen(Crash8Shape_ body){
-            var layer=body.screen;
-            layer.Clear();
-            foreach(var part in body.parts){
-                if(!part.glass)continue;
-                var tri=part.skin.Shown126;
-                for(int t=0;t<tri.Length;t+=3){
-                    int a=tri[t],b=tri[t+1],c=tri[t+2];
-                    if(a==b)continue;
-                    var pa=part.toBody.MultiplyPoint3x4(part.work[a]);var pb=part.toBody.MultiplyPoint3x4(part.work[b]);var pc=part.toBody.MultiplyPoint3x4(part.work[c]);
-                    var mid=(pa+pb+pc)/3;
-                    if(mid.y<.58f||(mid-body.screenAt).sqrMagnitude>1.25f)continue;
-                    bool sidePane=Mathf.Abs(mid.x)>.57f&&Mathf.Abs(mid.z)<.95f;
-                    if(sidePane&&Mathf.Abs(body.screenAt.x)<.47f)continue;
-                    for(int side=0;side<2;side++){
-                        int at=layer.points.Count;
-                        for(int k=0;k<3;k++){
-                            var p=k==0?pa:k==1?pb:pc;
-                            var n=part.toBody.MultiplyVector(part.normals[k==0?a:k==1?b:c]).normalized*(side==0?1:-1);
-                            layer.points.Add(p+n*.004f);layer.normals.Add(n);
-                            float across=sidePane?p.z-body.screenAt.z:p.x-body.screenAt.x;
-                            layer.uv.Add(new Vector2(across/1.15f+.5f,(p.y-body.screenAt.y)/.75f+.5f));
-                        }
-                        layer.indices.Add(at);layer.indices.Add(at+(side==0?1:2));layer.indices.Add(at+(side==0?2:1));
-                    }
-                }
-            }
-        }
-        // Split the headlight lens: the broken side turns dark and crazed.
-        void Crash8Lamps(Crash8Shape_ body,int mask,bool sound){
-            var layer=body.lamp;
-            layer.Clear();
-            foreach(var p in body.parts){
-                if(!p.lens)continue;
-                var tri=p.skin.Shown126;
-                int good=0,bad=tri.Length;
-                for(int t=0;t<tri.Length;t+=3){
-                    int a=tri[t],b=tri[t+1],c=tri[t+2];
-                    float x=p.toBody.MultiplyPoint3x4((p.rest[a]+p.rest[b]+p.rest[c])/3).x;
-                    bool dead=(mask&(x>0?Solver.RightLamp:Solver.LeftLamp))!=0;
-                    int j=dead?(bad-=3):good;
-                    if(!dead)good+=3;
-                    p.lampIndices[j]=a;p.lampIndices[j+1]=b;p.lampIndices[j+2]=c;
-                }
-                if(good==tri.Length)continue;
-                // Each cut restores the full index layout, including a repeated hit on a dead lamp.
-                p.copy.subMeshCount=2;
-                p.copy.SetTriangles(p.lampIndices,0,good,0,false);
-                p.copy.SetTriangles(p.lampIndices,bad,tri.Length-bad,1,false);
-                if(p.split!=mask){
-                    p.split=mask;p.view.sharedMaterials=p.broken;
-                    if(sound)LifeFx82("fx.lens82",p.view.bounds.center,.35f);
-                }
-                float cx=(p.bounds.max.x+Mathf.Max(0,p.bounds.min.x))*.5f;
-                for(int j=bad;j<tri.Length;j++){
-                    int i=p.lampIndices[j];
-                    var v=p.toBody.MultiplyPoint3x4(p.work[i]);
-                    var n=p.toBody.MultiplyVector(p.normals[i]).normalized;
-                    layer.indices.Add(layer.points.Count);layer.points.Add(v+n*.005f);layer.normals.Add(n);
-                    layer.uv.Add(new Vector2((Mathf.Abs(v.x)-Mathf.Abs(cx))/.34f+.5f,(v.y-p.bounds.center.y)/.2f+.5f));
-                }
-            }
-        }
         void Crash8Inked(){
             if(crash8CrackInk!=null)return;
             const int s=384;
@@ -318,7 +226,7 @@ namespace Amherst
             if(key==0)return;
             deform124Friends.Remove(key);
             if(!wreck31.TryGetValue(key,out var r)||r.deform124==null)return;
-            Deform124Drain(r);
+            Deform124Drain(r,true);
             if(r.deform124.shape!=null)Deform124Destroy(r.deform124.shape);
             r.deform124.shape=null;r.deform124.ready=false;
         }
@@ -406,21 +314,10 @@ namespace Amherst
         void Deform124Details(Deform124Worker w,Crash8Shape_ body){
             var r=w.record;var state=r.deform124;
             var value=state.result;
-            int parts=r.damage.deform124Parts;
             state.meshBytes=0;body.deepest=value.peak;
             foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
-            if(w.cutNeeded126)
-                state.meshBytes+=72*(w.cut126.black.Length+w.cut126.steel.Length+w.cut126.hood.Length);
-            if((parts&Solver.Glass)!=0){
-                bool first=body.screen.indices.Count==0;
-                body.screenAt=value.crack;
-                body.screenAt.y=Mathf.Clamp(body.screenAt.y,.87f,state.bounds.max.y-.07f);
-                body.screenAt.x=Mathf.Clamp(body.screenAt.x,-.7f,.7f);
-                Crash8Screen(body);
-                if(first&&w.job.patch.count>0&&body.screen.indices.Count>0)LifeFx82("fx.screen82",r.car.at+r.car.turn*body.screenAt,.36f);
-            }
-            int bulbs=parts&(Solver.RightLamp|Solver.LeftLamp);
-            if(bulbs!=0&&body.root)Crash8Lamps(body,bulbs,w.job.patch.count>0);
+            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.black.Length+w.cut126.steel.Length+w.cut126.hood.Length+
+                w.cut126.deform127Glass.Length+w.cut126.deform127Lens.Length);
             if(body.personal){
                 if(w.job.patch.count>0)body.hits++;
                 Car10Mark(body,w.mark);
@@ -445,7 +342,7 @@ namespace Amherst
             Deform124Reset(body);
             Deform126Clear(body,false);
             foreach(var p in body.parts)p.skin.Reset(p.copy);
-            static void Clear(Crash8Layer layer){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
+            static void Clear(Crash8Layer layer){layer.go.SetActive(false);}
             Clear(body.scratch);Clear(body.screen);Clear(body.lamp);
             body.deepest=0;body.hits=0;
         }

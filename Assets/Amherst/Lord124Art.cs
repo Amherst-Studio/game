@@ -226,7 +226,8 @@ namespace Amherst
             }
             lord124Last=phase;
             float age=Time.time-lord124Start;
-            Lord124Place(lord124Flash,5,ground+Vector3.up*(age*4+.04f),Quaternion.identity,lord124Start>=0&&age<.42f);
+            var flashAt=phase==Events16Host.Lord124.Vanish?data.World(mark,town.WalkLift(mark)):ground;
+            Lord124Place(lord124Flash,5,flashAt+Vector3.up*(age*4+.04f),Quaternion.identity,lord124Start>=0&&age<.42f);
             if(age<.42f)lord124Flash.transform.localScale=Vector3.one*(1.6f-age*3.6f);
         }
     }

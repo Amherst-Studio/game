@@ -298,24 +298,22 @@ namespace Amherst
             s.job.Complete();
             ulong bits=s.touched[0];
             if(bits!=0){
-                for(int i=0,sent=0;i<64&&sent<4;i++){
+                for(int i=0;i<64;i++){
                     if((bits&(1UL<<i))==0)continue;
                     s.tile.SetPixelData(s.pixels,0,i*Deform124Tile*Deform124Tile);
                     s.tile.Apply(false,false);
                     Graphics.CopyTexture(s.tile,0,0,0,0,Deform124Tile,Deform124Tile,s.picture,0,0,
                         i%8*Deform124Tile,i/8*Deform124Tile);
-                    bits&=~(1UL<<i);sent++;
-                    if(Stopwatch.GetTimestamp()-start>Stopwatch.Frequency*.00025)break;
+                    bits&=~(1UL<<i);break;
                 }
                 s.touched[0]=bits;
                 if(bits==0)s.picture.GenerateMips();
             }else{
                 var layer=body.scratch;
-                layer.dirty=false;
                 int n=s.vertices.Length,m=s.indices.Length;
                 if(m>0){
                     var mesh=layer.mesh;
-                    const int batch=8192;
+                    const int batch=4096;
                     if((n>batch||m>batch*6)&&layer.go.activeSelf)layer.go.SetActive(false);
                     if(n>s.capacity)mesh.SetVertexBufferParams(s.capacity=Mathf.NextPowerOfTwo(n),deform124Layout);
                     if(m>s.indexCapacity)mesh.SetIndexBufferParams(s.indexCapacity=Mathf.NextPowerOfTwo(m),IndexFormat.UInt32);
@@ -343,7 +341,6 @@ namespace Amherst
             if(s==null||s.strokes==0&&!s.fresh)return;
             s.Wipe();
             body.scratch.go.SetActive(false);
-            body.scratch.dirty=false;
         }
         void Car10Dispose(){
             foreach(var s in car10Sheets)if(s!=null){

@@ -37,10 +37,38 @@ namespace Amherst
             w.Bool(bent);
             if(bent)w.Bytes(d.deform124,0,Deform124Bytes);
         }
-        static Damage31 Deform124ReadGarage(Net16Reader r){
-            var d=new Damage31();Wreck31Read(r,d);
-            if(r.Bool())d.deform124=Deform124ReadSnapshot(r);
+        // Validate a whole message before installing any of its cars. The packet owns
+        // the lattice until a new wreck takes its own copy.
+        sealed class Dealer127Row{
+            internal readonly Damage31 damage=new();
+            internal int offset;
+        }
+        static Dealer127Row[] Dealer127Rows(){
+            var rows=new Dealer127Row[Capacity124];
+            for(int i=0;i<rows.Length;i++)rows[i]=new Dealer127Row();
+            return rows;
+        }
+        readonly Dealer127Row[] dealer127Rows=Dealer127Rows();
+        readonly Damage31 dealer127Empty=new();
+        Dealer127Row Deform124ReadGarage(Net16Reader r,int index){
+            var d=dealer127Rows[index];
+            Wreck31Read(r,d.damage);
+            d.offset=-1;
+            if(r.Bool()){
+                if(r.Left<Deform124Bytes)r.Ok=false;
+                else{d.offset=r.At;r.At+=Deform124Bytes;}
+            }
             return d;
+        }
+        static void Dealer127Copy(Damage31 target,Dealer127Row row,byte[] packet){
+            Deform124Mechanics(target,row.damage);
+            if(row.offset>=0)System.Buffer.BlockCopy(packet,row.offset,target.deform124,0,Deform124Bytes);
+            else target.deform124=null;
+        }
+        void Dealer127Install(Wreck31Record record,Dealer127Row row,byte[] packet){
+            if(row.offset>=0)record.damage.deform124??=new byte[Deform124Bytes];
+            Dealer127Copy(record.damage,row,packet);
+            if(row.offset>=0)Deform124Restore(record,record.damage.deform124);
         }
         void Wreck31Send(Wreck31Record record,bool blast=false,int to=-1){
             if(!coop16On||coop16Client)return;
@@ -98,7 +126,7 @@ namespace Amherst
                 Deform124Release(r);
             }
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);
-            for(int i=0;i<4;i++)Deform124WriteGarage(w,Wreck31At(DamageKey78(0,i))??new Damage31());
+            for(int i=0;i<4;i++)Deform124WriteGarage(w,Wreck31At(DamageKey78(0,i))??dealer127Empty);
             Coop16Send(w);
             Bring124();
             // Kept cars return at their latest positions with the state saved by the garage.
@@ -127,10 +155,11 @@ namespace Amherst
             int garage=reader.U16();
             var item=coop29Imports[seat];
             if(!reader.Ok||garage>>13!=seat||item.garage!=garage)return;
-            var d=Deform124ReadGarage(reader);
+            var row=Deform124ReadGarage(reader,0);
+            var d=row.damage;
             if(!reader.Ok||reader.Left!=0)return;
             coop29Imports[seat]=default;
-            if(!d.GarageSave||d.Empty&&d.deform124==null)return;
+            if(!d.GarageSave||d.Empty&&row.offset<0)return;
             bool driving=item.number==0;
             int index=Coop29Index(item.number);
             if(driving?coop29Loans[seat].garage!=garage:index<0||coop29Things[index].garage!=garage)return;
@@ -138,8 +167,7 @@ namespace Amherst
             long key=driving?Wreck31Taken(seat):Wreck31Park(at);
             if(wreck31.ContainsKey(key))return;
             var r=Wreck31Get(new Wreck31Car(key,data.World(at,item.lift),data.Orientation(at,item.yaw),item.data&255));
-            r.damage=d;r.stored=driving;
-            if(d.deform124!=null)Deform124Restore(r,d.deform124);
+            Dealer127Install(r,row,reader.Data);r.stored=driving;
             if(!driving){Wreck31Send(r);Deform124SendSnapshot(r);}
         }
         void Wreck31EndGuest(int seat){
@@ -219,19 +247,18 @@ namespace Amherst
             var g=coop16Guests[from];
             if(op==Wreck31Garage){Wreck31HearGarage(from,reader);return;}
             if(op==Wreck31Bring&&!wreck31Brought[from]){
-                var records78=new Damage31[4];
-                for(int i=0;i<records78.Length;i++)records78[i]=Deform124ReadGarage(reader);
+                for(int i=0;i<4;i++)Deform124ReadGarage(reader,i);
                 if(!reader.Ok||reader.Left!=0)return;
                 wreck31Brought[from]=true;
-                for(int i=0;i<records78.Length;i++){
-                    var saved=records78[i];
+                for(int i=0;i<4;i++){
+                    var row=dealer127Rows[i];
+                    var saved=row.damage;
                     saved.Cool();
                     long key=DamageKey78(from,i);
-                    if(saved.Empty&&saved.deform124==null||wreck31.ContainsKey(key))continue;
+                    if(saved.Empty&&row.offset<0||wreck31.ContainsKey(key))continue;
                     // Storage has no world pose. The driver gets all saves, others see only deployed cars.
                     var own=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity));
-                    own.damage=saved;own.stored=true;
-                    if(saved.deform124!=null)Deform124Restore(own,saved.deform124);
+                    Dealer127Install(own,row,reader.Data);own.stored=true;
                     Wreck31Send(own,false,from);Deform124SendSnapshot(own,from);
                 }
                 return;

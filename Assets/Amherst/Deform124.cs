@@ -120,6 +120,7 @@ namespace Amherst
             internal JobHandle handle;
             internal Wreck31Record record;
             internal int cursor,phase;
+            internal int deform127Channel,deform127Sent;
             internal Crash8Blow mark;
             internal Deform126Cuts cut126;
             internal Deform126Steel steel126;
@@ -165,6 +166,7 @@ namespace Amherst
             var r=e.record;var state=r.deform124;
             w.Init();w.record=r;state.running=w;deform124Active++;
             w.cursor=0;w.phase=0;w.mark=e.scrape;
+            w.deform127Channel=w.deform127Sent=0;
             if(e.scrape.scrape){
                 int which=Deform124Model(r.car.key);
                 if(which>=0)state.shape??=crash8Bodies[which];
@@ -227,8 +229,11 @@ namespace Amherst
             Deform124Refit(r.car.key,value);
         }
         bool Deform124Advance(Deform124Worker w,bool flush){
-            if(!flush&&!w.handle.IsCompleted)return false;
-            w.handle.Complete();
+            // Each cut depends on the preceding cut. Wait only at the upload boundary.
+            if(w.phase!=1){
+                if(!flush&&!w.handle.IsCompleted)return false;
+                w.handle.Complete();
+            }
             var r=w.record;var state=r.deform124;
             if(w.phase==0){
                 Deform124Store(w);w.phase=1;
@@ -252,16 +257,14 @@ namespace Amherst
                 var shape=state.shape;
                 if(shape.template!=null){Deform124BindPeer(shape,r);return true;}
                 if(w.cursor==0&&w.cutNeeded126)w.cut126.Clear();
-                // Limit binding and scheduling work on a high-detail body to a few panels per slice.
-                int end=Mathf.Min(shape.parts.Count,w.cursor+6);
-                while(w.cursor<end){
+                if(w.cursor<shape.parts.Count){
                     var p=shape.parts[w.cursor++];
                     if(p.skin==null)p.skin=new Deform124Skin(p.copy,p.toBody,state.bounds);
                     var bent=p.skin.Schedule(w.job.offsets,w.steel126);
                     if(w.cutNeeded126&&(shape.fleet||p.glass||p.paint||p.lens||p.bounds.max.z>w.steel126.length-.32f||
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
                         w.handle=p.skin.Cut126(p.copy,w.steel126,w.cut126,p.glass,p.lens,p.paint||shape.fleet,
-                            !p.glass&&(shape.fleet||p.paint),w.handle);
+                            !p.glass&&(shape.fleet||p.paint),w.handle,p.bounds);
                     else w.handle=JobHandle.CombineDependencies(w.handle,bent);
                 }
                 if(w.cursor==shape.parts.Count){w.cursor=0;w.phase=2;}
@@ -270,13 +273,22 @@ namespace Amherst
             var body=state.shape;
             if(w.phase==2){
                 if(w.cursor<body.parts.Count){
-                    var p=body.parts[w.cursor++];
-                    p.skin.Upload(p.copy);
+                    var p=body.parts[w.cursor];
+                    if(!p.skin.Deform127Upload(p.copy,ref w.deform127Channel))return true;
+                    w.cursor++;
+                    if(p.lens&&p.skin.Deform127Broken){
+                        int mask=r.damage.deform124Parts&(Solver.RightLamp|Solver.LeftLamp);
+                        if(p.split!=mask){
+                            p.split=mask;p.view.sharedMaterials=p.broken;
+                            if(w.job.patch.count>0)LifeFx82("fx.lens82",p.view.bounds.center,.35f);
+                        }
+                    }
                     if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
                     return true;
                 }
                 if(w.cutNeeded126&&Deform126Upload(w,body,w.cursor-body.parts.Count)){
-                    w.cursor++;return true;
+                    if(w.deform127Sent==0)w.cursor++;
+                    return true;
                 }
                 Deform124Details(w,body);
                 state.ready=true;w.phase=3;
@@ -286,7 +298,6 @@ namespace Amherst
                 if(!flush&&Deform124Painting(body))return false;
                 if(Car10Upload(body,flush))return true;
             }
-            if(Crash8Lay(body.scratch)||Crash8Lay(body.screen)||Crash8Lay(body.lamp))return true;
             Deform124Stop(w);
             return true;
         }
@@ -310,17 +321,27 @@ namespace Amherst
                     }
                 }
                 idle=worked?0:idle+1;
-            }while(idle<6&&Deform124Busy&&crash8Watch_.ElapsedTicks<Stopwatch.Frequency*.00045);
-            crash8DentWorst=System.Math.Max(crash8DentWorst,crash8Watch_.Elapsed.TotalMilliseconds);
+            }while(idle<6&&Deform124Busy&&crash8Watch_.ElapsedTicks<Stopwatch.Frequency*.0003);
+            double ms=crash8Watch_.ElapsedTicks*1000.0/Stopwatch.Frequency;
+            crash8DentWorst=System.Math.Max(crash8DentWorst,ms);
+#if AMHERST_TESTS
+            Deform127Measure(deform124Frame,ms);
+#endif
         }
-        void Deform124Drain(Wreck31Record r){
+        void Deform124Drain(Wreck31Record r,bool visuals=false){
             if(r.deform124==null)return;
             while(true){
                 var active=r.deform124.running;
-                if(active!=null){Deform124Advance(active,true);continue;}
                 int i=0;while(i<deform124Queue.Count&&deform124Queue[i].record!=r)i++;
+                // Save the solver result without forcing the renderer to catch up.
+                if(active!=null){
+                    if(!visuals&&active.phase!=0&&i==deform124Queue.Count)return;
+                    Deform124Advance(active,true);continue;
+                }
                 if(i==deform124Queue.Count)return;
-                var w=deform124Workers[0]??=new Deform124Worker();
+                int slot=0;
+                while(slot<deform124Workers.Length-1&&deform124Workers[slot]?.record!=null)slot++;
+                var w=deform124Workers[slot]??=new Deform124Worker();
                 while(w.record!=null)Deform124Advance(w,true);
                 Deform124Start(w,i);
             }
