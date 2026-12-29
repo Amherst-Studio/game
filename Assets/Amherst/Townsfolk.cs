@@ -834,7 +834,9 @@ namespace Amherst
                 float score=run-Mathf.Abs(turn)*1.15f+turn*fancy*.5f;
                 if(score>best){best=score;bearing=f.heading+turn;bestRun=run;}
             }
-            if(ahead<2.2f&&Valley.Time>=f.seekAgain107){
+            // One long search per frame for the whole town; the others ask again at their next thought.
+            if(ahead<2.2f&&Valley.Time>=f.seekAgain107&&seekFrame107!=Time.frameCount){
+                seekFrame107=Time.frameCount;
                 StepMark105(1);bool crosses=FolkSeekCrossing(f);StepMark105(2);
                 // Two hundred points along five ways: not again in the next few steps.
                 if(!crosses)f.seekAgain107=Valley.Time+.45f+.2f*Valley.Hash01(f.id,107);
@@ -858,6 +860,7 @@ namespace Amherst
             return road.distance<=road.width;
         }
         // The walk ends here. Look for its continuation across the carriageway.
+        int seekFrame107=-1;
         bool FolkSeekCrossing(Folk f){
             if(RoutineOn22&&(f.wear&Dog22)!=0)return false;
             if((f.map-f.from).sqrMagnitude<5*5&&f.from!=f.map&&f.clock>-6)return false;
