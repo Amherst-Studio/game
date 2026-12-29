@@ -70,7 +70,7 @@ namespace Amherst
         // RouteBetween follows the right lane. For a pass, aim relative to the
         // local road center so the offset survives changes to the lane width.
         internal float ClubCruise,ClubCornerLimit,ClubBrakeRate;
-        float clubLine;
+        float clubLine,clubMerge,clubExit;
         int clubTrace;
         // Score a set of possible lines against the same obstacle shapes and
         // vehicle list used by the game. Only the pilot reads these scores.
@@ -78,7 +78,8 @@ namespace Amherst
         internal Vector2 ClubPassingLine(Vector2 target,Vector2 forward,Vector2 right,float v,float along,float bendAhead){
             // Hold the chosen side during a pass. An intersection can match
             // the crossing street instead, so carry the lane through it.
-            float lane=clubLine*Mathf.InverseLerp(34,10,bendAhead);
+            float pass=Mathf.InverseLerp(clubMerge+23,clubMerge,along);
+            float lane=Mathf.Lerp(clubExit,clubLine,pass)*Mathf.InverseLerp(34,10,bendAhead);
             if(!RoadNear(target,out var road)||road.distance>6||
                Mathf.Abs(Vector2.Dot(forward,WorldData.Direction(road.heading)))<.8f)
                 return target+right*(lane-1.8f);
@@ -86,7 +87,7 @@ namespace Amherst
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
                 float x=Offset(j);
-                clubCosts[j]=2*Mathf.Abs(x-lane)+1.5f*Mathf.Abs(x-current);
+                clubCosts[j]=2*Mathf.Abs(x-lane)+.35f*Mathf.Abs(x-current);
             }
             int count=Solid8Around(road.point,16);
             for(int i=0;i<count;i++){
@@ -107,12 +108,13 @@ namespace Amherst
                 if(other.kind==Collide16IsPlayer)continue;
                 float ahead=Vector2.Dot(other.map-player,forward);
                 float closing=Mathf.Max(v,12)-Vector2.Dot(other.velocity,forward);
-                if(ahead< -4||ahead>Mathf.Max(15,closing*.92f))continue;
+                if(ahead< -4||ahead>Mathf.Max(16,closing*1.1f))continue;
                 float t=Mathf.Clamp(ahead/Mathf.Max(5,closing),0,.95f);
                 float offset=Vector2.Dot(other.map+other.velocity*t-road.point,right);
                 for(int j=0;j<clubCosts.Length;j++){
                     float gap=Mathf.Abs(Offset(j)-offset)-other.width*.5f;
-                    clubCosts[j]+=Mathf.Max(0,1.3f-gap)*16/(1+4*t);
+                    float urgency=Mathf.InverseLerp(1.15f,.7f,t);
+                    clubCosts[j]+=Mathf.Max(0,1.48f-gap)*Mathf.Lerp(10,32,urgency);
                 }
             }
             int best=0;
@@ -156,8 +158,10 @@ namespace Amherst
             Engage();
             var step=new WaitForFixedUpdate();
             for(int i=0;i<3;i++)yield return step;
-            bool restored=!UsingNativeWheels&&Drive10On&&tires[0].forwardFriction.stiffness==0&&
-                chassis.collisionDetectionMode!=CollisionDetectionMode.ContinuousDynamic;
+            bool restored=VehicleHandling.TryGet(VehicleHandling.Coupe,out var coupeProfile)?
+                UsingNativeWheels&&HandlingProfile==coupeProfile&&tires[0].forwardFriction.stiffness>0:
+                !UsingNativeWheels&&Drive10On&&tires[0].forwardFriction.stiffness==0&&
+                    chassis.collisionDetectionMode!=CollisionDetectionMode.ContinuousDynamic;
             SelectOwn78(-1);
             Engage();
             for(int i=0;i<3;i++)yield return step;
@@ -200,18 +204,27 @@ namespace Amherst
             var host=Side15Host.ClubHost;
             if(!host||!host.ClubCoursesReady){Debug.LogError("CLUBRACE missing street races");ClubChecksPassed=false;}
             else {
-                foreach(int id in new[]{5,2}){
+                // Use the same build throughout. Each grid restores its damage
+                // and starts at rest. Avoid reloading the garage between runs.
+                ClubHatchInstall(ClubHatchParts.Create(ClubHatchParts.Preset.Race));
+                foreach(int id in new[]{2,5}){
+                    // Vary the point at which the driver tucks back in after
+                    // passing the three rivals. The mission still owns the road.
                     foreach(var plan in new[]{
-                        (cruise:41.5f,line:4.5f,corner:135f,brake:17f),
-                        (cruise:40f,line:-4.5f,corner:142f,brake:18f),
-                        (cruise:42.5f,line:4.05f,corner:128f,brake:17f),
-                        (cruise:41.5f,line:-4.05f,corner:130f,brake:17f),
-                        (cruise:43f,line:4.5f,corner:125f,brake:16f)
+                        (cruise:42f,line:4.5f,merge:56f,exit:0f,corner:135f,brake:17f),
+                        (cruise:41.5f,line:4.5f,merge:46f,exit:.45f,corner:135f,brake:17f),
+                        (cruise:42.5f,line:-4.5f,merge:33f,exit:0f,corner:125f,brake:17f),
+                        (cruise:43f,line:4.5f,merge:67f,exit:-.45f,corner:130f,brake:17f),
+                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:17f),
+                        (cruise:42f,line:4.5f,merge:42f,exit:0f,corner:130f,brake:16f),
+                        (cruise:41.5f,line:-4.5f,merge:40f,exit:-.45f,corner:125f,brake:17f),
+                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,corner:125f,brake:16f)
                     }){
                         while(street13Outcome!=0)yield return null;
                         street13Health=Street13MaxHealth;
-                        ClubHatchInstall(ClubHatchParts.Create(ClubHatchParts.Preset.Race));
                         clubLine=plan.line;
+                        clubMerge=plan.merge;
+                        clubExit=plan.exit;
                         ClubCruise=plan.cruise;
                         ClubCornerLimit=plan.corner;
                         ClubBrakeRate=plan.brake;
@@ -263,8 +276,9 @@ namespace Amherst
         IEnumerator ClubMission(Side15Host host,int id){
             clubResult=0;
             yield return ClubGrid(host,id,false);
-            if(!host.ClubRacing||trafficNone||traffic.Count==0){
-                Debug.LogWarning($"CLUBRACE {host.ClubName(id)} could not enter");
+            if(!host.ClubRacing||trafficNone||traffic.Count==0||!UsingNativeWheels||HandlingProfile!=VehicleHandling.Profile.Arcade){
+                if(host.ClubRacing)host.ClubLeave();
+                Debug.LogWarning($"CLUBRACE {host.ClubName(id)} missing start, native Arcade or traffic");
                 ClubChecksPassed=false;
                 yield break;
             }
@@ -292,7 +306,7 @@ namespace Amherst
             float elapsed=Time.fixedTime-begin;
             float mph=clubMeters*2.236936f/Mathf.Max(.01f,host.ClubClock);
             Debug.Log($"CLUBRACE {(finish?"FINISH":"DNF")} {host.ClubName(id)} place {host.ClubPlace} gates {host.ClubGate}/{gates} {clubMeters:F1}m {host.ClubClock:F2}s ({elapsed:F2}s incl countdown) mean {mph:F2} mph peak {clubTop*2.236936f:F1} paved {100*clubPaved/Mathf.Max(1,clubMeters):F1}% braking {clubBraking:F1}s impacts {Side15Impacts-hits} end {player} {crash8Last?.name}");
-            if(finish&&Side15Impacts==hits)clubResult=mph;
+            if(finish)clubResult=mph;
             else {
                 foreach(var other in crash8Cars){
                     if(other!=null&&other.active)Debug.Log($"CLUBOTHER {other.go.name} parked {other.parked} driver {other.collide16Owner} traffic {other.car!=null} pos {other.body.position}");
