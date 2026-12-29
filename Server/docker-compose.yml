@@ -3,27 +3,29 @@ services:
     build: .
     image: amherst-server
     restart: unless-stopped
-    stop_grace_period: 20s
+    stop_grace_period: 10s
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
     ports:
-      - "${AMHERST_PORT:-47616}:47616/udp"
+      - "${AMHERST_HOST_IP:-127.0.0.1}:${AMHERST_PORT:-47616}:47616/udp"
     environment:
       AMHERST_NAME: ${AMHERST_NAME:-Amherst}
       AMHERST_PLAYERS: ${AMHERST_PLAYERS:-4}
-      # Six characters, A to Z and 0 to 9. Empty: the server makes one and prints it.
-      AMHERST_CODE: ${AMHERST_CODE:-}
     volumes:
       - world:/data
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 6g
+    cpus: 4
+    pids_limit: 512
+    ulimits:
+      core: 0
 
 volumes:
   world:

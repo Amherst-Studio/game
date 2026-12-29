@@ -120,6 +120,9 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal Coop29Rate server130Build,server130Sound,server130Mission;
+            internal double server130DownUntil;
+            internal int server130Outcome;
             internal int cars128Id;
             internal readonly Neighborhood.Seat124View seat124=new();
             internal CastRig double85;
@@ -351,6 +354,10 @@ namespace Amherst
             int id=p.seat,stamp=p.stamp,flags=p.flags,person=p.person,finishNow=p.finish,type=p.type,paint=p.paint;
             int loan=p.loan-1,seat=(p.ride&15)-1,race=p.race-1,gate=p.gate;
             if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=18&&!Dealer126Model(100+(finishNow-18)/12)){r.Ok=false;return;}
+            if(!coop16Client&&(p.generation124.GetValueOrDefault()!=0||
+               seat>=0&&(seat==from||!Coop29PlayerSeat(seat)||(flags&F16Riding)==0))){
+                r.Ok=false;return;
+            }
             // Six finishes per body group. The personal car remains identifiable while a street car is in use.
             bool faded=finishNow>=18&&(finishNow-18)%12>=6;
             int shape78=finishNow>=18?(finishNow-18)/12:finishNow<6?-1:finishNow<12?Cars18.Hatchback:Cars18.Muscle;

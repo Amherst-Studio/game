@@ -454,6 +454,7 @@ namespace Amherst
                 Coop29Reap(i,coop16.Peers[i],false);
                 Coop29FlushTell(i);
                 var guest=coop16Guests[i];
+                if(guest.server130Outcome>0)Server130Down(i,guest,Coop16Now);
                 if(guest.here&&guest.heard&&(guest.flags&F16Indoors)==0){
                     fireX46[i-1]=guest.map.x;
                     fireY46[i-1]=guest.map.y;
@@ -621,6 +622,30 @@ namespace Amherst
             fix128KeeperShot[from]=now+Guns27ShotGap;
             return true;
         }
+        // Only the host orders an arrest. A knockout can arrive before its down pose.
+        void Server130Outcome(int seat,int what){
+            var g=coop16Guests[seat];
+            if(!g.here||!g.heard)return;
+            double now=Coop16Now;
+            if(what==0){
+                if(now<coop29OutUntil[seat]&&g.server130Outcome<0){
+                    g.server130Outcome=0;Coop29ClearGuest(seat);
+                }
+                return;
+            }
+            if(what==2||now<coop29OutUntil[seat]||now<g.server130DownUntil)return;
+            g.server130Outcome=what;
+            g.server130DownUntil=now+2;
+            Server130Down(seat,g,now);
+        }
+        void Server130Down(int seat,Coop16Guest g,double now){
+            if(now>=g.server130DownUntil){g.server130Outcome=0;return;}
+            if(g.server130Outcome<=0||now-g.last>1||(g.flags&F16Down)==0)return;
+            if(g.server130Outcome==1)Coop16Taken(seat);
+            else coop29OutUntil[seat]=now+Street13OutcomeTime;
+            g.server130Outcome=-1;
+        }
+
         void Coop29Hear(int kind,int from,Net16Reader r){
             switch(kind){
                 case C16Punch:
@@ -649,10 +674,7 @@ namespace Amherst
                     Coop29Outcome outcome=default;
                     if(!outcome.Read(r))return;
                     if(coop16Client)break;
-                    if(outcome.what==0)Coop29ClearGuest(from);
-                    else if(outcome.what!=3)Coop16Taken(from);
-                    // By a friend: out of the chase too, but no mission hears of it.
-                    else coop29OutUntil[from]=Coop16Now+Street13OutcomeTime;
+                    Server130Outcome(from,outcome.what);
                     return;
                 case C16Hurt:
                     Coop29Hurt h=default;

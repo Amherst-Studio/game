@@ -120,7 +120,7 @@ namespace Amherst
                     if(i!=seat&&Coop29Position(i,out _)){coop29Starter=i;break;}
             }
             foreach(var run in coop29Runs){
-                run.members&=~(1<<seat);run.finished&=~(1<<seat);run.active&=~(1<<seat);
+                run.members&=~(1<<seat);run.finished&=~(1<<seat);run.active&=~(1<<seat);run.server130Progress&=~(1<<seat);
                 if(run.starter==seat)for(int i=0;i<coop16Guests.Length;i++)
                     if((run.active&(1<<i))!=0){run.starter=i;break;}
             }

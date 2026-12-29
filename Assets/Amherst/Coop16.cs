@@ -89,14 +89,20 @@ namespace Amherst
             uint h=2166136261u;
             void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
             Mix(Application.version);Mix("coop16/2 cars20 roads "+data.roads.Length+" stops "+data.stops.Length);
-            try{Mix(Coop16Build());}
-            catch(Exception e){Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
+            try{
+                string stamp=Coop16Build();
+                if(stamp.Length!=16||!ulong.TryParse(stamp,System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture,out _))throw new InvalidDataException();
+                Mix(stamp);
+            }
+            catch(Exception e){if(coop16ServerOn)throw;Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
                 var files=Directory.GetFiles(folder,"*.json",SearchOption.AllDirectories);
+                if(coop16ServerOn&&files.Length==0)throw new InvalidDataException();
                 Array.Sort(files,StringComparer.Ordinal);
                 foreach(var f in files){Mix(Path.GetFileName(f));Mix(File.ReadAllText(f));}
-            }catch(Exception e){Debug.LogWarning("AMHERST coop content: "+e.Message);}
+            }catch(Exception e){if(coop16ServerOn)throw;Debug.LogWarning("AMHERST coop content: "+e.Message);}
             return coop16Content=h==0?1u:h;
         }
         // A player reads the stamp its build was given; the Editor takes it from the scripts as they are.
@@ -219,7 +225,7 @@ namespace Amherst
                 coop16Returning=false;Coop16Begin(true);return;
             }
             var peer=coop16.Peers[id];coop16Gen[id]++;
-            Coop16Say(peer.Name+" joined");
+            if(!coop16ServerOn)Coop16Say(peer.Name+" joined");
             var w=Coop16Begin16(C16Start);
             var at=walking?parked:player;
             float bearing=walking?bodyAngle:heading;
@@ -250,7 +256,7 @@ namespace Amherst
             Shelter28Left(id);
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
-            Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            if(!coop16ServerOn)Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
             saleUntil85[id]=0;
             Heist29Left(id);
             Coop29Gone(id);
@@ -270,12 +276,33 @@ namespace Amherst
             if(coop16Client)coop16.Send(0,w.Data,w.Length,reliable);else coop16.SendAll(w.Data,w.Length,reliable);
         }
 
+        static bool Server130GuestMessage(int kind,bool ordered,Net16Reader r){
+            switch(kind){
+                case C16Start:case C16Roster:case C16Clock:case C16Cars:case C16Police:case C16Mission:
+                case C16Event:case C16MapCar:case C16Faction:case C16FactionSay:case C16Arrest:case C29Thing:
+                    return false;
+                case C16Dealer124:case C16Hit:case C16Race:case C16FactionAsk:case C16FactionHit:
+                case C16Dogs81:case C16Outcome:case C29Ask:return ordered;
+                case C16TookCar:return ordered&&r.Left==2;
+                case C16Wilhelm20:return r.Left==12;
+                case C16Act:
+                    if(!ordered||r.Left<1)return false;
+                    return r.Left==(r.Data[r.At] switch{
+                        C16Talk or C16Begin or C16Retry or C16Quit=>2,C16Answer=>3,
+                        C16Shot=>9,C16Air=>5,C16Paid=>1,_=>0
+                    });
+                default:return true;
+            }
+        }
         void Coop16Hear(int from,Net16Reader r){
             try{
                 int kind=r.Byte();
                 bool fromHost=coop16Client;
                 if(!coop16On)return;
-                switch(kind){
+                // Only the authority publishes world state and awards.
+                if(!fromHost&&(!Server130GuestMessage(kind,coop16.ReliableId>=0,r)||from<=0||
+                   from>=Net16Session.MaxPeers||!coop16.Peers[from].Live))r.Ok=false;
+                if(r.Ok)switch(kind){
                     case C16Dealer124:HearDealer124(from,r);break;
                     case C31Damage:Wreck31Hear(from,r);break;
                     case C16Deform124:Deform124Hear(from,r);break;
@@ -294,7 +321,7 @@ namespace Amherst
                     case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
-                    case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
+                    case C16Hit:if(!fromHost){float h=r.F32(0,100);if(Coop29Done(r)&&Coop16Read(from,out var driver)&&driver.driving)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
                     case C16Wilhelm20:Wilhelm20Hear(from,r);break;
                     case C16Race:Coop16HearRace(from,r);break;
                     case C16Shelter:Shelter28Hear(from,r);break;
@@ -316,10 +343,13 @@ namespace Amherst
 #endif
                     default:r.Ok=false;break;
                 }
-                if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
-                if(!r.Ok&&coop16!=null&&coop16On)coop16.Unreadable(from);     // drops after many; only KICK bans
             }catch(Exception e){
-                Debug.LogException(e);
+                r.Ok=false;
+                if(!coop16ServerOn)Debug.LogException(e);
+            }
+            if(!r.Ok&&coop16!=null&&coop16On){
+                if(coop16ServerOn)Coop16ServerBad(from);
+                coop16.Unreadable(from);
             }
         }
 
