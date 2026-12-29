@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Fort River flow | Codex | Assets/Amherst/FortRiver.cs, Assets/Amherst/FortFlow.cs, Assets/Amherst/FortFinish.cs, Assets/Amherst/FortCover.cs, Assets/Amherst/FortSteps.cs, Assets/Amherst/Swim21.cs, Assets/Amherst/Swim21Water.cs, Assets/Amherst/MillRiver.cs, Assets/Amherst/Move10.cs, Assets/Amherst/Neighborhood.cs, Assets/StreamingAssets/RiverAtlas.bytes, Assets/StreamingAssets/FortFlow.bytes | In progress |
 
 ## Grok-Build
 
