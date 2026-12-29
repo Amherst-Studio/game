@@ -85,6 +85,14 @@ namespace Amherst
             }
         }
 
+        internal static int Cars128Cell(float3 grid,out int cell,out float3 t){
+            float3 p=math.clamp(grid,0,new float3(4,3,8));
+            int3 a=math.min((int3)p,new int3(3,2,7));
+            cell=a.x+5*a.y+20*a.z;
+            t=p-a;
+            return math.bitmask(new bool4(grid!=p,false));
+        }
+
         [BurstCompile]
         struct Bind : IJobFor
         {
@@ -94,11 +102,8 @@ namespace Amherst
             public float3 offset,scale;
             public void Execute(int i){
                 float3 grid=(math.mul(frame,(float3)rest[i])+offset)*scale;
-                float3 p=math.clamp(grid,0,new float3(4,3,8));
-                int3 a=math.min((int3)p,new int3(3,2,7));
-                // Outside the cage the nearest face carries the trim with it.
-                int clipped=math.bitmask(new bool4(grid!=p,false));
-                weights[i]=new Weight{cell=a.x+5*a.y+20*a.z+(clipped<<8),t=p-a};
+                int clipped=Cars128Cell(grid,out int cell,out var t);
+                weights[i]=new Weight{cell=cell+(clipped<<8),t=t};
             }
         }
 

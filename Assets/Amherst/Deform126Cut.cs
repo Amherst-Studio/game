@@ -20,8 +20,10 @@ namespace Amherst
         internal NativeList<Deform126Vertex> black,steel,hood,left,right,bulbL,bulbR;
         internal NativeList<Deform126Vertex> deform127Glass,deform127Lens;
         internal NativeList<int> order;
+        internal Cars128Surface cars128Surface;
         internal void Clear(){
             if(!black.IsCreated){
+                cars128Surface.pins=new NativeArray<Cars128Pin>(50,Allocator.Persistent);
                 black=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
                 steel=new NativeList<Deform126Vertex>(1536,Allocator.Persistent);
                 hood=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
@@ -33,11 +35,14 @@ namespace Amherst
                 deform127Glass=new NativeList<Deform126Vertex>(4096,Allocator.Persistent);
                 deform127Lens=new NativeList<Deform126Vertex>(2048,Allocator.Persistent);
             }
+            cars128Surface.rear=cars128Surface.front=default;
+            for(int i=0;i<50;i++)cars128Surface.pins[i]=default;
             black.Clear();steel.Clear();hood.Clear();left.Clear();right.Clear();bulbL.Clear();bulbR.Clear();
             deform127Glass.Clear();deform127Lens.Clear();
         }
         internal void Dispose(){
             if(!black.IsCreated)return;
+            cars128Surface.pins.Dispose();
             black.Dispose();steel.Dispose();hood.Dispose();left.Dispose();right.Dispose();
             bulbL.Dispose();bulbR.Dispose();order.Dispose();
             deform127Glass.Dispose();deform127Lens.Dispose();
@@ -179,8 +184,14 @@ namespace Amherst
             for(int t=0;t<triangles.Length;t+=3){
                 int i=triangles[t],j=triangles[t+1],k=triangles[t+2];
                 var a=frame.MultiplyPoint3x4(rest[i]);var b=frame.MultiplyPoint3x4(rest[j]);var c=frame.MultiplyPoint3x4(rest[k]);
-                bool gone=pane?form.Gone((a+b+c)/3,Vector3.Cross(b-a,c-a).normalized):
-                    output.Cut(form,a,b,c,Vertex(i),Vertex(j),Vertex(k),lens,t<coat,flap);
+                bool gone;
+                if(pane)gone=form.Gone((a+b+c)/3,Vector3.Cross(b-a,c-a).normalized);
+                else{
+                    int hoodStart=output.hood.Length;
+                    var x=Vertex(i);var y=Vertex(j);var z=Vertex(k);
+                    gone=output.Cut(form,a,b,c,x,y,z,lens,t<coat,flap);
+                    if(!lens)output.cars128Surface.Bind(a,b,c,x.point,y.point,z.point,gone,output.hood.Length!=hoodStart);
+                }
                 if(!gone&&pane&&(form.flags&S.Glass)!=0){
                     var mid=frame.MultiplyPoint3x4((work[i]+work[j]+work[k])/3);
                     bool side=Math.Abs(mid.x)>.57f&&Math.Abs(mid.z)<.95f;

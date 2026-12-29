@@ -114,6 +114,7 @@ namespace Amherst
             internal Crash8Shape_ shape;
             internal Bounds bounds;
             internal bool ready,sleeping;
+            internal Cars128Bend cars128Bend;
         }
         sealed class Deform124Worker {
             internal Solver job;
@@ -264,6 +265,7 @@ namespace Amherst
                 var shape=state.shape;
                 if(shape.template!=null){Deform124BindPeer(shape,r);return true;}
                 if(w.cursor==0&&w.cutNeeded126)w.cut126.Clear();
+                if(w.cursor==0&&w.cutNeeded126)town.Cars128Mounts(r.car.type,Deform124Model(r.car.key),ref w.cut126.cars128Surface);
                 if(w.cursor<shape.parts.Count){
                     var p=shape.parts[w.cursor++];
                     if(p.skin==null)p.skin=new Deform124Skin(p.copy,p.toBody,state.bounds);
@@ -279,6 +281,10 @@ namespace Amherst
             }
             var body=state.shape;
             if(w.phase==2){
+                if(w.cursor==0&&w.deform127Channel==0){
+                    state.cars128Bend??=new Cars128Bend();
+                    state.cars128Bend.Publish(w.job,w.steel126,w.cutNeeded126?w.cut126.cars128Surface.pins:default);
+                }
                 if(w.cursor<body.parts.Count){
                     var p=body.parts[w.cursor];
                     if(!p.skin.Deform127Upload(p.copy,ref w.deform127Channel))return true;

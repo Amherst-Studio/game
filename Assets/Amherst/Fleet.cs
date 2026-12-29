@@ -231,6 +231,7 @@ namespace Amherst {
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(Vector3 eye){
+                cars128BayCount=0;
                 cars128Kit?.Begin(eye);
                 Homecoming.Game?.BeginBodies78();
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
@@ -239,7 +240,7 @@ namespace Amherst {
                 Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0,bool cars128Bay=false){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -273,8 +274,9 @@ namespace Amherst {
                 if(damage!=null){
                     var shell=Homecoming.Game.Deform124Fleet(pos,id,out pane,out broken);
                     if(shell)dent=shell;
-                    flat|=(byte)damage.Flats;
                 }
+                var bend128=dent?Homecoming.Game?.Cars128Shell(pos,dent,ref damage):null;
+                if(damage!=null)flat|=(byte)damage.Flats;
                 bool burnt=damage?.exploded==true;
                 var open52=lod==0?OpenAt52(pos):null;
                 bool pieces=open52!=null&&!burnt;
@@ -292,12 +294,13 @@ namespace Amherst {
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
-                if(show128>0)cars128Kit.Body(id,body,style128,show128);
+                Transform[] panels128=null;
                 if(burnt){
                     if(dent)dented.Add((dent,pane,finish,-1,body,false,false));
                     else q.burnt.Add(at);
                 }
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
+                    panels128=ready.parts;
                     opened18.Add((id,finish,state,body,ready,open52,fabric128));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
                     if(dent)dented.Add((dent,pane,finish,state,body,false,true));
@@ -311,8 +314,9 @@ namespace Amherst {
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     if(!dent||!pane)q.panes.Add(at);
                 }
+                int slot128=show128>0?cars128Kit.Body(id,body,style128,show128,bend128,panels128):-1;
                 var size=sizes[id];
-                if(lod<2)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
+                if(lod<2&&!cars128Bay)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
                 var rotation=Quaternion.AngleAxis(travel/size.radius*Mathf.Rad2Deg,Vector3.right);
                 var before=Quaternion.AngleAxis(rolled/size.radius*Mathf.Rad2Deg,Vector3.right);
                 for(int wheel=0;wheel<4;wheel++){
@@ -327,7 +331,7 @@ namespace Amherst {
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
                     if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
-                    if(show128>0)cars128Kit.Wheel(id,tire,style128,show128);
+                    if(slot128>=0&&(damage==null||damage.wheel[wheel]<1))cars128Kit.Wheel(slot128,wheel,tire);
                     q.tires.Add(new Car10Pose{objectToWorld=tire,
                         prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
@@ -337,6 +341,8 @@ namespace Amherst {
                 for(int at=0;at<batch.Count;at+=matrices.Length){
                     int count=Math.Min(matrices.Length,batch.Count-at);
                     batch.CopyTo(at,matrices,0,count);
+                    if(cars128BayCount>0)count=Cars128Filter(batch,at,count);
+                    if(count==0)continue;
                     Graphics.RenderMeshInstanced(rp,mesh,part,matrices,count);
                 }
             }
@@ -426,11 +432,6 @@ namespace Amherst {
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
-                if(cars128Kit!=null){
-                    Homecoming.Game?.Cars128Garage(cars128Kit);
-                    cars128Kit.Flush();
-                    if(cars128Kit.Triangles>0){car10Draws++;car10Triangles+=cars128Kit.Triangles;}
-                }
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
@@ -455,6 +456,11 @@ namespace Amherst {
                 ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
 #endif
                 Open18Pose();
+                if(cars128Kit!=null){
+                    Homecoming.Game?.Cars128Garage(cars128Kit);
+                    cars128Kit.Flush();
+                    if(cars128Kit.Triangles>0){car10Draws++;car10Triangles+=cars128Kit.Triangles;}
+                }
                 // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
                 float painted=Homecoming.ao28On?.7f:1;
