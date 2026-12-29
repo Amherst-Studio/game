@@ -139,7 +139,15 @@ namespace Amherst
             if(speaker>=2000&&speaker<=2200&&(at-Valley.CamPos).sqrMagnitude<=reach*reach)
                 Voice76.Hush76(2201);
             if(!Voice76.Play76(l,speaker,rank,at,reach,follow))return false;
-            if(speaker==2100)airSource76=source;
+            if(speaker==2100){
+                airSource76=source;
+                var d83=townAudio?.Director23;
+                if(d83!=null){
+                    float h83=at.y-Valley.CamPos.y+d83.world.Height;
+                    d83.Once83("cars/d83radio0",at.x,-at.z,h83,-6,0);
+                    d83.Once83("cars/d83radio1",at.x,-at.z,h83,-6,l.clip.length);
+                }
+            }
             if(speaker==2200)dispatchSource76=source;
             PatrolSpeaking76(speaker);
             float duration=Mathf.Clamp(l.clip.length+.3f,1.4f,3);

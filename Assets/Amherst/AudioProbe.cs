@@ -24,6 +24,156 @@ namespace Amherst
         int probeRoad;
         Vector2 probeFrom,probeDir;
 
+        bool passed83;
+        IEnumerator DriveProbe83(){
+            int errors83=0;
+            void Check83(bool ok,string line){
+                if(!ok)errors83++;
+                UnityEngine.Debug.Log("PROBE "+(ok?"PASS ":"FAIL ")+"drive83 "+line);
+            }
+            Directory.CreateDirectory(TestFolder);
+            if(townAudio==null||!townAudio.Live){Check83(false,"ready=0");yield break;}
+            var live=townAudio.Director23;var bank=live.bank.Cars75;
+            int files=0,missing=0;long memory=0;
+            foreach(var pair in bank.Sounds75){
+                var v=pair.Value;
+                if(!pair.Key.StartsWith("d83",StringComparison.Ordinal))continue;
+                files++;
+                var cut=v.Variants75==null?v:v.Variants75[0];
+                memory+=cut.Pcm.Length*2;
+                if(cut.Pcm.Length==0)missing++;
+            }
+            Check83(files==205&&missing==0&&memory<25000000,$"files={files}/205 empty={missing} pcm={memory}");
+            var test=new TownSound.Mixer();
+            test.Engine.Cars75=bank;test.Engine.Use(TownSound.EngineKind.Flat75);
+            test.Engine.On=true;test.Engine.Rpm=5100;test.Engine.Load=.85f;
+            test.Road.Install75(bank);test.Road.Speed=24;test.Road.SlipRear=.9f;test.Road.SlipFront=.6f;
+            float[][] bus=new float[8][];
+            for(int j=0;j<8;j++){
+                bus[j]=new float[64];
+                var profile=bank.Get75(TownSound.EngineKind.All[j].Name);
+                if(profile==null){Check83(false,$"missing motor={j}");yield break;}
+                test.slots[j].Far75=j>=2;test.slots[j].Load75=.3f;
+                test.Play(j,profile,0,false,.01f,.015f,9000,2100,.004f);
+            }
+            long ticks=0,alloc=0;
+            for(int frame=0;frame<200;frame++){
+                long bytes=GC.GetAllocatedBytesForCurrentThread(),start=Stopwatch.GetTimestamp();
+                for(int block=0;block<16;block++){
+                    for(int j=0;j<8;j++)Array.Clear(bus[j],0,64);
+                    test.Render(bus,64);
+                }
+                if(frame>=40){ticks+=Stopwatch.GetTimestamp()-start;alloc+=GC.GetAllocatedBytesForCurrentThread()-bytes;}
+                if(frame%10==9)yield return null;
+            }
+            double ms=ticks*1000.0/Stopwatch.Frequency/160;
+            Check83(test.Active==8&&ms<=.6&&alloc==0,$"ms={ms:F4} alloc={alloc} movers={test.Active}");
+            mute=false;page=0;FindStraight();SelectVehicle(true);hood=cockpit=false;
+            foreach(string surface in new[]{"dry","wet","gravel","grass"}){
+                drive10Forced=(int)(surface=="grass"?Drive10Surface.Grass:surface=="gravel"?Drive10Surface.Gravel:Drive10Surface.Asphalt);
+                Valley.RequestWeather(surface=="wet"?2:0,true);
+                yield return OnRoad(0);
+                testLine=probeLine;testVertex=0;testThrottle=true;
+                yield return Run(3.8f);testThrottle=false;
+                var w=live.world;
+                var ground83=w.GroundLeft;
+                float wet83=w.Wet;
+                Check83(ground83==(surface=="grass"?TownSound.Ground.Grass:surface=="gravel"?TownSound.Ground.Gravel:TownSound.Ground.Asphalt)&&
+                    (surface=="wet"?wet83>.5f:wet83<.2f),$"{surface} ground={ground83} wet={wet83:F3}");
+                float first=-1,audible=-1,full=-1,peak=0,screenTurn=0;
+                float start=Time.realtimeSinceStartup;
+                var nose=lens.WorldToViewportPoint(car.position+car.forward);
+                var tail=lens.WorldToViewportPoint(car.position-car.forward);
+                var before=(Vector2)(nose-tail);
+                while(Time.realtimeSinceStartup-start<1.55f){
+                    castHeld.Clear();castHeld.Add(Key.Space);castHeld.Add(Key.D);
+                    yield return null;
+                    float t=Time.realtimeSinceStartup-start;
+                    float slip=Mathf.Max(w.SlipRear,w.SlipFront);
+                    if(first<0&&slip>.12f)first=t;
+                    if(first>=0&&audible<0&&live.mix.Road.Level83>.0005f)audible=t;
+                    nose=lens.WorldToViewportPoint(car.position+car.forward);
+                    tail=lens.WorldToViewportPoint(car.position-car.forward);
+                    float angle=Vector2.Angle(before,nose-tail);
+                    if(nose.z>0&&tail.z>0&&nose.x>0&&nose.x<1&&nose.y>0&&nose.y<1)screenTurn=Mathf.Max(screenTurn,angle);
+                    if(full<0&&screenTurn>8&&Mathf.Abs(Drive10Slide())>7)full=t;
+                    peak=Mathf.Max(peak,slip);
+                }
+                castHeld.Clear();
+                Check83(first>=0&&audible>=first&&audible-first<=.06f&&full>=audible&&peak>.45f,
+                    $"{surface} slip={first:F3} audible={audible:F3} full={full:F3} screenDeg={screenTurn:F1} peak={peak:F3} wet={w.Wet:F2} ground={w.GroundLeft}");
+                yield return Shot("drive83-"+surface);
+                yield return Run(3);
+                Check83(live.mix.Road.Level83<.002f,$"{surface} release={live.mix.Road.Level83:F5}");
+                // Subtract a matched rolling wheel to isolate skid energy in the rendered samples.
+                var a=new TownSound.RoadVoice();var b=new TownSound.RoadVoice();
+                foreach(var wheel in new[]{a,b}){
+                    wheel.Install75(bank);wheel.Speed=19;wheel.Left=wheel.Right=ground83;wheel.Wet=wet83;
+                }
+                float prior=0,maxStep=0,early=0,late=0;
+                for(int frame=0;frame<150;frame++){
+                    a.SlipRear=.25f+.65f*frame/150;
+                    float energy=0;
+                    for(int block=0;block<15;block++){
+                        for(int j=0;j<4;j++)Array.Clear(bus[j],0,64);
+                        a.Render(bus[0],bus[1],64);b.Render(bus[2],bus[3],64);
+                        for(int j=0;j<64;j++){float z=bus[0][j]-bus[2][j];energy+=z*z;}
+                    }
+                    float rms=Mathf.Sqrt(energy/960);
+                    if(frame>12&&prior>.0001f)maxStep=Mathf.Max(maxStep,20*Mathf.Log10(rms/prior));
+                    if(frame>=15&&frame<40)early+=rms;if(frame>=125)late+=rms;
+                    prior=rms;
+                }
+                Check83(late>early&&maxStep<=3,$"{surface} early={early/25:F5} late={late/25:F5} riseDb20ms={maxStep:F2}");
+            }
+            drive10Forced=-1;Valley.RequestWeather(0,true);
+            ProbeDispatch73();street13Spawn=999;
+            var h=heli73;float lastGain83=0;
+            foreach(int distance in new[]{300,100,30}){
+                h.pos73=car.position+Vector3.up*distance;
+                h.rot73=Quaternion.identity;h.velocity73=Vector3.zero;
+                float start=Time.realtimeSinceStartup;
+                while(Time.realtimeSinceStartup-start<1.6f){
+                    h.pos73=car.position+Vector3.up*distance;
+                    DrawAir73(Time.deltaTime);yield return null;
+                }
+                string key=distance==300?"far":distance==100?"mid":"near";
+                float gain=live.Gain83("cars/d83"+key);
+                Check83(gain>lastGain83,$"range={distance} gain={gain:F5} prior={lastGain83:F5}");
+                lastGain83=gain;
+                yield return Picture73("drive83-"+distance,new Vector3(12,4,9),50);
+            }
+            var rooms=Rooms19Host.Live;
+            if(rooms!=null){
+                Teleport(rooms.DinerDoor,0);yield return Run(.65f);rooms.Door73();yield return rooms.Diner73();
+                h.active73=true;h.pos73=Valley.CamPos+Vector3.up*30;
+                for(float end83=Time.realtimeSinceStartup+1.2f;Time.realtimeSinceStartup<end83;){
+                    h.pos73=Valley.CamPos+Vector3.up*30;DrawAir73(Time.deltaTime);yield return null;
+                }
+                float inside83=live.Gain83("cars/d83near");
+                Check83(inside83>0&&inside83<lastGain83*.4f,$"indoors gain={inside83:F5} outside={lastGain83:F5}");
+                Check83(live.world.Ear==TownSound.Ear.Room,$"indoors={(int)live.world.Ear}");
+                yield return Shot("drive83-indoors");
+                if(rooms19Room!=null)yield return rooms.CoopLeave();
+            }else Check83(false,"rooms=0");
+            yield return OnRoad(0);ProbeDispatch73();street13Spawn=999;
+            h.pos73=car.position+Vector3.up*35;h.rot73=Quaternion.identity;
+            DrawAir73(.02f);
+            bool hit=Round73(7,Vector3.zero);
+            float hitGain83=0;
+            for(float end83=Time.realtimeSinceStartup+.5f;Time.realtimeSinceStartup<end83;){
+                yield return null;hitGain83=Mathf.Max(hitGain83,live.Gain83("cars/d83hit"));
+            }
+            Check83(hit&&h.damage73>0&&hitGain83>0,$"hit={h.damage73:F3} gain={hitGain83:F4}");
+            yield return Picture73("drive83-hit",new Vector3(11,3,8),50);
+            for(int i=0;i<20&&!h.falling73;i++)Round73(7,Vector3.zero);
+            for(float end=Time.realtimeSinceStartup+20;!h.wreck73&&Time.realtimeSinceStartup<end;)yield return null;
+            yield return Run(.6f);
+            Check83(h.wreck73&&live.Gain83("cars/d83flame")>0,$"wreck={h.wreck73} gain={live.Gain83("cars/d83flame"):F5}");
+            yield return Picture73("drive83-crash",new Vector3(11,4,8),50);
+            passed83=errors83==0&&heliFails73==0;
+        }
+
         bool soundPassed75;
         IEnumerator SoundProbe75(){
             Directory.CreateDirectory(TestFolder);

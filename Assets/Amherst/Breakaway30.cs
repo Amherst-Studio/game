@@ -510,6 +510,7 @@ namespace Amherst
                 if(s.give==Give30None||s.dead||!Solid8RectHit(s,mid,forward,halfLong+ahead*.5f,halfWide+.02f))continue;
                 if(!float.IsNaN(height)&&(s.y1<height-.5f||s.y0>height+2))continue;
                 if(!Break30(s.c,s.source,s,velocity,tell))continue;
+                hydrant83=s.give==Give30Hydrant;
                 // The bolts shear. Transfer horizontal momentum to the loose post.
                 float kg=Give30Mass[s.give];
                 pay+=(pace-pay)*kg/(mass+kg);

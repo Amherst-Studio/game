@@ -259,8 +259,6 @@ namespace Amherst
                 long start75=Load13.Begin();
                 yield return townAudio.LoadCars75();
                 if(townAudio.Live){
-                    if(wail22)wail22.clip=sound22=townAudio.Clip75("cars/wail");
-                    if(street13Siren)street13Siren.clip=street13Wail=townAudio.Clip75("cars/yelp");
                     wreck31Loops[0]=townAudio.Clip75("cars/implement");
                     wreck31Loops[1]=townAudio.Clip75("cars/hiss");
                     wreck31Loops[2]=townAudio.Clip75("cars/fire");

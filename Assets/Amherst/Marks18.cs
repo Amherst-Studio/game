@@ -131,6 +131,30 @@ namespace Amherst
             if(!field.TryGetValue(key,out var square))field[key]=square=new Square{key=key,far=far};
             square.marks.Add(new Mark{tile=(byte)tile,p=p,a=a,w=w,l=l});
         }
+        // Only test the two nearby decal grids that contain covers and paint.
+        internal static int Contact83(Vector2 at){
+            if(!live)return 0;
+            int x=Mathf.FloorToInt(at.x/Span),y=Mathf.FloorToInt(at.y/Span);
+            for(int layer=0;layer<2;layer++){
+                if(!live.fields.TryGetValue(layer==0?95:150,out var field))continue;
+                int nx=Mathf.RoundToInt(at.x/Span),ny=Mathf.RoundToInt(at.y/Span);
+                int x1=Mathf.Abs(at.x-nx*Span)<4?2*nx-x-1:x;
+                int y1=Mathf.Abs(at.y-ny*Span)<4?2*ny-y-1:y;
+                for(int i=Mathf.Min(x,x1);i<=Mathf.Max(x,x1);i++)
+                for(int j=Mathf.Min(y,y1);j<=Mathf.Max(y,y1);j++){
+                    if(!field.TryGetValue(new Vector2Int(i,j),out var square))continue;
+                    foreach(var m in square.marks){
+                        if(m.tile<26||m.tile>=Access)continue;
+                        var delta=at-m.p;
+                        if(delta.sqrMagnitude>16)continue;
+                        var u=Lots10.U(m.a);
+                        if(Mathf.Abs(Vector2.Dot(u,delta))<=m.l*.5f+.08f&&
+                            Mathf.Abs(u.x*delta.y-u.y*delta.x)<=m.w*.5f+.08f)return m.tile<Arrow?1:2;
+                    }
+                }
+            }
+            return 0;
+        }
         void OnDestroy(){
             if(live==this)live=null;
             foreach(var ink in inks)if(ink)Destroy(ink);

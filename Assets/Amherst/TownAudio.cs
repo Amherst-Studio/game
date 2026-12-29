@@ -67,7 +67,7 @@ namespace Amherst
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
         static readonly string[] events23={
             "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
-            "door/shop_bell","bike/freewheel","cars/bell","cars/wail","cars/yelp","cars/fire","cars/hiss","cars/implement","cars/open3","cars/close3",
+            "door/shop_bell","bike/freewheel","cars/bell","cars/d83prop0","cars/d83propFar0","cars/d83jet0","cars/d83jetFar0","cars/fire","cars/hiss","cars/implement","cars/open3","cars/close3",
             "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
 
         AudioClip[][] clips23;
@@ -203,15 +203,27 @@ namespace Amherst
 
         internal static string TrafficVehicle75(in Valley.Car c)=>c.role75 switch{
             2=>"bus",5=>"fire_engine",6=>"tractor",_=>Vehicle23(c.type)};
+        readonly float[] yaw83=new float[48];
         internal void Traffic(in Valley.Car c,float dt,string vehicle,bool horn){
             if((c.map-Valley.PlayerMap).sqrMagnitude>270*270)return;
             int at=-1,free=-1;                                                                       // the same place for as long as the car lives
             for(int i=0;i<who.Length;i++){if(who[i]==c.id+1){at=i;break;}if(free<0&&who[i]==0)free=i;}
-            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;was[at]=Mathf.Abs(c.speed);gears[at]=default;}
+            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;yaw83[at]=c.heading;d.world.Movers[at].Skid83=d.world.Movers[at].Under83=0;was[at]=Mathf.Abs(c.speed);gears[at]=default;}
             ref var m=ref d.world.Movers[at];float v=Mathf.Abs(c.speed);
             m.Live=true;m.Fire75=vehicle=="fire_engine";m.Kind=T.EngineKind.For(vehicle);
             m.X=c.map.x;m.Y=c.map.y;m.Vx=Mathf.Sin(c.heading)*c.speed;m.Vy=-Mathf.Cos(c.heading)*c.speed;
-            m.Horn=horn;m.Ground=T.Ground.Asphalt;
+            m.Horn=horn;
+            m.Under83-=dt;
+            if(m.Under83<=0){
+                m.Ground=c.upper?T.Ground.Asphalt:Homecoming.Game.Under83(c.map);
+                m.Under83=.16f+.01f*(at%5);
+            }
+            if(dt>0){
+                float turn83=Mathf.Abs(Mathf.Sin(c.heading-yaw83[at]))*v/dt;
+                float brake83=(was[at]-v)/dt*(c.braking?1:.65f);
+                m.Skid83=Mathf.Lerp(m.Skid83,Mathf.InverseLerp(5,13,Mathf.Max(turn83,brake83)),dt*12);
+            }
+            yaw83[at]=c.heading;
             gears[at].Step(m.Kind,v,dt>0?(v-was[at])/dt:0,dt,out m.Rpm,out m.Load);was[at]=v;
         }
 

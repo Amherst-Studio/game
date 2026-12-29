@@ -21,7 +21,6 @@ namespace Amherst
             internal Transform Speaker76=>root73.transform;
             readonly Transform hub73,tail73,disc73,beacon73,haze73;
             readonly Light spot73;
-            readonly AudioSource engine73;
             readonly int slot73;
             readonly ParticleSystem dust73;
             float turn73,rate73=1,age73;
@@ -227,32 +226,6 @@ namespace Amherst
                 }
                 soft.Apply(false,true);puff.SetTexture("_BaseMap",soft);
                 dust73.GetComponent<ParticleSystemRenderer>().sharedMaterial=puff;
-                engine73=root73.AddComponent<AudioSource>();
-                engine73.playOnAwake=false;engine73.loop=true;
-                engine73.spatialBlend=1;engine73.dopplerLevel=1;engine73.minDistance=42;engine73.maxDistance=420;
-                engine73.clip=Keep73(Loop73());
-            }
-
-            // Whole revolutions keep the loop phase continuous, including the turbine whine.
-            static AudioClip Loop73(){
-                const int rate=22050;
-                var samples=new float[rate*2];
-                var random=new System.Random(73);
-                float noise=0;
-                for(int i=0;i<samples.Length;i++){
-                    float t=i/(float)rate;
-                    float phase=t*Blades73*Rps73;
-                    float u=phase-Mathf.Floor(phase);
-                    float slap=Mathf.Exp(-u*7)*Mathf.Sin(u*Mathf.PI*2*5);
-                    noise+=.23f*((float)random.NextDouble()*2-1-noise);
-                    float angle=t*Mathf.PI*2;
-                    float turbine=Mathf.Sin(694*angle+.68f*Mathf.Sin(6*angle))+.37f*Mathf.Sin(1536*angle);
-                    samples[i]=(.61f*slap+.11f*Mathf.Sin(54*angle)+noise*(.26f+.47f*slap)+.06f*turbine)*
-                        Mathf.Clamp01(Mathf.Min(i,samples.Length-1-i)/110f);
-                }
-                var clip=AudioClip.Create("Air patrol",samples.Length,1,rate,false);
-                clip.SetData(samples,0);
-                return clip;
             }
 
             void Light73(bool on){
@@ -264,7 +237,7 @@ namespace Amherst
                 root73.transform.SetPositionAndRotation(pos,rot);
                 if(!root73.activeSelf){
                     root73.SetActive(true);
-                    rate73=wreck?0:1;age73=0;engine73.volume=0;engine73.Play();
+                    rate73=wreck?0:1;age73=0;
                 }
                 age73+=dt;
                 rate73=Mathf.MoveTowards(rate73,wreck?0:falling?.69f:1,dt*(wreck?.54f:.17f));
@@ -284,10 +257,11 @@ namespace Amherst
                     spot73.intensity=LampLight(2050*reach*reach);
                     haze73.localScale=V.one*reach;
                 }
-                float front=Vector3.Dot(rot*V.forward,(eye-pos).normalized);
-                engine73.volume=Valley.Muted||Valley.Paused?0:MixBus.EngineVolume*(.67f+.22f*front)*rate73*Mathf.Clamp01(age73*4);
-                engine73.pitch=Mathf.Max(.28f,rate73);
-                if(rate73==0&&engine73.isPlaying)engine73.Stop();
+                var state83=game73.fleet73[slot73];
+                float bank83=Mathf.Abs((rot*V.right).y);
+                game73.townAudio?.Director23?.Rotor83(slot73,pos.x,-pos.z,pos.y-eye.y,
+                    Mathf.Clamp01(2.7f*bank83-state83.velocity73.y*.07f),Mathf.Clamp01(state83.velocity73.magnitude/36),
+                    state83.damage73,rate73,spot73.enabled,falling,wreck,dt,state83.broken73);
                 float y=game73.Plane20Ground(pos);
                 bool low=pos.y-y<25&&fast&&!wreck;
                 if(low){
@@ -301,7 +275,7 @@ namespace Amherst
             }
             internal void Hide73(){
                 if(!root73.activeSelf)return;
-                Light73(false);engine73.Stop();
+                Light73(false);game73.townAudio?.Director23?.Silence83(slot73);
                 game73.town?.SetWash73(slot73,V.zero,0);
                 dust73.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
                 root73.SetActive(false);

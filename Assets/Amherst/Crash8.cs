@@ -131,10 +131,10 @@ namespace Amherst
             if(other!=null)Factions28Nudged(other.attachedRigidbody);
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
-                if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal);
+                if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal,dv,other);
             }else if(closing>1){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
-                if(slide.sqrMagnitude>16)Crash8Scrape(point,slide,normal);
+                if(slide.sqrMagnitude>16)Crash8Scrape(point,slide,normal,dv,other);
             }
             if(other!=null&&crash8Break==null&&other.attachedRigidbody==null&&other.TryGetComponent<SolidBreakable>(out var fragile)
                     &&enter&&hit.impulse.magnitude>fragile.strength){
@@ -181,6 +181,7 @@ namespace Amherst
             float yaw=Vector3.Cross(lever,normal*(dv*chassis.mass)).y/chassis.inertiaTensor.y;
             chassis.angularVelocity+=Vector3.up*Mathf.Clamp(yaw*.35f,-2.4f,2.4f);
         }
+        bool hydrant83;
         void Crash8Impact(Vector3 point,Vector3 normal,float dv,byte kind=0){
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
@@ -189,7 +190,11 @@ namespace Amherst
             Crash8Burst(point,normal,dv);
             Wreck31Impact(point,normal,dv,kind);
             Crash8Dent(point,normal,dv);
-            if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
+            if(crash8SoundWait<=0){
+                crash8SoundWait=.14f;
+                contact83=kind==Wreck31Post?(hydrant83?4:3):kind==1?1:crash8Other is CapsuleCollider?2:0;
+                Crash8Sound(point,normal,dv);
+            }
         }
         void Crash8Sound(Vector3 point,Vector3 normal,float dv){
             if(!On(Valley.Sys.Audio))return;
@@ -198,11 +203,12 @@ namespace Amherst
                 front=true,velocity=chassis.linearVelocity,safePosition=chassis.position,safeRotation=chassis.rotation};
             try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
-        void Crash8Scrape(Vector3 point,Vector3 slide,Vector3 normal){
+        void Crash8Scrape(Vector3 point,Vector3 slide,Vector3 normal,float dv,Collider other){
+            pressure83=Mathf.Max(pressure83,Mathf.Clamp01(Mathf.Sqrt(dv*3))*Mathf.Clamp01(slide.magnitude/9));
+            contact83=other&&other.attachedRigidbody?1:BridgeBarrier(player,1)?3:0;
             if(crash8ScrapeWait>0)return;
             crash8ScrapeWait=.03f;crash8Scrapes++;
             Crash8Sparks(point,slide,normal);
-            if(crash8SoundWait<=0){crash8SoundWait=.32f;Crash8Sound(point,normal,Mathf.Min(2.2f,slide.magnitude*.12f));}
         }
 
         // ---- the map rules ----
