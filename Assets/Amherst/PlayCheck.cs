@@ -259,7 +259,6 @@ namespace Amherst
             "-sidejobs15Probe",
             "-skills16Probe",
             "-world80Probe",
-            "-sounds128Probe",
             "-sounds76Probe",
             "-steps48Probe",
             "-store30Probe",
