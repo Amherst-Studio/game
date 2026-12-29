@@ -153,7 +153,7 @@ namespace Amherst
                     if(first==0)walking=false;else coop16Guests[first].flags&=~F16Walking;
                     g.flags=F16Riding;g.seat=first;
                     Coop16Raise(first,1,1);
-                    Coop16Check(Coop29Stars(first)==1&&Coop29Stars(second)==1,"driver and rider share crime");
+                    Coop16Check(Coop29Stars(first)==1&&Coop29Stars(second)==0,"a passenger is not wanted for the driver");
                 }finally{
                     g.flags=flags;g.seat=seat;
                     if(first==0)walking=true;else coop16Guests[first].flags|=F16Walking;
