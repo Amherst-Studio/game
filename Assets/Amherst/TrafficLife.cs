@@ -329,8 +329,9 @@ namespace Amherst
                 bool seen=d<520*520&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 // The host's frustum says nothing about a guest's street.
                 bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
-                if(!seen&&!kept&&(car.bus30Leg>=0&&d>230*230&&car.crash8==0||
-                   car.gone||d>300*300||car.stuck>35&&d>30*30)){
+                // A friend nearby keeps the street full, but only one who looks keeps a car that has given up.
+                bool over=car.gone||car.stuck>35&&d>30*30;
+                if(!seen&&(!kept&&(car.bus30Leg>=0&&d>230*230&&car.crash8==0||d>300*300)||over&&!GuestSees90(car.lane,250))){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
                 if(car.bus30Leg<0&&!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
@@ -652,7 +653,7 @@ namespace Amherst
                 if(other==car||other.deck!=car.deck||car.meeting.first==other.uid)continue;
                 // A slow turn still owns the crossing. Only release an abandoned reservation.
                 bool holds=other.holding>=0&&!(car.waited>9&&other.speed<.5f&&
-                    (other.gone||other.crash8!=0||!TrafficInside(other)))&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
+                    (car.waited>25||other.gone||other.crash8!=0||!TrafficInside(other)))&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
                 // Still holding the crossing just behind us, we keep the other from going: then we go first, whoever asked first.
                 bool ours=car.holding>=0&&other.want>=0&&(roadNodes[car.holding].point-roadNodes[other.want].point).sqrMagnitude<22*22;
                 bool first=!holds&&!ours&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
@@ -941,9 +942,11 @@ namespace Amherst
                 if(meters>0&&car.meeting.first!=0){
                     var way=dir;
                     var step=car.curving?OnCurve(car,car.along+meters,out way):lane+dir*meters;
+                    // No room beside the road after all: stay in the lane.
+                    if(car.meeting.shoulder92>0&&town.Blocked(step+Life21Right(way)*Mathf.Max(0,car.meeting.shoulder92-car.drift71)+way*(BodyLength(car)*.5f),BodyWidth(car)*.5f))
+                        car.meeting.shoulder92=0;
                     if(car.meeting.shoulder92>0&&!car.curving)step+=Life21Right(way)*Mathf.Min(meters*.45f,Mathf.Max(0,car.meeting.shoulder92-car.drift71));
-                    if(Obstacle22(car,step,way)||Obstacle22(car,step,car.Facing)||ParkedHitsCar(step,way,BodyLength(car),BodyWidth(car))||
-                       car.meeting.shoulder92>0&&town.Blocked(step+way*(BodyLength(car)*.5f),BodyWidth(car)*.5f)){
+                    if(Obstacle22(car,step,way)||Obstacle22(car,step,car.Facing)||ParkedHitsCar(step,way,BodyLength(car),BodyWidth(car))){
                         meters=car.speed=0;car.braking=true;car.waitReason62="meeting";car.waitUid62=car.meeting.first;
                     }
                 }

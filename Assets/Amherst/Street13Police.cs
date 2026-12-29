@@ -322,8 +322,15 @@ namespace Amherst
         // Police need no streamed cell (roads and heights are always loaded), so residency is not asked.
         int street13Dry,street13FarOff,street13Indoors,street13InView,street13Crowded;
         float street13LogAt;
-        bool PoliceVisible90(Vector2 at){
-            if(!coop16ServerOn&&Valley.Visible(data.spans.Position(at,null,1),4))return true;
+        // A place in plain view of the camera, or of a friend. After a dozen failed tries only near places count:
+        // two friends who look opposite ways would else keep every police car away.
+        bool PoliceVisible90(Vector2 at,bool wide){
+            float reach=wide?180:600;
+            float d=(at-player).magnitude;
+            if(!coop16ServerOn&&d<reach&&Valley.Visible(data.spans.Position(at,null,1),4)&&(d<60||Street13Line(player,at)))return true;
+            return GuestSees90(at,Mathf.Min(reach,300));
+        }
+        bool GuestSees90(Vector2 at,float reach){
             if(!coop16On)return false;
             for(int i=coop16ServerOn?1:0;i<coop16Guests.Length;i++){
                 var guest=coop16Guests[i];
@@ -331,7 +338,8 @@ namespace Amherst
                 var delta=at-guest.map;
                 // Allow for the chase camera and its quantized heading.
                 var forward=Direction((guest.pose.menClear>>4)*Mathf.PI/8);
-                if(delta.sqrMagnitude<20*20||delta.sqrMagnitude<600*600&&Vector2.Dot(delta,forward)>-.25f*delta.magnitude)return true;
+                if(delta.sqrMagnitude<20*20||delta.sqrMagnitude<reach*reach&&Vector2.Dot(delta,forward)>-.25f*delta.magnitude&&
+                    (delta.sqrMagnitude<60*60||Street13Line(guest.map,at)))return true;
             }
             return false;
         }
@@ -359,7 +367,7 @@ namespace Amherst
                     Police30.Joins(q,player,going,street13LastSeen,street13Seen,looked,street13Stars);
                 if(!allowed){street13FarOff++;continue;}
                 if(town.InBuilding(q)){street13Indoors++;continue;}
-                if(PoliceVisible90(q)){street13InView++;continue;}
+                if(PoliceVisible90(q,street13Dry>=12)){street13InView++;continue;}
                 bool taken=false;
                 foreach(var c in street13Cops)if(c.on&&(c.map-q).sqrMagnitude<100)taken=true;
                 // Nor on top of anything that drives here.
