@@ -200,7 +200,7 @@ namespace Amherst {
             }
             if(!shelter28State.found&&!shelter28Met&&Shelter28Afoot&&away<22*22){
                 shelter28Met=true;Shelter28Do(9,0,0,0);
-                Tell("A shelter, more or less. Someone left an axe in a stump.",6);
+                Tell("A gazebo, more or less. Someone left an axe in a stump.",6);
             }
             if(!Shelter28Afoot||Move10Limp||Move10Busy||Guns27HandsFull||arms29Held!=0||Switch30Mask||street13Swing>=0||fight30Stomp>=0){
                 Shelter28Leave();return;
@@ -350,7 +350,7 @@ namespace Amherst {
             string[] stage={"","floor and steps","posts and beams","roof","half walls","benches and sign"};
             string boards=s.boards>=need?$"{s.boards}, enough":$"{s.boards} of {need}";
             int lying=0;foreach(var log in s.logs)if(log.by<0)lying++;
-            return $"Shelter: {stage[Mathf.Clamp(shelter28Tasks[next].stage,0,5)]}.  Boards {boards}; logs lying {lying}.";
+            return $"Gazebo: {stage[Mathf.Clamp(shelter28Tasks[next].stage,0,5)]}.  Boards {boards}; logs lying {lying}.";
         }
         internal static string Shelter28Name(string kind)=>kind switch{
             "stone"=>"stones","joist"=>"joists","floor"=>"floor planks","postf"=>"front posts","postb"=>"back posts","beam"=>"beams",
@@ -558,8 +558,8 @@ namespace Amherst {
             }
         }
         void Shelter28PayOut(){
-            StreetPay(Shelter28Pay,"Shelter repaired");
-            Tell("The shelter is whole. The town found $"+Shelter28Pay+" in a drawer. Sit down.",7);
+            StreetPay(Shelter28Pay,"Gazebo repaired");
+            Tell("The gazebo is whole. The town found $"+Shelter28Pay+" in a drawer. Sit down.",7);
             Shelter28Play(5,walker.position);
             Save();
         }
