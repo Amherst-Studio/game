@@ -15,7 +15,9 @@ namespace Amherst
         // In the order of Cars18.
         static readonly VehicleTable[] tune18Kind={VehicleTables.Sedan,VehicleTables.Wagon,VehicleTables.Hatchback,VehicleTables.Pickup,
             VehicleTables.Muscle,VehicleTables.Suv,VehicleTables.Van,VehicleTables.Taxi,VehicleTables.Police,
-            VehicleTables.Sedan,VehicleTables.Ambulance,VehicleTables.Ambulance,VehicleTables.Sedan3};
+            VehicleTables.Sedan,VehicleTables.Ambulance,VehicleTables.Ambulance,VehicleTables.Sedan3,
+            Rally21Rows.Pippin,Rally21Rows.Vetta,Rally21Rows.Quabbin,
+            VehicleTables.Juniper124,VehicleTables.Granite124,VehicleTables.Orchard124};
         static Vector3 Tune18V(Vec v)=>new Vector3(v.X,v.Y,v.Z);
 
         // The kind's row, with the axles and wheels of the street body itself.

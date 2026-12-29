@@ -81,6 +81,7 @@ namespace Amherst
         // LateUpdate, after Update has posed the camera and submitted the town.
         internal void Crash8Frame(){
             if(!ready||!crash8Built)return;
+            if(Deform124Busy)Crash8DamageTick();
             Crash8WatchFrames();
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
@@ -89,7 +90,6 @@ namespace Amherst
                 Crash8CarsTick(dt);
             }
             if(Valley.Headless)return;
-            Crash8DamageTick();
             if(OnSpray18){
                 CrashFrameSpray18(dt);
             }

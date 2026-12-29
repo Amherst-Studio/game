@@ -14,6 +14,7 @@ namespace Amherst
         int reactionId76;
         Voice76.Line76 reactionLine76;
         readonly Dictionary<string,float> history76=new Dictionary<string,float>();
+        int label124Speaker;
         string drawn76;
         int frame76;
         Vector3 head76;
@@ -57,17 +58,18 @@ namespace Amherst
             if(!ProbePavement22(spot,out var pavement,out float bearing)){CheckPeople76(false,"pavements=0");yield break;}
             Talk16ProbeStand(pavement,bearing);
             for(int i=0;i<180&&(i<40||Talk16ProbeQueued);i++)yield return null;
-            var ahead=Direction(bearing);var right=Life21Right(ahead);
+            var ahead=Direction(bearing);
             var center=player+ahead*3;
             FolkClear();
             TalkSuspend22(Valley.Time);interrupted22=default;
+            // Only the strip along the sidewalk was checked for walls.
             for(int i=0;i<6;i++){
-                var f=FolkMake(i,center+right*((i%3-1)*1.1f)+ahead*(i/3),bearing+Mathf.PI);
+                var f=FolkMake(i,center+ahead*i*1.4f,bearing+Mathf.PI);
                 f.state=FolkState.Standing;f.clock=500;f.jogger=false;f.pace=0;f.face=player;
                 f.act=Doing.Talk;f.wear=0;f.group=++groupSerial;
                 TalkKnow22(i).leaveAlone=Valley.Time+125;
             }
-            HoldCamera(data.World(player-ahead*1.5f,1.52f),data.World(center,1.28f),62);
+            HoldCamera(data.World(player+ahead*.35f,1.52f),data.World(center,1.28f),62);
             string[] labels={"bump","honk","gun"};
             Word[] events={Word.bumped,Word.honked,Word.shot};
             string[] groups={Bump76,Horn76,Gun76};
@@ -75,18 +77,35 @@ namespace Amherst
             Voice76.ticks76=0;Voice76.frames76=0;
             float start=Time.realtimeSinceStartup;
             int step=0;
+            var end124Label=new WaitForEndOfFrame();
             while(Time.realtimeSinceStartup-start<120){
                 yield return null;
                 peak76=Mathf.Max(peak76,Voice76.Count76(out _));
                 if(step>=6||Time.realtimeSinceStartup-start<3+step*20)continue;
                 int k=step%3;int slot=step++;
+                // Put each witness first in line and let the head pose settle before the cue.
+                for(int i=0;i<6;i++){
+                    var witness=folks[(slot+i)%6];
+                    witness.map=center+ahead*i*1.4f;
+                    witness.lift=folkWalks.Lift(witness.map);
+                }
+                TalkSuspend22(Valley.Time);
+                ambientAt22=reactionAt22=Valley.Time+2;
+                yield return null;
+                yield return null;
                 var f=folks[slot];
+                label124Speaker=f.id;
+                reactionLine76=null;drawn76=null;frame76=-1;
                 if(k==0){f.bump=.45f;f.bumpWay=ahead;}
                 Events20ProbeOfferDrop();                       // a mission call mutes the street
                 int before=spoken76;
                 TalkDeed22(events[k],slot);
-                yield return new WaitForSecondsRealtime(.22f);
-                yield return new WaitForEndOfFrame();
+                // Match the rendered frame to this speaker, even when audio starts late.
+                float until124Label=Time.realtimeSinceStartup+1;
+                do{
+                    yield return end124Label;
+                    if(frame76==Time.frameCount&&Voice76.Audible76(100000+label124Speaker,reactionLine76))break;
+                }while(Time.realtimeSinceStartup<until124Label);
                 Vector3 pt=lens.WorldToScreenPoint(head76);
                 float x=pt.x/Hud.Scale,y=Hud.H-pt.y/Hud.Scale;
                 bool visible=frame76==Time.frameCount&&pt.z>0&&x>0&&x<Hud.W&&y>0&&y<Hud.H&&
@@ -95,7 +114,7 @@ namespace Amherst
                     activePerson.person.female?"people.gunWoman.afraid":groups[k];
                 CheckPeople76(visible&&spoken76>before&&reactionId76==f.id&&reactionLine76?.group==expected80&&
                     drawn76==reactionLine76.text&&Voice76.Audible76(100000+f.id,reactionLine76),
-                    $"{labels[k]} event={step} voice={reactionLine76?.voice} head={x:F0},{y:F0} bottom={box76.yMax:F0} frame={frame76}");
+                    $"{labels[k]} event={step} voice={reactionLine76?.voice} group={reactionLine76?.group} expected={expected80} head={x:F0},{y:F0} bottom={box76.yMax:F0} frame={frame76}");
                 SaveView("people76-"+labels[k]+(step>3?"-2":"")+".png");
             }
             probing76=false;

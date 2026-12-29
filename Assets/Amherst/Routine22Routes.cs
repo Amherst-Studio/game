@@ -145,7 +145,14 @@ namespace Amherst
         bool Locate22(Vector2 p,Duty22 job,out Stop22 s,int requiredRoad62=-1)
         {
             s=default;
-            if (!RoadNear(p,out var r) || (requiredRoad62>=0 && r.id!=requiredRoad62) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
+            // Outside the host's tiles the road geometry is still in the map.
+            if (!RoadNear(p,out var r))
+            {
+                if (job!=Duty22.Mail || !coop16On || coop16Client || (uint)requiredRoad62>=data.roads.Length) return false;
+                net124Road.roadIds[0]=requiredRoad62;
+                r=data.ScanRoads(net124Road,p);
+            }
+            if ((requiredRoad62>=0 && r.id!=requiredRoad62) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
                 r.distance < r.width-.25f || r.distance > r.width + (job == Duty22.Delivery ? 29 : 8) ||
                 data.spans.At(r.point) != null || job == Duty22.Refuse &&
                 (CollectionDay22(r) != RoutineDay22 || Collected22(p))) return false;
@@ -219,9 +226,257 @@ namespace Amherst
             return false;
         }
 
+        // Only the crowd keeper can see the yards. The host still drives the one van.
+        const byte Net124Street=53,Net124Offer=0,Net124Stop=1,Net124Return=2,Net124Tap=3,Net124Crash=4;
+        struct Net124Route
+        {
+            internal Stop22 first,second;
+            internal int serial;
+            internal double until;
+        }
+        readonly Tile net124Road=new Tile{roadIds=new int[1]};
+        readonly Net124Route[] net124Routes=new Net124Route[Net16.Net16Session.MaxPeers];
+        int net124Keeper,net124Serial,net124Ticket,net124Van,net124Leg;
+        bool net124Waiting,net124Served;
+        double net124Search;
+        Stop22 net124Second,net124Post;
+
+        void Net124ResetMail()
+        {
+            Array.Clear(net124Routes,0,net124Routes.Length);
+            var r=rounds22[2];
+            if (net124Keeper!=0 || coop16Client)
+            {
+                if (r.car!=null || net124Waiting) EndRound22(r);
+                mailScanning22=false;
+            }
+            net124Keeper=0; net124Waiting=false; net124Search=0;
+        }
+
+        static void Net124WritePost(Net16.Net16Writer w,in Stop22 s)
+        {
+            w.F32(s.target.x); w.F32(s.target.y);
+            w.I16(s.source.x); w.I16(s.source.y);
+        }
+        static Stop22 Net124ReadPost(Net16.Net16Reader r)
+        {
+            var p=new Vector2(r.F32(-Coop16Edge,Coop16Edge),r.F32(-Coop16Edge,Coop16Edge));
+            var key=new Vector2Int(r.I16(),r.I16());
+            var delta=Cell(p)-key;
+            if (Math.Abs(delta.x)>1 || Math.Abs(delta.y)>1) r.Ok=false;
+            return new Stop22{target=p,source=key};
+        }
+        void Net124HearStreet(int from,Net16.Net16Reader reader)
+        {
+            int kind=reader.Byte();
+            if (coop16Client && (kind==Net124Tap || kind==Net124Crash))
+            {
+                var at=new Vector2(reader.F32(-Coop16Edge,Coop16Edge),reader.F32(-Coop16Edge,Coop16Edge));
+                int hard=kind==Net124Crash?reader.Byte():0;
+                if (!Coop29Done(reader,hard<=1)) return;
+                if (kind==Net124Crash) Life21Heard(hard!=0?"car/bump_hard":"car/bump_mid",at,0);
+                else LifeFx82("fx.mailtap82",data.World(at,1),.23f);
+                return;
+            }
+            int serial=reader.Byte();
+            var r=rounds22[2];
+            if (coop16Client && kind==Net124Stop)
+            {
+                int ticket=reader.I32(),van=reader.U16();
+                var post=Net124ReadPost(reader);
+                if (!Coop29Done(reader)) return;
+                if (!RoutineOn22 || coop29Keeper!=Coop16Me || serial!=coop29Serial)
+                {
+                    Net124Reply(serial,ticket,0);
+                    return;
+                }
+                if (r.car!=null) EndRound22(r);
+                net124Keeper=Coop16Me; net124Serial=serial; net124Ticket=ticket; net124Van=van;
+                net124Post=post; net124Waiting=true; net124Served=false;
+                net124Search=Coop16Now+5; mailScanning22=false;
+                return;
+            }
+            if (coop16Client || !Coop29IsKeeper(from) || !RoutineOn22) return;
+            if (kind==Net124Offer && serial!=coop29Serials[from]) return;
+            if (kind==Net124Offer)
+            {
+                var first=Net124ReadPost(reader); var second=Net124ReadPost(reader); first.road=reader.I32();
+                if (!Coop29Done(reader,(uint)first.road<data.roads.Length) || !Coop16MayPassOn(from,Coop29Channel.News) || r.car!=null || !Now22.Mail) return;
+                net124Routes[from]=new Net124Route{first=first,second=second,serial=serial,until=Coop16Now+6};
+                return;
+            }
+            if (kind!=Net124Return) { reader.Ok=false; return; }
+            int token=reader.I32(),served=reader.Byte();
+            if (!Coop29Done(reader,served<=2) || !net124Waiting || from!=net124Keeper || serial!=net124Serial ||
+                token!=net124Ticket || !r.HasCar || !r.parked || r.car.crash8!=0 || r.car.gone) return;
+            if (served==0 || (coop16Guests[from].map-r.stop.target).sqrMagnitude>200*200) { EndRound22(r); return; }
+            if (served==2)
+            {
+                if (r.dwell>=(r.stop.window?1.8f:1)) Net124MailTap(r.stop,from);
+                return;
+            }
+            if (!deliveredMail22.Contains(r.stop.target)) { EndRound22(r); return; }
+            net124Waiting=false; r.car.away23=0;
+            if (++net124Leg==2 || !Now22.Mail) { EndRound22(r); return; }
+            Indicate22(ref r.car.manners22,0,0);
+            r.stop=net124Second; r.parked=false; r.elapsed=r.dwell=0;
+        }
+
+        void Net124MailTap(in Stop22 stop,int source)
+        {
+            if (!deliveredMail22.Add(stop.target)) return;
+            mailboxVisits22++;
+            if (!coop16ServerOn) LifeFx82("fx.mailtap82",data.World(stop.target,1),.23f);
+            if (!coop16On) return;
+            if (coop16Client)
+            {
+                net124Served=true;
+                Net124Reply(net124Serial,net124Ticket,2);
+            }
+            else Net124StreetCue(Net124Tap,stop.target,source);
+        }
+
+        void Net124StreetCue(byte kind,Vector2 at,int source,bool hard=false)
+        {
+            if (!coop16On || coop16Client) return;
+            var w=Coop16Begin16(Net124Street);
+            w.Byte(kind); w.F32(at.x); w.F32(at.y);
+            if (kind==Net124Crash) w.Bool(hard);
+            float reach=kind==Net124Crash?150:60;
+            for (int i=1;i<coop16Guests.Length;i++)
+                if (i!=source && Coop29Present(i) && (coop16Guests[i].map-at).sqrMagnitude<reach*reach)
+                    coop16.Send(i,w.Data,w.Length,false);
+        }
+
+        bool Net124Dispatch(Round22 r,int id)
+        {
+            var route=net124Routes[id];
+            if (route.until<=Coop16Now || route.serial!=coop29Serials[id] || !Coop29IsKeeper(id)) return false;
+            net124Routes[id]=default;
+            var a=route.first; var b=route.second; var eye=coop16Guests[id].map;
+            if ((a.target-eye).sqrMagnitude>150*150 || (b.target-eye).sqrMagnitude>180*180 ||
+                !MailStop22(a.target,a.source,out var start,a.road) || !MailStop22(b.target,b.source,out var next,start.road) ||
+                start.step!=next.step) return false;
+            float gap=MailDistance22(start.centre,start.segment,next);
+            if (gap<2 || gap>150 || !Dispatch22(r,start,true)) return false;
+            net124Keeper=id; net124Serial=route.serial; net124Leg=0; net124Second=next;
+            net124Waiting=false;
+            return true;
+        }
+
+        void Net124Park(Round22 r)
+        {
+            if (r.dwell>75) { EndRound22(r); return; }
+            if (net124Waiting || r.dwell<.32f) return;
+            net124Waiting=true; net124Serial=coop29Serials[net124Keeper];
+            if (!r.stop.window) r.car.away23=r.uid;
+            var w=Coop16Begin16(Net124Street);
+            w.Byte(Net124Stop); w.Byte(net124Serial); w.I32(++net124Ticket); w.U16(r.uid); Net124WritePost(w,r.stop);
+            coop16.Send(net124Keeper,w.Data,w.Length,true);
+        }
+
+        // Report contact immediately. The van waits for a separate all-aboard.
+        void Net124Reply(int serial,int ticket,int result)
+        {
+            var w=Coop16Begin16(Net124Street);
+            w.Byte(Net124Return); w.Byte(serial); w.I32(ticket); w.Byte(result);
+            Coop16Send(w);
+        }
+
+        void Net124ReturnVan(Round22 r)
+        {
+            if (r.HasWorker && !Interrupted22(r.worker)) FolkRemove(Array.IndexOf(folks,r.worker));
+            else Release22(r.worker,r.person);
+            r.worker=null;
+            EndRound22(r);
+            Net124Reply(net124Serial,net124Ticket,net124Served?1:0);
+        }
+
+        void Net124GuestMail(float dt)
+        {
+            var r=rounds22[2];
+            if (coop29Keeper!=Coop16Me)
+            {
+                if (net124Waiting) { Release22(r.worker,r.person); r.worker=null; EndRound22(r); }
+                mailScanning22=false;
+                return;
+            }
+            if (!net124Waiting)
+            {
+                if (!Now22.Mail || !folkReady || folkPrefill!=0 || Coop16Now<net124Search) return;
+                if (collectedDay22!=RoutineDay22) { collectedDay22=RoutineDay22; deliveredMail22.Clear(); }
+                if (!mailScanning22)
+                {
+                    int k=r.pick++%9;
+                    Candidate22(r,Cell(player)+new Vector2Int(k%3-1,k/3-1),out _);
+                    net124Search=Coop16Now+.115;
+                    return;
+                }
+                MailSlice22();
+                if (mailScanning22 || !mailFound22 || !MailPresent22(mailFrom22) || !MailPresent22(mailNext22) ||
+                    (mailNext22.target-player).sqrMagnitude>180*180) return;
+                var w=Coop16Begin16(Net124Street); w.Byte(Net124Offer); w.Byte(coop29Serial);
+                Net124WritePost(w,mailFrom22); Net124WritePost(w,mailNext22); w.I32(mailFrom22.road);
+                net124Search=Coop16Now+2;
+                Coop16Send(w,false);
+                return;
+            }
+            // The reliable stop can beat the first parked car snapshot.
+            if (r.car==null)
+            {
+                if (Coop16Now>net124Search) { Net124ReturnVan(r); return; }
+                foreach (var c in traffic)
+                {
+                    if (c.uid!=net124Van || c.duty22!=Duty22.Mail || Mathf.Abs(c.speed)>.2f ||
+                        (c.lane-net124Post.target).sqrMagnitude>12*12) continue;
+                    if (!MailPresent22(net124Post) || !MailStop22(net124Post.target,net124Post.source,out var s,c.road.id) ||
+                        !MailReach22(ref s)) { Net124ReturnVan(r); return; }
+                    r.car=c; r.uid=c.uid; r.stop=s; r.parked=true; r.finished=false;
+                    r.leg=0; r.dwell=r.pause=0;
+                    break;
+                }
+                if (r.car==null) return;
+            }
+            r.dwell+=dt;
+            if (!r.HasCar || !traffic.Contains(r.car) || Mathf.Abs(r.car.speed)>.5f || r.dwell>70 ||
+                r.worker!=null && (!r.HasWorker || Interrupted22(r.worker))) { Net124ReturnVan(r); return; }
+            if (r.stop.window)
+            {
+                if (r.dwell<1.8f) return;
+                Net124Window(r);
+                Net124ReturnVan(r);
+                return;
+            }
+            if (r.worker==null)
+            {
+                if (!Net124StepOut(r) && r.dwell>4) Net124ReturnVan(r);
+                return;
+            }
+            if (!r.finished && r.dwell<=40 && r.leg<=3) return;
+            if (r.leg>6) Net124ReturnVan(r);
+            else if (r.leg<4) { r.leg=4; r.finished=false; }
+        }
+
+        void Net124Window(Round22 r)
+        {
+            var van=Cars18.Body(Cars18.Van);
+            var window=r.car.lane+r.car.forward*van.Seat.z+RoutineRight22(r.car.forward)*van.width;
+            if ((window-r.stop.target).sqrMagnitude<=1.2f*1.2f) ServeMail22(r.stop);
+        }
+        bool Net124StepOut(Round22 r)
+        {
+            bool mail=r.duty==Duty22.Mail;
+            int wear=Worker22|(mail ? Bag22 : Parcel22);
+            r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear,atVan:mail);
+            if (r.worker==null) return false;
+            r.person=r.worker.id;
+            Drivers23StepOut(r.car,r.worker);
+            return true;
+        }
+
         void ServeMail22(in Stop22 stop)
         {
-            if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) { mailboxVisits22++; LifeFx82("fx.mailtap82", data.World(stop.target,1),.23f); }
+            if (MailPresent22(stop)) Net124MailTap(stop,0);
         }
 
         bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s,int requiredRoad62=-1)
@@ -455,7 +710,7 @@ namespace Amherst
             return spare;
         }
 
-        bool Dispatch22(Round22 round,in Stop22 s)
+        bool Dispatch22(Round22 round,in Stop22 s,bool net124Remote=false)
         {
             if (trafficTarget<=0 || traffic.Count>=PoolCars ||
                 round.duty!=Duty22.Refuse && round.duty!=Duty22.Mail && (s.wait-FolkEye).sqrMagnitude>88*88 ||
@@ -463,7 +718,7 @@ namespace Amherst
                     (s.first-FolkEye).sqrMagnitude>90*90) ||
                 (round.duty==Duty22.Mail ? Coop29RoundDistance(s.centre) : (s.centre-player).sqrMagnitude)>135*135 ||
                 !Approach22(s,round.duty==Duty22.Mail?MailApproach22:26,out int to,out var start) ||
-                !town.Resident(Cell(start))) return false;
+                !net124Remote && !town.Resident(Cell(start))) return false;
             if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
             bool hidden=Hidden22(start,15);
             if (!hidden && (coop16On ? Coop16Nearest2(start) : (start-FolkEye).sqrMagnitude)<78*78) return false;
@@ -546,6 +801,7 @@ namespace Amherst
             if (round.duty==Duty22.Mail)
             {
                 mailScanning22=false;
+                net124Keeper=0; net124Waiting=false;
                 if (round.HasCar) Indicate22(ref round.car.manners22,0,0);
             }
             var w=round.worker;
@@ -630,7 +886,11 @@ namespace Amherst
                 if (r.car==null) { r.cooldown-=dt; continue; }
                 r.elapsed+=dt;
                 if (!r.HasCar || !traffic.Contains(r.car) || r.car.crash8!=0 || r.car.gone ||
-                    r.car.road.id!=r.stop.road || r.car.curving || !town.Resident(Cell(r.stop.centre)) ||
+                    r.car.road.id!=r.stop.road || r.car.curving ||
+                    (r.duty==Duty22.Mail && net124Keeper!=0 ?
+                        !Coop29IsKeeper(net124Keeper) ||
+                        (coop16Guests[net124Keeper].map-r.stop.target).sqrMagnitude>200*200 :
+                        !town.Resident(Cell(r.stop.centre))) ||
                     ((r.worker!=null || r.duty==Duty22.Bus) && (!r.HasWorker || Interrupted22(r.worker))) ||
                     (!r.parked && (r.elapsed>80 || !Due22(r.duty,now))))
                 {
@@ -643,12 +903,11 @@ namespace Amherst
                 if (mail)
                 {
                     Indicate22(ref r.car.manners22,3,dt);
+                    if (net124Keeper!=0) { Net124Park(r); continue; }
                     if (r.stop.window)
                     {
                         if (r.dwell<1.8f || mailScanning22) continue;
-                        var van=Cars18.Body(Cars18.Van);
-                        var window=r.car.lane+r.car.forward*van.Seat.z+RoutineRight22(r.car.forward)*van.width;
-                        if ((window-r.stop.target).sqrMagnitude<=1.2f*1.2f) ServeMail22(r.stop);
+                        Net124Window(r);
                         LeavePost22(r);
                         continue;
                     }
@@ -663,20 +922,11 @@ namespace Amherst
                         if (!mailScanning22) LeavePost22(r);
                         continue;
                     }
-                    int wear=Worker22|(r.duty==Duty22.Mail ? Bag22 : Parcel22);
-                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear,atVan:mail);
-                    if (r.worker==null)
+                    if (Net124StepOut(r)) changedFolk22=true;
+                    else if (r.dwell>4 && (!mail || !mailScanning22))
                     {
-                        // Allow a pedestrian time to clear the door.
-                        if (r.dwell>4 && (!mail || !mailScanning22))
-                        {
-                            if (mail) LeavePost22(r); else EndRound22(r);
-                        }
-                        continue;
+                        if (mail) LeavePost22(r); else EndRound22(r);
                     }
-                    changedFolk22=true;
-                    r.person=r.worker.id;
-                    Drivers23StepOut(r.car,r.worker);
                 }
                 if (r.duty==Duty22.Refuse && r.dwell>3.8f)
                 {
@@ -734,7 +984,13 @@ namespace Amherst
                         int id=r.eye++%coop16Guests.Length;
                         if(id==Coop16Me){if(!coop16ServerOn)break;continue;}
                         var g=coop16Guests[id];
-                        if(g.here&&g.heard&&town.Resident(Cell(g.map))){centre=g.map;break;}
+                        if (r.duty==Duty22.Mail && Coop29IsKeeper(id))
+                        {
+                            if (Net124Dispatch(r,id)) return;
+                            continue;
+                        }
+                        if(g.here&&g.heard&&town.Resident(Cell(g.map)) &&
+                            (r.duty!=Duty22.Mail || Coop29Keeper(id)==255)){centre=g.map;break;}
                     }
                 }
                 var key=Cell(centre)+new Vector2Int(k%3-1,k/3-1);
@@ -847,7 +1103,7 @@ namespace Amherst
             }
             if (f.state==FolkState.Standing && (f.wear & Child22)!=0 && f.act==Doing.Bus)
                 return true;
-            if ((f.wear & Worker22)==0 || coop16Client) return false;
+            if ((f.wear & Worker22)==0 || coop16Client && (!net124Waiting || rounds22[2].worker!=f)) return false;
             for (int i=2;i<rounds22.Length;i++)
             {
                 var r=rounds22[i];

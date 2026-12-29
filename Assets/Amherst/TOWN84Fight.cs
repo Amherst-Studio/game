@@ -19,6 +19,8 @@ namespace Amherst
         }
         internal bool TownSight84(Vector2 at)=>Guns27Sight(Guns27Chest(player,1),Guns27Chest(at,1));
 
+        // Quest hits use scene assists. Shot target 7 belongs to police dogs.
+        const int Net124QuestHit=8;
         void TownTrace84(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){
             var h=Events16Host.Live;
             if(h==null)return;
@@ -26,7 +28,7 @@ namespace Amherst
                 var foot=data.World(at,town.WalkLift(at));
                 bool head=!down&&Guns27Ball(from,dir,foot+Vector3.up*1.61f,.18f,least,ref best);
                 if(head||(down?Guns27Ball(from,dir,foot+Vector3.up*.22f,.46f,least,ref best):
-                    Guns27Post(from,dir,foot,.28f,1.5f,least,ref best)))hit=new Guns27Hit{kind=7,index=i,head=head};
+                    Guns27Post(from,dir,foot,.28f,1.5f,least,ref best)))hit=new Guns27Hit{kind=Net124QuestHit,index=i,head=head};
             }
         }
 

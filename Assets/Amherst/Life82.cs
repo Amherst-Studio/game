@@ -293,9 +293,9 @@ namespace Amherst
             c.approaching82=false;
             if(delta.sqrMagnitude>16*16)return;
             string key=c.manners22.job==Job22.Tractor?"fx.tractor82":c.manners22.job==Job22.Bus?"fx.bus82":
-                c.type switch{Cars18.Pickup=>"fx.bed82",Cars18.BoxTruck=>"fx.cargo82",Cars18.Van=>"fx.van82",Cars18.Taxi=>"fx.taxi82",_=>null};
+                c.type switch{Cars18.Pickup or Cars18.Granite124=>"fx.bed82",Cars18.BoxTruck=>"fx.cargo82",Cars18.Van=>"fx.van82",Cars18.Taxi=>"fx.taxi82",_=>null};
             if(key!=null)LifeFx82(key,at-facing*1.35f+Vector3.up,.19f,.83f);
-            bool heavy=c.type is Cars18.Wagon or Cars18.Suv or Cars18.Pickup or Cars18.Van or Cars18.BoxTruck;
+            bool heavy=c.type is Cars18.Wagon or Cars18.Suv or Cars18.Pickup or Cars18.Van or Cars18.BoxTruck or Cars18.Granite124 or Cars18.Juniper124 or Cars18.Orchard124;
             string tires=GroundKind(c.lane,false) switch{
                 Valley.Ground.Forest when Valley.Wet<.25f=>heavy?"fx.leaf182":"fx.leaf082",
                 Valley.Ground.Dirt=>heavy?"fx.grit182":"fx.grit082",

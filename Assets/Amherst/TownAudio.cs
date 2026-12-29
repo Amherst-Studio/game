@@ -61,8 +61,8 @@ namespace Amherst
         }
 
         internal static string Vehicle23(int type)=>type switch{
-            Rally21.Pippin=>"rally",Rally21.Vetta=>"box",Rally21.Quabbin=>"pickup",Cars18.Wagon=>"wagon",Cars18.Hatchback=>"hatchback",Cars18.Pickup=>"pickup",
-            Cars18.Muscle=>"muscle",Cars18.Suv=>"suv",Cars18.Van=>"van",Cars18.Taxi=>"taxi",
+            Rally21.Pippin=>"rally",Rally21.Vetta=>"box",Rally21.Quabbin=>"pickup",Cars18.Wagon or Cars18.Orchard124=>"wagon",Cars18.Hatchback=>"hatchback",Cars18.Pickup or Cars18.Granite124=>"pickup",
+            Cars18.Muscle=>"muscle",Cars18.Suv or Cars18.Juniper124=>"suv",Cars18.Van=>"van",Cars18.Taxi=>"taxi",
             Cars18.Police=>"police",Cars18.Ambulance=>"ambulance",Cars18.BoxTruck=>"truck",_=>"sedan"};
 
         // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.

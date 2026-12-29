@@ -133,7 +133,7 @@ namespace Amherst
         int Heat21Fine(int full)=>heat21Gave?full/2:full;
 
         // ------------------------------------------------------------ the two clues
-        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan"};
+        static readonly string[] heat21TypeNames={"sedan","wagon","hatchback","pickup","muscle car","SUV","van","taxi","police car","sedan","ambulance","box truck","sedan","rally car","rally car","pickup","crossover","crew cab","station wagon"};
         static readonly string[] heat21PaintNames={"white","dark green","blue","silver","black","red","silver","navy","gray","white","maroon","charcoal"};
         // Taxi, police car, ambulance and the white sedan are drawn in their own colours whatever the paint says.
         static bool Heat21Livery(int type)=>type==7||type==8||type==10||type==12;

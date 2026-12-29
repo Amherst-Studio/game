@@ -71,9 +71,18 @@ namespace Amherst
                 // Once, in the middle: walk away. It has to start again and he stays locked.
                 if(!walkedOff&&candidoBeat==CandidoBeat.Bag){
                     walkedOff=true;
-                    yield return Missions13Travel(CandidoSpot+new Vector2(0,300),false,15);
+                    // Stay on the west sidewalk. Driving through the square can start a pursuit.
+                    var near124Candido=new Vector2(-414.5f,1411);
+                    var mid124Candido=new Vector2(-414.4f,1301);
+                    yield return Missions13WalkTo(near124Candido,3);
+                    yield return Missions13WalkTo(mid124Candido,4);
+                    yield return Missions13WalkTo(new Vector2(-408,1212),5);
                     yield return Missions13Wait(1);
-                    Missions13Check(candidoLocked&&candidoBeat==CandidoBeat.Waiting,"walking off early starts the scene again",candidoBeat+" "+candidoLocked+" "+Vector2.Distance(player,CandidoSpot));
+                    float distance124Candido=Vector2.Distance(player,CandidoSpot);
+                    Missions13Check(distance124Candido>220&&candidoLocked&&candidoBeat==CandidoBeat.Waiting,"walking off early starts the scene again",candidoBeat+" "+candidoLocked+" "+distance124Candido);
+                    // Get back within walking range before the travel helper tries to fetch the car.
+                    yield return Missions13WalkTo(mid124Candido,4);
+                    yield return Missions13WalkTo(near124Candido,3);
                     continue;
                 }
                 var beat=candidoBeat;

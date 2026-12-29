@@ -30,6 +30,12 @@ namespace Amherst
             Bus30Appearance:type|((paint%12+12)%12)<<8;
         static int Coop29Colour(int data)=>data==Bus30Appearance?6:data>>8;
         static bool Coop29Fleet(int data)=>data==Bus30Appearance||data>=0&&(data&255)<Cars18.Loaded&&(data>>8)<12;
+        // Paints 12 through 15 were unused. Keep all 192 original pairs at their old codes.
+        static int Cars124Code(int type,int paint)=>type<16?type|(paint<<4):192+(type-16)*12+paint;
+        static int Cars124Appearance(int code){
+            int pair=code&255;
+            return pair<192?Coop29Paint(pair&15,pair>>4):Coop29Paint(16+(pair-192)/12,(pair-192)%12);
+        }
         static bool Coop29Car(in Coop29Item t)=>t.kind==1||t.kind==2&&Coop29Fleet(t.data);
         int Coop29Index(int number){
             for(int i=0;i<coop29Count;i++)if(coop29Things[i].number==number)return i;
@@ -258,7 +264,7 @@ namespace Amherst
         // Only the host determines the appearance of the claimed car.
         // The full lot id (or a numbered left car) travels in value.
         static int Coop29CarCode(int type,int paint,float yaw)=>
-            (type&15)|((paint%12+12)%12)<<4|((Mathf.RoundToInt(yaw*128/Mathf.PI)&255)<<8);
+            Cars124Code(type,(paint%12+12)%12)|((Mathf.RoundToInt(yaw*128/Mathf.PI)&255)<<8);
         static float Coop29CarYaw(int code)=>(code>>8)*(Mathf.PI/128);
         bool Coop29Claim(Street13Find found,Vector2 at,float yaw,int type,int paint){
             if(coop16Asked>=0)return true;
@@ -403,8 +409,8 @@ namespace Amherst
                 for(int j=0;j<coop29Count;j++)if(coop29Things[j].garage==garage)existing=j;
                 for(int j=0;j<coop29Loans.Length;j++)if(coop29Loans[j].garage==garage)return;
                 if(q.kind==3){
-                    int paint=Coop29Paint(q.index&15,q.index>>4&15);
-                    if(!Coop29Fleet(paint)||((q.index>>4)&15)>=12)return;
+                    int paint=Cars124Appearance(q.index);
+                    if(!Coop29Fleet(paint))return;
                     if(q.value<0&&(coop29Loans[seat].kind!=0||(g.heard||coop29HeldCar[seat]!=0)&&coop29HeldCar[seat]!=paint+1))return;
                     if(existing>=0){
                         var saved=coop29Things[existing];

@@ -144,19 +144,21 @@ namespace Amherst.TownSound
                 weight75[k]=next;
                 var s=a[k];var p=s.Pcm;
                 double scale=(double)p.Length/s.Fires75,at=(fires75%s.Fires75)*scale,inc=step*scale;
-                float delta=(next-w)/n,unit=s.Gain75/32768;
+                // Fold the layer gain into the ramp once per block.
+                float unit=s.Gain75/32768,delta=(next-w)*unit/n;
+                w*=unit;
                 // Most blocks never reach the seam.
                 if(at+n*inc<p.Length-1){
                     for(int i=0;i<n;i++){
                         int j=(int)at;
                         float x=p[j]+(p[j+1]-p[j])*(float)(at-j);
-                        w+=delta;dst[i]+=x*w*unit;at+=inc;
+                        w+=delta;dst[i]+=x*w;at+=inc;
                     }
                 }else{
                     for(int i=0;i<n;i++){
                         int j=(int)at;
                         float x=p[j]+(p[j+1==p.Length?0:j+1]-p[j])*(float)(at-j);
-                        w+=delta;dst[i]+=x*w*unit;
+                        w+=delta;dst[i]+=x*w;
                         at+=inc;if(at>=p.Length)at-=p.Length;
                     }
                 }

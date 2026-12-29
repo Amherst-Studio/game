@@ -155,7 +155,7 @@ namespace Amherst
             public Transform coop29Phone;
             public bool coop29Style;
             public Material coop29Glass,coop29Wheel;
-            public readonly List<Mesh> coop29Meshes=new List<Mesh>();
+            internal Transform deform124Model;
             public Switch30Departure Switch30Leaving;
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
@@ -194,6 +194,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
@@ -264,7 +265,7 @@ namespace Amherst
             if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
             bool left=(walking||riding||aboard14||street13Other||triumph)&&!missions13Lent;
-            if(left)flags|=F16Parked;
+            if(left&&!Summon124Moving)flags|=F16Parked;
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
@@ -555,14 +556,7 @@ namespace Amherst
                     g.shell.SetPositionAndRotation(g.at,turn);
                     g.travel+=g.speed*dt;
                 }
-                for(int i=0;i<4;i++){
-                    var hub=g.hubHome[i]-Vector3.up*g.lift;
-                    var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
-                    var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
-                    var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
-                    if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
-                    if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
-                }
+                Summon124Wheels(g,parked,Wreck31At(Wreck31Own(g.coop29Id)));
             }
             if(shell){
                 var damage=Wreck31At(Wreck31Own(g.coop29Id));
@@ -638,6 +632,7 @@ namespace Amherst
             if(g.coop29Fall!=null){P1DrawDoll(g.coop29Fall);return;}
             bool boat=g.pose.pose==Lake27BoatPose;
             bool bus=g.bus30Ride>=0;
+            int rideShape124=-1;
             // Whose seat are they in?
             Vector3 at=g.at;Quaternion facing=turn;bool seated=!foot;
             if(riding){
@@ -651,9 +646,10 @@ namespace Amherst
                         boat=lake27Riding;
                         if(boat){var t=Lake27Boat.Live.body.transform;at=t.position;facing=t.rotation;}
                         else if(aboard14&&rideCar14!=null){var pose=CarPose14(rideCar14);at=pose.GetPosition();facing=pose.rotation;}
-                        else{at=car.position;facing=car.rotation;}
+                        else{at=car.position;facing=car.rotation;if(Taken18)rideShape124=DrivenShape56;}
                     }else{
                         var d=coop16Guests[g.seat];at=d.at;facing=Quaternion.Euler(d.pitch,d.yaw*Mathf.Rad2Deg,d.roll);boat=d.pose.pose==Lake27BoatPose;
+                        rideShape124=(d.flags&F16Other)!=0?d.type:d.shape78;
                     }
                 }else if(!Coop29Phone(g))near=false;
             }
@@ -671,7 +667,10 @@ namespace Amherst
                 if(body52!=null)seat=body52.Seat+new Vector3(0,.088f,.005f);
                 if(bus)seat=Bus30Place(g.coop29Id);
                 else if(boat)seat=riding?Coop29Passenger((g.ride>>4)&3,true):Lake27Table.Seat+new Vector3(0,.1f,.02f);
-                else if(riding)seat=Coop29Passenger((g.ride>>4)&3,false);
+                else if(riding){
+                    int place=(g.ride>>4)&3;
+                    seat=rideShape124>=Cars18.Juniper124?Cars18.Passenger124(rideShape124,place):Coop29Passenger(place,false);
+                }
                 if(!triumph&&!riding&&!boat)seat+=Stature27.SeatShift(rig.stature);
                 if(!triumph&&!boat)rig.body.localScale=Vector3.one*(gt?.85f:.9f);
                 rig.body.SetPositionAndRotation(at,facing);

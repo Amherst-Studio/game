@@ -1,0 +1,120 @@
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // The two garage bodies have their own meshes. All other models already travel in the fleet.
+        bool Summon124Body(Neighbor c,Matrix4x4 pose){
+            if(summon124Model!=0&&summon124Model!=1)return false;
+            var p=Summon124PeerAt(Coop16Me);
+            Summon124Shell(p,summon124Model,summon124Paint,pose.GetPosition(),pose.rotation,c.traveled);
+            return true;
+        }
+        void Summon124Shell(Summon124Peer p,int model,int paint,Vector3 at,Quaternion turn,float travel){
+            var g=p.view;
+            g.flags=model==0?F16Coupe:0;g.finish=paint;g.travel=travel;
+            Coop16Shell(g);
+            if(!g.shell.gameObject.activeSelf)g.shell.gameObject.SetActive(true);
+            g.shell.SetPositionAndRotation(at,turn);
+            Summon124Wheels(g,false);
+        }
+        static void Summon124Wheels(Coop16Guest g,bool parked,Wreck31Damage alignment124=null){
+            for(int i=0;i<4;i++){
+                var hub=g.hubHome[i]-Vector3.up*g.lift;
+                var steer=Deform124Alignment(alignment124,i)*Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
+                var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
+                var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
+                if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
+                if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
+            }
+        }
+
+        // A stable seat key keeps the same adult and clothes on both sides of the door.
+        const int Summon124First=-12400;
+        static bool Summon124DriverKey(int key)=>(uint)(Summon124First-key)<Net16.Net16Session.MaxPeers;
+        void Summon124Drivers(Vector3 eye){
+            if(Summon124Moving){
+                var c=rideCar14;
+                var pose=CarPose14(c);
+                Drivers23Add(Summon124First-Coop16Me,c.type,pose.GetPosition(),pose.rotation,c.speed,eye);
+            }
+            if(!coop16On)return;
+            for(int i=0;i<summon124Peers.Length;i++){
+                var p=summon124Peers[i];
+                if(p==null||!p.active)continue;
+                Drivers23Add(Summon124First-i,Summon124Shape(p.packet.model),p.at,
+                    Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0),p.packet.speed,eye);
+            }
+        }
+        void Summon124ExitPose(float dt){
+            foreach(var fig in figures23){
+                if(fig==null||!Summon124DriverKey(fig.key))continue;
+                int seat=Summon124First-fig.key;
+                bool mine=seat==Coop16Me;
+                var p=Summon124PeerAt(seat);
+                float elapsed=mine?summon124Exit:p.packet.exit;
+                if(elapsed<=0)continue;
+                int model=mine?summon124Model:p.packet.model;
+                var g=p.view;
+                var rig=fig.rig;
+                var at=fig.root.position;
+                var turn=fig.root.rotation;
+                if(g.rig!=rig||g.elapsed52<0){
+                    g.Stop52();g.rig=rig;
+                    bool sports=model==0||model==1;
+                    var motion=g.boarding52;
+                    motion.Capture(rig,true);
+                    motion.Begin(false,sports?null:Cars18.Body(fig.type),model==0,
+                        sports&&g.shell?g.shell.GetChild(0):null,at,turn,at-turn*Vector3.right*1.7f);
+                    if(motion.door>=0){
+                        g.open52.on=true;g.open52.at=at;
+                        System.Array.Clear(g.open52.door,0,g.open52.door.Length);
+                        Neighborhood.peers52.Add(g.open52);
+                    }
+                }
+                g.elapsed52=elapsed;
+                rig.body.localScale=Vector3.one;
+                rig.body.SetPositionAndRotation(at,turn);rig.idle.Apply(0);
+                PoseFriend52(g,turn,dt);
+            }
+        }
+
+        void Summon124Release(int seat,Vector2 at,float yaw,int type,bool delivered){
+            var p=summon124Peers[seat];
+            var forward=Direction(yaw);
+            var outside=at-Right14(forward)*(Cars18.Body(type).width+.74f);
+            if(p!=null){
+                if(p.view.elapsed52>=0){
+                    var m=p.view.boarding52;
+                    outside=Move10Map(m.origin+m.frame*m.stand);
+                }
+                Summon124Hide(p);
+            }
+            // Only the player or server running this crowd adds a walker. The existing folk stream takes over.
+            if(!folkReady||!Coop29OwnCrowd||coop16On&&(coop16Client?!Coop29InGroup(seat)&&seat!=Coop16Me:
+                seat!=Coop16Me&&Coop29Keeper(seat)!=255))return;
+            if(!delivered&&Wreck31Dead(Wreck31Phone(seat)))return;
+            if(town.Blocked(outside,.24f))outside=at+Right14(forward)*(Cars18.Body(type).width+.74f);
+            int slot=FolkSlot();
+            if(slot<0){
+                for(int i=0;i<folks.Length;i++){
+                    var other=folks[i];
+                    if(!other.alive||other.rag!=null||Protected22(i,other)||(other.map-player).sqrMagnitude<60*60)continue;
+                    FolkRemove(i);slot=i;break;
+                }
+            }
+            if(slot<0)return;
+            var f=FolkMake(slot,outside,yaw);
+            f.jogger=false;f.speed=1.35f;
+            int key=Summon124First-seat;
+            if(folk9On){
+                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));
+                f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);
+            }
+            if(!delivered)Street13Flee(f,outside-at,at);
+            else townAudio?.CarDoor23(data.World(at,0),DriverVehicle23(),0,1.2f);
+        }
+    }
+}
