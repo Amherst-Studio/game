@@ -35,6 +35,7 @@ namespace Amherst {
         sealed class FabricLive {
             internal GameObject near,far;
             internal MeshRenderer fabric126FarRenderer;
+            internal bool hitch130FarOn,hitch130Tower;
             internal Mesh nearMesh,farMesh;
             internal FabricGroup[] groups;
             internal HomeLight[] lights;
@@ -307,6 +308,24 @@ namespace Amherst {
         float fabricPoolNear18;
         int fabricStamp18=1,fabricCell18At,fabricPiece18At;
         bool fabricHomes18;
+        // Detach immediately. Only invisible objects can wait for destruction.
+        readonly Queue<(GameObject root,Mesh mesh)> hitch130Retired=new(512);
+        readonly Queue<GameObject> hitch130Scrap=new(FabricSpare18);
+        void Hitch130Retire(GameObject root,Mesh mesh){
+            if(root.activeSelf)root.SetActive(false);
+            hitch130Retired.Enqueue((root,mesh));
+        }
+        void Hitch130Drain(bool closing){
+            if(hitch130Retired.Count==0&&hitch130Scrap.Count==0)return;
+            Load13.Hitch130Begin(Load13.Hitch130Destroy);
+            for(int i=0;hitch130Retired.Count>0&&(closing||i<2);i++){
+                var pair=hitch130Retired.Dequeue();
+                Destroy(pair.root);Destroy(pair.mesh);
+            }
+            for(int i=0;hitch130Scrap.Count>0&&(closing||i<24);i++)Destroy(hitch130Scrap.Dequeue());
+            Load13.Hitch130End(Load13.Hitch130Destroy);
+            Load13.Hitch130Count(Load13.Hitch130Queue,hitch130Retired.Count+hitch130Scrap.Count);
+        }
         void FabricStand18(FabricLive live){
             int count=0;
             foreach(var group in live.groups)if(!group.stands)count+=group.poses.Length;
@@ -340,6 +359,7 @@ namespace Amherst {
                 if(piece.far)piece.far.GetComponent<MeshFilter>().sharedMesh=b.mesh;
                 piece.near.gameObject.SetActive(true);
             }else{
+                Load13.Hitch130Count(Load13.Hitch130SmallNew);
                 piece=new FabricSmall18{near=Solid18.Stand(fabricKitRoot18,kit.name,a.mesh,fabricMats[0],pose,ShadowCastingMode.On)};
                 if(b!=null){
                     piece.far=Solid18.Stand(piece.near.transform,"Far",b.mesh,fabricMats[0],Matrix4x4.identity,ShadowCastingMode.Off);
@@ -357,7 +377,7 @@ namespace Amherst {
             // The distances of the pooled ones are those of the old setting.
             if(fabricPoolNear18!=gfx15Near){
                 fabricPoolNear18=gfx15Near;
-                foreach(var spare in fabricPool18.Values)while(spare.Count>0)Destroy(spare.Pop().near.gameObject);
+                foreach(var spare in fabricPool18.Values)while(spare.Count>0)hitch130Scrap.Enqueue(spare.Pop().near.gameObject);
                 fabricPooled18=0;
             }
             while(fabricClock.Elapsed.TotalMilliseconds<until){
@@ -411,24 +431,29 @@ namespace Amherst {
                 bool lit=FabricLit18(p);
                 if(p.worn!=(fabricStamp18<<1|(lit?1:0)))FabricWear18(ref p,lit);
             }
+            Load13.Hitch130Begin(Load13.Hitch130Pool);
             for(int left=fabricHurry>0?256:48;left>0&&fabricOld18.Count>0;left--){
                 var old=fabricOld18[fabricOld18.Count-1];
                 var piece=old.made[--old.count];fabricStanding18--;
+                piece.near.gameObject.SetActive(false);
                 if(fabricPooled18<FabricSpare18){
-                    piece.near.gameObject.SetActive(false);
                     if(!fabricPool18.TryGetValue(piece.pool,out var spare))fabricPool18[piece.pool]=spare=new Stack<FabricSmall18>();
                     spare.Push(piece);fabricPooled18++;
-                }else Destroy(piece.near.gameObject);
+                }else hitch130Scrap.Enqueue(piece.near.gameObject);
                 if(old.count==0)fabricOld18.RemoveAt(fabricOld18.Count-1);
             }
+            Load13.Hitch130End(Load13.Hitch130Pool);
+            Load13.Hitch130Begin(Load13.Hitch130Fill);
             // Charge shell overruns to the kit budget.
             double before=fabricClock.Elapsed.TotalMilliseconds;
             using(fabric126Small.Auto())FabricFill18(Math.Min(until,before+(fabricHurry>0?4:.8)));
+            Load13.Hitch130End(Load13.Hitch130Fill);
             if(fabricLog){
                 fabric126Window.smallMs=Math.Max(fabric126Window.smallMs,fabricClock.Elapsed.TotalMilliseconds-before);
                 int left=0;
                 foreach(var cell in fabricSmall18)left+=cell.made.Length-cell.count;
                 fabric126Window.backlog=Math.Max(fabric126Window.backlog,left);
+                Load13.Hitch130Count(Load13.Hitch130Backlog,left);
             }
         }
         void FabricRetire18(FabricLive live){
@@ -472,6 +497,7 @@ namespace Amherst {
         }
         void FabricRelease(){
             if(fabric==null)return;
+            Hitch130Drain(true);
             fabricAsks.CompleteAdding();
             fabricThread.Join(500);
             fabricSmall18.Clear();fabricOld18.Clear();      // the objects go with fabricRoot
@@ -606,17 +632,50 @@ namespace Amherst {
         }
         // Have the first two real shells in the scene for the warm-up draws.
         internal System.Collections.IEnumerator FabricWarm36(Vector2 at){
-            if(fabric==null||Valley.Headless)yield break;
+            if(Valley.Headless)yield break;
+            Hitch130Front();
+            yield return null;
+            if(host!=null&&!Valley.Failed(Valley.Sys.Nature))yield return Hitch130WarmNature();
+            if(fabric==null)yield break;
             fabricClock.Start();
             FabricGlassHour();
             FabricStream(new Vector3(at.x,0,-at.y),fabricClock.Elapsed.TotalMilliseconds);
             fabricClock.Stop();
+            // Build reusable kit meshes while the first two requests are in flight.
+            double start=Time.realtimeSinceStartupAsDouble;
+            foreach(var kit in fabric.kits){
+                int levels=kit.Large||FabricFull13(kit)>=FabricRange13(kit)?1:2;
+                for(int lod=0;lod<levels;lod++){
+                    if(kit.lods[lod].position.Length==0)continue;
+                    int colors=kit.lods[lod].roles?fabric.schemes.Length/4:1;
+                    for(int color=0;color<colors;color++){
+                        for(int light=0;light<2;light++){
+                            var batch=kit.Batch(color,light!=0,lod)??FabricMake(kit,color,light!=0,lod);
+                            FabricCoat18(batch,false);
+                            if(FabricGlazed18(batch))FabricCoat18(batch,true);
+                        }
+                        if(Time.realtimeSinceStartupAsDouble-start<.002)continue;
+                        yield return null;
+                        start=Time.realtimeSinceStartupAsDouble;
+                    }
+                }
+            }
             while(fabricPending!=0){
                 yield return null;
                 fabricClock.Start();
                 FabricUploads36(fabricClock.Elapsed.TotalMilliseconds+2,true);
                 fabricClock.Stop();
             }
+            // Create the starting windows and their LOD groups before control passes to the driver.
+            bool left;
+            do{
+                fabricClock.Start();
+                FabricFill18(fabricClock.Elapsed.TotalMilliseconds+2);
+                fabricClock.Stop();
+                left=false;
+                foreach(var cell in fabricSmall18)if(cell.count<cell.made.Length){left=true;break;}
+                if(left)yield return null;
+            }while(left);
         }
         static void Fabric126Discard(ref FabricBuilt built){
             if(built==null)return;
@@ -635,9 +694,13 @@ namespace Amherst {
         }
         void FabricUploads36(double until,bool covered){
             bool flight=host!=null&&host.Flying44;
-            while(fabricUpload36!=null||fabricDone.TryDequeue(out fabricUpload36)){
-                // Recheck both results after a turn, even halfway through a hidden shell.
-                if(fabricPending==2&&fabric126Next==null)fabricDone.TryDequeue(out fabric126Next);
+            while(fabricPending!=0){
+                // The worker owns the file. This poll never waits for a read to finish.
+                Load13.Hitch130Begin(Load13.Hitch130Wait);
+                if(fabricUpload36==null)fabricDone.TryDequeue(out fabricUpload36);
+                if(fabricUpload36!=null&&fabricPending==2&&fabric126Next==null)fabricDone.TryDequeue(out fabric126Next);
+                Load13.Hitch130End(Load13.Hitch130Wait);
+                if(fabricUpload36==null)break;
                 float priority=Fabric126Priority(fabricUpload36,out bool due);
                 if(fabric126Next!=null){
                     float other=Fabric126Priority(fabric126Next,out bool nextDue);
@@ -689,7 +752,10 @@ namespace Amherst {
             var home=new Vector2Int(Mathf.FloorToInt(eye.x/144),Mathf.FloorToInt(-eye.z/144));
             double until=from+(fabricHurry>0?2:1.2);
             if(fabricHurry>0)fabricHurry--;
+            Load13.Hitch130Begin(Load13.Hitch130PublishWork);
             FabricUploads36(until,false);
+            Load13.Hitch130End(Load13.Hitch130PublishWork);
+            Load13.Hitch130Begin(Load13.Hitch130Scan);
             FabricLive pending68=null;float distance68=float.PositiveInfinity;
             // Retire and switch.
             fabricDrop.Clear();
@@ -698,23 +764,36 @@ namespace Amherst {
                 int ring=Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y));
                 float gap=FabricGap(key,eye);
                 // Keep the detailed roof until its shell can take over.
-                bool hold49=live.nearShown&&!live.farMesh&&InTakeoff49(key);
-                if(!hold49&&live.nearMesh&&gap>FabricOut18){
+                bool hold49=live.nearShown&&live.farMesh is null&&InTakeoff49(key);
+                if(!hold49&&live.nearMesh is not null&&gap>FabricOut18){
+                    Load13.Hitch130Begin(Load13.Hitch130Retire);
                     fabric126Valid=false;
                     FabricRetire18(live);
-                    Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
+                    Hitch130Retire(live.near,live.nearMesh);
+                    live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
                     FabricFarDrawn(live);
+                    Load13.Hitch130End(Load13.Hitch130Retire);
                 }
-                bool show=hold49||live.nearMesh&&gap<(live.nearShown?FabricOut18:FabricShow18);
-                if(show!=live.nearShown&&live.near)Fabric126Show(live,show);
+                bool show=hold49||live.nearMesh is not null&&gap<(live.nearShown?FabricOut18:FabricShow18);
+                if(show!=live.nearShown&&live.near){
+                    Load13.Hitch130Begin(Load13.Hitch130Activate);
+                    Fabric126Show(live,show);
+                    Load13.Hitch130End(Load13.Hitch130Activate);
+                }
                 if(show&&gap<distance68&&live.houses68 is Page68 page68&&page68.next68<page68.parts68.Count){
                     pending68=live;distance68=gap;
                 }
                 bool drawn=false;
-                if(live.fabric126FarRenderer!=null){
-                    bool far=ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key);
-                    if(live.far.activeSelf!=far)live.far.SetActive(far);
-                    if(fabricLog&&far)drawn=!live.fabric126FarRenderer.forceRenderingOff;
+                // Only this loop switches the far root. Avoid a native read per cell.
+                int reach=live.hitch130Tower?TallCells:FarCells;
+                if(live.fabric126FarRenderer is not null){
+                    bool far=ring<=reach;
+                    if(live.hitch130FarOn!=far){
+                        Load13.Hitch130Begin(Load13.Hitch130Activate);
+                        live.far.SetActive(far);live.hitch130FarOn=far;
+                        Load13.Hitch130End(Load13.Hitch130Activate);
+                    }
+                    drawn=far&&!live.nearShown;
                 }
                 if(fabricLog){
                     if(live.nearShown)fabric126Window.near++;
@@ -724,17 +803,27 @@ namespace Amherst {
                         else fabric126Window.uncovered++;
                     }
                 }
-                if(ring>(fabric.tall.Contains(key)?TallCells:FarCells)+2&&live.fabric126Pending==0)fabricDrop.Add(key);
+                if(ring>reach+2&&live.fabric126Pending==0)fabricDrop.Add(key);
             }
-            foreach(var key in fabricDrop){
-                var live=fabricLive[key];
-                FabricRetire18(live);
-                if(live.near){Destroy(live.near);Destroy(live.nearMesh);}
-                if(live.far){Destroy(live.far);Destroy(live.farMesh);}
-                fabricLive.Remove(key);fabric126Valid=false;
+            if(fabricDrop.Count>0){
+                Load13.Hitch130Begin(Load13.Hitch130Retire);
+                foreach(var key in fabricDrop){
+                    var live=fabricLive[key];
+                    FabricRetire18(live);
+                    if(live.near)Hitch130Retire(live.near,live.nearMesh);
+                    if(live.far)Hitch130Retire(live.far,live.farMesh);
+                    fabricLive.Remove(key);fabric126Valid=false;
+                }
+                Load13.Hitch130End(Load13.Hitch130Retire);
             }
+            Load13.Hitch130End(Load13.Hitch130Scan);
             frames68++;
-            if(pending68?.houses68!=null)Upload68(pending68);
+            if(pending68?.houses68!=null){
+                Load13.Hitch130Begin(Load13.Hitch130Fittings);
+                Upload68(pending68);
+                Load13.Hitch130End(Load13.Hitch130Fittings);
+            }
+            Load13.Hitch130Begin(Load13.Hitch130Ask);
             // A jump can expose a cell before either request slot is free.
             if(fabricLog&&(fabric126Unasked>0||!fabric126Valid||home!=fabric126Home||FabricAsk18!=fabric126AskRange)){
                 float due=Math.Min(FabricAsk18,FabricShow18);
@@ -745,6 +834,7 @@ namespace Amherst {
                 }
             }
             Fabric126Ask(home,eye);
+            Load13.Hitch130End(Load13.Hitch130Ask);
             return until+(fabricHurry>0?4:.8);
         }
         // A cell can enter the near range anywhere inside this home square.
@@ -816,7 +906,7 @@ namespace Amherst {
                 var pick=fabric126Candidates[at];
                 if(pick.live==null){
                     if(pick.near)fabric126Unasked--;
-                    fabricLive[pick.key]=pick.live=new FabricLive();
+                    fabricLive[pick.key]=pick.live=new FabricLive{hitch130Tower=fabric.tall.Contains(pick.key)};
                 }
                 if(near)pick.live.nearAsked=true;else pick.live.farAsked=true;
                 // Pending requests already own their slots. Completion updates this same live reference.
@@ -916,6 +1006,7 @@ namespace Amherst {
             }else{
                 live.far=go;live.farMesh=mesh;live.farSlots=built.slots;live.farPaints=built.paints;
                 live.fabric126FarRenderer=renderer;
+                live.hitch130FarOn=go.activeSelf;
                 FabricFarDrawn(live);
             }
             Load13.End(Load13.FabricFinish,start);
@@ -975,32 +1066,52 @@ namespace Amherst {
             if(fabric==null)return;
             fabricClock.Start();
             double from=fabricClock.Elapsed.TotalMilliseconds;
+            Load13.Hitch130Begin(Load13.Hitch130Stream);
             Vector3 eye=cam.transform.position;
+            Load13.Hitch130Begin(Load13.Hitch130Glass);
             FabricGlassHour();
+            Load13.Hitch130End(Load13.Hitch130Glass);
             int slices=fabric126Window.slices;
+#if AMHERST_TESTS
+            int covered130=fabric126Window.covered,uncovered130=fabric126Window.uncovered;
+#endif
             long s13=Load13.Begin();double until=FabricStream(eye,from);Load13.End(Load13.FabricStream,s13);
+            Load13.Hitch130Begin(Load13.Hitch130Shops);
             Shops12Frame(cam);
+            Load13.Hitch130End(Load13.Hitch130Shops);
+            Load13.Hitch130End(Load13.Hitch130Stream);
+#if AMHERST_TESTS
+            Load13.Hitch130Count(Load13.Hitch130Covered,fabric126Window.covered-covered130);
+            Load13.Hitch130Count(Load13.Hitch130Uncovered,fabric126Window.uncovered-uncovered130);
+            Load13.Hitch130Count(Load13.Hitch130Pending,fabricPending);
+#endif
             double streamed=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricStreamWorst=Math.Max(fabricStreamWorst,streamed);
             float night=Valley.Night;
             fabricNight=night>.04f;
             FabricWindowLights(night);
+            Load13.Hitch130Begin(Load13.Hitch130Small);
             FabricTend18(until);
+            Load13.Hitch130End(Load13.Hitch130Small);
+            Hitch130Drain(false);
             double spent=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricClock.Stop();
             fabricSum+=spent;fabricFrames++;fabricWorst=Math.Max(fabricWorst,spent);
             if(fabricLog&&slices==fabric126Window.slices){fabric126Window.idle++;fabric126Window.idleMs+=spent;}
             if(fabricLog&&fabricFrames==240){
-                int near=0,far=0;
-                foreach(var live in fabricLive.Values){if(live.nearShown)near++;else if(live.far)far++;}
-                Debug.Log($"AMHERST fabric cpu mean {fabricSum/fabricFrames:F3} ms worst {fabricWorst:F2} ms, worst stream {fabricStreamWorst:F2} ms, worst upload {fabricUploadWorst:F2} ms, collections {GC.CollectionCount(0)-fabricCollections}, cells near {near} far {far}, small pieces {fabricStanding18} standing {fabricPooled18} spare");
-                var w=fabric126Window;var s=w.worst;
-                Debug.Log($"AMHERST fabric126 worst slice {s.cell} near {s.near} gap {s.gap:F1} lead {s.lead:F1} m age {s.age:F2} ms frames {s.start}/{s.finish} children {s.children} added {s.added} copy {s.copy:F3} paint {s.paint:F3} stand {s.stand:F3} finish {s.finishMs:F3} activate {s.activate:F3} ms, "+
-                    $"starts {w.starts} finishes {w.finishes} slices {w.slices} pending {fabricPending} max queue {w.queue:F2} ms request to finish {w.wait:F2} ms switch {w.activation:F3} ms, small {w.small} peak {w.smallMs:F3} ms backlog peak {w.backlog}, "+
-                    $"cell-frames near {w.near} far {w.far} missed reveal {w.covered+w.uncovered} far covered {w.covered} uncovered {w.uncovered}, searches {w.searches} visits {w.visits} far visits {w.farVisits} rebuilds {w.rebuilds}, no upload {w.idle} mean {w.idleMs/Math.Max(1,w.idle):F3} ms");
+                if(!Load13.Hitch130Active)Hitch130Window();
                 fabric126Window=default;
                 fabricSum=fabricWorst=fabricUploadWorst=fabricStreamWorst=0;fabricFrames=0;fabricCollections=GC.CollectionCount(0);
             }
+        }
+        void Hitch130Window(){
+            int near=0,far=0;
+            foreach(var live in fabricLive.Values){if(live.nearShown)near++;else if(live.far)far++;}
+            Debug.Log($"AMHERST fabric cpu mean {fabricSum/fabricFrames:F3} ms worst {fabricWorst:F2} ms, worst stream {fabricStreamWorst:F2} ms, worst upload {fabricUploadWorst:F2} ms, collections {GC.CollectionCount(0)-fabricCollections}, cells near {near} far {far}, small pieces {fabricStanding18} standing {fabricPooled18} spare");
+            var w=fabric126Window;var s=w.worst;
+            Debug.Log($"AMHERST fabric126 worst slice {s.cell} near {s.near} gap {s.gap:F1} lead {s.lead:F1} m age {s.age:F2} ms frames {s.start}/{s.finish} children {s.children} added {s.added} copy {s.copy:F3} paint {s.paint:F3} stand {s.stand:F3} finish {s.finishMs:F3} activate {s.activate:F3} ms, "+
+                $"starts {w.starts} finishes {w.finishes} slices {w.slices} pending {fabricPending} max queue {w.queue:F2} ms request to finish {w.wait:F2} ms switch {w.activation:F3} ms, small {w.small} peak {w.smallMs:F3} ms backlog peak {w.backlog}, "+
+                $"cell-frames near {w.near} far {w.far} missed reveal {w.covered+w.uncovered} far covered {w.covered} uncovered {w.uncovered}, searches {w.searches} visits {w.visits} far visits {w.farVisits} rebuilds {w.rebuilds}, no upload {w.idle} mean {w.idleMs/Math.Max(1,w.idle):F3} ms");
         }
         FabricBatch FabricMake(FabricKit kit,int scheme,bool lit,int lod){
             var shape=kit.lods[lod];
@@ -1008,6 +1119,7 @@ namespace Amherst {
             var mesh=kit.meshes[lod*12+colour];
             if(!mesh){
                 int count=shape.position.Length;
+                Load13.Hitch130Count(Load13.Hitch130ColdKit);
                 var verts=new NativeArray<FabricVertex>(count,Allocator.Temp,NativeArrayOptions.UninitializedMemory);
                 for(int i=0;i<count;i++){
                     int c=shape.colour[i];
@@ -1042,7 +1154,7 @@ namespace Amherst {
                 kit.meshes[lod*12+colour]=mesh;
             }
             var batch=new FabricBatch{mesh=mesh,slots=kit.slots[lod*12+colour],paints=kit.paints[lod*12+colour],lit=lit};
-            kit.batches[FabricKit.Key(scheme,lit,lod)]=batch;
+            kit.batches[FabricKit.Key(colour,lit,lod)]=batch;
             return batch;
         }
     }
@@ -1166,7 +1278,7 @@ namespace Amherst {
         internal readonly int[][] slots=new int[24][],paints=new int[24][];     // of every sub-mesh
         internal readonly FabricBatch[] batches=new FabricBatch[48];
         internal static int Key(int scheme,bool lit,int lod)=>scheme*4+(lit?2:0)+lod;
-        internal FabricBatch Batch(int scheme,bool lit,int lod)=>batches[Key(scheme,lit,lod)];
+        internal FabricBatch Batch(int scheme,bool lit,int lod)=>batches[Key(lods[lod].roles?scheme:0,lit,lod)];
         internal void Release(){foreach(var m in meshes)if(m)UnityEngine.Object.Destroy(m);}
     }
     sealed class FabricGroup {
