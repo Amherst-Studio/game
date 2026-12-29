@@ -683,7 +683,7 @@
       "group": "routes.trainee",
       "voice": 1281,
       "female": true,
-      "text": "Get in through the poles. Show him the tray.",
+      "text": "Turn the tray around. He hasn't seen the fare.",
       "file": "v127_routes18.ogg"
     },
     {
@@ -795,7 +795,7 @@
       "group": "campus.clerk",
       "voice": 1283,
       "female": true,
-      "text": "Far end. Give that wheel a turn.",
+      "text": "Other end of the desk. Print his call.",
       "file": "v127_campus10.ogg"
     },
     {
@@ -977,7 +977,7 @@
       "group": "exhibits.grower",
       "voice": 1289,
       "female": true,
-      "text": "Take it round the back. Don't let him smell the farm.",
+      "text": "Around back. Fourteen seconds till it's soup.",
       "file": "v127_exhibits02.ogg"
     },
     {
@@ -1686,6 +1686,370 @@
       "female": true,
       "text": "Three minutes. No fries. I just vacuumed.",
       "file": "v127_dealer328_2.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "Take three minutes. You're our fourth opinion.",
+      "file": "v127_dealer329_2.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "Three minutes. Listen for the little stones clapping.",
+      "file": "v127_dealer330_2.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "Three minutes. Try the horn. It's in tune.",
+      "file": "v127_dealer331_2.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "Three minutes. The spare stays in the trunk.",
+      "file": "v127_dealer332_2.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Three minutes. Don't answer any calls about couches.",
+      "file": "v127_dealer333_2.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "Take three minutes. Try the other three tires.",
+      "file": "v127_dealer335_2.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "Three minutes. Turn the radio down for the honest tour.",
+      "file": "v127_dealer336_2.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "Three minutes. See what color it is in the sun.",
+      "file": "v127_dealer337_2.ogg"
+    },
+    {
+      "group": "dealer.max",
+      "voice": 320,
+      "female": false,
+      "text": "I saw that grin in the side mirror.",
+      "file": "v127_dealer320_4.ogg"
+    },
+    {
+      "group": "dealer.kit",
+      "voice": 321,
+      "female": true,
+      "text": "Hear that? The clutch stopped praying.",
+      "file": "v127_dealer321_4.ogg"
+    },
+    {
+      "group": "dealer.june",
+      "voice": 322,
+      "female": true,
+      "text": "She would've taken that corner wider.",
+      "file": "v127_dealer322_4.ogg"
+    },
+    {
+      "group": "dealer.otis",
+      "voice": 323,
+      "female": false,
+      "text": "Well? Did anybody whistle?",
+      "file": "v127_dealer323_4.ogg"
+    },
+    {
+      "group": "dealer.fern",
+      "voice": 324,
+      "female": true,
+      "text": "So, are we moving the couch or selling it?",
+      "file": "v127_dealer324_4.ogg"
+    },
+    {
+      "group": "dealer.bo",
+      "voice": 325,
+      "female": false,
+      "text": "Smells like pine. You went the long way.",
+      "file": "v127_dealer325_4.ogg"
+    },
+    {
+      "group": "dealer.sal",
+      "voice": 326,
+      "female": false,
+      "text": "Did that rattle roll out from under the seat?",
+      "file": "v127_dealer326_4.ogg"
+    },
+    {
+      "group": "dealer.pip",
+      "voice": 327,
+      "female": true,
+      "text": "Now I know which road you took.",
+      "file": "v127_dealer327_4.ogg"
+    },
+    {
+      "group": "dealer.flo",
+      "voice": 328,
+      "female": true,
+      "text": "Hang on. Is that onion I smell?",
+      "file": "v127_dealer328_4.ogg"
+    },
+    {
+      "group": "dealer.lou",
+      "voice": 329,
+      "female": false,
+      "text": "You got a second? I need a quote for the ad.",
+      "file": "v127_dealer329_4.ogg"
+    },
+    {
+      "group": "dealer.dex",
+      "voice": 330,
+      "female": false,
+      "text": "I heard you coming. So did the pines.",
+      "file": "v127_dealer330_4.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "Good timing. Ever played bass?",
+      "file": "v127_dealer331_4.ogg"
+    },
+    {
+      "group": "dealer.cal",
+      "voice": 332,
+      "female": false,
+      "text": "See? You didn't even need the spare.",
+      "file": "v127_dealer332_4.ogg"
+    },
+    {
+      "group": "dealer.jo",
+      "voice": 333,
+      "female": true,
+      "text": "Was that your phone or the backup beeper?",
+      "file": "v127_dealer333_4.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "You found the hill. I can tell by the lid.",
+      "file": "v127_dealer334_4.ogg"
+    },
+    {
+      "group": "dealer.gus",
+      "voice": 335,
+      "female": false,
+      "text": "How'd it feel with both feet inside?",
+      "file": "v127_dealer335_4.ogg"
+    },
+    {
+      "group": "dealer.nell",
+      "voice": 336,
+      "female": true,
+      "text": "Catch that high note? Rear seat spring.",
+      "file": "v127_dealer336_4.ogg"
+    },
+    {
+      "group": "dealer.vic",
+      "voice": 337,
+      "female": false,
+      "text": "Blue, right? Please say blue.",
+      "file": "v127_dealer337_4.ogg"
+    },
+    {
+      "group": "dealer.bea",
+      "voice": 331,
+      "female": true,
+      "text": "The van fits a whole band if the drummer walks.",
+      "file": "v127_dealer331_0b.ogg"
+    },
+    {
+      "group": "dealer.rae",
+      "voice": 334,
+      "female": true,
+      "text": "Three minutes. That's about how long the ice lasts.",
+      "file": "v127_dealer334_2.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "Quick. How wide is a standard door?",
+      "file": "v128_53_0.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "They were the same size in the catalog.",
+      "file": "v128_53_2.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "One small bag. Two changes of clothes.",
+      "file": "v128_53_4.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "And an entire change of season.",
+      "file": "v128_53_5.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "How about now?",
+      "file": "v128_53_6.ogg"
+    },
+    {
+      "group": "season.captain",
+      "voice": 1300,
+      "female": false,
+      "text": "I'll go apologize to the door.",
+      "file": "v128_53_7.ogg"
+    },
+    {
+      "group": "season.costumer",
+      "voice": 1301,
+      "female": true,
+      "text": "You've got a handle. I've got shoulder straps.",
+      "file": "v128_53_8.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Could you keep the cookbooks from rattling?",
+      "file": "v128_54_0.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "Northampton had a bookmobile in the sixties. I had a van.",
+      "file": "v128_54_1.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "We both did two shows a day.",
+      "file": "v128_54_2.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "That's a reading room. Listen to the quiet.",
+      "file": "v128_54_3.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "That was one page?",
+      "file": "v128_54_4.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Paperback. Hardcovers are outdoor venues only.",
+      "file": "v128_54_5.ogg"
+    },
+    {
+      "group": "season.librarian",
+      "voice": 1302,
+      "female": true,
+      "text": "Oh. My lunch was due at noon.",
+      "file": "v128_54_6.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "You can renew a sandwich once.",
+      "file": "v128_54_7.ogg"
+    },
+    {
+      "group": "season.roadie",
+      "voice": 1303,
+      "female": false,
+      "text": "Want to hear a page turn? Or try the returns?",
+      "file": "v128_54_8.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "Can the back row see my good side?",
+      "file": "v128_55_0.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "The pointer measures the space I need for my remarks.",
+      "file": "v128_55_3.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "From here I can see everybody's face.",
+      "file": "v128_55_4.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "Good. Now talk to them.",
+      "file": "v128_55_5.ogg"
+    },
+    {
+      "group": "season.presenter",
+      "voice": 1304,
+      "female": false,
+      "text": "My lectern has a handle?",
+      "file": "v128_55_6.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "And a much shorter speech. Milk or sugar?",
+      "file": "v128_55_7.ogg"
+    },
+    {
+      "group": "season.carpenter",
+      "voice": 1305,
+      "female": true,
+      "text": "You've used up half the county on your introduction.",
+      "file": "v128_55_8.ogg"
+    },
+    {
+      "group": "valley.salesman",
+      "voice": 1311,
+      "female": false,
+      "text": "One of us has dressed this window for sixteen years.",
+      "file": "v128_58_1.ogg"
     }
   ]
 }

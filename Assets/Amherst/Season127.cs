@@ -147,9 +147,9 @@ namespace Amherst
             protected override Vector2 Entry=>Station(2.32f,.44f);
             protected override Civic124Line[] Lines{get;}=new Civic124Line[]{
                 new(0,"Captain","M",56,"urgent","Quick. How wide is a standard door?"),
-                new(1,"Costumer","F",44,"flat","For the pageant, he ordered a sleigh. I ordered a bag."),
+                new(1,"Costumer","F",44,"flat","The pageant wanted a sleigh. I wanted a bag."),
                 new(0,"Captain","M",56,"defensive","They were the same size in the catalog."),
-                new(1,"Costumer","F",44,"pleased","Both runners tucked in. Now we can carry it."),
+                new(1,"Costumer","F",44,"pleased","Runners are in. Now we can carry it."),
                 new(0,"Captain","M",56,"proud","One small bag. Two changes of clothes."),
                 new(1,"Costumer","F",44,"dry","And an entire change of season."),
                 new(1,"Costumer","F",44,"testing","How about now?"),
@@ -220,8 +220,8 @@ namespace Amherst
             protected override float Span=>1.56f;
             protected override Civic124Line[] Lines{get;}=new Civic124Line[]{
                 new(0,"Presenter","M",48,"projecting","Can the back row see my good side?"),
-                new(1,"Carpenter","F",53,"measured","In 1786, farmers here faced losing their land over debt."),
-                new(1,"Carpenter","F",53,"earnest","They petitioned for relief. They wanted a say."),
+                new(1,"Carpenter","F",53,"measured","1786. Farmers here faced losing land over debt."),
+                new(1,"Carpenter","F",53,"earnest","They asked for relief. They wanted a say."),
                 new(0,"Presenter","M",48,"self-satisfied","The pointer measures the space I need for my remarks."),
                 new(0,"Presenter","M",48,"hushed","From here I can see everybody's face."),
                 new(1,"Carpenter","F",53,"warm","Good. Now talk to them."),

@@ -141,6 +141,7 @@ namespace Amherst
                     if(take!=null){
                         int i=host.events16Who==castValley127[(kind-56)*2].name?0:1;
                         var head=g.MouthRoad84(i);
+                        Voice76.Hush76(127056);
                         Voice76.Play76(take,127056,2,head?head.position:data.World(Actor(i).at,1.57f),follow:head);
                     }
                 }

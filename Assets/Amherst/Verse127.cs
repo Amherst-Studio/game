@@ -26,7 +26,7 @@ namespace Amherst
             new(0,"Librarian","M",36,"puzzled","Who gets the period?"),
             new(1,"Archivist","F",61,"satisfied","The one who ends the meetings."),
             new(1,"Archivist","F",61,"impressed","Look at that. A joint appointment."),
-            new(0,"Librarian","M",36,"proud","First faculty parade that fits on a shelf.")
+            new(0,"Librarian","M",36,"proud","First parade that fits on a shelf.")
         };
 
         abstract class ShowVerse127:ShowExhibits124
