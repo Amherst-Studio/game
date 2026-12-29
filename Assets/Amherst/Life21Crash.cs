@@ -25,7 +25,7 @@ namespace Amherst
         readonly int[] life21Refused=new int[(int)Life21Refusal.Count];
         Life21Stage life21Stage;
         Vector2 life21At,life21Dir,life21Stand;
-        float life21Time,life21Since,life21Brake,life21Target,life21Turn,life21Delay,life21Closing;
+        float life21Time,life21Since,life21InterruptedAt,life21Brake,life21Target,life21Turn,life21Delay,life21Closing;
         int life21Frame,life21Talker,life21Ticket,life21Push;
         bool life21Near,life21Braking,life21Pushed,life21Quarrel;
         string life21Cause;
@@ -48,7 +48,7 @@ namespace Amherst
         // must come from the same instant, regardless of the order of the traffic list.
         bool Life21Route(Neighbor c)=>c.road?.points!=null&&(uint)c.to<c.road.points.Length&&(c.step==1||c.step==-1);
         bool Life21Candidate(Neighbor c)=>Life21Route(c)&&c.duty22==Duty22.None&&c.manners22.job==Job22.Car&&c.manners22.move==Move22.Lane&&!c.ride14&&!c.gone&&!c.curving&&!c.held&&c.holdFor<=0&&
-            c.holding<0&&c.crash8==0&&c.crash8Past==0&&c.crash8Swerve==0&&c.crash8Want==0&&
+            c.stops128Wait<=0&&c.holding<0&&c.crash8==0&&c.crash8Past==0&&c.crash8Swerve==0&&c.crash8Want==0&&
             c.crash8Blend==default&&c.deck==null&&c.type!=8&&c.type!=10&&c.type!=11&&c.walk12Hit<=0;
         // A straight map segment can still have a bend around kerbside parking.
         bool Life21Aligned(Neighbor a,Neighbor b)=>Vector2.Dot(a.forward,b.forward)>.995f&&
@@ -173,6 +173,7 @@ namespace Amherst
                 $"LIFE21 back from {life21Stage} at {life21Time:F1} s, drivers at step {life21Pair[0].way}/{life21Pair[1].way}"));
             life21Stage=next;life21Time=0;life21Frame=0;
             if(next==Life21Stage.Talk){life21Turn=0;life21Talker=life21Cause=="tourist"?1:0;}
+            if(next==Life21Stage.Approach)life21InterruptedAt=-1;
             if(next==Life21Stage.Back){
                 Life21GatherDrop();
                 for(int i=0;i<2;i++){
@@ -187,7 +188,13 @@ namespace Amherst
                     Life21Pose_(d.actor,Life21Pose.None);
                 }
             }
-            if(next==Life21Stage.Leave)life21Delay=0;
+            if(next==Life21Stage.Leave){
+                life21Delay=0;
+                foreach(var d in life21Pair){
+                    var s=Life21Loose(d.car);
+                    if(s!=null)s.wreck=false;
+                }
+            }
         }
         bool Life21Blocked(Neighbor c,float meters){
             if(meters<=0)return false;
@@ -267,24 +274,48 @@ namespace Amherst
         bool Life21Paired(Neighbor c)=>c!=null&&c.life21==1&&
             life21Pair[0].car?.uid==life21Pair[0].uid&&life21Pair[1].car?.uid==life21Pair[1].uid&&
             (life21Pair[0].car==c||life21Pair[1].car==c);
-        bool Wreck124Leaving(Neighbor c){
-            // Drain the passing lane while the drivers walk back to their cars.
-            if(c==null||c.life21!=1||life21Stage<Life21Stage.Back)return false;
-            // The player can keep the front driver parked. Leave the passing lane open.
-            var first=life21Pair[0].car??life21Pair[1].car;
-            return first==null||Coop16Nearest2(first.lane)>4.6f*4.6f;
+        bool Life21Beside(Neighbor passing,Neighbor other){
+            if(passing.crash8Past==0||!Life21Paired(other))return false;
+            return passing.crash8Past==life21Pair[life21Pair[0].car==other?1:0].uid;
+        }
+        float Life21Extra(Neighbor wreck)=>Life21Paired(wreck)?24:0;
+        float Life21Round(Neighbor passing,Neighbor wreck){
+            if(!Life21Paired(wreck))return float.PositiveInfinity;
+            var c=life21Pair[life21Pair[0].car==wreck?1:0].car;
+            var right=Life21Right(passing.forward);
+            float half=.5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,right))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,passing.forward)));
+            return Vector2.Dot(c.lane-passing.lane,right)-half-BodyWidth(passing)*.5f-.45f;
         }
         bool Life21Queue(out bool stuck){
-            bool passing=false;stuck=false;
+            bool passing=false,beside=false;stuck=false;
+            // Drivers ready to leave wait for whoever is going round them, but not for a car that is stuck there itself:
+            // it waits for them, and both stood until the scene ran out of time.
+            bool leaving=life21Stage==Life21Stage.Leave&&life21Time>=12;
             foreach(var c in traffic){
                 if(c.life21!=0||c.deck!=null)continue;
                 var delta=c.lane-life21At;
                 float along=Vector2.Dot(delta,life21Dir),side=Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)));
-                if(side>=6||Mathf.Abs(along)>60)continue;
-                if(c.stuck>35&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
-                if(c.wreck124.passing&&Mathf.Abs(along)<15)passing=true;
+                // Crash8Offset can turn only .7 m per metre rolled. A normal
+                // 7.25 m queue gap can leave less than 1.3 m to turn before
+                // Crash8Limit stops the passer. Brake at 12.5 m plus stopping distance.
+                if(c.crash8==0&&c.crash8Past==0&&side<1.9f&&along<0&&Vector2.Dot(c.forward,life21Dir)>.9f){
+                    var rear=life21Pair[1].car??life21Pair[0].car;
+                    if(rear!=null&&Standing14(rear)){
+                        float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
+                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20)){
+                            c.stops128Wait=Mathf.Max(.15f,c.stops128Wait);
+#if AMHERST_TESTS
+                            c.stops129HeldBy=rear.uid;
+#endif
+                        }
+                    }
+                }
+                bool stands=leaving&&c.speed<.4f&&(c.stuck>6||life21Time>=30);
+                if(!stands&&c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
+                if(!stands&&side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
+                if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
             }
-            return passing;
+            return passing||beside;
         }
 
         // The way to the pavement: past the bumper, and along the parked cars to the first gap between them.
@@ -599,6 +630,18 @@ namespace Amherst
             d=default;d.actor=-1;
         }
         static bool Life21Moving(Crash8Car s)=>s!=null&&s.body.linearVelocity.sqrMagnitude>=.01f;
+        // Long enough at the kerb: nobody new starts round a car that is about to drive off.
+        bool Life21Leaving(Neighbor c)=>life21Stage==Life21Stage.Leave&&life21Time>=12&&Life21Paired(c);
+        // The scene has run out of time: whoever sits in a car that can drive, drives on.
+        bool Life21DriveOff(){
+            bool any=false;
+            foreach(var d in life21Pair)any|=d.car!=null&&d.inside&&!d.broken;
+            if(!any)return false;
+            for(int i=0;i<2;i++)if(life21Pair[i].car!=null&&(!life21Pair[i].inside||life21Pair[i].broken))Life21Abandon(i);
+            Life21GatherDrop();
+            Life21Change(Life21Stage.Leave);
+            return true;
+        }
         bool Life21Lane(Neighbor c,Crash8Car s){
             if(s==null||!Life21Route(c))return false;
             var lane=TrafficLane(c,c.position,c.to,out var dir);
@@ -616,7 +659,7 @@ namespace Amherst
             if(Coop16Nearest2(c.lane)<=4.6f*4.6f)return;
             Crash8Rejoin(c.crash8-1);c.life21=0;
             d=default;d.actor=-1;
-            if(i==0)life21Delay=life21Time+1.5f;
+            if(i==0)life21Delay=life21Time+2.5f;
         }
         // Stop at the paved edge. A parked car or a pedestrian can cut the push short.
         bool Traffic128CurbRoom(Neighbor c,out float room){
@@ -653,6 +696,12 @@ namespace Amherst
             }
         }
         void Life21Finish(string why){
+#if AMHERST_TESTS
+            if(why=="cap"&&life21Audit!=null){
+                life21Audit.stops128Caps++;
+                life21Audit.Check(false,$"crash cap in {life21Stage} after {life21Since:F1}s");
+            }
+#endif
             if(life21Stage==Life21Stage.Quarrel)Life21DisputeDrop();
             life21Ticket=-1;
             if(life21ProbeMode)Debug.Log($"LIFE21 crash scene over: {why}, stage {life21Stage} at {life21Time:F1} s, {life21Since:F0} s after the hit");
@@ -665,6 +714,7 @@ namespace Amherst
             System.Array.Clear(life21Pair,0,life21Pair.Length);
             life21Stage=Life21Stage.Idle;life21Ticket=-1;
             life21Time=life21Since=life21Delay=life21Frame=0;
+            life21InterruptedAt=-1;
             Life21Cleanup(0,true);
             foreach(var c in traffic)c.life21=0;
         }
@@ -747,6 +797,7 @@ namespace Amherst
                 }
                 return;
             }
+            if(life21Since>=95&&life21Stage!=Life21Stage.Leave&&!Life21DriveOff()){Life21Finish("cap");return;}
             bool passing=Life21Queue(out bool stuck);
             if(!end&&life21Stage>=Life21Stage.Out&&life21Stage<Life21Stage.Watch&&pushed&&!life21Pushed){
                 if(++life21Push>1||!life21Pair[0].exited||!life21Pair[1].exited)end=true;
@@ -757,7 +808,9 @@ namespace Amherst
                 }
             }
             life21Pushed=pushed;
-            // An interruption ends the conversation. Back owns the return deadline, including the door.
+            if((end||stuck)&&life21InterruptedAt<0)life21InterruptedAt=life21Since;
+            if(life21InterruptedAt>=0&&life21Since-life21InterruptedAt>=14.8f&&life21Stage!=Life21Stage.Leave&&
+               !Life21DriveOff()){Life21Finish("interrupted");return;}
             if((end||stuck||life21Since>=75)&&life21Stage<Life21Stage.Back)Life21Change(Life21Stage.Back);
             switch(life21Stage){
                 case Life21Stage.Hit:Life21Hit();break;
@@ -803,7 +856,7 @@ namespace Amherst
                     if(life21Time>=5)Life21Change(Life21Stage.Back);
                     break;
                 case Life21Stage.Back:
-                    bool ready=true;
+                    bool ready=true,doorsHeld=false;
                     for(int i=0;i<2;i++){
                         ref var d=ref life21Pair[i];
                         if(d.car==null)continue;
@@ -818,17 +871,18 @@ namespace Amherst
                             // Neither door is available. Wait without spending the walk budget.
                             life21Cast[d.actor].moving=false;
                             shove129Routes[i].count=0;
-                            d.shove129Wait+=dt;ready=false;
+                            d.shove129Wait+=dt;doorsHeld=true;ready=false;
                         }else if(!Life21WalkDriver(i,true)){
                             if(life21Time-d.shove129Wait>=20)Life21Abandon(i);else ready=false;
                         }
                     }
+                    // Count a blocked frame once for both drivers. Keep the 95-second cap.
+                    if(doorsHeld&&life21InterruptedAt>=0)life21InterruptedAt+=dt;
                     if(ready)Life21Change(Life21Stage.Leave);
                     break;
                 case Life21Stage.Leave:
                     if(life21Time>=240){Life21Finish("cap");return;}      // never held for good, whatever stands in the way
-                    // After a short head start the passing car keeps its reservation. DriveCar checks each step.
-                    if(passing&&life21Time<1.5f)return;
+                    if(passing)return;
                     Life21Leave(0);
                     if(life21Pair[0].car==null&&life21Time>=life21Delay)Life21Leave(1);
                     if(life21Pair[1].car==null&&life21Pair[0].car==null)Life21Finish("rejoined");

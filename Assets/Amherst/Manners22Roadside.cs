@@ -101,6 +101,9 @@ namespace Amherst
                         if(next>=.05f&&next>=gap)continue;
                     }
                     if(rolling62){c.waitUid62=o.uid;c.waitReason62="merge clearance";}
+#if AMHERST_TESTS
+                    if(backing88)c.stops129Rear=o.uid;
+#endif
                     return true;
                 }
             }
@@ -111,6 +114,9 @@ namespace Amherst
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
                 var q=Valley.Walkers[i].map;
                 if((q-p).sqrMagnitude>=25 || !Overlap(p,dir,length,width,q,dir,person,person))continue;
+#if AMHERST_TESTS
+                if(backing88)c.stops129Rear=-1-i;
+#endif
                 // The rear and corners are outside the forward crossing check.
                 if(backing88&&c.stuck>=3&&Valley.Walkers[i].crossing){
                     var walker=published100[i];
@@ -366,7 +372,7 @@ namespace Amherst
             m.retry-=dt;m.relief-=dt;
             int at=slot*PathSteps;
             bool available=!c.curving && c.deck==null && (c.holding<0 || c.holding==c.planNode && junction>15) && c.crash8Past==0 &&
-                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
+                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.stops128Wait<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
                 if(!available || Mathf.Abs(c.shift71)>.5f || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
                 if(c.bus30Leg>=0 && m.job==Job22.Bus){
