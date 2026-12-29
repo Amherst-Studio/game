@@ -121,7 +121,7 @@ namespace Amherst
             memory22=null; book22=null; current22=interrupted22=default; prompt22=-1;
         }
 
-        bool TalkHidden22 => Valley.Paused || page!=0 || cleanFrame || inspecting || typing || window16
+        bool TalkHidden22 => Scene94 || Valley.Paused || page!=0 || cleanFrame || inspecting || typing || window16
             || Talk16PhoneUp || Talk16PhoneSpeaking || Talk16MissionBlocking || Talk16OutcomeActive
             || aboard14 || Coop16Riding || coop16ServerOn || Pad16.OverMenu || Pad16.Lost
             || (Pad16.On && Pad16.Host.pad16Wheel) || lens==null;

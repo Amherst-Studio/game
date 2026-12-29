@@ -363,6 +363,7 @@ namespace Amherst
             pad16RbWas=rb;
             if(pad16Wheel)right=Vector2.zero;      // aiming the wheel must not turn the camera
 
+            if((riding||aboard)&&game.Scene94&&lsTap)Pad16Press(Cmd.Interact);
             if(inspect){
                 pad16OrbitX=right.x;pad16OrbitY=right.y;
                 pad16Zoom=rt-lt;

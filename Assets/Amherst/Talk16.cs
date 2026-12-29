@@ -987,6 +987,7 @@ namespace Amherst
         string coop29Measured;
         bool Talk16DrawBubble(Homecoming game,Vector3 head,string words,float fade)
         {
+            if(game.Scene94)return false;
             var cam = Valley.Cam != null ? Valley.Cam : game.GameCamera;
             if (cam == null) return false;
             Vector3 pt = cam.WorldToScreenPoint(head);
