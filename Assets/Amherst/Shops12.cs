@@ -51,6 +51,7 @@ namespace Amherst {
                 if(!glass){Debug.LogError("AMHERST shops12: no shop glass shader in this build");if(shops12Glass)Destroy(shops12Glass);shops12Glass=null;}
                 else Glass18.Add(shops12Glass,Glass18.Shop);
                 slots[first+Shops12Book.Glass]="shopfront";mats[first+Shops12Book.Glass]=glass?shops12Glass:mats[plain];
+                slots[first+Shops12Book.Fronts128Glass]=Shops12Book.Fronts128Slot;
                 bool day=fabricShown==fabricMats;
                 fabric.slots=slots;fabric.periods=periods;
                 var other=new Material[mats.Length];

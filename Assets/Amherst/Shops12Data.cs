@@ -29,9 +29,10 @@ namespace Amherst {
     // A lit name standing in a loaded cell (world space).
     internal struct Shops12Mark { internal Vector3 at,along,ahead; internal float width,height; internal byte cls; internal Color colour; }
     internal static class Shops12Book {
-        internal const int Early=0,Late=1,Night=2,Lamp=3,Glass=4,Slots=5;
+        internal const int Early=0,Late=1,Night=2,Lamp=3,Glass=4,Fronts128Glass=5,Slots=6;
+        internal const string Fronts128Slot="fronts128_pane";
         internal const int WallPack=4;               // a mark's class only: the lamp on a service wall
-        internal static readonly string[] SlotNames={"sign_early","sign_late","sign_night","sign_lamp","shopfront"};
+        internal static readonly string[] SlotNames={"sign_early","sign_late","sign_night","sign_lamp","shopfront",Fronts128Slot};
         internal static Dictionary<long,Shops12Building> buildings;
         internal static int First=-1;                 // fabric slot number of sign_early once the materials exist
         internal static bool rooms;                   // the shop glass shader is in this player
@@ -71,7 +72,7 @@ namespace Amherst {
     // Worker side.
     sealed partial class FabricReader {
         struct Shops12Run { internal int sub,building,from,count; }
-        sealed class Shops12Pane { internal int from,tris; internal Vector2 n,t; internal float o,a,b,low,high; internal int group; }
+        sealed class Shops12Pane { internal bool fronts128Fitted; internal int from,tris; internal Vector2 n,t; internal float o,a,b,low,high; internal int group; }
         sealed class Shops12Group { internal Vector2 n,t; internal float o,a,b,low,high; internal List<Shops12Pane> panes=new List<Shops12Pane>(); }
         readonly List<Shops12Run> shops12Runs=new List<Shops12Run>(1024);
         readonly Dictionary<int,int> shops12Colours=new Dictionary<int,int>();
@@ -106,7 +107,7 @@ namespace Amherst {
             var index=built.indices;var vertex=built.vertices;
             var tag=new byte[built.indexCount/3];          // 0 as it was, 1+class, 250 gone
             var marks=new List<Shops12Mark>();
-            var extra=new List<FabricVertex>();var extraPaint=new List<uint>();var extraMetal=new List<uint>();
+            var extra=new List<FabricVertex>();var extraPaint=new List<uint>();var extraMetal=new List<uint>();var fronts128Glass=new List<uint>();
             var centre=new Vector3(cell.x*144+72,0,-(cell.y*144+72));
             foreach(var pair in here){
                 var b=pair.Value;
@@ -114,7 +115,7 @@ namespace Amherst {
                 var shift=new Vector3(centre.x-b.origin.x,-ground,centre.z+b.origin.y);   // vertex -> building space
                 var found=new bool[b.signs.Length];
                 Shops12Signs(built,pair.Key,b,shift,ground,centre,tag,found,marks);
-                if(b.shop&&Shops12Book.rooms)Shops12Shops(built,pair.Key,b,shift,tag);
+                if(b.shop&&Shops12Book.rooms)Shops12Shops(built,pair.Key,b,shift,tag,extra,extraPaint,fronts128Glass);
                 foreach(var box in b.boxes){
                     if(!built.near||box.gate<found.Length&&!found[box.gate])continue;
                     var at=box.at-shift;
@@ -126,7 +127,7 @@ namespace Amherst {
                     Shops12AddBox(extra,box.slot==1?extraMetal:extraPaint,built.vertexCount,cell,at,box.along,box.half,Shops12Colour(box.colour));
                 }
             }
-            Shops12Split(built,tag,extra,extraPaint,extraMetal);
+            Shops12Split(built,tag,extra,extraPaint,extraMetal,fronts128Glass);
             built.shops12=marks.ToArray();
             shops12Runs.Clear();
             double ms=shops12Clock.Elapsed.TotalMilliseconds;
@@ -171,7 +172,8 @@ namespace Amherst {
             }
         }
         // Panes of one wall face side by side are one shop: one room, one kind, its own light.
-        void Shops12Shops(FabricBuilt built,int building,Shops12Building b,Vector3 shift,byte[] tag){
+        void Shops12Shops(FabricBuilt built,int building,Shops12Building b,Vector3 shift,byte[] tag,
+            List<FabricVertex> extra,List<uint> paint,List<uint> fronts128Glass){
             var index=built.indices;var vertex=built.vertices;
             var panes=new List<Shops12Pane>();
             foreach(var run in shops12Runs){
@@ -206,6 +208,7 @@ namespace Amherst {
                 }
             }
             if(panes.Count==0)return;
+            Fronts128Fit(built,building,b,panes,shift,extra,paint,fronts128Glass);
             panes.Sort((p,q)=>{int c=Mathf.Atan2(p.n.y,p.n.x).CompareTo(Mathf.Atan2(q.n.y,q.n.x));return c!=0?c:p.a.CompareTo(q.a);});
             var groups=new List<Shops12Group>();
             foreach(var p in panes){
@@ -292,7 +295,7 @@ namespace Amherst {
             Face(up,u,o,half.y,half.x,half.z);Face(-up,u,o,half.y,half.x,half.z);
         }
         // New index order: what stayed, sub-mesh by sub-mesh, then one sub-mesh for each new material.
-        void Shops12Split(FabricBuilt built,byte[] tag,List<FabricVertex> extra,List<uint> paint,List<uint> metal){
+        void Shops12Split(FabricBuilt built,byte[] tag,List<FabricVertex> extra,List<uint> paint,List<uint> metal,List<uint> fronts128Glass){
             var index=built.indices;
             int subs=built.slots.Length;
             var moved=new List<uint>[Shops12Book.Slots];
@@ -316,6 +319,7 @@ namespace Amherst {
                 if(slot>=0){slots.Add(slot);all.Add(add);}
             }
             Extra(paint,"paint");Extra(metal,"metal");
+            if(fronts128Glass.Count!=0)moved[Shops12Book.Fronts128Glass]=fronts128Glass;
             for(int k=0;k<Shops12Book.Slots;k++)if(moved[k]!=null){slots.Add(Shops12Book.First+k);all.Add(moved[k]);}
             int total=0;
             foreach(var list in all)total+=list.Count;
