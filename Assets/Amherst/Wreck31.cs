@@ -98,12 +98,12 @@ namespace Amherst
             r=new Wreck31Record{car=car};wreck31.Add(car.key,r);wreck31Live.Add(r);
             return r;
         }
-        void Wreck31Forget(long key){
+        void Wreck31Forget(long key,int repair128Seat=-1){
             if(!wreck31.TryGetValue(key,out var r))return;
             Deform124Release(r);
             if(r.solid)Destroy(r.solid.gameObject);
             wreck31.Remove(key);wreck31Live.Remove(r);
-            if(coop16On&&!coop16Client)Wreck31RemoveNet(key);
+            if(coop16On&&!coop16Client)Wreck31RemoveNet(key,repair128Seat);
         }
         void Wreck31Move(long key,long to){
             if(coop16Client||key==to)return;
@@ -121,10 +121,35 @@ namespace Amherst
                 Deform124SendSnapshot(r);
             }
         }
+        long repair128Key;
+        int repair128Price,repair128Limit;
+        int Repair128Restored(int cash)=>Mathf.Min(repair128Limit,cash+repair128Price);
+        internal bool Repair128Pending=>repair128Key!=0;
+        internal void Repair128Order(int price){
+            // Keep the quote if the shop closes or the driver changes cars.
+            long key=repair128Key=Wreck31Active;
+            repair128Price=price;
+            // Older wallets may already exceed the current cash limit.
+            repair128Limit=Mathf.Max(Wallet.CashLimit,StreetCash+price);
+            bool accepted=Wreck31Repair();
+            if(!accepted||!coop16Client)Repair128Result(key,accepted);
+        }
+        void Repair128Result(long key,bool success){
+            if(key==0||key!=repair128Key)return;
+            int refund=Repair128Restored(StreetCash);
+            repair128Key=0;repair128Price=repair128Limit=0;
+            if(success)Save();
+            else{
+                if(refund>Wallet.CashLimit)StreetWallet.RestoreCash(refund);
+                else StreetPay(refund-StreetCash,"Garage refund");
+                Street13StageCash();U4Save.Flush();
+            }
+            Tell(success?"Panels set":"Repair canceled. Cash returned.");
+        }
         internal bool Wreck31Repair(){
             var d=Wreck31Current;
             if(d!=null&&!d.Repairable)return false;
-            if(coop16Client){Wreck31RequestRepair();return true;}
+            if(coop16Client)return Wreck31RequestRepair();
             Wreck31Forget(Wreck31Active);
             Wreck31Mend();return true;
         }
@@ -149,6 +174,8 @@ namespace Amherst
             return null;
         }
         void Wreck31Save(Valley.Store store){
+            // Quitting before confirmation cancels the repair.
+            if(Repair128Pending)store.SetInt(Street13CashKey,Repair128Restored(SavedCash78));
             Deform124Flush();
             for(int i=0;i<damageKeys78.Length;i++)
                 store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??GarageDamage85(i)?.Save()??"");
@@ -209,15 +236,28 @@ namespace Amherst
             van=Wreck31Standing(factions28VanPose,Cars18.Van);
             return true;
         }
+        readonly HashSet<long> blast128Keys=new HashSet<long>(512);
         void Wreck31Collect(Vector2 eye,float range){
             Wreck31Mobile(true);
             wreck31Targets.Clear();
-            if(Wreck31Van(out var van)&&(van.Map-eye).sqrMagnitude<range*range)wreck31Targets.Add(van);
             foreach(var c in wreck31Moving.Values)wreck31Targets.Add(c);
+            int moving=wreck31Targets.Count;
+            // A guest can leave a car far beyond the host's parking radius.
+            if(coop16On)foreach(var s in street13Left)
+                if((s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
+            if(Wreck31Van(out var van)&&(van.Map-eye).sqrMagnitude<range*range)wreck31Targets.Add(van);
             foreach(var s in parkedNear)if((s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
             if(town.lots10!=null)foreach(var s in town.lots10Near)
                 if(!s.gone&&(s.map-eye).sqrMagnitude<range*range)wreck31Targets.Add(Wreck31Standing(s.pose,s.type));
             town.Wreck31Map(wreck31Targets,eye,range);
+            // The moving crash body wins over any copies of its parking spot.
+            blast128Keys.Clear();
+            int kept=moving;
+            for(int i=moving;i<wreck31Targets.Count;i++){
+                var car=wreck31Targets[i];
+                if(!wreck31Moving.ContainsKey(car.key)&&blast128Keys.Add(car.key))wreck31Targets[kept++]=car;
+            }
+            wreck31Targets.RemoveRange(kept,wreck31Targets.Count-kept);
         }
         void Wreck31Hit(Wreck31Car c,Vector3 point,float amount,int responsible,bool shot=false){
             if(coop16Client||amount<=0||c.key==0||c.length<=0||c.width<=0)return;

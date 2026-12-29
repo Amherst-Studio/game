@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using static Amherst.WorldData;
@@ -24,6 +25,91 @@ namespace Amherst
             street13Taken.Clear();street13Taken.UnionWith(coop29PrivateMap);coop29PrivateMap.Clear();
         }
         internal bool Street13Gone(Vector2 center)=>street13Taken.Contains(Street13Key(center));
+        bool Parking128Open(Vector2 center)=>!DealerLot78.Reserved78(center)&&!Street13Gone(center);
+        // Keep the original coordinates for seeded colors across rounding boundaries.
+        readonly struct Parking128Car {
+            internal readonly int id,paint;
+            readonly bool explicitPaint;
+            internal int Type=>explicitPaint?Cars18.Ordinary78(id-44):-1;
+            internal readonly Vector2 center;
+            internal readonly float yaw;
+            readonly float fitted;
+            readonly Vector3 scale;
+            internal Parking128Car(Newtonsoft.Json.Linq.JToken entry,int id){
+                this.id=id;
+                center=new Vector2((float)entry[1],(float)entry[3]);
+                yaw=(float)entry[4];fitted=(float)entry[2];
+                scale=new Vector3((float)entry[5],(float)entry[6],(float)entry[7]);
+                explicitPaint=entry is Newtonsoft.Json.Linq.JArray parked&&parked.Count==9;
+                paint=explicitPaint?(int)entry[8]:0;
+            }
+            internal Matrix4x4 Pose(WorldData data,Vector2Int cell){
+                var seat=data.World(center,.012f);
+                // Keep the four-tire fit on the 3528 slope unless the grade changed.
+                if(cell.x==1&&cell.y==-4&&center.x>=160&&center.x<178&&center.y>=-468&&center.y<=-451&&
+                    Mathf.Abs(fitted-seat.y)<=.04f)seat.y=fitted;
+                return Matrix4x4.TRS(seat,data.Orientation(center,yaw),scale);
+            }
+        }
+        // Only immutable car rows survive the worker read. Never attach a remote block.
+        struct Parking128Page {
+            internal Vector2Int cell;
+            internal int used;
+            internal Task<List<Parking128Car>> read;
+        }
+        readonly Parking128Page[] parking128Pages=new Parking128Page[4*Net16.Net16Session.MaxPeers];
+        int parking128Use;
+        static Task<List<Parking128Car>> Parking128Read(WorldData data,Vector2Int cell)=>Task.Run(()=>{
+            var cars=new List<Parking128Car>();
+            foreach(var entry in data.Read(cell).instances){
+                int id=(int)entry[0];
+                if(id>=44&&id<50)cars.Add(new Parking128Car(entry,id));
+            }
+            return cars;
+        });
+        // Keep at most one extra read in flight. A retry rechecks the live removal set.
+        bool Parking128Cell(Vector2Int cell,Vector2Int key,out Vector2 center,out int type,out int paint){
+            center=default;type=-1;paint=0;
+            if(active.ContainsKey(cell))return true;
+            int oldest=0;bool busy=false;
+            for(int i=0;i<parking128Pages.Length;i++){
+                ref var page=ref parking128Pages[i];
+                if(page.used<parking128Pages[oldest].used)oldest=i;
+                if(page.read==null)continue;
+                if(!page.read.IsCompleted)busy=true;
+                if(page.cell!=cell)continue;
+                if(!page.read.IsCompleted)return false;
+                page.used=++parking128Use;
+                if(page.read.IsFaulted){
+                    Debug.LogWarning($"AMHERST parking {cell} read failed: {page.read.Exception.GetBaseException().Message}");
+                    page=default;return true;
+                }
+                foreach(var row in page.read.Result){
+                    if(Street13Key(row.center)!=key||!Parking128Open(row.center))continue;
+                    center=row.center;type=row.Type;paint=row.paint;
+                    if(type<0){
+                        var pose=row.Pose(Data,cell);
+                        type=Cars18.Stand(pose);paint=Cars18.StandPaint(row.id-44,pose);
+                    }
+                    break;
+                }
+                return true;
+            }
+            if(!busy)parking128Pages[oldest]=new Parking128Page{cell=cell,used=++parking128Use,read=Parking128Read(Data,cell)};
+            return false;
+        }
+        internal bool Parking128Ready(Vector2 at,out Vector2 center,out int type,out int paint){
+            center=default;type=-1;paint=0;
+            if(Street13Gone(at))return true;
+            // A centimeter on the wire can straddle up to four cells.
+            var first=Cell(at-Vector2.one*.006f);var last=Cell(at+Vector2.one*.006f);
+            var key=Street13Key(at);
+            for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
+                if(!Parking128Cell(new Vector2Int(x,y),key,out center,out type,out paint))return false;
+                if(type>=0)return true;
+            }
+            return true;
+        }
         // The nearest one within 'gap' metres of a point.
         internal bool Street13MapCar(Vector2 p,float[] length,float[] width,ref float gap,out int type,out int paint,out Matrix4x4 pose){
             type=paint=0;pose=default;bool found=false;
@@ -44,18 +130,24 @@ namespace Amherst
             var center=new Vector2(pose.m03,-pose.m23);
             street13Taken.Add(Street13Key(center));
             Patches21Stop();
-            foreach(var block in active.Values){
-                if(block.fixedCars!=null)for(int i=block.fixedCars.Count-1;i>=0;i--)
-                    if(block.fixedCars[i].pose==pose)block.fixedCars.RemoveAt(i);
-                for(int id=44;id<50;id++)if(block.elements.TryGetValue(id,out var list))
-                    for(int i=list.Count-1;i>=0;i--)if(list[i]==pose)list.RemoveAt(i);
-                var houses=block.tile.houses;
-                for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&Street13Key(houses[i].center)==Street13Key(center))houses.RemoveAt(i);
-            }
+            foreach(var block in active.Values)Parking128Cull(block);
+        }
+        // A pickup can arrive while a block is between attachment steps.
+        void Parking128Cull(Block block){
+            if(street13Taken.Count==0)return;
+            bool Gone(in Matrix4x4 m)=>Street13Gone(new Vector2(m.m03,-m.m23));
+            if(block.fixedCars!=null)for(int i=block.fixedCars.Count-1;i>=0;i--)
+                if(Gone(block.fixedCars[i].pose))block.fixedCars.RemoveAt(i);
+            for(int id=44;id<50;id++)if(block.elements.TryGetValue(id,out var list))
+                for(int i=list.Count-1;i>=0;i--)if(Gone(list[i]))list.RemoveAt(i);
+            var houses=block.tile.houses;
+            for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&Street13Gone(houses[i].center))houses.RemoveAt(i);
         }
     }
     public sealed partial class Homecoming
     {
+        partial void Parking128Fetch(Vector2 at,ref bool ready,ref Vector2 centre,ref int type,ref int colour)=>
+            ready=town.Parking128Ready(at,out centre,out type,out colour);
         bool street13Other;
         int street13Type,street13Paint;
         readonly List<ParkedSlot> street13Left=new List<ParkedSlot>(16);
