@@ -128,6 +128,7 @@ namespace Amherst
         void Wreck31Tick(float dt){
             if(!coop16ServerOn){Wreck31Roll();Wreck31PaintOwn();}
             if(!coop16Client)Wreck31LooseTick(dt);
+            fireNear46=false;
             wreck31Look.Clear();
             if(wreck31Live.Count==0){Wreck31Quiet();return;}
             Wreck31Mobile();
@@ -180,6 +181,7 @@ namespace Amherst
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
                 }
+                if(d.Burning&&!fireNear46)fireNear46=FireNear46(c.Map);
                 if(d.exploded)Wreck31Solid(r);
                 if(!present&&(c.key< -20||r.looseParked)&&c.type>=0&&!coop16ServerOn&&(d.exploded||d.Burning)&&(c.Map-player).sqrMagnitude<400*400)
                     town.passing.Add(new Neighborhood.PassingCar{type=c.type,parked=true,pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});

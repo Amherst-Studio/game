@@ -56,15 +56,32 @@ namespace Amherst
             idle46=0;return true;
         }
 
+        // The wreck update already visits every fire. Use the same blast radius for every seat.
+        bool fireNear46;
+        // Coop29 records the four guest positions in its normal seat pass.
+        Vector4 fireX46,fireY46;
+        bool FireNear46(Vector2 at){
+            if(!coop16ServerOn&&rooms19Room==null&&Wreck31Damage.Pressure((player-at).magnitude)>0)return true;
+            if(!coop16On||coop16Client)return false;
+            return GuestFire46(at,fireX46,fireY46);
+        }
+        static bool GuestFire46(Vector2 at,Vector4 guestsX,Vector4 guestsY){
+            var x=guestsX-Vector4.one*at.x;
+            var y=guestsY-Vector4.one*at.y;
+            var d=Vector4.Scale(x,x)+Vector4.Scale(y,y);
+            return Wreck31Damage.Pressure(Mathf.Sqrt(Mathf.Min(Mathf.Min(d.x,d.y),Mathf.Min(d.z,d.w))))>0;
+        }
+
         // Job offers go to everyone, including players on a dedicated server.
         bool BusyCall46(){
+            if(fireNear46)return true;
             if(!coop16ServerOn&&(StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
-                Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true))return true;
+                (!walking||aboard14||Coop16Riding)&&Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true))return true;
             if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(!g.here||!g.heard)continue;
                 if(g.stars>0||(g.flags&F16Down)!=0||g.pose.pose is >=9 and <=15||
-                    Wreck31At(Wreck31Peer(id))?.Burning==true)return true;
+                    (g.flags&(F16Walking|F16Riding))==0&&Wreck31At(Wreck31Peer(id))?.Burning==true)return true;
             }
             return false;
         }
