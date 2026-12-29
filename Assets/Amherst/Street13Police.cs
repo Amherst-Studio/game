@@ -74,6 +74,8 @@ namespace Amherst
             street13Seen=false;street13Spawn=street13Look_=0;Police30Fresh();
         }
         void Street13PoliceClear(int seat){
+            if(seat<0)System.Array.Clear(stops94,0,stops94.Length);
+            else stops94[seat]=default;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
                 if(c!=null&&(seat<0||c.who==seat))Coop29Retire(i);
@@ -156,9 +158,9 @@ namespace Amherst
             var ray=data.World(to,1.2f)-start;
             return town.Guns27Built(start,ray.normalized,.03f,ray.magnitude)>=ray.magnitude;
         }
-        // Riders have walking poses but cannot be arrested through the door.
+        // A seated rider must leave the vehicle before a foot arrest.
         bool Passenger86=>coop29Away?(Coop29Guest.flags&F16Riding)!=0:Coop16Riding;
-        bool PoliceFoot86=>Feet13&&!Passenger86;
+        bool PoliceFoot86=>Feet13&&!Passenger86&&!TriumphRiding;
         float Police30Range=>Police30.Range(Valley.Night,!PoliceFoot86&&(coop29Away?(Coop29Guest.pose.lamps&1)!=0:lampHeadOn));
         // The officer has got out: nobody looks out of the car.
         bool Police30Empty(int car){
@@ -202,6 +204,7 @@ namespace Amherst
 #endif
             TickHeli73(dt);
             DogsTick81(dt);
+            Tick94(dt);
             if(Inside73()){
                 if(street13Stars>0)Street13Evasion(dt);
                 PatrolTick76();FootTick76();return;
@@ -495,7 +498,7 @@ namespace Amherst
             if(c.stuck>5&&!Valley.Visible(c.at,3)){c.on=false;c.go.SetActive(false);return;}
             Street13Place(c);
             // At the end of the road, stopped by trees, or held up for two seconds, they go on on foot.
-            if(!c.sent&&PoliceFoot86&&street13Seen&&Mathf.Abs(c.speed)<(c.wood?6.5f:2)&&d<(relief65||c.wood||ended||c.stuck>2?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
+            if(!c.sent&&(PoliceFoot86||street13Stars>=4&&Mathf.Abs(Pace13)<1)&&street13Seen&&Mathf.Abs(c.speed)<(c.wood?6.5f:2)&&d<(relief65||c.wood||ended||c.stuck>2?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
         }
         bool Pursue79(Street13Cop c,int index,Vector2 target,float want,float dt,Neighbor driver){
 #if AMHERST_TESTS
@@ -553,7 +556,7 @@ namespace Amherst
                 if(town.InBuilding(at))at=c.map+side*1.7f;
                 o.rig.steps48.Clear48();
                 o.best65=o.stalled65=o.detour65=0;o.side65=index%2==0?1:-1;
-                o.impact80=0;o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
+                o.back94=0;o.impact80=0;o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
                 o.Equip81(street13Stars);
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
@@ -666,7 +669,7 @@ namespace Amherst
             if(Wreck31Escape(o,dt))return;
             var to=player-o.map;
             float d=to.magnitude,moved=0;
-            if(!Feet13&&!Passenger86&&d<2.4f&&Mathf.Abs(Pace13)>4){
+            if(o.back94<=0&&!Feet13&&!Passenger86&&d<2.4f&&Mathf.Abs(Pace13)>4){
                 PatrolImpact76(Coop29Quarry,true);
                 int code80=o.impact80=Code80(Mathf.Abs(Pace13),Valley.PlayerForward*Pace13,o.rig.body.right);
                 if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13)){
@@ -680,14 +683,21 @@ namespace Amherst
             }
             o.guns27Drawn=false;
             if(coop16On&&Coop29Safe(Coop29Quarry)){o.arrest=0;return;}
+            if(Walk94(o,dt))return;
             if(OfficerFight81(o,dt)||Heat21Walk(o,dt))return;
             if(d>Street13OfficerFar||!PoliceFoot86&&d>20){Street13Dismiss(o);return;}
             bool still65=Quiet65,quiet=still65&&street13Seen;
             bool clear=street13Seen&&Coop29PoliceLine(2,System.Array.IndexOf(street13Officers,o),o.map);
             if(!quiet){
                 o.best65=o.stalled65=o.detour65=0;
-                if(PoliceFoot86&&!still65&&clear&&Guns27Officer(o,dt,to,d))return;
+                if((PoliceFoot86||street13Stars>=4)&&!still65&&clear&&Guns27Officer(o,dt,to,d))return;
                 if(!clear)o.guns27Warned=false;
+                if(!PoliceFoot86&&street13Seen){
+                    // Keep clear of the car between attempts and when covering it.
+                    o.heading=FolkTurn(o.heading,Heading(to),8*dt);
+                    Street13Stand(o,0,dt,true);
+                    return;
+                }
             }else{
                 // The firing stance holds every clear shot from 5 to 25 m.
                 o.guns27Drawn=clear&&!o.carbine81&&Guns27Live&&heat21Give!=2&&Police30.Draw(street13Stars,Weapon86(d),Heat21Attacked);

@@ -269,6 +269,7 @@ namespace Amherst
             var at=TriumphBikeMap;
             float h=triumphBike.Heading;
             Vector2 f=Direction(h),r=Direction(h+Mathf.PI*.5f);
+            if(forceSide94>0)r=-r;
             Span<Vector2> tries=stackalloc Vector2[]{-r*.95f,r*.95f,-r*1.5f,r*1.5f,-f*1.8f,f*1.8f,-r*.95f-f,r*.95f-f};
             float ground=data.Height(at)+town.WalkLift(at);
             foreach(var offset in tries){
@@ -442,7 +443,12 @@ namespace Amherst
         }
         // Two-bone reach: swing the joint toward 'pole' so the end lands on 'target'.
         static void TriumphLimb(Transform upper,Transform lower,Transform end,Vector3 target,Vector3 pole){
-            float a=Vector3.Distance(upper.position,lower.position),b=Vector3.Distance(lower.position,end.position);
+            TriumphReach94(upper,lower,end.position,target,pole);
+        }
+        // A palm can sit beyond the wrist. Rotate its offset with the forearm.
+        static void TriumphReach94(Transform upper,Transform lower,Vector3 point,Vector3 target,Vector3 pole){
+            var end=lower.InverseTransformPoint(point);
+            float a=Vector3.Distance(upper.position,lower.position),b=Vector3.Distance(lower.position,point);
             var reach=target-upper.position;
             float d=Mathf.Clamp(reach.magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
             var dir=reach.normalized;
@@ -450,7 +456,7 @@ namespace Amherst
             float along=(a*a+d*d-b*b)/(2*d),out_=Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
             var joint=upper.position+dir*along+side*out_;
             upper.rotation=Quaternion.FromToRotation(lower.position-upper.position,joint-upper.position)*upper.rotation;
-            lower.rotation=Quaternion.FromToRotation(end.position-lower.position,upper.position+dir*d-lower.position)*lower.rotation;
+            lower.rotation=Quaternion.FromToRotation(lower.TransformPoint(end)-lower.position,upper.position+dir*d-lower.position)*lower.rotation;
         }
         // The sitting clip of the car seat, moved to the saddle, hands on the grips and feet on the pegs.
         void TriumphSit(Quaternion turn,TriumphPose p){

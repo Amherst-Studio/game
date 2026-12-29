@@ -470,6 +470,7 @@ namespace Amherst
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
                 parkedHeading=heading;parked=player;parkFloor=floor;
                 Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
+                if(forceSide94>0)side=-side;
                 if(BoltwoodDoorBlocked(player-side)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
                 if(BoltwoodDoorBlocked(player-side)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
                 // First-person and scripted exits skip the boarding animation.
@@ -754,9 +755,9 @@ namespace Amherst
             if(play&&!Switch30Mask){
                 InspectControls();
                 GarageControls();BoltwoodLift();
-                Board18Tick(dt);BailTick70(dt);
+                Local94(dt);Board18Tick(dt);BailTick70(dt);
                 Bike29Update(dt);
-                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy&&!DealerLock78()){Board18Ask();ToggleCar(true);}
+                if(exit94<=0&&!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy&&!DealerLock78()){Board18Ask();ToggleCar(true);}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
                 if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;

@@ -44,7 +44,6 @@ namespace Amherst
             internal Events16Host host;
             internal int kind;
             internal abstract string Id{get;}               // in the save, never changed
-            internal abstract string Title{get;}
             internal virtual string After=>null;            // Id of the quest that must be completed first
             internal virtual float Ignore=>70;              // seconds until somebody who is passed by gives up
             // 0: not now. Ordinary street events have about 8, a rare one 2, one at a fixed place 14.
@@ -66,8 +65,8 @@ namespace Amherst
             internal virtual void Failed(Homecoming g,string why){}               // leader: the last line
             internal virtual void Ignored(Homecoming g){}                         // leader: the last line
             internal virtual void Cleared(){}                                     // everybody: free what Draw made
-            // Dollars for one way of ending, 1 to 5000. The host computes it for friends: no fields, no randomness.
-            internal abstract int Reward(Prize prize,int number);
+            // Keep price and receipt title together for the wire check. The host prices outcomes without randomness.
+            internal abstract int Reward(Prize prize,int number); internal abstract string Title{get;}
             // Everybody who took part, on their own computer: things that are not money.
             internal virtual void Won(Homecoming g,int dollars,bool leader){}
         }

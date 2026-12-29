@@ -9,7 +9,13 @@ namespace Amherst
         sealed class Boarding52
         {
             internal CastRig rig;
-            internal bool entering;
+            internal bool entering,forced94,bike94;
+            internal void Forced94(bool bike){
+                forced94=true;bike94=bike;
+                if(!bike)return;
+                width=.36f;roof=2.4f;sill=0;
+                stand=new Vector3(side*.95f,0,0);
+            }
             internal int side,door;
             internal float walk,roof,sill,width;
             internal Vector3 stand,origin;
@@ -70,7 +76,7 @@ namespace Amherst
                 leftFoot=rig.left.ankle.position;rightFoot=rig.right.ankle.position;
             }
             internal void Begin(bool into,Cars18Body body,bool touring,Transform shell,Vector3 at,Quaternion turn,Vector3 outside){
-                entering=into;origin=at;frame=turn;planted=farSet=false;drawnRoot=null;
+                forced94=bike94=false;entering=into;origin=at;frame=turn;planted=farSet=false;drawnRoot=null;
                 nearAnchor53=farAnchor53=default;
                 side=Local(outside).x<0?-1:1;
                 // Back the shoes off the long door arc without moving the reaching shoulder.
@@ -126,7 +132,7 @@ namespace Amherst
                 first=Local(inner.ankle.position);second=Local(outer.ankle.position);
             }
             // Reserve the first and last frames for taking and releasing the grip.
-            static float Sweep53(float k){
+            internal static float Sweep53(float k){
                 // Short ramps leave more time for the long doors to travel at steady speed.
                 const float r=.18f;
                 k=Mathf.Clamp01(k);
@@ -263,6 +269,7 @@ namespace Amherst
                 float open=Ease(begin55,Take55,t)*(1-Ease(Open18Long,Open18Long+.28f,t));
                 float close=Ease(Close-.32f,Close,t)*(1-Ease(End-Release55,End,t));
                 float within=entering?close:open,outside=entering?open:close;
+                if(forced94)within=outside=0;
                 float swing53=Swing(t);
                 // Shift weight along the door, leaving the planted soles behind its edge.
                 hip+=frame*tangent55*(outside*.46f*(swing53-.5f));
@@ -271,6 +278,7 @@ namespace Amherst
                 // Move across the bench before the inside hand takes the pull.
                 float slide=entering?Ease(Open18Long+.14f,Close-.06f,t)*(1-Ease(End-Release55,End,t)):
                     Ease(0,Take55,t)*(1-Ease(Open18Long+.08f,Open18Long+.54f,t));
+                if(forced94)slide*=bike94?0:Ease(Open18Long,Open18Long+.26f,t);
                 bench.x=Mathf.Lerp(seat.x,side*Mathf.Min(width-.12f,side*pull53.x-.34f),slide);
                 bench.z+=slide*Mathf.Clamp(pull53.z-seat.z-.27f,0,.24f);
                 var cushion=World(bench);
@@ -377,7 +385,8 @@ namespace Amherst
                     b.localRotation=last[i]=limited;
                 }
             }
-            void Lean(BodySide arm,Vector3 point,float weight){
+            void Lean(BodySide arm,Vector3 point,float weight)=>Lean94(rig,arm,point,weight,true);
+            internal static void Lean94(CastRig rig,BodySide arm,Vector3 point,float weight,bool shift){
                 var shoulder=arm.upper.position;
                 float reach=Vector3.Distance(shoulder,arm.lower.position)+
                     Vector3.Distance(arm.lower.position,arm.wrist.position)+Vector3.Distance(arm.wrist.position,Arms29Palm(arm))-.065f;
@@ -392,6 +401,7 @@ namespace Amherst
                 waist.rotation=Quaternion.AngleAxis(lean*weight*.55f,axis)*waist.rotation;
                 rig.spine.rotation=Quaternion.AngleAxis(lean*weight*.45f,axis)*rig.spine.rotation;
                 Arms29Collar(rig,arm,point-arm.upper.position,weight*Mathf.Min(22,over*110));
+                if(!shift)return;
                 // Follow the long arc with the hips before solving the legs.
                 line=point-arm.upper.position;
                 rig.body.position+=line.normalized*(weight*Mathf.Clamp(line.magnitude-reach,0,.23f));

@@ -210,7 +210,7 @@ namespace Amherst
             "-parking17Probe",
             "-phone31Probe",
             "-quest74Probe",
-            "-police30Probe","-heli73Probe","-dogs81Probe",
+            "-pull94Probe","-police30Probe","-heli73Probe","-dogs81Probe",
             "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
