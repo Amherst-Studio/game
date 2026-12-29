@@ -167,7 +167,7 @@ namespace Amherst
                             worst=Mathf.Max(worst,(side.wrist.position-goal).magnitude);
                         }
                         Height27Span(rig.body,out var top,out _);
-                        float roof=Taken18?Body18.roofInside:touring?1.14f:1.023f;
+                        float roof=Taken18?Body18.roofInside:touring?1.17f:1.023f;
                         head=Mathf.Min(head,roof-car.InverseTransformPoint(top).y);
                         var eye=rig.left.eye?rig.left.eye.position:rig.head.position;
                         eyes=Mathf.Min(eyes,car.InverseTransformPoint(eye).y-(wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)));
