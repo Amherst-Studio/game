@@ -33,6 +33,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #201 churchill201 | Codex | `Assets/Amherst/TreePits.cs` | In progress |
 | #201 frame201 | Codex | `Assets/Amherst/BlockUpload.cs` | In progress |
 | #125 arrival199 | Codex | `Assets/Amherst/Journeys.cs` | In progress |
+| #223 downtown-front | Codex | `Assets/Amherst/Skyline.cs`, `Assets/Amherst/WorldData.cs`, `Assets/Amherst/PizzaFront.cs`, `Assets/Amherst/PizzaFront.cs.meta`, `Assets/StreamingAssets/Amherst/pizza-front.bin`, `Assets/StreamingAssets/Amherst/pizza-front.bin.meta`, `tools/pizza-front.py` | In progress |
 
 
 ## Grok-Build
