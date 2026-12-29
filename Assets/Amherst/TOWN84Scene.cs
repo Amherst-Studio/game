@@ -50,8 +50,35 @@ namespace Amherst
         }
         void UndressTown84(){
             if(coatTown84)Destroy(coatTown84.gameObject);
+            if(fitted89)Destroy(fitted89);
             if(styledTown84!=null&&styledTown84.body)Mugger20Hair(styledTown84,true);
             coatTown84=null;
+        }
+        Mesh fitted89;
+        // The coat was exported with its own scale and bone axes. Both skeletons rest in the same pose,
+        // so pelvis, head and left hand tell how to lay one over the other.
+        static Mesh Fitted89(Mesh coat,Transform[] bones,SkinnedMeshRenderer skin){
+            var mesh=Instantiate(coat);
+            var bind=mesh.bindposes;var body=skin.sharedMesh.bindposes;var frame=skin.bones;
+            Vector3 Rest(Matrix4x4[] binds,Transform[] of,string name){
+                for(int i=0;i<of.Length;i++)if(of[i]&&of[i].name==name)return binds[i].inverse.GetColumn(3);
+                return default;
+            }
+            Matrix4x4 Frame(Matrix4x4[] binds,Transform[] of){
+                var hip=Rest(binds,of,"pelvis");var up=Rest(binds,of,"head")-hip;var side=Rest(binds,of,"hand_l")-hip;
+                return Matrix4x4.TRS(hip,Quaternion.LookRotation(up,side),Vector3.one*up.magnitude);
+            }
+            var lay=Frame(body,frame)*Frame(bind,bones).inverse;
+            for(int i=0;i<bind.Length;i++){
+                int k=System.Array.IndexOf(frame,bones[i]);
+                bind[i]=k<0?bones[i].worldToLocalMatrix*skin.transform.localToWorldMatrix*lay:body[k]*lay;
+            }
+            mesh.bindposes=bind;
+#if AMHERST_TESTS
+            var size=lay.lossyScale;
+            Debug.Log($"PROBE NOTE town84 coat scale={size.x:F4} coat={coat.bounds.size:F3} body={skin.sharedMesh.bounds.size:F3} bones={bones.Length}");
+#endif
+            return mesh;
         }
         void DressTown84(CastRig rig){
             if(styledTown84==rig)return;
@@ -69,7 +96,7 @@ namespace Amherst
             coatTown84.SetLocalPositionAndRotation(skin.transform.localPosition,skin.transform.localRotation);
             coatTown84.localScale=skin.transform.localScale;
             var outfit=coatTown84.gameObject.AddComponent<SkinnedMeshRenderer>();
-            outfit.sharedMesh=source.sharedMesh;
+            outfit.sharedMesh=fitted89=Fitted89(source.sharedMesh,bones,skin);
             outfit.bones=bones;
             outfit.rootBone=skin.rootBone;
             outfit.localBounds=skin.localBounds;

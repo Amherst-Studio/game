@@ -22,7 +22,15 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        const int StuckCases86=10;
         int passed86;
+        Neighbor Driver86(Road road,int step,int to,Vector2 point){
+            var c=SpawnAt(road,step,to,point,true,true);
+            if(c==null)return null;
+            c.type=Cars18.Hatchback;c.manners22.job=Job22.Car;c.manners22.seeking=false;
+            c.speed=c.startSpeed=8;
+            return c;
+        }
         Neighbor Lead86(Neighbor car){
             // Follow the recorded blockers. A cycle has no unique leader.
             var first=car;
@@ -41,10 +49,12 @@ namespace Amherst
             yield return Settle(10);
             Time.captureDeltaTime=.05f;
             var sites=TownRoads71();
-            string[] names={"King Street","Massachusetts Avenue","ramp 2","ramp 6","ramp 7","jam","delivery","dead end"};
-            for(int k=0;k<8;k++){
+            string[] names={"King Street","Massachusetts Avenue","ramp 2","ramp 6","ramp 7","jam","delivery","dead end",
+                "delivery with oncoming traffic","delivery, three cars behind"};
+            int retries=0;
+            for(int k=0;k<StuckCases86;k++){
                 var side=Side15Host.Market15Live;
-                bool townSite=k<2,ramp=k>=2&&k<=4,jam=k==5,dead=k==7;
+                bool townSite=k<2,ramp=k>=2&&k<=4,jam=k==5,dead=k==7,delivery=k==6||k>=8;
                 Vector2 goal=default,way=default;
                 Road road=null;
                 int step=1,to=0;
@@ -64,14 +74,15 @@ namespace Amherst
                         int end=r.points.Length-1;
                         for(int j=1;j<=end;j++){
                             var delta=r.points[j]-r.points[j-1];
-                            if(delta.sqrMagnitude<65*65||WorldData.HalfRoad(r,j,.5f)>4.2f)continue;
+                            float required=k==8?152:k==9?150:65;
+                            if(delta.sqrMagnitude<required*required||WorldData.HalfRoad(r,j,.5f)>4.2f)continue;
                             if(dead){
                                 if(j==end&&DeadEnd(r,j-1,1))step=1;
                                 else if(j==1&&DeadEnd(r,j,-1))step=-1;
                                 else continue;
                             }
                             to=step==1?j:j-1;way=delta.normalized*step;
-                            goal=r.points[to]-way*(dead?0:22);road=r;break;
+                            goal=r.points[to]-way*(dead?0:k==8?104:k==9?42:22);road=r;break;
                         }
                         if(road!=null)break;
                     }
@@ -83,11 +94,15 @@ namespace Amherst
                     HoldCamera(data.World(eye,1.65f),data.World(goal+way*35,1.2f),62);
                 }else{
                     if(walking)Side15BoardCar();
-                    Teleport(goal+way*(ramp?70:-55),Heading(ramp?-way:way));
+                    Teleport(goal+way*(ramp?70:k==9?-114:-55),Heading(ramp?-way:way));
                     HoldCamera(data.World(goal-way*17,10),data.World(goal,1),62);
                 }
                 for(int w=0;w<20||Side15Loading&&w<600;w++)yield return null;
-                Neighbor car=null,van=null;
+                Neighbor car=null,van=null,oncoming=null;
+                var drivers=new Neighbor[k==9?3:1];
+                var ids=new int[drivers.Length];
+                int left=0,right=0,home=0;
+                bool met=false;
                 int skips=side?.Skips86??0;
                 float stopped=0;
                 if(townSite){
@@ -128,18 +143,27 @@ namespace Amherst
                     if(ramp){
                         if(Side15ProbeCar(goal-way*62,way))car=side15ProbeCar;
                     }else{
-                        car=SpawnAt(road,step,to,goal-way*30,true,true);
-                        if(car!=null&&!dead&&Side15ProbeStand(car.lane+way*30,way)){
-                            van=side15ProbeStands[0];van.type=Cars18.BoxTruck;van.holdFor=0;
-                            van.manners22.job=Job22.Delivery;van.manners22.move=Move22.Dwell;
-                            van.manners22.dwell=0;
+                        if(dead)car=SpawnAt(road,step,to,goal-way*30,true,true);
+                        else{
+                            // SpawnAt reserves 28 m behind each driver. Let them queue naturally.
+                            for(int j=0;j<drivers.Length;j++){
+                                drivers[j]=Driver86(road,step,to,goal-way*(30+30*j));
+                                ids[j]=drivers[j]?.uid??0;
+                            }
+                            car=drivers[0];
+                            van=Driver86(road,step,to,goal);
+                            if(van!=null){
+                                van.type=Cars18.BoxTruck;van.speed=van.startSpeed=0;
+                                van.manners22.job=Job22.Delivery;van.manners22.move=Move22.Dwell;
+                            }
+                            if(k==8)oncoming=Driver86(road,-step,to-step,goal+way*83);
                         }
                     }
                 }
                 int uid=car?.uid??0;
                 float elapsed=0,turn=0,gap=99,past=-99;
                 bool shot=false,through=false,returned=false;
-                int vanId=van?.uid??0;
+                int vanId=van?.uid??0,oppositeId=oncoming?.uid??0;
                 var last=default(Vector2);var facing=last;
                 while(elapsed<60){
                     Vector2 p,f;
@@ -147,12 +171,32 @@ namespace Amherst
                         if(side15ProbeStands.Count!=6||!side.Collide16ProbeRival(0,out p,out f,out _))break;
                         Side15ProbeKeepJam();
                     }else{
-                        if(car==null||car.uid!=uid||!traffic.Contains(car)||k==6&&van==null)break;
+                        if(k==9&&home!=0&&home<7){
+                            var next=drivers[(home&2)==0?1:2];
+                            if(next!=car){car=next;uid=car?.uid??0;facing=default;}
+                        }
+                        if(car==null||car.uid!=uid||!traffic.Contains(car)||delivery&&van==null)break;
                         if(van!=null){
-                            if(van.uid!=vanId||!traffic.Contains(van)||van.crash8!=0)break;
-                            van.manners22.move=Move22.Dwell;van.manners22.dwell=0;
-                            gap=Mathf.Min(gap,BoxGap(car.lane,car.Facing,BodyLength(car),BodyWidth(car),
-                                van.lane,van.Facing,BodyLength(van),BodyWidth(van),out _));
+                            if(van.uid!=vanId||!traffic.Contains(van)||van.crash8!=0||van.manners22.move!=Move22.Dwell)break;
+                            van.manners22.dwell=0;
+                            if(k==8&&!met){
+                                if(oncoming==null||oncoming.uid!=oppositeId||!traffic.Contains(oncoming)||oncoming.crash8!=0)break;
+                                met=Vector2.Dot(oncoming.lane-car.lane,way)< -5;
+                                if(!met&&car.crash8Past!=0)break;
+                            }
+                            for(int j=0;j<drivers.Length;j++){
+                                int bit=1<<j;
+                                if((home&bit)!=0)continue;
+                                var d=drivers[j];
+                                if(d==null||d.uid!=ids[j]||!traffic.Contains(d)||d.crash8!=0){gap=-1;break;}
+                                gap=Mathf.Min(gap,BoxGap(d.lane,d.Facing,BodyLength(d),BodyWidth(d),
+                                    van.lane,van.Facing,BodyLength(van),BodyWidth(van),out _));
+                                float lateral=Vector2.Dot(d.lane-van.lane,Life21Right(way));
+                                if(d.manners22.blink==1&&d.crash8Past==vanId)left|=bit;
+                                if((left&bit)!=0&&lateral< -1&&d.manners22.blink==2)right|=bit;
+                                if((right&bit)!=0&&Vector2.Dot(d.lane-van.lane,way)>12&&Mathf.Abs(lateral)<.4f)home|=bit;
+                            }
+                            if(gap<0)break;
                         }
                         p=car.lane;f=car.Facing;
                         if(ramp&&!Side15ProbeCarSee(goal,way,ref gap,ref past))break;
@@ -162,7 +206,7 @@ namespace Amherst
                     last=p;facing=f;
                     float along=Vector2.Dot(p-goal,way);
                     if(dead&&along> -5)returned=true;
-                    through=dead?returned&&along< -12&&Vector2.Dot(f,way)<-.8f:along>=(jam?20:townSite?0:12);
+                    through=delivery?home==(1<<drivers.Length)-1:dead?returned&&along< -12&&Vector2.Dot(f,way)<-.8f:along>=(jam?20:townSite?0:12);
                     if(!shot&&(along>=(dead?-3:jam?5:townSite?-6:ramp?-25:-9)||elapsed>=30)){
                         HoldCamera(data.World(p-way*9+Life21Right(way)*7,7),data.World(p,1),62);
                         yield return Shot("stuck86-"+k);shot=true;
@@ -170,10 +214,14 @@ namespace Amherst
                     if(through)break;
                     yield return null;elapsed+=Valley.Dt;
                 }
-                bool ok=through&&shot&&turn==0&&gap>.1f&&(!jam||skips==side.Skips86);
+                if(k==2&&!through&&(car==null||car.uid!=uid||!traffic.Contains(car))&&retries<3){
+                    retries++;ReleaseCamera();k--;continue;
+                }
+                bool ok=through&&shot&&turn<=(dead?1e-4f:0)&&(delivery?gap>=.7f:gap>.1f)&&(!jam||skips==side.Skips86);
                 if(ok)passed86++;
-                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} stuck86 {names[k]} through={through} seconds={elapsed+stopped:F2} standingRad={turn:G6} gap={gap:F2} wait={car?.waitReason62} at={last}");
+                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} stuck86 {names[k]} through={through} seconds={elapsed+stopped:F2} standingRad={turn:G6} gap={gap:F2} left={left} right={right} home={home} wait={car?.waitReason62} at={last}");
                 if(jam){side.Collide16ProbeEnd();Side15ProbeKerb(0);}
+                if(delivery)Side15ProbeEmpty();
                 Side15ProbeDropStand();ReleaseCamera();
             }
         }

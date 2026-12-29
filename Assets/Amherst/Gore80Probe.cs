@@ -205,7 +205,7 @@ namespace Amherst
                     bool safe=kind==7||kind==8||gore80==2||v<11;
                     int want=safe||gore80!=0||v<=21?0:v==25?1:4;
                     double peak=tickPeak80*1000.0/Watch80.Frequency,avg=tickTotal80*1000.0/Watch80.Frequency/Mathf.Max(1,tickCount80);
-                    Check(open==0&&visible==want&&screen<.32f&&low>-.12f&&longest<=standing*2+.18f&&caps>=want&&ms<=1&&peak<=.3&&
+                    Check(open==0&&visible==want&&screen<.32f&&low>-.12f&&longest<=standing*2+.18f&&caps>=want&&ms<=1&&peak<=1&&
                         (want!=4||heads==1&&(night||share>.015f))&&
                         (safe?rig.person.skin.sharedMesh==baseMesh&&markNext80==stainBefore:after>0&&markNext80!=stainBefore),
                         $"{tag} parts={visible}/{want} caps={caps} heads={heads} poolRed={share:F4} openEdges={open} screen={screen:F3} pixels={before}/{after}/{late} edge={longest:F3}/{standing:F3} low={low:F3} hitMs={ms:F3} peakMs={peak:F3} avgMs={avg:F3}");

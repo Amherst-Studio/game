@@ -19,6 +19,7 @@ using M = Math86;
 struct Vector2 {
  public float x,y;
  public Vector2(float a,float b){x=a;y=b;}
+ public static Vector2 operator -(Vector2 a)=>new(-a.x,-a.y);
  public static Vector2 operator +(Vector2 a,Vector2 b)=>new(a.x+b.x,a.y+b.y);
  public static Vector2 operator -(Vector2 a,Vector2 b)=>new(a.x-b.x,a.y-b.y);
  public static Vector2 operator *(Vector2 a,float b)=>new(a.x*b,a.y*b);
@@ -72,14 +73,29 @@ support += r"""
   public const float Side15RampWide=4.2f,Side15RampLen=13;
   public static Vector2[] Side15RampAt={new(0,0)},Side15RampWay={new(1,0)};
  }
+ enum Duty22 { None }
+ enum Move22 { Lane }
+ struct Intent {
+  public float cap,throttle71,yield89,stop89,brake71,coast71,acceleration71;
+  public bool late71;
+  public bool Priority;
+  public Move22 move;
+ }
+ readonly System.Collections.Generic.List<Neighbor> traffic=new();
+ static void Flash22(Neighbor c){}
  class Neighbor {
+  public Intent manners22;
+  public Duty22 duty22=Duty22.None;
+  public int uid,deck=0,crash8=0;
+  public float traveled,walk12Hit=0,stuck,length=4.5f,width=1.85f;
+  public bool ride14=false;
   public Vector2 lane,forward=new(1,0);
   public float speed,offset86,crash8Want,crash8Swerve;
   public bool curving=false,braking;
   public int crash8Past=RampPast;
  }
- static float BodyWidth(Neighbor c)=>1.85f;
- static float BodyLength(Neighbor c)=>4.5f;
+ static float BodyWidth(Neighbor c)=>c.width;
+ static float BodyLength(Neighbor c)=>c.length;
  static float RampOncoming(Neighbor c,float step)=>step;
  void RampTest(float dt,float side){
   Side15Host.Side15RampAt[0]=new(0,side);
@@ -101,6 +117,74 @@ support += r"""
   Check(car.lane.x>=12,"ramp timeout");
  }
 """ + ramp.replace('Mathf.', 'M.')
+manners = Path('Assets/Amherst/Manners22.cs').read_text()
+queue = Path('Assets/Amherst/Traffic.cs').read_text()
+support += manners[manners.index('        static void Accelerate71'):manners.index('        bool Farm22')].replace('Mathf.', 'M.')
+support += queue[queue.index('        static float QueueSpeed'):queue.index('        // Cars step')].replace('Mathf.', 'M.')
+solid = Path('Assets/Amherst/TrafficSolid.cs').read_text()
+support += solid[solid.index('        static float BoxGap'):solid.index("        // A traffic car will")].replace('Mathf.', 'M.')
+support += traffic[traffic.index('        const float PassSpeed89'):traffic.index('        // Held up behind a wreck:')].replace('Mathf.', 'M.')
+support += r"""
+ const float Walk12Brake=10;
+ void Delivery(float dt,float length){
+  Neighbor car=new(){uid=1,stuck=3},van=new(){uid=2,length=length,width=2.51f};
+  float run=RunUp89(car.length,length),axis=-30;
+  car.speed=8;car.manners22.throttle71=2;car.manners22.brake71=6.4f;
+  for(int i=0;i<10/dt&&car.speed>0;i++){
+   float room=-axis-run;
+   bool brake=car.speed>3&&car.speed*car.speed>12*M.Max(0,room);
+   Accelerate71(car,brake?0:QueueSpeed(room+7.25f,0),brake,dt);
+   axis+=car.speed*dt;
+  }
+  Check(car.speed==0&&M.Abs(axis+run)<1,"stopped in pass range");
+  run=-axis;
+  float want=Offset89(0,car.width,van.width*.5f);
+  car.lane=new(axis,0);car.manners22.cap=12;
+  Vector2 right=new(0,1);
+  bool Free()=>Clear89(car,van,run,want,right);
+  Check(Free(),"empty opposing lane");
+  Neighbor oncoming=new(){uid=3,lane=new(75,-3),forward=new(-1,0),speed=14};
+  traffic.Add(oncoming);
+  Check(!Free()&&oncoming.manners22.yield89==0,"oncoming has priority");
+  oncoming.lane=new(240,-3);Check(Free(),"distant traffic");
+  oncoming.lane=new(75,-3);car.stuck=20;
+  Check(!Free()&&oncoming.manners22.yield89>0,"request yield");
+  bool admitted=false;
+  for(int i=0;i<12/dt&&!admitted;i++){
+   ref var m=ref oncoming.manners22;
+   float target=m.yield89>0?M.Min(14,YieldSpeed89(oncoming)):14;
+   m.yield89-=dt;
+   Accelerate71(oncoming,target,false,dt);
+   oncoming.lane.x-=oncoming.speed*dt;oncoming.traveled+=oncoming.speed*dt;
+   if(i%(int)MathF.Ceiling(.25f/dt)==0)admitted=Free();
+  }
+  Check(admitted&&oncoming.speed<.2f&&oncoming.lane.x>20,"oncoming stopped short");
+  Check(Free()&&oncoming.manners22.yield89>5,"hold until clear");
+  car.stuck=3;
+  Check(Free(),"follower accepts a held gap");
+  traffic.Add(new(){lane=new(3,-3),forward=new(-1,0),speed=8});
+  Check(!Free(),"last car must clear");
+  traffic.Clear();
+  var first=new Neighbor{lane=new(axis+7,0)};
+  traffic.Add(first);Check(!Free(),"no queue jumping");
+  first.crash8Past=van.uid;first.lane=new(axis+12,want);
+  Check(Free(),"next driver");
+  New s=default;
+  float shift=0,speed=0,gap=99;
+  Vector2 f=car.forward;
+  for(int i=0;i<18/dt&&axis<25;i++){
+   Accelerate71(car,PassSpeed89,false,dt);speed=car.speed;
+   float step=speed*dt;
+   axis+=step;
+   bool passing=axis<=Return89(car.length,length);
+   shift=M.MoveTowards(shift,passing?want:0,step*(passing?.7f:M.Min(.42f,.1f+.3f*M.Abs(shift))));
+   s.Lane79(ref car.lane,ref f,new(axis,shift),new(1,0),step,0,dt,game);
+   gap=M.Min(gap,BoxGap(car.lane,f,car.length,car.width,default,van.forward,length,van.width,out _));
+  }
+  Console.WriteLine($"delivery dt={dt} length={length} gap={gap:F2} returned={car.lane.y:F2}");
+  Check(gap>=.7f&&car.lane.x>22&&M.Abs(car.lane.y)<.4f,"delivery clearance and return");
+ }
+"""
 bench = r"""
  static double TimeMODEL(){
   var cars=new MODEL[128];var p=new Vector2[128];var f=new Vector2[128];
@@ -134,6 +218,7 @@ tests = r"""
   Console.WriteLine($"rally backed={backed} along={race.Cars[0].along}");
   Check(backed&&race.Cars[0].along>115,"rally pass");
   foreach(float dt in new[]{.01f,.02f,.05f,1f/30}){
+   foreach(float length in new[]{4.5f,7.5f,11.42f})new Test().Delivery(dt,length);
    foreach(float side in new[]{-2f,-1f,0f,1f})new Test().RampTest(dt,side);
    New s=default;Vector2 p=default,f=new(1,0);float speed=0;
    for(int i=0;i<100;i++)s.Lane79(ref p,ref f,new(0,3),new(1,0),0,0,dt,game);

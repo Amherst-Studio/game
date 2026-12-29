@@ -297,7 +297,7 @@ namespace Amherst
             if(Valley.Has("-stuck86Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(StuckProbe86());
-                Application.Quit(passed86==8?0:3);yield break;
+                Application.Quit(passed86==StuckCases86?0:3);yield break;
             }
             if(Valley.Has("-town71Probe")){
                 Directory.CreateDirectory(TestFolder);
