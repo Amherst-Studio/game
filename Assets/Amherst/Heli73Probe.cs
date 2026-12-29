@@ -68,7 +68,7 @@ namespace Amherst
                     float value=image.GetPixel(Mathf.Clamp(x+i,0,image.width-1),Mathf.Clamp(y+j,0,image.height-1)).grayscale;
                     lo=Mathf.Min(lo,value);hi=Mathf.Max(hi,value);
                 }
-                File.WriteAllBytes(Path.Combine(TestFolder,"heli73-"+name+".png"),image.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(TestFolder,(name.StartsWith("drive83-")?name:"heli73-"+name)+".png"),image.EncodeToPNG());
                 Destroy(image);
             }
             CheckAir73(visible&&center.z>0&&Mathf.Abs(center.x-.5f)<.4f&&Mathf.Abs(center.y-.5f)<.4f&&hi-lo>.035f,

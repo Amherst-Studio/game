@@ -58,15 +58,20 @@ namespace Amherst
         }
         partial void AudioReset(){
             canopyClock=0;townAudioArmed=0;townAudio?.Reset();
+            pressure83=0;contact83=mark83=grounded75=0;cycleBrake83=bikeOn83=false;
 #if AMHERST_TESTS
             audioGear=1;gearShift=0;wasRide=0;
 #endif
         }
+        bool cycleBrake83,bikeOn83;
+        int contact83;
+        float pressure83;
         partial void AudioImpact(in Valley.Impact impact){
             if(mix==null)return;
             mix.state.thudStrength=Mathf.Clamp(.25f+Mathf.Abs(impact.forwardSpeed)/14,0,1);
             mix.state.thuds++;
-            townAudio?.Bump(mix.state.thudStrength);
+            if(townAudio!=null&&townAudio.Live)
+                townAudio.Director23.Impact83(Mathf.Abs(impact.forwardSpeed),impact.bridge?3:contact83);
         }
         // The hull against a dock or the bank: heard, not felt.
         internal void Lake27Thud(float speed)=>townAudio?.Bump(Mathf.Clamp(speed*.08f,.05f,.5f));
@@ -111,28 +116,51 @@ namespace Amherst
             townAudioAir=air?1:0;
 
             townAudio.BeginMovers23();
+            bool skid83=Bike29Riding&&Bike29RearBrake&&Mathf.Abs(Bike29Core.U)>2;
+            if(skid83&&!cycleBrake83)townAudio.Director23.Once83("cars/d83cycle1",player.x,player.y,.4f,1,0);
+            cycleBrake83=skid83;
+            if(bikeOn83!=TriumphRiding)townAudio.Director23.Once83(TriumphRiding?"cars/d83stand0":"cars/d83stand1",player.x,player.y,.4f,-3,0);
+            bikeOn83=TriumphRiding;
             if(coop16On)for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0)continue;
                 if(Bike29Peer(g))continue;
-                var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading};
+                var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading,braking=(g.flags&F16Braking)!=0};
                 townAudio.Traffic(peer,dt,PeerVehicle23(g),(g.flags&F16Horn)!=0);
             }
+            for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                if(c==null||!c.on||Wreck31Dead(Wreck31Police(i))||Collide16Wrecked(i))continue;
+                var patrol83=new Valley.Car{id=-100-i,map=c.map,speed=c.speed,heading=Heading(c.forward)};
+                townAudio.Traffic(patrol83,dt,"police",false);
+            }
+            if(crash8ScrapeWait<=0)pressure83=Mathf.MoveTowards(pressure83,0,dt*6);
             string vehicle=DriverVehicle23();
             if(TriumphRiding&&triumphBike!=null&&triumphBike.Box!=null)
-                townAudio.Late(dt,"motorcycle",false,canopy,crash8ScrapeWait>0?1f:0f,triumphBike.Box.Rpm,Mathf.Clamp01(triumphBike.Box.Demand),triumphBike.Speed);
+                townAudio.Late(dt,"motorcycle",false,canopy,pressure83,triumphBike.Box.Rpm,Mathf.Clamp01(triumphBike.Box.Demand),triumphBike.Speed);
             // The outboard: a small single-lever motor, the scooter's sound in the game's bank.
             else if(lake27Riding)townAudio.Late(dt,"scooter",false,canopy,0f,Lake27Rpm,Lake27Load,Mathf.Abs(Lake27Speed));
-            else townAudio.Late(dt,vehicle,vehicle!="roadster",canopy,crash8ScrapeWait>0?1f:0f);
+            else townAudio.Late(dt,vehicle,vehicle!="roadster",canopy,pressure83);
+        }
+        internal TownSound.Ground Under83(Vector2 location){
+            return Drive10Under(new Vector3(location.x,0,-location.y),false) switch{
+                Drive10Surface.Gravel=>TownSound.Ground.Gravel,Drive10Surface.Grass=>TownSound.Ground.Grass,
+                Drive10Surface.Sand or Drive10Surface.Mud=>TownSound.Ground.Dirt,_=>TownSound.Ground.Asphalt};
         }
         readonly float[] travel75=new float[4];
-        int grounded75;
+        int grounded75,mark83;
         internal void Wheels75(TownSound.World w,bool bike,float dt){
+            w.Drop83=0;
             w.Gear75=TriumphRiding&&triumphBike!=null?triumphBike.Box.Gear:Valley.Gear;w.Speech75=Score17Talk||Voice76.Duck80;w.Travel75=0;
             w.Flats75=Wreck31Current?.Flats??0;
             w.Indicator=!walking&&(lampTurn!=0||lampHazards);
             w.Water75=Valley.OnSurface==Valley.Ground.Water;
             w.Load75=1;
+            w.Lock83=w.Spin83=w.Abs83=0;
+            townAudio.Director23.Partner83=contact83;
+            w.Roof83=!walking&&car.up.y<-.35f;
+            w.Side83=!walking&&Mathf.Abs(car.up.y)<.55f;
+            if(rooms19Room!=null)w.Ear=TownSound.Ear.Room;
             if(bike&&TriumphRiding&&triumphBike!=null){
                 var front75=triumphBike.Wheels[0];var rear75=triumphBike.Wheels[1];
                 w.Grounded=front75.Grounded||rear75.Grounded;
@@ -150,7 +178,7 @@ namespace Amherst
             w.Burn75=walking?0:Burnout20Squeal;
             if(w.Kind==null||bike||!Drive10On||!drive10Ready){grounded75=0;return;}
             w.Idle=Gears.idle;w.Redline=Gears.redline;
-            float load=0;int mask=0;
+            float load=0;int mask=0,touch83=0;
             w.SlipFront=w.SlipRear=0;
             for(int i=0;i<4;i++){
                 ref var tire=ref drive10Wheels[i];if(!tire.grounded)continue;
@@ -159,16 +187,35 @@ namespace Amherst
                     var point75=new Vector2(tire.point.x,-tire.point.z);
                     foreach(var f75 in fountains30)if(f75!=null&&f75.left>0&&(point75-f75.map).sqrMagnitude<2.6f*2.6f){w.Water75=true;break;}
                 }
+                if(w.Speed>1&&tire.surface==Drive10Surface.Asphalt)
+                    touch83|=Marks18.Contact83(new Vector2(tire.point.x,-tire.point.z));
                 float y=car.InverseTransformPoint(tire.point).y;
                 if((grounded75&(1<<i))!=0)w.Travel75=Mathf.Max(w.Travel75,(y-travel75[i])*.01667f/Mathf.Max(.008f,dt));
+                if((grounded75&(1<<i))!=0)w.Drop83=Mathf.Max(w.Drop83,(travel75[i]-y)*.01667f/Mathf.Max(.008f,dt));
                 travel75[i]=y;
-                float slip=Mathf.InverseLerp(1.3f,8,tire.slideSpeed);
+                // Normalize by the same longitudinal and lateral peaks as the tire model.
+                float x83=tire.slip.x/Mathf.Max(.01f,tune18.PeakX*tire.peak83),y83=tire.slip.y/Mathf.Max(.01f,tune18.PeakY*tire.peak83);
+                float load83=Mathf.Clamp(tire.load/Mathf.Max(1,tune18.LoadRef[i>>1]),.12f,1.45f);
+                float slip=Mathf.Clamp01(Mathf.Sqrt(x83*x83+y83*y83)*.54f*Mathf.Sqrt(load83))*Mathf.Clamp01(tire.slideSpeed*2);
+                float spin83=Mathf.InverseLerp(.12f,.8f,Mathf.Abs(tire.slip.x))*Mathf.Clamp01(tire.slideSpeed*.45f);
+                if(w.Brake75&&tire.slip.x*tire.vx<0){
+                    w.Lock83=Mathf.Max(w.Lock83,spin83);
+                    if(tune18.Abs>0&&!handbrakeInput)w.Abs83=1;
+                }else if(w.Load>.1f&&Mathf.Abs(tire.omega)>.8f)w.Spin83=Mathf.Max(w.Spin83,spin83);
                 if(i<2)w.SlipFront=Mathf.Max(w.SlipFront,slip);else w.SlipRear=Mathf.Max(w.SlipRear,slip);
                 var ground=tire.surface switch{
                     Drive10Surface.Gravel=>TownSound.Ground.Gravel,Drive10Surface.Grass=>TownSound.Ground.Grass,
-                    Drive10Surface.Sand or Drive10Surface.Mud=>TownSound.Ground.Dirt,_=>TownSound.Ground.Asphalt};
+                    Drive10Surface.Sand or Drive10Surface.Mud=>TownSound.Ground.Dirt,
+                    _=>Valley.WheelSurface[i] switch{
+                        Valley.Ground.Concrete=>TownSound.Ground.Concrete,Valley.Ground.Wood=>TownSound.Ground.Wood,
+                        Valley.Ground.Forest=>TownSound.Ground.Leaves,_=>TownSound.Ground.Asphalt}};
                 if((i&1)==0)w.GroundLeft=ground;else w.GroundRight=ground;
             }
+            if((touch83&~mark83)!=0){
+                string cue83=(touch83&1)!=0?"cars/d83diff1":"cars/chirp";
+                townAudio.Director23.Once83(cue83,w.X,w.Y,.3f,(touch83&1)!=0?-7:-16,0);
+            }
+            mark83=touch83;
             w.Load75=load/Mathf.Max(1,chassis.mass*9.81f);w.Grounded=mask!=0;grounded75=mask;
         }
         string DriverVehicle23()=>(street13Other?bus30Taken:MissionBus56)?"bus":street13Other?TownAudio.Vehicle23(street13Type):

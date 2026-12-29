@@ -9,6 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        internal AudioClip PlaneClip83(string name)=>townAudio!=null&&townAudio.Live?townAudio.Clip75(name):null;
         internal bool Plane20Ready=>ready&&data!=null&&!coop16ServerOn;
         internal Vector2 Plane20About=>player;
         internal float Plane20Ground(Vector3 p)=>data.Height(new Vector2(p.x,-p.z));
@@ -17,7 +18,7 @@ namespace Amherst
     [DefaultExecutionOrder(500)]
     internal sealed class Planes20:MonoBehaviour
     {
-        const int Jet=0,Prop=1,Transport=2,Most=3,Rate=22050,Seconds=4;
+        const int Jet=0,Prop=1,Transport=2,Most=3;
         const float Gap=270;
         static Planes20 live;
         readonly System.Random random=new System.Random();
@@ -28,7 +29,7 @@ namespace Amherst
         readonly List<UnityEngine.Object> made=new List<UnityEngine.Object>();
         Material vapour;
         AudioSource engine;
-        AudioClip rumble,buzz;
+        AudioSource far83;
         int kind,count;
         float next,started,speed,run;
         Vector3 centre,along;
@@ -69,7 +70,7 @@ namespace Amherst
         void Fail(Exception e){
             enabled=false;
             foreach(var plane in planes)if(plane)plane.gameObject.SetActive(false);
-            if(engine)engine.Stop();
+            if(engine){engine.Stop();far83.Stop();}
             Debug.LogException(e);
             Debug.Log("AMHERST planes disabled: "+e.Message);
         }
@@ -104,8 +105,10 @@ namespace Amherst
                 lamps[i][1].transform.localPosition=new Vector3(span,0,-sweep);
                 lamps[i][2].transform.localPosition=new Vector3(0,0,-Length(kind)*.5f);
             }
-            engine.clip=kind==Prop?buzz:rumble;
-            engine.volume=0;engine.Play();
+            engine.clip=Homecoming.Game.PlaneClip83(kind==Prop?"cars/d83prop0":"cars/d83jet0");
+            far83.clip=Homecoming.Game.PlaneClip83(kind==Prop?"cars/d83propFar0":"cars/d83jetFar0");
+            far83.volume=engine.volume=0;
+            if(engine.clip&&far83.clip){engine.Play();far83.Play();}
         }
 
         void Frame(){
@@ -114,7 +117,7 @@ namespace Amherst
             // Time for the last sound to arrive.
             if(z>end+speed*(kind==Prop?20:32)){
                 flying=false;
-                if(engine)engine.Stop();
+                if(engine){engine.Stop();far83.Stop();}
                 foreach(var plane in planes)if(plane)plane.gameObject.SetActive(false);
                 return;
             }
@@ -160,9 +163,11 @@ namespace Amherst
             float envelope=Mathf.Clamp01(Mathf.Min(emitted,left)/4);
             float range=kind==Jet?3200:kind==Prop?520:1300;
             float level=envelope/(1+delta.sqrMagnitude/(range*range));
-            engine.panStereo=Vector3.Dot(delta.normalized,right)*.8f;
-            engine.pitch=343/Mathf.Max(230,343+Vector3.Dot(delta.normalized,along)*speed);
-            engine.volume=Valley.Paused||Valley.Muted?0:level*MixBus.AmbienceVolume;
+            far83.panStereo=engine.panStereo=Vector3.Dot(delta.normalized,right)*.8f;
+            far83.pitch=engine.pitch=343/Mathf.Max(230,343+Vector3.Dot(delta.normalized,along)*speed);
+            float near83=Mathf.InverseLerp(2,.8f,delta.magnitude/range);
+            float gain83=Valley.Paused||Valley.Muted?0:level*MixBus.AmbienceVolume;
+            far83.volume=gain83*(1-near83);engine.volume=gain83*near83;
         }
 
         T Keep<T>(T thing) where T:UnityEngine.Object{made.Add(thing);return thing;}
@@ -199,8 +204,8 @@ namespace Amherst
             }
             engine=gameObject.AddComponent<AudioSource>();
             engine.playOnAwake=false;engine.loop=true;engine.spatialBlend=0;engine.dopplerLevel=0;
-            rumble=Keep(Loop("Jet roar",false));
-            buzz=Keep(Loop("Propeller",true));
+            far83=gameObject.AddComponent<AudioSource>();
+            far83.playOnAwake=false;far83.loop=true;far83.spatialBlend=0;far83.dopplerLevel=0;
             built=true;
         }
         void OnDestroy(){foreach(var thing in made)if(thing)Destroy(thing);}
@@ -239,29 +244,6 @@ namespace Amherst
             mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(t,0);
             return mesh;
         }
-        // A few seconds of engine that repeat without a seam: rumbling noise, and for the propeller two hums.
-        static AudioClip Loop(string name,bool prop){
-            int n=Rate*Seconds,fade=Rate/2;
-            var noise=new float[n+fade];
-            var draw=new System.Random(20343);
-            float low=0,soft=0,coef=1-Mathf.Exp(-2*Mathf.PI*(prop?145:210)/Rate);
-            for(int i=0;i<noise.Length;i++){
-                low+=((float)draw.NextDouble()*2-1-low)*coef;
-                soft+=(low-soft)*coef;
-                noise[i]=soft;
-            }
-            var samples=new float[n];
-            for(int i=0;i<n;i++){
-                float x=noise[i];
-                if(i<fade){float f=(float)i/fade;x=x*Mathf.Sqrt(f)+noise[n+i]*Mathf.Sqrt(1-f);}
-                float turn=2*Mathf.PI*i/Rate;       // whole cycles in the loop
-                samples[i]=prop?x*.25f+.03f*(Mathf.Sin(78*turn)+.36f*Mathf.Sin(156*turn)):x*.75f;
-            }
-            var clip=AudioClip.Create(name,n,1,Rate,false);
-            clip.SetData(samples,0);
-            return clip;
-        }
-
         static float Length(int k)=>k==Jet?48:k==Prop?8:34;
         static float Span(int k)=>k==Jet?23:k==Prop?5.6f:21;
         static float Sweep(int k)=>k==Jet?7:k==Prop?.1f:2;

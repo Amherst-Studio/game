@@ -162,6 +162,7 @@ namespace Amherst
             "-dealer78Probe",
             "-steer79Probe",
             "-start72Probe",
+            "-drive83Probe",
             "-sound75Probe",
             "-bike29Probe",
             "-board52Probe", "-cabin64Probe",
@@ -265,6 +266,15 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return RunAir73();
                 Application.Quit(heliFails73==0?0:3);yield break;
+            }
+            if(Valley.Has("-drive83Probe")){
+                var run83=ShotGuard(DriveProbe83());
+                float until83=Time.realtimeSinceStartup+420;
+                while(run83.MoveNext()){
+                    if(Time.realtimeSinceStartup>=until83){Debug.Log("PROBE FAIL drive83 seconds=420");break;}
+                    yield return run83.Current;
+                }
+                Application.Quit(passed83?0:3);yield break;
             }
             if(Valley.Has("-sound75Probe")){
                 yield return ShotGuard(SoundProbe75());

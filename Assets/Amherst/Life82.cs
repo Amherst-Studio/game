@@ -221,12 +221,6 @@ namespace Amherst
             if(before!=now)Held82(before,now,at+Vector3.up);
         }
 
-        internal static TownSound.Ground Surface82(in Valley.Car c)
-        {
-            if(c.upper||!Game||(c.map-Valley.PlayerMap).sqrMagnitude>65*65)return TownSound.Ground.Asphalt;
-            return Game.GroundKind(c.map,false)==Valley.Ground.Dirt?TownSound.Ground.Gravel:TownSound.Ground.Asphalt;
-        }
-
         // Layer clothing only on an actual shoe contact, including a mirrored stride.
         void Layer82(string key,Vector3 at,float strength)
         {

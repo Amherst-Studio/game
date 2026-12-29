@@ -401,7 +401,9 @@ namespace Amherst
             var n=new Vector3(normal.x,0,-normal.y);
             var point=at+n*1.6f+Vector3.up*.7f;
             Crash8Sparks(point,new Vector3(-n.z,0,n.x)*closing,-n);
-            Crash8Sound(point,-n,closing*.55f*(1-far/80));
+            // A remote collision has a location and cannot fire the listener's airbag.
+            if(townAudio!=null&&townAudio.Live&&On(Valley.Sys.Audio))
+                townAudio.Director23.RemoteImpact83(point.x,-point.z,closing);
             crash8Other=null;
             Crash8DentOther(point,-n,closing*.55f);
         }

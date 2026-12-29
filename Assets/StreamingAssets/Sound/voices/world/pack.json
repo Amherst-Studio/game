@@ -771,28 +771,6 @@
    "world80": true
   },
   {
-   "group": "fx.farrotor",
-   "voice": 500,
-   "female": false,
-   "text": "",
-   "file": "farrotor_0.ogg",
-   "gain": 0.76,
-   "near": 4,
-   "loop80": true,
-   "world80": true
-  },
-  {
-   "group": "fx.farrotor",
-   "voice": 501,
-   "female": false,
-   "text": "",
-   "file": "farrotor_1.ogg",
-   "gain": 0.76,
-   "near": 4,
-   "loop80": true,
-   "world80": true
-  },
-  {
    "group": "fx.field",
    "voice": 500,
    "female": false,
@@ -2044,28 +2022,6 @@
    "gain": 0.76,
    "near": 4,
    "loop80": false,
-   "world80": true
-  },
-  {
-   "group": "fx.rotor",
-   "voice": 500,
-   "female": false,
-   "text": "",
-   "file": "rotor_0.ogg",
-   "gain": 0.76,
-   "near": 4,
-   "loop80": true,
-   "world80": true
-  },
-  {
-   "group": "fx.rotor",
-   "voice": 501,
-   "female": false,
-   "text": "",
-   "file": "rotor_1.ogg",
-   "gain": 0.76,
-   "near": 4,
-   "loop80": true,
    "world80": true
   },
   {

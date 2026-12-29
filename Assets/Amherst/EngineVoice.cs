@@ -13,7 +13,6 @@ namespace Amherst
         internal IEnumerator LoadCars75(){
             string path=Path.Combine(folder,"cars");
             string book=Path.Combine(path,"cars.json");
-            // Without the list the pulse model drives alone. Better than a loading screen that never ends.
             var list=File.Exists(book)?Json.List(Json.Map(Json.Read(File.ReadAllText(book)))["sounds"]):new System.Collections.Generic.List<object>();
             if(list.Count==0)Debug.LogError("AMHERST car sounds are missing: "+path);
             var requests=new UnityWebRequest[6];
@@ -36,9 +35,15 @@ namespace Amherst
                         try{
                             while(clip.loadState==AudioDataLoadState.Loading)yield return null;
                             var data=new float[clip.samples];
-                            if(clip.channels!=1||clip.frequency!=48000||!clip.GetData(data,0)){Debug.LogError("AMHERST car sound unusable: "+Json.Str(Json.Map(list[i+j]),"name"));continue;}
-                            var pcm=new short[data.Length];
-                            for(int k=0;k<data.Length;k++)pcm[k]=(short)Mathf.Clamp(data[k]*32767,-32767,32767);
+                            if(clip.channels!=1||(clip.frequency!=48000&&clip.frequency!=44100)||!clip.GetData(data,0)){Debug.LogError("AMHERST car sound unusable: "+Json.Str(Json.Map(list[i+j]),"name"));continue;}
+                            // Keep the bank clock independent of the source file rate.
+                            var pcm=new short[(int)((long)data.Length*48000/clip.frequency)];
+                            for(int k=0;k<pcm.Length;k++){
+                                double pos83=k*(double)clip.frequency/48000;
+                                int h83=(int)pos83;
+                                float value83=Mathf.Lerp(data[h83],data[Math.Min(h83+1,data.Length-1)],(float)(pos83-h83));
+                                pcm[k]=(short)Mathf.Clamp(value83*32767,-32767,32767);
+                            }
                             cars.Add75(Json.Map(list[i+j]),pcm);
                         }finally{UnityEngine.Object.Destroy(clip);}
                         req.Dispose();requests[j]=null;
