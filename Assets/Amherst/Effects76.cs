@@ -221,6 +221,8 @@ namespace Amherst
         static bool Body76(int speaker,int identity,bool female,string action,Vector3 at){
             string group=Reaction76(action);
             if(Valley.Headless||group==null)return false;
+            if(action=="climb")LifeFx82("fx.climb82",at+Vector3.up,.26f);
+            if(action=="landing")LifeFx82("fx.knee82",at,.27f);
             int voice=400+(female?4:0)+(identity&3);
             var line=NextBody76(group,voice);
             if(line==null||line.female!=female||line.voice!=voice)return false;

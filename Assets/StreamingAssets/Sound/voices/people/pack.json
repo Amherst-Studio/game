@@ -8455,6 +8455,13 @@
    "female": false,
    "text": "DIM THE BULBS! SAVE THE VIBES!",
    "file": "p95_14.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Whose car is that? In front of the shop? That is HER spot. Move it, then we talk.",
+   "file": "p25_spot.ogg"
   }
  ]
 }

@@ -76,6 +76,174 @@
       "female": false,
       "text": "Fine! Keep the light! I'll grow new eyes!",
       "file": "odd371_3.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 372,
+      "female": true,
+      "text": "Count our shadows. Why are there four?",
+      "file": "odd372_0.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 372,
+      "female": true,
+      "text": "We split the money three ways. It wanted cash.",
+      "file": "odd372_1.ogg"
+    },
+    {
+      "group": "odd.ghost",
+      "voice": 372,
+      "female": true,
+      "text": "You sold the tape? I look like a damn sock in night vision!",
+      "file": "odd372_2.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "That guy! Three pictures. Two hundred bucks. Don't let him see you.",
+      "file": "odd373_0.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "He comes home sweaty on Tuesdays. We don't own a treadmill.",
+      "file": "odd373_1.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "Dance lessons? For me? Oh, that sneaky little sweetheart.",
+      "file": "odd373_2.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "Another hundred to see the pictures? You absolute parasite.",
+      "file": "odd373_3.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "A second family? Good. They can have his laundry.",
+      "file": "odd373_4.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 373,
+      "female": true,
+      "text": "He waved at you. Hell of a detective.",
+      "file": "odd373_5.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 374,
+      "female": false,
+      "text": "Hey! Wear my mask and fight him. You can have my half!",
+      "file": "odd374_0.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 374,
+      "female": false,
+      "text": "The folding chair was supposed to fold. He's serious.",
+      "file": "odd374_1.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 374,
+      "female": false,
+      "text": "You won! My mother can finally watch the replay!",
+      "file": "odd374_2.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 374,
+      "female": false,
+      "text": "You took a dive? Hell, I could've done that.",
+      "file": "odd374_3.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 375,
+      "female": false,
+      "text": "Nice cape! Did your bathroom lose a curtain?",
+      "file": "odd375_0.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 375,
+      "female": false,
+      "text": "Stay down for five seconds. I'll make it worth your while.",
+      "file": "odd375_1.ogg"
+    },
+    {
+      "group": "odd.wrestle",
+      "voice": 375,
+      "female": false,
+      "text": "You owe the grass an apology.",
+      "file": "odd375_2.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "They're coming back tonight! I bet my car on it.",
+      "file": "odd376_0.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Out in the field. Stand still. They hate fidgeting.",
+      "file": "odd376_1.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Look up! There!",
+      "file": "odd376_2.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Police helicopter. Same damn searchlight as last time.",
+      "file": "odd376_3.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Student drone club. I paid taxes for that.",
+      "file": "odd376_4.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Why's my watch running backwards?",
+      "file": "odd376_5.ogg"
+    },
+    {
+      "group": "odd.ufo",
+      "voice": 376,
+      "female": false,
+      "text": "Keep the car. I'm walking home under cover.",
+      "file": "odd376_6.ogg"
+    },
+    {
+      "group": "odd.photo",
+      "voice": 377,
+      "female": false,
+      "text": "One, two, three. Her birthday's Friday. Please tell me I'm getting better.",
+      "file": "odd377_0.ogg"
     }
   ]
 }

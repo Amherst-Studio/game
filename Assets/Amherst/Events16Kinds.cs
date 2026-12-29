@@ -658,7 +658,7 @@ namespace Amherst
                 if(!events16Prop[i].on||events16Prop[i].kind!=3)continue;
                 for(int c=0;c<Events16PropMax;c++){
                     if(!events16Prop[c].on||events16Prop[c].kind!=1)continue;
-                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f){Homecoming.LifeFx82("fx.cratehit82",game.StandingPoint(events16Prop[c].at,.35f));Events16PropDrop(c);}
+                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f){Homecoming.LifeFx82("fx.smash82",game.StandingPoint(events16Prop[c].at,.35f));Events16PropDrop(c);}
                 }
             }
             int left=0;

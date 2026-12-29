@@ -160,20 +160,20 @@ namespace Amherst
             {"fx.squashtap82","fx.squashhit82","fx.squashrub82","fx.squashfall82","fx.squashroll82"}, // squash
             {"fx.corntap82","fx.cornhit82","fx.cornrub82","fx.cornfall82","fx.cornroll82"}, // corn
             {"fx.hosetap82","fx.hosehit82","fx.hoserub82","fx.hosefall82","fx.hoseroll82"}, // hose
-            {"fx.chairtap82","fx.chairhit82","fx.tablerub82","fx.tablefall82","fx.tableroll82"}, // chair
-            {"fx.boardtap82","fx.tree","fx.boardrub82","fx.tree","fx.boardroll82"}, // tree
-            {"fx.posttap82","fx.lamp","fx.steelrub82","fx.steelfall82","fx.steelroll82"}, // lamp
-            {"fx.posttap82","fx.hydrant","fx.steelrub82","fx.postfall82","fx.steelroll82"}, // plug
-            {"fx.mailtap82","fx.metal","fx.mailrub82","fx.mailfall82","fx.mailroll82"}, // sign
-            {"fx.posttap82","fx.metal","fx.mailrub82","fx.steelfall82","fx.mailroll82"}, // meter
-            {"fx.boardtap82","fx.boardhit82","fx.boardrub82","fx.boardfall82","fx.boardroll82"}, // bench
-            {"fx.posttap82","fx.metal","fx.steelrub82","fx.steelfall82","fx.steelroll82"}, // rack
-            {"fx.cratetap82","fx.dirt","fx.craterub82","fx.cratefall82","fx.crateroll82"}, // pot
-            {"fx.steeltap82","fx.steelhit82","fx.steelrub82","fx.steelfall82","fx.steelroll82"}, // cabinet
-            {"fx.mailtap82","fx.mailhit82","fx.mailrub82","fx.mailfall82","fx.mailroll82"}, // letter
-            {"fx.cratetap82","fx.wood","fx.craterub82","fx.cratefall82","fx.crateroll82"}, // logs
-            {"fx.posttap82","fx.fence","fx.steelrub82","fx.steelfall82","fx.steelroll82"}, // rail
-            {"fx.corntap82","fx.fall_grass","fx.cornroll82","fx.cornfall82","fx.cornroll82"}, // hay
+            {"fx.chairtap82","fx.chairhit82","fx.tablerub82","fx.chairfall82","fx.chairroll82"}, // chair
+            {"fx.treetap82","fx.treehit82","fx.treerub82","fx.treefall82","fx.treeroll82"}, // tree
+            {"fx.lamptap82","fx.lamphit82","fx.lamprub82","fx.lampfall82","fx.lamproll82"}, // lamp
+            {"fx.plugtap82","fx.plughit82","fx.plugrub82","fx.plugfall82","fx.plugroll82"}, // plug
+            {"fx.signtap82","fx.signhit82","fx.signrub82","fx.signfall82","fx.signroll82"}, // sign
+            {"fx.metertap82","fx.meterhit82","fx.meterrub82","fx.meterfall82","fx.meterroll82"}, // meter
+            {"fx.benchtap82","fx.benchhit82","fx.benchrub82","fx.beam82","fx.boardroll82"}, // bench
+            {"fx.racktap82","fx.rackhit82","fx.rackrub82","fx.steelfall82","fx.steelroll82"}, // rack
+            {"fx.pottap82","fx.pothit82","fx.potrub82","fx.cratefall82","fx.crateroll82"}, // pot
+            {"fx.cabinettap82","fx.cabinethit82","fx.cabinetrub82","fx.side82","fx.steelroll82"}, // cabinet
+            {"fx.lettertap82","fx.letterhit82","fx.letterrub82","fx.panel82","fx.mailroll82"}, // letter
+            {"fx.logstap82","fx.logshit82","fx.logsrub82","fx.limb82","fx.crateroll82"}, // logs
+            {"fx.railtap82","fx.railhit82","fx.railrub82","fx.steelfall82","fx.drag82"}, // rail
+            {"fx.haytap82","fx.hayhit82","fx.hayrub82","fx.hayfall82","fx.hayroll82"}, // hay
         };
         static readonly int[] kerb82={15,3,22,0,1,4,18,2,17,19,5,20,6,6,21,7,8,9,10,11,12,23};
         static int Post82(byte give)=>give switch{Give30Lamp=>14,Give30Hydrant=>15,Give30Sign=>16,Give30Meter=>17,_=>-1};
@@ -207,7 +207,8 @@ namespace Amherst
             int row=now==0?before:now;
             if(row>=Arms29.FirstGun){LifeFx82(now==0?"fx.clothes":"fx.slide",at,now==0?.19f:.3f);return;}
             bool wood=row==2||row==5||row==6;
-            LifeFx82(wood?"fx.boardtap82":"fx.posttap82",at,.19f,now==0?.87f:1.1f);
+            string cue=now==0?(wood?"fx.putwood82":"fx.putsteel82"):(wood?"fx.gripwood82":"fx.gripsteel82");
+            LifeFx82(cue,at,.19f);
         }
 
         void PeerHeld82(Coop16Guest guest,int flags,int held,Vector3 at)
@@ -223,7 +224,7 @@ namespace Amherst
         {
             if(strength<=0||key==null)return;
             if(key.StartsWith("run_",System.StringComparison.Ordinal))
-                LifeFx82("fx.clothes",at+Vector3.up,.13f*strength,1.13f);
+                LifeFx82(strength>.8f?"fx.heavy82":"fx.light82",at+Vector3.up,.13f*strength);
         }
 
         void Skip82(float dt)
@@ -247,23 +248,42 @@ namespace Amherst
         {
             if(!walking||Swim21Swimming||Lake27Mounted||m10State!=M10.Ground)return;
             Vector3 heading=Valley.PlayerVel.normalized;
-            if(ground==Valley.Ground.Dirt&&Vector3.Dot(lastHeading82,heading)<.45f&&lastHeading82.sqrMagnitude>.5f)
-                LifeFx82("fx.walk_gravel",at,.24f,.84f);
+            if(ground==Valley.Ground.Dirt&&Valley.Wet>.55f)
+                LifeFx82("fx.mud82",at,.23f);
+            else if(ground==Valley.Ground.Dirt&&Vector3.Dot(lastHeading82,heading)<.45f&&lastHeading82.sqrMagnitude>.5f)
+                LifeFx82("fx.turn82",at,.24f,.84f);
             else if(ground==Valley.Ground.Forest&&Valley.FootfallCount%4==0)
-                LifeFx82("fx.cornroll82",at,.18f,.91f);
+                LifeFx82(Valley.FootfallCount%20==0?"fx.snap82":"fx.leafkick82",at,.18f,.91f);
             else if(ground==Valley.Ground.Grass&&canopy>.45f&&Valley.FootfallCount%3==0)
-                LifeFx82("fx.cornfall82",at,.14f,1.1f);
+                LifeFx82("fx.brush82",at,.14f,1.1f);
+            else if(ground==Valley.Ground.Grass)
+                LifeFx82("fx.grass82",at,.12f);
             lastHeading82=heading;
-            if(pace>.85f&&Valley.FootfallCount%2==0)LifeFx82("fx.zipper",at+Vector3.up,.09f,.93f);
+            if(pace>.85f&&Valley.FootfallCount%2==0)LifeFx82("fx.pack82",at+Vector3.up,.09f,.93f);
         }
 
         // One pass per approach. Cargo moves at the rear axle as it crosses the listener.
         partial class Neighbor
         {
             internal bool approaching82;
+            internal bool door122,brake122,backing122;
         }
         void Pass82(Neighbor c,Vector3 at)
         {
+            if(c.manners22.job==Job22.Bus){
+                bool open=c.manners22.door>.72f;
+                bool braking=c.braking&&c.speed>1;
+                if(braking&&!c.brake122)LifeFx82("fx.brake82",at,.21f);
+                if(open!=c.door122){
+                    var door=c.lane+c.forward*1.3f+Right22(c.forward)*1.2f;
+                    if(open)LifeFx82("fx.kneel82",at,.23f);
+                    LifeFx82(open?"fx.busopen82":"fx.busclose82",new Vector3(door.x,at.y+1,-door.y),.31f);
+                }
+                c.door122=open;c.brake122=braking;
+            }
+            if(c.backing79&&!c.backing122&&(c.type==Cars18.BoxTruck||c.manners22.job==Job22.Bus))
+                LifeFx82("fx.reverse82",at,.24f);
+            c.backing122=c.backing79;
             if(!walking||c.speed<3||c.crash8!=0){c.approaching82=false;return;}
             var facing=new Vector3(c.Facing.x,0,-c.Facing.y);
             var delta=Valley.CamPos-at;
@@ -272,11 +292,17 @@ namespace Amherst
             if(!c.approaching82)return;
             c.approaching82=false;
             if(delta.sqrMagnitude>16*16)return;
-            string key=c.manners22.job==Job22.Tractor?"fx.mailroll82":c.manners22.job==Job22.Bus?null:
-                c.type switch{Cars18.Pickup=>"fx.steelroll82",Cars18.BoxTruck=>"fx.mailfall82",Cars18.Van=>"fx.mailhit82",_=>null};
+            string key=c.manners22.job==Job22.Tractor?"fx.tractor82":c.manners22.job==Job22.Bus?"fx.bus82":
+                c.type switch{Cars18.Pickup=>"fx.bed82",Cars18.BoxTruck=>"fx.cargo82",Cars18.Van=>"fx.van82",Cars18.Taxi=>"fx.taxi82",_=>null};
             if(key!=null)LifeFx82(key,at-facing*1.35f+Vector3.up,.19f,.83f);
-            if(Valley.Wet<.25f&&GroundKind(c.lane,false)==Valley.Ground.Forest)
-                LifeFx82("fx.cornroll82",at,.21f,1.12f);
+            bool heavy=c.type is Cars18.Wagon or Cars18.Suv or Cars18.Pickup or Cars18.Van or Cars18.BoxTruck;
+            string tires=GroundKind(c.lane,false) switch{
+                Valley.Ground.Forest when Valley.Wet<.25f=>heavy?"fx.leaf182":"fx.leaf082",
+                Valley.Ground.Dirt=>heavy?"fx.grit182":"fx.grit082",
+                _ when Valley.Wet>.4f=>heavy?"fx.wet182":"fx.wet082",
+                _=>heavy?"fx.dry182":"fx.dry082"
+            };
+            LifeFx82(tires,at,.13f);
         }
 
         sealed partial class Folk
@@ -308,10 +334,33 @@ namespace Amherst
             if(!winded&&before==f.act)return;
             if(!Talk16ReadHead(index,f.id,out var head,out _))return;
             if(winded)Breath82(f,head);
+            else if(!Guns27Dead(f)&&!Voice76.Speaking76(100000+f.id)){
+                // Keep reactions sparse and consistent across clients.
+                bool woman=Cast76(f)<212;
+                int choice=Valley.HashInt((f.id&65535)*107+(int)before*13+(int)f.act,32);
+                string cue=choice switch{
+                    <6 when f.pace>2.4f=>woman?"fx.ladygasp82":"fx.mangasp82",
+                    0 when before==Doing.Talk=>woman?"fx.ladylong82":"fx.manlong82",
+                    <4 when before==Doing.Talk=>woman?"fx.ladylaugh82":"fx.manlaugh82",
+                    4 when before==Doing.Talk=>woman?"fx.ladywarm82":"fx.manwarm82",
+                    <3 when before==Doing.Phone||before==Doing.SitPhone=>woman?"fx.ladysigh82":"fx.mansigh82",
+                    3 when before==Doing.Phone=>woman?"fx.ladyclick82":"fx.manclick82",
+                    6 when f.act==Doing.Phone=>woman?"fx.ladyhm82":"fx.manhm82",
+                    7 when f.act==Doing.Sit=>woman?"fx.ladyyawn82":"fx.manyawn82",
+                    8 when f.act==Doing.Park=>woman?"fx.ladyhum82":"fx.manhum82",
+                    9 when f.act==Doing.Bus=>woman?"fx.ladywhistle82":"fx.manwhistle82",
+                    4 when f.act==Doing.Bus=>woman?"fx.ladysneeze82":"fx.mansneeze82",
+                    5 when f.act==Doing.Sit=>woman?"fx.ladythroat82":"fx.manthroat82",
+                    _=>null
+                };
+                if(cue!=null)LifeFx82(cue,head,.22f);
+            }
             if((before==Doing.Phone||before==Doing.SitPhone)&&f.act!=Doing.Phone&&f.act!=Doing.SitPhone)
-                LifeFx82("fx.clothes",head-Vector3.up*.65f,.19f,1.1f);
+                LifeFx82("fx.pocket82",head-Vector3.up*.65f,.19f,1.1f);
+            if((f.act==Doing.Phone||f.act==Doing.SitPhone)&&before!=Doing.Phone&&before!=Doing.SitPhone)
+                LifeFx82("fx.phone82",head-Vector3.up*.65f,.12f);
             if((f.act==Doing.Sit||f.act==Doing.SitPhone)&&before!=Doing.Sit&&before!=Doing.SitPhone)
-                LifeFx82("fx.boardtap82",head-Vector3.up*.7f,.22f,.85f);
+                LifeFx82("fx.sit82",head-Vector3.up*.7f,.22f,.85f);
         }
 
         void Late82(float dt)
@@ -396,7 +445,7 @@ namespace Amherst
                     if(seen.Add(clip))bytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(clip);
                 }
             }
-            Check82(missing==0&&seen.Count==120&&bytes<25000000,$"clips={seen.Count} missing={missing} bytes={bytes}");
+            Check82(missing==0&&seen.Count==236&&bytes<25000000,$"clips={seen.Count} missing={missing} bytes={bytes}");
             var end=new WaitForEndOfFrame();
             Valley.TrafficCap=0;                                 // out on the road: four meters to the right stands a house
             var origin=StandingPoint(player+Vector2.left*4,.1f);

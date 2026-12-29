@@ -71,6 +71,7 @@ namespace Amherst
             public float emit,alarm,missing;
             internal double detonate;
             internal bool burstShown;
+            internal int flatsHeard122;
             public BoxCollider solid;
         }
         readonly Dictionary<long,Wreck31Record> wreck31=new Dictionary<long,Wreck31Record>(128);
@@ -220,6 +221,10 @@ namespace Amherst
             Wreck31Send(r);
         }
         void Wreck31Flat(Wreck31Record r){
+            // Parked tires have no engine audio. Ignore repeated damage packets.
+            if(r.car.key>0&&(r.damage.Flats&~r.flatsHeard122)!=0)
+                LifeFx82("fx.flat82",r.car.at+Vector3.up*.32f,.31f);
+            r.flatsHeard122=r.damage.Flats;
             if(r.car.key==Wreck31Own(Coop16Me)&&walking)knife20OwnFlat=(byte)r.damage.Flats;
             else if(r.car.key>0)Coop29Flat(r.car.Map,(byte)r.damage.Flats);
         }
