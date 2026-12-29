@@ -175,7 +175,8 @@ namespace Amherst
             public float reaction, form, rhythm, goal, change;
             public float elapsed, duration, angle, outside, recoverySpeed;
             public float pace, bend, turn, factor, line, speed, priority;
-            public float left, right, road, wait;
+            public float left, right, road, wait, back86;
+            public int attempts86;
             public bool avoiding, blocked, returning;
         }
 
@@ -345,16 +346,35 @@ namespace Amherst
                 ref RaceCar23 c = ref Cars[i];
                 if(c.driver<0)continue;
                 ref Pilot p = ref plan[i];
-                if (!p.avoiding) p.wait = 0;
+                if (!p.avoiding) { p.wait = p.back86 = 0; p.attempts86 = 0; }
                 else if (p.wait < YieldTime) p.wait = p.speed < .5f ? p.wait + Tick : 0;
-                if (p.wait >= YieldTime) p.speed = Math.Min(p.speed, 3);
+                if (p.wait >= YieldTime) {
+                    p.speed = Math.Min(p.speed, 3);
+                    if (p.back86 <= 0 && p.speed < .1f && c.speed == 0 && p.attempts86 < 5) {
+                        p.back86 = 4;
+                        p.attempts86++;
+                    }
+                    if (p.back86 > 0) {
+                        // Keep the rear corridor clear for the full steering arc.
+                        float step = Math.Min(p.back86, 1.5f * Tick);
+                        for (int j = 0; j < (Retired && !inWay ? bots : Most); j++) {
+                            if (j == i || Math.Abs(Cars[j].across - c.across) > Clearance + 1) continue;
+                            float behind = Distance(c.along - Cars[j].along);
+                            if (behind > 0 && behind < Headway + step + Math.Max(0, Cars[j].speed) * .6f) {
+                                step = 0; break;
+                            }
+                        }
+                        p.back86 -= step;
+                        p.speed = -step / Tick;
+                        if (step == 0 || p.back86 < .001f) { p.back86 = 0; p.wait = 0; }
+                    }
+                }
                 c.braking = p.speed < c.speed;
                 c.speed = p.speed;
+                float from86 = c.along;
                 c.along += c.speed * Tick;
                 float aim = Clamp(p.line, p.left, p.right);
-                float travel = Math.Min(Steering, .5f * c.speed * Tick);
-                // A boxed-in car can run out of forward room before it can turn.
-                if (p.wait >= YieldTime && c.speed < .1f) travel = .8f * Tick;
+                float travel = Math.Min(Steering, .5f * Math.Abs(c.along - from86));
                 c.across += Clamp(aim - c.across, -travel, travel);
             }
             Score();
@@ -408,7 +428,7 @@ namespace Amherst
             }
             p.blocked = false;
             float power = 5.5f - Clamp((c.speed - 12) * (4f / 23), 0, 4);
-            p.speed = Clamp(target, c.speed - Brake * Tick, c.speed + power * Tick);
+            p.speed = c.speed < 0 ? 0 : Clamp(target, c.speed - Brake * Tick, c.speed + power * Tick);
         }
 
         void Mistake(int i)

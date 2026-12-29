@@ -363,14 +363,17 @@ namespace Amherst
                 game.Collide16RivalSteer(n,r.map,r.forward,r.speed,r.shape,ref want,ref target);
                 if(r.finished)target=kerbAim;          // home: brake for what is there, but do not swing back out
                 r.wasSpeed=r.speed;
-                if(game.Blocked79(6+n)&&r.speed>=0)r.steer79.Block79();
+                if(game.Blocked79(6+n)&&r.speed>=0)r.steer79.Block79(r.map,game.PassSide86(n));
                 var next=r.map;
                 var forward=r.forward;
                 game.DriveRoad79(ref r.steer79,ref next,ref forward,ref r.speed,target,want,r.shape,dt);
                 float proposed=Vector2.Distance(r.map,next);
                 if(!game.Collide16RivalMove(n,r.map,ref next,forward,ref r.speed,r.shape))continue;
                 float stepDist=Vector2.Distance(r.map,next);
-                if(stepDist<proposed)r.steer79.CancelRoll79();
+                if(stepDist<proposed){
+                    r.steer79.CancelRoll79();
+                    if(Vector2.Dot(next-r.map,forward)<=0&&r.steer79.phase79==2)r.steer79.Forward86();
+                }
                 // A contact can shorten the roll or cancel it altogether.
                 if(stepDist>0&&proposed>0){
                     r.forward=Vector2.Lerp(r.forward,forward,stepDist/proposed).normalized;
@@ -447,8 +450,9 @@ namespace Amherst
                 return;
             }
             if(r.stall>=8f&&game.Collide16RivalRetire(n))Debug.Log($"AMHERST race rival {n}: unseen car taken out of its way");
-            game.Collide16RivalEscape(n,r.tries);
             r.nextTry=r.stall+6f;
+            if(r.tries>5)return;
+            game.Collide16RivalEscape(n,r.tries);
             Debug.Log($"AMHERST race rival {n} backs off and tries the other side, try {r.tries} at {r.map.x:F1},{r.map.y:F1}");
         }
         void Side15RivalMoved(Homecoming game,int n,Side15Rival r){
@@ -456,14 +460,15 @@ namespace Amherst
             r.best=r.mark=r.along;r.net=0;r.nextGive=18;r.stall=0;r.nextTry=3;r.tries=0;game.Collide16RivalStall(n,0);
         }
 
-        // Never relocate a rival within sight or near any player.
+        // Reserve the distant-camera allowance for sustained lack of progress.
         bool Side15RivalSkip(Homecoming game,List<Vector2> path,Side15Rival r,ref int finishedCount){
-            if(!game.RivalHidden79(r.map))return false;
+            bool distant=r.net>=25;
+            if(!game.RivalHidden79(r.map,distant))return false;
             for(float s=r.along+9f;s<r.along+45f&&s<side15PathTotal;s+=3f){
                 Side15SamplePath(path,side15PathCum,s,out var map,out float head);
                 var forward=WorldData.Direction(head);
                 map=game.Side15OwnLane(map,forward);
-                if(!game.RivalHidden79(map)||!game.Side15ClearFor(map,forward,r.shape))continue;
+                if(!game.RivalHidden79(map,distant)||!game.Side15ClearFor(map,forward,r.shape))continue;
                 r.steer79=default;
                 r.map=map;r.forward=forward;r.speed=r.wasSpeed=0;r.along=s;
                 while(r.pathIndex<path.Count-2&&side15PathCum[r.pathIndex+1]<=s)r.pathIndex++;
@@ -1785,8 +1790,10 @@ namespace Amherst
             collide16Stamp=-1;
         }
 
-        // Nobody can see this spot.
-        internal bool RivalHidden79(Vector2 at)=>Coop16Nearest2(at)>150*150&&Side15Hidden(at);
+        internal bool RivalHidden79(Vector2 at,bool distant){
+            if(Coop16Nearest2(at)<=60*60||Coop29Keeps(at,150))return false;
+            return Side15Hidden(at)||distant&&Valley.CamDistance2(data.World(at,1))>90*90;
+        }
         internal bool Side15Hidden(Vector2 at)=>(at-player).sqrMagnitude>30*30&&!Valley.Visible(data.World(at,1),3.5f);
 
         // The course may begin on the middle of a road: keep to the right-hand lane.

@@ -110,7 +110,7 @@ namespace Amherst
                         while(next<route.path.Count&&Near(truck.at,route.path[next],7))next++;
                         if(next<route.path.Count)target=route.path[next];
                     }
-                    truck.steer79.Drive79(ref truck.at,ref forward,ref chase,target,close?18:23,truck.type,dt,g);
+                    g.DriveRoad79(ref truck.steer79,ref truck.at,ref forward,ref chase,target,close?18:23,truck.type,dt);
                     truck.face=WorldData.Heading(forward);truck.travel=truck.steer79.travel79;
                     truck.parked=false;
                     // The event fleet owns drawing. Only Drive79 advances this truck.
