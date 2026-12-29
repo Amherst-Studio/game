@@ -300,18 +300,23 @@ namespace Amherst
         static IEnumerator Slides(Homecoming g,Pad16Host pad){
             var farm=Rally21.Stages[0];Vector2 field=default;float best=float.PositiveInfinity;
             // Both turns start on the same four patches. Check the wheel tracks before scoring the field.
-            for(float x=farm.low.x;x<farm.high.x;x+=20)for(float y=farm.low.y;y<farm.high.y;y+=20){
+            for(float x=farm.low.x;x<farm.high.x;x+=10)for(float y=farm.low.y;y<farm.high.y;y+=10){
                 var p=new Vector2(x,y);float bad=0,h=g.GroundHeight(p);
                 if(g.GroundKind(p,true)!=Valley.Ground.Dirt)continue;
                 float spread=0;
-                for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
-                    var q=p+new Vector2(axle>0?1.655f:-1.435f,side*.78f);
-                    spread=Mathf.Max(spread,Mathf.Abs(g.GroundHeight(q)-h));
+                // A center check alone allows nearly two centimeters of cross-slope.
+                for(int axle=-1;axle<=1;axle+=2){
+                    var q=p+Vector2.right*(axle>0?1.655f:-1.435f);
+                    float left=g.GroundHeight(q-Vector2.up*.78f),right=g.GroundHeight(q+Vector2.up*.78f);
+                    if(Mathf.Abs(left-right)>.004f){spread=float.PositiveInfinity;break;}
+                    spread=Mathf.Max(spread,Mathf.Max(Mathf.Abs(left-h),Mathf.Abs(right-h)));
                 }
                 if(spread>.01f)continue;
                 for(int k=-4;k<=4;k++)for(int r=10;r<=80;r+=10){
                     var q=p+WorldData.Direction(Mathf.PI/2+k*Mathf.PI/8)*r;
-                    bad+=Mathf.Abs(g.GroundHeight(q)-h)*.3f+(g.GroundKind(q,true)!=Valley.Ground.Dirt?3:0);
+                    float height=g.GroundHeight(q);
+                    bad+=Mathf.Abs(height-h)*.3f+(g.GroundKind(q,true)!=Valley.Ground.Dirt?3:0);
+                    if(k>0)bad+=Mathf.Abs(height-g.GroundHeight(new Vector2(q.x,2*p.y-q.y)));
                 }
                 if(bad<best){best=bad;field=p;}
             }
