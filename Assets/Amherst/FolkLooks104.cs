@@ -29,14 +29,15 @@ namespace Amherst
         static int Roll104(Folk f,int salt,int n)=>Valley.HashInt((f.id&65535)*137+salt,n);
         Cut104 Style104(Folk f){
 #if AMHERST_TESTS
+            if(f.preview105!=0)return (Cut104)(f.preview105-1);
             if(baseline104)return Cut104.Original;
 #endif
-            if(sheets104==null||f.faction28!=0||(f.wear&Child22)!=0)return Cut104.Original;
+            if(wardrobe105==null||f.faction28!=0||(f.wear&Child22)!=0)return Cut104.Original;
             if(!Coop29OwnCrowd&&f.park100==null&&f.coat>=Shared104){
                 int cut=(f.coat-Shared104)/10;
-                if(cut<=(int)Cut104.Skirt)return (Cut104)cut;
+                if(cut<=(int)Cut104.Skirt)return VisibleCut105(f,(Cut104)cut);
             }
-            return Choose104(f);
+            return VisibleCut105(f,Choose104(f));
         }
         // The keeper knows who is scripted. The last digit remains StreetKit's color.
         int Coat104(Folk f)=>Shared104+10*(int)Choose104(f)+f.coat%10;
@@ -58,7 +59,7 @@ namespace Amherst
             return Roll104(f,72,5) switch{0=>Cut104.Hoodie,1=>Cut104.Denim,2=>Cut104.Puffer,_=>Cut104.Knit};
         }
 
-        // The cloth mesh and the body sheet sample the same sRGB swatches.
+        // Fabric and trim use the same sRGB swatches.
         static readonly Color32[] colors104={
             new(49,54,62,255),new(113,47,50,255),new(53,78,68,255),new(176,139,82,255),
             new(74,93,116,255),new(121,103,112,255),new(170,80,43,255),new(55,91,96,255),
@@ -73,81 +74,121 @@ namespace Amherst
         static int Leg104(int key)=>12+(key*7+key/4)%4;
         static int Shoe104(int key)=>16+(key*5+key/3)%4;
         static int Hair104(int key)=>Gray104(key)?27:(key*17%36) switch{<15=>24,<26=>25,<30=>26,<34=>28,_=>29};
-        Material[][] sheets104;
-        Material[] hair104,originalHair104;
-        SkinnedMeshRenderer[] strands104;
-        Cloth104 cloth104;
-        readonly Joints104[,] joints104=new Joints104[12,FolkLooks.Frames];
+        sealed partial class Folk {
+            internal int wearer105;
+            internal Cut104 worn105;
+#if AMHERST_TESTS
+            internal int preview105;
+#endif
+        }
+        Cut104 VisibleCut105(Folk f,Cut104 next){
+            if(next==Cut104.Skirt&&(f.park100!=null||f.state==FolkState.Sitting))next=Cut104.Knit;
+            if(f.wearer105==f.id&&next!=f.worn105&&
+                (f.rag!=null||((next==Cut104.Rain||f.worn105==Cut104.Rain)&&next!=Cut104.Original&&
+                f.worn105!=Cut104.Original&&Valley.Visible(data.World(f.map,1),2))))return f.worn105;
+            f.wearer105=f.id;
+            return f.worn105=next;
+        }
+        static bool Dressed105(Cut104 cut)=>cut>Cut104.Light;
+        Wardrobe105 wardrobe105;
+        sealed class Wardrobe105 {
+            internal readonly Mesh[,] close=new Mesh[FolkLooks.Rigs,12];
+            internal readonly Mesh[,,] poses=new Mesh[FolkLooks.Rigs,3,FolkLooks.Frames];
+            internal readonly Material[,][] sets=new Material[FolkLooks.Rigs*folk9Looks,4][];
+            internal readonly SkinnedMeshRenderer[] hair=new SkinnedMeshRenderer[FolkLooks.Rigs*folk9PerBody];
+            internal readonly System.Collections.Generic.List<Object> assets=new();
+            internal double seconds;
+            internal int nearMax,farMax;
+            internal void Keep(FolkLooks owner,Object asset){
+                assets.Add(asset);owner.Own104(asset);
+            }
+        }
+        static int Shape105(Cut104 c)=>c==Cut104.Rain?1:c==Cut104.Skirt?2:0;
         void Load104(){
-            sheets104=new Material[folkLooks.materials.Length][];
-            hair104=new Material[sheets104.Length];
-            strands104=new SkinnedMeshRenderer[folkPool.Length];
-            originalHair104=new Material[folkPool.Length];
+            double t=Time.realtimeSinceStartupAsDouble;
+            var w=wardrobe105=new Wardrobe105();
             for(int s=0;s<folkPool.Length;s++)
                 foreach(var part in folkPool[s].body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                    if(part.name.EndsWith("_hair",System.StringComparison.Ordinal)){
-                        strands104[s]=part;originalHair104[s]=part.sharedMaterial;break;
-                    }
-            cloth104=new Cloth104(folkRoot,folkLooks);
+                    if(part.name.EndsWith("_hair",System.StringComparison.Ordinal))w.hair[s]=part;
+            w.seconds+=Time.realtimeSinceStartupAsDouble-t;
         }
-        // Only the civilian sheet changes. The original face, eyes and hands stay in place.
-        void Sheet104(int key){
-            const int size=288;
-            var set=sheets104[key]=(Material[])folkLooks.materials[key].Clone();
-            var source=set[0];
-            var pixels=Factions28Pixels(source.GetTexture("_BaseMap"),size);
-            var top=colors104[Top104(key)];var leg=colors104[Leg104(key)];var shoe=colors104[Shoe104(key)];
-            Color hair=colors104[Hair104(key)];
-            var strand=originalHair104[key/folk9Looks*folkRigsPerPerson];
-            if(strand){
-                var copy=hair104[key]=new Material(strand);
-                Color tint=hair.linear;tint.a=strand.GetColor("_BaseColor").a;
-                copy.SetColor("_BaseColor",tint);folkLooks.Own104(copy);
-            }
-            for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-                int i=y*size+x;
-                float u=(x+.5f)/size,v=(y+.5f)/size;
-                var old=pixels[i];
-                float l=(old.r+old.g*2+old.b)/1020f;
-                Color32 dye;float shade=1;
-                if(u>.5f&&v>.5f){
-                    dye=top;
-                    shade=.76f+.5f*l;
-                    if(Plaid104(key)){
-                        int a=x%16,b=y%16;
-                        if(a<6)shade*=.71f;
-                        if(b<6)shade*=.71f;
-                        if(a==9||b==9)shade*=1.37f;
+        static int Finish105(Cut104 cut)=>cut switch{
+            Cut104.Denim=>1,Cut104.Office=>2,Cut104.Safety=>3,_=>0
+        };
+        // Four finishes share one jacket. Each column repeats the same trousers and trim.
+        void Fabric105(int key){
+            var w=wardrobe105;
+            var tile=new Texture2D(256,256,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
+            var bump=key==0?new Texture2D(256,256,TextureFormat.RGBA32,true,true):null;
+            var pixels=new Color32[65536];
+            var normals=bump?new Color32[65536]:null;
+            int top=Top104(key),leg=Leg104(key),shoe=Shoe104(key);
+            bool plaid=Plaid104(key);
+            for(int y=0,i=0;y<256;y++)for(int x=0;x<256;x++,i++){
+                int column=x/64,dx=Mathf.Abs(x%64-32);
+                int row=y<112?y:y-112;
+                int dye=column switch{1=>4,2=>31,3=>row>=27&&row<36?21:20,_=>top};
+                float twill=((x+2*y)&7)/7f-.5f;
+                int rib=(x+(y/3%2))&3;
+                float shade=1+twill*.12f+(rib-1.5f)*.025f;
+                bool seam=false;
+                if(y<192){
+                    if(column==0&&plaid){
+                        int a=x%10,b=row%14;
+                        if(a<4)shade*=.71f;
+                        if(b<5)shade*=.71f;
+                        if(a==6||b==9)shade*=1.37f;
                     }
-                }else if(u>.75f&&v>.25f){dye=hair;shade=.68f+.68f*l;}
-                else if(u>.75f){dye=shoe;shade=.54f+.6f*l;}
-                else if(u>.5f&&v>.25f){dye=leg;shade=.9f+.35f*l;}
-                else if(Factions28Leg(u,v))dye=leg;
-                else continue;
-                shade+=((x*13+y*7)%11-5)*.006f;
-                byte Dye(byte c)=>(byte)Mathf.Min(255,c*shade);
-                pixels[i]=new Color32(Dye(dye.r),Dye(dye.g),Dye(dye.b),old.a);
+                    seam=row==7||row==9||dx==27;
+                    if(y<112){
+                        if(dx==0){shade*=row%2==0?1.42f:.51f;seam=true;}
+                        if((column==1||column==2||plaid)&&dx<=1&&row%16<=2){dye=19;shade=.88f;}
+                        if(row>=24&&row<=44&&dx>=8&&dx<=19)
+                            seam|=row==24||row==43||dx==8||dx==19;
+                    }
+                    if(row<7)shade*=rib==0?.65f:.92f;
+                }else if(y<232){
+                    dye=leg;seam=y==197||dx==27;
+                }else dye=(x%64/8) switch{
+                    0=>shoe,1=>16,2=>8,3=>column==2?19:column==1?4:top,
+                    4=>(top+5)%12,5=>19,6=>Hair104(key),_=>22
+                };
+                if(seam)shade*=.69f;
+                var c=colors104[dye];
+                byte Tint(byte channel)=>(byte)Mathf.Min(255,channel*shade);
+                pixels[i]=new Color32(Tint(c.r),Tint(c.g),Tint(c.b),255);
+                if(normals!=null)normals[i]=new Color32((byte)(128+12*(rib-1)),(byte)(seam?73:128+32*twill),252,255);
             }
-            var map=new Texture2D(size,size,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
-            map.SetPixels32(pixels);map.Apply(true,true);
-            var mat=new Material(source);
-            mat.SetTexture("_BaseMap",map);
-            if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",map);
-            if(mat.HasProperty("_HairTone"))mat.SetColor("_HairTone",hair.linear);
-            folkLooks.Own104(mat);folkLooks.Own104(map);
-            System.Array.Fill(set,mat);
+            tile.SetPixels32(pixels);tile.Apply(true,true);w.Keep(folkLooks,tile);
+            if(bump){bump.SetPixels32(normals);bump.Apply(true,true);w.Keep(folkLooks,bump);}
+            else bump=(Texture2D)w.sets[0,0][1].GetTexture("_BumpMap");
+            for(int col=0;col<4;col++){
+                var m=Valley.NewMaterial("Lit");
+                m.SetColor("_BaseColor",Color.white);m.SetFloat("_Smoothness",.19f);
+                m.SetTexture("_BaseMap",tile);m.SetTextureOffset("_BaseMap",new Vector2(col*.25f,0));
+                m.SetTexture("_BumpMap",bump);m.EnableKeyword("_NORMALMAP");
+                w.Keep(folkLooks,m);
+                w.sets[key,col]=new[]{folkLooks.materials[key][0],m};
+            }
         }
-        static bool Layer104(Cut104 cut)=>cut!=Cut104.Original&&cut!=Cut104.Light;
         void Fit104(Folk f,int slot,Cut104 cut){
             int key=Key104(f);
-            bool layer=Layer104(cut);
-            int next=f.faction28!=0?Factions28LookKey(f):key+(layer?100:0);
+            bool dress=Dressed105(cut);
+            int next=f.faction28!=0?Factions28LookKey(f):dress?100+key*12+(int)cut:key;
             if(folkPoolLook[slot]==next)return;
             var skin=folkSkins[slot];
             if(next>=1000||folkPoolLook[slot]>=1000)Factions28Fit(f,skin);
-            if(next<1000)skin.sharedMaterials=layer?sheets104[key]:folkLooks.materials[key];
-            if(strands104!=null&&strands104[slot])
-                strands104[slot].sharedMaterial=layer&&hair104[key]?hair104[key]:originalHair104[slot];
+            if(wardrobe105!=null){
+                var mid=folkPool[slot].person.mid;
+                skin.enabled=!dress;
+                if(wardrobe105.hair[slot])wardrobe105.hair[slot].enabled=!dress;
+                if(dress){
+                    mid.sharedMesh=wardrobe105.close[f.rig,(int)cut];
+                    mid.sharedMaterials=wardrobe105.sets[key,Finish105(cut)];
+                }
+                mid.enabled=dress;
+            }
+            if(!dress&&next<1000)skin.sharedMaterials=folkLooks.materials[key];
             folkPoolLook[slot]=next;
         }
     }
