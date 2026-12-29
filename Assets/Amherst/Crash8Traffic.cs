@@ -462,7 +462,8 @@ namespace Amherst
                 float width=.5f*(BodyWidth(car)+BodyWidth(o))+.7f;
                 if(Mathf.Abs(b-want)>width){
                     // Leave the queue in order and keep the return lane clear.
-                    if(a>0&&a<end&&Mathf.Abs(b)<width&&o.crash8Past!=van.uid)blocked=true;
+                    // A second wreck there is passed the same way, one after the other.
+                    if(a>0&&a<end&&Mathf.Abs(b)<width&&o.crash8Past!=van.uid&&o.life21!=2)blocked=true;
                     continue;
                 }
                 float facing=Vector2.Dot(o.forward,car.forward);
@@ -578,7 +579,11 @@ namespace Amherst
                        Vector2.Dot(o.forward,car.forward)<-.6f&&a>ahead+15)continue;
                     if(o.deck==car.deck&&a>-5&&a<38+Life21Extra(wreck)&&Mathf.Abs(b-want)<2.1f)clear=false;
                 }
-                if(!clear)continue;
+                // Nobody holds the other side back once the scene is over: in a steady stream that gap never came.
+                // Then as round a van that unloads: a gap long enough, or a driver who stops and lets this one by.
+                if(!clear&&(wreck.life21==1||!Clear89(car,wreck,ahead,want,right))){
+                    car.waitReason62="passing gap";car.waitUid62=wreck.uid;continue;
+                }
                 car.crash8Past=wreck.uid;car.crash8Want=want;
                 return;
             }
