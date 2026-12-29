@@ -29,10 +29,18 @@ namespace Amherst
         void Update(){
             events16ProbeClock+=Valley.Dt>0?Valley.Dt:Time.unscaledDeltaTime;
             if(events16ProbeDone)return;
-            events16ProbeWait+=Time.unscaledDeltaTime;
             var game=Homecoming.Game;
             var host=Events16Host.Live;
-            if((game==null||!game.Events16Alive||host==null||!host.Events16ReadyNow)&&events16ProbeWait<24f)return;
+            // Start the setup budget once the game can actually load events.
+            if(game==null||!game.Events16Alive)return;
+            if(host==null||!host.Events16ReadyNow||!host.Events16FolkReadyNow){
+                events16ProbeWait+=Time.unscaledDeltaTime;
+                if(events16ProbeWait<24f)return;
+                events16ProbeDone=true;
+                Debug.Log("PROBE FAIL events16 host or folk bodies unavailable after startup");
+                Application.Quit(3);
+                return;
+            }
             events16ProbeDone=true;
             StartCoroutine(Events16ProbeRun(game,host));
         }
@@ -221,7 +229,7 @@ namespace Amherst
             yield return null;
             yield return null;
             string prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("E ",System.StringComparison.Ordinal)>=0,"bag prompt uses E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).StartsWith(Pad16.Text("{Use} "),System.StringComparison.Ordinal),"bag prompt shows the use button",prompt.Length+" 0");
             line(host.Events16BodiesShown>=2,"bag shows real bodies",host.Events16BodiesShown+" 2");
             yield return Events16ProbeTap(host);
             line(host.Events16JoinedNow,"bag joined with E",(host.Events16JoinedNow?1:0)+" 1");
@@ -240,7 +248,7 @@ namespace Amherst
             if(victim>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(victim),true,10f);
             yield return null;
             prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"bag return prompt names hold E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).Contains("hold "+Pad16.Text("{Use}")),"bag return prompt says hold",prompt.Length+" 0");
             yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"bag returned cash",game.StreetCash+" "+cash);
@@ -273,7 +281,7 @@ namespace Amherst
             yield return Events16ProbeHop(game,host.Events16GoalNow,true,14f);
             yield return null;
             string prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"wallet prompt names hold E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).Contains("hold "+Pad16.Text("{Use}")),"wallet prompt says hold",prompt.Length+" 0");
             yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"wallet returned cash",game.StreetCash+" "+cash);
@@ -498,7 +506,9 @@ namespace Amherst
     public sealed partial class Radar15
     {
         internal static bool Events16ProbeMarked(Vector2 at){
-            if(radar15Live!=null)foreach(var p in radar15Live.radar15Events)if((p-at).sqrMagnitude<1f)return true;
+            var g=Homecoming.Game;
+            if(radar15Live!=null&&g!=null)foreach(var m in g.marks31)
+                if(m.kind==Kind31.Event&&g.Visible31(m)&&(m.at-at).sqrMagnitude<1f)return true;
             return false;
         }
     }

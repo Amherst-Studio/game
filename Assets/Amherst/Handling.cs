@@ -46,6 +46,7 @@ namespace Amherst
             return new WheelFrictionCurve{extremumSlip=peak,extremumValue=grip,asymptoteSlip=falloff,asymptoteValue=slide,stiffness=1};
         }
         void ParkPhysics(){
+            bailRoll70=bailOpen70=false;bailSwing70=0;
             if(motoring){
                 SetServiceSteps(false);
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
@@ -54,6 +55,7 @@ namespace Amherst
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
             motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
+            pin18=shove18=0;
             P1ProbeDriving();
         }
         void Engage(){
@@ -66,7 +68,7 @@ namespace Amherst
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.position=BoltwoodPosition(player,floor,.018f);
+            chassis.position=BoltwoodPosition(player,floor,.018f+Mathf.Max(0,Upgrades20Lift));
             chassis.rotation=BoltwoodRotation(player,heading,floor);
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
@@ -95,15 +97,13 @@ namespace Amherst
             var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
-            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
-            // At speed the lock above ends well short of what the tyres hold: let the wheels turn further.
-            limit=Mathf.Min(limit*Mathf.Lerp(1,drive10Turn,Mathf.SmoothStep(0,1,(v-12)/20)),tune18.SteerMax);
-            steerDegrees=limit*steering;
+            float limit=Drive10Lock(v);
+            steerDegrees=Drive10Follow(limit*steering);
             Drive10Assist(limit);
 
             // Ackermann geometry. Both projected front axles intersect the
             // rear axle at the same point. Positive steering turns right.
-            float tangent=Mathf.Tan(steerDegrees*Mathf.Deg2Rad);
+            float tangent=Mathf.Tan((steerDegrees+(Wreck31Current?.steeringOffset??0))*Mathf.Deg2Rad);
             float split=halfTrackRatio*tangent;
             tires[0].steerAngle=Mathf.Atan(tangent/(1-split))*Mathf.Rad2Deg;
             tires[1].steerAngle=Mathf.Atan(tangent/(1+split))*Mathf.Rad2Deg;
@@ -210,6 +210,7 @@ namespace Amherst
         float p1ResumeScale;
         void LateUpdate(){
             if(!ready||coop16ServerOn)return;
+            if(wheelPending70&&(!WheelAllowed70||!Arms29CanHold||World16Frozen))WheelClose70();
             if(page==0&&!World16Frozen&&!motoring&&!drive10OnPad&&!aboard14&&!inspecting)ValleyExit(player);
             if((page!=0||typing)&&!Coop16Runs||World16Frozen){
                 if(Time.timeScale>0){
@@ -218,19 +219,27 @@ namespace Amherst
                 }
             }else P1Resume();
         }
-        void OnDisable()=>P1Resume();
+        void OnDisable(){
+            WheelClose70();
+            P1Resume();
+            if(town&&Switch30Flying&&!Switch30Near)town.Switch30FloorDrop();
+        }
         void P1Resume(){
             if(p1ResumeScale<=0)return;
             if(Time.timeScale==0)Time.timeScale=p1ResumeScale;
             p1ResumeScale=0;
         }
         void FixedUpdate(){
-            if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
-            p1Driving=motoring;
-            if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
+            if(!ready||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            if(!coop16ServerOn)Bike29Fixed();
+            p1Driving=!coop16ServerOn&&motoring;
+            if(p1Driving&&(bailRoll70||bailOpen70)){
+                p1MenuBrake=footDrive21=0;
+                P1Forces(0,0,false);
+            }else if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){
                 p1Idle=true;
-                if(crash8Built)Crash8CarsStep(false);
+                if(crash8Built||coop16ServerOn&&crash8Cars[0]!=null)Crash8CarsStep(false);
                 Rag10PreStep();
             }
         }
@@ -247,10 +256,27 @@ namespace Amherst
                 }
             }
         }
+        // A menu owns steering and propulsion. Keep the service brake separate so it cannot reverse.
+        float p1MenuBrake;
+        void P1MenuInput(bool play){
+            p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
+            throttle=reverseDelay=0;
+            bool hand=Switch30Held(Cmd.JumpBrake)||Switch30Tap(Cmd.JumpBrake)||Actions.Held(Cmd.Handbrake);
+            p1MenuBrake=Switch30Held(Cmd.ReverseDrop)||Switch30Tap(Cmd.ReverseDrop)?1:Actions.Axis(Cmd.Brake);
+            if(p1MenuBrake<.06f)p1MenuBrake=0;
+            if(Bike29Riding){
+                Bike29Gas=Bike29Way=0;Bike29Sprint=false;
+                Bike29RearBrake=hand||Actions.Held(Cmd.RearBrake)||p1MenuBrake>.1f;
+            }
+            if(!play||walking||crash8Scripted)return;
+            if(cruise){cruise=false;if(!motoring&&Mathf.Abs(speed)>.05f)Engage();}
+            if(hand)p1Hand.Sample(1,false);
+        }
         void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             PedalsDrive21(ref gas);
+            if(bailOpen70)return;
             if(!motoring){
-                if(gas==0&&Mathf.Abs(speed)<.05f)return;
+                if(gas==0&&Mathf.Abs(speed)<.05f&&!Burnout20Wanted)return;
                 Engage();
             }
             p1Gas.Sample(gas,gasPulse);
@@ -259,11 +285,17 @@ namespace Amherst
         }
         void P1Forces(float gas,float turn,bool handbrake){
                 var rot=chassis.rotation;
+                int flats=Wreck31Current?.DriveFlats??0;
+                for(int i=0;i<4;i++){
+                    float radius=tune18.Radius[i>>1]*((flats&(1<<i))!=0?.74f:1);
+                    if(Mathf.Abs(tires[i].radius-radius)>.001f)tires[i].radius=radius;
+                }
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
                 SteerRack(turn,v);
-                bool opposite=gas*u<-.12f;
+                gas=Burnout20Gas(gas,u,handbrake);
+                bool opposite=gas*u<-.12f||p1MenuBrake>0;
                 if(opposite)reverseDelay=.21f;
                 else reverseDelay=Mathf.Max(0,reverseDelay-Step);
                 if(gas==0)reverseDelay=0;
@@ -273,13 +305,22 @@ namespace Amherst
                 var row=tune18;
                 float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
                 if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(DrivenDrive21(v),1));torque=Mathf.Clamp(torque,-cap,cap);}
-                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Abs(gas):1):gas==0?(v<.5f?row.Hold:92):0;
+                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Max(p1MenuBrake,Mathf.Abs(gas)):1):gas==0?(v<.5f?row.Hold:92):0;
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
                 TorqueDrive21(handbrake,ref torque);
+                var damage=Wreck31Current;
+                if(damage!=null){
+                    torque*=damage.Power;
+                    if(damage.Dead){throttle=0;brake=Mathf.Max(brake,420);}
+                }
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
-                if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
+                // Stability control. The two sports cars have none in town, where they may slide on the throttle; from 60 km/h on, and
+                // on loose ground, they have it like the others, or gas and a held key alone would swing the tail right out.
+                float calm=row.Stability>0?row.Stability:row.Rally?0:Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
+                if(calm>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
+                if(burnout20Mode==Burnout20Stand||burnout20Mode==Burnout20Slide){throttle=burnout20Go;braking=true;brake=0;}
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
                 SetServiceSteps(service&&!Drive10On);
@@ -299,6 +340,7 @@ namespace Amherst
                     tire.motorTorque=braking?0:torque*(front?.87f:1.13f);
                 }
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
+                pinPedal60=handbrake||p1MenuBrake>0||damage?.Dead==true?0:gas;
                 Crash8PreStep();
                 if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
         }
@@ -310,6 +352,7 @@ namespace Amherst
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
+                if(bailRoll70){BailCoast70(candidate,nose,u);return;}
                 if(!BoltwoodStep(candidate,out var nextSite)&&!drive10OnPad){Recover();return;}
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.
@@ -323,7 +366,7 @@ namespace Amherst
                     if(verdict==1)return;
                     if(verdict==2){
                         TellImpact(candidate,nose,u);
-                        speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
+                        speed=0;ParkPhysics();Tell(Pad16Hints.Either("Reverse out or press {Recover} to return to the road","Reverse out, or use Recover on the {Wheel} wheel"),1.8f);return;
                     }
                 }
                 if(p.y<(BoltwoodAt(candidate,out var site)?site.Height:data.Height(candidate))-1.2f){

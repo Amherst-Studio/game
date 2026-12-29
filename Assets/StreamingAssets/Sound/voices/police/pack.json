@@ -1,0 +1,1849 @@
+{
+  "lines": [
+    {
+      "text": "We can walk. It's free.",
+      "group": "police.foot.joke.calm",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_00.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Get on the ground!",
+      "group": "police.foot.ground.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_01.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Let me see your hands!",
+      "group": "police.foot.hands.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_02.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Stop running!",
+      "group": "police.foot.stop.angry",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_03.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Drop your weapon!",
+      "group": "police.foot.drop.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_04.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I'm taking fire!",
+      "group": "police.foot.fire.afraid",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_05.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Reloading!",
+      "group": "police.foot.reload.tense",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_06.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Officer down!",
+      "group": "police.foot.down.afraid",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_07.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Cover me!",
+      "group": "police.foot.cover.tense",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_08.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "He's behind the car!",
+      "group": "police.foot.behind.tense",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_09.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Lost him!",
+      "group": "police.foot.lost.tense",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_10.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "There he is!",
+      "group": "police.foot.found.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_11.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Wait... I need a second.",
+      "group": "police.foot.run.breathless",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_12.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ah! My arm!",
+      "group": "police.foot.hit.hurt",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_13.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're under arrest.",
+      "group": "police.foot.arrest.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_14.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Stay down!",
+      "group": "police.foot.tackle.angry",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_15.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Aagh... ugh...",
+      "group": "police.foot.death.hurt",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_16.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're dead!",
+      "group": "police.foot.lethal.angry",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_17.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You won't get away with this!",
+      "group": "police.foot.escape.angry",
+      "voice": 100,
+      "female": false,
+      "file": "foot0_18.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Long walk back, huh?",
+      "group": "police.foot.joke.calm",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_00.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Down on the ground!",
+      "group": "police.foot.ground.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_01.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hands where I can see 'em!",
+      "group": "police.foot.hands.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_02.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Quit running!",
+      "group": "police.foot.stop.angry",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_03.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Put the gun down!",
+      "group": "police.foot.drop.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_04.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Shots! Get back!",
+      "group": "police.foot.fire.afraid",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_05.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Changing mags!",
+      "group": "police.foot.reload.tense",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_06.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "We've got one down!",
+      "group": "police.foot.down.afraid",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_07.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Cover me here!",
+      "group": "police.foot.cover.tense",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_08.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Behind that car!",
+      "group": "police.foot.behind.tense",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_09.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I lost sight!",
+      "group": "police.foot.lost.tense",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_10.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Got eyes on him!",
+      "group": "police.foot.found.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_11.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hang on... winded.",
+      "group": "police.foot.run.breathless",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_12.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ow! I'm hit!",
+      "group": "police.foot.hit.hurt",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_13.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're coming with me.",
+      "group": "police.foot.arrest.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_14.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Don't get up!",
+      "group": "police.foot.tackle.angry",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_15.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Gah... ahh...",
+      "group": "police.foot.death.hurt",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_16.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "It's over for you!",
+      "group": "police.foot.lethal.angry",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_17.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You can't outrun us!",
+      "group": "police.foot.escape.angry",
+      "voice": 101,
+      "female": false,
+      "file": "foot1_18.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "My shift's got hours left.",
+      "group": "police.foot.joke.calm",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_00.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Face down, now!",
+      "group": "police.foot.ground.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_01.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Show me both hands!",
+      "group": "police.foot.hands.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_02.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Stop right there!",
+      "group": "police.foot.stop.angry",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_03.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Let go of that weapon!",
+      "group": "police.foot.drop.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_04.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "They're shooting at us!",
+      "group": "police.foot.fire.afraid",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_05.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I'm reloading!",
+      "group": "police.foot.reload.tense",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_06.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Officer's hit! Send help!",
+      "group": "police.foot.down.afraid",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_07.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Watch my back!",
+      "group": "police.foot.cover.tense",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_08.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Check behind the car!",
+      "group": "police.foot.behind.tense",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_09.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Where'd they go?",
+      "group": "police.foot.lost.tense",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_10.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Right there!",
+      "group": "police.foot.found.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_11.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Man... slow down!",
+      "group": "police.foot.run.breathless",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_12.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ah! That hurts!",
+      "group": "police.foot.hit.hurt",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_13.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hands behind your back.",
+      "group": "police.foot.arrest.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_14.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Down! Stay there!",
+      "group": "police.foot.tackle.angry",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_15.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ugh... ngh...",
+      "group": "police.foot.death.hurt",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_16.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I'll put you down!",
+      "group": "police.foot.lethal.angry",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_17.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're going nowhere!",
+      "group": "police.foot.escape.angry",
+      "voice": 102,
+      "female": false,
+      "file": "foot2_18.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Going for a stroll here?",
+      "group": "police.foot.joke.calm",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_00.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "On the ground, now!",
+      "group": "police.foot.ground.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_01.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hands up high!",
+      "group": "police.foot.hands.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_02.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hey! Stop running!",
+      "group": "police.foot.stop.angry",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_03.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Drop it! Drop the weapon!",
+      "group": "police.foot.drop.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_04.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I'm pinned down!",
+      "group": "police.foot.fire.afraid",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_05.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Need a fresh mag!",
+      "group": "police.foot.reload.tense",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_06.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Officer down! Hurry!",
+      "group": "police.foot.down.afraid",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_07.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Give me cover!",
+      "group": "police.foot.cover.tense",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_08.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "By the car, behind it!",
+      "group": "police.foot.behind.tense",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_09.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I can't see them!",
+      "group": "police.foot.lost.tense",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_10.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "There! Right there!",
+      "group": "police.foot.found.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_11.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I... can't keep up!",
+      "group": "police.foot.run.breathless",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_12.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ah! My leg!",
+      "group": "police.foot.hit.hurt",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_13.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're in custody.",
+      "group": "police.foot.arrest.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_14.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Stay put!",
+      "group": "police.foot.tackle.angry",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_15.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ahh... oh...",
+      "group": "police.foot.death.hurt",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_16.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're done!",
+      "group": "police.foot.lethal.angry",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_17.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Keep running, I'll catch you!",
+      "group": "police.foot.escape.angry",
+      "voice": 103,
+      "female": true,
+      "file": "foot3_18.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Nice day for paperwork.",
+      "group": "police.foot.joke.calm",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_00.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Get down on your knees!",
+      "group": "police.foot.ground.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_01.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Hands! Both of them!",
+      "group": "police.foot.hands.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_02.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Stop! Police!",
+      "group": "police.foot.stop.angry",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_03.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Weapon on the ground!",
+      "group": "police.foot.drop.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_04.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Shots coming in!",
+      "group": "police.foot.fire.afraid",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_05.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Swapping mags!",
+      "group": "police.foot.reload.tense",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_06.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "We need a medic!",
+      "group": "police.foot.down.afraid",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_07.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Cover my side!",
+      "group": "police.foot.cover.tense",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_08.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Other side of that car!",
+      "group": "police.foot.behind.tense",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_09.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "No visual!",
+      "group": "police.foot.lost.tense",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_10.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "I see them!",
+      "group": "police.foot.found.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_11.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Give me... a second!",
+      "group": "police.foot.run.breathless",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_12.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Gah! They got me!",
+      "group": "police.foot.hit.hurt",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_13.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're under arrest now.",
+      "group": "police.foot.arrest.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_14.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Don't move a muscle!",
+      "group": "police.foot.tackle.angry",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_15.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Ngh... ah...",
+      "group": "police.foot.death.hurt",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_16.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You asked for it!",
+      "group": "police.foot.lethal.angry",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_17.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "You're not getting away!",
+      "group": "police.foot.escape.angry",
+      "voice": 104,
+      "female": true,
+      "file": "foot4_18.ogg",
+      "near": 5,
+      "gain": 1
+    },
+    {
+      "text": "Pull over now.",
+      "group": "police.pa.first.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_00.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "I said pull over!",
+      "group": "police.pa.ignored.annoyed",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_01.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Slow it down!",
+      "group": "police.pa.reckless.angry",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_02.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Wrong way! Stop!",
+      "group": "police.pa.wrong.tense",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_03.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You hit a car! Stop!",
+      "group": "police.pa.car.tense",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_04.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You hit somebody! Stop!",
+      "group": "police.pa.person.angry",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_05.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Step out of the car!",
+      "group": "police.pa.stopped.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_06.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Stop where you are!",
+      "group": "police.pa.run.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_07.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Drop that weapon!",
+      "group": "police.pa.weapon.angry",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_08.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You're surrounded, surrender now.",
+      "group": "police.pa.surrounded.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_09.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Put your hands up!",
+      "group": "police.pa.hands.commanding",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_10.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Everybody clear the road!",
+      "group": "police.pa.crowd.tense",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_11.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "We know you're in there.",
+      "group": "police.pa.search.tense",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_12.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Don't lose that car!",
+      "group": "police.pa.losing.tense",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_13.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Last warning! Pull over!",
+      "group": "police.pa.last.angry",
+      "voice": 100,
+      "female": false,
+      "file": "pa0_14.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Driver, pull over!",
+      "group": "police.pa.first.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_00.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Do I have to repeat myself?",
+      "group": "police.pa.ignored.annoyed",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_01.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Cut your speed!",
+      "group": "police.pa.reckless.angry",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_02.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You're facing traffic!",
+      "group": "police.pa.wrong.tense",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_03.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You struck a vehicle!",
+      "group": "police.pa.car.tense",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_04.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Someone's down! Stop the car!",
+      "group": "police.pa.person.angry",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_05.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Driver, get out!",
+      "group": "police.pa.stopped.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_06.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "On foot, hold it!",
+      "group": "police.pa.run.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_07.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Put the weapon down!",
+      "group": "police.pa.weapon.angry",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_08.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "We've got you surrounded!",
+      "group": "police.pa.surrounded.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_09.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Both hands up!",
+      "group": "police.pa.hands.commanding",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_10.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Clear the street!",
+      "group": "police.pa.crowd.tense",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_11.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Come out where we can see you!",
+      "group": "police.pa.search.tense",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_12.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "We're losing them!",
+      "group": "police.pa.losing.tense",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_13.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Final warning, driver!",
+      "group": "police.pa.last.angry",
+      "voice": 101,
+      "female": false,
+      "file": "pa1_14.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Get off the road and stop!",
+      "group": "police.pa.first.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_00.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Still waiting, driver!",
+      "group": "police.pa.ignored.annoyed",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_01.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You're gonna kill somebody!",
+      "group": "police.pa.reckless.angry",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_02.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Wrong side of the road!",
+      "group": "police.pa.wrong.tense",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_03.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You clipped that car!",
+      "group": "police.pa.car.tense",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_04.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You just hit a pedestrian!",
+      "group": "police.pa.person.angry",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_05.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Out of the vehicle!",
+      "group": "police.pa.stopped.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_06.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Stop! Don't run!",
+      "group": "police.pa.run.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_07.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Get rid of the weapon!",
+      "group": "police.pa.weapon.angry",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_08.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You're boxed in! Give up!",
+      "group": "police.pa.surrounded.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_09.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Hands above your head!",
+      "group": "police.pa.hands.commanding",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_10.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Folks, get off the road!",
+      "group": "police.pa.crowd.tense",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_11.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Come on out!",
+      "group": "police.pa.search.tense",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_12.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "They're pulling away!",
+      "group": "police.pa.losing.tense",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_13.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Last chance! Stop!",
+      "group": "police.pa.last.angry",
+      "voice": 102,
+      "female": false,
+      "file": "pa2_14.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Driver! Stop the car!",
+      "group": "police.pa.first.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_00.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Pull over, I won't ask again!",
+      "group": "police.pa.ignored.annoyed",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_01.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Slow down right now!",
+      "group": "police.pa.reckless.angry",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_02.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You're headed into traffic!",
+      "group": "police.pa.wrong.tense",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_03.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You just hit that car!",
+      "group": "police.pa.car.tense",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_04.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You ran somebody down!",
+      "group": "police.pa.person.angry",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_05.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Open the door and step out!",
+      "group": "police.pa.stopped.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_06.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Stop running right now!",
+      "group": "police.pa.run.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_07.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Drop the weapon now!",
+      "group": "police.pa.weapon.angry",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_08.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "No way out! Surrender!",
+      "group": "police.pa.surrounded.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_09.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Hands where we can see them!",
+      "group": "police.pa.hands.commanding",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_10.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Get back from the street!",
+      "group": "police.pa.crowd.tense",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_11.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "We know you're close!",
+      "group": "police.pa.search.tense",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_12.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Losing sight of them!",
+      "group": "police.pa.losing.tense",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_13.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "This is your last warning!",
+      "group": "police.pa.last.angry",
+      "voice": 103,
+      "female": true,
+      "file": "pa3_14.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Pull to the side!",
+      "group": "police.pa.first.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_00.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "You heard me! Pull over!",
+      "group": "police.pa.ignored.annoyed",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_01.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Watch your speed!",
+      "group": "police.pa.reckless.angry",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_02.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Stop! You're going the wrong way!",
+      "group": "police.pa.wrong.tense",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_03.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Collision! Stop the car!",
+      "group": "police.pa.car.tense",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_04.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Person hit! Hit the brakes!",
+      "group": "police.pa.person.angry",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_05.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Get out nice and slow!",
+      "group": "police.pa.stopped.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_06.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Freeze! Stay right there!",
+      "group": "police.pa.run.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_07.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Put that thing down!",
+      "group": "police.pa.weapon.angry",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_08.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Surrounded! Come out!",
+      "group": "police.pa.surrounded.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_09.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Show us your hands!",
+      "group": "police.pa.hands.commanding",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_10.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Clear the road now!",
+      "group": "police.pa.crowd.tense",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_11.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Show yourself!",
+      "group": "police.pa.search.tense",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_12.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "They're getting away!",
+      "group": "police.pa.losing.tense",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_13.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Stop now! Final warning!",
+      "group": "police.pa.last.angry",
+      "voice": 104,
+      "female": true,
+      "file": "pa4_14.ogg",
+      "near": 16,
+      "gain": 1
+    },
+    {
+      "text": "Driver, we have you in sight!",
+      "group": "police.air.driver.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_00.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Pull over, stay in the vehicle!",
+      "group": "police.air.driver.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_01.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "We can see your car!",
+      "group": "police.air.driver.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_02.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Stop the vehicle now!",
+      "group": "police.air.driver.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_03.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "On foot! Stop and show your hands!",
+      "group": "police.air.foot.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_04.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Look up! We see you!",
+      "group": "police.air.foot.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_05.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Stop running! Get down!",
+      "group": "police.air.foot.commanding",
+      "voice": 105,
+      "female": false,
+      "file": "air_06.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Check the alleys.",
+      "group": "police.air.search.tense",
+      "voice": 105,
+      "female": false,
+      "file": "air_07.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Sweep that block again.",
+      "group": "police.air.search.tense",
+      "voice": 105,
+      "female": false,
+      "file": "air_08.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Ground units, keep looking.",
+      "group": "police.air.search.tense",
+      "voice": 105,
+      "female": false,
+      "file": "air_09.ogg",
+      "near": 30,
+      "gain": 1
+    },
+    {
+      "text": "Post six, check your set.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_00.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Maple eight, copy that.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_01.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Beacon four, call in.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_02.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Lost keys at the desk.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_03.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Switch to channel amber.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_04.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Stand by for roll call.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_05.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "All quiet on west loop.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_06.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Coffee's cold again.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_07.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Copy, you're clear.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_08.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Gate three, open.",
+      "group": "police.radio.cabin.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_09.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "One bell, minor complaint.",
+      "group": "police.radio.one.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_10.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Routine check, post seven.",
+      "group": "police.radio.one.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_11.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Amber one, take a look.",
+      "group": "police.radio.one.calm",
+      "voice": 106,
+      "female": true,
+      "file": "radio_12.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Two bells. Still no stop.",
+      "group": "police.radio.two.annoyed",
+      "voice": 106,
+      "female": true,
+      "file": "radio_13.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "West loop, respond already.",
+      "group": "police.radio.two.annoyed",
+      "voice": 106,
+      "female": true,
+      "file": "radio_14.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Two up. Try again.",
+      "group": "police.radio.two.annoyed",
+      "voice": 106,
+      "female": true,
+      "file": "radio_15.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Three bells, send backup.",
+      "group": "police.radio.three.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_16.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Close the east approach.",
+      "group": "police.radio.three.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_17.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Hold that crossing.",
+      "group": "police.radio.three.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_18.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Four bells. Clear the route.",
+      "group": "police.radio.four.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_19.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Support needed, west grid.",
+      "group": "police.radio.four.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_20.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Keep that channel clear.",
+      "group": "police.radio.four.tense",
+      "voice": 106,
+      "female": true,
+      "file": "radio_21.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Five bells! All posts!",
+      "group": "police.radio.five.afraid",
+      "voice": 106,
+      "female": true,
+      "file": "radio_22.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "Emergency traffic only!",
+      "group": "police.radio.five.afraid",
+      "voice": 106,
+      "female": true,
+      "file": "radio_23.ogg",
+      "near": 9,
+      "gain": 1
+    },
+    {
+      "text": "I need every car!",
+      "group": "police.radio.five.afraid",
+      "voice": 106,
+      "female": true,
+      "file": "radio_24.ogg",
+      "near": 9,
+      "gain": 1
+    }
+  ]
+}

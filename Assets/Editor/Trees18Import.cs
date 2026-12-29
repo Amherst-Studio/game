@@ -78,6 +78,7 @@ static class Trees18Import
 }
 sealed class Trees18Assets : AssetPostprocessor
 {
+    public override uint GetVersion()=>1; // reimport existing trees for the shelter cuts
     bool Ours=>assetPath.StartsWith("Assets/Resources/Trees18/");
     void OnPreprocessTexture(){
         if(!Ours)return;
@@ -90,6 +91,9 @@ sealed class Trees18Assets : AssetPostprocessor
     void OnPreprocessModel(){
         if(!Ours)return;
         var m=(ModelImporter)assetImporter;m.importNormals=ModelImporterNormals.Import;m.importTangents=ModelImporterTangents.CalculateMikk;
-        m.importAnimation=false;m.importCameras=m.importLights=false;m.isReadable=false;m.meshCompression=ModelImporterMeshCompression.Low;m.materialImportMode=ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+        m.importAnimation=false;m.importCameras=m.importLights=false;
+        // The shelter samples and cuts bark on the three tree models. Shrubs stay GPU-only.
+        m.isReadable=assetPath.EndsWith("/StreetTree.fbx")||assetPath.EndsWith("/WhitePine.fbx")||assetPath.EndsWith("/Hemlock.fbx");
+        m.meshCompression=ModelImporterMeshCompression.Low;m.materialImportMode=ModelImporterMaterialImportMode.ImportViaMaterialDescription;
     }
 }

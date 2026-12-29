@@ -1,0 +1,46 @@
+{
+  "lines": [
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "Airport. Now.",
+      "file": "road0.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "You're my ride, right? Take the next two turns.",
+      "file": "road1.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "I robbed one guy! How's he got two cop cars?",
+      "file": "road2.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "Take your cut. Oh, hell. The blue ones are evidence.",
+      "file": "road3.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "Officer, I'd like to report a very expensive kidnapping.",
+      "file": "road5.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 362,
+      "female": true,
+      "text": "Clinic, please. Easy on the bumps. He's delicate.",
+      "file": "road7.ogg"
+    }
+  ]
+}

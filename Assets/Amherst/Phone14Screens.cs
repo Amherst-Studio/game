@@ -12,9 +12,9 @@ namespace Amherst
         const float SheetWide14=PhoneWide14-2*Rim14,SheetHigh14=PhoneHigh14-2*Rim14;
         static readonly Color Ground14=new Color(.045f,.055f,.075f),Card14=new Color(.115f,.135f,.17f),Lit14=new Color(.20f,.235f,.29f),
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
-        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market"};
-        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f)};
-        static readonly string[] RingName14={"Lantern","Two notes","Creek"};
+        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad","Quests"};
+        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f),new Color(.20f,.28f,.38f)};
+        static readonly string[] RingName14={"Single","Double","Triple"};
         Rect glass14;
         double hudCost14;long hudHeap14;int hudRuns14;
 
@@ -25,8 +25,9 @@ namespace Amherst
             if(!live14)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             SeatHud14();
-            Market15BannerTick();
-            if(lift14<=0){Banner14();Market15DrawBanner();}
+            ReadSlip88();
+            Market15BannerTick();FeedBannerTick21();
+            if(lift14<=0){Banner14();Market15DrawBanner();FeedDrawBanner21();}
             else if(i5bApp!=null)i4Layer.Block(i5bDisplay.x/scale,i5bDisplay.y/scale,i5bDisplay.width/scale,i5bDisplay.height/scale,0,Color.white,i5bTexture);
             if(testing){hudHeap14=i5bBytes+GC.GetAllocatedBytesForCurrentThread()-bytes;hudRuns14++;}
             hudCost14=i5bTime+(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
@@ -48,8 +49,11 @@ namespace Amherst
                     case Screen14.Map:MapApp14();break;
                     case Screen14.Thread:Thread14();break;
                     case Screen14.Settings:Settings14();break;
+                    case Screen14.Giver:Giver47();break;
+                    case Screen14.Journal:Journal31();break;
                     case Screen14.Vehicles:Vehicles14();break;
                     case Screen14.Market:Market15Draw();break;
+                    case Screen14.Feed:FeedDraw21();break;
                 }
             }
             i5bSheet.End();
@@ -62,13 +66,14 @@ namespace Amherst
             if(Valley.Weather==1)return Icons14.Cloud;
             return Valley.Night>.5f?Icons14.Moon:Icons14.Sun;
         }
-        const float HomeGridTop14=SheetHigh14-292,HomeGridStep14=84;
+        const float HomeGridTop14=SheetHigh14-292,HomeGridStep14=84,Tile14=46;
         internal static Rect Phone14GlassSheet=>new Rect(0,0,SheetWide14,SheetHigh14);
         internal static Rect Phone14BarSheet=>new Rect(SheetWide14*.5f-60,SheetHigh14-22,120,22);
         internal static void Home14AppOrigin(int i,out float x,out float y){
-            float gap=(SheetWide14-3*54)/4;
-            x=gap+(i%3)*(54+gap);
-            y=HomeGridTop14+(i/3)*HomeGridStep14;
+            const int across=4;
+            float gap=(SheetWide14-across*Tile14)/(across+1);
+            x=gap+(i%across)*(Tile14+gap);
+            y=HomeGridTop14+(i/across)*HomeGridStep14;
         }
         internal struct Phone14HomeLayout
         {
@@ -87,19 +92,19 @@ namespace Amherst
                 hasRide=hasRide,
                 rideCard=new Rect(14,140,SheetWide14-28,54),
                 rideFace=new Rect(24,150,34,34),
-                rideName=new Rect(66,147,150,20),
+                rideName=new Rect(66,146,150,19),
                 rideEta=new Rect(66,166,150,18)
             };
         }
         internal static Phone14AppLayout Phone14ComputeAppLayout(int i){
             Home14AppOrigin(i,out float x,out float y);
             return new Phone14AppLayout{
-                focus=new Rect(x-5,y-5,64,64),
-                tile=new Rect(x,y,54,54),
-                icon=new Rect(x+11,y+11,32,32),
-                label=new Rect(x-14,y+57,82,16),
-                badge=new Rect(x+42,y-6,18,18),
-                touch=new Rect(x,y,54,70)
+                focus=new Rect(x-4,y-4,Tile14+8,Tile14+8),
+                tile=new Rect(x,y,Tile14,Tile14),
+                icon=new Rect(x+9,y+9,28,28),
+                label=new Rect(x-4,y+50,Tile14+8,16),
+                badge=new Rect(x+32,y-4,18,18),
+                touch=new Rect(x,y,Tile14,66)
             };
         }
         internal static void Phone14HomeRects(bool hasRide,System.Collections.Generic.List<Rect> into){
@@ -127,16 +132,18 @@ namespace Amherst
                 Word14(friend14.nickname,H.rideName.x,H.rideName.y,H.rideName.width,H.rideName.height,13,White14,true);
                 Word14(Eta14(),H.rideEta.x,H.rideEta.y,H.rideEta.width,H.rideEta.height,11.5f,Dim14);
             }
+            else Bus30Card();
             int f=focus14[0];
             for(int i=0;i<Apps14;i++){
                 var A=Phone14ComputeAppLayout(i);
                 Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
                 Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
-                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:Icons14.Market;
-                Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
-                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter);
-                int fresh=i==1?Unread14(-1):0;
+                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:i==7?Icons14.Wheel:Icons14.Quad;
+                Mark14(i==9?Icons14.Quests74:icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
+                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,f==i?11.5f:10.5f,White14,f==i,TextAnchor.MiddleCenter,ellipsis:true);
+                int fresh=i==1?Unread14(-1):i==9?MissedCount47():0;
                 if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
+                else if(i==8&&FeedUnread21()>0)Block14(A.badge.x+2,A.badge.y+2,12,12,6,Red14);
                 Touch14(i,A.touch.x,A.touch.y,A.touch.width,A.touch.height);
             }
         }
@@ -160,9 +167,14 @@ namespace Amherst
         void People14(bool threads){
             Head14(threads?"Messages":"Contacts");
             int f=focus14[(int)Showing14];
-            for(int i=0;i<Friends14.All.Count;i++){
-                var p=Friends14.All[i];float y=74+i*60;
-                Row14(i,y,54,f==i);
+            int calls=threads?Calls47():0,count=calls+Friends14.All.Count;
+            int top=Mathf.Clamp(f-3,0,Mathf.Max(0,count-7));
+            for(int row=top;row<count&&row<top+7;row++){
+                float y=74+(row-top)*60;
+                Row14(row,y,54,f==row);
+                if(row<calls){CallRow47(CallAt47(row),y);continue;}
+                int i=row-calls;
+                var p=Friends14.All[i];
                 Face14(p,20,y+8,38,15);
                 Word14(p.nickname,68,y+8,130,20,14,White14,true);
                 Message14 last=null;
@@ -237,8 +249,9 @@ namespace Amherst
             ref float roll=ref scroll14[(int)Screen14.Where];
             roll=Mathf.Lerp(roll,want,1-Mathf.Exp(-Time.unscaledDeltaTime*14));
             if(far14==null||Time.unscaledTime>farAt14+2){
-                far14??=new string[data.stops.Length+1];farAt14=Time.unscaledTime;
+                far14??=new string[data.stops.Length+2];farAt14=Time.unscaledTime;
                 for(int i=0;i<data.stops.Length;i++)far14[i]=DistanceText(Vector2.Distance(player,data.stops[i].position));
+                far14[data.stops.Length+1]=DistanceText(Vector2.Distance(player,Store30.Door));
                 far14[data.stops.Length]=target>=0?DistanceText(Vector2.Distance(player,Destination(target).position)):"";
             }
             Open14(0,70,SheetWide14,SheetHigh14-70-20);
@@ -250,12 +263,13 @@ namespace Amherst
                 Row14(i,y,42,f==i);
                 Block14(18,y+7,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
                 Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+13,16,Color.white);
-                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":data.stops[row-2].name;
-                string under=row==-1?"next good spot":row==0?target<0?"M opens the big map":Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
+                bool store=row==data.stops.Length+2;
+                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":store?Store30.Title:data.stops[row-2].name;
+                string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":store?"Hampshire Mall, Hadley, 9 to 21":data.stops[row-2].area;
                 float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
                 Word14(title,54,y+4,room14,19,12.5f,dull?Dim14:White14,true,ellipsis:true);
-                Word14(Pad16.Text(under),54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
-                if(row>=2||row==0&&target>=0)Word14(far14[row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
+                Word14(dull?Pad16.Text(under):under,54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
+                if(row>=2||row==0&&target>=0)Word14(far14[store?data.stops.Length+1:row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
             }
             I5bEndViewport();
         }
@@ -289,6 +303,14 @@ namespace Amherst
                 float span=Mathf.Max(60,Mathf.Max(Mathf.Abs(player.x-other.x)/SheetWide14,Mathf.Abs(player.y-other.y)/(high-Head-24))*1.35f*SheetWide14);
                 zoom=Mathf.Min(1.1f,SheetWide14/span);
             }
+            bool waypoint=target>=0||missions13Aiming;
+            Vector2 goal=target==PinId?pin==pad30Placed?pad30PinAim:pin.position:
+                missions13Aiming?present74&&!Running74?quest74.at:missions13RouteTo:target>=0?Destination(target).position:player;
+            if(waypoint){
+                var delta=goal-centre;
+                zoom=Mathf.Min(zoom,(SheetWide14*.5f-14)/(Mathf.Abs(delta.x)+.01f));
+                zoom=Mathf.Min(zoom,((high-Head)*.5f-14)/(Mathf.Abs(delta.y)+.01f));
+            }
             var mid=new Vector2(SheetWide14*.5f,.5f*(high-Head));
             Vector2 Put(Vector2 p)=>mid+(p-centre)*zoom;
             Vector2 low=centre-mid/zoom,top=centre+mid/zoom;
@@ -311,15 +333,32 @@ namespace Amherst
                 }
                 if(!roam14){var g=Put(track14.goal);Dot14(g,7,Color.white);Dot14(g,5,friend14.tint);}
             }
+            {var g=Put(Store30.Door);
+                if(g.x>0&&g.y>0&&g.x<SheetWide14&&g.y<high-Head){Dot14(g,6,Color.white);Dot14(g,4.6f,new Color(.12f,.42f,.3f));}}
             if(meetAt14!=null){var g=Put(meet14);Dot14(g,8,Color.white);Dot14(g,6,Red14);}
-            if(target>=0){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
-            if(!aboard14){
-                var g=Put(player);Dot14(g,8,new Color(1,1,1,.95f));Dot14(g,5.6f,Blue14);
+            for(int yard=0;yard<2;yard++){
+                if(!Factions28Known(yard))continue;
+                var g=Put(Factions28Page.Centre[yard]);
+                if(g.x>0&&g.y>0&&g.x<SheetWide14&&g.y<high-Head){Dot14(g,6,Color.white);Dot14(g,4.6f,Factions28Colour(yard));}
             }
+            if(coop16On)for(int seat=0;seat<coop16Guests.Length;seat++){
+                if(!Coop16Player(seat,out var peerMap,out var colour))continue;
+                var dot=Put(peerMap);Dot14(dot,7,Color.white);Dot14(dot,5,colour);
+            }
+            Collect31();
             if(car){
                 var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
                 float w=15;Mark14(Icons14.Car,g.x-w*.5f,g.y-w*.5f,w,Color.white);
             }
+            var symbols=i5bSheet.Element<Symbols31>(0,0,SheetWide14,high-Head);
+            symbols.Begin();
+            foreach(var m in marks31){
+                if(!Visible31(m))continue;
+                var pt=Put(m.at);
+                if(pt.x>0&&pt.x<SheetWide14&&pt.y>0&&pt.y<high-Head)symbols.Add(m.kind,pt,m.tracked74?12:m.Rim?8:6,m.Alpha,stack:m.count);
+            }
+            if(waypoint&&(!present74||(goal-quest74.at).sqrMagnitude>4))symbols.Add(Kind31.Goal,Put(goal),10,focus:true);
+            symbols.Player(Put(player),Facing31,9);symbols.Finish();
             I5bEndViewport();
             Head14("Map");
             if(!ride14.Wanted)return;
@@ -360,10 +399,11 @@ namespace Amherst
         void Settings14(){
             Head14("Settings");
             int f=focus14[(int)Screen14.Settings];
-            for(int i=0;i<3;i++){
+            for(int i=0;i<4;i++){
                 float y=74+i*58;
                 Row14(i,y,52,f==i);
-                Word14(i==0?"Ring tone":i==1?"Background":"Silent",22,y+(i==2?0:7),150,i==2?52:20,14,White14,true);
+                Word14(i==0?"Ring tone":i==1?"Background":i==2?"Silent":"Markers",22,y+(i==2?0:7),150,i==2?52:20,14,White14,true);
+                if(i==3)Word14(modes31[mode31],22,y+26,180,17,11.5f,Dim14);
                 if(i==0)Word14(RingName14[ring14Kind],22,y+26,180,17,11.5f,Dim14);
                 if(i==1){
                     Word14(Icons14.PaperNames[paper14],22,y+26,160,17,11.5f,Dim14);
@@ -375,30 +415,21 @@ namespace Amherst
                 }
             }
             if(Friends14.trouble!=null){
-                Block14(10,264,SheetWide14-20,96,12,new Color(.36f,.12f,.13f));
-                Word14("Contacts could not be read",22,270,SheetWide14-44,20,12.5f,White14,true);
-                Word14(Friends14.trouble,22,290,SheetWide14-44,64,11,White14,false,TextAnchor.UpperLeft,true);
+                Block14(10,324,SheetWide14-20,96,12,new Color(.36f,.12f,.13f));
+                Word14("Contacts could not be read",22,330,SheetWide14-44,20,12.5f,White14,true);
+                Word14(Friends14.trouble,22,350,SheetWide14-44,64,11,White14,false,TextAnchor.UpperLeft,true);
             }
         }
-        // My vehicles: the two cars of now. A motorcycle would be one more row (Rows14, Vehicles14).
-        string[] vehicle14;float vehicleAt14=-99;
         void Vehicles14(){
             Head14("My vehicles");
-            if(vehicle14==null||Time.unscaledTime>vehicleAt14+1){
-                vehicle14??=new string[2];vehicleAt14=Time.unscaledTime;
-                for(int i=0;i<2;i++){
-                    bool here=touring==(i==0);
-                    vehicle14[i]=!here?"in the garage, B swaps":walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
-                }
-            }
             int f=focus14[(int)Screen14.Vehicles];
-            for(int i=0;i<2;i++){
+            for(int i=0;i<OwnCount78;i++){
                 float y=74+i*64;
                 Row14(i,y,58,f==i);
-                Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
+                Block14(20,y+10,38,38,10,OwnRow78==i?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
-                Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(vehicle14[i],68,y+29,150,18,11.5f,Dim14);
+                Word14(NameOf78(ModelAt78(i)),68,y+10,150,20,14,White14,true);
+                Word14(OwnRow78!=i?"Switch to this car":walking||street13Other?"Route to parked car":"Currently driving",68,y+29,150,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.
@@ -406,7 +437,7 @@ namespace Amherst
             if(banner14==null||bannerTime14>6.2f)return;
             float t=Mathf.Clamp01(bannerTime14*4)*Mathf.Clamp01((6.2f-bannerTime14)*4);t=t*t*(3-2*t);
             var f=Friends14.All[banner14.friend];
-            float w=318,h=62,x=W-w*t-26*t,y=74;
+            float w=318,h=62,x=W-w*t-26*t,y=BannerTop88;
             i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
             i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
             if(!Danny27Face(i4Layer,f,x+12,y+12,38)){
@@ -414,7 +445,7 @@ namespace Amherst
                 i4Layer.Word(f.initials,x+12,y+12,38,38,15,White14,"heavy",TextAnchor.MiddleCenter);
             }
             i4Layer.Word(f.nickname,x+60,y+7,170,18,13,White14,"heavy");
-            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(banner14.text,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }

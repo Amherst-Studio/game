@@ -24,6 +24,22 @@
                 <ui:Button name="glass" />
                 <ui:Label name="tint" />
                 <ui:Button name="wheels" />
+                <ui:Button name="upgrades" text="UPGRADES" class="primary" />
+                <ui:Button name="for-sale" text="CARS FOR SALE" />
+            </ui:VisualElement>
+            <ui:VisualElement name="tune" class="section" picking-mode="Ignore">
+                <ui:Button name="tune-prev" text="&lt;" />
+                <ui:Label name="tune-car" />
+                <ui:Label name="tune-count" />
+                <ui:Button name="tune-next" text="&gt;" />
+                <ui:VisualElement name="tune-rows" />
+                <ui:VisualElement name="tune-figures" />
+                <ui:Button name="tune-back" text="BACK" />
+            </ui:VisualElement>
+            <ui:VisualElement name="sales" class="section" picking-mode="Ignore">
+                <ui:Label text="Sold here with a manual gearbox. Each one is parked outside for you." class="intro" />
+                <ui:VisualElement name="sale-rows" />
+                <ui:Button name="sales-back" text="BACK" />
             </ui:VisualElement>
             <ui:VisualElement name="lodging" class="section" picking-mode="Ignore">
                 <ui:Label name="status" />

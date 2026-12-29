@@ -62,8 +62,7 @@ namespace Amherst
         }
         public readonly Set[] sets={new Set(),new Set()};   // 0 male, 1 female
         public People20Library source;
-        public static Folk9Library Load(){
-            var source=Resources.Load<People20Library>("People20/library");
+        public static Folk9Library Load(People20Library source){
             if(!source||source.hero==null||!source.hero.prefab||source.people.Length==0)return null;
             var library=new Folk9Library{source=source};
             foreach(var c in source.clips){
@@ -116,7 +115,7 @@ namespace Amherst
             rig=body.GetComponentInChildren<People20Rig>(true);
             joints=new Transform[named.Count];named.Values.CopyTo(joints,0);
             pelvis=named["Bip01 Pelvis"];
-            ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f);
+            ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f)*Stature27.Worn(rig);
         }
     }
     // Hands over from what a body did to what it does next, as Unity's own cross-fade does: the old
@@ -129,6 +128,7 @@ namespace Amherst
         int olds,showns,key;
         float time=1,length=1;
         bool any;
+        public bool Blending48=>olds>0&&time<length;
         public void Reset(){any=false;olds=showns=0;time=length=1;}
         // key: what the body is doing. A new one fades in over 'seconds'.
         public void Blend(Folk9Pose pose,int key,float seconds,float dt){
@@ -180,6 +180,14 @@ namespace Amherst
         public float speed;        // smoothed, picks the clips
         public byte contact;
         float[] mix;               // weight of each of the set's Gaits
+        bool refill48;
+        public void Prepare48(Folk9Library.Set set){
+            mix=new float[set.Gaits.Length];
+            refill48=true;
+        }
+        public void Reset48(float initial,float stride){
+            move=initial>.1f?1:0;speed=initial;phase=stride;contact=3;refill48=true;
+        }
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
             for(low=0;low<gaits.Length-2&&speed>gaits[low+1].Speed;)low++;
@@ -209,6 +217,7 @@ namespace Amherst
             var gaits=set.Gaits;
             bool fresh=mix==null||mix.Length!=gaits.Length;
             if(fresh)mix=new float[gaits.Length];
+            fresh|=refill48;refill48=false;
             // Taller people take longer steps at the same speed.
             Place(gaits,speed/size,out int low,out float high);
             float sum=0,cycle=0;int lead=0;

@@ -20,12 +20,12 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Giver,Journal}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
-        readonly int[] focus14=new int[11];
-        readonly float[] scroll14=new float[11];
+        readonly int[] focus14=new int[(int)Screen14.Journal+1];
+        readonly float[] scroll14=new float[(int)Screen14.Journal+1];
         int chosen14;                       // friend on the Friend, Call and Thread screens
         bool asking14;                      // the call is about a ride from the start
         Goal14 wish14;bool wished14;        // where to, chosen before he picked up
@@ -36,6 +36,32 @@ namespace Amherst
         sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float made;}
         readonly List<Message14> messages14=new List<Message14>(64);
         Message14 banner14;float bannerTime14=99;
+        // The three phone apps share one corner. Drain it in arrival order after the fade.
+        readonly Queue<(Message14 text,string body,string heading,int author)> banners36=
+            new Queue<(Message14,string,string,int)>(16);
+        bool replayBanner36;
+        bool QueueBanners36=>QuestOn84||HoldNotices36||replayBanner36||banners36.Count>0;
+        void NextBanner36(){
+            if(up14||lift14>0||page!=0||Talk16BannerUp||market15BannerLeft<=6.2f||feedBannerLeft21<=6.2f)return;
+            replayBanner36=banners36.Count>0;
+            if(!replayBanner36)return;
+            var item=banners36.Dequeue();
+            if(item.text!=null){
+                banner14=item.text;
+                bannerTime14=0;
+                if(!silent14)voice14?.Chime();
+            }else if(item.heading!=null){
+                feedBannerHead21=item.heading;
+                feedBannerAuthor21=item.author;
+                feedBannerBody21=item.body;
+                feedBannerLeft21=0;
+                if(!silent14)voice14?.Chime();
+            }else{
+                market15BannerShown=item.body;
+                market15BannerLeft=0;
+                if(!silent14)voice14?.Chime();
+            }
+        }
         string say14="",sayWho14="";float sayTime14=99,sayLong14;
         int sayDraw14;
         Phone14Sound voice14;
@@ -47,6 +73,7 @@ namespace Amherst
         bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Actions.Held(Actions.Command(k)))||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
+            if(up14&&Showing14==Screen14.Journal&&(k==Actions.Legacy(Cmd.Activities)||k==Actions.Legacy(Cmd.Answer4)))return true;
             if(Mask23(k))return true;         // the circuit card's keys (Live23.cs)
             if(Mask21(k))return true;         // the rally card's own keys (Rally21Event.cs)
             if(!live14)return false;
@@ -70,14 +97,17 @@ namespace Amherst
             if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
             HandStart14();
             gameObject.AddComponent<Phone14View>().game=this;
+            FeedStart21();
         }
-        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();}
+        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();FeedDispose21();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
+            SaveQuest74(store);FeedSave21(store);
         }
         partial void ErrandsLoad(Valley.Store store){
             ring14Kind=Mathf.Clamp(store.GetInt("errands.ring14"),0,2);paper14=Mathf.Clamp(store.GetInt("errands.paper14",1),0,2);silent14=store.GetBool("errands.silent14");
+            LoadQuest74(store);FeedLoad21(store);
         }
         partial void ErrandsReset(){
             if(!live14)return;
@@ -96,48 +126,72 @@ namespace Amherst
         // ------------------------------------------------------------ in and out of the pocket
         void Raise14(){
             if(up14)return;
-            if(!CanHold14){Tell(walking?"Not now":"Slow down to use the phone");return;}
-            up14=true;Click14(.8f);
+            if(!CanHold14){PhoneCue76("error");Tell(walking?"Not now":"Slow down to use the phone");return;}
+            up14=true;PhoneCue76("open");
             if(ride14.OnCall)Go14(Screen14.Call,true);
+            else if(HasQuest74)Go14(Screen14.Home,true);
             else if(banner14!=null&&bannerTime14<9){Pick14(banner14.friend);Go14(Screen14.Thread,true);banner14=null;}
             else Go14(Screen14.Home,true);
         }
-        void Lower14(){if(!up14)return;up14=false;Click14(.6f);}
+        void Lower14(bool sound76=true){if(!up14)return;up14=false;if(sound76)PhoneCue76("close");}
         void Go14(Screen14 to,bool fresh=false){
-            if(fresh)depth14=0;
+            if(fresh){depth14=0;focus14[0]=HasQuest74?9:0;}
             if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
             if(fresh){stack14[0]=Screen14.Home;}
             if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
-            focus14[(int)to]=0;scroll14[(int)to]=0;
+            if(to==Screen14.Journal)Tab74(HasQuest74||Running74||SideRunning74?0:1);
+            else if(to!=Screen14.Contacts&&to!=Screen14.Messages&&to!=Screen14.Settings&&to!=Screen14.Vehicles){
+                focus14[(int)to]=0;scroll14[(int)to]=0;
+            }
             if(to==Screen14.Thread)foreach(var m in messages14)if(m.friend==chosen14)m.read=true;
+            if(to==Screen14.Feed)FeedOpened21();
         }
         void Back14(){
+            if(depth14>0)PhoneCue76("back");
             if(Showing14==Screen14.Call&&ride14.OnCall){HangUp14();return;}
             if(Showing14==Screen14.Market&&Market15Back())return;
-            if(depth14>0)depth14--;else Lower14();
+            if(Showing14==Screen14.Feed&&FeedBack21())return;
+            if(fromPause74&&Showing14==Screen14.Journal){Lower14();page=3;}
+            else if(depth14>0)depth14--;else Lower14();
         }
 
         // ------------------------------------------------------------ keys
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
-            if(aboard14){gas=turn=0;handbrake=run=false;SeatKeys14(dt);}
+            if(aboard14){gas=turn=0;handbrake=run=false;if(bus30Seat==null)SeatKeys14(dt);}
+            if(returnFrame74==Time.frameCount)return;
             if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
-            if(I1Phone(Cmd.Pause)){Lower14();return;}
-            if(I1Phone(Cmd.Back)){Click14(.5f);Back14();return;}
+            if(I1Phone(Cmd.Pause)){if(Pad16.On&&Pad16.Host.PadTap(Cmd.Pause))Lower14();else Back14();return;}
+            if(I1Phone(Cmd.Back)){Back14();return;}
             int n=Rows14();
             ref int f=ref focus14[(int)Showing14];
             int was=f;
             bool home=Showing14==Screen14.Home;
-            if(I1Phone(Cmd.Down))f+=home?3:1;
-            if(I1Phone(Cmd.Up))f-=home?3:1;
+            if(I1Phone(Cmd.Down))f+=home?4:1;
+            if(I1Phone(Cmd.Up))f-=home?4:1;
             if(home&&I1Phone(Cmd.Next))f++;
-            if(home&&I1Phone(Cmd.Previous))f--;
+            if(home&&I1Phone(Cmd.Previous))f=f==0?Apps14-1:f-1;
+            bool market=Showing14==Screen14.Market&&market15Page==0;
+            bool feed=Showing14==Screen14.Feed&&feedPage21==0;
+            if(market||feed){
+                int step=I1Phone(Cmd.Next)?1:I1Phone(Cmd.Previous)?-1:0;
+                if(step!=0){
+                    f=market?(market15Tab+3+step)%3:(feedTab21+1)%2;
+                    Press14(f);PhoneCue76("move");return;
+                }
+            }
+            if(Showing14==Screen14.Journal){
+                int dir=I1Phone(Cmd.Next)?1:I1Phone(Cmd.Previous)?-1:0;
+                if(dir!=0){int tabs=JournalTabs88;Tab74((tab74+tabs+dir)%tabs);PhoneCue76("move");return;}
+                if(I1Phone(Cmd.Activities)){PressJob47(-4);return;}
+                if(I1Phone(Cmd.Answer4)){PressJob47(-5);return;}
+            }
             if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
-            if(f!=was)Click14(.35f);
-            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
+            if(f!=was)PhoneCue76("move");
+            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market&&Showing14!=Screen14.Feed){ChoosePhone76(f);return;}
             if(!testing)Point14();
         }
         // Where the pointer is on the glass. The overlay and the model share one panel.
@@ -150,29 +204,38 @@ namespace Amherst
             var at=Actions.Vector(Cmd.Pointer);at.y=Screen.height-at.y;
             if(!glass14.Contains(at))return;
             float wheel=Actions.Vector(Cmd.Scroll).y;
-            if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home)focus14[(int)Showing14]=Mathf.Clamp(focus14[(int)Showing14]-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
+            if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home){
+                ref int row76=ref focus14[(int)Showing14];
+                int previous76=row76;
+                row76=Mathf.Clamp(row76-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
+                if(row76!=previous76)PhoneCue76("move");
+            }
             if(Actions.Tap(Cmd.Primary))I5bClick(at);
         }
 
         // ------------------------------------------------------------ what the rows of a screen do
-        const int Apps14=7;
+        const int Apps14=10;
         bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
             switch(Showing14){
                 case Screen14.Home:return Apps14;
-                case Screen14.Contacts:case Screen14.Messages:return Friends14.All.Count;
+                case Screen14.Contacts:return Friends14.All.Count;
+                case Screen14.Messages:return Calls47()+Friends14.All.Count;
+                case Screen14.Giver:return GiverCall74||Available47(giver47)?1:0;
                 case Screen14.Friend:return Friends14.All[chosen14].rides?3:2;
                 case Screen14.Call:return callOver14?0:offer14==1?3:ride14.OnCall?1:0;
                 case Screen14.Where:return WhereRows14;
                 case Screen14.Map:return ride14.Wanted?1:0;
-                case Screen14.Settings:return 3;
-                case Screen14.Vehicles:return 2;
+                case Screen14.Settings:return 4;
+                case Screen14.Journal:return JournalCount31();
+                case Screen14.Vehicles:return OwnCount78;
                 case Screen14.Market:return Market15Rows();
+                case Screen14.Feed:return FeedRows21();
                 default:return 0;
             }
         }
-        int WhereRows14=>data.stops.Length+2+(Riding14?1:0);
+        int WhereRows14=>data.stops.Length+3+(Riding14?1:0);             // the last: Store30
         // Row of the Where list: -1 let me out, 0 the pin, 1 drive around, 2.. the places of the town.
         int WhereRow14(int row)=>Riding14?row-1:row;
         string AskLabel14=>!Mine14||!ride14.Wanted?"Ask for a ride":Riding14?"Go somewhere else":"Never mind";
@@ -182,20 +245,33 @@ namespace Amherst
                     switch(row){
                         case 0:Go14(Screen14.Contacts);break;
                         case 1:Go14(Screen14.Messages);break;
-                        case 2:Go14(Screen14.Map);break;
+                        case 2:
+                            // The phone's map cannot be moved with a stick: a pad gets the large one.
+                            if(Pad16.UsingPad&&!ride14.Wanted){Lower14(false);fromPhoneMap74=true;OpenMap();}
+                            else{Go14(Screen14.Map);PhoneCue76("map");}
+                            break;
                         case 3:up14=false;lift14=0;StartCoroutine(Postcard());break;
                         case 4:Go14(Screen14.Vehicles);break;
                         case 5:Go14(Screen14.Settings);break;
                         case 6:Go14(Screen14.Market);break;
+                        case 7:Lower14();Switch30Show(true);break;
+                        case 8:Go14(Screen14.Feed);break;
+                        case 9:Go14(Screen14.Journal);break;
                     }
                     break;
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
-                case Screen14.Messages:Pick14(row);Go14(Screen14.Thread);break;
+                case Screen14.Messages:
+                    int calls=Calls47();
+                    if(row>=calls+Friends14.All.Count)break;
+                    if(row<calls){giver47=CallAt47(row);Go14(Screen14.Giver);}
+                    else{Pick14(row-calls);Go14(Screen14.Thread);}
+                    break;
+                case Screen14.Giver:if(GiverCall74)Back14();else if(Available47(giver47))Track47(giver47);break;
                 case Screen14.Friend:
                     if(row==0)Dial14(false);
                     else if(row==1&&Friends14.All[chosen14].rides){
                         if(Mine14&&(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)){CallOff14();break;}
-                        if(ride14.Wanted&&!Mine14){Tell("One ride at a time");break;}
+                        if(ride14.Wanted&&!Mine14){PhoneCue76("error");Tell("One ride at a time");break;}
                         asking14=true;Go14(Screen14.Where);
                     }else Go14(Screen14.Thread);
                     break;
@@ -207,24 +283,40 @@ namespace Amherst
                     }else HangUp14();
                     break;
                 case Screen14.Where:Where14(WhereRow14(row));break;
-                case Screen14.Map:if(Riding14)Go14(Screen14.Where);else CallOff14();break;
+                case Screen14.Map:if(Riding14)Go14(Screen14.Where);else if(ride14.Wanted)CallOff14();break;
+                case Screen14.Vehicles:
+                    if(aboard14||Bike29Riding||Coop16Riding){PhoneCue76("error");Tell("Get back to your car first.");break;}
+                    if(street13Other){pin=data.Pin(street13OwnMap,OwnName78);Navigate(PinId);Lower14();}
+                    else if(OwnRow78!=row)GarageChange74(true,false,row);
+                    else if(walking){
+                        pin=data.Pin(parked,OwnName78);Navigate(PinId);Lower14();
+                    }else{PhoneCue76("error");Tell("You are already driving this car.");}
+                    break;
+                case Screen14.Journal:PressJob47(row);break;
                 case Screen14.Settings:
-                    if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind,.8f,1);}
+                    if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind);}
                     else if(row==1)paper14=(paper14+1)%Icons14.Papers.Length;
-                    else silent14=!silent14;
+                    else if(row==2)silent14=!silent14;
+                    else{mode31=(mode31+1)%3;U4Save.Set(Mode31,mode31.ToString());U4Save.Flush();}
                     break;
                 case Screen14.Market:Market15Press(row);break;
+                case Screen14.Feed:FeedPress21(row);break;
             }
         }
         void Where14(int row){
             if(row==-1){LetOut14();Go14(Screen14.Map,true);return;}
             var goal=new Goal14();
             if(row==0){
-                if(target<0){Tell("Put a pin on the map first: M opens it");return;}
+                if(target<0){PhoneCue76("error");Tell(Pad16Hints.Either("Put a pin on the map first: {Map} opens it","Put a pin on the map first: {OpenMap} opens it"));return;}
                 var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
             }else if(row==1){goal.roam=true;goal.name="Just driving around";}
+            else if(row==data.stops.Length+2){
+                // The store is not a stop of the town: a pin on its pavement, so the way shows on foot and at the wheel.
+                pin=data.Pin(Store30.Approach,Store30.Title);Navigate(PinId);
+                goal.at=pin.position;goal.name=Store30.Title;
+            }
             else{var stop=data.stops[row-2];goal.at=stop.position;goal.name=stop.name;}
-            if(!goal.roam&&(goal.at-player).sqrMagnitude<60*60){Tell("You are already there");return;}
+            if(!goal.roam&&(goal.at-player).sqrMagnitude<60*60){PhoneCue76("error");Tell("You are already there");return;}
             if(Riding14){Change14(goal);Go14(Screen14.Map,true);return;}
             wish14=goal;wished14=true;
             if(ride14.state==Ride14.Talking){Agree14();return;}
@@ -233,6 +325,8 @@ namespace Amherst
 
         // ------------------------------------------------------------ the call
         void Dial14(bool ride){
+            if(RefuseOdd84(LaneOdd84.Ride))return;
+            if(bus30Seat!=null){PhoneCue76("error");Tell("Get off the bus before calling a ride");return;}
             if(ride14.Wanted||ride14.OnCall){
                 if(ride14.OnCall)return;
                 if(Mine14&&aboard14){Speak14(L=>L.chat);return;}
@@ -243,7 +337,7 @@ namespace Amherst
             Caller14(chosen14);
             asking14=ride;if(!ride)wished14=false;
             callOver14=false;callLine14="";offer14=0;
-            if(ride14.Call()){Go14(Screen14.Call);voice14?.Ringback(true);}
+            if(ride14.Call()){Go14(Screen14.Call);if(!silent14)voice14?.Ringback(true);}
         }
         void HangUp14(){
             voice14?.Ringback(false);
@@ -255,6 +349,7 @@ namespace Amherst
         void Answer14(){
             voice14?.Ringback(false);
             if(!friend14.Awake(Valley.Hour)){Line14(L=>L.asleep);Finish14(2.8f);wished14=false;return;}
+            if(Heist29NoRide is string no){callLine14=no;Finish14(4);wished14=false;return;}
             if(!walking&&!aboard14){Line14(L=>L.inCar);Finish14(4);wished14=false;return;}
             if(wished14){Agree14();return;}
             bool late=Valley.Hour<5.5f||Valley.Hour>22.5f;
@@ -290,12 +385,24 @@ namespace Amherst
             if(friend14.writes.lowercase)text=text.ToLowerInvariant();
             text+=friend14.writes.ending;
             int friend=Mathf.Max(0,Friends14.All.IndexOf(friend14));
+            AddMessage78(friend,text);
+        }
+        void PhoneNote78(string text){
+            if(Friends14.All.Count>0)AddMessage78(0,text);
+            else Tell(text,6);
+        }
+        void AddMessage78(int friend,string text){
             bool open=up14&&Showing14==Screen14.Thread&&chosen14==friend;
             if(messages14.Count>=60)messages14.RemoveAt(0);
             var m=new Message14{friend=friend,text=text,when=Clock14(),read=open,made=Time.unscaledTime};
             messages14.Add(m);
+            // Save the thread immediately. Only the banner and its chime wait.
+            if(!open&&QueueBanners36){
+                banners36.Enqueue((m,null,null,0));
+                return;
+            }
             if(!open){banner14=m;bannerTime14=0;}
-            if(!silent14)voice14?.Chime(.8f);
+            if(!silent14)voice14?.Chime();
         }
         void Speak14(Func<Friends14.Lines14,string[]> pick,string place=null){
             if(friend14==null)return;
@@ -312,7 +419,12 @@ namespace Amherst
             }
             return clock14;
         }
-        void Click14(float level){if(!silent14)voice14?.Click(level);}
+        void PhoneCue76(string key){if(!silent14)MenuCue76(key);}
+        void ChoosePhone76(int row){
+            bool preview76=Showing14==Screen14.Settings&&row==0;
+            Press14(row);
+            if(up14&&!preview76&&Showing14!=Screen14.Call&&Time.unscaledTime>=ringUntil74)PhoneCue76("choose");
+        }
 
         // ------------------------------------------------------------ once a frame
         double cost14;long heap14;      // milliseconds and bytes of the last tick, read by the probe
@@ -321,18 +433,26 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
             lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
-            bannerTime14+=dt;sayTime14+=dt;
+            if(!QuestOn84&&!HoldNotices36){
+                bannerTime14+=dt;
+                if(replayBanner36||banners36.Count>0)NextBanner36();
+            }
+            sayTime14+=dt;
+            // A heist he stays out of: a car on the way is called off, and whoever sits in it is let out.
+            if(Heist29NoRide!=null){if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)CallOff14();else if(Riding14)LetOut14();}
             CarTick14(dt);
+            FeedTick21(dt);
             var facts=new Ride14Machine.Facts{standing=stand14&&!pending14&&!roam14&&rideCar14!=null&&rideCar14.crash8==0,
                 gone=rideCar14==null,broken=rideCar14!=null&&rideCar14.crash8!=0&&crash8Cars[rideCar14.crash8-1].wreck};
             ride14.Tick(dt,in facts);
             while(ride14.Next(out var e))Event14(e);
             if(callOver14&&callEnd14>0&&(callEnd14-=dt)<=0){
                 // The call is over: on to the map, or back to where it was started.
-                voice14?.Hang();
+                PhoneCue76("back");
                 if(Showing14==Screen14.Call)if(ride14.Wanted)Go14(Screen14.Map,true);else if(depth14>0)depth14--;
             }
-            Aboard14(dt);
+            Bus30Tick(dt);
+            if(bus30Seat==null)Aboard14(dt);
             if(testing)heap14=GC.GetAllocatedBytesForCurrentThread()-bytes;
             cost14=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         }

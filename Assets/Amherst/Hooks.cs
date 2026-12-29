@@ -21,7 +21,7 @@ namespace Amherst
         // nature, play, errands, missions.
         // ---------------------------------------------------------------
         // Start: once, after the town, car, travelers and sound exist and the player is placed. Log your "ready" line here.
-        partial void LightStart();partial void NightStart();partial void FolkStart();partial void TrafficStart();
+        partial void LightStart();partial void NightStart();partial void TrafficStart();
         partial void CarFeelStart();partial void AudioStart();partial void KerbsideStart();
         partial void PlayStart();partial void ErrandsStart();
         // Tick: every playing frame (never while paused), after the player and traffic moved, before the camera is posed.
@@ -119,8 +119,8 @@ namespace Amherst
         partial void MissionsStart();partial void MissionsTick(float dt);partial void MissionsLate(float dt);partial void MissionsReset();partial void MissionsDispose();
         partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);
         partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
-        partial void MissionsHud();partial void MissionsPage(int page);
-        // Inside PauseMenu(), after the three stock buttons. panel is the 788x594 dark card.
+        partial void MissionsHud();
+        // Picture settings use the same panel as pause.
         partial void PlayPause(Rect panel);
 
         // ===============================================================
@@ -359,7 +359,7 @@ namespace Amherst
             if(lens==null||car==null||walker==null)return;
             var view=lens.transform;
             Valley.Cam=lens;Valley.CamPos=view.position;Valley.CamForward=view.forward;
-            Valley.OnFoot=walking;Valley.PlayerMap=player;Valley.PlayerHeading=heading;
+            Valley.OnFoot=walking;Valley.PlayerMap=player;Valley.PlayerHeading=heading;Valley.PlayerFacing=Facing31;
             var ahead=Direction(heading);
             Valley.PlayerForward=new Vector3(ahead.x,0,-ahead.y);
             Vector3 at=walking?walker.position:car.position;
@@ -416,16 +416,21 @@ namespace Amherst
         // Dispatch
         // ===============================================================
         // Homecoming.Start, once everything the original game creates exists.
-        void StartHooks(){
-            try{StartSystems();}
-            catch(Exception e){
-                valleyOn=false;
-                if(town!=null)town.host=null;
-                Debug.LogWarning("AMHERST valley disabled: "+e.GetType().Name+": "+e.Message);
-                Debug.LogException(e);
+        System.Collections.IEnumerator StartHooks(){
+            using var steps=StartSystems();
+            while(true){
+                try{if(!steps.MoveNext())break;}
+                catch(Exception e){
+                    valleyOn=false;
+                    if(town!=null)town.host=null;
+                    Debug.LogWarning("AMHERST valley disabled: "+e.GetType().Name+": "+e.Message);
+                    Debug.LogException(e);
+                    break;
+                }
+                yield return null;
             }
         }
-        void StartSystems(){
+        IEnumerator<object> StartSystems(){
             Game=this;
             lastPlayerKnown=false;
             FillClimate();FillPlayer();
@@ -436,17 +441,40 @@ namespace Amherst
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }
             valleyOn=true;
+            double slice=Time.realtimeSinceStartupAsDouble;
             for(int i=0;i<Valley.SystemCount;i++){
                 if(Valley.Failed(i))continue;
+                if(Time.realtimeSinceStartupAsDouble-slice>=.006){
+                    yield return null;
+                    slice=Time.realtimeSinceStartupAsDouble;
+                }
                 started[i]=true;
+                // Do not publish a half-built crowd or start its dependants.
+                if(i==Valley.Sys.Folk){
+                    using var folk=FolkStart();
+                    double peak=0,total=0;
+                    int frames=0;
+                    while(true){
+                        double before=Time.realtimeSinceStartupAsDouble;
+                        bool more;
+                        try{more=folk.MoveNext();}
+                        catch(Exception e){Fault(i,e);break;}
+                        double cost=Time.realtimeSinceStartupAsDouble-before;
+                        peak=Math.Max(peak,cost);total+=cost;frames++;
+                        if(!more){live[i]=true;break;}
+                        yield return null;
+                        slice=Time.realtimeSinceStartupAsDouble;
+                    }
+                    if(testing)Debug.Log($"AMHERST folk31 frames={frames} peak={peak*1000:F2}ms work={total*1000:F1}ms");
+                    continue;
+                }
                 try{
                     switch(i){
                         case Valley.Sys.Light:LightStart();LightLoad(extras);break;
                         case Valley.Sys.Night:NightStart();break;
-                        case Valley.Sys.Folk:FolkStart();break;
                         case Valley.Sys.Traffic:TrafficStart();try{Drivers23Start();}catch(Exception e){Debug.LogException(e);}break;
                         case Valley.Sys.CarFeel:CarFeelStart();CarFeelLoad(extras);break;
-                        case Valley.Sys.Audio:AudioStart();break;
+                        case Valley.Sys.Audio:AudioStart();Init82();break;
                         case Valley.Sys.Kerbside:KerbsideStart();break;
                         case Valley.Sys.Play:PlayStart();PlayLoad(extras);break;
                         case Valley.Sys.Errands:ErrandsStart();ErrandsLoad(extras);break;
@@ -455,6 +483,7 @@ namespace Amherst
                     live[i]=true;
                 }catch(Exception e){Fault(i,e);}
             }
+            Autumn21Start();
             int cells=town.ReplayCells();
             SeasonStart22();
             LightingChanged();
@@ -474,6 +503,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
             if(On(Valley.Sys.Traffic))try{Drivers23Tick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}      // after every car has moved
+            Autumn21Tick(dt);
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
@@ -491,7 +521,10 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkLate(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysLate+2,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficLate(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysLate+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelLate(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysLate+4,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
+#if AMHERST_TESTS
+            Stage82();
+#endif
+            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);Late82(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
@@ -499,7 +532,8 @@ namespace Amherst
             SeasonFrame22(dt);
         }
         // Homecoming.Place, after the new position is streamed and posed.
-        void ResetHooks(){
+        void ResetHooks(bool switch30Shared=false){
+            long part44=Load13.Begin();
             WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
             season22?.Reset();
@@ -507,14 +541,21 @@ namespace Amherst
             FillPlayer();
             if(On(Valley.Sys.Light))try{LightReset();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(On(Valley.Sys.Night))try{NightReset();}catch(Exception e){Fault(Valley.Sys.Night,e);}
+            Load13.Next(Load13.ResetWorld44,ref part44);
             if(Life21On)Life21Reset("moved");
-            if(On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
+            Load13.Next(Load13.ResetLife44,ref part44);
+            if(!switch30Shared&&On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+            Load13.Next(Load13.ResetFolk44,ref part44);
+            if(!switch30Shared&&On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
+            Load13.Next(Load13.ResetTraffic44,ref part44);
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Audio))try{AudioReset();}catch(Exception e){Fault(Valley.Sys.Audio,e);}
+            Load13.Next(Load13.ResetAudio44,ref part44);
             if(On(Valley.Sys.Play))try{PlayReset();}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            Load13.Next(Load13.ResetPlay44,ref part44);
             if(On(Valley.Sys.Errands))try{ErrandsReset();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsReset();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+            Load13.Next(Load13.ResetJobs44,ref part44);
         }
         // Homecoming.OnDestroy. Runs for every system that was started, even one that faulted later.
         void DisposeHooks(){
@@ -523,6 +564,7 @@ namespace Amherst
             if(!valleyOn)return;
             if(Life21On)Life21Reset("closing");
             valleyOn=false;
+            Autumn21Dispose();
             if(town!=null)town.host=null;
             for(int i=0;i<live.Length;i++)live[i]=false;
             if(started[Valley.Sys.Light])try{LightDispose();}catch(Exception e){Debug.LogException(e);}
@@ -553,11 +595,13 @@ namespace Amherst
             if(!valleyOn)return;
             if(On(Valley.Sys.Folk))try{FolkCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
+            Autumn21Cell(cell.key,true);
         }
         internal void CellRetiredHooks(in Valley.Cell cell){
             if(!valleyOn)return;
             if(On(Valley.Sys.Folk))try{FolkCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
+            Autumn21Cell(cell.key,false);
         }
 
         // ---- lighting ----
@@ -637,6 +681,7 @@ namespace Amherst
             try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
         bool WalkBarred(Vector2 to){
+            if(Wreck31Blocked(to))return true;
             if(!valleyOn)return false;
             bool blocked=false;
             if(On(Valley.Sys.Kerbside))try{KerbsideWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
@@ -675,7 +720,7 @@ namespace Amherst
         }
         void Footfall(int side,Vector3 position){
             Valley.FootfallCount++;Valley.FootfallSide=side;Valley.FootfallPos=position;Valley.FootfallGround=Valley.OnSurface;
-            if(On(Valley.Sys.Audio))try{AudioFootfall(side,position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
+            if(On(Valley.Sys.Audio))try{AudioFootfall(side,position,Valley.OnSurface,runWeight);Stride82(position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
 
         // ---- HUD and menus ----

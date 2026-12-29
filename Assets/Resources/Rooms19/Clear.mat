@@ -22,6 +22,8 @@ Material:
   stringTagMap:
     RenderType: Transparent
   disabledShaderPasses:
+  - DepthNormals
+  - DepthNormalsOnly
   - SHADOWCASTER
   - DepthOnly
   m_LockedProperties: 

@@ -156,7 +156,7 @@ namespace Amherst
                 Homes16Fill(26f,132f,280f,36f,shade);
                 Homes16Fill(26f,132f,3f,36f,Homes16Gold);
                 Homes16Text(homes16NameLine[homes16Near],40f,132f,200f,36f,16,Homes16Milk,true);
-                Homes16Text(Pad16.Text("E"),194f,132f,100f,36f,16,Homes16Gold,true,TextAnchor.MiddleRight);
+                Homes16Text(Pad16.Text("{Use}"),194f,132f,100f,36f,16,Homes16Gold,true,TextAnchor.MiddleRight);
             }
             int till=Homes16TillSum();
             if(till>0)

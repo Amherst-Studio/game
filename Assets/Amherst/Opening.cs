@@ -6,22 +6,17 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // When the opening plays, and who has the controls meanwhile. The scenes are in OpeningFilm.cs and OpeningSchool.cs.
+    // When the opening plays, and who has the controls meanwhile. The film is in Intro30.cs, the bus in OpeningSchool.cs.
     public sealed partial class Homecoming
     {
         bool openingOn,openingSeen;
-#if AMHERST_TESTS
-        bool OpeningFilmOff=>openingNoFilm;
-#else
-        const bool OpeningFilmOff=false;
-#endif
-        float openingDark,openingShown;
+        float openingDark;
 
         // First start of a new game, and once for a game saved before there was an opening.
         void OpeningStart(Progress save){
             openingSeen=save!=null&&save.opening;
-            if(testing||coop16ServerOn||Coop16Runs||openingSeen)return;
-            OpeningPlay(save);
+            if(!testing&&!coop16ServerOn&&!Coop16Runs&&OpeningDue(save,Valley.Has))OpeningPlay(save);
+            if(!openingOn&&intro30Fresh)Intro30Done();
         }
         bool OpeningFree=>ready&&!openingOn&&!Coop16Runs&&!RaceBusy23&&!aboard14&&!TriumphRiding&&!Swim21Swimming&&
             (missions13==null||missions13.State==Amherst.Activities.State.Idle);
@@ -33,12 +28,14 @@ namespace Amherst
             OpeningPlay(JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey)));
         }
         void OpeningPlay(Progress back){
-            if(!File.Exists(Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin"))){
+            if(!OpeningBusThere){
                 Debug.LogWarning("AMHERST no opening: schoolbus.bin is missing");
                 openingSeen=true;
                 return;
             }
-            openingOn=true;openingDark=openingShown=0;
+            if(use72)Cover72();
+            openingOn=true;openingDark=0;
+            if(!Intro30Playing)Intro30Open(true);      // at the start of the game it is up already
             StartCoroutine(OpeningGuard(SchoolOpening(back)));
         }
         // A fault in a scene must never keep the controls from the player.
@@ -66,20 +63,16 @@ namespace Amherst
             for(int i=0;i<30||town.Queued>0&&left>0;i++){left-=Mathf.Min(.1f,Time.unscaledDeltaTime);yield return null;}
         }
         void OpeningDone(){
+            if(use72)Uncover72();
             openingOn=false;openingSeen=true;
             nextSave=Time.time+12;
             Save();
+            Intro30Done();
         }
         void OpeningEnd(){
             Hud.Paint-=SchoolTitles;
-            SquadStop();
             openingOn=cleanFrame=false;openingDark=0;
             P1Resume();
-        }
-        void OpeningHint(ScreenLayer panel){
-            if((openingShown+=Mathf.Min(.1f,Time.unscaledDeltaTime))>7)return;
-            float a=Mathf.Clamp01(7-openingShown);
-            panel.Word(Pad16.Text("SPACE")+"     SKIP",Hud.W-230,Hud.H-52,190,22,14,new Color(1,1,1,.8f*a),"heavy");
         }
     }
 }

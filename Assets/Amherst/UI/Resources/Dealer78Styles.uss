@@ -1,0 +1,17 @@
+@import url("Screens.uss");
+
+#shade { background-color: transparent; }
+#dealer78 { position: absolute; left: 32px; top: 54px; width: 450px; height: 612px; }
+#dealer78 Label, #dealer78 Button { left: 26px; right: 26px; height: 42px; }
+#brand78 { top: 10px; font-size: 15px; color: var(--mint); -unity-font: var(--heavy); }
+#dealer78 #name78 { top: 46px; font-size: 40px; height: 58px; }
+#price78 { top: 106px; font-size: 20px; color: var(--gold); -unity-font: var(--heavy); }
+#stats78 { top: 145px; font-size: 16px; }
+#model78 { top: 204px; }
+#paint78 { top: 255px; }
+#sit78 { top: 306px; }
+#drive78 { top: 357px; }
+#buy78 { top: 408px; }
+#dealer78 #said78 { top: 456px; height: 72px; white-space: normal; color: var(--mint); }
+#dealer78 #close-hint { top: 545px; right: 126px; font-size: 14px; color: var(--muted); }
+#dealer78 #close78 { left: 322px; top: 545px; }

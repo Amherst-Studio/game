@@ -7,7 +7,7 @@ namespace Amherst
     // sharp, and three backgrounds after the ridges around the valley.
     public static class Icons14
     {
-        public static Texture2D Call,Chat,Pin,Camera,Gear,Car,Next,Prev,Down,Sun,Cloud,Rain,Fog,Moon,Disc,Shade,Glow,Wheel,Market;
+        public static Texture2D Call,Chat,Pin,Camera,Gear,Car,Next,Prev,Down,Sun,Cloud,Rain,Fog,Moon,Disc,Shade,Glow,Wheel,Market,Quad,Quests74;
         public static readonly Texture2D[] Papers=new Texture2D[3];
         public static readonly string[] PaperNames={"Morning on the Notch","Evening on the river","Night over the hills"};
         const int N=128;
@@ -51,6 +51,9 @@ namespace Amherst
                 for(int k=-1;k<=1;k++)d=Mathf.Max(d,.085f-Len(x-k*.30f,y-.10f));
                 return d;
             });
+            Quests74=Draw("Quests",(x,y)=>Mathf.Min(
+                Mathf.Abs(Box(x,y,.79f,.84f,.22f))-.065f,
+                Mathf.Min(Bar(x,y,-.46f,0,-.12f,-.35f,.1f),Bar(x,y,-.12f,-.35f,.47f,.39f,.1f))));
             Pin=Draw("pin",(x,y)=>{
                 float head=Len(x,y-.24f)-.50f;
                 float side=Mathf.Abs(x)*.86f+(-.72f-y)*.51f;     // two flanks meeting in the tip
@@ -108,6 +111,13 @@ namespace Amherst
                 d=Mathf.Min(d,Bar(x,y,.18f,.28f,.62f,-.38f,.09f));
                 d=Mathf.Min(d,Bar(x,y,-.70f,.58f,.70f,.58f,.07f));
                 return d;
+            });
+            Quad=Draw("quad",(x,y)=>{
+                float a=Box(x+.34f,y-.34f,.24f,.24f,.08f);
+                float b=Box(x-.34f,y-.34f,.24f,.24f,.08f);
+                float c=Box(x+.34f,y+.34f,.24f,.24f,.08f);
+                float d=Len(x-.34f,y+.34f)-.24f;
+                return Mathf.Min(Mathf.Min(a,b),Mathf.Min(c,d));
             });
             // Light from above on tiles and cards.
             Shade=Ramp("shade",(t)=>new Color(1,1,1,1)*Mathf.Lerp(.80f,1.06f,t)+new Color(0,0,0,1));

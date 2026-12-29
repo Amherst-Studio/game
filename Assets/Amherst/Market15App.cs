@@ -484,11 +484,16 @@ namespace Amherst
         internal void Market15BannerTick(){
             var m=Market15Host.Live;
             if(m==null)return;
-            if(m.market15Banner!=null&&m.market15BannerWait<.05f){
-                market15BannerShown=m.market15Banner;
-                market15BannerLeft=0;
+            if(m.market15Banner!=null&&(m.market15BannerWait<.05f||QueueBanners36)){
+                if(QueueBanners36)banners36.Enqueue((null,m.market15Banner,null,0));
+                else{
+                    market15BannerShown=m.market15Banner;
+                    market15BannerLeft=0;
+                    if(!silent14)voice14?.Chime();
+                }
                 m.market15Banner=null;
             }
+            if(HoldNotices36)return;
             market15BannerLeft+=Valley.Dt>0?Valley.Dt:Valley.RealDt;
         }
 
@@ -496,13 +501,13 @@ namespace Amherst
             if(market15BannerShown==null||market15BannerLeft>6.2f||up14)return;
             if(banner14!=null&&bannerTime14<=6.2f)return;
             float t=Mathf.Clamp01(market15BannerLeft*4)*Mathf.Clamp01((6.2f-market15BannerLeft)*4);t=t*t*(3-2*t);
-            float w=318,h=62,x=W-w*t-26*t,y=74;
+            float w=318,h=62,x=W-w*t-26*t,y=BannerTop88;
             i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
             i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
             i4Layer.Block(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
             if(Icons14.Market!=null)i4Layer.Block(x+17,y+17,28,28,0,Color.white,Icons14.Market);
             i4Layer.Word("Market",x+60,y+7,170,18,13,White14,"heavy");
-            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }

@@ -9,8 +9,6 @@ namespace Amherst
         const int Crash8Sparky=0,Crash8Dusty=1,Crash8Glassy=2,Crash8Steamy=3,Crash8Kinds=4,Crash8Pool=96;
         readonly Matrix4x4[] crash8Poses=new Matrix4x4[Crash8Pool];
         readonly Collider[] crash8Near=new Collider[8];
-        float crash8Steam,crash8SteamNext;
-        Vector3 crash8SteamAt;
         int crash8Seed;
         long crash8FrameTicks,crash8FrameWorst;int crash8FrameCount;
 
@@ -64,9 +62,6 @@ namespace Amherst
                 Crash8Emit(Crash8Dusty,point+normal*.25f+new Vector3(side.x*.8f,side.y*.3f,side.z*.8f),normal*(.8f+1.6f*Crash8Random())+Crash8Scatter()*1.2f+Vector3.up*.5f,
                     .35f+.35f*Crash8Random(),.6f+.7f*Crash8Random());
             }
-            // Radiator steam after a hard blow to the nose.
-            var local=Quaternion.Inverse(chassis.rotation)*(point-chassis.position);
-            if(dv>13&&local.z>1.2f){crash8Steam=6;crash8SteamNext=0;crash8SteamAt=new Vector3(local.x*.4f,.82f,1.55f);}
         }
         // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).
         // What a player can feel instead is a slow frame, so the frames after a hit are watched.
@@ -90,20 +85,12 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
-            if(!paused){
+            if(!paused&&!coop16ServerOn){
                 Crash8CarsTick(dt);
             }
             if(Valley.Headless)return;
             Crash8DamageTick();
             if(OnSpray18){
-                if(crash8Steam>0&&dt>0){
-                    crash8Steam-=dt;crash8SteamNext-=dt;
-                    while(crash8SteamNext<=0){
-                        crash8SteamNext+=.09f;
-                        var from=chassis.transform.TransformPoint(crash8SteamAt)+Crash8Scatter()*.18f;
-                        Crash8Emit(Crash8Steamy,from,Vector3.up*(.9f+.8f*Crash8Random())+Crash8Scatter()*.25f,.17f+.12f*Crash8Random(),1.3f+.7f*Crash8Random());
-                    }
-                }
                 CrashFrameSpray18(dt);
             }
             Crash8Hazards();

@@ -17,11 +17,12 @@ namespace Amherst {
                 public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
                 public Material alloy;                       // wheels of a car with its own palette (Rally21Cars.cs)
                 public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
+                public readonly List<Car10Pose> burnt=new List<Car10Pose>();
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
                 public readonly List<Car10Pose> tires=new List<Car10Pose>();
-                public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>();
+                public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>(16);
                 public void Clear(){
-                    moving=false;panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
+                    moving=false;burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
                 }
             }
@@ -29,10 +30,10 @@ namespace Amherst {
                 public float width,length,radius,track,front,back;
             }
             readonly Size[] sizes=new Size[Shapes];
-            // The second half holds moving cars too far away to cast a shadow.
+            // The second half holds cars beyond shadow range at every detail level.
             readonly Parts[] parts=new Parts[Levels*Shapes*2];
-            // Moving cars: full detail, middle detail and shadow reach in metres.
-            const float MovingNear=24,MovingMiddle=68,MovingShadow=36;
+            // Moving car detail distances in meters.
+            const float MovingNear=24,MovingMiddle=68;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
             // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
             Transform home18;
@@ -44,6 +45,7 @@ namespace Amherst {
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
+            Material wreck31Char;
             // Lamps, grilles, wheels and cabins of the ready-made cars: standing, rolling, braking.
             readonly Material[] trims=new Material[3];
             public Material Trim18(int state)=>trims[state];
@@ -54,7 +56,8 @@ namespace Amherst {
             readonly Texture2D lamps,stopped;
             readonly Mesh ground;
             readonly int[] own18=new int[Shapes];readonly int friends18;
-            int Finish18(int body,int color)=>own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
+            readonly int garageStart78;
+            int Finish18(int body,int color)=>Homecoming.FleetFinish78(color,out int shade78)?garageStart78+shade78:own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
@@ -98,7 +101,8 @@ namespace Amherst {
                     // liveries of the bodies that have one of their own: taxi and police.
                     friends18=Friends14.All.Count;
                     int rally21=Cars18.Rally21Head?.own.Length??0;
-                    liveries=stock+friends18+head.own.Length+rally21;
+                    garageStart78=stock+friends18+head.own.Length;
+                    liveries=garageStart78+Homecoming.PaintCount78+rally21;
                     for(int i=0;i<Shapes;i++)own18[i]=-1;
                     for(int i=0;i<head.own.Length;i++)own18[head.own[i].body]=stock+friends18+i;
                     var baseColors=new Color32[entries];var mask=new Color32[entries];
@@ -124,8 +128,8 @@ namespace Amherst {
                     colors=new Material[liveries*3];
                     for(int j=0;j<liveries-rally21;j++){
                         int mine=j-stock-friends18;
-                        Cars18.Coat(baseColors,mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
-                            mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
+                        Cars18.Coat(baseColors,j>=garageStart78?Homecoming.GarageColor78(j-garageStart78):mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
+                            mine>=0&&j<garageStart78?Cell(head.own[mine].second,0):(Color32?)null);
                         var palette=Shaded18(baseColors,Rows18.Colour);
                         var finish=Metal18(head.flake!=null&&j<head.flake.Length&&j<stock?head.flake[j]:0);
                         for(int k=0;k<3;k++){
@@ -152,13 +156,14 @@ namespace Amherst {
                         for(int k=0;k<Levels;k++){
                             var label="Amherst "+car.name+" / "+k;
                             // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0)),sheet=car.sheet,
+                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),sheet=car.sheet,
                               windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
                             parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
                         }
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
                     Load21();
+                    Tailor64(template);
                 }
                 Car10Motion();
                 glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
@@ -202,34 +207,62 @@ namespace Amherst {
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(){
-                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
+                Homecoming.Game?.BeginBodies78();
+                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
+                requested38=Player18.preparing38=false;
+                foreach(var m in pieces18)m.wanted=false;
+                Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
                 if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
+#if AMHERST_TESTS
+                Hitch36.Current?.Vehicle(id);
+#endif
                 float adjust=Mathf.Repeat(color*3.73f,8);
                 float close=(moving?MovingNear:34)+adjust,middling=(moving?MovingMiddle:89)+adjust;
                 int lod=d<close*close?0:d<middling*middling?1:2;
                 if(car10Level>=0)lod=car10Level;
-                bool far2cast=moving&&d>MovingShadow*MovingShadow;
+                float reach=moving?gfx15CarShade:Mathf.Max(97,gfx15CarShade*1.3f);
+                bool far2cast=d>reach*reach;
                 if(lod==0)near++;else if(lod==1)middle++;else far++;
                 if(moving)rolling++;
                 if(braking)lit++;
                 int state=moving?braking?2:1:0,finish=Finish18(id,color)+state*liveries;
-                var q=parts[id*Levels+lod+(far2cast&&lod<2?Shapes*Levels:0)];
+                var q=parts[id*Levels+lod+(far2cast?Shapes*Levels:0)];
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
+                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now,rack79);q.moving=true;}
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
+                // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
+                if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
-                bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
-                if(pieces)opened18.Add((id,finish,state,body));
+                var open52=lod==0?OpenAt52(pos):null;
+                bool pieces=open52!=null;
+                // A dented car is cut while somebody walks up to it, not when the door already swings. Shut, it is drawn
+                // whole: its dents may still change.
+                if(pieces&&dent!=null&&open52.Wide<=0){pieces=false;Prepare38(id,dent)?.root.gameObject.SetActive(false);}
+                var damage=Homecoming.Game?.Wreck31Finish(pos);
+                int rare78=Homecoming.RareModel78(id,color);
+                if(rare78>=0&&Homecoming.Game!=null){
+                    Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
+                    contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
+                    return;
+                }
+                if(damage!=null)flat|=(byte)damage.Flats;
+                if(damage!=null&&damage.exploded)q.burnt.Add(at);
+                else if(pieces&&Prepare38(id,dent) is Pieces18 ready){
+                    opened18.Add((id,finish,state,body,ready,open52));
+                    if(open52.Wide<=0)Queue64(id,finish,at,open52==Player18);
+                }
                 else{
+                    if(pieces)open52.preparing38=true;
+                    if(d<196||open52!=null)Queue64(id,finish,at,open52==Player18);
                     if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     q.panes.Add(at);
@@ -245,7 +278,7 @@ namespace Amherst {
                     var turned=right?before:before*Quaternion.Euler(0,180,0);
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
-                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(spin);
+                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
                     q.tires.Add(new Car10Pose{objectToWorld=tire,
                         prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
@@ -303,18 +336,35 @@ namespace Amherst {
                 }
             }
             public void Draw(Matrix4x4 playerContact){
+                Homecoming.Game?.EndBodies78();
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
                     var q=parts[i];
                     if(q.tires.Count==0)continue;
-                    bool shadows=i<Shapes*Levels&&i%Levels<2;
+                    bool shadows=i<Shapes*Levels;
+                    if(q.burnt.Count!=0){
+                        if(!wreck31Char){
+                            wreck31Char=Keep(new Material(colors[0]));
+                            wreck31Char.SetColor("_BaseColor",new Color(.045f,.036f,.032f));
+                            wreck31Char.SetFloat("_Smoothness",.12f);
+                            wreck31Char.SetColor("_EmissionColor",Color.black);
+                        }
+                        for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,wreck31Char,q.shell,shadows,false,part);
+                    }
                     foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
                     for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
                     Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 Dented18Pose();
+#if AMHERST_TESTS
+                long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                Draw64();
+#if AMHERST_TESTS
+                ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
+#endif
                 Open18Pose();
                 // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
@@ -322,15 +372,18 @@ namespace Amherst {
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }
-            public void Release(){if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
+            public void Release(){Clear38();if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
         }
         public struct PassingCar {
             public int type,paint;
             public Matrix4x4 pose;
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;
+            public bool reverse79;
+            public float? rack79;
             public Mesh dent;
             public byte flat;             // slashed tires: bit 0 front left, 1 front right, 2 and 3 behind (Knife20.cs)
+            public float lift;            // unpowered: body higher than as built, m (Upgrades20.cs)
         }
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;

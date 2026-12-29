@@ -14,6 +14,7 @@ namespace Amherst
     {
         public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel
         public float[] pivot,axis;
+        [NonSerialized] internal Doors18.Panel52 panel52;
         public float open;                       // degrees, or metres for a sliding door
         public int shell,trim,glass;             // indices it takes in the near shell's paint and trim, and in the near glass
         public Vector3 Pivot=>Cars18.V(pivot);
@@ -50,7 +51,7 @@ namespace Amherst
         public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
             WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
-        static readonly int[] Share={16,8,14,12,2,24,4,1,0,14,1,4,0},Resting={17,8,17,7,2,28,3,0,0,18,0,0,0},
+        static readonly int[] Share={18,8,14,12,0,24,4,1,0,14,1,4,0},Resting={19,8,17,7,0,28,3,0,0,18,0,0,0},
         // In the marked places of the map, which are 4.86 m long and so too short for the long ones.
             Marked={24,0,24,0,0,32,0,0,0,20,0,0,0};
         static int Draw(int[] share,int seed){
@@ -133,7 +134,7 @@ namespace Amherst
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
         // The second submesh, where there is one, is the trim: lamps, grilles, cabin, on the texture sheet.
-        public static Mesh Import(BinaryReader input,string name,bool keep){
+        public static Mesh Import(BinaryReader input,string name,bool keep,Cars18Body doors52=null){
             int n=input.ReadInt32(),coat=input.ReadInt32(),trim=input.ReadInt32(),len=coat+trim;
             if(n<1||n>65535||coat<0||coat%3!=0||trim<0||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
             var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
@@ -150,6 +151,14 @@ namespace Amherst
             }
             var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
+            if(doors52!=null){
+                int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;
+                var indices=Array.ConvertAll(ids,v=>(int)v);
+                foreach(var piece in doors52.pieces){
+                    if(piece.shell>0)piece.panel52=Doors18.Measure52(p,indices,index,piece.shell,dress,piece.trim);
+                    index+=piece.shell;dress+=piece.trim;
+                }
+            }
             mesh.SetIndices(ids,MeshTopology.Triangles,0);
             if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
             mesh.UploadMeshData(!keep);

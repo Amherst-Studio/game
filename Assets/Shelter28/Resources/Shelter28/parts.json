@@ -1,0 +1,2102 @@
+[
+ {
+  "name": "stone_01",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.3695,
+   0.3225,
+   0.4206
+  ]
+ },
+ {
+  "name": "stone_02",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4614,
+   0.3321,
+   0.4677
+  ]
+ },
+ {
+  "name": "stone_03",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4752,
+   0.3335,
+   0.4736
+  ]
+ },
+ {
+  "name": "stone_04",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4839,
+   0.3344,
+   0.368
+  ]
+ },
+ {
+  "name": "stone_05",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.3872,
+   0.3243,
+   0.4555
+  ]
+ },
+ {
+  "name": "stone_06",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.3774,
+   0.3233,
+   0.4275
+  ]
+ },
+ {
+  "name": "stone_07",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4331,
+   0.3291,
+   0.445
+  ]
+ },
+ {
+  "name": "stone_08",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4706,
+   0.3331,
+   0.5105
+  ]
+ },
+ {
+  "name": "stone_09",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4575,
+   0.3317,
+   0.3584
+  ]
+ },
+ {
+  "name": "stone_10",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4129,
+   0.327,
+   0.5085
+  ]
+ },
+ {
+  "name": "stone_11",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4645,
+   0.3324,
+   0.4511
+  ]
+ },
+ {
+  "name": "stone_12",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4487,
+   0.3308,
+   0.3569
+  ]
+ },
+ {
+  "name": "stone_13",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.4996,
+   0.3361,
+   0.3562
+  ]
+ },
+ {
+  "name": "stone_14",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.3742,
+   0.323,
+   0.4285
+  ]
+ },
+ {
+  "name": "stone_15",
+  "kind": "stone",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.3797,
+   0.3236,
+   0.4708
+  ]
+ },
+ {
+  "name": "joist_01",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.9,
+   0.204,
+   0.152
+  ]
+ },
+ {
+  "name": "joist_02",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.9,
+   0.204,
+   0.152
+  ]
+ },
+ {
+  "name": "joist_03",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.9,
+   0.204,
+   0.152
+  ]
+ },
+ {
+  "name": "joist_04",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_05",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_06",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_07",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_08",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_09",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_10",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_11",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_12",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_13",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_14",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_15",
+  "kind": "joist",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "joist_16",
+  "kind": "joist",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.092,
+   0.195,
+   3.868
+  ]
+ },
+ {
+  "name": "floor_01",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.899,
+   0.042,
+   0.1463
+  ]
+ },
+ {
+  "name": "floor_02",
+  "kind": "floor",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.8955,
+   0.042,
+   0.1439
+  ]
+ },
+ {
+  "name": "floor_03",
+  "kind": "floor",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.8989,
+   0.042,
+   0.1441
+  ]
+ },
+ {
+  "name": "floor_04",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.9067,
+   0.042,
+   0.1443
+  ]
+ },
+ {
+  "name": "floor_05",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8955,
+   0.042,
+   0.1446
+  ]
+ },
+ {
+  "name": "floor_06",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8984,
+   0.042,
+   0.147
+  ]
+ },
+ {
+  "name": "floor_07",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.9008,
+   0.042,
+   0.147
+  ]
+ },
+ {
+  "name": "floor_08",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.8994,
+   0.042,
+   0.1456
+  ]
+ },
+ {
+  "name": "floor_09",
+  "kind": "floor",
+  "stage": 1,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   6.8973,
+   0.042,
+   0.1469
+  ]
+ },
+ {
+  "name": "floor_10",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.8994,
+   0.042,
+   0.1431
+  ]
+ },
+ {
+  "name": "floor_11",
+  "kind": "floor",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.8984,
+   0.042,
+   0.1435
+  ]
+ },
+ {
+  "name": "floor_12",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.902,
+   0.042,
+   0.1451
+  ]
+ },
+ {
+  "name": "floor_13",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.8918,
+   0.042,
+   0.1469
+  ]
+ },
+ {
+  "name": "floor_14",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8979,
+   0.042,
+   0.1461
+  ]
+ },
+ {
+  "name": "floor_15",
+  "kind": "floor",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.8971,
+   0.042,
+   0.1452
+  ]
+ },
+ {
+  "name": "floor_16",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8932,
+   0.042,
+   0.1452
+  ]
+ },
+ {
+  "name": "floor_17",
+  "kind": "floor",
+  "stage": 1,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.896,
+   0.042,
+   0.1439
+  ]
+ },
+ {
+  "name": "floor_18",
+  "kind": "floor",
+  "stage": 1,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   6.9068,
+   0.042,
+   0.1435
+  ]
+ },
+ {
+  "name": "floor_19",
+  "kind": "floor",
+  "stage": 1,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   6.8949,
+   0.042,
+   0.1436
+  ]
+ },
+ {
+  "name": "floor_20",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.8977,
+   0.042,
+   0.1442
+  ]
+ },
+ {
+  "name": "floor_21",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8932,
+   0.042,
+   0.1439
+  ]
+ },
+ {
+  "name": "floor_22",
+  "kind": "floor",
+  "stage": 1,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   6.8989,
+   0.042,
+   0.1433
+  ]
+ },
+ {
+  "name": "floor_23",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8976,
+   0.042,
+   0.1449
+  ]
+ },
+ {
+  "name": "floor_24",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.8916,
+   0.042,
+   0.1465
+  ]
+ },
+ {
+  "name": "floor_25",
+  "kind": "floor",
+  "stage": 1,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.9035,
+   0.042,
+   0.1451
+  ]
+ },
+ {
+  "name": "floor_26",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.9059,
+   0.042,
+   0.1467
+  ]
+ },
+ {
+  "name": "floor_27",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.9017,
+   0.042,
+   0.1454
+  ]
+ },
+ {
+  "name": "floor_28",
+  "kind": "floor",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.8921,
+   0.042,
+   0.1432
+  ]
+ },
+ {
+  "name": "step_01",
+  "kind": "step",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.86,
+   0.172,
+   0.3
+  ]
+ },
+ {
+  "name": "step_02",
+  "kind": "step",
+  "stage": 1,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.86,
+   0.325,
+   0.3
+  ]
+ },
+ {
+  "name": "postf_01",
+  "kind": "postf",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.1348,
+   2.5689,
+   0.149
+  ]
+ },
+ {
+  "name": "brace_01",
+  "kind": "brace",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.082,
+   0.7954,
+   0.682
+  ]
+ },
+ {
+  "name": "postf_02",
+  "kind": "postf",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.1248,
+   2.5684,
+   0.149
+  ]
+ },
+ {
+  "name": "brace_02",
+  "kind": "brace",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.7006,
+   0.6627,
+   0.09
+  ]
+ },
+ {
+  "name": "brace_03",
+  "kind": "brace",
+  "stage": 2,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.7006,
+   0.6627,
+   0.09
+  ]
+ },
+ {
+  "name": "postf_03",
+  "kind": "postf",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.1438,
+   2.5696,
+   0.1545
+  ]
+ },
+ {
+  "name": "brace_04",
+  "kind": "brace",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.7006,
+   0.6627,
+   0.09
+  ]
+ },
+ {
+  "name": "brace_05",
+  "kind": "brace",
+  "stage": 2,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.7006,
+   0.6627,
+   0.09
+  ]
+ },
+ {
+  "name": "postf_04",
+  "kind": "postf",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.1425,
+   2.5703,
+   0.1699
+  ]
+ },
+ {
+  "name": "beam_01",
+  "kind": "beam",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.44,
+   0.166,
+   0.144
+  ]
+ },
+ {
+  "name": "postb_01",
+  "kind": "postb",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.1633,
+   1.7761,
+   0.1699
+  ]
+ },
+ {
+  "name": "brace_06",
+  "kind": "brace",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.082,
+   1.0048,
+   0.7098
+  ]
+ },
+ {
+  "name": "brace_07",
+  "kind": "brace",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.6796,
+   0.5702,
+   0.085
+  ]
+ },
+ {
+  "name": "postb_02",
+  "kind": "postb",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.145,
+   1.7732,
+   0.1458
+  ]
+ },
+ {
+  "name": "postb_03",
+  "kind": "postb",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.1457,
+   1.7736,
+   0.1501
+  ]
+ },
+ {
+  "name": "postb_04",
+  "kind": "postb",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.1333,
+   1.7724,
+   0.1456
+  ]
+ },
+ {
+  "name": "postb_05",
+  "kind": "postb",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.1466,
+   1.7734,
+   0.1473
+  ]
+ },
+ {
+  "name": "brace_08",
+  "kind": "brace",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.082,
+   1.0048,
+   0.7098
+  ]
+ },
+ {
+  "name": "brace_09",
+  "kind": "brace",
+  "stage": 2,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.6639,
+   0.5693,
+   0.085
+  ]
+ },
+ {
+  "name": "beam_02",
+  "kind": "beam",
+  "stage": 2,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.44,
+   0.166,
+   0.144
+  ]
+ },
+ {
+  "name": "rafter_01",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_02",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_03",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_04",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_05",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_06",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_07",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_08",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_09",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_10",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_11",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_12",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "rafter_13",
+  "kind": "rafter",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.066,
+   1.1411,
+   4.99
+  ]
+ },
+ {
+  "name": "roof_01",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0944,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_02",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0932,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_03",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0933,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_04",
+  "kind": "roof",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.556,
+   0.0944,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_05",
+  "kind": "roof",
+  "stage": 3,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0943,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_06",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0937,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_07",
+  "kind": "roof",
+  "stage": 3,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0946,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_08",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0938,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_09",
+  "kind": "roof",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.556,
+   0.0941,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_10",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0941,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_11",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0944,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_12",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0943,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_13",
+  "kind": "roof",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.556,
+   0.0945,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_14",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0949,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_15",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0949,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_16",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0942,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_17",
+  "kind": "roof",
+  "stage": 3,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0935,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_18",
+  "kind": "roof",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.556,
+   0.0934,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_19",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0949,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_20",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0945,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_21",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0943,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_22",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0939,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_23",
+  "kind": "roof",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0941,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_24",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0937,
+   0.204
+  ]
+ },
+ {
+  "name": "roof_25",
+  "kind": "roof",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   7.556,
+   0.0945,
+   0.204
+  ]
+ },
+ {
+  "name": "fascia_01",
+  "kind": "fascia",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.642,
+   0.22,
+   0.053
+  ]
+ },
+ {
+  "name": "fascia_02",
+  "kind": "fascia",
+  "stage": 3,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   7.642,
+   0.22,
+   0.053
+  ]
+ },
+ {
+  "name": "fascia_03",
+  "kind": "fascia",
+  "stage": 3,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.052,
+   1.1952,
+   5.0029
+  ]
+ },
+ {
+  "name": "fascia_04",
+  "kind": "fascia",
+  "stage": 3,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.052,
+   1.1952,
+   5.0029
+  ]
+ },
+ {
+  "name": "siding_01",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   1.9608,
+   0.1464,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_02",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.9739,
+   0.1479,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_03",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.9683,
+   0.1435,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_04",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   1.9907,
+   0.148,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_05",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   1.9761,
+   0.1459,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_06",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   1.9812,
+   0.1429,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_07",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   1.9699,
+   0.1433,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_08",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.971,
+   0.146,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_09",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   1.9826,
+   0.1447,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_10",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.9693,
+   0.144,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_11",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.9743,
+   0.144,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_12",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   1.984,
+   0.1448,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_13",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   1.9655,
+   0.1434,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_14",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.9863,
+   0.1443,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_15",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   6.9527,
+   0.1483,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_16",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.9416,
+   0.1434,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_17",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.96,
+   0.1429,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_18",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.9627,
+   0.1474,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_19",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.9669,
+   0.147,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_20",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   6.9578,
+   0.1458,
+   0.035
+  ]
+ },
+ {
+  "name": "siding_21",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1435,
+   4.2022
+  ]
+ },
+ {
+  "name": "siding_22",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.143,
+   4.2068
+  ]
+ },
+ {
+  "name": "siding_23",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.143,
+   4.2038
+  ]
+ },
+ {
+  "name": "siding_24",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1488,
+   4.212
+  ]
+ },
+ {
+  "name": "siding_25",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1488,
+   4.1922
+  ]
+ },
+ {
+  "name": "siding_26",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.035,
+   0.1439,
+   4.1952
+  ]
+ },
+ {
+  "name": "siding_27",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1457,
+   4.1955
+  ]
+ },
+ {
+  "name": "siding_28",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1428,
+   1.0553
+  ]
+ },
+ {
+  "name": "siding_29",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1465,
+   1.0646
+  ]
+ },
+ {
+  "name": "siding_30",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.035,
+   0.1477,
+   1.0628
+  ]
+ },
+ {
+  "name": "siding_31",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1489,
+   1.0618
+  ]
+ },
+ {
+  "name": "siding_32",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1474,
+   1.0603
+  ]
+ },
+ {
+  "name": "siding_33",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1489,
+   1.0549
+  ]
+ },
+ {
+  "name": "siding_34",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1424,
+   1.0594
+  ]
+ },
+ {
+  "name": "siding_35",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1482,
+   1.2397
+  ]
+ },
+ {
+  "name": "siding_36",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1481,
+   1.2457
+  ]
+ },
+ {
+  "name": "siding_37",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1464,
+   1.2364
+  ]
+ },
+ {
+  "name": "siding_38",
+  "kind": "siding",
+  "stage": 4,
+  "state": "missing",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1447,
+   1.2417
+  ]
+ },
+ {
+  "name": "siding_39",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.035,
+   0.1466,
+   1.2356
+  ]
+ },
+ {
+  "name": "siding_40",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.035,
+   0.1469,
+   1.2441
+  ]
+ },
+ {
+  "name": "siding_41",
+  "kind": "siding",
+  "stage": 4,
+  "state": "good",
+  "wood": 0,
+  "size": [
+   0.035,
+   0.1474,
+   1.2313
+  ]
+ },
+ {
+  "name": "siding_42",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.09,
+   0.94,
+   0.072
+  ]
+ },
+ {
+  "name": "siding_43",
+  "kind": "siding",
+  "stage": 4,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.09,
+   0.94,
+   0.072
+  ]
+ },
+ {
+  "name": "siding_44",
+  "kind": "siding",
+  "stage": 4,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.09,
+   0.94,
+   0.072
+  ]
+ },
+ {
+  "name": "bench_01",
+  "kind": "bench",
+  "stage": 5,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   6.57,
+   0.46,
+   0.374
+  ]
+ },
+ {
+  "name": "rail_01",
+  "kind": "rail",
+  "stage": 5,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   6.57,
+   0.0827,
+   0.083
+  ]
+ },
+ {
+  "name": "bench_02",
+  "kind": "bench",
+  "stage": 5,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.374,
+   0.46,
+   3.43
+  ]
+ },
+ {
+  "name": "rail_02",
+  "kind": "rail",
+  "stage": 5,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.083,
+   0.0827,
+   3.43
+  ]
+ },
+ {
+  "name": "bench_03",
+  "kind": "bench",
+  "stage": 5,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.374,
+   0.46,
+   0.6
+  ]
+ },
+ {
+  "name": "bench_04",
+  "kind": "bench",
+  "stage": 5,
+  "state": "broken",
+  "wood": 1,
+  "size": [
+   0.374,
+   0.46,
+   0.79
+  ]
+ },
+ {
+  "name": "bench_05",
+  "kind": "bench",
+  "stage": 5,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   1.21,
+   0.555,
+   0.363
+  ]
+ },
+ {
+  "name": "sign_01",
+  "kind": "sign",
+  "stage": 5,
+  "state": "worn",
+  "wood": 1,
+  "size": [
+   0.747,
+   1.6378,
+   0.314
+  ]
+ }
+]

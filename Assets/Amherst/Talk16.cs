@@ -275,7 +275,7 @@ namespace Amherst
 
         void Update()
         {
-            if (TalkUpdate22()) return;
+            TalkUpdate22();
             if (talk16Failed) return;
             try
             {
@@ -343,7 +343,7 @@ namespace Amherst
             if (talk16Alpha <= 0.005f || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {
-                Talk16DrawBubble(talk16Game);
+                Talk16DrawBubble(talk16Game,talk16HeadWorld,talk16ActiveWrapped,talk16Alpha);
             }
             catch (Exception e)
             {
@@ -601,7 +601,7 @@ namespace Amherst
             if (Valley.Paused || Valley.Page != 0) return true;
             if (game.Talk16Clean || game.Talk16Inspecting || game.Talk16Typing) return true;
             if (game.Talk16PhoneUp || game.Talk16PhoneSpeaking || game.Talk16Aboard) return true;
-            if (game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
+            if (game.QuestOn84 || game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
             return false;
         }
 
@@ -631,6 +631,8 @@ namespace Amherst
             float dt = Valley.Dt;
             if (dt <= 0f) return;
 
+            if (game.Burnout20TakeCheer()) Talk16Cheer(game);
+
             int stars = game.StreetStars;
             if (stars > 0 && talk16PrevStars == 0) talk16WantedWait = 0f;
             talk16PrevStars = stars;
@@ -654,12 +656,24 @@ namespace Amherst
                 }
             }
 
+            // Talk22 owns ambient choices. Explicit Life21 lines still advance.
+            if (owner22!=null) return;
             // Check nearby pedestrians 5 times per second.
             talk16ScanTimer -= dt;
             if (talk16ScanTimer > 0f) return;
             talk16ScanTimer = Talk16ScanPeriod;
 
             Talk16Scan(game, playerMap, stars);
+        }
+
+        // A long burnout: whoever stands nearest has a word about it (the lines for a car too close).
+        void Talk16Cheer(Homecoming game)
+        {
+            Talk16FolkInfo near = default; float best = 25f * 25f;
+            for (int i = 0; i < game.Talk16FolkCount; i++)
+                if (game.Talk16ReadFolk(i, out var info) && (info.map - game.Talk16Player).sqrMagnitude < best)
+                { best = (info.map - game.Talk16Player).sqrMagnitude; near = info; }
+            if (best < 25f * 25f) Talk16Speak(near, Talk16Category.CarNear, true, Valley.Time);
         }
 
         void Talk16Scan(Homecoming game, Vector2 playerMap, int stars)
@@ -816,7 +830,7 @@ namespace Amherst
             return Talk16Category.Calm;
         }
 
-        internal bool Life21Speak(int slot, int id, string line)
+        internal bool Life21Speak(int slot, int id, string line,float seconds76=0)
         {
             var game = talk16Game;
             if (game == null || talk16Active || string.IsNullOrEmpty(line) || Talk16TooFast(game)
@@ -830,7 +844,7 @@ namespace Amherst
             talk16ActiveRaw = line;
             talk16ActiveWrapped = Talk16Wrap(line, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
-            talk16Duration = Talk16DurationFor(line.Length);
+            talk16Duration = seconds76>0?seconds76:Talk16DurationFor(line.Length);
             talk16HeadWorld = head;
             talk16BubbleSerial++;
             talk16TotalSpoken++;
@@ -858,7 +872,7 @@ namespace Amherst
         }
 
         // A line of someone who is not of the town crowd (the circuit's drivers), above a head that stands still.
-        internal bool Talk23(Vector3 head, string text)
+        internal bool Talk23(Vector3 head, string text,int voice76)
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return false;
             talk16Active = true;
@@ -868,7 +882,7 @@ namespace Amherst
             talk16ActiveRaw = text;
             talk16ActiveWrapped = Talk16Wrap(text, Talk16MaxLineChars);
             talk16Elapsed = talk16Alpha = 0f;
-            talk16Duration = 4.5f;
+            talk16Duration = Homecoming.Named76(voice76,text,4.5f,head);
             talk16HeadWorld = head;
             talk16BubbleSerial++;
             talk16TotalSpoken++;
@@ -970,24 +984,27 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ speech bubble HUD
-        void Talk16DrawBubble(Homecoming game)
+        string coop29Measured;
+        bool Talk16DrawBubble(Homecoming game,Vector3 head,string words,float fade)
         {
+            if(game.Scene94)return false;
             var cam = Valley.Cam != null ? Valley.Cam : game.GameCamera;
-            if (cam == null) return;
-            Vector3 pt = cam.WorldToScreenPoint(talk16HeadWorld);
-            if (pt.z <= 0.1f) return;
+            if (cam == null) return false;
+            Vector3 pt = cam.WorldToScreenPoint(head);
+            if (pt.z <= 0.1f) return false;
 
             float scale = Hud.Scale;
-            if (scale <= 0.01f) return;
+            if (scale <= 0.01f) return false;
             float W = Hud.W;
             float H = Hud.H;
 
             float distScale = Mathf.Lerp(1f, 0.82f, Mathf.Clamp01((pt.z - 3f) / 11f));
             int fontSize = Mathf.Clamp(Mathf.RoundToInt(15f * distScale), 12, 15);
 
-            if (talk16MeasureSerial != talk16BubbleSerial || talk16MeasureSize != fontSize)
+            if (coop29Measured!=words || talk16MeasureSerial != talk16BubbleSerial || talk16MeasureSize != fontSize)
             {
-                Vector2 sz = Hud.Measure(talk16ActiveWrapped, fontSize);
+                coop29Measured=words;
+                Vector2 sz = Hud.Measure(words, fontSize);
                 talk16MeasuredW = sz.x;
                 talk16MeasuredH = sz.y;
                 talk16MeasureSerial = talk16BubbleSerial;
@@ -1010,7 +1027,7 @@ namespace Amherst
             int keepCount = Talk16FillKeepOut(W, H, game);
             Rect box = Talk16PlaceBox(wantX, wantY, bw, bh, W, H, keepCount, out bool overlapped);
 
-            float a = talk16Alpha;
+            float a = fade;
             var shadowCol = new Color(0f, 0f, 0f, 0.32f * a);
             var panelCol = new Color(0.032f, 0.048f, 0.072f, 0.88f * a);
             var rimCol = new Color(1f, 0.95f, 0.84f, 0.22f * a);
@@ -1030,13 +1047,17 @@ namespace Amherst
                 }
             }
 
-            screen.Word(talk16ActiveWrapped, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
+            screen.Word(words, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
+#if AMHERST_TESTS
+            game.Drawn76(words,head,box);
+#endif
 
             LastDrawnFrame = Time.frameCount;
             LastDrawnRect = box;
             LastCanvasW = W;
             LastCanvasH = H;
             LastOverlappedHud = overlapped;
+            return true;
         }
 
         int Talk16FillKeepOut(float W, float H, Homecoming game)
@@ -1055,7 +1076,7 @@ namespace Amherst
             if (game.Talk16ToastUp)
                 talk16KeepOut[n++] = new Rect(W * 0.5f - 330f, 0f, 660f, 68f);
             if (game.Talk16BannerUp)
-                talk16KeepOut[n++] = new Rect(W - 356f, 68f, 356f, 76f);
+                talk16KeepOut[n++] = new Rect(W - 356f, Homecoming.BannerTop88 - 6f, 356f, 90f);
             return n;
         }
 

@@ -121,7 +121,7 @@ namespace Amherst
                 Quaternion.AngleAxis((kind==2?23:13)*strike,rig.body.right)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-twist*.7f,Vector3.up)*rig.head.rotation;
             Street13Arm(rig,kind,t/.34f);
-            if(coop16Client||strike<=0)return;
+            if(!Coop29OwnCrowd||strike<=0)return;
             var target=f.life21Target;
             // On recovery leave the hand at the contact point, not attached
             // to the retreating (or falling) receiver.
@@ -168,6 +168,18 @@ namespace Amherst
                 }
             }
         }
+        // Solve reach from the actual bone lengths so short arms never lock straight.
+        static float Reach64(BodySide arm,float flex){
+            float a=Vector3.Distance(arm.upper.position,arm.lower.position);
+            float b=Vector3.Distance(arm.lower.position,arm.wrist.position);
+            return Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(flex*Mathf.Deg2Rad));
+        }
+        static void Palm64(BodySide arm,Vector3 fingers,Vector3 normal){
+            var along=Life21Knuckle(arm)-arm.wrist.position;
+            var across=arm.digits[1,0].position-arm.digits[4,0].position;
+            var from=Quaternion.LookRotation(along,Vector3.Cross(along,across)*arm.sign);
+            arm.wrist.rotation=Quaternion.LookRotation(fingers,normal)*Quaternion.Inverse(from)*arm.wrist.rotation;
+        }
         static void Life21Gesture(CastRig rig,BodySide arm,Life21Pose pose,float size,float beat){
             bool right=arm.sign>0;
             var outwards=rig.body.right*arm.sign;var u=Vector3.up;var f=rig.body.forward;
@@ -193,7 +205,10 @@ namespace Amherst
                 case Life21Pose.Palms:
                     offset=f*.36f-u*(.18f+.05f*beat)+outwards*.07f;break;
                 case Life21Pose.Arms:
-                    offset=f*.21f-u*(.11f+.06f*beat)+outwards*.44f;break;
+                    var direction=(f*.32f-u*(.17f+.035f*beat)+outwards*.25f).normalized;
+                    ArmTo(arm,arm.upper.position+direction*Reach64(arm,70+beat*4),outwards-u*2-f);
+                    Palm64(arm,f+outwards*.48f+u*.12f,u);
+                    return;
                 case Life21Pose.Hips:
                     ArmTo(arm,arm.thigh.position+(outwards*.11f+u*.09f+f*.06f)*size,outwards-f);return;
                 default:return;
@@ -203,14 +218,14 @@ namespace Amherst
             var along=Life21Knuckle(arm)-arm.wrist.position;
             if(pose==Life21Pose.Point||pose==Life21Pose.HandsUp||pose==Life21Pose.Shove||pose==Life21Pose.Film)
                 arm.wrist.rotation=Quaternion.FromToRotation(along,pose==Life21Pose.Point?f:u)*arm.wrist.rotation;
-            if(pose==Life21Pose.Palms||pose==Life21Pose.Arms)
+            if(pose==Life21Pose.Palms)
                 arm.wrist.rotation=Quaternion.AngleAxis(-arm.sign*95,arm.wrist.position-arm.lower.position)*arm.wrist.rotation;
         }
 
         // Inspect the tire from the curb, then trace the edge of the bumper.
         // Stay where A stopped us, even if the car is out of reach.
         void Life21Inspect(Folk f,CastRig rig){
-            if(coop16Client||life21Stage!=Life21Stage.Look||f.life21!=1)return;
+            if(!Coop29OwnCrowd||life21Stage!=Life21Stage.Look||f.life21!=1)return;
             for(int i=0;i<2;i++){
                 ref var d=ref life21Pair[i];
                 if(!Life21Has(d.actor,out var driver)||driver!=f||!Life21Valid(d.car,d.uid))continue;
@@ -232,10 +247,13 @@ namespace Amherst
         }
         partial void Life21PoseBody(Folk f,CastRig rig,float dt){
             if(!Life21On||f.near<0||f.rag!=null||f.state==FolkState.Sitting)return;
+            if(f.life21==0&&f.life21Motion.id==0)return;
+            bool claimed=Coop29OwnCrowd&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
+            Life21Upper59(f,rig,dt,claimed);
+        }
+        void Life21Upper59(Folk f,CastRig rig,float dt,bool claimed){
             ref var m=ref f.life21Motion;
             int frame=Time.frameCount;
-            if(f.life21==0&&m.id==0)return;
-            bool claimed=!coop16Client&&f.life21!=0&&Life21Claimed(folkPoolUser[f.near],f.id);
             var pose=claimed?Life21Pose.None:f.life21Pose;
             bool phone=!claimed&&f.act==Doing.Phone&&f.life21!=0;
             if(m.id!=f.id||m.rig!=rig||frame-m.frame>1){
@@ -274,7 +292,7 @@ namespace Amherst
                     Quaternion.AngleAxis(pose==Life21Pose.Look?12:-pitch*.6f,rig.body.right)*rig.head.rotation;
                 Life21Gesture(rig,rig.left,pose,f.scale,beat);
                 if(!Has(f,StreetKit.Item.Umbrella))Life21Gesture(rig,rig.right,pose,f.scale,beat);
-                if(pose==Life21Pose.Shove&&!coop16Client){
+                if(pose==Life21Pose.Shove&&Coop29OwnCrowd){
                     var target=f.life21Target;
                     if(target!=null&&target.id==f.life21TargetId&&target.life21==f.life21&&Life21Rig(target,out var other)){
                         Life21Palm(rig.left,rig,Life21PalmGoal(other,target.scale,-1));

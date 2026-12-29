@@ -46,7 +46,7 @@ namespace Amherst
             public GameObject holder;
         }
         sealed class Rag10Body{
-            public bool used,loose,rising,risen,frozen,hard,thumped;
+            public bool used,loose,rising,risen,frozen,hard,thumped,landed76;
             public Rag10Doll doll;
             public Folk folk;
             public int folkId,female;
@@ -81,10 +81,12 @@ namespace Amherst
             rag10Skin=new PhysicsMaterial("Person"){dynamicFriction=.62f,staticFriction=.75f,bounciness=.04f};
             Physics.IgnoreLayerCollision(Rag10Layer,11);   // wheels do not ride up on people
             Physics.IgnoreLayerCollision(Rag10Layer,13);
+            if(!Valley.Headless&&!coop16ServerOn)Init80();
             rag10Ready=true;
         }
         void Rag10Dispose(){
             foreach(var d in rag10Dolls.Values)if(d.holder)Destroy(d.holder);
+            Dispose80();
             rag10Dolls.Clear();
             if(rag10Skin)Destroy(rag10Skin);
             rag10Ready=false;
@@ -176,21 +178,21 @@ namespace Amherst
             return d;
         }
         // Sizes follow this person's build.
-        void Rag10Size(Rag10Doll d,int female){
-            float slim=female==1?.9f:1,mass=female==1?.86f:1;
+        void Rag10Size(Rag10Doll d,int female,float size){
+            float slim=(female==1?.9f:1)*size,mass=female==1?.86f:1;
             for(int i=0;i<d.count;i++){
                 float len=d.end[i]?Mathf.Max(.08f,(d.end[i].position-d.bone[i].position).magnitude):.2f;
                 var dir=d.dir[i];
                 if(d.shape[i] is BoxCollider box){
-                    if(i==0){box.size=new Vector3(.29f,.17f,.18f)*slim;box.center=new Vector3(0,.015f,0);}
+                    if(i==0){box.size=new Vector3(.29f,.17f,.18f)*slim;box.center=new Vector3(0,.015f,0)*size;}
                     else if(i==1){box.size=new Vector3(.25f*slim,len,.16f*slim);box.center=dir*(len*.5f);}
                     else if(i==2){box.size=new Vector3(.3f*slim,len,.18f*slim);box.center=dir*(len*.5f);}
-                    else{box.size=new Vector3(.09f,.09f,.24f)*slim;box.center=new Vector3(0,-.045f,.065f);}
-                }else if(d.shape[i] is SphereCollider ball){ball.radius=.1f*slim;ball.center=new Vector3(0,.08f,.01f);}
+                    else{box.size=new Vector3(.09f,.09f,.24f)*slim;box.center=new Vector3(0,-.045f,.065f)*size;}
+                }else if(d.shape[i] is SphereCollider ball){ball.radius=.1f*slim;ball.center=new Vector3(0,.08f,.01f)*size;}
                 else{
                     var cap=(CapsuleCollider)d.shape[i];
                     float radius=(i<6?.075f:i<8?.052f:i<12?.048f:.04f)*slim;
-                    if(i>=12)len+=.15f;                       // the hand goes with the forearm
+                    if(i>=12)len+=.15f*size;                       // the hand goes with the forearm
                     var a=new Vector3(Mathf.Abs(dir.x),Mathf.Abs(dir.y),Mathf.Abs(dir.z));
                     cap.direction=a.x>a.y&&a.x>a.z?0:a.y>a.z?1:2;
                     cap.radius=radius;cap.height=len+radius;cap.center=dir*(len*.5f);
@@ -202,8 +204,8 @@ namespace Amherst
         // ---------------------------------------------------------- start
         // Pose the bodies on the rig as it stands. velocity: the whole person's,
         // on top of what each limb was already doing.
-        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity){
-            Rag10Size(d,female);
+        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity,float size){
+            Rag10Size(d,female,size);
             var rigTurn=Quaternion.identity;
             for(int i=0;i<d.count;i++){
                 d.now[i]=d.bone[i].position;
@@ -247,7 +249,7 @@ namespace Amherst
                 bool over=Physics.ComputePenetration(a,d.body[i].position,d.body[i].rotation,b,d.body[k].position,d.body[k].rotation,out _,out _);
                 Physics.IgnoreCollision(a,b,over||(i>=4&&k>=4&&i<10&&k<10&&(i&1)==(k&1)));
             }
-            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=false;r.female=female;
+            r.doll=d;r.used=r.loose=true;r.rising=r.risen=r.frozen=r.thumped=r.landed76=false;r.female=female;
             r.age=r.still=r.down=r.rise=r.restedAt=0;r.from=d.now[0];r.thrown=0;
             r.head=d.bone[3];
             r.leftHand=d.end[12];r.rightHand=d.end[13];
@@ -279,6 +281,7 @@ namespace Amherst
         }
         void Rag10End(Rag10Body r){
             if(r==null||!r.used)return;
+            Restore80(r);
             Rag10Park(r);
             r.used=r.rising=r.risen=false;r.folk=null;r.doll=null;
         }
@@ -289,7 +292,7 @@ namespace Amherst
             var d=Rag10DollFor(rig);if(d==null)return null;
             r.folk=null;r.hitSpeed=velocity.magnitude;r.hard=false;
             r.skeleton=new Folk9Body(folk9Library,female,rig.body,rig.named);
-            Rag10Activate(r,d,female,velocity);
+            Rag10Activate(r,d,female,velocity,rig.WorldSize);
             if(impulse!=Vector3.zero){
                 int near=0;float best=1e9f;
                 for(int i=0;i<d.count;i++){float m=(d.body[i].worldCenterOfMass-impulseAt).sqrMagnitude;if(m<best){best=m;near=i;}}
@@ -344,6 +347,12 @@ namespace Amherst
                     if(float.IsNaN(p.x+p.y+p.z+v.x+v.y+v.z)){bad=true;break;}
                     if(v.sqrMagnitude>cap*cap){v=v.normalized*cap;body.linearVelocity=v;rag10Capped++;}
                     float ground=Rag10Ground(p),low=Rag10Lowest(body,d.shape[i]);
+                    // Feet often touch down before the body falls.
+                    if(i<=2&&!r.landed76&&low<=ground+.025f&&dt>0){
+                        r.landed76=true;
+                        float speed76=Mathf.Max(-v.y,(d.now[i].y-p.y)/dt);
+                        if(!Valley.Headless&&speed76>.7f)FallSound76(p,speed76);
+                    }
                     if(low<ground-.022f){
                         // The streamed road may be missing, and kerbs are only paint here.
                         p.y+=ground-.018f-low;body.position=p;

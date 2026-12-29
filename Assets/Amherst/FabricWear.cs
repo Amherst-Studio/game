@@ -81,9 +81,9 @@ namespace Amherst {
         readonly List<int> wearIndex=new List<int>();
         void FabricWearSills(FabricBuilt built){
             wearPosition.Clear();wearNormal.Clear();wearUv.Clear();wearIndex.Clear();
-            if(built.groups==null)return;
+            Finish68(built,set.cells[built.cell]);
             var centre=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72));
-            foreach(var group in built.groups){
+            if(built.groups!=null)foreach(var group in built.groups){
                 var kit=set.kits[group.kit];
                 if(!kit.name.StartsWith("win"))continue;
                 Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;

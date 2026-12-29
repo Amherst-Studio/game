@@ -59,6 +59,8 @@ namespace Amherst
         void Crash8Start(float along,float side,float yaw,float velocity){
             var map=Crash8At(along,side);
             float bearing=Mathf.Atan2(crash8Along.x,-crash8Along.y)+yaw*Mathf.Deg2Rad;
+            // Each case needs a whole car: after a few of them the same one burns out.
+            Wreck31Forget(Wreck31Active);Wreck31Mend();
             Place(map,bearing);
             town.Stream(map,true);
             Crash8CarsClear();

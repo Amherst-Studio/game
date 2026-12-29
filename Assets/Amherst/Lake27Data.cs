@@ -91,6 +91,7 @@ namespace Amherst
         }
         Lake27Data(string folder){
             ReadGround(Path.Combine(folder,"ground.bin"));
+            LakeviewGrade66();
             cover=File.ReadAllBytes(Path.Combine(folder,"cover.bin"));
             if(BitConverter.ToUInt32(cover,0)!=0x31434b4c||BitConverter.ToInt32(cover,8)!=72)throw new InvalidDataException("Expected LKC1");
             for(int i=0,at=12,n=BitConverter.ToInt32(cover,4);i<n;i++,at+=4+72*72){
@@ -156,6 +157,27 @@ namespace Amherst
                         poly=Array.Empty<Vector2>(),tall=high,rally=true,low=high<1.7f});
                 }
             FillWater();
+        }
+        // Spread the Lakeview rise across 18 m of road and shoulder before any tile reads it.
+        void LakeviewGrade66(){
+            const int x=(7048-X0+1)/3,z=(-13100-Y0+1)/3,radius=6,side=radius*2+1;
+            var patch=new short[side*side];
+            for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
+                int k=(z+j)*Wide+x+i;
+                float distance=Mathf.Sqrt(i*i+j*j);
+                if(distance>=radius||ground[k]==short.MinValue)continue;
+                int sum=0,total=0;
+                for(int v=-3;v<=3;v++)for(int u=-3;u<=3;u++){
+                    int h=ground[k+v*Wide+u];
+                    if(h==short.MinValue)continue;
+                    int weight=(4-Mathf.Abs(u))*(4-Mathf.Abs(v));
+                    sum+=weight*h;total+=weight;
+                }
+                float blend=Mathf.SmoothStep(1,0,Mathf.InverseLerp(3,radius,distance));
+                patch[(j+radius)*side+i+radius]=(short)Mathf.RoundToInt(blend*(sum/(float)total-ground[k]));
+            }
+            for(int j=0;j<side;j++)for(int i=0;i<side;i++)
+                ground[(z+j-radius)*Wide+x+i-radius]+=patch[j*side+i];
         }
         // Second differences of centimetres, rows then columns, deflated: see tools' join.py.
         void ReadGround(string file){
@@ -417,7 +439,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- one cell for the streamer
         // Everything a tile read brings for the lake's side of it.
-        internal void Fill(WorldData.Tile tile,WorldData data,byte[] reuse,byte[] groundPage){
+        internal void Fill(WorldData.Tile tile,WorldData data,byte[] reuse,byte[] groundPage,bool flight41=false){
             var cell=tile.cell;
             if(roadsAt.TryGetValue(cell,out var ids)){
                 var all=new int[tile.roadIds.Length+ids.Length];
@@ -429,7 +451,9 @@ namespace Amherst
                 tile.pixels=reuse??new byte[WorldData.Pixels*WorldData.Pixels*4];
                 if(tile.ground==null)tile.ground=data.groundwork?.Read(cell,groundPage);
             }
-            Paint(cell,tile.pixels);
+            // North of the seam the flight samples Cover at each root instead
+            // of painting 82,944 pixels that will never reach a ground mesh.
+            if(!flight41||cell.y>=-59)Paint(cell,tile.pixels);
             if(!strip.Contains(cell))return;
             if(bays.TryGetValue(cell,out var cars))foreach(var c in cars){
                 var p=new Vector2(c[0],c[1]);int id=44+(int)c[3];float s=id==44?.925f:id==47?.934f:id==48?.952f:id==49?.964f:.945f;

@@ -58,10 +58,8 @@ namespace Amherst
         int side15SeenImpacts;
         Vector2 side15LastMap=new Vector2(1e9f,1e9f);
         Texture2D side15Dot;
-        AudioSource side15Voice;
-        AudioClip side15Chime,side15FindClip,side15RaceClip;
         Material side15Glow,side15Body,side15WheelMat,side15Wood;
-        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike,side15Ramp,side15Arrow;
+        Mesh side15Wheel,side15Cube,side15Ramp,side15Arrow;
         readonly Material[] side15Paint=new Material[3];
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
@@ -154,11 +152,12 @@ namespace Amherst
             Side15WatchPlace(game);
             Side15SlowClock();
             if(side15Stats){
-                if(Valley.Page!=0||game.Side15Clean)side15Stats=false;
+                if(game.QuestOn84||Valley.Page!=0||game.Side15Clean)side15Stats=false;
                 else if((!Valley.Testing||Pad16.Testing)&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
                 if(!game.Side15InSession)return;      // alone the list holds the timers; a session goes on
             }else if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
                 &&!game.Side15Mask(Side15StatsKey)&&game.Side15Tap(Side15StatsKey)){
+                if(game.RefuseOdd84(Homecoming.LaneOdd84.Job))return;
                 side15Stats=true;
                 if(!game.Side15InSession)return;
             }
@@ -168,7 +167,7 @@ namespace Amherst
             Side15JobsTick(game,dt);
             Side15RacesTick(game,dt);
             Side15StuntsTick(game,dt);
-            Side15FindsTick(game,dt);
+            if(!game.QuestOn84)Side15FindsTick(game,dt);
             side15SeenImpacts=game.Side15Impacts;
         }
 
@@ -176,7 +175,6 @@ namespace Amherst
             side15On=!Valley.Failed("sidejobs");
             if(!side15On)return;
             Side15MakeMeshes();
-            Side15MakeAudio();
             Side15JobsStart();
             Side15RacesStart(game);
             Side15StuntsStart(game);
@@ -270,37 +268,8 @@ namespace Amherst
             game.StreetPay(dollars,why);
         }
 
-        void Side15ChimePlay(AudioClip clip,float gain){
-            if(clip==null||side15Voice==null||Valley.Muted)return;
-            side15Voice.PlayOneShot(clip,gain);
-        }
-
-        void Side15MakeAudio(){
-            side15Voice=gameObject.AddComponent<AudioSource>();
-            side15Voice.playOnAwake=false;side15Voice.spatialBlend=0;side15Voice.loop=false;
-            side15Chime=Side15Tone("side15 fare",660,880,.16f);
-            side15FindClip=Side15Tone("side15 find",520,780,.22f);
-            side15RaceClip=Side15Tone("side15 race",440,660,.28f);
-        }
-
-        static AudioClip Side15Tone(string name,float a,float b,float seconds){
-            const int rate=22050;
-            int n=Mathf.Max(32,Mathf.RoundToInt(seconds*rate));
-            var samples=new float[n];
-            for(int i=0;i<n;i++){
-                float t=i/(float)rate;
-                float env=Mathf.Sin(Mathf.PI*i/(n-1));
-                float f=Mathf.Lerp(a,b,i/(float)(n-1));
-                samples[i]=Mathf.Sin(t*f*Mathf.PI*2)*env*.35f;
-            }
-            var clip=AudioClip.Create(name,n,1,rate,false);
-            clip.SetData(samples,0);
-            return clip;
-        }
-
         void Side15MakeMeshes(){
-            side15Glow=Valley.NewMaterial("LitEmissive");
-            if(side15Glow!=null){side15Glow.SetColor("_BaseColor",new Color(.2f,.7f,.65f));LitGlow.Set(side15Glow,new Color(.25f,.85f,.75f)*1400);}
+            LoadFinds32();
             side15Body=Valley.NewMaterial("Lit");
             side15WheelMat=Valley.NewMaterial("Lit");
             if(side15WheelMat!=null){side15WheelMat.SetColor("_BaseColor",new Color(.04f,.04f,.045f));side15WheelMat.SetFloat("_Smoothness",.2f);}
@@ -311,22 +280,18 @@ namespace Amherst
             }
             side15Wood=Valley.NewMaterial("Lit");
             if(side15Wood!=null){side15Wood.SetColor("_BaseColor",new Color(.46f,.29f,.14f));side15Wood.SetFloat("_Smoothness",.22f);side15Wood.SetFloat("_Metallic",0);}
-            side15Arch=Side15ArchMesh();
             side15Wheel=Side15WheelMesh();
             side15Cube=Side15BoxMesh();
-            side15Ball=Side15BallMesh();
-            side15Spike=Side15SpikeMesh();
             side15Ramp=Side15RampMesh();
             side15Arrow=Side15ArrowMesh();
         }
 
         void Side15DrawWorld(){
             if(!side15Ready||side15Game==null||Valley.Failed("sidejobs"))return;
-            if(side15Game.Side15Clean)return;
+            if(side15Game.Side15Clean||side15Game.QuestOn84)return;
             Side15DrawRivals();
             Side15DrawGates();
             Side15DrawFinds();
-            Side15DrawJobMark();
             Side15DrawRamps();
         }
 
@@ -345,14 +310,10 @@ namespace Amherst
             if(side15Shown){Object.Destroy(side15Shown.gameObject);side15Shown=null;}
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
-            Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
-            side15Ball=null; // Unity owns the shared sphere.
-            Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
+            Side15Drop(ref side15ArchMat);street32Loaded=false;
+            Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
+            Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
-            if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
-            if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
-            if(side15RaceClip){Object.Destroy(side15RaceClip);side15RaceClip=null;}
-            if(side15Voice){Object.Destroy(side15Voice);side15Voice=null;}
             side15Ready=false;side15Game=null;
         }
 
@@ -425,16 +386,6 @@ namespace Amherst
             tex.Apply(false,true);return tex;
         }
 
-        static Mesh Side15ArchMesh(){
-            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 arch"};
-            var v=new Vector3[24];
-            var t=new int[108];
-            Side15BoxInto(v,t,0,new Vector3(-3.4f,0,-.12f),new Vector3(-3.05f,4.2f,.12f));
-            Side15BoxInto(v,t,8,new Vector3(3.05f,0,-.12f),new Vector3(3.4f,4.2f,.12f));
-            Side15BoxInto(v,t,16,new Vector3(-3.4f,3.85f,-.12f),new Vector3(3.4f,4.25f,.12f));
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();
-            return m;
-        }
 
         static void Side15BoxInto(Vector3[] v,int[] t,int vo,Vector3 a,Vector3 b){
             v[vo]=new Vector3(a.x,a.y,a.z);v[vo+1]=new Vector3(b.x,a.y,a.z);v[vo+2]=new Vector3(b.x,b.y,a.z);v[vo+3]=new Vector3(a.x,b.y,a.z);
@@ -516,21 +467,6 @@ namespace Amherst
                 t[k]=i;t[k+1]=j;t[k+2]=i+n;t[k+3]=j;t[k+4]=j+n;t[k+5]=i+n;
             }
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
-        }
-
-        static Mesh Side15BallMesh(){
-            var src=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var mesh=src.GetComponent<MeshFilter>().sharedMesh;
-            src.SetActive(false);
-            Object.Destroy(src);
-            return mesh;
-        }
-
-        static Mesh Side15SpikeMesh(){
-            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 spike"};
-            m.vertices=new[]{new Vector3(0,.7f,0),new Vector3(.45f,-.3f,.45f),new Vector3(.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,.45f)};
-            m.triangles=new[]{0,1,2,0,2,3,0,3,4,0,4,1,1,4,3,1,3,2};
-            m.RecalculateNormals();m.RecalculateBounds();return m;
         }
 
         // Fair clock from route length and the posted limits, in seconds.

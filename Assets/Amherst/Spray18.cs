@@ -48,13 +48,13 @@ namespace Amherst
         Spray18(Mesh chips){
             shard=chips;
             root=new GameObject("Spray 18");
-            rain=Rain(out rainInk);
+            Wreck31Init();rain=Rain(out rainInk);
             splash=Splash(out splashInk);
             crash[0]=Sparks();
             crash[1]=Puffs("Crash dust","CrashDust",64,.95f,2.4f,.3f,3.2f,.1f,CrashFade);
             crash[2]=Glass();
             crash[3]=Puffs("Radiator steam","Steam",48,1.65f,.7f,.6f,3.2f,.25f,CrashFade);
-            tyre[0]=Puffs("Tyre smoke","TyreSmoke",360,1.6f,2.2f,1.8f,4.2f,.25f,TyreFade);
+            tyre[0]=Puffs("Tyre smoke","TyreSmoke",520,1.6f,2.2f,1.8f,4.2f,.25f,TyreFade);
             tyre[1]=Puffs("Tyre dust","TyreDust",160,1.2f,2.2f,.5f,4.2f,.15f,TyreFade);
             tyre[2]=Puffs("Tyre spray","TyreSpray",96,.55f,1.2f,-5,2.6f,0,TyreFade);
         }
@@ -284,7 +284,7 @@ namespace Amherst
             foreach(var ps in tyre){Hold(ps,false);ps.Emit(one,1);}
         }
 
-        internal void HoldCrash(bool still){foreach(var ps in crash)Hold(ps,still);}
+        internal void HoldCrash(bool still){Hold(wreck31Flame,still);Hold(wreck31Soot,still);foreach(var ps in crash)Hold(ps,still);}
         internal void HoldTyre(bool still){foreach(var ps in tyre)Hold(ps,still);}
         internal void Crash(int kind,Vector3 at,Vector3 velocity,float size,float life){
             var one=new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life};
@@ -296,9 +296,10 @@ namespace Amherst
             }else one.startSize=size;
             crash[kind].Emit(one,1);
         }
+        internal static Color Burnout20Tint=Color.white;            // Burnout20.cs
         // The old puffs gave half their width.
         internal void Tyre(int kind,Vector3 at,Vector3 velocity,float half,float life,float alpha){
-            var one=new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life,startSize=half*2,startColor=new Color(1,1,1,Mathf.Clamp01(alpha))};
+            var one=new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life,startSize=half*2,startColor=new Color(Burnout20Tint.r,Burnout20Tint.g,Burnout20Tint.b,Mathf.Clamp01(alpha))};
             tyre[kind].Emit(one,1);
         }
 
