@@ -134,13 +134,16 @@ namespace Amherst
             {"run_wood",new Cue76("fx.run_wood",8)},
         };
 
+        internal static void Register80(string group){
+            cues76[group.Substring(3)]=new Cue76(group,2);
+        }
         internal static void Fx76(string key,Vector3 at,float strength=1)=>Effect76(key,at,strength,false);
         internal bool InterfaceMuted76=>mute;
         internal static void Ui76(string key)=>Effect76(key,Valley.CamPos,1,true);
 
         static bool Effect76(string key,Vector3 at,float strength,bool ui){
             if(Valley.Headless||strength<=0||!cues76.TryGetValue(key,out var cue))return false;
-            float reach=ui?8:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
+            float reach=ui?8:key=="train"?1600:key=="stands"||key=="tower"||key=="bell"?280:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
             if(!ui&&Game&&Game.rooms19Room!=null)reach*=.5f;
             if((at-Valley.CamPos).sqrMagnitude>reach*reach)return false;
             var line=Voice76.Pick76(cue.group,500+cue.next);
@@ -148,7 +151,15 @@ namespace Amherst
             if(cue.baseGain==0)cue.baseGain=line.gain;
             line.gain=cue.baseGain*Mathf.Clamp(strength,0,1.5f)*((cue.next&1)==0?1:.96f);
             // A shot may take the place of a footstep when everything sounds at once.
-            int rank=key.StartsWith("walk_",System.StringComparison.Ordinal)||key.StartsWith("run_",System.StringComparison.Ordinal)||key=="shell"?0:1;
+            int rank=key switch{
+                "pistol" or "rifle" or "smg" or "shotgun" or "revolver" or "thunder"=>2,
+                "train" or "bell" or "cafe" or "market" or "playground" or "pond" or "rain" or "storm" or "leaves" or "crickets" or "distant"=>-1,
+                "wetshoe" or "wetheel" or "parkwet" or "wetjog" or "shell"=>0,
+                _=>line.world80?-1:key.StartsWith("walk_",System.StringComparison.Ordinal)||key.StartsWith("run_",System.StringComparison.Ordinal)?0:
+                    key.EndsWith("_far",System.StringComparison.Ordinal)?2:1
+            };
+            if(key=="train")line.near=125;
+            else if(key=="bell"||key=="tower"||key=="stands")line.near=25;
             bool played=ui?Game&&!Game.mute&&Game.voice14&&Game.voice14.Cue76(line,cue.next):
                 Voice76.Play76(line,0,rank,at,reach);
             if(played)cue.next=(cue.next+1)%cue.count;

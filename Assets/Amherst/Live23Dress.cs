@@ -384,14 +384,17 @@ namespace Amherst
             void Play(AudioClip clip){if(voice&&clip&&!Valley.Muted)voice.PlayOneShot(clip,.3f);}
             public int Horns;
             void Horn(){if(hooter&&!Valley.Muted){hooter.Play();Horns++;}}
-            void Wave(){waving=4;}
+            void Wave(){waving=4;if(flag)Fx76("canvas",flag.position,.4f);}
             void Cheer(int who){
                 if(who<0||who>=Cars||race==null)return;
                 int id=race.Cars[who].driver;
                 if(id<0||cars[id]==null)return;
                 float best=30*30;cheerAt=-1;
                 for(int i=0;i<groups.Length;i++){float d=(groups[i]-cars[id].map).sqrMagnitude;if(d<best){best=d;cheerAt=i;}}
-                if(cheerAt>=0)cheering=2.5f;
+                if(cheerAt>=0){
+                    if(cheering<=0)Fx76("cheers",g.TownData.World(groups[cheerAt],1.5f),.64f);
+                    cheering=2.5f;
+                }
             }
 
             // ---- people

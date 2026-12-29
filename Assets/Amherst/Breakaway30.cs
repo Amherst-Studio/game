@@ -375,10 +375,9 @@ namespace Amherst
         internal int broke30,flights30;
         float breakaway30Npc=-1;          // what the last traffic car or police car that paid was left with, m/s
         Material give30Iron;
-        AudioClip give30Hiss;
 
         sealed class Fountain30{
-            public GameObject root;public ParticleSystem water;public AudioSource hiss;public float left;public Vector2 map;
+            public GameObject root;public ParticleSystem water;public float left;public Vector2 map;
         }
         Fountain30[] fountains30;
         readonly Collider[] give30Near=new Collider[24];
@@ -678,20 +677,6 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ sound and water
-        static AudioClip Noise30(string name,float seconds,Func<float,float,float> shape){
-            const int rate=22050;
-            var data=new float[(int)(rate*seconds)];
-            var random=new System.Random(30);
-            for(int i=0;i<data.Length;i++)data[i]=shape(i/(float)rate,(float)random.NextDouble()*2-1);
-            var clip=AudioClip.Create(name,data.Length,1,rate,false);
-            clip.SetData(data,0);
-            return clip;
-        }
-        AudioSource Source30(GameObject go){
-            var a=go.AddComponent<AudioSource>();
-            a.playOnAwake=false;a.spatialBlend=1;a.minDistance=4;a.maxDistance=60;a.rolloffMode=AudioRolloffMode.Linear;
-            return a;
-        }
         void Sound30(Vector3 at,byte give,float speed){
             if(Valley.Headless||mute||!On(Valley.Sys.Audio))return;
             Fx76(give==Give30Hydrant?"hydrant":give==Give30Lamp?"lamp":"metal",at,Mathf.Clamp(speed/14,.4f,1));
@@ -719,7 +704,6 @@ namespace Amherst
             }
             var disc=new Mesh{name="Wet road",vertices=round,uv=uv,triangles=tris};
             disc.RecalculateNormals();disc.RecalculateBounds();
-            give30Hiss=Noise30("Water",1.5f,(t,n)=>.22f*n);
             for(int i=0;i<Give30Fountains;i++){
                 var f=fountains30[i]=new Fountain30();
                 f.root=new GameObject("Hydrant fountain");f.root.SetActive(false);f.root.transform.SetParent(solid8Root,false);
@@ -740,7 +724,6 @@ namespace Amherst
                 var cone=f.water.shape;cone.shapeType=ParticleSystemShapeType.Cone;cone.angle=4;cone.radius=.07f;
                 var draw=go.GetComponent<ParticleSystemRenderer>();
                 draw.sharedMaterial=drop;draw.shadowCastingMode=ShadowCastingMode.Off;draw.renderMode=ParticleSystemRenderMode.Billboard;
-                f.hiss=Source30(f.root);f.hiss.loop=true;f.hiss.clip=give30Hiss;f.hiss.volume=.5f;
             }
         }
         void Fountain30Start(Vector2 map,Vector3 foot,float remaining){
@@ -752,7 +735,6 @@ namespace Amherst
             best.root.transform.position=foot;
             best.root.SetActive(true);
             best.water.Clear(true);best.water.Play(true);
-            if(!mute&&On(Valley.Sys.Audio))best.hiss.Play();
             flights30++;
         }
         internal int Fountains30(Vector2 map){
@@ -774,7 +756,7 @@ namespace Amherst
                 if(f.left<=0)continue;
                 f.left-=dt;
                 if(f.left<=2&&f.water.isEmitting)f.water.Stop(true,ParticleSystemStopBehavior.StopEmitting);
-                if(f.left<=0){f.hiss.Stop();f.root.SetActive(false);continue;}
+                if(f.left<=0){f.root.SetActive(false);continue;}
                 Push30(f,dt);
             }
             for(int i=0;i<gone30.Count;i++){
@@ -831,7 +813,7 @@ namespace Amherst
             var g=gone30[i];
             gone30.RemoveAt(i);
             if(fountains30!=null)foreach(var f in fountains30)if(f.left>0&&(f.map-g.map).sqrMagnitude<.01f){
-                f.left=0;f.hiss.Stop();f.root.SetActive(false);
+                f.left=0;f.root.SetActive(false);
             }
             solid8.broken.Remove(g.key);
             solid8BrokenAt.Remove(g.map);

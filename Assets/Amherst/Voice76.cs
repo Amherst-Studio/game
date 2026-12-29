@@ -17,6 +17,7 @@ namespace Amherst
             public int voice;                           // who speaks: one number per recorded person, across all packs
             public bool female;
             public string text;                         // for the bubble and for friends, empty for a scream
+            public bool loop80,world80;
             public string file;                         // beside pack.json
             public float gain=1,near=4;                 // meters of full loudness
             [NonSerialized] public AudioClip clip;
@@ -24,7 +25,7 @@ namespace Amherst
             [NonSerialized] public float last=-999;
             [NonSerialized] internal Line76 reply76;
         }
-        [Serializable] sealed class Pack76 { public Line76[] lines; }
+        [Serializable] internal sealed class Pack76 { public Line76[] lines; }
         sealed class Mouth76 { public AudioSource source;public AudioLowPassFilter filter76;public Transform follow;public Line76 line;public int speaker,rank;public float until; }
         static readonly Dictionary<(string,int),Line76> cast76=new Dictionary<(string,int),Line76>();
         static readonly Dictionary<string,float> heard76=new Dictionary<string,float>();
@@ -36,7 +37,7 @@ namespace Amherst
             return count;
         }
 
-        const int Mouths=28,Loads=6;
+        const int Mouths=24,Loads=6;
         static Voice76 live76;
         static readonly Dictionary<string,List<Line76>> groups76=new Dictionary<string,List<Line76>>();
         static readonly Dictionary<string,Line76> texts76=new Dictionary<string,Line76>();
@@ -94,6 +95,11 @@ namespace Amherst
                         cast76.TryAdd((line.text,line.voice),line);
                         heard76[line.text]=-999;
                     }
+                    if(line.loop80){
+                        if(!File.Exists(line.path)){Failed76++;Lines76++;Debug.LogError("Missing world loop "+line.file);}
+                        continue;
+                    }
+                    if(line.world80&&line.voice==500)Homecoming.Register80(line.group);
                     waiting76.Enqueue(line);Lines76++;
                 }
             }
@@ -123,6 +129,11 @@ namespace Amherst
 #endif
             Load76();
             Count76(out bool loud);
+            Duck80=false;
+            foreach(var m in mouths76){
+                if(m.line==null)continue;
+                if(m.rank>=2||People76(m.line)||m.line.voice<200){Duck80=true;break;}
+            }
             bool cabin=Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
             for(int i=0;i<Mouths;i++){
                 var m=mouths76[i];
@@ -130,9 +141,13 @@ namespace Amherst
                 if(Valley.Muted||!m.source.isPlaying&&!AudioListener.pause&&Time.unscaledTime>m.until){Shut76(m);continue;}
                 if(m.follow)m.source.transform.position=m.follow.position;
                 bool street=People76(m.line)&&m.source.spatialBlend>0;
-                bool closed=street&&cabin;
-                if(m.filter76.enabled!=closed)m.filter76.enabled=closed;
-                m.source.volume=m.line.gain*Mathf.Max(.25f,MixBus.AmbienceVolume)*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
+                bool outside=m.line.voice>=500&&m.source.spatialBlend>0;
+                float range=outside?(m.source.transform.position-Valley.CamPos).sqrMagnitude:0;
+                bool closed=street&&cabin||outside&&(cabin||Homecoming.Rooms19Inside)&&range>64;
+                bool dull=closed||range>225;
+                if(dull)m.filter76.cutoffFrequency=closed?1550:Mathf.Lerp(9500,2400,Mathf.InverseLerp(225,2500,range));
+                if(m.filter76.enabled!=dull)m.filter76.enabled=dull;
+                m.source.volume=m.line.gain*(m.rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(closed?.38f:1)*(street&&loud&&m.rank==0?.28f:1);
             }
 #if AMHERST_TESTS
             ticks76+=System.Diagnostics.Stopwatch.GetTimestamp()-start76;frames76++;
@@ -143,7 +158,7 @@ namespace Amherst
                 var (line,request)=loading76[i];
                 if(!request.isDone)continue;
                 if(request.result==UnityWebRequest.Result.Success)line.clip=DownloadHandlerAudioClip.GetContent(request);
-                if(line.clip)Loaded76++;
+                if(line.clip){if(line.world80)line.clip.name=line.file;Loaded76++;}
                 else{Failed76++;Debug.LogError("AMHERST voice missing: "+line.group+" "+line.file);}
                 request.Dispose();loading76.RemoveAt(i);
             }
@@ -171,13 +186,15 @@ namespace Amherst
             return best;
         }
         // The recording of a line that came as text, from a friend's machine or from the talk book.
+        internal static Line76 Loop80(string group,int index)=>groups76.TryGetValue(group,out var bank)&&bank.Count>0?bank[index%bank.Count]:null;
+        internal static bool Duck80{get;private set;}
         internal static Line76 Find76(string text)=>text!=null&&texts76.TryGetValue(text,out var line)?line:null;
         internal static Line76 Find76(string text,int voice)=>text!=null&&cast76.TryGetValue((text,voice),out var line)?line:null;
 
         // speaker: any number of its own per person or car, 0 for effects. A person says one thing at a time;
         // a higher rank cuts in (0 chatter, 1 warning, 2 shout, 3 pain). False: nothing is heard.
         internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false){
-            if(!live76||line==null||!line.clip||Valley.Muted)return false;
+            if(!live76||line==null||!line.clip||Valley.Muted||line.world80&&Homecoming.Game&&Homecoming.Game.InterfaceMuted76)return false;
             var ear=Valley.CamPos;
             float gap=(at-ear).sqrMagnitude;
             if(gap>reach*reach)return false;
@@ -192,7 +209,9 @@ namespace Amherst
                 }
                 if(full&&!People76(m.line))continue;
                 if(m.line==null){if(free==null||free.line!=null)free=m;}
-                else if(m.rank<rank&&(free==null||free.line!=null&&m.rank<free.rank))free=m;
+                else if((m.rank<rank||rank<0&&m.rank==rank&&(m.source.transform.position-ear).sqrMagnitude>gap)
+                        &&(free==null||free.line!=null&&(m.rank<free.rank||m.rank==free.rank&&
+                            (m.source.transform.position-ear).sqrMagnitude>(free.source.transform.position-ear).sqrMagnitude)))free=m;
             }
             if(free==null)return false;
             Shut76(free);
@@ -203,7 +222,7 @@ namespace Amherst
             free.filter76.enabled=crowd&&!radio76&&Homecoming.Game!=null&&Homecoming.Game.ClosedCar76;
             if(crowd)heard76[line.text]=Time.unscaledTime;
             s.transform.position=at;s.clip=line.clip;s.minDistance=line.near;s.maxDistance=reach;
-            s.volume=line.gain*Mathf.Max(.25f,MixBus.AmbienceVolume)*(free.filter76.enabled?.38f:1);
+            s.volume=line.gain*(rank<0?MixBus.AmbienceVolume*(Duck80?.58f:1):Mathf.Max(.25f,MixBus.AmbienceVolume))*(free.filter76.enabled?.38f:1);
             s.pitch=1;s.Play();
             line.last=Time.unscaledTime;
             Spoken76++;Last76=line.group;

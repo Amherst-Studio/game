@@ -31,6 +31,27 @@ namespace Amherst
         static int Rank76(string group)=>group.EndsWith(".calm",System.StringComparison.Ordinal)?0:
             group.EndsWith(".annoyed",System.StringComparison.Ordinal)?1:2;
 
+        Line Witness80(string group,Folk f){
+            int voice=Cast76(f);
+            if(group==Gun76&&voice%4==1){
+                bool female=activePerson!=null&&activePerson.person&&activePerson.person.female;
+                bool fired=false;
+                float best=guns27Out?(player-f.map).sqrMagnitude:45*45;
+                if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
+                    var guest=coop16Guests[i];
+                    if(i==Coop16Me||guest==null||!guest.here||!guest.heard||guest.rig==null||!guest.rig.person)continue;
+                    int held=guest.pose.held;
+                    if(held!=2&&(held<36||held>39))continue;
+                    float d=(guest.map-f.map).sqrMagnitude;
+                    bool shot=guest.firedAt77>=0&&Valley.Time-guest.firedAt77<.65f;
+                    if(d<45*45&&(shot&&!fired||shot==fired&&d<best)){
+                        best=d;fired=shot;female=guest.rig.person.female;
+                    }
+                }
+                if(female)group="people.gunWoman.afraid";
+            }
+            return Voice76.Pick76(group,voice);
+        }
         string State76(Folk f,string cue){
             if(f.pinned&&f.act==Doing.Phone)return Call76;
             if(f.guns27HurtId==f.id&&f.guns27Hurt>0&&(f.flinch>0||cue==Hurt76))return Hurt76;
@@ -95,7 +116,7 @@ namespace Amherst
             if(c.response!=null&&c.line>0)cue=WordCue76(c.response.when);
             if(cue==null||Valley.Probe("-talk22Probe"))return;
             cue=State76(f,cue);
-            var line=c.Background&&c.line==1?c.reply76:Voice76.Pick76(cue,Cast76(f));
+            var line=c.Background&&c.line==1?c.reply76:Witness80(cue,f);
             if(c.Background){
                 if(c.line==0){
                     c.reply76=c.b>=0?Voice76.Pick76("people.reply.calm",Cast76(folks[c.b])):line?.reply76;
@@ -146,7 +167,7 @@ namespace Amherst
             string group=State76(f,cue);
             if(Valley.Time<nextCrowd76&&Rank76(group)<2)return false;
             if(current22.scene!=null&&(slot==current22.a||slot==current22.b))TalkSuspend22(Valley.Time);
-            var line=Voice76.Pick76(group,Cast76(f));
+            var line=Witness80(group,f);
             if(line==null&&group==Run76)line=Voice76.Pick76(Fear76,Cast76(f));
 #if AMHERST_TESTS
             attempts76++;

@@ -136,7 +136,11 @@ namespace Amherst
             if(inside==null)return;
             var r=inside.room;
             var a=r.actions[index];
-            if(a.verb=="ride"){Leave();return;}
+            var point80=r.Map(a.x,a.y);
+            var at80=new Vector3(point80.x,inside.floorY+1,-point80.y);
+            if(a.verb=="ride"){Homecoming.Fx76("lift",at80,.58f);Leave();return;}
+            if(a.verb=="read")Homecoming.Fx76("page",at80,.32f);
+            if(a.service=="looks")Homecoming.Fx76("scissors",at80,.34f);
             // The gun counter: a screen of its own, and a clerk who may say no.
             if(a.service=="guns"){CloseCard();Shops15Host.Store30Open(r.title);return;}
             int shop=ShopOf(r,a);

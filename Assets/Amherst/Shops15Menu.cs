@@ -265,6 +265,7 @@ namespace Amherst
         void Shops15BuyFood(int slot)
         {
             if(!Shops15Pay(Skills16.ShopPrice(Shops15Places.FoodPrice[slot]),"meal"))return;
+            Homecoming.Fx76("till",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.38f);
             shops15Game.Shops15Health=shops15Game.Shops15Health+Shops15Places.FoodHeal[slot];
             if(Shops15Places.FoodFx[slot]==1)shops15Sprint=60f;
             if(Shops15Places.FoodFx[slot]==2)shops15Calm=60f;
