@@ -429,7 +429,6 @@ namespace Amherst
                 var p=track14.Sample(s,out float yaw,out _,out bool back);
                 var d=Direction(yaw);
                 pathPoint[at+k]=p+Right14(d)*Side14(s,out _)+slip14*Mathf.Clamp01(1-k*.25f);
-                if(car.wreck124.passing)pathPoint[at+k]+=Right14(d)*Mathf.MoveTowards(car.offset86,car.crash8Want,k*PathStep*.4f);
                 pathDir[at+k]=back?-d:d;
             }
             while(junction14<track14.junctions.Count&&track14.junctions[junction14].s<s14-1)junction14++;
@@ -562,6 +561,7 @@ namespace Amherst
         }
         string stuckWhy14="",halt14="";
         void Drive14(Neighbor car,int slot,float dt){
+            car.stuck=0;
             if(track14==null){car.speed=0;return;}
             if(loose14){
                 // Back on its wheels after a knock: carry on from where it lies.
@@ -572,7 +572,7 @@ namespace Amherst
                 var on=track14.Sample(s14,out float turn,out _,out _);
                 sideFrom14=0;slip14=car.lane-on;slipYaw14=Angle(turn,Heading(car.forward));
             }
-            if(stand14){car.stuck=car.speed=0;car.braking=true;return;}
+            if(stand14){car.speed=0;car.braking=true;return;}
             // Backed away from a parked car: from here the line is laid anew.
             if(relay14&&retreat14<=0){relay14=false;if(!replanning14)Relay14();}
             Vector2 lane=car.lane;
@@ -587,12 +587,12 @@ namespace Amherst
             float stuckGap=-1;                 // to one ahead that has stood longer than any light
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
-                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Wreck124Rounds(car,other)||Rounds22(car,other))continue;
+                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
                 float facing=Vector2.Dot(dir,other.forward);
                 float gap=Ahead14(car,other.lane,at,Mathf.Abs(facing)>.8f?1.9f:2.3f);
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
                 float lead=Mathf.Max(0,other.speed*facing);
-                following=Mathf.Min(following,QueueSpeed(gap-PassRoom88(other),lead));
+                following=Mathf.Min(following,QueueSpeed(gap-other.stops128Room,lead));
                 // One that has stood longer than any light lasts is stuck itself: no queue worth waiting three times as long for.
                 if(facing>.7f&&gap<12&&other.speed<1&&other.stuck<45)queue=true;
                 if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
@@ -628,13 +628,12 @@ namespace Amherst
                 }
             }
             // Behind a car that will not move again, and not on the way past it: round.
-            if(car.wreck124.site==0&&stuckGap>=0&&level==null&&passWant14==0&&car.crash8Past==0){
+            if(stuckGap>=0&&level==null&&passWant14==0&&car.crash8Past==0){
                 // Stops with room to turn, and does not creep up again once it has backed away.
                 following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,stuckGap-12.5f)));
                 if(yield14==null&&retreat14<=0&&car.speed<.1f&&block14>1.5f)TurnShort14(car,stuckGap,"a car that stays");
             }
-            if(!back&&!car.wreck124.passing&&car.wreck124.back<=0)FaceOff14(car,dir,at,level,dt);
-            if(car.wreck124.back>0&&retreat14<=0&&s14>0)retreat14=Mathf.Min(s14,car.wreck124.back);
+            if(!back)FaceOff14(car,dir,at,level,dt);
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length;w++){
                 if(!Valley.Walkers[w].crossing||(Valley.Walkers[w].map-lane).sqrMagnitude>30*30)continue;
                 float gap=Ahead14(car,Valley.Walkers[w].map,at,2.2f);
@@ -655,13 +654,13 @@ namespace Amherst
             float stop=roam14?float.PositiveInfinity:Mathf.Sqrt(2*body14.comfort*Mathf.Max(0,left-.05f));
             if(!roam14&&left<1.2f)stop=Mathf.Max(stop,.45f);
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
+            if(car.stops128Wait>0){car.stops128Wait-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}
             // Backed up for another car: stand until it has driven past, or they meet in the same place again.
             bool yields=yield14!=null&&(pass14>-.5f||retreat14>0)&&passWant14==0&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<yieldReach14*yieldReach14&&Vector2.Dot(yield14.lane-lane,dir)>-2;
             if(!yields)yield14=null;else if(retreat14<=0)wait=true;
             // Backing up, it gives no throttle.
             float desired=wait||retreat14>0?0:Mathf.Min(Mathf.Min(signal,free),Mathf.Min(pace,stop));
-            desired=Wreck124Pace(car,desired);
             if(Wreck31At(Wreck31Traffic(car)) is Wreck31Damage damage)desired*=damage.Power*(damage.Flats==0?1:.45f);
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||stop<free&&car.speed>.2f;
@@ -692,7 +691,7 @@ namespace Amherst
             }
             // Body against body in a crossing, and neither can go: a few metres back lets the other one out. Twice in one place.
             if(Mathf.Abs(s14-backAt14)>12)backs14=0;
-            if(!car.wreck124.passing&&beside!=null&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
+            if(beside!=null&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
                 backs14++;backedUp14++;backAt14=s14;retreat14=4;yield14=beside;yieldFor14=13;yieldReach14=14;
                 if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 backs up from {lane.x:F1},{lane.y:F1} heading {Heading(car.forward):F2} on {car.road.name}: at {beside.lane.x:F1},{beside.lane.y:F1} heading {Heading(beside.forward):F2} on {beside.road.name} ")+Held16(beside)+Near14(car));
             }
@@ -723,13 +722,10 @@ namespace Amherst
             if(held14)touch14+=dt;else if(car.speed>1){touch14=0;tooted14=false;}
             if(touch14>2&&!tooted14){tooted14=true;Sound(car,1,.8f);}
             if(touch14>4&&retreat14<=0){touch14=2;retreat14=3;}
-            if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}
-            car.stuck=car.speed<.1f&&!stand14&&retreat14<=0?car.stuck+dt:0;
+            if(Crash8On){car.stuck=block14;Crash8Round(car);Crash8Offset(car,meters,dt);}
+            car.stuck=0;
             if(testing&&block14>19)stuckWhy14=FormattableString.Invariant($"wait {wait} queue {queue} held {held} firm {firm} signal {signal:F1} following {following:F1} pace {pace:F1} stop {stop:F1} crash8 {car.crash8} halt {halt14} back {back}");
-            // Do not convert a queue into a pickup stop in the passing lane.
-            if(!car.wreck124.passing&&car.wreck124.site==0&&(block14>45||block14>20&&was<=20)){
-                block14=Mathf.Min(block14,20.01f);Blocked14(car);
-            }
+            if(block14>20&&was<=20||block14>45){block14=Mathf.Min(block14,20.01f);Blocked14(car);}
             // Halted against a parked car after all: back a few metres and lay the line again, twice. After that the
             // count of standing still finds another way (Blocked14), at its own spacing.
             if(halt14=="parked car")parked14+=dt;else if(car.speed>1)parked14=0;
@@ -1030,6 +1026,7 @@ namespace Amherst
             }
             for(int i=traffic.Count-1;i>=0;i--)if(traffic[i]==car||(traffic[i].lane-car.lane).sqrMagnitude<13*13)traffic.RemoveAt(i);
             while(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
+            car.Stops131ClearPass();
             car.crash8=0;car.ride14=true;traffic.Add(car);Pose14(car);PublishCars();SubmitCars(0);
         }
         int Minutes14()=>Mathf.Max(1,Mathf.CeilToInt(remain14/8.2f/60));
