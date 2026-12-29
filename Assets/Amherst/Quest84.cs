@@ -19,6 +19,10 @@ namespace Amherst
         partial void PoseRoutes124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         partial void PoseCampus124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         partial void PoseExhibits124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseSeason127(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseValley127(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseWild127(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseVerse127(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         void Pose84(CastRig rig,int folk,float dt){
             var host=Events16Host.Live;
             if(host==null||!host.Who84(folk,out int kind,out byte role,out byte act))return;
@@ -28,6 +32,10 @@ namespace Amherst
                 case >=43 and <=45:PoseRoutes124(rig,kind,folk,role,act,dt);return;
                 case >=46 and <=48:PoseCampus124(rig,kind,folk,role,act,dt);return;
                 case >=49 and <=51:PoseExhibits124(rig,kind,folk,role,act,dt);return;
+                case >=53 and <=55:PoseSeason127(rig,kind,folk,role,act,dt);return;
+                case >=56 and <=58:PoseValley127(rig,kind,folk,role,act,dt);return;
+                case >=59 and <=61:PoseWild127(rig,kind,folk,role,act,dt);return;
+                case 62 or 63:PoseVerse127(rig,kind,folk,role,act,dt);return;
             }
             switch((kind-Events16Host.Quest84First)/5){
                 case 0:PosePond84(rig,kind,folk,role,act,dt);break;
@@ -43,7 +51,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Quest84First=20,Quest84Count=33;
+        internal const int Quest84First=20,Quest84Count=44;
         const string Quest84Key="amherst.quests84.v1";
 
         // One object per quest, made once. Its fields are the state of the quest that runs, and Begin resets them.
@@ -91,11 +99,16 @@ namespace Amherst
         static partial void Routes124(Quest84[] q);
         static partial void Campus124(Quest84[] q);
         static partial void Exhibits124(Quest84[] q);
+        static partial void Season127(Quest84[] q);         // 53 to 55
+        static partial void Valley127(Quest84[] q);         // 56 to 58
+        static partial void Wild127(Quest84[] q);           // 59 to 61
+        static partial void Verse127(Quest84[] q);          // 62 and 63
         internal static Quest84 Quest84Of(int kind){
             if(quests84==null){
                 quests84=new Quest84[Quest84Count];
                 Pond84(quests84);Town84(quests84);Road84(quests84);Odd84(quests84);
                 Civic124(quests84);Routes124(quests84);Campus124(quests84);Exhibits124(quests84);
+                Season127(quests84);Valley127(quests84);Wild127(quests84);Verse127(quests84);
                 for(int i=0;i<Quest84Count;i++)if(quests84[i]!=null)quests84[i].kind=Quest84First+i;
             }
             return (uint)(kind-Quest84First)<Quest84Count?quests84[kind-Quest84First]:null;
