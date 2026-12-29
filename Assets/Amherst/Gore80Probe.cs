@@ -9,23 +9,32 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        static float Longest80(Mesh m,Transform t){
-            var v=m.vertices;var tri=m.triangles;float best=0;
+        struct WorstEdge80 {
+            internal float length;
+            internal int a,b,submesh,joint;
+            internal Transform layer;
+        }
+        static void Longest80(Mesh m,Transform t,int joint,ref WorstEdge80 worst){
+            var v=m.vertices;var tri=m.triangles;int index=-1;
             for(int j=0;j<tri.Length;j++){
                 int next=j%3==2?j-2:j+1;
-                best=Mathf.Max(best,t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude);
+                float length=t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude;
+                if(length<=worst.length)continue;
+                index=j;worst=new WorstEdge80{length=length,a=tri[j],b=tri[next],layer=t,joint=joint};
             }
-            return best;
+            if(index<0)return;
+            for(int s=0;s<m.subMeshCount;s++){
+                index-=(int)m.GetIndexCount(s);
+                if(index<0){worst.submesh=s;break;}
+            }
         }
         // Compare the same clothing layers before and after the hit.
-        static float LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked){
-            float longest=0;
+        static void LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked,ref WorstEdge80 worst){
             foreach(var skin in skins){
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
                 skin.BakeMesh(baked,true);
-                longest=Mathf.Max(longest,Longest80(baked,skin.transform));
+                Longest80(baked,skin.transform,-1,ref worst);
             }
-            return longest;
         }
         // Compare welded edges to the source, which can already have open cuffs.
         static int Open80(Mesh mesh,Model80 source){
@@ -83,6 +92,54 @@ namespace Amherst
             }
             poolRed80=red/(float)Mathf.Max(area,1);Destroy(image);return dark;
         }
+        Folk glassVictim98;
+        bool touched98;
+        struct Approach98 {
+            internal int samples,bone,code,shape;
+            internal bool fleet,motor,live,root,pane,body,loose,marked;
+            internal float gap2,time,until,age,hips2;
+            internal Vector3 local;
+        }
+        Approach98 closest98;
+        static int Samples98(Pane80 pane){
+            int n=0;
+            if(pane!=null)foreach(var p in pane.points)if(p.z!=0)n++;
+            return n;
+        }
+        // Measure even when a gate keeps the contact loop from running.
+        void MeasureGlass98(){
+            var rag=glassVictim98.rag;
+            var doll=rag?.doll;
+            if(doll==null||closest98.gap2==0||rag.age>1.2f)return;
+            var pane=DrivenPane80(out var root);
+            int samples=Samples98(pane);
+            var origin=chassis.position;
+            var rot=chassis.rotation;
+            float best=closest98.gap2;
+            for(int k=0;k<doll.count;k++){
+                var shape=doll.shape[k];
+                var bounds=shape.bounds;
+                // An empty pane has no surface. Report distance to the cabin centerline instead.
+                for(int j=0;j<(samples==0?1:pane.points.Length);j++){
+                    var sample=samples==0?new Vector3(0,1.08f,.85f):pane.points[j];
+                    if(sample.z==0)continue;
+                    var world=origin+rot*sample;
+                    if(bounds.SqrDistance(world)>=best)continue;
+                    var near=shape.ClosestPoint(world);
+                    float gap=(near-world).sqrMagnitude;
+                    if(gap>=best)continue;
+                    best=gap;
+                    closest98=new Approach98{samples=samples,bone=k,gap2=gap,local=Quaternion.Inverse(rot)*(near-origin),
+                        fleet=Taken18,shape=Taken18?DrivenShape56:touring?-1:-2,motor=motoring,live=live80,
+                        time=Valley.Time,until=until80,root=root&&root.gameObject.activeInHierarchy,pane=pane!=null,
+                        loose=rag.loose,hips2=(doll.now[0]-origin).sqrMagnitude};
+                    foreach(var b in bodies80)if(b.rag80==rag){
+                        closest98.body=true;closest98.age=b.age80;closest98.code=b.code80;closest98.marked=b.glass80;
+                        break;
+                    }
+                }
+            }
+        }
         IEnumerator GoreProbe80(){
             int fails=0,checks=0;
             void Check(bool ok,string msg){
@@ -117,6 +174,10 @@ namespace Amherst
             var victim=Rag10Person(31,0,Heading(-crash8Along),0,false);
             victim.wear&=~Child22;
             yield return Move10Frames(4);
+            glassVictim98=victim;touched98=false;
+            closest98=new Approach98{gap2=float.PositiveInfinity,bone=-1};
+            bool fleetBefore98=Taken18&&fleetPane80[DrivenShape56]!=null;
+            int beforePane=Samples98(DrivenPane80(out _));
             Rag10Launch(36);
             for(int i=0;i<80&&victim.rag==null;i++)yield return end;
             int observed=0;
@@ -130,11 +191,19 @@ namespace Amherst
                 foreach(var p in parts80)if(p.used80>0)observed++;
             }
             Check(observed>0&&Guns27Dead(victim),$"sweep speed=36 parts={observed} dead={Guns27Dead(victim)}");
-            var eye=chassis.transform.TransformPoint(-.35f,1.13f,-.18f);
-            HoldCamera(eye,eye+chassis.transform.forward*8,68);yield return end;
+            glassVictim98=null;
+            // The old camera looked through the back of the driver's seat.
+            bool oldCockpit=cockpit;
+            cockpit=true;seatFresh=true;
+            Vector3 eye=default,look=default;float fov=0;
+            SeatCamera(0,0,0,ref eye,ref look,ref fov);
+            HoldCamera(eye,look,fov);yield return end;
             int drops=0;
             foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)drops++;
             int glass=Picture80("windshield");
+            cockpit=oldCockpit;ShowHead();seatFresh=true;
+            var g=closest98;
+            Debug.Log($"PROBE INFO gore80 closest car={(g.fleet?Cars18.Body(g.shape).name:g.shape==-1?"touring":"base")} fleet={g.fleet} shape={g.shape} motoring={g.motor} live80={g.live} time={g.time:F3} until80={g.until:F3} inTime={g.time<g.until} fleetPaneBeforeHit={fleetBefore98} samplesBeforeHit={beforePane} pane={g.pane} samples={g.samples} activeRoot={g.root} body={g.body} loose={g.loose} age={g.age:F3} young={g.age<=.8f} code={g.code} eligible={g.code>=32&&g.code<96} marked={g.marked} doll={g.bone>=0} within4m={g.hips2<=16} bone={g.bone} local={g.local} gap={Mathf.Sqrt(g.gap2):F4} contactOrSweep={touched98} drops={drops} pixels={glass}");
             Check(drops>0&&glass>0,$"windshield pixels={glass} drops={drops}");
             if(drops>0){
                 yield return new WaitForSeconds(20);
@@ -169,7 +238,9 @@ namespace Amherst
                     rig.body.SetPositionAndRotation(spot,Quaternion.LookRotation(facing));rig.idle.Apply(0);
                     HoldCamera(spot+side*4+Vector3.up*1.4f,spot+Vector3.up,48);
                     yield return end;
-                    float standing=LongestRig80(skins,baked);
+                    WorstEdge80 rest=default;
+                    LongestRig80(skins,baked,ref rest);
+                    float standing=rest.length;
                     bool save=v==36&&(kind<7||face==0)||kind==0&&v==25&&face==0;
                     int before=save&&face==0?Picture80(tag+"-before",kind==0||kind==5):0;
                     int stainBefore=markNext80;
@@ -193,7 +264,8 @@ namespace Amherst
                         }
                         if(frame==60&&v>=25){late=Picture80(tag+"-3s",save);share=poolRed80;}
                     }
-                    float longest=0,low=0;int caps=0,open=0,heads=0;
+                    WorstEdge80 worst=default;
+                    float low=0;int caps=0,open=0,heads=0;
                     foreach(var p in parts80)if(p.used80>0&&p.rb80.gameObject.activeSelf){
                         visible++;
                         bool hasHead=false;
@@ -205,11 +277,14 @@ namespace Amherst
                                 open+=Open80(m,source);
                                 if(v==36)hasHead|=Head80(m,source);
                             }
-                            longest=Mathf.Max(longest,Longest80(m,layer.transform));
+                            Longest80(m,layer.transform,p.joint80,ref worst);
                         }
                         if(hasHead)heads++;
                     }
-                    longest=Mathf.Max(longest,LongestRig80(skins,baked));
+                    LongestRig80(skins,baked,ref worst);
+                    float longest=worst.length;
+                    if(longest>standing*2+.18f)
+                        Debug.Log($"PROBE INFO gore80 {tag} layer={worst.layer.name} joint={worst.joint} submesh={worst.submesh} vertices={worst.a},{worst.b} limit={standing*2+.18f:F4}");
                     foreach(var body in bodies80)if(body.rag80==r){
                         bool attached=false;
                         for(int k=0;k<body.skins80.Count;k++){

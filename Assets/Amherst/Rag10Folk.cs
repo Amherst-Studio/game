@@ -36,6 +36,10 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Detect();
+            if(motoring&&live80&&Valley.Time<until80){
+                glassFrom80=chassis.position;glassTurn80=chassis.rotation;
+                Rag10Keep();
+            }
             // Both player and pedestrian dolls have been activated by now.
             for(int k=0;k<Rag10Live;k++){
                 var r=rag10[k];
@@ -50,7 +54,10 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Settle(Step);
-            if(live80&&motoring)GlassContact80();
+#if AMHERST_TESTS
+            if(glassVictim98!=null)MeasureGlass98();
+#endif
+            if(live80&&motoring&&Valley.Time<until80)GlassContact80();
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
             if(rag10Probing)Rag10Measure();
         }

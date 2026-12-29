@@ -149,7 +149,7 @@ namespace Amherst
                 bool gun=row>=Arms29.FirstGun;
                 string caption=gun?"/":wheelNames70[i];
                 layer.Word(caption,cx-60,cy+(row==0&&i!=0?-11:13),120,22,15,color,"heavy",TextAnchor.MiddleCenter);
-                if(i>=3&&i<=6){
+                if(i>=3){
                     int mag=gun?arms29Mag[row]:0,spare=gun?arms29Rounds[row]-mag:0;
                     layer.Word(gun?wheelNumbers70[mag]:"",cx-52,cy+13,42,22,15,color,"heavy",TextAnchor.MiddleRight);
                     layer.Word(gun?wheelNumbers70[spare]:"",cx+10,cy+13,42,22,15,color,"heavy");

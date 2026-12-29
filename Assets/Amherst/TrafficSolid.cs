@@ -272,6 +272,41 @@ namespace Amherst
                 back.meeting.shoulder92=Shoulder92(back,-5);
             }else if(back.meeting.Hazards92)back.meeting.shoulder92=Shoulder92(back,-5);
         }
+        readonly Neighbor[] ring95=new Neighbor[PoolCars];
+        // Read one completed step. Never let a queue feeding a ring claim priority.
+        void ResolveRing95(Neighbor start){
+            Neighbor c=start,go=null,back=null;
+            int best=-1;
+            for(int link=1;link<=ring95.Length;link++){
+                ring95[link-1]=c;
+                int id=c.waitUid62!=0?c.waitUid62:c.meeting.blocker;
+                var next=id>0?ById22(id):null;
+                if(next==null||next.speed>=.2f||next.deck!=start.deck||next.meeting.left>0||
+                   !TrafficCanYield(next)||next.playerAhead)return;
+                c=next;
+                if(c!=start){
+                    // A tail can feed a cycle that never comes back to this driver.
+                    for(int i=1;i<link;i++)if(ring95[i]==c)return;
+                    continue;
+                }
+                if(link<2)return;
+                // Prefer room to roll, then a driver stopped only by a reservation.
+                for(int i=0;i<link;i++){
+                    c=ring95[i];next=ring95[(i+1)%link];
+                    int score=c.waitReason62=="reserved"||c.waitReason62=="priority"?2:0;
+                    for(int m=1;m<=3;m++){
+                        var way=c.Facing;
+                        var p=c.curving?OnCurve(c,c.along+m,out way):c.lane+way*m;
+                        if(Obstacle22(c,p,way)||ParkedHitsCar(p,way,BodyLength(c),BodyWidth(c)))break;
+                        score+=4;
+                    }
+                    if(score>best||score==best&&c.uid<go.uid){best=score;go=c;back=next;}
+                }
+                MeetPair92(go,back);
+                if(Vector2.Dot(go.forward,back.forward)>.7f)back.meeting.back=0;
+                return;
+            }
+        }
         void SolidStep(float dt){
             if(!solidLive)return;
             SolidPlace();
@@ -297,7 +332,9 @@ namespace Amherst
                     else if(waiter!=null)MeetPair92(waiter,c);
                     continue;
                 }
-                if(m.seconds<3.5f)continue;
+                if(m.left<=0&&c.stuck>=1&&(c.holding>=0||c.planNode>=0)&&c.stuck%1<dt&&
+                   (c.waitUid62>0||m.blocker>0))ResolveRing95(c);
+                if(m.left>0||m.seconds<3.5f)continue;
                 if(m.blocker==OwnUid16){
                     if(walking||Mathf.Abs(speed)>.2f||floor!=c.deck)continue;
                     if(cruise&&(guideWait.blocker!=c.uid||guideWait.seconds<3.5f||guideWait.left>0))continue;
@@ -317,7 +354,7 @@ namespace Amherst
                 if(other!=null&&other.crash8Past!=0&&other.speed<.2f&&other.deck==c.deck&&Vector2.Dot(c.forward,other.forward)<-.7f){
                     m.Meet(other.uid,false);continue;
                 }
-                if(other==null||other.speed>=.2f||other.meeting.blocker!=c.uid||other.meeting.seconds<3.5f||
+                if(c.holding>=0||c.planNode>=0||other==null||other.speed>=.2f||other.meeting.blocker!=c.uid||other.meeting.seconds<3.5f||
                    !TrafficCanYield(other)||other.deck!=c.deck||Vector2.Dot(c.forward,other.forward)>.7f)continue;
                 bool first=TrafficFirst(TrafficInside(c),c.forward,i,TrafficInside(other),other.forward,traffic.IndexOf(other));
                 if(first)MeetPair92(c,other);else MeetPair92(other,c);

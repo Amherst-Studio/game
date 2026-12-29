@@ -75,11 +75,43 @@ namespace Amherst
             c.speed=c.startSpeed=8;
             return c;
         }
+        partial class Neighbor {
+            internal int lastChain98,chainUid98;
+        }
+        void SampleChain98(Neighbor c){
+            int tick=Mathf.Min(3,(int)(c.stuck/20));
+            if(c.chainUid98!=c.uid){c.chainUid98=c.uid;c.lastChain98=0;}
+            if(tick>c.lastChain98)Chain86(c,tick*20);
+            c.lastChain98=tick;
+        }
+        readonly Neighbor[] chain86=new Neighbor[PoolCars];
+        static int Blocker86(Neighbor c)=>c.waitUid62!=0?c.waitUid62:
+            c.meeting.yieldTo!=0?c.meeting.yieldTo:c.meeting.blocker;
+        void Chain86(Neighbor c,int seconds){
+            int n=0;
+            while(c!=null){
+                for(int i=0;i<n;i++)if(chain86[i]==c){
+                    Debug.Log($"PROBE INFO stuck86 chain={seconds}s cycle={c.uid}");
+                    return;
+                }
+                chain86[n++]=c;
+                int id=Blocker86(c);
+                string light=c.driver.Light86(town.RoadTime);
+                bool service=c.speed<.2f&&(Unloading22(c)||c.duty22==Duty22.Bus&&c.flash22);
+                string stop=service?(c.duty22==Duty22.Bus||c.manners22.job==Job22.Bus?"bus":
+                    c.duty22==Duty22.Refuse?"refuse":"delivery"):
+                    light=="red"&&c.waitReason62=="signal or stop"?"red":"none";
+                Debug.Log($"PROBE INFO stuck86 chain={seconds}s link={n} uid={c.uid} at={c.lane} road={c.road.id} wait={c.waitReason62} blocker={id} holding={c.holding} want={c.want} held={c.held} planned={c.planned} node={c.planNode} exit={c.exit?.id} light={light} speed={c.speed:F3} duty={c.duty22} job={c.manners22.job} move={c.manners22.move} stop={stop} stuck={c.stuck:F2}");
+                if(id<=0)return;
+                c=ById22(id);
+                if(c==null)Debug.Log($"PROBE INFO stuck86 chain={seconds}s missing={id}");
+            }
+        }
         Neighbor Lead86(Neighbor car){
             // Follow the recorded blockers. A cycle has no unique leader.
             var first=car;
             for(int n=0;n<traffic.Count;n++){
-                int id=car.waitUid62!=0?car.waitUid62:car.meeting.yieldTo;
+                int id=Blocker86(car);
                 var next=id>0?ById22(id):null;
                 if(next==null||next==first||next.speed>.2f)break;
                 car=next;
@@ -151,7 +183,7 @@ namespace Amherst
                 int left=0,right=0,home=0;
                 bool met=false;
                 int skips=side?.Skips86??0;
-                float stopped=0;
+                float stopped=0,longestStop98=0;
                 if(townSite){
                     // Match the town survey, including queues that form late.
                     float longest=-1;int leadId=0,tailId=0,blocker=0;
@@ -168,6 +200,7 @@ namespace Amherst
                                 var peer=ById22(c.meeting.first);
                                 if(peer!=null)Trace86(peer);
                             }
+                            if(k==0)SampleChain98(c);
                             if(c.stuck<=longest)continue;
                             var head=Lead86(c);
                             longest=c.stuck;tailId=c.uid;leadId=head.uid;
@@ -175,6 +208,7 @@ namespace Amherst
                         }
                     }
                     Debug.Log($"PROBE INFO stuck86 {names[k]} longest={longest:F1}s tail={tailId} leader={leadId} wait={reason} blocker={blocker}");
+                    longestStop98=longest;
                     car=ById22(leadId);
                     if((car==null||!traffic.Contains(car))&&longest<35){
                         car=null;
@@ -182,6 +216,10 @@ namespace Amherst
                            (car==null||(c.lane-goal).sqrMagnitude<(car.lane-goal).sqrMagnitude))car=c;
                     }
                     if(car!=null){
+                        if(car.gone){
+                            Trace86(car);
+                            Debug.Log($"PROBE INFO stuck86 ended direction={data.controls.direction[car.road.id]} position={car.position} points={car.road.points.Length} plan={car.planAt} recover={car.recover79}");
+                        }
                         Debug.Log($"PROBE INFO stuck86 {names[k]} tracking={car.uid} road={car.road.name} meeting={car.meeting.yieldTo} move={car.manners22.move} held={car.held} gone={car.gone} at={car.lane}");
                         stopped=car.stuck;
                         way=car.Facing;goal=car.lane+way*12;
@@ -241,6 +279,10 @@ namespace Amherst
                             Debug.Log($"PROBE INFO stuck86 lost leader={uid} current={car?.uid} present={traffic.Contains(car)}");
                             break;
                         }
+                        if(townSite){
+                            if(k==0)SampleChain98(car);
+                            longestStop98=Mathf.Max(longestStop98,car.stuck);
+                        }
                         if(van!=null){
                             if(van.uid!=vanId||!traffic.Contains(van)||van.crash8!=0||van.manners22.move!=Move22.Dwell)break;
                             van.manners22.dwell=0;
@@ -286,9 +328,9 @@ namespace Amherst
                 if(k==2&&!through&&(car==null||car.uid!=uid||!traffic.Contains(car))&&retries<3){
                     retries++;ReleaseCamera();k--;continue;
                 }
-                bool ok=through&&shot&&turn<=(dead?1e-4f:0)&&(delivery?gap>=.7f:gap>.1f)&&(!jam||skips==side.Skips86);
+                bool ok=through&&shot&&(k!=0||longestStop98<=45)&&turn<=(dead?1e-4f:0)&&(delivery?gap>=.7f:gap>.1f)&&(!jam||skips==side.Skips86);
                 if(ok)passed86++;
-                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} stuck86 {names[k]} through={through} seconds={elapsed+stopped:F2} standingRad={turn:G6} gap={gap:F2} left={left} right={right} home={home} wait={car?.waitReason62} at={last}");
+                Debug.Log($"PROBE {(ok?"PASS":"FAIL")} stuck86 {names[k]} through={through} seconds={elapsed+stopped:F2} longestStop={longestStop98:F2} standingRad={turn:G6} gap={gap:F2} left={left} right={right} home={home} wait={car?.waitReason62} at={last}");
                 if(jam){side.Collide16ProbeEnd();Side15ProbeKerb(0);}
                 if(delivery){
                     if(!ok)foreach(var d in drivers)if(d!=null&&traffic.Contains(d))Trace86(d);

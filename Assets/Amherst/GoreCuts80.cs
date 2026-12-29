@@ -14,6 +14,7 @@ namespace Amherst
             internal Task ready80;
             internal int present80;
             internal int[] weld80;
+            Vector3[] rest80;
             internal readonly Dictionary<ulong,int> open80=new Dictionary<ulong,int>();
             static ulong Key80(int x,int y)=>((ulong)(uint)x<<32)|(uint)y;
             internal static void Pair80(Dictionary<ulong,int> edges,int x,int y){
@@ -79,19 +80,34 @@ namespace Amherst
                         }
                         path.RemoveRange(begin,path.Count-begin);
                         if(!cut||rim.Count<3)continue;
-                        // Three fans leave a small triangular center for the bone.
-                        int a=System.Math.Max(1,rim.Count/14),b=rim.Count/2;
-                        void Fan80(int first,int last){
-                            for(int k=first+1;k<last;k++){
-                                cap.Add(rim[first]);cap.Add(rim[(k+1)%rim.Count]);cap.Add(rim[k]);
-                            }
+                        // A fold can have several tips. Minimize the longest edge across the cut.
+                        int tip=0;
+                        float best=float.PositiveInfinity;
+                        for(int start=0;start<rim.Count;start++){
+                            float span=Strip80(rim,start,best,null,null);
+                            if(span<best){best=span;tip=start;}
                         }
-                        Fan80(0,a);Fan80(a,b);Fan80(b,rim.Count);
-                        var center=rim.Count<8?cap:bone;
-                        center.Add(rim[0]);center.Add(rim[b]);center.Add(rim[a]);
+                        Strip80(rim,tip,float.PositiveInfinity,cap,bone);
                     }
                 }
                 result[n]=cap.ToArray();result[n+1]=bone.ToArray();return result;
+            }
+            float Strip80(List<int> rim,int left,float best,List<int> cap,List<int> bone){
+                int n=rim.Count,right=left+n-1;
+                float span=0;
+                while(right-left>=2){
+                    int x=rim[left%n],z=rim[right%n];
+                    int a=rim[(left+1)%n],b=rim[(right-1)%n];
+                    float l=(rest80[a]-rest80[z]).sqrMagnitude,r=(rest80[x]-rest80[b]).sqrMagnitude;
+                    span=System.Math.Max(span,System.Math.Min(l,r));
+                    if(span>=best)break;
+                    if(cap!=null){
+                        var face=n>=8&&right-left==n/2?bone:cap;
+                        face.Add(x);face.Add(z);face.Add(l<=r?a:b);
+                    }
+                    if(l<=r)left++;else right--;
+                }
+                return span;
             }
             internal void Sort80(BoneWeight[] weights,int[] bones,Vector3[] vertices){
                 // Texture seams duplicate vertices. Leave pre-existing openings alone.
@@ -119,6 +135,8 @@ namespace Amherst
                 foreach(var rim in rims80)if(rim!=null)
                     foreach(var edge in rim)
                         for(int j=0;j<edge.Value;j++)Pair80(open80,(int)(edge.Key>>32),(int)edge.Key);
+                // Single-bone layers have no cut edges.
+                if((present80&(present80-1))!=0)rest80=vertices;
                 // These pieces recur across impact speeds and directions.
                 for(int joint=3;joint<Rag10Parts;joint++){
                     if(joint==8||joint==9)continue;

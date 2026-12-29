@@ -237,60 +237,96 @@ namespace Amherst
             foreach(var m in marks80)if(m.car80&&m.life80>0)Hide80(m);
         }
         // Cache points on the actual pane. The chassis collider stops at hood height.
-        static void SamplePane80(Crash8Shape_ body,Crash8Part part){
-            var tri=part.triangles;
+        // On sloped glass, wide rows leave gaps large enough for a forearm.
+        const int Columns80=25,Rows80=25;
+        const float Base80=.92f,Pitch80=.02f,Across80=.05f;
+        sealed class Pane80 {
+            internal readonly Vector3[] points=new Vector3[Columns80*Rows80],normals=new Vector3[Columns80*Rows80];
+        }
+        static readonly Pane80[] fleetPane80=new Pane80[Cars18.Count];
+        internal static void FleetPane80(int id,Vector3[] vertices,int[] tri){
+            SamplePane80(fleetPane80[id]=new Pane80(),vertices,tri,Matrix4x4.identity);
+        }
+        static void SamplePane80(Pane80 pane,Vector3[] vertices,int[] tri,Matrix4x4 toBody){
             for(int i=0;i<tri.Length;i+=3){
-                var a=part.toBody.MultiplyPoint3x4(part.rest[tri[i]]);
-                var b=part.toBody.MultiplyPoint3x4(part.rest[tri[i+1]]);
-                var c=part.toBody.MultiplyPoint3x4(part.rest[tri[i+2]]);
+                var a=toBody.MultiplyPoint3x4(vertices[tri[i]]);
+                var b=toBody.MultiplyPoint3x4(vertices[tri[i+1]]);
+                var c=toBody.MultiplyPoint3x4(vertices[tri[i+2]]);
                 var n=Vector3.Cross(b-a,c-a).normalized;
                 if(n.z<0)n=-n;
                 if(n.z<.2f||n.y<.2f||a.z+b.z+c.z<.3f)continue;
                 var plane=new Plane(n,a);
-                for(int j=0;j<body.pane80.Length;j++){
-                    var ray=new Ray(new Vector3((j%13-6)*.1f,.92f+j/13*.08f,0),Vector3.forward);
+                for(int j=0;j<pane.points.Length;j++){
+                    var ray=new Ray(new Vector3((j%Columns80-Columns80/2)*Across80,Base80+j/Columns80*Pitch80,0),Vector3.forward);
                     if(!plane.Raycast(ray,out float d)||d<.1f||d>1.5f)continue;
                     var p=ray.GetPoint(d);
                     float u=Vector3.Dot(Vector3.Cross(b-a,p-a),n);
                     float v=Vector3.Dot(Vector3.Cross(c-b,p-b),n);
                     float w=Vector3.Dot(Vector3.Cross(a-c,p-c),n);
                     if(Mathf.Min(u,Mathf.Min(v,w))<0&&Mathf.Max(u,Mathf.Max(v,w))>0)continue;
-                    body.pane80[j]=p;body.normal80[j]=n;
+                    pane.points[j]=p;pane.normals[j]=n;
                 }
             }
         }
+        Vector3 glassFrom80;
+        Quaternion glassTurn80;
+        Pane80 DrivenPane80(out Transform root){
+            bool fleet=Taken18;
+            var body=fleet?null:crash8Bodies[touring?1:0];
+            root=fleet?car:body?.root;
+            return fleet?fleetPane80[DrivenShape56]:body?.pane80;
+        }
         void GlassContact80(){
-            var car=crash8Bodies[touring?1:0];
-            if(car==null||!car.root||!car.root.gameObject.activeInHierarchy)return;
+            var pane=DrivenPane80(out var root);
+            if(pane==null||!root||!root.gameObject.activeInHierarchy)return;
             var origin=chassis.position;
             var rotation=chassis.rotation;
             var inverse=Quaternion.Inverse(rotation);
             foreach(var b in bodies80){
                 if(b.glass80||b.rag80==null||!b.rag80.loose||b.age80>.8f||b.code80<32||b.code80>=96)continue;
                 var doll=b.rag80.doll;
-                if(doll==null||(doll.now[0]-origin).sqrMagnitude>9)continue;
+                if(doll==null||(doll.now[0]-origin).sqrMagnitude>16)continue;
                 for(int k=0;k<doll.count;k++){
                     var shape=doll.shape[k];
                     var bounds=shape.bounds;
                     bounds.Expand(.06f);
                     var local=inverse*(bounds.center-origin);
-                    float radius=bounds.extents.magnitude;
-                    if(local.z>1.5f+radius||local.z<.1f-radius||Mathf.Abs(local.x)>.6f+radius)continue;
-                    int first=Mathf.Max(0,Mathf.CeilToInt((local.y-radius-.92f)/.08f));
-                    int last=Mathf.Min(4,Mathf.FloorToInt((local.y+radius-.92f)/.08f));
-                    for(int j=13*first;j<13*(last+1);j++){
-                        if(car.pane80[j].z==0)continue;
-                        var point=origin+rotation*car.pane80[j];
-                        if(!bounds.Contains(point)||(shape.ClosestPoint(point)-point).sqrMagnitude>.0009f)continue;
+                    // Express both ends of the pane's travel in the current collider pose.
+                    var turn=doll.nowTurn[k]*Quaternion.Inverse(doll.wasTurn[k]);
+                    var start=doll.now[k]+turn*(glassFrom80-doll.was[k]);
+                    var facing=turn*glassTurn80;
+                    var before=Quaternion.Inverse(facing)*(bounds.center-start);
+                    var radius=Vector3.one*bounds.extents.magnitude;
+                    var lo=Vector3.Min(before,local)-radius;
+                    var hi=Vector3.Max(before,local)+radius;
+                    if(lo.z>1.5f||hi.z<.1f||lo.x>.6f||hi.x<-.6f)continue;
+                    int first=Mathf.Max(0,Mathf.CeilToInt((lo.y-Base80)/Pitch80));
+                    int last=Mathf.Min(Rows80-1,Mathf.FloorToInt((hi.y-Base80)/Pitch80));
+                    int left=Mathf.Max(0,Mathf.CeilToInt(lo.x/Across80)+Columns80/2);
+                    int right=Mathf.Min(Columns80-1,Mathf.FloorToInt(hi.x/Across80)+Columns80/2);
+                    for(int y=first;y<=last&&!b.glass80;y++)for(int x=left;x<=right;x++){
+                        int j=y*Columns80+x;
+                        var sample=pane.points[j];
+                        if(sample.z==0||sample.z<lo.z||sample.z>hi.z)continue;
+                        var point=origin+rotation*sample;
+                        if(!bounds.Contains(point)||(shape.ClosestPoint(point)-point).sqrMagnitude>.0009f){
+                            var from=start+facing*sample;
+                            var path=point-from;
+                            var ray=new Ray(from,path);
+                            float length=path.magnitude;
+                            if(!bounds.IntersectRay(ray,out float entry)||entry>length||!shape.Raycast(ray,out _,length))continue;
+                        }
+#if AMHERST_TESTS
+                        if(glassVictim98?.rag==b.rag80)touched98=true;
+#endif
                         b.glass80=true;
                         // Face the seat so the glass reflection doesn't cover the drops.
-                        int across=j%13;
                         for(int i=0;i<5;i++){
-                            int row=i==0?j/13:Mathf.Clamp(j/13+i%3-1,0,4);
-                            int at=row*13+across+(across>=5?-i:i);
-                            if(car.pane80[at].z==0)continue;
-                            MarkAt80(car.root.TransformPoint(car.pane80[at]),-car.root.TransformDirection(car.normal80[at]),
-                                .021f+.024f*Valley.Hash01(i,83),1.4f,car.root,true,glass:true);
+                            int row=i==0?y:Mathf.Clamp(y+4*(i%3-1),0,Rows80-1);
+                            int at=row*Columns80+x+(x>=Columns80/2?-2*i:2*i);
+                            if(pane.points[at].z==0)continue;
+                            MarkAt80(root.TransformPoint(pane.points[at]),-root.TransformDirection(pane.normals[at]),
+                                .021f+.024f*Valley.Hash01(i,83),1.4f,root,true,glass:true);
                         }
                         Fx76("gore_glass",point);
                         break;

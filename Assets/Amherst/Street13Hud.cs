@@ -86,9 +86,11 @@ namespace Amherst
             Arms29Hud(x,y+74);
             if(wheelOpen70)WheelHud70();
             if(street13TickClock>0)Right(street13TickText,x-324,y+34,314,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
-            if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
-            Heat21Hud(x,y);
-            Fight30Hud();
+            if(!Scene94){
+                if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
+                Heat21Hud(x,y);
+                Fight30Hud();
+            }
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
             // Over everything: the rest of the display fades out for the scene.

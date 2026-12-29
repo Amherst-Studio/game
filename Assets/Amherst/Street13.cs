@@ -188,7 +188,7 @@ namespace Amherst
         partial void PlayReset(){
             Shelter28Reset();
             StopEvent81();
-            exit94=escape94=0;hint94=forceSide94=0;
+            exit94=escape94=0;forceSide94=0;
             if(!street13On)return;
             if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
             Street13PoliceClear();
@@ -339,25 +339,70 @@ namespace Amherst
         double outcomeStart36;
         bool outcomeSkip36;
 
+        Vector3 vehicle97,half97;
+        Quaternion rotation97;
+        bool Clear97(Vector3 eye,Vector3 target){
+            const float radius=.105f;
+            var delta=target-eye;
+            float length=delta.magnitude;
+            var dir=delta.normalized;
+            if(Physics.CheckSphere(eye,radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||
+               Physics.SphereCast(eye,radius,dir,out _,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return false;
+            // Fleet bodies and streamed trees can be visible without a collider.
+            if(exit94>0){
+                var inv=Quaternion.Inverse(rotation97);
+                var box=new Bounds(Vector3.up*half97.y,2*(half97+Vector3.one*radius));
+                var ray=new Ray(inv*(eye-vehicle97),inv*dir);
+                if(box.Contains(ray.origin)||box.IntersectRay(ray,out float t)&&t<=length)return false;
+            }
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(s.dead||s.y1<Mathf.Min(eye.y,target.y)-radius||s.y0>Mathf.Max(eye.y,target.y)+radius)continue;
+                var x=s.circle?Vector2.right:s.axis;
+                var z=new Vector2(-x.y,x.x);
+                var p=Move10Map(eye)-s.c;var v=Move10Map(dir);
+                var ray=new Ray(new Vector3(Vector2.Dot(p,x),eye.y,Vector2.Dot(p,z)),
+                    new Vector3(Vector2.Dot(v,x),dir.y,Vector2.Dot(v,z)));
+                var size=new Vector3(s.circle?s.r:s.hx,(s.y1-s.y0)*.5f,s.circle?s.r:s.hz);
+                var box=new Bounds(Vector3.up*((s.y0+s.y1)*.5f),2*(size+Vector3.one*radius));
+                if(box.Contains(ray.origin)||box.IntersectRay(ray,out float t)&&t<=length)return false;
+            }
+            return true;
+        }
         void Street13Frame32(){
             if(!Feet13||walker==null||activePerson==null||shotCamera)return;
             Move10LimpDrop();
             onFootView=false;
             m10Vel=default;
-            arrestTurn32=Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0);
-            var ahead=arrestTurn32*Vector3.forward;
-            var side=arrestTurn32*Vector3.right;
-            var feet=walker.position;
-            arrestAt32=feet-ahead*.82f;
-            var center=feet+Vector3.up*1.02f-ahead*.32f;
-            // Pick the clear side once so the shot stays still beside a wall.
-            var pivot=Move10Map(center);
-            town.NearObstacles(pivot,5,slideWalls,slidePosts);
-            var right=(side+ahead*.17f).normalized;
-            var left=(-side+ahead*.17f).normalized;
-            float r=Room(pivot,Move10Map(right),3.45f),l=Room(pivot,Move10Map(left),3.45f);
-            HoldCamera(center+(r>=l?right:left)*Mathf.Max(.5f,Mathf.Max(r,l)-.2f)+Vector3.up*.24f,center,46);
+            arrestTurn32=exit94>0?rotation97:Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0);
             arrestShot32=true;
+        }
+        void Frame97(CastRig driverRig,CastRig officerRig){
+            var center=(walker.position+arrestAt32)*.5f+Vector3.up*1.1f;
+            var side=arrestTurn32*Vector3.right;
+            if(exit94>0){
+                side=rotation97*Vector3.right;
+                if(Vector3.Dot(center-vehicle97,side)<0)side=-side;
+            }
+            Move10Gather(player,6);
+            var eye=center;
+            float best=0;
+            var head=driverRig.head.position;var cap=officerRig.head.position;
+            var knee=driverRig.left.knee.position;var leg=officerRig.left.knee.position;
+            // Prefer a broadside view. A blocked angle can still work closer in.
+            for(int i=0;i<3;i++){
+                float angle=i==0?0:i==1?38:-38;
+                var ray=exit94<=0&&i==1?-side:Quaternion.AngleAxis(angle,Vector3.up)*side;
+                for(float d=3.65f;d>best&&d>=1;d-=.25f){
+                    var candidate=center+ray*d+Vector3.up*.24f;
+                    if(!Clear97(candidate,head)||!Clear97(candidate,cap)||!Clear97(candidate,knee)||!Clear97(candidate,leg))continue;
+                    eye=candidate;best=d;break;
+                }
+            }
+            if(best==0)return;
+            HoldCamera(eye,center,Mathf.Clamp(2*Mathf.Atan(1.12f/Mathf.Max(1,best-.25f))*Mathf.Rad2Deg,37,88));
+            lens.transform.SetPositionAndRotation(shotEye,shotRotation);
+            lens.fieldOfView=shotFov;
         }
         void Street13Scene32(float dt){
             if(street13Outcome==0||street13Moved)return;
@@ -394,8 +439,12 @@ namespace Amherst
             var uniform=officer.rig;
             if(!uniform.body.gameObject.activeSelf)uniform.body.gameObject.SetActive(true);
             uniform.body.localScale=Vector3.one;
+            if(!shotCamera)arrestAt32=walker.position-arrestTurn32*Vector3.forward*.82f;
             uniform.body.SetPositionAndRotation(arrestAt32,arrestTurn32);
             uniform.idle.Apply(street13OutcomeClock/uniform.idle.duration);
+            Plant97(uniform,true,true,true);
+            Plant97(rig,true,true,false);
+            if(!shotCamera)Frame97(rig,uniform);
         }
         void Street13Return32(){
             var o=arrestOfficer32;

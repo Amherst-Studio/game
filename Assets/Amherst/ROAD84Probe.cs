@@ -35,6 +35,7 @@ namespace Amherst
             (Valley.Has("-coop16Host")||Valley.Has("-coop16Join")||Coop16ServerArgs());
         IEnumerator PairRoad84(bool first){
             stage46=Start46.Free;
+            missions13?.Still(450); // A scheduled call takes the host out of the street scene.
             yield return Coop16Until(()=>coop16ServerOn||Events16Host.Live&&Events16Host.Live.Events16FolkReadyNow,45);
             Coop16Check(coop16Waited,"road84 ready");
             if(!coop16Waited)yield break;
@@ -44,18 +45,30 @@ namespace Amherst
                 int k=tow?33:32,stage=2+run*7;
                 var q=Events16Host.Quest84Of(k);
                 var corner=tow?new Vector2(-1465,690):new Vector2(886.7f,5135);
+                if(Coop29Host)Valley.RequestHour(tow?23:15,true);
                 if(!coop16ServerOn){
                     h.PrepareRoad84();
-                    Coop16Place(corner+Vector2.right*(lead?-12:190),0);
-                    if(lead&&tow)Events16OnFoot();
+                    // Keep the helper outside the scene until the grant reaches the leader.
+                    Coop16Place(corner+Vector2.right*(lead?-12:300),0);
                 }
                 yield return Coop16Wait(3);
                 yield return Coop16Stage(stage,24);
                 int cash=StreetCash;
                 if(lead){
-                    h.BeginRoad84(this,k);
-                    yield return Coop16Until(()=>h.Events16KindNow==k,12);
-                    Coop16Check(coop16Waited,"road84 granted",q.Id);
+                    // Place resolves the shoulder only after the town has streamed in.
+                    q.Place(this,out var at,out float face);
+                    // The stage message can beat the helper's position to the authority.
+                    bool sent=false;
+                    float deadline=Time.realtimeSinceStartup+12;
+                    while(h.Events16KindNow!=k&&Time.realtimeSinceStartup<deadline){
+                        if(h.Events16FolkReadyNow&&Calm31&&!OccupiedOdd84()&&SceneRoom42(k,at,Coop16Me)&&
+                            !Coop29ProbeLease()&&!Coop29Waiting(Coop29StartScene))
+                            sent|=h.Events16Begin(this,k,at,face,true);
+                        if(h.Events16KindNow!=k)yield return Coop16Wait(.5f);
+                    }
+                    Coop16Check(sent&&h.Events16KindNow==k,"road84 granted",
+                        $"{q.Id} sent={sent} calm={Calm31} busy={ActiveOdd84()} room={SceneRoom42(k,at,Coop16Me)} distance={Vector2.Distance(player,at):F1} lease={Coop29ProbeLease()}");
+                    if(tow&&h.Events16KindNow==k)Events16OnFoot();
                 }
                 yield return Coop16Stage(stage+1,24);
                 if(!lead&&!coop16ServerOn){
@@ -154,7 +167,12 @@ namespace Amherst
             }
             CheckRoad84(same,id+" shared positions",$"person={person.at:F2} object={other:F2}");
             var center=(person.at+other)*.5f;
-            g.HoldCamera(g.TownData.World(center+Vector2.up*11,4),g.TownData.World(center,1),58);
+            // The claimant waits on the sidewalk, across the lot from the pickup.
+            Vector2 span=person.at-other;
+            var side=new Vector2(-span.y,span.x).normalized;
+            float distance=Mathf.Max(11,(span.magnitude*.5f+4)/(Mathf.Tan(29*Mathf.Deg2Rad)*Valley.Cam.aspect*.85f));
+            var target=g.TownData.World(center,1);
+            g.HoldCamera(target+new Vector3(side.x,.27f,-side.y)*distance,target,58);
             yield return PictureRoad84(g,id,"pair-meet",true);
             g.ReleaseCamera();
         }
