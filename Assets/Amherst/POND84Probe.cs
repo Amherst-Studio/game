@@ -7,13 +7,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Keep the flag with its driver so this lane doesn't edit PlayCheck.
-        static Homecoming(){
-            var names=ownTests;
-            System.Array.Resize(ref names,names.Length+1);
-            names[names.Length-1]="-pond84Probe";
-            ownTests=names;
-        }
         internal void SetupPond84(bool pair){
             testThrottle=false;
             move10Known=move10On=swim21Known=swim21Live=true;
