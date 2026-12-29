@@ -12,6 +12,7 @@ namespace Amherst
         readonly int[] coop29Components=new int[Net16Session.MaxPeers];
         int coop29Group,coop29Epoch;
         double coop29GroupAt;
+        int crowdStamp124;
         bool Coop29InGroup(int seat)=>Coop29Seat(seat)&&(coop29Group&(1<<seat))!=0;
         void Coop29Groups(){
             int far=0,n=coop16Guests.Length;
@@ -41,7 +42,13 @@ namespace Amherst
                 int members=group==0?1<<i:group;
                 done|=members;
                 if(coop29Groups[i]==group&&Coop29Keeper(i)==keeper)continue;
-                int epoch=++coop29Epoch&255;
+                // A returning group must not reuse a member's current hit token after a wrap.
+                int epoch;
+                bool used;
+                do{
+                    epoch=++coop29Epoch&255;used=false;
+                    for(int j=i;j<n;j++)if((members&1<<j)!=0&&coop29Serials[j]==epoch)used=true;
+                }while(used);
                 for(int j=i;j<n;j++)if((members&1<<j)!=0){
                     Coop29ReleaseSeat(j);
                     Coop29FreeFoes(j);
@@ -52,9 +59,12 @@ namespace Amherst
             }
         }
         bool Coop29AcceptCrowd(in Coop29Folk m){
-            if(coop16FolkHeard&&m.serial==coop29Serial)return m.keeper==coop29Keeper;
-            if(coop16FolkHeard&&((m.serial-coop29Serial)&255)>=128)return false;
             if(m.keeper!=255&&(m.group&1<<Coop16Me)==0)return false;
+            // Only the host clock spans keepers. The keeper's stamp still dates hit tests.
+            bool same=coop16FolkHeard&&m.serial==coop29Serial&&m.keeper==coop29Keeper&&m.group==coop29Group;
+            if(coop16FolkHeard&&!Coop16Newer(m.hostStamp124,crowdStamp124))return same&&m.hostStamp124==crowdStamp124;
+            crowdStamp124=m.hostStamp124;
+            if(same)return true;
             coop29Serial=m.serial;coop29Keeper=m.keeper;coop29Group=m.group;
             coop16FolkStamp=-1;
             foreach(var t in coop16FolkTracks)t.Clear();
@@ -68,7 +78,7 @@ namespace Amherst
         }
         partial void Coop29HearKeeper(int from,in Coop29Folk folk){
             if(folk.local||folk.keeper!=from||folk.serial!=coop29Serials[from]||folk.group!=coop29Groups[from])return;
-            var w=Coop16Begin16(C16Folk);folk.Write(w);
+            var w=Coop16Begin16(C16Folk);folk.Write(w,Coop16Stamp);
             for(int i=1;i<coop16Guests.Length;i++)
                 if(i!=from&&Coop29Keeper(i)==from&&Coop29Present(i))coop16.Send(i,w.Data,w.Length,false);
         }

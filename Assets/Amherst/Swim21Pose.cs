@@ -53,7 +53,7 @@ namespace Amherst
             Swim30Keep(swim30Me,rig,walker.rotation);
         }
         // The figure has the standing pose and stands at 'foot'; this lays it into the water.
-        void Swim30Shape(Swim30State s,CastRig rig,Vector3 F,Vector3 R,float speed,bool pushing,float surf,float bed,float dive,float wantTilt,float dt){
+        void Swim30Shape(Swim30State s,CastRig rig,Vector3 F,Vector3 R,float speed,bool pushing,float surf,float bed,float dive,float wantTilt,float dt,bool? submerged124=null){
             var U=Vector3.up;var left=rig.left;var right=rig.right;
             float arm=Vector3.Distance(left.upper.position,left.lower.position)+Vector3.Distance(left.lower.position,left.wrist.position);
             float leg=Vector3.Distance(left.thigh.position,left.knee.position)+Vector3.Distance(left.knee.position,left.ankle.position);
@@ -70,7 +70,7 @@ namespace Amherst
                 s.fresh=true;
             }
             float step=dt/Swim30Blend;
-            bool deep=dive>.35f;
+            bool deep=submerged124??dive>.35f;
             s.enter=Mathf.MoveTowards(s.enter,1,step);
             s.prone=Mathf.MoveTowards(s.prone,pushing||speed>.45f||deep?1:0,step);
             s.under=Mathf.MoveTowards(s.under,deep?1:0,step);
@@ -278,16 +278,13 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ the friends
-        // Nothing new is sent: a friend on foot with their feet more than a swimmer's depth under the
-        // surface is swimming, and their speed and dive are read off the way they move.
+        // Feet stop at the lake bed even when the swimmer keeps diving.
         sealed class Swim30Peer {
             public readonly Swim30State pose=new Swim30State();
             public Vector3 was;public float speed,climb,stroke;public bool seen,swimming;
         }
         // The figure is in its standing or walking pose at 'at'. True while it is shown swimming.
-        // Like the swimmer's own game: once afloat, they stand only where it is clearly shallower.
-        static float Swim30Deep(Swim30Peer g)=>g!=null&&g.swimming?Swim21Stand:1.17f;
-        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,float level,float dt){
+        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,float level,int pose124,float dt){
             if(dt<=0)return g.swimming;
             var moved=g.seen?at-g.was:Vector3.zero;
             g.was=at;g.seen=true;
@@ -297,7 +294,7 @@ namespace Amherst
             g.climb=Mathf.Lerp(g.climb,moved.y/dt,ease);
             float depth=level-at.y;
             var F=facing*Vector3.forward;var R=facing*Vector3.right;
-            if(depth<=Swim30Deep(g)){
+            if(depth<=0||pose124 is not (14 or 15)){
                 if(depth>.12f&&town.WaterNearby(map)&&moved.sqrMagnitude<121f*dt*dt){
                     var delta=new Vector2(moved.x,-moved.z);
                     if(delta.sqrMagnitude>.0625f*dt*dt){
@@ -312,7 +309,8 @@ namespace Amherst
             bool entering=!g.swimming;
             if(entering){g.swimming=true;g.pose.Start();g.stroke=0;}
             float dive=Mathf.Clamp(level-1.35f*rig.stature-at.y,0,1.8f);
-            if(dive<.35f&&town.WaterNearby(map)){
+            bool deep=pose124==15;
+            if(!deep&&town.WaterNearby(map)){
                 bool sprint=g.speed>(Swim21Slow+Swim21Fast)*.5f;
                 if(g.speed>.45f)g.stroke+=dt*(sprint?1.7f:1.2f);
                 if(entering||g.stroke>=1){
@@ -321,8 +319,8 @@ namespace Amherst
                     Swim21Splash(map,level,entering?8:sprint?7:3,.55f,along);
                 }
             }
-            float tilt=dive>.35f?g.climb>.25f?-32:g.climb<-.25f?22:0:0;
-            Swim30Shape(g.pose,rig,F,R,g.speed,g.speed>.45f,level,data.Height(map),dive,tilt,dt);
+            float tilt=deep?g.climb>.25f?-32:g.climb<-.25f?22:0:0;
+            Swim30Shape(g.pose,rig,F,R,g.speed,g.speed>.45f,level,data.Height(map),dive,tilt,dt,deep);
             Swim30Keep(g.pose,rig,facing);
             return true;
         }
