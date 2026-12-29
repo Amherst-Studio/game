@@ -275,6 +275,7 @@ namespace Amherst
                 if(!Break61Smoking||s==null)continue;
                 float worst=0,jump=0,lips=9,step=0;var before=Vector3.zero;bool seen=false;
                 IEnumerator Until(float time){
+                    seen=false;                          // the frames of a picture were not counted
                     for(float real=Time.realtimeSinceStartup;s.time<time&&Break61Smoking&&Time.realtimeSinceStartup-real<30;){
                         yield return new WaitForEndOfFrame();
                         var gap=Break61Gap(activePerson.right);
