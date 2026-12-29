@@ -78,7 +78,8 @@ namespace Amherst
                 float up=v[i].y-data.Height(map);
                 if(up<=.015f||up>=High)continue;
                 edge=Mathf.Lerp(Mathf.Lerp(edge,At(x+1,y),fx),Mathf.Lerp(At(x,y+1),At(x+1,y+1),fx),fy);
-                float add=up*(1-up/High)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
+                // Thin paving, such as a crossing of pavers, needs clearance and not a second curb.
+                float add=up*(1-up/High)*Mathf.SmoothStep(0,1,(up-.025f)/.025f)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
                 if(add<=0)continue;
                 v[i].y+=add;
                 if(up>.05f&&up<=.17f&&edge<.6f){lifted++;sum+=add;before+=up;}
