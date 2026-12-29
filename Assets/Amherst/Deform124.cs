@@ -174,20 +174,22 @@ namespace Amherst
                 Car10Mark(state.shape,e.scrape);w.phase=3;
                 return;
             }
-            w.job.bounds=state.bounds;w.job.patch=e.patch;
-            var bytes=r.damage.deform124;
+            Fix127PrepareDent(w,state.bounds,e.patch,r.damage.deform124);
+            w.handle=w.job.Schedule();
+        }
+        static void Fix127PrepareDent(Deform124Worker w,Bounds bounds,Deform124Patch patch,byte[] bytes){
+            w.job.bounds=bounds;w.job.patch=patch;
             for(int i=0;i<Solver.Count;i++){
                 int at=i*6;
                 w.job.offsets[i]=bytes==null?default:new Vector3(Deform124ReadMm(bytes,at),Deform124ReadMm(bytes,at+2),Deform124ReadMm(bytes,at+4));
             }
-            w.handle=w.job.Schedule();
         }
         void Deform124Stop(Deform124Worker w){
             w.record.deform124.running=null;
             w.record=null;w.handle=default;deform124Active--;
         }
-        void Deform124Store(Deform124Worker w){
-            var r=w.record;var d=r.damage;var state=r.deform124;
+        void Deform124Store(Deform124Worker w,Wreck31Damage d){
+            var r=w.record;
             var value=w.job.result[0];
             var bytes=d.deform124??=new byte[Deform124Bytes];
             for(int i=0;i<Solver.Count;i++){
@@ -198,12 +200,15 @@ namespace Amherst
             int flags=Solver.Count*6;
             int previous=d.deform124Parts|bytes[flags]|(bytes[flags+1]<<8);
             d.deform124Parts=previous|value.parts;
-            w.broken126=w.job.patch.count>0?value.parts&~previous:0;
             bytes[flags]=(byte)d.deform124Parts;bytes[flags+1]=(byte)(d.deform124Parts>>8);
-            state.result=value;
-            w.steel126=Deform126Form(r);
-            w.cutNeeded126=d.deform124Parts!=0||value.left>.058f||value.right>.058f||
-                value.front>.058f||value.rear>.058f||state.shape?.metal126;
+            if(r!=null){
+                var state=r.deform124;
+                w.broken126=w.job.patch.count>0?value.parts&~previous:0;
+                state.result=value;
+                w.steel126=Deform126Form(r);
+                w.cutNeeded126=d.deform124Parts!=0||value.left>.058f||value.right>.058f||
+                    value.front>.058f||value.rear>.058f||state.shape?.metal126;
+            }
             var patch=w.job.patch;
             if(patch.count>0){
                 float dv=0;
@@ -220,13 +225,15 @@ namespace Amherst
                     // flattened end still wear the engine, even after travel runs out.
                     d.cooling=Mathf.Max(d.cooling,Mathf.Clamp01(value.front*.83f));
                     d.steeringOffset=Mathf.Clamp(d.steeringOffset+(d.wheel[0]-d.wheel[1])*.21f,-2.5f,2.5f);
-                    if(flats!=d.Flats)Wreck31Flat(r);
                     float wear=Mathf.Min(.024f,.00016f*dv*dv);
                     if(d.engine<.8f)d.Impact(Wreck31Damage.Zone.Front,patch.a.point.x<0?1:0,wear);
-                    Wreck31Send(r);
+                    if(r!=null){
+                        if(flats!=d.Flats)Wreck31Flat(r);
+                        Wreck31Send(r);
+                    }
                 }
             }
-            Deform124Refit(r.car.key,value);
+            if(r!=null)Deform124Refit(r.car.key,value);
         }
         bool Deform124Advance(Deform124Worker w,bool flush){
             // Each cut depends on the preceding cut. Wait only at the upload boundary.
@@ -236,7 +243,7 @@ namespace Amherst
             }
             var r=w.record;var state=r.deform124;
             if(w.phase==0){
-                Deform124Store(w);w.phase=1;
+                Deform124Store(w,r.damage);w.phase=1;
                 state.sleeping=state.shape==null&&Deform124Model(r.car.key)<0&&(r.car.Map-player).sqrMagnitude>180*180;
                 if(Valley.Headless)w.phase=4;
                 else if(state.sleeping)Deform124Stop(w);
@@ -346,9 +353,34 @@ namespace Amherst
                 Deform124Start(w,i);
             }
         }
-        void Deform124Flush(){
-            if(!Deform124Busy)return;
-            foreach(var r in wreck31Live)Deform124Drain(r);
+        Deform124Worker fix127SaveWorker;
+        readonly Wreck31Damage fix127SaveCopy=new Wreck31Damage();
+        string Fix127SaveDamage(Wreck31Record r){
+            if(r==null)return null;
+            var state=r.deform124;
+            if(state==null||!Deform124Busy)return r.damage.Save();
+            // Phase zero owns only the solver. Later phases already stored its damage.
+            if(state.running?.phase==0)Deform124Advance(state.running,true);
+            var d=r.damage;
+            foreach(var e in deform124Queue){
+                if(e.record!=r||e.patch.count==0)continue;
+                // Project queued blows onto a private copy. Live jobs keep their
+                // buffers and still apply each hit, decal and network update once.
+                if(d!=fix127SaveCopy){
+                    Deform124Mechanics(fix127SaveCopy,d);
+                    fix127SaveCopy.deform124Parts=d.deform124Parts;
+                    var bytes=fix127SaveCopy.deform124??=new byte[Deform124Bytes];
+                    if(d.deform124==null)System.Array.Clear(bytes,0,bytes.Length);
+                    else System.Buffer.BlockCopy(d.deform124,0,bytes,0,bytes.Length);
+                    d=fix127SaveCopy;
+                }
+                var w=fix127SaveWorker??=new Deform124Worker();
+                w.Init();
+                Fix127PrepareDent(w,state.bounds,e.patch,d.deform124);
+                w.job.Run();
+                Deform124Store(w,d);
+            }
+            return d.Save();
         }
         byte[] Deform124Snapshot(Wreck31Record r){
             Deform124Drain(r);
@@ -394,6 +426,7 @@ namespace Amherst
         void Deform124Dispose(){
             foreach(var r in wreck31Live)Deform124Release(r);
             foreach(var w in deform124Workers)w?.Dispose();
+            fix127SaveWorker?.Dispose();
             Deform126Dispose();
         }
     }

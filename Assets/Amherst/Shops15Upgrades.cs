@@ -108,7 +108,7 @@ namespace Amherst
             var listed=upgrades20Cars[upgrades20Car];
             if(value<=0||!shops15Game.Coop29CanFit(listed))return false;
             int price=Skills16.ShopPrice(Upgrades20.Price(part,value));
-            if(!Shops15Pay(price,"upgrade"))return false;
+            if(!Shops15Pay(price,"upgrade",store:false))return false;
             var c=shops15Game.Upgrades20Keep(listed,0);
             int old=Upgrades20.Get(c,part);
             // What is taken off to make room goes back at half. A further engine stage keeps the ones before.
@@ -133,6 +133,8 @@ namespace Amherst
             upgrades20Part=-1;
             shops15Game.Coop29Fit(upgrades20Cars[upgrades20Car]);
             shops15Game.Upgrades20Refit();
+            // Save the old part's credit with its replacement.
+            shops15Game.Street13StageCash();
             shops15Game.Upgrades20Save();
             Upgrades20Count();Upgrades20Fill();
         }
