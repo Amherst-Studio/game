@@ -591,16 +591,21 @@ namespace Amherst
             if(a.pathAt>=a.path.Count){a.arrived=true;a.wait=0;return;}
             var next=a.path[a.pathAt];
             float distance=Vector2.Distance(next,a.at);
+            bool yields=Missions13InLane104(a.at,WorldData.Direction(a.facing));
+            // Close to its place a held-up car counts as there. Farther out it waits for whoever stands
+            // in front of it, and only something it cannot get past ends the drive.
+            bool close=(a.path[a.path.Count-1]-a.at).sqrMagnitude<45*45;
             // Backing up and trying the same turn again doesn't count as progress.
             if(previous!=a.pathAt||distance<=a.driveBest104-1){
                 a.driveBest104=distance;a.stuck=0;
-            }else if((a.stuck+=dt)>=5&&Missions13NeedsStop104(a.id)){
+            }else if(yields&&!close)a.stuck=0;
+            else if((a.stuck+=dt)>=(close?5:30)&&Missions13NeedsStop104(a.id)){
                 a.arrived=true;a.wait=0;return;
             }
             float bend=Mathf.Abs(Angle(a.facing,WorldData.Heading(next-a.at)));
             float want=13.4f*a.pace*(bend>.5f?.45f:1)*missions13Haste;
             if(a.pathAt+1==a.path.Count)want=Mathf.Min(want,Mathf.Sqrt(10*Mathf.Max(0,distance-1.5f)));
-            if(Missions13InLane104(a.at,WorldData.Direction(a.facing)))want=0;
+            if(yields)want=0;
             Missions13Roll(a,next,want,dt);
         }
         void Missions13Show(Missions13Actor a,float dt){
