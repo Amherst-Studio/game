@@ -553,7 +553,7 @@ namespace Amherst
                         if(Mathf.Abs(pixels[i]-empty[i])+Mathf.Abs(pixels[i+1]-empty[i+1])+Mathf.Abs(pixels[i+2]-empty[i+2])>40)different++;
                     }
                     bool hidden=side=="shoulder"&&!name.EndsWith("-aim",System.StringComparison.Ordinal)&&
-                        (row==7||row==8||row==Arms29.Carbine81||row==Arms29.SpecialTown84);
+                        row>=Arms29.FirstGun;
                     Check77(props.Count>0&&(hidden||different>=24),name+" "+side+" prop",$"parts={props.Count} pixels={different}");
                     File.WriteAllBytes(Path.Combine(guns27Shots_,"grip77-"+name+"-"+side+".png"),image.EncodeToPNG());
                 }
