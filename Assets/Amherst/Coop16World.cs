@@ -474,11 +474,13 @@ namespace Amherst
             int target=FolkWanted(map);
             if(!coop16On||!Coop29OwnCrowd)return target;
             // Count independent neighborhoods only within this keeper's group.
-            int demand=coop16ServerOn?0:FolkWanted(FolkEye);
+            // The server fills around its center guest just as a host fills around the camera.
+            var center=FolkEye;
+            int demand=FolkWanted(center);
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(id==Coop16Me||!g.here||!g.heard||(coop16Client?!Coop29InGroup(id):Coop29Keeper(id)!=255))continue;
-                if(!coop16ServerOn&&(g.map-FolkEye).sqrMagnitude<80*80)continue;
+                if((g.map-center).sqrMagnitude<80*80)continue;
                 demand+=FolkWanted(g.map);
             }
             return demand>CrowdLimit99?Mathf.FloorToInt(target*(float)CrowdLimit99/demand):target;

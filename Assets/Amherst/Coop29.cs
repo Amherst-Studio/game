@@ -10,7 +10,9 @@ namespace Amherst
         Vector2 Coop29Home=>coop29Away?coop29Home:player;
         bool coop29Away,coop29HomeSafe;
         Vector2 coop29Home;
-        Vector2 Coop29Nearest(Vector2 at){
+        Vector2 Coop29Nearest(Vector2 at)=>Coop29Nearest(at,out _);
+        Vector2 Coop29Nearest(Vector2 at,out Coop16Guest peer){
+            peer=null;
             if(!coop16On)return player;
             var best=coop16ServerOn?Vector2.positiveInfinity:Coop29Home;
             float distance=coop16ServerOn?float.PositiveInfinity:(best-at).sqrMagnitude;
@@ -18,7 +20,7 @@ namespace Amherst
                 var g=coop16Guests[i];
                 if(i==Coop16Me||!g.here||!g.heard)continue;
                 float d=(g.map-at).sqrMagnitude;
-                if(d<distance){best=g.map;distance=d;}
+                if(d<distance){best=g.map;distance=d;peer=g;}
             }
             return best;
         }
