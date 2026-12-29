@@ -200,10 +200,12 @@ namespace Amherst {
             Shelter28NextTask()>=0&&(shelter28Busy||shelter28Chopped<3);
         // ------------------------------------------------------------ the player, after the camera
         void Shelter28Late(float dt){
+            Break61Clear();
             if(shelter28View==null||!shelter28Near)return;
             bool shown=arms29Held==0&&Shelter28Afoot&&walker&&walker.gameObject.activeSelf&&!Move10Limp&&activePerson!=null;
             bool sit=shelter28Doing==Shelter28Job.Sit;
             if(shown&&sit)Shelter28Sit(activePerson,shelter28Seat,Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));
+            if(shown&&Break61Smoking)Break61Frame(break61Sets.Length-1,activePerson,dt);
             bool carrying=shelter28Carry>=0;
             bool sawing=shelter28Doing==Shelter28Job.Saw,hammering=shelter28Doing==Shelter28Job.Hammer;
             bool holdAxe=shown&&Shelter28AxeUp;
@@ -237,7 +239,7 @@ namespace Amherst {
         void Shelter28SendPose(ref Coop29Pose p){
             if(shelter28View==null||!shelter28Near||arms29Held!=0)return;
             switch(shelter28Doing){
-                case Shelter28Job.Sit:p.pose=16;p.phase=Coop29Phase(Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));return;
+                case Shelter28Job.Sit:p.pose=16;p.held=Break61Smoking?Break61Held:0;p.phase=Coop29Phase(Mathf.Repeat(shelter28Clock/activePerson.seat.duration,1));return;
                 case Shelter28Job.Saw:p.pose=25;p.held=12;p.phase=Coop29Phase((shelter28SawAt+1)*.5f);return;
                 case Shelter28Job.Hammer:p.pose=26;p.held=13;p.phase=Coop29Phase(shelter28Since/Shelter28Swing);return;
             }
@@ -250,7 +252,9 @@ namespace Amherst {
         bool Shelter28GuestSeat(Coop16Guest g,CastRig rig,float phase){
             if(!Shelter28Built)return false;
             for(int i=0;i<shelter28Seats.Length;i++)if((g.map-Shelter28SeatMap(i)).sqrMagnitude<.25f){
-                Shelter28Sit(rig,i,phase);return true;
+                Shelter28Sit(rig,i,phase);
+                if(g.pose.held==Break61Held)Break61Frame(g.coop29Id,rig,Time.deltaTime);
+                return true;
             }
             return false;
         }

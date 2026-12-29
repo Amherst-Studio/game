@@ -28,13 +28,13 @@ namespace Amherst
     // The files are loops in StreamingAssets/Music/score. -score17Probe tests it.
     public sealed class Score17:MonoBehaviour
     {
-        internal enum Mood{None,Theme,Town,Night,Rain,Campus,Farm,Shop,Plan,Action,Race,Scanner,Chase}
+        internal enum Mood{None,Theme,Town,Night,Rain,Campus,Farm,Shop,Build,Plan,Action,Race,Scanner,Chase}
         static readonly string[] score17Files={null,"amherst","common-ground","after-last-call","mud-season","office-hours",
-            "hayfield","waiting-room","borrowed-keys","loose-ends","green-light","scanner","six-cruisers"};
+            "hayfield","waiting-room","gazebo","borrowed-keys","loose-ends","green-light","scanner","six-cruisers"};
         const float Loud=.5f,ThemeTime=70,RestShort=70,RestLong=150;
 
         internal struct Now{
-            public bool page,shop,race,story,clock,cabin;public int stars;public float rain,hour;public Valley.District place;
+            public bool page,shop,race,story,clock,cabin,build;public int stars;public float rain,hour;public Valley.District place;
         }
         static Score17 score17Live;
         // True while the music wants the radio to be quiet.
@@ -50,6 +50,10 @@ namespace Amherst
         Mood score17Mood,score17Yield,score17Want;
         int score17On,score17Seen;
         float score17Mix,score17Hold,score17Rest,score17Left=ThemeTime,score17Duck=1,score17Calm;
+        // The song for the gazebo is the owner's own file, like the intro film: Private/ is not in Git and the game
+        // plays its usual music without it. It goes on where it stopped when the player comes back.
+        static bool score17Song;
+        static float score17SongAt;
         bool score17Passed,score17Probe,score17Logged,score17Dead;
         string score17Folder;
         uint score17Dice=17;
@@ -63,6 +67,7 @@ namespace Amherst
         }
         void Awake(){
             score17Folder=Path.Combine(Application.streamingAssetsPath,"Music","score");
+            score17Song=File.Exists(SongPath);score17SongAt=0;
             for(int i=0;i<2;i++)score17Src[i]=Source(true);
             score17Hit=Source(false);
             score17HitReq[0]=Open("paid-in-full",false);score17HitReq[1]=Open("town-lockup",false);
@@ -73,8 +78,9 @@ namespace Amherst
             s.playOnAwake=false;s.loop=loop;s.spatialBlend=0;s.dopplerLevel=0;s.volume=Loud*gain;s.priority=16;s.ignoreListenerPause=true;
             return s;
         }
+        static string SongPath=>Path.Combine(Application.streamingAssetsPath,"Private","gazebo.ogg");
         UnityWebRequest Open(string name,bool stream){
-            string path=Path.Combine(score17Folder,name+".ogg");
+            string path=name=="gazebo"?SongPath:Path.Combine(score17Folder,name+".ogg");
             if(!File.Exists(path))return null;
             var r=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,AudioType.OGGVORBIS);
 #if AMHERST_TESTS
@@ -92,7 +98,7 @@ namespace Amherst
             if(score17Req[i]!=null){score17Req[i].Dispose();score17Req[i]=null;}
         }
 
-        internal static bool Hot(Mood m)=>m>=Mood.Plan;
+        internal static bool Hot(Mood m)=>m>=Mood.Build;
         internal static bool Wander(Mood m)=>m>=Mood.Town&&m<=Mood.Farm;
         internal static Mood Pick(in Now n){
             if(n.page)return Mood.Theme;
@@ -102,6 +108,7 @@ namespace Amherst
             if(n.race)return Mood.Race;
             if(n.story)return n.clock?Mood.Action:Mood.Plan;
             if(n.cabin)return Mood.None;
+            if(n.build)return Mood.Build;
             if(n.rain>.3f)return Mood.Rain;
             if(n.hour>=20.5f||n.hour<5.5f)return Mood.Night;
             switch(n.place){
@@ -111,7 +118,7 @@ namespace Amherst
             return Mood.Town;
         }
         static Now Look(Homecoming g)=>new Now{page=g.Score17Page,shop=Shops15Host.Score17Open||Homes16Host.Score17Open,race=Side15Host.Score17Racing,
-            story=g.Score17Story,clock=g.Score17Clock,cabin=g.Score17Cabin,stars=g.StreetStars,rain=Valley.Rain,hour=Valley.Hour,place=Valley.Region};
+            build=score17Song&&g.Shelter28Building,story=g.Score17Story,clock=g.Score17Clock,cabin=g.Score17Cabin,stars=g.StreetStars,rain=Valley.Rain,hour=Valley.Hour,place=Valley.Region};
 
         void Update(){
             if(score17Dead)return;
@@ -171,9 +178,14 @@ namespace Amherst
         void Play(Homecoming g,float dt){
             var req=score17Req[score17On];var src=score17Src[score17On];
             if(req!=null&&src.clip==null&&req.isDone){
-                if(req.result==UnityWebRequest.Result.Success){src.clip=DownloadHandlerAudioClip.GetContent(req);src.Play();}
+                if(req.result==UnityWebRequest.Result.Success){
+                    src.clip=DownloadHandlerAudioClip.GetContent(req);
+                    if(score17Mood==Mood.Build&&score17SongAt<src.clip.length-5)src.time=score17SongAt;
+                    src.Play();
+                }
                 else{Debug.Log("AMHERST score file failed: "+score17Files[(int)score17Mood]);req.Dispose();score17Req[score17On]=null;}
             }
+            if(score17Mood==Mood.Build&&src.isPlaying)score17SongAt=src.time;
             bool sting=score17Hit.isPlaying,waiting=req!=null&&src.clip==null;
             if(!waiting)score17Mix=Mathf.MoveTowards(score17Mix,1,dt/(Hot(score17Mood)?.5f:2f));
             score17Duck=Mathf.MoveTowards(score17Duck,sting?0:g.Score17Talk?.4f:1,dt*2.5f);
@@ -201,8 +213,11 @@ namespace Amherst
             n.stars=4;n.race=true;Line(Pick(n)==Mood.Chase,"a chase beats a race",Pick(n).ToString());
             n=day;n.story=true;Line(Pick(n)==Mood.Plan,"story mission",Pick(n).ToString());
             n.clock=true;Line(Pick(n)==Mood.Action,"story mission against the clock",Pick(n).ToString());
+            n=day;n.build=true;Line(Pick(n)==Mood.Build,"building the gazebo",Pick(n).ToString());
+            n.stars=1;Line(Pick(n)==Mood.Scanner,"the police come before the building song",Pick(n).ToString());
             n=day;n.shop=true;Line(Pick(n)==Mood.Shop,"shop",Pick(n).ToString());
             for(int i=1;i<score17Files.Length;i++){
+                if((Mood)i==Mood.Build&&!score17Song){Debug.Log("PROBE INFO score17 no building song here");continue;}
                 Go((Mood)i);float until=Time.realtimeSinceStartup+6;var s=score17Src[score17On];
                 while((s.clip==null||s.time<.4f)&&Time.realtimeSinceStartup<until)yield return null;
                 Line(s.clip!=null&&s.isPlaying&&s.time>=.4f&&s.clip.length>30,"plays "+score17Files[i],s.clip==null?"no clip":s.time+" of "+s.clip.length);

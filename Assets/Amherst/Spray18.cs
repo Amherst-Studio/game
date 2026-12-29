@@ -57,6 +57,7 @@ namespace Amherst
             tyre[0]=Puffs("Tyre smoke","TyreSmoke",520,1.6f,2.2f,1.8f,4.2f,.25f,TyreFade);
             tyre[1]=Puffs("Tyre dust","TyreDust",160,1.2f,2.2f,.5f,4.2f,.15f,TyreFade);
             tyre[2]=Puffs("Tyre spray","TyreSpray",96,.55f,1.2f,-5,2.6f,0,TyreFade);
+            Break61Init();
         }
         internal void Dispose(){
             if(root)Object.Destroy(root);
@@ -284,7 +285,7 @@ namespace Amherst
             foreach(var ps in tyre){Hold(ps,false);ps.Emit(one,1);}
         }
 
-        internal void HoldCrash(bool still){Hold(wreck31Flame,still);Hold(wreck31Soot,still);foreach(var ps in crash)Hold(ps,still);}
+        internal void HoldCrash(bool still){Hold(break61Smoke,still);Hold(wreck31Flame,still);Hold(wreck31Soot,still);foreach(var ps in crash)Hold(ps,still);}
         internal void HoldTyre(bool still){foreach(var ps in tyre)Hold(ps,still);}
         internal void Crash(int kind,Vector3 at,Vector3 velocity,float size,float life){
             var one=new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life};

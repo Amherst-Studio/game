@@ -102,6 +102,7 @@ namespace Amherst
             {"tree",new Cue76("fx.tree",2)},
             {"nail",new Cue76("fx.nail",2)},
             {"saw",new Cue76("fx.saw",2)},
+            {"lighter",new Cue76("fx.lighter",2)},
             {"crow",new Cue76("fx.crow",2)},
             {"pigeon",new Cue76("fx.pigeon",2)},
             {"geese",new Cue76("fx.geese",2)},

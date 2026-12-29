@@ -66,6 +66,8 @@ namespace Amherst {
         internal float Shelter28Notched=>shelter28Points;
         // On their own feet: not at the wheel, on the Triumph or in somebody's car.
         bool Shelter28Afoot=>Events16Afoot;
+        // The building song (Score17.cs): from the axe to the last nail, for everyone who is there.
+        internal bool Shelter28Building=>shelter28View!=null&&shelter28Near&&shelter28State.axe&&!shelter28State.paid&&!Shelter28Built&&!QuestOn84;
         // The hands are taken only while there is something here to use them on; otherwise they can punch as usual.
         internal bool Shelter28Hands=>arms29Held==0&&shelter28View!=null&&shelter28Near&&Shelter28Afoot&&
             (shelter28BlowFrame==Time.frameCount||shelter28Carry>=0||shelter28Doing!=Shelter28Job.None||shelter28State.axe&&shelter28Busy&&Shelter28NextTask()>=0);
@@ -265,6 +267,8 @@ namespace Amherst {
                     "saw"=>Pad16Hints.Either("{Left} , {Right}","{Move} left, right")+$"   Saw  ({count}/{Shelter28Strokes})      "+"{Use}   Stop",
                     "nail"=>hit+$"   Drive the nail  ({count}/3)      "+"{Use}   Stop",
                     "cut"=>hit+"   Cut into logs",
+                    "smoke"=>"{Use}   Get up      "+hit+"   Smoke break",
+                    "stub"=>"{Use}   Get up      "+hit+"   Put it out",
                     _=>hit+"   Chop"+(count<0?"":$"  ({count}/{Shelter28Blows})")
                 };
             }
@@ -279,7 +283,7 @@ namespace Amherst {
                 case Shelter28Job.Saw:Shelter28Saw();return;
                 case Shelter28Job.Hammer:Shelter28Hammer(dt);return;
                 case Shelter28Job.Sit:
-                    shelter28Prompt=Pad16.Text("{Use}   Get up");
+                    Break61Tick();
                     if(Shelter28Use()||shelter28Stroke!=0)Shelter28Stand();
                     return;
             }
@@ -559,7 +563,7 @@ namespace Amherst {
         }
         void Shelter28PayOut(){
             StreetPay(Shelter28Pay,"Gazebo repaired");
-            Tell("The gazebo is whole. The town found $"+Shelter28Pay+" in a drawer. Sit down.",7);
+            Tell("The gazebo is whole. The town found $"+Shelter28Pay+" in a drawer. Sit down, have a smoke.",7);
             Shelter28Play(5,walker.position);
             Save();
         }
