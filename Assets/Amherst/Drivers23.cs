@@ -688,10 +688,12 @@ namespace Amherst
             return new FolkLooks.Reduction(v,shared.uv,subs,cell).Apply(v,n,t);
         }
         // The driver who is pulled out of a car is the one who sat in it (Street13Cars.cs).
-        void Drivers23Match(int key){
+        void Drivers23Match(int key,int type,Vector2 at,float yaw,Vector2 thief){
             if(!folk9On)return;
             foreach(var f in folks)if(f!=null&&f.alive&&f.id==street13LastDriver){
-                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);return;
+                FolkChangeBody(f,Drivers23Rig(key,Seat23.Driver));f.look=Mathf.Min(Drivers23Look(key,Seat23.Driver,false),FolkLooks.PerRig-1);
+                Door127Taken(f,type,at,yaw,thief);
+                return;
             }
         }
     }

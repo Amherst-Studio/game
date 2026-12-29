@@ -615,6 +615,7 @@ namespace Amherst
             return from+Mathf.Clamp(a,-step,step);
         }
         void FolkStep(int index,Folk f,float dt){
+            if(f.door127Left>0&&Door127Hold(f,dt))return;
             if(f.coop29Down>0){
                 if(Guns27Dead(f)){
                     if(Guns27BodyGone(f.guns27DiedAt,data.World(f.map,f.lift)))FolkRemove(index);
@@ -1146,6 +1147,12 @@ namespace Amherst
         }
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
+            // An interrupted exit must not leave a pooled pedestrian at seated scale.
+            var rig127=folkPool[f.near];
+            if(rig127.door127Scaled){
+                rig127.body.localScale=new Vector3(f.wide,f.scale,f.wide);
+                rig127.door127Scaled=false;
+            }
             Folk9Near(f,at,dt);
             if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
             if(Life21On)Life21Body(f,folkPool[f.near],dt);

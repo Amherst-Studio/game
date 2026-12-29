@@ -32,9 +32,10 @@ namespace Amherst
 
         internal static readonly List<Open18> peers52=new List<Open18>();
         internal static Open18 OpenAt52(Vector3 pos){
-            if(Player18.on&&(pos-Player18.at).sqrMagnitude<.09f)return Player18;
+            bool mine=Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;
+            if(mine&&Player18.Wide>0)return Player18;
             foreach(var o in peers52)if(o.on&&(pos-o.at).sqrMagnitude<.09f)return o;
-            return null;
+            return mine?Player18:null;
         }
         sealed partial class StreetFleet
         {
@@ -212,12 +213,25 @@ namespace Amherst
         // Out of a street car one stands beside the door, not beside the middle of the car, if there is room.
         void Beside18(Vector2 side){
             if(!street13Other&&!FleetOwn78)return;
-            var p=player+Direction(heading)*Cars18.Body(DrivenShape56).Stand.z;
+            var body=Cars18.Body(DrivenShape56);
+            var p=player+Direction(heading)*body.Stand.z;
+            if(board18Asked&&forceSide94==0){
+                var right=Direction(heading+Mathf.PI*.5f);
+                int sign=Vector2.Dot(side,right)>0?-1:1;
+                foreach(var part in body.pieces){
+                    if(part.part!=(sign<0?"door_fl":"door_fr")||part.kind=="slide"||part.panel52.box.size.z<=.1f)continue;
+                    var mark=Boarding52.Door127Stand(sign,part.panel52.box,part.Pivot,part.open,out _);
+                    var spot=player+side+right*mark.x+Direction(heading)*mark.z;
+                    if(!BoltwoodDoorBlocked(spot)&&!town.Blocked(spot,.3f)&&!BridgeBarrier(spot,.3f)&&
+                       (floor==null||floor.Contains(spot)&&!floor.Contact(spot,.3f,true)))p=spot;
+                    break;
+                }
+            }
             if(!town.Blocked(p,.3f)&&!BridgeBarrier(p,.3f)&&(floor==null||floor.Contains(p)))player=p;
         }
         // The last part of the animation can be interrupted by the next key press.
         bool Playing55=>board18Time>=0;
-        bool Board18Busy=>Playing55&&board18Time<board18Walk+.34f+Climb18Long+.30f;
+        bool Board18Busy=>door127Local.elapsed52>=0||Playing55&&board18Time<board18Walk+.34f+Climb18Long+.30f;
 
         // F was pressed: remember where everything is, before the game changes over.
         void Board18Ask(){
@@ -255,8 +269,10 @@ namespace Amherst
                     board18Walk,Board18End-Boarding52.Release55);
         }
         void Board18Tick(float dt){
+            if(door127Local.elapsed52>=0&&(Move10Limp||!walking||door127Local.rig!=activePerson||
+               door127Local.boarding52.entering!=Coop16Riding||!coop16On))door127Local.Stop52();
             if(!Playing55)return;
-            board18Time+=dt;
+            board18Time=Door127Advance(motion52,board18Time,dt);
             if(!Board18Busy)board18Rig.body.localScale=board18Size;
             if(board18Time>=Board18End||walking==board18In||Move10Limp){
                 if(board18Time<Board18End)motion52.settling=false;
@@ -264,10 +280,10 @@ namespace Amherst
             }
             else if(board18In){board18At=car.position;board18Car=car.rotation;}
         }
-        // Keep both input deadlines independent of the door animation.
         void Board18Hold(ref float gas,ref float turn){
             if(!Board18Busy)return;
-            if(board18In||board18Time<.34f+Climb18Long*.8f)gas=turn=0;
+            // Starting the walk while the hand is still on the latch builds up a jump.
+            if(door127Local.elapsed52>=0||board18In||!motion52.forced94||board18Time<.34f+Climb18Long*.8f)gas=turn=0;
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
@@ -301,6 +317,10 @@ namespace Amherst
         float Board18Swing=>motion52.Swing(board18Time-board18Walk);
         void Board18Pose(CastRig rig,float dt){
             if(bailOpen70&&!walking){BailSeat70(rig);return;}
+            if(door127Local.elapsed52>=0){
+                Door127LocalPose(rig,dt);
+                return;
+            }
             if(rig!=board18Rig)return;
             if(!Playing55){
                 if(motion52.settling&&board18Time<0&&walking!=board18In)motion52.Limit(dt);
@@ -318,7 +338,7 @@ namespace Amherst
 #endif
         }
         void Board18Camera(){
-            if(!Board18Busy)return;
+            if(!Playing55||!Board18Busy)return;
             float k=Mathf.SmoothStep(0,1,(board18Time-(motion52.forced94?Open18Long:0))/(board18In?Mathf.Max(.8f,board18Walk+.75f):.75f));
             if(k>=1)return;
             var now=lens.transform;

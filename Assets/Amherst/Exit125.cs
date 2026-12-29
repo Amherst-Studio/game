@@ -9,7 +9,109 @@ namespace Amherst
         static float Exit125Ease(float start,float end,float t)=>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
 
+        const float Door127Duration=1.15f,Door127Wait=.84f;
+        partial class Folk {
+            internal float door127Left;
+        }
+
+        // The crowd already sends the crouch and the spot beside the car.
+        void Door127Taken(Folk f,int type,Vector2 at,float yaw,Vector2 thief){
+            if((f.wear&Child22)!=0||!Life21On)return;
+            var ahead=Direction(yaw);
+            var right=Life21Right(ahead);
+            int side=Vector2.Dot(thief-at,right)<0?-1:1;
+            var body=Cars18.Body(type);
+            var mark=at+right*(side*(body.width+.40f))+ahead*(body.Seat.z+.045f);
+            if(town.InBuilding(mark))return;
+            f.map=f.from=f.goal=mark;f.lift=Exit125Lift(mark);
+            f.heading=f.want=Heading(right*side);f.fleeWay=right*side;
+            f.life21Pose=Life21Pose.Crouch;f.life21First=12;
+            var stand=body.Stand;stand.x=side*Mathf.Abs(stand.x);
+            foreach(var p in body.pieces)if(p.part==(side<0?"door_fl":"door_fr")&&p.kind!="slide"&&p.panel52.box.size.z>.1f){
+                stand=Boarding52.Door127Stand(side,p.panel52.box,p.Pivot,p.open,out _);break;
+            }
+            float walk=Mathf.Min(1.4f,(at+right*stand.x+ahead*stand.z-thief).magnitude/Pace18);
+            f.door127Left=walk+Open18Long+Door127Wait+.12f;
+        }
+
+        static bool Door127Hold(Folk f,float dt){
+            f.door127Left-=dt;
+            if(f.door127Left>0&&f.rag==null&&f.coop29Down<=0&&f.bump<=0&&!f.hurt&&f.life21Pose==Life21Pose.Crouch){
+                f.pace=0;f.vel=default;
+                return true;
+            }
+            f.door127Left=f.life21First=0;
+            if(f.life21Pose==Life21Pose.Crouch)f.life21Pose=Life21Pose.None;
+            return false;
+        }
+
+        // Give the driver the opening before the new driver crosses the sill.
+        float Door127Advance(Boarding52 m,float time,float dt){
+            float open=m.walk+Open18Long;
+            if(!m.entering||m.door<0||time>open||time+dt<open||m.door127Held>=Door127Wait)return time+dt;
+            if(!m.door127Taken&&folks!=null){
+                foreach(var f in folks)if(Door127Match(m,f)){m.door127Taken=true;break;}
+            }
+            if(!m.door127Taken)return time+dt;
+            m.door127Held+=time+dt-open;
+            if(m.door127Held<Door127Wait)return open;
+            return open+m.door127Held-Door127Wait;
+        }
+        static bool Door127Match(Boarding52 m,Folk f){
+            if(f==null||!f.alive||f.life21Pose!=Life21Pose.Crouch||f.life21==1||
+               f.rag!=null||f.coop29Down>0||(f.wear&Child22)!=0)return false;
+            var p=m.Local(new Vector3(f.map.x,m.origin.y,-f.map.y));
+            return Mathf.Abs(p.x*m.side-m.width-.40f)<.10f&&Mathf.Abs(p.z-m.door127SeatZ-.045f)<.12f;
+        }
+
+        void Door127Late(){
+            if(above23==null)return;
+            for(int i=0;i<street13Officers.Length;i++){
+                var o=street13Officers[i];
+                if(o==null||!o.on||o.door127Side==0||o.guns27Dead||o.rag!=null||o.coop29Down>0)continue;
+                var c=street13Cops[o.cop];
+                if(!c.on)continue;
+                Door127Driver(o.rig,folk9Bodies+i,Street13PoliceType,c.at,c.turn,o.door127Side,
+                    o.rig.body.position,o.clock/Door127Duration,c.cover81.Wide,1,1,0);
+            }
+            if(folkPoolUser==null||folks==null)return;
+            if(Playing55)Door127Pull(motion52,board18Time);
+            if(coop16On)foreach(var g in coop16Guests)
+                if(g!=null&&g.here&&g.elapsed52>=0&&g.door127Driver<0)Door127Pull(g.boarding52,g.elapsed52);
+        }
+        void Door127Pull(Boarding52 m,float time){
+            if(!m.entering||m.door<0||m.door127Type<0||time>m.walk+Open18Long)return;
+            foreach(int slot in folkPoolUser){
+                if((uint)slot>=folks.Length)continue;
+                var f=folks[slot];
+                if(!Door127Match(m,f)||!Life21Rig(f,out var rig))continue;
+                float t=Mathf.Clamp01((time-m.walk-Boarding52.Take55+m.door127Held)/
+                    (Open18Long-Boarding52.Take55+Door127Wait));
+                Door127Driver(rig,f.rig,m.door127Type,m.origin,m.frame,m.side,rig.body.position,t,
+                    m.Swing(time-m.walk),f.scale,f.wide,34*Mathf.SmoothStep(0,1,f.life21PoseIn));
+                f.life21Motion.last.Capture(rig);
+                return;
+            }
+        }
+        void Door127Driver(CastRig rig,int index,int type,Vector3 at,Quaternion frame,int side,
+            Vector3 stand,float t,float swing,float size,float wide,float crouch){
+            if((uint)index>=built23||!Drivers23Seat(type,Seat23.Driver,index,out var seat,out float seated))return;
+            var ahead=Vector3.ProjectOnPlane(frame*Vector3.forward,Vector3.up).normalized;
+            var outward=Vector3.Cross(Vector3.up,ahead)*side;
+            var d=new Exit125Door{body=Cars18.Body(type),side=side,t=t,origin=at,frame=frame,
+                seat=at+frame*seat,stand=stand,ahead=ahead,outward=outward,swing=swing};
+            foreach(var p in d.body.pieces)if(p.part==(side<0?"door_fl":"door_fr")){d.panel=p;break;}
+            var start=at+frame*new Vector3(side*Mathf.Abs(seat.x),seat.y,seat.z);
+            d.bench=start-d.seat;
+            float fit=Mathf.Lerp(seated,1,Exit125Ease(.23f,.43f,t));
+            rig.body.localScale=new Vector3(wide,size,wide)*fit;
+            rig.door127Scaled=index<folk9Bodies&&fit<1;
+            var hips=Vector3.Lerp(start,stand,Exit125Ease(life21Open36,.54f,t));
+            Door127Pose(ref d,rig,hips,size*fit,crouch);
+        }
+
         void Exit125Late(){
+            Door127Late();
             if(coop16Client&&guestDoor38!=0&&!Board18Busy)
                 Panel38(guestType38,guestAt38,guestDoor38<0,Mathf.Abs(guestDoor38));
             if(!Life21On)return;
@@ -63,7 +165,7 @@ namespace Amherst
             }
         }
 
-        float Exit125Lift(Vector2 p)=>folkWalks.Kind(p)==FolkWalks.None?0:folkWalks.Lift(p);
+        float Exit125Lift(Vector2 p)=>folkWalks==null||folkWalks.Kind(p)==FolkWalks.None?0:folkWalks.Lift(p);
         float Exit125Street(Vector3 point){
             var p=Move10Map(point);
             return data.Height(p)+Exit125Lift(p)+.004f;
@@ -122,6 +224,20 @@ namespace Amherst
             };
             foreach(var part in d.body.pieces)if(part.part==(side<0?"door_fl":"door_fr")){d.panel=part;break;}
 
+            d.bench=data.World(car.lane+Life21Right(car.forward)*(.36f*side))-d.seat;
+            Door127Pose(ref d,rig,data.World(f.map),f.scale,f.life21Pose==Life21Pose.Crouch?
+                34*Mathf.SmoothStep(0,1,f.life21PoseIn):0);
+            if(f.life21Pose==Life21Pose.Crouch)f.life21Motion.last.Capture(rig);
+#if AMHERST_TESTS
+            Exit125Sample(in d,f,rig,side<0?rig.left:rig.right,side<0?rig.right:rig.left,car,direction,
+                System.GC.GetAllocatedBytesForCurrentThread()-start125);
+#endif
+        }
+
+        void Door127Pose(ref Exit125Door d,CastRig rig,Vector3 hips,float size,float crouch){
+            float t=d.t,side=d.side;
+            var ahead=d.ahead;
+            var outward=d.outward;
             float release=Exit125Ease(Exit125Release,1,t);
             float turn=Exit125Ease(.04f,.41f,t);
             float rise=Exit125Ease(.42f,.82f,t);
@@ -129,42 +245,32 @@ namespace Amherst
             var facing=Quaternion.Slerp(Quaternion.LookRotation(ahead),Quaternion.LookRotation(outward),turn);
             rig.body.rotation=Quaternion.Slerp(facing,rig.body.rotation,release);
             var standing=rig.pelvis.position;
-            var hips=data.World(f.map);
-            // The passenger-side exit crosses the bench before the feet go out.
-            d.bench=data.World(car.lane+Life21Right(car.forward)*(.36f*side))-d.seat;
+            // Cross the bench before putting a shoe outside.
             hips-=d.bench*(1-Exit125Ease(0,.32f,t));
-            hips-=ahead*(.105f*f.scale*load);
+            hips-=ahead*(.105f*size*load);
             float tall=standing.y-rig.body.position.y;
             hips.y=Mathf.Lerp(d.seat.y,d.stand.y+tall,rise);
             rig.pelvis.position=Vector3.Lerp(hips,standing,release);
 
-            // The crowd already leaned into the crouch. Unwind it as the weight transfers.
-            float bend=Mathf.Lerp(-5,34,turn)*(1-rise)+5*load;
-            // An interruption can clear the gesture before the slide ends.
-            float pitch=f.life21Pose==Life21Pose.Crouch?bend-34*Mathf.SmoothStep(0,1,f.life21PoseIn):0;
+            float pitch=(Mathf.Lerp(-5,34,turn)*(1-rise)+5*load-crouch)*(1-release);
             rig.spine.rotation=Quaternion.AngleAxis(pitch,rig.body.right)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-.6f*pitch,rig.body.right)*rig.head.rotation;
             rig.pelvis.position+=d.Clear(rig.head.position,.14f);
             float edge=d.Local(rig.head.position).x*side-d.body.width;
             if(edge<.21f){
-                float drop=Over18(rig,origin,frame*Vector3.up,.239f*rig.WorldSize,d.body.roofInside);
+                float drop=Over18(rig,d.origin,d.frame*Vector3.up,.239f*rig.WorldSize,d.body.roofInside);
                 rig.pelvis.position-=Vector3.up*(drop*(1-Exit125Ease(.06f,.21f,edge)));
             }
             var lead=side<0?rig.left:rig.right;
             var trail=side<0?rig.right:rig.left;
-            var first=Exit125Foot(in d,lead,f.scale,true,out var turnA);
-            var second=Exit125Foot(in d,trail,f.scale,false,out var turnB);
+            var first=Exit125Foot(in d,lead,size,true,out var turnA);
+            var second=Exit125Foot(in d,trail,size,false,out var turnB);
             float sink=Mathf.Max(Folk9Drop(lead,first),Folk9Drop(trail,second));
             rig.pelvis.position-=Vector3.up*(sink*(1-release));
             Exit125Leg(rig,lead,first,turnA,release);
             Exit125Leg(rig,trail,second,turnB,release);
-            Exit125Hand(in d,rig,lead,f.scale,rise);
-            Exit125Hand(in d,rig,trail,f.scale,rise);
-            // Hand the actual last pose to the crowd's fade back to walking.
-            if(f.life21Pose==Life21Pose.Crouch)f.life21Motion.last.Capture(rig);
-#if AMHERST_TESTS
-            Exit125Sample(in d,f,rig,lead,trail,car,direction,System.GC.GetAllocatedBytesForCurrentThread()-start125);
-#endif
+            Exit125Hand(in d,rig,lead,size,rise);
+            Exit125Hand(in d,rig,trail,size,rise);
         }
 
         Vector3 Exit125Foot(in Exit125Door d,BodySide leg,float size,bool first,out Quaternion rotation){
@@ -176,23 +282,32 @@ namespace Amherst
             start.y=d.origin.y+d.body.floor+leg.heelHeight*size+.015f;
             // Neither the hips nor a turning knee may drag the loaded shoe.
             var mark=d.stand+(d.ahead*(first?-.14f:.105f)+d.outward*(first?.035f:-.055f))*size;
-            float ground=Exit125Street(mark);
-            float slope=Mathf.Clamp((Exit125Street(mark+d.outward*.17f)-ground)/.17f,-.23f,.23f);
-            var flat=Quaternion.LookRotation(d.outward+Vector3.up*slope);
-            rotation=Quaternion.Slerp(d.frame*Quaternion.Euler(-22,0,0),flat,step)*leg.restFoot;
             var goal=Vector3.Lerp(start,mark,step);
+            var flat=Door127Sole(mark,d.outward,out float ground);
+            if(Mathf.Abs(ground-d.stand.y)>.35f){
+                ground=d.stand.y;flat=Quaternion.LookRotation(d.outward);
+            }
+            rotation=Quaternion.Slerp(d.frame*Quaternion.Euler(-22,0,0),flat,step)*leg.restFoot;
             float sill=d.origin.y+d.body.floor+.105f;
             goal.y=Mathf.Lerp(Mathf.Lerp(start.y,sill+leg.heelHeight*size,Exit125Ease(0,.48f,step)),
                 ground+leg.heelHeight*size,down);
             return goal;
         }
 
+        Quaternion Door127Sole(Vector3 mark,Vector3 forward,out float ground){
+            ground=Exit125Street(mark);
+            float slope=Mathf.Clamp((Exit125Street(mark+forward*.17f)-ground)/.17f,-.23f,.23f);
+            return Quaternion.LookRotation(forward+Vector3.up*slope);
+        }
+
+        static Vector3 Door127Pole(CastRig rig,BodySide leg)=>
+            rig.body.forward+rig.body.right*(leg.sign*.22f)+Vector3.up*.28f;
+
         static void Exit125Leg(CastRig rig,BodySide leg,Vector3 goal,Quaternion turn,float release){
             var thigh=leg.thigh.localRotation;
             var knee=leg.knee.localRotation;
             var ankle=leg.ankle.localRotation;
-            var pole=rig.body.forward+rig.body.right*(leg.sign*.22f)+Vector3.up*.28f;
-            Reach(leg.thigh,leg.knee,leg.ankle,goal,pole);
+            Reach(leg.thigh,leg.knee,leg.ankle,goal,Door127Pole(rig,leg));
             leg.ankle.rotation=turn;
             if(release<=0)return;
             leg.thigh.localRotation=Quaternion.Slerp(leg.thigh.localRotation,thigh,release);
@@ -208,7 +323,14 @@ namespace Amherst
             var rest=arm.thigh.position+(outside*.14f+rig.body.forward*.07f-Vector3.up*.12f)*size;
             var goal=Vector3.Lerp(rim,Vector3.Lerp(brace,rest,rise),Exit125Ease(.02f,d.side>0?.18f:.3f,d.t));
             // Leave room past the wrist for the palm and fingers.
+            var upper=arm.upper.localRotation;
+            var lower=arm.lower.localRotation;
+            var wrist=arm.wrist.localRotation;
             ArmTo(arm,goal+d.Clear(goal,.14f),outside-Vector3.up-rig.body.forward*.4f);
+            float release=Exit125Ease(Exit125Release,1,d.t);
+            arm.upper.localRotation=Quaternion.Slerp(arm.upper.localRotation,upper,release);
+            arm.lower.localRotation=Quaternion.Slerp(arm.lower.localRotation,lower,release);
+            arm.wrist.localRotation=Quaternion.Slerp(arm.wrist.localRotation,wrist,release);
         }
     }
 }

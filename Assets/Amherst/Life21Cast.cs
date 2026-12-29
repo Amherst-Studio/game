@@ -196,47 +196,6 @@ namespace Amherst
             f.heading=FolkTurn(f.heading,Heading(a.door-a.seat),dt*5);
             if(a.slide>0&&a.slid>=1)a.slide=0;
         }
-        // The crowd has already posed the legs relative to the lowered seat.
-        void Life21SlideLate32(){
-            if(coop16Client&&guestDoor38!=0&&!Board18Busy)
-                Panel38(guestType38,guestAt38,guestDoor38<0,Mathf.Abs(guestDoor38));
-            if(!Life21On||life21Stage==Life21Stage.Idle)return;
-            Life21DoorLate32();
-            for(int i=0;i<life21Cast.Length;i++){
-                ref var a=ref life21Cast[i];
-                if(a.slide==0||!Life21Has(i,out var f)||!Life21Rig(f,out var rig))continue;
-                // A short driver's hips sit on the same seat as a tall driver's.
-                float seated=Mathf.SmoothStep(1,0,Mathf.InverseLerp(life21Clear36,life21Stand36,a.slid));
-                var hips=rig.pelvis.position;
-                rig.pelvis.position=Vector3.Lerp(hips,data.World(f.map,.41f),seated);
-                var left=Life21Ankle36(in a,f,rig,rig.left);
-                var right=Life21Ankle36(in a,f,rig,rig.right);
-                rig.pelvis.position-=Vector3.up*Mathf.Max(Folk9Drop(rig.left,left),Folk9Drop(rig.right,right));
-                Life21Foot32(rig,rig.left,left);
-                Life21Foot32(rig,rig.right,right);
-                // The hands rest on the knees after the legs have bent.
-                if(f.life21Pose==Life21Pose.Crouch){
-                    Life21Gesture(rig,rig.left,Life21Pose.Crouch,f.scale,0);
-                    Life21Gesture(rig,rig.right,Life21Pose.Crouch,f.scale,0);
-                }
-            }
-        }
-        Vector3 Life21Ankle36(in Life21Actor a,Folk f,CastRig rig,BodySide leg){
-            // Lead with one leg, then put weight on both feet before standing.
-            float lead=leg.sign<0?.17f:.09f;
-            float step=Mathf.SmoothStep(0,1,Mathf.InverseLerp(life21Open36,life21Clear36-lead,a.slid));
-            var p=Vector2.Lerp(a.seat,a.door,step);
-            var target=new Vector3(p.x,0,-p.y)+rig.body.right*(leg.sign*.115f*f.scale);
-            target+=rig.body.forward*(.24f*f.scale*(1-step));
-            // Limit the reach on wide cars without lifting a shoe off the road.
-            var hip=leg.thigh.position;
-            var offset=Vector3.ProjectOnPlane(target-hip,Vector3.up);
-            target=hip+Vector3.ClampMagnitude(offset,.58f*f.scale);
-            p=Move10Map(target);
-            float lift=folkWalks.Kind(p)!=FolkWalks.None?folkWalks.Lift(p):0;
-            target.y=data.Height(p)+lift+.004f+leg.heelHeight*f.scale;
-            return target;
-        }
         // A dedicated host sends the same side even though it never draws the car.
         float Swing38(Neighbor car){
             if(car==null||life21Stage!=Life21Stage.Out&&life21Stage!=Life21Stage.Back)return 0;
@@ -268,11 +227,6 @@ namespace Amherst
                 open.door[j]=swing;
                 return;
             }
-        }
-        static void Life21Foot32(CastRig rig,BodySide leg,Vector3 goal){
-            var side=rig.body.right*leg.sign;
-            Reach(leg.thigh,leg.knee,leg.ankle,goal,rig.body.forward+Vector3.up+side*.15f);
-            leg.ankle.rotation=rig.body.rotation*leg.restFoot;
         }
         void Life21Release(int i,Folk f,bool remove){
             int slot=life21Cast[i].slot;

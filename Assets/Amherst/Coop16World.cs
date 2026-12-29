@@ -403,7 +403,16 @@ namespace Amherst
                 var o=street13Officers[i];var map=new Vector2(p.x,p.z);
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
                 if(!o.on){o.rig.steps48.Clear48();o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
+                if(o.clock==0){
+                    var car=street13Cops[o.cop];
+                    var offset=map-car.map;
+                    float across=Vector2.Dot(offset,Life21Right(car.forward));
+                    // A late join can first see an officer already on patrol.
+                    o.door127Side=car.on&&Mathf.Abs(Mathf.Abs(across)-1.7f)<.12f&&
+                        Mathf.Abs(Vector2.Dot(offset,car.forward))<.18f?(across<0?-1:1):0;
+                }
                 o.map=map;o.heading=yaw;o.clock+=dt;
+                if(o.clock>=Door127Duration||o.coop29Down>0||moved>.12f)o.door127Side=0;
                 if(o.rag==null){
                     Street13Stand(o,moved,dt);
                     if(o.coop29Down>0){Street13Floor(o,default);Hit80(o.rag,o.cop,o.impact80,false);}

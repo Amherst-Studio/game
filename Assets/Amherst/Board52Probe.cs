@@ -204,7 +204,7 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             Time.captureFramerate=60;
             bool all=true;
-            foreach(int id in new[]{Cars18.Sedan,Cars18.Muscle,Cars18.Van,-2})
+            foreach(int id in new[]{Cars18.Sedan,Cars18.Muscle,Cars18.Van,Cars18.Juniper124,Cars18.Granite124,Cars18.Orchard124,-2})
             foreach(int side in new[]{-1,1})
             foreach(bool running in new[]{false,true}){
                 // A failed return must not leave a second car over the next subject.

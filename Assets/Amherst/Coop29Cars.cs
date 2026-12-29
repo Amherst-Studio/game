@@ -334,9 +334,11 @@ namespace Amherst
                 Coop29ReturnCar(coop16AskedAt,coop16AskedFacing,Coop29Paint(coop16AskedType,coop16AskedPaint,bus30GuestTaken));return;
             }
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
+            var thief127=player;
+            if(!bus30GuestTaken)Board18Ask();
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
             bus30Taken=bus30GuestTaken;
-            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at,coop16AskedType==Cars18.Muscle);Drivers23Match(uid);}
+            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at,coop16AskedType==Cars18.Muscle);Drivers23Match(uid,coop16AskedType,at,coop16AskedFacing,thief127);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();
@@ -362,7 +364,7 @@ namespace Amherst
                 Coop16RemoveCar(i);
                 if(!own21&&!DriverOut23(car)){
                     var kept=Coop29As(from);
-                    try{if(kept.active){Street13Driver(car.lane-side,car.lane,car.type==Cars18.Muscle);Drivers23Match(car.uid);}}
+                    try{if(kept.active){Street13Driver(car.lane-side,car.lane,car.type==Cars18.Muscle);Drivers23Match(car.uid,car.type,car.lane,Heading(car.Facing),g.map);}}
                     finally{Coop29Back(kept);}
                 }
                 yes=true;

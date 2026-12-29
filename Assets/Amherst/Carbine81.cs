@@ -54,7 +54,16 @@ namespace Amherst
 
         void Cover81(Street13Cop c,int car){
             var open=c.cover81;
-            if(!open.on&&live81==0&&!coop16On&&street13Stars<4)return;
+            int side127=0;
+            float swing127=0;
+            foreach(var o in street13Officers){
+                if(o==null||!o.on||o.cop!=car||o.door127Side==0||o.rag!=null||o.guns27Dead)continue;
+                side127=o.door127Side;
+                float t=o.clock/Door127Duration;
+                swing127=Exit125Ease(0,life21Open36,t)*(1-Exit125Ease(life21Stand36,1,t));
+                break;
+            }
+            if(side127==0&&!open.on&&live81==0&&!coop16On&&street13Stars<4)return;
             bool front=false,rear=RearDoor81(car);
             foreach(var o in street13Officers){
                 if(o==null||!o.on||!o.carbine81||o.cop!=car||o.guns27Dead||o.rag!=null)continue;
@@ -62,11 +71,14 @@ namespace Amherst
                 front=(o.map-c.map+side*1.7f).sqrMagnitude<1.15f;
                 if(front)break;
             }
-            if(!front&&!rear&&!open.on)return;
+            if(side127==0&&!front&&!rear&&!open.on)return;
             var parts=Cars18.Body(Street13PoliceType).pieces;
             for(int i=0;i<parts.Length&&i<open.door.Length;i++){
                 bool out81=front&&parts[i].part=="door_fl"||rear&&parts[i].part=="door_rl";
-                open.door[i]=Mathf.MoveTowards(open.door[i],out81?.88f:0,Valley.Dt*4);
+                // The front door can stay open as cover after the officer clears it.
+                if(side127!=0&&parts[i].part==(side127<0?"door_fl":"door_fr"))
+                    open.door[i]=out81?Mathf.Max(swing127,Mathf.MoveTowards(open.door[i],.88f,Valley.Dt*4)):swing127;
+                else open.door[i]=Mathf.MoveTowards(open.door[i],out81?.88f:0,Valley.Dt*4);
             }
             if(open.Wide<=0){CloseCover81(c);return;}
             open.at=c.at;
