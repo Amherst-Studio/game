@@ -104,11 +104,15 @@ namespace Amherst
             }
         }
 
-        public void Kick(Vector2 point, Vector2 direction, float power)
+        // Interior cells have a west and north face in the staggered grid.
+        public Vector2 Current(int i) => flow[i] + .5f * new Vector2(
+            v[i].x + v[i-1].x, v[i].y + v[i-N].y);
+
+        public bool Kick(ref Vector2 point, Vector2 direction, float power)
         {
             Vector2 q = (point - origin) / Dx;
             int cx = Mathf.RoundToInt(q.x), cy = Mathf.RoundToInt(q.y);
-            if (power <= 0 || cx < 1 || cx >= Last || cy < 1 || cy >= Last || solid[cx+cy*N]) return;
+            if (power <= 0 || cx < 1 || cx >= Last || cy < 1 || cy >= Last || solid[cx+cy*N]) return false;
             // The exact contact can be wet while its nearest grid node is on land.
             // Search only the other corners of this cell, never across a barrier.
             if (!Wet(cx+cy*N))
@@ -122,11 +126,13 @@ namespace Amherst
                     if (dist >= nearest || !Wet(x+y*N)) continue;
                     cx = x; cy = y; nearest = dist;
                 }
-                if (nearest == 2) return;
+                if (nearest == 2) return false;
                 q = new Vector2(cx,cy);
+                // The spray and the surface need the same wet contact at the shore.
+                point = origin + q*Dx;
             }
             Vector2 f = direction.sqrMagnitude > .0001f ? direction.normalized : Vector2.right;
-            float amp = .063f + .057f * Mathf.Clamp01(power);
+            float amp = .036f + .037f * Mathf.Clamp01(power);
             for (int y = Mathf.Max(1, cy-6); y <= Mathf.Min(Last-1, cy+6); ++y)
             for (int x = Mathf.Max(1, cx-6); x <= Mathf.Min(Last-1, cx+6); ++x)
             {
@@ -143,6 +149,7 @@ namespace Amherst
                 h[i] = Limit(h[i] + amp*w*w*shape);
                 v[i] += new Vector2(-f.y, f.x) * (amp*w*w*side*(2-t));
             }
+            return true;
         }
 
         // Apply head at the upstream face and alternating transverse forcing in the lee.

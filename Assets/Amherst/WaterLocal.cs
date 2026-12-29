@@ -40,6 +40,7 @@ namespace Amherst
         void WaterRelease(){
             foreach(var s in waterSheets)s.Close();
             waterSheets.Clear();
+            ReleaseWaterParticles();
             if(waterFroth)Destroy(waterFroth);
         }
 
@@ -118,7 +119,9 @@ namespace Amherst
             }
             waterRunning=any;
             if(!any)return;
-            waterField.Shift(centre-Vector2.one*(WD*(WN-1)*.5f));
+            var origin=centre-Vector2.one*(WD*(WN-1)*.5f);
+            if((waterField.origin-origin).sqrMagnitude>16)ClearWaterParticles();
+            waterField.Shift(origin);
             System.Array.Clear(waterField.depth,0,waterStage.Length);
             System.Array.Clear(waterField.solid,0,waterStage.Length);
             System.Array.Clear(waterField.flow,0,waterStage.Length);
@@ -144,6 +147,7 @@ namespace Amherst
             waterSettle=5;
             waterField.Push(left,delta);
             waterField.Push(right,delta);
+            WaterWake(left,right,delta);
         }
 
         internal bool WaterNearby(Vector2 p)=>waterRunning&&
@@ -160,8 +164,7 @@ namespace Amherst
             }
             if(waterRunning){
                 waterSettle=5;
-                waterField.Kick(p,direction,power);
-                ShoeFoam(p,direction,power);
+                if(waterField.Kick(ref p,direction,power)) ShoeFoam(p,direction,power);
             }
         }
         void WaterUpdate(Camera cam){
