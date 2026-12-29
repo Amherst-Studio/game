@@ -285,6 +285,8 @@ namespace Amherst
             public Vector3 was;public float speed,climb,stroke;public bool seen,swimming;
         }
         // The figure is in its standing or walking pose at 'at'. True while it is shown swimming.
+        // Like the swimmer's own game: once afloat, they stand only where it is clearly shallower.
+        static float Swim30Deep(Swim30Peer g)=>g!=null&&g.swimming?Swim21Stand:1.17f;
         bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,float level,float dt){
             if(dt<=0)return g.swimming;
             var moved=g.seen?at-g.was:Vector3.zero;
@@ -295,7 +297,7 @@ namespace Amherst
             g.climb=Mathf.Lerp(g.climb,moved.y/dt,ease);
             float depth=level-at.y;
             var F=facing*Vector3.forward;var R=facing*Vector3.right;
-            if(depth<=1.17f){
+            if(depth<=Swim30Deep(g)){
                 if(depth>.12f&&town.WaterNearby(map)&&moved.sqrMagnitude<121f*dt*dt){
                     var delta=new Vector2(moved.x,-moved.z);
                     if(delta.sqrMagnitude>.0625f*dt*dt){

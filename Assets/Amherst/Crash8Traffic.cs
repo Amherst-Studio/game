@@ -699,6 +699,7 @@ namespace Amherst
                     if(!InReach92(ahead,BodyLength(car),BodyLength(wreck))||
                         Vector2.Dot(car.forward,wreck.forward)<=.8f)continue;
                     float wait=m.driver==Driver22.Hurried?1:m.driver==Driver22.Careful||m.driver==Driver22.Senior71?3:2;
+                    if(!m.Priority&&Unloading22(wreck)&&car.hornIn<=0){Sound(car,1,.75f);car.hornIn=9;}
                     if(!m.Priority&&car.stuck<wait+Valley.Hash01(car.uid,89))continue;
                     float offset=Offset89(side,BodyWidth(car),Half22(wreck,car.forward));
                     if(offset< -4.6f||offset>0)continue;

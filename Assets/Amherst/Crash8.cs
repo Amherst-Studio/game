@@ -113,6 +113,7 @@ namespace Amherst
             var at=hit.GetContact(0);
             var normal=at.normal;var point=at.point;
             var other=at.otherCollider;
+            if(enter)Factions28BikeContact(other,hit.relativeVelocity);
             Collide16Touched(other);
             for(int i=1;i<count;i++){var next=hit.GetContact(i);normal+=next.normal;point+=next.point;}
             point/=count;normal=normal.sqrMagnitude>.01f?normal.normalized:at.normal;

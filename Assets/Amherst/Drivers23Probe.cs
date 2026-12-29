@@ -76,7 +76,63 @@ namespace Amherst
             }
         }
 
+        // A panel seam can split the rays. One neighbor along the car must back up both hits.
+        // Never step across or up: that would carry a point from outside an intact panel back in.
+        static bool Drivers232Seam(Vector3 p,Grid23 upward,Grid23 sideways){
+            for(int sign=-1;sign<=1;sign+=2){
+                var q=p;
+                q.z+=sign*.015f;
+                if(upward.Hit(q,1)>=0&&sideways.Hit(q,q.x<0?-1:1)>=0)return true;
+            }
+            return false;
+        }
+
+        // A roof at y = 2 and a panel on either side at x = 1 and -1, 2.2 high. The panels are parted from z = open to z = shut.
+        static Grid23[] Drivers232Shell(float open,float shut,float roofEnd=1){
+            var v=new List<Vector3>();var t=new List<int>();
+            void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d){
+                int n=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
+                t.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            }
+            void Side(float x,float from,float to){
+                if(to>from)Quad(new Vector3(x,0,from),new Vector3(x,2.2f,from),new Vector3(x,2.2f,to),new Vector3(x,0,to));
+            }
+            Quad(new Vector3(-1.2f,2,-1),new Vector3(1.2f,2,-1),new Vector3(1.2f,2,roofEnd),new Vector3(-1.2f,2,roofEnd));
+            for(int sign=-1;sign<=1;sign+=2){Side(sign,-1,open);Side(sign,shut,1);}
+            var mesh=new Mesh();mesh.SetVertices(v);mesh.SetTriangles(t,0);
+            var grids=new[]{new Grid23(1,mesh),new Grid23(0,mesh)};
+            Destroy(mesh);
+            return grids;
+        }
+        // The point misses the shell. Does the seam rule take it back in?
+        static bool Drivers232Taken(Grid23[] shell,Vector3 p,ref int missed){
+            if(shell[0].Hit(p,1)<0||shell[1].Hit(p,p.x<0?-1:1)<0)missed++;
+            return Drivers232Seam(p,shell[0],shell[1]);
+        }
+        static void Drivers232Controls(){
+            var whole=Drivers232Shell(1,1);
+            int tried=0,missed=0,hidden=0;
+            foreach(int sign in new[]{-1,1})foreach(float z in new[]{-.5f,0,.37f}){
+                foreach(float through in new[]{.005f,.01f,.02f}){
+                    tried++;if(Drivers232Taken(whole,new Vector3(sign*(1+through),1,z),ref missed))hidden++;
+                }
+                tried++;if(Drivers232Taken(whole,new Vector3(sign*.5f,2.01f,z),ref missed))hidden++;
+            }
+            Drivers23Line(missed==tried&&hidden==0,$"negative control intact shell: {tried} points through doors and roof, missed {missed}, hidden by the seam rule {hidden}");
+            var seam=Drivers232Shell(-.002f,.002f);
+            int inside=0,outside=0,hole=0,split=0;
+            bool found=Drivers232Taken(seam,new Vector3(.95f,1,0),ref inside)&&Drivers232Taken(seam,new Vector3(-.95f,1,0),ref inside);
+            bool beyond=Drivers232Taken(seam,new Vector3(1.01f,1,0),ref outside);
+            // Wider than the step: a real hole. Then a roof and a panel that no single neighbor meets together.
+            bool wide=Drivers232Taken(Drivers232Shell(-.02f,.02f),new Vector3(.95f,1,0),ref hole);
+            bool mixed=Drivers232Taken(Drivers232Shell(-1,.001f,0),new Vector3(.5f,1,.0005f),ref split);
+            Drivers23Line(found&&inside==2,$"positive control 4 mm seam: points 5 cm inside either door recovered {found}, raw misses {inside}");
+            Drivers23Line(!beyond&&!wide&&!mixed&&outside==1&&hole==1&&split==1,
+                $"negative control at gaps: 1 cm outside a seam {beyond}, 4 cm hole {wide}, hits from different neighbors {mixed} (all must be False)");
+        }
+
         void Drivers23Fit(){
+            Drivers232Controls();
             var store=new GameObject("Drivers23 fit").transform;
             var shape=new Mesh();
             var people=new Figure23[folk9Bodies];
@@ -92,6 +148,11 @@ namespace Amherst
                 var upward=new Grid23(1,shell,panes);var sideways=new Grid23(0,shell,panes);
                 for(int s=0;s<3;s++){
                     var seat=(Seat23)s;
+                    if(type==Rally21.Quabbin&&seat==Seat23.Passenger)CheckSeat(seat,true);
+                    CheckSeat(seat,false);
+                }
+                void CheckSeat(Seat23 seat,bool control){
+                    bool pushed=false;
                     float clear=9,hand=0,out_=0;int checkedPoints=0,through=0,poses=0,worst=-1;float worstOut=-1;
                     for(int body=0;body<folk9Bodies;body++){
                         if(!Drivers23Seat(type,seat,body,out _,out _))continue;
@@ -99,17 +160,35 @@ namespace Amherst
                         g.root.gameObject.SetActive(true);
                         Drivers23Pose(g,type,seat);
                         var skin=g.rig.person.skin;
-                        skin.BakeMesh(shape,true);
+                        if(control&&body==6){
+                            var shoulder=g.rig.right.upper;
+                            var rest=shoulder.localPosition;
+                            try{
+                                shoulder.position+=Vector3.right*.5f;
+                                skin.BakeMesh(shape,true);
+                                pushed=true;
+                            }finally{shoulder.localPosition=rest;}
+                        }else skin.BakeMesh(shape,true);
                         var v=shape.vertices;var weights=skin.sharedMesh.boneWeights;var bones=skin.bones;
                         var pose=skin.transform.localToWorldMatrix;
                         float headY=g.rig.head.position.y;
-                        int outside=0,seen=0;
+                        int raw=0,recovered=0,seen=0,carried=0,masked=0;
                         var frame=Quaternion.Euler(Mathf.Atan2(c.wheelAxis[1],-c.wheelAxis[2])*Mathf.Rad2Deg,0,0);
                         for(int i=0;i<v.Length;i+=3){
                             var p=pose.MultiplyPoint3x4(v[i]);
                             seen++;
                             float up=upward.Hit(p,1),across=sideways.Hit(p,p.x<0?-1:1);
-                            if(up<0||across<0)outside++;
+                            if(up<0||across<0){
+                                raw++;
+                                if(Drivers232Seam(p,upward,sideways))recovered++;
+                            }
+                            else if(type==Rally21.Quabbin&&seat==Seat23.Passenger&&!control){
+                                // The same rule on the real door: carry the point 1 cm past its last panel.
+                                var q=p;float way=p.x<0?-1:1,d=across;
+                                for(int layer=0;layer<16&&d>=0;layer++){q.x+=way*(d+.0005f);d=sideways.Hit(q,way);}
+                                q.x+=way*.0095f;
+                                if(d<0){carried++;if(Drivers232Seam(q,upward,sideways))masked++;}
+                            }
                             if(p.y>headY&&up>=0)clear=Mathf.Min(clear,up);
                             if(p.y>headY&&up<0)clear=Mathf.Min(clear,-1);
                             if(seat==Seat23.Driver&&i<weights.Length){
@@ -120,6 +199,9 @@ namespace Amherst
                                 }
                             }
                         }
+                        int outside=raw-recovered;
+                        Debug.Log($"AMHERST drivers23 {(control?"control":"normal")} {c.name} {seat} body {body}: samples {seen}, raw misses {raw}, recovered seams {recovered}, remaining outside {outside}");
+                        if(carried>0)Debug.Log($"AMHERST drivers23 real door {c.name} {seat} body {body}: {carried} points moved 1 cm past the last panel, hidden by the seam rule {masked}");
                         checkedPoints+=seen;out_+=outside;
                         float share=outside/(float)Mathf.Max(1,seen);
                         if(share>worstOut){worstOut=share;worst=body;}
@@ -130,9 +212,15 @@ namespace Amherst
                         }
                         g.root.gameObject.SetActive(false);
                     }
-                    if(poses==0)continue;
+                    if(poses==0&&!control)return;
                     float part=out_*100/Mathf.Max(1,checkedPoints);
-                    Drivers23Line(clear>=.03f&&part<.5f&&through==0&&hand<=.07f,System.FormattableString.Invariant(
+                    bool inside=part<.5f;
+                    if(control){
+                        Drivers23Line(pushed&&!inside,System.FormattableString.Invariant(
+                            $"negative control {c.name} {seat}: body 6 shoulder out 50 cm, outside shell {part:F2} %, expected fit to fail"));
+                        return;
+                    }
+                    Drivers23Line(clear>=.03f&&inside&&through==0&&hand<=.07f,System.FormattableString.Invariant(
                         $"fit {c.name} {seat}: bodies {poses}, head under roof {clear*100:F1} cm, outside shell {part:F2} % (worst body {worst}: {worstOut*100:F2} %), legs through wheel {through}, hand to rim {hand*100:F1} cm"));
                 }
             }
