@@ -181,6 +181,11 @@ namespace Amherst
             if(homes16Game.Homes16PhoneUp||homes16Game.Homes16Aboard||homes16Game.Homes16PhoneOver)return;
             homes16Near=Homes16Find();
             if(homes16Near<0)return;
+            if(homes16Game.QuestOn84){
+                homes16Near=-1;
+                if(homes16Game.I3MenuTap(Cmd.Interact))homes16Game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
+                return;
+            }
             if(homes16Game.Heat21HoldsE)return;
             if((!Valley.Testing||homes16Probe||Pad16.Testing)&&homes16Game.I3MenuTap(Cmd.Interact))Homes16Open(homes16Near);
         }
@@ -375,9 +380,10 @@ namespace Amherst
             if(homes16Fade>=Homes16FadeTime*.5f&&homes16Fade-real<Homes16FadeTime*.5f)
             {
                 bool guest=homes16Game.Coop28Guest;
-                if(!guest)Shops15Host.Shops15SleepTo(homes16SleepTo);
+                if(guest)homes16Game.Sleep85(1,homes16Near,(int)homes16SleepTo);
+                else Shops15Host.Shops15SleepTo(homes16SleepTo);
                 homes16Game.Homes16Health=100f;
-                homes16Game.Homes16Tell(guest?"Rested. Only the host can pass the time":"Rested");
+                if(!guest)homes16Game.Homes16Tell("Rested");
                 Homes16Store();
             }
             if(homes16Fade>=Homes16FadeTime)homes16Sleeping=false;

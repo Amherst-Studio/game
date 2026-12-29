@@ -227,7 +227,7 @@ namespace Amherst
             key36.enabled=true;
         }
 
-        bool IntroShotFree()=>ready&&walking&&valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&
+        bool IntroShotFree()=>!QuestOn84&&ready&&walking&&valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&
             missions13.State==State.Idle&&!Coop16Runs&&!coop16ServerOn&&!RaceBusy23&&
             page==0&&!typing&&!cleanFrame&&!window16&&!inspecting&&!Talk16PhoneUp&&!aboard14&&
             !TriumphRiding&&!Move10Busy&&!Swim21Swimming&&!Talk16OutcomeActive&&!CandidoTalking&&

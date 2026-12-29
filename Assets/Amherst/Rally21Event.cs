@@ -56,6 +56,7 @@ namespace Amherst
         internal bool Card21(Cmd cmd)=>GameInput21()&&I1Phone(cmd);
         // Why an event cannot be run now, or null.
         internal string Busy21(){
+            if(QuestOn84)return Busy84;
             if(aboard14||Coop16Riding)return "Not from the passenger seat";
             if(TriumphRiding)return "Not on the motorcycle";
             if(lake27Riding)return "Not in the boat";

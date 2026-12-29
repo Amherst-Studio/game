@@ -158,10 +158,15 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-gore80Probe",
+            "-odd84Probe",
+            "-pond84Probe",
+            "-road84Probe",
+            "-town84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe",
             "-steer79Probe",
             "-start72Probe",
+            "-drive83Probe",
             "-sound75Probe",
             "-bike29Probe",
             "-board52Probe", "-cabin64Probe",
@@ -171,7 +176,7 @@ namespace Amherst
             "-drivers23Probe",
             "-first31Probe",
             "-manners22Probe",
-            "-coop16Probe",
+            "-coop16Probe","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
@@ -266,6 +271,15 @@ namespace Amherst
                 yield return RunAir73();
                 Application.Quit(heliFails73==0?0:3);yield break;
             }
+            if(Valley.Has("-drive83Probe")){
+                var run83=ShotGuard(DriveProbe83());
+                float until83=Time.realtimeSinceStartup+420;
+                while(run83.MoveNext()){
+                    if(Time.realtimeSinceStartup>=until83){Debug.Log("PROBE FAIL drive83 seconds=420");break;}
+                    yield return run83.Current;
+                }
+                Application.Quit(passed83?0:3);yield break;
+            }
             if(Valley.Has("-sound75Probe")){
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
@@ -319,6 +333,7 @@ namespace Amherst
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
+            if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
@@ -343,7 +358,6 @@ namespace Amherst
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
-            if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}

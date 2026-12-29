@@ -158,6 +158,7 @@ namespace Amherst
                 bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.64f*s),.17f*s,least,ref best);
                 if(head||Guns27Post(from,dir,foot,.28f*s,1.52f*s,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
             }
+            TownTrace84(from,dir,least,ref best,ref hit);
             if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             TraceHeli73(from,dir,least,ref best,ref hit);

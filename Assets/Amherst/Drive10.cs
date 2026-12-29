@@ -25,6 +25,7 @@ namespace Amherst
         struct Drive10Wheel {
             public Drive10Slip slip;
             public float omega,load,fx,fy,slideSpeed,power,demand,drive,vx,vy;
+            internal float peak83;
             public bool grounded;
             public Vector3 point,normal,forward,right;
             public Drive10Surface surface;
@@ -208,6 +209,7 @@ namespace Amherst
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
                     muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*(front||row.LooseRear<=0||w.surface==Drive10Surface.Asphalt?row.GripY[i>>1]:row.LooseRear)*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape,knob=knob,tail=tail};
+                w.peak83=peak;
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
                 // ABS lets the rear wheels go at half the slip of the front ones, and the front ones sooner the more they are turned:

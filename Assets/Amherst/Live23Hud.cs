@@ -53,7 +53,7 @@ namespace Amherst
 
             public void Sync(){
                 bool speaking=e.SaidLeft>0||e.Offer30;
-                bool on=!g.cleanFrame&&Valley.Page==0&&(e.Now!=Live23.State.Idle||e.Fade>0||speaking);
+                bool on=!g.QuestOn84&&!g.cleanFrame&&Valley.Page==0&&(e.Now!=Live23.State.Idle||e.Fade>0||speaking);
                 if(!on){Hide();return;}
                 if(!Open())return;
                 Show(root,true);

@@ -45,6 +45,9 @@ namespace Amherst
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=-1;}
             coop16Asked=-1;
+            guide85=Coop16Me;nextStudy85=0;waiting85=false;
+            Array.Clear(bays85,0,bays85.Length);Array.Clear(saleUntil85,0,saleUntil85.Length);
+            privateStock85=Stock85;
             coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
             coop16ClockStamp=coop16CarsNewest=coop16FolkStamp=coop16PoliceStamp=-1;
         }
@@ -56,6 +59,7 @@ namespace Amherst
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
             if(guest&&bus30Seat!=null)Bus30Leave(false);
+            waiting85=false;
             ResetHeli73();
             Coop16ChaseOver();
             coop16Chasing=false;
@@ -64,6 +68,7 @@ namespace Amherst
             coop16CarTracks.Clear();
             if(!guest)return;
             // The sky and the hour were the host's: our own come back, and are what gets saved.
+            ShowStock85(privateStock85);
             Valley.RequestHour(coop28Hour,true);weather=coop28Weather;clearDay=coop28Day;rain=coop28Rain;LightingPreset();
             Coop28HoldDays();
             foreach(var o in street13Officers)if(o!=null&&o.on&&o.guns27Dead)Guns27Bury(o);
@@ -107,6 +112,7 @@ namespace Amherst
             var w=Coop16Begin16(C16Clock);
             w.I32(Coop16Stamp);
             w.F32(Valley.Hour);w.Byte(weather);w.Bool(clearDay);w.F32(rain);w.F32(town.RoadTime);
+            w.U16(Stock85);w.Byte(Guide85(id));
             season22?.WriteFilm(w);
             if(RoutineOn22)SendClock22(w);
             coop16.Send(id,w.Data,w.Length,false);
@@ -193,9 +199,13 @@ namespace Amherst
             Teleport(at,bearing);
         }
         void Coop16HearClock(Net16Reader r){
-            if(Coop16Overtaken(ref coop16ClockStamp,r.I32()))return;
+            int stamp85=r.I32();
             float hour=r.F32(0,24);int sky=r.Byte();bool day=r.Bool();float wet=r.F32(0,2),road=r.F32(0,1e7f);
-            if(!r.Ok||sky>3){r.Ok=false;return;}
+            int stock=r.U16(),guide=r.Byte();
+            if(!r.Ok||sky>3||stock>=216||!Coop29Seat(guide)){r.Ok=false;return;}
+            if(stamp85<0||Coop16Overtaken(ref coop16ClockStamp,stamp85))return;
+            guide85=guide;
+            if(stock!=Stock85)ShowStock85(stock);
             if(Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
             if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
             rain=wet;

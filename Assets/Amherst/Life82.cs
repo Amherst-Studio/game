@@ -221,12 +221,6 @@ namespace Amherst
             if(before!=now)Held82(before,now,at+Vector3.up);
         }
 
-        internal static TownSound.Ground Surface82(in Valley.Car c)
-        {
-            if(c.upper||!Game||(c.map-Valley.PlayerMap).sqrMagnitude>65*65)return TownSound.Ground.Asphalt;
-            return Game.GroundKind(c.map,false)==Valley.Ground.Dirt?TownSound.Ground.Gravel:TownSound.Ground.Asphalt;
-        }
-
         // Layer clothing only on an actual shoe contact, including a mirrored stride.
         void Layer82(string key,Vector3 at,float strength)
         {
@@ -408,7 +402,8 @@ namespace Amherst
             }
             Check82(missing==0&&seen.Count==120&&bytes<25000000,$"clips={seen.Count} missing={missing} bytes={bytes}");
             var end=new WaitForEndOfFrame();
-            var origin=StandingPoint(player+Vector2.right*4,.1f);
+            Valley.TrafficCap=0;                                 // out on the road: four meters to the right stands a house
+            var origin=StandingPoint(player+Vector2.left*4,.1f);
             HoldCamera(origin+new Vector3(0,1.6f,-4.1f),origin+Vector3.up*.8f,56);
             yield return end;
             int breaks=0,events=0;
@@ -416,7 +411,7 @@ namespace Amherst
             int[] extra={Autumn21Mesh.HaySquare,Autumn21Mesh.HayRound,Autumn21Mesh.PumpkinBase};
             for(int i=0;i<25&&Time.realtimeSinceStartup<limit;i++){
                 int mat=i<22?kerb82[i]:i==24?9:25;
-                Mesh mesh=i<22?kerbside.field.Near(i):autumn21?.Mesh82(extra[i]);
+                Mesh mesh=i<22?kerbside.field.Near(i):autumn21?.Mesh82(extra[i-22]);
                 if(!mesh){Check82(false,$"prop={i} meshes=0");continue;}
                 var go=new GameObject("Life prop");
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -430,7 +425,7 @@ namespace Amherst
                 var plane=barrier.AddComponent<BoxCollider>();
                 Life82.Attach82(body,mat,box.size.y,false);
                 var listener=go.GetComponent<Life82>();
-                int good=0;
+                int good=0,met=0,seen82=0,lent=0;float loud=0;
                 for(int j=0;j<9&&Time.realtimeSinceStartup<limit;j++){
                     int mode=j/3;
                     float speed=j%3==0?1:j%3==1?4:11;
@@ -445,6 +440,9 @@ namespace Amherst
                     float until=Time.realtimeSinceStartup+.7f;
                     while(listener.stamp82<0&&Time.realtimeSinceStartup<until)yield return null;
                     yield return end;
+                    if(listener.stamp82>=0)met++;
+                    if(view.isVisible)seen82++;
+                    if(listener.slot82?.source82){lent++;loud=Mathf.Max(loud,listener.slot82.source82.volume);}
                     if(listener.stamp82>=0&&view.isVisible&&Heard82(listener.slot82,listener.point82,listener.stamp82)
                         &&listener.action82==(drop?3:mode==2?2:speed<3?0:1))good++;
                     calls+=listener.ticks82;events++;
@@ -452,7 +450,7 @@ namespace Amherst
                     body.linearVelocity=Vector3.zero;body.position=origin+Vector3.up*6;
                     yield return new WaitForSecondsRealtime(.1f);
                 }
-                Check82(good==9,$"prop={i} contacts={good}/9 speed=1,4,11 worstMs={worst82:F2} angle={angle82:F2}");
+                Check82(good==9,$"prop={i} contacts={good}/9 touched={met} seen={seen82} sources={lent} loud={loud:F2} speed=1,4,11 worstMs={worst82:F2} angle={angle82:F2}");
                 if(i<22&&KerbsideKit.Info[i].loose&&breaks<8){
                     plane.enabled=false;listener.enabled=false;
                     body.constraints=RigidbodyConstraints.None;body.useGravity=true;

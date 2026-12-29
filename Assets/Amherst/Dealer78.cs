@@ -97,6 +97,10 @@ namespace Amherst
             }
             if(!desk)greeted78=false;
             if(desk&&near78<0)near78=-2;
+            if(QuestOn84&&(desk||near78>=0)){
+                if(I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Dealer);
+                return;
+            }
             if(DealerOpen78&&(desk||near78>=0)){
                 if(desk&&!greeted78){Speak78(0);greeted78=true;}
                 if(near78!=was){
@@ -167,42 +171,42 @@ namespace Amherst
         readonly int[] stockPaint78={0,2,3};
         internal void CloseDealer78(){
             if(!DealerUp78)return;
-            closedFrame78=Time.frameCount;
+            waiting85=false;closedFrame78=Time.frameCount;
             ClearPreview78();counter78.Close();Window16Close();
         }
 
         // Prefer different spaces even when two purchases land on the same network tick.
         Vector2 Bay78(){
             if(!coop16On)return Delivery78;
-            for(int n=0;n<3;n++){
-                int slot=(Coop16Me+n)%3;
-                var bay=Delivery78+Vector2.right*(slot==0?0:slot==1?5.6f:8.35f);
-                bool free=true;
-                for(int i=0;i<coop16Guests.Length;i++){
-                    var peer=coop16Guests[i];
-                    if(i==Coop16Me||!peer.here||!peer.heard)continue;
-                    if((peer.map-bay).sqrMagnitude<6||(peer.flags&F16Parked)!=0&&(peer.parkedMap-bay).sqrMagnitude<6){
-                        free=false;break;
-                    }
-                }
-                if(free)return bay;
-            }
-            return default;
+            int slot=FreeBay85(Coop16Me);
+            return slot<0?default:BayAt85(slot);
         }
-        void Deal78(bool buy){
+        void Deal78(bool buy,int slot85=-1){
             if(!DealerUp78||!DealerOpen78||loaned78||!walking||street13Other||missions13Lent)return;
             var label=counter78.Root.Q<Label>("said78");
             if(buy&&Owned78(choice78)){label.text="Already in your garage.";return;}
             string busy=Busy21();
             if(busy!=null){label.text=busy;return;}
-            var bay=Bay78();
-            if(bay==default){label.text="The lot is full. Have a friend move a car first.";return;}
+            if(coop16On&&slot85<0){
+                if(waiting85||coop29Pending[Coop29Bay85].open)return;
+                if(StreetCash>=(buy?Prices78[choice78]:Deposit78)){
+                    requested85=Coop16Now;model85=choice78;finish85=finish78;buying85=buy;waiting85=true;
+                    if(!Coop29Ask(Coop29Bay85,choice78,finish78,player,buy?1:0,BayReply85)){
+                        waiting85=false;label.text="Try again in a moment.";
+                    }
+                    return;
+                }
+            }
+            var bay=slot85<0?Delivery78:BayAt85(slot85);
             int due=buy?Prices78[choice78]:Deposit78;
             if(!StreetWallet.TrySpend(due,buy?Models78[choice78]:"deposit")){
                 Speak78(1);
                 label.text=SalesLines78[1]+$"   Short ${due-StreetCash:N0}.";return;
             }
-            if(buy)stockPaint78[choice78]=(finish78+1)%finishes.Length;
+            if(buy){
+                if(coop16On)Coop29Ask(Coop29Stock85,choice78,finish78,player,0,null);
+                else stockPaint78[choice78]=(finish78+1)%finishes.Length;
+            }
             CloseDealer78();
             Deliver78(choice78,finish78,bay,0,buy);
             Speak78(buy?3:2);

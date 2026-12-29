@@ -1,0 +1,11 @@
+{
+  "lines": [
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "I'm twenty-one today! Bet you cash I can beat you to that buoy.",
+      "file": "pond00.ogg"
+    }
+  ]
+}

@@ -296,7 +296,7 @@ namespace Amherst
                 shops15Game.Shops15Health=100f;
                 shops15Game.Shops15SaveGame();
                 Shops15Store();
-                shops15Game.Shops15Tell("Rested. Only the host can pass the time");
+                shops15Game.Sleep85(0,shops15Near,shops15HourPick);
                 Shops15Close();
                 return;
             }

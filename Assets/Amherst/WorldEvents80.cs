@@ -102,16 +102,6 @@ namespace Amherst
                 }
                 if(best<1600)Bed80("fx.jet",.72f,true,at,40,4);
             }
-            float nearest=420*420;Vector3 rotor=default;
-            foreach(var h in fleet73)if(h.active73&&!h.wreck73){
-                float d=(h.pos73-Valley.CamPos).sqrMagnitude;
-                if(d<nearest){nearest=d;rotor=h.pos73;}
-            }
-            if(nearest<420*420){
-                float close=1-Span(Mathf.Sqrt(nearest),65,145);
-                Bed80("fx.rotor",close*.85f,true,rotor,420,6);
-                Bed80("fx.farrotor",(1-close)*.64f,true,rotor,420,6);
-            }
             if(NightRig.Lamps>.12f&&nightRig!=null){
                 Vector2Int cell=WorldData.Cell(p);
                 float best=24*24;Vector3 point=default;

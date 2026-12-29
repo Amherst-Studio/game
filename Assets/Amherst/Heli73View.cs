@@ -256,6 +256,11 @@ namespace Amherst
                     spot73.intensity=LampLight(2050*reach*reach);
                     haze73.localScale=V.one*reach;
                 }
+                var state83=game73.fleet73[slot73];
+                float bank83=Mathf.Abs((rot*V.right).y);
+                game73.townAudio?.Director23?.Rotor83(slot73,pos.x,-pos.z,pos.y-eye.y,
+                    Mathf.Clamp01(2.7f*bank83-state83.velocity73.y*.07f),Mathf.Clamp01(state83.velocity73.magnitude/36),
+                    state83.damage73,rate73,spot73.enabled,falling,wreck,dt,state83.broken73);
                 float y=game73.Plane20Ground(pos);
                 bool low=pos.y-y<25&&fast&&!wreck;
                 if(low){
@@ -269,7 +274,7 @@ namespace Amherst
             }
             internal void Hide73(){
                 if(!root73.activeSelf)return;
-                Light73(false);
+                Light73(false);game73.townAudio?.Director23?.Silence83(slot73);
                 game73.town?.SetWash73(slot73,V.zero,0);
                 dust73.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
                 root73.SetActive(false);

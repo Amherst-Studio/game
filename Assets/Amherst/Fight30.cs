@@ -137,6 +137,9 @@ namespace Amherst
                 if(far>best||!Guns27Sight(Guns27Chest(player,1),Guns27Chest(g.map,1)))continue;
                 best=far;slot=-2-i;officer=null;rag=null;point=data.World(g.map,town.WalkLift(g.map)+.25f);
             }
+            if(Events16Host.Live is Events16Host h&&h.TownTarget84(this,default,best,true,out int who,out var at)){
+                slot=-100-who;rag=null;officer=null;point=data.World(at,town.WalkLift(at)+.22f);
+            }
             return rag!=null||slot<=-2;
         }
         bool Fight30StompKey(){
@@ -183,6 +186,10 @@ namespace Amherst
         }
         void Fight30Land(){
             if(walker)PlayerBody76("kick",walker.position+Vector3.up*1.4f);
+            if(fight30Slot<=-100){
+                Events16Host.Live?.TownImpact84(this,-100-fight30Slot,15);
+                return;
+            }
             if(fight30Slot<=-2){
                 int seat=-2-fight30Slot;
                 if(Coop29Prone(seat)&&(coop16Guests[seat].map-player).sqrMagnitude<2.25f)Coop29HitFriend(seat,Fight30Kick,Direction(bodyAngle));

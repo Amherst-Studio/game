@@ -10,8 +10,6 @@ namespace Amherst
         enum Lens22 { Amber, Red, Blue, White, Tail, Coat, Hand }
         readonly Material[] lamps22=new Material[7];
         Props22 signals22;
-        AudioSource wail22;
-        AudioClip sound22;
         int drawnSignals22;
         // The fleet's head/tail points are inside the reflectors. Longitudinal
         // surface at the outboard edge, measured on the near shells in Cars18 order.
@@ -22,7 +20,6 @@ namespace Amherst
             MannersEmpty22();
             System.Array.Clear(nearby22,0,nearby22.Length);
             if(Valley.Headless || coop16ServerOn)return;
-            if(wail22!=null){wail22.Stop();wail22.volume=0;}
             if(vehicles22!=null)return;
             vehicles22=new Manners22Vehicles();
             unit22=Street13Box();
@@ -38,19 +35,9 @@ namespace Amherst
             Make(Lens22.Tail,new Color(.8f,.022f,.006f),780);
             Make(Lens22.Coat,new Color(.14f,.23f,.35f),0);
             Make(Lens22.Hand,new Color(.65f,.42f,.26f),0);
-            // TrafficStart precedes AudioStart. Check the switch here and
-            // the running mixer when setting the level each frame.
-            if(!Valley.Failed(Valley.Sys.Audio))Siren22();
-        }
-        void Siren22(){
-            var go=new GameObject("Traffic siren");
-            go.transform.SetParent(transform,false);
-            wail22=go.AddComponent<AudioSource>();
-            wail22.playOnAwake=false;wail22.loop=true;wail22.clip=sound22;wail22.volume=0;
         }
         partial void ReleaseManners22(){
             MannersEmpty22();
-            if(wail22!=null){wail22.Stop();Destroy(wail22.gameObject);}
             if(unit22!=null)Destroy(unit22);
             foreach(var ink in lamps22)if(ink)Destroy(ink);
             signals22?.Dispose();signals22=null;
@@ -136,14 +123,15 @@ namespace Amherst
             vehicles22.seated30=bus30Seat!=null?bus30Uid:-1;
             vehicles22.Begin();drawnSignals22=0;
             MissionBuses56(dt);
-            float nearest=250*250;Neighbor call=null;
+            int service83=6;
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];
                 ref var m=ref c.manners22;
                 if(c.duty22!=Duty22.None && c.duty22!=Duty22.Mail || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
-                if(m.Priority && c.crash8==0 && d<nearest){call=c;nearest=d;}
+                if(m.Priority&&c.crash8==0&&d<62500&&service83<14)
+                    townAudio?.Director23?.SignalAt83(service83++,world.x,-world.z,(int)m.job,c.curving||c.planned&&ToNode(c)<16,1);
                 if(d>=225*225 || !Valley.Visible(world+Vector3.up,4.5f))continue;
                 // The through-stream can spawn at 230 m in open sight.
                 float scale=d<175*175?1:Mathf.SmoothStep(1,0,Mathf.InverseLerp(175,225,Mathf.Sqrt(d)));
@@ -170,19 +158,6 @@ namespace Amherst
             }
             vehicles22.Draw();
             signals22.End();
-            if(wail22!=null){
-                float volume=0;
-                if(call!=null && !Valley.Muted && !Valley.Paused && On(Valley.Sys.Audio)){
-                    float distance=Mathf.Sqrt(nearest);
-                    volume=.41f*MixBus.AmbienceVolume*Mathf.InverseLerp(235,145,distance)/(1+distance/33);
-                    Vector3 delta=(Vector3)call.pose22.GetColumn(3)-Valley.CamPos;
-                    wail22.panStereo=.82f*Vector3.Dot(delta.normalized,lens.transform.right);
-                    wail22.pitch=call.manners22.job==Job22.Fire?.84f:call.manners22.job==Job22.Police?1.12f:1;
-                }
-                wail22.volume=Valley.Muted || Valley.Paused?0:Mathf.MoveTowards(wail22.volume,volume,dt*1.25f);
-                if(sound22&&wail22.volume>0 && !wail22.isPlaying)wail22.Play();
-                if(wail22.volume==0 && wail22.isPlaying)wail22.Stop();
-            }
             EndCost22(mark);
         }
     }

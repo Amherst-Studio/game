@@ -95,6 +95,7 @@ namespace Amherst
             cleanFrame=false;
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);
+            Events16Host.Live?.ExposureOdd84(this);
             for(int i=0;i<data.stops.Length;i++)if(Near(i,100)||i==1&&AtBeach)photos|=1<<i;
             if(Tour46&&chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
             Save();

@@ -6,7 +6,7 @@ namespace Amherst
     // Row indices are save bits. Only wire and how go over the network.
     internal static class Arms29
     {
-        internal const int Count=13, Carbine81=12, FirstGun=7;
+        internal const int Count=14, Carbine81=12, FirstGun=7;
         internal const float ShotLimit=100, SpreadDelay=.15f, SpreadRecovery=3, HeardInterval=.5f;
         internal const int BoxMinutes=48, PlaceCount=25, BoxCount=14;
         internal const float BreakWeight=.3f, AlarmSeconds=8;
@@ -95,7 +95,12 @@ namespace Amherst
                 harm=32,near=30,middle=75,midHarm=24,farHarm=15,headScale=2,pellets=1,range=125,
                 drawDelay=.25f,rate=10,magazine=30,most=120,reload=2,spread=.16f,spreadMore=.16f,spreadMax=1,hip=2.4f,
                 kick=1.5f,kickCm=1.2f,heard=170,fov=45,eyeFov=42,hipBurst=3,wallPuffs=1,
-                pickup=30,box=15,officerDrop=30,breaks=100,tire=true,window=true,carry=Carrier.Police,policeStars=5}
+                pickup=30,box=15,officerDrop=30,breaks=100,tire=true,window=true,carry=Carrier.Police,policeStars=5},
+            new Row {name="Special order rifle",hud="SPECIAL",art="special84",kind=3,wire=41,how=41,hands=Grip.Apart,
+                harm=54,near=40,middle=85,midHarm=42,farHarm=32,head=100,pellets=1,range=130,
+                drawDelay=.32f,rate=5,magazine=30,most=150,reload=2.65f,spread=.12f,spreadMore=.4f,spreadMax=2,hip=4,
+                kick=7,kickCm=5,heard=280,fov=44,eyeFov=46,hipBurst=1,wallPuffs=1,
+                pickup=30,box=0,ownBox=0,breaks=250,tire=true,window=true}
         };
 
 #if AMHERST_TESTS
@@ -118,6 +123,7 @@ namespace Amherst
         };
 #endif
 
+        internal static readonly int SpecialTown84=Array.FindIndex(Rows,r=>r.name=="Special order rifle");
         internal static int OfWire(int wire){
             for(int i=1;i<Count;i++)if(Rows[i].wire==wire)return i;
             return 0;

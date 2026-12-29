@@ -150,6 +150,7 @@ namespace Amherst
             }
             if(mode==DogMode81.Dodge){
                 d.map81=Vector2.Lerp(d.origin81,d.goal81,d.time81/.32f);
+                d.missing81+=dt;                      // stepping aside is not seeing somebody
                 if(d.time81>=.32f){d.cool81=1;Change81(d,d.resume81);}
                 return;
             }

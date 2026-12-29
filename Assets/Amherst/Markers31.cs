@@ -129,8 +129,10 @@ namespace Amherst
             newest31=chosen31=nearest31=eventRim31=-1;
             if(!valleyOn||data==null||coop16ServerOn)return;
             RestoreQuest74();
-            Stories31();
-            Side15Host.Markers31(this);
+            if(!QuestOn84){
+                Stories31();
+                Side15Host.Markers31(this);
+            }
             Events16Host.Events16Marks(events31);
             var ev=Events16Host.Live;
             if(events31.Count==0){if(ev==null||!ev.Events16Active)eventKind31=-1;}
@@ -141,6 +143,12 @@ namespace Amherst
                 for(int i=0;i<events31.Count;i++)
                     Add31(Kind31.Event,events31[i],ev.Name31,i==0?ev.Description31:"Meet at the destination.","Varies",125,active:ev.Joined31);
             }
+            if(QuestOn84){
+                if(marks31.Count>0)eventRim31=0;
+                return;
+            }
+            if(ev?.SlipTown84==true)Add31(Kind31.Job,Store30.Approach,"Special order",
+                "Hand over the slip at the gun counter, 9 AM to 9 PM.","Special order rifle",160);
             bool racing=RaceBusy23;
             for(int i=0,n=Icons21;i<n;i++){
                 bool finish=n==1&&event21.Stage>=0;
@@ -341,7 +349,7 @@ namespace Amherst
             "Cousin","Proposal","Street preacher","Mugging"};
         internal int Kind31Index=>events16Kind;
         internal bool Joined31=>events16Joined;
-        internal string Name31=>(uint)events16Kind<names31.Length?names31[events16Kind]:"Encounter";
+        internal string Name31=>(uint)events16Kind<names31.Length?names31[events16Kind]:Quest84Of(events16Kind)?.Title??"Encounter";
         internal string Description31=>events16Joined&&!string.IsNullOrEmpty(events16GoalLine)?events16GoalLine:"See what is happening nearby.";
     }
 }

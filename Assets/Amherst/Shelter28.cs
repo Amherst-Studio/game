@@ -194,6 +194,10 @@ namespace Amherst {
             shelter28Since+=dt;shelter28Clock+=dt;shelter28Chopped+=dt;
             Shelter28Fall(dt);
             shelter28Prompt="";shelter28Busy=false;
+            if(QuestOn84){
+                if(away<22*22&&Shelter28Afoot&&Shelter28Use())RefuseOdd84(LaneOdd84.Shelter);
+                return;
+            }
             if(!shelter28State.found&&!shelter28Met&&Shelter28Afoot&&away<22*22){
                 shelter28Met=true;Shelter28Do(9,0,0,0);
                 Tell("A shelter, more or less. Someone left an axe in a stump.",6);

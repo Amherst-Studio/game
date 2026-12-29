@@ -114,7 +114,7 @@ namespace Amherst
         }
         internal bool SceneRoom42(int kind,Vector2 at,int seat){
             // The authority has positions, but no camera for another player.
-            if(kind==Events16Host.Events16Wallet)return true;
+            if(kind==Events16Host.Events16Wallet||kind==26)return true;
             float clearance=kind switch {
                 Events16Host.Events20Prophet=>195,
                 Events16Host.Events16Crates=>190,
@@ -137,12 +137,12 @@ namespace Amherst
             }
             if(!Coop29Position(seat,out var here)||Events16MissionBusy)return;
             if(request.sub==Coop29Night){
-                if(request.index!=2||!Side15Host.Coop29AtGate(2,here)||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
+                if(SharedOdd84(false)||request.index!=2||!Side15Host.Coop29AtGate(2,here)||coop29Bay!=null||Coop29RaceBusy||Rally21.Running>=0||Live23Racing)return;
                 Valley.RequestHour(21.4f,true);yes=true;return;
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
             bool bay=request.kind==Coop29Circuit;
-            if(!bay&&(!Calm31||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
+            if(!bay&&(GuestBusyOdd84(seat,here)||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
             var at=bay?Circuit23.Arch:new Vector2(request.x,request.y);
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>(bay?160*160:240*240))return;
             if(bay&&coop29Bay!=null){
@@ -154,9 +154,9 @@ namespace Amherst
                 }
                 return;
             }
+            if(NearOdd84(at))return;
             foreach(var other in coop29Leases){
                 if(other.number==0)continue;
-                if((other.at-at).sqrMagnitude<400*400)return;
                 // Two friends can be driving away from each other on the same block.
                 if(!bay&&other!=coop29Bay&&Coop29Position(other.leader,out var leader)
                     &&(leader-here).sqrMagnitude<150*150)return;
@@ -221,15 +221,24 @@ namespace Amherst
             ref var f=ref a.frame;
             if(f.part!=1)return false;
             bool hit=help.key==5;
-            if(hit!=(a.kind==Events16Host.Events20Mugger))return false;
+            bool quest=a.kind>=Events16Host.Quest84First;
+            if(a.kind==38&&hit&&(f.phase&32)==0)return false;
+            if(quest&&hit&&help.how!=255){
+                int who=help.how&15;
+                if(who>=f.n||(f.pictures[who].pose&5)!=1)return false;
+                var target=f.pictures[who];
+                float radius=help.how/16 is >=7 and <=13?140:6;
+                return (here-new Vector2(target.x,target.y)).sqrMagnitude<=radius*radius;
+            }
+            if(!quest&&hit!=(a.kind==Events16Host.Events20Mugger))return false;
             // Allow for one picture in transit. The leader checks the exact
             // distance and action again against its current encounter.
             if(!hit)for(int i=0;i<f.marks;i++)
                 if((here-new Vector2(f.points[i].x,f.points[i].y)).sqrMagnitude<35*35)return true;
             for(int i=0;i<f.n;i++){
                 var p=f.pictures[i];
-                if((p.pose&1)==0||hit&&p.body!=Events16Host.Events20RoleMugger)continue;
-                if((here-new Vector2(p.x,p.y)).sqrMagnitude<(hit?6*6:35*35))return true;
+                if((p.pose&1)==0||hit&&!quest&&p.body!=Events16Host.Events20RoleMugger)continue;
+                if((here-new Vector2(p.x,p.y)).sqrMagnitude<(hit?quest?140*140:6*6:35*35))return true;
             }
             for(int i=0;!hit&&i<f.props;i++){
                 var p=f.pictures[12+i];
@@ -302,6 +311,7 @@ namespace Amherst
                 if(a==coop29Bay||Coop29Host&&a.kind!=s.kind)return;
                 var at=new Vector2(s.points[0].x,s.points[0].y);
                 if(Coop29Host&&(a.at-at).sqrMagnitude>350*350)return;
+                if(Coop29Host&&NearOdd84(at,a)){Coop29Close(a);return;}
                 a.kind=s.kind;a.at=at;
                 if(Coop29Host&&a.leader==leader46)SceneStarted46(a.kind);
             }else if(s.part!=6||a!=coop29Bay)return;
@@ -561,7 +571,7 @@ namespace Amherst
                     // picture can be seen again after walking back into range.
                     if(coop16Client&&a!=coop29Bay&&a.frame.part==1&&(player-a.at).sqrMagnitude>240*240)
                         coop29Scenes[a.number]=default;
-                    if(coop29Watching==a.leader&&(player-a.at).sqrMagnitude>240*240){
+                    if(coop29Watching==a.leader&&((player-a.at).sqrMagnitude>240*240||!QuestOn84&&LeavesOdd84())){
                         coop29Watching=-1;Events16Host.Live?.Events16Clear("fresh");
                     }
                     continue;
@@ -627,7 +637,9 @@ namespace Amherst
             coop29Line=line;
             var bits=line.Split('|');
             string At(int i)=>i<bits.Length?bits[i]:"";
+            bool changedOdd84=events16Say!=At(2);
             events16Who=At(1);events16Say=At(2);events16SayLeft=events16Say.Length>0?5:0;
+            if(changedOdd84)SpeakOdd84();
             events16Near=At(3);events16GoalLine=At(4);events16AskQ=At(5);
             events16Ask0=At(6);events16Ask1=At(7);events16Ask2=At(8);
         }
@@ -635,6 +647,7 @@ namespace Amherst
             int number=s.Number,kind=s.Kind,phase=s.Phase,n=s.People,props=s.Props;
             if(!events16Ready||events16Game==null||coop29Number!=0)return false;
             if(coop29Mirror>=0&&coop29Mirror!=leader)return false;
+            if(!events16Joined&&events16Game.LeavesOdd84())return false;
             if(coop29Mirror!=leader||!events16LiveOn||events16Kind!=kind||coop29MirrorNumber!=number){
                 // A delayed first picture may arrive after the observer has rounded a corner.
                 if(n>0&&!events16Game.Events16FolkReady)return false;
@@ -702,8 +715,12 @@ namespace Amherst
                 for(int i=0;i<3;i++)if(game.Events16Tap(Cmd.Answer1+i)){game.Coop29Assist(coop29Mirror,2+i,0);return;}
                 return;
             }
+            if(events16Kind==25&&!game.Events16Walking&&game.Events16Tap(Cmd.Horn)){
+                game.Coop29Assist(coop29Mirror,0,2);return;
+            }
             if(Events16KeyTaken(game)){events16HoldArmed=false;return;}
             if(Events16TapUse(game)){
+                if(events16Kind==37&&events16Phase is >=1 and <=3){game.SnapOdd84();return;}
                 if(!Events16HasAlt()){
                     game.Coop29Assist(coop29Mirror,0,game.Events16Walking?0:1);return;
                 }
@@ -721,9 +738,19 @@ namespace Amherst
             if(!events16LiveOn||coop29Number==0)return;
             game.coop29Helper=at;
             try{
+                if(events16Kind==37&&key==0&&how==2){
+                    ((PhotoOdd84)Now84).Print(game);
+                    return;
+                }
                 if(events16Kind==Events20Mugger){
-                    if(key==5&&mugger20Folk>=0)Mugger20OnPlayerHit(game,(events16Folk[mugger20Folk].at-at).normalized,how==1,
+                    if(key==5&&how<=2&&mugger20Folk>=0)Mugger20OnPlayerHit(game,(events16Folk[mugger20Folk].at-at).normalized,how==1,
                         how==1?Homecoming.Knife20Strength:how==2?2:1,out _);
+                    return;
+                }
+                if(events16Kind==25&&key==0&&how==2){TownHorn84(game);return;}
+                if(key==5&&events16Kind>=Quest84First){
+                    if(how==255)TownAir84(game);
+                    else TownImpact84(game,how%16,how/16);
                     return;
                 }
                 if(key>=2&&key<=4&&Events16Asking){

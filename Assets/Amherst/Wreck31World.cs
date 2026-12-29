@@ -165,10 +165,8 @@ namespace Amherst
                         if(d.Burning&&(r.alarm-=dt)<=0){r.alarm=.5f;Wreck31Flee(c.Map);}
                     }
                 }
-                // Give the full fuse after the warning. A remote rider's exit is confirmed by their pose.
-                bool hold=d.Burning&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
-                    Bus30Find((int)(-1000-c.key)) is Neighbor bus&&Bus30Occupied(bus);
-                if(d.Advance(hold?0:dt,!coop16Client)){
+                // Evacuation never stops the host clock.
+                if(d.Advance(dt,!coop16Client)){
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
                 }

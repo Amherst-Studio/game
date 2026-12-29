@@ -159,6 +159,7 @@ namespace Amherst
                 if((friend-Valley.PlayerPos).sqrMagnitude<(radio15CarAt-Valley.PlayerPos).sqrMagnitude)
                     radio15CarAt=friend;
             }else radio15CarAt=Valley.CarPos;
+            if(cabin&&!radio15WasCabin&&!Valley.Testing)Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
             Radio15Input(game,cabin);
             Radio15Mix(game,cabin,dt);
             Radio15Captions();
@@ -233,6 +234,17 @@ namespace Amherst
             float ang=Mathf.Atan2(dx,-dy);
             if(ang<0)ang+=Mathf.PI*2;
             return (int)(ang/(Mathf.PI*2)*slots+.5f)%slots;
+        }
+
+        const float Radio15Silent=.2f;
+        // Whoever drove it last left the dial somewhere: a random station, or in one car of five the radio is off.
+        void Radio15Enter(float quiet,float dial){
+            if(radio15DialCount<=0)return;
+            int pick=quiet<Radio15Silent?0:1+Mathf.Min(radio15DialCount-1,(int)(dial*radio15DialCount));
+            radio15On=pick>0;
+            if(radio15On)radio15Station=radio15Dial[pick-1];
+            radio15Show=4;radio15Fade=1;radio15HostCap=false;
+            Radio15RefreshText(false);
         }
 
         void Radio15Choose(int pick){
@@ -633,6 +645,15 @@ namespace Amherst
             }
             if(radio15DialCount!=6||songs<18)fails++;
             Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
+            // Getting in: off in one of five, else every station can come up.
+            int silent=0;var came=new int[radio15DialCount];
+            for(int n=0;n<1000;n++){
+                Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
+                if(radio15On)came[Radio15LiveIndex(radio15Station)]++;else silent++;
+            }
+            bool mixed=silent>140&&silent<260&&Array.TrueForAll(came,n=>n>70);
+            if(!mixed)fails++;
+            Debug.Log((mixed?"PROBE PASS ":"PROBE FAIL ")+"getting in 1000 times: off "+silent+", stations "+string.Join(" ",came));
             // The wheel over the game, once on a station and once on "Radio off".
             string shots=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             // The listening above ran without the game: let the radio find it again, or it draws nothing.

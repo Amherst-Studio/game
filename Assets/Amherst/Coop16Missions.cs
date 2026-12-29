@@ -41,15 +41,16 @@ namespace Amherst
             }
         }
         void Coop16MissionEnd(bool guest){
-            coop29Starter=missions13HotGuest=0;
+            coop29Starter=0;
             coop16Subject=0;
             Heist29Reset();
             // A chase that was a friend's, or waiting for a new driver, is the host's from now on.
-            if(!guest&&(heist29Pending>0||missions13HotGuest>0)){
+            if(!guest&&(heist29Pending>0||missions13HotStars&&missions13HotGuest>0)){
                 int stars=heist29Pending>0?heist29Pending:coop16Guests[missions13HotGuest]?.stars??0;
-                heist29Pending=missions13HotGuest=0;heist29Taken=false;
+                heist29Pending=0;heist29Taken=false;
                 if(stars>0)StreetSetStars(Mathf.Max(StreetStars,stars));
             }
+            missions13HotGuest=0;
             for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
             if(!guest||missions13==null)return;
             Coop16ClearMission();
@@ -514,7 +515,8 @@ namespace Amherst
                 }break;
                 case C16Begin:{
                     int i=r.Byte();
-                    if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
+                    if(r.Ok&&SharedOdd84(false))Coop28Sign(from,"Wait for the street encounter to end");
+                    else if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
                     else if(r.Ok&&i<missions13Book.Activities.Length){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
                         if(Missions13Begin(i,from)&&coop16ServerOn){

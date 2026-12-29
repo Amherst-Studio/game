@@ -84,7 +84,7 @@ namespace Amherst.TownSound
                 v.scale75=Dsp.Db(s.Lufs-take75.Lufs);
                 v.pcm=take75.Pcm;v.from=s.Start[v.variant];v.length=s.Length[v.variant];v.loop=s.Loop;v.two=v.wide&&s.Loop;v.bus=s.Bus;
                 // A bed begins somewhere in the middle and is read at two places: two ears, one mono file.
-                v.at=s.Loop?(double)((uint)start*7919u%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
+                v.at=s.Loop?(double)(((uint)start*7919u+(uint)(v.rate*1000003))%(uint)v.length):0;v.at2=(v.at+v.length*.47)%v.length;
                 v.gl=v.left;v.gr=v.right;v.gs=v.send;v.step=v.rate;v.cut=Dsp.Coef(v.hz);v.low=v.low2=v.rlow=v.rlow2=0;
                 v.fade=s.Loop?0:1;v.fadeTo=1;v.playing=true;v.stopped=0;
             }

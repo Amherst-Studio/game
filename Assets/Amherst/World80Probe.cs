@@ -76,7 +76,7 @@ namespace Amherst
                     yield return OnFootAt(point.name=="woods"||point.name=="owls"?DeepWoods(woods):point.at,Vector2.down);
                 }
                 if(point.name=="dealer")Store30TestStand(Desk78+Vector2.down,Mathf.PI);
-                yield return Run(2);
+                yield return Run(roof?6:2);     // the game's sound fades in with the first picture
                 if(point.name=="lamps"&&nightRig!=null){
                     Vector3 eye=Valley.CamPos,closest=default;float distance=float.MaxValue;
                     foreach(var pair in nightRig.lamps)foreach(var lamp in pair.Value){
@@ -111,7 +111,7 @@ namespace Amherst
                     float level=0;
                     foreach(float sample in samples)level=Mathf.Max(level,Mathf.Abs(sample));
                     if(level>1e-7f)active++;
-                    bytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(src.clip);
+                    bytes+=src.clip.samples*(long)src.clip.channels*2;     // the profiler knows no sizes in a release build
                     Debug.Log($"world80 {point.name} {layer.line80.file} distance={Vector3.Distance(src.transform.position,Valley.CamPos):F2} gain={src.volume:F3} peak={level:F6}");
                     if(layer.line80.group=="fx.raincab"&&level>1e-7f)cabin=true;
                     if(layer.line80.group!="fx.lampbuzz"||point.name!="lamps")continue;
