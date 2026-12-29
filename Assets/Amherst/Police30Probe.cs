@@ -364,9 +364,9 @@ namespace Amherst
                     yield return null;
                 }
             }
-            // Let a real patrol drive up, get out and make the arrest.
+            // Let a real patrol drive up, get out and make the arrest. Stepping out on a planted foot takes 1.4 s more than it did.
             yield return Police30Run(1,0,0,true);
-            Police30Check(police30Result=="caught"&&police30Took<=12,"one-star arrest",$"seconds={police30Took:F1}");
+            Police30Check(police30Result=="caught"&&police30Took<=14,"one-star arrest",$"seconds={police30Took:F1}");
             Debug.Log($"AMHERST chase86 probe finished, {police30Fails} failed");
         }
 
