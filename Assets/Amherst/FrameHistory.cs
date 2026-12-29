@@ -21,6 +21,9 @@ namespace Amherst {
             lastSlot=-1;
         }
         void FrameInterval(double now,float seconds){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Early,Load13.Hitch131Control);
+#endif
             if(!trackingInterval||seconds<=0)return;
             trackingInterval=false;
             long slot=(long)(now*10);
@@ -34,6 +37,9 @@ namespace Amherst {
         }
         bool TimingActive=>page==0&&!typing&&!cleanFrame&&(testing||Application.isFocused);
         void FinishWork(double streamStart,double drawStart){
+#if AMHERST_TESTS
+            Load13.Hitch131Step(Load13.Hitch131Roads,0);
+#endif
             if(!TimingActive)return;
             precedingStream=(float)((drawStart-streamStart)*1000);
             precedingEvent=town.StreamEvents;
@@ -105,7 +111,9 @@ namespace Amherst {
         static readonly double hitch130Ms=1000.0/Clock.Frequency;
         struct Hitch130Row {
             internal int frame,gc,first,count;
-            internal long bytes;
+            internal long bytes,hitch131Worker,hitch131Reads,hitch131All;
+            internal string hitch131Late,hitch131Update;
+            internal double hitch131LateMs,hitch131UpdateMs;
             internal double wall,delta,cpu,cycles,streamCpu,grassCpu,underCpu,covered,streamGap,scriptsGap;
             internal Vector2 at;
             internal float speed;
@@ -122,6 +130,19 @@ namespace Amherst {
         int hitch130QueuePeak,hitch130QueueEnd,hitch130Backlog,hitch130Covered,hitch130Uncovered,hitch130Kits,hitch130Buffers;
         ulong hitch130Stamp;
         bool hitch130Armed;
+        long hitch131Worker,hitch131Reads,hitch131WorkerStart,hitch131ReadsStart,hitch131ArrayStart;
+        int hitch131All=-1;
+        double hitch131AttachPeak;
+        int hitch131AttachOver,hitch131Resumes,hitch131Longest;
+        int hitch131LastFrame=-1;
+        Vector2Int hitch131LastCell;
+        internal void Hitch131Resume(Vector2Int key){
+            if(!hitch130Measure||!Load13.Hitch130Active)return;
+            events.Add(("resumeTile",null,key.x,key.y));
+            hitch131Resumes=key==hitch131LastCell&&Time.frameCount==hitch131LastFrame+1?hitch131Resumes+1:1;
+            hitch131LastFrame=Time.frameCount;hitch131LastCell=key;
+            hitch131Longest=Math.Max(hitch131Longest,hitch131Resumes);
+        }
         double hitch130Scale;
 #if UNITY_STANDALONE_WIN
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
@@ -147,9 +168,18 @@ namespace Amherst {
                 int k=stepNames.Count;
                 string label=Label(steps[i].type);
                 stepNames.Add(label);stepStart.Add(0);stepMs.Add(0);
-                timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>stepStart[k]=Clock.GetTimestamp()});
+                bool scripts=label=="scripts",late=label=="lateScripts";
+                timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>{
+                    stepStart[k]=Clock.GetTimestamp();
+                    if(scripts||late)Load13.Hitch131Start(late?Load13.Hitch131HudBefore:Load13.Hitch131Early,stepStart[k]);
+                }});
                 do{timed.Add(steps[i++]);}while(i<steps.Length&&Label(steps[i].type)==label);
-                timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>stepMs[k]+=(Clock.GetTimestamp()-stepStart[k])*hitch130Ms});
+                timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>{
+                    long end=Clock.GetTimestamp();
+                    stepMs[k]+=(end-stepStart[k])*hitch130Ms;
+                    if(late)Load13.Hitch131Step(Load13.Hitch131HudAfter,0,end);
+                    if(scripts||late)Load13.Hitch131Start(0,0);
+                }});
             }
         }
         void Hitch130Prepare(){
@@ -164,18 +194,40 @@ namespace Amherst {
 #endif
             Hitch130Thread();
             GC.GetAllocatedBytesForCurrentThread();
+            // The probe already disposes both lists. Script samples can be stripped from players.
+            var handles=new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+            Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+            bool allMarks=Debug.isDebugBuild&&Valley.Has("-hitchMarks");
+            foreach(var h in handles){
+                var d=Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(h);
+                if(d.Name=="GC Allocated In Frame"){
+                    hitch131All=sent.Count;
+                    sent.Add((d.Name,Unity.Profiling.ProfilerRecorder.StartNew(d.Category,d.Name)));
+                }else if(!allMarks&&d.UnitType==Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds&&
+                    (d.Name.Contains(".LateUpdate(")||d.Name.Contains(".Update("))){
+                    marks.Add((d.Name,Unity.Profiling.ProfilerRecorder.StartNew(d.Category,d.Name)));
+                }
+            }
         }
         void Hitch130Begin(){
             hitch130Count=hitch130Slow=hitch130Fast=hitch130Used=hitch130Dropped=0;
             hitch130QueuePeak=hitch130QueueEnd=hitch130Backlog=hitch130Covered=hitch130Uncovered=hitch130Kits=hitch130Buffers=0;
             hitch130Stamp=0;hitch130Cost=hitch130Allocated=0;
             Array.Fill(hitch130Recent,-1);
+            hitch131ArrayStart=Load13.Hitch131Arrays;
+            hitch131WorkerStart=hitch131Worker=Load13.Hitch131Bytes;
+            hitch131ReadsStart=hitch131Reads=Load13.Hitch131Reads;
+            hitch131AttachPeak=0;hitch131AttachOver=hitch131Longest=0;hitch131LastFrame=-1;
             hitch130Armed=true;
         }
         void Hitch130Previous(){
             long now=Clock.GetTimestamp(),bytes=GC.GetAllocatedBytesForCurrentThread();
             long cpu=Hitch130Thread(),cycles=Load13.Cycles();
+            long worker=Load13.Hitch131Bytes,reads=Load13.Hitch131Reads;
             if(!hitch130Armed&&frame!=Time.frameCount){
+                double attach=Load13.Ms[Load13.Attach];
+                hitch131AttachPeak=Math.Max(hitch131AttachPeak,attach);
+                if(attach>3)hitch131AttachOver++;
                 double wall=(now-hitch130Start)*hitch130Ms;
                 hitch130Times[hitch130Count++]=wall;
                 var counts=Load13.Calls;
@@ -186,8 +238,13 @@ namespace Amherst {
                 hitch130Kits+=counts[Load13.Hitch130ColdKit];hitch130Buffers+=counts[Load13.Hitch130NewBuffer];
                 int slot=Hitch130Slot(wall);
                 hitch130Recent[frame&7]=slot;
-                if(slot>=0)Hitch130Save(slot,wall,cpu,cycles,bytes);
+                if(slot>=0){
+                    Hitch130Save(slot,wall,cpu,cycles,bytes);
+                    hitch130Rows[slot].hitch131Worker=worker-hitch131Worker;
+                    hitch130Rows[slot].hitch131Reads=reads-hitch131Reads;
+                }
             }
+            hitch131Worker=worker;hitch131Reads=reads;
             hitch130Armed=false;
             Reset();
             Array.Clear(Load13.Hitch130Cpu,0,Load13.Count);
@@ -222,7 +279,7 @@ namespace Amherst {
             // Leave the scan and the queue overhead exclusive of their timed children.
             hitch130Parts[offset+Load13.Hitch130Scan]-=Load13.Ms[Load13.Hitch130Activate]+Load13.Ms[Load13.Hitch130Retire];
             hitch130Parts[offset+Load13.Hitch130PublishWork]-=Load13.Ms[Load13.Hitch130Wait]+Load13.Ms[Load13.FabricPublish];
-            for(int i=Load13.Hitch130NewBuffer;i<Load13.Count;i++)hitch130Parts[offset+i]=Load13.Calls[i];
+            for(int i=Load13.Hitch130NewBuffer;i<=Load13.Hitch130Uncovered;i++)hitch130Parts[offset+i]=Load13.Calls[i];
             var parts=Load13.Ms;
             row.streamGap=parts[Load13.Hitch130Stream]-parts[Load13.Hitch130Glass]-parts[Load13.Hitch130PublishWork]
                 -parts[Load13.Hitch130Scan]-parts[Load13.Hitch130Fittings]-parts[Load13.Hitch130Ask]-parts[Load13.Hitch130Shops];
@@ -232,12 +289,17 @@ namespace Amherst {
                 if(stepNames[i]=="scripts")row.scriptsGap+=stepMs[i];
             }
             row.scriptsGap-=parts[Load13.Stream]+parts[Load13.Draw]+parts[Load13.Tick]+parts[Load13.Late];
+            for(int k=Load13.Hitch131Early;k<=Load13.Hitch131Roads;k++)row.scriptsGap-=parts[k];
+            row.scriptsGap-=parts[Load13.Hitch131Soles];
+            row.hitch131All=hitch131All<0?-1:sent[hitch131All].value.LastValue;
             for(int i=0;i<events.Count;i++){
                 if(hitch130Used==hitch130Events.Length){hitch130Dropped++;continue;}
                 hitch130Events[hitch130Used++]=events[i];row.count++;
             }
             foreach(var m in marks){
                 double ms=m.time.LastValue*1e-6;
+                if(ms>row.hitch131LateMs&&m.name.Contains(".LateUpdate(")){row.hitch131Late=m.name;row.hitch131LateMs=ms;}
+                if(ms>row.hitch131UpdateMs&&m.name.Contains(".Update(")){row.hitch131Update=m.name;row.hitch131UpdateMs=ms;}
                 if(ms>row.markMs){row.mark=m.name;row.markMs=ms;}
             }
         }
@@ -264,7 +326,9 @@ namespace Amherst {
             }
             // Compare siblings. The enclosing draw, stream, tick and late totals overlap their children.
             for(int i=0;i<stepNames.Count;i++)
-                if(stepNames[i]!="scripts")Consider(stepNames[i],Part(Load13.Count+i));
+                if(stepNames[i]!="scripts"&&(stepNames[i]!="lateScripts"||Part(Load13.Hitch131HudAfter)==0))
+                    Consider(stepNames[i],Part(Load13.Count+i));
+            for(int i=Load13.Hitch131Early;i<Load13.Count;i++)Consider(Load13.Names[i],Part(i));
             Consider("scripts-other",row.scriptsGap);
             Consider("stream-gap",row.streamGap);
             Consider("tick-other",Part(Load13.Tick)-Sum(Load13.SysTick,Load13.SysLate-1)-Part(Load13.Hitch130Life));
@@ -281,6 +345,9 @@ namespace Amherst {
                    i==Load13.Hitch130Small||i==Load13.Hitch130Life||i==Load13.Hitch130Stream||
                    i>=Load13.FabricStream&&i<=Load13.Late||i==Load13.ContactAll)continue;
                 double ms=Part(i);
+                if(i==Load13.AttachMesh)ms-=Part(Load13.Hitch131Front)+Part(Load13.Hitch131Upload);
+                if(i==Load13.AttachPages)ms-=Part(Load13.Hitch131Posts);
+                if(i==Load13.AttachGround)ms-=Part(Load13.Hitch131Garage);
                 if(i==Load13.Hitch130Grass)ms-=Part(Load13.Hitch130GrassTake);
                 if(i==Load13.Hitch130Under)ms-=Part(Load13.Hitch130UnderTake);
                 Consider(Load13.Names[i],ms);
@@ -315,14 +382,18 @@ namespace Amherst {
             for(int i=0;i<Load13.Count;i++){
                 double ms=hitch130Parts[offset+i];
                 if(i<Load13.Hitch130Glass&&ms==0&&i!=Load13.FabricPublish&&i!=Load13.PatchWait)continue;
-                line.AppendFormat(inv,i<Load13.Hitch130NewBuffer?" {0}={1:F3}":" {0}={1:0}",Load13.Names[i],ms);
+                if(i>=Load13.Hitch131Early&&ms==0)continue;
+                line.AppendFormat(inv,i<Load13.Hitch130NewBuffer||i>Load13.Hitch130Uncovered?" {0}={1:F3}":" {0}={1:0}",Load13.Names[i],ms);
             }
+            line.AppendFormat(inv," tileReads={0} tileWorkerBytes={1} allAllocBytes={2}",r.hitch131Reads,r.hitch131Worker,r.hitch131All);
+            if(r.hitch131Late!=null)line.AppendFormat(inv," lateMarker={0}/{1:F3}",r.hitch131Late,r.hitch131LateMs);
+            if(r.hitch131Update!=null)line.AppendFormat(inv," updateMarker={0}/{1:F3}",r.hitch131Update,r.hitch131UpdateMs);
             if(r.mark!=null)line.AppendFormat(inv," marker={0}/{1:F3}",r.mark,r.markMs);
             for(int i=r.first;i<r.first+r.count;i++){
                 var e=hitch130Events[i];
                 line.Append(' ').Append(e.kind).Append('=');
                 if(e.path!=null)line.Append(e.path.Replace('\n',' ').Replace('\r',' '));
-                else if(e.kind=="tile"||e.kind=="read"||e.kind=="reattach")line.Append(e.id).Append(',').Append(e.y);
+                else if(e.kind=="tile"||e.kind=="read"||e.kind=="reattach"||e.kind=="resumeTile")line.Append(e.id).Append(',').Append(e.y);
                 else line.Append(e.id);
             }
             return line.ToString();
@@ -362,6 +433,8 @@ namespace Amherst {
             summary.AppendFormat(CultureInfo.InvariantCulture,
                 " newBuffers={0} coldKits={1} queuedPeak={2} queuedEnd={3} backlogPeak={4} farCovered={5} uncovered={6}",
                 hitch130Buffers,hitch130Kits,hitch130QueuePeak,hitch130QueueEnd,hitch130Backlog,hitch130Covered,hitch130Uncovered);
+            summary.AppendFormat(CultureInfo.InvariantCulture," attachPeak={0:F3} attachOver3={1} tileReads={2} tileWorkerBytes={3} tileArrayMinBytes={4} maxResumes={5}",
+                hitch131AttachPeak,hitch131AttachOver,hitch131Reads-hitch131ReadsStart,hitch131Worker-hitch131WorkerStart,Load13.Hitch131Arrays-hitch131ArrayStart,hitch131Longest);
             string result=summary.ToString();
             output.WriteLine(result);
             Debug.Log(result+" file="+path);
