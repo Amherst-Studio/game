@@ -41,6 +41,7 @@ namespace Amherst
             WarmUp(mix.sampleRate);
             sound.Attach(mix);
             townAudio=TownAudio.Begin();
+            Begin80();
         }
         // Compile every voice now, behind the loading card, so the first audio buffers are not late.
         void WarmUp(int rate){

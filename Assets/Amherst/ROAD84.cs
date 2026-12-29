@@ -144,6 +144,8 @@ namespace Amherst
             string actionHint,timedHint;
             int hintSecond;
             protected string Timed(string action){
+                // Only the leader's clock advances. Helpers get its countdown in the goal.
+                if(H.coop29Mirror>=0)return action;
                 int left=Mathf.Max(0,Mathf.CeilToInt(Duration-H.events16Play));
                 if(action!=actionHint||hintSecond!=left){
                     hintSecond=left;actionHint=action;timedHint=action+"  "+left+" s";

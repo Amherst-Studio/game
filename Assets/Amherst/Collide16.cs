@@ -596,6 +596,12 @@ namespace Amherst
             }
         }
         void Collide16Shove(ref Collide16V v,Vector2 by){
+#if AMHERST_TESTS
+            if(log79!=null){
+                if(v.kind==Collide16IsTraffic)v.car.shoved79=Time.frameCount;
+                else shoved79[v.index]=Time.frameCount;
+            }
+#endif
             v.map+=by;
             if(v.kind==Collide16IsTraffic){
                 if(v.car.crash8!=0)return;

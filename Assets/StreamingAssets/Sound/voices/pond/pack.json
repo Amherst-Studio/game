@@ -6,6 +6,160 @@
       "female": false,
       "text": "I'm twenty-one today! Bet you cash I can beat you to that buoy.",
       "file": "pond00.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Three... one... GO!",
+      "file": "pond01.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Ow! My side! Who moved the beach?",
+      "file": "pond02.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Man, that was my book money. Both books.",
+      "file": "pond03.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "You just got smoked by a guy who can't count!",
+      "file": "pond04.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "That's not swimming! Pay up!",
+      "file": "pond05.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "That snorkel? Probably a bird.",
+      "file": "pond07.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Grab the ankles! Both of 'em!",
+      "file": "pond08.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Oh crap. Our clothes are on the other side!",
+      "file": "pond09.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Those fins are prescription.",
+      "file": "pond10.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "Race our couch downhill! We need a fourth idiot to push.",
+      "file": "pond11.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "Push! Then run like hell!",
+      "file": "pond12.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "Brakes came off! Beat it to the hay!",
+      "file": "pond13.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "You saved the security deposit!",
+      "file": "pond14.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "Great. Now it's a sectional.",
+      "file": "pond15.ogg"
+    },
+    {
+      "group": "pond.couch.student",
+      "voice": 341,
+      "female": false,
+      "text": "Real nice. You gonna tell my roommate?",
+      "file": "pond16.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "Zip's stuck! Get me to halftime before that dog gets my ass!",
+      "file": "pond17.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "Keep moving! I can't see out of this thing!",
+      "file": "pond18.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "He's back! I think my tail squeaks!",
+      "file": "pond19.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "Made it! I'm never taking a gig that pays in hot dogs again.",
+      "file": "pond20.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "You left me for dead in a damn oven!",
+      "file": "pond21.ogg"
+    },
+    {
+      "group": "pond.mascot.goose",
+      "voice": 342,
+      "female": false,
+      "text": "Cute. Now you wear it.",
+      "file": "pond22.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "My wedding ring! See that little box out there? Grab it!",
+      "file": "pond23.ogg"
     }
   ]
 }

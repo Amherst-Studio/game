@@ -30,6 +30,11 @@ namespace Amherst
         {
             if(Time.time<next82||hit.contactCount==0||body82.isKinematic)return;
             var c=hit.GetContact(0);
+            // A box can land on an edge before the solver reports its bottom face.
+            if(!landed82)for(int i=1;i<hit.contactCount&&c.normal.y<=.45f;i++){
+                var other=hit.GetContact(i);
+                if(other.normal.y>c.normal.y)c=other;
+            }
             float spin=body82.angularVelocity.magnitude;
             float speed=Mathf.Max(hit.relativeVelocity.magnitude,body82.GetPointVelocity(c.point).magnitude);
             if(speed<.38f&&spin<1.5f)return;
@@ -37,8 +42,8 @@ namespace Amherst
             bool ground=c.normal.y>.45f;
             float normal=Mathf.Abs(Vector3.Dot(hit.relativeVelocity,c.normal));
             bool scrape=!enter||ground&&landed82||normal<speed*.75f;
-            int action=ground&&!landed82&&enter?3:scrape?spin>1.5f?4:2:speed<3?0:1;
-            if(ground)landed82=true;
+            bool fall=ground&&!landed82&&(enter||normal>=speed*.75f);
+            int action=fall?3:scrape?spin>1.5f?4:2:speed<3?0:1;
 #if AMHERST_TESTS
             if(stamp82>=0)return;
             double time=AudioSettings.dspTime;
@@ -46,6 +51,7 @@ namespace Amherst
 #endif
             if(Homecoming.Contact82(material82,action,c.point,Mathf.Max(speed,spin*.25f),size82))
             {
+                if(ground)landed82=true;
                 next82=Time.time+(action>=2?.42f:.08f);
 #if AMHERST_TESTS
                 if(measure82){
@@ -80,18 +86,11 @@ namespace Amherst
         readonly Slot82[] slots82=new Slot82[16];
         readonly Dictionary<string,int> nextTake82=new Dictionary<string,int>(256);
         readonly Dictionary<Collider,Solid8Slot> solids82=new Dictionary<Collider,Solid8Slot>(2048);
-        AudioSource[] sources82;
-        AudioLowPassFilter[] filters82;
         int active82;
 
         void Init82()
         {
-            if(Valley.Headless||sources82!=null||coop16ServerOn)return;
-            var voice=Object.FindAnyObjectByType<Voice76>();
-            if(!voice)return;
-            sources82=voice.GetComponentsInChildren<AudioSource>();
-            filters82=new AudioLowPassFilter[sources82.Length];
-            for(int i=0;i<sources82.Length;i++)filters82[i]=sources82[i].GetComponent<AudioLowPassFilter>();
+            if(Valley.Headless||slots82[0]!=null||coop16ServerOn)return;
             for(int i=0;i<slots82.Length;i++)slots82[i]=new Slot82();
         }
 
@@ -99,9 +98,9 @@ namespace Amherst
         internal static bool LifeFx82(string key,Vector3 at,float gain=.42f,float pitch=1)
             =>Game&&Game.PlayLife82(key,at,gain,pitch);
 
-        bool PlayLife82(string key,Vector3 at,float gain,float pitch,int bodyVoice82=0)
+        bool PlayLife82(string key,Vector3 at,float gain,float pitch,int bodyVoice82=0,bool breaking=false)
         {
-            if(sources82==null||mute||Valley.Muted||coop16ServerOn||gain<=0)return false;
+            if(slots82[0]==null||mute||Valley.Muted||coop16ServerOn||gain<=0)return false;
             float distance=(at-Valley.CamPos).sqrMagnitude;
             if(distance>45*45)return false;
             nextTake82.TryGetValue(key,out int take);
@@ -109,7 +108,8 @@ namespace Amherst
             var sample=bodyVoice82!=0?NextBody76(key,bodyVoice82):Voice76.Pick76(key,first+take);
             if(bodyVoice82!=0&&(sample==null||sample.female!=(bodyVoice82>=404)))return false;
             if(sample==null||!sample.clip)return false;
-            float weight=gain/(9+distance);
+            // A break can displace a scrape, and its own debris cannot cut it off.
+            float weight=breaking?float.PositiveInfinity:gain/(9+distance);
             int best=-1;
             for(int i=0;i<slots82.Length;i++){
                 var s=slots82[i];
@@ -126,25 +126,22 @@ namespace Amherst
             var line=slot.line82;
             line.clip=sample.clip;line.group=key;line.voice=sample.voice;line.female=sample.female;
             line.near=sample.near;line.gain=gain*(wall||ClosedCar76?.36f:1);
-            if(!Voice76.Play76(line,speaker,0,at))return false;
+            if(!Voice76.Play76(line,speaker,breaking?1:0,at,breaking:breaking))return false;
             if(bodyVoice82!=0)sample.last=Time.unscaledTime;
             else nextTake82[key]=1-take;
-            slot.weight82=gain/(9+distance);slot.gain82=gain;
+            slot.weight82=(breaking?1:0)+gain/(9+distance);slot.gain82=gain;
             slot.wall82=wall;
-            // Voice76 owns every source. Identify the assigned one even for a repeated clip.
-            for(int i=0;i<sources82.Length;i++){
-                var source=sources82[i];
-                if(source.clip!=line.clip||(source.transform.position-at).sqrMagnitude>.001f)continue;
-                bool occupied=false;
-                for(int j=0;j<slots82.Length;j++)if(slots82[j].source82==source&&Voice76.Playing76(Speaker82-j,slots82[j].line82)){occupied=true;break;}
-                if(occupied)continue;
-                slot.source82=source;slot.filter82=filters82[i];
-                source.pitch=pitch;
-                if(slot.filter82)slot.filter82.enabled=wall||ClosedCar76;
-                break;
-            }
+            // Repeated clips at the same point can belong to different speakers.
+            slot.source82=Voice76.Source76(speaker,line,out slot.filter82);
+            slot.source82.pitch=pitch;
+            if(slot.filter82)slot.filter82.enabled=wall||ClosedCar76;
             active82|=1<<best;
 #if AMHERST_TESTS
+            // Other events can use the same group between two probe contacts.
+            if(testing82&&bodyVoice82==0){
+                if(heard82.TryGetValue(key,out var old)&&old==sample.clip)repeats82++;
+                heard82[key]=sample.clip;
+            }
             lastSlot82=slot;
 #endif
             return true;
@@ -184,11 +181,11 @@ namespace Amherst
             Solid8Source.Prop when (uint)s.element<kerb82.Length&&s.pose.m33!=0=>kerb82[s.element],
             Solid8Source.Mailbox=>3,Solid8Source.Tree=>13,Solid8Source.Rail=>24,Solid8Source.Post=>16,_=>-1};
 
-        internal static bool Contact82(int material,int action,Vector3 at,float speed,float size)
+        internal static bool Contact82(int material,int action,Vector3 at,float speed,float size,bool breaking=false)
         {
             if(material<0||speed<.18f)return false;
-            return LifeFx82(contacts82[material,action],at,Mathf.Clamp(.12f+speed*.045f,.13f,.62f),
-                Mathf.Clamp(1.12f-size*.09f,.82f,1.1f));
+            return Game&&Game.PlayLife82(contacts82[material,action],at,Mathf.Clamp(.12f+speed*.045f,.13f,.62f),
+                Mathf.Clamp(1.12f-size*.09f,.82f,1.1f),breaking:breaking);
         }
 
         void Standing82(Collider other,Vector3 point,float speed,bool enter)
@@ -202,7 +199,7 @@ namespace Amherst
         void Broken82(Solid8Shape shape,Vector3 at,float speed)
         {
             int material=Material82(shape);
-            Contact82(material,speed<3?0:1,at,speed,shape.y1-shape.y0);
+            Contact82(material,1,at,Mathf.Max(3,speed),shape.y1-shape.y0,true);
         }
 
         void Held82(int before,int now,Vector3 at)
@@ -323,7 +320,7 @@ namespace Amherst
             if(!testing82&&Valley.Has("-life82Probe")){testing82=true;StartCoroutine(Probe82());}
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            if(sources82==null||coop16ServerOn)return;
+            if(slots82[0]==null||coop16ServerOn)return;
             if(dt>0&&folkReady&&folks!=null)
                 for(int i=0;i<folks.Length;i++)Folk82(i,folks[i],dt);
             // Voice76 resets filters when it lends a source to another speaker.
@@ -348,8 +345,8 @@ namespace Amherst
         bool testing82;
         internal Slot82 lastSlot82;
         long ticks82;
-        int frames82,failures82;
-        readonly Dictionary<string,AudioClip> heard82=new Dictionary<string,AudioClip>();
+        int frames82,failures82,repeats82;
+        readonly Dictionary<string,AudioClip> heard82=new Dictionary<string,AudioClip>(256);
         double worst82,angle82;
         void Check82(bool ok,string result)
         {
@@ -363,21 +360,19 @@ namespace Amherst
         }
         bool Heard82(Slot82 slot,Vector3 at,double stamp)
         {
-            if(slot==null||!slot.source82||!slot.source82.isPlaying||slot.source82.volume<=0||
+            if(slot==null||!slot.source82||!slot.source82.isPlaying||slot.source82.timeSamples<=0||slot.source82.volume<=0||
                 slot.source82.clip!=slot.line82.clip||!Visible82(at))return false;
             var source=slot.source82;
             var eye=lens.transform.position;
             float angle=Vector3.Angle(at-eye,source.transform.position-eye);
             double latency=1000*(AudioSettings.dspTime-stamp-source.timeSamples/(source.pitch*source.clip.frequency))+20;
             angle82=System.Math.Max(angle82,angle);worst82=System.Math.Max(worst82,latency);
-            bool repeated=heard82.TryGetValue(slot.line82.group,out var old)&&old==source.clip;
-            heard82[slot.line82.group]=source.clip;
-            return !repeated&&angle<=10&&latency<=50;
+            return angle<=10&&latency<=50;
         }
 
         System.Collections.IEnumerator Probe82()
         {
-            if(sources82==null){Check82(false,"sources=0");Application.Quit();yield break;}
+            if(slots82[0]==null){Check82(false,"sources=0");Application.Quit();yield break;}
             System.IO.Directory.CreateDirectory(TestFolder);
             float limit=Time.realtimeSinceStartup+410;
             while((!ready||!Voice76.Ready76||!folkReady||kerbside==null||townAudio==null||!townAudio.Live)
@@ -408,7 +403,7 @@ namespace Amherst
             HoldCamera(origin+new Vector3(0,1.6f,-4.1f),origin+Vector3.up*.8f,56);
             yield return end;
             int breaks=0,events=0;
-            long calls=0;
+            long calls=0,peakTicks=0;
             int[] extra={Autumn21Mesh.HaySquare,Autumn21Mesh.HayRound,Autumn21Mesh.PumpkinBase};
             for(int i=0;i<25&&Time.realtimeSinceStartup<limit;i++){
                 int mat=i<22?kerb82[i]:i==24?9:25;
@@ -422,7 +417,9 @@ namespace Amherst
                 var body=go.AddComponent<Rigidbody>();
                 body.useGravity=false;body.constraints=RigidbodyConstraints.FreezeRotation;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-                var barrier=new GameObject("Contact plane"){layer=Solid8Layer};
+                // Only the contact plane should compete for the first collision.
+                var barrier=new GameObject("Contact plane"){layer=Solid8ProbeLayer};
+                body.excludeLayers=~(1<<Solid8ProbeLayer);
                 var plane=barrier.AddComponent<BoxCollider>();
                 Life82.Attach82(body,mat,box.size.y,false);
                 var listener=go.GetComponent<Life82>();
@@ -434,7 +431,7 @@ namespace Amherst
                     bool drop=mode==0;
                     plane.size=drop?new Vector3(10,.3f,10):new Vector3(.3f,6,8);
                     plane.transform.position=pos+(drop?Vector3.down*.15f:Vector3.right*(box.size.x*.5f+.15f));
-                    body.position=pos+Vector3.up*box.size.y*.5f-box.center+
+                    go.transform.position=pos+Vector3.up*box.size.y*.5f-box.center+
                         (drop?Vector3.up:Vector3.left)*.06f;
                     Physics.SyncTransforms();
                     listener.Reset82();
@@ -442,22 +439,29 @@ namespace Amherst
                     body.linearVelocity=drop?Vector3.down*speed:mode==1?Vector3.right*speed:new Vector3(.65f,0,speed);
                     float until=Time.realtimeSinceStartup+.7f;
                     while(listener.stamp82<0&&Time.realtimeSinceStartup<until)yield return null;
+                    // The audio thread may not have mixed its first buffer at the collision frame.
+                    while(listener.slot82?.source82&&listener.slot82.source82.timeSamples==0&&Time.realtimeSinceStartup<until)yield return null;
                     yield return end;
                     if(listener.stamp82>=0)met++;
                     if(view.isVisible)seen82++;
                     if(listener.slot82?.source82){lent++;loud=Mathf.Max(loud,listener.slot82.source82.volume);}
+                    int expected=drop?3:mode==2?2:speed<3?0:1;
                     if(listener.stamp82>=0&&view.isVisible&&Heard82(listener.slot82,listener.point82,listener.stamp82)
-                        &&listener.action82==(drop?3:mode==2?2:speed<3?0:1))good++;
+                        &&listener.action82==expected)good++;
+                    else Debug.Log($"PROBE life82 prop={i} mode={mode} speed={speed} action={listener.action82}/{expected} playing={listener.slot82?.source82?.isPlaying} visible={Visible82(listener.point82)}");
+                    peakTicks=System.Math.Max(peakTicks,listener.ticks82);
                     calls+=listener.ticks82;events++;
                     if(i==3&&j%3==1)SaveView("life82-"+(drop?"drop":mode==1?"hit":"scrape")+".png");
                     body.linearVelocity=Vector3.zero;body.position=origin+Vector3.up*6;
                     yield return new WaitForSecondsRealtime(.1f);
                 }
-                Check82(good==9,$"prop={i} contacts={good}/9 touched={met} seen={seen82} sources={lent} loud={loud:F2} speed=1,4,11 worstMs={worst82:F2} angle={angle82:F2}");
+                Check82(good==9,$"prop={i} contacts={good}/9 touched={met} seen={seen82} sources={lent} loud={loud:F2} speed=1,4,11 dspLatencyMs={worst82:F2} angle={angle82:F2}");
                 if(i<22&&KerbsideKit.Info[i].loose&&breaks<8){
-                    plane.enabled=false;listener.enabled=false;
+                    plane.enabled=false;listener.enabled=false;body.excludeLayers=0;
                     body.constraints=RigidbodyConstraints.None;body.useGravity=true;
-                    body.position=origin+Vector3.up*.15f;
+                    // Sync the renderer too. Its old bounds are six meters above the street.
+                    go.transform.position=origin+Vector3.up*(.15f+box.size.y*.5f)-box.center;
+                    Physics.SyncTransforms();
                     yield return end;
                     var at=view.bounds.center;
                     lastSlot82=null;
@@ -466,19 +470,25 @@ namespace Amherst
                     var slot=lastSlot82;
                     body.linearVelocity=new Vector3(2,2,0);body.angularVelocity=Vector3.forward*5;
                     yield return end;
+                    float soundUntil=Time.realtimeSinceStartup+.1f;
+                    while(slot?.source82&&slot.source82.timeSamples==0&&Time.realtimeSinceStartup<soundUntil)yield return null;
                     bool heard=Heard82(slot,at,stamp);
                     yield return new WaitForSecondsRealtime(.17f);
                     yield return end;
                     if(heard&&Visible82(view.bounds.center)&&(view.bounds.center-at).sqrMagnitude>.01f)breaks++;
+                    else Debug.Log($"PROBE life82 break prop={i} heard={heard} visible={Visible82(view.bounds.center)} moved={(view.bounds.center-at).magnitude:F3}");
                     if(breaks==3)SaveView("life82-break.png");
                 }
                 Destroy(go);Destroy(barrier);
             }
+            Check82(repeats82==0,$"repeatedTakes={repeats82}");
             Check82(events==225&&breaks==8,$"events={events} breaks={breaks}");
             ReleaseCamera();
             if(Time.realtimeSinceStartup<limit)yield return Roads82(limit);
             if(Time.realtimeSinceStartup<limit)yield return Crowd82();
             double ms=1000d/System.Diagnostics.Stopwatch.Frequency*(ticks82/(double)Mathf.Max(1,frames82)+calls/(double)Mathf.Max(1,events));
+            double peakMs=peakTicks*1000d/System.Diagnostics.Stopwatch.Frequency;
+            Check82(peakMs<=1,$"peakContactCpuMs={peakMs:F4}");
             Check82(ms<.2&&Time.realtimeSinceStartup<limit,$"meanFramePlusContactMs={ms:F4} frames={frames82}");
             Debug.Log($"PROBE {(failures82==0?"PASS":"FAIL")} life82 failures={failures82} seconds={410+Time.realtimeSinceStartup-limit:F1}");
             Application.Quit();

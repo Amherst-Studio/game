@@ -23,10 +23,9 @@ namespace Amherst
             floor=new Vector3(.085f,.052f,.026f),earth=new Vector3(.11f,.08f,.05f);
 
         readonly float[] a=new float[Side*Side],c=new float[Side*Side],g=new float[Side*Side];
-        readonly byte[] kinds=new byte[Side*Side];
         readonly byte[] surface32=new byte[Side*Side];
         readonly float[] underLot32=new float[Side*Side];
-        const byte Lot32=4;
+        const byte Lot32=4,Visiting96=6;
         bool hasLots32;
         readonly int[] lattice=new int[Side*Side];
         readonly bool[] split=new bool[Half*Half],whole=new bool[48*48];
@@ -137,30 +136,49 @@ namespace Amherst
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
-        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
+        internal void Build(in Sources s,WorldData.Tile tile,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
             long clock=System.Diagnostics.Stopwatch.GetTimestamp();
+            Classify(s,origin,Valley.Headless);
+            if(hasLots32)TrimLots32(town.Data,tile,origin);
+            if(Valley.Headless)return;
             Array.Copy(from,grid,grid.Length);
             town.ShareBorderNormals(grid,origin);
-            Classify(s,origin);
-            if(hasLots32)TrimLots32(town.Data,origin);
+            MendRoad90(town.Data,tile,origin,s.loose);
             Cut();
             AsphaltUV(origin);
             took=(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000f/System.Diagnostics.Stopwatch.Frequency;
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
-        internal void Classify(in Sources s,Vector2 origin){
+        internal void Classify(in Sources s,Vector2 origin,bool physicsOnly=false){
 #if AMHERST_TESTS
             painted43=s.forms;
 #endif
             const int row=4*Aprons.Side;
             beach=false;
             hasLots32=false;
+            // Servers need the same tire surface. Skip 8 m blocks beyond the tent and its contact ring.
+            Span<int> blocks=stackalloc int[19];
+            if(physicsOnly){
+                if(s.pixels==null)return;
+                blocks.Clear();
+                bool any=false;
+                for(int z=0;z<288;z++)for(int x=0;x<288;x++){
+                    if(s.pixels[4*(z*288+x)+3]!=2)continue;
+                    any=true;
+                    int mask=(1<<(Math.Max(0,x-3)>>4))|(1<<((x+3)>>4));
+                    blocks[Math.Max(0,z-3)>>4]|=mask;
+                    blocks[(z+3)>>4]|=mask;
+                }
+                if(!any)return;
+                Array.Clear(surface32,0,surface32.Length);
+            }
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
+                if(physicsOnly&&(blocks[z>>4]&(1<<(x>>4)))==0){x|=15;continue;}
                 int k=z*Side+x,q=4*(z*Aprons.Side+x);
                 float mx=origin.x+x*.5f,mz=origin.y+z*.5f;
                 Vector3 colour=new Vector3(linear[146],linear[155],linear[67]);
@@ -185,7 +203,9 @@ namespace Amherst
                     lot/=9;wood/=9;
                 }
                 bool own=s.survey!=null&&Mean(s.survey,q+3,row,4)>=128;
-                bool water=colour.z>colour.x*1.65f;
+                // The darkest asphalt stripe passes the water test in linear light.
+                // Clamping at a tile edge can repeat it across all four samples.
+                bool water=colour.z>colour.x*1.65f&&!Near(colour,linear[79],linear[86],linear[101],.001f);
                 bool field=Near(colour,.47932f,.36131f,.08022f,.055f);
                 bool path=Near(colour,.61f,.462f,.266f,.122f)||Near(colour,.395f,.318f,.201f,.089f);
                 float ratio=Mathf.Min(colour.z/(colour.x+.001f),colour.z/(colour.y+.001f));
@@ -303,10 +323,8 @@ namespace Amherst
                     }
                 }
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
-                kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
+                surface32[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
-                // Keep the original classification for vegetation. Only the mesh cuts inferred parking back.
-                surface32[k]=kinds[k];
                 if(base32<0&&asphalt==lot-.55f&&black<0&&concrete<0&&gravel<0){
                     if(!hasLots32){LotRows32(s);hasLots32=true;}
                     underLot32[k]=Mathf.Max(base32,black);
@@ -315,6 +333,9 @@ namespace Amherst
                     surface32[k]=Lot32;
                 }
 
+                if(physicsOnly)continue;
+                // Inferred lots need the ground underneath if the island is removed.
+                bool openCover=surface32[k]==0||surface32[k]==Lot32;
                 // Keep the grass tint independent of the bare patches under trees.
                 float plantSoil=soil;
                 float broad=0,detail=0;
@@ -328,7 +349,7 @@ namespace Amherst
                 float grass=(1-leaves)*(1-soil);
                 float w0=grass*(1-hayish),w1=grass*hayish,w2=leaves*(1-soil),w3=soil;
                 Color weights=new Color(w0,w1,w2,w3);
-                if(woodland>0&&!field&&!sand&&!(own&&rally)&&kinds[k]==0){
+                if(woodland>0&&!field&&!sand&&!(own&&rally)&&openCover){
                     // Keep plant placement independent of the litter reaching into the verge.
                     if(leaves==0){broad=Noise(mx*.14f,mz*.14f);detail=Noise(mx*.5f,mz*.5f);}
                     float edge=verge+.38f*(detail-.5f);
@@ -350,7 +371,7 @@ namespace Amherst
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
                     var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
-                    tint[z*288+x]=kinds[k]!=0?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
+                    tint[z*288+x]=!openCover?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
                 }
             }
         }
@@ -373,7 +394,7 @@ namespace Amherst
             return (Row(z-2)+2*Row(z-1)+3*Row(z)+2*Row(z+1)+Row(z+2))/81f;
         }
 
-        void TrimLots32(WorldData data,Vector2 origin){
+        void TrimLots32(WorldData data,WorldData.Tile tile,Vector2 origin){
             // Developed land includes the road itself. Reserve one parking depth along its profile.
             // The curb index includes segments across tile boundaries, even on a tile with no road IDs.
             const float depth=5;
@@ -400,22 +421,132 @@ namespace Amherst
             for(int start=0;start<surface32.Length;start++){
                 if(surface32[start]!=Lot32)continue;
                 if(a[start]<=0){surface32[start]=(byte)Kind.Open;continue;}
-                int count=0;
-                Visit(start);
+                int count=1,perimeter=0,contact=-1;
+                int left=Side,right=0,top=Side,bottom=0;
+                bool linked=false;
+                int woods=0,rim=0;
+                lattice[0]=start;surface32[start]=Visiting96;
                 for(int i=0;i<count;i++){
-                    int k=lattice[i];
-                    if(k>=Side)Visit(k-Side);
-                    if(k+Side<surface32.Length)Visit(k+Side);
-                    if(k%Side>0)Visit(k-1);
-                    if(k%Side<Side-1)Visit(k+1);
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    left=Math.Min(left,x);right=Math.Max(right,x);
+                    top=Math.Min(top,z);bottom=Math.Max(bottom,z);
+                    // The rest of a lot can lie on the next tile. Judging this corner alone would cut it off straight.
+                    if((x==0||z==0||x>=288||z>=288)&&++rim>3)linked=true;
+                    if(z>0)Visit(k-Side);
+                    if(z<Side-1)Visit(k+Side);
+                    if(x>0)Visit(k-1);
+                    if(x<Side-1)Visit(k+1);
                 }
-                if(count<24)for(int i=0;i<count;i++){
-                    int k=lattice[i];
-                    a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                // Keep compact yards. A long thin strip or a broken outline can exceed 150 square meters.
+                int span=Math.Max(right-left,bottom-top)+1;
+                bool ragged=span>=24&&count<span*16&&(span*span>count*5||(long)perimeter*perimeter>count*48);
+                bool remove=count<24;
+                if(!remove&&!linked&&(count<600||ragged)){
+                    var mid=origin+new Vector2(left+right,top+bottom)*.25f;
+                    bool campus=(mid-new Vector2(-1155,83)).sqrMagnitude<=760*760;
+                    remove=!campus&&!AtHouse96(tile,origin,count,mid,span*.36f);
+                    if(remove&&contact>=0){
+                        // A single tip on a road is not a destination. Keep even narrow walks and drives.
+                        var road=data.Nearest(tile,origin+new Vector2(contact%Side,contact/Side)*.5f);
+                        remove=road.distance<=road.width+.75f;
+                    }
+                }
+                for(int i=0;i<count;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    if(remove){
+                        float lotDepth=a[k];
+                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        if(x<288&&z<288){
+                            // Tile.At feeds wheels, footsteps and plant placement after the worker returns.
+                            int alpha=4*(z*288+x)+3;
+                            bool forest=woods*2>perimeter;
+                            if(tile.pixels[alpha]==2)tile.pixels[alpha]=forest?(byte)9:(byte)4;
+                            if(forest&&!Valley.Headless){
+                                // Carry litter across a canopy shadow without replacing the grass at its edge.
+                                float mix=Step(.15f,.45f,lotDepth);
+                                cover[k]=Color32.Lerp(cover[k],new Color32(0,0,255,0),mix);
+                                tint[z*288+x]=Color32.Lerp(tint[z*288+x],(Color32)new Color(floor.x,floor.y,floor.z,1).gamma,mix);
+                            }
+                        }
+                    }else{
+                        surface32[k]=(byte)Kind.Asphalt;
+                        if(x<288&&z<288)tint[z*288+x]=new Color32(96,96,98,255);
+                    }
                 }
                 void Visit(int k){
-                    if(surface32[k]!=Lot32||a[k]<=0)return;
-                    lattice[count++]=k;surface32[k]=(byte)Kind.Asphalt;
+                    byte kind=surface32[k];
+                    if(kind==Lot32&&a[k]>0){
+                        lattice[count++]=k;surface32[k]=Visiting96;
+                        return;
+                    }
+                    if(kind==Visiting96)return;
+                    perimeter++;
+                    if(kind==Lot32||kind==0){
+                        int x=k%Side,z=k/Side;
+                        if(x<288&&z<288){
+                            byte land=tile.pixels[4*(z*288+x)+3];
+                            if(land==9||land==10||land==13)woods++;
+                        }
+                        return;
+                    }
+                    if(kind!=(byte)Kind.Asphalt)linked=true;
+                    else if(contact<0)contact=k;
+                    else if(Math.Abs(k%Side-contact%Side)>3||Math.Abs(k/Side-contact/Side)>3)linked=true;
+                }
+            }
+        }
+        bool AtHouse96(WorldData.Tile tile,Vector2 origin,int count,Vector2 mid,float radius){
+            foreach(var house in tile.houses){
+                if(house.low||house.rally)continue;
+                float reach=radius+house.half.x+house.half.y+2;
+                if((house.center-mid).sqrMagnitude>reach*reach)continue;
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    var d=origin+new Vector2(k%Side,k/Side)*.5f-house.center;
+                    if(Mathf.Abs(d.x*house.cos+d.y*house.sin)<=house.half.x+2&&
+                       Mathf.Abs(d.y*house.cos-d.x*house.sin)<=house.half.y+2)return true;
+                }
+            }
+            return false;
+        }
+        // Close small material holes only where asphalt surrounds a paved travel lane.
+        // Reuse the cut buffers before tessellation. Leave shoulders and dirt tracks intact.
+        const byte Seen90=5;
+        void MendRoad90(WorldData data,WorldData.Tile tile,Vector2 origin,byte[] loose){
+#if AMHERST_TESTS
+            tile.mended90=0;
+#endif
+            if(tile.roadIds.Length==0)return;
+            for(int start=Side+1;start<surface32.Length-Side-1;start++){
+                if(surface32[start]!=(byte)Kind.Open||surface32[start-1]!=(byte)Kind.Asphalt||
+                   surface32[start-Side]!=(byte)Kind.Asphalt)continue;
+                int count=1;
+                lattice[0]=start;surface32[start]=Seen90;
+                bool enclosed=true;
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i],x=k%Side,z=k/Side;
+                    if(x==0||x==Side-1||z==0||z==Side-1||loose!=null&&loose[k]>=128){enclosed=false;break;}
+                    Visit(k-1);Visit(k+1);Visit(k-Side);Visit(k+Side);
+                }
+                for(int i=0;i<count&&enclosed;i++){
+                    int k=lattice[i];
+                    var p=origin+new Vector2(k%Side,k/Side)*.5f;
+                    var road=data.Nearest(tile,p);
+                    if(road.distance>road.width-.75f||data.spans.At(p)!=null)enclosed=false;
+                }
+                for(int i=0;i<count;i++){
+                    int k=lattice[i];
+                    surface32[k]=(byte)(enclosed?Kind.Asphalt:Kind.Open);
+                    if(enclosed)a[k]=1;
+                }
+#if AMHERST_TESTS
+                if(enclosed)tile.mended90+=count;
+#endif
+                void Visit(int k){
+                    byte kind=surface32[k];
+                    if(kind==Seen90||kind==(byte)Kind.Asphalt)return;
+                    if(kind!=(byte)Kind.Open||count>=16){enclosed=false;return;}
+                    surface32[k]=Seen90;lattice[count++]=k;
                 }
             }
         }
@@ -636,9 +767,8 @@ namespace Amherst
         }
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
-            if(Valley.Headless)return;
-            packet.cut.Build(GroundSources43(tile),origin,packet.grid,this);
-            packet.cut.Wear39(Data,tile,origin);
+            packet.cut.Build(GroundSources43(tile),tile,origin,packet.grid,this);
+            if(!Valley.Headless)packet.cut.Wear39(Data,tile,origin);
         }
         static readonly VertexAttributeDescriptor[] pavingLayout39={
             new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),

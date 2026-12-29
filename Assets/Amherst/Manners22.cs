@@ -278,7 +278,7 @@ namespace Amherst
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
                 if(c.crash8Past==0&&c.crash8Swerve==0&&side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
-                Indicate22(ref m,side,dt);
+                Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
         }
@@ -295,7 +295,10 @@ namespace Amherst
             // Nothing here raises a signal, junction, crash,
             // walker or queue limit, or overrides a pre-existing hard stop.
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
-            desired=Mathf.Min(desired,Mathf.Max(m.cap,c.speed-dt*rate));
+            // The bus already plans its stop by distance. Ramping that cap again
+            // before Accelerate71 makes the brakes weaker at higher frame rates.
+            bool stopping=c.bus30Leg>=0&&m.job==Job22.Bus&&m.move==Move22.Approach;
+            desired=Mathf.Min(desired,stopping?m.cap:Mathf.Max(m.cap,c.speed-dt*rate));
             if(m.yield89>0){
                 m.yield89-=dt;
                 desired=Mathf.Min(desired,YieldSpeed89(c));

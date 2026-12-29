@@ -96,7 +96,7 @@ namespace Amherst
             internal DecalProjector decal80;
             internal bool projected80,dried80;
             internal float life80,size80,growth80;
-            internal bool car80,ground80,track80,pool80;
+            internal bool car80,ground80,track80,pool80,glass80;
         }
         readonly Mark80[] marks80=new Mark80[96];
         Mesh blot80;
@@ -164,7 +164,7 @@ namespace Amherst
             if(!m.node80)return;
             m.node80.gameObject.SetActive(false);m.node80.SetParent(root80.transform,false);
         }
-        void MarkAt80(Vector3 pos,Vector3 normal,float size,float stretch=1,Transform follow=null,bool car=false,bool pool=false,bool track=false,Vector3 slide=default){
+        void MarkAt80(Vector3 pos,Vector3 normal,float size,float stretch=1,Transform follow=null,bool car=false,bool pool=false,bool track=false,Vector3 slide=default,bool glass=false){
             // Road droplets must not evict a persistent stain on a car.
             int slot=markNext80;
             for(int k=0;k<marks80.Length;k++){
@@ -193,7 +193,7 @@ namespace Amherst
                 decal.material=stain80;decal.fadeFactor=1;
             }
             if(follow)t.SetParent(follow,true);
-            m.life80=180;m.draw80.sharedMaterial=wet80;t.gameObject.SetActive(true);live80=true;
+            m.glass80=glass;m.life80=glass?20:180;m.draw80.sharedMaterial=wet80;t.gameObject.SetActive(true);live80=true;
         }
         void Road80(Vector3 pos,float size,bool pool=false,bool track=false,Vector3 slide=default){
             var kind=GroundKind(Move10Map(pos));
@@ -236,6 +236,69 @@ namespace Amherst
             if(!root80)return;
             foreach(var m in marks80)if(m.car80&&m.life80>0)Hide80(m);
         }
+        // Cache points on the actual pane. The chassis collider stops at hood height.
+        static void SamplePane80(Crash8Shape_ body,Crash8Part part){
+            var tri=part.triangles;
+            for(int i=0;i<tri.Length;i+=3){
+                var a=part.toBody.MultiplyPoint3x4(part.rest[tri[i]]);
+                var b=part.toBody.MultiplyPoint3x4(part.rest[tri[i+1]]);
+                var c=part.toBody.MultiplyPoint3x4(part.rest[tri[i+2]]);
+                var n=Vector3.Cross(b-a,c-a).normalized;
+                if(n.z<0)n=-n;
+                if(n.z<.2f||n.y<.2f||a.z+b.z+c.z<.3f)continue;
+                var plane=new Plane(n,a);
+                for(int j=0;j<body.pane80.Length;j++){
+                    var ray=new Ray(new Vector3((j%13-6)*.1f,.92f+j/13*.08f,0),Vector3.forward);
+                    if(!plane.Raycast(ray,out float d)||d<.1f||d>1.5f)continue;
+                    var p=ray.GetPoint(d);
+                    float u=Vector3.Dot(Vector3.Cross(b-a,p-a),n);
+                    float v=Vector3.Dot(Vector3.Cross(c-b,p-b),n);
+                    float w=Vector3.Dot(Vector3.Cross(a-c,p-c),n);
+                    if(Mathf.Min(u,Mathf.Min(v,w))<0&&Mathf.Max(u,Mathf.Max(v,w))>0)continue;
+                    body.pane80[j]=p;body.normal80[j]=n;
+                }
+            }
+        }
+        void GlassContact80(){
+            var car=crash8Bodies[touring?1:0];
+            if(car==null||!car.root||!car.root.gameObject.activeInHierarchy)return;
+            var origin=chassis.position;
+            var rotation=chassis.rotation;
+            var inverse=Quaternion.Inverse(rotation);
+            foreach(var b in bodies80){
+                if(b.glass80||b.rag80==null||!b.rag80.loose||b.age80>.8f||b.code80<32||b.code80>=96)continue;
+                var doll=b.rag80.doll;
+                if(doll==null||(doll.now[0]-origin).sqrMagnitude>9)continue;
+                for(int k=0;k<doll.count;k++){
+                    var shape=doll.shape[k];
+                    var bounds=shape.bounds;
+                    bounds.Expand(.06f);
+                    var local=inverse*(bounds.center-origin);
+                    float radius=bounds.extents.magnitude;
+                    if(local.z>1.5f+radius||local.z<.1f-radius||Mathf.Abs(local.x)>.6f+radius)continue;
+                    int first=Mathf.Max(0,Mathf.CeilToInt((local.y-radius-.92f)/.08f));
+                    int last=Mathf.Min(4,Mathf.FloorToInt((local.y+radius-.92f)/.08f));
+                    for(int j=13*first;j<13*(last+1);j++){
+                        if(car.pane80[j].z==0)continue;
+                        var point=origin+rotation*car.pane80[j];
+                        if(!bounds.Contains(point)||(shape.ClosestPoint(point)-point).sqrMagnitude>.0009f)continue;
+                        b.glass80=true;
+                        // Face the seat so the glass reflection doesn't cover the drops.
+                        int across=j%13;
+                        for(int i=0;i<5;i++){
+                            int row=i==0?j/13:Mathf.Clamp(j/13+i%3-1,0,4);
+                            int at=row*13+across+(across>=5?-i:i);
+                            if(car.pane80[at].z==0)continue;
+                            MarkAt80(car.root.TransformPoint(car.pane80[at]),-car.root.TransformDirection(car.normal80[at]),
+                                .021f+.024f*Valley.Hash01(i,83),1.4f,car.root,true,glass:true);
+                        }
+                        Fx76("gore_glass",point);
+                        break;
+                    }
+                    if(b.glass80)break;
+                }
+            }
+        }
         void Splash80(){
             if(!chassis)return;
             Clean80();
@@ -247,23 +310,21 @@ namespace Amherst
             }
             foreach(var body in crash8Bodies){
                 if(body==null||!body.root||!body.root.gameObject.activeInHierarchy)continue;
-                int glass=0,paint=0;
+                int paint=0;
                 foreach(var part in body.parts){
-                    if(!part.glass&&!part.paint)continue;
+                    if(!part.paint)continue;
                     var tri=part.triangles;
-                    for(int k=0;k<tri.Length&&k<3000&&(glass<8||paint<10);k+=9){
-                        if(part.glass?glass>=8:paint>=10)break;
+                    for(int k=0;k<tri.Length&&k<3000&&paint<10;k+=9){
                         var a=part.rest[tri[k]];var b=part.rest[tri[k+1]];var c=part.rest[tri[k+2]];
                         var p=part.toBody.MultiplyPoint3x4((a+b+c)/3);
                         if(p.z<.2f||Mathf.Abs(p.x)>.8f)continue;
                         var n=part.toBody.MultiplyVector(Vector3.Cross(b-a,c-a)).normalized;
                         if(n.z<.2f&&n.y<.6f)continue;
-                        int j=part.glass?glass++:paint++;
+                        int j=paint++;
                         MarkAt80(body.root.TransformPoint(p),body.root.TransformDirection(n),.045f+.09f*Valley.Hash01(j,83),1.65f,body.root,true);
                     }
                 }
             }
-            Fx76("gore_glass",t.position);
         }
 #if AMHERST_TESTS
         internal long tickPeak80,tickTotal80;
@@ -283,10 +344,10 @@ namespace Amherst
             foreach(var m in marks80){
                 if(m.life80<=0)continue;
                 if(!m.node80){m.life80=0;continue;}
-                m.life80-=wash+(m.car80?0:dt);
+                m.life80-=wash+(m.car80&&!m.glass80?0:dt);
                 if(m.life80<=0||m.car80&&(!chassis||!m.node80.parent||washCar80)){Hide80(m);continue;}
                 live80=true;
-                if(m.life80<60&&!m.dried80){
+                if(m.life80<60&&!m.dried80&&!m.glass80){
                     m.dried80=true;
                     if(m.projected80)m.decal80.material=faded80;else m.draw80.sharedMaterial=dry80;
                 }

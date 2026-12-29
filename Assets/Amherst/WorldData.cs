@@ -68,6 +68,9 @@ namespace Amherst
         }
         public sealed class Tile
         {
+#if AMHERST_TESTS
+            internal int mended90;
+#endif
             public Vector2Int cell;
             public byte[] pixels;
             internal Neighborhood.PaintData paint;

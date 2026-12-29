@@ -110,6 +110,29 @@ namespace Amherst
                 Edge55(knee,heel,box,.071f*size,scale);
                 Edge55(heel,toe,box,.065f*size,scale);
             }
+            internal float Door94(Homecoming game,CastRig officer){
+                var m=game.motion52;
+                var drawn=Neighborhood.Player18.shown52;
+                var panel=m.door<0?game.doors18.Door52(game.doors18Side):
+                    drawn!=null&&m.door<drawn.Length?drawn[m.door]:null;
+                if(!panel||m.panel.box.size.z<=0)return float.NegativeInfinity;
+                Clearance55(panel,m,m.inner);
+                Clearance55(panel,m,m.outer);
+                Body94(panel,m.panel.box,m.rig);
+                Body94(panel,m.panel.box,officer);
+                return door55;
+            }
+            void Body94(Transform panel,Bounds box,CastRig rig){
+                var hip=panel.InverseTransformPoint(rig.pelvis.position);
+                var neck=panel.InverseTransformPoint(rig.head.position);
+                Edge55(hip,neck,box,.135f,panel.lossyScale.y);
+                for(int i=0;i<2;i++){
+                    var arm=i==0?rig.left:rig.right;
+                    var elbow=panel.InverseTransformPoint(arm.lower.position);
+                    Edge55(panel.InverseTransformPoint(arm.upper.position),elbow,box,.055f,panel.lossyScale.y);
+                    Edge55(elbow,panel.InverseTransformPoint(arm.wrist.position),box,.04f,panel.lossyScale.y);
+                }
+            }
             internal void Sample(Homecoming game){
                 var m=game.motion52;var rig=game.activePerson;
                 float t=game.Playing55?game.board18Time-game.board18Walk:Open18Long+Climb18Long+Shut18Long;

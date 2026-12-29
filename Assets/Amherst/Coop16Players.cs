@@ -352,22 +352,27 @@ namespace Amherst
                 }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
             }
             // Only accepted packets can start a transition. Keep movement history intact for hit tests.
-            if(g.heard&&((g.flags^flags)&F16Walking)!=0){
+            bool forced94=stops94[id].gripped&&!stops94[id].high&&(flags&(F16Walking|F16Riding))==F16Walking&&
+                (g.flags&F16Riding)!=0;
+            if(g.heard&&(((g.flags^flags)&F16Walking)!=0||forced94)){
                 g.Stop52();
                 bool into=(flags&F16Walking)==0;
                 int vehicle=into?flags:g.flags;
                 if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy&&person==g.person&&
-                    ((flags|g.flags)&(F16Triumph|F16Riding|F16Down|F16Indoors))==0&&
+                    ((flags|g.flags)&(F16Down|F16Indoors))==0&&
+                    (((flags|g.flags)&(F16Triumph|F16Riding))==0||!into&&stops94[id].gripped)&&
                     g.pose.pose!=Lake27BoatPose&&p.pose.pose!=Lake27BoatPose&&(map-g.map).sqrMagnitude<30){
                     int fleet78=(vehicle&F16Other)!=0?into?type:g.type:into?shape78:g.shape78;
-                    var body=fleet78>=0?Cars18.Body(fleet78):null;
+                    var body=fleet78>=0&&(vehicle&(F16Triumph|F16Riding))==0?Cars18.Body(fleet78):null;
                     var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
                     var motion=g.boarding52;
                     if(into)Fx76("seat",g.rig.pelvis.position,.4f);
                     motion.Capture(g.rig,Mathf.Abs(g.speed)<.1f);
-                    motion.Begin(into,body,(vehicle&F16Coupe)!=0,g.shell?g.shell.GetChild(0):null,
+                    motion.Begin(into,body,(vehicle&F16Coupe)!=0,(vehicle&(F16Triumph|F16Riding))==0&&g.shell?g.shell.GetChild(0):null,
                         into?at:g.at,turn,into?g.rig.pelvis.position:at);
-                    g.elapsed52=0;g.stamp52=stamp;
+                    g.elapsed52=!into&&stops94[id].gripped&&!stops94[id].high?Open18Long:0;
+                    if(g.elapsed52>0)motion.Forced94((vehicle&F16Triumph)!=0);
+                    g.stamp52=stamp;
                     if(motion.door>=0){
                         g.open52.on=true;g.open52.at=motion.origin;
                         System.Array.Clear(g.open52.door,0,g.open52.door.Length);
@@ -522,7 +527,7 @@ namespace Amherst
                 town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,paint=11600+(spray78>0?5+spray78:g.finish),travel=g.travel,
                     braking=!parked&&(g.flags&F16Braking)!=0,parked=parked,pose=pose,lift=parked?g.lift:0});
             }
-            if(g.elapsed52<0&&g.open52.on&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
+            if(g.elapsed52<0&&g.open52.on&&Preview94(g.coop29Id,out _)<=0&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
             if(g.bailKind70!=0){
                 g.travel+=g.bailSpeed70*dt;
                 if(g.bailKind70==32&&(g.bailMap70-player).sqrMagnitude<400*400){
@@ -702,6 +707,7 @@ namespace Amherst
         void PoseFriend52(Coop16Guest g,Quaternion turn,float dt){
             var m=g.boarding52;
             if(g.elapsed52<0){
+                PreviewPeer94(g);
                 return;
             }
             if(m.rig!=g.rig){g.Stop52();return;}
@@ -710,7 +716,7 @@ namespace Amherst
             if(m.door>=0){
                 var o=g.open52;o.at=m.origin;o.door[m.door]=swing;
                 m.ReadPanel(o);
-            }else if(g.shell&&g.shell.gameObject.activeSelf){
+            }else if(!m.bike94&&g.shell&&g.shell.gameObject.activeSelf){
                 m.model=g.shell.GetChild(0);
                 if(m.panel.box.size.z==0)m.panel=Doors18.PanelFor52(m.model,m.side<0?0:1);
                 g.swing52.Pose(m.model,g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,m.side<0?0:1,swing);
@@ -766,7 +772,7 @@ namespace Amherst
         void Coop16GetOut(bool told){
             if(coop16Seat<0)return;
             var d=coop16Guests[coop16Seat];coop16Seat=-1;
-            var side=Direction(d.heading+Mathf.PI*.5f)*1.9f;
+            var side=Direction(d.heading+Mathf.PI*.5f)*(forceSide94<0?-1.9f:1.9f);
             var at=d.map+side;
             if(town.Blocked(at,.3f))at=d.map-side;
             player=lastPose=at;

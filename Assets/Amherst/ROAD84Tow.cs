@@ -9,6 +9,8 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
+        // The chain stays attached until the leader pulls it clear.
+        internal bool Hitched94=>Events16TakesPart&&events16Phase==2&&Quest84Of(events16Kind) is TowRoad84;
         sealed class TowRoad84:TripRoad84
         {
             internal override string Id=>"tow2";
@@ -56,7 +58,7 @@ namespace Amherst
                 return Phase switch{
                     0=>base.Reach(g),
                     1=>Near(p,Prop(1).at,2.6f)||Near(p,Prop(0).at,6)||Near(p,Actor(1).at,12),
-                    3=>Near(p,Car(0).at,4)&&Near(g.DriverRoad84,Car(0).at,4)&&g.Events16Afoot,
+                    3=>H.coop29Mirror<0&&!g.coop29Helper.HasValue&&Near(p,Car(0).at,4)&&g.Events16Afoot,
                     _=>false
                 };
             }
@@ -65,7 +67,7 @@ namespace Amherst
                 if(!Reach(g))return "";
                 if(Phase==3)return Timed("{Use} Leader takes the pickup");
                 if(Near(g.Events16Player,Prop(1).at,2.6f))return Timed("{Use} Take key");
-                if(g.DrivingRoad84&&Near(g.DriverRoad84,Prop(0).at,6))return Timed("{Use} Hitch chain to leader's car");
+                if(H.coop29Mirror<0&&g.DrivingRoad84&&Near(g.DriverRoad84,Prop(0).at,6))return Timed("{Use} Hitch chain to leader's car");
                 return Timed("{Use} Distract dog   Key by truck");
             }
             internal override void Use(Homecoming g){
@@ -80,7 +82,7 @@ namespace Amherst
                     return;
                 }
                 if(Near(g.Events16Player,Prop(1).at,2.6f)){Unlock();return;}
-                if(g.DrivingRoad84&&Near(g.DriverRoad84,Prop(0).at,6)){
+                if(g.DrivingRoad84&&Near(g.DriverRoad84,Prop(0).at,6)&&Near(g.Events16Player,Prop(0).at,6)){
                     hook=g.DriverRoad84;H.events16At=hook;Phase=2;Goal(Prop(0).at,"Leader: pull away 7 m");return;
                 }
                 lure=6;Actor(1).goal=g.Events16Player;
