@@ -63,16 +63,16 @@ namespace Amherst
             // A sheltered current has much finer ripples than the open tailwater.
             var water = new MaterialPropertyBlock();
             view.GetPropertyBlock(water);
-            water.SetColor("_Shallow", new Color(.25f, .28f, .12f, .48f));
-            water.SetColor("_Deep", new Color(.105f, .135f, .055f, .93f));
-            water.SetFloat("_Clear", .68f);
+            water.SetColor("_Shallow", new Color(.24f, .235f, .115f, .84f));
+            water.SetColor("_Deep", new Color(.096f, .13f, .071f, .985f));
+            water.SetFloat("_Clear", .28f);
             water.SetFloat("_Smoothness", .925f);
-            water.SetFloat("_BumpScale", .064f);
+            water.SetFloat("_BumpScale", .088f);
 
-            water.SetFloat("_Shore", .10f);
-            water.SetFloat("_FoamDepth", .13f);
-            water.SetFloat("_FoamEdge", .20f);
-            water.SetColor("_FoamColor", new Color(.80f, .84f, .76f, .52f));
+            water.SetFloat("_Shore", .027f);
+            water.SetFloat("_FoamDepth", .147f);
+            water.SetFloat("_FoamEdge", .53f);
+            water.SetColor("_FoamColor", new Color(.91f, .94f, .86f, .86f));
 
             // Shared UV0 runs downstream in +V at 6 m per unit. Water18 scrolls
             // opposite its flow vectors. Keep the two broad patterns nearly in step.

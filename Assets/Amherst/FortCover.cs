@@ -7,32 +7,39 @@ namespace Amherst
     {
         // Use the existing granite kit and its distance-limited renderer. Small
         // pockets of gravel gather on low shelves, leaving open sand between.
-        void FortGravel(Block block,List<Vector2Int> cells){
+        void FortGravel(Block block,List<Vector2Int> cells,bool atlas=false){
             var cell=block.tile.cell;
             var groups=new List<Matrix4x4>[stones.Length];
             foreach(var key in cells){
                 var start=(Vector2)key*3;
                 float cluster=Mathf.PerlinNoise(start.x*.091f,start.y*.091f);
-                if(cluster<.51f)continue;
+                if(cluster<.29f)continue;
                 var rng=new System.Random(unchecked(key.x*73856093^key.y*19349663));
                 float R()=>(float)rng.NextDouble();
-                for(int k=0;k<8;k++){
+                for(int k=0;k<(cluster>.5f?21:10);k++){
                     var p=start+new Vector2(R(),R())*3;
-                    if(!FortSample(p,out float level,out float bed)||bed-level>.47f||level-bed>.27f)continue;
+                    float level,bed;
+                    if(atlas){
+                        if(!RiverAtlasLevel(p,out level))continue;
+                        bed=Data.Height(p);
+                    }else if(!FortSample(p,out level,out bed))continue;
+                    if(bed-level>.47f||level-bed>.51f)continue;
                     if(Mathf.Abs(Data.Height(p)-bed)>.06f||Data.Nearest(block.tile,p).distance<7)continue;
-                    float w=.11f+.67f*R()*R()*(k==0?1.65f:1);
+                    float w=.065f+.54f*R()*R()*(k==0?2f:1);
                     float h=w*(.5f+.39f*R());
                     var turn=Quaternion.Euler(R()*26-13,R()*360,R()*22-11);
                     var pose=Matrix4x4.TRS(Data.World(p,-h*.085f),turn,new Vector3(w,h,w*(.63f+.5f*R())));
-                    (groups[rng.Next(groups.Length)]??=new List<Matrix4x4>()).Add(pose);
+                    (groups[rng.Next(BankShapes)]??=new List<Matrix4x4>()).Add(pose);
                 }
             }
+            if(!atlas)WaterOutcrops(block,groups);
             var prior=block.shingle;
             block.shingle=null;
             for(int i=0;i<groups.Length;i++){
                 if(groups[i]==null)continue;
                 (block.shingle??=new List<(int,Matrix4x4[])>()).Add((i,groups[i].ToArray()));
             }
+            WaterStones(block);
             BedStones18(block,WorldData.Origin(cell));
             block.shingle=prior;
         }
