@@ -170,6 +170,7 @@ namespace Amherst {
                     int count=shot.extra;
                     if(span<=0||span>1||count>7){f.shot=default;continue;}
                     for(int n=0;age>=span;n++){
+                        if(age-dt<span)Ripple82(at+velocity*span,n);
                         if(n>=count){f.shot=default;break;}
                         at+=velocity*span;at.y=PondY;age-=span;
                         span=SkipRound.Hit(n+1)-SkipRound.Hit(n);
@@ -209,6 +210,7 @@ namespace Amherst {
             ReadSkips();
             if(stone.phase==SkipPhase.Aim&&((player-throwFrom).sqrMagnitude>.16f||
                Vector2.Dot(WorldData.Direction(heading),stoneDir)<.78f))stone=default;
+            Skip82(Mathf.Min(.066f,Time.deltaTime));
             if(stone.phase!=SkipPhase.Idle&&stone.Tick(Mathf.Min(.066f,Time.deltaTime))){
                 int old=skipRecords;
                 skipRecords=KeepRecord(old,beach-1,stone.count);

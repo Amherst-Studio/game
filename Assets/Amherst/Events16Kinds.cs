@@ -629,6 +629,7 @@ namespace Amherst
             for(int i=0;i<Events16PropMax;i++){
                 if(!events16Prop[i].on||events16Prop[i].kind!=1)continue;
                 if((game.Events16Player-events16Prop[i].at).sqrMagnitude>2.1f*2.1f)continue;
+                Homecoming.LifeFx82("fx.cratetap82",game.StandingPoint(events16Prop[i].at,.35f),.27f);
                 Events16PropDrop(i);
                 events16Got++;
                 events16GoalLine="Crates  "+events16Got+" / 6";
@@ -650,7 +651,7 @@ namespace Amherst
                 if(!events16Prop[i].on||events16Prop[i].kind!=3)continue;
                 for(int c=0;c<Events16PropMax;c++){
                     if(!events16Prop[c].on||events16Prop[c].kind!=1)continue;
-                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f)Events16PropDrop(c);
+                    if((events16Prop[i].at-events16Prop[c].at).sqrMagnitude<4.6f*4.6f){Homecoming.LifeFx82("fx.cratehit82",game.StandingPoint(events16Prop[c].at,.35f));Events16PropDrop(c);}
                 }
             }
             int left=0;

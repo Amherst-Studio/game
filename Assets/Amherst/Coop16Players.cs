@@ -406,6 +406,7 @@ namespace Amherst
                     if(coast70==32&&loan<0){parkAt=g.parkedMap;parkYaw=g.parkedHeading;}
                 }
             }
+            PeerHeld82(g,flags,p.pose.held,at);
             g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}

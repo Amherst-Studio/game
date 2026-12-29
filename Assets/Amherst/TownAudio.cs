@@ -213,7 +213,7 @@ namespace Amherst
             ref var m=ref d.world.Movers[at];float v=Mathf.Abs(c.speed);
             m.Live=true;m.Fire75=vehicle=="fire_engine";m.Kind=T.EngineKind.For(vehicle);
             m.X=c.map.x;m.Y=c.map.y;m.Vx=Mathf.Sin(c.heading)*c.speed;m.Vy=-Mathf.Cos(c.heading)*c.speed;
-            m.Horn=horn;m.Ground=T.Ground.Asphalt;
+            m.Horn=horn;m.Ground=Homecoming.Surface82(c);
             gears[at].Step(m.Kind,v,dt>0?(v-was[at])/dt:0,dt,out m.Rpm,out m.Load);was[at]=v;
         }
 

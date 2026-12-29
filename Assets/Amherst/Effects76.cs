@@ -164,7 +164,7 @@ namespace Amherst
         internal static void Register80(string group){
             cues76[group.Substring(3)]=new Cue76(group,2);
         }
-        internal static void Fx76(string key,Vector3 at,float strength=1)=>Effect76(key,at,strength,false);
+        internal static void Fx76(string key,Vector3 at,float strength=1){Effect76(key,at,strength,false);Game?.Layer82(key,at,strength);}
         internal bool InterfaceMuted76=>mute;
         internal static void Ui76(string key)=>Effect76(key,Valley.CamPos,1,true);
 

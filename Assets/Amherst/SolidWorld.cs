@@ -680,6 +680,7 @@ namespace Amherst
             public BoxCollider box;
             public CapsuleCollider capsule;
             public SolidBreakable breakable;
+            internal float next82;
             public Solid8Shape shape;
             public int seen;
         }
@@ -721,6 +722,7 @@ namespace Amherst
                 if((kind&1)==0)c=slot.box=go.AddComponent<BoxCollider>();
                 else c=slot.capsule=go.AddComponent<CapsuleCollider>();
                 if(kind>=2){slot.breakable=go.AddComponent<SolidBreakable>();c.hasModifiableContacts=true;}
+                if(!Valley.Headless)solids82[c]=slot;
                 solid8Pool[kind].Add(slot);solid8Free[kind].Push(slot);
             }
             Debug.Log($"AMHERST solid ready: pool {solid8Sizes[0]}+{solid8Sizes[1]} fixed, {solid8Sizes[2]}+{solid8Sizes[3]} breakable");
@@ -865,7 +867,7 @@ namespace Amherst
         }
         void Solid8Set(Solid8Slot slot,Solid8Shape s){
             float height=Mathf.Clamp(s.y1-s.y0,.3f,6),y=Mathf.Max(s.y0,s.y1-30)+height*.5f;
-            slot.shape=s;
+            slot.shape=s;slot.next82=0;
             if(slot.breakable!=null){slot.breakable.shape=s;slot.breakable.strength=s.strength;slot.breakable.broken=false;}
             // A thing that gives way is never softened: below its speed it stops a car like any post.
             if(slot.breakable!=null){if(slot.box!=null)slot.box.hasModifiableContacts=s.give==0;else slot.capsule.hasModifiableContacts=s.give==0;}
@@ -1123,16 +1125,11 @@ namespace Amherst
                 Coop29ThingAdd(4,s.c,0,Mathf.Atan2(impulse.x,impulse.z),(int)s.source);
                 return;
             }
-            Coop29BreakShape(s,b,impulse);
+            Coop29BreakShape(s,b,impulse,point82:point);
         }
-        bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse,bool impact76=true){
+        bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse,bool impact76=true,Vector3? point82=null){
             if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
-            if(impact76&&impulse.sqrMagnitude>0){
-                string sound76=s.source==Solid8Source.Mailbox?"mailbox":s.source==Solid8Source.Tree?"tree":
-                    s.source!=Solid8Source.Prop?null:(Kind)s.element switch{
-                        Kind.Mailbox=>"mailbox",Kind.BinBlue or Kind.BinGrey or Kind.LitterBin=>"trash",Kind.Crate=>"crate",_=>null};
-                if(sound76!=null)Fx76(sound76,drawn.GetColumn(3),Mathf.Clamp(impulse.magnitude/250,.35f,1));
-            }
+            if(impact76)Broken82(s,point82??(Vector3)drawn.GetColumn(3),impulse.magnitude/Mathf.Max(20,s.strength*.05f));
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
@@ -1179,6 +1176,7 @@ namespace Amherst
             var body=go.AddComponent<Rigidbody>();
             body.interpolation=RigidbodyInterpolation.Interpolate;
             body.mass=mass;body.angularDamping=.4f;
+            if(impact76)Life82.Attach82(body,Material82(s),s.y1-s.y0);
             town.Solid8Plates(s,go.transform);
             var push=impulse/mass;
             if(push.magnitude>13)push=push.normalized*13;

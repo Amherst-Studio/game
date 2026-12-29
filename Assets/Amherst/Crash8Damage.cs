@@ -210,6 +210,7 @@ namespace Amherst
                 mesh.SetNormals(part.normals);
                 if(part.split){
                     part.split=false;
+                    LifeFx82("fx.glass",part.view.bounds.center,.35f,1.16f);
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
                     part.view.sharedMaterials=new[]{part.materials[0],crash8DeadLamp};
