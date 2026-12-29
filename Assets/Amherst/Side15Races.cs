@@ -227,10 +227,12 @@ namespace Amherst
             side15Game?.Side15ClearRivals();
         }
 
+        int sleep124Side;
         void Side15NoteDay(){
             if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
-            if(side15DayHour>=0f&&Homes16Host.Homes16CrossedMidnight(side15DayHour,hour))System.Array.Clear(side15RacePaid,0,side15RacePaid.Length);
+            if(side15Game.Sleep124Passed(ref sleep124Side)||Homes16Host.Homes16CrossedMidnight(side15DayHour,hour))
+                System.Array.Clear(side15RacePaid,0,side15RacePaid.Length);
             side15DayHour=hour;
         }
 

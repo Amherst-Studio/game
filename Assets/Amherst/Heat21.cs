@@ -169,15 +169,27 @@ namespace Amherst
             var sprayed=Shops15Host.Heat21Sprayed();
             return "a "+(sprayed??paintNames[enamel]).ToLowerInvariant()+(touring?" coupe":" GT");
         }
-        // Respray at a garage (Shops15Menu.cs). The garage only paints the player's own car. What it returns
-        // is what to say when the police still know something; null: they do not, and the old rule applies.
-        internal string Heat21Resprayed(){
-            if(!Heat21Live)return null;
-            if(heat21PendCar<3000)heat21PendCar=0;
+        // The host runs this with the buyer's police record loaded.
+        internal int Respray124Apply(){
+            int clue=Heat21Resprayed();
+            if(clue!=0||street13Stars==0||street13Seen)return clue;
+            StreetSetStars(0);
+            return 3;
+        }
+        internal static string Respray124Text(int result)=>result switch{
+            1=>"New paint, same face. They noticed.",
+            2=>"Nice paint. They want the other car.",
+            3=>"New color, and they lost you",
+            _=>null
+        };
+        int Heat21Resprayed(){
+            if(!Heat21Live)return 0;
+            int car=Heat21CarNow();
+            if(car<3000&&heat21PendCar==car)heat21PendCar=0;
             if(heat21Tracked)Heat21Clues();
-            if(heat21CarWas<3000)heat21CarKnown=heat21CarTrue=false;
-            if(!heat21Tracked)return null;
-            return heat21LookTrue?"New paint, same face. They noticed.":heat21CarTrue?"Nice paint. They want the other car.":null;
+            if(car<3000&&heat21CarWas==car)heat21CarKnown=heat21CarTrue=false;
+            if(!heat21Tracked)return 0;
+            return heat21LookTrue?1:heat21CarTrue?2:0;
         }
         readonly int[] coop29Description=new int[Net16.Net16Session.MaxPeers];
         bool Coop29Description(int who,out int look){
@@ -649,6 +661,7 @@ namespace Amherst
             return true;
         }
         // The colour a garage put on the player's own car, if one did.
-        internal static string Heat21Sprayed()=>shops15Live!=null&&shops15Live.shops15Painted?Shops15Places.PaintName[shops15Live.shops15Paint]:null;
+        internal static string Heat21Sprayed()=>shops15Live!=null&&shops15Live.shops15Game!=null&&shops15Live.shops15Game.spray78>0?
+            Shops15Places.PaintName[shops15Live.shops15Game.spray78-1]:null;
     }
 }

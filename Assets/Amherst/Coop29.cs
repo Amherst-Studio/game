@@ -540,6 +540,28 @@ namespace Amherst
         void Coop29SendOutcome(int what){
             var w=Coop16Begin16(C16Outcome);new Coop29Outcome{what=what}.Write(w);Coop16Send(w);
         }
+        internal bool Respray124Request(int garage){
+            if(coop29Pending[Coop29Escape].open)return false;
+            return Coop29Ask(Coop29Escape,1,garage,player,GarageSlot78,Respray124Reply);
+        }
+        void Respray124Reply(bool ok,int result){
+            Tell(ok?Respray124Text(result)??"New paint":"New paint. The police kept the description.",3);
+        }
+        bool Respray124Guest(in Coop29Request q,out int result){
+            result=0;
+            var peer=Coop29Guest;
+            if(!Coop29Host||peer==null||Coop16Now-peer.last>2||peer.loan>=0||
+                (peer.flags&(F16Down|F16Riding|F16Other|F16Triumph))!=0||peer.pose.pose==Lake27BoatPose||
+                (uint)q.index>=Shops15Places.All.Length)return false;
+            int slot=peer.shape78==Cars18.Muscle?2:peer.shape78==Cars18.Hatchback?3:touring?0:1;
+            var garage=Shops15Places.All[q.index];
+            if(slot!=q.value||garage.kind!=Shops15Places.Garage)return false;
+            if(walking){
+                if((peer.flags&F16Parked)==0||(player-garage.door).sqrMagnitude>4*4)return false;
+            }else if(Mathf.Abs(speed)>Shops15WalkPace||(player-garage.park).sqrMagnitude>9*9)return false;
+            result=Respray124Apply();
+            return true;
+        }
         void Coop29SendBlow(int target,int index,int how,float yaw,float speed,int seen){
             if(!coop16On||coop16ServerOn||!coop29Blows.Take(Coop16Now))return;
             var w=Coop16Begin16(C16Punch);

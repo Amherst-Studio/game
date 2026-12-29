@@ -95,7 +95,7 @@ namespace Amherst
                     renderer.sharedMaterials=mats;
                 }
             }
-            if(look.paint>0)foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
+            if(look.paint>0||look.wheels>0)foreach(var hub in g.hubs)if(hub)foreach(var r in hub.GetComponentsInChildren<MeshRenderer>(true)){
                 if(!r.sharedMaterial)continue;
                 if(!g.coop29Wheel){
                     g.coop29Wheel=new Material(r.sharedMaterial);

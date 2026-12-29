@@ -170,6 +170,7 @@ namespace Amherst
                     return;
                 }
                 if(q.sub==Coop29Escape){
+                    if(q.kind==1){yes=Respray124Guest(q,out value);return;}
                     if(heat21Give==2){Heat21BreakFree();yes=true;}
                     return;
                 }

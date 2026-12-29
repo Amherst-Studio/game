@@ -34,6 +34,13 @@ namespace Amherst
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
         float missions13Hour,missions13AskedHour;
 
+        // Both hosts read this clock, even when the dedicated server skips MissionsTick.
+        internal void Sleep124Mission(float hour){
+            missions13Day++;
+            missions13Hour=missions13AskedHour=hour;
+            missions13ClockWait=1;
+        }
+
         partial void MissionsStart(){
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
@@ -109,10 +116,13 @@ namespace Amherst
             Missions13Buttons();
             Missions13Loaning(dt);
             // The clock: hours since the first midnight.
-            float hour=Valley.Hour;
-            if(missions13ClockWait>0){missions13ClockWait--;hour=missions13AskedHour;}
-            else{if(hour<missions13Hour-12)missions13Day++;}
-            missions13Hour=hour;
+            float hour=missions13Hour;
+            if(!Rally21.SkyHeld){
+                hour=Valley.Hour;
+                if(missions13ClockWait>0){missions13ClockWait--;hour=missions13AskedHour;}
+                else if(hour<missions13Hour-12)missions13Day++;
+                missions13Hour=hour;
+            }
 
             float hit=0;
             if(!walking&&!missions13Fresh&&dt>0){
