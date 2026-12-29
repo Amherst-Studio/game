@@ -100,18 +100,19 @@ namespace Amherst
             }
             return true;
         }
-        // The player, not this one, who has borrowed an actor's vehicle.
+        // A parked loan still belongs to its driver. Only a moving car has a peer body.
+        bool Loan128Reserved(int k)=>coop16On&&(Coop16LoanHolder(k)>=0||
+            coop16Client&&(coop16ActorFlags[k]>>5)!=0);
         bool Coop16Loaned(int k){
             if(!coop16On)return false;
-            for(int id=0;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&((g.flags&F16Walking)==0||g.bailKind70==32))return true;
-            }
-            return false;
+            int id=Coop16LoanHolder(k);
+            if(id<0||id==Coop16Me)return false;
+            var g=coop16Guests[id];
+            return (g.flags&F16Walking)==0||g.bailKind70==32;
         }
         int Coop16LoanHolder(int k){
-            if(missions13LoanActor==k||Bike29Loan==k&&!coop16Client)return 0;
-            for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard&&g.loan==k)return id;}
+            if(missions13LoanActor==k||Bike29Loan==k)return Coop16Me;
+            for(int id=0;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k)return id;}
             return -1;
         }
 
@@ -343,7 +344,9 @@ namespace Amherst
             e.Coop16Write(w);
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 var a=missions13Actors[k];
-                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0)|(a.fallen>0?16:0));
+                // The top three bits acknowledge the borrower, including a parked loan.
+                int owner=a.here&&a.kind==A13.Stuff.Vehicle?Coop16LoanHolder(k)+1:0;
+                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0)|(a.fallen>0?16:0)|(owner<<5));
                 w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
                 w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
             }
@@ -361,6 +364,7 @@ namespace Amherst
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();
+                if((flags>>5)>Net16Session.MaxPeers){r.Ok=false;return;}
                 float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge),facing=r.Fixed16(10000),pace=r.Byte()*.1f;
                 if(!r.Ok)return;
                 coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
@@ -372,6 +376,9 @@ namespace Amherst
             if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
             remote46=(Start46)phase;leader46=leader;
             coop16MissionHeard=true;coop16MissionStamp=stamp;
+            int loan=missions13LoanActor;
+            if(loan>=0&&loan<e.CastCount&&(coop16ActorFlags[loan]&1)!=0)
+                Loan128Answer((coop16ActorFlags[loan]>>5)-1);
         }
         // Done and its optional Cash follow each other on the reliable channel.
         bool Coop29ReadResult(int activity,int index,int stars){
