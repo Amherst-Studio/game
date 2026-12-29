@@ -4,7 +4,31 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        internal Vector2 Lord124Stop(Vector2 at)=>bus30Ready?bus30Calls[Bus30Nearest(at)].wait:default;
+        // Hailing the coach needs a real stop, even when the bus loop is off duty.
+        internal bool Lord127Stop(Events16Host host,Vector2 origin,Vector2 counter,out Vector2 wait){
+            if(lifeStops.Count==0)town.LifeStopList(lifeStops);
+            wait=default;
+            float best=float.PositiveInfinity;
+            foreach(var stop in lifeStops){
+                float distance=(stop.pole-counter).sqrMagnitude;
+                if(distance>=best||(stop.pole-origin).sqrMagnitude>145*145)continue;
+                var along=stop.along;
+                if(along.sqrMagnitude<.01f&&RoadNear(stop.pole,out var road))along=WorldData.Direction(road.heading);
+                for(int i=0;i<3;i++){
+                    var p=stop.pole+along*(i==0?1.25f:-1.25f);
+                    if(i==2&&!SidewalkNear(stop.pole,out p))continue;
+                    if((p-stop.pole).sqrMagnitude>9||(p-origin).sqrMagnitude>145*145||!host.Lord127Foot(this,p))continue;
+                    best=distance;wait=p;break;
+                }
+            }
+            return best<float.PositiveInfinity;
+        }
+        void Lord127Space(Folk f,float dt){
+            var host=Events16Host.Live;
+            if(host==null||!host.Lord127Clearance(f.map,player,out var push))return;
+            var p=f.map+Vector2.ClampMagnitude(push,dt*2.6f);
+            if(folkWalks.Kind(p)!=FolkWalks.None&&!FolkBumps(f.map,p))f.map=p;
+        }
         internal void Lord124Notice(string text)=>Tell(text,5);
         int lord124Officer=-1;
         internal int Lord124Officer=>lord124Officer<0?lord124Officer=CyclistTown84():lord124Officer;
@@ -19,6 +43,24 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         internal const int Lord124Kind=52;
+        internal bool Lord127Foot(Homecoming g,Vector2 p)=>Foot42(g,p);
+        internal bool Lord127Clearance(Vector2 at,Vector2 player,out Vector2 push){
+            push=default;
+            if(!events16LiveOn||events16Kind!=Lord124Kind||(at-events16At).sqrMagnitude>100)return false;
+            // Keep a passage between the speakers, including during the walk back.
+            var officer=events16Folk[0].at;
+            var line=player-officer;
+            float length=line.sqrMagnitude;
+            var center=length>.01f&&length<16?officer+line*Mathf.Clamp01(Vector2.Dot(at-officer,line)/length):officer;
+            for(int i=-1;i<3;i++){
+                var delta=at-(i<0?center:i==0?events16At:events16Folk[i].at);
+                float radius=i<0?1.28f:i==0?1.65f:.85f;
+                if(delta.sqrMagnitude>=radius*radius)continue;
+                if(delta.sqrMagnitude<.0001f)delta=Vector2.right*.01f;
+                push+=delta.normalized*radius-delta;
+            }
+            return push.sqrMagnitude>0;
+        }
         static readonly string[] Lord124Ids={"lord.orders","lord.duel","lord.reckoning","lord.flight","lord.watch"};
         internal int Lord124Mask{
             get{
@@ -132,8 +174,7 @@ namespace Amherst
                         }
                         Goal(Meter,sidewalk,"2/3   Arrest the parking meter");Say(19);break;
                     case Meter:
-                        var stop=g.Lord124Stop(counter);
-                        if(stop==default||(stop-origin).sqrMagnitude>145*145){Lord126Close("no bus",52);return;}
+                        if(!g.Lord127Stop(host,origin,counter,out var stop)){Lord126Close("no bus",52);return;}
                         Goal(Bus,stop,"3/3   Flag down the prison coach");Say(g.BrokenTown84(meter)?54:21);break;
                     case Bus:Goal(Report,man.at,"Report back to the general");Say(24);break;
                     case Report:Goal(Orders,man.at,"Orders carried out");Say(25);break;
@@ -210,7 +251,8 @@ namespace Amherst
                     return;
                 }
                 if(phase==Talk&&!g.Lord124Nearby(man.at)){Lord126Close("walked away",53);return;}
-                if(phase!=Vanish&&(limit+=dt)>240){Lord126Close("late",48);return;}
+                // Once the player has done their part, dialogue and the walk out can finish.
+                if(phase is not (Orders or Duel or Depart or Vanish or Wind)&&(limit+=dt)>240){Lord126Close("late",48);return;}
                 if(phase==Find){
                     // Test one bearing per frame so a blocked street never stalls driving.
                     var p=origin+WorldData.Direction(candidate++*2.399963f)*100;
@@ -230,7 +272,13 @@ namespace Amherst
                 if(phase==Flight||phase==Depart){
                     bool back=(man.at-origin).sqrMagnitude<.36f;
                     if(back)man.pace=0;
-                    if(!back&&elapsed>7){Lord126Close("blocked",48);return;}
+                    if(!back&&elapsed>7){
+                        if(phase==Flight){Lord126Close("blocked",48);return;}
+                        // A blocked return path cannot undo an earned ending.
+                        man.pace=0;
+                        Goal(Vanish,man.at,"");
+                        return;
+                    }
                     if(phase==Flight&&quiet){if(index++==0&&!back)Say(40);else if(back){Say(41);Finish();}}
                     else if(phase==Depart&&back&&elapsed>1.1f&&quiet){
                         Goal(Vanish,origin,"");

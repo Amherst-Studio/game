@@ -25,6 +25,8 @@ namespace Amherst
             int id=Deform124Type(r.car);
             var f=new Deform126Steel{bend=state.result,flags=r.damage.deform124Parts,
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
+            f.bend.crack.y=Mathf.Clamp(f.bend.crack.y,.87f,state.bounds.max.y-.07f);
+            f.bend.crack.x=Mathf.Clamp(f.bend.crack.x,-.7f,.7f);
             if(Deform124Model(r.car.key)>=0||id<0){
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
                 f.axle=Deform124Model(r.car.key)==1?1.325f:1.486f;
@@ -78,22 +80,48 @@ namespace Amherst
             Clear(body.gap126,release);Clear(body.metal126,release);Clear(body.flap126,release);
             body.sprung126=0;
         }
-        static void Deform126Layer(Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
-            NativeList<Deform126Vertex> verts,NativeList<int> order){
+        static void Deform126Layer(Deform124Worker w,Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
+            NativeList<Deform126Vertex> verts){
             if(verts.Length==0){if(view)view.gameObject.SetActive(false);return;}
             var parent=body.fleet?body.parent126:body.root;
             if(!view)view=Deform126Make(name,parent,body.fleet?0:8,out _);
             view.enabled=parent;
             view.sharedMaterial=material;
-            Deform126Write(view.GetComponent<MeshFilter>().sharedMesh,verts,order);
-            view.gameObject.SetActive(true);
+            Deform127Stream(w,view.GetComponent<MeshFilter>().sharedMesh,view.gameObject,verts);
+        }
+        void Deform127Overlay(Deform124Worker w,Crash8Layer layer,NativeList<Deform126Vertex> vertices,bool glass){
+            if(!layer.mesh)return;
+            if(vertices.Length==0){layer.go.SetActive(false);return;}
+            if(glass&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
+                LifeFx82("fx.screen82",w.record.car.at+w.record.car.turn*w.steel126.bend.crack,.36f);
+            Deform127Stream(w,layer.mesh,layer.go,vertices);
+        }
+        static void Deform127Stream(Deform124Worker w,Mesh mesh,GameObject go,NativeList<Deform126Vertex> vertices){
+            int n=vertices.Length,at=w.deform127Sent;
+            const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            if(at==0){
+                if(n>4096)go.SetActive(false);
+                mesh.SetVertexBufferParams(n,deform124Layout);
+                mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+            }
+            int count=Mathf.Min(n-at,4096);
+            mesh.SetVertexBufferData(vertices.AsArray(),at,at,count,0,quiet);
+            mesh.SetIndexBufferData(w.cut126.order.AsArray(),at,at,count,quiet);
+            if(at+count<n){w.deform127Sent=at+count;return;}
+            w.deform127Sent=0;
+            var box=w.record.deform124.bounds;
+            box.Expand(2f);
+            mesh.subMeshCount=1;
+            mesh.SetSubMesh(0,new SubMeshDescriptor(0,n){bounds=box,vertexCount=n},quiet);
+            mesh.bounds=box;
+            if(!go.activeSelf)go.SetActive(true);
         }
         // Budget the cover, exposed edges and each dropped part independently.
         bool Deform126Upload(Deform124Worker w,Crash8Shape_ body,int step){
             var cuts=w.cut126;
             switch(step){
                 case 0:
-                    Deform126Layer(body,ref body.gap126,"Crash8 gaps",crash8DeadLamp,cuts.black,cuts.order);
+                    Deform126Layer(w,body,ref body.gap126,"Crash8 gaps",crash8DeadLamp,cuts.black);
                     break;
                 case 1:
                     if(!deform126Metal&&(cuts.steel.Length>0||cuts.bulbL.Length>0||cuts.bulbR.Length>0)){
@@ -101,13 +129,14 @@ namespace Amherst
                         deform126Metal.SetColor("_BaseColor",new Color(.47f,.51f,.54f));
                         deform126Metal.SetFloat("_Smoothness",.44f);deform126Metal.SetFloat("_Metallic",.76f);
                     }
-                    Deform126Layer(body,ref body.metal126,"Crash8 metal",deform126Metal,cuts.steel,cuts.order);
+                    Deform126Layer(w,body,ref body.metal126,"Crash8 metal",deform126Metal,cuts.steel);
                     break;
                 case 2:
                     Material paint=null;
                     if(body.parent126)paint=body.trim126?body.trim126:body.parent126.GetComponent<MeshRenderer>().sharedMaterial;
                     else if(!body.fleet)foreach(var p in body.parts)if(p.paint&&p.view){paint=p.view.sharedMaterial;break;}
-                    Deform126Layer(body,ref body.flap126,"Crash8 hood",paint,cuts.hood,cuts.order);
+                    Deform126Layer(w,body,ref body.flap126,"Crash8 hood",paint,cuts.hood);
+                    if(w.deform127Sent!=0)break;
                     body.pin126=new Vector3(0,w.steel126.Cap,w.steel126.Hinge);
                     if((w.broken126&S.Hood)!=0)body.sprung126=1.4f;
                     Deform126Flap(w.record,0);
@@ -116,6 +145,8 @@ namespace Amherst
                     int bit=step==3?S.LeftMirror:step==4?S.RightMirror:step==5?S.DropL126:S.DropR126;
                     if((w.broken126&bit)!=0&&cuts.Loose(bit).Length!=0)Deform126Drop(w,bit);
                     break;
+                case 7:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
+                case 8:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
                 default:return false;
             }
             return true;

@@ -19,6 +19,8 @@ namespace Amherst
         NativeArray<Vector3> rest,flat,work,normals;
         NativeArray<Vector4> stockTangents,tangents;
         NativeArray<int> triangles,visible126;
+        NativeArray<int> deform127Split;
+        internal bool Deform127Broken=>deform127Split.IsCreated&&deform127Split[0]<triangles.Length;
         NativeArray<Vector2> uv126;
         readonly Matrix4x4 frame126;
         readonly int coat126;
@@ -157,16 +159,18 @@ namespace Amherst
             return pending;
         }
 
-        internal JobHandle Cut126(Mesh mesh,Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool paint,bool flap,JobHandle after){
+        internal JobHandle Cut126(Mesh mesh,Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool paint,bool flap,JobHandle after,Bounds lensBox=default){
             if(!visible126.IsCreated){
                 visible126=Buffer<int>(triangles.Length);
+                deform127Split=Buffer<int>(1);
                 using var snapshot=Mesh.AcquireReadOnlyMeshData(mesh);
                 var data=snapshot[0];
                 uv126=Buffer<Vector2>(flap&&data.HasVertexAttribute(VertexAttribute.TexCoord0)?rest.Length:0);
                 if(uv126.Length!=0)data.GetUVs(0,uv126);
-                MeshBytes+=4*visible126.Length+8*uv126.Length;
+                MeshBytes+=4*visible126.Length+8*uv126.Length+4;
             }
             pending=new Deform126Cut{rest=rest,work=work,normals=normals,uv=uv126,triangles=triangles,visible=visible126,
+                deform127Split=deform127Split,deform127Bounds=lensBox,
                 form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap,coat=paint?coat126:0}
                 .Schedule(JobHandle.CombineDependencies(pending,after));
             return pending;
@@ -175,12 +179,19 @@ namespace Amherst
         internal void Indices126(Mesh target,bool stock){
             if(!visible126.IsCreated)return;
             var src=stock?triangles:visible126;
-            target.SetIndices(src,0,coat126,MeshTopology.Triangles,0,false);
-            if(coat126<src.Length)target.SetIndices(src,coat126,src.Length-coat126,MeshTopology.Triangles,1,false);
+            int split=!stock&&Deform127Broken?deform127Split[0]:coat126;
+            if(split<src.Length)target.subMeshCount=2;
+            target.SetIndices(src,0,split,MeshTopology.Triangles,0,false);
+            if(split<src.Length)target.SetIndices(src,split,src.Length-split,MeshTopology.Triangles,1,false);
         }
 
-        internal void Upload(Mesh target){
+        internal bool Deform127Upload(Mesh target,ref int channel){
             pending.Complete();
+            // Let the queue check its clock between large attribute copies.
+            if(channel==0){target.SetVertices(work,0,work.Length,Flags);channel=1;return false;}
+            if(channel==1){target.SetNormals(normals,0,normals.Length,Flags);channel=2;return false;}
+            if(channel==2&&tangents.Length>0){target.SetTangents(tangents,0,tangents.Length,Flags);channel=3;return false;}
+            channel=0;
             var bounds=original;
             if(boxes.Length>0){
                 var box=boxes[0];
@@ -190,8 +201,9 @@ namespace Amherst
                 }
                 bounds.SetMinMax(box.lo,box.hi);
             }
-            Write(target,bounds);
+            target.bounds=bounds;
             Indices126(target,false);
+            return true;
         }
 
         void Write(Mesh target,Bounds bounds){
@@ -208,7 +220,7 @@ namespace Amherst
         internal void Reset(Mesh copy){
             pending.Complete();
             work.CopyFrom(rest); normals.CopyFrom(flat);
-            if(visible126.IsCreated)visible126.CopyFrom(triangles);
+            if(visible126.IsCreated){visible126.CopyFrom(triangles);deform127Split[0]=triangles.Length;}
             if(tangents.Length>0)tangents.CopyFrom(stockTangents);
             Write(copy,original);
             Indices126(copy,true);
@@ -219,6 +231,7 @@ namespace Amherst
             Burst21.Free(ref rest); Burst21.Free(ref flat); Burst21.Free(ref work); Burst21.Free(ref normals);
             Burst21.Free(ref stockTangents); Burst21.Free(ref tangents); Burst21.Free(ref triangles);
             Burst21.Free(ref visible126);Burst21.Free(ref uv126);
+            Burst21.Free(ref deform127Split);
             Burst21.Free(ref boxes); Burst21.Free(ref weights);
         }
     }

@@ -66,7 +66,8 @@ namespace Amherst
             Check78(valid,"dealer126 slot keys and delivery packets through last shape");
             foreach(int id in new[]{0,1,2,100,101,103,105,106,116,117,118})Grant124(id,id%6,id==118?40:0);
             var list=new List<Listed20>();Upgrades20List(list,player);
-            writer.Reset();
+            var source=new Wreck31Damage[OwnCount78];
+            var copy127=new Wreck31Damage[OwnCount78];
             for(int row=0;row<OwnCount78;row++){
                 int id=ModelAt78(row),slot=Slot124(id);
                 var c=list[row].car;
@@ -75,7 +76,9 @@ namespace Amherst
                 var damage=Wreck31Get(new Wreck31Car(DamageKey78(0,slot),default,Quaternion.identity,ShapeOf78(id))).damage;
                 damage.engine=.01f*row;
                 damage.deform124=new byte[Deform124Bytes];damage.deform124[0]=(byte)(row+1);
-                Deform124WriteGarage(writer,damage);
+                damage.deform124[Deform124Bytes-1]=(byte)(row+3);
+                source[row]=damage;
+                copy127[row]=new Wreck31Damage{deform124=new byte[Deform124Bytes]};
                 Dealer126Dispatch(id);SelectOwn78(id,summon124Paint);
                 int top=Dealer126Top(row,OwnCount78);
                 Check78(top<=row&&row<top+6&&summon124Paint==Paint124(id)&&dealer126Tint==OwnTint124&&
@@ -83,13 +86,29 @@ namespace Amherst
                     Upgrades20Current==c&&c.own==slot&&Upgrades20Title(list[row])==NameOf78(id)&&
                     Upgrades20Stock(c,list[row].type)!=null,$"dealer126 call row={row} slot={slot} tint={dealer126Tint}");
             }
+            Check78(Dealer126Full&&OwnCount78==12&&Dealer126Top(12,12)==7,"dealer127 full garage and last page");
+            long start=System.GC.GetAllocatedBytesForCurrentThread();
+            writer.Reset();
+            for(int i=0;i<source.Length;i++)Deform124WriteGarage(writer,source[i]);
             reader.Set(writer.Data,0,writer.Length);
-            bool intact=writer.Ok&&Dealer126Full&&OwnCount78==12&&Dealer126Top(12,12)==7;
+            for(int i=0;i<source.Length;i++)Deform124ReadGarage(reader,i);
+            for(int i=0;i<source.Length;i++)Dealer127Copy(copy127[i],dealer127Rows[i],reader.Data);
+            long allocated=System.GC.GetAllocatedBytesForCurrentThread()-start;
+            bool intact=writer.Ok&&reader.Ok&&reader.Left==0&&writer.Length==12*(54+Deform124Bytes);
             for(int row=0;row<OwnCount78;row++){
-                var d=Deform124ReadGarage(reader);
-                intact&=d.engine==.01f*row&&d.deform124?[0]==row+1;
+                var d=copy127[row];
+                // Compare transmitted bits against the stored float, including its rounding.
+                bool same=System.BitConverter.SingleToInt32Bits(d.engine)==System.BitConverter.SingleToInt32Bits(.01f*row)&&
+                    System.BitConverter.SingleToInt32Bits(d.engine)==System.BitConverter.SingleToInt32Bits(source[row].engine)&&
+                    d.deform124?[0]==row+1;
+                for(int i=0;same&&i<Deform124Bytes;i++)same=d.deform124[i]==source[row].deform124[i];
+                if(!same)Check78(false,$"dealer127 snapshot row={row} engine={d.engine:R} offset={dealer127Rows[row].offset}");
+                intact&=same;
             }
-            Check78(intact&&reader.Ok&&reader.Left==0,$"dealer126 twelve garage snapshots bytes={writer.Length}");
+            Check78(intact&&allocated==0,$"dealer126 twelve garage snapshots bytes={writer.Length} allocated={allocated} left={reader.Left}");
+            reader.Set(writer.Data,0,writer.Length-1);
+            for(int i=0;i<source.Length;i++)Deform124ReadGarage(reader,i);
+            Check78(!reader.Ok,"dealer127 truncated garage rejected");
             SelectOwn78(-1);
             foreach(var title in titles124)if(title.id!=118)Wreck31Forget(DamageKey78(0,title.damageKey));
             var last=GarageDamage85(Slot124(118));
@@ -120,8 +139,8 @@ namespace Amherst
                 for(int i=0;i<3;i++)clear&=(e.map-BayAt85(i,index)).sqrMagnitude>1.44f;
             }
             Check78(clear&&tags==Count124&&stops==shop.count&&lamps>=2&&lot.dealer126Flags&&
-                Props124.Dealer126Entry(lot.dealer126Sign)?.text==shop.name.ToUpperInvariant()&&desks==(shop.Sport?1:0),
-                $"dealer126 {shop.name} tags={tags} stops={stops} lamps={lamps} desks={desks} clear={clear}");
+                Props124.Dealer126Entry(lot.dealer126Sign)?.text==shop.name.ToUpperInvariant()&&desks==(shop.Sport||index==5?1:0),
+                $"dealer126 {shop.name} tags={tags} stops={stops} lamps={lamps} desks={desks} clear={clear} sign={(bool)lot.dealer126Sign}");
             int seen=0;
             for(int row=0;row<Count124;row++){
                 int shape=Id124(row)-100;
@@ -139,6 +158,7 @@ namespace Amherst
         }
 
         IEnumerator Dealers124Probe(){
+            if(!Lord127Exclusive("-dealers124Probe"))yield break;
             yield return Settle(10);
             var old=new Appearance{owned78=7,selection78=3,paints78=new[]{1,2,4,5}};
             LoadCar78(old);
@@ -154,7 +174,7 @@ namespace Amherst
                 var shop=dealers124[index];
                 yield return PreparePlace31(shop.Pin,"dealers124");
                 Place(BayAt85(0,index),shop.yaw);
-                walking=true;Store30TestStand(shop.Desk+shop.front,shop.yaw+Mathf.PI);
+                walking=true;Store30TestStand(shop.Desk+shop.front*(index==5?1.96f:1),shop.yaw+Mathf.PI);
                 Store30TestCash(350000);
                 yield return Settle(45);
                 dealer124=index;
@@ -162,6 +182,14 @@ namespace Amherst
                 Check78(ready,$"dealers124 {shop.name} ready={ready} cars={Count124}");
                 if(!ready)continue;
                 Dealer126LotProbe(index);
+                if(index==5){
+                    var face=lots124[index].dealer127Serve;
+                    if(face!=default)Store30TestStand(shop.Desk+face*1.96f,WorldData.Heading(-face));
+                    var aim=data.World((shop.Spot(0)+shop.Spot(shop.count-1))*.5f,2.5f);
+                    yield return Picture78("north-fork",aim,new Vector3(shop.front.x*19,5,-shop.front.y*19));
+                    if(face!=default)yield return Picture78("north-fork-desk",data.World(shop.Desk,1.1f),
+                        new Vector3(face.x*4+face.y*2,.7f,-face.y*4+face.x*2));
+                }
                 if(index>0&&(player-dealers124[index-1].center).sqrMagnitude>185*185)
                     Check78(lots124[index-1]?.dealer126Props.Count==0,"dealer126 removed "+dealers124[index-1].name);
                 for(int row=0;row<Count124;row++){

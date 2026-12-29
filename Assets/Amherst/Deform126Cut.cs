@@ -18,6 +18,7 @@ namespace Amherst
     internal struct Deform126Cuts
     {
         internal NativeList<Deform126Vertex> black,steel,hood,left,right,bulbL,bulbR;
+        internal NativeList<Deform126Vertex> deform127Glass,deform127Lens;
         internal NativeList<int> order;
         internal void Clear(){
             if(!black.IsCreated){
@@ -29,13 +30,17 @@ namespace Amherst
                 bulbL=new NativeList<Deform126Vertex>(512,Allocator.Persistent);
                 bulbR=new NativeList<Deform126Vertex>(512,Allocator.Persistent);
                 order=new NativeList<int>(3072,Allocator.Persistent);
+                deform127Glass=new NativeList<Deform126Vertex>(4096,Allocator.Persistent);
+                deform127Lens=new NativeList<Deform126Vertex>(2048,Allocator.Persistent);
             }
             black.Clear();steel.Clear();hood.Clear();left.Clear();right.Clear();bulbL.Clear();bulbR.Clear();
+            deform127Glass.Clear();deform127Lens.Clear();
         }
         internal void Dispose(){
             if(!black.IsCreated)return;
             black.Dispose();steel.Dispose();hood.Dispose();left.Dispose();right.Dispose();
             bulbL.Dispose();bulbR.Dispose();order.Dispose();
+            deform127Glass.Dispose();deform127Lens.Dispose();
         }
         internal NativeList<Deform126Vertex> Loose(int bit)=>bit==S.LeftMirror?left:bit==S.RightMirror?right:
             bit==S.DropL126?bulbL:bulbR;
@@ -144,6 +149,8 @@ namespace Amherst
         [ReadOnly] internal NativeArray<Vector2> uv;
         [ReadOnly] internal NativeArray<int> triangles;
         [WriteOnly] internal NativeArray<int> visible;
+        [WriteOnly] internal NativeArray<int> deform127Split;
+        internal Bounds deform127Bounds;
         internal Matrix4x4 frame;
         internal Deform126Steel form;
         internal Deform126Cuts output;
@@ -151,17 +158,49 @@ namespace Amherst
         internal int coat;
         Deform126Vertex Vertex(int i)=>new Deform126Vertex{point=frame.MultiplyPoint3x4(work[i]),
             normal=frame.MultiplyVector(normals[i]).normalized,uv=uv.Length>0?uv[i]:default};
+        void Deform127Crack(int i,Vector3 center,bool side,float sign){
+            var v=Vertex(i);
+            v.normal*=sign;
+            v.point+=v.normal*.004f;
+            var d=v.point-center;
+            v.uv=new Vector2((side?d.z:d.x)/1.15f+.5f,d.y/.75f+.5f);
+            output.deform127Glass.Add(v);
+        }
+        void Deform127Bulb(int i){
+            var v=Vertex(i);
+            float x=(deform127Bounds.max.x+Math.Max(0,deform127Bounds.min.x))*.5f;
+            v.uv=new Vector2((Math.Abs(v.point.x)-Math.Abs(x))/.34f+.5f,(v.point.y-deform127Bounds.center.y)/.2f+.5f);
+            v.point+=v.normal*.005f;
+            output.deform127Lens.Add(v);
+        }
         public void Execute(){
+            int good=0,bad=triangles.Length;
+            var crack=form.bend.crack;
             for(int t=0;t<triangles.Length;t+=3){
                 int i=triangles[t],j=triangles[t+1],k=triangles[t+2];
                 var a=frame.MultiplyPoint3x4(rest[i]);var b=frame.MultiplyPoint3x4(rest[j]);var c=frame.MultiplyPoint3x4(rest[k]);
                 bool gone=pane?form.Gone((a+b+c)/3,Vector3.Cross(b-a,c-a).normalized):
                     output.Cut(form,a,b,c,Vertex(i),Vertex(j),Vertex(k),lens,t<coat,flap);
-                // Boarding slices the original index ranges. Leave empty triangles in place.
-                visible[t]=i;visible[t+1]=gone?i:j;visible[t+2]=gone?i:k;
+                if(!gone&&pane&&(form.flags&S.Glass)!=0){
+                    var mid=frame.MultiplyPoint3x4((work[i]+work[j]+work[k])/3);
+                    bool side=Math.Abs(mid.x)>.57f&&Math.Abs(mid.z)<.95f;
+                    if(mid.y>=.58f&&(mid-crack).sqrMagnitude<=1.25f&&(!side||Math.Abs(crack.x)>=.47f)){
+                        // The driver sees the inside face of the same crack.
+                        Deform127Crack(i,crack,side,1);Deform127Crack(j,crack,side,1);Deform127Crack(k,crack,side,1);
+                        Deform127Crack(i,crack,side,-1);Deform127Crack(k,crack,side,-1);Deform127Crack(j,crack,side,-1);
+                    }
+                }
+                // Only a lens splits into two materials. Boarding needs the other ranges intact.
+                bool dead=lens&&(form.flags&((a.x+b.x+c.x)>0?S.RightLamp:S.LeftLamp))!=0;
+                int at=dead?(bad-=3):good;
+                if(!dead)good+=3;
+                else if(!gone){Deform127Bulb(i);Deform127Bulb(j);Deform127Bulb(k);}
+                visible[at]=i;visible[at+1]=gone?i:j;visible[at+2]=gone?i:k;
             }
+            deform127Split[0]=bad;
             int size=Math.Max(output.black.Length,Math.Max(output.hood.Length,output.steel.Length));
             size=Math.Max(size,Math.Max(Math.Max(output.left.Length,output.right.Length),Math.Max(output.bulbL.Length,output.bulbR.Length)));
+            size=Math.Max(size,Math.Max(output.deform127Glass.Length,output.deform127Lens.Length));
             while(output.order.Length<size)output.order.Add(output.order.Length);
         }
     }

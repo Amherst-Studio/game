@@ -12,7 +12,9 @@ namespace Amherst
             internal int count;
             internal string name,who;
             internal Market124 kind;
-            internal Row124(string name,float x,float y,float degrees,int count,Market124 kind,string who){
+            internal readonly bool dealer127Counter;
+            internal Row124(string name,float x,float y,float degrees,int count,Market124 kind,string who,bool dealer127Counter=false){
+                this.dealer127Counter=dealer127Counter;
                 this.name=name;center=new(x,y);this.kind=kind;this.count=count;
                 this.who=who;yaw=degrees*Mathf.Deg2Rad;
                 front=Direction(yaw);across=new(-front.y,front.x);
@@ -33,7 +35,7 @@ namespace Amherst
             new("Bay Street Motors",-416f,1478f,90,4,Market124.Used,"June"),
             new("Mill Bend Auto",1320.9f,1957.9f,135,4,Market124.Used,"Otis"),
             new("Eastbound Trucks",1268f,2015f,-45,4,Market124.Work,"Fern"),
-            new("North Fork Motors",-1380.1f,-2618.5f,-80,5,Market124.Work,"Bo"),
+            new("North Fork Motors",-1380.1f,-2618.5f,-80,5,Market124.Work,"Bo",true),
             new("Orchard Row",-452f,5326f,90,5,Market124.Used,"Sal"),
             new("Switchback Motors",-3654.7f,4122.2f,-34,6,Market124.Rally,"Pip"),
             new("Riverbank Auto",-7500.5f,5542f,165,6,Market124.New,"Flo"),
@@ -80,10 +82,11 @@ namespace Amherst
             internal int built,dealer126Step,dealer126Tags;
             internal readonly System.Collections.Generic.List<Transform> dealer126Props=new(32);
             internal Transform dealer126Sign,dealer126Flags;
+            internal Vector2 dealer127Serve;
             internal void Dealer126Clear(){
                 for(int i=dealer126Props.Count-1;i>=0;i--)Props124.Remove(dealer126Props[i]);
                 dealer126Props.Clear();dealer126Step=dealer126Tags=0;
-                dealer126Sign=dealer126Flags=null;
+                dealer126Sign=dealer126Flags=null;dealer127Serve=default;
             }
         }
         readonly Lot124[] lots124=new Lot124[dealers124.Length];
@@ -172,19 +175,41 @@ namespace Amherst
         }
         bool Dealer126ClearAt(Vector2 p,float margin)=>!town.InBuilding(p)&&!town.KerbsideDriveway(p)&&
             (!RoadNear(p,out var road)||road.distance>road.width+margin);
-        // Use the back edge of the reserved display stalls. The next three stalls are for pickups.
+        bool Dealer127Clear(int index,Vector2 p,float margin){
+            for(int i=0;i<3;i++)if((p-BayAt85(i,index)).sqrMagnitude<=1.44f)return false;
+            return Dealer126ClearAt(p,margin);
+        }
+        void Dealer127Desk(int index,Row124 shop,Lot124 lot){
+            // Keep the clerk, desk and customer within the existing talk radius.
+            for(int n=0;n<7;n++){
+                float yaw=shop.yaw+Mathf.Deg2Rad*((n+1)/2*30*(n%2==0?-1:1));
+                var face=Direction(yaw);var side=new Vector2(-face.y,face.x);
+                var p=shop.Desk+face*.98f;
+                if(!Dealer127Clear(index,p,.55f)||!Dealer127Clear(index,shop.Desk+face*1.96f,.4f))continue;
+                bool clear=true;
+                for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2)
+                    clear&=Dealer127Clear(index,p+side*(.93f*j)+face*(.42f*k),.2f);
+                if(!clear)continue;
+                lot.dealer127Serve=face;
+                lot.dealer126Props.Add(Props124.Place(Props124.Kind.Desk,data.World(p),yaw*Mathf.Rad2Deg+180));
+                return;
+            }
+        }
+        // North Fork has little room behind the cars. Try both edges.
         void Dealer126Banner(int index,Row124 shop,Lot124 lot){
             float yaw=shop.yaw*Mathf.Rad2Deg+180;
             var first=shop.Spot(0);var last=shop.Spot(shop.count-1);
             var middle=(first+last)*.5f;
             var ink=Color.HSVToRGB(Mathf.Repeat(index*.381966f,.999f),.42f,.98f);
-            for(int n=0;n<8;n++){
-                float back=2.7f+(n%4)*.42f;
-                float edge=n<4?1.27f:.68f;
+            Vector2 lampA=default,lampB=default;
+            for(int n=0;n<(shop.dealer127Counter?32:8);n++){
+                float back=n<8?2.7f+(n%4)*.42f:-3.65f-((n-8)%6)*.5f;
+                float edge=n<8?(n<4?1.27f:.68f):1.45f-((n-8)/6)*.75f;
                 var left=first-shop.across*edge-shop.front*back;
                 var right=last+shop.across*edge-shop.front*back;
-                if(!Dealer126ClearAt(left,.45f)||!Dealer126ClearAt(right,.45f))continue;
+                if(!Dealer127Clear(index,left,.45f)||!Dealer127Clear(index,right,.45f))continue;
                 var a=data.World(left);var b=data.World(right);
+                lampA=left;lampB=right;
                 lot.dealer126Props.Add(Props124.Place(Props124.Kind.Lamp,a,yaw,ink));
                 lot.dealer126Props.Add(Props124.Place(Props124.Kind.Lamp,b,yaw,ink));
                 var flags=lot.dealer126Flags=Props124.Place(Props124.Kind.Flags,(a+b)*.5f+Vector3.up*6,yaw,ink);
@@ -194,12 +219,18 @@ namespace Amherst
                 break;
             }
             bool low=shop.kind==Market124.Used||shop.kind==Market124.Manual;
-            for(int n=0;n<12;n++){
+            for(int n=0;n<(shop.dealer127Counter?36:12);n++){
                 float side=((n+index)%3-1)*2.15f;
                 var p=low&&n<3?last-shop.across*(.45f+n*.5f)+shop.front*3.55f:
                     middle+shop.across*side-shop.front*(3.54f+.38f*(n/3));
-                if(!Dealer126ClearAt(p,.55f)||!Dealer126ClearAt(p-shop.across*1.5f,.55f)||
-                    !Dealer126ClearAt(p+shop.across*1.5f,.55f))continue;
+                if(n>=12){
+                    p=last-shop.across*((n%3+1)*1.12f)+shop.front*(3.78f+.45f*((n-12)/3));
+                    if((p-shop.Desk).sqrMagnitude<10)continue;
+                }
+                if(shop.dealer127Counter&&lot.dealer126Flags&&
+                    ((p-lampA).sqrMagnitude<4||(p-lampB).sqrMagnitude<4))continue;
+                if(!Dealer127Clear(index,p,.55f)||!Dealer127Clear(index,p-shop.across*1.5f,.55f)||
+                    !Dealer127Clear(index,p+shop.across*1.5f,.55f))continue;
                 lot.dealer126Sign=Props124.Place(low?Props124.Kind.Monument:Props124.Kind.PoleSign,
                     data.World(p),yaw,shop.name.ToUpperInvariant());
                 lot.dealer126Props.Add(lot.dealer126Sign);
@@ -218,14 +249,17 @@ namespace Amherst
                 var offer=lot.stock[step];
                 var shell=Cars18.Body(offer.id-100);
                 if(!server)Dealer126Price(lot,offer.body,offer.price,shell.length,shell.height);
-                for(int n=0;n<4;n++){
-                    var p=shop.Spot(step)+shop.front*(shell.back-shell.radius-.09f-.24f*n);
-                    if(!Dealer126ClearAt(p,.25f)||!Dealer126ClearAt(p+shop.across*.88f,.2f)||
-                        !Dealer126ClearAt(p-shop.across*.88f,.2f))continue;
+                for(int n=0;n<(shop.dealer127Counter?16:4);n++){
+                    float end=n%8<4?shell.back-shell.radius-.09f-.24f*(n%4):shell.front+shell.radius+.09f+.24f*(n%4);
+                    var p=shop.Spot(step)+shop.front*end;
+                    if(n>=8)p+=shop.across*((n%2==0?1:-1)*.28f);
+                    if(!Dealer127Clear(index,p,.25f)||!Dealer127Clear(index,p+shop.across*.88f,.2f)||
+                        !Dealer127Clear(index,p-shop.across*.88f,.2f))continue;
                     lot.dealer126Props.Add(Props124.Place(Props124.Kind.WheelStop,data.World(p),shop.yaw*Mathf.Rad2Deg));
                     break;
                 }
             }else if(step==shop.count)Dealer126Banner(index,shop,lot);
+            else if(shop.dealer127Counter)Dealer127Desk(index,shop,lot);
             else Dealer126Showroom(lot,step-shop.count-1);
         }
         void LotsTick124(){
@@ -253,7 +287,7 @@ namespace Amherst
                         int i=lot.dealer126Tags++;
                         Dealer126Price(lot,show78[i],Prices78[i],i==0?2.4f:i==1?2.19f:Cars18.Body(Cars18.Muscle).length,1.45f);
                         built=true;
-                    }else if(lot.dealer126Step<shop.count+1+(shop.Sport&&town.DealerFound78?13:0)){
+                    }else if(lot.dealer126Step<shop.count+1+(shop.Sport&&town.DealerFound78?13:shop.dealer127Counter?1:0)){
                         Dealer126Dress(index,shop,lot,server);built=true;
                     }
                 }
@@ -261,7 +295,8 @@ namespace Amherst
                 float d=(player-shop.Desk).sqrMagnitude;
                 bool serve=DealerOpen78&&d<60*60;
                 if(lot.clerk.body.gameObject.activeSelf!=serve)lot.clerk.body.gameObject.SetActive(serve);
-                if(serve)RaceSteps59(lot.clerk,data.World(shop.Desk,.015f),d<16?Heading(player-shop.Desk):shop.yaw,
+                if(serve)RaceSteps59(lot.clerk,data.World(shop.Desk,.015f),d<16?Heading(player-shop.Desk):
+                    lot.dealer127Serve!=default?Heading(lot.dealer127Serve):shop.yaw,
                     Valley.Time,Time.deltaTime,lot.clips[d<16?"gestic_talk_relaxed_01":"idle_neutral_01"],0);
             }
         }

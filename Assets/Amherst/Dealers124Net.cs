@@ -93,6 +93,7 @@ namespace Amherst
             // A trade commits both slots together when the incoming title arrives.
             if(!release||dealer128Selling)Dealer128Send(slot,wear,coop29Seq[Coop29Bay85]);
         }
+        readonly int[] dealer127Slots=new int[Capacity124];
         void HearDealer124(int from,Net16Reader r){
             if(coop16Client||from<=0||from>=coop16Guests.Length||!coop16.Peers[from].Live)return;
             int op=r.Byte();
@@ -136,22 +137,25 @@ namespace Amherst
                 return;
             }
             if(op!=0||!r.Ok||garageSent124[from])return;
-            var saved=new Wreck31Damage[damageKeys78.Length];
-            int count=0;
+            int count=0,seen=0;
             while(r.Left>0){
                 int slot=r.Byte();
-                if(!r.Ok||slot<4||slot>=saved.Length||!Dealer126Model(ModelOfSlot124(slot))||saved[slot]!=null||++count>=Capacity124)return;
-                saved[slot]=Deform124ReadGarage(r);
+                if(!r.Ok||slot<4||slot>=damageKeys78.Length||!Dealer126Model(ModelOfSlot124(slot))||
+                    (seen&(1<<slot))!=0||count>=Capacity124-1)return;
+                seen|=1<<slot;
+                dealer127Slots[count]=slot;
+                Deform124ReadGarage(r,count++);
                 if(!r.Ok)return;
             }
             garageSent124[from]=true;
-            for(int i=4;i<saved.Length;i++){
+            for(int j=0;j<count;j++){
+                int i=dealer127Slots[j];
                 long key=DamageKey78(from,i);
-                if(saved[i]==null||wreck31.ContainsKey(key))continue;
-                saved[i].Cool();
+                if(wreck31.ContainsKey(key))continue;
+                var row=dealer127Rows[j];
+                row.damage.Cool();
                 var record=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity,i-4));
-                record.damage=saved[i];record.stored=true;
-                if(saved[i].deform124!=null)Deform124Restore(record,saved[i].deform124);
+                Dealer127Install(record,row,r.Data);record.stored=true;
                 Wreck31Send(record,false,from);Deform124SendSnapshot(record,from);
             }
         }
