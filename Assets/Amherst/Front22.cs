@@ -72,7 +72,7 @@ namespace Amherst {
         float frontCold22;
         Vector3 frontShare22;
         Plane[] frontLast22;
-        bool frontCut22;
+        bool frontCut22,hitch130FirstFront;
 
         float front32Distance;
         Vector3 front32At;
@@ -85,23 +85,30 @@ namespace Amherst {
         void FrontError22(Exception e){
             frontFault22=true;FrontSite22.Fail(e);Homecoming.FeatureFault22("front22",e);FrontRelease22();
         }
+        // Build the shop hours atlas after the street props load, before the first draw.
+        void Hitch130Front(){
+            if(frontFault22||host==null||!FrontSite22.Reading||frontArt22!=null)return;
+            try{
+                frontArt22=new FrontArt22();frontArt22.Build(host.kerbside);
+                frontHits22=new List<KerbsideProps.Hit>(64);
+                frontLast22=new Plane[6];frontLamps22=new FrontSite22[32];
+                hitch130FirstFront=true;
+                Debug.Log("AMHERST front22 ready: streamed facades and yards");
+            }catch(Exception e){FrontError22(e);}
+        }
         void FrontDraw22(Camera cam){
             if(frontFault22||host==null||Valley.Headless)return;
             if(!FrontSite22.Reading){
                 if(FrontSite22.failure!=null)FrontError22(FrontSite22.failure);
                 return;
             }
+            if(frontArt22==null)return;
             frontFrame22=default;frontLampCount22=0;
             long start=frontTiming22?Clock.GetTimestamp():0,bytes=frontTiming22?GC.GetAllocatedBytesForCurrentThread():0;
             try{
                 var view=cam.transform;
-                frontCut22=frontLast22==null||(view.position-frontEye22).sqrMagnitude>60*60;
-                if(frontArt22==null){
-                    frontArt22=new FrontArt22();frontArt22.Build(host.kerbside);
-                    frontHits22=new List<KerbsideProps.Hit>(64);
-                    frontLast22=new Plane[6];frontLamps22=new FrontSite22[32];
-                    Debug.Log("AMHERST front22 ready: streamed facades and yards");
-                }
+                frontCut22=hitch130FirstFront||(view.position-frontEye22).sqrMagnitude>60*60;
+                hitch130FirstFront=false;
                 frontEye22=view.position;frontView22=view.rotation;
                 frontShare22=HomeHours.At(Valley.Hour);
                 // October chill follows dawn, dusk, cloud and wet weather.

@@ -18,12 +18,13 @@ using UnityEngine.LowLevel;
 //   -popinStrip              one picture every 5 m along the downtown stretch (popin_strip_NNN.png, 960x540)
 //   -popinTag name           file name tag, so that before and after runs sit side by side
 //   -measure32 instead of -popin21Probe keeps growing watcher tables and PNG captures out of timings.
+//   -measure32 -popinLegs 4 -popinSpeeds 28   residential approach, park, get out, get in, cross downtown
 // Writes popin_<tag>.csv (every pop), popin_<tag>_summary.csv (per kind) and prints "AMHERST popin" lines.
 // What this does not see: objects drawn in batches by their own code (grass, the far instanced trees, the far Fabric shells beyond
 // 200 m, parked cars, lamps, skyline); those are listed from the code in the report, not measured.
 namespace Amherst {
     // Drive samples refer to the preceding Unity frame. Squares measure between camera yields.
-    sealed class Hitch36 : ResourcesAPI, IDisposable {
+    sealed partial class Hitch36 : ResourcesAPI, IDisposable {
         internal static Hitch36 Current;
         readonly PlayerLoopSystem original;
         readonly ResourcesAPI previousAPI=ResourcesAPI.overrideAPI;
@@ -55,7 +56,8 @@ namespace Amherst {
         bool haveEye;
         float speed;
 
-        internal Hitch36(bool drive){
+        internal Hitch36(bool drive,bool measure130=false){
+            hitch130Measure=measure130;
             this.drive=drive;
             original=PlayerLoop.GetCurrentPlayerLoop();
             var loop=original;
@@ -66,6 +68,11 @@ namespace Amherst {
                 var timed=new List<PlayerLoopSystem>(steps.Length*3+1);
                 if(drive&&phases[i].type==typeof(UnityEngine.PlayerLoop.EarlyUpdate))
                     timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=Previous});
+                if(measure130){
+                    Hitch130Phase(timed,phases[i]);
+                    phases[i].subSystemList=timed.ToArray();
+                    continue;
+                }
                 foreach(var step in steps){
                     // Release players can strip profiler markers. Include every fixed step.
                     int k=stepNames.Count;
@@ -76,6 +83,7 @@ namespace Amherst {
                 }
                 phases[i].subSystemList=timed.ToArray();
             }
+            if(measure130)Hitch130Prepare();
             loop.subSystemList=phases;
             PlayerLoop.SetPlayerLoop(loop);
             Current=this;
@@ -105,6 +113,7 @@ namespace Amherst {
         }
         public void Dispose(){
             Current=null;
+            if(hitch130Measure)Load13.Hitch130Active=false;
             ResourcesAPI.overrideAPI=previousAPI;
             PlayerLoop.SetPlayerLoop(original);
             Load13.On=false;
@@ -149,10 +158,19 @@ namespace Amherst {
         }
         internal void Begin(string name,Vector2 at,float pace){
             place=name;position=at;speed=pace;haveEye=false;
+            if(hitch130Measure)Hitch130Begin();
             Reset();
         }
-        internal void Stop()=>place=null;
+        internal void Stop(){
+            place=null;
+            if(hitch130Measure)Load13.Hitch130Active=false;
+        }
         void Previous(){
+            if(hitch130Measure){
+                if(place!=null)Hitch130Previous();
+                else Reset();
+                return;
+            }
             if(place!=null&&Time.frameCount!=frame)Sample(Time.unscaledDeltaTime*1000,false);
             else Reset();
         }
@@ -165,6 +183,7 @@ namespace Amherst {
             frame=Time.frameCount;
         }
         internal void Move(Vector2 at)=>position=at;
+        internal void Move(Vector2 at,float pace){position=at;speed=pace;}
         internal void Square(double ms,bool cut,Vector3 eye){
             // Ignore the distance across a cut.
             speed=haveEye&&!cut&&ms>0?Vector3.Distance(lastEye,eye)*1000/(float)ms:0;
@@ -230,28 +249,39 @@ namespace Amherst {
             bool strip=!timingOnly&&Valley.Has("-popinStrip");
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=0;
             clearDay=true;weather=0;rain=0;LightingPreset();Navigate(-1);
-            using var hitch=timingOnly?new Hitch36(true):null;
+            using var hitch=timingOnly?new Hitch36(true,true):null;
             yield return Stream13Settle(60);
             var route=Stream13Route(out var along,out var marks);
             float total=along[along.Length-1];
             var stretches=new[]{(0f,550f),(marks[0]-275,marks[0]+275),(marks[1]-275,marks[1]+275),(total-550,total)};
-            string[] names={"cherry","downtown","campus","outer"};
+            string[] names={"cherry","downtown","campus","outer","town130"};
             object end=Application.isBatchMode?null:(object)new WaitForEndOfFrame();
             var csv=new StringBuilder("leg,speed,frame,kind,distance,size,areaPct,faded\n");
             var summary=new StringBuilder("leg,speed,kind,count,distMin,distP10,distMedian,distMax,meanAreaPct,sumAreaPct,perKm,faded\n");
             var frameLines=new List<string>();
             foreach(float speedMs in speeds){
                 foreach(int leg in legSet){
+                    bool town130=leg==4;
+                    Require(!town130||timingOnly&&speedMs>=25&&speedMs<=30,"leg 4 needs -measure32 and 25 to 30 m/s");
                     Require(speedMs>0&&!float.IsInfinity(speedMs),"invalid popin speed");
                     var watch=timingOnly?null:new Watch13();
                     using var counters=new Measure33();
-                    float s=Mathf.Max(0,stretches[leg].Item1),stop=Mathf.Min(total,stretches[leg].Item2),start=s;
+                    // Six seconds parked. Braking and accelerating at 7 m/s^2 take the rest of the 90 s.
+                    float distance130=84*speedMs-(speedMs-1)*(speedMs-1)/7;
+                    float stop=Mathf.Min(total,town130?marks[0]+396:stretches[leg].Item2);
+                    float s=Mathf.Max(0,town130?stop-distance130:stretches[leg].Item1),start=s;
                     var a=Stream13At(route,along,s);
                     float face=WorldData.Heading(Stream13At(route,along,s+8)-a);
                     Place(a,face);
                     Gfx15Clear(65536);
                     yield return Stream13Settle(150);
                     speed=speedMs;
+                    bool left130=false,back130=false,shown130=board18Shown;
+                    float pause130=0;
+                    if(town130){
+                        Require(stop-start>=distance130-1,"town130 route too short");
+                        board18Shown=true;
+                    }
                     Vector2 previous=player;
                     float distance=0;
                     int n=0;
@@ -259,12 +289,33 @@ namespace Amherst {
                     hitch?.Begin(names[leg],player,speedMs);
                     while(s<stop){
                         float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
-                        s=Mathf.Min(stop,s+speedMs*dt);
-                        var p=Stream13At(route,along,s);
-                        var to=Stream13At(route,along,s+7)-p;
-                        if(to.sqrMagnitude>.1f)face=WorldData.Heading(to);
-                        player=p;heading=face;bodyAngle=face;speed=speedMs;gaze=pitch=0;
-                        hitch?.Move(p);
+                        // Leg 4 follows the residential approach through the center, with one real door cycle.
+                        float park130=marks[0]-125;
+                        if(town130&&s>=park130&&(!back130||Board18Busy||pause130<6)){
+                            speed=0;pause130+=dt;
+                            if(!left130&&pause130>=.5f){
+                                Board18Ask();ToggleCar();
+                                Require(walking,"town130 exit failed");
+                                left130=true;
+                            }else if(left130&&!back130&&pause130>=3&&!Board18Busy&&!Move10Busy){
+                                Board18Ask();ToggleCar();
+                                Require(!walking,"town130 reentry failed");
+                                back130=true;
+                            }
+                            Require(pause130<12,"town130 door timeout");
+                        }else{
+                            float pace=speedMs;
+                            if(town130){
+                                float gap=Mathf.Abs(park130-s);
+                                pace=Mathf.Min(pace,Mathf.Sqrt(2*7*gap+1));
+                            }
+                            s=Mathf.Min(town130&&!left130?park130:stop,s+pace*dt);
+                            var p=Stream13At(route,along,s);
+                            var to=Stream13At(route,along,s+7)-p;
+                            if(to.sqrMagnitude>.1f)face=WorldData.Heading(to);
+                            player=p;heading=face;bodyAngle=face;speed=pace;gaze=pitch=0;
+                        }
+                        hitch?.Move(player,speed);
                         yield return end;
                         if(Application.isBatchMode)lens.Render();
                         distance+=Vector2.Distance(previous,player);previous=player;
@@ -274,13 +325,29 @@ namespace Amherst {
                             if(n==2)watch.prime=false;
                         }
                         // Unity reports GPU work four frames late.
-                        if(n++>=4)Gfx15Sample(counters);
+                        if(n++>=4){
+                            Gfx15Sample(counters);
+                            hitch?.Hitch130Timing(gfx15Timing[0]);
+                        }else if(timingOnly)FrameTimingManager.CaptureFrameTimings();
                         if(strip&&leg==1&&speedMs<20&&s>=nextStrip){
                             nextStrip+=5;
                             Popin21Save(Path.Combine(TestFolder,"popin_strip_"+((int)(s-start)).ToString("D3",CultureInfo.InvariantCulture)+".png"));
                         }
                     }
-                    hitch?.Stop();
+                    if(timingOnly){
+                        // Finish the last interval and drain delayed GPU results before formatting anything.
+                        yield return end;
+                        hitch.Stop();
+                        board18Shown=shown130;
+                        if(town130)Require(left130&&back130&&!walking,"town130 missed its stop");
+                        for(int drain=0;drain<4;drain++){
+                            FrameTimingManager.CaptureFrameTimings();
+                            if(FrameTimingManager.GetLatestTimings(1,gfx15Timing)>0)hitch.Hitch130Timing(gfx15Timing[0]);
+                            yield return end;
+                        }
+                        string file=FormattableString.Invariant($"popin_{tag}_{names[leg]}_{speedMs:F1}_hitch130.txt");
+                        frameLines.Add(hitch.Hitch130Report(Path.Combine(TestFolder,file),names[leg]));
+                    }
                     float km=distance/1000f;
                     string details=FormattableString.Invariant($"speed={speedMs:F1} metres={distance:F1} over25={gfx15Frame.Count(x=>x>25)}");
                     var result=MeasureLine33(counters,names[leg],details);

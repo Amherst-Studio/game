@@ -47,6 +47,18 @@ namespace Amherst {
         HashSet<Vector2Int> yard126Last=Valley.Testing?new HashSet<Vector2Int>(289):null;
         HashSet<Vector2Int> yard126View=Valley.Testing?new HashSet<Vector2Int>(289):null;
 
+        // Draw and startup share these resources. Keep the same failure boundary as DrawHooks.
+        System.Collections.IEnumerator Hitch130WarmNature(){
+            try{if(!yardReady)YardInit();}
+            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
+            yield return null;
+            try{if(!grass18Ready)Grass18Init();}
+            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
+            if(grass18!=null)yield return grass18.Hitch130Warm();
+            try{if(!under18Ready)Under18Init();}
+            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
+            if(under18!=null)yield return under18.Hitch130Warm();
+        }
         void YardInit(){
             yardReady=true;
             // The campus pond paving is a landmark model, in neither the ground page nor the walk field.
@@ -591,8 +603,12 @@ namespace Amherst {
             patchSeconds18+=dt;
             Shader.SetGlobalVector(patchFlow18Id,new Vector4((float)patchEast18,(float)patchNorth18,(float)patchSeconds18,0));
             Patches21Take();
+            Load13.Hitch130Begin(Load13.Hitch130Grass);
             Grass18Draw(cam);
+            Load13.Hitch130End(Load13.Hitch130Grass);
+            Load13.Hitch130Begin(Load13.Hitch130Under);
             Under18Draw(cam);
+            Load13.Hitch130End(Load13.Hitch130Under);
             if(yardFailed)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
@@ -691,7 +707,7 @@ namespace Amherst {
                     Debug.Log("AMHERST threads21 recovery "+yard126Stats.Since(yard126Jump));
             }
             if(Valley.Testing&&++yardFrames==240){
-                Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames} {yard126Stats.Since(yard126Window)}"));
+                if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames} {yard126Stats.Since(yard126Window)}"));
                 yard126Window=yard126Stats;
                 yardFrames=yardBuilt=yardDrawn=yardDrawCalls=0;yardMs=yardBuildMs=0;
             }
