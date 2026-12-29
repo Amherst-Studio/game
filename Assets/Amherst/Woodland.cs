@@ -306,6 +306,9 @@ namespace Amherst
         }
         void StampRoots(Block b,Vector2 origin){
             StampMargins(b,origin);
+            RootField43(b,origin);
+        }
+        void RootField43(Block b,Vector2 origin){
             System.Array.Clear(contactField,0,contactField.Length);
             foreach(var tree in b.grove){
                 var m=tree.pose;

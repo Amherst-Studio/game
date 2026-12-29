@@ -18,11 +18,13 @@ namespace Amherst
         void RequestRoom22(Neighbor c){
             ref var m=ref c.manners22;
             if(c.ride14 || c.crash8!=0 || c.gone || c.life21!=0)return;
-            if(m.Priority || m.job==Job22.Delivery || m.move==Move22.Merge || m.move==Move22.GiveWay || Courier22(c))
+            if(m.Priority || m.job==Job22.Delivery && m.move==Move22.Approach || m.move==Move22.Merge || m.move==Move22.GiveWay)
                 requests22[requestCount22++]=c;
         }
         bool Unloading22(Neighbor c){
-            if(!Courier22(c))return c.manners22.job==Job22.Delivery && c.manners22.move==Move22.Dwell;
+            if(c.duty22==Duty22.None)return c.manners22.move==Move22.Dwell &&
+                (c.manners22.job==Job22.Delivery || c.manners22.job==Job22.Bus);
+            if(c.duty22==Duty22.Bus)return false; // The school stop protects crossing children.
             var r=rounds22[(int)c.duty22-1];
             return r.car==c && r.HasCar && r.parked;
         }
@@ -53,7 +55,7 @@ namespace Amherst
             }
             return true;
         }
-        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir){
+        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false){
             // A null driver is the guided player checking its own next step.
             var level=c==null?floor:c.deck;
             float length=(c==null?shellLength:BodyLength(c))+.32f,width=(c==null?shellWidth:BodyWidth(c))+.28f;
@@ -66,12 +68,22 @@ namespace Amherst
                 if(g==null)continue;
                 if(g.here && g.heard && (g.flags&F16Parked)!=0 && (g.parkedMap-p).sqrMagnitude<16)return true;
                 if(g.here && g.heard && (g.flags&F16Riding)==0 && (g.map-p).sqrMagnitude<64 &&
-                    Overlap(p,dir,length,width,g.map,dir,5.2f,2.4f))return true;
+                    Overlap(p,dir,length,width,g.map,dir,(g.flags&F16Walking)!=0?.85f:5.2f,(g.flags&F16Walking)!=0?.85f:2.4f))return true;
             }
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
                 if(o!=c && o.deck==level && (o.lane-p).sqrMagnitude<144 &&
-                    Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o)))return true;
+                    Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o))){
+                    // A follower can enter the safety margin while we pass.
+                    // Let the lead car open the gap without cutting back into it.
+                    if(rolling62&&Vector2.Dot(c.lane-o.lane,c.forward)>0&&Vector2.Dot(c.forward,o.forward)>.9f){
+                        float gap=BoxGap(c.lane,dir,BodyLength(c),BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o),out _);
+                        float next=BoxGap(p,dir,BodyLength(c),BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o),out _);
+                        if(next>=.05f&&next>=gap)continue;
+                    }
+                    if(rolling62){c.waitUid62=o.uid;c.waitReason62="merge clearance";}
+                    return true;
+                }
             }
             // The stock limit tests the straight step, before our lateral shift.
             if(level==null)for(int i=0;i<Collide16Movers;i++)
@@ -105,6 +117,15 @@ namespace Amherst
             }
             return true;
         }
+        static bool ShopPickup71(Vector2 goal,Vector2 right){
+            if(Valley.Hour<7||Valley.Hour>=22)return false;
+            foreach(var place in Shops15Places.All){
+                if(place.kind!=Shops15Places.Food&&place.kind!=Shops15Places.Look)continue;
+                var door=place.door-goal;
+                if(door.sqrMagnitude<20*20&&Vector2.Dot(door,right)>2)return true;
+            }
+            return false;
+        }
         bool FindStop22(Neighbor c,int at,float junction){
             ref var m=ref c.manners22;
             bool bus=m.job==Job22.Bus,van=m.job==Job22.Delivery;
@@ -135,13 +156,14 @@ namespace Amherst
             if(surveys22>=2)return false;
             surveys22++;
             bool driveway=false;
+            bool pickup=!bus&&!van&&c.speed<10&&Valley.Hash01(c.uid,719)<.35f&&ShopPickup71(goal,r);
             if(bus){
                 side=Mathf.Clamp(Mathf.Min(curb,side-2),0,1.45f);
                 if(!Pocket22(c,goal,side,false)){
                     side=0;
                     if(!Pocket22(c,goal,side,false))return false;
                 }
-            }else if(van){
+            }else if(van||pickup){
                 // Leave half a wheel's width at the right, the van still
                 // occupying the travel lane. A follower must actually go round.
                 side=Mathf.Min(curb,.52f);
@@ -159,6 +181,7 @@ namespace Amherst
                     if(side<2.24f || !Pocket22(c,goal,side,false))return false;
                 }
             }
+            m.pickup71=pickup;
             m.move=Move22.Approach;m.target=side;m.stop=goal;m.left=distance;
             m.driveway=driveway;m.dwell=0;m.delay=.62f;
             return true;
@@ -170,13 +193,20 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
                 if(o==c || o.deck!=c.deck)continue;
+                // Finish the pass before the bus or van pulls away from its stop.
+                if(o.crash8Past==c.uid)return false;
                 var v=o.lane-at;
                 if(v.sqrMagnitude>48*48)continue;
                 float a=Vector2.Dot(v,f);
                 if(Mathf.Abs(Vector2.Dot(v,r))>2.15f || a>7 || a< -Mathf.Max(7,o.speed*2.6f+6))continue;
                 // A stationary queue cannot back up to grant a larger gap.
-                if(a<0 && o.speed<.45f && Vector2.Dot(f,o.forward)>.9f &&
-                    !Overlap(at,f,BodyLength(c)+.4f,BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o)))continue;
+                if(a<0 && o.speed<.45f && Vector2.Dot(f,o.forward)>.9f){
+                    // The car rolls forward while merging. Check where it can
+                    // reach the lane, not a sideways jump at its current nose.
+                    var join=at+f*Mathf.Min(3,Mathf.Abs(c.manners22.shift)/.34f);
+                    if(!Overlap(join,f,BodyLength(c)+.4f,BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o)))continue;
+                }
+                c.waitUid62=o.uid;c.waitReason62="merge gap";
                 return false;
             }
             return !Obstacle22(c,at+f*3,f);
@@ -243,8 +273,7 @@ namespace Amherst
                 var o=requests22[i];
                 if(o==c || o.deck!=c.deck || o.crash8!=0 || o.ride14 || o.life21!=0)continue;
                 ref var b=ref o.manners22;
-                bool stoppedVan=Unloading22(o);
-                bool unloading=stoppedVan || b.job==Job22.Delivery && b.move==Move22.Approach;
+                bool unloading=b.job==Job22.Delivery && b.move==Move22.Approach;
                 if(!b.Priority && b.move!=Move22.Merge && b.move!=Move22.GiveWay && !unloading)continue;
                 v=o.lane-c.lane;
                 if(v.sqrMagnitude>62*62)continue;
@@ -271,10 +300,10 @@ namespace Amherst
                     // Hold enough space for the signalling interval and steering
                     // arc, even if oncoming traffic makes us wait for a gap.
                     float room=ahead+(b.move==Move22.Approach?Mathf.Max(0,b.left):0);
-                    m.offer=.32f;m.offerCap=Mathf.Sqrt(5.4f*Mathf.Max(0,room-13.5f));
+                    m.offer=.32f;m.offerCap=Mathf.Sqrt(5.4f*Mathf.Max(0,room-(unloading?RunUp89(BodyLength(c),BodyLength(o)):13.5f)));
                     m.cap=Mathf.Min(m.cap,m.offerCap);
                 }
-                if((stoppedVan || m.Priority && b.move==Move22.GiveWay) &&
+                if(m.Priority && b.move==Move22.GiveWay &&
                     ahead<24 && side<2){
                     float want=Mathf.Min(-1.35f,side-(BodyWidth(c)+BodyWidth(o))*.5f-.61f);
                     Pass22(c,at,o.uid,o.lane,ahead,want,junction);
@@ -296,14 +325,18 @@ namespace Amherst
             bool available=!c.curving && c.deck==null && (c.holding<0 || c.holding==c.planNode && junction>15) && c.crash8Past==0 &&
                 c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
-                if(!available || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
+                if(!available || Mathf.Abs(c.shift71)>.5f || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
+                if(c.bus30Leg>=0 && m.job==Job22.Bus){
+                    if(sample)Bus30Stop(c,junction);
+                    return;
+                }
                 Respond22(c,at,junction,dt,sample);
                 if(sample && m.move==Move22.Lane && c.speed>3 && junction>32 && c.traveled>=m.next)
                     FindStop22(c,at,junction);
             }
             if(m.move==Move22.Lane)return;
             m.delay=Mathf.Max(0,m.delay-dt);
-            if((!available || junction<15 || town.Tile(c.lane)==null) && m.move!=Move22.Return){
+            if((!available || junction<15 || town.Tile(c.lane)==null && c.bus30Leg<0) && m.move!=Move22.Return){
                 Back22(ref m);m.door=0;
             }
             switch(m.move){
@@ -315,16 +348,17 @@ namespace Amherst
                     break;
                 case Move22.Dwell:
                     m.cap=0;m.dwell+=dt;
-                    if(m.job==Job22.Bus){
+                    if(m.job==Job22.Bus&&!Wreck31Dead(Wreck31Traffic(c))){
                         m.door=Mathf.Clamp01(Mathf.Min(m.dwell,12-m.dwell)*1.25f);
                         MannersBus22(c.uid,c.lane,c.Facing,m.pole,m.dwell);
                     }
-                    if(m.dwell>=(m.job==Job22.Bus?12:m.job==Job22.Delivery?14:7)){
+                    if(m.dwell>=(m.job==Job22.Bus?12:m.job==Job22.Delivery?14:m.pickup71?3:7)){
+                        if(c.bus30Leg>=0 && m.job==Job22.Bus)c.bus30Next=Bus30Next(c.bus30Next);
                         m.move=Move22.Merge;m.door=0;m.delay=1.15f;
                     }
                     break;
                 case Move22.Merge:
-                    if(m.delay>0 || m.shift!=0 && !MergeRoom22(c)){m.cap=0;break;}
+                    if(m.delay>0 || (m.shift!=0 || m.job==Job22.Bus || m.job==Job22.Delivery) && !MergeRoom22(c)){m.cap=0;break;}
                     m.next=c.traveled+(m.job==Job22.Bus?65:170);m.seeking=false;
                     Back22(ref m);m.delay=0;
                     break;
@@ -337,7 +371,7 @@ namespace Amherst
                     m.cap=Mathf.Min(m.cap,m.delay>0 && c.speed<.5f?0:m.Priority?8.2f:4.8f);
                     bool gone=m.passing!=PlayerPass22 && (other==null || other.gone || other.crash8!=0 || other.ride14);
                     bool moving=m.passing==PlayerPass22?walking || Mathf.Abs(speed)>1:
-                        other!=null && !m.Priority && (other.speed>1 || !Unloading22(other));
+                        other!=null && !m.Priority && other.speed>1;
                     // Abandon an uncommitted pass if the obstruction moves.
                     // Alongside it, wait for room instead of cutting across it.
                     if(ahead< -7 || ahead>30 || gone || (m.obstacle-c.lane).sqrMagnitude>36*36 ||
@@ -359,13 +393,9 @@ namespace Amherst
                     if(m.shift==0){m.move=Move22.Lane;m.rate=0;m.driveway=false;m.asked=false;}
                     break;
             }
-            // TracePath derives an unsigned lane offset on ordinary roads.
-            // Preserve the sign when passing across the road centre, and carry
-            // a pull-over into the lookahead on Parking17's adjusted lanes.
-            if(m.shift!=0){
-                float correction=data.parking17?.On(c.road.id)==true?m.shift:
-                    Vector2.Dot(c.lane-c.position,Right22(c.forward))-(c.lane-c.position).magnitude;
-                for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*correction;
+            // Parking strips use a surveyed guide instead of the car's signed offset.
+            if(m.shift!=0&&data.parking17?.On(c.road.id)==true){
+                for(int k=1;k<PathSteps;k++)pathPoint[at+k]+=Right22(pathDir[at+k])*m.shift;
             }
         }
         partial void Shift22(Neighbor c,ref float metres){
@@ -391,8 +421,16 @@ namespace Amherst
             if(Mathf.Abs(error-change)<.007f && Mathf.Abs(error)<metres*.5f)change=error;
             float along=Mathf.Sqrt(Mathf.Max(0,metres*metres-change*change));
             var next=c.lane+c.forward*along+Right22(c.forward)*change;
-            if((change!=0 || m.shift!=0) && (Obstacle22(c,next,c.Facing) || ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c)) ||
+            if((change!=0 || m.shift!=0) && (Obstacle22(c,next,c.Facing,true) || ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c)) ||
                 m.move!=Move22.Return && m.sample==.22f && !Surface22(c,next,c.Facing,m.driveway))){
+                if(c.waitUid62==0)c.waitReason62="roadside obstacle";
+                // Finish passing straight before steering back across a bumper.
+                if(m.move==Move22.Return && change!=0){
+                    var straight=c.lane+c.forward*metres;
+                    if(!Obstacle22(c,straight,c.Facing,true)&&Surface22(c,straight,c.Facing,m.driveway)){
+                        m.rate=0;c.lane-=m.offset;return;
+                    }
+                }
                 // A shuttle all but in its bay stops where it is instead of giving the stop up.
                 if(m.job==Job22.Bus && m.move==Move22.Approach && m.left<5 && !Obstacle22(c,next,c.Facing)){
                     m.stop=c.lane;metres=c.speed=0;c.braking=true;m.rate=0;return;

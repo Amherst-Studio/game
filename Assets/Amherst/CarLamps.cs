@@ -35,7 +35,7 @@ namespace Amherst {
             public int count;
             public LampBatch(int cap,float size,Material source,EffectCards.Shape shape){
                 poses=new Matrix4x4[cap];this.size=size;
-                cards=new EffectCards(new Material(source){enableInstancing=true},shape);
+                cards=new EffectCards(source,shape);
             }
             public void Release()=>cards.Release();
             public void Add(in Matrix4x4 pose){if(count<poses.Length)poses[count++]=pose;}
@@ -98,15 +98,15 @@ namespace Amherst {
 
         // ---- build ----
         bool BuildLamps(){
-            var glow=Resources.Load<Material>("Fx/CarLampGlow");var pool=Resources.Load<Material>("Fx/CarLampPool");
-            if(!glow||!pool||!glow.shader.isSupported||!pool.shader.isSupported){
-                Debug.LogError("AMHERST lamps: CarLampGlow or CarLampPool material missing or unsupported");return false;
+            var glow=Resources.Load<Material>("Fx/CarLampGlow");var pool=Resources.Load<Shader>("Fx/RoadMultiply");
+            if(!glow||!pool||!glow.shader.isSupported||!pool.isSupported){
+                Debug.LogError("AMHERST lamps: CarLampGlow material or RoadMultiply shader missing or unsupported");return false;
             }
-            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,glow,EffectCards.Shape.Lamp);
-            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,pool,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
+            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,new Material(glow){enableInstancing=true},EffectCards.Shape.Lamp);
+            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,new Material(pool),shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
-            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(16,.32f);
-            lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
+            lampGlowReverse=Glow(LampGlowCap,.19f);lampGlowAmber=Glow(24,.32f);
+            lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(LampPoolCap,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
             lampCookie=LowBeamCookie(out lampBeamCandela);
@@ -232,6 +232,7 @@ namespace Amherst {
             bool foul=Valley.Rain>.3f||Valley.Weather==3;
             lampAutoNight=Valley.Night>(lampAutoNight?.14f:.22f);
             bool wanted=lampMode==LampOn||(lampMode==LampAuto&&!walking&&(lampAutoNight||foul));
+            if(Wreck31Current is Wreck31Damage damage&&damage.Dead)wanted=Wreck31Flicker(damage);
             lampHeadOn=wanted;lampTailOn=wanted;
             lampBrakeOn=!walking&&braking;
             lampReverseOn=!walking&&speed<-.18f;
@@ -262,8 +263,8 @@ namespace Amherst {
             Vector3 rear=touring?new Vector3(.765f,.870f,-1.91f):new Vector3(.66f,.718f,-1.93f);
             Vector3 white=touring?new Vector3(.325f,.560f,-2.09f):new Vector3(.32f,.705f,-1.99f);
             // A street car: its own lamps. After dark TrafficLamps lights it with the others.
-            bool street=street13Other&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
-            if(street){front=lampFleetHead[street13Type];rear=lampFleetTail[street13Type];white=rear-new Vector3(.12f,.08f,0);}
+            bool street=Taken18&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
+            if(street){front=lampFleetHead[DrivenShape56];rear=lampFleetTail[DrivenShape56];white=rear-new Vector3(.12f,.08f,0);}
             var ahead=rotation;var behind=rotation*Quaternion.Euler(0,180,0);
             bool drawn=car.gameObject.activeInHierarchy;
             for(int s=-1;s<=1&&drawn;s+=2){
@@ -294,7 +295,9 @@ namespace Amherst {
             if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
             lampGlare=shine;
+            if(coop16On)Coop29Lamps();
             TrafficLamps(night,foul,camera);
+            SpecialReverse79(night);
             Ride14Hazards();
 
             float level=Mathf.Max(night,foul?.45f:0);
@@ -348,16 +351,86 @@ namespace Amherst {
                 last=next;
             }
         }
+        void Coop29Lamps(){
+            foreach(var g in coop16Guests){
+                if(!g.here||!g.heard||(g.map-player).sqrMagnitude>300*300||
+                    (g.flags&(F16Walking|F16Triumph|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
+                int bits=g.pose.lamps;
+                bool fleet=(g.flags&F16Other)!=0||g.shape78>=0||Coop29Phone(g);
+                var h=fleet?lampFleetHead[g.type]:new Vector3(.72f,.58f,2.09f);
+                var t=fleet?lampFleetTail[g.type]:new Vector3(.72f,.66f,-2.04f);
+                var q=Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
+                var back=q*Quaternion.Euler(0,180,0);
+                for(int side=-1;side<=1;side+=2){
+                    var front=g.at+q*new Vector3(side*h.x,h.y,h.z);
+                    var rear=g.at+q*new Vector3(side*t.x,t.y,t.z);
+                    if((bits&1)!=0)lampGlowHead.Add(Matrix4x4.TRS(front,q,Vector3.one*((bits&2)!=0?1.3f:1)));
+                    if((g.flags&F16Braking)!=0)lampGlowBrake.Add(Matrix4x4.TRS(rear,back,Vector3.one));
+                    else if((bits&1)!=0)lampGlowTail.Add(Matrix4x4.TRS(rear,back,Vector3.one));
+                    if((bits&(side<0?4:8))!=0&&Mathf.Repeat(Valley.Time*1.5f,1)<.55f){
+                        lampGlowAmber.Add(Matrix4x4.TRS(front+q*Vector3.right*(side*.12f),q,Vector3.one));
+                        lampGlowAmber.Add(Matrix4x4.TRS(rear+q*Vector3.right*(side*.1f),back,Vector3.one));
+                    }
+                }
+                if((bits&1)!=0)LampPoolAt(lampPoolAhead,g.at,q*Vector3.forward,h.z+.2f,h.z+((bits&2)!=0?32:17),6.2f,1,false,4);
+            }
+        }
+        void Reverse79(in Matrix4x4 pose,Vector3 tail,float night){
+            Vector3 at=pose.GetColumn(3);
+            if(Valley.CamDistance2(at)>150*150||!Valley.Visible(at,8))return;
+            var rear=pose.rotation*Quaternion.Euler(0,180,0);
+            for(int side=-1;side<=1;side+=2){
+                var lens=pose.MultiplyPoint3x4(new Vector3((tail.x-.12f)*side,tail.y-.08f,tail.z-.04f));
+                lampGlowReverse.Add(Matrix4x4.TRS(lens,rear,Vector3.one));
+            }
+            if(night>.01f&&Valley.CamDistance2(at)<70*70){
+                var map=new Vector2(at.x,-at.z);
+                bool deck=data.spans.At(map)!=null&&at.y>data.Height(map)+1;
+                LampPoolAt(lampPoolReverse,at,pose.GetColumn(2),tail.z,tail.z-6,4.6f,1,deck,3);
+            }
+        }
+        // Buses and race cars draw outside the street fleet.
+        void SpecialReverse79(float night){
+            for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
+                var c=traffic[i];
+                if(!c.backing79||c.crash8!=0)continue;
+                if(c.duty22==Duty22.Bus&&draw22!=null&&draw22.layers>0)
+                    Reverse79(c.routePose22,new Vector3(1.03f,.95f,-5.67f),night);
+                else if(!c.ride14&&mannersLive22&&c.manners22.Special&&vehicles22!=null){
+                    var tail=lampFleetTail[c.type];
+                    if(c.manners22.job==Job22.Tractor)tail.z=-2.49f;
+                    Reverse79(c.pose22,tail,night);
+                }
+            }
+            var side=Side15Host.Market15Live;
+            for(int m=6;m<Collide16Movers;m++){
+                if(collide16Slot[m]!=0)continue;
+                Vector2 map,forward;
+                float pace;
+                int shape;
+                if(m>=9){
+                    if(!Live23Rival(m-9,out map,out forward,out pace,out shape))continue;
+                }else if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out shape))continue;
+                if(pace>=0)continue;
+                var pose=m>=9?live23.cars[m-9].root.localToWorldMatrix:
+                    Matrix4x4.TRS(data.World(map,.02f),data.Orientation(map,Heading(forward)),Vector3.one);
+                Reverse79(pose,lampFleetTail[shape],night);
+            }
+        }
         void TrafficLamps(float night,bool foul,Camera camera){
             lampTrafficDrawn=0;lampCulled=0;
             float level=Mathf.Max(night,foul?.45f:0);
             var cars=town.passing;
             var eye=camera.transform.position;
-            if(level>.01f){
-                for(int i=0;i<cars.Count;i++){
-                    var item=cars[i];
-                    int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
+            for(int i=0;i<cars.Count;i++){
+                var item=cars[i];
+                if(level<=.01f&&!item.reverse79)continue;
+                int type=Mathf.Clamp(item.type,0,lampFleetHead.Length-1);
+                if(item.reverse79)Reverse79(item.pose,item.own?town.model14.tail:lampFleetTail[type],night);
+                if(level>.01f){
+                    if(item.paint>=11004&&item.paint<12000)continue;
                     var pose=item.pose;
+                    if(Wreck31Finish(pose.GetPosition()) is Wreck31Damage wreck&&wreck.Dead&&!Wreck31Flicker(wreck))continue;
                     Vector3 pos=pose.GetColumn(3);
                     float d2=(pos-eye).sqrMagnitude;
                     if(d2>420*420||!Valley.Visible(pos,18)){lampCulled++;continue;}

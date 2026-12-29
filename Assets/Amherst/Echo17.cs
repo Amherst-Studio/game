@@ -248,7 +248,7 @@ namespace Amherst
         // The walking camera of a player at 'player' who looks towards 'at': about 3 m behind, 2 m up.
         internal static Vector3 Eye(Homecoming game,Vector2 player,Vector2 at){
             var back=player+(player-at).normalized*3.1f;
-            return new Vector3(back.x,Mathf.Max(game.Echo17Ground0(player)+1.85f,game.Echo17Ground0(back)+1.53f),back.y);
+            return new Vector3(back.x,Mathf.Max(game.Echo17Ground0(player)+1.85f*game.PlayerSize,game.Echo17Ground0(back)+1.53f*game.PlayerSize),back.y);
         }
         // eye: x and z are the map point, y the world height.
         internal static float Share(Homecoming game,Vector3 eye,Vector2 at,List<Echo17Block> blocks){
@@ -270,7 +270,7 @@ namespace Amherst
             int clear=0;
             for(int h=0;h<High.Length;h++)for(int side=-1;side<=1;side+=2){
                 var to=at+across*side;
-                float height=feet+High[h];
+                float height=feet+High[h]*game.PlayerSize;
                 bool hidden=false;
                 for(int i=1;i<samples&&!hidden;i++){
                     float t=(float)i/samples;
@@ -297,9 +297,10 @@ namespace Amherst
                 var d=at+across*(side*.11f)-from;
                 float along=Vector2.Dot(d,ahead);
                 if(along<=near){clear++;continue;}
-                float t=near/along,off=Mathf.Abs(ahead.x*d.y-ahead.y*d.x)*t,up=Mathf.Lerp(eye.y,feet+High[h],t)-stands;
+                float t=near/along,off=Mathf.Abs(ahead.x*d.y-ahead.y*d.x)*t,up=Mathf.Lerp(eye.y,feet+High[h]*game.PlayerSize,t)-stands;
+                up/=game.PlayerSize;
                 float half=up<0?0:up<.9f?.24f:up<1.55f?.35f:up<1.85f?.14f:0;
-                if(off>=half)clear++;
+                if(off>=half*game.PlayerSize)clear++;
             }
             return clear/30f;
         }
@@ -429,6 +430,8 @@ namespace Amherst
         internal string Hint=>stage==Echo17Stage.Facing?HintText():"";
         internal AudioSource Voice=>voice;
         internal float[] LastSound;
+        internal float Step85=>stride;
+        internal float Speed85=>moveSpeed;
         internal Transform FigureRoot=>figureRoot;
         internal float Lamps=>keyLight!=null&&keyLight.enabled?keyLight.intensity:0;
         internal bool FigureShown=>figureRoot!=null&&figureRoot.gameObject.activeSelf;
@@ -552,7 +555,7 @@ namespace Amherst
             }
             if(game!=now){End("left");game=now;Warm();}
             var events=Events16Host.Live;
-            if(events==null||game.Events16Guest){End("guest");Release();ears.Clear();return;}
+            if(events==null||game.Events16Server){End("server");Release();ears.Clear();return;}
             WatchNight();
             game.Echo17Overhear();
             Record();
@@ -882,8 +885,8 @@ namespace Amherst
             bool on=level>.01f;
             keyLight.enabled=on;rimLight.enabled=on;
             if(!on)return;
-            keyLight.transform.position=feet+to*1.2f+side*1f+Vector3.up*1.7f;
-            rimLight.transform.position=feet-to*.8f-side*.9f+Vector3.up*1.9f;
+            keyLight.transform.position=feet+to*1.2f+side*1f+Vector3.up*(1.7f*game.PlayerSize);
+            rimLight.transform.position=feet-to*.8f-side*.9f+Vector3.up*(1.9f*game.PlayerSize);
             if(probeDark){keyLight.enabled=false;rimLight.enabled=false;}
             keyLight.intensity=Homecoming.LampLight(KeyCandela)*level;
             rimLight.intensity=Homecoming.LampLight(RimCandela)*level;
@@ -941,6 +944,13 @@ namespace Amherst
                     break;
                 case Echo17Stage.Waiting:
                     Work();
+                    // The shoulder can hide the figure before it turns to face the player.
+                    if(aroundReady&&(me-figureAt).sqrMagnitude>=Turn*Turn){
+                        Shy(me,dt);
+                        var before65=figureAt;
+                        if(drifting)StepAside65(me,dt);
+                        moveSpeed=Mathf.MoveTowards(moveSpeed,Vector2.Distance(before65,figureAt)/Mathf.Max(dt,.001f),dt*9);
+                    }
                     if((me-figureAt).sqrMagnitude<Turn*Turn){
                         stage=Echo17Stage.Facing;turnClock=0;sayClock=2;still=0;stillAt=me;
                         Meet();
@@ -1009,7 +1019,7 @@ namespace Amherst
                 yield return true;
                 float a=size*side,c=Mathf.Cos(a),n=Mathf.Sin(a);
                 var q=lens+new Vector2(line.x*c-line.y*n,line.x*n+line.y*c)*far;
-                if(!game.Echo17Ground(q))continue;
+                if(!game.Echo17Ground(q)||Echo17Beside(q)<.7f)continue;
                 float value=Echo17Share(q)*3+2-Vector2.Distance(q,from)*.15f;
                 if(value>score){score=value;best=q;}
             }
@@ -1034,10 +1044,8 @@ namespace Amherst
             // The step aside, while it turns round.
             if(turnClock<Lag+.2f&&(figureAt-figureAnchor).sqrMagnitude>.0001f)figureAt=Vector2.MoveTowards(figureAt,figureAnchor,2.6f*dt);
             if(drifting){
-                figureAt=Vector2.MoveTowards(figureAt,driftTo,DriftPace*dt);
-                DriftFar=Mathf.Max(DriftFar,Vector2.Distance(figureAt,driftHome));
+                StepAside65(me,dt);
                 want=toPlayer;
-                if((figureAt-driftTo).sqrMagnitude<.0001f){drifting=false;Rebase(me);}
             }
             int found=-1,age=0;
             for(int i=0;i<pastCount&&!drifting;i++){
@@ -1138,6 +1146,14 @@ namespace Amherst
             mirrorNormal=(figureAt-me).normalized;
             pastCount=0;passing=0;passClock=passBan=0;hiddenClock=0;inSight=true;openAt=figureAt;
         }
+        void StepAside65(Vector2 me,float dt){
+            figureAt=Vector2.MoveTowards(figureAt,driftTo,DriftPace*dt);
+            DriftFar=Mathf.Max(DriftFar,Vector2.Distance(figureAt,driftHome));
+            if((figureAt-driftTo).sqrMagnitude<.0001f){
+                drifting=false;
+                if(stage==Echo17Stage.Facing)Rebase(me);
+            }
+        }
         // Looked at straight, with the player's own back in the way: it does not want to be looked at, and
         // steps quietly aside, once, only far enough to show beside that back. Never while the player walks,
         // and it is done early in the five seconds of standing still, not creeping on through them.
@@ -1147,7 +1163,7 @@ namespace Amherst
                 shy=null;hasHome=false;hiddenFor=0;
                 return;
             }
-            if(drifting||aside!=null||turnClock<Lag+.2f)return;
+            if(drifting||stage==Echo17Stage.Facing&&(aside!=null||turnClock<Lag+.2f))return;
             if(shy!=null){
                 long timed=System.Diagnostics.Stopwatch.GetTimestamp();
                 if(!shy.MoveNext())shy=null;
@@ -1158,7 +1174,7 @@ namespace Amherst
             if(cam==null)return;
             var lens=new Vector2(cam.transform.position.x,-cam.transform.position.z);
             // Through the player's own eyes there is no back in the way.
-            bool hidden=(lens-me).sqrMagnitude>1.5f*1.5f&&Seen(figureAt,1)&&Echo17Beside(figureAt)<.6f;
+            bool hidden=(lens-me).sqrMagnitude>1.5f*1.5f&&Seen(figureAt,1)&&Echo17Beside(figureAt)<.7f;
             hiddenFor=hidden?hiddenFor+dt:Mathf.Min(hiddenFor+dt,0);
             if(hiddenFor>.3f){hiddenFor=0;shy=Away(me,lens);}
         }
@@ -1173,7 +1189,7 @@ namespace Amherst
             // Well clear of the body first; among close trunks, just enough of it.
             int ground=0,covered=0,behind=0;
             for(int round=0;round<2;round++)for(float far=.3f;far<=DriftReach;far+=.15f)for(int k=0;k<2;k++){
-                float beside=round==0?.72f:.62f,open=round==0?Enough:.62f;
+                float beside=round==0?.8f:.7f,open=round==0?Enough:.62f;
                 var q=from+across*(k==0?first:-first)*far;
                 if((q-driftHome).sqrMagnitude>DriftReach*DriftReach||(q-me).sqrMagnitude<2.6f*2.6f)continue;
                 if(!game.Echo17Ground(q)||!game.Echo17OffRoad((from+q)*.5f)){ground++;continue;}
@@ -1272,7 +1288,7 @@ namespace Amherst
             LastSound=sound;copy=theirs;
             clip=AudioClip.Create("Echo17",sound.Length,1,Echo17Sound.Rate,false);
             clip.SetData(sound,0);
-            voice.transform.position=game.TownData.World(at,1.6f);
+            voice.transform.position=game.TownData.World(at,1.6f*game.PlayerSize);
             voice.clip=clip;
             voice.mute=Valley.Muted;
             voice.Play();
@@ -1403,7 +1419,7 @@ namespace Amherst
             var at=data.World(figureAt,game.Echo17Lift(figureAt)+.009f);
             figureRoot.SetPositionAndRotation(at,Quaternion.Euler(0,(stage==Echo17Stage.Waiting?backFace:figureFace)*Mathf.Rad2Deg,0));
             idle+=dt;
-            stride=Mathf.Repeat(stride+moveSpeed*dt/1.5f,1);
+            stride=Mathf.Repeat(stride+moveSpeed*dt/(1.5f*game.PlayerSize),1);
             float walking=Mathf.Clamp01(moveSpeed/1.1f),running=Mathf.Clamp01((moveSpeed-2.2f)/1.2f);
             game.Echo17Pose(idle,stride,walking,running);
             Glow(at);
@@ -1435,8 +1451,8 @@ namespace Amherst
             if(material!=null)box.GetComponent<MeshRenderer>().sharedMaterial=material;
         }
 
-        string HintText()=>Pad16.UsingPad?Pad16Sense.Words("Take its picture (LB wheel: Postcard), or stand still and say nothing.")
-            :"Take its picture ("+Actions.Label(Cmd.Postcard,"P")+"), or stand still and say nothing.";
+        string HintText()=>Pad16.Text(Pad16Hints.Either("Take its picture ({Postcard}), or stand still and say nothing.",
+            "Take its picture ({Wheel} wheel: Postcard), or stand still and say nothing."));
 
         // Where the caption's top edge goes: under the mission card's line at the top, or at the bottom when
         // up there it would lie over the figure (uphill from the player, or close before their own eyes).
@@ -1447,7 +1463,7 @@ namespace Amherst
             var cam=Valley.Cam;
             if(FigureShown&&cam!=null){
                 var feet=cam.WorldToScreenPoint(figureRoot.position);
-                var head=cam.WorldToScreenPoint(figureRoot.position+Vector3.up*1.85f);
+                var head=cam.WorldToScreenPoint(figureRoot.position+Vector3.up*(1.85f*game.PlayerSize));
                 float side=feet.x/scale;
                 bool Over(float y)=>feet.z>0&&side>x-20&&side<x+600&&H-head.y/scale<y+high+8&&H-feet.y/scale>y-8;
                 if(Over(captionDown?bottom:top)&&!Over(captionDown?top:bottom))captionDown=!captionDown;
@@ -1534,7 +1550,7 @@ namespace Amherst
                 caption.style.height=high;
                 Show(speaker,said);Show(words,said);Show(tip,hint);
                 if(said){speaker.text=who;words.text=line;}
-                if(hint){tip.style.top=said?70:2;tip.text=Pad16.Text(HintText());}
+                if(hint){tip.style.top=said?70:2;tip.text=HintText();}
             }
             Show(card,cardLeft>0);
             if(cardLeft>0){card.style.left=W*.5f-230;first.text=card1;second.text=card2;}
@@ -1543,10 +1559,9 @@ namespace Amherst
             if(!show){press=0;askFrame=-10;return;}
             question.style.left=x;
             Show(padHelp,Pad16.UsingPad);
-            if(askFrame<Time.frameCount-1){
-                yes.text=Actions.Label(Cmd.Answer1,"1")+"   Yes";
-                no.text=Actions.Label(Cmd.Answer2,"2")+"   Not now";
-            }
+            if(Pad16.UsingPad)padHelp.text=Pad16.Text("{Wheel} + {Look}: Answer 1 or 2");
+            yes.text=Pad16.Text(Pad16Hints.Either("{Answer1}   Yes","1. Yes"));
+            no.text=Pad16.Text(Pad16Hints.Either("{Answer2}   Not now","2. Not now"));
             YesBox=yes.worldBound;NoBox=no.worldBound;
             if(!(YesBox.width>0&&NoBox.width>0&&YesBox.height>0&&NoBox.height>0))return;
             boxScale=scale;askFrame=Time.frameCount;

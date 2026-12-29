@@ -8,6 +8,7 @@ namespace Amherst {
         Material bendSlope;
         MeshRenderer ridgeRenderer;
         bool ridgePatch;
+        Material[] plainRidge36,patchRidge36;
         const MeshUpdateFlags BendUpload=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
         const int BendWidth=24;
         readonly int[] bendBlank=new int[BendWidth*6],bendElements=new int[BendWidth*BendWidth*6];
@@ -26,23 +27,27 @@ namespace Amherst {
             bendSlope.SetTextureOffset("_BaseMap",new Vector2(-32.5f,-23.25f));
             ridge.SetIndexBufferParams(ridgeOrder.Length+bendElements.Length,IndexFormat.UInt32);
             ridge.SetIndexBufferData(ridgeOrder,0,0,ridgeOrder.Length,BendUpload);
-            ridge.subMeshCount=2;
             PublishBendBounds(new Bounds(),0);
             ridgeRenderer=Make(transform,"Pioneer Valley ridgelines",ridge,slope).GetComponent<MeshRenderer>().Unbounced();
-            ridgeRenderer.sharedMaterials=new[]{slope,slope};
+            plainRidge36=new[]{slope,slope};
+            patchRidge36=new[]{slope,bendSlope};
+            ridgeRenderer.sharedMaterials=plainRidge36;
             ridgeRenderer.shadowCastingMode=ShadowCastingMode.Off;
         }
+        readonly SubMeshDescriptor[] bendRanges36=new SubMeshDescriptor[2];
         void PublishBendBounds(Bounds bounds,int count){
             // Surface Cache tracks a fixed number of material slots per renderer. When the
             // patch is absent, the second slot draws the last row of the ordinary grid.
             bool patch=count>0;
             int split=patch?ridgeOrder.Length:ridgeRow[steps.Length-2];
             int tail=patch?count:ridgeOrder.Length-split;
-            ridge.SetSubMesh(0,new SubMeshDescriptor(0,split){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
-            ridge.SetSubMesh(1,new SubMeshDescriptor(split,tail){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
+            // Growing the first range would overlap the old last row until the second moves.
+            bendRanges36[0]=new SubMeshDescriptor(0,split){bounds=bounds,firstVertex=0,vertexCount=samples.Length};
+            bendRanges36[1]=new SubMeshDescriptor(split,tail){bounds=bounds,firstVertex=0,vertexCount=samples.Length};
+            ridge.SetSubMeshes(bendRanges36,0,2,BendUpload);
             if(ridgePatch!=patch){
                 ridgePatch=patch;
-                ridgeRenderer.sharedMaterials=new[]{slope,patch?bendSlope:slope};
+                ridgeRenderer.sharedMaterials=patch?patchRidge36:plainRidge36;
             }
         }
         void PublishBendRidge(Vector2Int cell,Bounds bounds){

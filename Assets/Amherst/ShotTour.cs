@@ -296,7 +296,7 @@ namespace Amherst
                 var eye=lens.transform.position;
                 if(LensInWall())inWall++;
                 bool seen=walker.gameObject.activeSelf;
-                if(seen){float gap=Vector3.Distance(eye,walker.position+Vector3.up*1.62f);nearest=Mathf.Min(nearest,gap);if(gap<1.08f)close++;}
+                if(seen){float gap=Vector3.Distance(eye,walker.position+Vector3.up*(1.62f*PlayerSize));nearest=Mathf.Min(nearest,gap);if(gap<1.08f)close++;}
                 else hidden++;
                 if(frames>0){
                     float move=Vector3.Distance(eye,last);

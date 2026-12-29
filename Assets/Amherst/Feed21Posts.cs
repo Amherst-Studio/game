@@ -445,7 +445,7 @@ namespace Amherst
 
             // --- Race Starts (4) — Side15Races.cs: Side15BuildRaces ---
             Place(Lenny, 36,
-                "Cars keep idling by the Mill River sprint arch after lunch. If you think your coupe is quick, prove it there.",
+                "Cars keep idling by the Mill River sprint arch after lunch. If you think your car is quick, prove it there.",
                 "Mill River sprint", new Vector2(-250f, -400f), 0, // Side15Races.cs: mill
                 (Devon, "Check your coolant before you line up."),
                 (Toby, "Please use the turn lane when you finish."));

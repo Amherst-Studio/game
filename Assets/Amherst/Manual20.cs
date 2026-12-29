@@ -30,10 +30,10 @@ namespace Amherst
                 case "sedan3":return "Sport sedan";
                 case "hatchback":return "Club hatch";
                 case "suv":return "Trail SUV";
-                case "muscle":return "Touring coupe";
+                case "muscle":return "Pioneer V8";
                 case "wagon":return "Sport wagon";
                 case "pickup":return "Ranch pickup";
-                case "coupe":return "Valley coupe";
+                case "coupe":return "Touring coupe";
                 case "roadster":return "Valley GT";
                 default:return char.ToUpperInvariant(row.Name[0])+row.Name.Substring(1);
             }
@@ -114,8 +114,8 @@ namespace Amherst
                 else if(gas<0)gas=u<-.5f?-gas:0;
             }else if(gas<0&&u<.65f)gas=0;
         }
-        string Manual20Up=>Pad16.UsingPad?Actions.Label(Cmd.PadShiftUp,Pad16Hints.Name("RB")):Actions.Label(Cmd.ShiftUp,"Shift");
-        string Manual20Down=>Pad16.UsingPad?Actions.Label(Cmd.PadShiftDown,Pad16Hints.Name("LB")):Actions.Label(Cmd.ShiftDown,"Ctrl");
+        string Manual20Up=>Pad16Hints.Either("{ShiftUp}","{PadShiftUp}");
+        string Manual20Down=>Pad16Hints.Either("{ShiftDown}","{PadShiftDown}");
         internal bool Manual20Shift(int step){
             var set=Manual20Gears;
             float u=motoring?Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward):speed;
@@ -212,17 +212,7 @@ namespace Amherst
             torque*=pull;
             return true;
         }
-        // The line of shift keys, written again only when a binding, the pad or the device in hand changes.
-        string manual20Keys,manual20KeysPad;
-        int manual20KeysRevision;
-        string Manual20Keys(){
-            string pad=Pad16.UsingPad?Pad16Hints.Name("RB"):"";
-            if(manual20Keys==null||pad!=manual20KeysPad||manual20KeysRevision!=Actions.Revision){
-                manual20KeysPad=pad;manual20KeysRevision=Actions.Revision;
-                manual20Keys=Manual20Up+" up   "+Manual20Down+" down";
-            }
-            return manual20Keys;
-        }
+        string Manual20Keys()=>Pad16.Text(Pad16Hints.Either("{ShiftUp} up   {ShiftDown} down","{PadShiftUp} up   {PadShiftDown} down"));
         static readonly string[] manual20Names={"R","N","1","2","3","4","5","6","7","8","9"};
         void Manual20Hud(){
             if(!Manual20Mode)return;

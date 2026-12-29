@@ -104,6 +104,9 @@ namespace Amherst
         }
         // Called by Crash8Body while physics reports contacts.
         internal void Crash8Contact(Collision hit,bool enter){
+#if AMHERST_TESTS
+            if(breakaway30Probed)breakContact58=hit.collider;
+#endif
             if(hit.contactCount==0||Rag10Contact(hit,enter))return;
             // The middle of the touching patch, not whichever corner came first.
             int count=hit.contactCount;
@@ -115,6 +118,7 @@ namespace Amherst
             point/=count;normal=normal.sqrMagnitude>.01f?normal.normalized:at.normal;
             // Bottoming out on the road is not a crash.
             var up=chassis.rotation*Vector3.up;
+            Standing82(other,point,hit.relativeVelocity.magnitude,enter);
             float dv=hit.impulse.magnitude/chassis.mass;
             // Bodies wedged into each other report the force that pries them apart, hundreds of m/s.
             // A hit can never take more speed than the two brought to it.
@@ -125,12 +129,13 @@ namespace Amherst
             if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
             if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
             if(enter&&other!=null)Rage27ContactBody(other.attachedRigidbody,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal)),closing);
+            if(other!=null)Factions28Nudged(other.attachedRigidbody);
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
-                if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal);
+                if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal,dv,other);
             }else if(closing>1){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
-                if(slide.sqrMagnitude>16)Crash8Scrape(point,slide,normal);
+                if(slide.sqrMagnitude>16)Crash8Scrape(point,slide,normal,dv,other);
             }
             if(other!=null&&crash8Break==null&&other.attachedRigidbody==null&&other.TryGetComponent<SolidBreakable>(out var fragile)
                     &&enter&&hit.impulse.magnitude>fragile.strength){
@@ -143,7 +148,7 @@ namespace Amherst
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
-            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=crash8Last=other;Crash8Struck(other);}
+            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;crash8Other=other;if(other!=null)crash8Last=other;Crash8Struck(other);}
         }
         // Right after physics.
         void Crash8PostStep(){
@@ -162,7 +167,7 @@ namespace Amherst
             if(crash8SoundWait>0)crash8SoundWait-=Step;
             if(crash8ScrapeWait>0)crash8ScrapeWait-=Step;
             if(crash8Window>0&&!crash8Kicked&&crash8Sum>6){crash8Kicked=true;Crash8Kick(crash8Point,crash8Normal,crash8Sum);}
-            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum);
+            if(crash8Window>0&&(crash8Window-=Step)<=0&&crash8Sum>.7f)Crash8Impact(crash8Point,crash8Normal,crash8Sum,crash8Other&&crash8Other.attachedRigidbody?(byte)1:(byte)0);
             Crash8Upright();
             long spent=Stopwatch.GetTimestamp()-began;
             crash8StepTicks+=spent;crash8StepCount++;if(spent>crash8StepWorst)crash8StepWorst=spent;
@@ -177,14 +182,20 @@ namespace Amherst
             float yaw=Vector3.Cross(lever,normal*(dv*chassis.mass)).y/chassis.inertiaTensor.y;
             chassis.angularVelocity+=Vector3.up*Mathf.Clamp(yaw*.35f,-2.4f,2.4f);
         }
-        void Crash8Impact(Vector3 point,Vector3 normal,float dv){
+        bool hydrant83;
+        void Crash8Impact(Vector3 point,Vector3 normal,float dv,byte kind=0){
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
             Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
+            Wreck31Impact(point,normal,dv,kind);
             Crash8Dent(point,normal,dv);
-            if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
+            if(crash8SoundWait<=0){
+                crash8SoundWait=.14f;
+                contact83=kind==Wreck31Post?(hydrant83?4:3):kind==1?1:crash8Other is CapsuleCollider?2:0;
+                Crash8Sound(point,normal,dv);
+            }
         }
         void Crash8Sound(Vector3 point,Vector3 normal,float dv){
             if(!On(Valley.Sys.Audio))return;
@@ -193,11 +204,12 @@ namespace Amherst
                 front=true,velocity=chassis.linearVelocity,safePosition=chassis.position,safeRotation=chassis.rotation};
             try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
-        void Crash8Scrape(Vector3 point,Vector3 slide,Vector3 normal){
+        void Crash8Scrape(Vector3 point,Vector3 slide,Vector3 normal,float dv,Collider other){
+            pressure83=Mathf.Max(pressure83,Mathf.Clamp01(Mathf.Sqrt(dv*3))*Mathf.Clamp01(slide.magnitude/9));
+            contact83=other&&other.attachedRigidbody?1:BridgeBarrier(player,1)?3:0;
             if(crash8ScrapeWait>0)return;
             crash8ScrapeWait=.03f;crash8Scrapes++;
             Crash8Sparks(point,slide,normal);
-            if(crash8SoundWait<=0){crash8SoundWait=.32f;Crash8Sound(point,normal,Mathf.Min(2.2f,slide.magnitude*.12f));}
         }
 
         // ---- the map rules ----
@@ -219,7 +231,7 @@ namespace Amherst
                 else if(SolidWorldLive){
                     // Buildings, trees and props have colliders: only water, the edge
                     // of the map and a body already deep inside something.
-                    if(town.Crash8Water(probe,.2f)){bad=true;at=probe;}
+                    if(town.Crash8Water(probe,.2f)){Wreck31Water(probe);bad=true;at=probe;}
                     else bad=town.Crash8Water(centre,.6f)||town.Blocked(centre,.02f);
                 }else{
                     if(town.Blocked(probe,.82f)){bad=true;at=probe;}
@@ -254,7 +266,7 @@ namespace Amherst
             if(into<-1)Crash8Impact(new Vector3(at.x,from.y+.6f,-at.y),n,-into*1.2f);
             speed=Vector3.Dot(changed,chassis.rotation*Vector3.forward);
             // Nowhere to go for two seconds: back to the road.
-            if(++crash8Stuck>200&&changed.sqrMagnitude<1){crash8Stuck=0;Recover();}
+            if(++crash8Stuck>200&&changed.sqrMagnitude<1){crash8Stuck=0;if(bailRoll70)ParkPhysics();else Recover();}
             return 1;
         }
 
@@ -266,7 +278,7 @@ namespace Amherst
                 return;
             }
             crash8Flipped+=Step;
-            if(crash8Flipped>2.5f&&!crash8Told){crash8Told=true;Tell("R   Right the car",2.6f);}
+            if(crash8Flipped>2.5f&&!crash8Told){crash8Told=true;Tell(Pad16Hints.Either("{Recover} Right the car","{Wheel} + {Look}: Recover, to right the car"),2.6f);}
             if(crash8Flipped<5)return;
             Crash8Right();
         }
@@ -286,7 +298,7 @@ namespace Amherst
         void Crash8Repair(){
             crash8Window=crash8Hot=crash8Flipped=0;crash8Told=false;crash8Stuck=0;
             crash8Safe=new Vector3(player.x,0,-player.y);
-            Crash8Mend();
+            if(!street13Other&&!missions13Lent)Crash8Mend(touring?1:0);
         }
     }
     public sealed partial class Neighborhood

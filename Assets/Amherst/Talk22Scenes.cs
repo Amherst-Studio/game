@@ -16,6 +16,11 @@ namespace Amherst
             public int a,b,first,second,line;
             public float elapsed,pause,lookUntil,until;
             public bool close,confront;
+            public Voice76.Line76 record76;
+            public Voice76.Line76 reply76;
+            public int speaker76;
+            public bool short76;
+            public float Duration76=>record76!=null?record76.clip.length:Spoken.seconds;
             public bool Exchange => scene.kind==Kind.greet || scene.kind==Kind.insult;
             public bool Background => scene.kind==Kind.phone || scene.kind==Kind.pair;
             public TalkBook22.Line Spoken => response!=null && line>0 ? response.lines[0] : scene.lines[line];
@@ -53,7 +58,8 @@ namespace Amherst
         void TalkSuspend22(float now)
         {
             if (current22.scene==null) return;
-            if (current22.Background)
+            StopTalk76();
+            if (current22.Background&&!current22.short76)
             {
                 interrupted22=current22;
                 interrupted22.until=now+55;
@@ -103,25 +109,32 @@ namespace Amherst
             }
         }
 
-        // Use the same fighter record, attack timing and surrender rules as
-        // Street13. A mirrored pedestrian only changes expression on this peer.
         void TalkConfront22(int slot,float now)
         {
             ref var p=ref memory22.people[slot];
             p.step=0; p.attention=0; p.leaveAlone=now+25;
             if (interrupted22.scene!=null && (slot==interrupted22.a || slot==interrupted22.b)) interrupted22=default;
-            if (slot>=FolkCapacity || TalkMirrored22 || !TalkBody22(slot,out var at,out _)) return;
+            if (slot>=FolkCapacity) return;
+            if (coop16On) Coop29Ask(Coop29Insult,1,folks[slot].id&65535,player,p.opinion,null);
+            else Coop29Confront(slot,p.opinion);
+        }
+        // Nobody squares up to a gun, a bat or a tool, whoever of the players holds it.
+        bool TalkArmed22=>Coop29Guest!=null?Coop29Guest.pose.held is 2 or 3 or >=32 and <=40:Arms29Tool||TalkFirearm22;
+        void Coop29Confront(int slot,int opinion)
+        {
+            if (!TalkBody22(slot,out var at,out _)) return;
             var f=folks[slot];
             if (f.pinned || f.flee>0 || (at-player).sqrMagnitude>36) return;
-            float chance=p.role==Word.elder || p.role==Word.tourist ? .12f : .46f;
-            if (p.role==Word.driver) chance=.7f;
-            if (p.opinion<=-3) chance+=.55f;
-            if (p.opinion>=0) chance=0;
-            if (Feet13 && street13On && !street13Bat && !TalkFirearm22 && f.state!=FolkState.Sitting
+            var role=TalkRole22(slot);
+            float chance=role==Word.elder || role==Word.tourist ? .12f : .46f;
+            if (role==Word.driver) chance=.7f;
+            if (opinion<=-3) chance+=.55f;
+            if (opinion>=0) chance=0;
+            if (Feet13 && street13On && !TalkArmed22 && f.state!=FolkState.Sitting
                 && Valley.Hash01(f.id,221)<chance)
             {
                 Street13Fighter(slot,f);
-                if (f.pinned) return;
+                if (f.pinned){if(!Voice76.Speaking76(100000+f.id))Coop29Speak(1,f.id,f.map,"Say that again!",2);return;}
             }
             // Break the group, then let the normal pavement steering take over.
             if (f.state==FolkState.Sitting) { f.glanceUntil22=0; return; }
@@ -137,10 +150,11 @@ namespace Amherst
         {
             ref var c=ref current22;
             if (c.scene==null) return;
-            if (!TalkCast22(c)) { c=default; return; }
+            if (!TalkCast22(c)) { StopTalk76();c=default; return; }
+            if(c.speaker76!=0&&!Voice76.Playing76(c.speaker76,c.record76)&&c.elapsed+.08f<c.Duration76){c=default;return;}
             TalkBody22(c.a,out var a,out _);
             float d2=(a-player).sqrMagnitude;
-            if (d2>18*18 || c.Exchange && d2>49) { c=default; return; }
+            if (d2>18*18 || c.Exchange && d2>49) { StopTalk76();c=default; return; }
             if (TalkDanger22(c,now) || c.b>=0 && (folks[c.b].map-a).sqrMagnitude>16)
             {
                 TalkSuspend22(now);
@@ -153,20 +167,27 @@ namespace Amherst
                 c.lookUntil=now+1.3f;
                 if (c.pause>0) c.pause+=.75f;
             }
-            if (c.pause>0) { c.pause=Mathf.Max(0,c.pause-dt); return; }
+            if (c.pause>0) {
+                c.pause=Mathf.Max(0,c.pause-dt);
+                if(c.pause==0)StartTalk76(ref c);
+                else return;
+            }
             c.elapsed+=dt;
-            if (c.elapsed<c.Spoken.seconds) return;
-            if (++c.line<(c.response==null ? c.scene.lines.Length : 2))
+            if (c.elapsed<c.Duration76) return;
+            c.record76=null;c.speaker76=0;
+            if (++c.line<(c.short76?Mathf.Min(2,c.scene.lines.Length):c.response==null ? c.scene.lines.Length : 2))
             {
                 c.elapsed=0;
                 c.pause=c.scene.kind==Kind.phone ? 1.25f+1.35f*Valley.Hash01(c.first,22+c.line) : .32f;
                 if (c.lookUntil>now) c.pause+=.7f;
                 return;
             }
-            if (c.confront) TalkConfront22(c.a,now);
+            bool confront76=c.confront;
+            int addressee76=c.a;
             memory22.people[c.a].quiet=now+16;
             ambientAt22=now+5+6*Valley.Hash01(c.first,memory22.serial+8);
             c=default;
+            if(confront76)TalkConfront22(addressee76,now);
         }
 
         // This overrides a walking step, never the ragdoll, a crossing, or
@@ -252,8 +273,8 @@ namespace Amherst
                 if (slot>=FolkCapacity) head=street13Officers[slot-FolkCapacity].rig.head.position+Vector3.up*.34f;
                 else if (!Talk16ReadHead(slot,folks[slot].id,out head,out _)) return false;
             }
-            line=spoken.text;
-            alpha=Mathf.SmoothStep(0,1,Mathf.Min(c.elapsed/.16f,(spoken.seconds-c.elapsed)/.26f));
+            line=c.record76?.text??spoken.text;
+            alpha=Mathf.SmoothStep(0,1,Mathf.Min(c.elapsed/.16f,(c.Duration76-c.elapsed)/.26f));
             return alpha>.005f;
         }
     }

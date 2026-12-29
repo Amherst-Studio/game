@@ -4,6 +4,8 @@
 // In the game: fill Body from the Rigidbody and each Wheel (Grounded, Point, Normal, Force, GroundSpeed, Surface) from its
 // WheelCollider, call Drive.Step, give Body.Force, Body.Torque and Body.Spin (an angular acceleration) to the Rigidbody, simulate, call Drive.After.
 // VehicleSim does the same with its own springs and body: for tests, and for traffic that needs no engine physics.
+// Steering, anti-lock brakes, engine braking and the place of the contact have moved on in Drive10.cs and Handling.cs since; to try
+// a change to the game's cars outside Unity, compile those files themselves (_builds/next30/steersim does).
 using System;
 namespace Amherst {
     public struct Vec {
@@ -43,7 +45,7 @@ namespace Amherst {
         public float[] Spring,Damper,Rest,Travel,Bar,WheelMass,AxleInertia,Drive,BrakeShare,Hand,SteerAxles,GripY,LoadRef,Traction,Coast,Gears,Radius,Rack;
         public float StrutHeight,Torque,ReverseTorque,Fade,ReverseFade,ThrottleRate,Brake,HandAll,Hold,SteerGain,SteerSoft,SteerExtra,SteerMin,SteerMax,Counter,Catch,Spin,GripX,LoadFall,LoadMax,PeakX,PeakY,Shape,RelaxX,RelaxY,
             RestDamping,RestLoad,LatHeight,Abs,ShiftGap,Governor,Power,Stability,Idle,Redline,CruiseUp,ShiftCut,Peak,PeakAt,Fall,Launch,ReverseTop;
-        public bool AnalogBrake,TractionControl,Rally;public float SpinFrom=28,CatchFrom=6,TurboShare,TurboUp=.35f,TurboDown=.2f,TurboFrom=.35f,TurboFull=.55f,StopRate=6,SlideFront;public float[] LockPre={0,0,0},LockPull={0,0,0},LockCoast={0,0,0};public Vec[] Sockets;
+        public bool AnalogBrake,TractionControl,Rally;public float SpinFrom=28,CatchFrom=6,TurboShare,TurboUp=.35f,TurboDown=.2f,TurboFrom=.35f,TurboFull=.55f,StopRate=6,SlideFront,LooseRear;public float[] LockPre={0,0,0},LockPull={0,0,0},LockCoast={0,0,0};public Vec[] Sockets;
         public VehicleTable Copy()=>(VehicleTable)MemberwiseClone();
     }
     public static class Tyre {
@@ -88,7 +90,7 @@ namespace Amherst {
         }
         public float Coast()=>Num.Lerp(T.Coast[0],T.Coast[1],Num.Unlerp(T.Idle,T.Redline*.85f,Rpm));
         public void Step(float dt,float u,float pedal,bool brakes){
-            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),Vd):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
+            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),T.Drive[0]>0?MathF.Min(Vd,MathF.Abs(u)+8):Vd):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
             Demand=Num.Toward(Demand,brakes?0:Num.Sat(pedal),dt*(pedal>Demand?1.7f:.9f));
             if(u<-.3f||(v<1&&pedal<-.05f))Gear=-1;
             else if(v<1||Gear<1)Gear=1;
@@ -153,7 +155,7 @@ namespace Amherst {
             }else Ease=1;
             if(hand)brake=MathF.Max(brake,T.HandAll);
             if(torque>0&&Box.Gear>0)torque*=Box.Pull(v);
-            if(T.TurboShare>0){float to=Num.Sat(Throttle)*Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline);Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?T.TurboUp:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
+            if(T.TurboShare>0){float revs=Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline),to=Num.Sat(Throttle)*revs,spool=T.TurboUp;if(Wheels[2].Surface==Ground.Gravel||Wheels[2].Surface==Ground.Mud){to=MathF.Max(to,.85f*revs*(1-Num.Unlerp(10,30,MathF.Abs(slide))));spool*=.5f;}Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?spool:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
             if(T.Rally&&Box.Gear>0&&torque>0){float top=T.Gears[Box.Gear-1];torque*=Num.Sat((top*1.02f-vd)/(top*.05f));}
             if(T.Rally&&hand)torque*=T.Drive[0]>0?T.Drive[1]>0?.6f:1:.5f;
             if(torque>0&&T.Governor>0)torque*=Num.Sat((T.Governor-v)/.6f);
@@ -214,13 +216,15 @@ namespace Amherst {
         public VehicleSim(VehicleTable t,IGround ground,Vec position=default,float yaw=0){T=t;Ground=ground;Drive=new Drive(t);Body.Position=position;Body.Rotation=Rot.Yaw(yaw);}
         public void Step(float gas,float way,bool hand,float gripScale=1){Drive.Step(Body,gas,way,hand,Wet,Dt,gripScale);Simulate(Dt);Drive.After(Body,Dt);}
         public void Push(float speed){Body.Velocity=Body.Rotation*new Vec(0,0,1)*speed;Drive.Reset();}
+        // As Unity's wheels: at Rest the spring carries the wheel's share of the weight.
+        float Carried(int a){var S=T.Sockets;float back=S[S.Length-1].Z,share=(T.Com.Z-back)/(S[0].Z-back);return .5f*T.Mass*9.81f*(a==0?share:(1-share)/(S.Length/2-1));}
         public void Simulate(float dt){
             var b=Body;Vec up=b.Rotation*new Vec(0,1,0),com=b.Position+b.Rotation*T.Com;
             for(int i=0;i<Drive.Wheels.Length;i++){
                 int a=i>>1;var w=Drive.Wheels[i];Vec top=b.Position+b.Rotation*T.Sockets[i];Ground.At(top.X,top.Z,out float height,out Vec n,out Ground surface);
                 float along=(top.Y-height)*n.Y/MathF.Max(.05f,Vec.Dot(up,n)),ext=along-T.Radius[a],far=T.Travel[a];
                 if(ext>far){w.Grounded=w.Touched=false;w.Force=0;continue;}
-                float rate=w.Touched?(w.Ext-ext)/dt:0,f=T.Spring[a]*(T.Rest[a]*far-ext)+T.Damper[a]*rate;w.Ext=ext;w.Touched=true;if(ext<0)f+=T.Spring[a]*9*-ext;if(T.Rally){float z=.05f;if(ext<z){f+=T.Spring[a]*T.StopRate*(z-ext)*(z-ext)/z+T.Damper[a]*rate*(rate>0?0f:.3f)*(1-MathF.Max(0,ext)/z);}}
+                float rate=w.Touched?(w.Ext-ext)/dt:0,f=Carried(a)+T.Spring[a]*((1-T.Rest[a])*far-ext)+T.Damper[a]*rate;w.Ext=ext;w.Touched=true;if(ext<0)f+=T.Spring[a]*9*-ext;if(T.Rally){float z=.05f;if(ext<z){f+=T.Spring[a]*T.StopRate*(z-ext)*(z-ext)/z+T.Damper[a]*rate*(rate>0?0f:.3f)*(1-MathF.Max(0,ext)/z);}}
                 f=MathF.Max(0,f);w.Grounded=true;w.Point=top-up*along;w.Normal=n;w.Force=f;w.Surface=surface;b.Push(n*f,w.Point+up*T.StrutHeight,com);
             }
             Vec v=b.Velocity+b.Force*(dt/T.Mass);v.Y-=9.81f*dt;b.Velocity=v*MathF.Max(0,1-T.Damping*dt);

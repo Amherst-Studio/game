@@ -62,11 +62,24 @@ namespace Amherst
         partial void CandidoProbeStart();
         // A game from before the lock: whoever had done one of his jobs, or was him, keeps him.
         void CandidoLoaded(){
-            if(!candidoLocked)return;
+            if(!candidoLocked||U4Save.Get(CandidoKey)!=null)return;
             bool had=traveler==3;
             for(int i=0;i<missions13Book.Activities.Length;i++)
                 had|=missions13.Times[i]>0&&missions13Book.Activities[i].Id.StartsWith("vega_",System.StringComparison.Ordinal);
             if(had)CandidoOpen();
+        }
+        // Message 1, ride bit 7. Borrow only the permission, never the save.
+        bool Coop29HasCandido=>!candidoLocked;
+        void Coop29Candido(bool session){
+            if(!candidoLocked||missions13==null||coop16Client)return;
+            bool available=false;
+            if(session)for(int i=1;i<coop16Guests.Length;i++){
+                var g=coop16Guests[i];
+                if(g.here&&g.heard&&(g.ride&128)!=0){available=true;break;}
+            }
+            if(available){
+                if(missions13.Can.Add("candido")&&CandidoSaves&&U4Save.Get(CandidoKey)==null)CandidoSave(0);
+            }else missions13.Can.Remove("candido");
         }
         void CandidoOpen(){
             candidoLocked=false;
@@ -89,20 +102,22 @@ namespace Amherst
         Missions13Actor CandidoThing(string model,Vector2 at,float facing){
             return new Missions13Actor{id=40,kind=A13.Stuff.Thing,here=true,at=at,target=at,facing=facing,body=Missions13Thing(model)};
         }
-        string CandidoUse=>Pad16.UsingPad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E");
         string CandidoGoal=>candidoBeat switch{
             CandidoBeat.Carts=>"Shove the three carts away from Candido's car",
             CandidoBeat.Bag=>"Catch the garment bag",
             CandidoBeat.Return=>"Take the bag back to Candido",
-            CandidoBeat.Start=>"Start the car ("+CandidoUse+" at the driver's door)",
+            CandidoBeat.Start=>Pad16.Text("Start the car ({Use} at the driver's door)"),
             CandidoBeat.Push=>"Push the car. Walk into the back of it",
-            CandidoBeat.Runaway=>"Catch the car ("+CandidoUse+")",
+            CandidoBeat.Runaway=>Pad16.Text("Catch the car ({Use})"),
             _=>""
         };
         // The scene goes on for a few lines after he has been won.
         bool CandidoOn=>candidoLocked||candidoBeat==CandidoBeat.Burning;
         bool CandidoHere=>CandidoOn&&!Valley.Failed("candido")&&missions13.State==A13.State.Idle&&
             (candidoBeat!=CandidoBeat.Waiting||Valley.Hour>=7&&Valley.Hour<20);
+        // He waits three meters from the CVS door: the button belongs to whichever is closer.
+        internal bool CandidoBefore(Vector2 door)=>CandidoTalkable&&(player-candidoMan.at).sqrMagnitude<(player-door).sqrMagnitude;
+        bool CandidoTurn=>CandidoTalkable&&string.IsNullOrEmpty(Rooms19Host.Live?.Prompt);
         bool CandidoTalkable=>candidoBeat==CandidoBeat.Waiting&&candidoMan!=null&&walking&&!aboard14&&Vector2.Distance(player,candidoMan.at)<=3.5f;
 
         void CandidoClear(){
@@ -117,6 +132,10 @@ namespace Amherst
             if(missions13!=null)CandidoClear();
         }
         void CandidoTick(float dt){
+            if(QuestOn84){
+                if(CandidoTalkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Candido);
+                return;
+            }
             if(!CandidoOn||dt<=0){
                 if(candidoMan!=null&&!CandidoOn)CandidoClear();
                 return;
@@ -141,6 +160,7 @@ namespace Amherst
                 var line=candidoLines.Dequeue();
                 candidoLineLeft=A13.Engine.Reading(line.text);
                 Missions13Said(line.who,line.text,candidoLineLeft);missions13Heading1=line.who;
+                candidoLineLeft=missions13SaidLeft;
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool wants=CandidoTalkable||candidoBeat==CandidoBeat.Start||candidoBeat==CandidoBeat.Runaway;
@@ -176,7 +196,7 @@ namespace Amherst
                 var v=player-man.at;
                 if(v.sqrMagnitude<64)man.facing+=Mathf.Clamp(Angle(man.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 if(v.sqrMagnitude<14*14&&candidoNag>9&&!CandidoTalking){candidoNag=0;CandidoSay("HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.");}
-                if(!CandidoTalkable||!e)return;
+                if(!CandidoTurn||!e)return;
                 candidoLines.Clear();candidoLineLeft=0;
                 var south=WorldData.Heading(Vector2.up);
                 candidoRide=new Missions13Actor{id=41,kind=A13.Stuff.Vehicle,here=true,at=CandidoKerb,target=CandidoKerb,facing=south,shape=0,paint=9};
@@ -286,7 +306,7 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Burning);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
-                    Tell(Pad16.Text("Candido unlocked  /  N   TRAVELER  /  he'll phone"),9);
+                    Tell(Pad16.Text(Pad16Hints.Either("Candido unlocked  /  HOLD {Traveler} TO CHOOSE  /  he'll phone","Candido unlocked  /  {Wheel} + {Look}: Switch  /  he'll phone")),9);
                 }break;
                 case CandidoBeat.Burning:
                     if(CandidoTalking)break;
@@ -306,22 +326,26 @@ namespace Amherst
             if(candidoRide!=null&&!cleanFrame)Missions13Car(candidoRide);
             if(candidoMan!=null&&candidoMan.body!=null){
                 Missions13Show(candidoMan,dt);
-                if(candidoBeat==CandidoBeat.Waiting&&page==0)Missions13Column(missions13Warm,CandidoSpot,2.3f,.16f,1.6f);
+                if(candidoBeat==CandidoBeat.Waiting){
+                    if((player-candidoMan.at).sqrMagnitude<64)Wave31(candidoMan.body.rig,candidoMan.body.wave+=dt);
+                    else candidoMan.body.wave=0;
+                }
             }
-            if(candidoBag!=null){Missions13Show(candidoBag,dt);Missions13Column(missions13Cool,candidoBag.at,1.6f,.2f,2);}
+            if(candidoBag!=null)Missions13Show(candidoBag,dt);
             foreach(var cart in candidoCarts)if(cart!=null){cart.liftIn=0;Missions13Show(cart,dt);}
         }
         void CandidoHud(){
             if(!CandidoOn||candidoMan==null)return;
             var goal=CandidoGoal;
             if(goal.Length>0){
+                Task46();
                 Fill(26,90,330,66,missions13Shade);Fill(26,90,3,66,Mint);
                 Text("THE VINTAGE",42,94,306,20,12,Mint,bold);
                 Text(goal,42,114,304,40,15,Milk,bold,TextAnchor.UpperLeft,true);
             }
-            if(CandidoTalkable){
+            if(CandidoTurn){
                 Fill(W*.5f-150,H-160,300,30,missions13Shade);
-                Center(Pad16.Text("E   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
+                Center(Pad16.Text("{Use}   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
             }
         }
         bool CandidoMapVisible=>candidoLocked&&candidoSeen&&Valley.Hour>=7&&Valley.Hour<20;

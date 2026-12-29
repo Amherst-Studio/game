@@ -130,7 +130,7 @@ namespace Amherst
                     if(b<0){Life21Release(a,folks[life21Cast[a].slot],true);continue;}
                     var fa=folks[life21Cast[a].slot];var fb=folks[life21Cast[b].slot];
                     if(folk9Female[fa.rig]!=folk9Female[fb.rig]){
-                        fb.rig=fa.rig;fb.look=(fa.look+1)%FolkLooks.PerRig;
+                        FolkChangeBody(fb,fa.rig);fb.look=(fa.look+1)%FolkLooks.PerRig;
                     }
                     Life21Open(2,a,b,"spill",.45f,(Life21Ending)ending);
                     began=true;return;
@@ -537,7 +537,7 @@ namespace Amherst
             }
         }
         partial void Life21DisputeTick(float dt,Life21Stop stop){
-            if(!Life21On||coop16Client||dt<=0)return;
+            if(!Life21On||!Coop29OwnCrowd||dt<=0)return;
             Life21LoadLines();
             for(int i=0;i<life21Scenes.Length;i++)if(life21Scenes[i].ticket!=0)
                 Life21Advance(ref life21Scenes[i],dt,stop);

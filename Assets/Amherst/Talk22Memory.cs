@@ -39,16 +39,15 @@ namespace Amherst
         }
         Memory22 memory22;
 
-        // Optional integrations for builds with footwear and firearms. There is
-        // no firearm in this tree. A camera shutter must never count as a shot.
+        // A camera shutter must never count as a shot.
         internal bool TalkBarefoot22 { get; set; }
         internal bool TalkFirearm22 { get; set; }
-        internal bool TalkMirrored22 => coop16Client && coop16FolkHeard && !coop16FolkLocal && Coop16Now-coop16FolkLast<=3;
+        internal bool TalkMirrored22 => !Coop29OwnCrowd;
 
         void TalkForget22(int slot)
         {
             if (memory22 == null || (uint)slot>=TalkSlots22) return;
-            if (current22.scene!=null && (current22.a==slot || current22.b==slot)) current22=default;
+            if (current22.scene!=null && (current22.a==slot || current22.b==slot)) {StopTalk76();current22=default;}
             if (interrupted22.scene!=null && (interrupted22.a==slot || interrupted22.b==slot)) interrupted22=default;
             if (prompt22==slot) prompt22=-1;
             memory22.people[slot] = default;
@@ -172,7 +171,7 @@ namespace Amherst
             return TalkSky22(Valley.Hour,Valley.Weather,Valley.Rain,day,gameDay) |
                 TalkPlayer22(Feet13,TriumphRiding,Mathf.Abs(speed)>18 || !street13Other && !touring,
                     Crash8Deepest>.08f,TalkBarefoot22,now<memory22.wetUntil,now<memory22.mudUntil,
-                    street13Bat || TalkFirearm22,StreetStars,StreetCash,traveler);
+                    Arms29Tool || TalkFirearm22,StreetStars,StreetCash,traveler);
         }
 
         bool TalkClear22(Vector2 from,Vector2 to)
@@ -196,6 +195,7 @@ namespace Amherst
         // the crowd. Directed attention is private to the person being bothered.
         internal void TalkDeed22(Word deed,int directed=-1)
         {
+            if(coop16PoliceFor>0)return;
             if (memory22==null) return;
             try { RecordDeed22(deed,directed); }
             catch (Exception error) { TalkFault22(error); }
@@ -210,6 +210,7 @@ namespace Amherst
             m.latest[index]=e;
             bool loud=(deed & (Word.honked|Word.shot|Word.crash))!=0;
             float range=loud ? 40 : deed==Word.bumped ? 7 : 26;
+            int closest76=-1;float distance76=range*range+1;
             for (int i=0;i<TalkSlots22;i++)
             {
                 if (directed>=0 && i!=directed) continue;
@@ -220,10 +221,15 @@ namespace Amherst
                 if (!TalkClear22(at,e.place)) continue;
                 ref var p=ref TalkKnow22(i);
                 m.seen[i*TalkDeeds22+index]=e;
+                if(i<FolkCapacity&&(folks[i].wear&Child22)==0&&folks[i].faction28==0){
+                    float score76=current22.speaker76==100000+folks[i].id?-1:rel.sqrMagnitude;
+                    if(score76<distance76){closest76=i;distance76=score76;}
+                }
                 if ((deed & (Word.shot|Word.ranover|Word.punched|Word.crash))!=0)
                     p.afraid=now+(deed==Word.shot ? 7 : 2.5f);
                 if (deed==Word.stolecar && i<FolkCapacity && folks[i].id==street13LastDriver && rel.sqrMagnitude<12) p.role=Word.driver;
             }
+            if(closest76>=0&&React76(closest76,WordCue76(deed)))TalkAnswered22(closest76,deed);
         }
 
         Word TalkSeen22(int slot,float now,out Word fresh)

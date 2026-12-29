@@ -159,6 +159,7 @@ namespace Amherst
                 if((friend-Valley.PlayerPos).sqrMagnitude<(radio15CarAt-Valley.PlayerPos).sqrMagnitude)
                     radio15CarAt=friend;
             }else radio15CarAt=Valley.CarPos;
+            if(cabin&&!radio15WasCabin&&!Valley.Testing)Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
             Radio15Input(game,cabin);
             Radio15Mix(game,cabin,dt);
             Radio15Captions();
@@ -233,6 +234,17 @@ namespace Amherst
             float ang=Mathf.Atan2(dx,-dy);
             if(ang<0)ang+=Mathf.PI*2;
             return (int)(ang/(Mathf.PI*2)*slots+.5f)%slots;
+        }
+
+        const float Radio15Silent=.2f;
+        // Whoever drove it last left the dial somewhere: a random station, or in one car of five the radio is off.
+        void Radio15Enter(float quiet,float dial){
+            if(radio15DialCount<=0)return;
+            int pick=quiet<Radio15Silent?0:1+Mathf.Min(radio15DialCount-1,(int)(dial*radio15DialCount));
+            radio15On=pick>0;
+            if(radio15On)radio15Station=radio15Dial[pick-1];
+            radio15Show=4;radio15Fade=1;radio15HostCap=false;
+            Radio15RefreshText(false);
         }
 
         void Radio15Choose(int pick){
@@ -408,6 +420,9 @@ namespace Amherst
 
         static UnityWebRequest Radio15OpenClip(string uri,AudioType type){
             var req=UnityWebRequestMultimedia.GetAudioClip(uri,type);
+#if AMHERST_TESTS
+            Hitch36.Current?.Sound(uri);
+#endif
             ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio=true;
             return req;
         }
@@ -473,9 +488,9 @@ namespace Amherst
             bool songChanged=radio15Station==radio15HeardStation&&slot!=radio15HeardSlot&&radio15HeardSlot>=0;
             if(radio15Station!=radio15HeardStation||track!=radio15HeardTrack||slot!=radio15HeardSlot){
                 radio15HeardStation=radio15Station;radio15HeardTrack=track;radio15HeardSlot=slot;
-                radio15HostCap=songChanged;
+                radio15HostCap=songChanged&&radio15Game.Calm31;
                 radio15Show=radio15HostCap?Radio15Talk.Radio15HostSeconds:4;Radio15RefreshText(radio15HostCap);
-            }else if(radio15HostCap&&local>=Radio15Talk.Radio15HostSeconds){
+            }else if(radio15HostCap&&(!radio15Game.Calm31||local>=Radio15Talk.Radio15HostSeconds)){
                 radio15HostCap=false;radio15Show=4;Radio15RefreshText(false);
             }
             if(radio15Show>0)radio15Show=Mathf.Max(0,radio15Show-(Valley.Paused?0:Valley.RealDt));
@@ -512,7 +527,7 @@ namespace Amherst
         void Radio15DrawCard(){
             float a=radio15Fade;
             var shade=new Color(.018f,.03f,.044f,.88f*a);
-            float x=26,y=Hud.H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
+            float x=26,w=radio15HostCap?372:300,h=radio15HostCap?66:50,y=Hud.H-244-h;
             Radio15Fill(x,y,w,h,shade);
             Color dial=new Color(.68f,.765f,.77f);
             if(radio15On&&Radio15LiveIndex(radio15Station)>=0)dial=radio15Book[radio15Station].Dial;
@@ -630,6 +645,15 @@ namespace Amherst
             }
             if(radio15DialCount!=6||songs<18)fails++;
             Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
+            // Getting in: off in one of five, else every station can come up.
+            int silent=0;var came=new int[radio15DialCount];
+            for(int n=0;n<1000;n++){
+                Radio15Enter(UnityEngine.Random.value,UnityEngine.Random.value);
+                if(radio15On)came[Radio15LiveIndex(radio15Station)]++;else silent++;
+            }
+            bool mixed=silent>140&&silent<260&&Array.TrueForAll(came,n=>n>70);
+            if(!mixed)fails++;
+            Debug.Log((mixed?"PROBE PASS ":"PROBE FAIL ")+"getting in 1000 times: off "+silent+", stations "+string.Join(" ",came));
             // The wheel over the game, once on a station and once on "Radio off".
             string shots=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             // The listening above ran without the game: let the radio find it again, or it draws nothing.

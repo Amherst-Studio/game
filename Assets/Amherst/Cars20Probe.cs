@@ -358,7 +358,7 @@ namespace Amherst
             var map=player+Direction(heading)*7;
             var g=coop16Guests[1];
             g.here=g.heard=true;g.flags=F16Coupe|F16Parked|F16Walking;g.map=map+new Vector2(3,0);g.parkedMap=map;g.parkedHeading=heading+Mathf.PI*.5f;
-            g.lift=.08f;g.spray=1+9+Shops15Places.Paints*2;g.at=data.World(g.map,0);
+            Coop29HearLook(1,new Coop29Look{seat=1,paint=10,finish=2,spare0=8});g.at=data.World(g.map,0);
             for(int i=0;i<20;i++){Coop16ShowPlayer(g,.02f);yield return null;}
             float hub=g.hubs[0]?g.hubHome[0].y-g.hubs[0].localPosition.y:0;
             bool colour=g.coat&&((Vector4)(g.coat.GetColor("_BaseColor")-Shops15Places.Paint[9])).magnitude<.01f;

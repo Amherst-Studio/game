@@ -10,7 +10,7 @@ namespace Amherst {
         void ChangeWeather(int n){
             weather=Mathf.Clamp(n,0,3);
             LightingPreset();
-            Tell(conditions[weather]+"    /    Y   Weather     T   Time of day",2.6f);
+            Tell(conditions[weather]+"    /    "+Pad16Hints.Either("{Weather} Weather     {TimeOfDay} Time of day","{Wheel} + {Look}: Weather, Time of day"),2.6f);
         }
         void Climate(float dt){
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);

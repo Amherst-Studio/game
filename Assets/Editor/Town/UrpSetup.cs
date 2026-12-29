@@ -37,7 +37,13 @@ namespace Amherst.Town
             PlayerSettings.SetStaticBatchingForPlatform(BuildTarget.StandaloneOSX,false);
             EditorGraphicsSettings.defaultMeshBufferTarget=DefaultMeshBufferTarget.Raw;
             var graphics=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
-            graphics.FindProperty("m_BrgStripping").intValue=(int)BatchRendererGroupStrippingMode.KeepAll;graphics.ApplyModifiedPropertiesWithoutUndo();
+            graphics.FindProperty("m_BrgStripping").intValue=(int)BatchRendererGroupStrippingMode.KeepAll;
+            // Scene detection misses the exponential fog enabled at runtime.
+            graphics.FindProperty("m_FogStripping").intValue=1;
+            graphics.FindProperty("m_FogKeepExp").boolValue=true;
+            graphics.FindProperty("m_FogKeepLinear").boolValue=false;
+            graphics.FindProperty("m_FogKeepExp2").boolValue=false;
+            graphics.ApplyModifiedPropertiesWithoutUndo();
             var data=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(DataPath);
             if(!data){
                 var make=typeof(UniversalRenderPipelineAsset).GetMethod("CreateRendererAsset",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public);

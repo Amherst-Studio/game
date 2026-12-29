@@ -238,14 +238,16 @@ namespace Amherst
 
         public void Market15Advance(float dt,float hour,float night){
             if(dt<0)dt=0;
+            bool paid=false;
             if(market15HaveHour){
                 float dh=hour-market15Hour;
-                if(dh<-12f){dh+=24f;Market15NewDay();}
+                if(dh<-12f){dh+=24f;paid=Market15NewDay();}
                 float expect=dt*(24f/(48f*60f));
                 if(dh>expect+.08f)market15Clock+=(dh-expect)*120f;
             }
             market15Hour=hour;market15HaveHour=true;
             market15Clock+=dt;
+            if(paid)Market15SaveNow();
             int steps=0;
             float pace=night>.5f?.5f:1f;
             while(market15Clock>=Market15Step&&steps<Market15CatchCap){
@@ -276,17 +278,19 @@ namespace Amherst
             market15Hour=now;market15HaveHour=true;
         }
 
-        void Market15NewDay(){
+        bool Market15NewDay(){
+            bool paid=false;
             market15DayId++;
             for(int i=0;i<8;i++)market15DayHits[i]=0;
             for(int i=0;i<Market15Count;i++){
                 market15Open[i]=market15Price[i];
                 if(Market15Div[i]>0&&market15Shares[i]>0&&market15Game!=null){
                     int pay=Mathf.Max(1,Mathf.RoundToInt(Market15Div[i]*market15Shares[i]));
-                    market15Game.StreetPay(pay,"dividend");
+                    market15Game.StreetPay(pay,"dividend");paid=true;
                 }
             }
             market15Serial++;
+            return paid;
         }
 
         void Market15StepOnce(float pace,float night){
@@ -422,9 +426,10 @@ namespace Amherst
             return Market15MaxBuyAt(market15Price[i],cash);
         }
 
-        public bool Market15Buy(Homecoming game,int i,int shares,out string why){
+        public bool Market15Buy(Homecoming game,int i,int shares,out string why,bool fill=false){
+            if(!market15Ready||game==null||game!=market15Game||!game.Street13CanBank){why="Market unavailable";return false;}
             why="";
-            if(game==null||(uint)i>=Market15Count||shares<=0){why="No trade";return false;}
+            if((uint)i>=Market15Count||shares<=0){why="No trade";return false;}
             int cost=Market15BuyCost(i,shares);
             if(game.StreetCash<cost){why="Not enough cash";return false;}
             game.StreetPay(-cost,"shares");
@@ -433,19 +438,25 @@ namespace Amherst
             market15Avg[i]=had<=0?paid:(market15Avg[i]*had+paid*shares)/(had+shares);
             market15Shares[i]=had+shares;
             market15Serial++;
+            if(fill)Market15CancelLimit(i);
+            Market15SaveNow();
             why="Bought "+shares+" "+Market15Symbol[i];
             return true;
         }
 
-        public bool Market15Sell(Homecoming game,int i,int shares,out string why){
+        public bool Market15Sell(Homecoming game,int i,int shares,out string why,bool fill=false){
+            if(!market15Ready||game==null||game!=market15Game||!game.Street13CanBank){why="Market unavailable";return false;}
             why="";
-            if(game==null||(uint)i>=Market15Count||shares<=0){why="No trade";return false;}
+            if((uint)i>=Market15Count||shares<=0){why="No trade";return false;}
             if(market15Shares[i]<shares){why="Not enough shares";return false;}
             int gain=Market15SellGain(i,shares);
+            if(gain>Wallet.CashLimit-game.StreetCash){why="Wallet full";return false;}
             if(gain>0)game.StreetPay(gain,"shares");
             market15Shares[i]-=shares;
             if(market15Shares[i]==0)market15Avg[i]=0;
             market15Serial++;
+            if(fill)Market15CancelLimit(i);
+            Market15SaveNow();
             why="Sold "+shares+" "+Market15Symbol[i];
             return true;
         }
@@ -474,9 +485,8 @@ namespace Amherst
             if(!hit)return;
             int shares=market15LimShares[i];
             string why;
-            bool ok=side==1?Market15Buy(market15Game,i,shares,out why):Market15Sell(market15Game,i,shares,out why);
+            bool ok=side==1?Market15Buy(market15Game,i,shares,out why,true):Market15Sell(market15Game,i,shares,out why,true);
             if(ok){
-                market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
                 market15FillNote=why;
                 Market15OfferBanner(why+" filled");
             }else if(side==1&&why=="Not enough cash"){
@@ -619,7 +629,7 @@ namespace Amherst
         }
 
         public void Market15SaveNow(){
-            if(!market15Ready)return;
+            if(!market15Ready||market15Game==null||!market15Game.Street13CanBank)return;
             try{
                 var inv=CultureInfo.InvariantCulture;
                 var sb=new System.Text.StringBuilder(2048);
@@ -634,7 +644,10 @@ namespace Amherst
                 }
                 sb.Append('|');
                 for(int i=0;i<8;i++){if(i>0)sb.Append(',');sb.Append(market15DayHits[i]);}
-                Homecoming.U4Save.Set(Market15SaveKey,sb.ToString());
+                // The wallet, holdings and any consumed order share one atomic file replacement.
+                string book=sb.ToString();
+                market15Game.Street13StageCash();
+                Homecoming.U4Save.Set(Market15SaveKey,book);
                 Homecoming.U4Save.Flush();
             }catch(Exception){}
         }

@@ -28,7 +28,9 @@ namespace Amherst {
             foreach(var batch in block.elements)
                 if(StandsInBlock(batch.Key))foreach(var pose in batch.Value)StandHouse(block.root.transform,batch.Key,pose);
         }
+        bool waitingHomes72;
         void StandHomes(Vector3 eye){
+            waitingHomes72=false;
             var home=WorldData.Cell(new Vector2(eye.x,-eye.z));
             for(int k=standing.Count-1;k>=0;k--){
                 var d=standing[k]-home;
@@ -50,6 +52,7 @@ namespace Amherst {
                     if(go){if(go.activeSelf!=want)go.SetActive(want);}
                     // Until its turn comes a house is drawn the old way (GatherHomes).
                     else if(want&&made<StandBudget){group.near[n]=StandHouse(transform,HomeModel(site.slot),site.matrix);made++;}
+                    else if(want)waitingHomes72=true;
                 }
             }
         }

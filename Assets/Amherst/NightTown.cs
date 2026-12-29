@@ -58,9 +58,8 @@ namespace Amherst {
 
         // Shop windows of a block's landmark mesh: one source of light for about five metres of frontage.
         // The nearest ones light the street with a real lamp (NightHomes.cs).
-        void ShopsRead(Block block,SurfaceBuffers src){
-            block.shops=null;
-            if(src.groupCount<=9||src.groups[9].Count<3||src.normals==null)return;
+        static HomeLight[] ShopsRead(SurfaceBuffers src){
+            if(src.groupCount<=9||src.groups[9].Count<3||src.normals==null)return null;
             var found=new Dictionary<Vector3Int,(Vector3 at,Vector3 ahead,int count,int shop)>();
             var ix=src.groups[9];
             for(int k=0;k+2<ix.Count;k+=3){
@@ -77,12 +76,12 @@ namespace Amherst {
                 centre.y+=1.5f-above;
                 found[key]=(sum.at+centre,sum.ahead+ahead.normalized,sum.count+1,(int)(uv.x%1000));
             }
-            if(found.Count==0)return;
+            if(found.Count==0)return null;
             var list=new HomeLight[found.Count];
             int n=0;
             foreach(var f in found.Values)
                 list[n++]=new HomeLight{at=f.at/f.count,ahead=f.ahead.normalized,size=f.shop,kind=2};
-            block.shops=list;
+            return list;
         }
         // 0 by day, up from sunset with the lights inside.
         static float ShopDark=>Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));

@@ -50,6 +50,7 @@
         {"name":"PadAim","type":"Button","id":"a27e1b10-5c1d-4a6e-9d31-27c0aa000004","expectedControlType":"Button"},
         {"name":"PadFire","type":"Button","id":"a27e1b10-5c1d-4a6e-9d31-27c0aa000005","expectedControlType":"Button"},
         {"name":"PadReload","type":"Button","id":"a27e1b10-5c1d-4a6e-9d31-27c0aa000006","expectedControlType":"Button"},
+        {"name":"Stomp","type":"Button","id":"f30f30a1-7c1d-4b6e-9a31-27c0aa000030","expectedControlType":"Button"},
         {"name":"Jump","type":"Button","id":"29dfd09c-ac98-41de-bae3-aacbedffcb54","expectedControlType":"Button"},
         {"name":"Glance","type":"Button","id":"815d4f08-5581-4199-b3ad-782d0619db98","expectedControlType":"Button"},
         {"name":"Wheel","type":"Button","id":"054e8772-17a7-418c-9be2-54c9c4b7ebbb","expectedControlType":"Button"}
@@ -95,13 +96,14 @@
         {"name":"","id":"cda4d620-31f1-40cf-87a5-014fc04c5ae1","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"PadGreet"},
         {"name":"RightBracket","id":"86bbd43f-272a-57f9-af6e-0202d61c5e9d","path":"<Keyboard>/rightBracket","groups":"KeyboardMouse","action":"Insult"},
         {"name":"","id":"6a3610e5-bbd7-4b1e-93bf-03aee67e19a3","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadInsult"},
-        {"name":"","id":"4e3dfcb3-71c7-442b-8a62-803c28c5e767","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadKnife"},
+        {"name":"","id":"4e3dfcb3-71c7-442b-8a62-803c28c5e767","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"PadKnife"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000001","path":"<Mouse>/rightButton","groups":"KeyboardMouse","action":"Aim"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000002","path":"<Mouse>/leftButton","groups":"KeyboardMouse","action":"Fire"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000003","path":"<Keyboard>/r","groups":"KeyboardMouse","action":"Reload"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000004","path":"<Gamepad>/leftTrigger","groups":"Gamepad","action":"PadAim"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000005","path":"<Gamepad>/rightTrigger","groups":"Gamepad","action":"PadFire"},
         {"name":"","id":"b27e1b10-5c1d-4a6e-9d31-27c0bb000006","path":"<Gamepad>/buttonWest","groups":"Gamepad","action":"PadReload"},
+        {"name":"","id":"f30f30b1-7c1d-4b6e-9a31-27c0bb000030","path":"<Keyboard>/semicolon","groups":"KeyboardMouse","action":"Stomp"},
         {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/buttonSouth","groups":"Gamepad","action":"Jump"},
         {"name":"","id":"44e8cac9-5df7-4fa4-9e44-d1bc31a312cb","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"Glance"},
         {"name":"","id":"7d06156d-6ab2-4ba2-89b5-b2d90423f16c","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"Wheel"}

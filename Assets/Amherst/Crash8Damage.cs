@@ -41,6 +41,7 @@ namespace Amherst
             public int hits;
             public bool brokenLeft,brokenRight,screenBroken,gt;
             public Vector3 screenAt;
+            internal readonly Pane80 pane80=new Pane80();
         }
         struct Crash8Blow { public int which;public Vector3 centre,inward,slide;public float dv;public bool scrape; }
         sealed class Crash8Fold {
@@ -98,6 +99,7 @@ namespace Amherst
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
                 part.glass=m!=null&&m==windshield;
+                if(part.glass)SamplePane80(made.pane80,part.rest,part.triangles,part.toBody);
                 part.copy.name=stock.name;
                 // Buffers exist before the first hit, so the swap costs nothing then.
                 copy.MarkDynamic();copy.UploadMeshData(false);
@@ -135,14 +137,19 @@ namespace Amherst
 
         // ---- what a hit asks for ----
         // point and normal in world space; dv is the speed the hit took off.
+        readonly uint[] coop29Dents=new uint[2];
         void Crash8Dent(Vector3 point,Vector3 normal,float dv){
             if(Valley.Headless)return;
             crash8Watch_.Restart();
             var back=Quaternion.Inverse(chassis.rotation);
             Crash8DentOther(point,normal,dv);
-            if(dv>2.5f){
+            if(dv>=2.5f&&!FleetOwn78&&!street13Other&&!missions13Lent){
                 int which=touring?1:0;
                 Crash8Prepare(which);
+                var local=back*(point-chassis.position);
+                int shift=(Mathf.Abs(local.z)>1.35f?(local.z>0?0:1):local.x<0?2:3)*8;
+                uint depth=(uint)Mathf.Max(1,Mathf.RoundToInt(255*Crash8Push(dv)/Crash8MaxDent));
+                if(depth>((coop29Dents[which]>>shift)&255))coop29Dents[which]=(coop29Dents[which]&~(255u<<shift))|(depth<<shift);
                 if(crash8Blows.Count<8)crash8Blows.Enqueue(new Crash8Blow{which=which,centre=back*(point-chassis.position),inward=(back*normal).normalized,dv=dv});
                 crash8DentHits++;
             }
@@ -150,7 +157,7 @@ namespace Amherst
         }
         // Metal dragged along something: paint comes off, no dent. Called by the spark pass.
         void Crash8Scar(Vector3 point,Vector3 slide){
-            if(crash8Bodies[touring?1:0]==null)return;
+            if(FleetOwn78||street13Other||missions13Lent||crash8Bodies[touring?1:0]==null)return;
             var back=Quaternion.Inverse(chassis.rotation);
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;
@@ -205,6 +212,7 @@ namespace Amherst
                 mesh.SetNormals(part.normals);
                 if(part.split){
                     part.split=false;
+                    LifeFx82("fx.glass",part.view.bounds.center,.35f,1.16f);
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
                     part.view.sharedMaterials=new[]{part.materials[0],crash8DeadLamp};
@@ -597,6 +605,7 @@ namespace Amherst
         internal float Crash8BeamShare=>1-(Crash8LampBroken(1)?.45f:0)-(Crash8LampBroken(-1)?.45f:0);
 
         // A struck traffic car: the shared shell is copied for that car only.
+        internal static int impactFrame38=-1;
         void Crash8DentOther(Vector3 point,Vector3 normal,float dv){
             if(Valley.Headless)return;
             var struck=crash8Other!=null?crash8Other.attachedRigidbody:null;
@@ -611,9 +620,10 @@ namespace Amherst
                 }
                 // Looks only here: a car found by position is not marked as damaged, so it
                 // drives on or waits exactly as it did before (Crash8Traffic reads damage).
-                if(struck!=null)s.damage=Mathf.Max(s.damage,dv);
+                if(struck!=null&&dv>5)s.damage=Mathf.Max(s.damage,dv);
                 float push=Mathf.Clamp((dv-3)*.024f,0,.24f);
                 if(push<.012f||crash8Folds.Count>3)return;
+                impactFrame38=Time.frameCount;
                 var shell=town.Crash8FleetShell(s.type);
                 if(shell==null)return;
                 if(s.dent==null){
@@ -634,15 +644,16 @@ namespace Amherst
             }
             crash8Busy=null;crash8Folding=null;
             crash8Blows.Clear();crash8Folds.Clear();crash8ScrapeQueued=false;
-            crash8Steam=0;
         }
-        // Put every panel back.
-        void Crash8Mend(){
+        void Crash8Mend(int which=-1){
             Crash8Finish();
             for(int b=0;b<2;b++){
+                if(which>=0&&which!=b)continue;
+                coop29Dents[b]=0;
                 var body=crash8Bodies[b];
                 if(body==null)continue;
                 foreach(var part in body.parts){
+                    if(!part.dirty&&!part.moved&&!part.split)continue;
                     Array.Clear(part.scar,0,part.scar.Length);
                     part.dirty=part.split=false;
                     Array.Clear(part.off,0,part.off.Length);
@@ -656,7 +667,8 @@ namespace Amherst
                     part.filter.sharedMesh=part.stock;
                     part.view.sharedMaterials=part.materials;
                 }
-                foreach(var layer in new[]{body.scratch,body.screen,body.lamp}){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
+                static void ClearLayer(Crash8Layer layer){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
+                ClearLayer(body.scratch);ClearLayer(body.screen);ClearLayer(body.lamp);
                 Car10Clear(body);
                 body.deepest=0;body.hits=0;body.brokenLeft=body.brokenRight=body.screenBroken=false;
             }

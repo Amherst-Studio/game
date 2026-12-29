@@ -25,7 +25,7 @@ namespace Amherst
             public int seed, count, attempts, sample, trips, hit;
             public float clock, pause, cool, struck, reveal, nerve, margin, stall, stallAt, rate = 1, blocked;
             public WildMind22 mind;
-            public bool shown, reverse, done, daring;
+            public bool shown, reverse, done, daring, nearCat76;
             // The deer that watches for the others: the first one still on its feet.
             public int Lead { get { for (int i = 0; i < count; i++) if (bodies[i].down <= 0) return i; return -1; } }
             public bool Birds => kind == K22.Crow || kind == K22.Pigeon || kind == K22.Goose;
@@ -36,7 +36,7 @@ namespace Amherst
                 clock = pause = cool = struck = reveal = margin = stall = stallAt = blocked = 0;
                 rate = 1;
                 mind = WildMind22.Open;
-                shown = reverse = done = false;
+                shown = reverse = done = nearCat76 = false;
                 state = WildState22.Feeding;
                 site = default;
                 notice = default;
@@ -73,6 +73,12 @@ namespace Amherst
             {
                 g.notice = WildSense22(WildMap22(g.bodies[lead].feet), deer);
                 g.sample = sample;
+                if (g.shown && g.kind == K22.Cat)
+                {
+                    float gap76 = (WildMap22(g.bodies[lead].feet) - player).sqrMagnitude;
+                    if (!g.nearCat76 && gap76 < 25) { g.nearCat76 = true; Fx76("cat", g.bodies[lead].feet, .55f); }
+                    if (gap76 > 144) g.nearCat76 = false;
+                }
             }
             if (g.state == WildState22.Perched)
             {
@@ -139,6 +145,15 @@ namespace Amherst
                         return;
                     }
                 }
+            }
+            // One alarm per flock as the lead animal bolts.
+            if (g.shown)
+            {
+                string call76 = g.kind switch {
+                    K22.Deer => "deer", K22.Crow => "crow", K22.Pigeon => "pigeon",
+                    K22.Goose => "geese", K22.Chicken => "chicken", K22.Squirrel => "squirrel", _ => null
+                };
+                if (call76 != null) Fx76(call76, g.bodies[lead].feet, g.kind == K22.Squirrel ? .4f : .85f);
             }
             g.state = WildState22.Moving;
             g.clock = Mathf.Max(0, g.clock - g.pause);

@@ -272,7 +272,7 @@ namespace Amherst
                     FolkClear();folkCentre=FolkEye;
                     var f=FolkMake(0,at,face);
                     f.rig=rig;f.look=0;f.wear=0;f.state=FolkState.Standing;f.act=Doing.Bus;f.clock=1e6f;f.pace=0;f.face=at+Direction(face);
-                    f.scale=f.wide=1;f.jogger=false;f.lead=-1;
+                    f.scale=f.wide=Stature27.Of(folk9Prefabs[rig].name);f.jogger=false;f.lead=-1;
                     var eye=at+Direction(face)*2.55f;
                     HoldCamera(data.World(eye,f.lift+1.25f),data.World(at,f.lift+.92f),45);
                     folkTarget=1;folkCheck=1e9f;anchorClock=1e9f;

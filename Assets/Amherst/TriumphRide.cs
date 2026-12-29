@@ -45,8 +45,8 @@ namespace Amherst
         // What the frame began with, to take the car's F back.
         Vector2 triumphFrom,triumphSeat;float triumphFacing;Overpasses.Deck triumphDeck;bool triumphView;
         // For the other systems: the rider counts as driving, and the F of this frame is the bike's.
-        internal bool TriumphRiding=>triumphState==TriumphState.Riding;
-        internal float TriumphSpeed=>TriumphRiding?triumphBike.Speed:0;    // m/s
+        internal bool TriumphRiding=>Coop29Guest!=null?((Coop29Guest.flags&F16Triumph)!=0):triumphState==TriumphState.Riding;
+        internal float TriumphSpeed=>Coop29Guest!=null?(TriumphRiding?Coop29Guest.speed:0):TriumphRiding?triumphBike.Speed:0;    // m/s
         internal bool TriumphDoor()=>triumphClaim||Bike29Claim||Bike29Riding;
         // Read and written by the probe.
         bool triumphScripted;float triumphLastHit;int triumphHits;
@@ -170,7 +170,7 @@ namespace Amherst
             if(triumphBike==null)triumphBike=new Bike(VehicleTables.Motorcycle,new TriumphGround{game=this},at.x,-at.y,bearing);
             triumphBike.X=at.x;triumphBike.Z=-at.y;triumphBike.Heading=bearing;triumphBike.Wet=rain;
             triumphBike.Reset();
-            triumphState=TriumphState.Parked;triumphPlaced=true;triumphBank=0;
+            triumphState=TriumphState.Parked;triumphPlaced=true;triumphBank=0;triumphParkAfterSlide=false;
             triumphWas=triumphNow=TriumphTake();
         }
         bool TriumphStandable(Vector2 p,float r){
@@ -208,7 +208,7 @@ namespace Amherst
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);
-            if(TriumphGap(player,parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f)<gap)return false;
+            if(TriumphGap(player,parked+nose*OwnOffset78,nose,OwnWidth78,OwnLength78)<gap)return false;
             if(Near14(out _)&&TriumphGap(player,rideCar14.lane,rideCar14.forward,body14.width,body14.length)<gap)return false;
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
@@ -262,18 +262,20 @@ namespace Amherst
             triumphCamYaw=triumphBike.Heading;triumphViewBefore=onFootView;onFootView=false;
             player=lastPose=triumphSeat=TriumphBikeMap;
             cruise=false;gaze=pitch=0;
-            Tell("W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",6);
+            Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Brake  /  {Left} {Right} Lean  /  {JumpBrake} Rear brake  /  {Run} Edge  /  {Camera} View  /  {EnterExit} Get off","{Gas} Throttle / {Brake} Brake / {Move} Lean / {RearBrake} Rear brake / {Wheel} Push / {BikeView} View / {Dismount} Get off"),6);
         }
         // Back on foot beside the bike, on the first clear side.
         bool TriumphDismount(){
             var at=TriumphBikeMap;
             float h=triumphBike.Heading;
             Vector2 f=Direction(h),r=Direction(h+Mathf.PI*.5f);
+            if(forceSide94>0)r=-r;
             Span<Vector2> tries=stackalloc Vector2[]{-r*.95f,r*.95f,-r*1.5f,r*1.5f,-f*1.8f,f*1.8f,-r*.95f-f,r*.95f-f};
             float ground=data.Height(at)+town.WalkLift(at);
             foreach(var offset in tries){
                 var p=at+offset;
                 if(!TriumphStandable(p,.3f)||Mathf.Abs(data.Height(p)+town.WalkLift(p)-ground)>.6f)continue;
+                Coop29ParkMount(0,at,h);
                 triumphState=TriumphState.Parked;
                 triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
                 TriumphGiveMove10();
@@ -284,7 +286,10 @@ namespace Amherst
             Tell("No room to get off here");
             return false;
         }
-        void TriumphThrow(){
+        bool triumphParkAfterSlide;
+        void TriumphThrow(bool jump70=false){
+            // A host park is synchronous and resets the bike's velocity and lean.
+            triumphParkAfterSlide=coop16On&&Coop29Pilot(0)==Coop16Me;
             var b=triumphBike;
             float s=Mathf.Sin(b.Heading),c=Mathf.Cos(b.Heading);
             var speedNow=new Vector3(b.U*s+b.V*c,0,b.U*c-b.V*s);
@@ -299,11 +304,11 @@ namespace Amherst
             move10Known=true;move10On=true;
             triumphDoll=false;
             if(move10On){
-                Move10Begin();
-                triumphDoll=Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
+                if(!jump70)Move10Begin();
+                triumphDoll=jump70?BailKnock70(speedNow,b.Lean>=0?1:-1):Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
             }
             if(!triumphDoll){TriumphGiveMove10();triumphLie=3;}
-            Tell("Down  /  walk up to the bike and press F to pick it up",5);
+            Tell("Down  /  walk up to the bike and press "+Pad16Hints.Either("{EnterExit}","{Board}")+" to pick it up",5);
         }
 
         // ---------------------------------------------------------------- the frame
@@ -313,6 +318,8 @@ namespace Amherst
             if(!TriumphReady)return;
             TriumphFind();
             if(triumphModel==null)return;
+            if(Coop29Remote(0)){triumphModel.gameObject.SetActive(false);return;}
+            if(!triumphPlaced&&coop29Mounts[0].number!=0)TriumphParkAt(Coop29At(coop29Mounts[0]),coop29Mounts[0].yaw);
             if(!triumphPlaced){TriumphHome();if(!triumphPlaced)return;}
             triumphOnFootBefore=walking;
             triumphFrom=player;triumphFacing=heading;triumphDeck=floor;triumphView=onFootView;
@@ -325,6 +332,10 @@ namespace Amherst
             if(triumphState==TriumphState.Riding&&(!walking||aboard14||(player-triumphSeat).sqrMagnitude>4)){TriumphAbandon();return;}
             var at=TriumphBikeMap;
             bool loaded=town.Tile(at)!=null;
+            if(triumphParkAfterSlide&&(!loaded||triumphBike.Speed<.5f)){
+                triumphParkAfterSlide=false;
+                Coop29ParkMount(0,at,triumphBike.Heading);
+            }
             triumphModel.gameObject.SetActive(loaded);
             if(!loaded)return;
             triumphClaim=triumphEnter&&(triumphState==TriumphState.Riding||TriumphNearest());
@@ -369,6 +380,7 @@ namespace Amherst
         }
         // R, a map jump or a load took the player away: leave the bike standing where it was.
         void TriumphAbandon(){
+            Coop29ParkMount(0,TriumphBikeMap,triumphBike.Heading);
             triumphState=TriumphState.Parked;
             triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
             TriumphGiveMove10();onFootView=false;ReleaseCamera();
@@ -388,7 +400,7 @@ namespace Amherst
                     player=triumphSeat=TriumphMap(triumphShown.at);heading=bodyAngle=triumphShown.heading;
                     if(triumphClaim){
                         toast="";
-                        if(triumphBike.Speed>1.5f)Tell("Stop to get off",2);
+                        if(triumphBike.Speed>BailSpeed70){triumphBike.Drop(Fall.Slide);TriumphThrow(true);}
                         else TriumphDismount();
                     }
                 }else if(triumphClaim&&walking&&triumphOnFootBefore&&!Bike29Riding&&!Bike29Claim){
@@ -396,9 +408,10 @@ namespace Amherst
                     if(triumphState==TriumphState.Down){
                         if(triumphBike.Speed<.5f){
                             triumphBike.Reset();triumphState=TriumphState.Parked;triumphWas=triumphNow=TriumphTake();
-                            Tell("Bike picked up  /  F to get on",3);
+                            Tell("Bike picked up  /  "+Pad16Hints.Either("{EnterExit}","{Board}")+" to get on",3);
                         }
-                    }else TriumphMount();
+                    }else if(coop16On)Coop29RequestMount(0,TriumphBikeMap,triumphBike.Heading);
+                    else TriumphMount();
                 }
             }
             // The doll has got up again.
@@ -430,7 +443,12 @@ namespace Amherst
         }
         // Two-bone reach: swing the joint toward 'pole' so the end lands on 'target'.
         static void TriumphLimb(Transform upper,Transform lower,Transform end,Vector3 target,Vector3 pole){
-            float a=Vector3.Distance(upper.position,lower.position),b=Vector3.Distance(lower.position,end.position);
+            TriumphReach94(upper,lower,end.position,target,pole);
+        }
+        // A palm can sit beyond the wrist. Rotate its offset with the forearm.
+        static void TriumphReach94(Transform upper,Transform lower,Vector3 point,Vector3 target,Vector3 pole){
+            var end=lower.InverseTransformPoint(point);
+            float a=Vector3.Distance(upper.position,lower.position),b=Vector3.Distance(lower.position,point);
             var reach=target-upper.position;
             float d=Mathf.Clamp(reach.magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
             var dir=reach.normalized;
@@ -438,7 +456,7 @@ namespace Amherst
             float along=(a*a+d*d-b*b)/(2*d),out_=Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
             var joint=upper.position+dir*along+side*out_;
             upper.rotation=Quaternion.FromToRotation(lower.position-upper.position,joint-upper.position)*upper.rotation;
-            lower.rotation=Quaternion.FromToRotation(end.position-lower.position,upper.position+dir*d-lower.position)*lower.rotation;
+            lower.rotation=Quaternion.FromToRotation(lower.TransformPoint(end)-lower.position,upper.position+dir*d-lower.position)*lower.rotation;
         }
         // The sitting clip of the car seat, moved to the saddle, hands on the grips and feet on the pegs.
         void TriumphSit(Quaternion turn,TriumphPose p){
@@ -471,7 +489,7 @@ namespace Amherst
             triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
-                var eye=p.at+turn*new Vector3(0,1.5f,-.18f);
+                var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
                 HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }

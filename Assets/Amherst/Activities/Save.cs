@@ -82,6 +82,11 @@ namespace Amherst {
     // One snapshot shared by the main game and the independently saving hosts.
     // Keep each subsystem's existing wire format, including the mission checksum.
     internal sealed class ProgressFile {
+        internal int earned78 {
+            get=>int.TryParse(Get("dealer78.earned"),out int sum)?sum:0;
+            set=>Set("dealer78.earned",value.ToString(CultureInfo.InvariantCulture));
+        }
+        internal bool invited78 {get=>Get("dealer78.invited")=="1";set=>Set("dealer78.invited",value?"1":"0");}
         const int Version=1;
         readonly JObject entries=new JObject();
         readonly JObject snapshot=new JObject{["version"]=Version};

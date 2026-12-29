@@ -1,0 +1,8460 @@
+{
+ "lines": [
+  {
+   "group": "people.greet.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Hey, how's it going?",
+   "file": "p0_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Another bank. Just what we needed.",
+   "file": "p0_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Great day for a canoe.",
+   "file": "p0_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Yeah, I found the keys.",
+   "file": "p0_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 200,
+   "female": true,
+   "text": "In the freezer. Long story.",
+   "file": "p0_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 200,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p0_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Just coffee. Does that count?",
+   "file": "p0_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Yeah! Nice shot!",
+   "file": "p0_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "Do I know you?",
+   "file": "p0_8.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "Hey, watch it!",
+   "file": "p0_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 200,
+   "female": true,
+   "text": "Oh, go to hell!",
+   "file": "p0_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 200,
+   "female": true,
+   "text": "Back off!",
+   "file": "p0_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Whoa! Easy!",
+   "file": "p0_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Oh my God! Are you okay?",
+   "file": "p0_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Gun! Get down!",
+   "file": "p0_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "That's the one they're after.",
+   "file": "p0_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Hey! That's my car!",
+   "file": "p0_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p0_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Help! Somebody help me!",
+   "file": "p0_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 200,
+   "female": true,
+   "text": "Keep going! Don't stop!",
+   "file": "p0_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 200,
+   "female": true,
+   "text": "I can't move my arm.",
+   "file": "p0_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Oh, hey there.",
+   "file": "p1_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Bus is late. Must be a day ending in Y.",
+   "file": "p1_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 201,
+   "female": true,
+   "text": "There go the good shoes.",
+   "file": "p1_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 201,
+   "female": true,
+   "text": "No, I'm still here.",
+   "file": "p1_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 201,
+   "female": true,
+   "text": "You're on mute. Again.",
+   "file": "p1_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 201,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p1_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Chips. Big lunch.",
+   "file": "p1_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Beautiful! Do it again!",
+   "file": "p1_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Can I help you or something?",
+   "file": "p1_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Where do you want me to go?",
+   "file": "p1_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "That's my foot!",
+   "file": "p1_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 201,
+   "female": true,
+   "text": "Oh, real classy!",
+   "file": "p1_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 201,
+   "female": true,
+   "text": "You wanna try that again?!",
+   "file": "p1_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Look out!",
+   "file": "p1_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Call an ambulance!",
+   "file": "p1_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "He's got a gun!",
+   "file": "p1_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Don't look. Cops are coming.",
+   "file": "p1_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Stop! That's not your car!",
+   "file": "p1_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Hello? I need the police!",
+   "file": "p1_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "No! Please, no!",
+   "file": "p1_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 201,
+   "female": true,
+   "text": "Run! This way!",
+   "file": "p1_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 201,
+   "female": true,
+   "text": "I think it's broken.",
+   "file": "p1_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Good to see you.",
+   "file": "p2_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p2_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Well, the ducks are happy.",
+   "file": "p2_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Yeah, I got your message.",
+   "file": "p2_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 202,
+   "female": true,
+   "text": "All nine of them.",
+   "file": "p2_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 202,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p2_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Not since yesterday.",
+   "file": "p2_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 202,
+   "female": true,
+   "text": "There it is! Let's go!",
+   "file": "p2_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Something on my face?",
+   "file": "p2_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p2_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Little room here?",
+   "file": "p2_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 202,
+   "female": true,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p2_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 202,
+   "female": true,
+   "text": "Get out of my face!",
+   "file": "p2_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Hey! Slow down!",
+   "file": "p2_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Is anybody hurt?!",
+   "file": "p2_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Everybody down!",
+   "file": "p2_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "I saw that face on the news.",
+   "file": "p2_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Somebody stole my ride!",
+   "file": "p2_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p2_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Somebody! Please!",
+   "file": "p2_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 202,
+   "female": true,
+   "text": "Don't look back!",
+   "file": "p2_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 202,
+   "female": true,
+   "text": "My shoulder. Damn it.",
+   "file": "p2_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 203,
+   "female": true,
+   "text": "How you doing?",
+   "file": "p3_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p3_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Should've taken the bus.",
+   "file": "p3_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 203,
+   "female": true,
+   "text": "I said I'm five minutes out.",
+   "file": "p3_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Well, I was rounding down.",
+   "file": "p3_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 203,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p3_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Yeah. You want half?",
+   "file": "p3_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Oh! What a shot!",
+   "file": "p3_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Take a picture, why don't you?",
+   "file": "p3_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "It's not getting any greener!",
+   "file": "p3_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Excuse you!",
+   "file": "p3_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 203,
+   "female": true,
+   "text": "You're a real piece of work!",
+   "file": "p3_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 203,
+   "female": true,
+   "text": "Come on, then!",
+   "file": "p3_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Watch the road!",
+   "file": "p3_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Jesus! Can you hear me?",
+   "file": "p3_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Get inside! Gun!",
+   "file": "p3_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "That's who they're looking for.",
+   "file": "p3_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Get out of my car!",
+   "file": "p3_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Police, please! Send help!",
+   "file": "p3_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Ah! Get away from me!",
+   "file": "p3_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 203,
+   "female": true,
+   "text": "Move! Move!",
+   "file": "p3_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 203,
+   "female": true,
+   "text": "It hurts to breathe.",
+   "file": "p3_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Hey, how's it going?",
+   "file": "p4_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Another bank. Just what we needed.",
+   "file": "p4_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Great day for a canoe.",
+   "file": "p4_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Yeah, I found the keys.",
+   "file": "p4_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 204,
+   "female": true,
+   "text": "In the freezer. Long story.",
+   "file": "p4_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 204,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p4_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Just coffee. Does that count?",
+   "file": "p4_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Yeah! Nice shot!",
+   "file": "p4_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "Do I know you?",
+   "file": "p4_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "I heard you the first time!",
+   "file": "p4_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "Hey, watch it!",
+   "file": "p4_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 204,
+   "female": true,
+   "text": "Oh, go to hell!",
+   "file": "p4_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 204,
+   "female": true,
+   "text": "Back off!",
+   "file": "p4_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Whoa! Easy!",
+   "file": "p4_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Oh my God! Are you okay?",
+   "file": "p4_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Gun! Get down!",
+   "file": "p4_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "That's the one they're after.",
+   "file": "p4_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Hey! That's my car!",
+   "file": "p4_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p4_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Help! Somebody help me!",
+   "file": "p4_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 204,
+   "female": true,
+   "text": "Keep going! Don't stop!",
+   "file": "p4_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 204,
+   "female": true,
+   "text": "I can't move my arm.",
+   "file": "p4_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 205,
+   "female": true,
+   "text": "Oh, hey there.",
+   "file": "p5_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 205,
+   "female": true,
+   "text": "Bus is late. Must be a day ending in Y.",
+   "file": "p5_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 205,
+   "female": true,
+   "text": "There go the good shoes.",
+   "file": "p5_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 205,
+   "female": true,
+   "text": "No, I'm still here.",
+   "file": "p5_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 205,
+   "female": true,
+   "text": "You're on mute. Again.",
+   "file": "p5_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 205,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p5_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 205,
+   "female": true,
+   "text": "Chips. Big lunch.",
+   "file": "p5_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 205,
+   "female": true,
+   "text": "Beautiful! Do it again!",
+   "file": "p5_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Can I help you or something?",
+   "file": "p5_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Where do you want me to go?",
+   "file": "p5_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "That's my foot!",
+   "file": "p5_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 205,
+   "female": true,
+   "text": "Oh, real classy!",
+   "file": "p5_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 205,
+   "female": true,
+   "text": "You wanna try that again?!",
+   "file": "p5_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Look out!",
+   "file": "p5_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Call an ambulance!",
+   "file": "p5_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "He's got a gun!",
+   "file": "p5_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Don't look. Cops are coming.",
+   "file": "p5_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Stop! That's not your car!",
+   "file": "p5_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Hello? I need the police!",
+   "file": "p5_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "No! Please, no!",
+   "file": "p5_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 205,
+   "female": true,
+   "text": "Run! This way!",
+   "file": "p5_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 205,
+   "female": true,
+   "text": "I think it's broken.",
+   "file": "p5_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Good to see you.",
+   "file": "p6_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p6_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Well, the ducks are happy.",
+   "file": "p6_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Yeah, I got your message.",
+   "file": "p6_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 206,
+   "female": true,
+   "text": "All nine of them.",
+   "file": "p6_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 206,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p6_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Not since yesterday.",
+   "file": "p6_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 206,
+   "female": true,
+   "text": "There it is! Let's go!",
+   "file": "p6_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Something on my face?",
+   "file": "p6_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p6_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Little room here?",
+   "file": "p6_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 206,
+   "female": true,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p6_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 206,
+   "female": true,
+   "text": "Get out of my face!",
+   "file": "p6_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Hey! Slow down!",
+   "file": "p6_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Is anybody hurt?!",
+   "file": "p6_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Everybody down!",
+   "file": "p6_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "I saw that face on the news.",
+   "file": "p6_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Somebody stole my ride!",
+   "file": "p6_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p6_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Somebody! Please!",
+   "file": "p6_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 206,
+   "female": true,
+   "text": "Don't look back!",
+   "file": "p6_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 206,
+   "female": true,
+   "text": "My shoulder. Damn it.",
+   "file": "p6_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 207,
+   "female": true,
+   "text": "How you doing?",
+   "file": "p7_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p7_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Should've taken the bus.",
+   "file": "p7_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 207,
+   "female": true,
+   "text": "I said I'm five minutes out.",
+   "file": "p7_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Well, I was rounding down.",
+   "file": "p7_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 207,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p7_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Yeah. You want half?",
+   "file": "p7_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Oh! What a shot!",
+   "file": "p7_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "Take a picture, why don't you?",
+   "file": "p7_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "It's not getting any greener!",
+   "file": "p7_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "Excuse you!",
+   "file": "p7_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 207,
+   "female": true,
+   "text": "You're a real piece of work!",
+   "file": "p7_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 207,
+   "female": true,
+   "text": "Come on, then!",
+   "file": "p7_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Watch the road!",
+   "file": "p7_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Jesus! Can you hear me?",
+   "file": "p7_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Get inside! Gun!",
+   "file": "p7_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "That's who they're looking for.",
+   "file": "p7_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Get out of my car!",
+   "file": "p7_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Police, please! Send help!",
+   "file": "p7_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Ah! Get away from me!",
+   "file": "p7_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 207,
+   "female": true,
+   "text": "Move! Move!",
+   "file": "p7_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 207,
+   "female": true,
+   "text": "It hurts to breathe.",
+   "file": "p7_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Hey, how's it going?",
+   "file": "p8_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Another bank. Just what we needed.",
+   "file": "p8_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Great day for a canoe.",
+   "file": "p8_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Yeah, I found the keys.",
+   "file": "p8_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 208,
+   "female": true,
+   "text": "In the freezer. Long story.",
+   "file": "p8_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 208,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p8_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Just coffee. Does that count?",
+   "file": "p8_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Yeah! Nice shot!",
+   "file": "p8_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Do I know you?",
+   "file": "p8_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "I heard you the first time!",
+   "file": "p8_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Hey, watch it!",
+   "file": "p8_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 208,
+   "female": true,
+   "text": "Oh, go to hell!",
+   "file": "p8_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 208,
+   "female": true,
+   "text": "Back off!",
+   "file": "p8_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Whoa! Easy!",
+   "file": "p8_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Oh my God! Are you okay?",
+   "file": "p8_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Gun! Get down!",
+   "file": "p8_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "That's the one they're after.",
+   "file": "p8_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Hey! That's my car!",
+   "file": "p8_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p8_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Help! Somebody help me!",
+   "file": "p8_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 208,
+   "female": true,
+   "text": "Keep going! Don't stop!",
+   "file": "p8_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 208,
+   "female": true,
+   "text": "I can't move my arm.",
+   "file": "p8_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Oh, hey there.",
+   "file": "p9_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Bus is late. Must be a day ending in Y.",
+   "file": "p9_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 209,
+   "female": true,
+   "text": "There go the good shoes.",
+   "file": "p9_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 209,
+   "female": true,
+   "text": "No, I'm still here.",
+   "file": "p9_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 209,
+   "female": true,
+   "text": "You're on mute. Again.",
+   "file": "p9_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 209,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p9_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Chips. Big lunch.",
+   "file": "p9_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Beautiful! Do it again!",
+   "file": "p9_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Can I help you or something?",
+   "file": "p9_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Where do you want me to go?",
+   "file": "p9_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "That's my foot!",
+   "file": "p9_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 209,
+   "female": true,
+   "text": "Oh, real classy!",
+   "file": "p9_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 209,
+   "female": true,
+   "text": "You wanna try that again?!",
+   "file": "p9_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Look out!",
+   "file": "p9_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Call an ambulance!",
+   "file": "p9_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "He's got a gun!",
+   "file": "p9_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Don't look. Cops are coming.",
+   "file": "p9_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Stop! That's not your car!",
+   "file": "p9_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Hello? I need the police!",
+   "file": "p9_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "No! Please, no!",
+   "file": "p9_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 209,
+   "female": true,
+   "text": "Run! This way!",
+   "file": "p9_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 209,
+   "female": true,
+   "text": "I think it's broken.",
+   "file": "p9_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Good to see you.",
+   "file": "p10_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p10_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Well, the ducks are happy.",
+   "file": "p10_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Yeah, I got your message.",
+   "file": "p10_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 210,
+   "female": true,
+   "text": "All nine of them.",
+   "file": "p10_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 210,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p10_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Not since yesterday.",
+   "file": "p10_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 210,
+   "female": true,
+   "text": "There it is! Let's go!",
+   "file": "p10_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Something on my face?",
+   "file": "p10_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p10_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Little room here?",
+   "file": "p10_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 210,
+   "female": true,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p10_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 210,
+   "female": true,
+   "text": "Get out of my face!",
+   "file": "p10_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Hey! Slow down!",
+   "file": "p10_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Is anybody hurt?!",
+   "file": "p10_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Everybody down!",
+   "file": "p10_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "I saw that face on the news.",
+   "file": "p10_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Somebody stole my ride!",
+   "file": "p10_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p10_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Somebody! Please!",
+   "file": "p10_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 210,
+   "female": true,
+   "text": "Don't look back!",
+   "file": "p10_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 210,
+   "female": true,
+   "text": "My shoulder. Damn it.",
+   "file": "p10_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 211,
+   "female": true,
+   "text": "How you doing?",
+   "file": "p11_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p11_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Should've taken the bus.",
+   "file": "p11_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 211,
+   "female": true,
+   "text": "I said I'm five minutes out.",
+   "file": "p11_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Well, I was rounding down.",
+   "file": "p11_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 211,
+   "female": true,
+   "text": "You eat yet?",
+   "file": "p11_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Yeah. You want half?",
+   "file": "p11_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Oh! What a shot!",
+   "file": "p11_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Take a picture, why don't you?",
+   "file": "p11_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "It's not getting any greener!",
+   "file": "p11_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Excuse you!",
+   "file": "p11_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 211,
+   "female": true,
+   "text": "You're a real piece of work!",
+   "file": "p11_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 211,
+   "female": true,
+   "text": "Come on, then!",
+   "file": "p11_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Watch the road!",
+   "file": "p11_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Jesus! Can you hear me?",
+   "file": "p11_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Get inside! Gun!",
+   "file": "p11_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "That's who they're looking for.",
+   "file": "p11_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Get out of my car!",
+   "file": "p11_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Police, please! Send help!",
+   "file": "p11_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Ah! Get away from me!",
+   "file": "p11_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 211,
+   "female": true,
+   "text": "Move! Move!",
+   "file": "p11_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 211,
+   "female": true,
+   "text": "It hurts to breathe.",
+   "file": "p11_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Hey, how's it going?",
+   "file": "p12_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Another bank. Just what we needed.",
+   "file": "p12_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Great day for a canoe.",
+   "file": "p12_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Yeah, I found the keys.",
+   "file": "p12_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 212,
+   "female": false,
+   "text": "In the freezer. Long story.",
+   "file": "p12_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 212,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p12_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Just coffee. Does that count?",
+   "file": "p12_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Yeah! Nice shot!",
+   "file": "p12_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "Do I know you?",
+   "file": "p12_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "I heard you the first time!",
+   "file": "p12_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "Hey, watch it!",
+   "file": "p12_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 212,
+   "female": false,
+   "text": "Oh, go to hell!",
+   "file": "p12_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 212,
+   "female": false,
+   "text": "Back off!",
+   "file": "p12_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Whoa! Easy!",
+   "file": "p12_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Oh my God! Are you okay?",
+   "file": "p12_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Gun! Get down!",
+   "file": "p12_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "That's the one they're after.",
+   "file": "p12_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Hey! That's my car!",
+   "file": "p12_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p12_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Help! Somebody help me!",
+   "file": "p12_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 212,
+   "female": false,
+   "text": "Keep going! Don't stop!",
+   "file": "p12_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 212,
+   "female": false,
+   "text": "I can't move my arm.",
+   "file": "p12_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Oh, hey there.",
+   "file": "p13_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Bus is late. Must be a day ending in Y.",
+   "file": "p13_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 213,
+   "female": false,
+   "text": "There go the good shoes.",
+   "file": "p13_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 213,
+   "female": false,
+   "text": "No, I'm still here.",
+   "file": "p13_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 213,
+   "female": false,
+   "text": "You're on mute. Again.",
+   "file": "p13_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 213,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p13_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Chips. Big lunch.",
+   "file": "p13_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Beautiful! Do it again!",
+   "file": "p13_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "Can I help you or something?",
+   "file": "p13_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "Where do you want me to go?",
+   "file": "p13_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "That's my foot!",
+   "file": "p13_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 213,
+   "female": false,
+   "text": "Oh, real classy!",
+   "file": "p13_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 213,
+   "female": false,
+   "text": "You wanna try that again?!",
+   "file": "p13_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Look out!",
+   "file": "p13_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Call an ambulance!",
+   "file": "p13_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "He's got a gun!",
+   "file": "p13_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Don't look. Cops are coming.",
+   "file": "p13_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Stop! That's not your car!",
+   "file": "p13_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Hello? I need the police!",
+   "file": "p13_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "No! Please, no!",
+   "file": "p13_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 213,
+   "female": false,
+   "text": "Run! This way!",
+   "file": "p13_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 213,
+   "female": false,
+   "text": "I think it's broken.",
+   "file": "p13_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Good to see you.",
+   "file": "p14_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p14_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Well, the ducks are happy.",
+   "file": "p14_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Yeah, I got your message.",
+   "file": "p14_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 214,
+   "female": false,
+   "text": "All nine of them.",
+   "file": "p14_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 214,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p14_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Not since yesterday.",
+   "file": "p14_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 214,
+   "female": false,
+   "text": "There it is! Let's go!",
+   "file": "p14_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Something on my face?",
+   "file": "p14_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p14_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Little room here?",
+   "file": "p14_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 214,
+   "female": false,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p14_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 214,
+   "female": false,
+   "text": "Get out of my face!",
+   "file": "p14_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Hey! Slow down!",
+   "file": "p14_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Is anybody hurt?!",
+   "file": "p14_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Everybody down!",
+   "file": "p14_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "I saw that face on the news.",
+   "file": "p14_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Somebody stole my ride!",
+   "file": "p14_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p14_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Somebody! Please!",
+   "file": "p14_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 214,
+   "female": false,
+   "text": "Don't look back!",
+   "file": "p14_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 214,
+   "female": false,
+   "text": "My shoulder. Damn it.",
+   "file": "p14_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 215,
+   "female": false,
+   "text": "How you doing?",
+   "file": "p15_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p15_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Should've taken the bus.",
+   "file": "p15_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 215,
+   "female": false,
+   "text": "I said I'm five minutes out.",
+   "file": "p15_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Well, I was rounding down.",
+   "file": "p15_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 215,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p15_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Yeah. You want half?",
+   "file": "p15_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Oh! What a shot!",
+   "file": "p15_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "Take a picture, why don't you?",
+   "file": "p15_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "It's not getting any greener!",
+   "file": "p15_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "Excuse you!",
+   "file": "p15_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 215,
+   "female": false,
+   "text": "You're a real piece of work!",
+   "file": "p15_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 215,
+   "female": false,
+   "text": "Come on, then!",
+   "file": "p15_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Watch the road!",
+   "file": "p15_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Jesus! Can you hear me?",
+   "file": "p15_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Get inside! Gun!",
+   "file": "p15_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "That's who they're looking for.",
+   "file": "p15_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Get out of my car!",
+   "file": "p15_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Police, please! Send help!",
+   "file": "p15_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Ah! Get away from me!",
+   "file": "p15_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 215,
+   "female": false,
+   "text": "Move! Move!",
+   "file": "p15_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 215,
+   "female": false,
+   "text": "It hurts to breathe.",
+   "file": "p15_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Hey, how's it going?",
+   "file": "p16_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Another bank. Just what we needed.",
+   "file": "p16_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Great day for a canoe.",
+   "file": "p16_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Yeah, I found the keys.",
+   "file": "p16_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 216,
+   "female": false,
+   "text": "In the freezer. Long story.",
+   "file": "p16_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 216,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p16_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Just coffee. Does that count?",
+   "file": "p16_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Yeah! Nice shot!",
+   "file": "p16_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "Do I know you?",
+   "file": "p16_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "I heard you the first time!",
+   "file": "p16_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "Hey, watch it!",
+   "file": "p16_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 216,
+   "female": false,
+   "text": "Oh, go to hell!",
+   "file": "p16_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 216,
+   "female": false,
+   "text": "Back off!",
+   "file": "p16_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Whoa! Easy!",
+   "file": "p16_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Oh my God! Are you okay?",
+   "file": "p16_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Gun! Get down!",
+   "file": "p16_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "That's the one they're after.",
+   "file": "p16_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Hey! That's my car!",
+   "file": "p16_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p16_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Help! Somebody help me!",
+   "file": "p16_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 216,
+   "female": false,
+   "text": "Keep going! Don't stop!",
+   "file": "p16_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 216,
+   "female": false,
+   "text": "I can't move my arm.",
+   "file": "p16_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Oh, hey there.",
+   "file": "p17_0.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 217,
+   "female": false,
+   "text": "There go the good shoes.",
+   "file": "p17_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 217,
+   "female": false,
+   "text": "No, I'm still here.",
+   "file": "p17_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 217,
+   "female": false,
+   "text": "You're on mute. Again.",
+   "file": "p17_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 217,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p17_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Chips. Big lunch.",
+   "file": "p17_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Beautiful! Do it again!",
+   "file": "p17_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "Can I help you or something?",
+   "file": "p17_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "Where do you want me to go?",
+   "file": "p17_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "That's my foot!",
+   "file": "p17_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 217,
+   "female": false,
+   "text": "Oh, real classy!",
+   "file": "p17_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 217,
+   "female": false,
+   "text": "You wanna try that again?!",
+   "file": "p17_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Look out!",
+   "file": "p17_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Call an ambulance!",
+   "file": "p17_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "He's got a gun!",
+   "file": "p17_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Don't look. Cops are coming.",
+   "file": "p17_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Stop! That's not your car!",
+   "file": "p17_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Hello? I need the police!",
+   "file": "p17_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "No! Please, no!",
+   "file": "p17_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 217,
+   "female": false,
+   "text": "Run! This way!",
+   "file": "p17_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 217,
+   "female": false,
+   "text": "I think it's broken.",
+   "file": "p17_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Good to see you.",
+   "file": "p18_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p18_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Well, the ducks are happy.",
+   "file": "p18_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Yeah, I got your message.",
+   "file": "p18_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 218,
+   "female": false,
+   "text": "All nine of them.",
+   "file": "p18_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 218,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p18_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Not since yesterday.",
+   "file": "p18_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 218,
+   "female": false,
+   "text": "There it is! Let's go!",
+   "file": "p18_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Something on my face?",
+   "file": "p18_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p18_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Little room here?",
+   "file": "p18_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 218,
+   "female": false,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p18_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 218,
+   "female": false,
+   "text": "Get out of my face!",
+   "file": "p18_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Hey! Slow down!",
+   "file": "p18_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Is anybody hurt?!",
+   "file": "p18_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Everybody down!",
+   "file": "p18_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "I saw that face on the news.",
+   "file": "p18_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Somebody stole my ride!",
+   "file": "p18_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p18_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Somebody! Please!",
+   "file": "p18_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 218,
+   "female": false,
+   "text": "Don't look back!",
+   "file": "p18_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 218,
+   "female": false,
+   "text": "My shoulder. Damn it.",
+   "file": "p18_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 219,
+   "female": false,
+   "text": "How you doing?",
+   "file": "p19_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p19_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Should've taken the bus.",
+   "file": "p19_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 219,
+   "female": false,
+   "text": "I said I'm five minutes out.",
+   "file": "p19_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Well, I was rounding down.",
+   "file": "p19_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 219,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p19_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Yeah. You want half?",
+   "file": "p19_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Oh! What a shot!",
+   "file": "p19_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Take a picture, why don't you?",
+   "file": "p19_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "It's not getting any greener!",
+   "file": "p19_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Excuse you!",
+   "file": "p19_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 219,
+   "female": false,
+   "text": "You're a real piece of work!",
+   "file": "p19_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 219,
+   "female": false,
+   "text": "Come on, then!",
+   "file": "p19_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Watch the road!",
+   "file": "p19_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Jesus! Can you hear me?",
+   "file": "p19_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Get inside! Gun!",
+   "file": "p19_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "That's who they're looking for.",
+   "file": "p19_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Get out of my car!",
+   "file": "p19_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Police, please! Send help!",
+   "file": "p19_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Ah! Get away from me!",
+   "file": "p19_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 219,
+   "female": false,
+   "text": "Move! Move!",
+   "file": "p19_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 219,
+   "female": false,
+   "text": "It hurts to breathe.",
+   "file": "p19_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Hey, how's it going?",
+   "file": "p20_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Another bank. Just what we needed.",
+   "file": "p20_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Great day for a canoe.",
+   "file": "p20_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Yeah, I found the keys.",
+   "file": "p20_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 220,
+   "female": false,
+   "text": "In the freezer. Long story.",
+   "file": "p20_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 220,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p20_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Just coffee. Does that count?",
+   "file": "p20_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Yeah! Nice shot!",
+   "file": "p20_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "Do I know you?",
+   "file": "p20_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "I heard you the first time!",
+   "file": "p20_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "Hey, watch it!",
+   "file": "p20_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 220,
+   "female": false,
+   "text": "Oh, go to hell!",
+   "file": "p20_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 220,
+   "female": false,
+   "text": "Back off!",
+   "file": "p20_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Whoa! Easy!",
+   "file": "p20_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Oh my God! Are you okay?",
+   "file": "p20_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Gun! Get down!",
+   "file": "p20_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "That's the one they're after.",
+   "file": "p20_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Hey! That's my car!",
+   "file": "p20_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Nine one one? Send somebody, please!",
+   "file": "p20_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Help! Somebody help me!",
+   "file": "p20_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 220,
+   "female": false,
+   "text": "Keep going! Don't stop!",
+   "file": "p20_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 220,
+   "female": false,
+   "text": "I can't move my arm.",
+   "file": "p20_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Oh, hey there.",
+   "file": "p21_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Bus is late. Must be a day ending in Y.",
+   "file": "p21_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 221,
+   "female": false,
+   "text": "There go the good shoes.",
+   "file": "p21_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 221,
+   "female": false,
+   "text": "No, I'm still here.",
+   "file": "p21_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 221,
+   "female": false,
+   "text": "You're on mute. Again.",
+   "file": "p21_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 221,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p21_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Chips. Big lunch.",
+   "file": "p21_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Beautiful! Do it again!",
+   "file": "p21_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Can I help you or something?",
+   "file": "p21_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Where do you want me to go?",
+   "file": "p21_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "That's my foot!",
+   "file": "p21_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 221,
+   "female": false,
+   "text": "Oh, real classy!",
+   "file": "p21_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 221,
+   "female": false,
+   "text": "You wanna try that again?!",
+   "file": "p21_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Look out!",
+   "file": "p21_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Call an ambulance!",
+   "file": "p21_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "He's got a gun!",
+   "file": "p21_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Don't look. Cops are coming.",
+   "file": "p21_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Stop! That's not your car!",
+   "file": "p21_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Hello? I need the police!",
+   "file": "p21_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "No! Please, no!",
+   "file": "p21_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 221,
+   "female": false,
+   "text": "Run! This way!",
+   "file": "p21_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 221,
+   "female": false,
+   "text": "I think it's broken.",
+   "file": "p21_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Good to see you.",
+   "file": "p22_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Three bucks for a bagel. No hole discount.",
+   "file": "p22_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Well, the ducks are happy.",
+   "file": "p22_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Yeah, I got your message.",
+   "file": "p22_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 222,
+   "female": false,
+   "text": "All nine of them.",
+   "file": "p22_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 222,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p22_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Not since yesterday.",
+   "file": "p22_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 222,
+   "female": false,
+   "text": "There it is! Let's go!",
+   "file": "p22_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Something on my face?",
+   "file": "p22_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Yeah, yeah, nice horn.",
+   "file": "p22_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Little room here?",
+   "file": "p22_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 222,
+   "female": false,
+   "text": "You kiss your mother with that mouth?",
+   "file": "p22_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 222,
+   "female": false,
+   "text": "Get out of my face!",
+   "file": "p22_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Hey! Slow down!",
+   "file": "p22_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Is anybody hurt?!",
+   "file": "p22_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Everybody down!",
+   "file": "p22_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "I saw that face on the news.",
+   "file": "p22_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Somebody stole my ride!",
+   "file": "p22_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Nine one one? It's bad. Hurry!",
+   "file": "p22_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Somebody! Please!",
+   "file": "p22_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 222,
+   "female": false,
+   "text": "Don't look back!",
+   "file": "p22_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 222,
+   "female": false,
+   "text": "My shoulder. Damn it.",
+   "file": "p22_21.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 223,
+   "female": false,
+   "text": "How you doing?",
+   "file": "p23_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Smells like fries. There goes my diet.",
+   "file": "p23_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Should've taken the bus.",
+   "file": "p23_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 223,
+   "female": false,
+   "text": "I said I'm five minutes out.",
+   "file": "p23_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Well, I was rounding down.",
+   "file": "p23_4.ogg"
+  },
+  {
+   "group": "people.ask.calm",
+   "voice": 223,
+   "female": false,
+   "text": "You eat yet?",
+   "file": "p23_5.ogg"
+  },
+  {
+   "group": "people.reply.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Yeah. You want half?",
+   "file": "p23_6.ogg"
+  },
+  {
+   "group": "people.cheer.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Oh! What a shot!",
+   "file": "p23_7.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Take a picture, why don't you?",
+   "file": "p23_8.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "It's not getting any greener!",
+   "file": "p23_9.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Excuse you!",
+   "file": "p23_10.ogg"
+  },
+  {
+   "group": "people.insult.angry",
+   "voice": 223,
+   "female": false,
+   "text": "You're a real piece of work!",
+   "file": "p23_11.ogg"
+  },
+  {
+   "group": "people.fight.angry",
+   "voice": 223,
+   "female": false,
+   "text": "Come on, then!",
+   "file": "p23_12.ogg"
+  },
+  {
+   "group": "people.near.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Watch the road!",
+   "file": "p23_13.ogg"
+  },
+  {
+   "group": "people.crash.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Jesus! Can you hear me?",
+   "file": "p23_14.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Get inside! Gun!",
+   "file": "p23_15.ogg"
+  },
+  {
+   "group": "people.wanted.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "That's who they're looking for.",
+   "file": "p23_16.ogg"
+  },
+  {
+   "group": "people.theft.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Get out of my car!",
+   "file": "p23_17.ogg"
+  },
+  {
+   "group": "people.call.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Police, please! Send help!",
+   "file": "p23_18.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Ah! Get away from me!",
+   "file": "p23_19.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 223,
+   "female": false,
+   "text": "Move! Move!",
+   "file": "p23_20.ogg"
+  },
+  {
+   "group": "people.hurt.hurt",
+   "voice": 223,
+   "female": false,
+   "text": "It hurts to breathe.",
+   "file": "p23_21.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "This is Hattie from the bend on Cherry Lane. You have a car and an honest face. I have a library book. It is due. It has been due for a while.",
+   "file": "p24_0.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "Yellow coat, that's me. Nobody has ever failed to see me. That was the job.",
+   "file": "p24_1.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "To the common, please. The library is just around the corner from it and I should like a run-up.",
+   "file": "p24_2.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "The book is called \"Know Your Mushrooms\". I took it out in the autumn of 1984.",
+   "file": "p24_3.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "I meant to bring it back that Tuesday. But then it was raining, and then it was 1985.",
+   "file": "p24_4.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "Every year I thought, next year they will have forgotten. And every year I had not.",
+   "file": "p24_5.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "Forty years I stopped traffic for this town. Trucks! One hand! And I cannot walk past a book drop.",
+   "file": "p24_6.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "Look at the maples. They do that every autumn, and every autumn people drive into each other looking.",
+   "file": "p24_7.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "I did learn my mushrooms, mind. There are only the two kinds. The ones you leave alone, and the ones you also leave alone.",
+   "file": "p24_8.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "I worked out the fine once. Then I had to sit down.",
+   "file": "p24_9.ogg"
+  },
+  {
+   "group": "people.hattie.calm",
+   "voice": 300,
+   "female": true,
+   "text": "Stop here a moment. Let me look at the common.",
+   "file": "p24_10.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.",
+   "file": "p25_0.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Finally. Candido Vega. Twelve years in Los Angeles. You've heard of me or you're lying.",
+   "file": "p25_1.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "See that? Vintage. A collector's piece. Some animal boxed her in with shopping carts.",
+   "file": "p25_2.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "I'd move 'em myself, but this suit is dry clean only and so are my hands.",
+   "file": "p25_3.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Carts. Off. Go. Gently near the paint, she's older than your mom.",
+   "file": "p25_4.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Beautiful. A natural. You've got the hands of a man who's been fired a lot.",
+   "file": "p25_5.ogg"
+  },
+  {
+   "group": "people.candido.afraid",
+   "voice": 301,
+   "female": false,
+   "text": "WIND. The bag! That's my other suit! I can't run, running wrinkles!",
+   "file": "p25_6.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Got it! Now bring it here. Carry it like a baby. A rich baby.",
+   "file": "p25_7.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "You checked the pockets? You checked the pockets. Unbelievable. There was a mint in there.",
+   "file": "p25_8.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "If you hear me coming, it's already over.",
+   "file": "p26_0.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Brakes are for second place, bro.",
+   "file": "p26_1.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "I already know how this ends. You're cooked.",
+   "file": "p26_2.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Try to keep up. No pressure. Some pressure.",
+   "file": "p26_3.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Nice day for a race. Nicer when I win it.",
+   "file": "p26_4.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Aight, less talking. Kidding, I never stop.",
+   "file": "p26_5.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Coming through. Mind the paint, bro.",
+   "file": "p26_6.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Left, right, whatever. Just move.",
+   "file": "p26_7.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "That gap had my name on it.",
+   "file": "p26_8.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Thanks for the draft. Bet, I got it from here.",
+   "file": "p26_9.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "You blinked. Skill issue.",
+   "file": "p26_10.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Aight, see you at the finish.",
+   "file": "p26_11.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Bet. Enjoy it while it lasts.",
+   "file": "p26_12.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Aight, cute pass. Do it again.",
+   "file": "p26_13.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "I let you have that. No cap.",
+   "file": "p26_14.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Fine. Wanted a look at your bumper anyway.",
+   "file": "p26_15.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Don't get comfy up there, bro.",
+   "file": "p26_16.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Temporary. Lowkey embarrassing for you.",
+   "file": "p26_17.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "That was a demo. Of spinning.",
+   "file": "p26_18.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Track was slick. I'm sticking with that.",
+   "file": "p26_19.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Nobody saw that. Bro, nobody saw that.",
+   "file": "p26_20.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "I meant to do that. I did not.",
+   "file": "p26_21.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Aight, my bad. That one's on me.",
+   "file": "p26_22.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Bruh.",
+   "file": "p26_23.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Told you. Easy.",
+   "file": "p26_24.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Another day, another W.",
+   "file": "p26_25.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Pay up. I already spent it in my head.",
+   "file": "p26_26.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Good race, no cap. Better ending, though.",
+   "file": "p26_27.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Rematch? Bet. Bring a faster car.",
+   "file": "p26_28.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "And that's how we do it in this town.",
+   "file": "p26_29.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "You got lucky, bro. Straight up lucky.",
+   "file": "p26_30.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Second is just first with more talking.",
+   "file": "p26_31.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "I'm gonna remember this. No cap.",
+   "file": "p26_32.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Aight, good race. Wrong winner, but good race.",
+   "file": "p26_33.ogg"
+  },
+  {
+   "group": "people.danny.calm",
+   "voice": 302,
+   "female": false,
+   "text": "Don't let it go to your head. Too late.",
+   "file": "p26_34.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Grid is set.",
+   "file": "p27_0.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "I am ready.",
+   "file": "p27_1.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Hold steady.",
+   "file": "p27_2.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "We race soon.",
+   "file": "p27_3.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Coming through.",
+   "file": "p27_4.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Let me by.",
+   "file": "p27_5.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Moving up.",
+   "file": "p27_6.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "On the left.",
+   "file": "p27_7.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "You are clear.",
+   "file": "p27_8.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Go ahead.",
+   "file": "p27_9.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "I will wait.",
+   "file": "p27_10.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Fair pass.",
+   "file": "p27_11.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "I spun out.",
+   "file": "p27_12.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Give me room.",
+   "file": "p27_13.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Back soon.",
+   "file": "p27_14.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "My mistake.",
+   "file": "p27_15.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "That will do.",
+   "file": "p27_16.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Thank you all.",
+   "file": "p27_17.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Race is over.",
+   "file": "p27_18.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "We finished first.",
+   "file": "p27_19.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "You drove well.",
+   "file": "p27_20.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Next race then.",
+   "file": "p27_21.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Close enough.",
+   "file": "p27_22.ogg"
+  },
+  {
+   "group": "people.bah.calm",
+   "voice": 303,
+   "female": false,
+   "text": "Good work today.",
+   "file": "p27_23.ogg"
+  },
+  {
+   "group": "people.mugger.angry",
+   "voice": 304,
+   "female": false,
+   "text": "Wallet and phone.",
+   "file": "p28_0.ogg"
+  },
+  {
+   "group": "people.mugger.angry",
+   "voice": 304,
+   "female": false,
+   "text": "Hold still!",
+   "file": "p28_1.ogg"
+  },
+  {
+   "group": "people.mugger.hurt",
+   "voice": 304,
+   "female": false,
+   "text": "Ugh... alright, I'm done...",
+   "file": "p28_2.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 305,
+   "female": true,
+   "text": "Somebody's rent is late. Not mine.",
+   "file": "p29_0.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 305,
+   "female": true,
+   "text": "She said Friday. Which Friday?",
+   "file": "p29_1.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 305,
+   "female": true,
+   "text": "I wrote it down. Then I lost the down.",
+   "file": "p29_2.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 305,
+   "female": true,
+   "text": "Alright. Three minutes. Touch nothing.",
+   "file": "p29_3.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 305,
+   "female": true,
+   "text": "You're good for now. Be polite.",
+   "file": "p29_4.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "Evening. Keep it moving.",
+   "file": "p29_5.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "Help you with something? No? Good.",
+   "file": "p29_6.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "Private yard. Road's behind you.",
+   "file": "p29_7.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "You're on our side of the line.",
+   "file": "p29_8.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "Heard worse from my landlord.",
+   "file": "p29_9.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "Put it in writing.",
+   "file": "p29_10.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 305,
+   "female": true,
+   "text": "That all you got from over there?",
+   "file": "p29_11.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 305,
+   "female": true,
+   "text": "Last notice. Leave.",
+   "file": "p29_12.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 305,
+   "female": true,
+   "text": "Out. Now.",
+   "file": "p29_13.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 305,
+   "female": true,
+   "text": "Yeah, keep going!",
+   "file": "p29_14.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 305,
+   "female": true,
+   "text": "Don't come back!",
+   "file": "p29_15.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 305,
+   "female": true,
+   "text": "Let them go. We know the face.",
+   "file": "p29_16.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 306,
+   "female": false,
+   "text": "He paid in quarters. All of it.",
+   "file": "p30_0.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 306,
+   "female": false,
+   "text": "Who took my pen? It was a good pen.",
+   "file": "p30_1.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 306,
+   "female": false,
+   "text": "That's three no-answers today.",
+   "file": "p30_2.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 306,
+   "female": false,
+   "text": "Alright. Three minutes. Touch nothing.",
+   "file": "p30_3.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 306,
+   "female": false,
+   "text": "You're good for now. Be polite.",
+   "file": "p30_4.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "We're closed. We're always closed.",
+   "file": "p30_5.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "You owe anybody? Just asking.",
+   "file": "p30_6.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "Wrong lot, friend. Walk it back.",
+   "file": "p30_7.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "No appointment, no visit.",
+   "file": "p30_8.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "Heard worse from my landlord.",
+   "file": "p30_9.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "Put it in writing.",
+   "file": "p30_10.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 306,
+   "female": false,
+   "text": "That all you got from over there?",
+   "file": "p30_11.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 306,
+   "female": false,
+   "text": "I won't say it a third time.",
+   "file": "p30_12.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 306,
+   "female": false,
+   "text": "You heard me. Move.",
+   "file": "p30_13.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 306,
+   "female": false,
+   "text": "Yeah, keep going!",
+   "file": "p30_14.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 306,
+   "female": false,
+   "text": "Don't come back!",
+   "file": "p30_15.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 306,
+   "female": false,
+   "text": "Let them go. We know the face.",
+   "file": "p30_16.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 307,
+   "female": false,
+   "text": "I don't chase. I send reminders.",
+   "file": "p31_0.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 307,
+   "female": false,
+   "text": "We need a bigger calendar.",
+   "file": "p31_1.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 307,
+   "female": false,
+   "text": "Your deal. No, your other deal.",
+   "file": "p31_2.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 307,
+   "female": false,
+   "text": "Alright. Three minutes. Touch nothing.",
+   "file": "p31_3.ogg"
+  },
+  {
+   "group": "people.overdues.calm",
+   "voice": 307,
+   "female": false,
+   "text": "You're good for now. Be polite.",
+   "file": "p31_4.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "Nice shoes. Paid for?",
+   "file": "p31_5.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "Sidewalk's free. Enjoy it.",
+   "file": "p31_6.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "This isn't a shortcut.",
+   "file": "p31_7.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "Nobody called your number.",
+   "file": "p31_8.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "Heard worse from my landlord.",
+   "file": "p31_9.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "Put it in writing.",
+   "file": "p31_10.ogg"
+  },
+  {
+   "group": "people.overdues.annoyed",
+   "voice": 307,
+   "female": false,
+   "text": "That all you got from over there?",
+   "file": "p31_11.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 307,
+   "female": false,
+   "text": "Ten seconds. I'm counting.",
+   "file": "p31_12.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 307,
+   "female": false,
+   "text": "Go while you can walk.",
+   "file": "p31_13.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 307,
+   "female": false,
+   "text": "Yeah, keep going!",
+   "file": "p31_14.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 307,
+   "female": false,
+   "text": "Don't come back!",
+   "file": "p31_15.ogg"
+  },
+  {
+   "group": "people.overdues.angry",
+   "voice": 307,
+   "female": false,
+   "text": "Let them go. We know the face.",
+   "file": "p31_16.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 308,
+   "female": false,
+   "text": "It isn't leaking. It's marking its spot.",
+   "file": "p32_0.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 308,
+   "female": false,
+   "text": "Hand me the ten. The other ten.",
+   "file": "p32_1.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 308,
+   "female": false,
+   "text": "Forty years riding. One good knee.",
+   "file": "p32_2.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 308,
+   "female": false,
+   "text": "Come in a while. Mind the bikes.",
+   "file": "p32_3.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 308,
+   "female": false,
+   "text": "You're welcome here. Briefly.",
+   "file": "p32_4.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "Afternoon.",
+   "file": "p32_5.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "Evening.",
+   "file": "p32_6.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "This is our yard. Please step out.",
+   "file": "p32_7.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "That's far enough, thanks.",
+   "file": "p32_8.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "Charming.",
+   "file": "p32_9.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "Your mother know you talk like that?",
+   "file": "p32_10.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 308,
+   "female": false,
+   "text": "Keep walking.",
+   "file": "p32_11.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 308,
+   "female": false,
+   "text": "I asked politely. Leave now.",
+   "file": "p32_12.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 308,
+   "female": false,
+   "text": "Boots on the road. Now.",
+   "file": "p32_13.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 308,
+   "female": false,
+   "text": "That's it. Off you go.",
+   "file": "p32_14.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 308,
+   "female": false,
+   "text": "Leave them. It's over.",
+   "file": "p32_15.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 308,
+   "female": false,
+   "text": "Mind the potholes!",
+   "file": "p32_16.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 309,
+   "female": true,
+   "text": "That chain wants oil.",
+   "file": "p33_0.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 309,
+   "female": true,
+   "text": "Took the long way. Always do.",
+   "file": "p33_1.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 309,
+   "female": true,
+   "text": "Who parked mine crooked?",
+   "file": "p33_2.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 309,
+   "female": true,
+   "text": "Come in a while. Mind the bikes.",
+   "file": "p33_3.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 309,
+   "female": true,
+   "text": "You're welcome here. Briefly.",
+   "file": "p33_4.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Nice day for it.",
+   "file": "p33_5.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Road's the gray part. You're fine.",
+   "file": "p33_6.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Club ground. Road's that way.",
+   "file": "p33_7.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "You lost? Out is where you came in.",
+   "file": "p33_8.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Charming.",
+   "file": "p33_9.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Your mother know you talk like that?",
+   "file": "p33_10.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 309,
+   "female": true,
+   "text": "Keep walking.",
+   "file": "p33_11.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 309,
+   "female": true,
+   "text": "I won't ask again.",
+   "file": "p33_12.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 309,
+   "female": true,
+   "text": "Step away. Last time.",
+   "file": "p33_13.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 309,
+   "female": true,
+   "text": "That's it. Off you go.",
+   "file": "p33_14.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 309,
+   "female": true,
+   "text": "Leave them. It's over.",
+   "file": "p33_15.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 309,
+   "female": true,
+   "text": "Mind the potholes!",
+   "file": "p33_16.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 310,
+   "female": true,
+   "text": "She'll start. Give her a minute.",
+   "file": "p34_0.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 310,
+   "female": true,
+   "text": "Rode in the wet once. Learned things.",
+   "file": "p34_1.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 310,
+   "female": true,
+   "text": "Sunday was a good road.",
+   "file": "p34_2.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 310,
+   "female": true,
+   "text": "Come in a while. Mind the bikes.",
+   "file": "p34_3.ogg"
+  },
+  {
+   "group": "people.gravel.calm",
+   "voice": 310,
+   "female": true,
+   "text": "You're welcome here. Briefly.",
+   "file": "p34_4.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Passing through? Safe trip.",
+   "file": "p34_5.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Mind the bend up ahead.",
+   "file": "p34_6.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Members only past the board.",
+   "file": "p34_7.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "I'd turn around, if I were you.",
+   "file": "p34_8.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Charming.",
+   "file": "p34_9.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Your mother know you talk like that?",
+   "file": "p34_10.ogg"
+  },
+  {
+   "group": "people.gravel.annoyed",
+   "voice": 310,
+   "female": true,
+   "text": "Keep walking.",
+   "file": "p34_11.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 310,
+   "female": true,
+   "text": "This is where it gets serious.",
+   "file": "p34_12.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 310,
+   "female": true,
+   "text": "Off this ground. Now.",
+   "file": "p34_13.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 310,
+   "female": true,
+   "text": "That's it. Off you go.",
+   "file": "p34_14.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 310,
+   "female": true,
+   "text": "Leave them. It's over.",
+   "file": "p34_15.ogg"
+  },
+  {
+   "group": "people.gravel.angry",
+   "voice": 310,
+   "female": true,
+   "text": "Mind the potholes!",
+   "file": "p34_16.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "Oh, come on!",
+   "file": "p35_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "Use your brakes!",
+   "file": "p35_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Hey! Get back!",
+   "file": "p35_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Get away from the windows!",
+   "file": "p35_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 200,
+   "female": true,
+   "text": "Wait! Wait for me!",
+   "file": "p35_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 200,
+   "female": true,
+   "text": "Please, I don't want to die!",
+   "file": "p35_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Watch where you're going!",
+   "file": "p36_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Take it easy!",
+   "file": "p36_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "No! No, no, no!",
+   "file": "p36_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Run for it!",
+   "file": "p36_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 201,
+   "female": true,
+   "text": "I can't keep up!",
+   "file": "p36_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 201,
+   "female": true,
+   "text": "Oh God! Help us!",
+   "file": "p36_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Seriously?!",
+   "file": "p37_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "That's a crosswalk!",
+   "file": "p37_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Don't shoot!",
+   "file": "p37_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Get out of here!",
+   "file": "p37_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 202,
+   "female": true,
+   "text": "Over here! Hurry!",
+   "file": "p37_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 202,
+   "female": true,
+   "text": "Leave me alone!",
+   "file": "p37_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Hey, easy there!",
+   "file": "p38_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Fancy meeting you here!",
+   "file": "p38_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Oh my God!",
+   "file": "p38_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Somebody call for help!",
+   "file": "p38_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 203,
+   "female": true,
+   "text": "I can't breathe!",
+   "file": "p38_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 203,
+   "female": true,
+   "text": "Please! Stop!",
+   "file": "p38_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "Oh, come on!",
+   "file": "p39_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "Use your brakes!",
+   "file": "p39_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Hey! Get back!",
+   "file": "p39_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Get away from the windows!",
+   "file": "p39_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 204,
+   "female": true,
+   "text": "Wait! Wait for me!",
+   "file": "p39_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 204,
+   "female": true,
+   "text": "Please, I don't want to die!",
+   "file": "p39_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Watch where you're going!",
+   "file": "p40_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Take it easy!",
+   "file": "p40_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "No! No, no, no!",
+   "file": "p40_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Run for it!",
+   "file": "p40_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 205,
+   "female": true,
+   "text": "I can't keep up!",
+   "file": "p40_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 205,
+   "female": true,
+   "text": "Oh God! Help us!",
+   "file": "p40_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Seriously?!",
+   "file": "p41_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "That's a crosswalk!",
+   "file": "p41_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Don't shoot!",
+   "file": "p41_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Get out of here!",
+   "file": "p41_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 206,
+   "female": true,
+   "text": "Over here! Hurry!",
+   "file": "p41_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 206,
+   "female": true,
+   "text": "Leave me alone!",
+   "file": "p41_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "Hey, easy there!",
+   "file": "p42_0.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Oh my God!",
+   "file": "p42_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Somebody call for help!",
+   "file": "p42_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 207,
+   "female": true,
+   "text": "I can't breathe!",
+   "file": "p42_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 207,
+   "female": true,
+   "text": "Please! Stop!",
+   "file": "p42_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Oh, come on!",
+   "file": "p43_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Use your brakes!",
+   "file": "p43_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Hey! Get back!",
+   "file": "p43_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Get away from the windows!",
+   "file": "p43_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 208,
+   "female": true,
+   "text": "Wait! Wait for me!",
+   "file": "p43_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 208,
+   "female": true,
+   "text": "Please, I don't want to die!",
+   "file": "p43_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Watch where you're going!",
+   "file": "p44_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Take it easy!",
+   "file": "p44_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "No! No, no, no!",
+   "file": "p44_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Run for it!",
+   "file": "p44_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 209,
+   "female": true,
+   "text": "I can't keep up!",
+   "file": "p44_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 209,
+   "female": true,
+   "text": "Oh God! Help us!",
+   "file": "p44_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Seriously?!",
+   "file": "p45_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "That's a crosswalk!",
+   "file": "p45_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Don't shoot!",
+   "file": "p45_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Get out of here!",
+   "file": "p45_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 210,
+   "female": true,
+   "text": "Over here! Hurry!",
+   "file": "p45_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 210,
+   "female": true,
+   "text": "Leave me alone!",
+   "file": "p45_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Hey, easy there!",
+   "file": "p46_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Fancy meeting you here!",
+   "file": "p46_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Oh my God!",
+   "file": "p46_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Somebody call for help!",
+   "file": "p46_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 211,
+   "female": true,
+   "text": "I can't breathe!",
+   "file": "p46_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 211,
+   "female": true,
+   "text": "Please! Stop!",
+   "file": "p46_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "Oh, come on!",
+   "file": "p47_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "Use your brakes!",
+   "file": "p47_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Hey! Get back!",
+   "file": "p47_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Get away from the windows!",
+   "file": "p47_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 212,
+   "female": false,
+   "text": "Wait! Wait for me!",
+   "file": "p47_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 212,
+   "female": false,
+   "text": "Please, I don't want to die!",
+   "file": "p47_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "Watch where you're going!",
+   "file": "p48_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "Take it easy!",
+   "file": "p48_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "No! No, no, no!",
+   "file": "p48_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Run for it!",
+   "file": "p48_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 213,
+   "female": false,
+   "text": "I can't keep up!",
+   "file": "p48_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 213,
+   "female": false,
+   "text": "Oh God! Help us!",
+   "file": "p48_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Seriously?!",
+   "file": "p49_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "That's a crosswalk!",
+   "file": "p49_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Don't shoot!",
+   "file": "p49_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Get out of here!",
+   "file": "p49_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 214,
+   "female": false,
+   "text": "Over here! Hurry!",
+   "file": "p49_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 214,
+   "female": false,
+   "text": "Leave me alone!",
+   "file": "p49_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "Hey, easy there!",
+   "file": "p50_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "Fancy meeting you here!",
+   "file": "p50_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Oh my God!",
+   "file": "p50_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Somebody call for help!",
+   "file": "p50_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 215,
+   "female": false,
+   "text": "I can't breathe!",
+   "file": "p50_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 215,
+   "female": false,
+   "text": "Please! Stop!",
+   "file": "p50_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "Oh, come on!",
+   "file": "p51_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "Use your brakes!",
+   "file": "p51_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Hey! Get back!",
+   "file": "p51_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Get away from the windows!",
+   "file": "p51_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 216,
+   "female": false,
+   "text": "Wait! Wait for me!",
+   "file": "p51_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 216,
+   "female": false,
+   "text": "Please, I don't want to die!",
+   "file": "p51_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "Watch where you're going!",
+   "file": "p52_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "Take it easy!",
+   "file": "p52_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "No! No, no, no!",
+   "file": "p52_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Run for it!",
+   "file": "p52_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 217,
+   "female": false,
+   "text": "I can't keep up!",
+   "file": "p52_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 217,
+   "female": false,
+   "text": "Oh God! Help us!",
+   "file": "p52_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Seriously?!",
+   "file": "p53_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "That's a crosswalk!",
+   "file": "p53_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Don't shoot!",
+   "file": "p53_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Get out of here!",
+   "file": "p53_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 218,
+   "female": false,
+   "text": "Over here! Hurry!",
+   "file": "p53_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 218,
+   "female": false,
+   "text": "Leave me alone!",
+   "file": "p53_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Hey, easy there!",
+   "file": "p54_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Fancy meeting you here!",
+   "file": "p54_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Oh my God!",
+   "file": "p54_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Somebody call for help!",
+   "file": "p54_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 219,
+   "female": false,
+   "text": "I can't breathe!",
+   "file": "p54_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 219,
+   "female": false,
+   "text": "Please! Stop!",
+   "file": "p54_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "Oh, come on!",
+   "file": "p55_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "Use your brakes!",
+   "file": "p55_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Hey! Get back!",
+   "file": "p55_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Get away from the windows!",
+   "file": "p55_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 220,
+   "female": false,
+   "text": "Wait! Wait for me!",
+   "file": "p55_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 220,
+   "female": false,
+   "text": "Please, I don't want to die!",
+   "file": "p55_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Watch where you're going!",
+   "file": "p56_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Take it easy!",
+   "file": "p56_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "No! No, no, no!",
+   "file": "p56_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Run for it!",
+   "file": "p56_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 221,
+   "female": false,
+   "text": "I can't keep up!",
+   "file": "p56_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 221,
+   "female": false,
+   "text": "Oh God! Help us!",
+   "file": "p56_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Seriously?!",
+   "file": "p57_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "That's a crosswalk!",
+   "file": "p57_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Don't shoot!",
+   "file": "p57_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Get out of here!",
+   "file": "p57_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 222,
+   "female": false,
+   "text": "Over here! Hurry!",
+   "file": "p57_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 222,
+   "female": false,
+   "text": "Leave me alone!",
+   "file": "p57_5.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Hey, easy there!",
+   "file": "p58_0.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Fancy meeting you here!",
+   "file": "p58_1.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Oh my God!",
+   "file": "p58_2.ogg"
+  },
+  {
+   "group": "people.gun.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Somebody call for help!",
+   "file": "p58_3.ogg"
+  },
+  {
+   "group": "people.run.breathless",
+   "voice": 223,
+   "female": false,
+   "text": "I can't breathe!",
+   "file": "p58_4.ogg"
+  },
+  {
+   "group": "people.flee.afraid",
+   "voice": 223,
+   "female": false,
+   "text": "Please! Stop!",
+   "file": "p58_5.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Morning, stranger.",
+   "file": "p59_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 200,
+   "female": true,
+   "text": "My landlord just listed the porch as a bedroom.",
+   "file": "p59_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 200,
+   "female": true,
+   "text": "My coffee's wearing a raincoat.",
+   "file": "p59_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 200,
+   "female": true,
+   "text": "Yeah, I met the new roommate.",
+   "file": "p59_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 200,
+   "female": true,
+   "text": "He brought a ferret. Just the one.",
+   "file": "p59_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "I'm not in the way, am I?",
+   "file": "p59_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "Relax, the light's still red!",
+   "file": "p59_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 200,
+   "female": true,
+   "text": "You nearly took my ear off!",
+   "file": "p59_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Hey, what's new?",
+   "file": "p60_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 201,
+   "female": true,
+   "text": "I missed the last bus by one bagel.",
+   "file": "p60_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Now the socks are wet.",
+   "file": "p60_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Did the package get there?",
+   "file": "p60_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 201,
+   "female": true,
+   "text": "Well, check the neighbor's porch.",
+   "file": "p60_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "You need directions?",
+   "file": "p60_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Try using the brake!",
+   "file": "p60_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 201,
+   "female": true,
+   "text": "Mind the coffee!",
+   "file": "p60_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Nice seeing you.",
+   "file": "p61_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 202,
+   "female": true,
+   "text": "How does a town run out of decaf?",
+   "file": "p61_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 202,
+   "female": true,
+   "text": "My umbrella just quit.",
+   "file": "p61_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Guess what I found in the couch.",
+   "file": "p61_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 202,
+   "female": true,
+   "text": "Enough for the laundry.",
+   "file": "p61_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Is there a bug on me?",
+   "file": "p61_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Honk if you're lost!",
+   "file": "p61_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 202,
+   "female": true,
+   "text": "Hey! Eyes up!",
+   "file": "p61_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 203,
+   "female": true,
+   "text": "Oh, hi again.",
+   "file": "p62_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 203,
+   "female": true,
+   "text": "They paved the hole around the pothole.",
+   "file": "p62_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 203,
+   "female": true,
+   "text": "It's coming in sideways.",
+   "file": "p62_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 203,
+   "female": true,
+   "text": "I said I'd feed the cat.",
+   "file": "p62_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 203,
+   "female": true,
+   "text": "You didn't say there were six.",
+   "file": "p62_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Are we having a moment?",
+   "file": "p62_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Go around!",
+   "file": "p62_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 203,
+   "female": true,
+   "text": "Ow! My toes!",
+   "file": "p62_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Hey, you all right?",
+   "file": "p63_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Nine dollars for soup. I want the bowl.",
+   "file": "p63_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 204,
+   "female": true,
+   "text": "I left a window open.",
+   "file": "p63_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 204,
+   "female": true,
+   "text": "Yeah, I'm outside the place.",
+   "file": "p63_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 204,
+   "female": true,
+   "text": "The one with the busted sign.",
+   "file": "p63_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "Have we met somewhere?",
+   "file": "p63_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "We all heard it!",
+   "file": "p63_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 204,
+   "female": true,
+   "text": "That's a fresh shirt!",
+   "file": "p63_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 205,
+   "female": true,
+   "text": "Hi, how are things?",
+   "file": "p64_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 205,
+   "female": true,
+   "text": "The meter takes cards. Fancy little thief.",
+   "file": "p64_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 205,
+   "female": true,
+   "text": "I can feel it in my knees.",
+   "file": "p64_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 205,
+   "female": true,
+   "text": "I talked to the super.",
+   "file": "p64_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 205,
+   "female": true,
+   "text": "He says the leak's seasonal.",
+   "file": "p64_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Am I blocking the view?",
+   "file": "p64_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Keep it down!",
+   "file": "p64_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 205,
+   "female": true,
+   "text": "Steady there!",
+   "file": "p64_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Well, hello there.",
+   "file": "p65_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 206,
+   "female": true,
+   "text": "They've put a gym above the bakery.",
+   "file": "p65_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 206,
+   "female": true,
+   "text": "Lovely. Free shower.",
+   "file": "p65_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 206,
+   "female": true,
+   "text": "No, the dentist was fine.",
+   "file": "p65_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 206,
+   "female": true,
+   "text": "It was the bill that hurt.",
+   "file": "p65_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "You waiting for someone?",
+   "file": "p65_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Is that really necessary?",
+   "file": "p65_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 206,
+   "female": true,
+   "text": "Easy on the elbows!",
+   "file": "p65_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Hey, nice to see you.",
+   "file": "p66_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 207,
+   "female": true,
+   "text": "That dog has a nicer sweater than I do.",
+   "file": "p66_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Somebody tell the clouds we're good.",
+   "file": "p66_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 207,
+   "female": true,
+   "text": "I left you a slice.",
+   "file": "p66_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 207,
+   "female": true,
+   "text": "Okay, half a slice.",
+   "file": "p66_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "What's with the look?",
+   "file": "p66_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "You've got a horn. Congrats!",
+   "file": "p66_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 207,
+   "female": true,
+   "text": "Little warning next time!",
+   "file": "p66_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Oh, hello, dear.",
+   "file": "p67_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 208,
+   "female": true,
+   "text": "There used to be a shoe shop here.",
+   "file": "p67_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 208,
+   "female": true,
+   "text": "Good for the tomatoes, I guess.",
+   "file": "p67_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 208,
+   "female": true,
+   "text": "I've got the recipe right here.",
+   "file": "p67_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 208,
+   "female": true,
+   "text": "What's a pinch in ounces?",
+   "file": "p67_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Did you want something?",
+   "file": "p67_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Give it a rest!",
+   "file": "p67_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 208,
+   "female": true,
+   "text": "Watch the hip!",
+   "file": "p67_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Well, look who's here.",
+   "file": "p68_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 209,
+   "female": true,
+   "text": "I could've walked here faster. I did.",
+   "file": "p68_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 209,
+   "female": true,
+   "text": "My garden better appreciate this.",
+   "file": "p68_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 209,
+   "female": true,
+   "text": "I called the doctor's office.",
+   "file": "p68_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 209,
+   "female": true,
+   "text": "Still on hold. Since breakfast.",
+   "file": "p68_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Something I can do for you?",
+   "file": "p68_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "Enough with the racket!",
+   "file": "p68_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 209,
+   "female": true,
+   "text": "I bruise easily!",
+   "file": "p68_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 210,
+   "female": true,
+   "text": "How are you keeping?",
+   "file": "p69_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Every shop's a coffee shop now.",
+   "file": "p69_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 210,
+   "female": true,
+   "text": "My coat disagrees with the forecast.",
+   "file": "p69_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 210,
+   "female": true,
+   "text": "No, I'm not at home.",
+   "file": "p69_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 210,
+   "female": true,
+   "text": "Try under the flowerpot.",
+   "file": "p69_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Have I got the wrong coat on?",
+   "file": "p69_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Patience is free!",
+   "file": "p69_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 210,
+   "female": true,
+   "text": "Careful with the bag!",
+   "file": "p69_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 211,
+   "female": true,
+   "text": "Oh, good afternoon.",
+   "file": "p70_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 211,
+   "female": true,
+   "text": "I swear that hill gets steeper.",
+   "file": "p70_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 211,
+   "female": true,
+   "text": "This is why I carry spare socks.",
+   "file": "p70_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 211,
+   "female": true,
+   "text": "I got your invitation.",
+   "file": "p70_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 211,
+   "female": true,
+   "text": "I was hoping you'd ask.",
+   "file": "p70_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Do you think I'm somebody else?",
+   "file": "p70_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Must we do that?",
+   "file": "p70_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 211,
+   "female": true,
+   "text": "Pardon me for existing!",
+   "file": "p70_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 212,
+   "female": false,
+   "text": "What's up?",
+   "file": "p71_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Tuition went up. The chairs still squeak.",
+   "file": "p71_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 212,
+   "female": false,
+   "text": "Should've worn the cheap sneakers.",
+   "file": "p71_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 212,
+   "female": false,
+   "text": "I'm at the bus stop.",
+   "file": "p71_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 212,
+   "female": false,
+   "text": "No, the other one. Hang on.",
+   "file": "p71_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "You know me from class?",
+   "file": "p71_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "We're not moving, man!",
+   "file": "p71_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 212,
+   "female": false,
+   "text": "Dude, my phone!",
+   "file": "p71_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Hey, you good?",
+   "file": "p72_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 213,
+   "female": false,
+   "text": "I got a parking ticket on a bike.",
+   "file": "p72_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Five minutes ago it was sunny.",
+   "file": "p72_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 213,
+   "female": false,
+   "text": "Yeah, I went to the interview.",
+   "file": "p72_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 213,
+   "female": false,
+   "text": "They asked if I could start yesterday.",
+   "file": "p72_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "You got a problem there?",
+   "file": "p72_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "Buddy, I'm walking!",
+   "file": "p72_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 213,
+   "female": false,
+   "text": "There's a whole sidewalk!",
+   "file": "p72_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 214,
+   "female": false,
+   "text": "Yo, how's life?",
+   "file": "p73_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 214,
+   "female": false,
+   "text": "I signed up for an eight a.m. What happened?",
+   "file": "p73_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 214,
+   "female": false,
+   "text": "That's it for the haircut.",
+   "file": "p73_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 214,
+   "female": false,
+   "text": "I can cover your shift.",
+   "file": "p73_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 214,
+   "female": false,
+   "text": "You owe me two Saturdays.",
+   "file": "p73_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "You filming something?",
+   "file": "p73_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Save it for traffic!",
+   "file": "p73_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 214,
+   "female": false,
+   "text": "Hey, give me some space!",
+   "file": "p73_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 215,
+   "female": false,
+   "text": "Hey, mate.",
+   "file": "p74_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 215,
+   "female": false,
+   "text": "You can smell the pizza from the library.",
+   "file": "p74_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 215,
+   "female": false,
+   "text": "So much for drying out.",
+   "file": "p74_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 215,
+   "female": false,
+   "text": "I think I've got the address.",
+   "file": "p74_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 215,
+   "female": false,
+   "text": "It's a parking lot now.",
+   "file": "p74_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "You reckon we know each other?",
+   "file": "p74_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "What do you want, a parade?",
+   "file": "p74_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 215,
+   "female": false,
+   "text": "Whoa, mind the shoulder!",
+   "file": "p74_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 216,
+   "female": false,
+   "text": "How's everything?",
+   "file": "p75_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 216,
+   "female": false,
+   "text": "The hardware store sells sandwiches now.",
+   "file": "p75_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Well, there goes the cookout.",
+   "file": "p75_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 216,
+   "female": false,
+   "text": "Yeah, I got the ladder.",
+   "file": "p75_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 216,
+   "female": false,
+   "text": "It's getting it home that's tricky.",
+   "file": "p75_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "What are you staring at?",
+   "file": "p75_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "All right, hold your horses!",
+   "file": "p75_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 216,
+   "female": false,
+   "text": "Hey! I'm right here!",
+   "file": "p75_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Hey, doing okay?",
+   "file": "p76_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 217,
+   "female": false,
+   "text": "I liked this place better before the line.",
+   "file": "p76_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Just washed the car. Of course.",
+   "file": "p76_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Did you get my email?",
+   "file": "p76_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 217,
+   "female": false,
+   "text": "Look in the junk folder.",
+   "file": "p76_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "You looking for trouble?",
+   "file": "p76_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "It's a street, not a runway!",
+   "file": "p76_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 217,
+   "female": false,
+   "text": "Watch the glasses!",
+   "file": "p76_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Good morning to you.",
+   "file": "p77_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Who puts a bench facing a dumpster?",
+   "file": "p77_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 218,
+   "female": false,
+   "text": "At least the pollen's gone.",
+   "file": "p77_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 218,
+   "female": false,
+   "text": "I've got the spare tire.",
+   "file": "p77_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 218,
+   "female": false,
+   "text": "Now I need a spare jack.",
+   "file": "p77_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Did I miss a spot shaving?",
+   "file": "p77_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Hey! People live here!",
+   "file": "p77_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 218,
+   "female": false,
+   "text": "Take it slow!",
+   "file": "p77_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Hey, good to see a face I know.",
+   "file": "p78_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 219,
+   "female": false,
+   "text": "That bakery got me again.",
+   "file": "p78_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 219,
+   "female": false,
+   "text": "Perfect weather for a leak test.",
+   "file": "p78_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 219,
+   "female": false,
+   "text": "I found a spot right up front.",
+   "file": "p78_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 219,
+   "female": false,
+   "text": "There's a hydrant. Never mind.",
+   "file": "p78_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "You got something to say?",
+   "file": "p78_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Easy on that button!",
+   "file": "p78_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 219,
+   "female": false,
+   "text": "Whoa, slow your roll!",
+   "file": "p78_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Hello, how goes it?",
+   "file": "p79_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Another detour. We're getting a tour.",
+   "file": "p79_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Oh, that's cold down the neck.",
+   "file": "p79_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 220,
+   "female": false,
+   "text": "Yes, I've got the tickets.",
+   "file": "p79_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 220,
+   "female": false,
+   "text": "I didn't realize it was outdoors.",
+   "file": "p79_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "Are you all right there?",
+   "file": "p79_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "I can see you, thanks!",
+   "file": "p79_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 220,
+   "female": false,
+   "text": "A bit close!",
+   "file": "p79_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Ah, there you are.",
+   "file": "p80_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 221,
+   "female": false,
+   "text": "It's cheaper to buy the whole pie.",
+   "file": "p80_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 221,
+   "female": false,
+   "text": "Not a dry seat in town.",
+   "file": "p80_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 221,
+   "female": false,
+   "text": "I got the letter this morning.",
+   "file": "p80_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 221,
+   "female": false,
+   "text": "They want another photograph.",
+   "file": "p80_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Is my collar up?",
+   "file": "p80_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "That's quite enough of that!",
+   "file": "p80_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 221,
+   "female": false,
+   "text": "Look where you're going!",
+   "file": "p80_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 222,
+   "female": false,
+   "text": "How's the family?",
+   "file": "p81_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Used to be a nickel to park here.",
+   "file": "p81_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 222,
+   "female": false,
+   "text": "Can't mow the lawn. What a shame.",
+   "file": "p81_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 222,
+   "female": false,
+   "text": "I'm picking up the prescription.",
+   "file": "p81_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 222,
+   "female": false,
+   "text": "What was the other thing again?",
+   "file": "p81_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Do I owe you money?",
+   "file": "p81_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "You'll wear that thing out!",
+   "file": "p81_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 222,
+   "female": false,
+   "text": "Give an old guy a break!",
+   "file": "p81_7.ogg"
+  },
+  {
+   "group": "people.greet.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Hey, how've you been?",
+   "file": "p82_0.ogg"
+  },
+  {
+   "group": "people.bark.calm",
+   "voice": 223,
+   "female": false,
+   "text": "I remember when that tree was a stick.",
+   "file": "p82_1.ogg"
+  },
+  {
+   "group": "people.rain.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Good day to stay in bed.",
+   "file": "p82_2.ogg"
+  },
+  {
+   "group": "people.phone.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Yes, I took the trash out.",
+   "file": "p82_3.ogg"
+  },
+  {
+   "group": "people.listen.calm",
+   "voice": 223,
+   "female": false,
+   "text": "Turns out it's Thursday.",
+   "file": "p82_4.ogg"
+  },
+  {
+   "group": "people.stare.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Can I get on with my day?",
+   "file": "p82_5.ogg"
+  },
+  {
+   "group": "people.honk.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "I heard you two blocks back!",
+   "file": "p82_6.ogg"
+  },
+  {
+   "group": "people.bump.annoyed",
+   "voice": 223,
+   "female": false,
+   "text": "Hey! I'm still using that leg!",
+   "file": "p82_7.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 311,
+   "female": false,
+   "text": "Hey, how's your day going?",
+   "file": "p83_0.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 311,
+   "female": false,
+   "text": "Good to see somebody out here.",
+   "file": "p83_1.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 311,
+   "female": false,
+   "text": "Hey, what's happening?",
+   "file": "p83_2.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 311,
+   "female": false,
+   "text": "You doing all right today?",
+   "file": "p83_3.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 311,
+   "female": false,
+   "text": "You're the reason people cross the street.",
+   "file": "p83_4.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 311,
+   "female": false,
+   "text": "Hey, did you get dressed in the dark?",
+   "file": "p83_5.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 311,
+   "female": false,
+   "text": "You always this useless?",
+   "file": "p83_6.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 311,
+   "female": false,
+   "text": "Do everybody a favor and keep walking.",
+   "file": "p83_7.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 312,
+   "female": true,
+   "text": "Hey, how's your day going?",
+   "file": "p84_0.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 312,
+   "female": true,
+   "text": "Good to see somebody out here.",
+   "file": "p84_1.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 312,
+   "female": true,
+   "text": "Hey, what's happening?",
+   "file": "p84_2.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 312,
+   "female": true,
+   "text": "You doing all right today?",
+   "file": "p84_3.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 312,
+   "female": true,
+   "text": "You're the reason people cross the street.",
+   "file": "p84_4.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 312,
+   "female": true,
+   "text": "Hey, did you get dressed in the dark?",
+   "file": "p84_5.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 312,
+   "female": true,
+   "text": "You always this useless?",
+   "file": "p84_6.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 312,
+   "female": true,
+   "text": "Do everybody a favor and keep walking.",
+   "file": "p84_7.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 313,
+   "female": false,
+   "text": "Hey, how's your day going?",
+   "file": "p85_0.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 313,
+   "female": false,
+   "text": "Good to see somebody out here.",
+   "file": "p85_1.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 313,
+   "female": false,
+   "text": "Hey, what's happening?",
+   "file": "p85_2.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 313,
+   "female": false,
+   "text": "You doing all right today?",
+   "file": "p85_3.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 313,
+   "female": false,
+   "text": "You're the reason people cross the street.",
+   "file": "p85_4.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 313,
+   "female": false,
+   "text": "Hey, did you get dressed in the dark?",
+   "file": "p85_5.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 313,
+   "female": false,
+   "text": "You always this useless?",
+   "file": "p85_6.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 313,
+   "female": false,
+   "text": "Do everybody a favor and keep walking.",
+   "file": "p85_7.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Hey, how's your day going?",
+   "file": "p86_0.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Good to see somebody out here.",
+   "file": "p86_1.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Hey, what's happening?",
+   "file": "p86_2.ogg"
+  },
+  {
+   "group": "people.hello.calm",
+   "voice": 301,
+   "female": false,
+   "text": "You doing all right today?",
+   "file": "p86_3.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 301,
+   "female": false,
+   "text": "You're the reason people cross the street.",
+   "file": "p86_4.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 301,
+   "female": false,
+   "text": "Hey, did you get dressed in the dark?",
+   "file": "p86_5.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 301,
+   "female": false,
+   "text": "You always this useless?",
+   "file": "p86_6.ogg"
+  },
+  {
+   "group": "people.jab.annoyed",
+   "voice": 301,
+   "female": false,
+   "text": "Do everybody a favor and keep walking.",
+   "file": "p86_7.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Fine. Start her up. Listen to that engine and weep.",
+   "file": "p87_0.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "She's shy. That's a shy engine. Very European.",
+   "file": "p87_1.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Get behind her and push. I'll narrate.",
+   "file": "p87_2.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Look at those lines. Italian designers cried over those lines.",
+   "file": "p87_3.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Harder. You push like somebody's assistant.",
+   "file": "p87_4.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "SHE'S ROLLING! Listen to her! You can't teach that!",
+   "file": "p87_5.ogg"
+  },
+  {
+   "group": "people.candido.afraid",
+   "voice": 301,
+   "female": false,
+   "text": "...Who's steering? Nobody's steering. Why is nobody steering?!",
+   "file": "p87_6.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "Is that warmth? That's warmth. That's a heated exterior. Premium feature.",
+   "file": "p87_7.ogg"
+  },
+  {
+   "group": "people.candido.afraid",
+   "voice": 301,
+   "female": false,
+   "text": "...Okay, she's on fire. She's on fire and she's STILL the best looking thing on this street.",
+   "file": "p87_8.ogg"
+  },
+  {
+   "group": "people.candido.calm",
+   "voice": 301,
+   "female": false,
+   "text": "New plan. You drive now. Your car. I'll call you. You're welcome.",
+   "file": "p87_9.ogg"
+  },
+  {
+   "group": "people.mugger.annoyed",
+   "voice": 304,
+   "female": false,
+   "text": "Keep the phone. Screen's cracked worse than Pleasant Street.",
+   "file": "p88_0.ogg"
+  },
+  {
+   "group": "people.mugger.annoyed",
+   "voice": 304,
+   "female": false,
+   "text": "Keep it—214 unread messages from Candido? I'm not touching that.",
+   "file": "p88_1.ogg"
+  },
+  {
+   "group": "people.mugger.annoyed",
+   "voice": 304,
+   "female": false,
+   "text": "Three percent battery and a spiderweb screen? Nah, you keep it.",
+   "file": "p88_2.ogg"
+  },
+  {
+   "group": "people.mugger.annoyed",
+   "voice": 304,
+   "female": false,
+   "text": "Keep the phone. Half your contacts are 'Do Not Answer'—I'm not inheriting that.",
+   "file": "p88_3.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Thirty-one years of gym class. Put your money where your elbow is.",
+   "file": "p89_0.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "I'm retired. I have all morning to beat you.",
+   "file": "p89_1.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Textbook. I wrote the textbook.",
+   "file": "p89_2.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Did you see that? Good. Take notes.",
+   "file": "p89_3.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Net. Didn't even wake it up.",
+   "file": "p89_4.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "That was a demonstration of what not to do.",
+   "file": "p89_5.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "The wind. We're blaming the wind.",
+   "file": "p89_6.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "My knee filed a complaint. Sustained.",
+   "file": "p89_7.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Hm. Even a stopped clock.",
+   "file": "p89_8.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Luck. I've seen it before. That was it.",
+   "file": "p89_9.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Fine. Your elbow is still wrong.",
+   "file": "p89_10.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "I've seen better arcs in a fire drill.",
+   "file": "p89_11.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Walk it off. Slowly. Past me.",
+   "file": "p89_12.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "That's a letter. Collect them all.",
+   "file": "p89_13.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Good game. For me.",
+   "file": "p89_14.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Hit the showers. I'll hold your money.",
+   "file": "p89_15.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Do not tell the other gym teachers.",
+   "file": "p89_16.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Take it. It was headed for my pension anyway.",
+   "file": "p89_17.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 314,
+   "female": false,
+   "text": "Guests first. I want to see what I'm up against.",
+   "file": "p89_18.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "You play? Like, for money? Cool. Cool cool.",
+   "file": "p90_0.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "I have a midterm in an hour, so make it quick.",
+   "file": "p90_1.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Put that on my transcript.",
+   "file": "p90_2.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Was anyone filming? Nobody was filming.",
+   "file": "p90_3.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "I'm a philosophy major. I willed it in.",
+   "file": "p90_4.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "That one was ironic.",
+   "file": "p90_5.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "My laces. It's always the laces.",
+   "file": "p90_6.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "I'm saving my good one for grad school.",
+   "file": "p90_7.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Okay, who invited a ringer?",
+   "file": "p90_8.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Respect. Annoying, but respect.",
+   "file": "p90_9.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Do you do that on purpose?",
+   "file": "p90_10.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "Oof. Office hours are Tuesday.",
+   "file": "p90_11.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "The rim says no. I'm with the rim.",
+   "file": "p90_12.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "That's a letter. It's going in the group chat.",
+   "file": "p90_13.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "That's textbook money. Thank you.",
+   "file": "p90_14.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "I'm eating something with a vegetable tonight.",
+   "file": "p90_15.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "That was my laundry money. I'll be wearing this shirt until May.",
+   "file": "p90_16.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "I'm calling my mom.",
+   "file": "p90_17.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 315,
+   "female": true,
+   "text": "You go first. I'm stretching. Emotionally.",
+   "file": "p90_18.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "You play? Like, for money? Cool. Cool cool.",
+   "file": "p91_0.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "I have a midterm in an hour, so make it quick.",
+   "file": "p91_1.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Put that on my transcript.",
+   "file": "p91_2.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Was anyone filming? Nobody was filming.",
+   "file": "p91_3.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "I'm a philosophy major. I willed it in.",
+   "file": "p91_4.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "That one was ironic.",
+   "file": "p91_5.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "My laces. It's always the laces.",
+   "file": "p91_6.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "I'm saving my good one for grad school.",
+   "file": "p91_7.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Okay, who invited a ringer?",
+   "file": "p91_8.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Respect. Annoying, but respect.",
+   "file": "p91_9.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Do you do that on purpose?",
+   "file": "p91_10.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "Oof. Office hours are Tuesday.",
+   "file": "p91_11.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "The rim says no. I'm with the rim.",
+   "file": "p91_12.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "That's a letter. It's going in the group chat.",
+   "file": "p91_13.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "That's textbook money. Thank you.",
+   "file": "p91_14.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "I'm eating something with a vegetable tonight.",
+   "file": "p91_15.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "That was my laundry money. I'll be wearing this shirt until May.",
+   "file": "p91_16.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "I'm calling my mom.",
+   "file": "p91_17.ogg"
+  },
+  {
+   "group": "people.hoops.calm",
+   "voice": 316,
+   "female": false,
+   "text": "You go first. I'm stretching. Emotionally.",
+   "file": "p91_18.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "TWO HOURS IS NOT ENOUGH!",
+   "file": "p92_0.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "METERS ARE DAYLIGHT ROBBERY!",
+   "file": "p92_1.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "FREE THE SPOTS! FREE THE STREETS!",
+   "file": "p92_2.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "RAKE IT! DON'T WAKE IT!",
+   "file": "p92_3.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "SEVEN A.M. IS A CRIME SCENE!",
+   "file": "p92_4.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "SILENCE THE SCREAMING TUBES!",
+   "file": "p92_5.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "IT ATE MY AXLE! IT ATE MY SOUL!",
+   "file": "p92_6.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "PATCH THE PIT! STOP PAINTING IT!",
+   "file": "p92_7.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "PLEASANT STREET? NOTHING PLEASANT!",
+   "file": "p92_8.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "MAPLE WALNUT OR WE WALK!",
+   "file": "p92_9.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "WHO ASKED FOR LAVENDER BEET?!",
+   "file": "p92_10.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "GIVE US BACK THE GOOD SCOOP!",
+   "file": "p92_11.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "HONK LESS! PAY MORE!",
+   "file": "p92_12.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "THEY OWN THE POND! TAX THE BIRDS!",
+   "file": "p92_13.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "NO TAXATION WITHOUT MIGRATION!",
+   "file": "p92_14.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "LEANING LEFT IS CHARACTER!",
+   "file": "p93_0.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "HANDS OFF OUR WOBBLY WOOD!",
+   "file": "p93_1.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "LEVEL BENCHES HAVE NO SOUL!",
+   "file": "p93_2.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "I'VE BEEN CIRCLING SINCE TUESDAY!",
+   "file": "p93_3.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "FOUR-WAY STOPS! SIMPLE LIVES!",
+   "file": "p93_4.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "LET US EXIT! LET US LIVE!",
+   "file": "p93_5.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "CHEW ACORNS! NOT FIBER!",
+   "file": "p93_6.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "THREE BARS IS A HUMAN RIGHT!",
+   "file": "p93_7.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "EVICT THE ROOF RODENTS!",
+   "file": "p93_8.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "NO BRAIN BEFORE TEN!",
+   "file": "p93_9.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "COFFEE IS NOT A CURE!",
+   "file": "p93_10.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "SLEEPY MINDS! EMPTY DESKS!",
+   "file": "p93_11.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "WARM ORANGE! NOT DENTIST WHITE!",
+   "file": "p93_12.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "WE DON'T NEED TO GLOW FROM SPACE!",
+   "file": "p93_13.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 317,
+   "female": true,
+   "text": "DIM THE BULBS! SAVE THE VIBES!",
+   "file": "p93_14.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "TWO HOURS IS NOT ENOUGH!",
+   "file": "p94_0.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "METERS ARE DAYLIGHT ROBBERY!",
+   "file": "p94_1.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "FREE THE SPOTS! FREE THE STREETS!",
+   "file": "p94_2.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "RAKE IT! DON'T WAKE IT!",
+   "file": "p94_3.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "SEVEN A.M. IS A CRIME SCENE!",
+   "file": "p94_4.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "SILENCE THE SCREAMING TUBES!",
+   "file": "p94_5.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "IT ATE MY AXLE! IT ATE MY SOUL!",
+   "file": "p94_6.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "PATCH THE PIT! STOP PAINTING IT!",
+   "file": "p94_7.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "PLEASANT STREET? NOTHING PLEASANT!",
+   "file": "p94_8.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "MAPLE WALNUT OR WE WALK!",
+   "file": "p94_9.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "WHO ASKED FOR LAVENDER BEET?!",
+   "file": "p94_10.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "GIVE US BACK THE GOOD SCOOP!",
+   "file": "p94_11.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "HONK LESS! PAY MORE!",
+   "file": "p94_12.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "THEY OWN THE POND! TAX THE BIRDS!",
+   "file": "p94_13.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "NO TAXATION WITHOUT MIGRATION!",
+   "file": "p94_14.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "LEANING LEFT IS CHARACTER!",
+   "file": "p95_0.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "HANDS OFF OUR WOBBLY WOOD!",
+   "file": "p95_1.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "LEVEL BENCHES HAVE NO SOUL!",
+   "file": "p95_2.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "I'VE BEEN CIRCLING SINCE TUESDAY!",
+   "file": "p95_3.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "FOUR-WAY STOPS! SIMPLE LIVES!",
+   "file": "p95_4.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "LET US EXIT! LET US LIVE!",
+   "file": "p95_5.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "CHEW ACORNS! NOT FIBER!",
+   "file": "p95_6.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "THREE BARS IS A HUMAN RIGHT!",
+   "file": "p95_7.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "EVICT THE ROOF RODENTS!",
+   "file": "p95_8.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "NO BRAIN BEFORE TEN!",
+   "file": "p95_9.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "COFFEE IS NOT A CURE!",
+   "file": "p95_10.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "SLEEPY MINDS! EMPTY DESKS!",
+   "file": "p95_11.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "WARM ORANGE! NOT DENTIST WHITE!",
+   "file": "p95_12.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "WE DON'T NEED TO GLOW FROM SPACE!",
+   "file": "p95_13.ogg"
+  },
+  {
+   "group": "people.protest.angry",
+   "voice": 318,
+   "female": false,
+   "text": "DIM THE BULBS! SAVE THE VIBES!",
+   "file": "p95_14.ogg"
+  }
+ ]
+}

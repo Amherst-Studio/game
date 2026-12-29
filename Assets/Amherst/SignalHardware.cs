@@ -111,6 +111,7 @@ namespace Amherst {
         // when what the sign shows changes, about twice a second.
         sealed class WalkSign18 {
             public MeshRenderer figure,tens,ones;
+            internal bool ready80,walk80;
             Mesh symbol,ten,one;
             public void Show(Mesh a,Material paint,Mesh b,Mesh c){
                 if(symbol!=a){symbol=a;Swap(figure,a);if(a!=null)figure.sharedMaterial=paint;}
@@ -131,6 +132,10 @@ namespace Amherst {
                 if(n>=10)ten=hardware[Digit-n/10];
                 one=hardware[Digit-n%10];
             }else symbol=hardware[state==Streets.Indication.Walk?Person:Palm];
+            bool walk=state==Streets.Indication.Walk;
+            if(sign.ready80&&sign.walk80!=walk&&sign.figure&&(Valley.CamPos-sign.figure.transform.position).sqrMagnitude<16*16)
+                Homecoming.Fx76(walk?"cross":"relay",sign.figure.transform.position,.39f);
+            sign.ready80=true;sign.walk80=walk;
             sign.Show(symbol,state==Streets.Indication.Walk?white:amber,ten,one);
         }
         void Head(Transform mast,Streets.Approach bar,Vector3 at,bool side){
