@@ -109,6 +109,7 @@ namespace Amherst
                 if(!g.coop29Wheel){
                     g.coop29Wheel=new Material(r.sharedMaterial);
                     g.coop29Wheel.SetColor("_BaseColor",Shops15Places.Cloth[look.wheels]);
+                    Blur129.MaterialPass(g.coop29Wheel);
                 }
                 r.sharedMaterial=g.coop29Wheel;
             }
@@ -137,9 +138,15 @@ namespace Amherst
                 g.coop29DriverId=id;
             }
             var rig=g.coop29Driver;
+            var seat=g.at+turn*new Vector3(-.36f,.39f,.11f);
+            // A seat correction can reuse the same driver without a disable.
+            float reach=Mathf.Max(1f,Mathf.Abs(g.speed)*dt+.5f);
+            if(rig.body.gameObject.activeSelf&&((rig.pelvis.position-seat).sqrMagnitude>reach*reach||
+                Quaternion.Angle(rig.body.rotation,turn)>45)&&rig.body.TryGetComponent<Blur129>(out var history))
+                history.Blur129Restart();
             rig.body.gameObject.SetActive(true);rig.body.SetPositionAndRotation(g.at,turn);
             rig.body.localScale=Vector3.one*.9f;rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
-            rig.body.position+=g.at+turn*new Vector3(-.36f,.39f,.11f)-rig.pelvis.position;
+            rig.body.position+=seat-rig.pelvis.position;
         }
         static int Coop29Phase(float f)=>Mathf.RoundToInt(Mathf.Clamp01(f)*255);
         partial void Coop29SendPose(ref Coop29Pose p){

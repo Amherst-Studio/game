@@ -8,7 +8,8 @@ namespace Amherst
     [DisallowMultipleComponent,DefaultExecutionOrder(31999)]
     internal sealed class Blur129 : MonoBehaviour
     {
-        internal static bool cut,exposing;
+        internal static bool cut;
+        internal static float blur130Shutter;
         static readonly List<Material> finishes=new List<Material>(16);
         Renderer[] parts;
         Transform anchor;

@@ -52,11 +52,18 @@ namespace Amherst
         static void Deform126Parent(Crash8Shape_ body,Transform parent){
             void Attach(MeshRenderer v){
                 if(!v)return;
-                if(v.transform.parent!=parent)v.transform.SetParent(parent,false);
+                if(v.transform.parent!=parent){
+                    v.transform.SetParent(parent,false);
+                    if(v.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
+                }
                 v.enabled=true;
             }
             Attach(body.gap126);Attach(body.metal126);Attach(body.flap126);
-            if(body.flap126)body.flap126.sharedMaterial=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
+            if(body.flap126){
+                var paint=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
+                body.flap126.sharedMaterial=paint;
+                Blur129.MaterialPass(paint);
+            }
         }
         static void Deform126Clear(Crash8Shape_ body,bool release){
             static void Clear(MeshRenderer v,bool release){
@@ -122,6 +129,12 @@ namespace Amherst
                     else if(!body.fleet)foreach(var p in body.parts)if(p.paint&&p.view){paint=p.view.sharedMaterial;break;}
                     Deform126Layer(w,body,ref body.flap126,"Crash8 hood",paint,cuts.hood);
                     if(w.deform127Sent!=0)break;
+                    if(cuts.hood.Length>0){
+                        // The new cut has no matching triangles in the old hood.
+                        Blur129.MaterialPass(paint);
+                        Blur129.Track(body.flap126.transform);
+                        if(body.flap126.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
+                    }
                     body.pin126=new Vector3(0,w.steel126.Cap,w.steel126.Hinge);
                     if((w.broken126&S.Hood)!=0)body.sprung126=1.4f;
                     Deform126Flap(w.record,0);
@@ -208,6 +221,8 @@ namespace Amherst
             piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
             if(piece.view){
                 piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
+                Blur129.MaterialPass(piece.view.sharedMaterial);
+                Blur129.Track(rigid.transform,rigid);
             }
             var center=piece.mesh?piece.mesh.bounds.center:mount;
             piece.box.center=center;

@@ -313,6 +313,7 @@ namespace Amherst
                         var shift=new Vector3(shown.x-hips.x,0,-shown.z-hips.z);
                         if(shift.sqrMagnitude>.0004f){
                             shift.y=Rag10Ground(hips+shift)-Rag10Ground(hips);
+                            if(shift.sqrMagnitude>.25f)Blur130FolkReset(f);
                             for(int bone=0;bone<doll.count;bone++){
                                 doll.now[bone]+=shift;doll.was[bone]+=shift;
                                 doll.body[bone].position=doll.now[bone];
@@ -327,6 +328,8 @@ namespace Amherst
                 if(coop16FolkTracks[i].Sample(now,out var p,out float yaw)){
                     var map=new Vector2(p.x,p.z);
                     f.vel=dt>0?(map-f.map)/dt:default;
+                    if(f.vel.sqrMagnitude>36||(map-f.map).sqrMagnitude>.25f||Mathf.Abs(p.y-f.lift)>.5f)
+                        Blur130FolkReset(f);
                     if(f.vel.sqrMagnitude>36)f.vel=default;
                     f.map=map;f.from=f.goal=map;f.lift=p.y;f.heading=f.want=yaw;
                 }
@@ -346,6 +349,11 @@ namespace Amherst
             Rag10Tick(dt);
             FolkPublish();
             return true;
+        }
+        void Blur130FolkReset(Folk f){
+            f.gfx15Frame=-9;
+            if(f.near>=0&&folkPool[f.near].body.TryGetComponent<Blur129>(out var history))
+                history.Blur129Restart();
         }
         void Coop16HearPolice(Net16Reader r){
             ref var m=ref coop29Police;
@@ -398,7 +406,11 @@ namespace Amherst
                 if(!coop29CarsTrack[i].Sample(now,out var p,out float yaw))continue;
                 var c=street13Cops[i];var map=new Vector2(p.x,p.z);
                 var forward=Direction(yaw);
-                float moved=Roll79(map-c.map,c.on?c.forward:default,forward,Street13PoliceType,dt,ref c.steer79);
+                // A correction changes the car's position without rolling the wheels.
+                var delta=map-c.map;
+                bool snap=!c.on||delta.sqrMagnitude>=16;
+                if(snap)c.motion=default;
+                float moved=Roll79(delta,snap?default:c.forward,forward,Street13PoliceType,dt,ref c.steer79);
                 c.speed=dt>0?moved/dt:0;c.travel+=moved;c.on=true;c.map=map;c.forward=forward;
                 Street13Place(c);
             }
@@ -406,6 +418,7 @@ namespace Amherst
                 if(!coop29MenTrack[i].Sample(now,out var p,out float yaw))continue;
                 var o=street13Officers[i];var map=new Vector2(p.x,p.z);
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
+                if(moved>.5f&&o.rig.body.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
                 if(!o.on){o.rig.steps48.Clear48();o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
                 if(o.clock==0){
                     var car=street13Cops[o.cop];
