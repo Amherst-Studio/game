@@ -117,7 +117,7 @@ namespace Amherst
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){
             if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
-                Tune18Row(c.own==2?Cars18.Muscle:Cars18.Hatchback);
+                Tune18Row(ShapeOf78(c.own==3?-1:c.own));
             return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
         }
         internal static string Upgrades20Title(in Listed20 l){
@@ -143,32 +143,6 @@ namespace Amherst
                 Upgrades20Cars.Add(made);done=true;
                 Upgrades20Stand(made);Upgrades20Save();
             }catch(Exception e){Cars20Fail(e);}
-        }
-
-        // ---- manual cars for sale at the tuning shop ----
-        internal const int Manual20Price=420;
-        internal static void Manual20Stock(List<(int type,int paint)> into){
-            into.Clear();
-            var seen=new List<string>();
-            for(int type=0;type<tune18Kind.Length&&into.Count<4;type++){
-                var row=tune18Kind[type];
-                if(type==Cars18.Muscle||!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
-                for(int paint=0;paint<12;paint++)if(Manual20.Trim(type,paint)){into.Add((type,paint));seen.Add(row.Name);break;}
-            }
-        }
-        internal bool Manual20Deliver(int type,int paint,Vector2 near){
-            for(int i=0;i<24;i++){
-                var at=near+new Vector2((i%2==0?1:-1)*3.2f*((i/2)%3),((i/6)%2==0?1:-1)*6f*(1+i/12));
-                if(town.Blocked(at,1.2f)||town.InBuilding(at))continue;
-                bool taken=false;
-                foreach(var c in Upgrades20Cars)if(c.own<0&&(new Vector2(c.x,c.y)-at).sqrMagnitude<20)taken=true;
-                if(coop16On)foreach(var slot in street13Left)if((slot.map-at).sqrMagnitude<20)taken=true;
-                if(taken||(parked-at).sqrMagnitude<20)continue;
-                var car20=new Car20{type=type,paint=paint,x=at.x,y=at.y,heading=0};
-                Upgrades20Cars.Add(car20);Upgrades20Stand(car20);Upgrades20Save();
-                return true;
-            }
-            return false;
         }
 
         // ---- the numbers ----

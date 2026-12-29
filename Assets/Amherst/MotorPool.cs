@@ -12,7 +12,6 @@ namespace Amherst {
         Transform coupe,concept,parkedModel,parkedGT,steeringRim,gtRim,gtLamps;
         bool touring;
         int enamel;
-        readonly int[] selectedColors={0,1,3,3};
         readonly Dictionary<int,Material> coachwork=new Dictionary<int,Material>();
         // Coordinates in metres in the common local space of body and chassis.
         static readonly Vector3[] sockets={
@@ -36,7 +35,7 @@ namespace Amherst {
             scale=touring?.90f:.85f;
         }
         void Coat(){
-            if(!loaned78)selectedColors[OwnSlot78]=enamel;
+            RecordPaint124();
             if(FleetOwn78)return;
             ColorUtility.TryParseHtmlString("#"+finishes[enamel],out var c);
             var m=touring?coachwork[14]:finish[11];
@@ -188,7 +187,7 @@ namespace Amherst {
                 shell.size=new Vector3(b.width*2,.76f,b.length*2);
                 shell.center=new Vector3(0,.64f,0);
             }
-            enamel=paint<0?selectedColors[OwnSlot78]:Mathf.Clamp(paint,0,finishes.Length-1);Coat();
+            enamel=paint<0?Paint124(model):Mathf.Clamp(paint,0,finishes.Length-1);Coat();
         }
         void GarageControls(){
             GarageChange74(I1Tap(Cmd.SwapCar),I1Tap(Cmd.Paint));

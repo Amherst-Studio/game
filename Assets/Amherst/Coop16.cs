@@ -273,6 +273,7 @@ namespace Amherst
                 bool fromHost=coop16Client;
                 if(!coop16On)return;
                 switch(kind){
+                    case C16Dealer124:HearDealer124(from,r);break;
                     case C31Damage:Wreck31Hear(from,r);break;
                     case C16Player:Coop16HearPlayer(from,r);break;
                     case C16Start:if(fromHost)Coop16HearStart(r);break;

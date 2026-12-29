@@ -57,7 +57,7 @@ namespace Amherst {
             readonly Mesh ground;
             readonly int[] own18=new int[Shapes];readonly int friends18;
             readonly int garageStart78;
-            int Finish18(int body,int color)=>Homecoming.FleetFinish78(color,out int shade78)?garageStart78+shade78:own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
+            int Finish18(int body,int color)=>Homecoming.FleetFinish78(color,out int shade78)?GarageFinish124(body,shade78):own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
@@ -100,7 +100,7 @@ namespace Amherst {
                     // After the town's own paints one for each friend in the phone (Phone14Friends.cs), then the
                     // liveries of the bodies that have one of their own: taxi and police.
                     friends18=Friends14.All.Count;
-                    int rally21=Cars18.Rally21Head?.own.Length??0;
+                    int rally21=Cars18.Rally21Head==null?0:Cars18.Rally21Head.own.Length+Homecoming.PaintCount78;
                     garageStart78=stock+friends18+head.own.Length;
                     liveries=garageStart78+Homecoming.PaintCount78+rally21;
                     for(int i=0;i<Shapes;i++)own18[i]=-1;

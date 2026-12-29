@@ -443,7 +443,7 @@ namespace Amherst
                     if(sub==Coop29StartScene&&((value&255)==0||value>255&&
                         (!Coop29Seat((value>>8)&15)||(value>>12)<2||(value>>12)>5)||value<0))return r.Ok=false;
                 }else if(!answer){
-                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=3||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
+                    if(sub==Coop29Sleep85&&(kind>1||(uint)value>=24)||sub==Coop29Bay85&&(kind>=180||index>=6||(uint)value>1)||sub==Coop29Stock85&&(kind>=3||index>=6||value!=0)||
                         sub==Coop29Study85&&value!=0||sub==Coop29Skip85&&(kind!=0||value!=0))return r.Ok=false;
                     if(sub==Coop29Tyre&&(value<=0||value>255)||sub==Coop29Break&&(uint)value>(int)Solid8Source.Transit||
                         sub==Coop29LeaveCar&&kind==1&&!Coop29Fleet(value&65535))return r.Ok=false;

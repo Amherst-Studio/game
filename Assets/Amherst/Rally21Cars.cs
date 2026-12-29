@@ -56,6 +56,13 @@ namespace Amherst
         {
             readonly int[] own18n=new int[Shapes];           // liveries of a body that has more than one
             // The finishes of the rally cars, behind all others: their own palette, surface and lamp tables.
+            Action<int> tint124;
+            int GarageFinish124(int body,int shade){
+                if(!Rally21.Is(body)||tint124==null)return garageStart78+shade;
+                int j=liveries-Homecoming.PaintCount78+shade;
+                if(!colors[j])tint124(j);
+                return j;
+            }
             void Paint21(Material template,int first){
                 var head=Cars18.Rally21Head;
                 if(head==null)return;
@@ -75,6 +82,14 @@ namespace Amherst
                     var livery=head.own[n];int j=first+n;
                     if(own18n[livery.body]++==0)own18[livery.body]=j;
                     Cars18.Coat(cells,Cell(livery.paint,0),Cell(livery.second,0));
+                    Make124(j);
+                }
+                // Rally trim uses another palette. Only upload colors a player sees.
+                tint124=j=>{
+                    Cars18.Coat(cells,Homecoming.GarageColor78(j-first-head.own.Length),null);
+                    Make124(j);
+                };
+                void Make124(int j){
                     var palette=Table(cells,false);
                     for(int k=0;k<3;k++){
                         var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});

@@ -249,8 +249,9 @@ namespace Amherst
             ref float roll=ref scroll14[(int)Screen14.Where];
             roll=Mathf.Lerp(roll,want,1-Mathf.Exp(-Time.unscaledDeltaTime*14));
             if(far14==null||Time.unscaledTime>farAt14+2){
-                far14??=new string[data.stops.Length+2];farAt14=Time.unscaledTime;
+                far14??=new string[data.stops.Length+2+dealers124.Length];farAt14=Time.unscaledTime;
                 for(int i=0;i<data.stops.Length;i++)far14[i]=DistanceText(Vector2.Distance(player,data.stops[i].position));
+                for(int i=0;i<dealers124.Length;i++)far14[data.stops.Length+2+i]=DistanceText(Vector2.Distance(player,dealers124[i].Pin));
                 far14[data.stops.Length+1]=DistanceText(Vector2.Distance(player,Store30.Door));
                 far14[data.stops.Length]=target>=0?DistanceText(Vector2.Distance(player,Destination(target).position)):"";
             }
@@ -264,14 +265,15 @@ namespace Amherst
                 Block14(18,y+13,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
                 Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+19,16,Color.white);
                 bool store=row==data.stops.Length+2;
-                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":store?Store30.Title:data.stops[row-2].name;
-                string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":store?"Hampshire Mall, Hadley, 9 to 21":data.stops[row-2].area;
+                int dealer=row-data.stops.Length-3;
+                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":dealer>=0?dealers124[dealer].name:store?Store30.Title:data.stops[row-2].name;
+                string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":dealer>=0?"Car sales, 9 AM to 6 PM":store?"Hampshire Mall, Hadley, 9 to 21":data.stops[row-2].area;
                 // A custom pin puts the long street name on the second line.
                 bool pinMiles=row==0&&target>=0;
                 Word14(title,54,y+2,SheetWide14-(pinMiles?116:70),18,12.5f,dull?Dim14:White14,true);
                 Word14(dull?Pad16.Text(under):under,54,y+20,SheetWide14-(row>=2?116:70),32,10.5f,Dim14,wrap:true);
                 if(row>=2||pinMiles){
-                    int index=store?data.stops.Length+1:pinMiles?data.stops.Length:row-2;
+                    int index=dealer>=0?data.stops.Length+2+dealer:store?data.stops.Length+1:pinMiles?data.stops.Length:row-2;
                     Word14(far14[index],SheetWide14-62,y+(pinMiles?2:20),46,pinMiles?18:32,10.5f,Dim14,true,TextAnchor.MiddleRight);
                 }
             }
@@ -428,7 +430,8 @@ namespace Amherst
             Head14("My vehicles");
             int f=focus14[(int)Screen14.Vehicles];
             for(int i=0;i<OwnCount78;i++){
-                float y=74+i*64;
+                float y=74+(i-Mathf.Clamp(f-2,0,Mathf.Max(0,OwnCount78-5)))*64;
+                if(y<74||y>=74+5*64)continue;
                 Row14(i,y,58,f==i);
                 Block14(20,y+10,38,38,10,OwnRow78==i?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);

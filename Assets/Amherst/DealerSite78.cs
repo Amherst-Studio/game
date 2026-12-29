@@ -7,9 +7,10 @@ namespace Amherst
     {
         internal static readonly Vector2 Center78=new(-1641,2737.5f);
         // Leave the two forecourt bays and the path from the door clear.
-        internal static bool Reserved78(Vector2 p)=>Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
+        internal static bool Reserved78(Vector2 p)=>Homecoming.Reserve124(p)||Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2727.5f)<3.4f;
         internal static bool Inside78(Vector2 p)=>Mathf.Abs(p.x+1641)<8.6f&&Mathf.Abs(p.y-2737.5f)<6.6f;
         internal static bool Blocked78(Vector2 p,float margin,bool leaving){
+            if(Homecoming.Block124(p,margin))return true;
             if((p-Center78).sqrMagnitude>225)return false;
             if(!leaving&&!Homecoming.DealerOpen78&&Mathf.Abs(p.x+1643.6f)<1.2f+margin&&Mathf.Abs(p.y-2730.9f)<.1f+margin)return true;
             for(int i=0;i<(Homecoming.DealerOpen78?3:2);i++){
@@ -82,7 +83,7 @@ namespace Amherst
         internal static bool DealerOpen78=>Valley.Hour>=9&&Valley.Hour<18;
         internal static readonly Vector2 Desk78=new(-1643.6f,2740.7f),Delivery78=new(-1647,2727);
         internal static Vector2 DisplayAt78(int i)=>i==0?new(-1646.7f,2736.1f):i==1?new(-1640.5f,2736.1f):new(-1635,2727);
-        internal Transform DisplayBody78(int i)=>show78[i];
+        internal Transform DisplayBody78(int i)=>Original124(i)?show78[i]:OfferAt124(i).body;
         readonly Transform[] show78=new Transform[3];
         readonly Material[] coats78=new Material[2];
         readonly bool[] charred78=new bool[2];
@@ -288,6 +289,7 @@ namespace Amherst
             light.intensity=LampLight(power);
         }
         void DealerSiteTick78(){
+            LotsTick124();
             if(town==null||!town.DealerFound78)return;
             bool open=DealerOpen78;
             if(!coop16Client&&(resetDay78!=missions13Day||open&&!wasOpen78)){
@@ -334,6 +336,7 @@ namespace Amherst
             }
         }
         void DealerSiteDispose78(){
+            foreach(var lot in lots124)if(lot?.root)Destroy(lot.root.gameObject);
             swing78.Stop();Neighborhood.peers52.Remove(openV878);
             if(site78)Destroy(site78.gameObject);
             foreach(var resource in ownedSite78)if(resource)Destroy(resource);
