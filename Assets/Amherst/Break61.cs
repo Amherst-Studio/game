@@ -208,10 +208,10 @@ namespace Amherst {
             if(spray==null||dt<=0)return;
             Vector3 Any()=>UnityEngine.Random.insideUnitSphere;
             if(lit)for(s.wisp+=dt;s.wisp>.07f;s.wisp-=.07f)
-                spray.Break61(s.emberEnd,Vector3.up*.13f+Any()*.012f,.015f*size,2.1f,.42f);
+                spray.Break61(s.emberEnd,Vector3.up*.13f+Any()*.012f,.011f*size,2.1f,.2f);
             else s.wisp=0;
             if(breath)for(s.breath+=dt;s.breath>.035f;s.breath-=.035f)
-                spray.Break61(mouth+face*(.02f*size),face*(.75f+.25f*UnityEngine.Random.value)-Vector3.up*.12f+Any()*.09f,.042f*size,1.9f,.36f);
+                spray.Break61(mouth+face*(.02f*size),face*(.75f+.25f*UnityEngine.Random.value)-Vector3.up*.12f+Any()*.09f,.036f*size,1.9f,.15f);
             else s.breath=0;
         }
 
@@ -247,7 +247,7 @@ namespace Amherst {
     internal sealed partial class Spray18 {
         ParticleSystem break61Smoke;
         void Break61Init(){
-            break61Smoke=Puffs("Cigarette smoke","TyreSmoke",420,2.1f,1.3f,.16f,8,.12f,CrashFade);
+            break61Smoke=Puffs("Cigarette smoke","TyreSmoke",420,2.1f,1.3f,.16f,6.5f,.12f,CrashFade);
             // Tire smoke fades out within three meters of the camera and next to anything solid. This is always there.
             var ink=break61Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
             softInks.Remove(ink);

@@ -646,6 +646,8 @@ namespace Amherst {
             shelter28Doing=Shelter28Job.None;shelter28Seat=-1;
         }
         bool Shelter28Taken(int seat){
+            // Another character of the player's who was left standing there.
+            for(int i=0;i<travelers.Length;i++)if(i!=traveler&&Switch30Visible[i]&&(Switch30Lives[i].map-Shelter28SeatMap(seat)).sqrMagnitude<.3f)return true;
             if(folkReady){
                 var at=Shelter28SeatMap(seat);
                 foreach(var f in folks)if(f.alive&&(f.map-at).sqrMagnitude<.3f)return true;

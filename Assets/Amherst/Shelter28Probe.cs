@@ -262,6 +262,9 @@ namespace Amherst
         IEnumerator Break61Views(){
             int original=traveler;
             var turn=shelter28Site.turn;
+            // The characters change on one seat here; nobody is to be left standing on it.
+            var before61=Array.ConvertAll(Switch30Lives,l=>l.away);
+            foreach(var l in Switch30Lives)l.away=float.MaxValue;
             int man=Array.FindIndex(travelers,r=>!r.person.female),woman=Array.FindIndex(travelers,r=>r.person.female);
             // Everybody has another face: the lips are checked on all of them, the rest on one man and one woman.
             for(int index=0;index<travelers.Length;index++){
@@ -325,6 +328,7 @@ namespace Amherst
             yield return Shelter28Go(Shelter28SeatMap(1)+(shelter28Site.Map(0,1)-shelter28Site.centre).normalized*.9f,Shelter28SeatMap(1));
             yield return Shelter28Press(GamepadButton.DpadRight);yield return Shelter28Wait(.7f);
             ChooseTraveler(original);
+            for(int i=0;i<before61.Length;i++)Switch30Lives[i].away=before61[i];
         }
         IEnumerator Shelter28Probe(){
             Shelter28PadUp();
