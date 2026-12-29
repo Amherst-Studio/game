@@ -157,8 +157,8 @@ float4 _ValleyClimate;float _AmherstCycle;
           // Open shops: most close near 22:00, one in four later. The same
           // rule runs in NightTown.cs for the light on the sidewalk.
           if(_ValleyShops.y>.5){
-             float closes=seed<.75?21.75+seed*.66:23.+(seed-.75)*4.;
-             shopOpen=max(1.-smoothstep(closes-.04,closes+.04,_ValleyShops.x),smoothstep(30.9,31.1,_ValleyShops.x));
+             float closes=seed<.75?22.:seed<.875?23.:23.5;
+             shopOpen=(_ValleyShops.x>=31.||_ValleyShops.x<closes)?1.:0.;
              float3 wall=lerp(float3(.50,.33,.17),float3(.44,.36,.25),MarketNoise(shop+31.));
              wall*=(.55+.55*smoothstep(.2,2.9,mid.y))*(1.-.45*timber);
              shopRoom=wall+inside*1.7+gold*(glow*.3+fixture*shade*.9)+lamp*float3(.3,.24,.16);

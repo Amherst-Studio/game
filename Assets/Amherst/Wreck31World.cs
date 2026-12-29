@@ -165,8 +165,18 @@ namespace Amherst
                         if(d.Burning&&(r.alarm-=dt)<=0){r.alarm=.5f;Wreck31Flee(c.Map);}
                     }
                 }
-                // Evacuation never stops the host clock.
-                if(d.Advance(dt,!coop16Client)){
+                // Frame caps differ across peers. Only the shared fuse uses real time.
+                float step=dt;
+                if(d.Burning&&coop16On){
+                    double now=Coop16Now;
+                    if(r.detonate==0)r.detonate=now+d.fire;
+                    step=Mathf.Clamp(d.fire-(float)(r.detonate-now),0,d.fire);
+                    if(coop16Client&&!r.burstShown&&now>=r.detonate){
+                        r.burstShown=true;
+                        Wreck31ShowBurst(c.at+Vector3.up*.65f);
+                    }
+                }else r.detonate=0;
+                if(d.Advance(step,!coop16Client)){
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
                 }
@@ -206,13 +216,17 @@ namespace Amherst
         }
         readonly Collider[] wreck31Hits=new Collider[128];
         readonly Rigidbody[] wreck31Bodies=new Rigidbody[128];
-        void Wreck31Shock(Vector3 at,float harm){
+        void Wreck31ShowBurst(Vector3 at){
             wreck31Blasts++;
             if(townAudio!=null&&townAudio.Live){
                 var director75=townAudio.Director23;
                 int blast75=director75.bank.Find((at-Valley.CamPos).sqrMagnitude<900?"cars/near":"cars/far");
                 if(blast75>=0)director75.Once(blast75,at.x,-at.z,.65f,13);
             }
+            if(!Valley.Headless)Wreck31Burst(at);
+        }
+        void Wreck31Shock(Vector3 at,float harm,bool shown=false){
+            if(!shown)Wreck31ShowBurst(at);
             var center=Move10Map(at);
             if(!coop16ServerOn&&harm>0&&!Switch30Open&&!Switch30Locked){
                 Street13Hurt(harm/Street13Tough);
@@ -228,7 +242,6 @@ namespace Amherst
                 wreck31Bodies[used++]=body;
                 body.AddExplosionForce(body.mass>500?6:11,at,12,1.5f,ForceMode.VelocityChange);
             }
-            if(!Valley.Headless)Wreck31Burst(at);
         }
         void Wreck31Explosion(Wreck31Record source){
             var c=source.car;var at=c.at+Vector3.up*.65f;int seat=source.cause;

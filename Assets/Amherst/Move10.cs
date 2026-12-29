@@ -418,6 +418,7 @@ namespace Amherst
             var point=foot.ankle.position;
             if((point-Valley.CamPos).sqrMagnitude>32*32)return;
             var map=new Vector2(point.x,-point.z);
+            if((g.flags&F16Indoors)==0&&WaterStep107(point,g.at.y,Direction(g.yaw),speed))return;
             var ground=FrontDeck(map)>.02f||Neighborhood.AtFootbridge(map)?Valley.Ground.Wood:GroundKind(map);
             StepSound76(ground,point,speed>=2.4f,.52f);
         }

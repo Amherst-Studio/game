@@ -56,9 +56,7 @@ namespace Amherst
                 for(int k=0;k<count;k++){
                     int a=(head-k+Keep)%Keep;
                     if(when[a]<=t){
-                        float u=a==b?0:(float)((t-when[a])/(when[b]-when[a]));
-                        if((at[b]-at[a]).sqrMagnitude>900)u=1;
-                        Between79(a,b,u,out p,out yaw);
+                        Between79(a,b,t,out p,out yaw);
                         return true;
                     }
                     b=a;
@@ -70,12 +68,16 @@ namespace Amherst
                 p=default;
                 for(int k=0;k<count-1;k++){
                     int b=(head-k+Keep)%Keep,a=(b-1+Keep)%Keep;
-                    if(t<=when[b]&&t>=when[a]){p=Vector3.Lerp(at[a],at[b],(float)((t-when[a])/Math.Max(.001,when[b]-when[a])));return true;}
+                    if(t<=when[b]&&t>=when[a]){Between79(a,b,t,out p,out _);return true;}
                 }
                 return false;
             }
             // Advance position and bearing through the same fraction of a circular arc.
-            void Between79(int a,int b,float f,out Vector3 p,out float yaw){
+            void Between79(int a,int b,double t,out Vector3 p,out float yaw){
+                // A teleport takes effect on its own timestamp, including during rewind.
+                if(t>=when[b]){p=at[b];yaw=turn[b];return;}
+                if(t<=when[a]||(at[b]-at[a]).sqrMagnitude>30*30){p=at[a];yaw=turn[a];return;}
+                float f=(float)((t-when[a])/(when[b]-when[a]));
                 float angle=Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad;
                 p=Vector3.LerpUnclamped(at[a],at[b],f);
                 yaw=turn[a]+angle*f;
@@ -94,17 +96,15 @@ namespace Amherst
             // About 100 ms behind what was last heard.
             public bool Sample(double now,out Vector3 p,out float yaw){
                 p=default;yaw=0;if(count==0)return false;
-                double t=now-offset-.1;
+                // A late packet can change the clock estimate. Never replay a jump backward.
+                double t=Math.Max(Shown,now-offset-.1);
                 int newer=head;
                 if(t>=when[head]){Shown=when[head];p=at[head];yaw=turn[head];return true;}
                 for(int k=1;k<count;k++){
                     int older=(head-k+Keep)%Keep;
                     if(when[older]<=t){
-                        float f=(float)((t-when[older])/Math.Max(.001,when[newer]-when[older]));
                         Shown=t;
-                        // a jump of this size is a teleport, not a movement
-                        if((at[newer]-at[older]).sqrMagnitude>30*30){p=at[newer];yaw=turn[newer];return true;}
-                        Between79(older,newer,f,out p,out yaw);
+                        Between79(older,newer,t,out p,out yaw);
                         return true;
                     }
                     newer=older;
@@ -318,6 +318,9 @@ namespace Amherst
             Pack85(ref p);
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,firing);
+#if AMHERST_TESTS
+            if(!firing)coop16PoseStamp=stamp;
+#endif
         }
         void Coop16HearPlayer(int from,Net16Reader r){
             int start=r.At-1;
@@ -341,8 +344,8 @@ namespace Amherst
                 g.shotWeapon34=weapon;
                 return;
             }
-            // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
-            if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            // The roster resets the slot on rejoin. Late packets cannot start a new clock.
+            if(g.heard&&!Coop16Newer(stamp,g.stamp))return;
             // A claimed mission car would move the actor and redirect damage to it.
             if(Coop29Host&&loan>=0&&loan!=g.loan){
                 if(missions13?.Now==null||loan>=missions13.CastCount||Coop16LoanHolder(loan)>=0)return;
@@ -728,12 +731,15 @@ namespace Amherst
         void CoopSteps48(Coop16Guest g,CastRig rig,float dt){
             g.idle+=dt;
             var facing=rig.body.rotation;
-            bool water=Swim21Level(g.map,out float level)&&level-g.at.y>1.17f;
+            var point=new Vector2(g.at.x,-g.at.z);
+            float level=0;
+            bool wet=(g.flags&F16Indoors)==0&&Swim21Level(point,out level)&&level>g.at.y&&data.spans.At(point)==null;
+            bool water=wet&&level-g.at.y>1.17f;
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
                 grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
-            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,g.at,facing,true,dt);
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,dt);
         }
         // ------------------------------------------------------------ riding along
         // F on foot beside another player's car. True when the key was about that.

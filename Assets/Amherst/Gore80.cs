@@ -57,7 +57,7 @@ namespace Amherst
         }
         void FolkHit80(Folk f,float speed,Vector3 velocity,bool car=false,bool high=false){
             var forward=Direction(f.heading);
-            f.impact80=(f.wear&Child22)!=0?0:Code80(speed,velocity,new Vector3(-forward.y,0,-forward.x));
+            f.impact80=Guns27Kept(f)?0:Code80(speed,velocity,new Vector3(-forward.y,0,-forward.x));
             if(f.impact80==0)return;
             if(high)f.impact80|=128;
             if(!root80||gore80==2)return;

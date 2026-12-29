@@ -20,7 +20,7 @@ namespace Amherst
             pad16UsingPad=true;
         }
         internal void Echo17Send(Vector2 left,Vector2 right,float rt=0,bool south=false,bool west=false,bool menu=false,float dx=0,float dy=0,bool lb=false)
-            =>Pad16Queue(left,right,0,rt,south,false,west,false,menu,false,dx,dy,lb);
+            =>Pad16Queue(left,right,0,rt,south,false,west,false,menu,false,dx,dy,false,lb);
         internal static Vector2 Echo17Aim(int i,int n,bool outer)=>Pad16Aim(i,n,outer);
     }
 

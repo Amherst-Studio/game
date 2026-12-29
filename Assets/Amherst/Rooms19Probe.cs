@@ -306,7 +306,7 @@ namespace Amherst
             var room=inside;
             var spawn=new Vector2(r.spawnX,r.spawnY);
             standing=room.guests;
-            Check(Cut!=null&&Cut.Triangles>0&&Cut.Worst<4,"walls folded frame "+r.name,$"{Cut?.Worst:F2} ms ({Cut?.WorstStep}), {Cut?.Triangles} triangles");
+            Check(Cut!=null&&Cut.Triangles>0&&Cut.Worst<2,"walls folded frame "+r.name,$"{Cut?.Worst:F2} ms ({Cut?.WorstStep}), {Cut?.Triangles} triangles");
             Check(r.Walkable(spawn.x,spawn.y),"spawn on walk "+r.name);
             yield return Seconds(1);
             Check(!Loud()&&Time.frameCount-game.Rooms19RainFrame>20&&game.Rooms19Rain>.5f,"dulled and dry "+r.name,
@@ -562,12 +562,12 @@ namespace Amherst
                 if(live[i]!=null)live[i].failed=false;
                 Drop(i);
             }
-            // Seen by police, then indoors: still seen when the shop asks.
+            // Walls break sight before the search clears the stars.
             yield return Arrive(i,0);
             game.StreetSetStars(2);game.Rooms19Sighted();
             In(i);          // at once: with no police about, the next tick would say nobody sees
             yield return Seconds(.5f);
-            Check(inside!=null&&game.Shops15SeenByPolice(),"police sight is kept indoors",$"stars {game.StreetStars}");
+            Check(inside!=null&&game.StreetStars==2&&!game.Shops15SeenByPolice(),"police lose sight indoors",$"stars {game.StreetStars}");
             if(inside!=null){Leave();yield return Settle();}
             game.StreetSetStars(0);
             // Closing time: said, ten seconds, out.
@@ -703,9 +703,10 @@ namespace Amherst
                 yield return PadPush(down:1);
                 string down57=Shops15Host.Focus57;
                 yield return PadPush(GamepadButton.South);
-                int cost57=Skills16.ShopPrice(Shops15Places.LookPrice[1]);
-                Check(first57=="look-0"&&down57=="look-3"&&cash-game.StreetCash==cost57,"pad: bought at the counter",
-                    $"focus '{first57}' to '{down57}' Band ${cost57} cash {cash} to {game.StreetCash}");
+                string bought57=Shops15Host.Focus57;
+                int cost57=Skills16.ShopPrice(Shops15Places.LookPrice[3]);
+                Check(first57=="look-0"&&down57=="look-3"&&bought57==down57&&cash-game.StreetCash==cost57,"pad: bought at the counter",
+                    $"focus '{first57}' to '{down57}' after '{bought57}' Band ${cost57} cash {cash} to {game.StreetCash}");
                 yield return PadPush(GamepadButton.East);
                 Check(!Shops15Host.Pad16MenuUp&&inside==room,"pad: window shut with B",game.Rooms19State());
                 yield return PadTo(room,new Vector2(r.spawnX,r.spawnY));

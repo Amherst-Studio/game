@@ -25,11 +25,13 @@ namespace Amherst
             // Arms: each bone's twist against its own direction in the standing pose, and the
             // rotations last shown (upper arm, forearm, hand on either side, the head, then thigh, calf, foot on either side).
             public readonly Quaternion[] calib=new Quaternion[4],shown=new Quaternion[13];
+            public readonly Quaternion[] arms=new Quaternion[6];
+            public bool settlingArms;
             public bool fresh=true;
             public void Start(){prone=under=enter=tilt=0;fresh=true;}
         }
         readonly Swim30State swim30Me=new Swim30State();
-        float swim21Leaving{get=>swim30Me.leaving;set=>swim30Me.leaving=value;}
+        float swim21Leaving{get=>swim30Me.leaving;set{swim30Me.leaving=value;swim30Me.settlingArms=false;}}
         float swim21Carry;
 
         void Swim21Posed(CastRig rig,float dt){
@@ -48,7 +50,7 @@ namespace Amherst
             Swim30Shape(swim30Me,rig,walker.forward,walker.right,
                 m10Vel.magnitude,pushing,swim21Surf,m10Y,swim21Dive,tilt,dt);
             Move10Ease(body,(int)M10.Swim,Swim30Blend,dt);
-            Swim30Keep(swim30Me,rig);
+            Swim30Keep(swim30Me,rig,walker.rotation);
         }
         // The figure has the standing pose and stands at 'foot'; this lays it into the water.
         void Swim30Shape(Swim30State s,CastRig rig,Vector3 F,Vector3 R,float speed,bool pushing,float surf,float bed,float dive,float wantTilt,float dt){
@@ -210,10 +212,18 @@ namespace Amherst
             bone.rotation=frame*s.shown[k];
         }
         // Remember the last swimming pose, to fade out of.
-        static void Swim30Keep(Swim30State s,CastRig rig){
+        static void Swim30Keep(Swim30State s,CastRig rig,Quaternion facing){
             s.fresh=false;
             for(int i=0;i<s.joints.Length;i++)s.last[i]=s.joints[i].localRotation;
             s.pelvis=rig.pelvis.localPosition;
+            s.settlingArms=false;
+            var back=Quaternion.Inverse(facing);
+            for(int i=0;i<2;i++){
+                var side=i==0?rig.left:rig.right;
+                s.arms[3*i]=back*side.upper.rotation;
+                s.arms[3*i+1]=back*side.lower.rotation;
+                s.arms[3*i+2]=back*side.wrist.rotation;
+            }
         }
         // Out of the water the body comes upright over a moment rather than at once.
         static float Swim30Fade(Swim30State s,float dt){
@@ -221,19 +231,41 @@ namespace Amherst
             return Mathf.SmoothStep(0,1,s.leaving);
         }
         // Over whatever pose follows: the limbs, the height and the lean of the last stroke, fading.
-        static void Swim30Settle(Swim30State s,CastRig rig,Vector3 right,float dt){
-            if(s.leaving<=0||s.owner!=rig)return;
+        static void Swim30Settle(Swim30State s,CastRig rig,Quaternion facing,float dt){
+            if((s.leaving<=0&&!s.settlingArms)||s.owner!=rig)return;
             float w=Swim30Fade(s,dt);
             for(int i=0;i<s.joints.Length;i++)
                 if(s.joints[i]!=rig.body)s.joints[i].localRotation=Quaternion.Slerp(s.joints[i].localRotation,s.last[i],w);
             rig.pelvis.localPosition=Vector3.Lerp(rig.pelvis.localPosition,s.pelvis,w);
             rig.body.position+=Vector3.up*(Mathf.Clamp(s.lift,-.5f,.5f)*w);
-            rig.body.RotateAround(rig.pelvis.position,right,s.pitch*w);
+            rig.body.RotateAround(rig.pelvis.position,facing*Vector3.right,s.pitch*w);
+            // The torso and elbow can turn together. Limit the combined turn until the walk catches up.
+            s.settlingArms=false;
+            var back=Quaternion.Inverse(facing);
+            for(int i=0;i<2;i++){
+                var side=i==0?rig.left:rig.right;
+                var upper=back*side.upper.rotation;
+                var lower=back*side.lower.rotation;
+                var hand=back*side.wrist.rotation;
+                Settle(3*i,side.upper,upper);
+                Settle(3*i+1,side.lower,lower);
+                Settle(3*i+2,side.wrist,hand);
+            }
+            void Settle(int index,Transform bone,Quaternion goal){
+                float limit=Swim30Turning*dt;
+                var prior=s.arms[index];
+                if(Quaternion.Angle(prior,goal)>limit){
+                    s.settlingArms=true;
+                    goal=Quaternion.RotateTowards(prior,goal,limit);
+                }
+                s.arms[index]=goal;
+                bone.rotation=facing*goal;
+            }
         }
         // On the feet: after the stroll has posed them.
         void Swim21Settle(CastRig rig,float dt){
             if(!Move10Active||m10State==M10.Swim)return;
-            Swim30Settle(swim30Me,rig,walker.right,dt);
+            Swim30Settle(swim30Me,rig,walker.rotation,dt);
         }
         // Straight into a set piece (the mantle): the tilt is taken off before the hands and feet are
         // placed, and the height goes with the pelvis (Move10Climbing adds swim21Carry).
@@ -250,10 +282,10 @@ namespace Amherst
         // surface is swimming, and their speed and dive are read off the way they move.
         sealed class Swim30Peer {
             public readonly Swim30State pose=new Swim30State();
-            public Vector3 was;public float speed,climb;public bool seen,swimming;
+            public Vector3 was;public float speed,climb,stroke;public bool seen,swimming;
         }
         // The figure is in its standing or walking pose at 'at'. True while it is shown swimming.
-        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,bool able,float dt){
+        bool Swim30PeerPose(Swim30Peer g,CastRig rig,Vector2 map,Vector3 at,Quaternion facing,float level,float dt){
             if(dt<=0)return g.swimming;
             var moved=g.seen?at-g.was:Vector3.zero;
             g.was=at;g.seen=true;
@@ -261,19 +293,35 @@ namespace Amherst
             float ease=Mathf.Min(1,dt*8);
             g.speed=Mathf.Lerp(g.speed,new Vector2(moved.x,moved.z).magnitude/dt,ease);
             g.climb=Mathf.Lerp(g.climb,moved.y/dt,ease);
-            float level=0;
-            bool swim=able&&Swim21Level(map,out level)&&level-at.y>1.17f;
+            float depth=level-at.y;
             var F=facing*Vector3.forward;var R=facing*Vector3.right;
-            if(!swim){
+            if(depth<=1.17f){
+                if(depth>.12f&&town.WaterNearby(map)&&moved.sqrMagnitude<121f*dt*dt){
+                    var delta=new Vector2(moved.x,-moved.z);
+                    if(delta.sqrMagnitude>.0625f*dt*dt){
+                        var side=new Vector2(R.x,-R.z)*.13f;
+                        town.WaterWade(map-side,map+side,delta);
+                    }
+                }
                 g.swimming=false;
-                Swim30Settle(g.pose,rig,R,dt);
+                Swim30Settle(g.pose,rig,facing,dt);
                 return false;
             }
-            if(!g.swimming){g.swimming=true;g.pose.Start();}
+            bool entering=!g.swimming;
+            if(entering){g.swimming=true;g.pose.Start();g.stroke=0;}
             float dive=Mathf.Clamp(level-1.35f*rig.stature-at.y,0,1.8f);
+            if(dive<.35f&&town.WaterNearby(map)){
+                bool sprint=g.speed>(Swim21Slow+Swim21Fast)*.5f;
+                if(g.speed>.45f)g.stroke+=dt*(sprint?1.7f:1.2f);
+                if(entering||g.stroke>=1){
+                    g.stroke=0;
+                    var along=new Vector2(F.x,-F.z);
+                    Swim21Splash(map,level,entering?8:sprint?7:3,.55f,along);
+                }
+            }
             float tilt=dive>.35f?g.climb>.25f?-32:g.climb<-.25f?22:0:0;
             Swim30Shape(g.pose,rig,F,R,g.speed,g.speed>.45f,level,data.Height(map),dive,tilt,dt);
-            Swim30Keep(g.pose,rig);
+            Swim30Keep(g.pose,rig,facing);
             return true;
         }
     }

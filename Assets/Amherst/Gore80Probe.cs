@@ -1,5 +1,6 @@
 #if AMHERST_TESTS
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using static Amherst.WorldData;
@@ -14,22 +15,25 @@ namespace Amherst
             internal int a,b,submesh,joint;
             internal Transform layer;
         }
-        static void Longest80(Mesh m,Transform t,int joint,ref WorstEdge80 worst){
-            var v=m.vertices;var tri=m.triangles;int index=-1;
-            for(int j=0;j<tri.Length;j++){
-                int next=j%3==2?j-2:j+1;
-                float length=t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude;
-                if(length<=worst.length)continue;
-                index=j;worst=new WorstEdge80{length=length,a=tri[j],b=tri[next],layer=t,joint=joint};
-            }
-            if(index<0)return;
+        // Keep large mesh copies out of the heap between timed hits.
+        readonly List<Vector3> probeVertices80=new List<Vector3>();
+        readonly List<int> probeTriangles80=new List<int>();
+        readonly Dictionary<ulong,int> probeEdges80=new Dictionary<ulong,int>();
+        void Longest80(Mesh m,Transform t,int joint,ref WorstEdge80 worst){
+            var v=probeVertices80;var tri=probeTriangles80;
+            m.GetVertices(v);
             for(int s=0;s<m.subMeshCount;s++){
-                index-=(int)m.GetIndexCount(s);
-                if(index<0){worst.submesh=s;break;}
+                m.GetTriangles(tri,s);
+                for(int j=0;j<tri.Count;j++){
+                    int next=j%3==2?j-2:j+1;
+                    float length=t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude;
+                    if(length<=worst.length)continue;
+                    worst=new WorstEdge80{length=length,a=tri[j],b=tri[next],layer=t,joint=joint,submesh=s};
+                }
             }
         }
         // Compare the same clothing layers before and after the hit.
-        static void LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked,ref WorstEdge80 worst){
+        void LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked,ref WorstEdge80 worst){
             foreach(var skin in skins){
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
                 skin.BakeMesh(baked,true);
@@ -37,12 +41,15 @@ namespace Amherst
             }
         }
         // Compare welded edges to the source, which can already have open cuffs.
-        static int Open80(Mesh mesh,Model80 source){
-            var edges=new System.Collections.Generic.Dictionary<ulong,int>();
+        int Open80(Mesh mesh,Model80 source){
+            var edges=probeEdges80;edges.Clear();
             void Edge80(int a,int b)=>Model80.Pair80(edges,source.weld80[a],source.weld80[b]);
-            var t=mesh.triangles;
-            for(int j=0;j<t.Length;j+=3){
-                Edge80(t[j],t[j+1]);Edge80(t[j+1],t[j+2]);Edge80(t[j+2],t[j]);
+            var t=probeTriangles80;
+            for(int s=0;s<mesh.subMeshCount;s++){
+                mesh.GetTriangles(t,s);
+                for(int j=0;j<t.Count;j+=3){
+                    Edge80(t[j],t[j+1]);Edge80(t[j+1],t[j+2]);Edge80(t[j+2],t[j]);
+                }
             }
             int holes=0;
             foreach(var pair in edges){
@@ -52,11 +59,11 @@ namespace Amherst
             return holes;
         }
         // A second face can be a few triangles on an otherwise cut shirt.
-        static bool Head80(Mesh mesh,Model80 source){
+        bool Head80(Mesh mesh,Model80 source){
             for(int s=0;s<source.tris80.Length;s++){
                 var original=source.tris80[s];var groups=source.group80[s];
-                var kept=mesh.GetTriangles(s);int k=0;
-                for(int j=0;j<original.Length&&k<kept.Length;j+=3){
+                var kept=probeTriangles80;mesh.GetTriangles(kept,s);int k=0;
+                for(int j=0;j<original.Length&&k<kept.Count;j+=3){
                     if(original[j]!=kept[k]||original[j+1]!=kept[k+1]||original[j+2]!=kept[k+2])continue;
                     if(groups[j/3]==3)return true;
                     k+=3;
@@ -140,6 +147,42 @@ namespace Amherst
                 }
             }
         }
+        int GlassDrops80(){
+            int drops=0;
+            foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)drops++;
+            return drops;
+        }
+        // A free throw can clear the hood. Drop a second rig onto the actual pane.
+        IEnumerator GlassDrop100(){
+            var pane=DrivenPane80(out var root);
+            if(pane==null||!root)yield break;
+            int pick=-1;float best=float.PositiveInfinity;
+            var target=new Vector3(root.InverseTransformPoint(activePerson.head.position).x,1.12f,.8f);
+            for(int i=0;i<pane.points.Length;i++){
+                var p=pane.points[i];if(p.z==0)continue;
+                float distance=(target-p).sqrMagnitude;
+                if(distance<best){pick=i;best=distance;}
+            }
+            if(pick<0)yield break;
+            var holder=new GameObject("Glass contact");
+            var rig=new CastRig(folk9Prefabs[0],holder.transform,0);
+            rig.body.gameObject.SetActive(true);rig.idle.Apply(0);
+            rig.body.rotation=chassis.rotation*Quaternion.LookRotation(Vector3.down,Vector3.back);
+            var normal=chassis.rotation*pane.normals[pick];
+            rig.body.position+=chassis.position+chassis.rotation*pane.points[pick]+normal*.25f-rig.head.position;
+            var rag=Rag10Start(rig,rig.person.female?1:0,-normal*5,default,default);
+            if(rag!=null){
+                glassVictim98=new Folk{rag=rag};
+                Hit80(rag,0,Code80(36,chassis.rotation*Vector3.forward),true);
+                yield return Move10Frames(8);
+                glassVictim98=null;
+                Rag10End(rag);
+            }
+            if(rag10Dolls.TryGetValue(rig,out var doll)){
+                rag10Dolls.Remove(rig);Destroy(doll.holder);
+            }
+            Destroy(holder);
+        }
         IEnumerator GoreProbe80(){
             int fails=0,checks=0;
             void Check(bool ok,string msg){
@@ -176,8 +219,6 @@ namespace Amherst
             yield return Move10Frames(4);
             glassVictim98=victim;touched98=false;
             closest98=new Approach98{gap2=float.PositiveInfinity,bone=-1};
-            bool fleetBefore98=Taken18&&fleetPane80[DrivenShape56]!=null;
-            int beforePane=Samples98(DrivenPane80(out _));
             Rag10Launch(36);
             for(int i=0;i<80&&victim.rag==null;i++)yield return end;
             int observed=0;
@@ -192,23 +233,30 @@ namespace Amherst
             }
             Check(observed>0&&Guns27Dead(victim),$"sweep speed=36 parts={observed} dead={Guns27Dead(victim)}");
             glassVictim98=null;
+            int sweepDrops=GlassDrops80();
+            Check(closest98.samples>0&&closest98.body&&(closest98.gap2>.0009f||touched98)&&touched98==(sweepDrops>0),
+                $"sweep gap={Mathf.Sqrt(closest98.gap2):F4} contactOrSweep={touched98} drops={sweepDrops}");
+            castHeld.Clear();FolkClear();Crash8Start(20,0,0,0);yield return Rag10Quiet();
+            touched98=false;closest98=new Approach98{gap2=float.PositiveInfinity,bone=-1};
+            Clean80();
+            bool fleetBefore98=Taken18&&fleetPane80[DrivenShape56]!=null;
+            int beforePane=Samples98(DrivenPane80(out _));
+            yield return GlassDrop100();
             // The old camera looked through the back of the driver's seat.
             bool oldCockpit=cockpit;
             cockpit=true;seatFresh=true;
             Vector3 eye=default,look=default;float fov=0;
             SeatCamera(0,0,0,ref eye,ref look,ref fov);
             HoldCamera(eye,look,fov);yield return end;
-            int drops=0;
-            foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)drops++;
+            int drops=GlassDrops80();
             int glass=Picture80("windshield");
             cockpit=oldCockpit;ShowHead();seatFresh=true;
             var g=closest98;
             Debug.Log($"PROBE INFO gore80 closest car={(g.fleet?Cars18.Body(g.shape).name:g.shape==-1?"touring":"base")} fleet={g.fleet} shape={g.shape} motoring={g.motor} live80={g.live} time={g.time:F3} until80={g.until:F3} inTime={g.time<g.until} fleetPaneBeforeHit={fleetBefore98} samplesBeforeHit={beforePane} pane={g.pane} samples={g.samples} activeRoot={g.root} body={g.body} loose={g.loose} age={g.age:F3} young={g.age<=.8f} code={g.code} eligible={g.code>=32&&g.code<96} marked={g.marked} doll={g.bone>=0} within4m={g.hips2<=16} bone={g.bone} local={g.local} gap={Mathf.Sqrt(g.gap2):F4} contactOrSweep={touched98} drops={drops} pixels={glass}");
-            Check(drops>0&&glass>0,$"windshield pixels={glass} drops={drops}");
+            Check(touched98&&drops>0&&glass>0,$"windshield pixels={glass} drops={drops}");
             if(drops>0){
                 yield return new WaitForSeconds(20);
-                int remaining=0;
-                foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)remaining++;
+                int remaining=GlassDrops80();
                 Check(remaining==0,$"windshield after 20 seconds={remaining}");
             }
             castHeld.Clear();FolkClear();ReleaseCamera();
@@ -248,10 +296,12 @@ namespace Amherst
                     if(r==null){Check(false,tag+" rag=0");continue;}
                     var child=new Folk{wear=Child22,rag=r};
                     tickPeak80=tickTotal80=tickCount80=0;
+                    int collections=System.GC.CollectionCount(0);
                     long at=Watch80.GetTimestamp();
                     if(kind==7)FolkHit80(child,v,along);
                     else Hit80(r,kind==8?Danny14:kind,Code80(v,along,rig.body.right),false);
                     double ms=(Watch80.GetTimestamp()-at)*1000.0/Watch80.Frequency;
+                    if(ms>1)Debug.Log($"PROBE INFO gore80 {tag} hitMs={ms:F3} limit=1 collections={System.GC.CollectionCount(0)-collections}");
                     int after=0,late=0;float share=0;float screen=0;int visible=0;
                     for(int frame=1;frame<=60;frame++){
                         var p=r.doll.hips.position;

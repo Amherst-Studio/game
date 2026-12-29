@@ -8,7 +8,7 @@ namespace Amherst {
     // town's street-furniture atlas. Meshes and renderer pools are made once.
     internal sealed class FrontArt22 {
         internal enum Part { Pole, Flag, Bracket, Banner, Vent, Bay, Bench, Line, Washing, Rake, Hose, Board, Table,
-            Hours, Open, Closed, Mist, Warm, TV, Digit, Count=Digit+10 }
+            Hours, Open, Closed, Mist, Warm, TV, Digit, Schedule=Digit+10, Count=Schedule+12 }
         readonly Mesh[] mesh=new Mesh[(int)Part.Count];
         readonly Material[] ink=new Material[(int)Part.Count];
         readonly Props22 fixtures=new Props22("Front22 fixtures",768,false);
@@ -223,6 +223,47 @@ namespace Amherst {
         readonly Dictionary<Props22.Slot,(int part,Vector3 at)> detailed=new(768);
         Material fadeEnamel,garage,fadeGarage;
 
+        Texture2D scheduleAtlas;
+        Material scheduleInk,scheduleFade;
+        // Print once. The enamel strip covers the old time on both board meshes.
+        void Schedules(){
+            const int w=512,h=64,rows=12;
+            var font=UnityEngine.TextCore.Text.FontAsset.CreateFontAsset(Resources.Load<Font>("barlow800"),
+                56,2,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SMOOTH,512,512);
+            font.TryAddCharacters("0123456789: AMP-");
+            var source=font.atlasTexture.GetPixels32();
+            var pixels=new Color32[w*h*rows];
+            Color32 navy=new Color32(34,52,70,255),cream=new Color32(221,210,181,255);
+            Array.Fill(pixels,navy);
+            scheduleAtlas=new Texture2D(w,h*rows,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            scheduleInk=MakeInk("Lit",scheduleAtlas);
+            scheduleFade=MakeInk("LitTransparent",scheduleAtlas);
+            for(int row=0;row<rows;row++){
+                string label="7 AM - "+(6+row/2)+(row%2==0?" PM":":30 PM");
+                float width=0;
+                foreach(char c in label)width+=font.characterLookupTable[c].glyph.metrics.horizontalAdvance;
+                float pen=(w-width)*.5f;
+                foreach(char c in label){
+                    var g=font.characterLookupTable[c].glyph;
+                    var r=g.glyphRect;
+                    int left=Mathf.RoundToInt(pen+g.metrics.horizontalBearingX);
+                    int bottom=12+Mathf.RoundToInt(g.metrics.horizontalBearingY)-r.height;
+                    for(int y=0;y<r.height;y++)for(int x=0;x<r.width;x++){
+                        byte a=source[(r.y+y)*font.atlasTexture.width+r.x+x].a;
+                        pixels[(row*h+bottom+y)*w+left+x]=Color32.Lerp(navy,cream,a/255f);
+                    }
+                    pen+=g.metrics.horizontalAdvance;
+                }
+                float v=(float)row/rows,t=(float)(row+1)/rows;
+                points.Add(V(-.27f,-.124f,-.003f));points.Add(V(-.27f,-.058f,-.003f));
+                points.Add(V(.27f,-.058f,-.003f));points.Add(V(.27f,-.124f,-.003f));
+                uv.Add(new Vector2(0,v));uv.Add(new Vector2(0,t));uv.Add(new Vector2(1,t));uv.Add(new Vector2(1,v));
+                triangles.AddRange(new[]{0,1,2,0,2,3});
+                Make(Part.Schedule+row,scheduleInk);
+            }
+            scheduleAtlas.SetPixels32(pixels);scheduleAtlas.Apply(true,true);
+            Object.Destroy(font.material);Object.Destroy(font.atlasTexture);Object.Destroy(font);
+        }
         void Signs(){
             if(Valley.Headless)return;
             const string path="Props32Town/Shop";
@@ -230,6 +271,7 @@ namespace Amherst {
             var enamel=Resources.Load<Material>(path);
             var glow=Resources.Load<Texture2D>(path+"_Glow");
             if(!model||!enamel||!glow){Debug.LogError("Missing shop sign art");return;}
+            Schedules();
             var map=enamel.GetTexture("_BaseMap");
             letter=MakeInk("LitEmissive",map);
             letter.SetTexture("_EmissionMap",glow);
@@ -248,12 +290,20 @@ namespace Amherst {
                 ink[i]=id==Part.Open?letter:enamel;
             }
             Load(Part.Hours,"Hours");Load(Part.Open,"Open");Load(Part.Closed,"Closed");
+
+#if AMHERST_TESTS
             for(int i=0;i<10;i++)Load(Part.Digit+i,"Digit"+i);
-            for(int i=0;i<mesh.Length;i++)if(IsSign((Part)i)&&(!mesh[i]||!simple[i])){
+#endif
+            for(int i=0;i<(int)Part.Schedule;i++)if(IsSign((Part)i)&&(!mesh[i]||!simple[i])){
                 Debug.LogError("Incomplete shop sign "+(Part)i);break;
             }
         }
-        static bool IsSign(Part part)=>part==Part.Open||part==Part.Closed||part==Part.Hours||part>=Part.Digit;
+        static bool IsSign(Part part){
+#if AMHERST_TESTS
+            if(part>=Part.Digit&&part<Part.Schedule)return true;
+#endif
+            return part==Part.Open||part==Part.Closed||part==Part.Hours;
+        }
 #if AMHERST_TESTS
         internal Mesh Props32Part(Part part,bool far)=>(far?simple:mesh)[(int)part];
 #endif
@@ -277,8 +327,7 @@ namespace Amherst {
                 if(s.word!=null)detailed.Remove(s.word);
                 if(s.second!=null)detailed.Remove(s.second);
                 fixtures.Return(ref s.main);fixtures.Return(ref s.second);
-                fixtures.Return(ref s.tens);fixtures.Return(ref s.ones);
-                fixtures.Return(ref s.minute);fixtures.Return(ref s.word);
+                fixtures.Return(ref s.word);
                 s.drawnScale=0;old[n]=s;
             }
         }
@@ -287,10 +336,10 @@ namespace Amherst {
             var mat=ink[i];
             if(fade>=1){slot.Bind(mesh[i],mat);return;}
             tint.SetColor("_BaseColor",new Color(1,1,1,fade));
-            slot.Bind(mesh[i],i>=(int)Part.Hose&&i<=(int)Part.Table?fadeStreet[i-(int)Part.Hose]:part==Part.Bench?fadeGarage:mat==letter?fadeLetter:IsSign(part)?fadeEnamel:fadePaint,tint);
+            slot.Bind(mesh[i],i>=(int)Part.Hose&&i<=(int)Part.Table?fadeStreet[i-(int)Part.Hose]:part==Part.Bench?fadeGarage:mat==scheduleInk?scheduleFade:mat==letter?fadeLetter:IsSign(part)?fadeEnamel:fadePaint,tint);
         }
         internal bool Exhausted=>fixtures.Exhausted||air.Exhausted||fabric.Exhausted;
-        internal bool Room(FrontKind22 kind)=>fixtures.HasRoom(kind==FrontKind22.Shop?6:kind==FrontKind22.Workshop?2:1);
+        internal bool Room(FrontKind22 kind)=>fixtures.HasRoom(kind==FrontKind22.Shop?3:kind==FrontKind22.Workshop?2:1);
         internal void Keep(ref Props22.Slot slot,Part part,in Matrix4x4 m){
             slot??=fixtures.Rent();
             if(slot==null)return;
@@ -328,6 +377,7 @@ namespace Amherst {
                 if(i==(int)Part.Bench||IsSign((Part)i)||i==(int)Part.TV||i==(int)Part.Warm||borrowed&&i>=(int)Part.Hose&&i<=(int)Part.Table)continue;
                 if(mesh[i])Object.Destroy(mesh[i]);
             }
+            Object.Destroy(scheduleAtlas);Object.Destroy(scheduleInk);Object.Destroy(scheduleFade);
             Object.Destroy(garage);Object.Destroy(fadeGarage);
             Object.Destroy(lit);Object.Destroy(letter);if(!borrowed)Object.Destroy(furniture);
             Object.Destroy(fadePaint);foreach(var faded in fadeStreet)Object.Destroy(faded);Object.Destroy(fadeLetter);Object.Destroy(fadeEnamel);

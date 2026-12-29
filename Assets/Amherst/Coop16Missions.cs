@@ -154,7 +154,7 @@ namespace Amherst
             if(!coop16On||coop16Client)return;
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
-                int by=coop16ServerOn?coop16ServerStarter:coop28Answerer;
+                int by=coop28Answerer;
                 string line=(by>0?coop16Guests[by].name:coop16MyName)+" chose: "+e.Option(w.Answer);
                 var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);
                 if(by>0&&!coop16ServerOn)Missions13Sign(line);
@@ -520,18 +520,15 @@ namespace Amherst
                     else if(r.Ok&&i<missions13Book.Activities.Length){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
                         if(Missions13Begin(i,from)&&coop16ServerOn){
-                            coop16ServerStarter=from;
                             Debug.Log("AMHERST server mission started "+missions13Book.Activities[i].Id);
                         }
                     }
                 }break;
-                // A guest may answer as the host may. On a server, whoever started it does, or anybody once they have gone.
                 case C16Answer:{
                     int n=r.Byte(),step=r.Byte();
                     // Two answer at once: the first counts, and the late one is not taken for an answer to the next question.
                     if(!r.Ok||step!=(missions13.StepIndex&255)||missions13.Question==null||n>=missions13.Question.Options.Length)break;
-                    if(!coop16ServerOn){if(missions13.In.Answer<0){missions13.In.Answer=n;coop28Answerer=from;}}
-                    else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
+                    if(missions13.In.Answer<0){missions13.In.Answer=n;coop28Answerer=from;}
                 }break;
                 case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
                 case C16Retry:if(Heist29Fades())Coop28Sign(from,"ONE MOMENT");else Missions13Retry(from);break;

@@ -239,7 +239,7 @@ float4 _ValleyClimate, _ValleyShops;
      }
      // light: open shops are lit, closed ones keep a little by the back wall
      float hour=_ValleyShops.x;
-     float closes=kind<.5?23.5:kind>2.5&&kind<3.5?23.:kind>4.5&&kind<5.5?18.:seed>14.5?20.:21.75+frac(seed*.29)*1.75;
+     float closes=kind<.5?23.5:kind>2.5&&kind<3.5?23.:kind>4.5&&kind<5.5?18.:seed>14.5?20.:22.+floor(frac(seed*.29)*4.)*.5;
      float open=hour>=31.||hour<closes?1.:0.;
      float night=smoothstep(.02,.45,max(_ValleyClimate.x,.5*_ValleyClimate.y));
      bool warm=kind>2.5&&kind<4.5||kind>5.5&&kind<6.5||kind>.5&&kind<1.5&&seed<8.;

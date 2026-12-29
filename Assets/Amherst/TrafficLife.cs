@@ -28,7 +28,11 @@ namespace Amherst
             public TrafficWait meeting;
             internal string waitReason62;
             internal int waitUid62;
+            internal int walker100;
+            internal float stream100,lastYield100,passTo100;
+            internal readonly WalkWait100[] walkers100=new WalkWait100[FolkCapacity];
             public void Fresh(){
+                stream100=lastYield100=passTo100=0;
                 approaching82=false;
                 returnNode99=-1;exitBlock99=0;
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
@@ -38,6 +42,10 @@ namespace Amherst
                 duty22=Duty22.None;flash22=false;pull22=0;grow22=1;
                 manners22=default;bus30Leg=-1;bus30Next=0;
             }
+        }
+        internal struct WalkWait100 {
+            internal int id,car;
+            internal float last,edge,still;
         }
         const int PoolCars=52,CurveSteps=16,PathSteps=13;
         static int LiveCars=>StreetLife?38:28;
@@ -923,22 +931,66 @@ namespace Amherst
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){following=Mathf.Min(following,QueueSpeed(ahead,0));if(following<.2f)car.waitReason62="parked player";}
             }
-            // People on the carriageway ahead.
+            // Hold the next group outside the swept lane until this car has passed.
+            float width100=BodyWidth(car)*.5f+.48f,nearest100=7,rear100=-BodyLength(car)*.5f-.35f;
+            bool passing100=car.passTo100>car.traveled;
+            if(Valley.Time-car.lastYield100>.75f||passing100)car.stream100=0;
+            car.walker100=-1;
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length;w++){
-                if(!Valley.Walkers[w].crossing)continue;
+                var walker=published100[w];
+                bool crossing=Valley.Walkers[w].crossing;
+                if(!crossing&&(walker==null||level!=null))continue;
                 var person=Valley.Walkers[w].map;
-                if((person-lane).sqrMagnitude>30*30)continue;
+                if((person-lane).sqrMagnitude>(crossing?30*30:13*13))continue;
                 for(int k=0;k<8;k++){
                     var rel=person-pathPoint[at+k];
                     var tangent=pathDir[at+k];
                     float along=Vector2.Dot(rel,tangent);
-                    if(along<0||along>PathStep||Mathf.Abs(rel.x*tangent.y-rel.y*tangent.x)>2.4f)continue;
+                    if(along<(k==0?rear100:0)||along>PathStep)continue;
+                    var normal=new Vector2(-tangent.y,tangent.x);
+                    float side=Vector2.Dot(normal,rel);
+                    if(Mathf.Abs(side)>2.4f)continue;
                     float gap=k*PathStep+along;
+                    bool inside=Mathf.Abs(side)<=width100;
+                    if(gap<0&&inside)break;
+                    if(walker!=null&&walker.rag==null&&gap<12){
+                        ref var turn=ref car.walkers100[walker.slot100];
+                        if(turn.id!=walker.id||turn.car!=car.uid||Valley.Time-turn.last>.25f)
+                            turn=new WalkWait100{id=walker.id,car=car.uid};
+                        turn.last=Valley.Time;
+                        if(inside){
+                            turn.edge=0;
+                            // Let moving crossers finish. Lead stalled walkers out of the lane.
+                            if(Mathf.Abs(Vector2.Dot(walker.vel,normal))<.25f)turn.still+=dt;
+                            else if(turn.still<3)turn.still=0;
+                            if(turn.still>=3)walker.curb100=normal*Mathf.Sign(side);
+                        }else{
+                            if(turn.still>=3)turn.edge=3;
+                            turn.still=0;
+                            if(gap<7&&car.speed<.4f)turn.edge+=dt;
+                            bool giveWay=passing100||turn.edge>=3;
+                            if((giveWay||car.speed>.05f)&&Mathf.Abs(side)<width100+.4f){
+                                var outward=normal*Mathf.Sign(side);
+                                if(walker.guard100==default)walker.guard100=outward;
+                                else walker.otherGuard100=outward;
+                            }
+                            if(giveWay)break;
+                        }
+                    }
+                    if(gap<0||!crossing&&!inside)break;
                     following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
                     if(mannersLive22&&gap<12&&car.speed<3)Flash22(car);
-                    if(gap<7){wait=true;car.waitReason62="walker";car.waitUid62=0;}
+                    if(gap<nearest100){
+                        wait=true;car.waitReason62="walker";car.waitUid62=0;
+                        nearest100=gap;car.walker100=w;
+                    }
                     break;
                 }
+            }
+            if(car.walker100>=0&&!passing100&&car.speed<.4f){
+                car.lastYield100=Valley.Time;
+                car.stream100+=dt;
+                if(car.stream100>=8)car.passTo100=car.traveled+nearest100+BodyLength(car)*.5f+1;
             }
             if(wildRoads22>0)WildBrake22(car,at,ref following,ref wait);   // Wild22Dash.cs
             float signal=car.curving?float.PositiveInfinity:
