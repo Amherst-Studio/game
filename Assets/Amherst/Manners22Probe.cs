@@ -73,7 +73,7 @@ namespace Amherst
             if(road==null || to<1 || to>=road.points.Length)return null;
             var a=road.points[to-1];var dir=(road.points[to]-a).normalized;
             if(s<0 || s>Vector2.Distance(a,road.points[to]))return null;
-            var c=SpawnAt(road,1,to,a+dir*s,true,true);
+            var c=SpawnAt(road,1,to,a+dir*s,true,true,scheduled:true);
             if(c==null)return null;
             c.manners22=new Intent22{job=job,cap=float.PositiveInfinity,contour=float.PositiveInfinity};
             c.type=job==Job22.Delivery?Cars18.Van:job==Job22.Bus || job==Job22.Fire?Cars18.BoxTruck:
@@ -188,21 +188,24 @@ namespace Amherst
             var van=Fixture22(road,2,78,Job22.Delivery,8);
             car=Fixture22(road,2,36,Job22.Car,8);
             if(van==null || car==null){Check22(false,"delivery fixture");yield break;}
-            bool hazards=false,outward=false,back=false,passed=false,picture=false;
+            bool hazards=false,outward=false,back=false,passed=false,returned=false,picture=false;
+            int deliveryHorns=solidHorns;
+            var home=car.lane;
             float gap=99;
             for(int i=0;i<660;i++){
                 yield return null;
                 hazards|=van.speed<.1f && van.manners22.blink==3;
-                outward|=car.manners22.blink==1 && car.manners22.shift==0;
-                back|=car.manners22.blink==2 && car.manners22.shift< -1;
+                outward|=car.speed<.2f && solidHorns>deliveryHorns && car.manners22.blink==1 && car.crash8Past==van.uid && car.crash8Swerve==0;
+                back|=outward && car.manners22.blink==2 && Vector2.Dot(car.lane-home,r)< -1;
                 passed|=Vector2.Dot(car.lane-van.lane,f)>6;
+                returned|=passed && back && Mathf.Abs(car.crash8Swerve)<.05f && Mathf.Abs(Vector2.Dot(car.lane-home,r))<.5f;
                 gap=Mathf.Min(gap,BoxGap(car.lane,car.Facing,BodyLength(car),BodyWidth(car),van.lane,van.Facing,BodyLength(van),BodyWidth(van),out _));
                 if(!picture && hazards && Mathf.Abs(Vector2.Dot(car.lane-van.lane,f))<4){
                     picture=true;yield return Picture22("delivery",van.lane,-f*11-r*6,4);
                 }
             }
             Check22(hazards && van.speed>1,"delivery hazards and departure");
-            Check22(passed && outward && back && gap>=0 && Mathf.Abs(car.manners22.shift)<.05f,$"indicated pass and return, minimum clearance {gap:F2} m");
+            Check22(returned && gap>=0,$"indicated pass and return, minimum clearance {gap:F2} m, waited {outward} signalled back {back} passed {passed} speed {car.speed:F1} off {Vector2.Dot(car.lane-home,r):F2} swerve {car.crash8Swerve:F2} past {car.crash8Past==van.uid} horns {solidHorns-deliveryHorns}");
 
             EmptyRoad22();
             var tractor=Fixture22(road,2,89,Job22.Tractor,3.55f);
@@ -236,6 +239,7 @@ namespace Amherst
             car=Fixture22(road,2,54,Job22.Car,8);
             if(car==null){Check22(false,"blocked driver fixture");yield break;}
             car.manners22.driver=Driver22.Hurried;
+            home=car.lane;
             int horns=solidHorns;
             ProbeMove(car.lane+f*31,Heading(f));Pose(1);SolidShell();
             bool appealed=false,indicated=false,cleared=false;
@@ -244,7 +248,8 @@ namespace Amherst
                 yield return null;
                 appealed|=car.speed<.2f && car.manners22.arm>0;
                 indicated|=appealed && car.manners22.blink==1 && car.manners22.shift==0;
-                cleared|=indicated && Vector2.Dot(car.lane-shellMap,f)>7 && Mathf.Abs(car.manners22.shift)<.05f;
+                cleared|=indicated && Vector2.Dot(car.lane-shellMap,f)>7 && Mathf.Abs(car.manners22.shift)<.05f &&
+                    Mathf.Abs(Vector2.Dot(car.lane-home,r))<.5f;
                 gap=Mathf.Min(gap,BoxGap(car.lane,car.Facing,BodyLength(car),BodyWidth(car),shellMap,shellForward,shellLength,shellWidth,out _));
                 if(cleared)break;
             }
@@ -272,33 +277,38 @@ namespace Amherst
                 Debug.Log($"PROBE INFO manners22 stop {pole} (was {old}), along {Vector2.Dot(d,bus.forward):F1}, across {Vector2.Dot(d,Right22(bus.forward)):F1}, walk kind {folkWalks.Kind(pole)}, to the junction {(bus.planned?ToNode(bus):-1):F1}");
             }
             int boarded=mannersBoarded22,alighted=mannersAlighted22;
-            // Limit the test to a real stop with one clear, occupied waiting
-            // place, even if the crowd governor left this side of the road empty.
-            if(folkReady && StreetLife){
-                bool waiting=false;
-                foreach(var person in folks)if(person.alive && person.act==Doing.Bus &&
-                    (person.map-pole).sqrMagnitude<30)waiting=true;
-                var spot=pole+new Vector2(-1.4226f,.4886f);
-                if(!waiting && StreetRoom(spot) && !StreetTaken(spot,.7f)){
-                    int seat=StreetNewAt(spot,Heading(-Right22(f)));
-                    if(seat>=0){
-                        var person=folks[seat];person.act=Doing.Bus;person.state=FolkState.Standing;
-                        person.face=spot-Right22(f);person.clock=100;
-                    }
-                }
-            }
-            bool open=false,rolling=false;
+            bool open=false,rolling=false,waiting=false;
             for(int i=0;i<690;i++){
                 yield return null;
+                // The wheels determine where the door stops. Leave the exit clear first.
+                if(!waiting && mannersAlighted22>alighted && bus.manners22.dwell>=4 && bus.manners22.dwell<5.5f)
+                    waiting=WaitingPassenger22(bus.uid,pole,f);
                 if(bus.manners22.door>.01f && bus.speed>.05f)rolling=true;
                 if(!open && bus.manners22.door>.99f){
                     open=true;
                     yield return Picture22("boarding",bus.lane+f,Right22(f)*8+f*4,2.1f);
                 }
             }
-            Check22(open && !rolling && bus.manners22.door==0 && bus.speed>1,"shuttle stopped, doors opened, closed before departure");
+            Check22(open && !rolling && bus.manners22.door==0 && bus.speed>1,$"shuttle stopped, doors opened, closed before departure, open {open} rolling {rolling} door {bus.manners22.door:F2} speed {bus.speed:F2} {bus.manners22.move}");
             Check22(mannersAlighted22>alighted,"passenger reached sidewalk");
             Check22(mannersBoarded22>boarded,"waiting passenger boarded through doorway");
+        }
+        bool WaitingPassenger22(int uid,Vector2 pole,Vector2 f){
+            foreach(var visit in mannersVisits22){
+                if(visit.uid!=uid)continue;
+                for(int k=0;k<15;k++){
+                    var spot=visit.step+visit.right*(.8f+.55f*(k/5))+f*((k%5-2)*.7f);
+                    if((spot-pole).sqrMagnitude>30 || folkWalks.Kind(spot)!=FolkWalks.Walk || FolkOnRoad(spot) ||
+                        !StreetRoom(spot) || !MannersAisle22(in visit,spot,-1))continue;
+                    int seat=StreetNewAt(spot,Heading(-visit.right));
+                    if(seat<0)return false;
+                    var person=folks[seat];person.act=Doing.Bus;person.state=FolkState.Standing;
+                    person.wear&=~(1<<(int)StreetKit.Item.Umbrella);
+                    person.face=spot-visit.right;person.clock=100;
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

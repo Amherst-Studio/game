@@ -68,7 +68,7 @@ namespace Amherst
                 var b = doe.bodies[0];
                 var at = WildMap22(b.feet);
                 float ahead = Vector2.Dot(at - player, Direction(heading));
-                var lane = data.Nearest(tile, at);
+                var lane = data.Nearest(town.Tile(at), at);
                 bool inRoad = lane.distance < lane.width;
                 if (inRoad && result[0] == 0) { result[0] = 1; result[1] = ahead / pace; }
                 if (inRoad && b.down <= 0 && b.speed < 1) result[3] += Valley.Dt;
@@ -127,6 +127,10 @@ namespace Amherst
             DashCheck22(sites >= places / 3, $"crossings are common enough: {sites} in {places} places");
             DashCheck22(deer > sites, $"some come in groups: {deer} deer at {sites} crossings");
 
+            // Only the scripted approach should set the deer's clock or hit the driver.
+            trafficNone = true;
+            ResetTraffic();
+            PublishCars();
             var r = new float[6];
             int ran = 0, tried = 0, hits = 0, avoided = 0, braked = 0, stood = 0; float shortest = 99, longest = 0, fast = 0;
             var paces = new[] { 11f, 14f, 18f, 22f };

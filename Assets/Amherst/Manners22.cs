@@ -220,15 +220,18 @@ namespace Amherst
             // Crash8Round chooses its escape when it starts rolling. Telegraph
             // the intent while waiting behind the obstruction, and the return
             // while its rear bumper is drawing clear.
-            if(Crash8On && (c.stuck>2.6f || c.crash8Past!=0)){
-                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0){
-                    int avoid=AvoidSignal22(c,shellMap,c.crash8Past==OwnUid16);
+            if(Crash8On && (c.stuck>.6f || c.crash8Past!=0)){
+                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0 && (c.stuck>2.6f || c.crash8Past!=0)){
+                    int avoid=AvoidSignal22(c,shellMap,c.crash8Past==OwnUid16,11);
                     if(avoid!=0)return avoid;
                 }
                 for(int i=0;i<traffic.Count;i++){
                     var other=traffic[i];
-                    if(other==c || other.deck!=c.deck || c.crash8Past!=0 && other.uid!=c.crash8Past || !Standing14(other))continue;
-                    int avoid=AvoidSignal22(c,other.lane,c.crash8Past==other.uid);
+                    if(other==c || other.deck!=c.deck || c.crash8Past!=0 && other.uid!=c.crash8Past || !Parked86(other))continue;
+                    bool passing=c.crash8Past==other.uid,service=!Standing14(other);
+                    // Drivers pull out sooner round a van or a bus than round a wreck, and from farther back.
+                    if(!passing && (service?c.held || Vector2.Dot(c.forward,other.forward)<=.8f:c.stuck<=2.6f))continue;
+                    int avoid=AvoidSignal22(c,other.lane,passing,service?RunUp89(BodyLength(c),BodyLength(other))+1.5f:11);
                     if(avoid!=0)return avoid;
                 }
             }
@@ -239,11 +242,11 @@ namespace Amherst
             float shift=-street.side*c.step*(street.Weight(s+12*c.step)-street.Weight(s));
             return Mathf.Abs(shift)>.035f?shift>0?2:1:0;
         }
-        static int AvoidSignal22(Neighbor c,Vector2 point,bool passing){
+        static int AvoidSignal22(Neighbor c,Vector2 point,bool passing,float reach){
             var d=point-c.lane;
             float along=Vector2.Dot(d,c.forward);
-            if(passing)return along< -2 && along> -7?2:0;
-            return along>0 && along<11 && Mathf.Abs(Vector2.Dot(d,Right22(c.forward)))<2.4f?1:0;
+            if(passing)return along>0?Mathf.Abs(c.crash8Swerve-c.crash8Want)>.15f?1:0:along< -2 && along> -7?2:0;
+            return along>0 && along<reach && Mathf.Abs(Vector2.Dot(d,Right22(c.forward)))<2.4f?1:0;
         }
         static void Indicate22(ref Intent22 m,int side,float dt){
             m.signalAge=m.blink==side?m.signalAge+dt:0;
@@ -278,7 +281,8 @@ namespace Amherst
                 if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
-                if(c.crash8Past==0&&c.crash8Swerve==0&&side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
+                if(c.crash8Past==0&&c.crash8Swerve==0&&m.move!=Move22.Pass&&m.move!=Move22.Return&&
+                    side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
@@ -296,9 +300,9 @@ namespace Amherst
             // Nothing here raises a signal, junction, crash,
             // walker or queue limit, or overrides a pre-existing hard stop.
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
-            // The bus already plans its stop by distance. Ramping that cap again
+            // Roadside stops already use distance. Ramping that cap again
             // before Accelerate71 makes the brakes weaker at higher frame rates.
-            bool stopping=c.bus30Leg>=0&&m.job==Job22.Bus&&m.move==Move22.Approach;
+            bool stopping=m.move==Move22.Approach||m.offer>0;
             desired=Mathf.Min(desired,stopping?m.cap:Mathf.Max(m.cap,c.speed-dt*rate));
             if(m.yield89>0){
                 m.yield89-=dt;
@@ -315,13 +319,14 @@ namespace Amherst
                 Complain22(c);
             EndCost22(mark);
         }
-        void Complain22(Neighbor c){
+        void Complain22(Neighbor c,bool remote=false){
             ref var m=ref c.manners22;
-            if(coop16ServerOn || Valley.Headless || m.asked || c.hornIn>0)return;
+            if(m.asked || c.hornIn>0)return;
             m.asked=true;m.arm=1.45f;
             bool hurry=m.driver==Driver22.Hurried;
-            if(!walking || hurry)Sound(c,hurry || m.driver==Driver22.Student?2:1,hurry?.9f:.55f);
+            if(remote || !walking || hurry)Sound(c,hurry || m.driver==Driver22.Student?2:1,hurry?.9f:.55f);
             c.hornIn=hurry?6:12;
+            if(remote || coop16ServerOn || Valley.Headless)return;
             if(!Talk16ToastUp && !Talk16PhoneSpeaking && !Talk16MissionBlocking && !Talk16BannerUp && !cleanFrame)
                 Tell(hurry?"Driver  “Come on, I’m late!”":m.driver==Driver22.Careful?"Driver  “Are you all right?”":
                     m.driver==Driver22.Student?"Driver  “I’ve got class!”":m.driver==Driver22.Visitor?
@@ -365,7 +370,7 @@ namespace Amherst
             if(!mannersLive22)return 0;
             if(c.crash8!=0)return c.manners22.Special?(int)c.manners22.job<<4:0;
             ref var m=ref c.manners22;
-            int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell<11.2f?7:(int)m.job;
+            int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell>0 && m.dwell<11.2f?7:(int)m.job;
             return (m.blink<<2) | (role<<4) | (m.flash>0?128:0);
         }
         static void Mirror22(Neighbor c,int flags,float dt){

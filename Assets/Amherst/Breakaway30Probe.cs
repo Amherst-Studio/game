@@ -130,6 +130,14 @@ namespace Amherst
                 var at=breakaway30Target.c;
                 yield return Collide16Stage(at-dir*(kmh<20?8:kmh<40?10:15),dir);
                 // The jump streams in nearby furniture and parked cars.
+                if(give==Give30Hydrant||give==Give30Meter){
+                    var key30=breakaway30Target.cell;
+                    for(int i=0;i<480&&kerbside!=null;i++){
+                        if(kerbside.cells.TryGetValue(key30,out var cell)&&cell.done&&(cell.floors||!town.FabricFloorsReady(key30)))break;
+                        Collide16Quiet();yield return null;
+                    }
+                    Solid8Rebuild(player,dir);
+                }
                 var loaded=Break30Shape(at,give);
                 if(loaded!=null&&Break30Clear35(loaded,dir)){s=loaded;break;}
             }
