@@ -78,7 +78,7 @@ namespace Amherst
             for(int i=0;TownFoot84(i,out var at,out bool down);i++){
                 var delta=at-g.Events16Player;
                 if(events16Folk[i].aboard||down!=stomp||delta.sqrMagnitude>best||
-                   !stomp&&Vector2.Dot(delta.normalized,dir)<.2f||!g.TownSight84(at))continue;
+                   !stomp&&Vector2.Dot(delta.normalized,dir)<.2f||!g.Fix126SceneReach(at,Mathf.Sqrt(best)))continue;
                 best=delta.sqrMagnitude;who=i;point=at;
             }
             return who>=0;
@@ -89,7 +89,9 @@ namespace Amherst
             if(!TownFoot84(i,out var at,out bool down)||move<0||move>=Arms29.Count&&move!=14&&move!=15)return;
             ref readonly var r=ref Arms29.Rows[move>=14?0:move];
             float distance=(at-g.Events16Player).magnitude;
-            if(distance>(move==15?1.2f:r.range)+(g.coop29Helper.HasValue?.55f:0)||move==15&&!down)return;
+            if(move<Arms29.FirstGun||move==14||move==15){
+                if(move==15&&!down||!g.Fix126SceneReach(at,move==15?1.2f:r.range))return;
+            }else if(distance>r.range+(g.coop29Helper.HasValue?.55f:0))return;
             if(coop29Mirror>=0){g.Coop29Assist(coop29Mirror,5,move*16+i);return;}
             float harm=move==0||move>=14?Homecoming.DamageTown84(move):move>=Arms29.FirstGun?Arms29.Harm(move,distance,head):r.harm;
             Harm84(g,i,harm);

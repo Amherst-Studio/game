@@ -503,7 +503,7 @@ namespace Amherst
             var at=events16Folk[mugger20Folk].at;
             var rel=at-game.Events16Player;
             float reach=isKnife?Homecoming.Knife20Reach+.2f:2.1f;
-            if(rel.sqrMagnitude>reach*reach)return false;
+            if(rel.sqrMagnitude>reach*reach||!game.Fix126SceneReach(at,reach))return false;
             if(rel.sqrMagnitude>.09f&&Vector2.Dot(rel.normalized,dir)<.1f)return false;
             hitAt=at;
             if(coop29Mirror>=0){game.Coop29Assist(coop29Mirror,5,isKnife?1:damage>1?2:0);return true;}

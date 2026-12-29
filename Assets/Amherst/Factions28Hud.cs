@@ -128,13 +128,11 @@ namespace Amherst
         }
         void Factions28Prompt(int yard,Faction28Mood mood,float dt){
             // What GREET would do, as Factions28Ask answers it: nothing, a visit, or a payment.
-            var who=factions28Who[Factions28Me];
-            bool quiet=mood.state<=Faction28State.Watching||mood.state==Faction28State.Calming;
-            bool open=quiet&&!who.armed&&!Factions28Inside(player,yard,0);
-            int price=open&&mood.grudge>0?mood.blood?500:60<<Mathf.Min(mood.grudge-1,2):0;
-            bool visit=open&&mood.grudge==0;
+            int offer=Fix126Offer(yard,Factions28Me);
+            int price=offer==Fix126Ready&&mood.grudge>0?Fix126Price(mood):0;
+            bool visit=offer==Fix126Ready&&mood.grudge==0;
             bool pad=Pad16.UsingPad;
-            int stamp=(((Pad16Hints.Stamp*4+(pad?walking?1:2:0))*3+(visit?1:price>0?2:0))*512+price)*2;
+            int stamp=((Pad16Hints.Stamp*4+(pad?walking?1:2:0))*4+offer)*512+price;
             if(stamp!=factions28AskShown){
                 factions28AskShown=stamp;
                 string greet=visit?"GREET":price>0?"PAY $"+price:null,line;
@@ -144,6 +142,8 @@ namespace Amherst
                     string rude=pad?Pad16.Text("{PadInsult}"):Pad16.Text("{Insult}");
                     line=(greet!=null?hello+"   "+greet+"      /      ":"")+rude+"   INSULT";
                 }
+                if(offer==Fix126Tomorrow)line=(mood.grudge>0?"PAY TOMORROW":"VISIT TOMORROW")+"      /      "+line;
+                if(offer==Fix126Welcome)line="WELCOME IN      /      "+line;
                 factions28AskLine.text=line;
             }
             factions28AskLine.EnableInClassList("above",prompt22>=0);

@@ -164,6 +164,19 @@ namespace Amherst
             Street13GroundTick(dt);
         }
         bool Street13Threat34(int slot)=>Factions28Whose(slot) is {role:Faction28Role.Attack,down:false,outOfFight:false};
+        // Compare feet in 3D so a target on another floor cannot turn the attacker.
+        bool Fix126Reach(Vector3 from,Vector3 foot,float reach,bool down=false){
+            if((foot-from).sqrMagnitude>reach*reach)return false;
+            return Guns27Sight(from+Vector3.up*1.25f,foot+Vector3.up*(down?.35f:1.25f));
+        }
+        Vector3 Fix126GuestFeet(int seat){
+            var map=coop16Guests[seat].map;
+            return new Vector3(map.x,guestY73[seat],-map.y);
+        }
+        internal bool Fix126SceneReach(Vector2 at,float reach){
+            var feet=coop29Helper.HasValue?data.World(Events16Player,town.WalkLift(Events16Player)):walker.position;
+            return Fix126Reach(feet,data.World(at,town.WalkLift(at)),reach);
+        }
         int Street13Target(Vector2 dir){
             if(!folkReady)return -1;
             float reach=Arms29Reach,best=reach*reach,standing=best;int found=-1,attacker=-1;
@@ -173,7 +186,8 @@ namespace Amherst
                 if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0)continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
-                if(d>=standing||Vector2.Dot(rel.normalized,dir)<=.2f)continue;
+                if(d>=standing||Vector2.Dot(rel.normalized,dir)<=.2f||
+                    !Fix126Reach(walker.position,data.World(f.map,f.lift),reach,f.rag!=null||f.coop29Down>0))continue;
                 if(d<best){best=d;found=i;}
                 if(Street13Threat34(i)){standing=d;attacker=i;}
             }
@@ -182,7 +196,9 @@ namespace Amherst
         }
         void Street13FaceTarget(){
             var evHost=Events16Host.Live;
-            if(evHost!=null&&evHost.Mugger20AimAt(player,out var mugAt)){bodyAngle=Heading(mugAt-player);return;}
+            if(evHost!=null&&evHost.Mugger20AimAt(player,out var mugAt)&&Fix126SceneReach(mugAt,Knife20Drawn?Knife20Reach+.2f:2.1f)){
+                bodyAngle=Heading(mugAt-player);return;
+            }
             var dir=Direction(bodyAngle);
             int i=Knife20Drawn?Knife20Target(dir):Street13Target(dir);
             if(i<0)i=Knife20Drawn?Knife20Target(Direction(heading)):Street13Target(Direction(heading));

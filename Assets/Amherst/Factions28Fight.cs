@@ -221,7 +221,8 @@ namespace Amherst
                     var bike=factions28Bikes[b];
                     if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
                     var rel=bike.map-player;
-                    if(rel.sqrMagnitude>(reach+.5f)*(reach+.5f)||Vector2.Dot(rel.normalized,dir)<.2f)continue;
+                    if(rel.sqrMagnitude>(reach+.5f)*(reach+.5f)||Vector2.Dot(rel.normalized,dir)<.2f||
+                        !Fix126SceneReach(bike.map,reach+.5f))continue;
                     Street13Thump(bike.map);
                     Factions28FightTopple(b,Knife20Drawn?Faction28Hit.Knife:street13Bat?Faction28Hit.Bat:Faction28Hit.Fist,true);
                     return true;
@@ -231,7 +232,7 @@ namespace Amherst
                     var m=factions28Members[i];
                     if(!m.present||m.dead||m.down)continue;
                     var rel=m.map-player;float d=rel.sqrMagnitude;
-                    if(d<best&&Vector2.Dot(rel.normalized,dir)>.2f){best=d;near=i;}
+                    if(d<best&&Vector2.Dot(rel.normalized,dir)>.2f&&Fix126SceneReach(m.map,2)){best=d;near=i;}
                 }
                 if(near>=0){
                     if(coop16Client)Factions28NetHit(factions28Members[near].yard,0,near,Faction28Hit.Miss,dir,0,true);
@@ -263,13 +264,15 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ guns (hooks H12, H13)
-        void Factions28Shot(Vector3 from,Vector3 dir,float distance){
-            if(Factions28FightOff||coop16Client||!Guns27Live||Coop29Actor<0)return;
+        // One reaction per yard even when several pellets pass close.
+        int Factions28Shot(Vector3 from,Vector3 dir,float distance,bool impact=true,int reacted=0,int who=-1){
+            if(who<0)who=Coop29Actor;
+            if(Factions28FightOff||coop16Client||!Guns27Live||who<0)return reacted;
             try{
-                var end=from+dir*distance;var landed=new Vector2(end.x,-end.z);
+                var origin=Move10Map(from);var landed=Move10Map(from+dir*distance);
                 for(int y=0;y<2;y++){
-                    if((factions28FightCentre[y]-player).sqrMagnitude>160*160)continue;
-                    bool near=distance<Guns27Range&&Factions28FightOutside(landed,y)<=0;
+                    if((reacted&(1<<y))!=0||(factions28FightCentre[y]-origin).sqrMagnitude>160*160)continue;
+                    bool near=impact&&Factions28FightOutside(landed,y)<=0;
                     for(int i=y*6;i<y*6+6&&!near;i++){
                         var m=factions28Members[i];
                         if(!m.present||m.dead)continue;
@@ -278,14 +281,16 @@ namespace Amherst
                         near=(from+dir*t-chest).sqrMagnitude<3*3;
                     }
                     if(!near)continue;
+                    reacted|=1<<y;
                     var b=factions28Brawls[y];
-                    b.shotAt=b.struckAt=factions28FightNow;b.shotFrom=player;b.gunfight=b.dirty=true;
-                    factions28FightDeadly[y*Factions28Seats+Coop29Actor]=true;
-                    Factions28Provoke(y,Coop29Actor,true,3);
+                    b.shotAt=b.struckAt=factions28FightNow;b.shotFrom=origin;b.gunfight=b.dirty=true;
+                    factions28FightDeadly[y*Factions28Seats+who]=true;
+                    Factions28Provoke(y,who,true,3);
                     int speaker=Factions28FightSpeaker(y);
                     if(speaker>=0)Factions28FightSay(speaker,"shot");
                 }
             }catch(System.Exception e){Factions28Fault(e);}
+            return reacted;
         }
         bool Factions28Bullet(int slot,bool head,Vector3 dir,int harm=0){
             int i=Factions28FightWhose(slot);
@@ -293,8 +298,7 @@ namespace Amherst
             if(Guns27Live){
                 var how=head?Faction28Hit.Head:Faction28Hit.Bullet;
                 var along=new Vector2(dir.x,-dir.z).normalized;
-                if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,along,0,true,
-                    harm>0?harm:(int)Factions28Brawl.Damage(how));
+                if(coop16Client)factions28NetMine[i]=Valley.Time;
                 else Factions28Struck(i,how,Factions28Me,along,0,true,harm);
             }
             return true;
@@ -411,23 +415,6 @@ namespace Amherst
                 Factions28FightSay(member,"accident");
                 if(!m.down&&speed>Rag10HitSpeed){y.dirty=true;y.struckAt=now;Factions28FightFloor(member,Factions28Brawl.Fall,how,who,dir);}
                 return;
-            }
-            // Gang hits travel on 12. The host checks cover and derives single
-            // bullet damage from the held gun. The shotgun reports a pellet sum.
-            if(coop16On&&who!=Coop16Me&&(how==Faction28Hit.Bullet||how==Faction28Hit.Head)){
-                var guest=coop16Guests[who];
-                int row=Arms29.OfWire(guest.pose.held);
-                if(row<Arms29.FirstGun||(guest.flags&(F16Walking|F16Riding|F16Indoors|F16Down))!=F16Walking)return;
-                var chest=Guns27Chest(guest.map,1);
-                var target=data.World(m.map,town.WalkLift(m.map)+(m.down?.35f:how==Faction28Hit.Head?1.62f:1.25f));
-                var line=target-chest;
-                float distance=Mathf.Max(0,line.magnitude-.7f);
-                if(distance>Arms29.Rows[row].range||Guns27Block(chest,line.normalized,distance,true,true).kind!=0)return;
-                float harmAtRange=Arms29.Harm(row,distance,how==Faction28Hit.Head);
-                int pellets=Arms29.Rows[row].pellets;
-                bulletHarm=pellets==1?Mathf.RoundToInt(harmAtRange):
-                    Mathf.Min(bulletHarm,Mathf.CeilToInt(harmAtRange*pellets));
-                if(bulletHarm<=0)return;
             }
             // The gang hit message uses its harm byte for tool variants too.
             // Derive melee strength from the guest's held row.

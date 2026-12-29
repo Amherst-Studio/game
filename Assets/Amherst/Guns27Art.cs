@@ -155,6 +155,7 @@ namespace Amherst
             OpenCases70(opened70.Length-1,row,pose,phase76,gun.magazine-guns27Mag);
         }
         void Guns27Flash(Vector3 at,bool local70=false){
+            WildShot22(Move10Map(at));
             flashRow70=local70?Arms29Gun:0;
             if(local70)caseRow70=flashRow70;
             if(guns27Light==null)return;
