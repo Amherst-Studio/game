@@ -33,6 +33,12 @@ namespace Amherst
         internal readonly Color32[] cover=new Color32[Side*Side];   // weights: lawn, dry grass, forest floor, earth
 #if AMHERST_TESTS
         internal float painted43;
+        internal bool Roadside125Matches(GroundCut other){
+            for(int i=0;i<a.Length;i++)
+                if(a[i]!=other.a[i]||c[i]!=other.c[i]||g[i]!=other.g[i]||surface32[i]!=other.surface32[i])return false;
+            for(int i=0;i<tint.Length;i++)if(!tint[i].Equals(other.tint[i]))return false;
+            return beach==other.beach;
+        }
 #endif
         internal readonly Color32[] tint=new Color32[288*288];      // what the grass blades take their colour from
         internal readonly List<Neighborhood.StreetPoint> points=new List<Neighborhood.StreetPoint>(16384);
@@ -133,6 +139,7 @@ namespace Amherst
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
             internal float forms;
+            internal Neighborhood roadside125Town;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
@@ -147,6 +154,41 @@ namespace Amherst
             Cut();
             AsphaltUV(origin);
             took=(System.Diagnostics.Stopwatch.GetTimestamp()-clock)*1000f/System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        internal static void Roadside125Sample(byte[] shoulder,int x,int z,out float gap,out float sure){
+            const int band=2*Aprons.Side;
+            int e=2*(z*Aprons.Side+x);
+            gap=Mean(shoulder,e,band,2)/255*4.75f-1.75f;
+            sure=Mean(shoulder,e+1,band,2)/255;
+        }
+
+        // A second road within the apron makes this a junction. The shared index sees across tile edges.
+        static bool Roadside125Clear(Dictionary<Vector2Int,List<(WorldData.Road road,int index)>> roads,Vector2 p){
+            if(!roads.TryGetValue(Vector2Int.FloorToInt(p/Kerb17.Grid),out var segments))return false;
+            WorldData.Road found=null;
+            float nearest=3;
+            foreach(var (road,i) in segments){
+                float distance=Kerb17.Away(p,road.points[i-1],road.points[i],out float t)-WorldData.HalfRoad(road,i,t);
+                if(distance>4)continue;
+                if(road.id==Aprons.Jeffrey||found!=null&&found!=road)return false;
+                found=road;
+                nearest=Mathf.Min(nearest,distance);
+            }
+            return nearest<2.5f&&nearest>-.5f;
+        }
+
+        static Color32 Roadside125Wear(Color32 w,float mx,float mz,float gap,float sure){
+            // Long worn runs break into tufts. Keep the soil closest to the asphalt.
+            float run=Noise(mx*.091f,mz*.091f);
+            float tuft=Noise(.38f*mx+.21f*mz,.38f*mz-.21f*mx);
+            float strength=Step(.39f,.62f,.72f*run+.28f*tuft);
+            float width=.38f+.78f*strength+.55f*tuft;
+            float wear=strength*Step(width,.08f,gap)*Step(.7f,.96f,sure);
+            // Move whole control bytes so canopy shade and litter survive rounding.
+            int take=Mathf.RoundToInt(w.r*.48f*wear);
+            int soil=Mathf.RoundToInt(take*(.18f+.55f*Step(width,0,gap)));
+            return new Color32((byte)(w.r-take),(byte)(w.g+take-soil),w.b,(byte)(w.a+soil));
         }
 
         // Signed distances in metres, above zero inside the paving; and the weights of the open ground.
@@ -177,6 +219,9 @@ namespace Amherst
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
+            // Beach tiles use sand for the entire fourth layer.
+            var roads125=!physicsOnly&&s.roadside125Town is not null&&s.shoulder!=null&&s.pixels!=null&&
+                !rally&&!lakeside&&!pond&&(s.bank==null||s.bank[0].y>0)?Kerb17.Index(s.roadside125Town.Data):null;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
                 if(physicsOnly&&(blocks[z>>4]&(1<<(x>>4)))==0){x|=15;continue;}
                 int k=z*Side+x,q=4*(z*Aprons.Side+x);
@@ -225,12 +270,12 @@ namespace Amherst
                 float yard=Mathf.Max(0,1-Mathf.Max(0,Mathf.Sqrt(Sq((mx-663)/98)+Sq((mz+1077)/76))-1)*8);
 
                 float asphalt,concrete=-1,gravel=-1,base32=0;
+                float gap=0,sure=0,mapped=0;
                 if(own){
                     asphalt=(Mean(s.survey,q,row,4)-128)/60;concrete=(Mean(s.survey,q+1,row,4)-128)/60;gravel=(Mean(s.survey,q+2,row,4)-128)/60;
                 }else{
                     asphalt=water?-1:ratio-.82f;
                     if(path)gravel=.3f;
-                    float mapped=0;
                     if(s.lots!=null){
                         float island=Mean(s.lots,q,row,4),drive=(Mean(s.lots,q+1,row,4)-128)/101.6f;
                         float loose=(Mean(s.lots,q+2,row,4)-128)/101.6f,slab=(Mean(s.lots,q+3,row,4)-128)/101.6f;
@@ -245,9 +290,7 @@ namespace Amherst
                         asphalt=Mathf.Max(asphalt,lot-.55f);
                     }
                     if(s.shoulder!=null){
-                        const int band=2*Aprons.Side;
-                        int e=2*(z*Aprons.Side+x);
-                        float gap=Mean(s.shoulder,e,band,2)/255*4.75f-1.75f,sure=Mean(s.shoulder,e+1,band,2)/255;
+                        Roadside125Sample(s.shoulder,x,z,out gap,out sure);
                         if(gap>-1.2f&&gap<2.2f){
                             asphalt=Mathf.Lerp(asphalt,-gap,sure);
                             if(sure>0)base32=0;
@@ -368,6 +411,14 @@ namespace Amherst
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
                 cover[k]=weights;
+                if(roads125!=null&&gap>0&&gap<1.75f&&sure>.75f&&surface32[k]==(byte)Kind.Open&&
+                   green&&!water&&!sand&&!field&&!path&&plantSoil==0&&mapped==0&&lot<=.55f&&bed==0&&yard==0&&!Sport(mx,mz)&&
+                   (s.loose==null||s.loose[k]==0)&&(s.walks==null||verge<.3f&&black<-.55f&&walk<-.55f&&Mean(s.walks,q,row,4)==0)){
+                    byte land=s.pixels[4*(Math.Min(z,287)*288+Math.Min(x,287))+3];
+                    var p=new Vector2(mx,mz);
+                    if(land!=2&&(land<6||land>8)&&Roadside125Clear(roads125,p)&&s.roadside125Town.Roadside125Open(p))
+                        cover[k]=Roadside125Wear(cover[k],mx,mz,gap,sure);
+                }
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
                     var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
@@ -766,9 +817,12 @@ namespace Amherst
             map.SetPixelData(weights,0);map.Apply(true,true);
             return map;
         }
+        internal bool Roadside125Open(Vector2 p)=>!MownField(p)&&!NorthGround(p)&&!InsideIsland(p)&&
+            !HandPaved(p,.4f)&&Lots10Walk(p,0,0)==0&&!RiverOpening(p)&&Data.lakes.Distance(p)<-.6f;
+
         GroundCut.Sources GroundSources43(WorldData.Tile tile){
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            return new GroundCut.Sources{forms=floorForms43,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+            return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
                 mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank};
         }
