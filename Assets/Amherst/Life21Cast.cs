@@ -84,8 +84,20 @@ namespace Amherst
             Life21Pose_(actor,Life21Pose.Listen);
             if(Life21Has(actor,out var f))f.act=Doing.Phone;
         }
-        bool Life21ClearStep(Folk f,Vector2 next){
-            if(FolkCarStep(f.map,next)||FolkBumps(f.map,next)||ParkedAt(next,.24f)||town.InBuilding(next))return false;
+        bool Life21ClearStep(Folk f,Vector2 next)=>Life21ClearStep(f,f.map,next,false);
+        bool Life21ClearStep(Folk f,Vector2 from,Vector2 next,bool returning,bool planning=false){
+            if(FolkCarStep(from,next,planning?.34f:.25f)||FolkBumps(from,next,returning)||
+               ParkedAt(next,planning?.33f:.24f)||town.InBuilding(next))return false;
+            if(returning){
+                if(Shove129Player(from,next,planning))return false;
+                foreach(int slot in NearPeople22(next,1)){
+                    var person=folks[slot];
+                    if(person==f||!person.alive)continue;
+                    float gap=(next-person.map).sqrMagnitude;
+                    if(gap<(planning?.36f:.25f)&&gap<(from-person.map).sqrMagnitude)return false;
+                }
+                return true;
+            }
             foreach(var other in folks){
                 if(other==f||!other.alive)continue;
                 float d=(next-other.map).sqrMagnitude;
@@ -93,10 +105,18 @@ namespace Amherst
             }
             return true;
         }
-        bool Wreck124WalkClear(Folk f,Vector2 target){
-            var delta=target-f.map;
+        bool Wreck124WalkClear(Folk f,Vector2 target)=>Wreck124WalkClear(f,f.map,target,false);
+        bool Wreck124WalkClear(Folk f,Vector2 from,Vector2 target,bool returning){
+            var delta=target-from;
             int steps=Mathf.CeilToInt(delta.magnitude/.2f);
-            for(int i=1;i<=steps;i++)if(!Life21ClearStep(f,f.map+delta*((float)i/steps)))return false;
+            // Leave room for a corner between samples, even when starting against a bumper.
+            if(returning&&steps>0&&!Life21ClearStep(f,from,from+delta.normalized*.01f,true,planning:true))return false;
+            var previous=from;
+            for(int i=1;i<=steps;i++){
+                var next=from+delta*((float)i/steps);
+                if(!Life21ClearStep(f,previous,next,returning,planning:returning))return false;
+                if(returning)previous=next;
+            }
             return true;
         }
         void Wreck124Landing(Folk f){
@@ -143,9 +163,12 @@ namespace Amherst
                     var dir=delta.normalized;
                     if(distance>.04f&&!a.facing&&Vector2.Dot(Direction(f.heading),a.backwards?-dir:dir)<.45f)pace=0;
                     move=dir*pace;
-                    if(!Life21ClearStep(f,f.map+move*dt)){
+                    bool returning=a.scene==1&&life21Stage==Life21Stage.Back;
+                    if(!Life21ClearStep(f,f.map,f.map+move*dt,returning)){
                         move=default;
-                        if(a.scene==5||a.scene==1&&a.road){
+                        // A new obstacle invalidates the leg. Sidestepping can trap us at the bumper.
+                        if(returning){a.moving=false;a.stalls++;}
+                        else if(a.scene==5||a.scene==1&&a.road){
                             var side=new Vector2(-dir.y,dir.x)*pace;
                             if(Life21ClearStep(f,f.map+side*dt))move=side;
                             else if(Life21ClearStep(f,f.map-side*dt))move=-side;
