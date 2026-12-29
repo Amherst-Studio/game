@@ -253,6 +253,7 @@ namespace Amherst
             // Gone, or somebody new in the seat.
             if(factions28NetSeen[p]&&(g==null||!g.here||factions28NetGen[p]!=coop16Gen[p]))Factions28Left(p);
             if(g==null||!g.here||!g.heard){w.here=false;return;}
+            Fix128ContactSample(p,g);
             factions28NetGen[p]=coop16Gen[p];
             w.here=(g.flags&F16Indoors)==0;
             if(!factions28NetSeen[p]){factions28NetJoinAt[p]=now;factions28NetRingAt[p]=factions28NetSilentAt[p]=-1;}
@@ -639,6 +640,85 @@ namespace Amherst
             left[from]--;
             return true;
         }
+        // Keep a short approach even when the car rebounds before the report arrives.
+        struct Fix128ContactPose {
+            public Vector2 map;
+            public double heard;
+            public int stamp;
+            public float speed;
+            public bool valid;
+        }
+        readonly Fix128ContactPose[] fix128ContactStart=new Fix128ContactPose[Factions28Seats];
+        readonly Fix128ContactPose[] fix128ContactLast=new Fix128ContactPose[Factions28Seats];
+        readonly double[,] fix128ContactNext=new double[Factions28Seats,16];
+        void Fix128ContactReset(int seat){
+            fix128ContactStart[seat]=fix128ContactLast[seat]=default;
+            for(int i=0;i<16;i++)fix128ContactNext[seat,i]=0;
+        }
+        bool Fix128ContactSample(int seat,Coop16Guest g){
+            ref var start=ref fix128ContactStart[seat];
+            ref var last=ref fix128ContactLast[seat];
+            bool rolling=g.bailKind70 is 16 or 32;
+            var map=rolling?g.bailMap70:g.map;
+            if((g.flags&(F16Riding|F16Indoors|F16Triumph))!=0||Coop29Phone(g)||
+                g.pose.pose is Lake27BoatPose or Bus30PassengerPose||((g.flags&F16Walking)!=0)!=rolling||
+                Coop16Now-g.last>.5){
+                start=last=default;
+                return false;
+            }
+            if(!last.valid||g.last-last.heard>.5||(map-last.map).sqrMagnitude>30*30){
+                start=last=default;
+                // A walker cannot start a history for a rolling vehicle.
+                if(rolling)return false;
+            }
+            if(!last.valid||((g.stamp-last.stamp)&int.MaxValue)>=150){
+                start=last;
+                last=new Fix128ContactPose{valid=true,map=map,stamp=g.stamp,heard=g.last,
+                    speed=Mathf.Abs(rolling?g.bailSpeed70:g.speed)};
+            }
+            return start.valid;
+        }
+        bool Fix128Contact(int seat,Coop16Guest g,Vector2 at,ref Factions28Wire.Hit h){
+            if(!Fix128ContactSample(seat,g))return false;
+            bool rolling=g.bailKind70!=0,bike=h.target==Factions28Wire.Bike,bump=h.how==(int)Faction28Hit.Bump;
+            var map=rolling?g.bailMap70:g.map;
+            float speed=Mathf.Abs(rolling?g.bailSpeed70:g.speed);
+            var start=fix128ContactStart[seat];
+            float dt=((g.stamp-start.stamp)&int.MaxValue)*.001f;
+            if(dt<=0||dt>.5f||Coop16Now-start.heard>.75)return false;
+            var travel=map-start.map;
+            float distance=travel.magnitude,pace=distance/dt;
+            if(pace<.15f||pace>Mathf.Max(start.speed,speed)+5)return false;
+            // Match the sweep's height limit, including a car left rolling on a deck.
+            float y=guestY73[seat];
+            if(g.bailKind70==16){ParkPose124(g,out var parkedAt,out _);y=parkedAt.y;}
+            else if(rolling)y=data.World(map).y;
+            if(Mathf.Abs(y-data.World(at,town.WalkLift(at)).y)>1.7f)return false;
+            float reach=Factions28NetHitReach+Mathf.Min(60,Mathf.Abs(g.speed))*.15f;
+            if((map-at).sqrMagnitude>reach*reach)return false;
+            var dir=travel/distance;
+            float along=Vector2.Dot(at-start.map,dir);
+            var near=start.map+dir*Mathf.Clamp(along,0,distance+pace*Step*3);
+            if((near-at).sqrMagnitude>Factions28NetHitReach*Factions28NetHitReach)return false;
+            int target=bike?12+h.index:h.index;
+            if(Coop16Now<fix128ContactNext[seat,target])return false;
+            // A toppled bike carries no impact speed. Members use closing speed.
+            if(bike){
+                if(bump||pace<1)return false;
+            }else{
+                h.speed=Mathf.Min(h.speed,Mathf.Min(pace,Mathf.Max(start.speed,speed))+3);
+                if(bump){
+                    h.fault&=h.speed>.3f&&pace>.3f;
+                }else{
+                    if(h.speed<=Rag10HitSpeed||pace<=Rag10HitSpeed)return false;
+                    h.heading=Heading(dir);
+                }
+            }
+            if(!bump)h.fault&=Vector2.Dot(travel/dt,(at-start.map).normalized)>=2&&
+                ((g.flags&F16Braking)==0||speed>=4);
+            fix128ContactNext[seat,target]=Coop16Now+1;
+            return true;
+        }
         void Factions28NetHearHit(int from,Net16Reader r){
             if(!Factions28Wire.ReadHit(r,out var h)||from<1||from>=Factions28Seats)return;
             var g=coop16Guests[from];
@@ -655,10 +735,7 @@ namespace Amherst
                 if(h.target==Factions28Wire.Bike)reach+=.5f;
                 bool down=stomp||h.target==Factions28Wire.Member&&factions28Members[h.index].down;
                 if(!Fix126Reach(Fix126GuestFeet(from),data.World(at,town.WalkLift(at)),reach,down))return;
-            }else{
-                float reach=Factions28NetHitReach+Mathf.Min(60,Mathf.Abs(g.speed))*.15f;
-                if((g.map-at).sqrMagnitude>reach*reach)return;
-            }
+            }else if(!Fix128Contact(from,g,at,ref h))return;
 #if AMHERST_TESTS
             factions28Accepted[h.how]++;
 #endif

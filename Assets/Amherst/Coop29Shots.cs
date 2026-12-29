@@ -239,8 +239,6 @@ namespace Amherst
         // Each trigger sends one muzzle. Only simultaneous pellets share it.
         static float Coop29Azimuth(Vector3 v)=>Mathf.Atan2(v.x,v.z);
         static float Coop29Elevation(Vector3 v)=>Mathf.Atan2(v.y,Mathf.Sqrt(v.x*v.x+v.z*v.z));
-        // The spare ray bit keeps a yard index separate from crowd IDs and keeper routing.
-        const int Fix126Gang=16;
         void Coop29RayAt(int row,Vector3 muzzle,Vector3 dir,Guns27Hit hit){
             ref var s=ref coop29BatchShot;
             int weapon=Arms29.Rows[row].wire;
@@ -271,7 +269,7 @@ namespace Amherst
         void Coop29FlushShots(){
             ref var s=ref coop29BatchShot;
             if(s.n==0)return;
-            if(coop16Client&&s.serial==coop29Serial){
+            if(coop16Client&&(s.serial==coop29Serial||Fix128HostTarget(s))){
                 s.seq=coop29Sequence=s.NextSequence(coop29Sequence);
                 // Keep the firing time and shot together even if later movement arrives first.
                 Coop16SendPlayers(true);
@@ -338,10 +336,11 @@ namespace Amherst
             var muzzle=new Vector3(s.x,s.y,s.z);
             bool self=seat==Coop16Me;
             int keeper=Coop29Keeper(seat);
-            bool remote=Coop29Host&&Coop29IsKeeper(keeper);
+            bool current=coop16Client?s.serial==coop29Serial:s.serial==coop29Serials[seat];
+            bool remote=current&&Coop29Host&&Coop29IsKeeper(keeper);
             if(coop16Client){
-                if(from!=0||!Coop29OwnCrowd||coop29Keeper!=Coop16Me||s.serial!=coop29Serial)return;
-            }else if(s.serial!=coop29Serials[seat]||self)return;
+                if(from!=0||!Coop29OwnCrowd||coop29Keeper!=Coop16Me||!current)return;
+            }else if(self)return;
             if(!self&&Coop29Host){
                 var g=coop16Guests[seat];
                 if(!g.here||!g.heard||Coop16Now<coop29OutUntil[seat]||coop16.ReliableId<0||coop16.ReliableId!=g.shotId34||
@@ -356,7 +355,11 @@ namespace Amherst
             bool crowd=false;
             for(int i=0;i<s.n;i++){
                 var ray=s.rays[i];int kind=ray.what&~8;
-                if(kind==1)crowd=true;
+                // Only crowd IDs depend on the keeper that supplied the snapshot.
+                if(kind==1){
+                    if(!current)continue;
+                    crowd=true;
+                }
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
                 if(Coop29Host){
                     bool impact=kind!=0&&ray.distance<=gun.range*100;
@@ -565,6 +568,7 @@ namespace Amherst
                 !Coop29NearKeeper(from,shot.seq,new Vector2(shot.x,-shot.z),50))return false;
             if(Coop16Now<coop29NpcFlashAt[from]||!Coop16MayPassOn(from,Coop29Channel.News))return true;
             coop29NpcFlashAt[from]=Coop16Now+.25;
+            if(coop16.ReliableId>=0)fix128KeeperFire[from]=(shot,(ushort)(coop16.ReliableId+1));
             Coop29Broadcast(shot,from);
             return true;
         }
