@@ -354,7 +354,7 @@ namespace Amherst
                         foreach(var c in traffic){
                             var rel=c.lane-life21At;float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
                             if(Mathf.Abs(along)>65||Mathf.Abs(side)>6)continue;
-                            rows+=FormattableString.Invariant($"\n   {c.uid} {(Vector2.Dot(c.forward,dir)>0?"with":"against")} along {along:F1} side {side:F1} speed {c.speed:F1} stuck {c.stuck:F0} for '{c.waitReason62}' {c.waitUid62} past {c.crash8Past} want {c.crash8Want:F1} line {c.crash8Swerve:F1} axles {c.offset86:F1} back {c.crash8Back:F1} hold {c.holdFor:F1} yield {c.manners22.yield89:F1} tries {c.steer79.tries86} body {c.crash8!=0} life {c.life21}");
+                            rows+=FormattableString.Invariant($"\n   {c.uid} {(Vector2.Dot(c.forward,dir)>0?"with":"against")} along {along:F1} side {side:F1} speed {c.speed:F1} stuck {c.stuck:F0} for '{c.waitReason62}' {c.waitUid62} past {c.crash8Past} want {c.crash8Want:F1} line {c.crash8Swerve:F1} axles {c.offset86:F1} back {c.crash8Back:F1} hold {c.holdFor:F1} yield {c.manners22.yield89:F1} {c.manners22.move} {c.manners22.shift:F1} tries {c.steer79.tries86} body {c.crash8!=0} life {c.life21}");
                         }
                         Debug.Log(FormattableString.Invariant($"PROBE INFO street at {elapsed:F0}s stage {life21Stage} for {life21Time:F0}s passed {passed}{rows}"));
                     }

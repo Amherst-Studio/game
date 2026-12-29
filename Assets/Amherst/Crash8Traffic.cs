@@ -566,7 +566,7 @@ namespace Amherst
                     car.crash8Past=wreck.uid;car.crash8Want=offset;
                     return;
                 }
-                if(ahead>13)continue;
+                if(ahead>15)continue;
                 float want=side-Half22(wreck,car.forward)-BodyWidth(car)*.5f-.45f;
                 want=Mathf.Min(want,Life21Round(car,wreck));
                 if(want< -4.6f||want>0)continue;

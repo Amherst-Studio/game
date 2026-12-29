@@ -890,7 +890,9 @@ namespace Amherst
                     }
                     else{
                         if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
-                        float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
+                        // Room to steer out round the wreck, and behind that car room to back up for a second try.
+                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+
+                            (other.speed<1&&(other.crash8Past>0||other.waitReason62=="passing gap"||other.waitReason62=="wreck")?3:0);
                         queue=QueueSpeed(gap-space,lead);
                     }
                     if(queue<following&&queue<.2f){
