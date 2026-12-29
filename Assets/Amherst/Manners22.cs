@@ -220,15 +220,18 @@ namespace Amherst
             // Crash8Round chooses its escape when it starts rolling. Telegraph
             // the intent while waiting behind the obstruction, and the return
             // while its rear bumper is drawing clear.
-            if(Crash8On && (c.stuck>2.6f || c.crash8Past!=0)){
-                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0){
-                    int avoid=AvoidSignal22(c,shellMap,c.crash8Past==OwnUid16);
+            if(Crash8On && (c.stuck>.6f || c.crash8Past!=0)){
+                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0 && (c.stuck>2.6f || c.crash8Past!=0)){
+                    int avoid=AvoidSignal22(c,shellMap,c.crash8Past==OwnUid16,11);
                     if(avoid!=0)return avoid;
                 }
                 for(int i=0;i<traffic.Count;i++){
                     var other=traffic[i];
-                    if(other==c || other.deck!=c.deck || c.crash8Past!=0 && other.uid!=c.crash8Past || !Standing14(other))continue;
-                    int avoid=AvoidSignal22(c,other.lane,c.crash8Past==other.uid);
+                    if(other==c || other.deck!=c.deck || c.crash8Past!=0 && other.uid!=c.crash8Past || !Parked86(other))continue;
+                    bool passing=c.crash8Past==other.uid,service=!Standing14(other);
+                    // Drivers pull out sooner round a van or a bus than round a wreck, and from farther back.
+                    if(!passing && (service?c.held || Vector2.Dot(c.forward,other.forward)<=.8f:c.stuck<=2.6f))continue;
+                    int avoid=AvoidSignal22(c,other.lane,passing,service?RunUp89(BodyLength(c),BodyLength(other))+1.5f:11);
                     if(avoid!=0)return avoid;
                 }
             }
@@ -239,11 +242,11 @@ namespace Amherst
             float shift=-street.side*c.step*(street.Weight(s+12*c.step)-street.Weight(s));
             return Mathf.Abs(shift)>.035f?shift>0?2:1:0;
         }
-        static int AvoidSignal22(Neighbor c,Vector2 point,bool passing){
+        static int AvoidSignal22(Neighbor c,Vector2 point,bool passing,float reach){
             var d=point-c.lane;
             float along=Vector2.Dot(d,c.forward);
-            if(passing)return along< -2 && along> -7?2:0;
-            return along>0 && along<11 && Mathf.Abs(Vector2.Dot(d,Right22(c.forward)))<2.4f?1:0;
+            if(passing)return along>0?Mathf.Abs(c.crash8Swerve-c.crash8Want)>.15f?1:0:along< -2 && along> -7?2:0;
+            return along>0 && along<reach && Mathf.Abs(Vector2.Dot(d,Right22(c.forward)))<2.4f?1:0;
         }
         static void Indicate22(ref Intent22 m,int side,float dt){
             m.signalAge=m.blink==side?m.signalAge+dt:0;

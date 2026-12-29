@@ -362,7 +362,9 @@ namespace Amherst
                     }else m.cap=Mathf.Min(m.cap,Mathf.Sqrt(5.4f*Mathf.Max(0,m.left-.1f)));
                     break;
                 case Move22.Dwell:
-                    m.cap=0;m.dwell+=dt;
+                    m.cap=0;
+                    if(m.dwell==0&&c.speed>.04f)break;       // the doors wait until the wheels stand still
+                    m.dwell+=dt;
                     if(m.job==Job22.Bus&&!Wreck31Dead(Wreck31Traffic(c))){
                         m.door=Mathf.Clamp01(Mathf.Min(m.dwell,12-m.dwell)*1.25f);
                         MannersBus22(c.uid,c.lane,c.Facing,m.pole,m.dwell);
