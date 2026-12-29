@@ -82,6 +82,7 @@ namespace Amherst {
             }
         }
         sealed class CastRig {
+            internal bool door127Scaled;
             internal int frame79=-2;
             internal Vector3 last79;
             internal float plant79;
@@ -197,7 +198,9 @@ namespace Amherst {
             }
             if(driver.gameObject.activeSelf==walking)driver.gameObject.SetActive(!walking);
             if(walking&&Move10Limp)return;   // the rag doll has them (Move10Rag.cs)
-            if(Board18Busy&&rig==board18Rig)rig.body.localScale=board18Size;
+            if(Coop16Riding&&!coop29OnBoat){Door127LocalPose(rig,dt);return;}
+            if(door127Local.elapsed52>=0)rig.body.localScale=Vector3.one;
+            else if(Board18Busy&&rig==board18Rig)rig.body.localScale=board18Size;
             rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(walking){
                 idleTime=Mathf.Repeat(idleTime+dt,rig.idle.duration);

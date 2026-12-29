@@ -202,10 +202,11 @@ namespace Amherst
             bool resumeLoan=lent21>=0&&type==Rally21.Shown(lent21)&&wreckKey==Wreck31Park(loanAt21);
             if(lent21>=0&&!resumeLoan){lent21=-1;came21=false;cameBuild21=null;}
             Wreck31Move(wreckKey,resumeLoan?Wreck31Rally(Coop16Me):Wreck31Taken(Coop16Me));
+            var thief127=player;
             Street13Enter(at,facing,deck,type,paint);
             bus30Taken=found.kind==1?found.car.manners22.job==Job22.Bus:found.kind==2&&found.slot.bus30;
             if(occupied){
-                Street13Driver(at-side*1.9f,at,type==Cars18.Muscle);Drivers23Match(found.car.uid);
+                Street13Driver(at-side*1.9f,at,type==Cars18.Muscle);Drivers23Match(found.car.uid,type,at,facing,thief127);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
             }else Tell(Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Drive  /  {EnterExit} Step out","{Gas} Drive  /  {Move} Steer  /  {Board} Step out"),3);
