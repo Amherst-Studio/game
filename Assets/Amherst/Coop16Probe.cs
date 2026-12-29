@@ -24,6 +24,27 @@ namespace Amherst
         int coop16PeerWindow;
         bool coop29Testing;int coop29GrantsTest;
         bool coop16Probing,coop16Claim,coop16Waited;
+        readonly int[] arrest101Ticks=new int[Net16Session.MaxPeers];
+        void Arrest101Note(){
+            int seat=Coop29Quarry;
+            int ticks=++arrest101Ticks[seat];
+            if(ticks%(int)(10/Police30Every)!=0)return;
+            Debug.Log($"PROBE NOTE arrest101 seat={seat} t={ticks*Police30Every:F0} stars={street13Stars} seen={street13Seen} report={street13LastSeen} dry={street13Dry}");
+            for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                if(!c.on||c.who!=seat)continue;
+                string wait=Wreck31Dead(Wreck31Police(i))?"wreck":Collide16Down(i)?"down":c.sent?"deployed":
+                    c.steer79.phase79==2?"backing":c.wait101=="moving"&&Mathf.Abs(c.speed)<.5f?"steering":c.wait101;
+                Debug.Log($"PROBE NOTE arrest101 seat={seat} car={i} at={c.map} distance={(player-c.map).magnitude:F1} speed={c.speed:F2} wait={wait} blocker={c.blocker101}");
+            }
+            for(int i=0;i<street13Officers.Length;i++){
+                var o=street13Officers[i];
+                if(!o.on||street13Cops[o.cop].who!=seat)continue;
+                string state=o.guns27Dead?"dead":o.rag!=null||o.coop29Down>0?"down":o.arrest>0?"arrest":
+                    stops94[seat].officer==o?"pull":o.detour65>0?"detour":!street13Seen?"search":o.guns27Drawn?"armed":"approach";
+                Debug.Log($"PROBE NOTE arrest101 seat={seat} officer={i} car={o.cop} distance={(player-o.map).magnitude:F1} state={state} refused={o.refused101} why={o.reason101??"none"}");
+            }
+        }
         int coop16Duo;                                     // 1 or 2 against a server, else 0
         // The other one in the script.
         int Coop16Other(){
