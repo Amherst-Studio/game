@@ -31,6 +31,9 @@ namespace Amherst {
         const int Window=(NearCells*2+1)*(NearCells*2+1);
         readonly List<Vector2Int> retiring=new List<Vector2Int>(Window);
         readonly List<Vector2Int> discard=new List<Vector2Int>(Intro32Readers);
+        // A faulted task has no tile to give its loans back.
+        readonly Dictionary<Vector2Int,(ReadBuffers packet,byte[] pixels)> stream126Loans=new(Intro32Readers);
+        readonly Dictionary<Vector2Int,double> stream126Retry=new(Window);
         readonly Vector2[] gridUV=new Vector2[49*49];
         readonly int[] gridIndices=new int[48*48*6];
         int unfilled;
@@ -115,16 +118,21 @@ namespace Amherst {
             return packet;
         }
         void ReturnPixels(WorldData.Tile tile){
-            if(tile.walkField!=null&&fieldPool.Count<18)fieldPool.Push(tile.walkField);
-            if(tile.aprons!=null&&fieldPool.Count<18)fieldPool.Push(tile.aprons);
-            if(tile.ground!=null&&fieldPool.Count<18)fieldPool.Push(tile.ground);
+            Stream126Pages(tile.walkField,tile.aprons,tile.ground,tile.pixels);
             tile.walkField=tile.aprons=tile.ground=null;
-            if(tile.pixels!=null&&pixelPool.Count<Window)pixelPool.Push(tile.pixels);
             tile.pixels=null;
         }
+        void Stream126Pages(byte[] walk,byte[] apron,byte[] ground,byte[] pixels){
+            if(walk!=null&&fieldPool.Count<18)fieldPool.Push(walk);
+            if(apron!=null&&fieldPool.Count<18)fieldPool.Push(apron);
+            if(ground!=null&&fieldPool.Count<18)fieldPool.Push(ground);
+            if(pixels!=null&&pixelPool.Count<Window)pixelPool.Push(pixels);
+        }
         void ReturnPacket(WorldData.Tile tile){
-            var packet=tile.scratch;
+            Stream126Recycle(tile.scratch);
             tile.scratch=null;
+        }
+        void Stream126Recycle(ReadBuffers packet){
             MeshRequests+=packet.mesh.requests;
             MeshReused+=packet.mesh.reused;
             MeshBytesSaved+=packet.mesh.avoided;
@@ -135,6 +143,7 @@ namespace Amherst {
             PaintAvoided+=packet.stripes.avoided;
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
             packet.apronPage=packet.walkPage=packet.groundPage=null;
+            packet.boltwoodPoints=null;packet.boltwoodIds=null;packet.contact=null;
             packet.planted=false;
             packet.pits44=null;packet.shops44=null;
             packet.stand.Clear();
@@ -352,6 +361,10 @@ namespace Amherst {
             if(!jump)foreach(var item in jobs)
                 if(Distance(previous,item.Key)>NearCells&&Distance(center,item.Key)<=NearCells)SpeculativeHits++;
             previous=center;
+            discard.Clear();
+            foreach(var key in stream126Retry.Keys)
+                if(Distance(center,key)>NearCells+1)discard.Add(key);
+            foreach(var key in discard)stream126Retry.Remove(key);
             retiring.Clear();
             int filled=0;
             foreach(var key in active.Keys)
@@ -365,9 +378,30 @@ namespace Amherst {
             retiring.Clear();
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=center+new Vector2Int(i,j);
-                if(active.ContainsKey(key))continue;
-                var tile=jobs.TryGetValue(key,out var task)?task.GetAwaiter().GetResult():Prepare(Data,key,ForCell(key),TakePixels());
-                jobs.Remove(key);Attach(tile,player);unfilled--;
+                if(active.ContainsKey(key)||Stream126Waiting(key))continue;
+                var tile=Stream126Take(key);
+                if(tile==null)continue;
+                Attach(tile,player);unfilled--;
+            }
+        }
+        bool Stream126Waiting(Vector2Int key)=>stream126Retry.TryGetValue(key,out double retry)&&Time.realtimeSinceStartupAsDouble<retry;
+        // Consume a finished request or read a jump destination here. Only the main thread recycles storage.
+        WorldData.Tile Stream126Take(Vector2Int key){
+            bool pending=jobs.TryGetValue(key,out var task);
+            var loan=pending?stream126Loans[key]:(packet:ForCell(key),pixels:TakePixels());
+            if(pending){jobs.Remove(key);stream126Loans.Remove(key);}
+            try{
+                var tile=pending?task.GetAwaiter().GetResult():Prepare(Data,key,loan.packet,loan.pixels);
+                stream126Retry.Remove(key);
+                return tile;
+            }catch(Exception e){
+                var packet=loan.packet;
+                Stream126Pages(packet.walkPage,packet.apronPage,packet.groundPage,loan.pixels);
+                Stream126Recycle(packet);
+                bool first=!stream126Retry.ContainsKey(key);
+                if(first)Debug.LogWarning($"AMHERST tile {key} read failed: {e.Message}");
+                stream126Retry[key]=Time.realtimeSinceStartupAsDouble+(first?1:5);
+                return null;
             }
         }
         void Request(Vector2Int key){
@@ -377,6 +411,7 @@ namespace Amherst {
             var data=Data;
             var packet=ForCell(key);
             var pixels=TakePixels();
+            stream126Loans.Add(key,(packet,pixels));
             jobs.Add(key,Task.Run(()=>Prepare(data,key,packet,pixels)));
         }
         void FillJobs(Vector2 player,Vector2Int target,bool ahead,int radius=NearCells){
@@ -389,7 +424,7 @@ namespace Amherst {
                 for(int i=-radius;i<=radius;i++)for(int j=-radius;j<=radius;j++){
                     var k=target+new Vector2Int(i,j);
                     if(ahead&&Distance(k,previous)<=NearCells)continue;
-                    if(active.ContainsKey(k)||jobs.ContainsKey(k))continue;
+                    if(active.ContainsKey(k)||jobs.ContainsKey(k)||Stream126Waiting(k))continue;
                     float d=Intro32On?Intro32Order(k):Gap2(k,focus);
                     if(d<best){best=d;next=k;}
                 }
@@ -423,7 +458,7 @@ namespace Amherst {
             bool done=Attach(jobs[key].GetAwaiter().GetResult(),player,slice);
             Load13.End(Load13.Attach,start);
             if(!done)return;
-            jobs.Remove(key);unfilled--;
+            jobs.Remove(key);stream126Loans.Remove(key);stream126Retry.Remove(key);unfilled--;
             if(Distance(previous,key)>1)EnableContact(active[key]);
             StreamEvents|=2;
         }
@@ -445,7 +480,7 @@ namespace Amherst {
             foreach(var entry in jobs){
                 if(building49!=null&&entry.Key==building49.tile.cell)continue;
                 if(!entry.Value.IsCompleted)continue;
-                if(entry.Value.IsFaulted)throw entry.Value.Exception.GetBaseException();
+                if(entry.Value.IsFaulted||entry.Value.IsCanceled){discard.Add(entry.Key);continue;}
                 if(Distance(entry.Key,center)>(landing44?1:NearCells)||Intro32On&&unfilled==intro32Held){
                     if(Intro32On||unfilled>0||Distance(entry.Key,look)>NearCells)discard.Add(entry.Key);
                     continue;
@@ -454,9 +489,9 @@ namespace Amherst {
                 if(d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
-                // Only completed out-of-range jobs can enter discard.
-                var tile=jobs[key].GetAwaiter().GetResult();
-                jobs.Remove(key);ReturnPacket(tile);ReturnPixels(tile);
+                var tile=Stream126Take(key);
+                if(tile==null)continue;
+                ReturnPacket(tile);ReturnPixels(tile);
             }
             if(delayed>0){
                 best=float.PositiveInfinity;

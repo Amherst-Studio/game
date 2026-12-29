@@ -189,6 +189,22 @@ namespace Amherst
             Text(distance>5?"Walk to your car":Pad16.Text(Pad16Hints.Either("{EnterExit}   Get in your car","{Board}   Get in your car")),61,70,248,32,21,Milk,bold);
         }
 
+        IEnumerator Opening126Return(Progress back,float hour,int sky){
+            openingDark=1;
+            Valley.RequestHour(hour,true);Valley.RequestWeather(sky,true);
+            // Stream the walker first. The life record keeps the car at its own spot.
+            var life=back.lives!=null&&traveler<back.lives.Length?back.lives[traveler]:null;
+            bool foot=Switch30Valid(life)&&life.onFoot;
+            var at=foot?life.map:new Vector2(back.x,back.z);
+            yield return PreparePlace31(at,"return");
+            Place(at,foot?life.yaw:back.heading,foot?life.layer:back.layer);
+            if(foot)Switch30RestoreFoot(life);
+            if(back.goal==PinId)RestorePin31(back);
+            else if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
+            CutCamera();
+            yield return OpeningSettle();
+        }
+
         // back: the saved game that the player returns to, or null for a new game.
         IEnumerator SchoolOpening(Progress back=null){
             bool film=false,check=false,fast=false;
@@ -213,13 +229,18 @@ namespace Amherst
             }
             }
 #endif
-            float hourBefore=Valley.Hour;int weatherBefore=weather;
+            // Validate the bus before clearing the route or moving the player.
+            schoolTime=0;
+            cleanFrame=true;
+            var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
+            var model=System.Threading.Tasks.Task.Run(()=>OpeningBus.Read(file));
+            while(!model.IsCompleted)yield return null;
+            var decoded=model.GetAwaiter().GetResult();
+            opening126Staged=true;
             nextSave=float.PositiveInfinity;
             Navigate(-1);
             page=0;inspecting=cockpit=false;
             Valley.RequestHour(16.3f,true);Valley.RequestWeather(0,true);
-            schoolTime=0;
-            cleanFrame=true;
             ParkPhysics();
             yield return PreparePlace31(SchoolBay,"school");
             Place(SchoolBay,SchoolBearing+.08f);
@@ -233,14 +254,10 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             try{
                 // Keep loading, rig creation and the first material upload under black.
-                var file=Path.Combine(Application.streamingAssetsPath,"Amherst","schoolbus.bin");
-                var model=System.Threading.Tasks.Task.Run(()=>OpeningBus.Read(file));
                 if(!use72)yield return OpeningSettle();
-                double wait31=Time.realtimeSinceStartupAsDouble;
-                while(!model.IsCompleted)yield return null;
                 double build31=Time.realtimeSinceStartupAsDouble;
-                bus=new OpeningBus(town.SchoolBusWindows,townAudio,model.GetAwaiter().GetResult());
-                if(testing)Debug.Log($"AMHERST bus31 afterSettle={(build31-wait31)*1000:F1}ms publish={(Time.realtimeSinceStartupAsDouble-build31)*1000:F2}ms");
+                bus=new OpeningBus(town.SchoolBusWindows,townAudio,decoded);
+                if(testing)Debug.Log($"AMHERST bus31 publish={(Time.realtimeSinceStartupAsDouble-build31)*1000:F2}ms");
                 SchoolBusAt(bus,0);
                 for(int i=0;i<8;i++){
                     SchoolActor(0,1f/30);SchoolCamera(0,SchoolTravel(0),0);
@@ -249,6 +266,9 @@ namespace Amherst
                 Debug.Log($"AMHERST school opening ready. Bay {parked}, curb {SchoolPath(SchoolLength)}, hour {Valley.Hour:F2}");
                 if(use72)Begin72(true,false);
                 while(Intro30Covers||active72)yield return null;
+#if AMHERST_TESTS
+                if(openingProbe)Debug.Log((timedOut72?"PROBE FAIL":"PROBE PASS")+" opening bus ready without timeout");
+#endif
                 int frame=0,oldShot=-1;
                 float last=-1;
                 Vector3 door=SchoolRoad(0)+SchoolSlope(0)*new Vector3(1.2f,1,2.01f);
@@ -279,25 +299,7 @@ namespace Amherst
                     schoolTime=check?frame/24f:t+Mathf.Min(.08f,Time.unscaledDeltaTime);
                 }
                 bool skipped=schoolTime<SchoolLength;
-                if(back!=null){
-                    // A saved game goes on exactly where it was.
-                    openingDark=1;
-                    bus.Dispose();bus=null;
-                    // Stream the walker's cell on return. The car stays in the life record.
-                    var life=back.lives!=null&&traveler<back.lives.Length?back.lives[traveler]:null;
-                    bool foot=Switch30Valid(life)&&life.onFoot;
-                    if(foot){back.x=life.map.x;back.z=life.map.y;back.heading=life.yaw;back.layer=life.layer;}
-                    Valley.RequestHour(hourBefore,true);Valley.RequestWeather(weatherBefore,true);
-                    yield return PreparePlace31(new Vector2(back.x,back.z),"return");
-                    Place(new Vector2(back.x,back.z),back.heading,back.layer);
-                    if(foot)Switch30RestoreFoot(life);
-                    if(back.goal==PinId)RestorePin31(back);
-                    else if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
-                    CutCamera();
-                    yield return OpeningSettle();
-                    OpeningDone();
-                    yield break;
-                }
+                if(back!=null)yield break;
                 player=lastPose=SchoolPath(SchoolLength);
                 heading=bodyAngle=yaw=Heading(parked-player);pace=runWeight=0;
                 walking=true;
@@ -341,7 +343,7 @@ namespace Amherst
                     }
                 }
             }finally{
-                OpeningEnd();
+                if(back==null)OpeningEnd();
                 bus?.Dispose();
             }
 #if AMHERST_TESTS

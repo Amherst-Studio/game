@@ -74,7 +74,13 @@ namespace Amherst
             Application.quitting+=Coop16ServerShutdown;
             File.Delete(Coop16ServerTemp("amherst.stop"));
             coop16ServerSpawn=coop16ServerFilled=walking?parked:player;coop16ServerSpawnHeading=heading;
-            Coop16ServerLoad();
+            try{
+                Coop16ServerLoad();
+                world126Writable=true;
+            }catch(Exception e){
+                Coop16ServerFail("AMHERST server save unreadable, leaving world untouched: "+e.Message,1);
+                return;
+            }
             var args=Environment.GetCommandLineArgs();
             string Option(string name){
                 int i=Array.IndexOf(args,name);
@@ -300,7 +306,10 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ the world on disk
+        bool world126Writable;
         void Coop16ServerWrite(){
+            // Mission saves and shutdown can run outside the minute timer.
+            if(!world126Writable)return;
             var store=new Valley.Store();
             store.SetFloat("hour",Valley.Hour);
             store.SetInt("weather",weather);
@@ -317,21 +326,34 @@ namespace Amherst
         }
         void Coop16ServerLoad(){
             string path=Coop16ServerSavePath();
-            if(!File.Exists(path)){Debug.Log("AMHERST server world new");return;}
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string json;
+            try{json=File.ReadAllText(path);}
+            catch(FileNotFoundException){Debug.Log("AMHERST server world new");return;}
             var store=new Valley.Store();
-            try{store.FromJson(File.ReadAllText(path));}
-            catch(Exception e){Debug.LogWarning("AMHERST server save unreadable: "+e.Message);return;}
-            if(!store.Has("hour"))return;
+            store.FromJson(json);
+            float hour=store.GetFloat("hour",float.NaN);
+            if(!float.IsFinite(hour)||hour<0||hour>24)throw new InvalidDataException("Missing or invalid world hour");
             stage46=(Start46)store.GetInt("first46",0);elapsed46=store.GetFloat("elapsed46",0);
             if(stage46==Start46.Free)missions13?.Still(240);
-            Valley.RequestHour(store.GetFloat("hour",Valley.Hour),true);
+            Valley.RequestHour(hour,true);
             weather=Mathf.Clamp(store.GetInt("weather",weather),0,3);
             rain=weather==2?1:0;clearDay=store.GetBool("clear",clearDay);
             missions13Day=store.GetInt("day",missions13Day);
+            // The shelter reader can reject a page without throwing.
+            var previous=shelter28State;
             Shelter28ServerRead(store);
-            if(missions13!=null&&store.Has("missions")){
+            if(store.Has("shelter28")&&ReferenceEquals(previous,shelter28State))
+                throw new InvalidDataException("Could not restore saved construction");
+            if(store.Has("missions")){
+                if(missions13==null)throw new InvalidDataException("Missions unavailable");
                 string trouble=missions13.Load(store.GetString("missions"));
-                if(trouble!=null)Debug.LogWarning("AMHERST server save: "+trouble);
+                if(trouble!=null){
+                    // An old checkpoint may be gone even though the history loaded.
+                    if(!trouble.StartsWith("the running activity could not be taken up again",StringComparison.Ordinal))
+                        throw new InvalidDataException(trouble);
+                    Debug.LogWarning("AMHERST server save: "+trouble);
+                }
             }
             Debug.Log($"AMHERST server world loaded hour {store.GetFloat("hour",0):F2} weather {weather} finished {Coop16ServerFinished()}");
         }
