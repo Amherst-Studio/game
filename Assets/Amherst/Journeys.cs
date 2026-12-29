@@ -13,10 +13,12 @@ namespace Amherst
             if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
             var restore=RenderTexture.active;
             var image=new Texture2D(auditTarget.width,auditTarget.height,TextureFormat.RGB24,false);
-            RenderTexture.active=auditTarget;
-            image.ReadPixels(new Rect(0,0,auditTarget.width,auditTarget.height),0,0,false);
-            RenderTexture.active=restore;
-            return image;
+            try{
+                RenderTexture.active=auditTarget;
+                image.ReadPixels(new Rect(0,0,auditTarget.width,auditTarget.height),0,0,false);
+                return image;
+            }catch{Destroy(image);throw;}
+            finally{RenderTexture.active=restore;}
         }
 
         readonly int[] tour={1,2,3,4,5,9,10,11,12,13,14,15,0};
@@ -106,15 +108,17 @@ namespace Amherst
             }
             if(frame!=0&&(!quest||!quest.ReadyOdd84(this,frame))){MissedOdd84();yield break;}
             string dir=testing?TestFolder:PhotoFolder;
+            Texture2D image=null;
             bool taken=false;
             try{
                 Directory.CreateDirectory(dir);
-                var image=CaptureView();
+                image=CaptureView();
                 Ui76("shutter");
                 string name=frame==0?DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff"):"Sweaty Tuesdays "+frame;
                 File.WriteAllBytes(Path.Combine(dir,name+".png"),image.EncodeToPNG());
-                Destroy(image);taken=true;
+                taken=true;
             }catch(Exception e){Ui76("error");Tell("Could not save postcard    /    "+e.Message,6);}
+            finally{if(image!=null)Destroy(image);}
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);
             if(frame!=0)quest.ExposureOdd84(this);

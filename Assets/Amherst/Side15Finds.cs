@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 
 // Forty hidden finds in five sets of eight, placed from roads, water, campus and houses.
@@ -16,20 +17,46 @@ namespace Amherst
         float side15FindSpin;
         int side15FindNear=-1;
 
+        // Keep the slot with its building even when that block has streamed out.
+        string Roof126Save(){
+            var fields=new string[24];
+            for(int i=0;i<8;i++){
+                var at=side15FindAt[8+i];
+                fields[i*3]=at.x.ToString("R",CultureInfo.InvariantCulture);
+                fields[i*3+1]=at.y.ToString("R",CultureInfo.InvariantCulture);
+                fields[i*3+2]=side15FindLift[8+i].ToString("R",CultureInfo.InvariantCulture);
+            }
+            return string.Join(",",fields);
+        }
+        void Roof126Load(string saved){
+            var fields=saved.Split(',');
+            if(fields.Length!=24)return;
+            var values=new float[24];
+            for(int i=0;i<values.Length;i++)
+                if(!float.TryParse(fields[i],NumberStyles.Float,CultureInfo.InvariantCulture,out values[i])||
+                    !float.IsFinite(values[i])||i%3==2&&values[i]<=0)return;
+            for(int i=0;i<8;i++){
+                side15FindAt[8+i]=new Vector2(values[i*3],values[i*3+1]);
+                side15FindLift[8+i]=values[i*3+2];
+            }
+        }
+
         void Side15FindsStart(Homecoming game){
             Side15PlaceFinds(game);
         }
 
         void Side15PlaceFinds(Homecoming game){
             var data=game.TownData;
+            bool roofs=side15FindLift[8]>0;
             for(int i=0;i<Side15FindCount;i++){
                 side15FindSet[i]=(byte)(i/8);
+                if(roofs&&side15FindSet[i]==1)continue;
                 side15FindLift[i]=1.1f;
                 side15FindAt[i]=new Vector2(i*17,-i*13);
             }
             if(data==null){side15FindsReady=true;return;}
             Side15FillParks(game,data);
-            Side15FillRoofs(game,data);
+            if(!roofs)Side15FillRoofs(game,data);
             Side15FillPonds(data);
             Side15FillCampus(game,data);
             Side15FillOverlooks(data);
@@ -183,7 +210,7 @@ namespace Amherst
 
         void Side15FindsCatchRoofs(Homecoming game){
             int have=0;
-            for(int i=0;i<8;i++)if(side15FindLift[8+i]>4.2f)have++;
+            for(int i=0;i<8;i++)if(side15FindBit[8+i]!=0||side15FindLift[8+i]>4.2f)have++;
             if(have>=8)return;
             var town=game.TownView;
             var cell=WorldData.Cell(game.Side15Player);

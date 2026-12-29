@@ -22,12 +22,13 @@ namespace Amherst.Activities {
     /// <summary>What the game reports each step. Talk, Answer, Shot and Hit are used once and cleared by Step.</summary>
     public sealed class World {
         public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving,HoldCalls36;
+        internal int Travel126Driver,Travel126OtherCarriers;
         public int Request46=-1; public bool QuietCalls46;
         public readonly Seen[] Actors=new Seen[Book.MaxActors];
         public int Talk=-1,Answer=-1,Wanted;public float Air;public bool Busted,Fell;public bool Shot;public float ShotHeading,ShotWidth=50;
         public readonly Mate[] Mates=new Mate[8];      // index = player number, 0 the host
         public int Paid;                               // dollars accepted since the last step
-        internal void Used(){Talk=Answer=-1;Shot=Busted=Fell=false;Hit=Air=0;Paid=0;}
+        internal void Used(){Talk=Answer=-1;Shot=Busted=Fell=false;Hit=Air=0;Paid=Travel126Driver=Travel126OtherCarriers=0;}
     }
     public struct Result{public int Activity,Stars,Cash,Fails,Hits;public float Seconds,Cargo;}
     public sealed partial class Engine {
@@ -381,9 +382,28 @@ namespace Amherst.Activities {
             return false;
         }
         bool InPicture(float x,float y){float a=MathF.Atan2(x-In.X,In.Y-y)*(180/MathF.PI)-In.ShotHeading;a-=360*MathF.Floor((a+180)/360);return MathF.Abs(a)<=In.ShotWidth*.4f;}
+        int travel126Driver;
+        // A stop or landing counts only while this player meets every travel requirement.
+        bool Travel126Ready(){
+            foreach(var need in Now.Steps[StepIndex].Need){
+                if(need.Is is not (Is.In or Is.Drive or Is.Foot or Is.Aboard))continue;
+                bool ok=True(need);
+                if(need.Is==Is.In&&!In.Driving)ok=false;
+                if(need.Is==Is.Aboard&&(In.Travel126OtherCarriers&(1<<need.Actor))!=0)ok=false;
+                if(ok==need.Not)return false;
+            }
+            return true;
+        }
+        internal bool Landing126Fits(Condition c,float time,float x,float y){
+            if(time<c.Min)return false;
+            if(c.Place==int.MinValue)return true;
+            var p=Book.Places[Spot(c.Place)];
+            float dx=x-p.StandX,dy=y-p.StandY;
+            return dx*dx+dy*dy<=c.Radius*c.Radius;
+        }
         bool Once(Condition c){
             switch(c.Is){
-                case Is.Air:{if(In.Air<c.Min)return false;if(c.Place==int.MinValue)return true;var p=Book.Places[Spot(c.Place)];return Far(p.StandX,p.StandY)<=c.Radius;}
+                case Is.Air:return Landing126Fits(c,In.Air,In.X,In.Y)&&Travel126Ready();
                 case Is.Talk:return In.Talk==c.Actor&&ToActor(c.Actor)<=4;
                 case Is.Photo:
                     if(!In.Shot)return false;
@@ -395,9 +415,14 @@ namespace Amherst.Activities {
                     Question=null;return true;
                 case Is.Collect:case Is.Search:{
                     int at=-1;
+                    if(c.Is==Is.Collect&&!Travel126Ready()){
+                        placeNow=-1;placeHold=0;Count=gotCount;Of=c.Count;return false;
+                    }
                     if(c.Ordered){if(gotCount<c.Places.Length&&Reached(c,gotCount))at=gotCount;}
                     else for(int i=0;i<c.Places.Length&&at<0;i++)if((got>>i&1)==0&&Reached(c,i))at=i;
-                    if(at!=placeNow){placeNow=at;placeHold=0;}
+                    if(at!=placeNow||travel126Driver!=In.Travel126Driver){
+                        placeNow=at;placeHold=0;travel126Driver=In.Travel126Driver;
+                    }
                     if(at>=0){
                         if(c.Hold>0)Holding=MathF.Max(Holding,MathF.Min(1,placeHold/c.Hold));
                         if(placeHold>=c.Hold){
@@ -471,7 +496,7 @@ namespace Amherst.Activities {
             var a=Now;int i=a.Index,stars=1;for(int k=0;k<2;k++){var b=a.Bonus[k];if((b.Seconds<0||Seconds<=b.Seconds)&&(b.Cargo<0||cargo>=b.Cargo)&&(b.Hits<0||Hits<=b.Hits)&&(b.Fails<0||Fails<=b.Fails)){stars++;Put(new Event{Kind=EventKind.Star,A=k,Text=texts[b.Text]});}}
             int cash=a.Cash+(int)MathF.Round(a.Tip*cargo)+(Times[i]==0?a.FirstPay:0);Cash+=cash;Last=new Result{Activity=i,Stars=stars,Cash=cash,Fails=Fails,Hits=Hits,Seconds=Seconds,Cargo=a.Cargo!=null?cargo:-1};
             Times[i]++;Stars[i]=Math.Max(Stars[i],stars);Best[i]=Best[i]<=0?Seconds:MathF.Min(Best[i],Seconds);When[i]=In.Clock;var ending=a.Ending;
-            Put(new Event{Kind=EventKind.Done,A=i,B=stars,Seconds=Seconds,Text=texts[a.Title]});if(cash>0)Put(new Event{Kind=EventKind.Cash,A=cash});
+            Put(new Event{Kind=EventKind.Done,A=i,B=stars,C=Times[i],Seconds=Seconds,Text=texts[a.Title]});if(cash>0)Put(new Event{Kind=EventKind.Cash,A=cash});
             for(int k=0;k<a.Unlock.Length;k++)if(!unlocked.Contains(a.Unlock[k])){unlocked.Add(a.Unlock[k]);Put(new Event{Kind=EventKind.Unlock,Text=a.Unlock[k]});}
             for(int k=0;k<ending.Length;k++)Enqueue(ending[k]);
             for(int k=0;k<Times.Length;k++)if(Book.Activities[k].Plan==i&&Ready(k))When[k]=-1;

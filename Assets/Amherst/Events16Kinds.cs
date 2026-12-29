@@ -385,7 +385,7 @@ namespace Amherst
                 if(coop29Number!=0)game.Coop29PayHelpers(result);
                 else{
                     int dollars=Events16Reward(events16Kind,result,0,this);
-                    Events16Pay(game,dollars,RewardLabel88(events16Kind));Won84(game,events16Kind,dollars,true);
+                    Events16Pay(game,dollars,RewardLabel88(events16Kind));Won84(game,events16Kind,dollars,true,result);
                 }
                 if(Settles84(events16Kind,result))Mark84(events16Kind);
             }
@@ -495,8 +495,10 @@ namespace Amherst
             return ns=="north"?(ew=="east"?"north east":"north west"):(ew=="east"?"south east":"south west");
         }
 
+        internal int Quiz126Prompt=>events16Kind==Events16Visitor&&events16Phase==2?events16Ask+1:0;
         internal void Events16Answer(Homecoming game,int pick){
             if(events16Kind!=Events16Visitor||events16Phase!=2)return;
+            if(coop29Number!=0)game.Quiz126Answered();
             if(pick==events16Got){events16AskRight++;Events16Say("Visitor","Ha! Knew it! Okay, didn't know it. Next!",2.2f);}
             else Events16Say("Visitor","Wait, really? That sounds super wrong.",2.2f);
             events16Ask++;
