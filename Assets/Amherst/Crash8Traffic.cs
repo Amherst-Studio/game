@@ -425,6 +425,13 @@ namespace Amherst
             .5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,new Vector2(-along.y,along.x)))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,along)));
         const float PassSpeed89=5.5f;
         static float RunUp89(float length,float obstacle)=>.5f*(length+obstacle)+11;
+        static bool InReach92(float ahead,float length,float obstacle)=>ahead>=0&&ahead<=RunUp89(length,obstacle)+1.5f;
+        static float ServiceSide92(Neighbor car,Neighbor van)=>.5f*(BodyWidth(car)+BodyWidth(van))+.7f;
+        static float ServiceQueue92(Neighbor car,Neighbor van,float gap,float lead,ref bool wait){
+            float stop=RunUp89(BodyLength(car),BodyLength(van));
+            if(car.speed>3&&car.speed*car.speed>12*Mathf.Max(0,gap-stop))wait=true;
+            return QueueSpeed(gap-stop+QueueStand92,lead);
+        }
         static float Return89(float length,float obstacle)=>.5f*(length+obstacle)+2;
         static float Offset89(float side,float width,float half)=>side-half-width*.5f-1.15f;
         static float PassTime89(float distance,float pace,float throttle){
@@ -540,10 +547,10 @@ namespace Amherst
                 if(!service&&car.stuck<3.5f&&wreck.life21==0)continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
-                if(ahead<0||Mathf.Abs(side)>(service?.5f*(BodyWidth(car)+BodyWidth(wreck))+.7f:2.6f))continue;
+                if(ahead<0||Mathf.Abs(side)>(service?ServiceSide92(car,wreck):2.6f))continue;
                 if(service){
-                    if(ahead>RunUp89(BodyLength(car),BodyLength(wreck))+1||
-                        Vector2.Dot(car.forward,wreck.forward)<.8f)continue;
+                    if(!InReach92(ahead,BodyLength(car),BodyLength(wreck))||
+                        Vector2.Dot(car.forward,wreck.forward)<=.8f)continue;
                     float wait=m.driver==Driver22.Hurried?1:m.driver==Driver22.Careful||m.driver==Driver22.Senior71?3:2;
                     if(!m.Priority&&car.stuck<wait+Valley.Hash01(car.uid,89))continue;
                     float offset=Offset89(side,BodyWidth(car),Half22(wreck,car.forward));

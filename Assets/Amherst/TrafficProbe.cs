@@ -36,6 +36,8 @@ namespace Amherst
         Worst79[] worst79;
         float[] hit79,ground79;
         BinaryWriter log79;
+        readonly int[] shoved79=new int[Collide16Movers];
+        partial class Neighbor { internal int shoved79; }
         readonly string[] paths79={"TrafficLife","Street13Police","Side15Races","Live23Cars","Phone14Car","Bus30","Mail","Rage27","Crash8Traffic","Missions13","TrafficCurve","TrafficBack","TrafficPass","Events16","Events20"};
         void Check79(bool good,string line){
             if(!good)failures79++;
@@ -49,11 +51,12 @@ namespace Amherst
                 else if(enter&&p.normal.y<.65f)hit79[slot]=Valley.Time;
             }
         }
-        void Observe79(int slot,int id,int path,Vector2 at,Vector2 way,int loose,float slide){
+        void Observe79(int slot,int id,int path,Vector2 at,Vector2 way,int loose,float slide,bool pushed=false){
             bool ground=true;
             ref var old=ref previous79[slot];
             bool continuous=old.id79==id&&old.frame79==frames79-1&&frames79>1;
             float impact=continuous?old.hit79:-100;
+            // Kinematic separation also moves a car, without a Rigidbody callback.
             if(loose!=0){
                 int k=loose-1;
                 var car=crash8Cars[k];
@@ -72,7 +75,7 @@ namespace Amherst
             var mid=(old.way79+way).normalized;
             float v=delta.magnitude/dt,yaw=Mathf.Abs(turn)/dt,side=Mathf.Abs(Vector2.Dot(delta,Life21Right(mid)))/dt;
             old=new Sample79{at79=at,way79=way,id79=id,frame79=frames79,hit79=impact};
-            bool recent=Valley.Time-impact<=.9f;         // a hard hit turns a car this long before its tires hold
+            bool recent=pushed||Valley.Time-impact<=.9f;         // a hard hit turns a car this long before its tires hold
             bool sliding=Mathf.Abs(slide)>.01f;
             bool valid=continuous&&ground&&!recent;
             float ratio=valid?Mathf.Max(yaw/(v/3.7f+.03f),sliding?0:side/1.2f):0;
@@ -110,14 +113,14 @@ namespace Amherst
                     if(!Collide16State(m,out var p,out var f,out _,out _,out _))continue;
                     if(m<6){p=SolidMap(street13Cops[m].at);f=Collide16Flat(street13Cops[m].turn,f);}
                     float slide=m<6?street13Cops[m].steer79.slide79:m<9?Side15Host.Market15Live.RivalSlide79(m-6):live23.cars[m-9].steer79.slide79;
-                    Observe79(m,-1-m,m<6?1:m<9?2:3,p,f,collide16Slot[m],slide);
+                    Observe79(m,-1-m,m<6?1:m<9?2:3,p,f,collide16Slot[m],slide,shoved79[m]==Time.frameCount);
                 }
                 foreach(var c in traffic){
                     int i=c==own14?PoolCars:Array.IndexOf(carPool,c);
                     if(i<0)continue;
                     int path=c==rage27Car?7:c.ride14?4:c.bus30Leg>=0||c.duty22==Duty22.Bus?5:c.duty22==Duty22.Mail?6:
                         c.crash8!=0?8:c.curving?10:c.backing79?11:Mathf.Abs(c.collide16Over)>.1f?12:0;
-                    Observe79(Collide16Movers+i,c.uid,path,c.lane,c.Facing,c.crash8,c.steer79.slide79);
+                    Observe79(Collide16Movers+i,c.uid,path,c.lane,c.Facing,c.crash8,c.steer79.slide79,c.shoved79==Time.frameCount);
                 }
                 var host=Events16Host.Live;
                 if(host!=null){
@@ -266,11 +269,17 @@ namespace Amherst
             ReleaseCamera();
             float width79=HalfRoad(road,to,.5f);
             Check79(finish<=14&&reverse&&exit&&shot==4&&screenDot<-.75f&&extent79<=width79,$"turn={finish:F2}s maxOffset={extent79:F2} halfWidth={width79:F2} reverse={reverse} exit={exit} pictures={shot} projectedDot={screenDot:F3}");
-            StreetSetStars(0);yield return null;
+            StreetSetStars(0);Street13PoliceClear();
+            yield return new WaitForEndOfFrame();
+            yield return null;
             foreach(int stars in new[]{2,3,5})for(int foot=0;foot<=1;foot++){
                 ProbeMove(lane+dir*40,Heading(dir));walking=foot==1;parked=lane-dir*8;
+                // Face down the road before staging a fresh pursuer behind the camera.
+                HoldCamera(data.World(lane+dir*34,3),data.World(lane+dir*50,1),60);
+                yield return null;
                 StreetSetStars(stars);street13Spawn=1e9f;street13Alert=0;
                 cop=Collide16Cop(0,lane,dir,false);cop.who=Coop29Quarry;cop.steer79=default;
+                yield return null;ReleaseCamera();
                 began=Valley.Time;
                 while(Valley.Time-began<5){
                     speed=walking?0:10;pace=walking?4:0;
@@ -279,7 +288,7 @@ namespace Amherst
                     yield return null;
                 }
                 Check79(cop.on&&cop.travel>3&&street13Stars==stars,$"stars={stars} foot={foot} travel={cop.travel:F2} gap={(player-cop.map).magnitude:F1}");
-                StreetSetStars(0);yield return null;
+                StreetSetStars(0);Street13PoliceClear();yield return null;
             }
             walking=false;ProbeMove(lane,Heading(dir));Rage27Reset();rage27Ready=0;
             var angry=Life21TestCar(road,to,1,start,0,1);
@@ -298,8 +307,14 @@ namespace Amherst
             if(side!=null){
                 side.Collide16ProbeRace(this,lane,lane+dir*(best-22));side.Collide16ProbeGo();
                 began=Valley.Time;
+                float progress=0;
                 while(Valley.Time-began<7){
-                    player=lastPose=lane+dir*(10*(Valley.Time-began));speed=10;
+                    // The scripted driver must leave braking room for the grid.
+                    float advance=10*ride19Dt;
+                    for(int i=0;i<3;i++)if(side.Collide16ProbeRival(i,out var ahead,out _,out _))
+                        advance=Mathf.Min(advance,Mathf.Max(0,Vector2.Dot(ahead-lane,dir)-progress-6));
+                    progress+=advance;
+                    player=lastPose=lane+dir*progress;speed=advance/Mathf.Max(.001f,ride19Dt);
                     yield return null;
                     int active=0;
                     for(int i=0;i<3;i++)if(side.Collide16ProbeRival(i,out var map,out _,out _)){

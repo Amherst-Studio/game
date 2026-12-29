@@ -87,8 +87,8 @@ namespace Amherst
             }
         }
 
-        // The barber skips clothing slots but keeps its posted row prices.
-        int LookPrice57(int slot)=>Skills16.ShopPrice(Shops15Places.LookPrice[rooms19Barber&&slot>=3?slot-2:slot]);
+        // The barber hides clothing rows. Display and charge the price of the selected item.
+        int LookPrice57(int slot)=>Skills16.ShopPrice(Shops15Places.LookPrice[slot]);
 
         internal bool Shops15LookAdvance(int who,int row,bool charge)
         {

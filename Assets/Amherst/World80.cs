@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Networking;
 using Clock80=System.Diagnostics.Stopwatch;
 using District80=Amherst.Valley.District;
 
@@ -7,21 +6,17 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Keep the streaming decoder only while the listener is close enough.
+        // Voice76 owns the clips. A layer holds only its current playback state.
         sealed class Layer80
         {
             internal AudioSource source80;
             internal AudioLowPassFilter filter80;
-            internal UnityWebRequest request80;
             internal Voice76.Line76 line80;
             internal float level80,target80,cut80;
             internal Vector3 origin80;
             internal void Release80(){
-                request80?.Dispose();request80=null;
                 source80.Stop();
-                var clip=source80.clip;
                 source80.clip=null;
-                if(clip)Object.Destroy(clip);
                 line80=null;level80=target80=0;
             }
         }
@@ -89,12 +84,12 @@ namespace Amherst
                 if(slot.line80==null){
                     if(!takes80.TryGetValue(w.group80,out int index))index=minute80&1;
                     var line=Voice76.Loop80(w.group80,index);
-                    if(line==null||!line.loop80)continue;
+                    if(line==null||!line.loop80||!line.clip)continue;
                     takes80[w.group80]=1-index;
                     slot.line80=line;
-                    var get=UnityWebRequestMultimedia.GetAudioClip(new System.Uri(line.path).AbsoluteUri,AudioType.OGGVORBIS);
-                    ((DownloadHandlerAudioClip)get.downloadHandler).streamAudio=true;
-                    slot.request80=get;get.SendWebRequest();
+                    slot.source80.clip=line.clip;
+                    slot.source80.volume=0;
+                    slot.source80.Play();
                 }
                 slot.target80=w.gain80;slot.origin80=w.at80;
                 slot.cut80=w.cut80;
@@ -104,11 +99,10 @@ namespace Amherst
             }
         }
         void World80(float dt){
-            if(Valley.Headless||coop16ServerOn||!ready||data==null||town==null)return;
+            if(layers80[0]==null||Valley.Headless||coop16ServerOn||!ready||data==null||town==null)return;
 #if AMHERST_TESTS
             long stamp=Clock80.GetTimestamp();
 #endif
-            if(layers80[0]==null)Begin80();
             bool silent=mute||Valley.Muted||Valley.Paused||!On(Valley.Sys.Audio);
             bool duck=Voice76.Duck80||Score17Talk||!Valley.OnFoot&&Valley.Load>.32f;
             duck80=Mathf.MoveTowards(duck80,duck?.55f:1,Time.unscaledDeltaTime*(duck?7:1.4f));
@@ -118,16 +112,6 @@ namespace Amherst
             foreach(var l in layers80){
                 if(l.line80==null)continue;
                 var src=l.source80;
-                var get=l.request80;
-                if(get!=null&&get.isDone){
-                    if(get.result==UnityWebRequest.Result.Success)src.clip=DownloadHandlerAudioClip.GetContent(get);
-                    get.Dispose();l.request80=null;
-                    if(!src.clip){
-                        Debug.LogError("World sound unavailable "+l.line80.file);
-                        l.line80.loop80=false;l.Release80();continue;
-                    }
-                    src.volume=0;src.Play();
-                }
                 l.level80=Mathf.MoveTowards(l.level80,l.target80,dt*.38f);
                 if(l.target80==0&&l.level80==0){l.Release80();continue;}
                 src.transform.position=src.spatialBlend>0?l.origin80:Valley.CamPos;

@@ -236,7 +236,7 @@ namespace Amherst
             cells.Remove(key);
         }
         // Every live shape whose buckets touch the square around p. Appends each once.
-        public int Query(Vector2 p,float radius,Solid8Shape[] into){
+        public int Query(Vector2 p,float radius,Solid8Shape[] into,float floor=float.NegativeInfinity){
             stamp++;
             int n=0;
             Vector2Int a=At(p-new Vector2(radius,radius)),b=At(p+new Vector2(radius,radius));
@@ -244,7 +244,7 @@ namespace Amherst
                 if(!buckets.TryGetValue(new Vector2Int(x,y),out var list))continue;
                 for(int i=0;i<list.Count;i++){
                     var s=list[i];
-                    if(s.stamp==stamp||n>=into.Length)continue;
+                    if(s.stamp==stamp||n>=into.Length||s.y1<floor)continue;
                     s.stamp=stamp;into[n++]=s;
                 }
             }

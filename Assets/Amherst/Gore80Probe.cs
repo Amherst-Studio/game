@@ -17,6 +17,16 @@ namespace Amherst
             }
             return best;
         }
+        // Compare the same clothing layers before and after the hit.
+        static float LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked){
+            float longest=0;
+            foreach(var skin in skins){
+                if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
+                skin.BakeMesh(baked,true);
+                longest=Mathf.Max(longest,Longest80(baked,skin.transform));
+            }
+            return longest;
+        }
         // Compare welded edges to the source, which can already have open cuffs.
         static int Open80(Mesh mesh,Model80 source){
             var edges=new System.Collections.Generic.Dictionary<ulong,int>();
@@ -101,6 +111,9 @@ namespace Amherst
             gore80=0;
             Crash8Start(20,0,0,0);yield return Rag10Quiet();
             yield return Move10Frames(10);
+            var roadPoint90=Crash8At(25,0);
+            var page90=town.Tile(roadPoint90);
+            Debug.Log($"PROBE gore80 road={town.Street(roadPoint90).id} at={roadPoint90} repairedSamplesInTile={page90?.mended90}");
             var victim=Rag10Person(31,0,Heading(-crash8Along),0,false);
             victim.wear&=~Child22;
             yield return Move10Frames(4);
@@ -117,6 +130,18 @@ namespace Amherst
                 foreach(var p in parts80)if(p.used80>0)observed++;
             }
             Check(observed>0&&Guns27Dead(victim),$"sweep speed=36 parts={observed} dead={Guns27Dead(victim)}");
+            var eye=chassis.transform.TransformPoint(-.35f,1.13f,-.18f);
+            HoldCamera(eye,eye+chassis.transform.forward*8,68);yield return end;
+            int drops=0;
+            foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)drops++;
+            int glass=Picture80("windshield");
+            Check(drops>0&&glass>0,$"windshield pixels={glass} drops={drops}");
+            if(drops>0){
+                yield return new WaitForSeconds(20);
+                int remaining=0;
+                foreach(var mark in marks80)if(mark.glass80&&mark.life80>0)remaining++;
+                Check(remaining==0,$"windshield after 20 seconds={remaining}");
+            }
             castHeld.Clear();FolkClear();ReleaseCamera();
             for(int kind=0;kind<who.Length+2;kind++){
                 gore80=kind<who.Length?0:kind-who.Length+1;
@@ -130,6 +155,7 @@ namespace Amherst
                 if(!prefab){Check(false,$"kind={kind} prefab=0");Destroy(holder);continue;}
                 var rig=new CastRig(prefab,holder.transform,0);rig.body.gameObject.SetActive(true);
                 var baseMesh=rig.person.skin.sharedMesh;
+                var skins=rig.body.GetComponentsInChildren<SkinnedMeshRenderer>();
                 var spot=data.World(Crash8At(25,0),.02f);
                 for(int test=0;test<(gore80==0?12:1);test++){
                     if(timer.Elapsed.TotalSeconds>315){Check(false,$"timeout cases={checks}");kind=who.Length+2;break;}
@@ -143,8 +169,7 @@ namespace Amherst
                     rig.body.SetPositionAndRotation(spot,Quaternion.LookRotation(facing));rig.idle.Apply(0);
                     HoldCamera(spot+side*4+Vector3.up*1.4f,spot+Vector3.up,48);
                     yield return end;
-                    rig.person.skin.BakeMesh(baked);
-                    float standing=Longest80(baked,rig.person.skin.transform);
+                    float standing=LongestRig80(skins,baked);
                     bool save=v==36&&(kind<7||face==0)||kind==0&&v==25&&face==0;
                     int before=save&&face==0?Picture80(tag+"-before",kind==0||kind==5):0;
                     int stainBefore=markNext80;
@@ -154,7 +179,7 @@ namespace Amherst
                     tickPeak80=tickTotal80=tickCount80=0;
                     long at=Watch80.GetTimestamp();
                     if(kind==7)FolkHit80(child,v,along);
-                    else Hit80(r,kind==8?Danny14:kind,Code80(v,along,rig.body.right),kind==0&&test==3);
+                    else Hit80(r,kind==8?Danny14:kind,Code80(v,along,rig.body.right),false);
                     double ms=(Watch80.GetTimestamp()-at)*1000.0/Watch80.Frequency;
                     int after=0,late=0;float share=0;float screen=0;int visible=0;
                     for(int frame=1;frame<=60;frame++){
@@ -167,11 +192,6 @@ namespace Amherst
                             screen=q.z>0?Mathf.Max(Mathf.Abs(q.x-.5f),Mathf.Abs(q.y-.5f)):1;
                         }
                         if(frame==60&&v>=25){late=Picture80(tag+"-3s",save);share=poolRed80;}
-                    }
-                    if(kind==0&&test==3){
-                        var eye=chassis.transform.TransformPoint(-.35f,1.13f,-.18f);
-                        HoldCamera(eye,eye+chassis.transform.forward*8,68);yield return end;
-                        int glass=Picture80("windshield");Check(glass>0,$"windshield pixels={glass}");
                     }
                     float longest=0,low=0;int caps=0,open=0,heads=0;
                     foreach(var p in parts80)if(p.used80>0&&p.rb80.gameObject.activeSelf){
@@ -189,8 +209,7 @@ namespace Amherst
                         }
                         if(hasHead)heads++;
                     }
-                    rig.person.skin.BakeMesh(baked);
-                    longest=Mathf.Max(longest,Longest80(baked,rig.person.skin.transform));
+                    longest=Mathf.Max(longest,LongestRig80(skins,baked));
                     foreach(var body in bodies80)if(body.rag80==r){
                         bool attached=false;
                         for(int k=0;k<body.skins80.Count;k++){

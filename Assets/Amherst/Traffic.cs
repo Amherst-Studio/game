@@ -140,6 +140,11 @@ namespace Amherst
         void LaneStep71(Neighbor c,float meters,float dt){
             if(c.curving||c.duty22!=Duty22.None||c.bus30Leg>=0||WorldData.OnMain(c.road.id))return;
             if(meters<=0||c.manners22.move!=Move22.Lane)return;
+            if(c.meeting.shoulder92>0){
+                // Let the wheels follow the same arc as the driver backing opposite us.
+                c.drift71=Mathf.MoveTowards(c.drift71,c.meeting.shoulder92,meters*.45f);
+                return;
+            }
             var l=lanes71[c.road.id];
             if((c.review71-=dt)<=0){
                 c.review71=.32f+.17f*Valley.Hash01(c.uid,725);
@@ -265,9 +270,10 @@ namespace Amherst
         // Solve v*t + v²/(2a) <= gap - standOff + u²/(2a) for following
         // speed v, given lead speed u. The 7.25 m centre spacing leaves
         // 2.19 m between the largest 5.06 m fleet envelopes at rest.
+        const float QueueStand92=7.25f;
         static float QueueSpeed(float gap,float lead){
-            const float standOff=7.25f,deceleration=3.4f,lag=.45f*deceleration;
-            float headroom=lead*lead+2*deceleration*(gap-standOff);
+            const float deceleration=3.4f,lag=.45f*deceleration;
+            float headroom=lead*lead+2*deceleration*(gap-QueueStand92);
             float speed=Mathf.Sqrt(lag*lag+Mathf.Max(0,headroom))-lag;
             // Settle once below walking pace instead of creeping forever.
             return speed<.05f?0:speed;

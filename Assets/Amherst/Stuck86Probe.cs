@@ -42,6 +42,9 @@ namespace Amherst
             }
             return car;
         }
+        void Trace86(Neighbor c){
+            Debug.Log($"PROBE INFO stuck86 uid={c.uid} type={c.type} road={c.road.id} step={c.step} to={c.to} at={c.lane} dir={c.forward} shift={c.shift71:F2} curve={c.curving} exit={c.exit?.id} holding={c.holding} held={c.held} wait={c.waitReason62} blocker={c.waitUid62} past={c.crash8Past} stuck={c.stuck:F2} retry={c.manners22.retry:F2}");
+        }
         IEnumerator StuckProbe86(){
             mute=true;page=0;
             if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
@@ -109,11 +112,19 @@ namespace Amherst
                     // Match the town survey, including queues that form late.
                     float longest=-1;int leadId=0,tailId=0,blocker=0;
                     string reason=null;
+                    var meetings=new int[PoolCars];
                     for(float t=0;t<60;t+=Valley.Dt){
                         yield return null;
                         foreach(var c in traffic){
-                            if(c.duty22!=Duty22.None||c.life21!=0||c.stuck<=longest||
+                            if(c.duty22!=Duty22.None||c.life21!=0||
                                 (c.lane-goal).sqrMagnitude>260*260)continue;
+                            if(k==0&&c.meeting.first>0&&meetings[c.uid%PoolCars]!=c.uid){
+                                meetings[c.uid%PoolCars]=c.uid;
+                                Trace86(c);
+                                var peer=ById22(c.meeting.first);
+                                if(peer!=null)Trace86(peer);
+                            }
+                            if(c.stuck<=longest)continue;
                             var head=Lead86(c);
                             longest=c.stuck;tailId=c.uid;leadId=head.uid;
                             reason=head.waitReason62;blocker=head.waitUid62;
@@ -139,7 +150,8 @@ namespace Amherst
                     }
                     Side15ProbeKerb(2.6f);side.Jam86(this,goal,way);
                 }else{
-                    Side15ProbeEmpty();
+                    if(delivery)ResetTraffic();
+                    else Side15ProbeEmpty();
                     if(ramp){
                         if(Side15ProbeCar(goal-way*62,way))car=side15ProbeCar;
                     }else{
@@ -160,6 +172,12 @@ namespace Amherst
                         }
                     }
                 }
+                // A single clear-out still lets the stream refill the opposing lane.
+                float spawn=spawnClock,stream=streamClock;
+                if(delivery){
+                    spawnClock=streamClock=65;
+                    Debug.Log($"PROBE INFO stuck86 case={k} road={road.id} segment={to} half={WorldData.HalfRoad(road,to,.5f):F4} way={way}");
+                }
                 int uid=car?.uid??0;
                 float elapsed=0,turn=0,gap=99,past=-99;
                 bool shot=false,through=false,returned=false;
@@ -175,7 +193,10 @@ namespace Amherst
                             var next=drivers[(home&2)==0?1:2];
                             if(next!=car){car=next;uid=car?.uid??0;facing=default;}
                         }
-                        if(car==null||car.uid!=uid||!traffic.Contains(car)||delivery&&van==null)break;
+                        if(car==null||car.uid!=uid||!traffic.Contains(car)||delivery&&van==null){
+                            Debug.Log($"PROBE INFO stuck86 lost leader={uid} current={car?.uid} present={traffic.Contains(car)}");
+                            break;
+                        }
                         if(van!=null){
                             if(van.uid!=vanId||!traffic.Contains(van)||van.crash8!=0||van.manners22.move!=Move22.Dwell)break;
                             van.manners22.dwell=0;
@@ -188,7 +209,10 @@ namespace Amherst
                                 int bit=1<<j;
                                 if((home&bit)!=0)continue;
                                 var d=drivers[j];
-                                if(d==null||d.uid!=ids[j]||!traffic.Contains(d)||d.crash8!=0){gap=-1;break;}
+                                if(d==null||d.uid!=ids[j]||!traffic.Contains(d)||d.crash8!=0){
+                                    Debug.Log($"PROBE INFO stuck86 lost index={j} expected={ids[j]} current={d?.uid} present={traffic.Contains(d)} crash={d?.crash8} at={d?.lane} stuck={d?.stuck}");
+                                    gap=-1;break;
+                                }
                                 gap=Mathf.Min(gap,BoxGap(d.lane,d.Facing,BodyLength(d),BodyWidth(d),
                                     van.lane,van.Facing,BodyLength(van),BodyWidth(van),out _));
                                 float lateral=Vector2.Dot(d.lane-van.lane,Life21Right(way));
@@ -208,7 +232,8 @@ namespace Amherst
                     if(dead&&along> -5)returned=true;
                     through=delivery?home==(1<<drivers.Length)-1:dead?returned&&along< -12&&Vector2.Dot(f,way)<-.8f:along>=(jam?20:townSite?0:12);
                     if(!shot&&(along>=(dead?-3:jam?5:townSite?-6:ramp?-25:-9)||elapsed>=30)){
-                        HoldCamera(data.World(p-way*9+Life21Right(way)*7,7),data.World(p,1),62);
+                        if(k==9)HoldCamera(data.World(goal-way*49+Life21Right(way)*8,19),data.World(goal-way*12,1),62);
+                        else HoldCamera(data.World(p-way*9+Life21Right(way)*7,7),data.World(p,1),62);
                         yield return Shot("stuck86-"+k);shot=true;
                     }
                     if(through)break;
@@ -221,7 +246,11 @@ namespace Amherst
                 if(ok)passed86++;
                 Debug.Log($"PROBE {(ok?"PASS":"FAIL")} stuck86 {names[k]} through={through} seconds={elapsed+stopped:F2} standingRad={turn:G6} gap={gap:F2} left={left} right={right} home={home} wait={car?.waitReason62} at={last}");
                 if(jam){side.Collide16ProbeEnd();Side15ProbeKerb(0);}
-                if(delivery)Side15ProbeEmpty();
+                if(delivery){
+                    if(!ok)foreach(var d in drivers)if(d!=null&&traffic.Contains(d))Trace86(d);
+                    spawnClock=spawn;streamClock=stream;
+                    Side15ProbeEmpty();
+                }
                 Side15ProbeDropStand();ReleaseCamera();
             }
         }

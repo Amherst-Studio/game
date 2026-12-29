@@ -390,8 +390,8 @@ namespace Amherst
             if(Coop16Now<coop29SightAt)return;
             coop29SightAt=Coop16Now+.25;coop29CarsClear=coop29MenClear=0;
             // Six cars and four officers leave room for camera bearing and local cover.
+            coop29MenClear|=(Mathf.RoundToInt(Mathf.Atan2(Valley.CamForward.x,Valley.CamForward.z)*8/Mathf.PI)&15)<<4;
             if(street13Stars>=3){
-                coop29MenClear|=(Mathf.RoundToInt(Mathf.Atan2(Valley.CamForward.x,Valley.CamForward.z)*8/Mathf.PI)&15)<<4;
                 var air=fleet73[Coop16Me];
                 if(air.active73&&!air.leaving73&&!air.falling73&&!air.wreck73){
                     var target=data.World(player,1.25f);

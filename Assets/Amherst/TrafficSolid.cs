@@ -205,6 +205,8 @@ namespace Amherst
             public float seconds,left,back;
             internal bool tried86;
             internal int turns88;      // how often the two have swapped who goes first
+            internal float shoulder92;
+            internal bool Hazards92=>turns88>=4&&yieldTo>0;
             public void Tick(float dt,bool stopped){
                 if(left>0){
                     if((left-=dt)<=0)this=default;
@@ -214,7 +216,10 @@ namespace Amherst
                 previous=blocker;
             }
             public void Meet(int uid,bool go){
-                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;tried86=false;turns88++;
+                first=go?uid:0;yieldTo=go?0:uid;seconds=0;tried86=false;turns88++;
+                shoulder92=0;
+                left=uid>0&&turns88>=4?8:10;
+                back=uid>0&&turns88>=4?9:5;
             }
         }
         TrafficWait guideWait;
@@ -251,6 +256,22 @@ namespace Amherst
         static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
             c.duty22==Duty22.None&&c.manners22.move==Move22.Lane&&c.crash8Past==0&&
             c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0;
+        float Shoulder92(Neighbor c,float travel){
+            if(c.curving||c.deck!=null||Coop16Nearest2(c.lane)>175*175)return 0;
+            var right=Life21Right(c.forward);
+            var at=c.lane+c.forward*travel+right*1.2f;
+            if(town.Blocked(at,BodyWidth(c)*.5f)||ParkedHitsCar(at,c.forward,BodyLength(c),BodyWidth(c)))return 0;
+            return 1.2f;
+        }
+        void MeetPair92(Neighbor go,Neighbor back){
+            go.meeting.Meet(back.uid,true);
+            back.meeting.Meet(go.uid,false);
+            // Backing straight down a shared line gives neither driver room to pass.
+            if(Vector2.Dot(go.forward,back.forward)<-.8f){
+                go.meeting.shoulder92=Shoulder92(go,5);
+                back.meeting.shoulder92=Shoulder92(back,-5);
+            }else if(back.meeting.Hazards92)back.meeting.shoulder92=Shoulder92(back,-5);
+        }
         void SolidStep(float dt){
             if(!solidLive)return;
             SolidPlace();
@@ -268,18 +289,12 @@ namespace Amherst
                 }
                 m.Tick(dt,c.speed<.2f&&(m.blocker!=OwnUid16||Mathf.Abs(speed)<.2f));
                 // Given the way and still unable to take it: this one backs instead.
-                if(m.first!=0&&c.speed<.2f&&(m.left<5||
+                if(m.first!=0&&(m.first==OwnUid16||m.turns88<4)&&c.speed<.2f&&(m.left<5||
                    // At the start of its way the guided car has nowhere to back to.
                    cruise&&m.first==OwnUid16&&next==0&&(player-guideStart).sqrMagnitude<.01f)){
                     var waiter=m.first==OwnUid16?null:ById22(m.first);
                     if(m.first==OwnUid16)MeetGuide(c,false);
-                    else if(waiter!=null&&m.turns88>2){
-                        // Both had their try with a queue behind them. This one puts the hazards on, the others go round.
-                        c.gone=c.braking=true;c.speed=0;c.backing79=false;
-                        c.manners22.blink=3;c.manners22.signalAge=Valley.Time;
-                        m=default;waiter.meeting=default;
-                    }
-                    else if(waiter!=null){waiter.meeting.Meet(c.uid,true);m.Meet(waiter.uid,false);}
+                    else if(waiter!=null)MeetPair92(waiter,c);
                     continue;
                 }
                 if(m.seconds<3.5f)continue;
@@ -305,7 +320,7 @@ namespace Amherst
                 if(other==null||other.speed>=.2f||other.meeting.blocker!=c.uid||other.meeting.seconds<3.5f||
                    !TrafficCanYield(other)||other.deck!=c.deck||Vector2.Dot(c.forward,other.forward)>.7f)continue;
                 bool first=TrafficFirst(TrafficInside(c),c.forward,i,TrafficInside(other),other.forward,traffic.IndexOf(other));
-                m.Meet(other.uid,first);other.meeting.Meet(c.uid,!first);
+                if(first)MeetPair92(c,other);else MeetPair92(other,c);
             }
         }
         // Back on the existing curve or along the incoming way, never across a way end.
@@ -317,13 +332,18 @@ namespace Amherst
             var at=other==null?shellMap:other.lane;
             var facing=other==null?shellForward:other.forward;
             if(Vector2.Dot(c.lane-at,facing)<-4||(c.lane-at).sqrMagnitude>16*16){m=default;return;}
+            // Keep both wheels on their lines while the other car rolls alongside.
+            if(other!=null&&m.shoulder92>0&&other.speed>.2f&&(c.lane-at).sqrMagnitude<8*8){
+                m.left=Mathf.Max(m.left,1);
+                other.meeting.left=Mathf.Max(other.meeting.left,1);
+            }
             if(m.back<=0||c.deck!=null||other!=null&&other.curving&&CurveClears18(other,c.lane,c.Facing,BodyLength(c),BodyWidth(c)))return;
             if(!m.tried86){
                 m.tried86=true;
                 if(!c.steer79.Try86(c.lane)){m.back=0;return;}
                 if(c.hornIn<=0){Sound(c,1,.75f);c.hornIn=8;}
             }
-            Reverse86(c,ref m.back,dt,0,1.2f);
+            if(!Reverse86(c,ref m.back,dt,m.shoulder92,1.2f))m.back=0;
         }
 
         // Test the wheel path before committing either the route or the body.
