@@ -117,6 +117,7 @@ namespace Amherst
             (candidoBeat!=CandidoBeat.Waiting||Valley.Hour>=7&&Valley.Hour<20);
         // He waits three meters from the CVS door: the button belongs to whichever is closer.
         internal bool CandidoBefore(Vector2 door)=>CandidoTalkable&&(player-candidoMan.at).sqrMagnitude<(player-door).sqrMagnitude;
+        bool CandidoBusy=>candidoMan!=null&&candidoBeat!=CandidoBeat.Waiting&&(player-CandidoSpot).sqrMagnitude<60*60;
         bool CandidoTurn=>CandidoTalkable&&string.IsNullOrEmpty(Rooms19Host.Live?.Prompt);
         bool CandidoTalkable=>candidoBeat==CandidoBeat.Waiting&&candidoMan!=null&&walking&&!aboard14&&Vector2.Distance(player,candidoMan.at)<=3.5f;
 
