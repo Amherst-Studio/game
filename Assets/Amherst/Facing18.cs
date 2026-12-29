@@ -16,7 +16,7 @@ namespace Amherst
             int model79;
             bool wall79;
             Vector2 start86;
-            int tries86;
+            internal int tries86;
             float rest86;
             internal bool Try86(Vector2 at){
                 // A shuffle in place is still the same obstruction.
