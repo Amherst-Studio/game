@@ -126,6 +126,7 @@ namespace Amherst
             }
         }
         struct Coop29Person {
+            internal const int Lawn=(int)Doing.Bus+1;
             public int slot,id,rig,look,state,act,flags,pace,phase,scale,wide,wear,coat,trim;
             public float x,y,yaw,lift;
             public void Write(Net16Writer w){
@@ -141,7 +142,8 @@ namespace Amherst
                 pace=r.Byte();phase=r.Byte();scale=r.Byte();wide=r.Byte();lift=r.Fixed16(100);
                 wear=r.U16();coat=r.Byte();trim=r.Byte();
                 slot|=(state&64)<<2;state&=~64;
-                if(slot>=FolkCapacity||rig>=FolkLooks.Rigs||look>=FolkLooks.PerRig||(state&71)>4||act>(int)Doing.Bus)r.Ok=false;
+                if(slot>=FolkCapacity||rig>=FolkLooks.Rigs||look>=FolkLooks.PerRig||(state&71)>4||act>Lawn||
+                    act==Lawn&&(coat>=48||coat>=16&&coat%16>=13||trim>=230))r.Ok=false;
             }
         }
         const int Coop29FolkLimit=(Net16Session.Part-9)/28; // kind, stamp, local, count, keeper, serial

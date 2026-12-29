@@ -322,11 +322,7 @@ namespace Amherst {
                 switch(s.kind){
                     case K.Shop:
                         frontArt22.Keep(ref s.main,Part.Hours,m);
-                        int minutes=Mathf.RoundToInt(s.close*60);
-                        void Digit(ref Props22.Slot slot,int value,float x)=>frontArt22.Keep(ref slot,Part.Digit+value,
-                            m*Matrix4x4.Translate(new Vector3(x,-.045f,0)));
-                        Digit(ref s.second,minutes/600,.019f);Digit(ref s.tens,minutes/60%10,.067f);
-                        Digit(ref s.ones,minutes%60/10,.163f);Digit(ref s.minute,minutes%10,.211f);
+                        frontArt22.Keep(ref s.second,Part.Schedule+Mathf.RoundToInt((s.close-18)*2),m);
                         break;
                     case K.Workshop:
                         frontArt22.Keep(ref s.main,Part.Bay,m*Matrix4x4.Scale(new Vector3(s.width,s.height,1)));
@@ -351,7 +347,7 @@ namespace Amherst {
         }
 
         void FrontSolid22(in FrontSite22 s,float scale){
-            if(s.main!=null)frontArt22.instances+=s.kind==K.Shop?6:s.kind==K.Workshop?2:1;
+            if(s.main!=null)frontArt22.instances+=s.kind==K.Shop?3:s.kind==K.Workshop?2:1;
             switch(s.kind){
                 case K.Shop:frontFrame22.signs++;if(s.flip>0)frontFrame22.open++;break;
                 case K.Vent:

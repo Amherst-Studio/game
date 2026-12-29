@@ -20,14 +20,14 @@ namespace Amherst {
         float ShopHour=>Valley.Hour<12?Valley.Hour+24:Valley.Hour;
         static float ShopCloses(int shop){
             float s=Noise1(shop+5);
-            return s<.75f?21.75f+s*.66f:23+(s-.75f)*4;
+            return s<.75f?22:s<.875f?23:23.5f;
         }
 
         // Once a frame, before anything lit is drawn.
         void NightTownShares(){
             Shader.SetGlobalVector(ValleyHomesId,new Vector4(homeShare.x,homeShare.y,0,1));
             Shader.SetGlobalVector(ValleyShopsId,new Vector4(ShopHour,1,0,0));
-            HomeHours.ShopsOpen=ShopHour<22||ShopHour>31;
+            HomeHours.ShopsOpen=ShopHour<22||ShopHour>=31;
         }
 
         void HandMadeHome(Vector3 eye,Vector3 focus,float dark){

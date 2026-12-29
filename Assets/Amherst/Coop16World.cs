@@ -28,6 +28,9 @@ namespace Amherst
         readonly int[] coop16Reported=new int[FolkCapacity];
         readonly int[] crowdCursor71=new int[Net16Session.MaxPeers];
         readonly double[] crowdHeard71=new double[FolkCapacity];
+        // Since when a person waits, unseen, for the guest to look away.
+        readonly double[] crowdHeld101=new double[FolkCapacity];
+        readonly int[] crowdHeldId101=new int[FolkCapacity];
         readonly bool[] crowdSent71=new bool[FolkCapacity];
         bool coop16FolkHeard,coop16FolkLocal=true;double coop16FolkLast;
 
@@ -143,7 +146,7 @@ namespace Amherst
                 if(d>Coop16FolkReach*Coop16FolkReach)continue;
                 if(ring==0){
                     if(m.n>=14)break;
-                    if(d>=25*25&&f.rag==null&&!Coop29Held(i)&&!Rage27Pursuer(f.id))continue;
+                    if(d>=25*25&&f.park100?.role!=0&&f.rag==null&&!Coop29Held(i)&&!Rage27Pursuer(f.id))continue;
                 }else crowdCursor71[id]=(i+1)%folks.Length;
                 crowdSent71[i]=true;
                 m.people[m.n++]=new Coop29Person{
@@ -151,8 +154,8 @@ namespace Amherst
                         (guns27Shooter.slot==i&&guns27Shooter.id==f.id&&guns27Shooter.state>=2?16:0)|(Coop29Held(i)?32:0),
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
                     x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=f.rag!=null||f.coop29Down>0?f.impact80:(int)(Mathf.Clamp01(f.pace)*255),
-                    phase=(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
-                    wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.coat,trim=f.trim
+                    phase=f.park100?.stamp??(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
+                    wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.park100?.key??f.coat,trim=f.park100?.signal??f.trim
                 };
             }
             var w=Coop16Begin16(C16Folk);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
@@ -232,7 +235,7 @@ namespace Amherst
             int pursuer=-1;
             double now=Coop16Now;
             // At least 24 rotating records per tick, even with 14 close interactions.
-            double expiry=m.keeper==255?.85:1.8;
+            double expiry=m.keeper==255?1.4:2.2;
             for(int i=0;i<FolkCapacity;i++){
                 if(!rotating||now-crowdHeard71[i]>expiry)coop16Folk[i].on=false;
                 else if(coop16Folk[i].on&&coop16Folk[i].id==rage27Mirror)pursuer=rage27Mirror;
@@ -263,7 +266,11 @@ namespace Amherst
                 if(!s.on)continue;
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&CrowdSeen99(s.map))continue;
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
+                        if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
+                        // A street the guest keeps watching fills from its far end.
+                        if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;
+                    }
                     f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.speed=1.35f;f.clock=f.think=0;f.hidden=0;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
                     f.lead=-1;f.leadId=0;f.group=0;f.beside=0;f.vel=default;coop16Reported[i]=-1;
                 }
@@ -271,6 +278,7 @@ namespace Amherst
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.speed=f.jogger?2.8f:1.35f;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
                 Life21Hear(f,s.flags,dt,i);
+                if(f.park100!=null&&(s.dead||(s.flags&2)!=0))Park100Release(f,true);
                 if(s.dead&&!Guns27Dead(f)){
                     f.guns27DeadId=f.id;f.guns27DiedAt=Valley.Time;
                     if(f.rag!=null&&f.rag.rising){Rag10End(f.rag);f.rag=null;}
@@ -295,6 +303,7 @@ namespace Amherst
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
+                if(f.park100!=null||f.act==Doing.Park)Park100Mirror(i,f,s);
                 if(coop16FolkTracks[i].Sample(now,out var p,out float yaw)){
                     var map=new Vector2(p.x,p.z);
                     f.vel=dt>0?(map-f.map)/dt:default;
@@ -313,6 +322,7 @@ namespace Amherst
                     }
                 }
             }
+            Park100MirrorTick(dt);
             Rag10Tick(dt);
             FolkPublish();
             return true;
@@ -492,7 +502,7 @@ namespace Amherst
                     // Return surplus outer walkers as the evening thins or another seat joins.
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||Factions28Member(f)||(f.map-map).sqrMagnitude>=120*120||
+                        if(!f.alive||f.park100!=null||Factions28Member(f)||(f.map-map).sqrMagnitude>=120*120||
                             Coop16Nearest2(f.map)<94*94||Interrupted22(f)||Protected22(i,f)||
                             Coop29Held(i)||Rage27Driver(f.id)||f.state==FolkState.Crossing||CrowdSeen99(f.map))continue;
                         FolkRemove(i);break;
