@@ -398,7 +398,7 @@ namespace Amherst
         bool aroundReady;
         readonly List<Vector2> trunks=new List<Vector2>(1024);
         // The step it takes when the player looks straight at it.
-        const float DriftPace=1.15f,DriftReach=2.5f;
+        const float DriftPace=1.65f,DriftReach=2.5f;
         IEnumerator<bool> shy;
         bool drifting,hasHome;
         Vector2 driftTo,driftHome;
@@ -1176,7 +1176,7 @@ namespace Amherst
             // Through the player's own eyes there is no back in the way.
             bool hidden=(lens-me).sqrMagnitude>1.5f*1.5f&&Seen(figureAt,1)&&Echo17Beside(figureAt)<.7f;
             hiddenFor=hidden?hiddenFor+dt:Mathf.Min(hiddenFor+dt,0);
-            if(hiddenFor>.3f){hiddenFor=0;shy=Away(me,lens);}
+            if(hiddenFor>.16f){hiddenFor=0;shy=Away(me,lens);}
         }
         // The nearest place to either side where it shows. One or two tries a frame.
         IEnumerator<bool> Away(Vector2 me,Vector2 lens){

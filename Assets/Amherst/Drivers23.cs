@@ -15,6 +15,8 @@ namespace Amherst
         const float Near23=25,NearSlack23=2,Far23=50,Lift23=.09f;
         const int Full23=6,Twins23=2,Simple23=64,Rides23=80,Types23=Cars18.Count;
         enum Seat23 { Driver,Passenger,Back }
+        enum Tuck23 { None,Foot,Knee,Elbow,Shoulder }
+        Tuck23[] tuck23;
 
         // One moving car as far as its people care.
         struct Ride23 { public int key,type;public Vector3 at;public Quaternion turn;public float speed,away;public bool police,driverOut; }
@@ -98,7 +100,7 @@ namespace Amherst
             }
             // Leave room for the outside shoulder and the Vetta's rear pillar.
             if(type==Rally21.Vetta&&seat==Seat23.Back){hips.x=Mathf.MoveTowards(hips.x,0,.065f);hips.z+=.055f;}
-            if(type==Rally21.Quabbin&&seat==Seat23.Passenger)hips.x=Mathf.MoveTowards(hips.x,0,.07f);
+            if(type==Rally21.Quabbin&&seat==Seat23.Passenger)hips.x=Mathf.MoveTowards(hips.x,0,.05f);
             float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);
@@ -363,12 +365,16 @@ namespace Amherst
                 }
                 Hands14(rig.left,hub,frame,right,up,ahead,c.wheelSize);Hands14(rig.right,hub,frame,right,up,ahead,c.wheelSize);
             }
+            var tuck=type==Rally21.Quabbin&&seat==Seat23.Passenger?tuck23[g.body]:Tuck23.None;
+            if(tuck==Tuck23.Shoulder)rig.spine.rotation=Quaternion.AngleAxis(5,ahead)*rig.spine.rotation;
+            if(tuck==Tuck23.Elbow)rig.right.upper.rotation=Quaternion.AngleAxis(-9,ahead)*rig.right.upper.rotation;
             // Feet on the floor, not through it; knees apart but inside the door.
             var car=shapes23[type];
             var feet=seat==Seat23.Driver?hips-Stature27.SeatShift(rig.stature):hips;
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
                 var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,feet.y-.50f),feet.z+(seat==Seat23.Back?.40f:.56f));
+                if(tuck==Tuck23.Foot)foot.z-=.07f;
                 // Where the body has no side, as in a wheel arch, the foot comes back.
                 float outer=Mathf.Sign(hips.x);
                 for(int k=0;k<6&&seat!=Seat23.Back;k++){
@@ -377,7 +383,7 @@ namespace Amherst
                     foot.z-=.05f;
                 }
                 if(seat==Seat23.Driver)Drivers23Legs(side,s,c,frame,foot,car,outer);
-                else Reach(side.thigh,side.knee,side.ankle,foot,up+.05f*s*right);
+                else Reach(side.thigh,side.knee,side.ankle,foot,up+(tuck==Tuck23.Knee?-.12f:.05f)*s*right);
                 side.ankle.rotation=Quaternion.Euler(-32,s*4,0)*side.restFoot;
             }
             g.head=rig.head.rotation;g.look=0;
@@ -608,6 +614,7 @@ namespace Amherst
             if(body==0){
                 root23=new GameObject("Drivers23").transform;
                 meshes23=new Mesh[Police28Bodies*2];dress23=new Material[Police28Bodies*Looks23][];wear23=new Material[Police28Bodies*Looks23][];above23=new float[Police28Bodies];
+                tuck23=new Tuck23[Police28Bodies];
                 heads23=new Vector3[Police28Bodies][];fit23=new Vector2[Types23*3*Police28Bodies];fitted23=new bool[fit23.Length];
                 for(int i=0;i<Full23;i++)figures23[i]=null;
                 for(int i=0;i<Simple23;i++){
@@ -651,8 +658,9 @@ namespace Amherst
             var points=shape.vertices;
             foreach(var v in points)top=Mathf.Max(top,skinPose.MultiplyPoint3x4(v).y);
             heads23[body]=Drivers23Head(rig.head,points,skinPose);
-            Destroy(shape);
             above23[body]=top-rig.pelvis.position.y;
+            if(!officer&&Cars18.Loaded>Rally21.Quabbin)Drivers23Tuck(first,shape);
+            Destroy(shape);
             // The still meshes: the sedan's driver and passenger, cut off below the window line.
             int carType=officer?Street13PoliceType:Cars18.Sedan;
             for(int seat=0;seat<2;seat++){
@@ -662,6 +670,48 @@ namespace Amherst
             }
             first.root.gameObject.SetActive(false);
         }
+        // Fit each passenger once at load. Moving the whole seat can't clear a wheel arch.
+        void Drivers23Tuck(Figure23 g,Mesh shape){
+            var skin=g.rig.person.skin;
+            var car=shapes23[Rally21.Quabbin];
+            var best=Tuck23.None;
+            int least=int.MaxValue;
+            var vertices=new List<Vector3>(skin.sharedMesh.vertexCount);
+#if AMHERST_TESTS
+            var weights=skin.sharedMesh.boneWeights;
+            var bones=skin.bones;
+            var hits=new int[bones.Length];
+            var sum=new Vector3[bones.Length];
+#endif
+            for(var part=Tuck23.None;part<=Tuck23.Shoulder;part++){
+                tuck23[g.body]=part;
+                Drivers23Pose(g,Rally21.Quabbin,Seat23.Passenger);
+                skin.BakeMesh(shape,true);
+                shape.GetVertices(vertices);
+                var pose=skin.transform.localToWorldMatrix;
+                int outside=0;
+                for(int i=0;i<vertices.Count;i++){
+                    var p=pose.MultiplyPoint3x4(vertices[i]);
+                    if(car.Hit(p,0,p.x<0?-1:1)>=0&&car.Hit(p,1,1)>=0)continue;
+#if AMHERST_TESTS
+                    if(part==Tuck23.None&&i<weights.Length){
+                        int bone=weights[i].boneIndex0;
+                        hits[bone]++;sum[bone]+=p;
+                    }
+#endif
+                    outside++;
+                    if(outside>=least)break;
+                }
+                if(outside<least){least=outside;best=part;}
+                if(least==0)break;
+            }
+            tuck23[g.body]=best;
+#if AMHERST_TESTS
+            if(Valley.Has("-drivers23Probe"))for(int i=0;i<hits.Length;i++)if(hits[i]>0)
+                Debug.Log($"drivers23 Quabbin passenger {g.body}: {hits[i]} outside on {bones[i].name} at {sum[i]/hits[i]:F3}, tuck {best}, {least} left");
+#endif
+        }
+
         Mesh Drivers23Bake(SkinnedMeshRenderer skin,Vector3 hips,float size){
             var baked=new Mesh();
             skin.BakeMesh(baked,true);

@@ -56,13 +56,26 @@ namespace Amherst
             idle46=0;return true;
         }
 
+        // Job offers go to everyone, including players on a dedicated server.
+        bool BusyCall46(){
+            if(!coop16ServerOn&&(StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
+                Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true))return true;
+            if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(!g.here||!g.heard)continue;
+                if(g.stars>0||(g.flags&F16Down)!=0||g.pose.pose is >=9 and <=15||
+                    Wreck31At(Wreck31Peer(id))?.Burning==true)return true;
+            }
+            return false;
+        }
+
         // A headless host has no camera. Give one connected player the director request.
         void Calls46(float dt){
             var e=missions13;
             var w=e.In;
             w.Request46=-1;
             w.QuietCalls46=stage46!=Start46.Legacy;
-            if(SharedOdd84(true)){w.HoldCalls36=true;return;}
+            if(SharedOdd84(true)||BusyCall46()){w.HoldCalls36=true;return;}
             w.HoldCalls36=!Calm31;
             if(stage46==Start46.Legacy||stage46==Start46.Free)return;
             w.HoldCalls36=true;
