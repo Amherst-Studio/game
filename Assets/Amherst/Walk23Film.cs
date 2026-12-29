@@ -24,11 +24,11 @@ namespace Amherst
         RenderTexture walk23Shot;
         Texture2D walk23Sheet;
 
-        void Walk23Take(int column,Vector3 at,Vector2 dir){
+        void Walk23Take(int column,Vector3 at,Vector2 dir,int columns=Walk23Across){
             if(!walk23Lens){
                 walk23Lens=new GameObject("Walk23Film").AddComponent<Camera>();
                 walk23Shot=new RenderTexture(Walk23Wide*2,Walk23Tall*2,24,RenderTextureFormat.ARGB32);
-                walk23Sheet=new Texture2D(Walk23Across*Walk23Wide,walk23Views.Length*Walk23Tall,TextureFormat.RGB24,false);
+                walk23Sheet=new Texture2D(columns*Walk23Wide,walk23Views.Length*Walk23Tall,TextureFormat.RGB24,false);
             }
             walk23Lens.CopyFrom(lens);walk23Lens.enabled=false;walk23Lens.targetTexture=walk23Shot;
             walk23Lens.fieldOfView=25;walk23Lens.rect=new Rect(0,0,1,1);walk23Lens.ResetProjectionMatrix();walk23Lens.ResetWorldToCameraMatrix();
