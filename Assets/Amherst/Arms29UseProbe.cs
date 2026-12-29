@@ -84,6 +84,13 @@ namespace Amherst
             }
             int site=-1;
             for(int i=0;i<arms29Sites.Length;i++)if(arms29Sites[i].row==row&&(site<0||arms29Sites[site].night))site=i;
+            if(site<0){
+                // Only its quest hands it out.
+                Arms29Give(row,Arms29.Rows[row].pickup);
+                Arms30Check(row==Arms29.SpecialTown84&&Arms29Owns(row),$"{Arms29.Rows[row].name} has no hiding place, it is handed over",$"owned={Arms29Owns(row)} rounds={arms29Rounds[row]}");
+                Arms29Draw(0);
+                yield break;
+            }
             var s=arms29Sites[site];
             Valley.RequestHour(s.night?22:14,true);
             Teleport(s.point,0);
