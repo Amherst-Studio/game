@@ -224,12 +224,15 @@ namespace Amherst
                             acted=true;crash8Scripted=false;speed=4;castHeld.Add(Actions.Legacy(Cmd.Forward));
                         }
                     }
-                    if(saw&&pass==0&&s.officer==null&&(host?Mathf.Abs(coop16Guests[1].speed):Mathf.Abs(speed))>=1){ok=true;break;}
+                    if(saw&&pass==0&&s.officer==null&&(host?Mathf.Abs(coop16Guests[1].speed):Mathf.Abs(speed))>=1&&
+                        (host||street13Stars>0&&!Scene94)){ok=true;break;}
                     if(saw&&pass==1&&(host?coop16Guests[1].stars==0:street13Outcome==2&&walking)){ok=true;break;}
                     yield return null;
                 }
                 castHeld.Clear();
                 Coop16Check(ok,"pull94 guest "+(pass==0?"escape":"arrest"),"officer="+slot);
+                // The guest's screen has to recover while the chase goes on, not because it ended.
+                if(host&&pass==0)yield return Coop16Wait(2);
                 if(host)Coop29ClearGuest(1);
                 yield return Coop16Stage(2+2*pass,12);
             }
