@@ -134,6 +134,7 @@ namespace Amherst
                     yield return Shot(r.name+"-"+when+"-"+word);
                 }
                 game.ReleaseCamera();
+                if(hour==13&&Valley.Has("-rooms19Pictures"))yield return Counter125Probe(room);
                 var walls=Cut?.Written();int folded=Cut?.Triangles??0;
                 Leave();
                 yield return Settle();
@@ -142,6 +143,130 @@ namespace Amherst
                 walls?.Run();
                 Check(walls!=null&&walls.parts>0&&walls.wrong==0,$"outer walls put back {r.name} folded {folded} parts {walls?.parts} wrong {walls?.wrong}");
             }
+        }
+
+        long counter125Bytes;
+
+        // Exercise the same selection with two occupied peer slots, including an exact tie.
+        void Counter125Friends(Rooms19Room room,Rooms19Guest clerk){
+            var g=new Rooms19Guest{Counter125At=clerk.Counter125At,Counter125Forward=clerk.Counter125Forward,
+                Counter125Desk=clerk.Counter125Desk};
+            var at=new Vector2(1,4.4f);
+            var visitors=new[]{at+Vector2.up*.9f,at};
+            Counter125Choose(room,g,0,visitors);
+            bool nearest=g.Counter125Target==1;
+            g.clock=1;
+            Counter125Choose(room,g,0,visitors);
+            bool held=g.Counter125Target==1;
+            g.clock=3;
+            Counter125Choose(room,g,0,visitors);
+            bool next=g.Counter125Target==0;
+            g.clock=6;
+            Counter125Choose(room,g,0,visitors);
+            bool quiet=g.Counter125Target<0;
+            g.Counter125Reset();
+            visitors[0]=visitors[1];
+            Counter125Choose(room,g,0,visitors);
+            Check(nearest&&held&&next&&quiet&&g.Counter125Target==0,"counter125 two visitors, cooldown and tie",
+                $"nearest {nearest} held {held} next {next} quiet {quiet} tie {g.Counter125Target}");
+        }
+
+        IEnumerator Counter125Probe(Rooms19Live live){
+            var r=live.room;
+            Rooms19Guest clerk=null,lead=null,reply=null;
+            int employees=0;
+            foreach(var g in live.guests){
+                if(g.Counter125Desk!=null){employees++;clerk=g;}
+                if(g.Counter125Lead==g)lead=g;
+                else if(g.Counter125Lead!=null)reply=g;
+            }
+            bool slice=r.name=="antonios",barber=r.name=="barber";
+            Check(employees<=1&&(!slice&&!barber||employees==1)&&(r.name!="tower"||employees==0),
+                "counter125 staff "+r.name,$"{employees} of {live.guests.Count}");
+            if(!slice&&!barber||clerk==null)yield break;
+            bool photos=!Valley.Has("-rooms19NoPictures");
+            string name=r.name+"-counter125-";
+            var spawn=r.Map(r.spawnX,r.spawnY);
+            if(slice)Counter125Friends(r,clerk);
+            var from=barber?new Vector2(1.27f,4.36f):new Vector2(2.82f,5.07f);
+            var behind=barber?new Vector2(1.4f,3.75f):new Vector2(2.82f,4.25f);
+            standing=live.guests;
+            game.Counter125Stand(r,from,behind);
+            var path=Way(r,from,behind,.1f);
+            if(path!=null)yield return WalkPath(live,path);
+            yield return Seconds(.4f);
+            float miss=(r.Local(game.Rooms19Player)-behind).magnitude;
+            Check(miss<.25f&&clerk.Counter125Seen==0&&clerk.Counter125Head<.2f,
+                "counter125 walk behind "+r.name,$"miss {miss:F2} m");
+            if(photos){
+                game.HoldCamera(barber?live.World(.26f,2.45f,1.7f):live.World(.66f,3.5f,1.72f),
+                    clerk.floor+Vector3.up*1.34f,64);
+                yield return null;
+                yield return Shot(name+"behind");
+                game.ReleaseCamera();
+            }
+
+            for(int side=0;side<(slice?2:1);side++){
+                var at=barber?new Vector2(1.55f,2.7f):new Vector2(1,side==0?3.5f:5.15f);
+                var eye=barber?live.World(.38f,1.63f,1.75f):live.World(.55f,side==0?4.92f:3.45f,1.76f);
+                if(photos)game.HoldCamera(eye,clerk.floor+Vector3.up*1.43f,54);
+                game.Counter125Stand(r,at,clerk.Counter125At);
+                float start=clerk.clock;
+                yield return null;
+                if(photos)yield return Shot(name+side+"-before");
+                float latency=-1,peak=0,shoulder=0;
+                bool shot=false;
+                while(inside==live&&clerk.clock-start<2.8f){
+                    if(clerk.Counter125Head>3&&latency<0)latency=clerk.clock-start;
+                    peak=Mathf.Max(peak,clerk.Counter125Head);
+                    shoulder=Mathf.Max(shoulder,clerk.Counter125Shoulder);
+                    if(!shot&&photos&&clerk.clock-start>.68f){
+                        shot=true;
+                        yield return Shot(name+side+"-after");
+                    }
+                    yield return null;
+                }
+                if(photos)game.ReleaseCamera();
+                Check(r.Walkable(at.x,at.y)&&latency>=0&&latency<=1&&peak>15&&shoulder>2&&
+                    clerk.Counter125Head<.2f&&clerk.Counter125Shoulder<.2f,"counter125 greeting "+r.name+" "+side,
+                    $"first {latency:F3}s head {peak:F1} shoulder {shoulder:F1} rest {clerk.Counter125Head:F2}");
+                if(slice&&side==0){
+                    game.Rooms19Put(spawn);
+                    yield return Seconds(.4f);
+                }
+            }
+            if(slice){
+                Check(lead!=null&&reply!=null,"counter125 facing seats");
+                if(lead!=null&&reply!=null){
+                    if(photos)game.HoldCamera(live.World(1.61f,7.75f,1.36f),live.World(-.04f,7.8f,.89f),69);
+                    var a=game.Counter125Feet(lead);var b=game.Counter125Feet(reply);
+                    float start=lead.clock,drift=0;
+                    int turns=0;
+                    bool together=false,repeat=false;
+                    long bytes=counter125Bytes;
+                    while(inside==live&&lead.clock-start<20){
+                        var p=game.Counter125Feet(lead);var q=game.Counter125Feet(reply);
+                        drift=Mathf.Max(drift,Mathf.Max(Vector3.Distance(a.left,p.left),Vector3.Distance(a.right,p.right)));
+                        drift=Mathf.Max(drift,Mathf.Max(Vector3.Distance(b.left,q.left),Vector3.Distance(b.right,q.right)));
+                        repeat|=clerk.Counter125Head>.2f;
+                        together|=lead.Counter125Head>1&&reply.Counter125Head>1;
+                        int turn=lead.Counter125Head>10?1:reply.Counter125Head>10?2:0;
+                        if(turn!=0&&(turns&turn)==0){
+                            turns|=turn;
+                            if(photos)yield return Shot(name+"seat-"+turn);
+                        }
+                        yield return null;
+                    }
+                    bytes=counter125Bytes-bytes;
+                    if(photos)game.ReleaseCamera();
+                    Check(lead.clock-start>=20&&turns==3&&!together&&!repeat&&drift<.02f,"counter125 idle",
+                        $"turns {turns} overlap {together} repeated {repeat} feet {drift*100:F2} cm");
+                    Check(bytes==0,"counter125 warm room poses",$"{bytes} bytes");
+                }
+            }
+            game.Rooms19Put(spawn);
+            yield return Seconds(.4f);
+            Check(clerk.Counter125Seen==0&&clerk.Counter125Target<0,"counter125 left counter "+r.name);
         }
 
         // ---------------------------------------------------------------- walking
@@ -312,6 +437,7 @@ namespace Amherst
             Check(!Loud()&&Time.frameCount-game.Rooms19RainFrame>20&&game.Rooms19Rain>.5f,"dulled and dry "+r.name,
                 $"ambience {MixBus.AmbienceVolume:F2}, rain {game.Rooms19Rain:F2} last drawn {Time.frameCount-game.Rooms19RainFrame} frames ago");
             Valley.RequestWeather(0,true);
+            yield return Counter125Probe(room);
             outside=inBox=frames=0;
             int reached=0,asked=0,prompted=0;
             string missed="";
@@ -420,6 +546,17 @@ namespace Amherst
             yield return Settle();
             Check(offered&&inside==null&&!room.root.gameObject.activeSelf,"go out "+r.name,$"prompt '{shown}' at {stood.x:F2},{stood.y:F2} way {(way!=null)}");
             if(inside!=null){Leave();yield return Settle();}
+            if(r.name=="barber"){
+                yield return StepIn(i,0);
+                if(inside==room){
+                    game.Counter125Stand(r,new Vector2(1.55f,2.7f),new Vector2(1.72f,3.42f));
+                    yield return Seconds(.65f);
+                }
+                var clerk=room.guests.Find(g=>g.Counter125Desk!=null);
+                Check(inside==room&&clerk!=null&&clerk.Counter125Head>10,"counter125 greeted on re-entry");
+                if(inside!=null){Leave();yield return Settle();}
+                Check(clerk!=null&&clerk.Counter125Target<0&&clerk.Counter125Seen==0,"counter125 exit during greeting");
+            }
             yield return Outside(i,0);
             for(int d=1;d<doors[i].Length;d++)yield return OtherDoor(i,d);
         }
@@ -575,7 +712,10 @@ namespace Amherst
             yield return Arrive(bar,0);
             yield return StepIn(bar,0);
             Valley.RequestHour(18.5f,true);
+            if(inside!=null)game.Rooms19Put(inside.room.Map(1.55f,2.7f));
             yield return Seconds(1);
+            if(inside!=null)foreach(var g in inside.guests)if(g.Counter125Desk!=null)
+                Check(g.Counter125Seen==0&&g.Counter125Head<.2f,"counter125 closed");
             string said=game.Pad16Toast;
             bool still=inside!=null;
             float began=Time.realtimeSinceStartup;
@@ -853,6 +993,14 @@ namespace Amherst
     }
     public sealed partial class Homecoming
     {
+        internal (Vector3 left,Vector3 right) Counter125Feet(Rooms19Guest guest){
+            var rig=(CastRig)guest.rig;
+            return (rig.left.ankle.position,rig.right.ankle.position);
+        }
+        internal void Counter125Stand(Rooms19Room room,Vector2 at,Vector2 toward){
+            Rooms19Put(room.Map(at.x,at.y));
+            bodyAngle=Rooms19Heading=WorldData.Heading(room.Map(toward.x,toward.y)-player);
+        }
         internal void Rooms19Put(Vector2 at){player=lastPose=at;}
         internal bool Rooms19RealWalk=>Move10On;
         internal float Rooms19Rain=>rain;
