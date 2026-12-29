@@ -33,7 +33,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Quest84First=20,Quest84Count=21;
+        internal const int Quest84First=20,Quest84Count=33;
         const string Quest84Key="amherst.quests84.v1";
 
         // One object per quest, made once. Its fields are the state of the quest that runs, and Begin resets them.

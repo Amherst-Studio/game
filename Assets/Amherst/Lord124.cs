@@ -18,7 +18,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Lord124Kind=40;
+        internal const int Lord124Kind=52;
         static readonly string[] Lord124Ids={"lord.orders","lord.duel","lord.reckoning","lord.flight","lord.watch"};
         internal int Lord124Mask{
             get{
@@ -31,7 +31,7 @@ namespace Amherst
         internal sealed class Lord124:Quest84
         {
             internal const int Arrival=0,Talk=1,Shop=2,Meter=3,Bus=4,Report=5,Duel=6,Truth=7,
-                Flight=8,Search=9,Return=10,Depart=11,Orders=12,Wind=13,Find=14,Vanish=15;
+                Flight=8,Search=9,Return=10,Depart=11,Orders=12,Wind=13,Find=14,Vanish=15,Lord126Closing=16;
             static readonly Vector2[] sites={new(-367,1641),new(-346,1617),new(-484,1563)};
             static readonly Vector2 counter=new(-375,1585);
             static readonly string[] options={"Take his orders","Dispute his title","Tell him what people think","Scare him off","Send him home"};
@@ -45,6 +45,7 @@ namespace Amherst
             float elapsed,limit;
             Vector2 meter;
             bool greeted;
+            string lord126Failure;
             internal override string Title=>"By Royal Decree";
             internal override string Id=>"lord124";
             internal override bool HasAlt=>false;
@@ -84,9 +85,11 @@ namespace Amherst
                 host.Events16Say(row.actor==0?"Lord Amherst":row.actor==2?"Resident":entrance==1?"Moderator":entrance==2?"Librarian":"Neighbor",
                     row.text,Mathf.Max(2.25f,row.text.Length*.065f));
                 host.Lord124Speak();
-                host.events16Folk[1].act84=(byte)(row.actor==1?2:0);
-                host.events16Folk[2].act84=(byte)(row.actor==2?2:0);
-                if(phase!=Flight)man.act84=(byte)(row.actor!=0?0:line==30?3:line==31?6:line is 34 or 36 or 38?4:1);
+                for(int i=1;i<=2;i++){
+                    ref var resident=ref host.events16Folk[i];
+                    if(!resident.down&&resident.act84!=27)resident.act84=(byte)(row.actor==i?2:0);
+                }
+                if(phase!=Flight&&phase!=Vanish)man.act84=(byte)(row.actor!=0?0:line==30?3:line==31?6:line is 34 or 36 or 38?4:1);
             }
             void Goal(int next,Vector2 at,string text){
                 phase=next;index=0;elapsed=0;
@@ -94,7 +97,9 @@ namespace Amherst
                 host.events16GoalLine=text;
             }
             internal override void Greet(Homecoming g){
-                if(greeted||!g.Lord124Nearby(origin))return;
+                if(phase!=Arrival||greeted||!g.Lord124Nearby(origin))return;
+                // Walking in from the edge can take most of the ignore window.
+                host.events16Age=host.idle42=0;
                 greeted=true;Say(entrance*4);index=1;
             }
             bool Near(Homecoming g,Vector2 at,float distance)=>(g.Events16Player-at).sqrMagnitude<=distance*distance;
@@ -123,12 +128,12 @@ namespace Amherst
                         Ask(0);break;
                     case Shop:
                         if(!g.MeterTown84(Vector2.Lerp(counter,origin,.42f),out meter,out var sidewalk)){
-                            Say(54);host.Events16FailKind(g,"no meter");return;
+                            Lord126Close("no meter",54);return;
                         }
                         Goal(Meter,sidewalk,"2/3   Arrest the parking meter");Say(19);break;
                     case Meter:
                         var stop=g.Lord124Stop(counter);
-                        if(stop==default||(stop-origin).sqrMagnitude>145*145){Say(52);host.Events16FailKind(g,"no bus");return;}
+                        if(stop==default||(stop-origin).sqrMagnitude>145*145){Lord126Close("no bus",52);return;}
                         Goal(Bus,stop,"3/3   Flag down the prison coach");Say(g.BrokenTown84(meter)?54:21);break;
                     case Bus:Goal(Report,man.at,"Report back to the general");Say(24);break;
                     case Report:Goal(Orders,man.at,"Orders carried out");Say(25);break;
@@ -140,7 +145,7 @@ namespace Amherst
                 if(phase!=Talk)return;
                 if(!Near(g,man.at,6)){Ask(page);return;}
                 if(pick==2&&count-page!=3){Ask(count-page>3?page+2:0);return;}
-                if(page+pick>=count){host.Events16FailKind(g,"walked away");return;}
+                if(page+pick>=count){Lord126Close("walked away",53);return;}
                 ending=choices[page+pick];
                 switch(ending){
                     case 0:Goal(Shop,counter,"1/3   Collect tribute outside the shop");Say(17);break;
@@ -157,12 +162,23 @@ namespace Amherst
             }
             internal override void Hit(Homecoming g,int folk,float harm){
                 if(folk==0)Run(g);
-                else host.Events16FailKind(g,"assault");
+                else if(phase is not (Vanish or Lord126Closing))Lord126Close("assault",53);
             }
-            void Run(Homecoming g){
-                if(phase is Flight or Depart or Vanish||man.act84==5)return;
+            void Lord126Dismiss(){
                 host.events20Asking=false;
                 host.events16AskQ=host.events16Ask0=host.events16Ask1=host.events16Ask2="";
+            }
+            void Lord126Close(string why,int line){
+                Lord126Dismiss();
+                lord126Failure=why;
+                man.pace=0;
+                host.events16Age=host.idle42=0;
+                Goal(Lord126Closing,man.at,"");
+                Say(line);
+            }
+            void Run(Homecoming g){
+                if(phase is Flight or Depart or Vanish or Lord126Closing||man.act84==5)return;
+                Lord126Dismiss();
                 host.events16Joined=true;
                 ending=3;Goal(Flight,origin,"He is running for the circle");
                 man.act84=0;man.goal=origin;man.pace=4.6f;Say(39);
@@ -179,8 +195,7 @@ namespace Amherst
                 elapsed+=dt;
                 bool quiet=host.events16SayLeft<=0;
                 if(phase==Arrival){
-                    Greet(g);
-                    if(!greeted)return;
+                    if(!greeted){Greet(g);return;}
                     if((man.at-origin).sqrMagnitude<.02f&&man.pace==0){
                         var goal=origin+Vector2.up*3.8f;
                         if(host.Foot42(g,goal)){man.goal=goal;man.pace=1.32f;}
@@ -189,7 +204,13 @@ namespace Amherst
                     if(quiet&&index<9){Say(index<4?entrance*4+index:8+index);index++;}
                     return;
                 }
-                if((limit+=dt)>240){host.Events16FailKind(g,"late");return;}
+                // Keep the lease alive while friends receive and play the last line.
+                if(phase==Lord126Closing){
+                    if(quiet)host.Events16FailKind(g,lord126Failure);
+                    return;
+                }
+                if(phase==Talk&&!g.Lord124Nearby(man.at)){Lord126Close("walked away",53);return;}
+                if(phase!=Vanish&&(limit+=dt)>240){Lord126Close("late",48);return;}
                 if(phase==Find){
                     // Test one bearing per frame so a blocked street never stalls driving.
                     var p=origin+WorldData.Direction(candidate++*2.399963f)*100;
@@ -200,17 +221,18 @@ namespace Amherst
                 if(phase==Vanish){
                     if(elapsed>.18f)man.act84=5;
                     if(elapsed<.65f)return;
-                    Say(49+entrance);
-                    host.Events16Finish(g,prizes[ending],0,Title);
+                    if(index==0){index=1;Say(49+entrance);return;}
+                    if(!quiet)return;
+                    bool repeat=(host.Lord124Mask&(1<<ending))!=0;
+                    host.Events16Finish(g,repeat?Prize.None:prizes[ending],0,Title);
                     return;
                 }
                 if(phase==Flight||phase==Depart){
                     bool back=(man.at-origin).sqrMagnitude<.36f;
                     if(back)man.pace=0;
-                    if(!back&&elapsed>7){host.Events16FailKind(g,"blocked");return;}
+                    if(!back&&elapsed>7){Lord126Close("blocked",48);return;}
                     if(phase==Flight&&quiet){if(index++==0&&!back)Say(40);else if(back){Say(41);Finish();}}
                     else if(phase==Depart&&back&&elapsed>1.1f&&quiet){
-                        if((host.Lord124Mask&(1<<ending))!=0){host.Events16FailKind(g,"already settled");return;}
                         Goal(Vanish,origin,"");
                     }
                     return;
@@ -238,10 +260,6 @@ namespace Amherst
                 if(host.Lord124Mask==31)host.done84.Add(Id);
                 g.Lord124Award();
                 host.Events16Save();
-            }
-            internal override void Failed(Homecoming g,string why){
-                if(why=="late"||why=="blocked")Say(48);
-                else if(why=="walked away")Say(53);
             }
             internal override void Draw(Homecoming g,WorldData data){
                 g.Lord124Load();

@@ -70,7 +70,7 @@ namespace Amherst
                 Lord124Load();
                 if(!lord124Kit.ready)continue;
                 if(lord124Caps[i]==null){
-                    lord124Heads[i]=rig;lord124Caps[i]=Lord124Cap(rig,2);
+                    lord124Heads[i]=rig;lord124Caps[i]=Lord124Cap(rig);
                 }
                 props32Dress.Step();
                 lord124Caps[i].Show((rig.body.position-Valley.CamPos).sqrMagnitude);
