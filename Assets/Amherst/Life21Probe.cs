@@ -49,7 +49,7 @@ namespace Amherst
     {
         sealed class Life21Audit {
             internal int stops128Caps;
-            public int failures,samples,slow,turns,heads,offenders,impacts,stages,pictures;
+            public int failures,samples,slow,turns,heads,offenders,impacts,stages,entered,pictures;   // stages: seen long enough for a picture. entered: every stage of this run.
             public float peakYaw,longest;
             public readonly double[] part=new double[5];
             public int slowNotes,offNotes;
@@ -1267,10 +1267,12 @@ namespace Amherst
                 road=r;to=i;break;
             }
             if(road==null){audit.Check(false,"sidewalk driver road 594 missing");yield break;}
-            audit.longest=0;audit.offenders=0;
+            audit.longest=0;audit.offenders=0;audit.entered=0;
             yield return Life21RoadRun(road,to,false,1);
-            audit.Check(audit.driver&&(audit.stages&(1<<(int)Life21Stage.Back))!=0&&audit.offenders==0,
-                $"sidewalk driver road 594 emerged={audit.driver} longest={audit.longest:F2}s violations={audit.offenders}");
+            // Two cars off their lane are left on the first tick of Back, long before its picture.
+            bool back=(audit.entered&(1<<(int)Life21Stage.Back))!=0;
+            audit.Check(audit.driver&&back&&audit.offenders==0,
+                $"sidewalk driver road 594 emerged={audit.driver} back={back} longest={audit.longest:F2}s violations={audit.offenders}");
         }
         internal IEnumerator Life21Probe(){
             var parts=Life21Parts35();
