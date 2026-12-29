@@ -18,7 +18,10 @@ namespace Amherst
 
         NativeArray<Vector3> rest,flat,work,normals;
         NativeArray<Vector4> stockTangents,tangents;
-        NativeArray<int> triangles;
+        NativeArray<int> triangles,visible126;
+        NativeArray<Vector2> uv126;
+        readonly Matrix4x4 frame126;
+        readonly int coat126;
         NativeArray<Weight> weights;
         NativeArray<Box> boxes;
         readonly float3x3 toBody,fromBody;
@@ -31,7 +34,8 @@ namespace Amherst
         internal NativeArray<Vector3> Work=>work;
         internal NativeArray<Vector3> Normals=>normals;
         internal NativeArray<int> Triangles=>triangles;
-        internal int MeshBytes { get; }
+        internal int MeshBytes { get; private set; }
+        internal NativeArray<int> Shown126=>visible126.IsCreated?visible126:triangles;
 
         static NativeArray<T> Buffer<T>(int n) where T:unmanaged =>
             new NativeArray<T>(n,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
@@ -39,6 +43,7 @@ namespace Amherst
         internal Deform124Skin(Mesh readable,Matrix4x4 toBody,Bounds cage)
         {
             original=readable.bounds;
+            frame126=toBody;
             this.toBody=new float3x3((Vector3)toBody.GetColumn(0),(Vector3)toBody.GetColumn(1),(Vector3)toBody.GetColumn(2));
             fromBody=math.inverse(this.toBody);
             scale=new float3(4,3,8)/math.max((float3)cage.size,.001f);
@@ -55,6 +60,7 @@ namespace Amherst
                     stockTangents=Buffer<Vector4>(nt); tangents=Buffer<Vector4>(nt);
                     if(nt>0)data.GetTangents(stockTangents);
                     int count=0;
+                    coat126=data.GetSubMesh(0).indexCount;
                     for(int s=0;s<data.subMeshCount;s++)count+=data.GetSubMesh(s).indexCount;
                     triangles=Buffer<int>(count);
                     for(int s=0,at=0;s<data.subMeshCount;s++){
@@ -105,7 +111,8 @@ namespace Amherst
             [WriteOnly,NativeDisableParallelForRestriction] public NativeArray<Vector4> tangents;
             [WriteOnly] public NativeArray<Box> boxes;
             public float3x3 toBody,fromBody;
-            public float3 scale;
+            public float3 scale,origin126;
+            public Deform126Steel steel126;
 
             public void Execute(int batch){
                 int start=batch*Batch,end=math.min(start+Batch,rest.Length);
@@ -117,15 +124,16 @@ namespace Amherst
                     float3 cx=(float3)nodes[k+21]-c,dx=(float3)nodes[k+26]-d;
                     a+=ax*t.x; b+=bx*t.x; c+=cx*t.x; d+=dx*t.x;
                     float3 rear=math.lerp(a,b,t.y),front=math.lerp(c,d,t.y);
-                    float3 p=(float3)rest[i]+math.mul(fromBody,math.lerp(rear,front,t.z));
-                    work[i]=p; lo=math.min(lo,p); hi=math.max(hi,p);
-
                     // Differentiate the same eight weights. The cofactor transforms the
                     // authored normal without rounding hard edges or splitting UV seams.
                     var rate=math.select(scale,0f,((w.cell>>8)&new int3(1,2,4))!=0);
                     float3 gx=math.lerp(math.lerp(ax,bx,t.y),math.lerp(cx,dx,t.y),t.z)*rate.x;
                     float3 gy=math.lerp(b-a,d-c,t.z)*rate.y,gz=(front-rear)*rate.z;
-                    var j=float3x3.identity+math.mul(fromBody,math.mul(new float3x3(gx,gy,gz),toBody));
+                    Vector3 shift=math.lerp(rear,front,t.z),sx=gx,sy=gy,sz=gz;
+                    steel126.Fold(math.mul(toBody,(float3)rest[i])+origin126,ref shift,ref sx,ref sy,ref sz);
+                    float3 p=(float3)rest[i]+math.mul(fromBody,(float3)shift);
+                    work[i]=p; lo=math.min(lo,p); hi=math.max(hi,p);
+                    var j=float3x3.identity+math.mul(fromBody,math.mul(new float3x3(sx,sy,sz),toBody));
                     float3 source=flat[i];
                     var cofactor=new float3x3(math.cross(j.c1,j.c2),math.cross(j.c2,j.c0),math.cross(j.c0,j.c1));
                     var normal=math.normalizesafe(math.mul(cofactor,source),source);
@@ -139,13 +147,36 @@ namespace Amherst
             }
         }
 
-        internal JobHandle Schedule(NativeArray<Vector3> displacement,JobHandle after=default){
+        internal JobHandle Schedule(NativeArray<Vector3> displacement,Deform126Steel steel){
             var job=new Bend {
                 weights=weights,rest=rest,flat=flat,stockTangents=stockTangents,nodes=displacement,
-                work=work,normals=normals,tangents=tangents,boxes=boxes,toBody=toBody,fromBody=fromBody,scale=scale
+                work=work,normals=normals,tangents=tangents,boxes=boxes,toBody=toBody,fromBody=fromBody,scale=scale,
+                origin126=(Vector3)frame126.GetColumn(3),steel126=steel
             };
-            pending=job.ScheduleParallel(boxes.Length,1,JobHandle.CombineDependencies(pending,after));
+            pending=job.ScheduleParallel(boxes.Length,1,pending);
             return pending;
+        }
+
+        internal JobHandle Cut126(Mesh mesh,Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool paint,bool flap,JobHandle after){
+            if(!visible126.IsCreated){
+                visible126=Buffer<int>(triangles.Length);
+                using var snapshot=Mesh.AcquireReadOnlyMeshData(mesh);
+                var data=snapshot[0];
+                uv126=Buffer<Vector2>(flap&&data.HasVertexAttribute(VertexAttribute.TexCoord0)?rest.Length:0);
+                if(uv126.Length!=0)data.GetUVs(0,uv126);
+                MeshBytes+=4*visible126.Length+8*uv126.Length;
+            }
+            pending=new Deform126Cut{rest=rest,work=work,normals=normals,uv=uv126,triangles=triangles,visible=visible126,
+                form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap,coat=paint?coat126:0}
+                .Schedule(JobHandle.CombineDependencies(pending,after));
+            return pending;
+        }
+
+        internal void Indices126(Mesh target,bool stock){
+            if(!visible126.IsCreated)return;
+            var src=stock?triangles:visible126;
+            target.SetIndices(src,0,coat126,MeshTopology.Triangles,0,false);
+            if(coat126<src.Length)target.SetIndices(src,coat126,src.Length-coat126,MeshTopology.Triangles,1,false);
         }
 
         internal void Upload(Mesh target){
@@ -160,6 +191,7 @@ namespace Amherst
                 bounds.SetMinMax(box.lo,box.hi);
             }
             Write(target,bounds);
+            Indices126(target,false);
         }
 
         void Write(Mesh target,Bounds bounds){
@@ -176,14 +208,17 @@ namespace Amherst
         internal void Reset(Mesh copy){
             pending.Complete();
             work.CopyFrom(rest); normals.CopyFrom(flat);
+            if(visible126.IsCreated)visible126.CopyFrom(triangles);
             if(tangents.Length>0)tangents.CopyFrom(stockTangents);
             Write(copy,original);
+            Indices126(copy,true);
         }
 
         public void Dispose(){
             pending.Complete();
             Burst21.Free(ref rest); Burst21.Free(ref flat); Burst21.Free(ref work); Burst21.Free(ref normals);
             Burst21.Free(ref stockTangents); Burst21.Free(ref tangents); Burst21.Free(ref triangles);
+            Burst21.Free(ref visible126);Burst21.Free(ref uv126);
             Burst21.Free(ref boxes); Burst21.Free(ref weights);
         }
     }

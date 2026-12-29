@@ -1,0 +1,192 @@
+using Unity.Collections;
+using UnityEngine;
+using UnityEngine.Rendering;
+using S=Amherst.Deform124Solver;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        Material deform126Metal;
+        sealed class Deform126Loose {
+            internal Rigidbody rigid;
+            internal Mesh mesh;
+            internal MeshRenderer view;
+            internal BoxCollider box;
+            internal float life;
+        }
+        readonly Deform126Loose[] deform126Loose=new Deform126Loose[12];
+        int deform126Next;
+
+        static bool Deform126Trim(int id)=>id==Cars18.Taxi||id==Cars18.Police||id==Cars18.Ambulance;
+        static Deform126Steel Deform126Form(Wreck31Record r){
+            var state=r.deform124;
+            var size=state.bounds.size;
+            int id=Deform124Type(r.car);
+            var f=new Deform126Steel{bend=state.result,flags=r.damage.deform124Parts,
+                width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
+            if(Deform124Model(r.car.key)>=0||id<0){
+                f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
+                f.axle=Deform124Model(r.car.key)==1?1.325f:1.486f;
+                f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;f.radius=.37f;f.deck=true;
+            }else{
+                var b=Cars18.Body(id);
+                f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
+                f.trim=Deform126Trim(id);
+                f.axle=b.front;f.radius=b.radius;f.jamb=b.pieces[0].Pivot.z;
+                f.latch=b.pieces[0].panel52.box.min.z;
+                f.deck=id==Cars18.Sedan||id==Cars18.Muscle||id==Cars18.Taxi||id==Cars18.Police||
+                    id==Cars18.Sedan2||id==Cars18.WhiteSedan||id==Cars18.Orchard124;
+            }
+            return f;
+        }
+        static void Deform126Write(Mesh mesh,NativeList<Deform126Vertex> verts,NativeList<int> order){
+            int n=verts.Length;
+            const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            mesh.SetVertexBufferParams(n,deform124Layout);
+            mesh.SetVertexBufferData(verts.AsArray(),0,0,n,0,quiet);
+            mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+            mesh.SetIndexBufferData(order.AsArray(),0,0,n,quiet);
+            mesh.subMeshCount=1;
+            mesh.SetSubMesh(0,new SubMeshDescriptor(0,n){vertexCount=n});
+            mesh.RecalculateBounds();
+        }
+        static MeshRenderer Deform126Make(string name,Transform parent,int layer,out Mesh mesh){
+            mesh=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+            mesh.MarkDynamic();
+            var go=new GameObject(name){layer=layer};
+            go.transform.SetParent(parent,false);
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            return go.AddComponent<MeshRenderer>().Unbounced();
+        }
+        static void Deform126Parent(Crash8Shape_ body,Transform parent){
+            void Attach(MeshRenderer v){
+                if(!v)return;
+                if(v.transform.parent!=parent)v.transform.SetParent(parent,false);
+                v.enabled=true;
+            }
+            Attach(body.gap126);Attach(body.metal126);Attach(body.flap126);
+            if(body.flap126)body.flap126.sharedMaterial=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
+        }
+        static void Deform126Clear(Crash8Shape_ body,bool release){
+            static void Clear(MeshRenderer v,bool release){
+                if(!v)return;
+                v.gameObject.SetActive(false);
+                if(!release)return;
+                Destroy(v.GetComponent<MeshFilter>().sharedMesh);Destroy(v.gameObject);
+            }
+            Clear(body.gap126,release);Clear(body.metal126,release);Clear(body.flap126,release);
+            body.sprung126=0;
+        }
+        static void Deform126Layer(Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
+            NativeList<Deform126Vertex> verts,NativeList<int> order){
+            if(verts.Length==0){if(view)view.gameObject.SetActive(false);return;}
+            var parent=body.fleet?body.parent126:body.root;
+            if(!view)view=Deform126Make(name,parent,body.fleet?0:8,out _);
+            view.enabled=parent;
+            view.sharedMaterial=material;
+            Deform126Write(view.GetComponent<MeshFilter>().sharedMesh,verts,order);
+            view.gameObject.SetActive(true);
+        }
+        // Budget the cover, exposed edges and each dropped part independently.
+        bool Deform126Upload(Deform124Worker w,Crash8Shape_ body,int step){
+            var cuts=w.cut126;
+            switch(step){
+                case 0:
+                    Deform126Layer(body,ref body.gap126,"Crash8 gaps",crash8DeadLamp,cuts.black,cuts.order);
+                    break;
+                case 1:
+                    if(!deform126Metal&&(cuts.steel.Length>0||cuts.bulbL.Length>0||cuts.bulbR.Length>0)){
+                        deform126Metal=new Material(crash8DeadLamp){name="Exposed steel"};
+                        deform126Metal.SetColor("_BaseColor",new Color(.47f,.51f,.54f));
+                        deform126Metal.SetFloat("_Smoothness",.44f);deform126Metal.SetFloat("_Metallic",.76f);
+                    }
+                    Deform126Layer(body,ref body.metal126,"Crash8 metal",deform126Metal,cuts.steel,cuts.order);
+                    break;
+                case 2:
+                    Material paint=null;
+                    if(body.parent126)paint=body.trim126?body.trim126:body.parent126.GetComponent<MeshRenderer>().sharedMaterial;
+                    else if(!body.fleet)foreach(var p in body.parts)if(p.paint&&p.view){paint=p.view.sharedMaterial;break;}
+                    Deform126Layer(body,ref body.flap126,"Crash8 hood",paint,cuts.hood,cuts.order);
+                    body.pin126=new Vector3(0,w.steel126.Cap,w.steel126.Hinge);
+                    if((w.broken126&S.Hood)!=0)body.sprung126=1.4f;
+                    Deform126Flap(w.record,0);
+                    break;
+                case 3:case 4:case 5:case 6:
+                    int bit=step==3?S.LeftMirror:step==4?S.RightMirror:step==5?S.DropL126:S.DropR126;
+                    if((w.broken126&bit)!=0&&cuts.Loose(bit).Length!=0)Deform126Drop(w,bit);
+                    break;
+                default:return false;
+            }
+            return true;
+        }
+        void Deform126Flap(Wreck31Record r,float dt){
+            var body=r.deform124.shape;
+            if(!body.flap126||!body.flap126.gameObject.activeSelf)return;
+            float velocity=dt>0?Vector3.Distance(r.car.at,body.last126)/dt:0;
+            body.last126=r.car.at;
+            float gust=Mathf.Clamp01((r.car.key==Wreck31Active&&motoring?Mathf.Abs(speed):velocity)/22);
+            body.sprung126=Mathf.Max(0,body.sprung126-dt);
+            float age=1.4f-body.sprung126;
+            float bounce=body.sprung126>0?Mathf.Exp(-age*2.8f)*Mathf.Sin(age*17)*24:0;
+            float angle=Mathf.Max(2,9+bounce+gust*(6+Mathf.Sin(Valley.Time*15)*5));
+            Doors18.Turn(body.flap126.transform,body.pin126,Quaternion.Euler(-angle,0,0));
+        }
+
+        void Deform126Drop(Deform124Worker worker,int bit){
+            int index=deform126Next;
+            deform126Next=(index+1)%deform126Loose.Length;
+            var piece=deform126Loose[index];
+            if(piece==null){
+                piece=deform126Loose[index]=new Deform126Loose();
+                GameObject go;
+                if(Valley.Headless)go=new GameObject("Loose car part"){layer=Solid8DebrisLayer};
+                else{
+                    piece.view=Deform126Make("Loose car part",null,Solid8DebrisLayer,out piece.mesh);
+                    go=piece.view.gameObject;
+                }
+                go.SetActive(false);
+                piece.box=go.AddComponent<BoxCollider>();
+                piece.rigid=go.AddComponent<Rigidbody>();
+                piece.rigid.interpolation=RigidbodyInterpolation.Interpolate;
+                piece.rigid.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+            }
+            var rigid=piece.rigid;
+            rigid.gameObject.SetActive(false);
+            var car=worker.record.car;
+            bool mirror=bit==S.LeftMirror||bit==S.RightMirror;
+            float side=bit==S.LeftMirror||bit==S.DropL126?-1:1;
+            var form=worker.steel126;
+            // The authority can place the same solid without loading the render mesh.
+            var mount=mirror?new Vector3(side*(form.width+.055f),form.height*.68f,form.jamb-.22f):
+                new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
+            piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
+            if(piece.view){
+                Deform126Write(piece.mesh,worker.cut126.Loose(bit),worker.cut126.order);
+                piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
+            }
+            var center=piece.mesh?piece.mesh.bounds.center:mount;
+            piece.box.center=center;
+            rigid.mass=mirror?.66f:1.45f;
+            var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
+            rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+            rigid.gameObject.SetActive(true);
+            rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
+            rigid.linearVelocity=car.turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);
+            rigid.angularVelocity=car.turn*new Vector3(4,side*5,side*3);
+            piece.life=14;
+        }
+        void Deform126Sweep(float dt){
+            foreach(var piece in deform126Loose){
+                if(piece==null||piece.life<=0)continue;
+                piece.life-=dt;
+                if(piece.life<=0)piece.rigid.gameObject.SetActive(false);
+            }
+        }
+        void Deform126Dispose(){
+            foreach(var p in deform126Loose)if(p!=null){Destroy(p.mesh);Destroy(p.rigid.gameObject);}
+            System.Array.Clear(deform126Loose,0,deform126Loose.Length);
+            if(deform126Metal)Destroy(deform126Metal);
+        }
+    }
+}

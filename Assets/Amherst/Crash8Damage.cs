@@ -22,10 +22,8 @@ namespace Amherst
             internal Matrix4x4 toBody;
             internal Material[] materials,broken;
             internal Bounds bounds;
-            internal Vector3 home;
-            internal Quaternion restTurn;
             internal bool paint,lens,glass,moved;
-            internal int mount,split;
+            internal int split;
             internal int[] lampIndices;
         }
         // Triangles laid just proud of the body: scrapes and cracks.
@@ -41,6 +39,11 @@ namespace Amherst
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
             public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
             public Transform root;
+            internal MeshRenderer flap126,gap126,metal126;
+            internal Vector3 pin126,last126;
+            internal float sprung126;
+            internal Transform parent126;
+            internal Material trim126;
             public float deepest;
             public int hits;
             public bool gt,personal,fleet;
@@ -55,7 +58,7 @@ namespace Amherst
         readonly Dictionary<long,Transform> deform124Friends=new Dictionary<long,Transform>(5);
         Material crash8CrackInk,crash8DeadLamp;
         Texture2D crash8Cracks;
-        const float Crash8MaxDent=.92f,Crash8WheelKeep=.41f,Crash8FlankMost=.21f;
+        const float Crash8MaxDent=.92f,Crash8WheelKeep=.41f,Crash8FlankMost=.25f;
         float Crash8Deepest=>wreck31.TryGetValue(Wreck31Active,out var r)?r.deform124?.result.peak??0:0;
         int crash8Dents;                  // dented traffic copies alive
         int crash8DentHits;double crash8DentWorst;   // worst main-thread cost added to one frame
@@ -92,7 +95,6 @@ namespace Amherst
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
                 part.glass=m!=null&&m==windshield;
                 if(part.glass)SamplePane80(made.pane80,copy.vertices,copy.triangles,part.toBody);
-                Deform124Mount(part);
                 part.copy.name=stock.name;
                 // Buffers exist before the first hit, so the swap costs nothing then.
                 copy.MarkDynamic();copy.UploadMeshData(false);
@@ -137,21 +139,6 @@ namespace Amherst
             var c=p.toBody.MultiplyVector(Vector3.forward*extent.z);
             static Vector3 Abs(Vector3 v)=>new Vector3(Mathf.Abs(v.x),Mathf.Abs(v.y),Mathf.Abs(v.z));
             return p.bounds=new Bounds(p.toBody.MultiplyPoint3x4(box.center),2*(Abs(a)+Abs(b)+Abs(c)));
-        }
-        static void Deform124Mount(Crash8Part p){
-            var t=p.filter.transform;
-            p.home=t.localPosition;p.restTurn=t.localRotation;
-            var b=p.bounds;var v=b.center;
-            // A single welded body must stay in one piece. Only separate mounts can hang loose.
-            if(!p.glass&&!p.lens){
-                if(Mathf.Abs(v.x)>.84f&&b.size.z<.38f&&v.y>.74f&&v.y<1.24f)
-                    p.mount=v.x<0?Solver.LeftMirror:Solver.RightMirror;
-                else if(Mathf.Abs(v.z)>1.8f&&b.size.z<.72f&&b.size.x>1.15f&&v.y<.63f)
-                    p.mount=v.z<0?Solver.Back:Solver.Front;
-                else if(p.paint&&b.size.x>1&&b.min.z>.42f&&v.y>.66f)p.mount=Solver.Hood;
-                else if(p.paint&&Mathf.Abs(v.x)>.63f&&b.size.z>.72f&&b.size.z<1.8f&&Mathf.Abs(v.z)<.6f)
-                    p.mount=v.x<0?Solver.LeftDoor:Solver.RightDoor;
-            }
         }
         void Deform124Layers(Crash8Shape_ body){
             int panes=0,bulbs=0;
@@ -202,9 +189,10 @@ namespace Amherst
             layer.Clear();
             foreach(var part in body.parts){
                 if(!part.glass)continue;
-                var tri=part.triangles;
+                var tri=part.skin.Shown126;
                 for(int t=0;t<tri.Length;t+=3){
                     int a=tri[t],b=tri[t+1],c=tri[t+2];
+                    if(a==b)continue;
                     var pa=part.toBody.MultiplyPoint3x4(part.work[a]);var pb=part.toBody.MultiplyPoint3x4(part.work[b]);var pc=part.toBody.MultiplyPoint3x4(part.work[c]);
                     var mid=(pa+pb+pc)/3;
                     if(mid.y<.58f||(mid-body.screenAt).sqrMagnitude>1.25f)continue;
@@ -230,7 +218,7 @@ namespace Amherst
             layer.Clear();
             foreach(var p in body.parts){
                 if(!p.lens)continue;
-                var tri=p.triangles;
+                var tri=p.skin.Shown126;
                 int good=0,bad=tri.Length;
                 for(int t=0;t<tri.Length;t+=3){
                     int a=tri[t],b=tri[t+1],c=tri[t+2];
@@ -241,12 +229,12 @@ namespace Amherst
                     p.lampIndices[j]=a;p.lampIndices[j+1]=b;p.lampIndices[j+2]=c;
                 }
                 if(good==tri.Length)continue;
+                // Each cut restores the full index layout, including a repeated hit on a dead lamp.
+                p.copy.subMeshCount=2;
+                p.copy.SetTriangles(p.lampIndices,0,good,0,false);
+                p.copy.SetTriangles(p.lampIndices,bad,tri.Length-bad,1,false);
                 if(p.split!=mask){
-                    p.split=mask;
-                    p.copy.subMeshCount=2;
-                    p.copy.SetTriangles(p.lampIndices,0,good,0,false);
-                    p.copy.SetTriangles(p.lampIndices,bad,tri.Length-bad,1,false);
-                    p.view.sharedMaterials=p.broken;
+                    p.split=mask;p.view.sharedMaterials=p.broken;
                     if(sound)LifeFx82("fx.lens82",p.view.bounds.center,.35f);
                 }
                 float cx=(p.bounds.max.x+Mathf.Max(0,p.bounds.min.x))*.5f;
@@ -320,7 +308,6 @@ namespace Amherst
                 if(!p.filter||p.filter.transform.parent!=local.root)continue;
                 var child=model.GetChild(p.filter.transform.GetSiblingIndex());
                 if(child.TryGetComponent<MeshFilter>(out var filter))filter.sharedMesh=p.stock;
-                if(p.mount!=0)child.SetLocalPositionAndRotation(p.home,p.restTurn);
                 if(p.split!=0)child.GetComponent<MeshRenderer>().sharedMaterials=p.materials;
             }
             if(wreck31.TryGetValue(key,out var r)&&r.deform124!=null&&r.deform124.running==null)Deform124Queue(r,default);
@@ -380,11 +367,11 @@ namespace Amherst
                 var copy=Instantiate(p.copy);
                 copy.name=p.stock.name;copy.SetVertices(p.rest);copy.SetNormals(p.flat);p.skin.RestoreTangents(copy);
                 if(p.split!=0){copy.subMeshCount=1;copy.SetIndices(p.triangles,MeshTopology.Triangles,0);}
+                p.skin.Indices126(copy,true);
                 copy.RecalculateBounds();
                 var view=child.GetComponent<MeshRenderer>();
                 var one=new Crash8Part{filter=filter,view=view,copy=copy,stock=p.stock,materials=view.sharedMaterials,
-                    toBody=p.toBody,bounds=p.bounds,glass=p.glass,lens=p.lens,paint=p.paint,
-                    mount=p.mount,home=p.home,restTurn=p.restTurn};
+                    toBody=p.toBody,bounds=p.bounds,glass=p.glass,lens=p.lens,paint=p.paint};
                 one.skin=new Deform124Skin(copy,p.toBody,r.deform124.bounds);
                 shape.parts.Add(one);
                 return;
@@ -403,11 +390,14 @@ namespace Amherst
             if(body.parts.Count>1)glass=body.parts[1].copy;
             return body.parts[0].copy;
         }
-        internal void Deform124Pane(Mesh shell,Transform parent){
+        internal void Deform124Pane(Mesh shell,Transform parent,Material trim){
             foreach(var r in wreck31Live){
                 var shape=r.deform124?.shape;
                 if(shape==null||shape.root||shape.parts.Count==0||shape.parts[0].copy!=shell)continue;
+                shape.parent126=parent;
+                if(Deform126Trim(r.car.type))shape.trim126=trim;
                 shape.screen.go.transform.SetParent(parent,false);
+                Deform126Parent(shape,parent);
                 shape.screen.go.GetComponent<MeshRenderer>().enabled=true;
                 break;
             }
@@ -417,18 +407,9 @@ namespace Amherst
             var value=state.result;
             int parts=r.damage.deform124Parts;
             state.meshBytes=0;body.deepest=value.peak;
-            foreach(var p in body.parts){
-                state.meshBytes+=p.skin.MeshBytes;
-                if((p.mount&parts)==0||!p.filter)continue;
-                bool mirror=(p.mount&(Solver.LeftMirror|Solver.RightMirror))!=0;
-                bool hood=p.mount==Solver.Hood;
-                float side=p.bounds.center.x<0?-1:1;
-                var fall=mirror?new Vector3(0,-.074f,-.038f):hood?Vector3.up*.032f:Vector3.down*.021f;
-                var twist=mirror?Quaternion.Euler(17,side*36,-side*48):hood?Quaternion.Euler(-3,0,0):Quaternion.Euler(0,0,side*1.4f);
-                // Rotate about the part, not the origin of the imported car.
-                var pivot=p.bounds.center;
-                p.filter.transform.SetLocalPositionAndRotation(p.home+fall+pivot-twist*pivot,twist*p.restTurn);
-            }
+            foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
+            if(w.cutNeeded126)
+                state.meshBytes+=72*(w.cut126.black.Length+w.cut126.steel.Length+w.cut126.hood.Length);
             if((parts&Solver.Glass)!=0){
                 bool first=body.screen.indices.Count==0;
                 body.screenAt=value.crack;
@@ -448,7 +429,6 @@ namespace Amherst
             foreach(var p in body.parts){
                 if(!p.filter)continue;
                 p.filter.sharedMesh=p.stock;p.moved=false;
-                if(p.mount!=0)p.filter.transform.SetLocalPositionAndRotation(p.home,p.restTurn);
                 if(p.split!=0){
                     p.split=0;p.copy.subMeshCount=1;
                     p.copy.SetIndices(p.triangles,MeshTopology.Triangles,0);
@@ -462,6 +442,7 @@ namespace Amherst
             Car10Clear(body);
             if(body.hits==0&&body.deepest==0&&(body.parts.Count==0||!body.parts[0].moved))return;
             Deform124Reset(body);
+            Deform126Clear(body,false);
             foreach(var p in body.parts)p.skin.Reset(p.copy);
             static void Clear(Crash8Layer layer){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
             Clear(body.scratch);Clear(body.screen);Clear(body.lamp);
@@ -469,6 +450,7 @@ namespace Amherst
         }
         void Deform124Destroy(Crash8Shape_ body){
             if(body.fleet)crash8Dents--;
+            Deform126Clear(body,true);
             Deform124Reset(body);
             foreach(var p in body.parts){
                 p.skin?.Dispose();
