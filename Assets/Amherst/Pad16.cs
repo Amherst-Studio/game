@@ -102,6 +102,8 @@ namespace Amherst
         internal Vector2 pad16MenuStick;
         internal float pad16MenuZoom;
         internal bool filter31,pad16MenuPin,pad30Center,pad30Ride,pad30Find;
+        internal bool map126Go;
+        float map126Pressed=-1;
         internal int pad30Cycle;
         internal Vector2 pad30Jump;
         internal Gamepad pad16Virtual;
@@ -186,6 +188,8 @@ namespace Amherst
             pad16Punch=false;pad16Jog=false;pad16Radio=false;pad16RadioLeft=pad16RadioRight=false;
             pad16Gas=pad16Turn=0;pad16LookYaw=pad16LookPitch=0;pad16OrbitX=pad16OrbitY=pad16Zoom=0;
             pad16MenuStick=Vector2.zero;pad16MenuZoom=0;pad16MenuPin=pad30Center=pad30Ride=pad30Find=false;
+            map126Go=false;
+            if(Valley.Page!=1)map126Pressed=-1;
             filter31=false;pad30Cycle=0;pad30Jump=default;
             if(!pad16Live)return;
             if(Valley.Testing&&!pad16Probe)return;
@@ -304,7 +308,13 @@ namespace Amherst
                     pad16MenuZoom=Mathf.Clamp(right.y+rt-lt,-1,1);
                     pad16MenuPin=southTap;
                     pad30Center=westTap;
-                    pad30Ride=northTap;
+                    // A tap starts a ride. Hold to travel instantly.
+                    if(northTap)map126Pressed=Time.unscaledTime;
+                    if(map126Pressed>=0){
+                        map126Go=Time.unscaledTime-map126Pressed>=.65f;
+                        pad30Ride=!north&&!map126Go;
+                        if(!north||map126Go)map126Pressed=-1;
+                    }
                     pad30Find=lsTap;
                     filter31=rs&&!pad16RsWas;
                     pad30Cycle=rb&&!pad16RbWas?1:lb&&!pad16LbWas?-1:0;
@@ -442,6 +452,7 @@ namespace Amherst
             pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Cmd.None;
             pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=pad16Sprint=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
+            map126Pressed=-1;
             pad16MenuWas=pad16ViewWas=false;
             pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;
             pad16PhoneDir=pad16RadioDir=0;pad16Radio=pad16RadioLeft=pad16RadioRight=false;

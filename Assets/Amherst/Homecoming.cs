@@ -324,6 +324,8 @@ namespace Amherst
         }
         void Place(Vector2 position,float bearing,int layer=0){
             double began31=Time.realtimeSinceStartupAsDouble;
+            // The next passenger update would pull us back to the driver.
+            if(Coop16Riding)Coop16GetOut(false);
             if(Bike29Riding){Bike29Leave();Bike29Park(Bike29At,Bike29Bearing);}
             ResetTiming();
             lastActivity=Time.realtimeSinceStartupAsDouble;

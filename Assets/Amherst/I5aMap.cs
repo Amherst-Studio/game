@@ -79,11 +79,14 @@ namespace Amherst
             I2Bind("in",()=>zoom=Mathf.Min(1.25f,zoom*1.45f));
             I2Bind("fit",()=>Select(selection,true));
             i5aRouteButton=I2Bind("route-to",()=>{pin=previewPin;Navigate(selection);MenuCue76("waypoint");page=0;});
-            I2Bind("go",()=>{pin=previewPin;Jump(selection);Save();});
+            I2Bind("go",Map126Go);
             I2Bind("ride",I5aRide);
             i5aRouteButton.Focus();
             Pad30Open();
             MapOpen31();
+        }
+        void Map126Go(){
+            pin=previewPin;Jump(selection);Save();
         }
         void I5aRide(){
             if(summon124Active){page=0;Tell("Wait for your delivery first.");return;}

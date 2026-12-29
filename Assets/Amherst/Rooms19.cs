@@ -104,7 +104,7 @@ namespace Amherst
             if(atBlack!=null&&inside==null&&entering>=0&&(live[entering]==null||!game.Rooms19Walking||(game.Rooms19Player-enteredFrom).sqrMagnitude>5*5)){
                 atBlack=null;entering=-1;Uncut();
             }
-            Fade(dt);
+            if(!Valley.Paused)Fade(dt);
             // The walls are sorted out under the black of the fade, and written once the player is in.
             if(cut==null&&atBlack!=null&&inside==null&&entering>=0&&live[entering]!=null&&live[entering].ready)cut=new Rooms19Cut(game,live[entering]);
             cut?.Tick(dt,inside!=null);
@@ -133,7 +133,7 @@ namespace Amherst
                 else{
                     Rooms19Look.Tend(inside);
                     Pose(inside,dt);
-                    Closing(dt);
+                    if(!Valley.Paused)Closing(dt);
                 }
             }
             Store30Tick();

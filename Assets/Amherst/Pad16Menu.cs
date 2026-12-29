@@ -206,7 +206,7 @@ namespace Amherst
             pad30Controls.text=Pad16.Text(
                 "{Move} Move   {LeftStep}{UpStep}{DownStep}{RightStep} Jump   {Wheel} / {Tune} Prev / next   {Glance} Filter   {Brake} / {Gas} Zoom\n"+
                 "{Click} Set / clear   {Pin} Center   "+
-                (Coop16Riding||aboard14?"":Pad16Riding?"{Dismount} Guided ride   ":"{Board} Guided ride   ")+
+                (Pad16Riding?"{Dismount} ":"{Board} ")+(Coop16Riding||aboard14?"Hold to go there   ":"Ride / hold to go there   ")+
                 (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Sprint} Search   ":"{Horn} Search   ")+"{Close} Back");
         }
         bool Pad30Update(){
@@ -301,8 +301,8 @@ namespace Amherst
             i5aCursor.style.top=i4Cursor.y-7;
             bool same=target>=0&&(target==PinId?
                 hit.id==PinId&&(hit.point==pin.position||pin==pad30Placed&&hit.point==pad30PinAim):hit.id==target);
-            if(pad.pad16MenuPin||pad.pad30Ride){
-                if(same&&!pad.pad30Ride){Navigate(-1);MenuCue76("back");preview=null;pad30Placed=null;}
+            if(pad.pad16MenuPin||pad.pad30Ride||pad.map126Go){
+                if(same&&!pad.pad30Ride&&!pad.map126Go){Navigate(-1);MenuCue76("back");preview=null;pad30Placed=null;}
                 else{
                     if(hit.id==PinId){
                         if(same)previewPin=pin;
@@ -311,6 +311,7 @@ namespace Amherst
                         pad30PinAim=hit.point;
                     }
                     selection=hit.id;
+                    if(pad.map126Go){Map126Go();return true;}
                     if(pad.pad30Ride){I5aRide();return true;}
                     if(selection==PinId)pin=previewPin;
                     Navigate(selection);MenuCue76("waypoint");
