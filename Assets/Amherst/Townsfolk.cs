@@ -22,6 +22,7 @@ namespace Amherst
             internal float visit71;
             internal Vector2 curb100,guard100,otherGuard100;
             internal int slot100;
+            internal float seekAgain107;
         }
         // Four separated crowds, with room for encounters and all twelve faction members.
         internal const int FolkCapacity=352;
@@ -462,7 +463,7 @@ namespace Amherst
             var f=folks[slot];
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
-            f.curb100=f.guard100=f.otherGuard100=default;f.slot100=slot;
+            f.curb100=f.guard100=f.otherGuard100=default;f.slot100=slot;f.seekAgain107=0;
 #if AMHERST_TESTS
             Hitch36.Current?.Person(f.id);
 #endif
@@ -817,8 +818,10 @@ namespace Amherst
                 float score=run-Mathf.Abs(turn)*1.15f+turn*fancy*.5f;
                 if(score>best){best=score;bearing=f.heading+turn;bestRun=run;}
             }
-            if(ahead<2.2f){
+            if(ahead<2.2f&&Valley.Time>=f.seekAgain107){
                 StepMark105(1);bool crosses=FolkSeekCrossing(f);StepMark105(2);
+                // Two hundred points along five ways: not again in the next few steps.
+                if(!crosses)f.seekAgain107=Valley.Time+.45f+.2f*Valley.Hash01(f.id,107);
                 if(crosses)return;
             }
             if(bestRun<.9f){f.want=f.heading+Mathf.PI;f.think=.6f;return;}
