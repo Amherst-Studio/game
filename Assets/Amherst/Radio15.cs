@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 namespace Amherst
 {
     // Cabin radio. Starts itself, waits for the game, and never touches MixBus.
-    public sealed class Radio15:MonoBehaviour
+    public sealed partial class Radio15:MonoBehaviour
     {
         internal const string Radio15Save="amherst.radio.v1";
         const Key Radio15Hold=Key.LeftAlt;
@@ -274,9 +274,12 @@ namespace Amherst
             if(hear&&!Valley.Muted&&!Valley.Paused){
                 if(cabin){want=.86f;cut=16000;}
                 else{want=.42f*near;cut=Mathf.Lerp(420,1400,near);}
-                if(game.Radio15PhoneUp||game.Radio15PhoneTalk||game.Radio15MissionSaid>0)want*=.18f;
+                want*=game.Radio125SpeechGain;
             }
             if(Score17.Takes)want=0;
+#if AMHERST_TESTS
+            radio125Target=want;
+#endif
             float step=dt>0?dt:Valley.RealDt;
             float k=1-Mathf.Exp(-step*8);
             radio15Gain+=(want-radio15Gain)*k;
@@ -765,6 +768,11 @@ namespace Amherst
         internal bool Radio15InCabin=>!walking||aboard14||Coop16Riding&&!coop29OnBoat;
         internal bool Radio15PhoneUp=>up14;
         internal bool Radio15PhoneTalk=>sayTime14<sayLong14;
+        // Police late update owns the ramp and skips phone rides.
+        internal float Radio125PatrolGain=>street13On&&!aboard14?patrolGain76:1;
+        // A call and a loudspeaker can overlap. Leave room for both with one dip.
+        internal float Radio125SpeechGain=>Mathf.Min(Radio125PatrolGain,
+            Radio15PhoneUp||Radio15PhoneTalk||Radio15MissionSaid>0?.18f:1);
         internal float Radio15MissionSaid=>missions13SaidLeft;
         internal bool Radio15HasFriend=>rideCar14!=null;
         internal bool Radio15Mask(Key key)=>Mask14(key);
