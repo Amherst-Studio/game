@@ -419,7 +419,7 @@ namespace Amherst
             float expect=up?top:Move10Base(player);
             ok[0]=m10State==M10.Ground&&Mathf.Abs(m10Y-expect)<.25f&&!Move10House(player,0);
         }
-        void Move10Overlap63(){
+        void Move10Overlap(){
             // Two cars closing on a walker leave room to slide, but neither side can push them clear.
             int count=m10Count;
             var first=m10Near[0];var second=m10Near[1];
@@ -435,7 +435,7 @@ namespace Amherst
                 $"slide between overlapping cars without moving deeper or snapping out, slide {slide:F4} away {away:F4}");
         }
         IEnumerator Move10Refusals(){
-            Move10Overlap63();
+            Move10Overlap();
             int tried=0,good=0;
             Solid8Source[] kinds={Solid8Source.Building,Solid8Source.Tree,Solid8Source.Pole};
             for(int a=0;a<move10Areas.Length&&tried<15;a++){
