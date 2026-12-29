@@ -76,19 +76,44 @@ namespace Amherst
         bool Calls125Witness(Vector2 at)=>(player-at).sqrMagnitude<=70*70&&!Life21Hidden(at);
         Vector2 calls125Impact;
         float calls125ShockUntil;
+        Coop16Car[] calls127Wrecks=new Coop16Car[Coop16CarsMost],calls127Next=new Coop16Car[Coop16CarsMost];
+        int calls127Count;
+
+        // A tipped car keeps its crash flag. Follow the ID across snapshot reordering.
+        void Calls127Impacts(){
+            int count=0;
+            for(int i=0;i<coop16CarCount;i++){
+                ref var c=ref coop16Cars[i];
+                if((c.flags&2)==0)continue;
+                int j=0;
+                while(j<calls127Count&&calls127Wrecks[j].uid!=c.uid)j++;
+                if(j<calls127Count){
+                    ref var last=ref calls127Wrecks[j];
+                    // Keep the last moving pose so slow rolls add up past network rounding.
+                    if((last.at-c.at).sqrMagnitude<.05f*.05f&&Mathf.Abs(Quaternion.Dot(last.turn,c.turn))>.9999f){
+                        calls127Next[count++]=last;
+                        continue;
+                    }
+                }
+                calls127Next[count++]=c;
+                var at=new Vector2(c.at.x,-c.at.z);
+                if(!Calls125Witness(at))continue;
+                calls125Impact=at;calls125ShockUntil=Valley.Time+4;
+            }
+            var previous=calls127Wrecks;calls127Wrecks=calls127Next;calls127Next=previous;
+            calls127Count=count;
+        }
+
         bool Calls125Crash(){
             if(!walking&&crash8Hot>0&&crash8LastDv>4)return true;
             if(rooms19Room!=null)return false;
             if(!Life21Mirroring)return life21Stage is >=Life21Stage.Hit and <Life21Stage.Leave&&Calls125Witness(life21At);
-            // Cars can settle before either driver opens a door. Shock lasts four seconds.
+            Calls127Impacts();
+            // Cars can settle before either driver opens a door.
+            if(Valley.Time<calls125ShockUntil&&Calls125Witness(calls125Impact))return true;
             for(int i=0;i<coop16CarCount;i++){
                 ref var c=ref coop16Cars[i];
-                if((c.flags&2)!=0){
-                    var at=new Vector2(c.at.x,-c.at.z);
-                    if(!Calls125Witness(at))continue;
-                    calls125Impact=at;calls125ShockUntil=Valley.Time+4;
-                    return true;
-                }
+                if((c.flags&2)!=0)continue;
                 // One empty driver's seat alone could be an abandoned car.
                 if(c.speed!=0||(c.duty&224)==0||!Calls125Witness(new Vector2(c.at.x,c.at.z)))continue;
                 if((c.duty&192)!=0)return true;
@@ -98,7 +123,7 @@ namespace Amherst
                         (other.at-c.at).sqrMagnitude<100)return true;
                 }
             }
-            return Valley.Time<calls125ShockUntil&&Calls125Witness(calls125Impact);
+            return false;
         }
         bool Calls125Local()=>fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
             Shelter28Hands||shelter28Near&&shelter28Chopped<.5f||guns27Aiming||guns27Reload>0||street13Swing>=0||fight30Stomp>=0||
