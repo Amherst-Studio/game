@@ -205,7 +205,7 @@ namespace Amherst
                 }
             }
             Check22(hazards && van.speed>1,"delivery hazards and departure");
-            Check22(returned && gap>=0,$"indicated pass and return, minimum clearance {gap:F2} m");
+            Check22(returned && gap>=0,$"indicated pass and return, minimum clearance {gap:F2} m, waited {outward} signalled back {back} passed {passed} speed {car.speed:F1} off {Vector2.Dot(car.lane-home,r):F2} swerve {car.crash8Swerve:F2} past {car.crash8Past==van.uid} horns {solidHorns-deliveryHorns}");
 
             EmptyRoad22();
             var tractor=Fixture22(road,2,89,Job22.Tractor,3.55f);
@@ -289,7 +289,7 @@ namespace Amherst
                     yield return Picture22("boarding",bus.lane+f,Right22(f)*8+f*4,2.1f);
                 }
             }
-            Check22(open && !rolling && bus.manners22.door==0 && bus.speed>1,"shuttle stopped, doors opened, closed before departure");
+            Check22(open && !rolling && bus.manners22.door==0 && bus.speed>1,$"shuttle stopped, doors opened, closed before departure, open {open} rolling {rolling} door {bus.manners22.door:F2} speed {bus.speed:F2} {bus.manners22.move}");
             Check22(mannersAlighted22>alighted,"passenger reached sidewalk");
             Check22(mannersBoarded22>boarded,"waiting passenger boarded through doorway");
         }
