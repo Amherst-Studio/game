@@ -9,7 +9,7 @@ namespace Amherst
     // furniture. Switch it all off with -nostreetlife.
     public sealed partial class Homecoming
     {
-        enum Doing {None,Phone,Talk,Sit,SitPhone,Bus}
+        enum Doing {None,Phone,Talk,Sit,SitPhone,Bus,Park=Coop29Person.Lawn}
         static bool? streetLife;
         static bool StreetLife=>streetLife??=!Valley.Off("streetlife");
 
@@ -396,7 +396,7 @@ namespace Amherst
                 // Anyone standing where something turned out to be steps off it.
                 for(int k=0;k<folks.Length;k++){
                     var f=folks[k];
-                    if(!f.alive||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
+                    if(!f.alive||f.park100!=null||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
                     if(Protected22(k,f))continue;
                     if(!CrowdSeen99(f.map)&&!Coop29Keeps(f.map,90))FolkRemove(k);
                     else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}

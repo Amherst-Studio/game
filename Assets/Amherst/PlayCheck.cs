@@ -169,7 +169,7 @@ namespace Amherst
             "-gore80Probe",
             "-ground96Probe",
             "-odd84Probe",
-            "-pond84Probe",
+            "-pond84Probe","-park100Probe",
             "-road84Probe",
             "-town84Probe",
             "-voices76PeopleProbe",
@@ -370,6 +370,11 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-park100Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(RunPark100Probe());
+                Application.Quit(park100Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-steer79Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(SteerProbe79());

@@ -11,7 +11,7 @@ namespace Amherst
         public const int Classic=6,WalkFrames=16,RunFrames=10,IdleFrames=3;
         public const int FirstRun=WalkFrames,FirstIdle=WalkFrames+RunFrames,BaseFrames=WalkFrames+RunFrames+IdleFrames;
         // Street life: phone, three talking gestures, two seated, then an umbrella walk and stand.
-        public const int FirstPhone=BaseFrames,FirstTalk=FirstPhone+1,FirstSit=FirstTalk+3,FirstUmbrella=FirstSit+2,Frames=FirstUmbrella+WalkFrames+1;
+        public const int FirstPhone=BaseFrames,FirstTalk=FirstPhone+1,FirstSit=FirstTalk+3,FirstUmbrella=FirstSit+2,FirstPark=FirstUmbrella+WalkFrames+1,Frames=FirstPark+3;
         // materials[rig*PerRig+look][submesh]
         public readonly Material[][] materials=new Material[Rigs*PerRig][];
         public readonly Mesh[,,] meshes=new Mesh[Rigs,2,Frames];  // rig, lod (0 mid, 1 far), pose
