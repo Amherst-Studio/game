@@ -20,13 +20,17 @@ namespace Amherst
             Vector3 from=car.position,forward=car.forward;
             var end=new WaitForEndOfFrame();
             ToggleCar(true);
+            int driverDoor=BailFleet70?BailPanel70(BailBody70):-1;
             int opened=-1,left=-1;
             float wide=0,slide=0;
             for(int i=0;i<75;i++){
                 yield return end;
-                var door=doors18.Door52(0);
+                // Fleet panels rotate under their own rendered body.
+                var panels=Neighborhood.Player18.shown52;
+                var door=driverDoor<0?doors18.Door52(0):
+                    panels!=null&&driverDoor<panels.Length?panels[driverDoor]:null;
                 if(door&&!walking){
-                    float angle=Vector3.Angle(door.forward,car.forward);
+                    float angle=Vector3.Angle(door.forward,driverDoor<0?car.forward:door.parent.forward);
                     wide=Mathf.Max(wide,angle);
                     if(opened<0&&angle>27){
                         opened=i;
