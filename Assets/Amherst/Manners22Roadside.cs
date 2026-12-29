@@ -109,7 +109,16 @@ namespace Amherst
                     Overlap(p,dir,length,width,map,forward,l,w))return true;
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
                 var q=Valley.Walkers[i].map;
-                if((q-p).sqrMagnitude<25 && Overlap(p,dir,length,width,q,dir,person,person))return true;
+                if((q-p).sqrMagnitude>=25 || !Overlap(p,dir,length,width,q,dir,person,person))continue;
+                // The rear and corners are outside the forward crossing check.
+                if(backing88&&c.stuck>=3&&Valley.Walkers[i].crossing){
+                    var walker=published100[i];
+                    if(walker!=null&&walker.alive&&walker.rag==null&&walker.life21!=1&&walker.vel.sqrMagnitude<.0625f){
+                        var right=Right22(dir);
+                        walker.curb100=right*Mathf.Sign(Vector2.Dot(q-p,right));
+                    }
+                }
+                return true;
             }
             return false;
         }
