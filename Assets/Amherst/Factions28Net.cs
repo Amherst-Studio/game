@@ -194,7 +194,7 @@ namespace Amherst
             bool near=false;
             for(int p=0;p<Factions28Seats;p++)near|=factions28Who[p].here&&Factions28NetNearYard(factions28Who[p].map,Factions28NetNear);
             if(coop16Client)Factions28NetMirror(now);
-            if(near&&!coop16ServerOn){Factions28FightDrive();Factions28FightCarBikes();}
+            if(near&&!coop16ServerOn)Factions28FightDrive();
         }
         // Position, speed, and the fifteen seconds of peace after a jump of more than 30 m.
         void Factions28NetMoved(int p,Vector2 map,float now,bool jumped){

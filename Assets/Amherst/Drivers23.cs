@@ -98,7 +98,7 @@ namespace Amherst
             }
             // Leave room for the outside shoulder and the Vetta's rear pillar.
             if(type==Rally21.Vetta&&seat==Seat23.Back){hips.x=Mathf.MoveTowards(hips.x,0,.065f);hips.z+=.055f;}
-            if(type==Rally21.Quabbin&&seat==Seat23.Passenger)hips.x=Mathf.MoveTowards(hips.x,0,.05f);
+            if(type==Rally21.Quabbin&&seat==Seat23.Passenger)hips.x=Mathf.MoveTowards(hips.x,0,.07f);
             float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);
