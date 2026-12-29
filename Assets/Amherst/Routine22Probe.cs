@@ -261,6 +261,8 @@ namespace Amherst
             bool bus=r.duty==Duty22.Bus, refuse=r.duty==Duty22.Refuse, mail=r.duty==Duty22.Mail;
             float hour=bus?7.5f:refuse?6.5f:mail?9.5f:13.25f;
             var sites=bus ? new[]{new Vector2(283,1523),new Vector2(-1370,1725),new Vector2(-460,-197)} :
+                // Mail: streets with two or more boxes along one side (Blue Hills Road, Brigham Lane, Columbia Drive, Western Lane).
+                mail ? new[]{new Vector2(-1087,1992),new Vector2(-1148,1301),new Vector2(-1285,3998),new Vector2(-1684,5888)} :
                 new[]{new Vector2(660,-1045),new Vector2(-179,676),new Vector2(265,1540),
                     new Vector2(-186,1321),new Vector2(-511,1693)};
             bool stopped=false,success=false,ground=true,ran=false,queued=false,visible=false;
