@@ -466,7 +466,7 @@ namespace Amherst
         void Stops126Checks(Road road,int to){
             // No frame runs with the test bodies in the published lists.
             var cars=traffic.ToArray();var parkedCars=parkedNear.ToArray();
-            int count=Valley.WalkerCount;var walker=Valley.Walkers[0];
+            int count=Valley.WalkerCount;var walker=Valley.Walkers[0];var person=published100[0];
             try{
                 traffic.Clear();parkedNear.Clear();Valley.WalkerCount=0;
                 var c=stops126Car=new Neighbor{type=2};
@@ -520,12 +520,36 @@ namespace Amherst
                 traffic.RemoveAt(1);Valley.WalkerCount=1;
                 Valley.Walkers[0].map=lane-c.forward*(length*.5f+.66f);
                 Reverse("person behind",false);
+                // Stage 113 recorded the crossing distance but not which side.
+                var way=c.forward;var side=Life21Right(way);
+                var ride=new Neighbor{uid=1192,type=5,ride14=true,forward=way,lane=lane-way*16.1f,stuck=50};
+                var wreck=traffic[0];
+                wreck.uid=1175;wreck.crash8=1;wreck.life21=2;wreck.lane=ride.lane+way*19.9f;
+                c.uid=1176;c.stuck=60;c.speed=0;
+                var other=new Neighbor{uid=1211,type=2,forward=-way,lane=ride.lane+way*23.9f-side*3.6f,stuck=3};
+                traffic.Add(c);traffic.Add(ride);traffic.Add(other);
+                Wreck124Plan(.06f);
+                life21Audit.Check(c.wreck124.back>9&&!ride.wreck124.passing,"wreck queue makes room for the lead car");
+                var crossing=new Folk{alive=true,map=ride.lane+way*Mathf.Sqrt(17.7f*17.7f-1.35f*1.35f)+side*1.35f};
+                published100[0]=crossing;
+                Valley.Walkers[0].map=crossing.map;Valley.Walkers[0].crossing=true;
+                Reverse("person beside front corner",false);
+                life21Audit.Check(Vector2.Dot(crossing.curb100,side)>.99f,"crossing clears away from the car");
                 Valley.WalkerCount=0;
                 Reverse("front bumper only",true);
+
+                // Check priority after the lead car has backed into steering range.
+                c.lane=wreck.lane-way*(length+10);
+                Wreck124Plan(.06f);
+                life21Audit.Check(other.wreck124.back>0&&!c.wreck124.passing,"oncoming queue makes room before the first pass");
+                other.lane=wreck.lane+way*(length+23)-side*3.6f;
+                Wreck124Plan(.06f);
+                life21Audit.Check(c.wreck124.passing&&c.crash8Past==wreck.uid&&!ride.wreck124.passing,
+                    "only the lead car passes once the lane clears");
             }finally{
                 stops126Car=null;stops126Post=null;
                 traffic.Clear();traffic.AddRange(cars);parkedNear.Clear();parkedNear.AddRange(parkedCars);
-                Valley.WalkerCount=count;Valley.Walkers[0]=walker;
+                Valley.WalkerCount=count;Valley.Walkers[0]=walker;published100[0]=person;
             }
         }
         IEnumerator Life21Interruptions(Road road,int to){
