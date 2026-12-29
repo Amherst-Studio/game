@@ -78,7 +78,7 @@ namespace Amherst{
                 string line=$"boxes={counted} on foot={outs} by window={windows} guest={toGuest:F0} m host={toHost:F0} m courier {beside:F1} m from the van, {near:F0} m from the guest aboard={back} droveOn={on} {left}";
                 Debug.Log($"PROBE INFO mail van {vans} done: {line}");
                 if(counted>most||vans==1){most=counted;best=line;}
-                success=stopped&&on&&toHost>150&&toGuest<150;
+                success=stopped&&on&&outs>0&&toGuest<160&&(player-coop16Guests[1].map).magnitude>150;
                 if(success)best=line;
                 while(!success&&r.HasCar&&van.uid==uid&&traffic.Contains(van)&&Time.realtimeSinceStartup<end)yield return null;
             }
@@ -134,6 +134,8 @@ namespace Amherst{
                     if(stops>=2&&van.speed>1&&!driverOut&&now==0){done=true;best=$"stops={stops} driver was out={wasOut} couriers seen={seenCouriers}";}
                 }
             }
+            // The host still has to see the van drive on beside this guest.
+            yield return Coop16Wait(10);
             Coop16Check(done,"mail: the guest sees the van serve and drive on",$"vans={vans} {best}");
             Coop16Check(couriers<=1&&alike<=1,"mail: the guest never sees two",$"couriers={couriers} vans={alike}");
             Coop16Check(seenCouriers>0,"mail: the guest sees the courier on foot",$"couriers={seenCouriers} first {first:F1} m from the van");
