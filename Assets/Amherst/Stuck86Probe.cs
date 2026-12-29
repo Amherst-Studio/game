@@ -138,6 +138,10 @@ namespace Amherst
                            (car==null||(c.lane-goal).sqrMagnitude<(car.lane-goal).sqrMagnitude))car=c;
                     }
                     if(car!=null){
+                        if(car.gone){
+                            Trace86(car);
+                            Debug.Log($"PROBE INFO stuck86 ended direction={data.controls.direction[car.road.id]} position={car.position} points={car.road.points.Length} plan={car.planAt} recover={car.recover79}");
+                        }
                         Debug.Log($"PROBE INFO stuck86 {names[k]} tracking={car.uid} road={car.road.name} meeting={car.meeting.yieldTo} move={car.manners22.move} held={car.held} gone={car.gone} at={car.lane}");
                         stopped=car.stuck;
                         way=car.Facing;goal=car.lane+way*12;

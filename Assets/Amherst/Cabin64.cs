@@ -195,6 +195,7 @@ namespace Amherst
                     var glass=parts[id*Levels].windows;
                     var verts=shell.vertices;var paint=shell.GetTriangles(0);
                     var panes=glass.vertices;var clear=glass.triangles;
+                    Homecoming.FleetPane80(id,panes,clear);
                     int start=b.bodyIndices,window=b.glassIndices;
                     // These packs put one edge of the door on the texture sheet.
                     var trim=id is Cars18.Taxi or Cars18.Police or Cars18.Ambulance?shell.GetTriangles(1):null;
