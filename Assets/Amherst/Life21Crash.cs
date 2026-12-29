@@ -184,11 +184,17 @@ namespace Amherst
                 Life21GatherDrop();
                 for(int i=0;i<2;i++){
                     ref var d=ref life21Pair[i];
-                    if(d.car!=null&&d.exited&&!d.inside&&Life21Has(d.actor,out _)){
+                    if(d.car!=null&&d.exited&&!d.inside&&Life21Has(d.actor,out var driver)){
+                        // After a shove, use the clear door on the driver's current side.
+                        var right=Life21Right(d.car.forward);
+                        float half=BodyWidth(d.car)*.5f;
+                        if(d.way==3&&Vector2.Dot(driver.map-d.car.lane,right)>half&&
+                           !ParkedAt(d.car.lane+right*(half+.42f),.3f))d.side=1;
                         Life21Points(i);
                         // Retrace only the legs already walked. A ride can arrive mid-exit.
                         d.way=3-d.way;
                         life21Cast[d.actor].moving=false;
+                        life21Cast[d.actor].stalls=0;
                     }
                     Life21Pose_(d.actor,Life21Pose.None);
                 }
@@ -282,55 +288,25 @@ namespace Amherst
         bool Life21Paired(Neighbor c)=>c!=null&&c.life21==1&&
             life21Pair[0].car?.uid==life21Pair[0].uid&&life21Pair[1].car?.uid==life21Pair[1].uid&&
             (life21Pair[0].car==c||life21Pair[1].car==c);
-        bool Life21Beside(Neighbor passing,Neighbor other){
-            if(passing.crash8Past==0||!Life21Paired(other))return false;
-            return passing.crash8Past==life21Pair[life21Pair[0].car==other?1:0].uid;
+        bool Wreck124Leaving(Neighbor c){
+            if(c==null||c.life21!=1||life21Stage!=Life21Stage.Leave)return false;
+            // The player can keep the front driver parked. Leave the passing lane open.
+            var first=life21Pair[0].car??life21Pair[1].car;
+            return first==null||(first.lane-player).sqrMagnitude>4.6f*4.6f;
         }
-        float Life21Extra(Neighbor wreck)=>Life21Paired(wreck)?24:0;
-        float Life21Round(Neighbor passing,Neighbor wreck){
-            if(!Life21Paired(wreck))return float.PositiveInfinity;
-            var c=life21Pair[life21Pair[0].car==wreck?1:0].car;
-            var right=Life21Right(passing.forward);
-            float half=.5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,right))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,passing.forward)));
-            return Vector2.Dot(c.lane-passing.lane,right)-half-BodyWidth(passing)*.5f-.45f;
-        }
-        // Let the next driver look for a gap as soon as the wreck settles.
-        const float Life21Wait35=1;
         bool Life21Queue(out bool stuck){
-            bool passing=false,beside=false,waiting=false;stuck=false;
-            // Drivers ready to leave wait for whoever is going round them, but not for a car that is stuck there itself:
-            // it waits for them, and both stood until the scene ran out of time.
-            bool leaving=life21Stage==Life21Stage.Leave&&life21Time>=12;
+            bool passing=false;stuck=false;
             foreach(var c in traffic){
                 if(c.life21!=0||c.deck!=null)continue;
                 var delta=c.lane-life21At;
                 float along=Vector2.Dot(delta,life21Dir),side=Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)));
-                // Crash8Offset can turn only .7 m per metre rolled. A normal
-                // 7.25 m queue gap can leave less than 1.3 m to turn before
-                // Crash8Limit stops the passer. Brake at 12.5 m plus stopping distance.
-                if(c.crash8==0&&c.crash8Past==0&&side<1.9f&&along<0&&Vector2.Dot(c.forward,life21Dir)>.9f){
-                    var rear=life21Pair[1].car??life21Pair[0].car;
-                    if(rear!=null&&Standing14(rear)){
-                        float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
-                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
-                        if(gap>0&&gap<=15&&c.stuck>=Life21Wait35)waiting=true;
-                    }
-                }
-                bool stands=leaving&&c.speed<.4f&&(c.stuck>6||life21Time>=30);
-                if(!stands&&c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
-                if(!stands&&side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
-                if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
+                if(side>=6||Mathf.Abs(along)>60)continue;
+                if(c.stuck>35&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
+                // Stop admitting new passes at Leave. Do not wait for a queue waiting on us.
+                if(c.wreck124.passing&&Mathf.Abs(along)<15&&
+                   (c.speed>.2f||life21Time<6||c.stuck<3))passing=true;
             }
-            // Make a gap before the first pass. Let cars already too close to stop go through.
-            // At 18 m a passer met the first of them nose to nose, still 2 m out of its lane.
-            if(passing||waiting)foreach(var c in traffic){
-                if(c.deck!=null||Vector2.Dot(c.forward,life21Dir)>-.6f)continue;
-                var delta=c.lane-life21At;
-                float along=Vector2.Dot(delta,life21Dir);
-                if(along>=26+c.speed*c.speed/20&&along<=63&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
-                    c.holdFor=Mathf.Max(.3f,c.holdFor);
-            }
-            return passing||beside;
+            return passing;
         }
 
         // The way to the pavement: past the bumper, and along the parked cars to the first gap between them.
@@ -402,7 +378,8 @@ namespace Amherst
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
                 // Still on the door's side of the car: straight to the door. Round by the pavement would be through the car.
-                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f){
+                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f+.25f&&
+                   Wreck124WalkClear(f,d.door)){
                     d.way=3;Life21Go(d.actor,d.door,1.55f,true);return false;
                 }
                 d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
@@ -510,8 +487,6 @@ namespace Amherst
             d=default;d.actor=-1;
         }
         static bool Life21Moving(Crash8Car s)=>s!=null&&s.body.linearVelocity.sqrMagnitude>=.01f;
-        // Long enough at the kerb: nobody new starts round a car that is about to drive off.
-        bool Life21Leaving(Neighbor c)=>life21Stage==Life21Stage.Leave&&life21Time>=12&&Life21Paired(c);
         // The scene has run out of time: whoever sits in a car that can drive, drives on.
         bool Life21DriveOff(){
             bool any=false;

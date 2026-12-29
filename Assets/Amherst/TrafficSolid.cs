@@ -253,7 +253,7 @@ namespace Amherst
         }
         bool TrafficInside(Neighbor c)=>c.curving||c.holding>=0&&
             (roadNodes[c.holding].point-c.lane).sqrMagnitude<5.5f*5.5f;
-        static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
+        static bool TrafficCanYield(Neighbor c)=>c.wreck124.site==0&&!c.wreck124.passing&&!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
             c.duty22==Duty22.None&&c.manners22.move==Move22.Lane&&c.crash8Past==0&&
             c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0;
         bool RearBlocked99(Neighbor c){
