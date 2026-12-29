@@ -72,6 +72,8 @@ namespace Amherst
         }
         internal void Routes124Voice(Voice76.Line76 take,int folk,Vector2 point){
             var head=PerformerOdd84(folk,-1)?.head;
+            // A quick choice can start the reply before the last line ends.
+            Voice76.Hush76(124043);
             Voice76.Play76(take,124043,2,head?head.position:data.World(point,1.55f),follow:head);
         }
     }
@@ -179,7 +181,6 @@ namespace Amherst
                 if(spoken==now)return;
                 spoken=now;
                 if(string.IsNullOrEmpty(now))return;
-                Voice76.Hush76(124043);
                 var take=Voice76.Find76(now);
                 if(take==null)return;
                 for(int i=(kind-43)*8;i<(kind-42)*8;i++){

@@ -200,6 +200,7 @@ namespace Amherst
                     heard=host.events16Say;
                     var voice=Voice76.Find76(heard);
                     if(voice!=null)foreach(var row in Lines)if(row.text==heard){
+                        Voice76.Hush76(124040);
                         Voice76.Play76(voice,124040,3,data.World(host.events16Folk[row.folk].at,1.55f));
                         break;
                     }
