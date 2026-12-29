@@ -448,7 +448,7 @@ namespace Amherst
             point+=new Vector2(-dir.y,dir.x)*offset;
             steer.Lane79(ref next,ref body,point,dir,-step,c.type,dt,this,c.duty22==Duty22.Bus,c.Service79);
             float length=BodyLength(c),width=BodyWidth(c);
-            if(Obstacle22(c,next,body)||ParkedHitsCar(next,body,length,width)||
+            if(Obstacle22(c,next,body,backing88:true)||ParkedHitsCar(next,body,length,width)||
                !Collide16NotInto(c,c.at18,next)||town.Blocked(next-body*(length*.5f),width*.5f))return false;
             if(c.curving)c.along-=step;
             else{c.position=p;c.to=to;}
