@@ -198,6 +198,9 @@ namespace Amherst
             }
             if(blocker<0){collide16PassKey[m]=0;collide16Spent+=Stopwatch.GetTimestamp()-began;return;}
             int key=collide16List[blocker].key;
+#if AMHERST_TESTS
+            if(m<6){street13Cops[m].blocker101=key;street13Cops[m].wait101="traffic";}
+#endif
             // The left first, as one passes here, unless already going the other way.
             int first=collide16PassKey[m]==key?collide16PassSide[m]:-1;
             int chosen=0;float shift=0;
@@ -324,6 +327,9 @@ namespace Amherst
                 if(e.kind==Collide16IsTraffic&&e.car.crash8==0){e.map=e.car.lane;e.forward=e.car.Facing;}
                 float gap=BoxGap(next,forward,length,width,e.map,e.forward,e.length,e.width,out var normal);
                 if(gap>.05f||gap>=BoxGap(map,forward,length,width,e.map,e.forward,e.length,e.width,out _)-.001f)continue;
+#if AMHERST_TESTS
+                if(m<6){street13Cops[m].blocker101=e.key;street13Cops[m].wait101="contact";}
+#endif
                 float closing=Vector2.Dot(forward*pace-e.velocity,normal);
                 if(closing>Collide16Hard&&Collide16Crash(m,i,normal,closing)){whole=false;break;}
                 // Keep the rolling direction when only part of the step fits.

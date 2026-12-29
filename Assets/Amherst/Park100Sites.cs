@@ -83,7 +83,7 @@ namespace Amherst
                 int seed=site*10007+slot*881+survey.attempts[group]++;
                 var p=center+new Vector2((Valley.Hash01(seed,293)*2-1)*half.x,(Valley.Hash01(seed,197)*2-1)*half.y);
                 float yaw=Valley.Hash01(seed,149)*6.2831853f;
-                if(!Park100Place(site,spots,headings,count,p,yaw))continue;
+                if(!Park100Place(site,spots,headings,group,p,yaw))continue;
                 survey.group++;return;
             }
         }
@@ -112,9 +112,10 @@ namespace Amherst
             for(int i=0;i<=steps;i++){
                 var q=game?p+dir*Mathf.Lerp(-span,span,(float)i/steps):p;
                 if(site==0&&Park100Reserved(q,radius))return false;
-                for(int j=0;j<group;j++){
+                // Groups settle in any order, so compare with every one that has a place.
+                for(int j=0;j<park100Order.Length;j++){
                     int other=park100Order[j];
-                    if(spots[other]==default)continue;
+                    if(j==group||other>=spots.Length||spots[other]==default)continue;
                     if(other==0){
                         var extra=Direction(headings[0])*1.7f;
                         if(Park100Gap(q,spots[0]-extra,spots[1]+extra)<25)return false;
