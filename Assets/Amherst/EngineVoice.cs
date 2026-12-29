@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -9,12 +10,33 @@ namespace Amherst
 {
     public sealed partial class TownAudio
     {
+        // Validate the entire optional bank before starting any decoders.
+        static List<object> Cars126Catalog(string book){
+            try{
+                var list=Json.List(Json.Map(Json.Read(File.ReadAllText(book)))["sounds"]);
+                if(list==null||list.Count==0)throw new InvalidDataException("No sounds");
+                var names=new HashSet<string>();
+                var invalid=Path.GetInvalidFileNameChars();
+                foreach(var entry in list){
+                    var row=Json.Map(entry);
+                    string name=Json.Str(row,"name");
+                    float gain=Json.Num(row,"gain");
+                    if(string.IsNullOrWhiteSpace(name)||name.IndexOfAny(invalid)>=0||!names.Add(name)||
+                        !row.TryGetValue("loop",out var loop)||loop is not bool||!float.IsFinite(gain)||gain<=0)
+                        throw new InvalidDataException("Invalid car sound "+name);
+                }
+                return list;
+            }catch(Exception e){
+                Debug.LogWarning($"AMHERST skipping {book}: {e.Message}");
+                return new List<object>();
+            }
+        }
+
         // Bound simultaneous decoders and release the temporary Unity clips behind the loading card.
         internal IEnumerator LoadCars75(){
             string path=Path.Combine(folder,"cars");
             string book=Path.Combine(path,"cars.json");
-            var list=File.Exists(book)?Json.List(Json.Map(Json.Read(File.ReadAllText(book)))["sounds"]):new System.Collections.Generic.List<object>();
-            if(list.Count==0)Debug.LogError("AMHERST car sounds are missing: "+path);
+            var list=Cars126Catalog(book);
             var requests=new UnityWebRequest[6];
             var cars=new Cars75();
             try{
@@ -44,9 +66,14 @@ namespace Amherst
                                 float value83=Mathf.Lerp(data[h83],data[Math.Min(h83+1,data.Length-1)],(float)(pos83-h83));
                                 pcm[k]=(short)Mathf.Clamp(value83*32767,-32767,32767);
                             }
-                            cars.Add75(Json.Map(list[i+j]),pcm);
-                        }finally{UnityEngine.Object.Destroy(clip);}
-                        req.Dispose();requests[j]=null;
+                            try{cars.Add75(Json.Map(list[i+j]),pcm);}
+                            catch(Exception e){
+                                Debug.LogWarning($"AMHERST skipping {book}: {e.Message}");
+                                cars=new Cars75();
+                                list.Clear();
+                                break;
+                            }
+                        }finally{UnityEngine.Object.Destroy(clip);req.Dispose();requests[j]=null;}
                     }
                     yield return null;
                 }

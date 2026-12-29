@@ -178,14 +178,17 @@ namespace Amherst {
             foreach(var state in warmed)
                 if(state.completedWarmupCount<state.totalGraphicsStateCount)wait|=Wait72.Shaders;
             if((wait&(Wait72.CellsAndGround|Wait72.HouseShells|Wait72.HouseDetails))==0&&!Resident72())wait|=Wait72.Mips;
-            if(!folkReady||folkFrame72!=Time.frameCount-1||folkPrefill>0||coop16Client&&!Coop29OwnCrowd&&!coop16FolkHeard||
-                !coop16Client&&folkTarget>0&&folkAlive==0)wait|=Wait72.People;
-            if(!trafficLive||carsFrame72!=Time.frameCount||coop16Client&&!coop16CarsHeard||
-                !coop16Client&&trafficTarget>0&&traffic.Count==0)wait|=Wait72.Cars;
+            // The bus shot freezes the simulation and poses its own actors.
+            if(!bus72){
+                if(!folkReady||folkFrame72!=Time.frameCount-1||folkPrefill>0||coop16Client&&!Coop29OwnCrowd&&!coop16FolkHeard||
+                    !coop16Client&&folkTarget>0&&folkAlive==0)wait|=Wait72.People;
+                if(!trafficLive||carsFrame72!=Time.frameCount||coop16Client&&!coop16CarsHeard||
+                    !coop16Client&&trafficTarget>0&&traffic.Count==0)wait|=Wait72.Cars;
+                if((wait&(Wait72.People|Wait72.Cars|Wait72.Join|Wait72.CellsAndGround))!=0)poseTime72=0;
+                else poseTime72+=Mathf.Min(dt,.066f);
+                if(poseTime72<1)wait|=Wait72.Poses;
+            }
             if(mix==null||mix.town==null||townAudio==null||!townAudio.Live)wait|=Wait72.Sound;
-            if((wait&(Wait72.People|Wait72.Cars|Wait72.Join|Wait72.CellsAndGround))!=0)poseTime72=0;
-            else poseTime72+=Mathf.Min(dt,.066f);
-            if(poseTime72<1)wait|=Wait72.Poses;
             // A patch the ground refuses is never made. From 180 m up nobody misses it, so plants alone hold the start 2 s at most.
             if(wait==Wait72.Plants&&(plantTime72+=dt)>2)wait=0;
             if(wait!=0)renders72=0;

@@ -43,6 +43,8 @@ namespace Amherst {
             internal int[] nearPaints,farPaints;  // and its colour, -1: from the palette
             internal Bounds bounds;
             internal bool nearAsked,farAsked,nearShown;
+            internal int fabric126Pending;
+            internal double fabric126NearRetry,fabric126FarRetry;
             internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
             internal FabricCell18Kits small18;    // the small kit pieces as objects (null: it has none)
         }
@@ -565,8 +567,7 @@ namespace Amherst {
             foreach(var ask in fabricAsks.GetConsumingEnumerable()){
                 try{fabricDone.Enqueue(reader.Read(ask.cell,ask.near));}
                 catch(Exception e){
-                    Debug.LogException(e);
-                    fabricDone.Enqueue(new FabricBuilt{cell=ask.cell,near=ask.near});
+                    fabricDone.Enqueue(new FabricBuilt{cell=ask.cell,near=ask.near,fabric126Error=e});
                 }
             }
         }
@@ -598,6 +599,7 @@ namespace Amherst {
                 Load13.End(Load13.FabricPublish,p13);
                 fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);
                 if(!done)break;
+                if(fabricLive.TryGetValue(fabricUpload36.cell,out var live))live.fabric126Pending--;
                 fabricUpload36.Dispose();fabricUpload36=null;fabricPending--;
                 if(fabricClock.Elapsed.TotalMilliseconds>=until)break;
             }
@@ -633,7 +635,7 @@ namespace Amherst {
                     if(live.far.activeSelf!=far)live.far.SetActive(far);
                     FabricFarDrawn(live);
                 }
-                if(ring>(fabric.tall.Contains(key)?TallCells:FarCells)+2&&!(live.nearAsked&&!live.nearMesh)&&!(live.farAsked&&!live.farMesh))fabricDrop.Add(key);
+                if(ring>(fabric.tall.Contains(key)?TallCells:FarCells)+2&&live.fabric126Pending==0)fabricDrop.Add(key);
             }
             foreach(var key in fabricDrop){
                 var live=fabricLive[key];
@@ -645,6 +647,7 @@ namespace Amherst {
             frames68++;
             if(pending68?.houses68!=null)Upload68(pending68);
             // Ask for what is missing, nearest first; detail before horizon.
+            double now=Time.realtimeSinceStartupAsDouble;
             while(fabricPending<2){
                 float best=float.PositiveInfinity;var pick=default(FabricAsk);
                 for(int j=-FarCells;j<=FarCells;j++)for(int i=-FarCells;i<=FarCells;i++){
@@ -652,24 +655,26 @@ namespace Amherst {
                     if(!fabric.cells.ContainsKey(key))continue;
                     float gap=FabricGap(key,eye);
                     fabricLive.TryGetValue(key,out var live);
-                    if((live==null||!live.nearMesh&&!live.farAsked)&&InTakeoff49(key)){
+                    bool far=live==null||!live.farAsked&&now>=live.fabric126FarRetry;
+                    if(far&&(live==null||!live.nearMesh)&&InTakeoff49(key)){
                         if(gap-1000<best){best=gap-1000;pick=new FabricAsk{cell=key,near=false};}
-                    }else if(gap<FabricAsk18&&(live==null||!live.nearAsked)){
+                    }else if(gap<FabricAsk18&&(live==null||!live.nearAsked&&now>=live.fabric126NearRetry)){
                         if(gap<best){best=gap;pick=new FabricAsk{cell=key,near=true};}
-                    }else if(live==null||!live.farAsked){
+                    }else if(far){
                         if(gap+150<best){best=gap+150;pick=new FabricAsk{cell=key,near=false};}
                     }
                 }
                 // Towers are the skyline of the whole valley: their cells stay, as far models, for kilometres.
                 if(float.IsInfinity(best))foreach(var key in fabric.tall){
                     if(Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y))>TallCells)continue;
-                    if(fabricLive.TryGetValue(key,out var live)&&live.farAsked)continue;
+                    if(fabricLive.TryGetValue(key,out var live)&&(live.farAsked||now<live.fabric126FarRetry))continue;
                     float gap=FabricGap(key,eye);
                     if(gap<best){best=gap;pick=new FabricAsk{cell=key,near=false};}
                 }
                 if(float.IsInfinity(best))break;
                 if(!fabricLive.TryGetValue(pick.cell,out var asked))fabricLive[pick.cell]=asked=new FabricLive();
                 if(pick.near)asked.nearAsked=true;else asked.farAsked=true;
+                asked.fabric126Pending++;
                 fabricPending++;
                 fabricAsks.Add(pick);
             }
@@ -682,7 +687,16 @@ namespace Amherst {
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,2)};
         const MeshUpdateFlags FabricQuiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers|MeshUpdateFlags.DontResetBoneBounds;
         bool FabricPublish(FabricBuilt built,double until){
-            if(!fabricLive.TryGetValue(built.cell,out var live)||built.slots==null||built.slots.Length==0)return true;
+            if(!fabricLive.TryGetValue(built.cell,out var live))return true;
+            if(built.fabric126Error!=null){
+                // Leave the other shell in place while the failed page cools down.
+                double retry=Time.realtimeSinceStartupAsDouble+2;
+                if(built.near){live.nearAsked=false;live.fabric126NearRetry=retry;}
+                else{live.farAsked=false;live.fabric126FarRetry=retry;}
+                Debug.LogWarning($"AMHERST fabric {built.cell} near={built.near}: {built.fabric126Error.Message}");
+                return true;
+            }
+            if(built.slots==null||built.slots.Length==0)return true;
             if(built.near?live.nearMesh!=null:live.farMesh!=null)return true;
             long start=Load13.Begin();
             bool copied=FabricCopy36(built,until);
@@ -1124,6 +1138,7 @@ namespace Amherst {
     }
 
     sealed partial class FabricBuilt : IDisposable {
+        internal Exception fabric126Error;
         internal Vector2Int cell;
         internal bool near;
         internal NativeArray<FabricVertex> vertices;
@@ -1152,6 +1167,17 @@ namespace Amherst {
         byte[] packed=new byte[1<<18],raw=new byte[1<<20];
         internal FabricReader(FabricData set,WorldData data){this.set=set;this.data=data;}
         internal FabricBuilt Read(Vector2Int key,bool near){
+            var built=new FabricBuilt{cell=key,near=near};
+            try{
+                Fabric126Decode(key,near,built);
+                return built;
+            }catch{
+                built.Dispose();
+                shops12Runs.Clear();
+                throw;
+            }
+        }
+        void Fabric126Decode(Vector2Int key,bool near,FabricBuilt built){
             var cell=set.cells[key];
             int packedLength=(int)(near?cell.nearPacked:cell.farPacked),rawLength=(int)(near?cell.nearRaw:cell.farRaw);
             if(packed.Length<packedLength)packed=new byte[packedLength*2];
@@ -1165,7 +1191,6 @@ namespace Amherst {
                 }
             }
             FabricData.Inflate(packed,packedLength,raw,rawLength);
-            var built=new FabricBuilt{cell=key,near=near};
             float step=BitConverter.ToSingle(raw,0);
             int ns=raw[4],o=5,nv=0,ni=0;
             built.slots=new int[ns];built.counts=new int[ns];
@@ -1194,6 +1219,7 @@ namespace Amherst {
                 int v=0,k=0;
                 for(int run=0;run<runs[s];run++){
                     int building=BitConverter.ToUInt16(raw,table+run*8),rv=BitConverter.ToUInt16(raw,table+run*8+2),ri=BitConverter.ToInt32(raw,table+run*8+4);
+                    if(building>=datum.Length)throw new InvalidDataException("Invalid shell building index");
                     float ground=datum[building];
                     if(set.buildings[cell.first+building].left){        // no shell: flat triangles, nothing to see or hit
                         for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)vertex;
@@ -1237,9 +1263,11 @@ namespace Amherst {
                 var centre=new Vector2(key.x*144+72,key.y*144+72);
                 var ranks=new Dictionary<int,List<byte>>();
                 for(int i=0;i<np;i++){
-                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].left)continue;
+                    int home=BitConverter.ToUInt16(raw,bld+i*2);
+                    if(home>=datum.Length)throw new InvalidDataException("Invalid kit building index");
+                    if(set.buildings[cell.first+home].left)continue;
                     var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
-                        datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
+                        datum[home]+BitConverter.ToInt16(raw,y+i*2)*step,
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
                     var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,BitConverter.ToUInt16(raw,yaw+i*2)*(360f/65536),0),
                         new Vector3(BitConverter.ToUInt16(raw,sx+i*2)*.001f,BitConverter.ToUInt16(raw,sz+i*2)*.001f,1));
@@ -1251,12 +1279,11 @@ namespace Amherst {
                     if(!near)continue;
                     var piece=set.kits[code/32];
                     long kitStart68=System.Diagnostics.Stopwatch.GetTimestamp();
-                    Kit68(BitConverter.ToUInt16(raw,bld+i*2),piece,pose,datum);
+                    Kit68(home,piece,pose,datum);
                     built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
-                    if(FrontSite22.Reading)try{FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
+                    if(FrontSite22.Reading)try{FrontKit22(built,piece,home,datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
                     bool glazed=HomeGlazed(piece.name);
                     if(!glazed&&!piece.name.StartsWith("door_"))continue;
-                    int home=BitConverter.ToUInt16(raw,bld+i*2);
                     byte rank=HomePiece(piece,key,home,datum[home],pose);
                     if(!glazed)continue;
                     if(!ranks.TryGetValue(code,out var of))ranks[code]=of=new List<byte>();
@@ -1283,7 +1310,6 @@ namespace Amherst {
                 built.ranges36[s]=new SubMeshDescriptor(at,end-at){firstVertex=first,vertexCount=last-first+1,bounds=bounds};
                 at=end;
             }
-            return built;
         }
     }
 }

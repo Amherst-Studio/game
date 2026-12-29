@@ -289,7 +289,7 @@ namespace Amherst
             public int[] paints78;
         }
         void Save(){
-            if(!ready||coop16ServerOn||openingOn||active72)return;
+            if(!ready||coop16ServerOn||openingOn||active72||opening126ReturnFailed)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,first46=(int)stage46,elapsed46=elapsed46,tourOff46=tourOff46,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             if(target==PinId&&pin!=null){save.pinPoint=pin.position;save.pinName=pin.name;}
