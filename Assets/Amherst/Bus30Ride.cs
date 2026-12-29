@@ -78,7 +78,7 @@ namespace Amherst
                 bus30Destination=Bus30Next(bus30Here);
                 if(bus30Requested){Bus30Leave(true);return;}
             }else if(Coop29Host&&bus.manners22.move==Move22.Lane)bus30Destination=bus.bus30Next;
-            bool hold=!coop16On&&!up14&&!skipping14&&!Bus30Open(bus)&&RawHeld14(Actions.Legacy(Cmd.JumpBrake));
+            bool hold=!up14&&!skipping14&&!Bus30Open(bus)&&RawHeld14(Actions.Legacy(Cmd.JumpBrake));
             bus30Hold=hold?bus30Hold+dt:0;
             if(bus30Hold>.75f){
                 bus30Hold=0;
@@ -170,8 +170,18 @@ namespace Amherst
             try{
                 while(fade14<1&&bus30Seat!=null){fade14=Mathf.MoveTowards(fade14,1,Valley.Dt/.4f);yield return null;}
                 var c=bus30Seat;
-                if(c==null||coop16On||c.uid!=bus30Uid||Wreck31Dead(Wreck31Traffic(c))||c.crash8!=0)yield break;
-                for(int d=48;d<=80;d+=4){
+                if(c==null||c.uid!=bus30Uid||Wreck31Dead(Wreck31Traffic(c))||c.crash8!=0)yield break;
+                if(coop16On){
+                    stop85=-2;
+                    if(!Coop29Ask(Coop29Skip85,0,c.uid&65535,player,0,SkipReply85))yield break;
+                    float end=Time.realtimeSinceStartup+3;
+                    while(stop85==-2&&coop16On&&bus30Seat==c&&Time.realtimeSinceStartup<end)yield return null;
+                    if(!coop16On||bus30Seat!=c||stop85<0||c.uid!=bus30Uid||c.crash8!=0||Wreck31Dead(Wreck31Traffic(c)))yield break;
+                    var stop=bus30Calls[stop85];
+                    Bus30Leave(false);
+                    player=lastPose=stop.wait;floor=null;heading=bodyAngle=WorldData.Heading(stop.forward);
+                    pitch=gaze=0;
+                }else for(int d=48;d<=80;d+=4){
                     if(!Bus30Approach(n,d,out int leg,out int to,out var p))yield break;
                     var way=data.roads[Bus30Ways[leg].road];
                     int a=NodeAt(way.points[to]),b=NodeAt(way.points[to-Bus30Step(leg)]);
@@ -185,12 +195,12 @@ namespace Amherst
                     c.step=Bus30Step(leg);c.position=p;c.to=to;c.offset=SideOffset(c.road);
                     c.speed=c.startSpeed=7;Bus30Assign(c,leg,n);PoseCar(c);
                     Bus30Follow();Valley.RequestHour(Valley.Hour+metres/1260,true);
-                    town.Stream(player,true);street=town.Street(player,floor);
-                    Pose(1);CutHistory();
-                    float until=Time.realtimeSinceStartup+6;
-                    while(town.Queued>0&&Time.realtimeSinceStartup<until&&bus30Seat!=null)yield return null;
                     break;
                 }
+                town.Stream(player,true);street=town.Street(player,floor);
+                Pose(1);CutHistory();
+                float until=Time.realtimeSinceStartup+6;
+                while(town.Queued>0&&Time.realtimeSinceStartup<until)yield return null;
             }finally{skipping14=false;fadeWant14=fade14=0;}
         }
 
@@ -221,7 +231,7 @@ namespace Amherst
             string request=Pad16Hints.Either("{EnterExit}","{Board}");
             string skip=Pad16Hints.Either("{JumpBrake}","{Handbrake}");
             bus30Hint=riding?"Next   "+stop.name+"    "+(bus30Requested?"Stop requested":request+"   Request stop")+
-                (coop16On?"":"     Hold "+skip+"   Skip ahead"):
+                "     Hold "+skip+(coop16On?"   Get off at next stop":"   Skip ahead"):
                 state==1?use+"   Board Copper Loop   $1":"Copper Loop   •   "+bus30Eta;
         }
         bool Bus30Hud(){

@@ -328,7 +328,7 @@ namespace Amherst
 
         // Shared by the SLEEP buttons in Shops15 and Homes16. Picking the hour it already is counts as no sleep;
         // going to an earlier or equal hour counts as a night passed through the shared Valley.Time gate.
-        // A co-op guest does not change the host's clock and is not paid for a local sleep.
+        // Only the host applies a shared sleep and advances the rent clock.
         internal static bool Shops15SleepTo(float targetHour)
         {
             float to=Mathf.Repeat(targetHour,24f);

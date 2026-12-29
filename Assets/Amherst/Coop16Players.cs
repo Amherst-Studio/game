@@ -113,6 +113,11 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal CastRig double85;
+            internal Vector2 echoAt85;
+            internal float echoYaw85,echoStep85,echoSpeed85;
+            internal int echoPerson85=-1;
+            internal bool echoOn85;
             internal int motion77,sample77;
             internal float progress77,firedAt77=-1;
             internal int bailKind70;
@@ -192,6 +197,7 @@ namespace Amherst
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
+            if(g.double85?.body)Destroy(g.double85.body.gameObject);
             Shelter28Guest(g,null);
             g.Stop52();
             Coop29DisposeGuest(g);coop29Dressed[id]=false;
@@ -308,6 +314,7 @@ namespace Amherst
                     else if(missions13LoanActor>=0){p.type=missions13LoanShape;p.paint=3;}
                 }
             }
+            Pack85(ref p);
             var w=Coop16Begin16(C16Player);p.Write(w);
             Coop16Send(w,firing);
         }
@@ -413,6 +420,7 @@ namespace Amherst
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
+            Hear85(g,in p);
             g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
             if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
@@ -471,6 +479,7 @@ namespace Amherst
                 }
                 if(g.Switch30Leaving!=null&&g.Switch30Leaving.Tick(dt))g.Switch30Leaving=null;
                 Coop16ShowPlayer(g,dt);
+                ShowEcho85(g,late);
             }
             coop16KnifeProps.Finish();
             if(Coop16Riding)Coop16RideAlong();

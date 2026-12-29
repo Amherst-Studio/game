@@ -246,9 +246,10 @@ namespace Amherst
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            saleUntil85[id]=0;
+            Heist29Left(id);
             Coop29Gone(id);
             Factions28Left(id);
-            Heist29Left(id);
             Coop16Forget(id);coop16RosterClock=0;
         }
         Net16Writer Coop16Begin16(byte kind){

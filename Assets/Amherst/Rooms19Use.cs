@@ -143,8 +143,7 @@ namespace Amherst
             if(shop>=0&&Shops15Host.Rooms19Open(shop,r.title,a.service=="looks")){CloseCard();return;}
             if(Card.Length>0){CloseCard();return;}
             Show(r.title,Words(r,a));
-            // Reading a while, or an hour of study: time passes. A guest in another's town does not move its clock.
-            if(a.label.Contains("time passes")&&!game.Rooms19Guest_)Valley.RequestHour(Mathf.Repeat(Valley.Hour+1,24),true);
+            if(a.label.Contains("time passes"))game.Study85(insideAt,index);
         }
         static string Capital(string s)=>s.Length==0?s:char.ToUpperInvariant(s[0])+s.Substring(1);
         static string Words(Rooms19Room r,Rooms19Action a){
@@ -253,6 +252,5 @@ namespace Amherst
     }
     public sealed partial class Homecoming
     {
-        internal bool Rooms19Guest_=>coop16Client;
     }
 }
