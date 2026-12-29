@@ -17,6 +17,8 @@ namespace Amherst
             Step20 last;
             bool ready,stepping;
             internal float peak;
+            float anim125LeftY,anim125RightY;
+            internal float anim125Drop;
             internal int steps,frames;
             internal void Gap(){
                 if(!ready)return;
@@ -28,6 +30,9 @@ namespace Amherst
             internal void Read(CastRig rig,Step20 state,in Folk9Foot a,in Folk9Foot b){
                 frames++;
                 left.Read(rig.left,a,false);right.Read(rig.right,b,false);
+                float ly=rig.left.ankle.position.y,ry=rig.right.ankle.position.y;
+                if(ready)anim125Drop=Mathf.Max(anim125Drop,1000*Mathf.Max(anim125LeftY-ly,anim125RightY-ry));
+                anim125LeftY=ly;anim125RightY=ry;
                 bool swing=a.Stepping||b.Stepping;
                 if(swing&&!stepping)steps++;
                 stepping=swing;
@@ -68,6 +73,8 @@ namespace Amherst
             var origin=player;
             float startYaw=bodyAngle;
             bool spot=turn!=0,idle=name=="idle",reverse=name=="reverse";
+            bool freeLook=spot&&turn*Mathf.Deg2Rad<=1.9f,held=true;
+            sample.Read(activePerson,step20,folk9Left,folk9Right);
             // Use the stick radius that requests a walk through Move33.Demand.
             Vector2 stick=way*(jog||terrain?1:Move33.Walk/Move33.Jog);
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
@@ -79,17 +86,21 @@ namespace Amherst
                     m10InJog=jog&&n<stop;
                 }
                 yield return end;
+                if(spot&&(freeLook||n<34))held&=Mathf.Abs(Angle(startYaw,bodyAngle))<.01f;
                 if(first==0&&(player-origin).sqrMagnitude>1e-8f)first=n+1;
                 ground&=m10State==M10.Ground;
                 sample.Read(activePerson,step20,folk9Left,folk9Right);
-                int next=idle?10+taken*100:reverse?66+taken*8:spot?21+taken*gap:terrain?30+taken*gap:
+                int next=idle?10+taken*100:reverse?66+taken*8:spot?34+taken*gap:terrain?30+taken*gap:
                     taken<4?taken*gap:stop-2+(taken-4)*gap;
                 if(taken<8&&n>=next)Walk23Take(taken++,walker.position,way,8);
                 yield return null;
             }
             Anim124Sheet(name);
             float yaw=Mathf.Abs(Angle(startYaw,bodyAngle)*Mathf.Rad2Deg);
-            bool ok=idle?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&first<=2;
+            bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&first<=2;
+            ok&=held;
+            if(name=="stairs")Move10Line(sample.changes[6]>0&&sample.jumps[6]<9.5f&&sample.anim125Drop<=63.75f&&sample.peak<=19.49f,
+                Move10F($"anim125 stairs start to move {sample.jumps[6]:F2} peak {sample.peak:F2} degrees/frame ankle drop {sample.anim125Drop:F2} mm"));
             if(!spot&&!idle&&!reverse)ok&=sample.changes[1]>0&&sample.changes[6]>0&&sample.changes[11]>0&&sample.changes[12]>0;
             for(int i=0;i<16;i++){
                 if(sample.changes[i]==0)continue;
@@ -101,10 +112,36 @@ namespace Amherst
                     _=>-1
                 };
                 string old=before<0?"n/a":Move10F($"{before:F2}");
-                Move10Line(sample.jumps[i]<=15,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}"));
+                Move10Line(sample.jumps[i]<=(before<0?15:before+.005f),Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}"));
             }
             Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
+        }
+
+        static Step20 Anim125FolkState(Folk9State s)=>s.moving48?(s.edge48==null?Step20.Move:Step20.Start):
+            s.edge48==null?Step20.Rest:Step20.Stop;
+
+        // Force the short stops and restarts that a random crowd can miss.
+        IEnumerator Anim125FolkEdges(Vector2 lane,Vector2 way){
+            var cast=new Events16Rig();
+            Events16CastMake(cast,0,Color.white);
+            if(!(cast.held is CastRig rig)){Move10Line(false,"anim125 missing walker");yield break;}
+            var sample=new Anim124Sample();
+            var s=rig.steps48;
+            const float dt=1/60f;
+            for(int n=0;n<340;n++){
+                bool move=n>=20&&n<30||n>=42&&n<170;
+                if(move)lane+=way*(1.3f*dt);
+                cast.root.transform.SetPositionAndRotation(data.World(lane,.004f),Quaternion.Euler(0,Heading(way)*Mathf.Rad2Deg,0));
+                rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+                FolkSteps48(rig,n*dt,dt,move?1.3f:0,cadence59:1);
+                sample.Read(rig,Anim125FolkState(s),s.soles.left,s.soles.right);
+                yield return null;
+            }
+            Destroy(cast.root);
+            foreach(int k in new[]{1,7,13,6,11,12})
+                Move10Line(sample.changes[k]>0&&sample.jumps[k]<=15,
+                    Move10F($"anim125 walker {(Step20)(k/4)} to {(Step20)(k%4)} n={sample.changes[k]} peak={sample.jumps[k]:F2} degrees/frame"));
         }
 
         IEnumerator Anim124Crowd(){
@@ -140,8 +177,7 @@ namespace Amherst
                         if(!person.alive||person.near<0){sample.Gap();continue;}
                         var rig=folkPool[person.near];var s=rig.steps48;
                         if(!s.visible48||s.frame48!=Time.frameCount||s.seat48>0){sample.Gap();continue;}
-                        var state=s.moving48?(s.edge48==null?Step20.Move:Step20.Start):
-                            s.edge48==null?Step20.Rest:Step20.Stop;
+                        var state=Anim125FolkState(s);
                         if(sample.frames==0)seen++;
                         int before=sample.Plants;
                         sample.Read(rig,state,s.soles.left,s.soles.right);
@@ -175,6 +211,7 @@ namespace Amherst
             yield return Anim124Case("reverse",lane,way,jog:true);
             yield return Anim124Case("idle",lane,way);
             foreach(int turn in new[]{45,90,180})yield return Anim124Case("spot-"+turn,lane,way,turn);
+            yield return Anim125FolkEdges(lane,way);
             foreach(bool steps in new[]{false,true}){
                 bool found=false;
                 foreach(var area in steps?new[]{new Vector2(733,-1130),move10Areas[2],move10Areas[3]}:move10Areas){

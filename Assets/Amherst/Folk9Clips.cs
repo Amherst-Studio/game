@@ -276,6 +276,7 @@ namespace Amherst
             anim124Drop=Mathf.SmoothDamp(anim124Drop,target,ref anim124DropRate,.055f,2,Mathf.Max(dt,.0001f));
             return Mathf.Max(anim124Drop,target-.009f);
         }
+        internal float anim125HipY;
         bool stood;
         public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=anim124Drop=anim124DropRate=0;stood=false;}
         // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
@@ -302,6 +303,8 @@ namespace Amherst
         bool pointed;
         float anim124Slope,anim124Height,anim124Rate;
         bool anim124Placed,anim124Pivot,anim124Settling;
+        float anim125Goal;
+        bool anim125Recover;
         Vector3 anim124From;
         internal void Anim124Pivot(){
             step=.001f;anim124Pivot=true;locked=false;
@@ -326,16 +329,28 @@ namespace Amherst
         }
         internal float Anim124Height(float goal,float dt){
             float delta=goal-anim124Height;
-            // Keep normal swing timing. Only soften a sudden height change at a lip.
-            if(!anim124Placed||Mathf.Abs(delta)>.45f||!anim124Settling&&delta>=-3.6f*dt&&delta<=5.5f*dt){
+            anim125Recover=anim124Placed&&anim124Settling&&anim124Rate<0&&delta<0&&goal>anim125Goal;
+            anim125Goal=goal;
+            // A normal sprint swing fits the descent limit. Release the lag as soon as the shoe catches up.
+            const float fall=4.8f;
+            if(!anim124Placed||Mathf.Abs(delta)>.45f||delta>=(anim124Settling?0:-fall*dt)&&delta<=5.5f*dt){
                 anim124Height=goal;anim124Rate=0;anim124Placed=true;anim124Settling=false;
                 return goal;
             }
             // Let a rising shoe clear the lip. Rate-limit the drop past the far edge.
             float smooth=Mathf.SmoothDamp(anim124Height,goal,ref anim124Rate,.035f,6,Mathf.Max(.0001f,dt));
             float floor=Mathf.Min(goal-.012f,anim124Height+5.5f*dt);
-            anim124Height=Mathf.Max(anim124Height-4.8f*dt,Mathf.Max(floor,smooth));
+            anim124Height=Mathf.Max(anim124Height-fall*dt,Mathf.Max(floor,smooth));
             anim124Settling=Mathf.Abs(goal-anim124Height)>.004f;
+            return anim124Height;
+        }
+        internal float Anim125Reach(float rise,float dt){
+            // A rising tread can reverse the target while the shoe is still falling.
+            // Limit leg extension after the hip correction, keeping the other leg free.
+            if(anim125Recover&&anim124Settling&&rise>0&&rise<.45f&&dt>0){
+                float low=ankleWas.y+Mathf.Min(1.5f*dt,rise-4*dt);
+                anim124Height=Mathf.Max(anim124Height,low);
+            }
             return anim124Height;
         }
         public float turn;           // degrees round the ankle that keep it pointing there
