@@ -352,7 +352,9 @@ namespace Amherst
             var arm=rig.right;
             float ready=rig==activePerson?Mathf.SmoothStep(0,1,draw77):1;
             if(ready<1){
-                var belt=rig.pelvis.position+(right*.29f+rig.body.forward*.13f)*scale;
+                // Through the player's own eyes the hand comes up from just below the picture.
+                var belt=rig==activePerson&&onFootView?center-lens.transform.up*(.34f*scale):
+                    rig.pelvis.position+(right*.29f+rig.body.forward*.13f)*scale;
                 center=Vector3.Lerp(belt,center,ready);
                 release=Mathf.Max(release,1-ready);
             }

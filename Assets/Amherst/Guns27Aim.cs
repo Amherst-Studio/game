@@ -275,13 +275,16 @@ namespace Amherst
 
         // ------------------------------------------------------------ the camera
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
+        Vector3 eyeShift119;bool eyeSeen119;
         void Guns27Camera(float dt,bool eyes){
             guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
             // Sight from the stock pocket so the butt stays clear of the chest.
-            if(eyes&&onFootView&&arms29Held>0&&walking){
-                var offset=arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f;
-                lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*offset*PlayerSize;
-            }
+            bool own=eyes&&onFootView&&walking;
+            var shift=!own||arms29Held<=0?Vector3.zero:arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f;
+            // Another weapon in the hand: the head moves over, it does not jump.
+            eyeShift119=own&&eyeSeen119?Vector3.MoveTowards(eyeShift119,shift,Mathf.Max(0,dt)*.25f):shift;
+            eyeSeen119=own;
+            if(own)lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize;
             if(guns27AimW<=0||!walking)return;
             float elevation=Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost);
             var turn=Quaternion.Euler(-elevation,yaw*Mathf.Rad2Deg,0);
