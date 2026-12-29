@@ -98,7 +98,7 @@ namespace Amherst
             if(Fading||Shops15Host.Pad16MenuUp||!game.Rooms19Free)return;
             if(inside==null){
                 int i=AtDoor(game.Rooms19Player,out int d,out _);
-                if(i<0)return;
+                if(i<0||game.CandidoBefore(doors[i][d]))return;
                 if(game.QuestOn84){
                     if(game.I3MenuTap(Cmd.Interact))game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
                     return;

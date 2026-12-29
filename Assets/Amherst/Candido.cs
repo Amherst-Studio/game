@@ -115,6 +115,9 @@ namespace Amherst
         bool CandidoOn=>candidoLocked||candidoBeat==CandidoBeat.Burning;
         bool CandidoHere=>CandidoOn&&!Valley.Failed("candido")&&missions13.State==A13.State.Idle&&
             (candidoBeat!=CandidoBeat.Waiting||Valley.Hour>=7&&Valley.Hour<20);
+        // He waits three meters from the CVS door: the button belongs to whichever is closer.
+        internal bool CandidoBefore(Vector2 door)=>CandidoTalkable&&(player-candidoMan.at).sqrMagnitude<(player-door).sqrMagnitude;
+        bool CandidoTurn=>CandidoTalkable&&string.IsNullOrEmpty(Rooms19Host.Live?.Prompt);
         bool CandidoTalkable=>candidoBeat==CandidoBeat.Waiting&&candidoMan!=null&&walking&&!aboard14&&Vector2.Distance(player,candidoMan.at)<=3.5f;
 
         void CandidoClear(){
@@ -193,7 +196,7 @@ namespace Amherst
                 var v=player-man.at;
                 if(v.sqrMagnitude<64)man.facing+=Mathf.Clamp(Angle(man.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 if(v.sqrMagnitude<14*14&&candidoNag>9&&!CandidoTalking){candidoNag=0;CandidoSay("HEY. You. Yeah, you with the legs. Get over here, this is a fashion emergency.");}
-                if(!CandidoTalkable||!e)return;
+                if(!CandidoTurn||!e)return;
                 candidoLines.Clear();candidoLineLeft=0;
                 var south=WorldData.Heading(Vector2.up);
                 candidoRide=new Missions13Actor{id=41,kind=A13.Stuff.Vehicle,here=true,at=CandidoKerb,target=CandidoKerb,facing=south,shape=0,paint=9};
@@ -340,7 +343,7 @@ namespace Amherst
                 Text("THE VINTAGE",42,94,306,20,12,Mint,bold);
                 Text(goal,42,114,304,40,15,Milk,bold,TextAnchor.UpperLeft,true);
             }
-            if(CandidoTalkable){
+            if(CandidoTurn){
                 Fill(W*.5f-150,H-160,300,30,missions13Shade);
                 Center(Pad16.Text("{Use}   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
             }

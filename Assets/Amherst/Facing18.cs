@@ -15,6 +15,18 @@ namespace Amherst
             Vector2 restMove79;
             int model79;
             bool wall79;
+            Vector2 start86;
+            int tries86;
+            internal bool Try86(Vector2 at){
+                // A shuffle in place is still the same obstruction.
+                if(tries86==0||(at-start86).sqrMagnitude>100){start86=at;tries86=0;}
+                if(tries86>=5)return false;
+                tries86++;
+                return true;
+            }
+            internal void Forward86(){
+                CancelRoll79();phase79=3;arc79=0;
+            }
             public float Radius79(int shape,bool bus,int service79){
                 Fit79(shape,bus,service79);
                 return base79/Mathf.Tan(lock79);
@@ -41,19 +53,22 @@ namespace Amherst
             public void CancelRoll79(){
                 restMove79=default;restRoll79=restYaw79=clock79=0;
             }
-            public void Block79(){
-                CancelRoll79();
+            public void Block79(Vector2 at,float side=0){
                 if(phase79==2)return;
+                CancelRoll79();
+                if(!Try86(at))return;
                 wall79=true;phase79=2;arc79=0;
-                if(side79==0)side79=wheel79<0?-1:1;
+                side79=side!=0?Mathf.Sign(side):wheel79<0?-1:1;
             }
             float Aim79(Vector2 offset,Vector2 f,float speed,float dt,bool reverse,float bias=0){
                 float cross=f.x*offset.y-f.y*offset.x;
-                float aim=Mathf.Atan(2*base79*cross/Mathf.Max(.25f,offset.sqrMagnitude));
-                if(phase79!=0)aim=side79*lock79*(phase79==2?-1:1);
-                else if(reverse&&Vector2.Dot(offset,f)>0)aim=0;
+                float curve=2*cross/Mathf.Max(.25f,offset.sqrMagnitude);
+                if(reverse&&Vector2.Dot(offset,f)>0)curve=0;
+                float aim=phase79==0?Mathf.Atan(base79*curve):side79*lock79*(phase79==2?-1:1);
                 wheel79=Mathf.MoveTowards(wheel79,Mathf.Clamp(aim+bias,-lock79,lock79),
                     dt*4*lock79/(1+.035f*Mathf.Abs(speed)));
+                // The rack reached its target. Reuse the requested curvature.
+                if(phase79==0&&bias==0&&wheel79==aim)return curve;
                 return Mathf.Tan(wheel79)/base79;
             }
             // Follow the rear contact, then restore the body center around the new axle.
@@ -80,11 +95,11 @@ namespace Amherst
                 float look=Mathf.Clamp(base79*.92f+Mathf.Abs(speed)*.14f,2.5f,8);
                 int steps=Mathf.Clamp(Mathf.CeilToInt(dt*50),1,12);
                 float step=meters/steps,h=dt/steps;
+                float limit=1.08f/(rear79*Mathf.Abs(speed));
                 for(int i=0;i<steps;i++){
                     var offset=point-position+tangent*((meters<0?-look:look)-step*(steps-i))+
                         (forward-tangent)*rear79;
                     float curve=Aim79(offset,forward,speed,h,meters<0);
-                    float limit=1.08f/(rear79*Mathf.Abs(speed));
                     Roll79(ref position,ref forward,step,Mathf.Clamp(curve,-limit,limit),h);
                 }
                 forward.Normalize();
@@ -201,6 +216,7 @@ namespace Amherst
             public Vector2 Facing=>facing18==default?forward:facing18;
             public Steer79 steer79;
             public float odo79,recover79;
+            internal float offset86;
             public bool backing79;
             public int Service79=>bus30Leg>=0||manners22.job==Job22.Bus||manners22.job==Job22.Fire?1:manners22.job==Job22.Tractor?2:0;
         }
@@ -209,6 +225,7 @@ namespace Amherst
             float meters=car.traveled-car.odo79;
             car.odo79=car.traveled;
             car.backing79=meters<0;
+            if(meters<0&&car.lane==car.at18)return; // Reverse86 already rolled the axles.
             if(car.crash8!=0||car.facing18==default||
                 !car.ride14&&Coop16Nearest2(car.lane)>175*175){
                 car.facing18=car.forward;car.at18=car.lane;
@@ -218,13 +235,16 @@ namespace Amherst
             float before=car.steer79.travel79;
             car.steer79.Lane79(ref car.at18,ref car.facing18,car.lane,car.forward,meters,car.type,dt,this,car.duty22==Duty22.Bus,car.Service79);
             car.traveled=car.odo79=car.traveled-meters+(car.steer79.travel79-before);
+            if(car.crash8Past==RampPast&&meters>=0)
+                car.offset86=car.crash8Swerve+Vector2.Dot(car.at18-car.lane,new Vector2(-car.forward.y,car.forward.x));
             car.lane=car.at18;
             if(car.ride14)car.forward=car.facing18;
         }
         // Hold the route still until the car can join it under its own power.
         void Recover79(Neighbor c,float dt){
+            if(c.recover79<4&&c.recover79+dt>=4&&c.hornIn<=0)Sound(c,1,.75f);
             c.recover79+=dt;
-            if(c.recover79>14){
+            if(c.recover79>28){
                 c.gone=c.braking=true;c.speed=0;c.backing79=false;
                 c.manners22.blink=3;c.manners22.signalAge=Valley.Time;return;
             }
@@ -236,12 +256,12 @@ namespace Amherst
                 c.steer79.Start79(f.x*c.forward.y-f.y*c.forward.x,Vector2.Angle(f,c.forward)*Mathf.Deg2Rad);
             var old=c.steer79;
             c.steer79.Drive79(ref at,ref f,ref c.speed,lane+c.forward*7,3,c.type,dt,this,Wreck31At(Wreck31Traffic(c)));
-            if(Obstacle22(c,at,f)||ParkedHitsCar(at,f,BodyLength(c),BodyWidth(c))||
-                town.InBuilding(at+f*(Mathf.Sign(c.speed)*BodyLength(c)*.5f))||SolidBlocks(c,at,f,c.deck)){
-                bool front=c.speed>=0;
+            if(at!=c.lane&&(Obstacle22(c,at,f)||ParkedHitsCar(at,f,BodyLength(c),BodyWidth(c))||
+                town.InBuilding(at+f*(Mathf.Sign(c.speed)*BodyLength(c)*.5f))||SolidBlocks(c,at,f,c.deck))){
+                bool front=Vector2.Dot(at-c.lane,c.Facing)>=0;
                 c.steer79=old;c.speed=0;c.braking=true;
-                if(front)c.steer79.Block79();
-                else {c.steer79.CancelRoll79();c.steer79.phase79=3;}
+                if(front)c.steer79.Block79(c.lane);
+                else {c.steer79.Forward86();}
                 return;
             }
             c.lane=c.at18=at;c.facing18=f;

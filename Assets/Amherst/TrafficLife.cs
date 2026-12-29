@@ -764,6 +764,7 @@ namespace Amherst
             if(damage!=null&&damage.Dead){car.waitReason62="disabled";car.braking=true;car.speed=0;return;}
             if(Rage27Driving(car))return;
             if(car.recover79>0){
+                car.waitReason62="rejoining";
 #if AMHERST_TESTS
                 long began79=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
@@ -777,7 +778,10 @@ namespace Amherst
             if(car.life21!=0&&Life21Drives(car,dt))return;
             if(car.meeting.left>0&&!TrafficCanYield(car))car.meeting=default;
             if(Crash8Back(car,dt))return;
-            if(car.meeting.yieldTo!=0){TrafficBack(car,dt);return;}
+            if(car.meeting.yieldTo!=0){
+                car.waitReason62="yielding";car.waitUid62=car.meeting.yieldTo;
+                TrafficBack(car,dt);return;
+            }
             Vector2 lane=car.lane,dir=car.forward;
             var level=car.deck;
             float following=float.PositiveInfinity;
@@ -787,7 +791,9 @@ namespace Amherst
                 var other=traffic[j];
                 if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
                 if(other.recover79>0&&(other.lane-lane).sqrMagnitude<144&&Vector2.Dot(other.lane-lane,dir)>0){
-                    following=Mathf.Min(following,QueueSpeed((other.lane-lane).magnitude,0));
+                    float cap=QueueSpeed((other.lane-lane).magnitude,0);
+                    if(cap<following&&cap<.2f){car.waitReason62="turning car";car.waitUid62=other.uid;}
+                    following=Mathf.Min(following,cap);
                     continue;
                 }
                 if(Passing22(car,other.uid)||car.meeting.first==other.uid)continue;
@@ -861,7 +867,7 @@ namespace Amherst
                     float gap=k*PathStep+along;
                     following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
                     if(mannersLive22&&gap<12&&car.speed<3)Flash22(car);
-                    if(gap<7){wait=true;if(gap<=4.6f)car.waitReason62="walker";}
+                    if(gap<7){wait=true;car.waitReason62="walker";car.waitUid62=0;}
                     break;
                 }
             }
@@ -892,7 +898,8 @@ namespace Amherst
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
             if(car.meeting.first!=0)desired=Mathf.Min(1.25f,desired);
             try{LimitManners22(car,dt,ref desired);}catch(System.Exception e){MannersFault22(e);}
-            if(car.holdFor>0||car.walk12Hit>0)car.waitReason62="impact";
+            if(car.gone){car.waitReason62="route ended";car.waitUid62=0;}
+            else if(car.holdFor>0||car.walk12Hit>0)car.waitReason62="impact";
             else if(signal<.2f){car.waitReason62="signal or stop";car.waitUid62=0;}
             else if(desired<.2f&&car.manners22.cap<.2f&&pace>=.2f&&car.waitUid62==0)car.waitReason62="maneuver";
             else if(car.duty22!=Duty22.None&&pace<.2f&&car.waitReason62=="driver")car.waitReason62="service";
@@ -925,7 +932,7 @@ namespace Amherst
                     var way=dir;
                     var step=car.curving?OnCurve(car,car.along+meters,out way):lane+dir*meters;
                     if(Obstacle22(car,step,way)||Obstacle22(car,step,car.Facing)||ParkedHitsCar(step,way,BodyLength(car),BodyWidth(car))){
-                        meters=car.speed=0;car.braking=true;
+                        meters=car.speed=0;car.braking=true;car.waitReason62="meeting";car.waitUid62=car.meeting.first;
                     }
                 }
                 // Nor into the player's car, driven or parked.
@@ -938,8 +945,13 @@ namespace Amherst
             if(meters>0){meters=Street13Limit(car,meters);if(meters<=0)car.waitReason62="police";}
             // A hard stop can cancel every attempt to start. Count that time toward backing up.
             car.stuck=car.speed<.1f?car.stuck+dt:0;
-            if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
-                car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
+            if(meters<=0&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
+                !car.curving&&Mathf.Abs(car.crash8Want-(car.crash8Past==RampPast?car.offset86:car.crash8Swerve))>.1f&&car.steer79.Try86(car.lane)){
+                if(car.crash8Past==RampPast)car.crash8Swerve=car.offset86;
+                car.crash8Back=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.crash8Swerve)*1.5f+2,3,7);
+                if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
+                car.stuck=0;
+            }
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
             if(data.boltwood!=null&&meters>0){
                 var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
@@ -959,7 +971,7 @@ namespace Amherst
                 if(car.pull22==0&&(!mannersLive22||car.manners22.move==Move22.Lane))Crash8Round(car);
                 Crash8Offset(car,meters,dt);
             }
-            Collide16Aside(car,meters,dt);
+            Collide16Aside(car,meters,dt,signal>=1&&!car.gone&&!car.playerAhead);
             FinishManners22(car,dt);
         }
         void PoseCar(Neighbor car){
