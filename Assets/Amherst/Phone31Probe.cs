@@ -192,11 +192,28 @@ namespace Amherst
         }
         IEnumerator Input74(bool pad,Cmd key,GamepadButton button){
             if(pad)yield return PadPress47(button);
-            else yield return Key14(Actions.Legacy(key));
+            else if(window16){
+                // Hold through one full Update and LateUpdate, even without a screenshot.
+                var tap=Actions.Legacy(key);
+                yield return new WaitForEndOfFrame();
+                castTaps.Add(tap);
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                castTaps.Remove(tap);
+            }else yield return Key14(Actions.Legacy(key));
             yield return null;
         }
-        IEnumerator Picture74(string name,VisualElement root,bool capture){
+        string State74(UIDocument doc,VisualElement root){
+            string state=doc?$"{doc.name} enabled={doc.enabled} active={doc.gameObject.activeInHierarchy} root={doc.rootVisualElement!=null}":"missing";
+            return $"panel={root?.panel!=null} display={root?.resolvedStyle.display.ToString()??"missing"} document={state} page={page} window={window16} clean={cleanFrame} phone={up14} lift={lift14}";
+        }
+        IEnumerator Picture74(string name,bool capture,I3Menu menu=null,bool pageView=false){
             for(int i=0;i<4;i++)yield return null;
+            // Closing a document during layout discards its tree.
+            var doc=menu!=null?menu.Document74:pageView?i2Document:i5bDocument;
+            var root=menu!=null?menu.Root:pageView?i2Root:i5bApp;
+            bool attached=doc&&doc.isActiveAndEnabled&&root?.panel!=null&&
+                (root==doc.rootVisualElement||doc.rootVisualElement?.Contains(root)==true);
             int labels=0,bad=0;
             void Measure(VisualElement v){
                 if(v==null||!v.visible||v.resolvedStyle.display==DisplayStyle.None||v.resolvedStyle.opacity==0)return;
@@ -213,9 +230,9 @@ namespace Amherst
                 }
                 for(int i=0;i<v.hierarchy.childCount;i++)Measure(v.hierarchy[i]);
             }
-            Measure(root);
-            Check74(root?.panel!=null&&labels>0&&bad==0,$"{name} labels={labels} clipped={bad}");
-            if(capture)yield return Shot("quest74-"+name);
+            if(attached)Measure(root);
+            Check74(labels>0&&bad==0,$"{name} labels={labels} clipped={bad}"+(labels==0?" "+State74(doc,root):""));
+            if(capture||labels==0||bad>0)yield return Shot("quest74-"+name);
             if(Time.realtimeSinceStartup>deadline74){
                 Check74(false,"timeout seconds=440");
                 throw new System.TimeoutException();
@@ -237,10 +254,15 @@ namespace Amherst
             Check74(w.Ok&&read&&open>0&&wrong==0&&guestWrong==0,$"host={open} rows={rows} guest bytes={w.Length} wrong={wrong} guestWrong={guestWrong}");
         }
         Label HudWord74(string word){
-            var layer=FindAnyObjectByType<Hud>()?.Document.rootVisualElement.Q("missions");
-            if(layer==null||layer.resolvedStyle.opacity<=0||layer.resolvedStyle.display==DisplayStyle.None)return null;
+            var layer=FindAnyObjectByType<Hud>()?.Document?.rootVisualElement?.Q("missions");
+            if(layer?.panel==null||layer.resolvedStyle.opacity<=0||layer.resolvedStyle.display==DisplayStyle.None)return null;
             foreach(var child in layer.Children())
-                if(child is Label label&&label.text==word&&label.resolvedStyle.display!=DisplayStyle.None&&label.worldBound.width>0)return label;
+                if(child is Label label&&label.text==word&&label.resolvedStyle.display!=DisplayStyle.None&&label.worldBound.width>0){
+                    var bounds=label.worldBound;
+                    var viewport=layer.panel.visualTree.worldBound;
+                    if(bounds.xMin>=viewport.xMin-1&&bounds.yMin>=viewport.yMin-1&&
+                        bounds.xMax<=viewport.xMax+1&&bounds.yMax<=viewport.yMax+1)return label;
+                }
             return null;
         }
         IEnumerator QuestProbe74(){
@@ -266,7 +288,7 @@ namespace Amherst
                     Check74(Screen.width==size.x&&Screen.height==size.y,$"requested={size} actual={Screen.width}x{Screen.height}");
                     if(resizing){
                         Check74(up14&&Showing14==Screen14.Home&&lift14>=1,$"resize {size} phone={up14} screen={Showing14} lift={lift14}");
-                        yield return Picture74(size.x+"-resize-home",i5bApp,true);
+                        yield return Picture74(size.x+"-resize-home",true);
                     }
                     foreach(bool pad in new[]{false,true}){
                         host.pad16UsingPad=pad;
@@ -275,14 +297,18 @@ namespace Amherst
                         SetQuest74(default);filter74=0;Lower14();page=0;banner14=null;
                         yield return Input74(pad,Cmd.Phone,GamepadButton.DpadUp);
                         for(int k=0;k<90&&lift14<1;k++)yield return null;
-                        yield return Picture74(tag+"home",i5bApp,capture);
+                        yield return Picture74(tag+"home",capture);
                         yield return Input74(pad,Cmd.Previous,GamepadButton.DpadLeft);
                         yield return Input74(pad,Cmd.Select,GamepadButton.South);
                         bool finding=up14&&Showing14==Screen14.Journal&&tab74==1;
                         Check74(finding,$"{tag} find presses=2 phone={up14} screen={Showing14} tab={tab74}");
-                        yield return Picture74(tag+"find",i5bApp,capture);
+                        yield return Picture74(tag+"find",capture);
                         // Active counts actions, so only compare missions on Find.
-                        if(!finding)yield break;
+                        if(!finding){
+                            Lower14();page=0;Window16Shut();
+                            if(pad&&size.x!=3440){Raise14();yield return null;}
+                            continue;
+                        }
                         Audit74();
                         int chosen=journal31.FindIndex(m=>Index47(m)>=0);
                         if(chosen<0){Check74(false,"trackable missions=0");yield break;}
@@ -296,12 +322,12 @@ namespace Amherst
                         Check74(IsQuest74(selected)&&present74&&Guide46==Index47(selected),$"reload bytes={json.Length} guide={Guide46} expected={Index47(selected)}");
                         yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
                         Check74(tab74==2,$"done tab={tab74}");
-                        yield return Picture74(tag+"done",i5bApp,capture);
+                        yield return Picture74(tag+"done",capture);
                         yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
                         Check74(tab74==0&&JournalCount31()>=3,$"active tab={tab74} actions={JournalCount31()}");
-                        yield return Picture74(tag+"active",i5bApp,capture);
+                        yield return Picture74(tag+"active",capture);
                         yield return Input74(pad,Cmd.Select,GamepadButton.South);
-                        yield return Picture74(tag+"quest-map",i2Root,capture);
+                        yield return Picture74(tag+"quest-map",capture,pageView:true);
                         var point=i5aView.Project(selected.at);
                         int leader=marks31.FindIndex(m=>m.tracked74&&!m.grouped);
                         float radius=leader>=0&&map31!=null?map31.Radius74(MapPoint31(leader)):0;
@@ -309,42 +335,49 @@ namespace Amherst
                         yield return Input74(pad,Cmd.Pause,GamepadButton.East);
                         Check74(up14&&Showing14==Screen14.Journal,$"return depth={depth14} page={page}");
                         Lower14();page=0;
-                        for(int k=0;k<32;k++)yield return null;
+                        // Offers and conversations temporarily own the quest space.
+                        float until=Time.realtimeSinceStartup+25;
+                        while((!SideTask46||SceneBox46||Side15Host.Events16SideBusy||lift14>0)&&Time.realtimeSinceStartup<until)yield return null;
+                        yield return null;yield return null;
                         int dir=Mathf.RoundToInt(WorldData.Heading(selected.at-player)*4/Mathf.PI)&7;
                         var direction=HudWord74(directions31[dir]);
                         var distance=HudWord74(missions13Distance);
                         var title=HudWord74(selected.name);
+                        if(direction==null||distance==null||title==null){
+                            var doc=FindAnyObjectByType<Hud>()?.Document;
+                            Debug.Log($"quest74 HUD {State74(doc,doc?.rootVisualElement?.Q("missions"))} offer={missions13Offer} task={SideTask46} scene={SceneBox46} aiming={missions13Aiming} tracked={present74}");
+                        }
                         Check74(direction!=null&&distance!=null&&title!=null&&direction.worldBound.x>distance.worldBound.x&&title.worldBound.y<distance.worldBound.y,
                             $"HUD heading={dir} distance={Mathf.Sqrt(selected.d2):F0} bearingX={direction?.worldBound.x} distanceX={distance?.worldBound.x}");
-                        if(capture)yield return Shot("quest74-"+tag+"hud");
+                        if(capture||direction==null||distance==null||title==null)yield return Shot("quest74-"+tag+"hud");
                         foreach(Screen14 screen in System.Enum.GetValues(typeof(Screen14))){
                             if(screen==Screen14.Home||screen==Screen14.Journal)continue;
                             up14=true;Caller14(0);giver47=Index47(selected);
                             Go14(screen,true);
                             if(screen==Screen14.Giver){Go14(Screen14.Journal,true);Go14(screen);}
                             for(int k=0;k<90&&lift14<1;k++)yield return null;
-                            yield return Picture74(tag+screen,i5bApp,capture);
+                            yield return Picture74(tag+screen,capture);
                             if(screen==Screen14.Market){
                                 for(int n=1;n<=3;n++){
                                     yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
-                                    yield return Picture74(tag+"market-"+n,i5bApp,capture);
+                                    yield return Picture74(tag+"market-"+n,capture);
                                 }
                                 focus14[(int)screen]=Market15ListTop;
                                 yield return Input74(pad,Cmd.Select,GamepadButton.South);
                                 Check74(market15Page==1,$"company={market15Page}");
-                                yield return Picture74(tag+"company",i5bApp,capture);
+                                yield return Picture74(tag+"company",capture);
                                 yield return Input74(pad,Cmd.Back,GamepadButton.East);
                             }
                             if(screen==Screen14.Feed){
                                 yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
-                                yield return Picture74(tag+"reminders",i5bApp,capture);
+                                yield return Picture74(tag+"reminders",capture);
                                 yield return Input74(pad,Cmd.Next,GamepadButton.RightShoulder);
                             }
                             if(screen==Screen14.Feed&&Rows14()>FeedTop21+1){
                                 focus14[(int)screen]=FeedTop21+1;
                                 yield return Input74(pad,Cmd.Select,GamepadButton.South);
                                 Check74(feedPage21==1,$"post page={feedPage21}");
-                                yield return Picture74(tag+"post",i5bApp,capture);
+                                yield return Picture74(tag+"post",capture);
                                 yield return Input74(pad,Cmd.Back,GamepadButton.East);
                             }
                             int before=depth14;
@@ -370,7 +403,7 @@ namespace Amherst
                         foreach(var (id,label) in new[]{(3,"pause"),(Options74,"options"),(Gfx15Page,"picture"),(1,"map"),(2,"journal"),(Coop16PageId,"friends"),(I4PadPage,"controls"),(I4KeysPage,"keys")}){
                             if(id==1)OpenMap();else page=id;
                             yield return null;yield return null;
-                            yield return Picture74(tag+label,i2Root,capture);
+                            yield return Picture74(tag+label,capture,pageView:true);
                             Check74(page==id,$"{label} page={page} expected={id}");
                             yield return Input74(pad,Cmd.Pause,GamepadButton.East);
                             Check74(page!=id,$"{label} back={page} from={id}");
@@ -381,26 +414,26 @@ namespace Amherst
                             int kind=Shops15Places.All[i].kind;
                             if(!seen.Add(kind))continue;
                             shops.Tour21(i);yield return null;
-                            yield return Picture74(tag+"shop-"+kind,shops.Root74,capture);
-                            yield return Input74(pad,Cmd.Pause,GamepadButton.East);
-                            Check74(!Pad16.OverMenu,$"shop={kind} open={Pad16.OverMenu}");shops.Shops15Close();
+                            yield return Picture74(tag+"shop-"+kind,capture,shops.Menu74);
+                            if(window16)yield return Input74(pad,Cmd.Pause,GamepadButton.East);
+                            Check74(page==0&&!window16&&!Pad16.OverMenu,$"shop={kind} open={Pad16.OverMenu}");shops.Shops15Close();page=0;
                         }
                         Check74(seen.Count>=5,$"shop types={seen.Count}");
                         if(Shops15Host.Store30Open("Counter")){
-                            yield return Picture74(tag+"counter",Shops15Host.Store30Root,capture);
-                            yield return Input74(pad,Cmd.Pause,GamepadButton.East);
-                            Check74(!Shops15Host.Store30Up,"counter back=1");shops.Shops15Close();
+                            yield return Picture74(tag+"counter",capture,shops.Counter74);
+                            if(window16)yield return Input74(pad,Cmd.Pause,GamepadButton.East);
+                            Check74(page==0&&!window16&&!Shops15Host.Store30Up,"counter back=1");shops.Shops15Close();page=0;
                         }else Check74(false,"counter open=0");
                         homes.Tour21(0);yield return null;
-                        yield return Picture74(tag+"house",homes.Root74,capture);
-                        yield return Input74(pad,Cmd.Pause,GamepadButton.East);
-                        Check74(!Pad16.OverMenu,"home back=1");homes.Homes16Close();
+                        yield return Picture74(tag+"house",capture,homes.Menu74);
+                        if(window16)yield return Input74(pad,Cmd.Pause,GamepadButton.East);
+                        Check74(page==0&&!window16&&!Pad16.OverMenu,"home back=1");homes.Homes16Close();page=0;
                         skills.Skills16OpenPage();yield return null;
-                        yield return Picture74(tag+"skills",skills.Root74,capture);
-                        yield return Input74(pad,Cmd.Pause,GamepadButton.East);
-                        Check74(skills.Root74?.panel==null,"skills back=1");skills.Skills16ClosePage();
+                        yield return Picture74(tag+"skills",capture,skills.Menu74);
+                        if(window16)yield return Input74(pad,Cmd.Pause,GamepadButton.East);
+                        Check74(page==0&&!window16&&skills.Menu74.Root?.panel==null,"skills back=1");skills.Skills16ClosePage();page=0;
                         Switch30Show(true);
-                        yield return Picture74(tag+"characters",Switch30Menu.Root,capture);
+                        yield return Picture74(tag+"characters",capture,Switch30Menu);
                         yield return Input74(pad,Cmd.Back,GamepadButton.East);
                         Check74(!Switch30Open&&up14&&Showing14==Screen14.Home,$"characters back=1 strip={Switch30Open} phone={up14} screen={Showing14}");
                         if(!pad||size.x==3440)Lower14();
@@ -417,7 +450,7 @@ namespace Amherst
                     Check74(HudWord74("New step")==null,$"notice cleared seconds={Time.unscaledTime-start:F1}");
                     OpenQuests74();
                     for(int k=0;k<90&&lift14<1;k++)yield return null;
-                    yield return Picture74("running",i5bApp,true);
+                    yield return Picture74("running",true);
                     missions13.Quit();Missions13Drain();Lower14();
                 }else Check74(false,"running quest started=0");
                 finished74=true;
