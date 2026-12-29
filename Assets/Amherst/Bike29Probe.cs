@@ -126,7 +126,8 @@ namespace Amherst
             if (tap==Cmd.EnterExit) state=state.WithButton(GamepadButton.North);
             if (tap==Cmd.Interact) state=state.WithButton(GamepadButton.DpadRight);
             if (tap==Cmd.Answer1 || tap==Cmd.Answer2) {
-                state=state.WithButton(GamepadButton.LeftShoulder);
+                // On foot the left shoulder opens the weapons, the right one this wheel.
+                state=state.WithButton(Bike29Riding?GamepadButton.LeftShoulder:GamepadButton.RightShoulder);
                 float angle=2*Mathf.PI*(tap==Cmd.Answer1?8.5f:9.5f)/(Pad16.Skills?13:12);
                 state.rightStick=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
             }
