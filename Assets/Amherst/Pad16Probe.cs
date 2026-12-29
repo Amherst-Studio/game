@@ -36,6 +36,7 @@ namespace Amherst
             Pad16Line(game.Pad16Ready&&game.Pad16Queued==0&&game.Pad16Resident(game.Pad16Player),"streets loaded",game.Pad16Queued,load);
 
             if(Valley.Probe("-padmap30Probe")){yield return Pad30Probe(game);yield break;}
+            game.Pad16Quiet();
             if(!game.Pad16Walking){
                 yield return Pad16Tap(north:true);
                 yield return Pad16WaitSec(.35f);
@@ -51,9 +52,9 @@ namespace Amherst
             bool hadKnife=game.Knife20Owned;
             game.Knife20SetOwned(true);
             game.Knife20SetDrawn(false);
-            yield return Pad16Tap(weapon70:true);
+            yield return game.Pad16PressProbe(GamepadButton.LeftShoulder);
             bool drewKnife=game.Knife20Drawn;
-            yield return Pad16Tap(weapon70:true);
+            yield return game.Pad16PressProbe(GamepadButton.LeftShoulder);
             Pad16Line(drewKnife&&!game.Knife20Drawn,"draw and sheathe knife",drewKnife?1:0,game.Knife20Drawn?1:0);
             game.Knife20SetDrawn(false);
             game.Knife20SetOwned(hadKnife);
@@ -93,6 +94,10 @@ namespace Amherst
             float looked=Mathf.Abs(Mathf.DeltaAngle(look0*Mathf.Rad2Deg,game.Pad16Heading*Mathf.Rad2Deg));
             Pad16Line(looked>8f,"look right stick",looked,game.Pad16Heading);
 
+            // A punch or a nearby mission offer can displace a waiting encounter.
+            game.Pad16JumpTo(open,game.Pad16Heading);
+            yield return Pad16WaitSec(.35f);
+            yield return Pad16Hold(game);
             bool punched=false;float punchT=0;
             while(punchT<.08f){
                 Pad16Queue(Vector2.zero,Vector2.zero,0,0,false,false,true,false,false,false,0,0);
@@ -113,7 +118,6 @@ namespace Amherst
             yield return Pad16WaitSec(.1f);
             Pad16Line(talked,"talk",talked?1:0,game.Pad16NearTalk?1:0);
 
-            yield return Pad16Hold(game);
             yield return Pad16Stops(game);
             yield return Pad16Doors(game);
 
@@ -316,6 +320,15 @@ namespace Amherst
             Pad16Line(game.Pad16Page==3,"pause menu",game.Pad16Page,3);
             yield return Pad16Shot("pause");
             Pad16Line(game.I4PadKeysShown,"pause card lists the pad's controls",game.I4PadKeysShown?1:0,1);
+            // Pause remembers the last focused button, including mouse clicks.
+            int seen=game.Pad16Highlight("resume")?1:0;
+            yield return game.Pad16PressProbe(GamepadButton.DpadRight);
+            yield return Pad16WaitSec(.12f);
+            if(game.Pad16Highlight("map74"))seen++;
+            yield return game.Pad16PressProbe(GamepadButton.DpadRight);
+            yield return Pad16WaitSec(.12f);
+            if(game.Pad16Highlight("quests74"))seen++;
+            Pad16Line(seen==3,"Pause focus moves across the first three actions",seen,3);
             yield return Pad16Mouse(game);
             yield return Pad16Field(game);
             if(game.Pad16Page!=3){game.Pad16Page=3;yield return Pad16WaitSec(.2f);}
@@ -325,15 +338,6 @@ namespace Amherst
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(game.Pad16Page==3,"B leaves the controller settings first",game.Pad16Page,3);
-            int seen=0;
-            if(game.I2FocusedMenuButton=="resume")seen++;
-            yield return Pad16Dpad(1,0);
-            yield return Pad16WaitSec(.12f);
-            if(game.I2FocusedMenuButton=="map74")seen++;
-            yield return Pad16Dpad(1,0);
-            yield return Pad16WaitSec(.12f);
-            if(game.I2FocusedMenuButton=="quests74")seen++;
-            Pad16Line(seen==3,"Pause focus moves across the first three actions",seen,3);
             if(game.I2ProbeGraphics()){
                 yield return Pad16WaitSec(.2f);
                 Pad16Line(game.I2FocusedMenuButton=="graphics-link","graphics button takes focus",game.Pad16Page,3);
@@ -449,6 +453,8 @@ namespace Amherst
             yield return Pad16WaitSec(.15f);
             Pad16Line(game.Pad16Hazards,"hazards",game.Pad16Hazards?1:0,1);
 
+            game.Pad16AtHome();
+            yield return Pad16WaitSec(.4f);
             float homeGaze=game.Pad16Gaze;
             yield return Pad16WheelAt(Pad16Aim(2,8,false),.3f);
             yield return Pad16WaitSec(.2f);
@@ -649,28 +655,34 @@ namespace Amherst
 
         // Tap and hold of D-pad right do different things, and holding it far from anything turns the view.
         IEnumerator Pad16Hold(Homecoming game){
+            game.Pad16Quiet();
             var events=Events16Host.Live;
-            for(float t=0;t<10f&&(events==null||!events.Events16FolkReadyNow);t+=Time.unscaledDeltaTime){yield return null;events=Events16Host.Live;}
-            if(events==null){Pad16Line(false,"encounters running",0,1);yield break;}
+            for(float t=0;t<10f&&(events==null||!events.Events16FolkReadyNow||game.LeavesOdd84());t+=Time.unscaledDeltaTime){yield return null;events=Events16Host.Live;}
+            if(events==null||!events.Events16FolkReadyNow){
+                Pad16Line(false,"encounters running",0,1);yield break;
+            }
             game.StreetPay(100,"probe");
             var near=game.Pad16Player+WorldData.Direction(game.Pad16Heading)*2f;
-            events.Events16Begin(game,Events16Host.Events16Music,near,0,true);
+            bool started=events.Events16Begin(game,Events16Host.Events16Music,near,0,true);
             yield return Pad16WaitSec(.3f);
+            started&=events.Events16Reach(game);
             int cash=game.StreetCash;
             yield return Pad16HoldDright(1f);
-            Pad16Line(game.StreetCash==cash&&!events.Events16Active,"hold D-right walks on without tipping",game.StreetCash-cash,events.Events16Active?1:0);
-            events.Events16Begin(game,Events16Host.Events16Music,near,0,true);
+            Pad16Line(started&&game.StreetCash==cash&&!events.Events16Active,"hold D-right walks on without tipping",game.StreetCash-cash,events.Events16Active?1:0);
+            started=events.Events16Begin(game,Events16Host.Events16Music,near,0,true);
             yield return Pad16WaitSec(.3f);
-            yield return Pad16Dpad(1,0);
+            started&=events.Events16Reach(game);
+            yield return game.Pad16PressProbe(GamepadButton.DpadRight);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(game.StreetCash<cash,"tap D-right leaves a tip",game.StreetCash-cash,events.Events16JoinedNow?1:0);
+            Pad16Line(started&&game.StreetCash<cash,"tap D-right leaves a tip",game.StreetCash-cash,events.Events16JoinedNow?1:0);
             events.Events16Clear("probe");
 
-            events.Events16Begin(game,Events16Host.Events16Wallet,near,0,true);
+            started=events.Events16Begin(game,Events16Host.Events16Wallet,near,0,true);
             yield return Pad16WaitSec(.3f);
-            yield return Pad16Dpad(1,0);
+            started&=events.Events16Reach(game);
+            yield return game.Pad16PressProbe(GamepadButton.DpadRight);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(events.Events16PhaseNow>=2,"wallet picked up by pad",events.Events16PhaseNow,2);
+            Pad16Line(started&&events.Events16PhaseNow>=2,"wallet picked up by pad",events.Events16PhaseNow,2);
             var back=game.Pad16Player;
             var away=back;
             for(int k=0;k<16;k++){
@@ -940,9 +952,13 @@ namespace Amherst
         }
 
         IEnumerator Pad16WalkCardinals(Homecoming game,string tag){
+            var origin=game.Pad16Player;
+            float bearing=game.Pad16Heading;
             Vector2[] stick={new Vector2(0,1),new Vector2(0,-1),new Vector2(-1,0),new Vector2(1,0)};
             string[] name={"forward","back","left","right"};
             for(int i=0;i<4;i++){
+                // Reversing the stick leaves momentum and camera drift for the next trial.
+                game.Pad16JumpTo(origin,bearing);
                 yield return Pad16WaitSec(.35f);
                 Vector3 cam=Valley.CamForward;cam.y=0;if(cam.sqrMagnitude<.01f)cam=Vector3.forward;
                 Vector2 ahead=new Vector2(cam.x,-cam.z).normalized;
@@ -955,8 +971,9 @@ namespace Amherst
                 float along=Vector2.Dot(delta,want);
                 float face=Mathf.Abs(Mathf.DeltaAngle(game.Pad16Body*Mathf.Rad2Deg,WorldData.Heading(delta.sqrMagnitude>.04f?delta:want)*Mathf.Rad2Deg));
                 Pad16Line(along>1.6f&&delta.magnitude>1.6f&&face<55f,tag+" "+name[i],along,face);
-                yield return Pad16HoldStick(-stick[i],Vector2.zero,0,0,1.7f);
             }
+            game.Pad16JumpTo(origin,bearing);
+            yield return Pad16WaitSec(.35f);
         }
 
         IEnumerator Pad16OnFoot(Homecoming game){
@@ -1031,11 +1048,14 @@ namespace Amherst
                 var q=game.Pad16Player+WorldData.Direction(k*Mathf.PI/4f)*(3f+r*2.2f);
                 if(!game.Pad16Resident(q)||!game.Pad16Clear(q))continue;
                 bool ok=true;
-                for(int d=0;d<4&&ok;d++)if(!game.Pad16Clear(q+WorldData.Direction(d*Mathf.PI*.5f)*10f))ok=false;
+                for(int d=0;d<4&&ok;d++)for(float step=.5f;step<=10;step+=.5f){
+                    var p=q+WorldData.Direction(game.Pad16Heading+d*Mathf.PI*.5f)*step;
+                    if(!game.Pad16Clear(p)||(p-game.Pad16Parked).sqrMagnitude<9){ok=false;break;}
+                }
                 if(!ok)continue;
                 at=q;return true;
             }
-            return game.Pad16Clear(game.Pad16Player);
+            return false;
         }
 
         static Vector2 Pad16Aim(int i,int n,bool rim){
@@ -1072,10 +1092,10 @@ namespace Amherst
             yield return null;
         }
 
-        IEnumerator Pad16Tap(bool south=false,bool east=false,bool west=false,bool north=false,bool weapon70=false){
+        IEnumerator Pad16Tap(bool south=false,bool east=false,bool west=false,bool north=false){
             float t=0;
             while(t<.08f){
-                Pad16Queue(Vector2.zero,Vector2.zero,0,0,south,east,west,north,false,false,0,0,weapon70);
+                Pad16Queue(Vector2.zero,Vector2.zero,0,0,south,east,west,north,false,false,0,0);
                 t+=Time.unscaledDeltaTime;yield return null;Pad16Watch();
             }
             Pad16Queue(Vector2.zero,Vector2.zero,0,0,false,false,false,false,false,false,0,0);
@@ -1221,6 +1241,21 @@ namespace Amherst
             return new Vector2(at.x,Screen.height-at.y);
         }
         internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
+        internal bool Pad16Highlight(string name){
+            if(i2Root?.panel?.focusController.focusedElement is not UnityEngine.UIElements.Button b||b.name!=name)return false;
+            var style=b.resolvedStyle;
+            return b.visible&&b.worldBound.width>0&&style.borderLeftWidth>=2&&style.borderLeftColor.a>0;
+        }
+        // Let the normal input update deliver the press edge.
+        internal IEnumerator Pad16PressProbe(GamepadButton button)=>PadPress47(button);
+        internal void Pad16Quiet(){
+            missions13Offer=missions13Later=-1;
+            missions13?.Still(120);
+        }
+        internal void Pad16AtHome(){
+            var at=Destination(0).position;
+            Teleport(at,WorldData.Heading(new Vector2(662,-1016)-at)+Mathf.PI*.5f);
+        }
         internal bool I2ProbeGraphics(){
             if(!I2GraphicsAvailable)return false;
             page=Options74;
