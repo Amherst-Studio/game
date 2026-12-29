@@ -271,7 +271,7 @@ namespace Amherst
                 came21=false;
                 bool room=Wait21(map,out var spot,out float facing);
                 if(street13Other&&!walking){
-                    came21=true;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
+                    came21=true;cars128Reserved=cars128Taken;cameBuild21=upgrades20Taken;cameBus21=bus30Taken;cameShape21=street13Type;camePaint21=street13Paint;
                     // A shared parking return would release the grant, possibly far from this driver.
                     reserved21=coop16On;
                     if(reserved21)Street13BoxRestore();
@@ -286,7 +286,7 @@ namespace Amherst
                 }
             }
             walking=false;                                     // Street13Enter keeps the own car only for one on foot
-            Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0);
+            Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0,24000+Coop16Me*32+body);
             upgrades20Taken=null;loanAt21=map;
             Settle21(from);
         }
@@ -311,7 +311,7 @@ namespace Amherst
                 }
                 reserved21=false;
                 ParkPhysics();walking=false;
-                Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21);
+                Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),cameShape21,camePaint21,cars128Reserved);
                 upgrades20Taken=cameBuild21;cameBuild21=null;bus30Taken=cameBus21;
                 Upgrades20Refit();
                 came21=false;

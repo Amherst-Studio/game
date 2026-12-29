@@ -91,6 +91,7 @@ namespace Amherst
         void Manual20Read(ref float gas){
             bool mode=Manual20Mode;
             if(mode!=manual20Was){
+                cars128ReadyGear=0;
                 manual20Was=mode;manual20Stalled=false;manual20Rev=manual20Launch=manual20Bog=0;
                 if(mode){
                     var top=Manual20Gears.top;
@@ -116,9 +117,12 @@ namespace Amherst
         }
         string Manual20Up=>Pad16Hints.Either("{ShiftUp}","{PadShiftUp}");
         string Manual20Down=>Pad16Hints.Either("{ShiftDown}","{PadShiftDown}");
+        float Cars128RoadSpeed=>motoring?Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward):speed;
+        static float Cars128Limit(GearSet set,int current)=>set.top[current-2]*1.03f;
+        static bool Cars128Lower(GearSet set,int current,float u)=>u<=Cars128Limit(set,current);
         internal bool Manual20Shift(int step){
             var set=Manual20Gears;
-            float u=motoring?Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward):speed;
+            float u=Cars128RoadSpeed;
             int want=gear;
             if(step>0){
                 if(gear<0){if(Mathf.Abs(u)>1){Manual20Refuse();return false;}want=1;}
@@ -127,7 +131,7 @@ namespace Amherst
                 if(gear<0)return false;
                 if(gear==1){if(Mathf.Abs(u)>1){Manual20Refuse();return false;}want=-1;}
                 // A lower gear that would spin the engine past its limit does not go in.
-                else if(u>set.top[gear-2]*1.03f){Manual20Refuse();return false;}
+                else if(!Cars128Lower(set,gear,u)){Manual20Refuse();return false;}
                 else want=gear-1;
             }
             if(want==gear)return false;
@@ -214,11 +218,18 @@ namespace Amherst
         }
         string Manual20Keys()=>Pad16.Text(Pad16Hints.Either("{ShiftUp} up   {ShiftDown} down","{PadShiftUp} up   {PadShiftDown} down"));
         static readonly string[] manual20Names={"R","N","1","2","3","4","5","6","7","8","9"};
+        int cars128ReadyGear;
+        bool Cars128Ready(GearSet set,int current,float u){
+            // Drop the promise immediately. Require a little headroom to show it again.
+            float margin=cars128ReadyGear==current?0:.45f;
+            cars128ReadyGear=current>1&&current<=set.top.Length&&Cars128Lower(set,current,Mathf.Abs(u)+margin)?current:0;
+            return cars128ReadyGear!=0;
+        }
         void Manual20Hud(){
             if(!Manual20Mode)return;
             var set=Manual20Gears;
-            float x=W-384,y=H-150;      // left of the speed and rpm, clear of the car's name
-            Fill(x,y,184,80,Glass);
+            float x=W-420,y=H-150;      // left of the speed and rpm, clear of the car's name
+            Fill(x,y,220,80,Glass);
             Fill(x,y,3,80,Gold);
             Text("GEAR",x+14,y+7,60,14,11,Gold,bold);
             Text(manual20Names[Mathf.Clamp(gear+1,0,manual20Names.Length-1)],x+14,y+17,60,60,52,manual20Grind>0?new Color(.93f,.27f,.19f):Milk,bold);
@@ -227,9 +238,20 @@ namespace Amherst
             bool limit=share>.95f;
             Color light=manual20Stalled?new Color(.36f,.09f,.08f):limit?(Mathf.Sin(Valley.Time*30)>0?new Color(.93f,.27f,.19f):new Color(.36f,.09f,.08f))
                 :share>.82f?Gold:share>.45f?Mint:Ink;
-            Fill(x+78,y+12,92,22,light);
-            Text(manual20Stalled?"STALLED":share>.82f&&gear>0&&gear<set.top.Length?"SHIFT UP":"MANUAL",x+78,y+38,96,14,11,Muted,bold);
-            Text(Manual20Keys(),x+78,y+56,110,14,11,Mint,bold);
+            Fill(x+78,y+10,128,19,light);
+            Text(manual20Stalled?"STALLED":share>.82f&&gear>0&&gear<set.top.Length?"SHIFT UP":"MANUAL",x+78,y+32,93,16,12,Milk,bold);
+            float road=Cars128RoadSpeed;
+            bool ready=Cars128Ready(set,gear,road);
+            if(gear<=1||gear>set.top.Length||manual20Stalled){
+                Text(Manual20Keys(),x+72,y+55,110,17,11,Mint,bold);
+                return;
+            }
+            Text(Pad16.Text(Manual20Up),x+173,y+32,36,16,12,Muted,bold);
+            Color cue=ready?Mint:Gold;
+            Text(Pad16.Text(Manual20Down),x+78,y+50,32,22,14,cue,bold);
+            Text(manual20Names[gear],x+111,y+46,23,28,22,cue,bold);
+            string advice=ready?"SAFE":Cars128Lower(set,gear,Mathf.Abs(road))?"WAIT":"OVER REV";
+            Right(advice,x+132,y+51,74,20,13,cue,bold);
         }
     }
 

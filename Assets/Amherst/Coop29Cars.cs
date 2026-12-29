@@ -309,7 +309,7 @@ namespace Amherst
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
                 if(LooseService22(s.flags)||LooseCoach22(s))continue;
-                if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
+                if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,cars128Id=Cars128Traffic(s.uid),pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
             }
             SolidStep(dt);
         }
@@ -321,6 +321,7 @@ namespace Amherst
             if(!coop16Client){
                 if(!coop16On)return false;
                 if(coop29HeldCar[Coop16Me]!=0||!Coop29Room())return true;
+                coop29Loans[Coop16Me].cars128Id=Cars128Traffic(c.uid);
                 coop29HeldCar[Coop16Me]=Coop29Paint(c.type,c.color,c.manners22.job==Job22.Bus)+1;
                 return false;
             }
@@ -347,7 +348,7 @@ namespace Amherst
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             var thief127=player;
             if(!bus30GuestTaken)Board18Ask();
-            Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
+            Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint,Cars128Traffic(uid));
             bus30Taken=bus30GuestTaken;
             if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at,coop16AskedType==Cars18.Muscle);Drivers23Match(uid,coop16AskedType,at,coop16AskedFacing,thief127);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
@@ -370,6 +371,7 @@ namespace Amherst
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
                 if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Bus30Occupied(car)||Wreck31Dead(Wreck31Traffic(car))||!Coop29Room())break;
                 Wreck31Move(Wreck31Traffic(car),Wreck31Taken(from));
+                coop29Loans[from].cars128Id=Cars128Traffic(uid);
                 coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color,car.manners22.job==Job22.Bus)+1;
                 bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);

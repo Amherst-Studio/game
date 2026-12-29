@@ -1271,7 +1271,7 @@ namespace Amherst
                 if(car.ride14&&summon124Active&&Summon124Body(car,pose))continue;
                 Pass82(car,pose.GetPosition());
                 if(PoseManners22(car,pose))continue;
-                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,
+                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,cars128Id=car.ride14?Cars128Phone(Coop16Me):Cars128Traffic(car.uid),travel=car.traveled,braking=car.braking,
                     reverse79=car.backing79&&car.crash8==0,rack79=car.crash8==0?car.steer79.wheel79:null,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
         }

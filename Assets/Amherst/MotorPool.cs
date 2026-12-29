@@ -87,12 +87,6 @@ namespace Amherst {
                 Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
             }
-            town.Plate(body);
-            if(!classic){
-                var plate=body.GetChild(body.childCount-1);
-                plate.localPosition=new Vector3(0,.565f,-2.102f);
-                plate.localRotation=Quaternion.Euler(8.8f,0,0);
-            }
         }
         // Adapt the Car Concept front caliper (Eric Chadwick / Darmstadt
         // Graphics Group, CC BY 4.0) to the coupe's larger swept annulus.

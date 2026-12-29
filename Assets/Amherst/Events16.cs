@@ -111,7 +111,7 @@ namespace Amherst
             if(host==null)return;
             for(int i=0;host.Events16Car(i,out bool car,out bool stranded,out var at,out float face,out float travel);i++)
                 // Fleet lights the brake texture only on powered cars. Travel stays fixed.
-                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,braking=stranded&&Breakdown45(at,face),travel=travel,
+                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,cars128Id=22000+i,paint=stranded?7:2,braking=stranded&&Breakdown45(at,face),travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
             Events20SubmitCars();
         }

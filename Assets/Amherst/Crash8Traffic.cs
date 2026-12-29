@@ -24,6 +24,7 @@ namespace Amherst
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
+            internal int cars128Id;
             public GameObject go;public Rigidbody body;public BoxCollider box;public readonly SphereCollider[] wheels=new SphereCollider[4];
             public Neighbor car;public int uid,type,color;
             public bool active,parked,wreck,waiting;
@@ -80,7 +81,7 @@ namespace Amherst
             s.body.linearVelocity=velocity;s.body.angularVelocity=Vector3.zero;
             Collide16Spawned(s,length,width);
             s.wreck31Wait=.15f;s.wreck31Water=0;s.wreck31Key=0;s.active=true;s.parked=s.wreck=s.waiting=false;s.age=s.still=s.unseen=s.wait=s.damage=0;
-            s.type=type;s.car=null;s.kept=null;
+            s.type=type;s.car=null;s.kept=null;s.cars128Id=Cars128Park(new Vector2(at.x,-at.z));
             crash8Woken++;
             return s;
         }
@@ -114,6 +115,7 @@ namespace Amherst
             var s=Crash8Spawn(slot.type,at,turn,Vector3.zero);
             if(s==null)return false;
             s.wreck31Key=Wreck31Park(slot.map);s.parked=true;s.wreck=true;s.color=slot.paint;
+            if(slot.cars128Id!=0)s.cars128Id=slot.cars128Id;
             s.kept=Upgrades20Woken(in slot);
             RareTaken78(slot.map);
             var key=WorldData.Cell(slot.map);
@@ -784,7 +786,7 @@ namespace Amherst
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||!s.parked)continue;
-                town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,parked=true,
+                town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,cars128Id=s.cars128Id,parked=true,
                     pose=P1WreckPose(s.go.transform)});
             }
         }

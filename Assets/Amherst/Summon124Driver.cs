@@ -39,7 +39,7 @@ namespace Amherst
         }
         bool Summon124Body(Neighbor c,Matrix4x4 pose){
             if(summon124Model!=0&&summon124Model!=1){
-                town.passing.Add(new Neighborhood.PassingCar{type=c.type,paint=c.color,travel=c.traveled,braking=c.braking,
+                town.passing.Add(new Neighborhood.PassingCar{type=c.type,paint=c.color,cars128Id=Cars128Own(Coop16Me,c.type),travel=c.traveled,braking=c.braking,
                     pose=pose,lift=dealer126Lift,flat=Dealer126Flat(Coop16Me,summon124Model,summon124Repair,pose.GetPosition()),rack79=c.steer79.wheel79});
                 return true;
             }

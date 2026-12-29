@@ -111,7 +111,6 @@ namespace Amherst
             readonly List<int> used64=new(Shapes*3);
             readonly List<Car10Pose> driver64=new(1);
             int driven64;
-            int Fabric64(int id,int finish)=>(finish%liveries+id)%3;
 
             // Weld split normals by position. Only edges used once border the cut.
             static Vector3[] Rim67(Vector3[] p,int[] indices,int first,int count,float belt,float width,int samples){
@@ -348,11 +347,11 @@ namespace Amherst
                 Part("pocket_lip",.027f,.194f+.05f/height,.027f,.034f,.009f,.56f,5);
             }
 
-            void Queue64(int id,int finish,Car10Pose pose,bool driver){
+            void Queue64(int id,int fabric,Car10Pose pose,bool driver){
 #if AMHERST_TESTS
                 long begin64=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-                int key=id*3+Fabric64(id,finish);
+                int key=id*3+fabric;
                 var batch=driver?driver64:nearby64[key];
                 if(driver)driven64=key;
                 else if(batch.Count==0)used64.Add(key);
