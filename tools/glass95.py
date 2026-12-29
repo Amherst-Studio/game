@@ -37,9 +37,9 @@ def pane():
             continue
         if a[2]+b[2]+c[2] < .3:
             continue
-        for row in range(5):
-            for col in range(-6, 7):
-                x, y = col*.1, .92+row*.08
+        for row in range(25):
+            for col in range(-12, 13):
+                x, y = col*.05, .92+row*.02
                 u = ((x-a[0])*vy - (y-a[1])*vx) / nz
                 v = ((y-a[1])*ux - (x-a[0])*uy) / nz
                 z = a[2]+u*uz+v*vz
@@ -65,12 +65,13 @@ def replay(points, hz, y, half, radius, sweep, distance=11):
 
 if __name__ == "__main__":
     grid = pane()
-    print("hatch samples", len(grid), "center", grid[2, 0])
+    print("hatch samples", len(grid), "center", grid[8, 0])
     for hz in (100, 60):
         for name, y, half, radius in [
             ("hips", 1.0, (.145, .085, .09), 0),
             ("head", 1.16, (0, 0, 0), .1),
             ("arm", 1.08, (0, .16, 0), .04),
+            ("upper edge", 1.32, (0, 0, 0), .04),
             ("above", 1.65, (0, 0, 0), .1),
         ]:
             args = (grid.values(), hz, y, half, radius)
@@ -78,6 +79,6 @@ if __name__ == "__main__":
             print(hz, name, "discrete", discrete, "swept", swept)
             assert (swept is None) == (name == "above")
         # A single sampled point can go through a narrow limb in one step.
-        arm = ([grid[2, 0]], hz, 1.08, (0, .16, 0), .04)
+        arm = ([grid[8, 0]], hz, 1.08, (0, .16, 0), .04)
         assert not replay(*arm, False, 11.2)
         assert replay(*arm, True, 11.2)

@@ -80,30 +80,34 @@ namespace Amherst
                         }
                         path.RemoveRange(begin,path.Count-begin);
                         if(!cut||rim.Count<3)continue;
-                        // Start at a tip so the strip crosses the narrow side of the shirt.
-                        Vector3 mean=default;
-                        foreach(int index in rim)mean+=rest80[index];
-                        mean/=rim.Count;
-                        int left=0;float far=0;
-                        for(int j=0;j<rim.Count;j++){
-                            float d=(rest80[rim[j]]-mean).sqrMagnitude;
-                            if(d>far){far=d;left=j;}
+                        // A fold can have several tips. Minimize the longest edge across the cut.
+                        int tip=0;
+                        float best=float.PositiveInfinity;
+                        for(int start=0;start<rim.Count;start++){
+                            float span=Strip80(rim,start,best,null,null);
+                            if(span<best){best=span;tip=start;}
                         }
-                        int right=left+rim.Count-1;
-                        while(right-left>=2){
-                            int x=rim[left%rim.Count],z=rim[right%rim.Count];
-                            int a=rim[(left+1)%rim.Count],b=rim[(right-1)%rim.Count];
-                            var face=rim.Count>=8&&right-left==rim.Count/2?bone:cap;
-                            face.Add(x);face.Add(z);
-                            if((rest80[a]-rest80[z]).sqrMagnitude<=(rest80[x]-rest80[b]).sqrMagnitude){
-                                face.Add(a);left++;
-                            }else{
-                                face.Add(b);right--;
-                            }
-                        }
+                        Strip80(rim,tip,float.PositiveInfinity,cap,bone);
                     }
                 }
                 result[n]=cap.ToArray();result[n+1]=bone.ToArray();return result;
+            }
+            float Strip80(List<int> rim,int left,float best,List<int> cap,List<int> bone){
+                int n=rim.Count,right=left+n-1;
+                float span=0;
+                while(right-left>=2){
+                    int x=rim[left%n],z=rim[right%n];
+                    int a=rim[(left+1)%n],b=rim[(right-1)%n];
+                    float l=(rest80[a]-rest80[z]).sqrMagnitude,r=(rest80[x]-rest80[b]).sqrMagnitude;
+                    span=System.Math.Max(span,System.Math.Min(l,r));
+                    if(span>=best)break;
+                    if(cap!=null){
+                        var face=n>=8&&right-left==n/2?bone:cap;
+                        face.Add(x);face.Add(z);face.Add(l<=r?a:b);
+                    }
+                    if(l<=r)left++;else right--;
+                }
+                return span;
             }
             internal void Sort80(BoneWeight[] weights,int[] bones,Vector3[] vertices){
                 // Texture seams duplicate vertices. Leave pre-existing openings alone.
