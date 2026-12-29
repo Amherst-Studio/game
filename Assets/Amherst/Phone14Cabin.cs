@@ -60,7 +60,7 @@ namespace Amherst
         }
         void StepOut14(){
             var c=rideCar14;
-            if(c==null){Eject14();ride14.Clear();return;}
+            if(c==null){Eject14();return;}
             var right=Right14(c.forward);
             float z=rear14?body14.rearDoor.z:body14.frontDoor.z,x=body14.frontDoor.x+.15f;
             var spot=player;bool found=false;
@@ -88,10 +88,11 @@ namespace Amherst
         void Eject14(){
             if(bus30Seat!=null){Bus30Leave(false);return;}
             if(!aboard14)return;
+            aboard14=false;
+            run14++;replanning14=pending14=roam14=soon14=false;
+            // The phone still needs the queued crash message.
+            if(ride14.state!=Ride14.Failed)ride14.Clear();
             if(walking&&rideCar14!=null&&(rideCar14.lane-player).sqrMagnitude<9){
-                bool stood=stand14;stand14=true;
-                float was=rideCar14.speed;rideCar14.speed=0;
-                aboard14=false;
                 var c=rideCar14;var right=Right14(c.forward);
                 for(int i=0;i<8;i++){
                     float a=(i%2==0?1:-1)*(i/2)*.7f;
@@ -99,11 +100,9 @@ namespace Amherst
                     if(i<7&&town.Blocked(p,.26f))continue;
                     player=lastPose=p;break;
                 }
-                floor=c.deck;stand14=stood;rideCar14.speed=was;
+                floor=c.deck;
                 footDistance=3.12f;ResetSlide();
-                return;
             }
-            aboard14=false;ride14.Clear();
         }
         void LetOut14(){
             if(!aboard14||soon14)return;

@@ -988,9 +988,21 @@ namespace Amherst
         void CarTick14(float dt){
             var car=rideCar14;
             if(car==null)return;
-            if(!traffic.Contains(car)){       // taken away after a wreck, out of sight
-                rideCar14=null;track14=null;stand14=false;
+            if(!traffic.Contains(car)||Wreck31Dead(Wreck31Traffic(car))){
                 if(ride14.Wanted)ride14.Fail("crash");
+                if(aboard14&&bus30Seat==null)Eject14();
+                Leave14();
+                return;
+            }
+            // A stranded body can outlast its booking. Keep it off the next call.
+            if(!ride14.Wanted&&car.crash8!=0&&crash8Cars[car.crash8-1].wreck){
+                var body=crash8Cars[car.crash8-1];
+                body.car=null;body.parked=true;car.crash8=0;
+                if(!coop16Client){
+                    body.wreck31Key=--wreck31Abandoned;
+                    Wreck31Move(Wreck31Phone(Coop16Me),body.wreck31Key);
+                }
+                Leave14();
                 return;
             }
             if(car.crash8!=0)loose14=true;
@@ -1011,7 +1023,7 @@ namespace Amherst
             if(car==null)return;
             bool wanted=ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting||aboard14;
             if(!wanted||car.crash8!=0||(car.lane-player).sqrMagnitude>420*420){
-                rideCar14=null;car.ride14=false;track14=null;stand14=false;
+                Leave14();
                 if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)ride14.Fail("noRoad");
                 else if(ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving)ride14.Clear();
                 return;
