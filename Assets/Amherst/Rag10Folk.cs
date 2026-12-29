@@ -16,6 +16,7 @@ namespace Amherst
             public float flinch,bump,fleeWait,flee,gawkWait,gawk,spared;
             public Vector2 bumpWay,fleeWay,gawkAt;
             public void Rag10Fresh(){
+                gfx15Frame=-9;
                 impact80=0;coop29Down=0;rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;

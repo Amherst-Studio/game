@@ -181,6 +181,7 @@ namespace Amherst
                     var mask=new Color32[8];
                     for(int j=0;j<8;j++)mask[j]=new Color32((byte)(j==4?130:0),255,0,(byte)(j==4?152:j==0||j==3?26:72));
                     var mat=upholstery64[i]=Keep(new Material(template){enableInstancing=true});
+                    Blur129.MaterialPass(mat);
                     mat.SetTexture("_BaseMap",Shaded18(map,Rows18.Colour));
                     var finish=Shaded18(mask,Rows18.Mask);
                     mat.SetTexture("_OcclusionMap",finish);mat.SetTexture("_MetallicGlossMap",finish);

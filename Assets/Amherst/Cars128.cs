@@ -37,7 +37,22 @@ namespace Amherst
             bend.hood=hood?hood.transform:null;
             return bend;
         }
-        void Cars128Sport(Cars128Kit kit,Transform body,int model,int seat,long key){
+        internal void Blur129Sport(Cars128Kit kit,in Matrix4x4 pose,int model,uint style,float show,
+            Cars128Bend bend,Transform[] hubs){
+            int slot=kit.Sport(pose,model,style,show,bend);
+            if(slot<0||hubs==null||!Blur129.exposing)return;
+            for(int i=0;i<4;i++){
+                var hub=hubs[i];
+                if(!hub||!hub.gameObject.activeInHierarchy)continue;
+                var fit=blur129Rims[model*4+i];
+                if(fit.x<=0||fit.y<=0)continue;
+                // Undo the authored front steering angle before following the actual axle.
+                var turn=Quaternion.Euler(0,(i%2==0?0:180)-(model==1&&i<2?30:0),0);
+                var wheel=hub.localToWorldMatrix*Matrix4x4.Rotate(turn);
+                kit.Wheel(slot,i,wheel*Matrix4x4.TRS(Vector3.right*(fit.x-(1-show)*.085f),Quaternion.identity,Vector3.one*fit.y));
+            }
+        }
+        void Cars128Sport(Cars128Kit kit,Transform body,int model,int seat,long key,Transform[] hubs129=null){
             if(!body||!body.gameObject.activeInHierarchy)return;
             float show=kit.Visibility(body.position);
             if(show<=0)return;
@@ -47,17 +62,17 @@ namespace Amherst
                 if(r.deform124?.shape?.root==body||seat==Coop16Me&&Summon124Moving&&!summon124Repair)
                     bend=Cars128Visible(r);
             }
-            kit.Sport(body.localToWorldMatrix,model,Cars128Kit.Style(3000+seat*2+model),show,bend);
+            Blur129Sport(kit,body.localToWorldMatrix,model,Cars128Kit.Style(3000+seat*2+model),show,bend,hubs129);
         }
         void Cars128Peer(Cars128Kit kit,Coop16Guest g){
             if(g==null||!g.shell||g.wreck31Burnt)return;
             long key=g.dealer126Loan!=0?g.dealer126Loan:Wreck31Own(g.coop29Id,g.shellCoupe);
-            Cars128Sport(kit,g.shell.GetChild(0),g.shellCoupe?0:1,g.coop29Id,key);
+            Cars128Sport(kit,g.shell.GetChild(0),g.shellCoupe?0:1,g.coop29Id,key,g.hubs);
         }
         // Garage copies use the original plate mounts, including the coupe's rake.
         internal void Cars128Garage(Cars128Kit kit){
             if(!street13Other&&!missions13Lent&&!FleetOwn78&&car&&car.gameObject.activeInHierarchy)
-                Cars128Sport(kit,touring?coupe:concept,touring?0:1,Coop16Me,Wreck31Own(Coop16Me));
+                Cars128Sport(kit,touring?coupe:concept,touring?0:1,Coop16Me,Wreck31Own(Coop16Me),touring?coupeWheels:rims);
             for(int i=0;i<2;i++){
                 Cars128Sport(kit,show78[i],i,10,0);
                 Cars128Sport(kit,stored78[i],i,11,Wreck31Own(Coop16Me,i==0));
@@ -76,7 +91,7 @@ namespace Amherst
                 var style=Cars128Kit.Style(25000+c.driver);
                 var damage=Wreck31Finish(pose.GetPosition());
                 if(damage?.exploded==true)continue;
-                int slot=kit.Body(c.shown,pose,style,show);
+                int slot=kit.Body(c.shown,pose,style,show,moving129:true);
                 for(int i=0;i<c.wheels.Length;i++){
                     var wheel=c.wheels[i];
                     if(wheel&&wheel.gameObject.activeInHierarchy&&(damage==null||damage.wheel[i]<1))kit.Wheel(slot,i,wheel.localToWorldMatrix);
@@ -165,7 +180,7 @@ namespace Amherst
                 var rot=game.TownData.Orientation(r.map,WorldData.Heading(r.forward));
                 game.Collide16RivalPose(i,ref pos,ref rot);
                 var pose=Matrix4x4.TRS(pos,rot,Vector3.one);
-                kit.Body(r.shape%6,r.motion.Body(in pose),Cars128Kit.Style(26000+i),show);
+                kit.Body(r.shape%6,r.motion.Body(in pose),Cars128Kit.Style(26000+i),show,moving129:true);
             }
         }
     }
@@ -239,7 +254,7 @@ namespace Amherst
         }
     }
 
-    // One cutout mesh for the visible fleet. All measurements are local to the shipped shells.
+    // Parked details share one mesh. Moving plates and rims follow their own transforms.
     internal sealed partial class Cars128Kit
     {
         const int Capacity=4096,SideSamples=13;
@@ -247,7 +262,7 @@ namespace Amherst
             internal Vector3 point,normal;
             internal Vector2 uv;
             internal Vertex(Vector3 p,Vector3 n,float x,float y){
-                point=p;normal=n;uv=new Vector2(x/512,1-y/512);
+                point=p;normal=n;uv=new Vector2(x/512,1-y/640);
             }
         }
         sealed class Fit {
@@ -261,7 +276,179 @@ namespace Amherst
         readonly MeshRenderer view;
         int count;
         Bounds bounds;
-        internal int Triangles=>count/2;
+        internal int Triangles=>(count+blur129Vertices)/2;
+        byte[] blur129Pixels;
+        // A world-space batch has one stationary transform. Moving details need the
+        // same rigid frames as their shell and axles, even if distance sorting changes.
+        sealed class Blur129Car {
+            internal uint style;
+            internal int id,side,frame=-2,blur129Count;
+            internal float blur129Show;
+            internal bool blur129Rigid;
+            internal Mesh shell;
+            internal readonly MeshRenderer[] view=new MeshRenderer[5];
+            internal readonly MeshFilter[] filter=new MeshFilter[5];
+            internal readonly Blur129.Slot[] history=new Blur129.Slot[5];
+            internal readonly Vector3[] spoke=new Vector3[4];
+        }
+        readonly Blur129Car[] blur129Cars=new Blur129Car[64];
+        readonly Mesh[] blur129Faces=new Mesh[6];
+        internal int blur129Draws;
+        int blur129Vertices;
+        const MeshUpdateFlags Blur129Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+
+        // Once per atlas, integrate the existing spokes by radius. A long straight
+        // velocity sample cannot follow a spoke around its hub.
+        static void Blur129Disc(byte[] pixels,int style){
+            var rings=new Vector4[86];
+            for(int y=0;y<170;y++)for(int x=0;x<170;x++){
+                float dx=x-84.5f,dy=y-84.5f;
+                int r=(int)Mathf.Sqrt(dx*dx+dy*dy);
+                if(r>=85)continue;
+                int at=((639-210-y)*512+style*170+x)*4;
+                float alpha=pixels[at+3]/255f;
+                rings[r]+=new Vector4(pixels[at]*alpha,pixels[at+1]*alpha,pixels[at+2]*alpha,1);
+            }
+            for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+                float dx=x-63.5f,dy=y-63.5f;
+                int r=(int)(Mathf.Sqrt(dx*dx+dy*dy)*(85f/64));
+                if(r>=84)continue;
+                var color=rings[r]/Mathf.Max(1,rings[r].w);
+                int at=(y*512+style*128+x)*4;
+                pixels[at]=(byte)color.x;pixels[at+1]=(byte)color.y;pixels[at+2]=(byte)color.z;pixels[at+3]=255;
+            }
+        }
+
+        internal IEnumerable<bool> Blur129Prepare(List<Object> owned){
+            var finish=view.sharedMaterial;
+            for(int i=0;i<3;i++){
+                Blur129Disc(blur129Pixels,i);
+                yield return true;
+            }
+            var atlas=(Texture2D)finish.GetTexture("_BaseMap");
+            atlas.SetPixelData(blur129Pixels,0);atlas.Apply(true,true);
+            blur129Pixels=null;
+            Blur129.MaterialPass(finish);
+            view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+            for(int i=0;i<blur129Faces.Length;i++){
+                var face=blur129Faces[i]=new Mesh{name="Wheel face",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                owned.Add(face);
+                float width=i<3?170:128,x=i%3*width,y=i<3?210:512;
+                var u=Vector3.forward;var v=Vector3.up;
+                Quad(-u-v,-u+v,u+v,u-v,x,y,x+width,y+width);
+                face.SetVertexBufferParams(4,new VertexAttributeDescriptor(VertexAttribute.Position),
+                    new VertexAttributeDescriptor(VertexAttribute.Normal),new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+                face.SetVertexBufferData(vertices,0,0,4);
+                face.triangles=new[]{0,1,2,0,2,3};
+                face.UploadMeshData(true);
+                count=0;
+            }
+            var indices=new ushort[128*6];
+            for(int i=0,j=0;i<128*4;i+=4){
+                indices[j++]=(ushort)i;indices[j++]=(ushort)(i+1);indices[j++]=(ushort)(i+2);
+                indices[j++]=(ushort)i;indices[j++]=(ushort)(i+2);indices[j++]=(ushort)(i+3);
+            }
+            for(int n=0;n<blur129Cars.Length;n++){
+                var car=blur129Cars[n]=new Blur129Car();
+                for(int k=0;k<5;k++){
+                    var go=new GameObject(k==0?"Moving trim":"Moving rim");
+                    go.transform.SetParent(view.transform.parent,false);
+                    car.filter[k]=go.AddComponent<MeshFilter>();
+                    var part=car.view[k]=go.AddComponent<MeshRenderer>().Unbounced();
+                    part.enabled=false;part.sharedMaterial=finish;part.shadowCastingMode=ShadowCastingMode.Off;
+                }
+                var body=car.shell=new Mesh{name="Moving trim",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                owned.Add(body);body.MarkDynamic();
+                body.SetVertexBufferParams(128*4,new VertexAttributeDescriptor(VertexAttribute.Position),
+                    new VertexAttributeDescriptor(VertexAttribute.Normal),new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+                body.SetIndexBufferParams(indices.Length,IndexFormat.UInt16);
+                body.SetIndexBufferData(indices,0,0,indices.Length);body.subMeshCount=1;
+                body.bounds=new Bounds(Vector3.up,Vector3.one*14);
+                car.filter[0].sharedMesh=body;
+                if((n&7)==7)yield return true;
+            }
+        }
+
+        void Blur129Place(Blur129Car item,int k,in Matrix4x4 pose,bool same){
+            var part=item.view[k];
+            item.history[k].Pose(part,pose,same&&part.enabled);
+            part.transform.SetPositionAndRotation(pose.GetPosition(),pose.rotation);
+            part.transform.localScale=pose.lossyScale;
+            if(!part.enabled)part.enabled=true;
+            blur129Draws++;
+        }
+
+        void Blur129Details(int slot){
+            ref var car=ref cars128Cars[slot];
+            int side=car.id==-3&&car.phone.across.x<0?1:0;
+            int frame=Time.frameCount;
+            Blur129Car selected=null;
+            foreach(var item in blur129Cars){
+                if(item.frame==frame)continue;
+                if(item.frame==frame-1&&item.style==car.style&&item.id==car.id&&item.side==side){
+                    selected=item;break;
+                }
+                if(selected==null||selected.frame>item.frame)selected=item;
+            }
+            if(selected==null){cars128Overflow=true;return;}
+            bool same=selected.frame==frame-1&&selected.style==car.style&&selected.id==car.id&&selected.side==side;
+            bool rigid=car.id!=-3&&car.bend==null&&car.panels==null;
+            bool reuse=same&&rigid&&selected.blur129Rigid&&selected.blur129Show==car.show;
+            selected.frame=frame;selected.style=car.style;selected.id=car.id;selected.side=side;
+            selected.blur129Rigid=rigid;selected.blur129Show=car.show;
+            int start=count;
+            if(!reuse){
+                if(car.id<0)Plate(car,car.id==-3?car.phone:Cars128Sport(-1-car.id));
+                else Cars128Body(car);
+                selected.blur129Count=count-start;
+                if(cars128Overflow)selected.blur129Rigid=false;
+                count=start;
+            }
+            int length=selected.blur129Count;
+            bool visible=length>0&&length<=512&&!cars128Overflow;
+            if(!reuse&&visible){
+                var local=car.pose.inverse;
+                for(int i=start;i<start+length;i++){
+                    ref var v=ref vertices[i];
+                    v.point=local.MultiplyPoint3x4(v.point);
+                    v.normal=local.MultiplyVector(v.normal);
+                }
+                var shell=selected.shell;
+                shell.SetVertexBufferData(vertices,start,0,length,0,Blur129Flags);
+                shell.SetSubMesh(0,new SubMeshDescriptor(0,length/4*6){bounds=shell.bounds,vertexCount=length},Blur129Flags);
+            }
+            if(visible){
+                Blur129Place(selected,0,car.pose,same);
+                blur129Vertices+=length;
+            }else selected.view[0].enabled=false;
+            for(int i=0;i<4;i++){
+                if((car.mask&(1<<i))==0){
+                    selected.spoke[i]=default;
+                    if(selected.view[i+1].enabled)selected.view[i+1].enabled=false;
+                    continue;
+                }
+                var axle=cars128Wheels[slot*4+i];
+                var spoke=axle.MultiplyVector(Vector3.up).normalized;
+                bool fast=Blur129.exposing&&same&&((car.blur129Fast&(1<<i))!=0||
+                    selected.spoke[i].sqrMagnitude>.5f&&Vector3.Dot(spoke,selected.spoke[i])<.8660254f);
+                selected.spoke[i]=spoke;
+                int face=(int)((car.style>>4)&3)-1;
+                if((car.id<0||face<0)&&!fast){if(selected.view[i+1].enabled)selected.view[i+1].enabled=false;continue;}
+                var wheel=blur129Faces[Mathf.Max(face,0)+(fast?3:0)];
+                var filter=selected.filter[i+1];
+                bool unchanged=filter.sharedMesh==wheel;
+                if(!unchanged)filter.sharedMesh=wheel;
+                var pose=axle;
+                if(car.id>=0){
+                    var fit=fits[car.id];
+                    var offset=Vector3.right*(fit.offset-(1-car.show)*.085f);
+                    pose*=Matrix4x4.TRS(offset,Quaternion.identity,Vector3.one*fit.radius);
+                }
+                Blur129Place(selected,i+1,pose,same&&unchanged);
+                blur129Vertices+=4;
+            }
+        }
+
 
         internal Cars128Kit(Transform parent,List<Object> owned){
             using var input=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"Cars18/cars128.bytes")));
@@ -273,10 +460,10 @@ namespace Amherst
                 for(int j=0;j<fit.plates.Length;j++)fit.plates[j]=new Cars128Mount{center=Read(),across=Read(),up=Read()};
                 for(int j=0;j<fit.sides.Length;j++)fit.sides[j]=new Vector4(input.ReadSingle(),input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             }
-            var atlas=new Texture2D(512,512,TextureFormat.RGBA32,true){name="Car details",wrapMode=TextureWrapMode.Clamp};
+            var atlas=new Texture2D(512,640,TextureFormat.RGBA32,true){name="Car details",wrapMode=TextureWrapMode.Clamp};
             owned.Add(atlas);
-            atlas.SetPixelData(input.ReadBytes(512*512*4),0);
-            atlas.Apply(true,true);
+            blur129Pixels=new byte[512*640*4];
+            input.ReadBytes(512*512*4).CopyTo(blur129Pixels,512*128*4);
             var finish=Valley.NewMaterial("LitCutout");
             owned.Add(finish);
             finish.SetTexture("_BaseMap",atlas);
@@ -316,7 +503,8 @@ namespace Amherst
         struct Cars128Car {
             internal Matrix4x4 pose;
             internal float distance,show;
-            internal int id,mask;
+            internal int id,mask,blur129Fast;
+            internal bool moving129;
             internal uint style;
             internal Cars128Bend bend;
             internal Transform[] panels;
@@ -344,10 +532,16 @@ namespace Amherst
             cars128Cars[slot]=new Cars128Car{id=id,pose=pose,style=style,show=show,distance=d,bend=bend,panels=panels};
             return slot;
         }
-        internal int Body(int id,in Matrix4x4 pose,uint style,float show,Cars128Bend bend=null,Transform[] panels=null)=>
-            Cars128Queue(id,pose,style,show,bend,panels);
-        internal void Wheel(int slot,int wheel,in Matrix4x4 pose){
-            if(slot<0||(cars128Cars[slot].style&48)==0)return;
+        internal int Body(int id,in Matrix4x4 pose,uint style,float show,Cars128Bend bend=null,Transform[] panels=null,bool moving129=false){
+            int slot=Cars128Queue(id,pose,style,show,bend,panels);
+            if(slot>=0)cars128Cars[slot].moving129=moving129;
+            return slot;
+        }
+        internal void Wheel(int slot,int wheel,in Matrix4x4 pose,bool fast129=false){
+            if(slot<0)return;
+            ref var car=ref cars128Cars[slot];
+            if(car.id>=0&&!car.moving129&&(car.style&48)==0)return;
+            if(fast129)cars128Cars[slot].blur129Fast|=1<<wheel;
             cars128Cars[slot].mask|=1<<wheel;
             cars128Wheels[slot*4+wheel]=pose;
         }
@@ -360,7 +554,7 @@ namespace Amherst
             cars128Cars[slot].phone=new Cars128Mount{center=center,across=Vector3.left*side*Mathf.Max(mount.size.x,.30f),
                 up=Vector3.up*Mathf.Max(mount.size.y,.15f)};
         }
-        internal void Sport(in Matrix4x4 pose,int model,uint style,float show,Cars128Bend bend=null)=>
+        internal int Sport(in Matrix4x4 pose,int model,uint style,float show,Cars128Bend bend=null)=>
             Cars128Queue(-1-model,pose,style,show,bend);
         internal static Cars128Mount Cars128Sport(int model)=>new Cars128Mount{
             center=model==0?new Vector3(0,.565f,-2.106f):new Vector3(0,.313f,-1.928f),
@@ -377,11 +571,12 @@ namespace Amherst
             cars128First=-1;
 #endif
             cars128Overflow=false;
+            blur129Vertices=blur129Draws=0;
             for(int j=0;j<cars128Used;j++){
                 int slot=cars128Order[j];
                 ref var car=ref cars128Cars[slot];
                 int start=count;
-                if(car.id<0)Plate(car,car.id==-3?car.phone:Cars128Sport(-1-car.id));
+                if(car.moving129||car.id<0)Blur129Details(slot);
                 else{
                     Cars128Body(car);
                     for(int i=0;i<4;i++)if((car.mask&(1<<i))!=0)
@@ -392,7 +587,12 @@ namespace Amherst
         }
         internal void Flush(){
             Cars128Emit();
+            foreach(var item in blur129Cars)if(item.frame>=0&&item.frame<Time.frameCount){
+                foreach(var part in item.view)if(part.enabled)part.enabled=false;
+                item.frame=-2;
+            }
             if(count!=0){
+                blur129Draws++;
                 const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
                 mesh.SetVertexBufferData(vertices,0,0,count,0,flags);
                 bounds.Expand(8);

@@ -80,9 +80,31 @@ namespace Amherst {
         static Transform GarageNode(string label, Transform parent){
             var t=new GameObject(label){layer=8}.transform;t.SetParent(parent,false);return t;
         }
+        // Measure the tire opening and the outermost spoke while the mesh is still readable.
+        readonly Vector2[] blur129Rims=new Vector2[8];
+        List<Vector3> blur129Points;
+        void Blur129Fit(Mesh mesh,int assembly,int key,int model){
+            if(assembly<1||assembly>4)return;
+            int i=assembly-1;
+            ref var fit=ref blur129Rims[model*4+i];
+            var center=model==0?sockets[i]:Original(i);
+            var turn=model==1&&i<2?Quaternion.Euler(0,30,0):Quaternion.identity;
+            bool rubber=model==0?key==8:key==18||key==19;
+            mesh.GetVertices(blur129Points);
+            foreach(var point in blur129Points){
+                var p=turn*(point-center);
+                float r2=p.y*p.y+p.z*p.z;
+                if(r2<.04f||r2>.09f)continue;
+                if(rubber){
+                    if(fit.y==0||r2<fit.y*fit.y)fit.y=Mathf.Sqrt(r2);
+                }else fit.x=Mathf.Max(fit.x,(i%2==0?p.x:-p.x)+.001f);
+            }
+        }
+
         void GarageBody(Transform body,string file,bool classic=false){
             foreach(var part in ImportMesh.Read("Afterhours/Cars/"+file)){
                 int assembly=part.id/100, key=part.id%100;
+                if(file=="Coupe")Blur129Fit(part.mesh,assembly,key,0);
                 var t=GarageNode(part.mesh.name,body);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=part.mesh;
                 var finish=classic?CarFinish(key):CoupeFinish(key);
@@ -144,6 +166,7 @@ namespace Amherst {
             foreach(var part in ImportMesh.Read("Afterhours/Cars/GTTrim"))yield return part;
         }
         void BuildGarage(){
+            blur129Points=new List<Vector3>();
             car=new GameObject("Motor pool").transform;
             gtRim=GarageNode("Center steering rim",car);
             gtRim.localPosition=new Vector3(.001f,.653f,.934f);
@@ -164,6 +187,8 @@ namespace Amherst {
             GarageBody(coupe,"Coupe");
             GarageBody(parkedModel,"Parked");
             GarageBody(parkedGT,"ParkedGT",true);
+            blur129Points=null;
+            Blur129.Track(concept);Blur129.Track(coupe);
             CreateChassis();SelectOwn78(-1);
         }
 #if AMHERST_TESTS

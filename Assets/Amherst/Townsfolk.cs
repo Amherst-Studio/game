@@ -1050,6 +1050,7 @@ namespace Amherst
                 }
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 var cut=Style104(f);
+                if(streetKit!=null)streetKit.blur129Wearer=f.id;
                 if(f.near>=0){
                     Fit104(f,f.near,cut);
                     FolkPose(f,at,dt);
@@ -1081,9 +1082,10 @@ namespace Amherst
                 if(dressed&&!mesh)mesh=wardrobe105.poses[f.rig,0,frame];
                 var set=f.faction28!=0?Factions28Set(f):dressed?wardrobe105.baked[Key104(f),Finish105(cut)]:folkLooks.materials[Key104(f)];
                 float fade=RoutineOn22?Range22(d2):1;
-                var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade));
-                // The full rig pool can fill up before the sidewalk leaves close range.
                 bool close=dressed&&d2<=25*25;
+                int detail129=tier+(close?4:dressed?2:0)+8*(int)cut;
+                var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade),
+                    detail129,frame,out int old129);
                 int parts=dressed?(close?3:1):Mathf.Min(set.Length,mesh.subMeshCount);
                 for(int s=0;s<parts;s++){
                     int sub=dressed?(close&&s==0?1:0):s;
@@ -1094,8 +1096,11 @@ namespace Amherst
                         mesh=s==1?w.face[f.rig]:w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0];
                         var bind=w.headPose[f.rig,Folk9Share(frame)]*w.toHead[f.rig,s-1];
                         folkOne[0].objectToWorld=pose.objectToWorld*bind;
-                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*bind;
+                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*
+                            (frame==old129?bind:w.headPose[f.rig,Folk9Share(old129)]*w.toHead[f.rig,s-1]);
                     }
+                    caster.motionVectorMode=folkOne[0].objectToWorld.Equals(folkOne[0].prevObjectToWorld)
+                        ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
                     Graphics.RenderMeshInstanced(caster,mesh,sub,folkOne,1);
                 }
             }

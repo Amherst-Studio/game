@@ -64,7 +64,7 @@ namespace Amherst
                 float size = Range22(Valley.CamDistance2(feet));
                 if (size <= 0) continue;
                 models.Add(WildKind22.Dog, feet, Quaternion.Euler(0, f.dogYaw22 * Mathf.Rad2Deg, 0), size,
-                    f.dogStride22, f.dogPace22, .65f, hand: WildHand22(f));
+                    f.dogStride22, f.dogPace22, .65f, hand: WildHand22(f), owner129:f);
                 dogDrawn22++;
             }
         }
@@ -148,7 +148,7 @@ namespace Amherst
                     float slack = WildEase22((7 - (f.map - at).sqrMagnitude) / 3);
                     hand = Vector3.Lerp(collar, WildHand22(f), slack * scale);
                 }
-                models.Add(WildKind22.Dog, dog.feet, dog.facing, scale, dog.phase, dog.speed, .65f, hand: hand);
+                models.Add(WildKind22.Dog, dog.feet, dog.facing, scale, dog.phase, dog.speed, .65f, hand: hand, owner129:dogs, index129:j);
             }
         }
     }

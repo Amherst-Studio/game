@@ -104,6 +104,7 @@ namespace Amherst
             }
             foreach(var part in DriverReadyRoadster()){
                 int key=part.id%100,assembly=part.id/100;
+                Blur129Fit(part.mesh,assembly,key,1);
                 var obj=new GameObject(part.mesh.name);
                 obj.layer=8;
                 obj.AddComponent<MeshFilter>().sharedMesh=part.mesh;

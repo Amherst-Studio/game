@@ -14,15 +14,17 @@ namespace Amherst {
             const int Shapes=Cars18.Count,Levels=3;
             sealed class Parts {
                 public Mesh shell,windows,tire;
-                public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
+                public bool sheet;                    // sheet: wheels and trim are on the texture sheet
                 public Material alloy;                       // wheels of a car with its own palette (Rally21Cars.cs)
                 public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
                 public readonly List<Car10Pose> burnt=new List<Car10Pose>();
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
-                public readonly List<Car10Pose> tires=new List<Car10Pose>();
+                public readonly List<Car10Pose> tires=new List<Car10Pose>(),blur129Parked=new List<Car10Pose>();
                 public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>(16);
+                internal bool blur129Loose;
                 public void Clear(){
-                    moving=false;burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
+                    blur129Loose=false;
+                    blur129Parked.Clear();burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
                 }
             }
@@ -211,6 +213,7 @@ namespace Amherst {
                     yield return true;
                     cars128Kit.Prepare();
                     yield return true;
+                    foreach(var step in cars128Kit.Blur129Prepare(owned))yield return step;
                 }
                 Tailor64(Resources.Load<Material>("AutoFinish"));
             }
@@ -240,7 +243,7 @@ namespace Amherst {
                 Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0,bool cars128Bay=false){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0,bool cars128Bay=false,bool loose129=false){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -260,14 +263,16 @@ namespace Amherst {
                 int state=moving?braking?2:1:0,finish=Finish18(id,color)+state*liveries;
                 var q=parts[id*Levels+lod+(far2cast?Shapes*Levels:0)];
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
-                // Where this car was one frame ago, so that temporal anti-aliasing follows it.
-                Matrix4x4 was=pose;float rolled=travel;
-                Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now,rack79);q.moving=true;}
-                Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
-                // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
-                if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
-                var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
+                Motion18 now=default;
+                int slot129=-1;
+                // A parked car knocked loose keeps its paint and the rigid pose from physics.
+                bool rolling129=moving||loose129;
+                q.blur129Loose|=loose129;
+                int old129=rolling129?Car10Previous(id,cars128Id,lod,pose,ref now,rack79,out slot129,loose129):-1;
+                var body=now.Body(in pose);
+                if(lift!=0)body=Matrix4x4.Translate(Vector3.up*lift)*body;
+                if(slot129>=0){car10Now[slot129].body=body;car10Now[slot129].blur129Travel=travel;}
+                var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=old129<0?body:car10Was[old129].body};
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
                 Mesh pane=null;
                 int broken=0;
@@ -289,8 +294,8 @@ namespace Amherst {
                 float show128=burnt||cars128Kit==null?0:Mathf.Clamp01((48-Mathf.Sqrt(d))*.1f);
                 int rare78=Homecoming.RareModel78(id,color);
                 if(rare78>=0&&Homecoming.Game!=null){
-                    if(show128>0)cars128Kit.Sport(body,rare78,style128,show128);
-                    Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
+                    var hubs129=Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true,cars128Id);
+                    if(show128>0)Homecoming.Game.Blur129Sport(cars128Kit,body,rare78,style128,show128,null,hubs129);
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
@@ -314,26 +319,31 @@ namespace Amherst {
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     if(!dent||!pane)q.panes.Add(at);
                 }
-                int slot128=show128>0?cars128Kit.Body(id,body,style128,show128,bend128,panels128):-1;
+                int slot128=show128>0?cars128Kit.Body(id,body,style128,show128,bend128,panels128,rolling129):-1;
                 var size=sizes[id];
                 if(lod<2&&!cars128Bay)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
                 var rotation=Quaternion.AngleAxis(travel/size.radius*Mathf.Rad2Deg,Vector3.right);
-                var before=Quaternion.AngleAxis(rolled/size.radius*Mathf.Rad2Deg,Vector3.right);
                 for(int wheel=0;wheel<4;wheel++){
                     bool right=wheel%2==0;
                     var center=new Vector3(right?size.track:-size.track,size.radius,wheel<2?-size.front:-size.back);
                     var spin=right?rotation:rotation*Quaternion.Euler(0,180,0);
-                    var turned=right?before:before*Quaternion.Euler(0,180,0);
                     if(damage!=null&&damage.wheel[wheel]>0){
                         var align=Homecoming.Deform124Alignment(damage,wheel);
-                        spin=align*spin;turned=align*turned;
+                        spin=align*spin;
                     }
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
                     if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
-                    if(slot128>=0&&(damage==null||damage.wheel[wheel]<1))cars128Kit.Wheel(slot128,wheel,tire);
-                    q.tires.Add(new Car10Pose{objectToWorld=tire,
-                        prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
+                    if(slot128>=0&&(damage==null||damage.wheel[wheel]<1)){
+                        // Unwrapped travel also catches complete turns between two frames.
+                        float radians=old129<0?0:(travel-car10Was[old129].blur129Travel)/size.radius+
+                            (now.slip[wheel]-car10Was[old129].motion.slip[wheel])*Mathf.Deg2Rad;
+                        cars128Kit.Wheel(slot128,wheel,tire,Mathf.Abs(radians)>Mathf.PI/6);
+                    }
+                    // Save the final axle, including suspension, bends, spin and flat tires.
+                    if(slot129>=0)blur129New[slot129*4+wheel]=tire;
+                    (rolling129?q.tires:q.blur129Parked).Add(new Car10Pose{objectToWorld=tire,
+                        prevObjectToWorld=old129<0?tire:blur129Old[old129*4+wheel]});
                 }
             }
             void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
@@ -412,12 +422,13 @@ namespace Amherst {
                         changed=true;
                     }
                     bool first=!view.gameObject.activeSelf;
+                    bool continuous=!first&&view.enabled&&(view.transform.position-car.pose.GetPosition()).sqrMagnitude<16;
                     if(view.enabled==car.open126)view.enabled=!car.open126;
-                    Doors18.Moves(view,!first);
+                    Doors18.Moves(view,continuous&&!car.open126);
                     if(car.pane&&d.deform124Window){
                         if(changed)d.deform124Window.sharedMaterial=car.state<0?Deform124Char():glass;
                         if(d.deform124Window.enabled==car.open126)d.deform124Window.enabled=!car.open126;
-                        Doors18.Moves(d.deform124Window,!first);
+                        Doors18.Moves(d.deform124Window,continuous&&!changed&&!car.open126);
                         Car10Count(car.pane,1);
                     }
                     view.transform.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
@@ -436,15 +447,18 @@ namespace Amherst {
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
                     var q=parts[i];
-                    if(q.tires.Count==0)continue;
+                    if(q.tires.Count+q.blur129Parked.Count==0)continue;
                     bool shadows=i<Shapes*Levels;
                     if(q.burnt.Count!=0){
                         var ash=Deform124Char();
-                        for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,ash,q.shell,shadows,false,part);
+                        for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,ash,q.shell,shadows,q.blur129Loose,part);
                     }
-                    foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
-                    for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
-                    Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
+                    foreach(var entry in q.paint)if(entry.Value.Count>0)
+                        Render(entry.Value,colors[entry.Key],q.shell,shadows,entry.Key>=liveries||q.blur129Loose);
+                    for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,k!=0||q.blur129Loose,1);
+                    var rubber=q.sheet?trims[0]:q.alloy??colors[0];
+                    if(q.tires.Count>0)Render(q.tires,rubber,q.tire,shadows,true);
+                    if(q.blur129Parked.Count>0)Render(q.blur129Parked,rubber,q.tire,shadows,false);
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 Dented18Pose();
@@ -459,7 +473,7 @@ namespace Amherst {
                 if(cars128Kit!=null){
                     Homecoming.Game?.Cars128Garage(cars128Kit);
                     cars128Kit.Flush();
-                    if(cars128Kit.Triangles>0){car10Draws++;car10Triangles+=cars128Kit.Triangles;}
+                    car10Draws+=cars128Kit.blur129Draws;car10Triangles+=cars128Kit.Triangles;
                 }
                 // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
@@ -472,6 +486,7 @@ namespace Amherst {
         public struct PassingCar {
             public int type,paint;
             internal int cars128Id;
+            internal bool blur129Loose;
             public Matrix4x4 pose;
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;

@@ -126,14 +126,14 @@ namespace Amherst {
                 var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
                 Cull(skins,pelvis);
+                Blur129.Track(body);
             }
             // Traveler 0 is the hero, the others are townspeople.
             public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
             static void Cull(SkinnedMeshRenderer[] skins,Transform pelvis){
                 foreach(var skin in skins){
                 skin.updateWhenOffscreen=false;
-                skin.skinnedMotionVectors=true;
-                skin.motionVectorGenerationMode=MotionVectorGenerationMode.Object;
+                // Blur129 owns the skinned history across rig changes.
                 // Sampled motion has no Animator to maintain renderer bounds.
                 // Size this in root-bone space, allowing a running stride.
                 var boundRoot=skin.rootBone?skin.rootBone:skin.transform;

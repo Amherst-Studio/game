@@ -56,6 +56,7 @@ namespace Amherst
                 internal MeshRenderer[] lining64;
                 internal int fabric64=-1;
                 internal bool shadow64,apart64;
+                internal Open18 blur129Owner;
                 internal readonly Doors18.Panel52[] panels52=new Doors18.Panel52[8];
                 public Transform[] parts;                // in the order of Cars18Body.pieces
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
@@ -175,7 +176,10 @@ namespace Amherst
 #if AMHERST_TESTS
                     ticks64+=System.Diagnostics.Stopwatch.GetTimestamp()-begin64;
 #endif
-                    foreach(var v in made.solid)Doors18.Moves(v,!first);
+                    bool same129=!first&&made.blur129Owner==open&&(made.root.position-car.pose.GetPosition()).sqrMagnitude<16;
+                    made.blur129Owner=open;
+                    foreach(var v in made.solid)Doors18.Moves(v,same129);
+                    if(apart)foreach(var v in made.lining64)Doors18.Moves(v,same129);
                     made.root.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
                     var b=Cars18.Body(car.id);
                     for(int i=0;i<made.parts.Length;i++){

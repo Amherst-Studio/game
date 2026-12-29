@@ -23,8 +23,7 @@ namespace Amherst
         sealed class Vehicle
         {
             internal int uid,role;
-            internal bool used,visible,moving;
-            internal Vector3 at;
+            internal bool used,visible;
             internal readonly Props22.Slot[] parts=new Props22.Slot[7];
         }
         struct Seen
@@ -48,7 +47,6 @@ namespace Amherst
                     window.SetColor("_BaseColor",new Color(.045f,.11f,.14f,.34f));
                     window.SetFloat("_Smoothness",.82f);
                     window.SetFloat("_Cull",0);
-                    window.SetShaderPassEnabled("MOTIONVECTORS",true);
                     transit.SetShaderPassEnabled("MOTIONVECTORS",true);
                     glazed=new[]{transit,window};
                     ShuttleReady=Load("Shuttle",shuttle,"ShuttleDoor",doors,"CoachWheel",roadTyres);
@@ -129,9 +127,7 @@ namespace Amherst
             if(transit)LitGlow.Set(transit,Color.white*Mathf.Lerp(210,1740,Valley.Night));
             for(int i=0;i<count;i++){
                 ref var car=ref current[i];
-                // A reassigned renderer or a camera cut has no travel history.
                 Vector3 at=car.pose.GetColumn(3);
-                bool moving=car.vehicle!=null&&car.vehicle.role==car.role&&(car.vehicle.at-at).sqrMagnitude<4;
                 if(car.vehicle==null){
                     while(fleet[free].used)free++;
                     car.vehicle=fleet[free++];
@@ -140,11 +136,7 @@ namespace Amherst
                 }
                 car.vehicle.visible=true;
                 var parts=car.vehicle.parts;
-                car.vehicle.role=car.role;car.vehicle.at=at;
-                if(car.vehicle.moving!=moving){
-                    car.vehicle.moving=moving;
-                    foreach(var part in parts)part.Motion(moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera);
-                }
+                car.vehicle.role=car.role;blur129Uid=car.uid;
                 float distance=(at-eye).sqrMagnitude;
                 int level=car.uid==seated30||distance<625?0:distance<4900?1:2;
                 if(!(car.role==2?ShuttleReady:car.role==5?PumperReady:TractorReady)){
@@ -174,8 +166,10 @@ namespace Amherst
                 v.visible=false;
             }
         }
+        int blur129Uid;
         void TransitPart(Props22.Slot slot,Mesh mesh,in Matrix4x4 pose){
             if(!mesh||!transit||!window){slot.Show(false);return;}
+            slot.Blur129Pose(mesh,transit,pose,this,blur129Uid);
             slot.Bind(mesh,transit,pair:mesh.subMeshCount==2?glazed:null);
             slot.Place(pose);
         }

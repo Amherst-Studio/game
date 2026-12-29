@@ -1188,6 +1188,7 @@ namespace Amherst
             body.mass=mass;body.angularDamping=.4f;
             if(impact76)Life82.Attach82(body,Material82(s),s.y1-s.y0);
             town.Solid8Plates(s,go.transform);
+            Blur129.Track(go.transform,body);
             var push=impulse/mass;
             if(push.magnitude>13)push=push.normalized*13;
             body.linearVelocity=push+Vector3.up*(1+push.magnitude*.15f);

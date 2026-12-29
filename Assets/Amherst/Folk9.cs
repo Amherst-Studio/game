@@ -123,6 +123,7 @@ namespace Amherst
                 for(int look=0;look<folk9Looks;look++){
                     var set=(Material[])source.Clone();
                     for(int s=0;s<set.Length;s++)if(looks.Length>0)set[s]=looks[Mathf.Min(look,looks.Length-1)];
+                    foreach(var material in set)Blur129.MaterialPass(material);
                     folkLooks.materials[rig*folk9Looks+look]=set;
                 }
             }

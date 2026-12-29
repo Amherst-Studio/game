@@ -23,7 +23,7 @@ namespace Amherst
         public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
         public int ao=-1;               // ambient occlusion: 0 off, 1 standard (SSAO), 2 GTAO, -1 not yet known
         public bool intro30Off;
-        public int blur=1;              // a trace of motion blur at speed: 0 off, 1 on
+        public int blur=1;              // Keep saved 1 at full strength. Low uses 2.
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
     }
@@ -47,7 +47,7 @@ namespace Amherst
                 case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
                 case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
                 case "ao":return Turn(ref gfx15.ao,Mathf.Clamp((int)v,0,2));
-                case "blur":return Turn(ref gfx15.blur,Mathf.Clamp((int)v,0,1));
+                case "blur":return Turn(ref gfx15.blur,Mathf.Clamp((int)v,0,2));
                 case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
                 case "fov":old=gfx15.fov;gfx15.fov=v;return old;
                 case "up":{                        // number in the list of upscalers this computer has
@@ -115,7 +115,7 @@ namespace Amherst
             gfx15Blur=profile.Add<MotionBlur>();
             gfx15Blur.mode.Override(MotionBlurMode.CameraAndObjects);       // by each thing's own movement: the car you drive stays sharp
             gfx15Blur.quality.Override(MotionBlurQuality.Medium);
-            gfx15Blur.clamp.Override(.012f);
+            gfx15Blur.intensity.Override(0);
             gfx15Blur.active=false;
             focusTalk32=profile.Add<DepthOfField>();
             focusTalk32.active=false;
@@ -146,6 +146,7 @@ namespace Amherst
         }
         internal static void Gfx15Preset(Gfx15Options o,int preset){
             o.preset=preset;o.trees=preset+1;
+            o.blur=preset==0?0:preset==1?2:1;
             o.mode=preset==0?4:1;
             o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
@@ -167,7 +168,12 @@ namespace Amherst
             gfx15Pinned=Valley.Testing||word!=null||single!=null;
             if(!gfx15Pinned){
                 var read=Gfx15Read();
-                if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
+                if(read!=null){
+                    int savedBlur129=Mathf.Clamp(read.blur,0,2);
+                    gfx15=read;
+                    if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);
+                    gfx15.blur=savedBlur129;
+                }
             }
             if(word!=null){
                 int at=Array.FindIndex(Gfx15Presets,p=>string.Equals(p,word,StringComparison.OrdinalIgnoreCase));
@@ -274,7 +280,6 @@ namespace Amherst
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
-            Gfx15SpeedBlur();
         }
         void FocusTalk32(float distance,float weight){
             if(!focusTalk32)return;
@@ -285,21 +290,60 @@ namespace Amherst
             // Scale the pupil, since changing volume weight would also fade reflections and AO.
             focusTalk32.aperture.Override(4/weight);
         }
-        // A sense of speed that is felt more than seen: nothing below 27 mph, then growing up to 85 mph. The strength is a time of
-        // exposure, not a share of the frame, so that it looks the same at 60 and at 120 frames a second. Switched off it costs nothing.
-        void Gfx15SpeedBlur(){
-            float grow=walking||gfx15.blur==0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,38,Mathf.Abs(speed)));
-            gfx15Blur.active=grow>.01f;
-            if(gfx15Blur.active)gfx15Blur.intensity.Override(Mathf.Clamp01(grow*.004f/Mathf.Max(Time.unscaledDeltaTime,.004f)));
+        int blur129Frame=-2,blur129Traveler;
+        Vector3 blur129Eye;
+        Quaternion blur129Turn;
+        float blur129Fov;
+        bool blur129Stopped,blur129Walking;
+
+        // The combined URP pass doubles UV velocity before spreading samples over one shutter.
+        static float Blur129Exposure(int level,bool foot,float pace,float degreesPerSecond){
+            if(level==0)return 0;
+            float grow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,38,Mathf.Abs(pace)));
+            float seconds=foot?.010f:.004f*grow;
+            // Camera and object motion share a single multiplier. Close the shutter on a pan.
+            float pan=Mathf.InverseLerp(foot?1:4,foot?4:24,degreesPerSecond);
+            return seconds*(level==2?.5f:1f)*Mathf.SmoothStep(1,0,pan);
+        }
+
+        void Blur129Frame(float dt){
+            if(!gfx15On)return;
+            int frame=Time.frameCount;
+            float elapsed=Time.unscaledDeltaTime;
+            lens.transform.GetPositionAndRotation(out var eye,out var turn);
+            var q=turn*Quaternion.Inverse(blur129Turn);
+            float angle=2*Mathf.Rad2Deg*Mathf.Asin(Mathf.Clamp01(Mathf.Sqrt(q.x*q.x+q.y*q.y+q.z*q.z)));
+            bool stopped=dt<=0||Time.timeScale==0;
+#if AMHERST_TESTS
+            // Use the same rigid test poses that the probe projects at the pixel centers.
+            if(blur129Vectors&&town.car10Feed?.Count==1)Neighborhood.Motion18Give(town.car10Feed[0].pose,default);
+#endif
+            bool cut=blur129Frame!=frame-1||blur129Traveler!=traveler||blur129Walking!=walking||
+                blur129Stopped!=stopped||elapsed>.2f||angle>35||Mathf.Abs(blur129Fov-lens.fieldOfView)>8||
+                (eye-blur129Eye).sqrMagnitude>Mathf.Max(16,elapsed*elapsed*14400);
+            if(cut&&!lensData.resetHistory)CutHistory();
+            Blur129.cut=cut||lensData.resetHistory||stopped;
+            blur129Frame=frame;blur129Eye=eye;blur129Turn=turn;blur129Fov=lens.fieldOfView;
+            blur129Traveler=traveler;blur129Walking=walking;blur129Stopped=stopped;
+            float exposure=Blur129.cut||elapsed<=0||page!=0||active72?0:Blur129Exposure(gfx15.blur,walking,speed,angle/elapsed);
+            gfx15Blur.active=Blur129.exposing=exposure>0;
+            gfx15Blur.intensity.value=exposure>0?Mathf.Clamp01(.5f*exposure/elapsed):0;
+            gfx15Blur.quality.value=gfx15.blur==2?MotionBlurQuality.Low:MotionBlurQuality.Medium;
         }
     }
     public sealed partial class Homecoming
     {
         // Townsfolk past the rigged ones are drawn one by one: with last frame's pose they leave no trail behind them.
-        sealed partial class Folk{public Matrix4x4 gfx15Was;public int gfx15Frame=-9;}
-        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now){
-            var was=f.gfx15Frame==Time.frameCount-1&&((Vector3)(f.gfx15Was.GetColumn(3)-now.GetColumn(3))).sqrMagnitude<1?f.gfx15Was:now;
-            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;
+        sealed partial class Folk{
+            internal Matrix4x4 gfx15Was;
+            internal int gfx15Frame=-9,blur129Tier,blur129Head,blur129Id;
+        }
+        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,int head,out int previousHead){
+            bool same=!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
+                (f.gfx15Was.GetPosition()-now.GetPosition()).sqrMagnitude<1;
+            var was=same?f.gfx15Was:now;
+            previousHead=same?f.blur129Head:head;
+            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;f.blur129Head=head;
             return new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=was};
         }
     }

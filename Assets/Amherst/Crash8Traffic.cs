@@ -811,7 +811,7 @@ namespace Amherst
                 var s=crash8Cars[i];
                 if(s==null||!s.active||!s.parked)continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,cars128Id=s.cars128Id,parked=true,
-                    pose=P1WreckPose(s.go.transform)});
+                    pose=P1WreckPose(s.go.transform),blur129Loose=!s.body.IsSleeping()});
             }
         }
     }

@@ -39,6 +39,7 @@ namespace Amherst
                     feet81[i]=Part81("Paw81");
                 }
                 paw81=feet81[0];
+                Blur129.Track(root81.transform);
             }
 
             internal void Show81(bool visible){
