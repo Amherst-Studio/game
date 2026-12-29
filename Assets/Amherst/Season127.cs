@@ -23,6 +23,8 @@ namespace Amherst
             protected abstract float Span{get;}
             protected virtual Vector2 Entry=>Station(0,1.08f);
             internal Vector2 End(int sign)=>Station(Span*sign,kind==54?.83f:.68f);
+            internal override bool Scene128SameStation(Vector2 a,Vector2 b)=>Phase!=2||
+                ((a-End(-1)).sqrMagnitude<=1.25f*1.25f)==((b-End(-1)).sqrMagnitude<=1.25f*1.25f);
             protected Vector2 Center=>Station(0,kind==54?1.58f:1.07f);
             int cursor;
             bool found,explained;

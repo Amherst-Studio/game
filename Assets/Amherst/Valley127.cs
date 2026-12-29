@@ -72,6 +72,8 @@ namespace Amherst
             protected abstract void Animate(Homecoming g);
             protected virtual string Task=>null;
             protected virtual bool SideOK(Vector2 p)=>Vector2.Dot(p-Origin,F)>.44f;
+            internal override bool Scene128SameStation(Vector2 a,Vector2 b)=>
+                !(kind==56&&Phase==4||kind==58&&Phase==2)||(Vector2.Dot(a-Origin,R)<0)==(Vector2.Dot(b-Origin,R)<0);
             protected const int Pick=20,A=21,B=22;
             protected int Phase=>host.events16Phase;
             protected bool End=>Phase==A||Phase==B;

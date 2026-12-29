@@ -73,6 +73,7 @@ namespace Amherst
             internal abstract string Prompt(Homecoming g);                        // near: "{Use} ...   hold {Use} ..."
             internal virtual bool Reach(Homecoming g)=>!host.events16Joined&&(g.Events16Player-host.events16At).sqrMagnitude<Events16Near*Events16Near;
             internal virtual bool HasAlt=>!host.events16Joined;
+            internal virtual bool Scene128SameStation(Vector2 a,Vector2 b)=>true;
             internal abstract void Use(Homecoming g);                             // leader: sets events16Joined to take part, or asks first
             internal virtual void Alt(Homecoming g){}                             // leader
             internal virtual void Answer(Homecoming g,int pick){}                 // leader, after host.Ask84

@@ -146,6 +146,7 @@ namespace Amherst
                     }
                 }
                 if(!Prepare())return;
+                audio.volume=Valley.Muted?0:MixBus.AmbienceVolume;
                 root.SetPositionAndRotation(data.World(Origin,g.TownView.WalkLift(Origin)),Quaternion.Euler(0,Yaw*Mathf.Rad2Deg,0));
                 if(!Visible)root.gameObject.SetActive(true);
                 if(kind==58&&!sticker){

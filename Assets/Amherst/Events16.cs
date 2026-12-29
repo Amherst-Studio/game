@@ -455,12 +455,13 @@ namespace Amherst
             if(Valley.Failed("events"))return;
             if(coop29Mirror>=0){
                 if(!Valley.Paused)Coop29Input(game,Valley.Dt);
+                else if(Scene124OnFoot){events16HoldArmed=false;events16Hold=0;events16Near="";}
                 return;
             }
             Events16WatchPlace(game);
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
-            if(Pad16.Lost||!game.GameOwnsInput){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
+            if(Pad16.Lost||!game.GameOwnsInput||Valley.Paused){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
             bool muggerPreempted=false;
             if(Mugger20IsAsking()&&Valley.Page==0&&!game.Events16PhoneUp&&!game.Events16Aboard&&!game.Events16PhoneOver){
                 if(game.Mugger20WindowJustOpened){game.Mugger20ShutWindow();muggerPreempted=true;}
@@ -911,9 +912,23 @@ namespace Amherst
         }
 
         internal bool Events16TakesKeys=>Events16Asking||Events16TakesPart;
-        bool Scene124OnFoot=>events16Kind is >=40 and <=Lord124Kind;
+        internal static bool Scene128OnFoot(int kind)=>kind>=40&&Quest84Of(kind)!=null;
+        // Routes and Exhibits lend their speakers to other shows.
+        internal bool Scene128Ambience(int speaker)=>speaker switch {
+            124043=>Now84 is Season127Story or ShowWild127,
+            124490 or 124491=>Now84 is ShowVerse127,
+            127056=>true,
+            _=>false
+        };
+        bool Scene124OnFoot=>Scene128OnFoot(events16Kind);
+        internal static int Scene128Radius(int kind)=>Quest84Of(kind) switch {
+            Civic124Story or ShowValley127=>32,
+            ShowExhibits124=>28,
+            _=>0
+        };
         bool Scene124Blocked(Homecoming game)=>Scene124OnFoot&&!game.coop29Helper.HasValue&&
-            (!game.RacingPond84||coop29Mirror>=0&&events16Phase==0&&!game.Scene124LeaderNear(coop29Mirror,events16Kind,events16At));
+            (!game.RacingPond84||Events16Menu(game)||Pad16.Lost||Valley.Page!=0||
+             coop29Mirror>=0&&!game.Scene124LeaderNear(coop29Mirror,events16Kind,events16At));
         bool Events16KeyTaken(Homecoming game){
             if(Scene124Blocked(game))return true;
             if(events16Joined||Mugger20IsAsking())return false;
