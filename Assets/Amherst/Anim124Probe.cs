@@ -9,7 +9,45 @@ namespace Amherst
     // -amherstTest -detail -moveProbe -anim124Probe. Use the same four views as the walk recordings.
     public sealed partial class Homecoming
     {
+        Anim124Sample anim128Probe;
         sealed class Anim124Sample {
+            static Transform Anim128Joint(CastRig rig,int i)=>i switch{
+                0=>rig.pelvis,1=>rig.spine,2=>rig.head,3=>rig.left.thigh,4=>rig.right.thigh,
+                5=>rig.left.knee,6=>rig.right.knee,7=>rig.left.ankle,_=>rig.right.ankle
+            };
+            struct Anim128Peak {
+                internal int frame,sample;
+                internal Transform joint;
+                internal float mix,carry,feet;
+            }
+            readonly Anim128Peak[] anim128Peaks=new Anim128Peak[17];
+            readonly Quaternion[] anim128Previous=new Quaternion[27];
+            readonly float[] anim128Angles=new float[27];
+            int anim128DropFrame,anim128DropSign;
+            // Compare the same world-space joint after each layer.
+            internal void Anim128Layer(CastRig rig,int layer){
+                for(int i=0;i<9;i++){
+                    int k=layer*9+i;
+                    var now=Anim128Joint(rig,i).rotation;
+                    anim128Angles[k]=Quaternion.Angle(anim128Previous[k],now);
+                    anim128Previous[k]=now;
+                }
+            }
+            void Anim128Keep(CastRig rig,int slot,int i){
+                anim128Peaks[slot]=new Anim128Peak{
+                    frame=Time.frameCount,sample=frames-1,joint=Anim128Joint(rig,i),
+                    mix=anim128Angles[i],carry=anim128Angles[9+i],feet=anim128Angles[18+i]
+                };
+            }
+            internal void Anim128Report(string name){
+                for(int i=0;i<anim128Peaks.Length;i++){
+                    var p=anim128Peaks[i];
+                    if(!p.joint)continue;
+                    string label=i==16?"peak":$"{(Step20)(i/4)} to {(Step20)(i%4)}";
+                    Debug.Log(Move10F($"anim128 {name} {label} frame={p.frame} sample={p.sample} joint={p.joint.name} mixer={p.mix:F2} inertia={p.carry:F2} feet={p.feet:F2} final={(i==16?peak:jumps[i]):F2}"));
+                }
+                Debug.Log(Move10F($"anim128 {name} ankle drop={anim125Drop:F2} mm side={anim128DropSign} frame={anim128DropFrame}"));
+            }
             readonly Quaternion[] previous=new Quaternion[9];
             internal readonly float[] jumps=new float[16];
             internal readonly int[] changes=new int[16];
@@ -31,25 +69,28 @@ namespace Amherst
                 frames++;
                 left.Read(rig.left,a,false);right.Read(rig.right,b,false);
                 float ly=rig.left.ankle.position.y,ry=rig.right.ankle.position.y;
-                if(ready)anim125Drop=Mathf.Max(anim125Drop,1000*Mathf.Max(anim125LeftY-ly,anim125RightY-ry));
+                float drop=1000*Mathf.Max(anim125LeftY-ly,anim125RightY-ry);
+                if(ready&&drop>anim125Drop){
+                    anim125Drop=drop;anim128DropFrame=Time.frameCount;
+                    anim128DropSign=anim125LeftY-ly>anim125RightY-ry?-1:1;
+                }
                 anim125LeftY=ly;anim125RightY=ry;
                 bool swing=a.Stepping||b.Stepping;
                 if(swing&&!stepping)steps++;
                 stepping=swing;
-                float jump=0;
+                float jump=0;int joint=0;
                 for(int i=0;i<previous.Length;i++){
-                    var bone=i switch{
-                        0=>rig.pelvis,1=>rig.spine,2=>rig.head,3=>rig.left.thigh,4=>rig.right.thigh,
-                        5=>rig.left.knee,6=>rig.right.knee,7=>rig.left.ankle,_=>rig.right.ankle
-                    };
-                    var now=bone.rotation;
-                    if(ready)jump=Mathf.Max(jump,Quaternion.Angle(previous[i],now));
+                    var now=Anim128Joint(rig,i).rotation;
+                    float angle=ready?Quaternion.Angle(previous[i],now):0;
+                    if(angle>jump){joint=i;jump=angle;}
                     previous[i]=now;
                 }
                 if(ready&&last!=state){
                     int k=4*(int)last+(int)state;
+                    if(changes[k]==0||jump>jumps[k])Anim128Keep(rig,k,joint);
                     jumps[k]=Mathf.Max(jumps[k],jump);changes[k]++;
                 }
+                if(jump>peak)Anim128Keep(rig,16,joint);
                 peak=Mathf.Max(peak,jump);last=state;ready=true;
             }
         }
@@ -66,9 +107,9 @@ namespace Amherst
 
         IEnumerator Anim124Case(string name,Vector2 start,Vector2 way,int turn=0,bool jog=false,bool terrain=false){
             Move10Put(start,Heading(way));folk9Traveler=-1;
+            var sample=anim128Probe=new Anim124Sample();
             yield return Move10Frames(45);
             var end=new WaitForEndOfFrame();
-            var sample=new Anim124Sample();
             int first=0,taken=0,stop=terrain?188:130;
             var origin=player;
             float startYaw=bodyAngle;
@@ -95,6 +136,8 @@ namespace Amherst
                 if(taken<8&&n>=next)Walk23Take(taken++,walker.position,way,8);
                 yield return null;
             }
+            anim128Probe=null;
+            sample.Anim128Report(name);
             Anim124Sheet(name);
             float yaw=Mathf.Abs(Angle(startYaw,bodyAngle)*Mathf.Rad2Deg);
             bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&first<=2;
@@ -165,12 +208,13 @@ namespace Amherst
             for(int i=0;i<count;i++)people[i]=new Anim124Sample();
             float slip=0,peak=0;
             int taken=0,seen=0,minimum=int.MaxValue,plants=0;
-            double sum=0;int frames=0;
+            double sum=0,anim128Peak=0;int frames=0,anim128Frame=0;
             for(int n=0;n<210;n++){
                 HoldCamera(data.World(focus.map+right*4,1.45f),data.World(focus.map,1),40);
                 if(n==30){folkCostPeak=0;sum=folkCostSum;frames=folkCostFrames;}
                 yield return end;
                 if(n>=30){
+                    if(folkCostPeak>anim128Peak){anim128Peak=folkCostPeak;anim128Frame=Time.frameCount;}
                     minimum=Mathf.Min(minimum,folkAlive);
                     for(int i=0;i<count;i++){
                         var person=folks[i];var sample=people[i];
@@ -199,6 +243,7 @@ namespace Amherst
             }
             Move10Line(minimum>=20&&frames>0&&mean<=1&&folkCostPeak<=1.8&&taken==8&&plants>1&&slip<=30,
                 Move10F($"anim124 crowd min={minimum} frames={frames} mean={mean:F3} peak={folkCostPeak:F3} ms near={seen} plants={plants} slide={slip:F2} mm peak={peak:F2} degrees/frame"));
+            Debug.Log(Move10F($"anim128 crowd peak frame={anim128Frame} survey={folkPeakParts.x:F3} spawn={folkPeakParts.y:F3} step={folkPeakParts.z:F3} ms collections={folkPeakParts.w:F0}"));
             if(taken==8)Anim124Sheet("crowd");
             ReleaseCamera();FolkClear();
         }

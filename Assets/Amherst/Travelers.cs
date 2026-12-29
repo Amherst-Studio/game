@@ -326,7 +326,7 @@ namespace Amherst {
                 var mount=guest==null?game.walker:guest.body;
                 bool down=(gait.contact&(left?1:2))!=0;
                 float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
-                b=foot.Turn(a,b,Mathf.Min(heel,toe),down,dt);
+                b=foot.Turn(a,b,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heel,toe),down,dt);
                 var turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
                 var pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,mount.forward),
                     down,gait.move>.5f?.24f:.12f,!other.Stepping,dt);
@@ -361,10 +361,9 @@ namespace Amherst {
                 float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);
                 if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));
                 // Lift a swinging toe before it reaches the next curb.
-                if(guest==null&&!down&&lift>0&&game.m10Speed>.2f&&game.m10Speed<3){
-                    float lip=game.FootSurface(b+mount.forward*.14f)-toeFloor;
-                    if(lip>.045f&&lip<=.22f)lift+=lip*Mathf.SmoothStep(0,1,lift/.03f);
-                }
+                float lip=guest==null&&!down&&lift>0&&game.m10Speed>.2f&&game.m10Speed<3?
+                    game.FootSurface(b+mount.forward*.14f)-toeFloor:0;
+                lift+=foot.Anim128Lip(lip,dt)*Mathf.SmoothStep(0,1,lift/.03f);
                 bodyRise=lift>0?0:raise;
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
                 if(guest==null&&game.floor==null){
@@ -406,15 +405,20 @@ namespace Amherst {
             float rise=soles.Anim124Height(baseY,Mathf.Clamp(.55f*low+.23f*high,-.155f,.155f),dt);
             soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
             rig.pelvis.position+=Vector3.up*(rise-soles.sink);
-            float drop=Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
+            // A planted pivot can reach farther behind the body than a normal stride.
+            float drop=Mathf.Max(Folk9Drop(rig.left,left.goal,soles.left.Planted?.17f:.11f),
+                Folk9Drop(rig.right,right.goal,soles.right.Planted?.17f:.11f));
             var hip=rig.pelvis.position;
-            hip.y-=soles.Anim124Drop(drop,dt);
+            hip.y-=soles.Anim124Drop(drop,dt,0);
             rig.pelvis.position=hip;
             float hipRise=hip.y-soles.anim125HipY;
             soles.anim125HipY=hip.y;
             var mount=guest?rig.body:walker;
             SetFoot(rig.left,left,mount,ref soles.left,hipRise,dt);
             SetFoot(rig.right,right,mount,ref soles.right,hipRise,dt);
+#if AMHERST_TESTS
+            if(!guest)anim128Probe?.Anim128Layer(rig,2);
+#endif
             if(!guest)FootHooks(rig);
         }
 

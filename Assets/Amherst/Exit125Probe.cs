@@ -9,6 +9,8 @@ namespace Amherst
         // Observe the two real drivers in -life21Probe. The road test owns completion.
         struct Exit125Trace {
             internal int id,uid,dir,bin,held;
+            internal int anim128PanelFrame,anim128PanelSide;
+            internal float anim128PanelPhase;
             internal bool duplicate;
             internal float first,drift,low,air,gap,roof,sill,last;
             internal long bytes;
@@ -27,9 +29,10 @@ namespace Amherst
             if(!done||trace.held<2){
                 Debug.Log($"EXIT125 car={trace.uid} dir={trace.dir} completed={done} last={trace.last:F3} held={trace.held} interrupted or incomplete coverage");
             }else{
+                string joint=trace.anim128PanelSide==0?"head":trace.anim128PanelSide<0?"leftPalm":"rightPalm";
                 life21Audit.Check(trace.first>=0&&trace.drift<.04f&&trace.air<.04f&&trace.low>.06f&&
                     trace.roof>=-.01f&&trace.sill>=-.01f&&trace.gap>=0&&trace.bytes==0&&!trace.duplicate,
-                    $"Exit125 pose car={trace.uid} dir={trace.dir} contact={trace.first:F3} held={trace.held} drift={trace.drift:F3} air={trace.air:F3} knee={trace.low:F3} roof={trace.roof:F3} sill={trace.sill:F3} panel={trace.gap:F3} allocated={trace.bytes} duplicate={trace.duplicate}");
+                    $"Exit125 pose car={trace.uid} dir={trace.dir} contact={trace.first:F3} held={trace.held} drift={trace.drift:F3} air={trace.air:F3} knee={trace.low:F3} roof={trace.roof:F3} sill={trace.sill:F3} panel={trace.gap:F3} allocated={trace.bytes} duplicate={trace.duplicate} panelFrame={trace.anim128PanelFrame} panelT={trace.anim128PanelPhase:F5} panelJoint={joint}");
             }
             trace=default;
         }
@@ -61,8 +64,15 @@ namespace Amherst
             float roof=d.body.roofInside-head.y-.239f*rig.WorldSize;
             if(Mathf.Abs(head.x)<=d.body.width+.06f)trace.roof=Mathf.Min(trace.roof,roof);
             trace.low=Mathf.Min(trace.low,knee);
-            float gap=Mathf.Min(d.Gap(rig.head.position)-.11f,Mathf.Min(
-                d.Gap(Arms29Palm(lead)),d.Gap(Arms29Palm(trail)))-.04f);
+            // A door can wait several frames at the same phase while the hands keep moving.
+            float headGap=d.Gap(rig.head.position)-.11f;
+            float leadGap=d.Gap(Arms29Palm(lead))-.04f,trailGap=d.Gap(Arms29Palm(trail))-.04f;
+            float gap=Mathf.Min(headGap,Mathf.Min(leadGap,trailGap));
+            if(gap<trace.gap){
+                trace.anim128PanelFrame=Time.frameCount;
+                trace.anim128PanelPhase=d.t;
+                trace.anim128PanelSide=gap==headGap?0:gap==leadGap?lead.sign:trail.sign;
+            }
             trace.gap=Mathf.Min(trace.gap,gap);
             if(trace.first<0&&Mathf.Abs(sole)<.015f&&d.Local(heel).x*d.side>d.body.width)
                 trace.first=d.t;

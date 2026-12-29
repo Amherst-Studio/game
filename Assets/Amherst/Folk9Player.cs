@@ -34,13 +34,14 @@ namespace Amherst
             if(next==Step20.Rest&&step20!=next)anim124Idle=(anim124Idle+1)%3;
             step20=next;step20Clip=clip;step20Metres=0;step20Phase=0;step20Rest=0;step20Count++;
         }
-        // A start clip leads into the walk or run between two moments, counted in strides from where it began. A run
-        // takes over sooner: Epic's foot turns by 34 degrees in one frame as it leaves the ground there.
+        // Hand off before the run's fast toe-off.
         float walk23From,walk23In,walk23Out;
         // The stop, and the moment in it, whose feet and remaining metres match now.
         void Step20Brake(Folk9Library.Set set,float feet,float left){
             Folk9Clip best=null;float at=0,least=1e9f;
+            int support=(folk9Left.Planted?1:0)|(folk9Right.Planted?2:0);
             for(int k=0;k<4;k++){
+                if(k<2&&folk9Gait.speed<2.4f)continue;
                 var clip=set[k switch{0=>"run_stop",1=>"run_stop_other",2=>"walk_stop",_=>"walk_stop_other"}];
                 float whole=clip.Travelled(1);
                 for(int i=0;i<=60;i++){
@@ -48,6 +49,7 @@ namespace Amherst
                     if(rest<.02f)break;
                     float off=Mathf.Abs(Mathf.Repeat(clip.StrideAt(p)-feet+.5f,1)-.5f);
                     float cost=off+Mathf.Abs(rest-left)*3;
+                    if(support!=0&&(clip.Contact(p)&support)==0)cost+=.5f;
                     if(cost<least){least=cost;best=clip;at=p;}
                 }
             }
@@ -61,7 +63,7 @@ namespace Amherst
             var set=folk9Library.sets[body.gender];
             bool snap=dt>.25f||folk9Traveler!=traveler||anim124Weight.Cut(walker.position);
             if(snap){
-                folk9Traveler=traveler;folk9Metres=0;m10HasShown=false;m10EaseKey=-1;folk9Fade.Reset();
+                folk9Traveler=traveler;folk9Metres=0;anim128Player.Reset();folk9Fade.Reset();
                 anim124Weight=default;anim124Floor.Clear();anim124TurnRate=anim124LookTime=folk9TurnWait=0;
                 folk9Gait.Reset48(pace>0?FootSpeed(runWeight>.5f):0,0);folk9Gait.move=pace;folk9Turning=false;
                 Step20Go(pace>.5f?Step20.Move:Step20.Rest,null);
@@ -73,7 +75,7 @@ namespace Amherst
             bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
             // A reversal uses the same stop and start as lifting and pressing the stick.
             if(Move10Active&&mover33.Braking)wants=false;
-            bool started=actual>.1f||Move10Active&&freeStep33&&m10Vel.sqrMagnitude>.01f;
+            bool started=actual>.1f||Move10Active&&freeStep33&&m10Vel.sqrMagnitude>0;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
             float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move?metres:0,size,folk9Dt),into=0;
@@ -88,8 +90,9 @@ namespace Amherst
                     into=Mathf.SmoothStep(0,1,Mathf.InverseLerp(walk23From+walk23In,walk23From+walk23Out,feet));
                     float own=Mathf.Min(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size),step20Phase+Walk23Rush*folk9Dt/step20Clip.length);
                     feet+=Mathf.Lerp(Mathf.Max(0,step20Clip.StrideAt(own)-step20Clip.StrideAt(step20Phase)),metres/whole23,into);
-                    folk9Gait.phase=feet;step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
+                    folk9Gait.Anim128Phase(feet);step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
                     if(!wants){
+                        into=0;
                         if(Step20Left(actual)/size<=Step20Room)Step20Brake(set,feet,Step20Left(actual)/size);
                         else Step20Go(Step20.Move,null);
                     }else if(into>=1||step20Phase>=.99f){
@@ -109,7 +112,7 @@ namespace Amherst
                     if(actual>.05f)step20Phase+=Mathf.Clamp(step20Clip.PhaseAt(step20Metres)-step20Phase,beat*.4f,beat*Walk23Rush);
                     else step20Phase+=beat;
                     if(wants&&started){
-                        if(actual>1){folk9Gait.phase=Mathf.Repeat(step20Clip.StrideAt(step20Phase),60);Step20Go(Step20.Move,null);}
+                        if(actual>1){folk9Gait.Anim128Phase(Mathf.Repeat(step20Clip.StrideAt(step20Phase),60));Step20Go(Step20.Move,null);}
                         else Walk23Go(set,fast,rig);
                     }else if(step20Phase>=.97f&&actual<.05f)Step20Go(Step20.Rest,null);
                     break;
@@ -132,10 +135,14 @@ namespace Amherst
                 if(into<.5f)folk9Gait.contact=actual<.05f&&step20==Step20.Stop&&step20Phase>.8f?(byte)3:step20Clip.Contact(step20Phase);
             }
             Move10OverStride(set,pose,folk9Dt);
-            folk9Fade.Blend(pose,100+step20Count,step20==Step20.Rest?.4f:step20==Step20.Start?.2f:.28f,folk9Dt);
+            // Only the airborne clips need the mixer to keep playing the old motion.
+            folk9Fade.Blend(pose,100,.22f,folk9Dt);
             if(step20!=Step20.Rest)folk9Gait.contact=folk9Fade.Anim124Contact(pose,folk9Gait.contact);
             if(Switch30Weight>0)Switch30Layer(pose,traveler,Switch30Weight);
             pose.Apply(body);
+#if AMHERST_TESTS
+            anim128Probe?.Anim128Layer(rig,0);
+#endif
             float stair=0,sprint=Mathf.SmoothStep(0,1,runWeight);
             if(gaitBlend>0&&floor==null&&sprint<1){
                 float stairs=town.HawthornCadence(walker.position,walker.forward,out float cycle,out float grade);
@@ -145,8 +152,12 @@ namespace Amherst
                     stair=blend*grade;
                 }
             }
-            Move10Ease(body,0,.22f,folk9Dt);
             anim124Weight.Apply(rig,walker,actual,folk9Clock,folk9Dt,ref folk9Left,ref folk9Right,0);
+            float seconds=step20==Step20.Rest?.32f:step20==Step20.Start?.18f:.21f;
+            folk9Gait.contact=anim128Player.Apply(body,100+step20Count,seconds,folk9Dt,folk9Gait.contact);
+#if AMHERST_TESTS
+            anim128Probe?.Anim128Layer(rig,1);
+#endif
             Folk9Turn(folk9Dt);
             Anim124Look(folk9Dt);
             return stair;
@@ -155,7 +166,10 @@ namespace Amherst
             Step20Go(Step20.Start,StartClip48(rig,set,fast));
             // Not from its first moment: the weight is still being gathered there, and the body is off already.
             step20Phase=step20Clip.PhaseAt(.012f);folk9Gait.phase=walk23From=step20Clip.StrideAt(step20Phase);
-            walk23In=fast?.1f:.3f;walk23Out=fast?.5f:1.05f;
+            // Hand off in single support, before the next heel strike.
+            float landing=Mathf.Round(walk23From*2)*.5f;
+            walk23In=fast?.06f:.3f;
+            walk23Out=landing+(fast?.34f:.84f)-walk23From;
         }
         // Move the hips first. Shoulders follow the push, while the head stays nearly level.
         struct Anim124Weight {
