@@ -11,21 +11,26 @@ namespace Amherst
         enum Summon124Phase:byte { Driving,Exiting,Delivered,Canceled }
         struct Summon124Packet {
             internal int seat,stamp,model,paint;
+            internal byte summon128Generation;
             internal Summon124Phase phase;
             internal Vector3 at;
             internal float yaw,speed,exit;
             internal bool repair;
             internal bool Done=>phase==Summon124Phase.Delivered||phase==Summon124Phase.Canceled;
             internal void Write(Net16Writer w){
-                w.Byte(seat);w.I32(stamp);w.Byte(model+1);w.Byte(paint);w.Byte((int)phase);
+                // The seat and phase have five and three spare bits for the roster generation.
+                w.Byte(seat|((summon128Generation&31)<<3));w.I32(stamp);w.Byte(model+1);w.Byte(paint);
+                w.Byte((int)phase|((summon128Generation>>5)<<2));
                 w.Fixed32(at.x,100);w.Fixed32(at.y,100);w.Fixed32(at.z,100);
                 w.Fixed16(yaw,10000);w.Fixed16(speed,100);w.U16(Mathf.RoundToInt(exit*1000));w.Bool(repair);
             }
             internal bool Read(Net16Reader r){
-                seat=r.Byte();stamp=r.I32();model=r.Byte()-1;paint=r.Byte();phase=(Summon124Phase)r.Byte();
+                int slot=r.Byte();stamp=r.I32();model=r.Byte()-1;paint=r.Byte();int state=r.Byte();
+                seat=slot&7;phase=(Summon124Phase)(state&3);
+                summon128Generation=(byte)((slot>>3)|((state>>2)<<5));
                 at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
-                yaw=r.Fixed16(10000);speed=r.Fixed16(100);exit=r.U16()*.001f;repair=r.Bool();
-                return r.Ok&&r.Left==0&&seat<Net16Session.MaxPeers&&stamp>=0&&
+                yaw=r.Fixed16(10000);speed=r.Fixed16(100);exit=r.U16()*.001f;int fix=r.Byte();repair=fix==1;
+                return r.Ok&&r.Left==0&&state<32&&fix<=1&&seat<Net16Session.MaxPeers&&stamp>=0&&
                     (model<=2||Dealer126Model(model))&&paint<PaintCount78&&((model!=0&&model!=1)||paint<finishes.Length)&&
                     phase<=Summon124Phase.Canceled&&Mathf.Abs(speed)<80&&exit<Summon124Exit+1;
             }
@@ -54,42 +59,70 @@ namespace Amherst
             int stamp=Coop16Stamp;
             if(summon124Stamp>=0&&!Coop16Newer(stamp,summon124Stamp))stamp=(summon124Stamp+1)&int.MaxValue;
             summon124Stamp=stamp;summon124Next=Coop16Now+.1;
+            if(coop16Client&&phase==Summon124Phase.Delivered)summon128Pending=stamp;
             var packet=new Summon124Packet{seat=Coop16Me,stamp=stamp,model=summon124Model,paint=Dealer126DeliveryPaint,
+                summon128Generation=coop16Client?(byte)0:coop16Gen[Coop16Me],
                 at=data.spans.Position(c.lane,c.deck,.012f),yaw=Coop16Wrap(Heading(c.Facing)),phase=phase,
                 speed=c.speed,exit=summon124Exit,repair=summon124Repair};
             var w=Coop16Begin16(C16Summon124);packet.Write(w);Coop16Send(w,reliable);
         }
         void Summon124Hear(int from,Net16Reader r){
             var m=new Summon124Packet();
-            if(!m.Read(r)||(coop16Client?from!=0:from!=m.seat||from==0)){r.Ok=false;return;}
-            if(m.seat==Coop16Me)return;
+            if(!m.Read(r)||m.Done&&coop16.ReliableId<0||
+               (coop16Client?from!=0:from!=m.seat||from==0||m.summon128Generation!=0)){r.Ok=false;return;}
             var g=coop16Guests[m.seat];
+            if(coop16Client){
+                if(g.gen!=m.summon128Generation)return;
+                // The roster sets our generation but marks only other players as present.
+                if(m.seat==Coop16Me){
+                    if(!m.Done||!summon124Active||m.stamp!=summon128Pending||m.model!=summon124Model||
+                       m.paint!=Dealer126DeliveryPaint||m.repair!=summon124Repair)return;
+                    bool accepted=m.phase==Summon124Phase.Delivered;
+                    Summon124End(accepted?null:"Delivery canceled.",accepted);
+                    return;
+                }
+                if(!g.here)return;
+            }else{
+                if(!coop16.Peers[from].Live)return;
+                m.summon128Generation=coop16Gen[from];
+            }
             var p=Summon124PeerAt(m.seat);
             if(p.stamp>=0&&!Coop16Newer(m.stamp,p.stamp))return;
             Vector2 map=Move10Map(m.at);
             if(!coop16Client){
-                if(!g.here||!g.heard||!coop16.Peers[from].Live)return;
+                // Hiding a silent car must not retire its ordered exit and handoff.
+                bool pending=p.stamp>=0&&!p.packet.Done;
+                bool matches=pending&&p.packet.model==m.model&&p.packet.paint==m.paint&&p.packet.repair==m.repair;
+                if(!g.here||!g.heard||(pending&&!matches)||!pending&&m.phase!=Summon124Phase.Driving){
+                    if(m.phase==Summon124Phase.Delivered){
+                        m.phase=Summon124Phase.Canceled;
+                        var reply=Coop16Begin16(C16Summon124);m.Write(reply);
+                        coop16.Send(from,reply.Data,reply.Length,true);
+                    }
+                    return;
+                }
                 if(!m.Done&&(g.stars>2||(g.flags&F16Indoors)!=0||(g.map-map).sqrMagnitude>3000*3000))return;
                 if(p.active&&Coop16Now-p.heard>3)Summon124Hide(p);
-                if(p.active&&(p.packet.model!=m.model||p.packet.paint!=m.paint||p.packet.repair!=m.repair))return;
-                if(!m.Done&&Coop16Now-p.heard<.04&&p.active&&m.phase==p.packet.phase)return;
-                if(m.Done&&!p.active)return;
-                if(!p.active&&m.phase!=Summon124Phase.Driving)return;
-                if(p.active&&!m.Done){
+                if(pending&&!m.Done){
+                    if(Coop16Now-p.heard<.04&&m.phase==p.packet.phase)return;
                     float maxStep=8+40*(float)(Coop16Now-p.heard);
                     if((m.at-p.packet.at).sqrMagnitude>maxStep*maxStep)return;
                 }
-                if(m.phase==Summon124Phase.Delivered){
+                bool requested=m.phase==Summon124Phase.Delivered;
+                if(requested){
+                    long key=Summon124Key(from,m.model);
                     if(m.exit<Summon124Exit-.01f||m.speed!=0||(m.at-p.packet.at).sqrMagnitude>25||
-                        (g.flags&F16Walking)==0||g.stars>2||p.packet.phase!=Summon124Phase.Exiting){
+                        (g.flags&(F16Walking|F16Indoors|F16Down|F16Riding))!=F16Walking||g.stars>2||
+                        p.packet.phase!=Summon124Phase.Exiting||m.repair!=Wreck31Dead(key)||Wreck31At(key)?.Burning==true){
                         m.phase=Summon124Phase.Canceled;
                     }
-                    long key=Summon124Key(from,m.model);
-                    if(m.phase==Summon124Phase.Delivered&&m.repair&&Wreck31Dead(key)&&Wreck31At(key)?.Burning!=true)Wreck31Forget(key);
                 }
-                if(m.Done)Wreck31Reuse(Wreck31Phone(from));
                 var w=Coop16Begin16(C16Summon124);m.Write(w);
+                // Queue the receipt before clearing the owner's saved damage.
+                if(requested&&!coop16.Send(from,w.Data,w.Length,true))return;
                 coop16.SendAll(w.Data,w.Length,m.Done,from);
+                if(m.phase==Summon124Phase.Delivered&&m.repair)Wreck31Forget(Summon124Key(from,m.model));
+                if(m.Done)Wreck31Reuse(Wreck31Phone(from));
             }
             p.stamp=m.stamp;p.heard=Coop16Now;p.packet=m;
             if(m.Done){
@@ -140,6 +173,7 @@ namespace Amherst
             if(p.view.shell)p.view.shell.gameObject.SetActive(false);
         }
         void Summon124Forget(int seat){
+            Lord128Forget(seat);
             var p=summon124Peers[seat];
             if(p==null)return;
             Summon124Hide(p);

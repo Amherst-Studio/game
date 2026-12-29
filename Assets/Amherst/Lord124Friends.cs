@@ -9,6 +9,8 @@ namespace Amherst
         const byte C16Lord124=51;
         const string Lord124HatKey="amherst.lord124.tricorn";
         readonly byte[] lord124Peers=new byte[Net16Session.MaxPeers];
+        readonly byte[] lord128Wanted=new byte[Net16Session.MaxPeers];
+        readonly double[] lord128Next=new double[Net16Session.MaxPeers];
         readonly Props32Dress.Gear[] lord124Caps=new Props32Dress.Gear[Net16Session.MaxPeers];
         readonly CastRig[] lord124Heads=new CastRig[Net16Session.MaxPeers];
         int lord124Sent=-1,lord124Wear=-1;
@@ -34,18 +36,36 @@ namespace Amherst
         void Lord124Send(int seat,int value,int to=-1){
             var w=Coop16Begin16(C16Lord124);
             w.Byte(seat);w.Byte(value);
-            if(to<0)Coop16Send(w);
-            else coop16.Send(to,w.Data,w.Length,true);
+            if(to>=0)coop16.Send(to,w.Data,w.Length,true);
+            else if(coop16Client)Coop16Send(w);
+            else coop16.SendAll(w.Data,w.Length,true,seat);
         }
         void Lord124Hear(int from,Net16Reader r){
             int seat=r.Byte(),value=r.Byte();
-            if(!Coop29Done(r,Coop29PlayerSeat(seat)&&value<=1&&(coop16Client?from==0:seat==from)))return;
+            if(!Coop29Done(r,coop16.ReliableId>=0&&Coop29PlayerSeat(seat)&&value<=1&&
+                (coop16Client?from==0:seat==from&&from>0&&coop16.Peers[from].Live)))return;
             if(seat==Coop16Me)return;
-            lord124Peers[seat]=(byte)value;
-            if(!coop16Client)Lord124Send(seat,value);
+            if(coop16Client)lord124Peers[seat]=(byte)value;
+            else lord128Wanted[seat]=(byte)value;
+        }
+        // Publish only the latest change. A late join starts with the last published state.
+        void Lord128Flush(){
+            double now=Coop16Now;
+            for(int i=0;i<lord124Peers.Length;i++){
+                if(lord128Wanted[i]==lord124Peers[i]||now<lord128Next[i]||!coop16.Peers[i].Live)continue;
+                lord128Next[i]=now+.25;
+                lord124Peers[i]=lord128Wanted[i];
+                Lord124Send(i,lord124Peers[i]);
+            }
+        }
+        void Lord128Forget(int seat){
+            lord124Peers[seat]=lord128Wanted[seat]=0;
+            lord128Next[seat]=0;
+            if(seat==Coop16Me)lord124Sent=-1;
         }
         void Lord124Join(int seat){
             if(!Coop29Host||seat==Coop16Me)return;
+            Lord128Forget(seat);
             for(int i=0;i<lord124Peers.Length;i++)
                 if(i!=seat&&lord124Peers[i]!=0)Lord124Send(i,1,seat);
         }
@@ -59,8 +79,9 @@ namespace Amherst
             int worn=Lord124Wearing?1:0;
             if(!coop16On)lord124Sent=-1;
             else if(lord124Sent!=worn){
-                Lord124Send(local,worn);
-                lord124Sent=worn;lord124Peers[local]=(byte)worn;
+                if(coop16Client)Lord124Send(local,worn);
+                else lord128Wanted[local]=(byte)worn;
+                lord124Sent=worn;
             }
             for(int i=0;i<lord124Caps.Length;i++){
                 bool show=i==local?worn!=0:coop16On&&lord124Peers[i]!=0&&coop16Guests[i].here;
