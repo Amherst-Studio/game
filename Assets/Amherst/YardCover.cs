@@ -58,6 +58,15 @@ namespace Amherst {
             try{if(!under18Ready)Under18Init();}
             catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
             if(under18!=null)yield return under18.Hitch130Warm();
+            // Only a warm-up: a fault in it must not keep the loading screen up.
+            var door=host.Hitch131Door();
+            while(true){
+                bool more;
+                try{more=door.MoveNext();}
+                catch(System.Exception e){Debug.LogException(e);break;}
+                if(!more)break;
+                yield return door.Current;
+            }
         }
         void YardInit(){
             yardReady=true;
