@@ -185,8 +185,8 @@ namespace Amherst
                     if(run!=run14)yield break;
                     if(!Summon124Hidden(start,stop.at))continue;
                     if(traffic.Count>=PoolCars&&!Summon124Room())continue;
-                    if(Summon124Reason()!=null||!Owned78(summon124Model)){Summon124End("Delivery canceled.",false);yield break;}
-                    ClaimModel78(summon124Model);
+                    string why=Summon128StopReason();
+                    if(why!=null){Summon124End(why,false);yield break;}
                     car.gameObject.SetActive(false);
                     Enter14(path.Result);
                     if(summon124Model==0||summon124Model==1)Summon124PeerAt(Coop16Me);
@@ -230,6 +230,10 @@ namespace Amherst
             string why=Summon124Reason();
             if(why!=null)return why;
             if(traveler!=summon124Traveler||OwnModel78!=summon124Prior||!Owned78(summon124Model))return "Delivery canceled.";
+            // The parked car can still take damage while the driver waits.
+            var damage=Wreck31At(Summon124Key(Coop16Me,summon124Model));
+            if(damage!=null&&damage.Burning)return "Wait for the fire to go out.";
+            if((damage!=null&&damage.Dead)!=summon124Repair)return "Repair cost changed. Request delivery again.";
             var c=rideCar14;
             if(c!=null&&(c.crash8!=0||!traffic.Contains(c)||summon124Blocked||block14>8||touch14>3||summon124Elapsed>90||
                Wreck31At(Wreck31Traffic(c)) is Wreck31Damage hit&&!hit.Empty))return "The driver was stopped. You can call again.";
@@ -255,6 +259,7 @@ namespace Amherst
                         if(coop16Client)cleared85|=1<<Slot124(summon124Model);
                         Wreck31Forget(Summon124Key(Coop16Me,summon124Model));
                     }
+                    ClaimModel78(summon124Model);
                     SelectOwn78(summon124Model,summon124Paint);
                     if(summon124Repair)Wreck31Mend();
                     parked=c.lane;parkedHeading=Heading(c.Facing);parkFloor=c.deck;boltwoodParked=false;

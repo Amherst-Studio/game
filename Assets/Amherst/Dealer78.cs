@@ -22,6 +22,7 @@ namespace Amherst
         readonly I3Menu counter78=new I3Menu();
         int closedFrame78=-1,choice78,finish78,near78=-1,dealerBlockedFrame78=-1,door78=-1;
         bool seated78,greeted78;
+        bool dealer127WaitingForBay;
         float testLeft78,alarm78,doorOpen78;
         internal bool DealerUp78=>counter78.Root!=null;
 
@@ -264,11 +265,6 @@ namespace Amherst
             ClearPreview78();counter78.Close();Window16Close();
         }
 
-        // Prefer different spaces even when two purchases land on the same network tick.
-        Vector2 Bay78(){
-            int slot=coop16On?FreeBay85(Coop16Me,dealer124):0;
-            return BayAt85(Mathf.Max(0,slot),dealer124);
-        }
         int pendingTrade124,pendingShop124;
         void Deal78(bool buy,int slot85=-1){
             if(!DealerUp78||!DealerOpen78||loaned78||!walking||street13Other||missions13Lent||waiting85)return;
@@ -314,16 +310,27 @@ namespace Amherst
             }
         }
         void EndDrive78(){
+            if(!loaned78)return;
             bool recall=street13Outcome==0&&!street13Other&&!Coop16Riding&&!aboard14;
             if(recall){
+                // The exit camera still follows the car at the old stop.
+                if(walking&&Playing55&&!board18In)return;
+                int slot=coop16On?FreeBay85(Coop16Me,dealer124):0;
+                if(slot<0){
+                    if(!dealer127WaitingForBay)Tell("Lot full. Waiting for a return space.",4);
+                    dealer127WaitingForBay=true;
+                    testLeft78=0;
+                    return;
+                }
                 ParkPhysics();
                 walking=true;speed=gaze=pitch=pace=runWeight=0;
-                var bay=Bay78();
+                var bay=BayAt85(slot,dealer124);
                 player=lastPose=bay+Shop124.across*1.6f;
                 parked=bay;parkedHeading=Shop124.yaw;parkFloor=floor=null;
                 heading=bodyAngle=yaw=-Mathf.PI*.5f;
                 ResetSlide();town.Stream(player,true);
             }
+            dealer127WaitingForBay=false;
             RestoreCar78();
             StreetPay(Deposit78,"deposit");
             if(recall)Speak78(4);
