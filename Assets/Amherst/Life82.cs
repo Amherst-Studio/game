@@ -84,7 +84,7 @@ namespace Amherst
             internal bool wall82;
         }
         readonly Slot82[] slots82=new Slot82[16];
-        readonly Dictionary<string,int> nextTake82=new Dictionary<string,int>(256);
+        readonly Dictionary<string,int> nextTake82=new Dictionary<string,int>(320);
         readonly Dictionary<Collider,Solid8Slot> solids82=new Dictionary<Collider,Solid8Slot>(2048);
         int active82;
 
@@ -104,7 +104,9 @@ namespace Amherst
             float distance=(at-Valley.CamPos).sqrMagnitude;
             if(distance>45*45)return false;
             nextTake82.TryGetValue(key,out int take);
-            int first=key.EndsWith("82",System.StringComparison.Ordinal)?820:500;
+            bool detail128=key.StartsWith("fx.s128_",System.StringComparison.Ordinal);
+            if(detail128&&!Voice76.Sounds128Ready(key))return Sounds128Wait(key,at,gain,pitch);
+            int first=detail128?1280:key.EndsWith("82",System.StringComparison.Ordinal)?820:500;
             var sample=bodyVoice82!=0?NextBody76(key,bodyVoice82):Voice76.Pick76(key,first+take);
             if(bodyVoice82!=0&&(sample==null||sample.female!=(bodyVoice82>=404)))return false;
             if(sample==null||!sample.clip)return false;
@@ -126,9 +128,9 @@ namespace Amherst
             var line=slot.line82;
             line.clip=sample.clip;line.group=key;line.voice=sample.voice;line.female=sample.female;
             line.near=sample.near;line.gain=gain*(wall||ClosedCar76?.36f:1);
-            if(!Voice76.Play76(line,speaker,breaking?1:0,at,breaking:breaking))return false;
+            if(!Voice76.Play76(line,speaker,detail128?-1:breaking?1:0,at,breaking:breaking))return false;
             if(bodyVoice82!=0)sample.last=Time.unscaledTime;
-            else nextTake82[key]=1-take;
+            else nextTake82[key]=detail128?(take+1)%3:1-take;
             slot.weight82=(breaking?1:0)+gain/(9+distance);slot.gain82=gain;
             slot.wall82=wall;
             // Repeated clips at the same point can belong to different speakers.
@@ -340,6 +342,7 @@ namespace Amherst
                 int choice=Valley.HashInt((f.id&65535)*107+(int)before*13+(int)f.act,32);
                 string cue=choice switch{
                     <6 when f.pace>2.4f=>woman?"fx.ladygasp82":"fx.mangasp82",
+                    1 when before==Doing.Talk&&Sounds128Group(index)=>"fx.s128_laugh",
                     0 when before==Doing.Talk=>woman?"fx.ladylong82":"fx.manlong82",
                     <4 when before==Doing.Talk=>woman?"fx.ladylaugh82":"fx.manlaugh82",
                     4 when before==Doing.Talk=>woman?"fx.ladywarm82":"fx.manwarm82",

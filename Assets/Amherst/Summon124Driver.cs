@@ -143,6 +143,7 @@ namespace Amherst
                 }
                 Summon124Hide(p);
             }
+            if(delivered&&!Valley.Headless)Sounds128Keys(outside);
             // Only the player or server running this crowd adds a walker. The existing folk stream takes over.
             if(!folkReady||!Coop29OwnCrowd||coop16On&&(coop16Client?!Coop29InGroup(seat)&&seat!=Coop16Me:
                 seat!=Coop16Me&&Coop29Keeper(seat)!=255))return;
