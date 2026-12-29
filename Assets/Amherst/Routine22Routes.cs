@@ -57,6 +57,9 @@ namespace Amherst
             public Neighbor car;
             public Folk worker, friend;
             public int uid, person, companion, leg, pick;
+            // Whose street is next, for this round alone: with one count for all, two due rounds took turns
+            // so evenly that the mail always looked at the host and never at a guest.
+            public int eye;
             public Stop22 stop;
             public float elapsed, dwell, pause, cooldown;
             public bool parked, finished;
@@ -71,7 +74,7 @@ namespace Amherst
         readonly Vector2[] doors22 = new Vector2[96], normals22 = new Vector2[96];
         readonly List<Vector2> posts22 = new List<Vector2>(192);
         readonly Vector2[] bins22 = new Vector2[128];
-        int coop29RoundEye,routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
+        int routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
         // Do not collect the same bin twice when a truck recirculates. One
         // weekday's local working set goes away with the session.
         readonly Vector2[] collected22=new Vector2[256];
@@ -728,7 +731,7 @@ namespace Amherst
                 var centre=player;
                 if(coop16On){
                     for(int j=0;j<coop16Guests.Length;j++){
-                        int id=coop29RoundEye++%coop16Guests.Length;
+                        int id=r.eye++%coop16Guests.Length;
                         if(id==Coop16Me){if(!coop16ServerOn)break;continue;}
                         var g=coop16Guests[id];
                         if(g.here&&g.heard&&town.Resident(Cell(g.map))){centre=g.map;break;}
