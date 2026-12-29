@@ -495,6 +495,18 @@ namespace Amherst
             var places=new[]{new Vector2(-389.5f,1575),new Vector2(-400.5f,1546),new Vector2(-384,1735),new Vector2(-309,1480)};
             var aims=new[]{new Vector2(-392,1507),new Vector2(-434,1537),new Vector2(-346,1676),new Vector2(-330,1532)};
             var names=new[]{"pleasant","amity","common","boltwood"};
+            // The first spot was a passage behind the shops. Stand on the street's own sidewalk.
+            float near=60*60;
+            foreach(var road in data.roads)if(road.name=="North Pleasant Street")for(int j=1;j<road.points.Length;j++){
+                var a=road.points[j-1];var d=road.points[j]-a;
+                if(d.sqrMagnitude<1)continue;
+                float t=Mathf.Clamp01(Vector2.Dot(new Vector2(-389.5f,1545)-a,d)/d.sqrMagnitude);
+                float far=(a+d*t-new Vector2(-389.5f,1545)).sqrMagnitude;
+                if(far>=near)continue;
+                near=far;
+                var way=d.normalized;if(way.y>0)way=-way;
+                places[0]=a+d*t+Life21Right(way)*(WorldData.HalfRoad(road,j,t)+1.2f);aims[0]=places[0]+way*60;
+            }
             var hours=new[]{12.25f,17.5f,23f,4f};
             var labels=new[]{"1215","1730","2300","0400"};
             var timing=new FrameTiming[1];
@@ -506,7 +518,8 @@ namespace Amherst
                     townBaseline71=h<0;
                     var eye=places[k];
                     HoldCamera(data.World(eye,1.65f),data.World(aims[k],1.35f),62);
-                    yield return FolkStand(eye,Heading(aims[k]-eye),hours[index],0);
+                    // Behind the camera, or it films the inside of the head.
+                    yield return FolkStand(eye-(aims[k]-eye).normalized*3,Heading(aims[k]-eye),hours[index],0);
                     folkCostSum=0;folkCostFrames=0;
                     double gpu=0,frame=0;
                     int measured=0,frames=h<=0?90:30;
