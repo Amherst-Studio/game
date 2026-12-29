@@ -181,7 +181,10 @@ namespace Amherst {
         bool Switch30Open=>Switch30Menu.Root!=null;
         bool Switch30Locked=>active72||Switch30Flying&&!Switch30Near||Switch30ResumeLeft>0;
         bool Switch30Mask=>Switch30Locked||Switch30Open||Switch30Consumed==Time.frameCount;
-        bool Switch30Tap(Cmd cmd)=>testing?castTaps.Contains(Actions.Legacy(cmd)):Actions.Tap(cmd);
+        // The phone probe drives a real input action through a virtual pad.
+        bool Switch30Tap(Cmd cmd)=>testing
+            ?castTaps.Contains(Actions.Legacy(cmd))||Switch30Phone&&Pad16.Testing&&(cmd==Cmd.Return||cmd==Cmd.Accept)&&Actions.Tap(cmd)
+            :Actions.Tap(cmd);
         bool Switch30Held(Cmd cmd)=>testing?castHeld.Contains(Actions.Legacy(cmd)):Actions.Held(cmd);
         void Switch30Show(bool phone){
             Switch30Phone=phone;Switch30Opened=Time.frameCount;Switch30Axis=0;

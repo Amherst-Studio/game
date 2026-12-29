@@ -207,7 +207,8 @@ namespace Amherst
                         0,VisualElement.MeasureMode.Undefined);
                     labels++;
                     if(size.x>r.width+2||size.y>r.height+2||t.isElided){
-                        if(++bad<=3)Debug.Log($"quest74 {name} overflow {t.name} need {size} room {r.size}");
+                        bad++;
+                        Debug.Log($"quest74 {name} overflow {t.name} {t.text} need {size} room {r.size}");
                     }
                 }
                 for(int i=0;i<v.hierarchy.childCount;i++)Measure(v.hierarchy[i]);
@@ -221,7 +222,7 @@ namespace Amherst
             }
         }
         void Audit74(){
-            int rows=JournalCount31(),wrong=0,open=0;
+            int rows=JournalCount31(),wrong=0,open=0,guestWrong=0;
             var w=new Net16Writer(16384);missions13.Coop16Write(w);w.Byte((int)stage46);w.Byte(0);
             var guest=new A13.Engine(missions13Book,1);
             bool read=guest.Coop16Read(new Net16Reader().Set(w.Data,0,w.Length),(int)Start46.Free,4);
@@ -229,10 +230,11 @@ namespace Amherst
                 int copies=0;
                 foreach(var m in journal31)if(Index47(m)==i)copies++;
                 if(missions13.Open[i])open++;
-                if(copies!=(missions13.Open[i]?1:0)||guest.Open[i]!=missions13.Open[i])wrong++;
+                if(copies!=(missions13.Open[i]?1:0))wrong++;
+                if(guest.Open[i]!=missions13.Open[i])guestWrong++;
             }
             for(int i=1;i<rows;i++)if(journal31[i-1].d2>journal31[i].d2)wrong++;
-            Check74(w.Ok&&read&&open>0&&wrong==0,$"host={open} rows={rows} guest bytes={w.Length} wrong={wrong}");
+            Check74(w.Ok&&read&&open>0&&wrong==0&&guestWrong==0,$"host={open} rows={rows} guest bytes={w.Length} wrong={wrong} guestWrong={guestWrong}");
         }
         Label HudWord74(string word){
             var layer=FindAnyObjectByType<Hud>()?.Document.rootVisualElement.Q("missions");
@@ -257,22 +259,30 @@ namespace Amherst
             var skills=FindAnyObjectByType<Skills16>();
             var saved=new Valley.Store();SaveQuest74(saved);
             try{
-                foreach(var size in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080),new Vector2Int(3440,1440)}){
+                foreach(var size in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080),new Vector2Int(2560,1440),new Vector2Int(3440,1440)}){
+                    bool resizing=size.x!=1280;
                     Screen.SetResolution(size.x,size.y,false);
                     for(int k=0;k<12;k++)yield return null;
                     Check74(Screen.width==size.x&&Screen.height==size.y,$"requested={size} actual={Screen.width}x{Screen.height}");
+                    if(resizing){
+                        Check74(up14&&Showing14==Screen14.Home&&lift14>=1,$"resize {size} phone={up14} screen={Showing14} lift={lift14}");
+                        yield return Picture74(size.x+"-resize-home",i5bApp,true);
+                    }
                     foreach(bool pad in new[]{false,true}){
                         host.pad16UsingPad=pad;
                         string tag=size.x+(pad?"-pad-":"-keys-");
-                        bool capture=pad||size.x==1280;
+                        bool capture=pad||size.x<=2560;
                         SetQuest74(default);filter74=0;Lower14();page=0;banner14=null;
                         yield return Input74(pad,Cmd.Phone,GamepadButton.DpadUp);
                         for(int k=0;k<90&&lift14<1;k++)yield return null;
                         yield return Picture74(tag+"home",i5bApp,capture);
                         yield return Input74(pad,Cmd.Previous,GamepadButton.DpadLeft);
                         yield return Input74(pad,Cmd.Select,GamepadButton.South);
-                        Check74(up14&&Showing14==Screen14.Journal&&tab74==1,$"{tag} find presses=2 screen={Showing14}");
+                        bool finding=up14&&Showing14==Screen14.Journal&&tab74==1;
+                        Check74(finding,$"{tag} find presses=2 phone={up14} screen={Showing14} tab={tab74}");
                         yield return Picture74(tag+"find",i5bApp,capture);
+                        // Active counts actions, so only compare missions on Find.
+                        if(!finding)yield break;
                         Audit74();
                         int chosen=journal31.FindIndex(m=>Index47(m)>=0);
                         if(chosen<0){Check74(false,"trackable missions=0");yield break;}
@@ -392,7 +402,9 @@ namespace Amherst
                         Switch30Show(true);
                         yield return Picture74(tag+"characters",Switch30Menu.Root,capture);
                         yield return Input74(pad,Cmd.Back,GamepadButton.East);
-                        Check74(!Switch30Open&&up14&&Showing14==Screen14.Home,"characters back=1");Lower14();
+                        Check74(!Switch30Open&&up14&&Showing14==Screen14.Home,$"characters back=1 strip={Switch30Open} phone={up14} screen={Showing14}");
+                        if(!pad||size.x==3440)Lower14();
+                        else for(int k=0;k<90&&lift14<1;k++)yield return null;
                     }
                 }
                 if(HasQuest74&&Index47(quest74)>=0&&Missions13Begin(Index47(quest74))){

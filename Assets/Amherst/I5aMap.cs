@@ -17,6 +17,8 @@ namespace Amherst
         List<Vector2> i5aLastPreview,i5aLastMission;
         int i5aMarkCount;
         bool i5aMapMissing;
+        string i5aAreaName;
+        float i5aAreaDistance;
 
         void I5aMapOpen(){
             if(!atlas||!central){
@@ -36,6 +38,7 @@ namespace Amherst
             i5aMapHint=i2Root.Q<Label>("map-close");
             i5aInstructions=i2Root.Q<Label>("instructions");
             i5aArea=i2Root.Q<Label>("area");
+            i5aAreaName=null;
             i5aDestination=i2Root.Q<Label>("destination");
             i5aNote=i2Root.Q<Label>("note");
             i5aView=default;
@@ -103,7 +106,10 @@ namespace Amherst
                 I5aText(i5aMapHint,Pad16.Text("{Pause} BACK"));
                 I5aText(i5aInstructions,Pad16.Text("{Primary} Route to marker    /    {Secondary} Drop pin"));
                 var stop=selection==PinId?previewPin:data.stops[selection];
-                I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
+                if(stop.area!=i5aAreaName||tripLength!=i5aAreaDistance){
+                    i5aAreaName=stop.area;i5aAreaDistance=tripLength;
+                    I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
+                }
                 I5aText(i5aDestination,stop.name);
                 i5aDestination.style.fontSize=stop.name.Length>31?21:29;
                 I5aText(i5aNote,Pad16.Text(stop.note));
