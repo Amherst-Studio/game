@@ -79,7 +79,9 @@ namespace Amherst
                 var a=missions13Actors[k];
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
+            if(missions13SaidLeft>0)Face127Stop(missions13Said1);
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=Named76(Caller76(who),text,seconds,Valley.CamPos,true);
+            face127MissionPending=!Valley.Headless;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -127,6 +129,7 @@ namespace Amherst
                 priorJob74=job;priorStep74=step;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
+            if(face127MissionPending)Face127MissionLine();
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
             if(page!=0||cleanFrame)return;

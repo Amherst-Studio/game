@@ -1313,6 +1313,7 @@ namespace Amherst
             voice.clip=clip;
             voice.mute=Valley.Muted;
             voice.Play();
+            if(theirs&&FigureShown)game.Face127Echo(voice,sound);
             spoke++;
         }
         void DropSound(){
