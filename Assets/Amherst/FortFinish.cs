@@ -67,11 +67,11 @@ namespace Amherst
             water.SetColor("_Deep", new Color(.096f, .13f, .071f, .985f));
             water.SetFloat("_Clear", .28f);
             water.SetFloat("_Smoothness", .925f);
-            water.SetFloat("_BumpScale", .088f);
+            water.SetFloat("_BumpScale", .068f);
 
             water.SetFloat("_Shore", .027f);
-            water.SetFloat("_FoamDepth", .147f);
-            water.SetFloat("_FoamEdge", .53f);
+            water.SetFloat("_FoamDepth", .088f);
+            water.SetFloat("_FoamEdge", .27f);
             water.SetColor("_FoamColor", new Color(.91f, .94f, .86f, .86f));
 
             // Shared UV0 runs downstream in +V at 6 m per unit. Water18 scrolls

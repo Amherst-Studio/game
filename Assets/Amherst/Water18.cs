@@ -95,8 +95,8 @@ namespace Amherst
             // which is only a few centimetres away.
             m.SetFloat("_Falling",falls?1:0);
             m.SetFloat("_Shore",falls?.02f:.12f);
-            m.SetFloat("_FoamDepth",flows?.2f:.1f);
-            m.SetFloat("_FoamEdge",falls?0:flows?.63f:.35f);
+            m.SetFloat("_FoamDepth",(falls||flows)?.1f:.07f);
+            m.SetFloat("_FoamEdge",falls?0:flows?.29f:.14f);
             m.SetFloat("_FoamSheet",falls?1:0);
             m.SetFloat("_Smoothness",falls?.55f:flows?.94f:.81f);
             m.SetFloat("_BumpScale",falls?.65f:.105f);

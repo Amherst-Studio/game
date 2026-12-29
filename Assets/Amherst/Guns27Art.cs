@@ -12,7 +12,7 @@ namespace Amherst
         const int Guns27Marks=12;
 
         readonly Street20Props guns27Props=new();
-        Mesh guns27Mesh,guns27Holder,guns27Dot;
+        Mesh guns27Mesh,guns27Cube,guns27Dot;
         Material guns27Steel,guns27Grip;
         Light guns27Light;
         float guns27FlashLeft;
@@ -23,8 +23,8 @@ namespace Amherst
             guns27Mesh=Guns27Model();
             var v=new List<Vector3>();var t=new List<int>();
             Knife20Box(v,t,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
-            guns27Holder=new Mesh{name="Guns27 holster",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            guns27Holder.SetVertices(v);guns27Holder.SetTriangles(t,0);guns27Holder.RecalculateNormals();guns27Holder.RecalculateBounds();
+            guns27Cube=new Mesh{name="Guns27 mark",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+            guns27Cube.SetVertices(v);guns27Cube.SetTriangles(t,0);guns27Cube.RecalculateNormals();guns27Cube.RecalculateBounds();
             guns27Steel=Street13Paint(new Color(.045f,.047f,.052f),.62f);
             if(guns27Steel!=null)guns27Steel.SetFloat("_Metallic",.75f);
             guns27Grip=Street13Paint(new Color(.018f,.018f,.019f),.22f);
@@ -37,7 +37,7 @@ namespace Amherst
         void Guns27ArtDispose(){
             DisposeTown84();guns27Props.Dispose();
             if(guns27Mesh)Destroy(guns27Mesh);
-            if(guns27Holder)Destroy(guns27Holder);
+            if(guns27Cube)Destroy(guns27Cube);
             if(guns27Steel)Destroy(guns27Steel);
             if(guns27Grip)Destroy(guns27Grip);
             if(guns27Light)Destroy(guns27Light.gameObject);
@@ -118,7 +118,7 @@ namespace Amherst
             cases70.gameObject.AddComponent<Cases76>();
             var draw=cases70.GetComponent<ParticleSystemRenderer>();
             draw.renderMode=ParticleSystemRenderMode.Mesh;draw.alignment=ParticleSystemRenderSpace.World;
-            draw.mesh=guns27Holder;draw.sharedMaterial=knife20Brass;
+            draw.mesh=guns27Cube;draw.sharedMaterial=knife20Brass;
             draw.shadowCastingMode=ShadowCastingMode.Off;
             cases70.Play();
         }
@@ -172,17 +172,15 @@ namespace Amherst
             for(int i=0;i<Guns27Marks;i++){
                 if(guns27Mark[i].w<=0)continue;
                 guns27Mark[i].w-=dt;
-                guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(guns27Mark[i],Quaternion.identity,Vector3.one*.028f));
+                guns27Props.Put(guns27Cube,guns27Grip,Matrix4x4.TRS(guns27Mark[i],Quaternion.identity,Vector3.one*.028f));
             }
-            // Officers: the holster on the right hip, or the pistol in both hands.
+            // The uniform already has a holster. Draw one pistol, held or on the belt.
             foreach(var o in street13Officers){
                 if(o==null||!o.on)continue;
                 var hips=o.rig.pelvis;
                 if((o.map-player).sqrMagnitude>Guns27SeeFar*Guns27SeeFar||!Valley.Visible(hips.position,1.5f))continue;
                 var body=o.rig.body;
                 var forward=o.rag==null?body.forward:hips.up;
-                var side=o.rag==null?body.right:hips.forward;
-                var up=o.rag==null?Vector3.up:hips.right;
                 o.draw77=Mathf.MoveTowards(o.draw77,o.guns27Drawn?1:0,dt*5);
                 if(o.carbine81){
                     if(o.rag==null&&!o.guns27Dead&&o.coop29Down<=0)HoldCarbine81(o,forward);
@@ -190,10 +188,7 @@ namespace Amherst
                 }
                 if(o.rag==null&&!o.guns27Dead&&(o.guns27Drawn||o.draw77>0))
                     Guns27Put(Arms29HoldShort(o.rig,7,forward,0,Mathf.SmoothStep(0,1,o.draw77),0));
-                var at=hips.position+(side*.175f-up*.06f)*o.rig.stature;
-                var belt=Quaternion.LookRotation(forward,up);
-                guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(at-up*.035f,belt,new Vector3(.05f,.15f,.075f)),cast:true);
-                if(!o.guns27Drawn&&o.draw77==0&&!o.guns27Dead)Guns27Put(Matrix4x4.TRS(at+up*.035f+side*.008f,Quaternion.LookRotation(-up,forward),Vector3.one*1.1f));
+                if(!o.guns27Drawn&&o.draw77==0&&!o.guns27Dead)Guns27Put(hips.localToWorldMatrix*o.holstered);
             }
             // The armed townsperson, only once it is out.
             if(guns27Shooter.state==2||guns27Shooter.state==3){
