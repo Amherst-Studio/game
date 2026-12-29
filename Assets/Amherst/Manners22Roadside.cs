@@ -248,26 +248,41 @@ namespace Amherst
             m.move=Move22.Pass;m.passing=id;m.obstacle=obstacle;
             m.target=side;m.delay=.65f;m.dwell=0;
         }
+        bool StoppedCar22(Neighbor c,int at,float junction,float dt,int id,Vector2 point,Vector2 forward,float length,float width){
+            ref var m=ref c.manners22;
+            var f=c.forward;var r=Right22(f);
+            var v=point-c.lane;
+            float ahead=Vector2.Dot(v,f),side=Vector2.Dot(v,r);
+            if(ahead<=0 || ahead>=29 || Mathf.Abs(side)>=1.9f || junction<=ahead+18 || Vector2.Dot(forward,f)<.8f)return false;
+            // Clear the guest's 9 m queue threshold after a full steering arc.
+            float stop=Mathf.Max(18,RunUp89(BodyLength(c),length));
+            m.offer=dt;m.offerCap=Mathf.Sqrt(6*Mathf.Max(0,ahead-stop));
+            m.cap=Mathf.Min(m.cap,m.offerCap);
+            if(c.speed<.45f && ahead<stop+1 && !c.held){
+                m.blocked+=dt;
+                if(m.blocked>(m.driver==Driver22.Hurried?1.25f:m.driver==Driver22.Careful?3.4f:2.35f))Complain22(c,id!=PlayerPass22);
+                if(m.blocked>(m.driver==Driver22.Hurried?4.1f:6.2f)){
+                    float half=.5f*(width*Mathf.Abs(Vector2.Dot(forward,f))+length*Mathf.Abs(Vector2.Dot(forward,r)));
+                    Pass22(c,at,id,point,ahead,Offset89(side,BodyWidth(c),half),junction);
+                }
+            }
+            return true;
+        }
         void Respond22(Neighbor c,int at,float junction,float dt,bool sample){
             ref var m=ref c.manners22;
             var f=c.forward;var r=Right22(f);
-            // A player who is genuinely stationary. Never pass someone who
-            // is crossing, moving away, or stopped in a controlled junction.
-            var v=player-c.lane;
-            float ahead=Vector2.Dot(v,f),side=Vector2.Dot(v,r);
             bool stopped=!coop16ServerOn && !aboard14 && !Coop16Riding && floor==c.deck && !walking &&
-                Mathf.Abs(speed)<.35f && ahead>0 && ahead<29 && Mathf.Abs(side)<1.9f && junction>ahead+18;
-            if(stopped){
-                m.cap=Mathf.Min(m.cap,Mathf.Sqrt(6*Mathf.Max(0,ahead-11.8f)));
-                if(c.speed<.45f && ahead<13 && !c.held){
-                    m.blocked+=dt;
-                    if(m.blocked>(m.driver==Driver22.Hurried?1.25f:m.driver==Driver22.Careful?3.4f:2.35f))Complain22(c);
-                    if(m.blocked>(m.driver==Driver22.Hurried?4.1f:6.2f)){
-                        float half=.5f*(shellWidth*Mathf.Abs(Vector2.Dot(shellForward,f))+shellLength*Mathf.Abs(Vector2.Dot(shellForward,r)));
-                        Pass22(c,at,PlayerPass22,shellMap,ahead,side-half-BodyWidth(c)*.5f-.65f,junction);
-                    }
-                }
-            }else {m.blocked=0;if(!c.playerAhead)m.asked=false;}
+                Mathf.Abs(speed)<.35f && StoppedCar22(c,at,junction,dt,PlayerPass22,shellMap,shellForward,shellLength,shellWidth);
+            // Track a guest by seat. The collision boxes can change order every tick.
+            if(coop16On&&!stopped)for(int i=0;i<coop29SolidCount;i++){
+                ref var box=ref coop29Solids[i];
+                if(box.seat<0 || box.size.x<1 || Mathf.Abs(box.speed)>=.35f || (box.map-c.lane).sqrMagnitude>30*30 ||
+                    Mathf.Abs(box.at.y-data.Height(box.map))>2.5f)continue;
+                var guest=coop16Guests[box.seat];
+                if((guest.flags&(F16Walking|F16Riding))!=0 || (guest.map-box.map).sqrMagnitude>4)continue;
+                if(StoppedCar22(c,at,junction,dt,PlayerPass22-1-box.seat,box.map,box.forward,box.size.z,box.size.x)){stopped=true;break;}
+            }
+            if(!stopped){m.blocked=0;if(!c.playerAhead)m.asked=false;}
             if(!sample || m.move!=Move22.Lane)return;
             for(int i=0;i<requestCount22;i++){
                 var o=requests22[i];
@@ -275,9 +290,9 @@ namespace Amherst
                 ref var b=ref o.manners22;
                 bool unloading=b.job==Job22.Delivery && b.move==Move22.Approach;
                 if(!b.Priority && b.move!=Move22.Merge && b.move!=Move22.GiveWay && !unloading)continue;
-                v=o.lane-c.lane;
+                var v=o.lane-c.lane;
                 if(v.sqrMagnitude>62*62)continue;
-                ahead=Vector2.Dot(v,f);side=Vector2.Dot(v,r);
+                float ahead=Vector2.Dot(v,f),side=Vector2.Dot(v,r);
                 float alignment=Vector2.Dot(f,o.forward);
                 if(b.Priority && !m.Priority && m.relief<=0 && Mathf.Abs(side)<4.4f && Mathf.Abs(alignment)>.92f &&
                     ahead*alignment< -7 && junction>26 && c.speed>2 && !c.held && surveys22<2 &&
@@ -364,13 +379,17 @@ namespace Amherst
                     break;
                 case Move22.Pass:{
                     m.dwell+=dt;
-                    var other=ById22(m.passing);
+                    var other=m.passing>0?ById22(m.passing):null;
+                    var guest=m.passing<PlayerPass22?coop16Guests[PlayerPass22-1-m.passing]:null;
                     if(other!=null)m.obstacle=other.lane;
                     else if(m.passing==PlayerPass22)m.obstacle=shellMap;
+                    else if(guest!=null)m.obstacle=guest.map;
                     float ahead=Vector2.Dot(m.obstacle-c.lane,c.forward);
                     m.cap=Mathf.Min(m.cap,m.delay>0 && c.speed<.5f?0:m.Priority?8.2f:4.8f);
-                    bool gone=m.passing!=PlayerPass22 && (other==null || other.gone || other.crash8!=0 || other.ride14);
+                    bool gone=m.passing<PlayerPass22?guest==null||!guest.here||!guest.heard:
+                        m.passing>0 && (other==null || other.gone || other.crash8!=0 || other.ride14);
                     bool moving=m.passing==PlayerPass22?walking || Mathf.Abs(speed)>1:
+                        guest!=null?(guest.flags&(F16Walking|F16Riding))!=0 || Mathf.Abs(guest.speed)>1:
                         other!=null && !m.Priority && other.speed>1;
                     // Abandon an uncommitted pass if the obstruction moves.
                     // Alongside it, wait for room instead of cutting across it.
