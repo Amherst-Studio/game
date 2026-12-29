@@ -400,6 +400,9 @@ namespace Amherst {
             // facing into the corner as the driver leans toward the rim.
             float turn=CabinSteer/66f;
             float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn-(Taken18?Lean18:0);
+            // Arms too short for this wheel: half by the seat rails, half by sitting up.
+            float missing=ReachFor(wheel,radius);
+            seat.z+=missing*.5f;pitch+=missing*64;
             driver.localScale=Vector3.one*size;
             // The pedals stay; the driver moves up to them and to the wheel by what this body lost (Stature27).
             var pedals=seat;
@@ -419,8 +422,28 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
+            if(Taken18)reachMissing=Mathf.Min(.16f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius),ArmShort(rig.right,midpoint,radius))));
             PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
+        }
+        // What the arms of this body lack to the rim of this car, at any angle of the wheel. Measured on the posed body and
+        // kept until the car or the person changes, so that breathing and steering do not move the seat.
+        float reachMissing,reachRadius;Vector3 reachWheel;int reachWho=-1;
+        float ReachFor(Vector3 wheel,float radius){
+            if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=0;}
+            return reachMissing;
+        }
+        float ArmShort(BodySide side,Vector3 middle,float radius){
+            float arm=((side.lower.position-side.upper.position).magnitude+(side.wrist.position-side.lower.position).magnitude)*.995f;
+            float palm=(side.digits[2,0].position-side.wrist.position).magnitude-.01f,worst=-1;
+            var axis=car.rotation*Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis));
+            for(int a=-1;a<=1;a++){
+                var frame=axis*Quaternion.AngleAxis(a*66,Vector3.forward);
+                var outwards=frame*Vector3.right*side.sign;
+                var goal=middle+(radius+.026f)*outwards-(frame*Vector3.forward-.11f*outwards).normalized*palm;
+                worst=Mathf.Max(worst,(goal-side.upper.position).magnitude-arm);
+            }
+            return worst;
         }
         static void PlaceArm(BodySide side,Vector3 grip,Quaternion frame,Quaternion vehicle52){
             var hand=side.wrist;
