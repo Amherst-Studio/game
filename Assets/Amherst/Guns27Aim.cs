@@ -115,12 +115,12 @@ namespace Amherst
             if(t<least||t>=best||y<0||y>top)return false;
             best=t;return true;
         }
-        static bool Guns27Box(Vector3 from,Vector3 dir,Vector3 foot,Vector2 forward,float length,float width,float least,ref float best){
+        static bool Guns27Box(Vector3 from,Vector3 dir,Vector3 foot,Vector2 forward,float length,float width,float least,ref float best,float top=1.45f){
             var f=new Vector3(forward.x,0,-forward.y).normalized;var r=new Vector3(f.z,0,-f.x);
             var o=from-foot;
             float near=0,far=best;
             if(!Guns27Slab(Vector3.Dot(o,r),Vector3.Dot(dir,r),-width*.5f,width*.5f,ref near,ref far))return false;
-            if(!Guns27Slab(o.y,dir.y,.1f,1.45f,ref near,ref far))return false;
+            if(!Guns27Slab(o.y,dir.y,.1f,top,ref near,ref far))return false;
             if(!Guns27Slab(Vector3.Dot(o,f),Vector3.Dot(dir,f),-length*.5f,length*.5f,ref near,ref far))return false;
             if(near<least||near>=best)return false;
             best=near;return true;
@@ -137,7 +137,7 @@ namespace Amherst
             float best=hit.kind!=0?hit.distance:range;
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||Guns27Dead(f)||(f.map-player).sqrMagnitude>range*range)continue;
+                if(!f.alive||(f.wear&Child22)!=0||Guns27Dead(f)||(f.map-player).sqrMagnitude>range*range)continue;
                 if(f.rag!=null){
                     if(Guns27Ball(from,dir,f.rag.doll.hips.position,.45f*f.scale,least,ref best))hit=new Guns27Hit{kind=1,index=i};
                     continue;
@@ -213,8 +213,10 @@ namespace Amherst
             if(coop16On)for(int i=0;Coop29CarAt(i,out var box);i++){
                 if(standing&&Mathf.Abs(box.speed)>=.5f)continue;
                 if(box.size.x<1){
-                    // A bike stops a low round. Its rider remains exposed.
-                    if(Mathf.Min(from.y,from.y+dir.y*nearest)>box.at.y+1.08f)continue;
+                    // A bike stops a low round but owns no car damage record.
+                    if(Guns27Box(from,dir,box.at,box.forward,box.size.z,box.size.x,least,ref nearest,box.size.y))
+                        found=new Guns27Hit{kind=3};
+                    continue;
                 }
                 if(Car(box.map,box.forward,box.size.z,box.size.x,box.at.y)){
                     long id=box.seat<=-2?Wreck31Phone(-2-box.seat):box.seat<0?Wreck31Park(box.map):box.size.y<1?Wreck31Own(box.seat):Wreck31Peer(box.seat);
@@ -251,7 +253,8 @@ namespace Amherst
                 if((traffic[i].lane-player).sqrMagnitude<arms29Heard*arms29Heard)traffic[i].guns27Rush=Guns27RushTime;
             // Nobody needs to phone this in.
             if(heard){
-                if(coop16On&&(coop29Away||coop16Client))Coop16Raise(player,0,Guns27ShotStars);
+                // On the host, Coop29As already selected the shooter's record.
+                if(coop16Client)Coop16Raise(player,0,Guns27ShotStars);
                 else Guns27Raise(Guns27ShotStars);
             }
         }

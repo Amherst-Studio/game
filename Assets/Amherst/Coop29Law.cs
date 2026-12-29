@@ -88,7 +88,9 @@ namespace Amherst
                     if(!keeper||crime.serial!=coop29Serials[seat])return;
                     if(!Heat21OfficerSees(player)){Coop29PhoneReport(crime);return;}
                 }
-                if(crime.bits!=0)Coop16Raise(seat,crime.weight,crime.least);
+                // A distant crowd keeper may be the only witness to the shot.
+                if(keeper&&crime.bits!=0&&crime.weight==0&&crime.least==Guns27ShotStars&&victim==-1)Guns27Raise(Guns27ShotStars);
+                else if(crime.bits!=0)Coop16Raise(seat,crime.weight,crime.least);
                 else Coop16Crime(crime.weight,crime.least,victim);
             }finally{Coop29Back(kept);}
         }

@@ -270,7 +270,8 @@ namespace Amherst
             static Material Glow(Color c,float nits){
                 var m=Valley.NewMaterial("LitEmissive");
                 if(!m)return null;
-                m.SetColor("_BaseColor",c*.6f);LitGlow.Set(m,c*nits);
+                // Temporary lamps need no entry in the permanent material table.
+                m.SetColor("_BaseColor",c*.6f);LitGlow.Shown(m,c*nits/1060f);
                 return m;
             }
 
