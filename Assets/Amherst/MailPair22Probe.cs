@@ -36,14 +36,21 @@ namespace Amherst{
             missions13Day=routineFallbackDay22=1;routineLastHour22=missions13Hour=9.6f;missions13ClockWait=0;
             Valley.RequestHour(9.6f,true);Valley.RequestWeather(0,true);
             yield return null;
-            // On campus: no mailbox at a curb within reach of the host, so that every van is the guest's.
-            Place(new Vector2(-998,140),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
             var r=rounds22[2];
             float end=Time.realtimeSinceStartup+MailPairStay*MailPairStreets.Length+60;
             int vans=0,most=0,couriers=0,extra=0;bool success=false;string best="no van came";
             while(!success&&Time.realtimeSinceStartup<end){
                 // The whole test happens in the mail's hours.
                 if(Valley.Hour>10.6f){routineLastHour22=missions13Hour=9.6f;Valley.RequestHour(9.6f,true);}
+                // Beyond 330 to 400 m a guest keeps the people around him himself and the host has no yards there.
+                // So the host walks along at 230 m: out of reach of the guest's street, still running it.
+                var ward=coop16Guests[1].map;float apart=(ward-player).magnitude;
+                if(!r.HasCar&&(apart<190||apart>300)){
+                    Place(ward+new Vector2(0,ward.y>3000?-230:230),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
+                    yield return Coop16Until(()=>town.Queued==0,30);
+                    if(ProbePavement22(player,out var spot,out _)&&(spot-ward).magnitude>190)Place(spot,0);
+                    walking=true;Debug.Log($"PROBE INFO mail host {(player-ward).magnitude:F0} m from the guest, guest's yards loaded={town.Resident(Cell(ward))}");
+                }
                 if(!r.HasCar){yield return null;continue;}
                 var van=r.car;int uid=van.uid,visits=mailboxVisits22,outs=0,windows=0;vans++;
                 var guest=coop16Guests[1].map;
