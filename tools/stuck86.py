@@ -225,13 +225,14 @@ class Replay95 {
     bool Bus30Choose(Neighbor c,int i){return false;}
     bool DeadEnd(Road r,int i,int s){return false;}
     float ClassWeight(int t){return 1;}
-    Neighbor[] traffic=new Neighbor[4];
+    const int PoolCars=52;
+    Neighbor[] traffic=new Neighbor[PoolCars];
     Vector2[] pathPoint=new Vector2[26],pathDir=new Vector2[26];
     Neighbor ById22(int id){foreach(var c in traffic)if(c!=null&&c.uid==id)return c;return null;}
     bool TrafficCanYield(Neighbor c){return true;}
     float BodyLength(Neighbor c)=>free<0?fleet[c.uid==5?7:9].length:4.6f;
     float BodyWidth(Neighbor c)=>free<0?fleet[c.uid==5?7:9].width:2;
-    readonly Neighbor[] ring95=new Neighbor[4];
+""" + next(line for line in solid.splitlines() if "readonly Neighbor[] ring95=" in line) + r"""
     int winner,free;
     void MeetPair92(Neighbor a,Neighbor b){winner=a.uid;}
     Vector2 OnCurve(Neighbor c,float m,out Vector2 way){way=c.forward;return c.lane+way*m;}
@@ -276,12 +277,17 @@ class Replay95 {
         for(int i=0;i<2;i++)traffic[i].Facing=traffic[i].forward.normalized;
         ResolveRing95(traffic[0]);
         Check(winner==47,"King Street reservation yields to 47");
-        int[] ids={5,47,11,24};
-        for(int n=2;n<=4;n++){
+        // Only 47 -> 93 is recorded in next74. Vary the unseen tail.
+        int[] ids={47,93,11,24,30,37,85};
+        for(int n=2;n<=ids.Length;n++){
             for(int i=0;i<n;i++)traffic[i]=new Neighbor{uid=ids[i],waitUid62=ids[(i+1)%n],
                 waitReason62=i==1?"reserved":"following",forward=i%2==0?new Vector2(1,0):-new Vector2(1,0)};
             free=ids[n-1];winner=0;
             ResolveRing95(traffic[0]);Check(winner==free,"free car in ring of "+n);
+            if(n>2){
+                traffic[n-1].waitUid62=ids[1];winner=0;
+                ResolveRing95(traffic[0]);Check(winner==0,"tail outside ring "+n);
+            }
             traffic[n-1].waitUid62=0;winner=0;
             ResolveRing95(traffic[0]);Check(winner==0,"open queue "+n);
         }

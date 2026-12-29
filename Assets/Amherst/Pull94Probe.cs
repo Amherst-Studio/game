@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UIElements;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -21,10 +22,40 @@ namespace Amherst
             street13Spawn=1e9f;
             Street13Place(c);
         }
-        float Sole94(BodySide leg,float scale){
+        void Sole94(BodySide leg,float scale,ref float worst){
             var a=leg.ankle.position;var b=leg.toe.position;
-            return Mathf.Abs(Mathf.Min(a.y-FootSurface(a)-leg.heelHeight*scale,
-                b.y-FootSurface(b)-leg.toeHeight*scale));
+            float gap=Mathf.Min(a.y-FootSurface(a)-leg.heelHeight*scale,b.y-FootSurface(b)-leg.toeHeight*scale);
+            if(Mathf.Abs(gap)>Mathf.Abs(worst))worst=gap;
+        }
+        void Shoes97(CastRig rig,ref float left,ref float right){
+            Sole94(rig.left,rig.body.lossyScale.y,ref left);
+            Sole94(rig.right,rig.body.lossyScale.y,ref right);
+        }
+        bool Head97(CastRig rig){
+            var head=rig.head.position;
+            var p=lens.WorldToViewportPoint(head);
+            var knee=lens.WorldToViewportPoint(rig.left.knee.position);
+            return p.z>0&&p.x>.05f&&p.x<.95f&&p.y>.5f&&p.y<.94f&&knee.y>.02f&&knee.x>0&&knee.x<1&&
+                Clear97(lens.transform.position,head)&&Clear97(lens.transform.position,rig.left.knee.position);
+        }
+        bool Prompts97(VisualElement root,string expected){
+            bool seen=false;
+            for(int i=0;i<root.childCount;i++){
+                var layer=root[i];
+                if(!layer.ClassListContains("layer")||layer.resolvedStyle.display==DisplayStyle.None||layer.resolvedStyle.opacity<=0)continue;
+                for(int j=0;j<layer.childCount;j++){
+                    var child=layer[j];
+                    if(child is not Label label||child.resolvedStyle.display==DisplayStyle.None||string.IsNullOrEmpty(label.text))continue;
+                    var line=label.text;
+                    if(layer.name=="messages"){
+                        if(seen||expected==null||line!=Pad16.Text(expected))return false;
+                        seen=true;
+                    }
+                    if(layer.name=="talk"||line.Contains("GREET")||line.Contains("INSULT")||
+                        line.Contains("TAKE CAR")||line.Contains("GIVE UP"))return false;
+                }
+            }
+            return seen==(expected!=null);
         }
         IEnumerator Probe94(){
             double end=Time.realtimeSinceStartupAsDouble+225;
@@ -38,6 +69,7 @@ namespace Amherst
             Directory.CreateDirectory(dir);
             Crash8Straight();
             var at=Crash8At(20,0);var f=crash8Along;var yaw94=Heading(f);
+            var hud97=GetComponent<Hud>().Document.rootVisualElement;
             var frame=new WaitForEndOfFrame();
             foreach(string name in new[]{"unwanted","four","foot","escape","struggle","wall","hatchback","pickup","supercar","motorcycle","bus"}){
                 if(Time.realtimeSinceStartupAsDouble>=end){Check94(false,"timeout");break;}
@@ -63,14 +95,17 @@ namespace Amherst
                 StreetSetStars(stars);street13Alert=0;
                 var measure=new Measure52(activePerson);
                 int pictures=0,contacts=0,feet=0;
-                float worst=0,sole=0,door=999,elapsed=0;
+                float worst=0,offL=0,offR=0,driverL=0,driverR=0,door=999,elapsed=0;
+                bool clean=true,visible=false;
+                int prompts=0;
                 bool deployed=false,late=false,escaped=false,attempted=false,wrong=false;
                 for(double limit=Time.realtimeSinceStartupAsDouble+17;Time.realtimeSinceStartupAsDouble<limit&&Time.realtimeSinceStartupAsDouble<end;){
                     if(stars!=0&&street13Outcome==0)Post94(0,at-f*7,f);
                     var s=stops94[0];
                     int side=s.officer==null?-1:s.side;
-                    if(exit94>0&&shotCamera&&street13Outcome==0)ReleaseCamera();
-                    if(street13Outcome==0&&exit94<=0){
+                    bool framing=exit94<=0&&!s.gripped&&(!s.high||s.still<11);
+                    if(!framing&&shotCamera&&street13Outcome==0)ReleaseCamera();
+                    if(street13Outcome==0&&framing){
                         var aim=center+turn*new Vector3(side*1.1f,0,0);
                         HoldCamera(aim+turn*new Vector3(side*4,.28f,-2.25f),aim,38);
                     }
@@ -91,23 +126,28 @@ namespace Amherst
                     yield return frame;
                     elapsed+=ride19Dt;
                     s=stops94[0];
+                    if((s.officer!=null&&s.time>=0)||exit94>0||street13Outcome==2){
+                        string expected=street13Outcome==2?null:exit94>0?"Police have you":name=="bus"?Aim94:
+                            !s.spent&&!s.gripped&&s.time<Open94?Free94:Warn94;
+                        clean&=Prompts97(hud97,expected);prompts++;
+                    }
                     if(s.officer!=null){
                         late|=elapsed<2.4f;
                         var rig=s.officer.rig;
-                        if(s.time>.15f&&!s.high){
-                            sole=Mathf.Max(sole,Mathf.Min(Sole94(rig.left,rig.WorldSize),Sole94(rig.right,rig.WorldSize)));feet++;
+                        if(s.time>=0&&(!s.gripped||!rig.steps48.moving48)){
+                            Shoes97(rig,ref offL,ref offR);feet++;
                         }
                         if(Playing55&&motion52.forced94){
                             float t=board18Time-Open18Long;
-                            if(t>=.20f&&t<=.54f){
+                            if(t>=0&&t<=Climb18Long){
                                 var hand=side<0?rig.right:rig.left;
                                 var arm=side<0?activePerson.left:activePerson.right;
-                                var point=Vector3.Lerp(arm.lower.position,arm.wrist.position,.76f);
+                                var point=Vector3.Lerp(arm.upper.position,arm.lower.position,.84f);
                                 worst=Mathf.Max(worst,Vector3.Distance(Arms29Palm(hand),point));contacts++;
                             }
                             if(!motion52.bike94&&Board18Swing>.05f)door=measure.Door94(this,rig);
-                            if(motion52.innerDown)sole=Mathf.Max(sole,Sole94(motion52.inner,activePerson.WorldSize));
-                            if(motion52.outerDown)sole=Mathf.Max(sole,Sole94(motion52.outer,activePerson.WorldSize));
+                            if(motion52.innerDown)Sole94(motion52.inner,activePerson.body.lossyScale.y,ref (side<0?ref driverR:ref driverL));
+                            if(motion52.outerDown)Sole94(motion52.outer,activePerson.body.lossyScale.y,ref (side<0?ref driverL:ref driverR));
                         }
                     }
                     if(attempted&&s.officer==null&&(name=="escape"||name=="foot"&&walking&&exit94==0||s.spent)){escaped=true;break;}
@@ -115,6 +155,16 @@ namespace Amherst
                         Playing55&&board18Time>Open18Long+.32f?2:
                         s.officer!=null&&s.time>Grab94-.07f?1:s.officer!=null&&s.time>.22f?0:-1;
                     if(shot>=0&&(pictures&(1<<shot))==0){
+                        if(shot==3&&arrestOfficer32!=null){
+                            Move10Gather(player,6);
+                            var a=lens.WorldToViewportPoint(activePerson.head.position);
+                            var b=lens.WorldToViewportPoint(arrestOfficer32.rig.head.position);
+                            float distance=Vector3.Distance(lens.transform.position,(walker.position+arrestAt32)*.5f+Vector3.up*1.1f);
+                            visible=shotCamera&&distance>=3&&distance<=4&&Mathf.Abs(a.x-b.x)>.05f&&
+                                Head97(activePerson)&&Head97(arrestOfficer32.rig);
+                            Shoes97(activePerson,ref driverL,ref driverR);
+                            Shoes97(arrestOfficer32.rig,ref offL,ref offR);
+                        }
                         pictures|=1<<shot;
                         string stage=shot==0?"knock":shot==1?"open":shot==2?"pull":"arrest";
                         ScreenCapture.CaptureScreenshot(Path.Combine(dir,"pull94-"+name+"-"+stage+".png"));
@@ -122,6 +172,7 @@ namespace Amherst
                     if(shot==3||(stars==0||stars==4)&&elapsed>4)break;
                     yield return null;castTaps.Clear();
                 }
+                if(prompts>0)Check94(clean,name+" prompts frames="+prompts);
                 bool caught=street13Outcome==2;
                 if(stars==0||stars==4)Check94(!deployed&&!caught&&elapsed>4,name);
                 else if(name=="foot")Check94(escaped&&walking&&!caught&&street13Stars==1,name);
@@ -129,10 +180,12 @@ namespace Amherst
                 else{
                     Check94(deployed&&!late&&!wrong&&caught&&walking&&
                         (name=="bus"?elapsed>=11.9f:pictures==15),name+" seconds="+elapsed+" shots="+pictures);
+                    Check94(visible&&prompts>0,name+" both heads and knees");
+                    Check94(feet>0&&Mathf.Abs(offL)<=.02f&&Mathf.Abs(offR)<=.02f&&Mathf.Abs(driverL)<=.02f&&Mathf.Abs(driverR)<=.02f,
+                        name+" feet cm officer L/R="+100*offL+"/"+100*offR+" driver L/R="+100*driverL+"/"+100*driverR);
                     if(name!="bus"){
                         Check94(contacts>0&&worst<=.04f,name+" hand cm="+100*worst);
-                        Check94(feet>0&&sole<=.04f,name+" feet cm="+100*sole);
-                        if(name!="motorcycle")Check94(door>=-3&&door<999,name+" door clearance cm="+door);
+                        if(name!="motorcycle")Check94(door>=0&&door<999,name+" door clearance cm="+door);
                     }
                 }
                 if(wall)Destroy(wall);

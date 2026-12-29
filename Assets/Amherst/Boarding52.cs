@@ -12,7 +12,11 @@ namespace Amherst
             internal bool entering,forced94,bike94;
             internal void Forced94(bool bike){
                 forced94=true;bike94=bike;
-                if(!bike)return;
+                if(!bike){
+                    // Leave elbow room behind the rear corner as the door swings shut.
+                    stand.z-=.14f;
+                    return;
+                }
                 width=.36f;roof=2.4f;sill=0;
                 stand=new Vector3(side*.95f,0,0);
             }
@@ -278,7 +282,7 @@ namespace Amherst
                 // Move across the bench before the inside hand takes the pull.
                 float slide=entering?Ease(Open18Long+.14f,Close-.06f,t)*(1-Ease(End-Release55,End,t)):
                     Ease(0,Take55,t)*(1-Ease(Open18Long+.08f,Open18Long+.54f,t));
-                if(forced94)slide*=bike94?0:Ease(Open18Long,Open18Long+.26f,t);
+                if(forced94)slide=0;
                 bench.x=Mathf.Lerp(seat.x,side*Mathf.Min(width-.12f,side*pull53.x-.34f),slide);
                 bench.z+=slide*Mathf.Clamp(pull53.z-seat.z-.27f,0,.24f);
                 var cushion=World(bench);
@@ -286,6 +290,11 @@ namespace Amherst
                 // Spread the crossing over the climb so long doors need no midstride lunge.
                 hip=Vector3.Lerp(hip,cushion,Sweep53((inside-.21f)/.74f));
                 hip.y=down.y;
+                if(forced94){
+                    // Catch the weight on the outside foot, then bring the trailing foot through.
+                    float catch97=Mathf.Sin(Mathf.PI*Ease(.44f,1,u));
+                    hip+=frame*new Vector3(side*.10f,-.075f,-.045f)*catch97;
+                }
                 float tuck=Mathf.Sin(Mathf.PI*inside);
                 rig.spine.rotation=Quaternion.AngleAxis(29*tuck,rig.body.right)*
                     Quaternion.AngleAxis(side*13*tuck,frame*Vector3.forward)*rig.spine.rotation;
@@ -306,6 +315,10 @@ namespace Amherst
 #endif
                     var near=Foot(Local(nearPlant),first,lead,inner,size);
                     var far=Foot(Local(farPlant),second,trail,outer,size);
+                    if(forced94){
+                        float step=Ease(.55f,.96f,u);
+                        near+=frame*new Vector3(-side*.13f*(1-step)*Ease(.30f,.55f,u),.095f*Mathf.Sin(Mathf.PI*step),0);
+                    }
                     float plant=entering?Ease(Mathf.Max(-walk,-.18f),.034f,t):1-Ease(End-Release55,End,t);
                     float weight=entering?Ease(Mathf.Max(-walk,-.095f),.115f,t):1-Ease(End-Release55-.04f,End-.02f,t);
                     innerDown=plant>=1&&lead==0;outerDown=weight>=1&&trail==0;
@@ -361,6 +374,7 @@ namespace Amherst
                     error.y=0;
                     rig.body.position+=error;
                 }
+                if(forced94)game.Plant97(rig,side<0?outerDown:innerDown,side<0?innerDown:outerDown,false);
                 if(outside<=0)Trace55(inner,dt,ref outside55);
                 if(within<=0)Trace55(outer,dt,ref inside55);
 #if AMHERST_TESTS
@@ -369,7 +383,7 @@ namespace Amherst
                 nearAfter53=Support53(inner);farAfter53=Support53(outer);
 #endif
             }
-            static void Plant53(BodySide leg,Vector3 goal,Quaternion rotation){
+            internal static void Plant53(BodySide leg,Vector3 goal,Quaternion rotation){
                 Reach(leg.thigh,leg.knee,leg.ankle,goal,leg.knee.position-leg.thigh.position);
                 leg.ankle.rotation=rotation;
             }

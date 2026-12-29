@@ -48,7 +48,36 @@ namespace Amherst
         IEnumerator Umass23Probe(){
             while(!ready)yield return null;
             castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;
-            Directory.CreateDirectory(TestFolder);Gfx15Target();
+            Directory.CreateDirectory(TestFolder);
+            int interval=UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
+            int rate=Application.targetFrameRate,sync=QualitySettings.vSyncCount;
+            float clock=Time.captureDeltaTime;
+            double start=Time.realtimeSinceStartupAsDouble;
+            try{
+                // Sample every physics step. Only the pictures need a full render each frame.
+                Gfx15Uncap();
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=16;
+                Time.captureDeltaTime=6*Time.fixedDeltaTime;
+                yield return Umass23Routes();
+            }finally{
+                Time.captureDeltaTime=clock;
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=interval;
+                QualitySettings.vSyncCount=sync;
+                Application.targetFrameRate=rate;
+            }
+            double elapsed=Time.realtimeSinceStartupAsDouble-start;
+            if(!umass23Seen){trafficNone=false;yield break;}
+            if(elapsed<350)umass23Passed++;else umass23Failed++;
+            Debug.Log($"PROBE {(elapsed<350?"PASS":"FAIL")} umass23 routes took {elapsed:F1} s (limit 350 s)");
+            Gfx15Target();
+            var university=Umass23Named("University Drive",5427);
+            yield return Umass23Junctions("s",Umass23Way(university,new Vector2(-1450,584),new Vector2(-1475,2590)),university);
+            yield return Umass23Junctions("n",Umass23Way(university,new Vector2(-1462,2580),new Vector2(-1441,579)),university);
+            foreach(var group in umass23Worst)yield return Umass23Look(group.Key,group.Value);
+            trafficNone=false;
+            Debug.Log($"PROBE umass23 done: {umass23Passed} passed, {umass23Failed} failed");
+        }
+        IEnumerator Umass23Routes(){
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             Valley.TrafficCap=0;crash8NoParked=true;trafficNone=true;Navigate(-1);ResetTraffic();SolidClear();
             yield return Settle(60);
@@ -60,7 +89,6 @@ namespace Amherst
             yield return Umass23Across();
             if(umass23Seen)yield return Umass23Curb();
             if(!umass23Seen){
-                trafficNone=false;
                 Debug.Log($"PROBE umass23 done: {umass23Passed} passed, {umass23Failed} failed (the ruler is blind, nothing else was tried)");
                 yield break;
             }
@@ -107,11 +135,6 @@ namespace Amherst
             yield return Umass23Drive("downtown-amity","amity",Umass23Way(amity,new Vector2(-896,1657),new Vector2(-399,1574)));
             yield return Umass23Drive("downtown-pleasant","pleasant",Umass23Way(new List<int>{2541,923,2666,2665,2650,2651,2667,2668,5028,4747},new Vector2(-399,1594),new Vector2(-420,1091)));
 
-            yield return Umass23Junctions("s",Umass23Way(university,new Vector2(-1450,584),new Vector2(-1475,2590)),university);
-            yield return Umass23Junctions("n",Umass23Way(university,new Vector2(-1462,2580),new Vector2(-1441,579)),university);
-            foreach(var group in umass23Worst)yield return Umass23Look(group.Key,group.Value);
-            trafficNone=false;
-            Debug.Log($"PROBE umass23 done: {umass23Passed} passed, {umass23Failed} failed");
         }
 
         // ---- lines from data.roads ----
@@ -259,11 +282,23 @@ namespace Amherst
         }
 
         // ---- the drive ----
+        static Transform Umass23FleetRoot(){
+            // Shell, glass and panels share a root outside the physics car.
+            var panels=Neighborhood.Player18.shown52;
+            return panels!=null&&panels.Length>0&&panels[0]?panels[0].parent:null;
+        }
+        bool Umass23Own(Transform t,Transform body)=>
+            body&&t.IsChildOf(body)||car&&t.IsChildOf(car)||walker&&t.IsChildOf(walker)||t.IsChildOf(chassis.transform);
+
         // The collider under a point, above the surveyed ground: what a wheel can stand on. Only for the controls.
         float Umass23Collider(Vector2 p){
             int n=Physics.RaycastNonAlloc(new Vector3(p.x,data.Height(p)+1.5f,-p.y),Vector3.down,umass23Hits,4,~0,QueryTriggerInteraction.Ignore);
             float top=float.MinValue;
-            for(int i=0;i<n;i++)if(umass23Hits[i].collider.attachedRigidbody==null)top=Mathf.Max(top,umass23Hits[i].point.y);
+            var body=Umass23FleetRoot();
+            for(int i=0;i<n;i++){
+                var hit=umass23Hits[i];
+                if(!hit.collider.attachedRigidbody&&!Umass23Own(hit.collider.transform,body))top=Mathf.Max(top,hit.point.y);
+            }
             return top-data.Height(p);
         }
 
@@ -271,6 +306,16 @@ namespace Amherst
         readonly Dictionary<Vector2Int,List<(Vector3 a,Vector3 b,Vector3 c,string name)>> umass23Cells=new Dictionary<Vector2Int,List<(Vector3,Vector3,Vector3,string)>>();
         readonly HashSet<string> umass23Closed=new HashSet<string>();
         static Vector2Int Umass23Cell(float x,float y)=>new Vector2Int(Mathf.FloorToInt(x),Mathf.FloorToInt(y));
+        // A diagonal route's bounding box includes entire lots outside the wheel tracks.
+        bool Umass23OverTrack(Bounds box,Vector2 low,Vector2 high){
+            var min=box.min;var max=box.max;
+            if(max.x<low.x-1||min.x>high.x+1||-min.z<low.y-1||-max.z>high.y+1)return false;
+            var from=Umass23Cell(Mathf.Max(low.x-1,min.x),Mathf.Max(low.y-1,-max.z));
+            var to=Umass23Cell(Mathf.Min(high.x+1,max.x),Mathf.Min(high.y+1,-min.z));
+            for(int x=from.x;x<=to.x;x++)for(int y=from.y;y<=to.y;y++)
+                if(umass23Cells.ContainsKey(new Vector2Int(x,y)))return true;
+            return false;
+        }
         // Every drawn mesh near these points (map), as triangles in squares of 1 m. The car and the walker are no street.
         void Umass23Gather(List<Vector2> points){
             umass23Cells.Clear();
@@ -283,21 +328,26 @@ namespace Amherst
                     if(!umass23Cells.ContainsKey(key))umass23Cells[key]=new List<(Vector3,Vector3,Vector3,string)>();
                 }
             }
-            foreach(var filter in FindObjectsByType<MeshFilter>()){
-                var mesh=filter.sharedMesh;
-                if(mesh==null||!filter.TryGetComponent<MeshRenderer>(out var view)||!view.enabled||view.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)continue;
-                if((lens.cullingMask&1<<filter.gameObject.layer)==0)continue;
-                var t=filter.transform;
-                if(car!=null&&t.IsChildOf(car)||walker!=null&&t.IsChildOf(walker)||t.IsChildOf(chassis.transform)||filter.GetComponentInParent<Rigidbody>()!=null)continue;
+            var body=Umass23FleetRoot();
+            int mask=lens.cullingMask;
+            foreach(var view in FindObjectsByType<MeshRenderer>()){
+                if(!view.enabled||view.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)continue;
                 var box=view.bounds;
-                if(box.max.x<low.x-1||box.min.x>high.x+1||-box.min.z<low.y-1||-box.max.z>high.y+1)continue;
+                if(!Umass23OverTrack(box,low,high))continue;
+                if((mask&1<<view.gameObject.layer)==0||!view.TryGetComponent<MeshFilter>(out var filter))continue;
+                var t=view.transform;
+                if(Umass23Own(t,body)||view.GetComponentInParent<Rigidbody>()!=null)continue;
+                var mesh=filter.sharedMesh;
+                if(!mesh||mesh.vertexCount==0||mesh.subMeshCount==0)continue;
                 if(!Umass23Mesh(mesh,out var v,out var index)){
                     if(umass23Closed.Add(filter.name))Debug.Log($"PROBE umass23 ruler cannot read the mesh of {filter.name}");
                     continue;
                 }
                 var place=t.localToWorldMatrix;string name=filter.name;
+                // Shared vertices need only one transform per mesh instance.
+                for(int i=0;i<v.Length;i++)v[i]=place.MultiplyPoint3x4(v[i]);
                 for(int i=0;i+2<index.Count;i+=3){
-                    Vector3 a=place.MultiplyPoint3x4(v[index[i]]),b=place.MultiplyPoint3x4(v[index[i+1]]),c=place.MultiplyPoint3x4(v[index[i+2]]);
+                    Vector3 a=v[index[i]],b=v[index[i+1]],c=v[index[i+2]];
                     var from=Umass23Cell(Mathf.Max(low.x-1,Mathf.Min(a.x,Mathf.Min(b.x,c.x))),Mathf.Max(low.y-1,-Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
                     var to=Umass23Cell(Mathf.Min(high.x+1,Mathf.Max(a.x,Mathf.Max(b.x,c.x))),Mathf.Min(high.y+1,-Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
                     for(int x=from.x;x<=to.x;x++)for(int y=from.y;y<=to.y;y++)

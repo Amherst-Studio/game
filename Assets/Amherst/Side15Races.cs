@@ -1703,13 +1703,13 @@ namespace Amherst
                     obstacles++;
                 }
                 Debug.Log($"AMHERST sidejobs {side15JumpName[k]} poles and trees: {obstacles}");
-                if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
+                if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir)){Debug.Log($"AMHERST sidejobs ramp car {k}: no room to start");continue;}
                 done++;float gap=99,past=-99;
                 for(float t=0;t<45&&past<12;t+=Time.deltaTime){
                     yield return null;
                     if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past)){Debug.Log($"AMHERST sidejobs ramp car {k}: taken out of traffic at {past:F1} m");break;}
                 }
-                line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
+                line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m, {game.Side15ProbeCarWhy()}");
             }
         }
 

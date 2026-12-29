@@ -54,6 +54,9 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Settle(Step);
+#if AMHERST_TESTS
+            if(glassVictim98!=null)MeasureGlass98();
+#endif
             if(live80&&motoring&&Valley.Time<until80)GlassContact80();
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
             if(rag10Probing)Rag10Measure();

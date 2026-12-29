@@ -350,6 +350,10 @@ namespace Amherst
             gap=Mathf.Min(gap,BoxGap(c.lane,c.forward,BodyLength(c),BodyWidth(c),lip-way*(Side15Host.Side15RampLen*.5f),way,Side15Host.Side15RampLen,Side15Host.Side15RampWide,out _));
             past=Vector2.Dot(c.lane-lip,way);return true;
         }
+        internal string Side15ProbeCarWhy(){
+            var c=side15ProbeCar;
+            return c==null?"no car":$"{(traffic.Contains(c)?"in traffic":"taken out")} speed {c.speed:F1} stuck {c.stuck:F0} wait {c.waitReason62} on {c.waitUid62} gone {c.gone} held {c.held} road {c.road.name} at {c.lane}";
+        }
         internal void Side15ProbeEmpty(){
             for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0&&(traffic[i].lane-player).sqrMagnitude<220*220)traffic.RemoveAt(i);
         }

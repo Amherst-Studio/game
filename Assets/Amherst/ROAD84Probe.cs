@@ -167,7 +167,12 @@ namespace Amherst
             }
             CheckRoad84(same,id+" shared positions",$"person={person.at:F2} object={other:F2}");
             var center=(person.at+other)*.5f;
-            g.HoldCamera(g.TownData.World(center+Vector2.up*11,4),g.TownData.World(center,1),58);
+            // The claimant waits on the sidewalk, across the lot from the pickup.
+            Vector2 span=person.at-other;
+            var side=new Vector2(-span.y,span.x).normalized;
+            float distance=Mathf.Max(11,(span.magnitude*.5f+4)/(Mathf.Tan(29*Mathf.Deg2Rad)*Valley.Cam.aspect*.85f));
+            var target=g.TownData.World(center,1);
+            g.HoldCamera(target+new Vector3(side.x,.27f,-side.y)*distance,target,58);
             yield return PictureRoad84(g,id,"pair-meet",true);
             g.ReleaseCamera();
         }

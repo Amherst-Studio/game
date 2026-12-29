@@ -96,6 +96,13 @@ namespace Amherst
         string i4ActText,i4LeftText,i4TagText,i4PaceText;
         void Dashboard(){
             var shade=new Color(.018f,.03f,.044f,.88f);
+            if(Scene94){
+                I4On("street");PlayHud();
+                I4On("messages");
+                var notice=Notice94();
+                if(notice!=null)Banner97(Pad16.Text(notice),shade);
+                return;
+            }
             if(Tour46){
                 string obj=Pad16.Text(Objective());
                 int objSize=Fitted(obj,260,17,13);
@@ -154,10 +161,12 @@ namespace Amherst
                 Right(row,W-928,H-35,900,24,14,Milk,bold);
             }
             if(Time.unscaledTime<toastUntil&&QuietNotice46){
-                string told=ToastDisplay();
-                float width=Mathf.Clamp(Hud.Measure(told,15).x+46,285,646);
-                Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
+                Banner97(ToastDisplay(),shade);
             }
+        }
+        void Banner97(string told,Color shade){
+            float width=Mathf.Clamp(Hud.Measure(told,15).x+46,285,646);
+            Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
         }
     }
 }

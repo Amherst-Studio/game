@@ -588,7 +588,7 @@ namespace Amherst
         }
         void Heat21Keys(float dt){
             heat21Near=-1;heat21Prompt=0;
-            if(event81!=null){heat21Claim=Time.frameCount;return;}
+            if(Scene94||event81!=null){heat21Claim=Time.frameCount;return;}
             bool input=GameOwnsInput,tap=input&&I1Tap(Cmd.Interact),held=input&&I1Held(Cmd.Interact);
             if(heat21Give==2){
                 heat21Prompt=2;heat21Claim=Time.frameCount;
