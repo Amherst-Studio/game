@@ -8,7 +8,7 @@ namespace Amherst
     {
         // A stop belongs to the wanted occupant, even when someone else drives.
         struct Stop94 {
-            internal float still,time,retry,wait;
+            internal float still,time,retry,wait,held;
             internal int side,driver;
             internal bool spent,high,gripped;
             internal Street13Officer officer;
@@ -122,7 +122,11 @@ namespace Amherst
             q.cop|=64;
         }
         void Read94(Street13Officer o,ref Coop29Unit q){
-            if((q.cop&112)!=64)return;
+            if((q.cop&112)!=64){
+                // The host has dropped the stop. Without this a guest who drove off stays in it.
+                for(int i=0;i<stops94.Length;i++)if(stops94[i].officer==o)stops94[i]=default;
+                return;
+            }
             int word=Mathf.RoundToInt(q.yaw*10000)+30000;
             if((uint)word>=60000)return;
             q.cop&=~64;q.yaw=Coop16Wrap((word%20)*(Mathf.PI/10));
@@ -273,7 +277,7 @@ namespace Amherst
             if(FootUp76(o)&&street13Cops[o.cop].who==Coop29Quarry){
                 o.back94=.38f;o.away94=(o.map-player).normalized;o.arrest=0;
             }
-            s.officer=null;s.time=s.wait=0;s.gripped=false;
+            s.officer=null;s.time=s.wait=s.held=0;s.gripped=false;
         }
         void Tick94(float dt){
             int seat=Coop29Quarry;
@@ -309,7 +313,13 @@ namespace Amherst
             }
             if(s.gripped){
                 // Drop an unanswered request if the connection stalls.
+                s.held+=dt;
                 if(g!=null&&Coop16Now-g.last>1){Back94(ref s);s.still=0;}
+                else if(s.held>Climb18Long+Shut18Long+1.5f){
+                    // The occupant found no place to stand. A cab is arrested where it is.
+                    if(s.high){s=default;Street13Begin(2);}
+                    else{Back94(ref s);s.still=0;s.retry=4;}
+                }
                 return;
             }
             if(s.retry>0){s.retry-=dt;return;}

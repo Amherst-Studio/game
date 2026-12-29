@@ -273,6 +273,7 @@ namespace Amherst
             }else if(back.meeting.Hazards92)back.meeting.shoulder92=Shoulder92(back,-5);
         }
         readonly Neighbor[] ring95=new Neighbor[PoolCars];
+        partial class Neighbor { internal int rings99; }
         // Read one completed step. Never let a queue feeding a ring claim priority.
         void ResolveRing95(Neighbor start){
             Neighbor c=start,go=null,back=null;
@@ -300,8 +301,11 @@ namespace Amherst
                         if(Obstacle22(c,p,way)||ParkedHitsCar(p,way,BodyLength(c),BodyWidth(c)))break;
                         score+=4;
                     }
-                    if(score>best||score==best&&c.uid<go.uid){best=score;go=c;back=next;}
+                    // The one that went last time and did not get out lets another try.
+                    score=Mathf.Max(0,score-5*c.rings99);
+                    if(score>best||score==best&&(c.rings99<go.rings99||c.rings99==go.rings99&&c.uid<go.uid)){best=score;go=c;back=next;}
                 }
+                go.rings99++;
                 MeetPair92(go,back);
                 if(Vector2.Dot(go.forward,back.forward)>.7f)back.meeting.back=0;
                 return;
@@ -323,6 +327,7 @@ namespace Amherst
                     m=default;continue;
                 }
                 m.Tick(dt,c.speed<.2f&&(m.blocker!=OwnUid16||Mathf.Abs(speed)<.2f));
+                if(c.speed>3)c.rings99=0;
                 // Given the way and still unable to take it: this one backs instead.
                 if(m.first!=0&&(m.first==OwnUid16||m.turns88<4)&&c.speed<.2f&&(m.left<5||
                    // At the start of its way the guided car has nowhere to back to.
