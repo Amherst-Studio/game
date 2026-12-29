@@ -24,7 +24,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Local water simulation | Codex | Assets/Amherst/WaterBed.cs, Assets/Amherst/WaterPatch.cs, Assets/Amherst/WaterField.cs, Assets/Amherst/WaterFoam.cs, Assets/Amherst/WaterContact.cs, Assets/Amherst/WaterSpray.cs, Assets/Amherst/WaterLocal.cs, Assets/Amherst/WaterRocks.cs, Assets/Amherst/FortSteps.cs, Assets/Amherst/FortFlow.cs, Assets/Amherst/FortCover.cs, Assets/Amherst/FortFinish.cs, Assets/Amherst/FortRiver.cs, Assets/Amherst/Swim21.cs, Assets/Amherst/Swim21Water.cs, Assets/Amherst/Water18.cs, Assets/Amherst/Reservoirs.cs, Assets/Amherst/RiverAtlas.cs, Assets/Amherst/MillRiver.cs, Assets/Amherst/Lake27Place.cs, Assets/Amherst/Neighborhood.cs, Assets/Amherst/BankStones.cs | In progress |
 
 ## Grok-Build
 
