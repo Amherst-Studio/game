@@ -400,13 +400,13 @@ namespace Amherst {
             // facing into the corner as the driver leans toward the rim.
             float turn=CabinSteer/66f;
             float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn-(Taken18?Lean18:0);
-            // Arms too short for this wheel: half by the seat rails, half by sitting up.
-            float missing=ReachFor(wheel,radius);
-            seat.z+=missing*.5f;pitch+=missing*64;
             driver.localScale=Vector3.one*size;
             // The pedals stay; the driver moves up to them and to the wheel by what this body lost (Stature27).
             var pedals=seat;
             seat+=Stature27.SeatShift(rig.stature);
+            // Arms too short for this wheel: half by the seat rails, half by sitting up. Eyes too low: a higher seat.
+            float missing=ReachFor(wheel,radius);
+            seat.z+=missing*.5f;seat.y+=sightMissing;pitch+=missing*64;
             driver.SetLocalPositionAndRotation(seat,Quaternion.Euler(pitch,0,0));
             // Retain the breathing and gaze, attenuate large sideways
             // gestures from the original freely seated chair performance.
@@ -422,22 +422,23 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
-            if(Taken18)reachMissing=Mathf.Min(.14f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius,turn),ArmShort(rig.right,midpoint,radius,turn))));
+            reachMissing=Mathf.Min(.14f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius,turn),ArmShort(rig.right,midpoint,radius,turn))));
+            sightMissing=Mathf.Min(.06f,sightMissing+Mathf.Max(0,EyesLow(rig,wheel,radius,turn)));
             PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
         // What the arms of this body lack to the rim of this car, at any angle of the wheel. Measured on the posed body and
         // kept until the car or the person changes, so that breathing and steering do not move the seat.
-        float reachMissing,reachRadius;Vector3 reachWheel;int reachWho=-1;
+        float reachMissing,sightMissing,reachRadius;Vector3 reachWheel;int reachWho=-1;
         float ReachFor(Vector3 wheel,float radius){
-            if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=0;}
+            if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=sightMissing=0;}
             return reachMissing;
         }
         // turn: how far the wheel is turned now, 1 at the stop. The driver leans in by up to 8 degrees there by himself.
         float ArmShort(BodySide side,Vector3 middle,float radius,float turn){
             float arm=((side.lower.position-side.upper.position).magnitude+(side.wrist.position-side.lower.position).magnitude)*.995f;
             float palm=(side.digits[2,0].position-side.wrist.position).magnitude-.01f,worst=-1;
-            var axis=car.rotation*Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis));
+            var axis=car.rotation*(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0));
             for(int a=-1;a<=1;a++){
                 var frame=axis*Quaternion.AngleAxis(a*66,Vector3.forward);
                 var outwards=frame*Vector3.right*side.sign;
@@ -447,6 +448,16 @@ namespace Amherst {
                 worst=Mathf.Max(worst,(goal-shoulder).magnitude-arm);
             }
             return worst;
+        }
+        // How much higher this driver has to sit to look over the wheel, and no more than the roof leaves. He leans back
+        // most, and sees least, with the wheel straight; his head comes nearest to the roof with the wheel at the stop.
+        float EyesLow(CastRig rig,Vector3 wheel,float radius,float turn){
+            var eye=rig.left.eye?rig.left.eye.position:rig.head.position;
+            eye=driver.position+Quaternion.AngleAxis(-8*turn*turn,car.right)*(eye-driver.position);
+            var head=driver.position+Quaternion.AngleAxis(8*(1-turn*turn),car.right)*(rig.head.position-driver.position);
+            float low=wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)+.02f-car.InverseTransformPoint(eye).y;
+            float roof=Taken18?Body18.roofInside-.03f:(touring?1.14f:1.023f)-.015f;
+            return Mathf.Min(low,roof-car.InverseTransformPoint(head).y-TravelerCrown);
         }
         static void PlaceArm(BodySide side,Vector3 grip,Quaternion frame,Quaternion vehicle52){
             var hand=side.wrist;
