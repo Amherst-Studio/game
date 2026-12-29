@@ -15,10 +15,18 @@ namespace Amherst
         partial void PoseTown84(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         partial void PoseRoad84(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         partial void PoseOdd84(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseCivic124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseRoutes124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseCampus124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
+        partial void PoseExhibits124(CastRig rig,int kind,int folk,byte role,byte act,float dt);
         void Pose84(CastRig rig,int folk,float dt){
             var host=Events16Host.Live;
             if(host==null||!host.Who84(folk,out int kind,out byte role,out byte act))return;
             if(PoseTownFight84(rig,act))return;
+            if(kind is >=40 and <=42){PoseCivic124(rig,kind,folk,role,act,dt);return;}
+            if(kind is >=43 and <=45){PoseRoutes124(rig,kind,folk,role,act,dt);return;}
+            if(kind is >=46 and <=48){PoseCampus124(rig,kind,folk,role,act,dt);return;}
+            if(kind is >=49 and <=51){PoseExhibits124(rig,kind,folk,role,act,dt);return;}
             switch((kind-Events16Host.Quest84First)/5){
                 case 0:PosePond84(rig,kind,folk,role,act,dt);break;
                 case 1:PoseTown84(rig,kind,folk,role,act,dt);break;
@@ -33,7 +41,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Quest84First=20,Quest84Count=20;
+        internal const int Quest84First=20,Quest84Count=32;
         const string Quest84Key="amherst.quests84.v1";
 
         // One object per quest, made once. Its fields are the state of the quest that runs, and Begin resets them.
@@ -77,10 +85,15 @@ namespace Amherst
         static partial void Town84(Quest84[] q);            // 25 to 29
         static partial void Road84(Quest84[] q);            // 30 to 34
         static partial void Odd84(Quest84[] q);             // 35 to 39
+        static partial void Civic124(Quest84[] q);
+        static partial void Routes124(Quest84[] q);
+        static partial void Campus124(Quest84[] q);
+        static partial void Exhibits124(Quest84[] q);
         internal static Quest84 Quest84Of(int kind){
             if(quests84==null){
                 quests84=new Quest84[Quest84Count];
                 Pond84(quests84);Town84(quests84);Road84(quests84);Odd84(quests84);
+                Civic124(quests84);Routes124(quests84);Campus124(quests84);Exhibits124(quests84);
                 for(int i=0;i<Quest84Count;i++)if(quests84[i]!=null)quests84[i].kind=Quest84First+i;
             }
             return (uint)(kind-Quest84First)<Quest84Count?quests84[kind-Quest84First]:null;
