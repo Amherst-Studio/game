@@ -278,7 +278,8 @@ namespace Amherst
                 if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
-                if(c.crash8Past==0&&c.crash8Swerve==0&&side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
+                if(c.crash8Past==0&&c.crash8Swerve==0&&m.move!=Move22.Pass&&m.move!=Move22.Return&&
+                    side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,c.meeting.Hazards92?3:side,dt);
             }
             EndCost22(mark);
@@ -296,9 +297,9 @@ namespace Amherst
             // Nothing here raises a signal, junction, crash,
             // walker or queue limit, or overrides a pre-existing hard stop.
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
-            // The bus already plans its stop by distance. Ramping that cap again
+            // Roadside stops already use distance. Ramping that cap again
             // before Accelerate71 makes the brakes weaker at higher frame rates.
-            bool stopping=c.bus30Leg>=0&&m.job==Job22.Bus&&m.move==Move22.Approach;
+            bool stopping=m.move==Move22.Approach||m.offer>0;
             desired=Mathf.Min(desired,stopping?m.cap:Mathf.Max(m.cap,c.speed-dt*rate));
             if(m.yield89>0){
                 m.yield89-=dt;
@@ -315,13 +316,14 @@ namespace Amherst
                 Complain22(c);
             EndCost22(mark);
         }
-        void Complain22(Neighbor c){
+        void Complain22(Neighbor c,bool remote=false){
             ref var m=ref c.manners22;
-            if(coop16ServerOn || Valley.Headless || m.asked || c.hornIn>0)return;
+            if(m.asked || c.hornIn>0)return;
             m.asked=true;m.arm=1.45f;
             bool hurry=m.driver==Driver22.Hurried;
-            if(!walking || hurry)Sound(c,hurry || m.driver==Driver22.Student?2:1,hurry?.9f:.55f);
+            if(remote || !walking || hurry)Sound(c,hurry || m.driver==Driver22.Student?2:1,hurry?.9f:.55f);
             c.hornIn=hurry?6:12;
+            if(remote || coop16ServerOn || Valley.Headless)return;
             if(!Talk16ToastUp && !Talk16PhoneSpeaking && !Talk16MissionBlocking && !Talk16BannerUp && !cleanFrame)
                 Tell(hurry?"Driver  “Come on, I’m late!”":m.driver==Driver22.Careful?"Driver  “Are you all right?”":
                     m.driver==Driver22.Student?"Driver  “I’ve got class!”":m.driver==Driver22.Visitor?
