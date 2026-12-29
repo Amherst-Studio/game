@@ -790,6 +790,15 @@ namespace Amherst
             return gap-(me.duty22==Duty22.Bus?3.5f:0)-(other.duty22==Duty22.Bus?3.5f:0);
         }
 
+        // A van must not hold off its own courier. It stands until he is aboard, and after three seconds
+        // the rule for people beside a waiting car took back every step toward the driver's door.
+        bool OwnCourier22(Neighbor car,Folk f)
+        {
+            if (car.duty22==Duty22.None || f==null) return false;
+            var r=rounds22[(int)car.duty22-1];
+            return r.Driver && r.car==car && r.worker==f;
+        }
+
         // Round the nose of the van, never through it, to the driver's door.
         void Aboard22(Round22 r,Folk f,float dt)
         {
