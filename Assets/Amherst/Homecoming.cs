@@ -25,9 +25,9 @@ namespace Amherst
             return (b!=null&&b.Contact(p,radius,floor==b))||data.spans.ApproachRail(p,radius);
         }
         void Layer(){
-            if(!motoring&&data.boltwood!=null){
+            if(!motoring&&(data.boltwood!=null||data.tunnels!=null)){
                 if(BoltwoodStep(player,out var nextSite))boltwoodPose=nextSite;
-                else if((lastPose-player).sqrMagnitude>25)BoltwoodPlace(player,false);
+                else if((lastPose-player).sqrMagnitude>25)BoltwoodPlace(player,0);
             }
             var b=data.spans.At(player);
             if(b==null)floor=null;
@@ -291,7 +291,7 @@ namespace Amherst
         void Save(){
             if(!ready||coop16ServerOn||openingOn||active72)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,first46=(int)stage46,elapsed46=elapsed46,tourOff46=tourOff46,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?CarInterior:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,first46=(int)stage46,elapsed46=elapsed46,tourOff46=tourOff46,goal=target,mute=mute,day=coop16Client?coop28Day:clearDay,weather=coop16Client?coop28Weather:weather,opening=openingSeen};
             if(target==PinId&&pin!=null){save.pinPoint=pin.position;save.pinName=pin.name;}
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
@@ -332,7 +332,7 @@ namespace Amherst
             footDistance=3.12f;ResetSlide();
             pitch=speed=steering=gaze=0;
             pace=runWeight=0;
-            BoltwoodPlace(player,layer==BoltwoodLayer);
+            BoltwoodPlace(player,layer);
             lastPose=player;parkFloor=floor=layer<0?null:layer>0?data.spans.At(player):data.spans.Enter(player,Direction(heading));
             town.Stream(player,true);street=town.Street(player,floor);
             ResetTraffic();Pose(1);ResetHooks();Crash8Repair();
@@ -481,7 +481,7 @@ namespace Amherst
                 if(Tour46&&chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
                 else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"):
                     Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Switch / hold to choose    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Switch    /    {Board} Get in"),5);
-            }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
+            }else if(BoltwoodBelow==boltwoodParked&&(!BoltwoodBelow||InteriorLayer(boltwoodPose.Surface)==CarInterior)&&Vector2.Distance(player,parked)<=5){
                 if(Wreck31Dead(Wreck31Active)){Tell("The engine is dead");return;}
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
             }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or "+Pad16Hints.Either("press {Recover} to bring it here","use Recover on the {Wheel} wheel to bring it"));

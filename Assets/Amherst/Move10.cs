@@ -69,7 +69,7 @@ namespace Amherst
         void Move10ParkedCar(Vector2 p,float reach){
             if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
             BoltwoodSupport.Pose pose=default;
-            bool onSite=data.boltwood!=null&&data.boltwood.Sample(parked,boltwoodParked,out pose);
+            bool onSite=InteriorAt(parked,parkedInterior,out pose);
             if(BoltwoodBelow!=boltwoodParked&&!BoltwoodApproach.AcrossMouth(boltwoodPose.Surface,pose.Surface))return;
             var nose=Direction(parkedHeading);
             var own=MissionBus56?Move10Car(parked,nose,Valley.CarWidth[DrivenShape56],Valley.CarLength[DrivenShape56]):
@@ -312,7 +312,7 @@ namespace Amherst
                     if(!BoltwoodBelow&&m10Y-data.Height(p)<1.5f&&Move10People(p)){hit=true;continue;}
                     covered+=(p-player).magnitude;
                     if(!air)Walk12Went(p,(p-player).magnitude,a<follows);
-                    if(data.boltwood!=null&&BoltwoodStep(p,out var site))boltwoodPose=site;
+                    if(BoltwoodStep(p,out var site))boltwoodPose=site;
                     player=p;moved=true;
                     if(!air){
                         if(under>=m10Y-.46f){m10Y=under;}

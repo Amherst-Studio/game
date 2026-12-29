@@ -323,7 +323,8 @@ namespace Amherst {
             var points=packet.terrain;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++)
                 points[j*49+i]=data.World(origin+new Vector2(i*3,j*3));
-            packet.survey=new SurveyTerrain(points);
+            var tunnels=cell==ServiceTunnels.Cell?data.tunnels:null;
+            packet.survey=new SurveyTerrain(points,tunnels);
             PrepareGrid(packet);
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;
@@ -347,6 +348,7 @@ namespace Amherst {
             if(tile.ground!=null)Heist29Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
+            if(!Valley.Headless)tunnels?.Cut(packet.cut);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
             if(!Valley.Headless)packet.cut.Collect36();
             // Read the downtown triangle lists while this packet still belongs to the worker.
