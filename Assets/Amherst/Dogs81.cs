@@ -116,7 +116,7 @@ namespace Amherst
         bool LocalSafe81=>!walking||aboard14||Coop16Riding||Lake27Mounted||Swim21Swimming||Hoops21Climbing||
             Move10Limp||Board18Busy||rooms19Room!=null||!GameOwnsInput||street13Outcome!=0||heat21Give==2||
             Bike29Riding||shotCamera||Heist29Fades()||missions13FadeLeft>0||Switch30Protected;
-        bool Safe81()=>!Feet13||Inside73()||Swim21Refuge||street13Outcome!=0||heat21Give==2||
+        bool Safe81()=>!PoliceFoot86||Inside73()||Swim21Refuge||street13Outcome!=0||heat21Give==2||
             (coop29Away?Coop29Safe(Coop29Quarry)||Move10Busy:LocalSafe81);
         void DogsTick81(float dt){
             if(live81==0||coop16Client)return;
@@ -187,9 +187,9 @@ namespace Amherst
                     if(mode==DogMode81.Leap){Change81(d,DogMode81.Run);return;}
                 }
                 d.seen81=valid&&!Heat21Unknown&&Police30.Looks(d.map81,Direction(d.yaw81),target,Police30Range)&&
-                    Police30Line(d.map81,target)&&(slot>=0||street13Seen||Coop29PoliceLine(2,System.Array.IndexOf(street13Officers,d.officer81),d.officer81.map));
+                    Police30Line(d.map81,target)&&(slot>=0||street13Seen);
             }
-            bool visible=valid&&d.seen81&&d.blocked81<.25f;
+            bool visible=valid&&(d.slot81>=0||street13Seen)&&d.seen81&&d.blocked81<.25f;
             if(d.hop81>0&&mode!=DogMode81.Leap){
                 MoveDog81(d,d.map81+Direction(d.yaw81)*2,Mathf.Max(3.6f,d.speed81),dt);
                 return;

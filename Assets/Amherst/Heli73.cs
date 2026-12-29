@@ -4,6 +4,26 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        // The drawn crowns can be taller and wider than their trunk colliders.
+        internal bool CrownContact73(Vector3 center,float radius=12){
+            var at=new Vector2(center.x,-center.z);
+            var lo=Cell(at-Vector2.one*19);
+            var hi=Cell(at+Vector2.one*19);
+            for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
+                if(!active.TryGetValue(new Vector2Int(x,y),out var block)||block.grove==null)continue;
+                foreach(var tree in block.grove){
+                    if(tree.brushRange>0||(uint)tree.species>=18)continue;
+                    var m=tree.pose;
+                    if(m.m13+Canopy.Heights[tree.species]*m.m11<center.y-4)continue;
+                    if((at-new Vector2(m.m03,-m.m23)).sqrMagnitude<radius*radius)return true;
+                }
+            }
+            return false;
+        }
+    }
+
     public sealed partial class Homecoming
     {
         sealed partial class HeliState73
@@ -38,7 +58,7 @@ namespace Amherst
             var h=fleet73[i];p=Flat73(h.pos73);return h.active73&&!h.wreck73;
         }
         // Easy to shake: a short patrol, a short look round, then a long way back for fuel. Seconds.
-        const float Patrol73=45,Search73=10,Refuel73=120;
+        const float Patrol73=45,Search73=Police30.AirSearch,Refuel73=120;
         void ResetHeli73(bool dispose=false){
             foreach(var h in fleet73){
                 heli73=h;
@@ -89,7 +109,7 @@ namespace Amherst
                     Fall73(dt);
                     if(!h.active73){h.fuel73=Refuel73;h.delay73=0;}
                 }else{
-                    if(!chase||h.age73>=Patrol73)Leave73(h);
+                    if(!chase||(h.age73>=Patrol73&&h.search73<=0))Leave73(h);
                     if(!h.leaving73)Scan73(h,dt);
                     MoveAir73(h,dt);
                 }
@@ -105,9 +125,9 @@ namespace Amherst
             back=back.sqrMagnitude<.01f?Vector3.back:back.normalized;
             var target=data.World(p,1.2f);
             for(int k=0;k<8;k++){
-                var offset=Quaternion.Euler(0,45*k,0)*back*114;
-                var start=data.World(p+Flat73(offset),49);
-                if(!coop29Away&&Valley.Visible(start,8)||!ClearFlight73(start))continue;
+                var offset=Quaternion.Euler(0,45*k,0)*back*(PoliceFoot86?114:78);
+                var start=data.World(p+Flat73(offset),56);
+                if((coop29Away?Vector3.Dot(back,offset)<0:Valley.Visible(start,8))||!ClearFlight73(start))continue;
                 ResetDamage73();
                 h.pos73=start;h.rot73=Quaternion.LookRotation(-offset);
                 h.velocity73=-offset.normalized*16;
@@ -143,11 +163,11 @@ namespace Amherst
         bool ClearFlight73(Vector3 p){
             // The disk and tail fit inside seven meters even at full bank.
             var at=Flat73(p);
-            if(p.y<data.Height(at)+34||AirSolid73(at,p.y))return false;
+            if(p.y<data.Height(at)+43||AirSolid73(at,p.y)||town.CrownContact73(p))return false;
             return !Physics.CheckSphere(p,7,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         }
         bool Covered73(Vector3 eye,Vector3 target){
-            if(Inside73()||!coop29Away&&BoltwoodBelow||town.InBuilding(player)||Police30Wood(player))return true;
+            if(Inside73()||!coop29Away&&BoltwoodBelow||town.InBuilding(player)||Police30Wood(player)||town.CrownContact73(target,4))return true;
             if(target.y<data.Height(player)-.1f)return true;
             if(coop29Away&&(Coop29Guest.pose.carsClear&64)!=0)return true;
             var deck=data.spans.At(player);
@@ -186,14 +206,14 @@ namespace Amherst
                 var forward=h.rot73*Vector3.forward;
                 bool behind=delta.x*forward.x+delta.z*forward.z< -10;
                 // A fast car is out of the crew's sight sooner than somebody running over a field.
-                float sight=Feet13?180:105;
-                if(inside||delta.sqrMagnitude>sight*sight||behind||h.dark73>=4||Covered73(lamp,target)){
+                float sight=PoliceFoot86?Police30.AirRange:Police30.AirCar;
+                if(inside||delta.sqrMagnitude>=sight*sight||behind||h.dark73>=4||Covered73(lamp,target)){
                     h.search73=Search73;h.seeing73=false;target=h.last73;
                     if(!coop29Away)Tell("Air patrol: Lost visual. Checking the area.");
                 }else{
                     h.seeing73=!dark;
                     if(!dark)h.last73=target;
-                    if(!dark&&street13Stars==5&&Feet13&&Guns27Live&&heat21Give==0&&h.age73>=h.nextShot73&&
+                    if(!dark&&street13Stars==5&&PoliceFoot86&&(!coop16On||!Coop29Safe(Coop29Quarry))&&Guns27Live&&heat21Give==0&&h.age73>=h.nextShot73&&
                         delta.sqrMagnitude<88*88&&h.spin73<=0){
                         h.nextShot73=h.age73+4.5f;
                         Guns27Fired(h.pos73+h.rot73*new Vector3(1.09f,.04f,.12f),Flat73(h.pos73),.065f,6,1,0);
@@ -208,13 +228,13 @@ namespace Amherst
             radial=distance>.1f?radial/distance:Vector3.right;
             var tangent=Vector3.Cross(Vector3.up,radial);
             var desired=h.leaving73?h.exit73*35:tangent*14-radial*Mathf.Clamp((distance-52)*.72f,-13,35);
-            var ahead=Flat73(h.pos73+h.velocity73*.95f);
+            var ahead=Flat73(h.pos73+h.velocity73*2);
             float ground=data.Height(Flat73(h.pos73));
-            float altitude=Mathf.Max(ground+Mathf.Lerp(36,46,Mathf.InverseLerp(18,62,distance)),data.Height(ahead)+36);
+            float altitude=Mathf.Max(ground+Mathf.Lerp(48,55,Mathf.InverseLerp(18,62,distance)),data.Height(ahead)+48);
             desired.y=Mathf.Clamp((altitude-h.pos73.y)*1.3f,-7,10);
-            var v=Vector3.MoveTowards(h.velocity73,Vector3.ClampMagnitude(desired,h.leaving73||Feet13?37.5f:26),10*dt);
+            var v=Vector3.MoveTowards(h.velocity73,Vector3.ClampMagnitude(desired,h.leaving73||PoliceFoot86?37.5f:26),10*dt);
             var next=h.pos73+v*dt;
-            if(!ClearFlight73(next)||Physics.SphereCast(h.pos73,7,v.normalized,out _,v.magnitude*dt+2,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
+            if(!ClearFlight73(next)||Physics.SphereCast(h.pos73,7,v.normalized,out _,v.magnitude*dt+8,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
                 v=Vector3.up*8;
                 if(Physics.SphereCast(h.pos73,7,Vector3.up,out _,8*dt,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))v=Vector3.zero;
                 next=h.pos73+v*dt;

@@ -266,6 +266,15 @@ namespace Amherst
                 yield return ShotGuard(RunDogs81());
                 Application.Quit(fails81==0?0:3);yield break;
             }
+            if(Valley.Has("-chase86Probe")){
+                var run86=ShotGuard(Chase86Probe());
+                float end86=Time.realtimeSinceStartup+420;
+                while(run86.MoveNext()){
+                    if(Time.realtimeSinceStartup>=end86){Debug.Log("PROBE FAIL chase86 timeout");police30Fails++;break;}
+                    yield return run86.Current;
+                }
+                Application.Quit(police30Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-heli73Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return RunAir73();

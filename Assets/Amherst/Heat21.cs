@@ -52,7 +52,7 @@ namespace Amherst
         internal bool Heat21HoldsE=>Time.frameCount-heat21Claim<=1;
         bool Heat21Unknown=>Heat21Live&&heat21Tracked&&street13Stars>0&&!Heat21Known;
         // Whether what is still true can be seen on you now.
-        bool Heat21Known=>heat21LookTrue||heat21CarTrue&&(!Feet13||(heat21CarAt-player).sqrMagnitude<Heat21CarReach*Heat21CarReach);
+        bool Heat21Known=>heat21LookTrue||heat21CarTrue&&(!PoliceFoot86||(heat21CarAt-player).sqrMagnitude<Heat21CarReach*Heat21CarReach);
         bool Heat21Hollow=>Heat21Live&&heat21Tracked&&!heat21Sighted;
         bool Heat21Calling=>heat21Calls[0].on||heat21Calls[1].on;
 
@@ -148,7 +148,7 @@ namespace Amherst
         }
         // The car they describe, or another one. Changed under an officer's eye, they simply have the new one.
         void Heat21CarWatch(){
-            if(Feet13||!coop29Away&&aboard14)return;
+            if(PoliceFoot86||!coop29Away&&aboard14)return;
             int now=Heat21CarNow();
             if(now!=heat21CarLast&&heat21CarKnown&&heat21CarLast==heat21CarWas&&street13Stars>0&&street13Seen)heat21CarWas=now;
             heat21CarLast=now;heat21CarAt=player;
@@ -208,9 +208,10 @@ namespace Amherst
         void Heat21SeeNow(){
             heat21Tracked=heat21Sighted=true;
             Heat21ReadLooks(heat21LookWas);heat21LookKnown=heat21LookTrue=!coop29Away||heat21LookWas[0]>=0;
-            if(!Feet13){heat21CarKnown=heat21CarTrue=true;heat21CarWas=heat21CarLast=Heat21CarNow();}
+            if(!PoliceFoot86){heat21CarKnown=heat21CarTrue=true;heat21CarWas=heat21CarLast=Heat21CarNow();}
         }
         bool Heat21OfficerSees(Vector2 at){
+            if(Inside73())return false;
             if(Witness73()&&(at-player).sqrMagnitude<9)return true;
             const float near=Street13WitnessPolice*Street13WitnessPolice;
             for(int i=0;i<street13Cops.Length;i++){
@@ -258,7 +259,7 @@ namespace Amherst
             heat21PendWeight+=weight;heat21PendLeast=Mathf.Max(heat21PendLeast,least);
             heat21PendAt=player;
             Heat21ReadLooks(heat21PendLook);
-            if(!Feet13){heat21PendCar=heat21CarLast=Heat21CarNow();heat21PendCarName=Heat21CarName();}
+            if(!PoliceFoot86){heat21PendCar=heat21CarLast=Heat21CarNow();heat21PendCarName=Heat21CarName();}
         }
         // Outside the host's cells the keeper supplies caller identities. The
         // clock, clues and final decision still belong to the host.
@@ -540,7 +541,7 @@ namespace Amherst
         bool Heat21Attacked=>Valley.Time-guns27FiredAt<Heat21NoPunch||(coop29Away
             ?Valley.Time-coop29SwungAt[coop16PoliceFor]<Heat21NoPunch
             :street13Swing>=0||fight30Stomp>=0||street13SinceSwing<Heat21NoPunch);
-        bool Heat21MayGive=>street13Stars>0&&!Heat21Unknown&&street13Outcome==0&&Feet13&&!Move10Limp&&!Move10Busy&&!Heat21Attacked;
+        bool Heat21MayGive=>street13Stars>0&&!Heat21Unknown&&street13Outcome==0&&PoliceFoot86&&!Move10Limp&&!Move10Busy&&!Heat21Attacked;
         void Heat21BreakFree(){
             heat21Give=0;heat21Grace=2.5f;
             street13Stars=Mathf.Min(5,street13Stars+1);street13Heat=Mathf.Max(street13Heat,street13Stars);
@@ -552,7 +553,7 @@ namespace Amherst
         void Heat21CuffTick(float dt,bool tap){
             if(street13Outcome!=0||street13Stars==0||Move10Limp){heat21Give=0;return;}
             // Swinging, or getting into something, is breaking free too.
-            if(!Feet13||Heat21Attacked){Heat21BreakFree();return;}
+            if(!PoliceFoot86||Heat21Attacked){Heat21BreakFree();return;}
             if(tap&&++heat21Mash>=Heat21Mashes){Heat21BreakFree();return;}
             bool officer=false;
             foreach(var o in street13Officers)if(o!=null&&o.on&&street13Cops[o.cop].who==Coop29Quarry&&!o.guns27Dead&&o.coop29Down<=0&&o.rag==null)officer=true;
@@ -596,7 +597,7 @@ namespace Amherst
                     if(tap&&++heat21Mash>=Heat21Mashes)Coop29Ask(Coop29Escape,0,0,player,0,null);
                 }else Heat21CuffTick(dt,tap);
             }else{
-                if(Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!Heat21KeyTaken()){
+                if(PoliceFoot86&&!Move10Limp&&!Move10Busy&&!inspecting&&!Heat21KeyTaken()){
                     float near=Heat21TalkReach*Heat21TalkReach;
                     for(int i=0;i<heat21Calls.Length;i++){
                         if(!heat21Calls[i].on)continue;

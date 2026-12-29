@@ -158,7 +158,7 @@ namespace Amherst
         void Coop16SendPolice(int id,Vector2 map){
             if(!street13On)return;
             ref var m=ref coop29Police;
-            int seat=Coop29Driver(id);
+            int seat=id;
             var record=seat==0?Coop29SaveRecord():coop29Records[seat];
             m.stamp=Coop16Stamp;m.stars=Coop29Stars(seat);m.mask=m.men=0;m.heat=Coop29HeatOf(record);
             for(int i=0;i<Street13CopCount;i++){

@@ -148,6 +148,11 @@ namespace Amherst
             Coop29Broadcast(new Coop29Fired{shooter=shooter,index=index,weapon=Arms29.Rows[row81].wire,seq=coop16Client?coop29Serial:0,x=muzzle.x,y=muzzle.y,z=muzzle.z,
                 yaw=Coop29Azimuth(line),pitch=Coop29Elevation(line),distance=Mathf.RoundToInt(line.magnitude*100)});
         }
+        bool Weapon86(float distance){
+            bool swing=coop29Away?Coop29Guest.pose.pose is 3 or 4:
+                street13Swing>=0&&(Knife20Drawn||Arms29Tool||street13Bat);
+            return swing||Guns27Out&&distance<Guns27CopSees||Valley.Time-guns27FiredAt<Guns27Remembers;
+        }
         // An officer on foot (Street13Walk). True: they stand and fire, nothing else this frame.
         bool Guns27Officer(Street13Officer o,float dt,Vector2 to,float d){
             o.guns27Cool-=dt;
@@ -169,11 +174,13 @@ namespace Amherst
                 return true;
             }
             if(Bitten81(Coop29Quarry))return false;
-            bool armed=Guns27Out&&d<Guns27CopSees||Valley.Time-guns27FiredAt<Guns27Remembers;
-            if(!Feet13||street13Outcome!=0||!(street13Stars>=Guns27OfficerStars||armed&&street13Stars>0)){
+            bool armed=Weapon86(d);
+            if(!Feet13||street13Outcome!=0||!Police30.Draw(street13Stars,armed,Heat21Attacked||!Quiet65)){
                 o.guns27Drawn=o.guns27Warned=false;return false;
             }
             o.guns27Drawn=!o.carbine81;
+            // Running alone warrants a drawn pistol, never a shot.
+            if(street13Stars<Guns27OfficerStars&&!armed){o.guns27Warned=false;return false;}
             if(d<Guns27CopNear||d>Guns27CopFar)return false;
             if(coop29Away&&Coop29Host&&Coop29Keeper(Coop29Actor)!=255){
                 if(!Coop29Clear(Coop29Actor,2,System.Array.IndexOf(street13Officers,o)))return false;

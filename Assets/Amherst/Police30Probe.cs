@@ -121,7 +121,7 @@ namespace Amherst
             yield return Police30Alone(2,true);
             float began=police30Clock,search=-1;int least=2;
             var spot=player+along*100;bool shot=false;
-            while(street13Stars>0&&police30Clock-began<40){
+            while(street13Stars>0&&police30Clock-began<Police30.Shake[2]+2){
                 yield return Police30Post(spot,along,.1f);
                 if(search<0&&street13Searching)search=police30Clock-began;
                 if(street13Stars>0)least=Mathf.Min(least,street13Stars);
@@ -129,7 +129,7 @@ namespace Amherst
             }
             float took=police30Clock-began;
             Police30Check(search>2.5f&&search<4,"the search begins with a police car near",$"after {search:F1} s");
-            Police30Check(street13Stars==0&&least==2&&Mathf.Abs(took-Police30.Shake[2])<.5f,"two stars go out together after 25 s unseen",$"took={took:F1} searching={took-search:F1} least={least} "+Police30State());
+            Police30Check(street13Stars==0&&least==2&&Mathf.Abs(took-Police30.Shake[2])<.5f,"two stars go out together after 40 s unseen",$"took={took:F1} searching={took-search:F1} least={least} "+Police30State());
             yield return Police30Wait(1);
             StreetSetStars(0);Street13PoliceClear();street13Spawn=0;
         }
@@ -267,6 +267,69 @@ namespace Amherst
             police30Result=street13Arrests>arrests||street13Outcome==2?"caught":street13Stars==0?"free":"still chased";
             Debug.Log($"PROBE NOTE police30 run stars={stars} route={(still?"standing":police30Names[route])} start=({start.x:F0},{start.y:F0}) {police30Result} after {police30Took:F0} s, in view {seen:F0} s, closest {close:F0} m");
             for(float t=0;t<8&&street13Outcome!=0;t+=.066f)yield return Police30Frame();
+        }
+
+        // Hold a patrol at a checkpoint. Only the player moves, so both runs start with the same view.
+        void Chase86Case(int stars,int route,bool foot,bool hide,List<Vector2> path){
+            StreetSetStars(0);ResetHeli73();
+            var origin=player;
+            var along=Direction(heading);
+            walking=foot;
+            StreetSetStars(stars);
+            var c=street13Cops[0];
+            c.on=true;c.sent=false;c.who=Coop29Quarry;c.map=origin-along*6;c.forward=along;
+            street13Look_=Police30Every;
+            Street13Evasion(Police30Every);
+            bool initial=street13Seen,always=initial;
+            float lost=-1,elapsed=0;
+            int next=0;
+            int ticks=hide?(int)((Police30.Shake[stars]+90)/Police30Every):960;
+            // Keep an air report live to catch any accidental reset of the ground clock.
+            if(stars>=3)heli73.active73=heli73.seeing73=true;
+            for(int i=1;i<=ticks&&street13Stars>0;i++){
+                elapsed=i*Police30Every;
+                if(hide&&lost<0){
+                    float step=Police30Every*(foot?3.95f:18);
+                    while(next<path.Count&&step>0){
+                        float gap=Vector2.Distance(player,path[next]);
+                        player=Vector2.MoveTowards(player,path[next],step);
+                        if(gap<=step)next++;
+                        step-=gap;
+                    }
+                }
+                Street13Evasion(Police30Every);
+                if(street13Seen)lost=-1;
+                else if(lost<0)lost=elapsed-Police30Every;
+                always&=street13Seen;
+            }
+            float unseen=lost<0?0:elapsed-lost;
+            bool ok=initial&&(hide?street13Stars==0&&Mathf.Abs(unseen-Police30.Shake[stars])<=Police30Every:
+                always&&street13Stars==stars&&elapsed>=120);
+            if(!ok)police30Fails++;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} chase86 stars={stars} route={police30Names[route]} foot={foot} hide={hide} seconds={elapsed:F2} unseen={unseen:F2} free={street13Stars==0} initial={initial}");
+            player=origin;walking=false;StreetSetStars(0);ResetHeli73();
+        }
+
+        IEnumerator Chase86Probe(){
+            while(!ready)yield return null;
+            castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;
+            Valley.RequestHour(13,true);
+            for(int route=0;route<2;route++){
+                var start=police30Starts[route][0];
+                Teleport(start,0);
+                yield return Police30Wait(1);
+                if(RoadNear(start,out var road))Teleport(data.LanePoint(road.id,road.point,Direction(road.heading)),road.heading);
+                yield return Police30Wait(.5f);
+                var path=RouteBetween(player,player+Direction(heading)*500);
+                for(int stars=1;stars<=5;stars++){
+                    for(int mode=0;mode<4;mode++)Chase86Case(stars,route,(mode&1)!=0,mode>=2,path);
+                    yield return null;
+                }
+            }
+            // Let a real patrol drive up, get out and make the arrest.
+            yield return Police30Run(1,0,0,true);
+            Police30Check(police30Result=="caught"&&police30Took<=12,"one-star arrest",$"seconds={police30Took:F1}");
+            Debug.Log($"AMHERST chase86 probe finished, {police30Fails} failed");
         }
 
         IEnumerator Police30Probe(){
