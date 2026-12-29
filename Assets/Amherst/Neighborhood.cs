@@ -789,6 +789,7 @@ namespace Amherst
                     WaterFrame(block.water,bed);
                     block.water.RecalculateBounds();
                     var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
+                    WaterRegister(pond,Vector2.zero);
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 }
             }
@@ -1097,6 +1098,7 @@ namespace Amherst
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
             FortReflection(eye);
+            WaterUpdate(cam);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();
@@ -1163,6 +1165,7 @@ namespace Amherst
             ReleaseTransit();
             Destroy(streetLens);
             for(int i=2;i<riverFinish.Length;i++)Destroy(riverFinish[i]);
+            WaterRelease();
             ReleaseRiver();ReleaseFields();ReleaseTrail();ReleaseGround();
             Destroy(sashGlass);Destroy(asphaltWork);
             ReleaseRoads();ReleaseHorizon();ReleaseHomes();foreach(var mesh in silhouette)Destroy(mesh);
