@@ -81,6 +81,7 @@ namespace Amherst
             var baked=new Mesh();
             try{foreach(var step in FolkBake(baked))yield return null;}
             finally{Destroy(baked);}
+            if(StreetLife&&!Valley.Headless)Park100ArtStart();
             folkReady=true;folkPrefill=3;
             if(RoutineOn22)try{RoutineStart22();}catch(System.Exception e){RoutineFault22(e);}
             Rag10Init();
@@ -124,7 +125,8 @@ namespace Amherst
                         wearChest[rig,f]=wearChest[rig,same];wearHead[rig,f]=wearHead[rig,same];wearHand[rig,f]=wearHand[rig,same];
                         continue;
                     }
-                    Folk9Frame(person,rig*folkRigsPerPerson,rig,f<0?FolkLooks.FirstIdle:f);
+                    Folk9Frame(person,rig*folkRigsPerPerson,rig,f<0||f>=FolkLooks.FirstPark?FolkLooks.FirstIdle:f);
+                    if(f>=FolkLooks.FirstPark)Park100Bake(person,3+f-FolkLooks.FirstPark);
                     if(f>=0)WearAnchor(person,rig,f);
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
@@ -157,6 +159,7 @@ namespace Amherst
             folkWalks?.Release21();
             Rag10Dispose();
             folkLooks?.Dispose();
+            Park100ArtDrop();
             streetKit?.Dispose();
             if(folkRoot)Destroy(folkRoot.gameObject);
         }
@@ -186,6 +189,7 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            Park100Release(f,false);
             Voice76.StopCivilian76(100000+f.id);
             f.poseTick71=-1;f.visit71=0;
             f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
@@ -440,6 +444,7 @@ namespace Amherst
             // A camera cut across the same block can leave both views on the same walkers.
             if((eye-folkCentre).sqrMagnitude>240*240){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
+            if(StreetLife&&folkPrefill<=1)Park100Tick(dt,folkPrefill==1);
             if(folkPrefill>0){
                 if(--folkPrefill==0){
                     long h17=Load13.Begin();FolkCells(eye,true);Load13.End(Load13.FolkRaster,h17);
@@ -471,7 +476,7 @@ namespace Amherst
                     if(downtown&&!coop16On)extra-=folkTarget/24;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
+                        if(!f.alive||f.park100!=null||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
                         if(Protected22(i,f)||Rage27Driver(f.id)||Coop29Held(i)||Heat21OnPhone(f))continue;
                         float d=coop16On&&Coop29OwnCrowd?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         // The guest can see the crowd we send even when the host
@@ -524,6 +529,7 @@ namespace Amherst
             if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
             if(f.faction28!=0&&f.rag==null&&Factions28Step(f))return;
             if(Rag10On&&Rag10Step(f,dt,index)){f.seasonJump22=0;return;}
+            if(f.park100!=null)return;
             if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
             if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
             if(coop16On&&Coop29HoldStep(index,f,dt))return;
@@ -853,11 +859,12 @@ namespace Amherst
                 if(!f.alive)continue;
                 Vector3 at=data.World(f.map,f.lift+.004f);
                 float d2=Valley.CamDistance2(at);
-                if(f.near<0&&((RoutineOn22?d2>=(Crowd71?120*120:95*95):d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,1.3f)))continue;
+                if(f.near<0&&((RoutineOn22?d2>=(Crowd71?120*120:95*95):d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,f.park100?.role==2?7:1.3f)))continue;
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 if(f.near>=0){
                     FolkPose(f,at,dt);
-                    if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near]);
+                    if(f.park100!=null&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
+                    else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near]);
                     continue;
                 }
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
@@ -875,7 +882,10 @@ namespace Amherst
                         :(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
                 }
                 int frame=f.poseFrame71;
-                if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
+                if(f.park100 is Park100Seat lawn){
+                    if(lawn.role>=3&&lawn.blend>.5f)frame=FolkLooks.FirstPark+Mathf.Min(2,lawn.role-3);
+                    Park100Pose(f,null,lawn);
+                }else if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
                 var set=f.faction28!=0?Factions28Set(f):folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
                 folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)));
@@ -884,6 +894,7 @@ namespace Amherst
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
                 }
             }
+            if(StreetLife)Park100Draw();
             folkFrame72=Time.frameCount;
             Rag10Late();
             streetKit?.Draw();
@@ -915,6 +926,7 @@ namespace Amherst
                 Vector3 at=data.World(f.map,f.lift);
                 float distance=Mathf.Sqrt(Valley.CamDistance2(at));
                 float d=Life21RigDistance(f,distance);
+                if(f.park100!=null&&f.park100.role<2&&distance<22&&InView48(at))d-=18;
                 // A baked walk frame cannot turn its head.
                 if(f.life21Attention.event49&&distance<=40&&Valley.Visible(at+Vector3.up,1))d-=40;
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;
