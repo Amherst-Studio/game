@@ -30,7 +30,8 @@ namespace Amherst
         bool coop16Background,coop16Awake;     // the old setting, and whether it is ours to put back
 
         internal bool Coop16Runs=>coop16On;
-        int Coop16Me=>coop16==null?0:coop16.MyId;
+        // Until the host has answered, a joining player still plays alone: number 0, as without a session.
+        int Coop16Me=>coop16==null||coop16.MyId<0?0:coop16.MyId;
         static double Coop16Now=>Time.realtimeSinceStartupAsDouble;
         static int Coop16Stamp=>(int)((long)(Time.realtimeSinceStartupAsDouble*1000)&0x7fffffff);
 

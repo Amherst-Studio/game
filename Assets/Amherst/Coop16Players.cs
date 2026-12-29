@@ -215,7 +215,7 @@ namespace Amherst
         float coop16MyStride;
         int lastPoseStamp34=-1;
         void Coop16SendPlayers(bool firing=false){
-            if(Coop16Me<0)return;
+            if(coop16==null||coop16.MyId<0)return;
             bool triumph=TriumphRiding||Bike29Riding,riding=Coop16Riding,phone=aboard14&&rideCar14!=null;
             bool foot=walking&&!triumph&&!phone&&!lake27Riding&&bus30Seat==null;
             int flags=(foot?F16Walking:0)|(triumph?F16Triumph:0)|(touring?F16Coupe:0)|(riding||aboard14?F16Riding:0);
