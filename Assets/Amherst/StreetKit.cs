@@ -193,6 +193,13 @@ namespace Amherst
             used[k]=n+1;drawn++;
         }
         // Only when more of one mesh and colour are worn at once than ever before.
+        // Room hands stay with the room even when the street pool is hidden.
+        internal Transform Rooms128Carry(Item item,int color,Transform parent){
+            var view=Make((int)item*palette.Length+color,null);
+            view.transform.SetParent(parent,false);
+            view.enabled=true;
+            return view.transform;
+        }
         MeshRenderer Make(int k,List<MeshRenderer> pool){
             var go=new GameObject("Worn");
             go.transform.SetParent(root,false);
@@ -204,7 +211,7 @@ namespace Amherst
             view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=true;
             view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;
             view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
-            pool.Add(view);
+            pool?.Add(view);
             return view;
         }
         // Hides what was worn last frame and not in this one.

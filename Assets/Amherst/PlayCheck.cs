@@ -252,6 +252,7 @@ namespace Amherst
             "-rage27Probe",
             "-routine22Probe",
             "-rooms19Probe",
+            "-rooms128Probe",
             "-score17Probe",
             "-season22Probe",
             "-shelter28Probe",
