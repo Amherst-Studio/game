@@ -35,7 +35,12 @@ namespace Amherst
             internal Anim124Weight anim124Weight;
             internal float anim124Yaw,anim124YawRate,anim124Stride,anim124StrideRate;
             internal Folk9Clip anim124Limp;
+            internal float eyes125Aim,eyes125Head,eyes125Focus;
+            internal void Eyes125Clear(){
+                eyes125Aim=eyes125Head=eyes125Focus=0;
+            }
             public void Clear48(){
+                Eyes125Clear();
                 fade48.Reset();soles.Clear();edge48=idle=anim124Limp=null;
                 anim124Weight=default;anim124Yaw=anim124YawRate=anim124StrideRate=0;anim124Stride=1;
                 frame48=-2;visible48=moving48=false;aim48=brake48=seat48=cheer59=phase48=0;
@@ -228,11 +233,58 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
-            if(memory22!=null)try{TalkLook22(f,ref yaw,ref weight,dt);}catch(System.Exception e){TalkFault22(e);}
+            float talk=0;
+            if(memory22!=null)try{TalkLook22(f,ref yaw,ref talk,dt);}catch(System.Exception e){TalkFault22(e);}
+            if(talk>0)weight=1;
             if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
-            var state=rig.steps48;
-            state.anim124Yaw=Mathf.SmoothDampAngle(state.anim124Yaw,weight>0?yaw:0,ref state.anim124YawRate,.14f,260,dt);
-            if(Mathf.Abs(state.anim124Yaw)>.01f)rig.head.rotation=Quaternion.AngleAxis(state.anim124Yaw,Vector3.up)*rig.head.rotation;
+            // Keep both attention records intact. An idle street scan can mask a conversation.
+            bool street=Life21On&&(f.life21LookFor>0&&f.life21Attention.wait<=0||f.life21Attention.shake>0);
+            bool focus=talk>0||street;
+            var s=rig.steps48;
+            bool ordinary=f.life21==0&&f.life21Motion.id==0&&f.faction28==0&&!f.pinned&&f.park100==null&&
+                (f.wear&Child22)==0&&f.flee<=0&&f.bump<=0&&f.flinch<=0&&s.seat48==0;
+            if(ordinary&&(focus||s.eyes125Focus>0)){
+                float target=street||talk==0?(weight>0?yaw:0):f.glanceYaw22;
+                Eyes125Pose(rig,target,focus,dt);
+                // Whoever stops listening turns away from where the head is now.
+                s.anim124Yaw=s.eyes125Head;s.anim124YawRate=0;
+            }else{
+                s.Eyes125Clear();
+                s.anim124Yaw=Mathf.SmoothDampAngle(s.anim124Yaw,weight>0?yaw:0,ref s.anim124YawRate,.14f,260,dt);
+                if(ordinary)s.eyes125Aim=s.eyes125Head=s.anim124Yaw;
+                if(Mathf.Abs(s.anim124Yaw)>.01f)rig.head.rotation=Quaternion.AngleAxis(s.anim124Yaw,Vector3.up)*rig.head.rotation;
+            }
+        }
+        static float Eyes125Split(float aim,float head,float dt){
+            // The neck catches up after the glance. Both eyes share the same world turn.
+            float follow=Mathf.Lerp(head,aim*.8f,1-Mathf.Exp(-10*dt));
+            return Mathf.Clamp(aim-follow,-9,9);
+        }
+        static float Eyes125Clip(CastRig rig){
+            var face=rig.body.InverseTransformDirection(rig.head.rotation*rig.face61*Vector3.forward);
+            return Mathf.Atan2(face.x,face.z)*Mathf.Rad2Deg;
+        }
+        static float Eyes125Step(Folk9State s,float target,bool focus,bool paired,float dt){
+            s.eyes125Focus=Mathf.MoveTowards(s.eyes125Focus,focus?1:0,dt*(focus?6:3));
+            s.eyes125Aim=Mathf.MoveTowards(s.eyes125Aim,target,dt*235);
+            float eyes=0;
+            if(paired){
+                eyes=Eyes125Split(s.eyes125Aim,s.eyes125Head,dt);
+                if(!focus&&dt>0)eyes=Mathf.Clamp(eyes,-9*s.eyes125Focus,9*s.eyes125Focus);
+            }
+            s.eyes125Head=s.eyes125Aim-eyes;
+            return eyes;
+        }
+        static void Eyes125Pose(CastRig rig,float target,bool focus,float dt){
+            var s=rig.steps48;
+            float eyes=Eyes125Step(s,target,focus,rig.left.eye&&rig.right.eye,dt);
+            // A speaking clip may already face the listener. Leave its nod and tilt alone.
+            float clip=Mathf.Clamp(Eyes125Clip(rig),-20,20);
+            float turn=s.eyes125Head-clip*Mathf.SmoothStep(0,1,s.eyes125Focus);
+            rig.head.rotation=Quaternion.AngleAxis(turn,Vector3.up)*rig.head.rotation;
+            if(eyes==0)return;
+            var glance=Quaternion.AngleAxis(eyes,Vector3.up);
+            rig.left.Blink(0,glance);rig.right.Blink(0,glance);
         }
         static bool InView48(Vector3 at)=>!Valley.Headless&&(at-Valley.CamPos).sqrMagnitude<=1600&&Valley.Visible(at+Vector3.up*.9f,1.2f);
 
@@ -363,12 +415,16 @@ namespace Amherst
             if(f.rag!=null||f.coop29Down>0||Guns27Dead(f)||(uint)(f.faction28-1)<12&&factions28Members[f.faction28-1]?.dead==true){
                 s.Clear48();return;
             }
+            bool repeat=dt>0&&s.frame48==Time.frameCount;
             FolkSteps48(rig,s.clock,dt,f.vel.magnitude,idle,f,f.phase);
+            // A second draw reuses the sampled pose, including its head turn.
+            if(repeat)return;
             bool seated=f.state==FolkState.Sitting;
             s.seat48=Mathf.MoveTowards(s.seat48,seated?1:0,4*dt);
             if(s.seat48>0)StreetPose(rig,rig.body,FolkLooks.FirstSit,f.scale,Mathf.SmoothStep(0,1,s.seat48));
             if(!s.visible48)return;
             if(seated){
+                s.Eyes125Clear();
                 if(s.seat48<1&&f.life21Motion.rig==rig)f.life21Motion.last.Blend(rig,Mathf.SmoothStep(0,1,s.seat48));
                 if(Life21On)Life21Seat(f,rig,dt);
                 return;
