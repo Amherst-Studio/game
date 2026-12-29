@@ -258,7 +258,8 @@ namespace Amherst
                 ref var m=ref c.manners22;
                 if(c.duty22!=Duty22.None)continue;
                 if(c.crash8!=0 || c.gone || c.life21!=0){
-                    m.move=Move22.Lane;m.shift=m.rate=m.door=m.blink=0;m.offset=default;
+                    m.move=Move22.Lane;m.shift=m.rate=m.door=0;m.offset=default;
+                    Indicate22(ref m,c.gone?3:0,dt);
                     m.passing=0;m.flash=m.arm=0;continue;
                 }
                 int at=i*PathSteps;

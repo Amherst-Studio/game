@@ -14,6 +14,7 @@ namespace Amherst
             internal Task ready80;
             internal int present80;
             internal int[] weld80;
+            Vector3[] rest80;
             internal readonly Dictionary<ulong,int> open80=new Dictionary<ulong,int>();
             static ulong Key80(int x,int y)=>((ulong)(uint)x<<32)|(uint)y;
             internal static void Pair80(Dictionary<ulong,int> edges,int x,int y){
@@ -79,16 +80,27 @@ namespace Amherst
                         }
                         path.RemoveRange(begin,path.Count-begin);
                         if(!cut||rim.Count<3)continue;
-                        // Three fans leave a small triangular center for the bone.
-                        int a=System.Math.Max(1,rim.Count/14),b=rim.Count/2;
-                        void Fan80(int first,int last){
-                            for(int k=first+1;k<last;k++){
-                                cap.Add(rim[first]);cap.Add(rim[(k+1)%rim.Count]);cap.Add(rim[k]);
+                        // Start at a tip so the strip crosses the narrow side of the shirt.
+                        Vector3 mean=default;
+                        foreach(int index in rim)mean+=rest80[index];
+                        mean/=rim.Count;
+                        int left=0;float far=0;
+                        for(int j=0;j<rim.Count;j++){
+                            float d=(rest80[rim[j]]-mean).sqrMagnitude;
+                            if(d>far){far=d;left=j;}
+                        }
+                        int right=left+rim.Count-1;
+                        while(right-left>=2){
+                            int x=rim[left%rim.Count],z=rim[right%rim.Count];
+                            int a=rim[(left+1)%rim.Count],b=rim[(right-1)%rim.Count];
+                            var face=rim.Count>=8&&right-left==rim.Count/2?bone:cap;
+                            face.Add(x);face.Add(z);
+                            if((rest80[a]-rest80[z]).sqrMagnitude<=(rest80[x]-rest80[b]).sqrMagnitude){
+                                face.Add(a);left++;
+                            }else{
+                                face.Add(b);right--;
                             }
                         }
-                        Fan80(0,a);Fan80(a,b);Fan80(b,rim.Count);
-                        var center=rim.Count<8?cap:bone;
-                        center.Add(rim[0]);center.Add(rim[b]);center.Add(rim[a]);
                     }
                 }
                 result[n]=cap.ToArray();result[n+1]=bone.ToArray();return result;
@@ -119,6 +131,8 @@ namespace Amherst
                 foreach(var rim in rims80)if(rim!=null)
                     foreach(var edge in rim)
                         for(int j=0;j<edge.Value;j++)Pair80(open80,(int)(edge.Key>>32),(int)edge.Key);
+                // Single-bone layers have no cut edges.
+                if((present80&(present80-1))!=0)rest80=vertices;
                 // These pieces recur across impact speeds and directions.
                 for(int joint=3;joint<Rag10Parts;joint++){
                     if(joint==8||joint==9)continue;

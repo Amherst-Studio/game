@@ -9,23 +9,32 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        static float Longest80(Mesh m,Transform t){
-            var v=m.vertices;var tri=m.triangles;float best=0;
+        struct WorstEdge80 {
+            internal float length;
+            internal int a,b,submesh,joint;
+            internal Transform layer;
+        }
+        static void Longest80(Mesh m,Transform t,int joint,ref WorstEdge80 worst){
+            var v=m.vertices;var tri=m.triangles;int index=-1;
             for(int j=0;j<tri.Length;j++){
                 int next=j%3==2?j-2:j+1;
-                best=Mathf.Max(best,t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude);
+                float length=t.TransformVector(v[tri[j]]-v[tri[next]]).magnitude;
+                if(length<=worst.length)continue;
+                index=j;worst=new WorstEdge80{length=length,a=tri[j],b=tri[next],layer=t,joint=joint};
             }
-            return best;
+            if(index<0)return;
+            for(int s=0;s<m.subMeshCount;s++){
+                index-=(int)m.GetIndexCount(s);
+                if(index<0){worst.submesh=s;break;}
+            }
         }
         // Compare the same clothing layers before and after the hit.
-        static float LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked){
-            float longest=0;
+        static void LongestRig80(SkinnedMeshRenderer[] skins,Mesh baked,ref WorstEdge80 worst){
             foreach(var skin in skins){
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
                 skin.BakeMesh(baked,true);
-                longest=Mathf.Max(longest,Longest80(baked,skin.transform));
+                Longest80(baked,skin.transform,-1,ref worst);
             }
-            return longest;
         }
         // Compare welded edges to the source, which can already have open cuffs.
         static int Open80(Mesh mesh,Model80 source){
@@ -169,7 +178,9 @@ namespace Amherst
                     rig.body.SetPositionAndRotation(spot,Quaternion.LookRotation(facing));rig.idle.Apply(0);
                     HoldCamera(spot+side*4+Vector3.up*1.4f,spot+Vector3.up,48);
                     yield return end;
-                    float standing=LongestRig80(skins,baked);
+                    WorstEdge80 rest=default;
+                    LongestRig80(skins,baked,ref rest);
+                    float standing=rest.length;
                     bool save=v==36&&(kind<7||face==0)||kind==0&&v==25&&face==0;
                     int before=save&&face==0?Picture80(tag+"-before",kind==0||kind==5):0;
                     int stainBefore=markNext80;
@@ -193,7 +204,8 @@ namespace Amherst
                         }
                         if(frame==60&&v>=25){late=Picture80(tag+"-3s",save);share=poolRed80;}
                     }
-                    float longest=0,low=0;int caps=0,open=0,heads=0;
+                    WorstEdge80 worst=default;
+                    float low=0;int caps=0,open=0,heads=0;
                     foreach(var p in parts80)if(p.used80>0&&p.rb80.gameObject.activeSelf){
                         visible++;
                         bool hasHead=false;
@@ -205,11 +217,14 @@ namespace Amherst
                                 open+=Open80(m,source);
                                 if(v==36)hasHead|=Head80(m,source);
                             }
-                            longest=Mathf.Max(longest,Longest80(m,layer.transform));
+                            Longest80(m,layer.transform,p.joint80,ref worst);
                         }
                         if(hasHead)heads++;
                     }
-                    longest=Mathf.Max(longest,LongestRig80(skins,baked));
+                    LongestRig80(skins,baked,ref worst);
+                    float longest=worst.length;
+                    if(longest>standing*2+.18f)
+                        Debug.Log($"PROBE INFO gore80 {tag} layer={worst.layer.name} joint={worst.joint} submesh={worst.submesh} vertices={worst.a},{worst.b}");
                     foreach(var body in bodies80)if(body.rag80==r){
                         bool attached=false;
                         for(int k=0;k<body.skins80.Count;k++){
