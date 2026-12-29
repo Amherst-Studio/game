@@ -71,6 +71,7 @@ namespace Amherst
         abstract partial class ShowExhibits124
         {
             protected abstract string File{get;}
+            protected virtual string Folder=>"Exhibits124/";
             protected abstract void Animate(Homecoming g,WorldData data);
             protected ref Exhibits124Pose First=>ref host.exhibits124Pose[0];
             protected ref Exhibits124Pose Second=>ref host.exhibits124Pose[1];
@@ -111,8 +112,8 @@ namespace Amherst
                     built=nHigh=nLow=0;pivots.Clear();model=null;
                 }
                 if(model==null){
-                    model=Resources.LoadAsync<GameObject>("Exhibits124/"+File);
-                    atlas=Resources.LoadAsync<Texture2D>("Exhibits124/Enamel");
+                    model=Resources.LoadAsync<GameObject>(Folder+File);
+                    atlas=Resources.LoadAsync<Texture2D>(Folder+"Enamel");
                     for(int i=0;i<3;i++)clips[i]=Resources.LoadAsync<AudioClip>("Exhibits124/"+names[i]);
                     return false;
                 }
@@ -155,7 +156,7 @@ namespace Amherst
                 if(heard!=host.events16Say&&host.events16SayLeft>0){
                     heard=host.events16Say;
                     var voice=Voice76.Find76(heard);
-                    int i=host.events16Who==castExhibits124[(kind-49)*2].name?0:1;
+                    int i=host.events16Who==CallerName?0:1;
                     Voice76.Hush76(124490);
                     if(voice!=null)Voice76.Play76(voice,124490,2,data.World(host.events16Folk[i].at,1.6f));
                 }
