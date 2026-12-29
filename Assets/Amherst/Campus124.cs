@@ -182,7 +182,8 @@ namespace Amherst
                 if(spoken==index)return;
                 spoken=index;
                 var row=linesCampus124[kind-46][index];
-                host.Events16Say(castCampus124[row.speaker].name,row.text,3.55f);
+                var clip=Voice76.Find76(row.text)?.clip;
+                host.Events16Say(castCampus124[row.speaker].name,row.text,clip?Mathf.Max(3.55f,clip.length):3.55f);
             }
             internal override void Greet(Homecoming g){
                 if(!called&&!host.events16Joined&&(g.Events16Player-At).sqrMagnitude<22*22){
@@ -253,6 +254,8 @@ namespace Amherst
                     heard=host.events16Say;
                     var line=Voice76.Find76(heard);
                     if(line!=null){
+                        // A quick interaction can advance the scene before the greeting ends.
+                        Voice76.Hush76(124046);
                         int i=host.events16Who==castCampus124[(kind-46)*2].name?0:1;
                         g.RigPond84(i,out _,out var head);
                         Voice76.Play76(line,124046,3,head?head.position:data.World(Person(i).at,1.6f),follow:head);

@@ -69,6 +69,8 @@ namespace Amherst
             if(events16SayLeft<=0)return;
             var line=Voice76.Find76(events16Say);
             if(line==null)return;
+            // Let the officer finish before the next reply cuts him off.
+            if(line.clip)events16SayLeft=Mathf.Max(events16SayLeft,line.clip.length+.12f);
             foreach(var row in Lord124Lines)if(row.text==events16Say){
                 events16Game.SpeakOdd84(line,row.actor,events16Folk[row.actor].at);
                 break;

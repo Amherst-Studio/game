@@ -155,10 +155,11 @@ namespace Amherst
             t.SetPositionAndRotation(data.World(p,.012f),data.Orientation(p,shop.yaw));
             Collider78(t,2*shell.width,2*shell.length);
         }
+        // Match the recording even when the installed body order changes.
+        internal static bool DealerVoice127Female(int index)=>index is 1 or 2 or 4 or 7 or 8 or 11 or 13 or 14 or 16;
         void Seller124(int index,Row124 shop,Lot124 lot){
             if(!folk9On||folk9Library==null)return;
-            // Pick different cast members in site order, even when friends visit in another order.
-            int body=(People20Body(78,false)+index)%folk9Prefabs.Length;
+            int body=People20Body(78+index,DealerVoice127Female(index));
             lot.clerk=new CastRig(folk9Prefabs[body],lot.root,body);
             lot.clerk.person.Wear(index%4);
             lot.clips=folk9Library.sets[folk9Female[body]];

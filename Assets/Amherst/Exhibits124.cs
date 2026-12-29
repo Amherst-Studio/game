@@ -120,7 +120,9 @@ namespace Amherst
             internal override int Body(Homecoming g,int folk,byte role)=>g.Events16Body(12+(kind-49)*4+folk*8,castExhibits124[(kind-49)*2+folk].sex=="F");
             protected void Say(int i){
                 var row=linesExhibits124[(kind-49)*8+i];
-                host.Events16Say(castExhibits124[row.actor].name,row.text,4);
+                // Wait for the bellhop's full call before the historian answers.
+                var clip=Voice76.Find76(row.text)?.clip;
+                host.Events16Say(castExhibits124[row.actor].name,row.text,clip?Mathf.Max(4,clip.length+.12f):4);
             }
             protected void Step(int phase,Vector2 mark,string goal,byte first=0,byte second=0){
                 host.events16Phase=phase;Stage.speed=0;

@@ -151,6 +151,7 @@ namespace Amherst
             if(!Coop29Present(say.index)||say.index==Coop16Me)return;
             var g=coop16Guests[say.index];
             if(g==null||!g.heard)return;
+            if(DealerVoice127Hear(say,g.map))return;
             if(!coop16Client)Coop29ShareLine(say,g.map);
             if(coop16ServerOn||(g.map-player).sqrMagnitude>35*35)return;
             var line=Voice76.Find76(say.text,TravelerVoice76(g.person));
