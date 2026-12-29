@@ -63,6 +63,7 @@ namespace Amherst
         internal void Window16Close(){
             if(!window16)return;
             window16=false;window16Shut=null;cleanFrame=window16WasClean;
+            closedFrame78=Time.frameCount;         // the press that closed it is used up
         }
         void Window16Shut(){
             var shut=window16Shut;

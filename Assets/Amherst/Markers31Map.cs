@@ -35,6 +35,7 @@ namespace Amherst
                     symbol.Single((Kind31)(i-First31),17);
                     b.Add(symbol);
                     b.AddToClassList("kind31");
+                    if(i==First31+(int)Kind31.Mission||i==First31+(int)Kind31.Setup)b.AddToClassList("wide31");
                 }
                 legend31.Add(b);
             }
@@ -125,8 +126,14 @@ namespace Amherst
                     line31.text=m.description;
                 }
                 float w=i5aViewport.contentRect.width,h=i5aViewport.contentRect.height;
-                info31.style.left=Mathf.Clamp(p.x-258,12,w-528);
-                info31.style.top=Mathf.Clamp(p.y>h*.47f?p.y-92:p.y+24,117,h-(pad30Active?146:238));
+                // Keep the wrapped card between the legend and the bottom controls.
+                float height=info31.layout.height;
+                if(!float.IsNaN(height)){
+                    float bottom=h-(pad30Active?84:38+i5aArea.parent.layout.height);
+                    info31.style.left=Mathf.Clamp(p.x-258,12,w-528);
+                    float top=p.y+24+height<=bottom?p.y+24:p.y-24-height;
+                    info31.style.top=Mathf.Clamp(top,117,Mathf.Max(117,bottom-height));
+                }
             }
             var here=i5aView.Project(player);
             if(i5aView.Inside(here,12))map31.Player(here,Facing31,12);
@@ -314,7 +321,7 @@ namespace Amherst
             }
             var m=ActiveMark74();int giver=GiverIndex74();
             if(giver>=0)GiverFace47(giver,108);
-            else if(m.giver!=null)Word14(m.giver,17,108,202,36,15,White14,true);
+            else if(m.giver!=null)Word14(m.giver,17,108,202,40,15,White14,true,wrap:true);
             Word14(m.name,17,150,202,36,14,Gold,true,TextAnchor.MiddleLeft,true);
             Word14(m.description,17,187,202,72,13,White14,false,TextAnchor.UpperLeft,true);
             int done=Running74?Mathf.Max(0,missions13.StepIndex):0;

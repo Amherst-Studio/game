@@ -395,6 +395,15 @@ namespace Amherst
         }
 
         void TrimLots32(WorldData data,WorldData.Tile tile,Vector2 origin){
+            // Tires and footsteps also read the original parking mask.
+            void ClearLot96(int k,bool forest=false,bool restore=true){
+                if(restore)a[k]=underLot32[k];
+                surface32[k]=(byte)Kind.Open;
+                int x=k%Side,z=k/Side;
+                if(x>=288||z>=288)return;
+                int alpha=4*(z*288+x)+3;
+                if(tile.pixels[alpha]==2)tile.pixels[alpha]=forest?(byte)9:(byte)4;
+            }
             // Developed land includes the road itself. Reserve one parking depth along its profile.
             // The curb index includes segments across tile boundaries, even on a tile with no road IDs.
             const float depth=5;
@@ -412,7 +421,7 @@ namespace Amherst
                         float d=Kerb17.Away(p,road.points[n-1],road.points[n],out float t);
                         float gap=d-WorldData.HalfRoad(road,n,t);
                         if(gap<0||gap>=depth)continue;
-                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        ClearLot96(k);
                         break;
                     }
                 }
@@ -420,7 +429,7 @@ namespace Amherst
             // Reuse the mesh index buffer before Cut. Each sample represents a quarter square meter.
             for(int start=0;start<surface32.Length;start++){
                 if(surface32[start]!=Lot32)continue;
-                if(a[start]<=0){surface32[start]=(byte)Kind.Open;continue;}
+                if(a[start]<=0){ClearLot96(start,restore:false);continue;}
                 int count=1,perimeter=0,contact=-1;
                 int left=Side,right=0,top=Side,bottom=0;
                 bool linked=false;
@@ -430,8 +439,7 @@ namespace Amherst
                     int k=lattice[i],x=k%Side,z=k/Side;
                     left=Math.Min(left,x);right=Math.Max(right,x);
                     top=Math.Min(top,z);bottom=Math.Max(bottom,z);
-                    // The rest of a lot can lie on the next tile. Judging this corner alone would cut it off straight.
-                    if((x==0||z==0||x>=288||z>=288)&&++rim>3)linked=true;
+                    if(x==0||z==0||x>=288||z>=288)rim++;
                     if(z>0)Visit(k-Side);
                     if(z<Side-1)Visit(k+Side);
                     if(x>0)Visit(k-1);
@@ -440,6 +448,8 @@ namespace Amherst
                 // Keep compact yards. A long thin strip or a broken outline can exceed 150 square meters.
                 int span=Math.Max(right-left,bottom-top)+1;
                 bool ragged=span>=24&&count<span*16&&(span*span>count*5||(long)perimeter*perimeter>count*48);
+                // Keep compact lots across seams. A thin strip touching the tile edge has no driveway.
+                if(rim>3&&(!ragged||contact>=0))linked=true;
                 bool remove=count<24;
                 if(!remove&&!linked&&(count<600||ragged)){
                     var mid=origin+new Vector2(left+right,top+bottom)*.25f;
@@ -455,12 +465,9 @@ namespace Amherst
                     int k=lattice[i],x=k%Side,z=k/Side;
                     if(remove){
                         float lotDepth=a[k];
-                        a[k]=underLot32[k];surface32[k]=(byte)Kind.Open;
+                        bool forest=woods*2>perimeter;
+                        ClearLot96(k,forest);
                         if(x<288&&z<288){
-                            // Tile.At feeds wheels, footsteps and plant placement after the worker returns.
-                            int alpha=4*(z*288+x)+3;
-                            bool forest=woods*2>perimeter;
-                            if(tile.pixels[alpha]==2)tile.pixels[alpha]=forest?(byte)9:(byte)4;
                             if(forest&&!Valley.Headless){
                                 // Carry litter across a canopy shadow without replacing the grass at its edge.
                                 float mix=Step(.15f,.45f,lotDepth);

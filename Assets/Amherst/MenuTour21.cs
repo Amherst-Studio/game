@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Amherst
 {
     // -amherstTest -detail -menuTour: opens every full-screen menu once and saves a picture of each.
-    public sealed partial class Shops15Host { internal void Tour21(int index)=>Shops15Open(index); internal UnityEngine.UIElements.VisualElement Root74=>i3Shop.Root; }
-    public sealed partial class Homes16Host { internal void Tour21(int index)=>Homes16Open(index); internal UnityEngine.UIElements.VisualElement Root74=>i3Home.Root; }
-    public sealed partial class Skills16 { internal UnityEngine.UIElements.VisualElement Root74=>i3Skills.Root; }
+    public sealed partial class Shops15Host { internal void Tour21(int index)=>Shops15Open(index); internal I3Menu Menu74=>i3Shop; internal I3Menu Counter74=>store30Menu; }
+    public sealed partial class Homes16Host { internal void Tour21(int index)=>Homes16Open(index); internal I3Menu Menu74=>i3Home; }
+    public sealed partial class Skills16 { internal I3Menu Menu74=>i3Skills; }
     public sealed partial class Homecoming
     {
         IEnumerator MenuTour21(){

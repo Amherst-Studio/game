@@ -936,7 +936,8 @@ namespace Amherst
         // ------------------------------------------------------------ page input
         void Skills16HandlePageKey(Homecoming game)
         {
-            if (Valley.Testing && !skills16Probe) return;
+            // Let the menu probe close the page it opened.
+            if (Valley.Testing && !skills16Probe && !(skills16Open && Pad16.Testing)) return;
             if (skills16Open)
             {
                 if (game.Skills16Page == 3 || game.I3WindowTap(Cmd.Pause) || Actions.Tap(Cmd.Close))
