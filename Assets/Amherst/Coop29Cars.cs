@@ -109,8 +109,11 @@ namespace Amherst
             int was=coop29SolidCount;coop29SolidCount=0;
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;
-                if((g.flags&F16Parked)!=0)
-                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),g.shape78,id,g.bailKind70==16?g.bailSpeed70:0,parked78:true);
+                if((g.flags&F16Parked)!=0){
+                    ParkPose124(g,out var parkedAt,out var parkedTurn);
+                    parkedAt.y+=g.lift;
+                    Coop29Box(parkedAt,parkedTurn,g.shape78,id,g.bailKind70==16?g.bailSpeed70:0,parked78:true);
+                }
                 if(g.bailKind70==32)
                     Coop29Box(data.World(g.bailMap70),data.Orientation(g.bailMap70,g.bailYaw70),g.type,id,g.bailSpeed70);
                 if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
@@ -306,7 +309,12 @@ namespace Amherst
         int coop16Asked=-1;Vector2 coop16AskedAt;float coop16AskedFacing;Overpasses.Deck coop16AskedDeck;int coop16AskedType,coop16AskedPaint;
         // True: the host has been asked. False: take it here and now.
         bool Coop16AskCar(Neighbor c){
-            if(!coop16Client)return false;
+            if(!coop16Client){
+                if(!coop16On)return false;
+                if(coop29HeldCar[Coop16Me]!=0||!Coop29Room())return true;
+                coop29HeldCar[Coop16Me]=Coop29Paint(c.type,c.color,c.manners22.job==Job22.Bus)+1;
+                return false;
+            }
             if(!coop16CarsHeard||coop29Pending[Coop29TakeCar].open)return true;
             if(coop16Asked>=0)return true;
             bus30GuestTaken=c.manners22.job==Job22.Bus;
@@ -347,7 +355,7 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.uid&0xffff)!=uid||car.ride14||(car.lane-g.map).sqrMagnitude>12*12)continue;     // the host's friend is not for taking
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
-                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Bus30Occupied(car)||Wreck31Dead(Wreck31Traffic(car)))break;
+                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Bus30Occupied(car)||Wreck31Dead(Wreck31Traffic(car))||!Coop29Room())break;
                 Wreck31Move(Wreck31Traffic(car),Wreck31Taken(from));
                 coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color,car.manners22.job==Job22.Bus)+1;
                 bool own21=Life21Owner(car,true);

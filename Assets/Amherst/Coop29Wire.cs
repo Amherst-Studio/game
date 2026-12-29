@@ -75,6 +75,8 @@ namespace Amherst
             public int seat,stamp,flags,person,finish,type,paint,loan,ride,pace,run,stride,lean,race,gate;
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
+            internal int? generation124;
+            internal bool parkDeck124;
             public void Write(Net16Writer w){
                 w.Byte(seat);w.I32(stamp);w.U16(flags);w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
                 w.Byte(loan);w.Byte(ride);
@@ -82,6 +84,9 @@ namespace Amherst
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
                 w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
+                if(generation124.HasValue||parkDeck124){
+                    w.Byte(124);w.Byte(generation124??0);w.Bool(parkDeck124);
+                }
                 if(!echo85&&count85==0)return;
                 w.Byte(85);w.Byte(count85|(echo85?8:0));
                 if(echo85){
@@ -102,6 +107,12 @@ namespace Amherst
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
                 pose=default;echo85=false;count85=0;
                 if(r.Left>0&&!pose.Read(r,true))return false;
+                generation124=null;parkDeck124=false;
+                if(r.Left>0&&r.Data[r.At]==124){
+                    r.Byte();generation124=r.Byte();
+                    int deck=r.Byte();if(deck>1)return r.Ok=false;
+                    parkDeck124=deck!=0;
+                }
                 if(r.Left>0){
                     if(r.Byte()!=85)return r.Ok=false;
                     int kinds=r.Byte();
@@ -151,12 +162,15 @@ namespace Amherst
             public int stamp,n,keeper,serial,group;
             public bool local;
             public Coop29Person[] people;
-            public void Write(Net16Writer w){
+            internal int hostStamp124;
+            public void Write(Net16Writer w)=>Write(w,-1);
+            internal void Write(Net16Writer w,int relayStamp124){
                 if((uint)n>Coop29FolkLimit){w.Ok=false;return;}
                 w.I32(stamp);w.Bool(local);w.Byte(n);
                 for(int i=0;i<n;i++)people[i].Write(w);
                 w.Byte(keeper);w.Byte(serial);
-                if(group!=0){w.Byte(29);w.Byte(group);}
+                if(relayStamp124>=0){w.Byte(124);w.Byte(group);w.I32(relayStamp124);}
+                else if(group!=0){w.Byte(29);w.Byte(group);}
             }
             public bool Read(Net16Reader r){
                 stamp=r.I32();int flag=r.Byte();local=flag==1;n=r.Byte();
@@ -171,8 +185,13 @@ namespace Amherst
                 }
                 keeper=255;serial=0;
                 if(r.Left>0){keeper=r.Byte();serial=r.Byte();}
-                group=0;if(r.Left>0){if(r.Byte()!=29)return r.Ok=false;group=r.Byte();}
-                return Coop29Done(r,stamp>=0&&Coop29Optional(keeper)&&group<32);
+                group=0;hostStamp124=stamp;
+                if(r.Left>0){
+                    int tag=r.Byte();group=r.Byte();
+                    if(tag==124)hostStamp124=r.I32();
+                    else if(tag!=29)return r.Ok=false;
+                }
+                return Coop29Done(r,stamp>=0&&hostStamp124>=0&&Coop29Optional(keeper)&&group<32);
             }
         }
         struct Coop29Heat {

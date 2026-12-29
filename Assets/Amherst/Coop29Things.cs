@@ -49,12 +49,18 @@ namespace Amherst
             }
             return -1;
         }
+        // Each grant needs one slot when its driver gets out.
+        int CarSpace124(){
+            int free=coop29Things.Length-coop29Count;
+            foreach(int held in coop29HeldCar)if(held!=0)free--;
+            return free;
+        }
         bool Coop29Room(){
-            if(coop29Count<coop29Things.Length)return true;
+            if(CarSpace124()>0)return true;
             for(int pass=0;pass<2;pass++)for(int i=0;i<coop29Count;i++){
                 var t=coop29Things[i];
                 if(pass==0?t.kind==3||t.kind==4&&!Coop29Post(t.data):
-                    (t.kind==8||t.kind==9||t.kind==2&&t.garage==0&&Coop29Fleet(t.data))&&Coop16Nearest2(Coop29At(t))>350*350){
+                    (t.kind==8||t.kind==9||t.garage==0&&Coop29Car(t))&&Coop16Nearest2(Coop29At(t))>350*350){
                     Coop29ThingGone(t.number);return true;
                 }
             }
@@ -212,12 +218,13 @@ namespace Amherst
         partial void Coop29SeenGone(int seat){
             var g=coop16Guests[seat];
             coop29Imports[seat]=default;
-            if(coop29HeldCar[seat]!=0&&g.heard&&Coop29Find(0,g.map)<0&&
-               Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage)!=0){
+            int held=coop29HeldCar[seat];coop29HeldCar[seat]=0;
+            if(held!=0&&g.heard&&Coop29Find(0,g.map)<0&&
+               Coop29ThingAdd(1,g.map,.012f,g.heading,held-1,coop29Loans[seat].build,coop29Loans[seat].garage)!=0){
                 Wreck31Move(Wreck31Taken(seat),Wreck31Park(g.map));
             }
             Wreck31Reuse(Wreck31Taken(seat));Wreck31Reuse(Wreck31Phone(seat));
-            coop29HeldCar[seat]=0;coop29Loans[seat]=coop29Picks[seat]=default;
+            coop29Loans[seat]=coop29Picks[seat]=default;
             Coop29ReleaseMounts(seat,g);
         }
         void Coop29DetachGarage(int seat){
@@ -253,7 +260,7 @@ namespace Amherst
             Array.Clear(coop29Dressed,0,coop29Dressed.Length);
             Array.Clear(coop29Loans,0,coop29Loans.Length);Array.Clear(coop29Picks,0,coop29Picks.Length);
             Array.Clear(coop29HeldCar,0,coop29HeldCar.Length);
-            coop29Kerb.Clear();coop29Returns.Clear();Coop29StopMounts(guest);Coop29ClearVisuals();
+            coop29Kerb.Clear();coop29Returns.Clear();carRetry124=0;Coop29StopMounts(guest);Coop29ClearVisuals();
         }
         partial void Coop29SeenTick(float dt){
             Coop29RefreshBoxes();
@@ -452,18 +459,22 @@ namespace Amherst
                     if(coop29HeldCar[seat]==0)return;
                     at=here;lift=.012f;
                 }
+                int held=coop29HeldCar[seat];coop29HeldCar[seat]=0;
                 yes=Coop29ThingAdd(1,at,lift,(short)q.index*.0001f,carData,coop29Loans[seat].build,coop29Loans[seat].garage)!=0;
-                if(yes){Wreck31Move(Wreck31Taken(seat),Wreck31Park(at));coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
+                if(!yes){coop29HeldCar[seat]=held;value=-1;return;}
+                Wreck31Move(Wreck31Taken(seat),Wreck31Park(at));coop29Loans[seat]=default;return;
             }
             if(distance>81||Wreck31Dead(Wreck31Park(at)))return;
             if(q.sub==Coop29TakeCar){
+                // Numbered cars free their own slot. A curb or lot also needs a removal marker.
+                if(q.kind!=1&&CarSpace124()<(q.kind==4?1:2))return;
                 if(coop29HeldCar[seat]!=0||!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
                 Wreck31Move(Wreck31Park(at),Wreck31Taken(seat));
                 coop29Loans[seat]=new Coop29Item{kind=1,x=at.x,y=at.y,lift=.012f,yaw=Coop29CarYaw(q.index),data=appearance,build=car.build,garage=car.garage};
                 coop29HeldCar[seat]=appearance+1;yes=true;value=appearance|(car.build<<16);
             }else if(q.sub==Coop29LeaveCar){
                 // Don't evict a real Thing for a claim before verifying it.
-                if(q.kind!=2&&coop29Count>coop29Things.Length-(q.kind==4?1:2))return;
+                if(q.kind!=2&&CarSpace124()<(q.kind==4?1:2))return;
                 if(!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
                 Vector2 to=at+(at-here).normalized*1.2f;
                 yes=Coop29ThingAdd(2,to,.012f,Coop29CarYaw(q.index),appearance,car.build,car.garage)!=0;
@@ -480,8 +491,8 @@ namespace Amherst
                 }else Coop29QueueReturn(0,request.index,default,0);
             }else if(Coop29Host){
                 var t=coop29Loans[request.seat];
-                if(t.kind==1)Coop29RestorePickup(t);
                 coop29HeldCar[request.seat]=0;coop29Loans[request.seat]=default;
+                if(t.kind==1)Coop29RestorePickup(t);
             }else Coop29ReturnCar(new Vector2(request.x,request.y),Coop29CarYaw(request.index),value&65535);
         }
         readonly Queue<Coop29Request> coop29Returns=new Queue<Coop29Request>(8);
@@ -493,9 +504,20 @@ namespace Amherst
             coop29Returns.Enqueue(new Coop29Request{kind=kind,index=index,x=at.x,y=at.y,value=value});
             Coop29FlushReturns();
         }
+        double carRetry124;
+        Action<bool,int> carReceipt124;
+        void CarReturned124(bool yes,int value){
+            // Only a full table leaves a valid grant to retry.
+            if(!yes&&value==-1)carRetry124=Coop16Now+1;
+            else coop29Returns.Dequeue();
+        }
         void Coop29FlushReturns(){
-            if(coop29Returns.Count==0||coop29Pending[Coop29LeaveCar].open)return;
+            if(coop29Returns.Count==0||coop29Pending[Coop29LeaveCar].open||Coop16Now<carRetry124)return;
             var q=coop29Returns.Peek();
+            if(q.kind==1){
+                Coop29Ask(Coop29LeaveCar,1,q.index,new Vector2(q.x,q.y),q.value,carReceipt124??=CarReturned124);
+                return;
+            }
             if(Coop29Ask(Coop29LeaveCar,q.kind,q.index,new Vector2(q.x,q.y),q.value,
                 coop16Client&&q.kind==3?Wreck31GarageGrant(q):null))coop29Returns.Dequeue();
         }
