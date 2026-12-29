@@ -173,12 +173,13 @@ namespace Amherst
             internal void ReadPanel(Doors18.Swing swing){
                 if(swing.On)panel=swing.panel52[side<0?0:1];
             }
+            bool Door128RaisedGrip=>piece!=null&&door127Type>=Cars18.Juniper124;
             internal Vector3 GripPoint(bool outside){
                 var p=panel.grip;
                 if(panel.box.size.z<.1f)p=new Vector3(side*width,sill+.58f,stand.z+.09f);
                 var pivot=piece!=null?piece.Pivot:hinge;
                 // The mirror sets the bounds. Aim at the center of the raised bar instead.
-                if(outside&&piece!=null&&door127Type>=Cars18.Juniper124){
+                if(outside&&Door128RaisedGrip){
                     bool rear=piece.part=="door_rl"||piece.part=="door_rr";
                     p=door127Type switch{
                         Cars18.Juniper124=>rear?new Vector3(.949f,1.072f,-.982f):new Vector3(.918f,1.006f,.038f),
@@ -314,8 +315,10 @@ namespace Amherst
                 bool across127=side*seat.x<-.12f&&!forced94;
                 float slide=0;
                 if(across127){
-                    slide=entering?Ease(Open18Long,1.05f,t)*(1-Sweep53((t-(End-.44f))/.44f)):
-                        Sweep53(t/.44f)*(1-Ease(.61f,Close,t));
+                    // Keep the hips near the opening until the trailing leg clears the sill.
+                    float cross=Door128RaisedGrip?Ease(0,2f/3f,inside):
+                        entering?Ease(Open18Long,1.05f,t):1-Ease(.61f,Close,t);
+                    slide=cross*(entering?1-Sweep53((t-(End-.44f))/.44f):Sweep53(t/.44f));
                     bench.x=Mathf.Lerp(seat.x,side*(width-.18f),slide);
                     bench.z+=.06f*slide;
                 }else if(!forced94){
@@ -325,7 +328,8 @@ namespace Amherst
                     bench.z+=slide*Mathf.Clamp(pull53.z-seat.z-.27f,0,.24f);
                 }
                 var cushion=World(bench);
-                Vector3 down=Vector3.Lerp(hip,cushion,Ease(.075f,.435f,inside));
+                float descent=Ease(.075f,.435f,inside);
+                Vector3 down=Vector3.Lerp(hip,cushion,descent);
                 // Spread the crossing over the climb so long doors need no midstride lunge.
                 hip=Vector3.Lerp(hip,cushion,Sweep53((inside-.21f)/.74f));
                 hip.y=down.y;
@@ -341,15 +345,21 @@ namespace Amherst
                 // Let the shoulders follow the latch instead of stretching a straight elbow.
                 if(outside>0)Lean(inner,Handle(true,swing53),outside);
                 if(within>0)Lean(outer,Handle(false,swing53),within);
-                if(piece!=null&&swing53>0){
+                float reach128=Door128RaisedGrip?(swing53>0?Ease(0,.5f,outside):outside):0;
+                if(piece!=null&&(swing53>0||reach128>0)){
                     var door127=new Exit125Door{origin=origin,frame=frame,side=side,panel=piece,swing=swing53};
-                    rig.body.position+=door127.Clear(rig.pelvis.position,.135f*rig.WorldSize);
-                    rig.body.position+=door127.Clear(rig.head.position,.14f*rig.WorldSize);
+                    float size128=rig.WorldSize;
+                    if(swing53>0)rig.body.position+=door127.Clear(rig.pelvis.position,.135f*size128);
+                    if(reach128>0)Door128Reach(in door127,.14f*size128,reach128);
+                    if(swing53>0&&reach128<1)rig.body.position+=door127.Clear(rig.head.position,.14f*size128);
                 }
                 float crown=(rig==game.activePerson?game.TravelerCrown/game.driver.localScale.y:.239f*rig.stature)*rig.body.lossyScale.y;
                 float edge=Mathf.Abs(Local(rig.head.position).x*side-width);
                 float drop=Mathf.Max(0,Local(rig.head.position).y+crown-roof+.035f);
-                rig.body.position-=frame*Vector3.up*(drop*(1-Ease(.16f,.32f,edge))*Ease(0,.21f,inside)*(1-Ease(.90f,1,inside)));
+                float duck=drop*(1-Ease(.16f,.32f,edge))*Ease(0,.21f,inside);
+                // A tall passenger needs to duck before reaching the roof edge.
+                if(Door128RaisedGrip)duck=Mathf.Max(duck,drop*descent);
+                rig.body.position-=frame*Vector3.up*(duck*(1-Ease(.90f,1,inside)));
                 outerDown=innerDown=false;
                 if(settle>0||entering&&farSet){
                     float lead=Mathf.InverseLerp(.035f,.70f,inside),trail=Mathf.InverseLerp(.37f,.99f,inside);
@@ -430,6 +440,29 @@ namespace Amherst
                 nearAfter53=Support53(inner);farAfter53=Support53(outer);
 #endif
             }
+            void Door128Reach(in Exit125Door door128,float radius,float weight){
+                // The head can cross the rear corner as the shoulder follows the raised grip.
+                // Use the hips to choose one side of the panel for the whole torso.
+                var box=piece.panel52.box;
+                if(box.size.z<=.1f)return;
+                var hips=door128.PanelPoint(rig.pelvis.position);
+                var edge=box.ClosestPoint(hips);
+                var normal=hips-edge;
+                normal.y=0;
+                normal.Normalize();
+                var head=rig.head.position;
+                float gap=Vector3.Dot(door128.PanelPoint(head)-edge,normal);
+                if(gap>=radius)return;
+                var away=frame*(Quaternion.AngleAxis(-side*piece.open*door128.swing,Vector3.up)*normal);
+                // Turn above the shoulders first so the planted foot and hand stay in reach.
+                var chest=rig.named["Bip01 Spine2"];
+                var neck=head-chest.position;
+                float shift=radius-gap;
+                var turn=Quaternion.FromToRotation(neck,neck+away*shift);
+                turn=Quaternion.RotateTowards(Quaternion.identity,turn,28);
+                chest.rotation=Quaternion.Slerp(Quaternion.identity,turn,weight)*chest.rotation;
+                rig.body.position+=away*Mathf.Max(0,shift*weight-Vector3.Dot(rig.head.position-head,away));
+            }
             internal static void Plant53(BodySide leg,Vector3 goal,Quaternion rotation){
                 Reach(leg.thigh,leg.knee,leg.ankle,goal,leg.knee.position-leg.thigh.position);
                 leg.ankle.rotation=rotation;
@@ -477,7 +510,9 @@ namespace Amherst
                 var crossing=new Vector3(side*width,sill+.165f+leg.heelHeight*size,Mathf.Max(stand.z+.34f,seat.z+.16f));
                 var p=Vector3.Lerp(outside,crossing,Ease(.19f,.55f,k));
                 p=Vector3.Lerp(p,pedal,Ease(.55f,.98f,k));
-                p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,.31f,k));
+                // A quick lift on the high sill pulls a short rider off the trailing heel.
+                float liftEnd=Door128RaisedGrip&&leg==outer?.36f:.31f;
+                p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,liftEnd,k));
                 p.y=Mathf.Lerp(p.y,pedal.y,Ease(.74f,1,k));
                 // Keep the heel up until the whole shoe has crossed the lip.
                 float edge57=Mathf.Abs(p.x*side-width);
