@@ -149,7 +149,7 @@ namespace Amherst
             bool trees=district==District80.Woods||!city&&!campus&&canopy>.62f;
             bool dealer=town.DealerFound78&&DealerLot78.Inside78(p);
             room80=rooms19Room!=null||dealer;
-            cabin80=ClosedCar76&&Valley.FirstPerson;
+            cabin80=ClosedCar76&&(Valley.FirstPerson||SeatView);     // the seat view is only known later in the frame
             float chill=season22?.cold??Valley.Night;
             float hill=Span(data.Height(p),105,155);
             float elevation=1-Span(Valley.CamPos.y-data.Height(p),4,55);

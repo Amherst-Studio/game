@@ -211,7 +211,7 @@ namespace Amherst
             f.wear|=Child22;
             Check81(Threat81(o)<0,"child excluded",Threat81(o));
             f.wear&=unchecked((ushort)~Child22);
-            d.map81=p-guns27Along*1.6f;d.yaw81=Heading(guns27Along);d.scan81=d.cool81=d.hop81=0;
+            d.map81=p-guns27Along*1.6f;d.yaw81=Heading(guns27Along);d.scan81=d.cool81=d.hop81=d.missing81=d.blocked81=0;
             d.slot81=-1;Change81(d,DogMode81.Run);
             for(int i=0;i<50&&d.mode81!=DogMode81.Bite;i++)DogsTick81(.02f);
             Check81(d.mode81==DogMode81.Bite&&d.slot81==slot,gang?"gang bite":"attacker bite",d.slot81);
