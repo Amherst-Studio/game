@@ -99,6 +99,10 @@ namespace Amherst
             if(inside==null){
                 int i=AtDoor(game.Rooms19Player,out int d,out _);
                 if(i<0)return;
+                if(game.QuestOn84){
+                    if(game.I3MenuTap(Cmd.Interact))game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
+                    return;
+                }
                 var r=book.rooms[i];
                 offerRoom=i;offerDoor=d;
                 if(r.Open(Valley.Hour)){

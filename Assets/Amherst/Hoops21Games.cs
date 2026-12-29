@@ -140,7 +140,7 @@ namespace Amherst
         }
         bool Hoops21Busy(){
             var game=hoops21Game;
-            if(game.Hoops21Down||game.Events16MissionBusy||Side15Host.Events16SideBusy)return true;
+            if(game.QuestOn84||game.Hoops21Down||game.Events16MissionBusy||Side15Host.Events16SideBusy)return true;
             return game.StreetStars>0;
         }
         internal bool Hoops21MayShoot(int rim){
@@ -241,6 +241,10 @@ namespace Amherst
                 var at=hoops21Body.position;
                 if((new Vector2(at.x,-at.z)-me).sqrMagnitude<1.4f*1.4f&&at.y<game.Hoops21Ground(me)+1.6f){
                     mine=true;
+                    if(game.QuestOn84){
+                        if(press)game.RefuseOdd84(Homecoming.LaneOdd84.Hoops);
+                        return;
+                    }
                     hoops21Prompt=hoops21Take;
                     if(press){hoops21UseSpent=true;Hoops21Take();}
                 }

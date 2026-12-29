@@ -601,7 +601,7 @@ namespace Amherst
             if (Valley.Paused || Valley.Page != 0) return true;
             if (game.Talk16Clean || game.Talk16Inspecting || game.Talk16Typing) return true;
             if (game.Talk16PhoneUp || game.Talk16PhoneSpeaking || game.Talk16Aboard) return true;
-            if (game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
+            if (game.QuestOn84 || game.Talk16MissionBlocking || game.Talk16OutcomeActive) return true;
             return false;
         }
 

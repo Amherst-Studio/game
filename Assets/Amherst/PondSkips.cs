@@ -215,7 +215,7 @@ namespace Amherst {
                 newSkipBest=old!=skipRecords;
                 if(newSkipBest){U4Save.Set(SkipKey,skipRecords.ToString(System.Globalization.CultureInfo.InvariantCulture));U4Save.Flush();}
             }
-            if(!Tap(Key.U)||stone.phase==SkipPhase.Flight)return;
+            if(!Tap(Key.U)||stone.phase==SkipPhase.Flight||RefuseOdd84(LaneOdd84.Stones))return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
                 Tell("Walk closer to the water, then "+Pad16Hints.Either("press {Stones}","use Stones on the {Wheel} wheel"));return;
             }
@@ -264,7 +264,7 @@ namespace Amherst {
         (int count,bool both,bool record) skipResultKey;
         string skipResultCaption;
         void DrawPondSkips(){
-            if(shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
+            if(QuestOn84||shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;

@@ -152,11 +152,12 @@ namespace Amherst
             Side15WatchPlace(game);
             Side15SlowClock();
             if(side15Stats){
-                if(Valley.Page!=0||game.Side15Clean)side15Stats=false;
+                if(game.QuestOn84||Valley.Page!=0||game.Side15Clean)side15Stats=false;
                 else if((!Valley.Testing||Pad16.Testing)&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
                 if(!game.Side15InSession)return;      // alone the list holds the timers; a session goes on
             }else if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
                 &&!game.Side15Mask(Side15StatsKey)&&game.Side15Tap(Side15StatsKey)){
+                if(game.RefuseOdd84(Homecoming.LaneOdd84.Job))return;
                 side15Stats=true;
                 if(!game.Side15InSession)return;
             }
@@ -166,7 +167,7 @@ namespace Amherst
             Side15JobsTick(game,dt);
             Side15RacesTick(game,dt);
             Side15StuntsTick(game,dt);
-            Side15FindsTick(game,dt);
+            if(!game.QuestOn84)Side15FindsTick(game,dt);
             side15SeenImpacts=game.Side15Impacts;
         }
 
@@ -287,7 +288,7 @@ namespace Amherst
 
         void Side15DrawWorld(){
             if(!side15Ready||side15Game==null||Valley.Failed("sidejobs"))return;
-            if(side15Game.Side15Clean)return;
+            if(side15Game.Side15Clean||side15Game.QuestOn84)return;
             Side15DrawRivals();
             Side15DrawGates();
             Side15DrawFinds();

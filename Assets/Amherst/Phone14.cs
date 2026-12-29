@@ -40,7 +40,7 @@ namespace Amherst
         readonly Queue<(Message14 text,string body,string heading,int author)> banners36=
             new Queue<(Message14,string,string,int)>(16);
         bool replayBanner36;
-        bool QueueBanners36=>HoldNotices36||replayBanner36||banners36.Count>0;
+        bool QueueBanners36=>QuestOn84||HoldNotices36||replayBanner36||banners36.Count>0;
         void NextBanner36(){
             if(up14||lift14>0||page!=0||Talk16BannerUp||market15BannerLeft<=6.2f||feedBannerLeft21<=6.2f)return;
             replayBanner36=banners36.Count>0;
@@ -325,6 +325,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ the call
         void Dial14(bool ride){
+            if(RefuseOdd84(LaneOdd84.Ride))return;
             if(bus30Seat!=null){PhoneCue76("error");Tell("Get off the bus before calling a ride");return;}
             if(ride14.Wanted||ride14.OnCall){
                 if(ride14.OnCall)return;
@@ -432,7 +433,7 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
             lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
-            if(!HoldNotices36){
+            if(!QuestOn84&&!HoldNotices36){
                 bannerTime14+=dt;
                 if(replayBanner36||banners36.Count>0)NextBanner36();
             }

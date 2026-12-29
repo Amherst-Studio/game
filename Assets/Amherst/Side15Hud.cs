@@ -17,6 +17,7 @@ namespace Amherst
         }
 
         void Side15DrawPlay(){
+            if(side15Game.QuestOn84)return;
             // Left column, under the mission card and the shop prompt.
             float x=26,y=168,w=280;
             if(side15Game.SideTask46&&side15JobOn&&side15JobLine.Length>0){

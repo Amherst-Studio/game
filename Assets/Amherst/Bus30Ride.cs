@@ -63,7 +63,7 @@ namespace Amherst
             if(bell!=0&&bell!=bus30Bell&&!Valley.Muted)voice14?.Door(.75f);
             bus30Bell=bell;
             if(bus30Seat==null){
-                if(bus30Door!=null&&!up14&&I1Tap(Cmd.Interact))Bus30Board();
+                if(bus30Door!=null&&!up14&&I1Tap(Cmd.Interact)&&!RefuseOdd84(LaneOdd84.Bus))Bus30Board();
                 return;
             }
             var bus=bus30Seat;
@@ -86,7 +86,7 @@ namespace Amherst
                     StartCoroutine(Bus30Skip());
             }
         }
-        bool Bus30CanBoard=>walking&&!aboard14&&!Coop16Riding&&!Move10Busy&&!Move10Limp&&
+        bool Bus30CanBoard=>!QuestOn84&&walking&&!aboard14&&!Coop16Riding&&!Move10Busy&&!Move10Limp&&
             !Bike29Riding&&!TriumphRiding&&!Lake27Mounted&&rooms19Room==null&&!inspecting&&
             !ride14.Wanted&&!ride14.OnCall&&rideCar14==null&&street13Outcome==0;
         bool Bus30Approve(in Coop29Request q){
@@ -225,7 +225,7 @@ namespace Amherst
                 state==1?use+"   Board Copper Loop   $1":"Copper Loop   •   "+bus30Eta;
         }
         bool Bus30Hud(){
-            if(!bus30Ready)return false;
+            if(QuestOn84||!bus30Ready)return false;
             if(bus30Seat==null&&(!walking||aboard14||Coop16Riding||Bike29Riding||rooms19Room!=null||
                 (player-bus30Calls[bus30Here].wait).sqrMagnitude>81))return false;
             Bus30Display();

@@ -269,6 +269,11 @@ namespace Amherst
             bool hadHint=shops15Near>=0;
             shops15Near=Rooms19ShopFilter(Shops15Find());
             if(shops15Near<0)return;
+            if(shops15Game.QuestOn84){
+                shops15Near=-1;
+                if(shops15Game.I3MenuTap(Cmd.Interact))shops15Game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
+                return;
+            }
             bool allowOpen=shops15Game.Shops15Walking||hadHint;
             if(allowOpen&&(!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
         }

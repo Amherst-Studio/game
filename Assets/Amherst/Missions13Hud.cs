@@ -177,7 +177,7 @@ namespace Amherst
             if(missions13==null)return;
             var e=missions13;
             Missions13SignHud();
-            if(!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
+            if(!QuestOn84&&!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
             float y=90;
             if(Time.unscaledTime<stepUntil74&&(Running74||SideRunning74||present74)){
                 Fill(26,y-25,110,24,missions13Shade);
@@ -243,7 +243,7 @@ namespace Amherst
                 }
             }
             int talk=missions13Near>=0?missions13Near:-1;
-            if(e.State!=A13.State.Stopped&&missions13Offer<0&&question==null&&missions13SaidLeft<=0){
+            if(!QuestOn84&&e.State!=A13.State.Stopped&&missions13Offer<0&&question==null&&missions13SaidLeft<=0){
                 string prompt=null;
                 if(talk>=0){
                     if(missions13PromptFor!=talk){

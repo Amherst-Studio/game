@@ -77,7 +77,7 @@ namespace Amherst
             if(coop16Asked>=0||coop29Pending[Coop29TakeCar].open||Coop16Riding||aboard14)return;
             Coop29Ask(Coop29TakeCar,10+k,Mathf.RoundToInt(Coop29Yaw(yaw)*10000)&65535,at,0,(ok,kind)=>{
                 if(!ok)return;
-                if((player-at).sqrMagnitude>36||Coop16Riding||aboard14||Lake27Mounted||Move10Busy&&k!=2){
+                if(k==2&&QuestOn84||(player-at).sqrMagnitude>36||Coop16Riding||aboard14||Lake27Mounted||Move10Busy&&k!=2){
                     Coop29ParkMount(k,at,yaw);return;
                 }
                 if(k==0&&triumphModel)TriumphMount();
@@ -157,6 +157,10 @@ namespace Amherst
             if(lake27Riding&&(!walking||aboard14||(player-lake27Seat).sqrMagnitude>9)){Lake27Abandon(boat);return;}
             lake27Tap=!away&&Tap(Key.F);
             bool beside=!Coop29Remote(2)&&!lake27Riding&&!TriumphDoor()&&Lake27Beside(boat);
+            if(beside&&QuestOn84){
+                if(lake27Tap)RefuseOdd84(LaneOdd84.Boat);
+                lake27Tap=false;return;
+            }
             lake27Claim=lake27Tap&&(lake27Riding||beside);
             if(beside)lake27Hint=Time.unscaledTime+.25f;     // a time, not a countdown: a boat that unloads stops calling this
             if(!lake27Riding)return;

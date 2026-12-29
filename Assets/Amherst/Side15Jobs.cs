@@ -32,6 +32,7 @@ namespace Amherst
         }
 
         void Side15ToggleJob(Homecoming game,bool food){
+            if(game.RefuseOdd84(Homecoming.LaneOdd84.Job))return;
             if(side15RaceOn){game.Side15Tell("Finish the race first");return;}
             if(side15JobOn&&side15JobFood==food){Side15JobsClear("shift ended");game.Side15Tell(food?"Supper run ended":"Fare shift ended");return;}
             if(side15JobOn)Side15JobsClear("switched");

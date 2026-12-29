@@ -28,11 +28,11 @@ namespace Amherst
         internal bool Calm31=>Stage46!=Start46.Hattie&&Clear46&&
             (Talk16Host.Instance==null||!Talk16Host.Instance.Active);
         // The way there stays through stars and talks. Its box makes room for whatever else has one.
-        internal bool Aim46=>missions13!=null&&missions13.State==Activities.State.Idle&&Guide46>=0&&Missions13Waiting(Guide46);
+        internal bool Aim46=>!QuestOn84&&missions13!=null&&missions13.State==Activities.State.Idle&&Guide46>=0&&Missions13Waiting(Guide46);
         bool TrackTask46=>Aim46&&SideTask46&&!SceneBox46;
         bool Tour46=>!tourOff46&&Calm31&&!SceneBox46&&!TrackTask46;
         internal bool RacePrompt46=>Calm31&&!SceneBox46&&!TrackTask46&&!Tour46;
-        internal bool SideTask46=>!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!InTalk36&&!RaceBusy23&&!CandidoTask46;
+        internal bool SideTask46=>!QuestOn84&&!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!InTalk36&&!RaceBusy23&&!CandidoTask46;
         bool SchoolTask46=>SideTask46&&!Side15Host.Events16SideBusy&&!SceneBox46&&StreetStars==0&&!ride14.OnCall;
 
         void LoadFirst46(Progress save){
@@ -62,7 +62,8 @@ namespace Amherst
             var w=e.In;
             w.Request46=-1;
             w.QuietCalls46=stage46!=Start46.Legacy;
-            w.HoldCalls36=!Calm31||SceneLive46;
+            if(SharedOdd84(true)){w.HoldCalls36=true;return;}
+            w.HoldCalls36=!Calm31;
             if(stage46==Start46.Legacy||stage46==Start46.Free)return;
             w.HoldCalls36=true;
             bool seated=false,any=false;
@@ -89,7 +90,7 @@ namespace Amherst
             }
             if(board46<0||e.Offered[board46]||elapsed46>1500){stage46=Start46.Free;e.Still(240);return;}
             w.Request46=board46;
-            w.HoldCalls36=!Calm31||SceneLive46||elapsed46<900;
+            w.HoldCalls36=!Calm31||elapsed46<900;
         }
 
         internal void SceneStarted46(int kind){

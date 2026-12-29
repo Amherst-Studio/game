@@ -234,7 +234,7 @@ namespace Amherst
             w.foot=Feet13&&!aboard14&&!Coop16Riding;
             w.saddle=TriumphRiding&&TriumphSpeed<Factions28Brawl.Saddle;
             w.armed=w.foot&&(Arms29Tool||Knife20Drawn||Guns27Out);
-            w.busy=Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy||aboard14||Coop16Riding;
+            w.busy=QuestOn84||Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy||aboard14||Coop16Riding;
             w.held=Factions28NetHeld;
             w.down=Move10Limp||street13Outcome!=0;
             factions28FightKnocked[p]=street13Outcome==1||street13Health<=0;
@@ -260,7 +260,7 @@ namespace Amherst
             w.foot=(g.flags&F16Walking)!=0&&(g.flags&F16Riding)==0;
             w.saddle=(g.flags&F16Triumph)!=0&&Mathf.Abs(g.speed)<Factions28Brawl.Saddle;
             w.armed=w.foot&&(Arms29.OfWire(g.pose.held)!=0||(g.flags&F16Knife)!=0||(bits&(Factions28Wire.Bat|Factions28Wire.Knife))!=0);
-            w.busy=(g.flags&(Rage27Occupied|F16Riding))!=0||g.loan>=0||g.race>=0;
+            w.busy=Coop29SceneLeader(p)||(g.flags&(Rage27Occupied|F16Riding))!=0||g.loan>=0||g.race>=0;
             w.held=(bits&Factions28Wire.Held)!=0;
             w.down=(g.flags&F16Down)!=0;
             factions28FightKnocked[p]=(bits&Factions28Wire.Knocked)!=0;

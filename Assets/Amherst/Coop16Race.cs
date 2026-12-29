@@ -21,7 +21,7 @@ namespace Amherst
         }
         internal static bool Coop16LineUp(Homecoming game,int race,bool joining=true){
             var s=side15Live;
-            if(s==null||!s.side15Ready||s.side15RaceOn||s.side15JobOn||game.Side15Walking||race<0||race>=Side15RaceCount)return false;
+            if(game.QuestOn84||s==null||!s.side15Ready||s.side15RaceOn||s.side15JobOn||game.Side15Walking||race<0||race>=Side15RaceCount)return false;
             if(s.side15RacePath[race]==null||(game.Side15Player-s.side15RaceStart[race]).sqrMagnitude>60*60)return false;
             game.Coop16RaceJoining=joining;
             try{s.Side15RaceBegin(game,race);}finally{game.Coop16RaceJoining=false;}
@@ -185,7 +185,7 @@ namespace Amherst
             }
             if(sub==1){Coop29RaceFinish(race,who,clock);return;}
             Coop29RaceStart(race,who);
-            if(coop16ServerOn)return;
+            if(coop16ServerOn||QuestOn84)return;
             string name=coop16Guests[who].name,title=Side15Host.Coop16RaceTitle(race);
             if(!Side15Host.Coop16LineUp(this,race))Coop16Say(name+" is starting the "+title);
         }
