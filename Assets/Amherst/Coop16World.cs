@@ -266,7 +266,8 @@ namespace Amherst
                 if(!s.on)continue;
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
+                    // A courier steps out of the van the guest is looking at.
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&(s.wear&Worker22)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
                         if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
                         // A street the guest keeps watching fills from its far end.
                         if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;

@@ -131,7 +131,7 @@ namespace Amherst
                     if(c.curving && c.turnKind!=0 && turning.Add(c.uid)){
                         if(f<90)continue; // already turning on arrival
                         entries++;
-                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind)missed++;
+                        if(!c.manners22.forget71 && (!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind))missed++;
                     }
                     if(!c.curving && c.manners22.blink==0 && turning.Remove(c.uid)){pending.Remove(c.uid);cancels++;}
                 }
@@ -149,7 +149,7 @@ namespace Amherst
                     if(c.planned && !c.curving && c.exit!=null && c.turnKind!=0 && c.manners22.blink==c.turnKind)pending[c.uid]=c.turnKind;
                     if(c.curving && c.turnKind!=0 && turning.Add(c.uid)){
                         entries++;
-                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind)missed++;
+                        if(!c.manners22.forget71 && (!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind))missed++;
                     }
                     if(!c.curving && c.manners22.blink==0 && turning.Remove(c.uid)){pending.Remove(c.uid);cancels++;}
                 }
