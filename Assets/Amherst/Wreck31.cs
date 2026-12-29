@@ -36,11 +36,12 @@ namespace Amherst
         static bool GarageKey78(long key)=>key<0&&key>=-10||key<=-51&&key>=-60||key<=-500&&key>-500-5*Cars18.Count;
         // A demonstration car has no save slot, even when it matches a title.
         static long Dealer126LoanKey(int seat,int model)=>(model==0?-61:model==1?-66:-71)-seat;
+        static int Fix127GuestSlot(Coop16Guest g)=>g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:g.shape78>=0?4+g.shape78:(g.flags&F16Coupe)!=0?0:1;
         long Wreck31Own(int seat){
             if(!coop16On||seat==Coop16Me)return loaned78?Dealer126LoanKey(seat,OwnModel78):DamageKey78(seat,OwnSlot78);
             var g=coop16Guests[seat];
             if(g.dealer126Loan!=0)return g.dealer126Loan;
-            return DamageKey78(seat,g.shape78==Cars18.Muscle?2:g.shape78==Cars18.Hatchback?3:g.shape78>=0?4+g.shape78:(g.flags&F16Coupe)!=0?0:1);
+            return DamageKey78(seat,Fix127GuestSlot(g));
         }
         static long Wreck31Rally(int seat)=>-41-seat;
         static long Wreck31Taken(int seat)=>-11-seat;
@@ -165,20 +166,19 @@ namespace Amherst
                 if(s.Length>0)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=Damage31.Load(s);
             }
         }
-        Damage31 GarageDamage85(int slot){
-            if(!coop16Client)return Wreck31At(DamageKey78(0,slot));
-            var current=Wreck31At(DamageKey78(wreck31GuestSeat,slot));
-            if(current!=null||(cleared85&(1<<slot))!=0)return current;
-            long key=DamageKey78(0,slot);
-            foreach(var saved in wreck31Private)if(saved.car.key==key)return saved.damage;
+        Damage31 GarageDamage85(int slot)=>Fix127GarageRecord(slot)?.damage;
+        Wreck31Record Fix127GarageRecord(int slot){
+            long key=DamageKey78(coop16Client?wreck31GuestSeat:0,slot);
+            if(wreck31.TryGetValue(key,out var current)||!coop16Client||(cleared85&(1<<slot))!=0)return current;
+            key=DamageKey78(0,slot);
+            foreach(var saved in wreck31Private)if(saved.car.key==key)return saved;
             return null;
         }
         void Wreck31Save(Valley.Store store){
             // Quitting before confirmation cancels the repair.
             if(Repair128Pending)store.SetInt(Street13CashKey,Repair128Restored(SavedCash78));
-            Deform124Flush();
             for(int i=0;i<damageKeys78.Length;i++)
-                store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??GarageDamage85(i)?.Save()??"");
+                store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??Fix127SaveDamage(Fix127GarageRecord(i))??"");
             store.Remove("wreck31.own");
         }
 

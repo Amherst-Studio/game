@@ -450,6 +450,30 @@ namespace Amherst
         void Factions28Drive(Vector2 at,Vector2 dir,float velocity){
             walking=false;ProbeMove(at,Heading(dir));Pose(1);SolidShell();speed=velocity;Engage();
         }
+        IEnumerator Fix127ContactDrive(Faction28Member target,bool bump){
+            // Leave room for two driving poses before the normal sweep reports contact.
+            float run=bump?3.15f:7.5f;
+            Vector2 dir=Factions28Across(target.yard);
+            float best=-1;
+            for(int k=0;k<8;k++){
+                var way=Direction(k*Mathf.PI*.25f);
+                float gap=100;
+                foreach(var other in factions28Members){
+                    if(other==target||other.yard!=target.yard||!other.present)continue;
+                    var delta=target.map-other.map;
+                    float along=Mathf.Clamp(Vector2.Dot(delta,way),0,run+2);
+                    gap=Mathf.Min(gap,(delta-way*along).sqrMagnitude);
+                }
+                if(gap>best){best=gap;dir=way;}
+            }
+            var fighter=factions28Fighters[target.index];
+            float before=bump?fighter.touchAt:fighter.carAt;
+            Factions28Drive(target.map-dir*run,dir,bump?1.6f:9);
+            double end=Factions28Now+1.5;
+            while(Factions28Now<end&&(bump?fighter.touchAt:fighter.carAt)==before)yield return null;
+            // Stop before the chassis reaches the next member or repeats the bump.
+            Factions28Foot(player,dir);
+        }
         IEnumerator Factions28RamBike(){
             var bike=factions28Bikes[3];var dir=-Factions28Across(1);
             Factions28Drive(bike.map-dir*7,dir,10);
@@ -909,20 +933,30 @@ namespace Amherst
             }else if(n==34){
                 int changed=0,duplicates=0;var took=(int[])factions28Accepted.Clone();
                 // The bike first: after the blows the yard is up and somebody stands in the way of the car.
-                if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
+                if(guest){
+                    yield return Factions28RamBike();
+                    Factions28Foot(player,Direction(heading));
+                }
+                yield return Factions28Sync(stage+2);
                 // The host's answer may come after the next blow on a slow line, so count when all are in.
                 var hurt=new byte[5];
                 for(int k=0;k<5;k++)hurt[k]=factions28Members[6+k].hurt;
                 for(int k=0;k<5;k++){
                     var a=factions28Members[6+k];
-                    if(guest){int row=k==1?2:k==2?1:0;if(row>0)Arms29Bit(row,true);arms29Held=row;Factions28Foot(a.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);
-                        if(k<3)Factions28Blow(a.slot,new[]{Faction28Hit.Fist,Faction28Hit.Bat,Faction28Hit.Knife}[k],Vector2.up);
-                        else if(k==3)Factions28Car(a.slot,chassis,9);
-                        else Factions28Bump(a.slot,chassis,Vector3.forward,1);
+                    if(guest){
+                        int row=k==1?2:k==2?1:0;
+                        if(row>0)Arms29Bit(row,true);
+                        arms29Held=row;
+                        if(k<3){
+                            Factions28Foot(a.map-Vector2.up,Vector2.up);
+                            yield return Factions28Wait(.4f);
+                            Factions28Blow(a.slot,new[]{Faction28Hit.Fist,Faction28Hit.Bat,Faction28Hit.Knife}[k],Vector2.up);
+                        }else yield return Fix127ContactDrive(a,k==4);
                     }else yield return Factions28Wait(.4f);
                     yield return Factions28Wait(.55f);
                 }
-                if(guest)yield return Factions28Wait(1);
+                yield return Factions28Sync(stage+3);
+                yield return Factions28Wait(1);
                 for(int k=0;k<5;k++){
                     int more=(byte)(factions28Members[6+k].hurt-hurt[k]);
                     if(more==1)changed++;else if(more>1)duplicates++;
@@ -933,23 +967,27 @@ namespace Amherst
                 yield return Factions28Wait(.5f);
                 if(!guest){
                     for(int i=0;i<took.Length;i++)took[i]=factions28Accepted[i]-took[i];
-                    Factions28Expect(duplicates==0&&took[0]==1&&took[2]==1&&took[3]==1&&took[6]+took[7]>=2&&factions28Bikes[3].fallen,
-                        $"accepted={string.Join("/",took)} bike={factions28Bikes[3].fallen}","fist, bat, knife once, car or bump twice, bike down");
+                    Factions28Expect(duplicates==0&&took[0]==1&&took[2]==1&&took[3]==1&&took[6]>=2&&took[7]>=1&&factions28Bikes[3].fallen,
+                        $"accepted={string.Join("/",took)} bike={factions28Bikes[3].fallen}","fist, bat, knife once, car hit, bump and bike down");
                     yield return Factions28Sync(stage+4);yield break;
                 }
                 if(duplicates>0||changed<3||!factions28Bikes[3].fallen)Factions28Expect(false,$"hurt changes={changed} duplicate increments={duplicates} bike={factions28Bikes[3].fallen}","melee, car, bump and bike once");
                 else Factions28Skip($"hurt changes={changed}, fallen bike, no per-kind receipt for bump or duplicate packets","six unique accepted actions");
             }else if(n==35){
-                if(guest){Factions28Foot(m.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);Factions28Car(m.slot,chassis,9);if(folks[m.slot].rag==null)Rag10Hit(m.slot,default,9);}
+                if(guest)yield return Fix127ContactDrive(m,false);
+                yield return Factions28Sync(stage+2);
                 yield return Factions28Wait(1);
                 bool fell=m.down&&m.slot>=0&&folks[m.slot].rag!=null;
                 var refused=factions28Members[1];
                 bool prediction=!guest,wrongFall=false;
                 if(guest){
-                    Factions28Foot(c+Vector2.right*35,Vector2.right);yield return Factions28Wait(.5f);
+                    // Only the distance is wrong for this rejected prediction.
+                    Factions28Drive(c+Vector2.right*35,Vector2.right,9);
+                    yield return Factions28Wait(.5f);
                     Factions28Car(refused.slot,chassis,9);
                     if(folks[refused.slot].rag==null)Rag10Hit(refused.slot,default,9);
                     prediction=folks[refused.slot].rag!=null;
+                    Factions28Foot(player,Vector2.right);
                 }
                 double started=Factions28Now,recovery=started+(guest?9:4.5),stood=-1;
                 while(Factions28Now<recovery){

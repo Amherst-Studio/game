@@ -158,7 +158,6 @@ namespace Amherst
         }
         void Wreck31SaveKept(){
             if(upgrades20Book==null)return;
-            Deform124Flush();
             int seat=coop16Client?wreck31GuestSeat:0;
             foreach(var c in upgrades20Book.cars){
                 if(c.own>=0)continue;
@@ -171,7 +170,7 @@ namespace Amherst
                     int index=Coop29Find(0,at);
                     if(index<0||c.garage128Id==0||coop29Things[index].garage!=((seat<<13)|c.garage128Id))continue;
                 }else foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept==c){key=s.wreck31Key;break;}
-                c.wreck=Wreck31At(key)?.Save();
+                c.wreck=wreck31.TryGetValue(key,out var record)?Fix127SaveDamage(record):null;
             }
         }
         internal List<Car20> Upgrades20Cars=>Upgrades20Book.cars;

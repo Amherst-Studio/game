@@ -74,7 +74,11 @@ namespace Amherst
             if(!Valley.Testing&&!coop16ServerOn)Heat21Load();
             Debug.Log("AMHERST heat21 ready: callers, clues, the circle and giving up");
 #if AMHERST_TESTS
-            if(heat21Probing)gameObject.AddComponent<Heat21Runner>().Begin(this);
+            if(heat21Probing){
+                // The swap check needs a second title in a fresh garage.
+                if(OwnCount78==1&&!Owned78(0))Grant124(0,0,0);
+                gameObject.AddComponent<Heat21Runner>().Begin(this);
+            }
 #endif
         }
         void Heat21Dispose(){
@@ -164,7 +168,11 @@ namespace Amherst
                 string paint=street13Paint>=0&&street13Paint<heat21PaintNames.Length?heat21PaintNames[street13Paint]:"loud";
                 return "a "+paint+" "+type;
             }
-            if(coop29Away)return Coop29Guest.shape78>=0?Coop29Guest.shape78==Cars18.Muscle?"a Pioneer V8":"a Club hatch":touring?"a coupe":"a GT";
+            if(coop29Away){
+                int slot=Fix127GuestSlot(Coop29Guest);
+                if(slot<2)return slot==0?"a coupe":"a GT";
+                return "a "+NameOf78(ModelOfSlot124(slot));
+            }
             if(FleetOwn78)return "a "+OwnName78;
             var sprayed=Shops15Host.Heat21Sprayed();
             return "a "+(sprayed??paintNames[enamel]).ToLowerInvariant()+(touring?" coupe":" GT");

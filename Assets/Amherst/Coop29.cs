@@ -574,7 +574,7 @@ namespace Amherst
             if(!Coop29Host||peer==null||Coop16Now-peer.last>2||peer.loan>=0||
                 (peer.flags&(F16Down|F16Riding|F16Other|F16Triumph))!=0||peer.pose.pose==Lake27BoatPose||
                 (uint)q.index>=Shops15Places.All.Length)return false;
-            int slot=peer.shape78==Cars18.Muscle?2:peer.shape78==Cars18.Hatchback?3:touring?0:1;
+            int slot=Fix127GuestSlot(peer);
             var garage=Shops15Places.All[q.index];
             if(slot!=q.value||garage.kind!=Shops15Places.Garage)return false;
             if(walking){
