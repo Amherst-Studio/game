@@ -14,14 +14,25 @@ namespace Amherst {
             return mask;
         }
 
+        readonly bool[,] footprint;
         readonly Vector3 anchor;
         readonly float span;
         float[,] heights;
 
         // The reader owns these points only until its packet goes back to the pool.
-        public SurveyTerrain(Vector3[] points){
+        public SurveyTerrain(Vector3[] points):this(points,null){}
+        internal SurveyTerrain(Vector3[] points,ServiceTunnels tunnels){
             if(points.Length!=(Quads+1)*(Quads+1))throw new ArgumentException("Expected a 49 by 49 survey");
             var corner=points[Quads*(Quads+1)];
+            footprint=surface;
+            if(tunnels!=null){
+                footprint=(bool[,])surface.Clone();
+                for(int j=0;j<Quads;j++)for(int i=0;i<Quads;i++){
+                    var p=points[j*(Quads+1)+i];
+                    if(tunnels.Mouth(new Vector2(p.x+Step*.5f,-p.z+Step*.5f))!=null)
+                        footprint[Quads-1-j,i]=false;
+                }
+            }
             float lo=corner.y,hi=corner.y;
             foreach(var p in points){lo=Math.Min(lo,p.y);hi=Math.Max(hi,p.y);}
             if(!float.IsFinite(lo)||!float.IsFinite(hi))throw new ArgumentException("Invalid survey height");
@@ -42,7 +53,7 @@ namespace Amherst {
             var data=new TerrainData{heightmapResolution=Resolution,size=new Vector3(width,span,width)};
             try{
                 data.SetHeights(0,0,heights);
-                data.SetHoles(0,0,surface);
+                data.SetHoles(0,0,footprint);
                 target.transform.position=anchor;
                 var collider=target.AddComponent<TerrainCollider>();
                 collider.terrainData=data;

@@ -311,21 +311,25 @@ namespace Amherst {
         const int BoltwoodLayer=-2;
         SitePose boltwoodPose,boltwoodSafe;
         float boltwoodBearing;
-        bool boltwoodParked;
-        bool BoltwoodBelow=>boltwoodPose.Surface==Level.Lower||boltwoodPose.Surface==Level.Ramp;
+        bool BoltwoodBelow=>boltwoodPose.Surface==Level.Lower||boltwoodPose.Surface==Level.Ramp||
+            boltwoodPose.Surface==Level.EastTunnel||boltwoodPose.Surface==Level.SouthTunnel;
         bool BoltwoodCarBelow=>walking?boltwoodParked:BoltwoodBelow;
-        bool BoltwoodAt(Vector2 p,out SitePose pose){
-            pose=default;
-            return data.boltwood!=null&&data.boltwood.Sample(p,BoltwoodBelow,out pose);
-        }
-        void BoltwoodPlace(Vector2 p,bool lower){
+        bool BoltwoodAt(Vector2 p,out SitePose pose)=>
+            InteriorAt(p,BoltwoodBelow?InteriorLayer(boltwoodPose.Surface):0,out pose);
+        void BoltwoodPlace(Vector2 p,int layer){
             boltwoodPose=boltwoodSafe=default;
-            if(data.boltwood!=null)data.boltwood.Sample(p,lower,out boltwoodPose);
+            InteriorAt(p,layer,out boltwoodPose);
             boltwoodParked=BoltwoodBelow;
         }
         // Keep a level per actor. The mouth is the only road connection.
         bool BoltwoodStep(Vector2 p,out SitePose next){
             next=default;
+            if(data.tunnels!=null){
+                var bore=data.tunnels.For(boltwoodPose.Surface);
+                if(bore!=null)return TunnelStep(p,bore,false,out next);
+                if(WorldData.Cell(p)==ServiceTunnels.Cell&&data.tunnels.Mouth(p) is ServiceTunnels.Bore entering)
+                    return TunnelStep(p,entering,true,out next);
+            }
             var g=data.boltwood;
             if(g==null)return true;
             var edge=g.contact;
@@ -345,8 +349,9 @@ namespace Amherst {
         }
         bool BoltwoodFootBlocked(Vector2 p,float margin){
             var g=data.boltwood;
-            return g!=null&&(!BoltwoodStep(p,out var next)||g.Blocked(p,margin,
-                next.Surface==Level.Ramp||next.Surface==Level.Lower));
+            if(!BoltwoodStep(p,out var next))return true;
+            if(data.tunnels?.For(next.Surface) is ServiceTunnels.Bore bore)return !bore.Inside(p,margin);
+            return g!=null&&g.Blocked(p,margin,next.Surface==Level.Ramp||next.Surface==Level.Lower);
         }
         bool BoltwoodDoorBlocked(Vector2 p){
             if(BoltwoodFootBlocked(p,.32f))return true;
@@ -357,7 +362,11 @@ namespace Amherst {
             if(Mathf.Abs(y-boltwoodPose.Height)>.35f||Vector3.Dot(chassis.rotation*Vector3.up,Vector3.up)<.95f)return;
             foreach(var tire in tires)if(!tire.isGrounded)return;
             var dir=WorldData.Direction(heading);
-            for(int i=-1;i<=1;i++)if(data.boltwood.Blocked(player+dir*(i*1.25f),1.36f,true))return;
+            var tunnel=data.tunnels?.For(boltwoodPose.Surface);
+            for(int i=-1;i<=1;i++){
+                var p=player+dir*(i*1.25f);
+                if(tunnel!=null?!tunnel.Inside(p,1.36f):data.boltwood.Blocked(p,1.36f,true))return;
+            }
             boltwoodSafe=boltwoodPose;boltwoodBearing=heading;
         }
         bool BoltwoodRecover(){
@@ -367,7 +376,11 @@ namespace Amherst {
                 return true;
             }
             var g=data.boltwood;
-            if(!g.support.TryRecover(boltwoodSafe,0,out var safe)){
+            SitePose safe;
+            if(data.tunnels?.For(boltwoodPose.Surface) is ServiceTunnels.Bore bore){
+                safe=boltwoodSafe.Surface==bore.level?boltwoodSafe:bore.At(bore.Axis(bore.start+4));
+                if(boltwoodSafe.Surface!=bore.level)boltwoodBearing=WorldData.Heading(bore.Axis(bore.end)-bore.Axis(bore.start));
+            }else if(!g.support.TryRecover(boltwoodSafe,0,out safe)){
                 ParkPhysics();speed=0;
                 Tell("No clear parking position yet");return true;
             }
@@ -376,12 +389,12 @@ namespace Amherst {
             Pose(1);return true;
         }
         Vector3 BoltwoodPosition(Vector2 p,Overpasses.Deck road,float lift){
-            if(data.boltwood!=null&&data.boltwood.Sample(p,BoltwoodCarBelow,out var pose))
+            if(CarSite(p,out var pose))
                 return new Vector3(p.x,pose.Height+lift,-p.y);
             return data.spans.Position(p,road,lift);
         }
         Quaternion BoltwoodRotation(Vector2 p,float bearing,Overpasses.Deck road){
-            if(data.boltwood==null||!data.boltwood.Sample(p,BoltwoodCarBelow,out _))return data.spans.Rotation(p,bearing,road);
+            if(!CarSite(p,out _))return data.spans.Rotation(p,bearing,road);
             var f=WorldData.Direction(bearing);var r=new Vector2(-f.y,f.x);
             Vector3 Axis(Vector2 v)=>BoltwoodPosition(p+v,null,0)-BoltwoodPosition(p-v,null,0);
             var forward=Axis(f);
@@ -391,6 +404,10 @@ namespace Amherst {
         // plaza. Keep it in the same corridor and below the soffit.
         void BoltwoodCamera(ref Vector3 eye,ref Vector3 aim){
             if(!BoltwoodAt(player,out var here))return;
+            if(data.tunnels?.For(here.Surface) is ServiceTunnels.Bore bore){
+                TunnelCamera(bore,ref eye,ref aim);
+                return;
+            }
             var g=data.boltwood;
             var delta=new Vector2(eye.x,-eye.z)-player;
             float length=delta.magnitude;

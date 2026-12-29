@@ -866,6 +866,7 @@ namespace Amherst
             }
             Load13.Next(Load13.AttachShore,ref t21);
             AttachOverpasses(block);
+            if(cell==ServiceTunnels.Cell&&Data.tunnels!=null)AttachTunnels(block);
             U2Dispatch31(firstContact,player);
             AttachRoads(block);AttachPavement(block);
             Load13.Next(Load13.AttachRoads,ref t21);
