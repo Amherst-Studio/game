@@ -15,6 +15,7 @@ namespace Amherst
             public int uid;
             public int away23;             // the uid while the driver is out of the car (Drivers23.cs)
             // Chosen way through the next node ahead on this road.
+            internal int exitBlock99,returnNode99=-1,returnTo99;
             public int planAt=-1,planNode=-1,exitTo,exitStep,turnKind;
             public Road exit;
             public bool planned,curving,braking,gone,held;
@@ -29,6 +30,7 @@ namespace Amherst
             internal int waitUid62;
             public void Fresh(){
                 approaching82=false;
+                returnNode99=-1;exitBlock99=0;
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
                 along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Fresh71();
                 shift71=drift71=rate71=target71=review71=0;
@@ -126,6 +128,7 @@ namespace Amherst
                 flat.AddRange(lists[n]);
             }
             roadLinks=flat.ToArray();
+            IndexOpposite99();
         }
         int NodeAt(Vector2 p)=>nodeIds.TryGetValue(p,out int id)?id:-1;
         // A way that runs out without meeting any other street.
@@ -447,6 +450,7 @@ namespace Amherst
             }
             carProbe.road=road;carProbe.step=car.exitStep;carProbe.to=to;carProbe.position=p;
             carProbe.offset=SideOffset(road);
+            carProbe.type=car.type;carProbe.duty22=car.duty22;
             carProbe.shift71=ExitShift71(car,road);
             var lane=TrafficLane(carProbe,p,to,out var dir);
             carProbe.shift71=0;
@@ -489,6 +493,7 @@ namespace Amherst
                 float length=car.arc[CurveSteps];
                 if(car.along+meters<length){car.along+=meters;return;}
                 meters=car.along+meters-length;
+                car.returnNode99=car.planNode;car.returnTo99=car.exitTo;
                 FinishLane71(car);
                 car.road=car.exit;car.step=car.exitStep;car.to=car.exitTo;car.position=car.exitPosition;
                 car.offset=SideOffset(car.road);
@@ -511,6 +516,7 @@ namespace Amherst
                         car.lane=TrafficLane(car,car.position,car.to,out car.forward);
                         CountTurn(car);
                         if(StartCurve(car)){car.along=Mathf.Min(meters-before,car.arc[CurveSteps]);return;}
+                        car.returnNode99=-1;
                         FinishLane71(car);
                         car.road=car.exit;car.step=car.exitStep;car.to=car.exitTo+car.exitStep;
                         car.position=car.road.points[car.exitTo];car.offset=SideOffset(car.road);
@@ -565,6 +571,10 @@ namespace Amherst
             var p=car.position;
             var parking=data.parking17;
             float side=Vector2.Dot(car.lane-p,new Vector2(-car.forward.y,car.forward.x));
+            if(opposite99?[road.id]!=null){
+                var layout=lanes71[road.id];
+                side=(layout.count71>0?layout.outer71:data.RightLane(road.id,p,car.forward.x))-car.shift71+car.drift71;
+            }
             float travelled=0,curveAt=car.along;
             bool curve=car.curving,turned=false;
             if(curve){road=car.exit;line=road.points;to=car.exitTo;step=car.exitStep;p=car.exitPosition;}
@@ -595,7 +605,7 @@ namespace Amherst
                 }
                 pathDir[at+k]=dir;
                 var right=new Vector2(-dir.y,dir.x);
-                pathPoint[at+k]=parking!=null&&parking.On(road.id)?data.LanePoint(road.id,p,dir)+right*car.drift71:p+right*side;
+                pathPoint[at+k]=parking!=null&&parking.On(road.id)?data.LanePoint(road.id,p,dir)+right*car.drift71:p+right*Split99(road,to,step,p,dir,side,BodyWidth(car));
             }
         }
 
@@ -652,6 +662,34 @@ namespace Amherst
                 return later!=0?later<0:a.uid<b.uid;
             return Mathf.Abs(later)>.5f?later<0:TrafficFirst(false,a.forward,slot,false,b.forward,otherSlot);
         }
+        // Sweep the outgoing lane before either driver can claim the crossing.
+        int ExitBlocker99(Neighbor c){
+            if(c.ride14||!c.planned||c.curving||c.planNode<0||c.holding==c.planNode||c.exit==null||ToNode(c)>30)return 0;
+            var road=c.exit;int step=c.exitStep,to=c.exitTo+step;
+            var p=road.points[c.exitTo];
+            float left=12,width=BodyWidth(c);
+            while(left>0&&(uint)to<road.points.Length){
+                var delta=road.points[to]-p;
+                float length=Mathf.Min(2,Mathf.Min(left,delta.magnitude));
+                var dir=delta.normalized;
+                if(length>.001f){
+                    var mid=p+dir*(length*.5f);
+                    float side=ExitSide71(c,road,mid,dir.x);
+                    mid+=new Vector2(-dir.y,dir.x)*Split99(road,to,step,mid,dir,side,width);
+                    for(int j=0;j<traffic.Count;j++){
+                        var o=traffic[j];
+                        if(o==c||o.deck!=c.deck||o.speed>=.4f||(o.lane-mid).sqrMagnitude>144)continue;
+                        // A wreck or a delivery stays. Go and pass it instead of holding the junction.
+                        if(c.stuck>(o.gone||o.crash8!=0||Unloading22(o)?6:25))continue;
+                        if(Overlap(mid,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o)))return o.uid;
+                    }
+                }
+                left-=length;
+                if(delta.sqrMagnitude>4)p+=dir*length;
+                else{p=road.points[to];to+=step;}
+            }
+            return 0;
+        }
         // Returns the fastest speed at which the car may approach its node.
         float Junction(Neighbor car,int slot,float signalCap,float dt){
             if(car.holding>=0){
@@ -666,6 +704,14 @@ namespace Amherst
             bool released=float.IsPositiveInfinity(signalCap)||signalCap==4.3f;
             float hold=Mathf.Max(9,TurnEntry(car)+1);
             float approach=Mathf.Sqrt(6.4f*Mathf.Max(0,distance-hold));
+            if(car.exitBlock99!=0){
+                car.want=-1;car.held=true;
+                if(approach<.2f){
+                    car.waitReason62="blocked exit";
+                    car.waitUid62=car.meeting.blocker=car.exitBlock99;
+                }
+                return approach;
+            }
             if(!released&&distance>3){car.want=-1;return float.PositiveInfinity;}
             if(distance<5.5f){car.holding=car.planNode;car.want=-1;return float.PositiveInfinity;}
             if(car.want!=car.planNode){car.want=car.planNode;car.wantSince=trafficClock;car.waited=0;}
@@ -686,21 +732,6 @@ namespace Amherst
                     blocked=true;
                     if(approach<.2f){car.waitReason62=holds?"reserved":"priority";car.waitUid62=other.uid;}
                     if(approach<.2f)car.meeting.blocker=other.uid;
-                }
-            }
-            // Do not stop inside the junction behind a standing queue.
-            if(!blocked)for(int k=1;k<PathSteps&&!blocked;k++){
-                var p=pathPoint[slot*PathSteps+k];
-                float past=k*PathStep-distance;
-                if(past<3||past>12)continue;
-                for(int j=0;j<traffic.Count;j++){
-                    var other=traffic[j];
-                    if(other!=car&&other.deck==car.deck&&other.speed<.4f&&(other.lane-p).sqrMagnitude<2.2f*2.2f&&
-                       Vector2.Dot(other.forward,pathDir[slot*PathSteps+k])>.5f){
-                        blocked=true;
-                        if(approach<.2f){car.waitReason62="exit queue";car.waitUid62=other.uid;}
-                        break;
-                    }
                 }
             }
             if(!blocked){
@@ -759,6 +790,8 @@ namespace Amherst
                 car.meeting.blocker=0;
                 car.waitReason62="driver";car.waitUid62=0;
                 if(!car.planned&&!car.curving&&!car.gone)PlanWay(car);
+                car.exitBlock99=ExitBlocker99(car);
+                if(car.exitBlock99!=0)car.want=-1;
                 TracePath(car,i);
                 if(mannersLive22&&requestCount22<requests22.Length)RequestRoom22(car);
             }
@@ -944,7 +977,9 @@ namespace Amherst
             try{LimitManners22(car,dt,ref desired);}catch(System.Exception e){MannersFault22(e);}
             if(car.gone){car.waitReason62="route ended";car.waitUid62=0;}
             else if(car.holdFor>0||car.walk12Hit>0)car.waitReason62="impact";
-            else if(signal<.2f){car.waitReason62="signal or stop";car.waitUid62=0;}
+            else if(signal<.2f&&car.waitReason62!="blocked exit"){
+                car.waitReason62=car.driver.green71>0?"green reaction":"signal or stop";car.waitUid62=0;
+            }
             else if(desired<.2f&&car.manners22.cap<.2f&&pace>=.2f&&car.waitUid62==0)car.waitReason62="maneuver";
             else if(car.duty22!=Duty22.None&&pace<.2f&&car.waitReason62=="driver")car.waitReason62="service";
             SolidWaiting(car,signal,dt);

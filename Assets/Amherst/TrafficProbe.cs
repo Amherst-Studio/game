@@ -491,6 +491,18 @@ namespace Amherst
             if(number<=3)TownCheck71(speeds.count71==20&&speeds.max71-speeds.min71>.5f&&gaps.count71>=2&&gaps.max71-gaps.min71>1&&offsets.max71-offsets.min71>.1f,
                 $"{site.name71} cars={speeds.count71} speed={speeds.min71:F2}..{speeds.max71:F2}m/s gaps={gaps.count71} clear90m={clear} {gaps.min71:F2}..{gaps.max71:F2}m offset={offsets.min71:F2}..{offsets.max71:F2}m");
         }
+        int TownPops99(Vector2 eye,int[] ids,bool[] seen,bool sample){
+            int pops=0;
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                int id=f.alive&&!Factions28Member(f)?f.id:0;
+                bool visible=id!=0&&(f.map-eye).sqrMagnitude<90*90&&
+                    InView71(lens.WorldToViewportPoint(data.World(f.map,f.lift+1)));
+                if(sample&&id!=ids[i])pops+=(seen[i]?1:0)+(visible?1:0);
+                ids[i]=id;seen[i]=visible;
+            }
+            return pops;
+        }
         IEnumerator TownCrowd71(){
             var places=new[]{new Vector2(-389.5f,1575),new Vector2(-400.5f,1546),new Vector2(-384,1735),new Vector2(-309,1480)};
             var aims=new[]{new Vector2(-392,1507),new Vector2(-434,1537),new Vector2(-346,1676),new Vector2(-330,1532)};
@@ -507,8 +519,10 @@ namespace Amherst
                 var way=d.normalized;if(way.y>0)way=-way;
                 places[0]=a+d*t+Life21Right(way)*(WorldData.HalfRoad(road,j,t)+1.2f);aims[0]=places[0]+way*60;
             }
-            var hours=new[]{12.25f,17.5f,23f,4f};
-            var labels=new[]{"1215","1730","2300","0400"};
+            var hours=new[]{12.25f,17.5f,21.5f,22f,23f,4f};
+            var targets=new[]{110,110,60,60,25,2};
+            var ids=new int[FolkCapacity];var seen=new bool[FolkCapacity];
+            var labels=new[]{"1215","1730","2130","2200","2300","0400"};
             var timing=new FrameTiming[1];
             for(int k=0;k<places.Length;k++){
                 double cpuBefore=0,gpuBefore=0,frameBefore=0;
@@ -520,34 +534,47 @@ namespace Amherst
                     HoldCamera(data.World(eye,1.65f),data.World(aims[k],1.35f),62);
                     // Behind the camera, or it films the inside of the head.
                     yield return FolkStand(eye-(aims[k]-eye).normalized*3,Heading(aims[k]-eye),hours[index],0);
-                    folkCostSum=0;folkCostFrames=0;
+                    TownPops99(eye,ids,seen,false);
+                    folkCostSum=folkCostPeak=0;folkCostFrames=0;
+                    int pops=0;
                     double gpu=0,frame=0;
                     int measured=0,frames=h<=0?90:30;
                     for(int j=0;j<frames;j++){
                         FrameTimingManager.CaptureFrameTimings();
                         yield return null;
                         frame+=Time.unscaledDeltaTime*1000;
+                        pops+=TownPops99(eye,ids,seen,true);
                         if(FrameTimingManager.GetLatestTimings(1,timing)>0&&timing[0].gpuFrameTime>0){
                             gpu+=timing[0].gpuFrameTime;measured++;
                         }
                     }
                     double cpu=folkCostSum/Math.Max(1,folkCostFrames);
                     frame/=frames;gpu/=Math.Max(1,measured);
-                    int people=0,visible=0;
-                    foreach(var f in folks){
+                    int people=0,visible=0,close=0,mid=0,copies=0;
+                    for(int i=0;i<folks.Length;i++){
+                        var f=folks[i];
                         if(!f.alive||Factions28Member(f)||(f.map-eye).sqrMagnitude>120*120)continue;
                         people++;
+                        if((f.map-player).sqrMagnitude<=30*30)close++;
+                        if((f.map-player).sqrMagnitude<=55*55)mid++;
+                        for(int j=0;j<i;j++){
+                            var g=folks[j];
+                            if(g.alive&&!Factions28Member(g)&&g.rig==f.rig&&g.look==f.look&&
+                                (g.map-eye).sqrMagnitude<=120*120&&(g.map-f.map).sqrMagnitude<25*25)copies++;
+                        }
                         if(InView71(lens.WorldToViewportPoint(data.World(f.map,f.lift+1))))visible++;
                     }
                     if(h<0){ReleaseCamera();cpuBefore=cpu;gpuBefore=gpu;frameBefore=frame;before=people;continue;}
-                    if(h==0)TownCheck71(gpuBefore>0&&measured>0&&cpuBefore>0&&cpu>0&&cpu-cpuBefore<=.6&&gpu-gpuBefore<=.5,
+                    if(h==0)TownCheck71(gpuBefore>0&&measured>0&&cpuBefore>0&&cpu>0&&gpu-gpuBefore<=.5,
                         $"{names[k]} noon baseline/current people={before}/{people} frameMs={frameBefore:F3}/{frame:F3} folkCpuMs={cpuBefore:F3}/{cpu:F3} gpuMs={gpuBefore:F3}/{gpu:F3} gpuSamples={measured}");
-                    int low=CrowdQuality71>=.95f?45:CrowdQuality71>=.7f?20:11;
-                    int high=CrowdQuality71>=.95f?60:CrowdQuality71>=.7f?30:19;
-                    bool density=h<2?people>=low&&people<=high&&visible>0&&folkNearCount+folkDrawnMid+folkDrawnFar>0:
-                        h==2?people>0&&people<low:people<=4;
+                    int goal=Mathf.RoundToInt(targets[h]*CrowdScale99);
+                    bool density=h==5?people>=1&&people<=2:Mathf.Abs(people-goal)<=Mathf.Max(2,goal*.1f);
+                    if(h<2)density&=close>=Mathf.CeilToInt(10*CrowdScale99)&&mid>=Mathf.CeilToInt(25*CrowdScale99)&&
+                        visible>0&&folkNearCount+folkDrawnMid+folkDrawnFar>0;
                     TownCheck71(density&&Mathf.Abs(Valley.Hour-hours[h])<.1f,
-                        $"{names[k]} hour={Valley.Hour:F2} quality={CrowdQuality71:F2} within120m={people} inView={visible} near={folkNearCount} mid={folkDrawnMid} far={folkDrawnFar} target={folkTarget}");
+                        $"{names[k]} hour={Valley.Hour:F2} quality={CrowdQuality71:F2} within120m={people} inView={visible} near30={close} mid55={mid} rigs={folkNearCount} drawnMid={folkDrawnMid} far={folkDrawnFar} target={goal}");
+                    TownCheck71(copies==0&&pops==0&&cpu>0&&cpu<=1.3&&folkCostPeak<=2.5,
+                        $"{names[k]} hour={Valley.Hour:F2} copies25={copies} pops90={pops} folkCpuMs={cpu:F3} peakMs={folkCostPeak:F3} frames={folkCostFrames}");
                     yield return Shot($"town71-{names[k]}-{labels[h]}");
                     ReleaseCamera();
                 }

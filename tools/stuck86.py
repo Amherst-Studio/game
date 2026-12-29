@@ -1,6 +1,6 @@
 """Use --king95 for junctions and way ends only. Add --before for the HEAD baseline."""
 from pathlib import Path
-import json, os, subprocess, sys, tempfile
+import json, math, os, subprocess, sys, tempfile
 
 def blob(path):
     return subprocess.check_output(['git','show','HEAD:'+path])
@@ -12,6 +12,65 @@ def source(name):
 fleet = blob('Assets/StreamingAssets/Cars18/fleet.bytes')
 bodies = json.loads(fleet[8:8+int.from_bytes(fleet[4:8],'little')])['bodies']
 rules = json.loads(blob('Assets/Resources/RoadRules.json'))
+# Count distinct road pairs, including approaches whose closest points are between vertices.
+def pairs99(roads, profiles):
+    cells, pairs = {}, set()
+    for rid, (_, kind, coords, *_) in enumerate(roads):
+        direction, _, _, widths = profiles[rid][:4]
+        if kind < 1 or not direction:
+            continue
+        points = list(zip(coords[::2], coords[1::2]))
+        half = [w/2 for w in widths] if widths else [[2.85,4.3,5,5.9,7][kind]]*len(points)
+        for i, (a,b) in enumerate(zip(points,points[1:])):
+            size = math.dist(a,b)
+            if not size:
+                continue
+            f = tuple(direction*(y-x)/size for x,y in zip(a,b))
+            radius = max(half[i:i+2])
+            rows = [range(math.floor((min(x,y)-radius)/144),math.floor((max(x,y)+radius)/144)+1)
+                    for x,y in zip(a,b)]
+            for u in rows[0]:
+                for v in rows[1]:
+                    bucket = cells.setdefault((u,v), [])
+                    for oid, x, y, g, h, k in bucket:
+                        if oid==rid or (oid,rid) in pairs or f[0]*g[0]+f[1]*g[1]>-.8:
+                            continue
+                        dx,dy = y[0]-x[0],y[1]-x[1]
+                        def gap(t):
+                            px = a[0]+(b[0]-a[0])*t-x[0]
+                            py = a[1]+(b[1]-a[1])*t-x[1]
+                            q = max(0,min(1,(px*dx+py*dy)/(dx*dx+dy*dy)))
+                            return math.hypot(px-q*dx,py-q*dy)-half[i]*(1-t)-half[i+1]*t-h*(1-q)-k*q
+                        # On each projection interval the gap is convex.
+                        cuts = [0,1]
+                        slope = (b[0]-a[0])*dx+(b[1]-a[1])*dy
+                        for end in (x,y):
+                            t = ((end[0]-a[0])*dx+(end[1]-a[1])*dy)/slope
+                            if 0<t<1:
+                                cuts.append(t)
+                        cuts.sort()
+                        for lo,hi in zip(cuts,cuts[1:]):
+                            for _ in range(32):
+                                l,r = (2*lo+hi)/3,(lo+2*hi)/3
+                                if gap(l)<gap(r): hi=r
+                                else: lo=l
+                            if gap((lo+hi)/2)<0:
+                                pairs.add((oid,rid))
+                                break
+                    bucket.append((rid,a,b,f,half[i],half[i+1]))
+    return pairs
+
+if '--map99' in sys.argv:
+    routes = Path('Assets/StreamingAssets/Amherst/routes.bin')
+    if not routes.exists():
+        sys.exit(f"Missing {routes}. {sum(bool(r[0]) for r in rules['profile'])} one-way profiles lack coordinates.")
+    pairs = pairs99(json.loads(routes.read_bytes())['roads'], rules['profile'])
+    print(f'KING99 overlapping opposite one-way pairs: {len(pairs)}')
+    assert (5079,5082) in pairs
+
+assert pairs99([['',1,[0,0,0,20]],['',1,[10,20,0,0]],['',1,[15,20,15,0]]],
+               [[1,2,30,[8.53,8.53]]]*3)=={(0,1)}
+
 # The 40 mph marker by the first junction is on the first pavement profile.
 widths = rules['profile'][0][3]
 half = (widths[0]+widths[1])/4
@@ -56,11 +115,13 @@ class Math86 {
  public static float Sqrt(float v)=>MathF.Sqrt(v);
  public static float Sign(float v)=>v<0?-1:1;
  public static float Min(float a,float b)=>MathF.Min(a,b);
+ public static int Max(int a,int b)=>Math.Max(a,b);
  public static float Max(float a,float b)=>MathF.Max(a,b);
  public static float Clamp(float v,float a,float b)=>Math.Clamp(v,a,b);
  public static int Clamp(int v,int a,int b)=>Math.Clamp(v,a,b);
  public static float Clamp01(float v)=>Math.Clamp(v,0,1);
  public static int CeilToInt(float v)=>(int)MathF.Ceiling(v);
+ public static float SmoothStep(float a,float b,float t)=>Lerp(a,b,t*t*(3-2*t));
  public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);
  public static float MoveTowards(float a,float b,float d)=>a+Clamp(b-a,-d,d);
 }
@@ -108,7 +169,8 @@ support += r"""
  class Neighbor {
   public Intent manners22;
   public Duty22 duty22=Duty22.None;
-  public int uid,deck=0,crash8=0;
+  public int uid,deck=0,crash8=0,holding=-1,returnNode99=-1;
+  public int planNode,exitStep,exitTo;public bool planned;public Road exit;
   public float traveled,walk12Hit=0,stuck,length=4.5f,width=1.85f;
   public bool ride14=false;
   public Vector2 lane,forward=new(1,0);
@@ -154,6 +216,9 @@ support += traffic[traffic.index('        static float Half22'):traffic.index(' 
 support += solid[solid.index('        struct TrafficWait'):solid.index('        TrafficWait guideWait')]
 probe = source('Stuck86Probe')
 # Clear terrain for the two drivers. Extract the pair decision and shoulder distance.
+if 'bool RearBlocked99' in solid:
+    support += solid[solid.index('        bool RearBlocked99'):solid.index('        float Shoulder92')].replace('Mathf.', 'M.')
+    support += queue[queue.index('        static float Right99'):queue.index('        float Split99')].replace('Mathf.', 'M.')
 if 'void MeetPair92' in solid:
     support += solid[solid.index('        void MeetPair92'):solid.index('\n        }',solid.index('        void MeetPair92'))+10]
     support += 'float Shoulder92(Neighbor c,float travel){'+solid[solid.index('            return 1.2f;',solid.index('float Shoulder92')):solid.index('        void MeetPair92')]
@@ -167,6 +232,31 @@ life = source('TrafficLife')
 def method95(src, name):
     start = src.index("        " + name)
     return src[start:src.index("\n        }", start) + 10].replace("Mathf.", "M.")
+
+if 'int ExitBlocker99' in life:
+    support += r"""
+ class Road { public Vector2[] points; }
+ float ToNode(Neighbor c)=>7;
+ float ExitSide71(Neighbor c,Road road,Vector2 p,float east)=>0;
+ float Split99(Road road,int to,int step,Vector2 p,Vector2 dir,float side,float width)=>side;
+ void TestExit99(){
+  var c=new Neighbor{planned=true,planNode=20413,exitStep=1,exitTo=0,
+    exit=new Road{points=new Vector2[]{new(0,0),new(3,0),new(18,0)}}};
+  var o=new Neighbor{uid=47,lane=new(13,0),forward=new(-1,0)};
+  traffic.Add(c);traffic.Add(o);
+  Check(ExitBlocker99(c)==47,"nose inside first 12 m");
+  o.lane=new(15,0);Check(ExitBlocker99(c)==0,"clear beyond 12 m");
+  o.lane=new(1,2);o.forward=new(0,1);
+  Check(ExitBlocker99(c)==47,"crossing at exit mouth");
+  o.deck=1;Check(ExitBlocker99(c)==0,"separate decks");
+  o.deck=0;o.speed=2;Check(ExitBlocker99(c)==0,"moving car");
+  Console.WriteLine("PASS King99 exit sweep");
+ }
+"""
+    support += method95(life,'int ExitBlocker99').replace('o.Facing','o.forward')
+    support += life[life.index('        static bool Overlap'):life.index('        static float BodyLength')].replace('Mathf.', 'M.')
+else:
+    support += 'class Road{} void TestExit99(){}'
 
 ring = (method95(solid, "void ResolveRing95") if "ResolveRing95" in solid
         else "void ResolveRing95(Neighbor c){}")  # The old pair timer has not elapsed at two seconds.
@@ -182,7 +272,7 @@ class Replay95 {
         public float speed,along; public bool curving,playerAhead,stream;
         public string waitReason62; public Vector2 lane,forward,Facing;
         public Road road,exit; public Wait meeting=new Wait();
-        public int planAt,planNode,to,holding,want,bus30Leg=-1,manners22;
+        public int rings99,returnNode99,returnTo99,planAt,planNode,to,holding,want,bus30Leg=-1,manners22;
         public bool held,planned,gone;
         public float traveled,offset,recover79;
         public Vector2 position,exitPosition;
@@ -452,6 +542,28 @@ support += r"""
 """ + probe[probe.index('                    if(!shot'):probe.index('                        yield return Shot')].split('{',1)[1].replace('data.World(', 'World(') + """
   Side15Host.Side15RampsUp=true;
  }
+""" + (r""" void King99(){
+  var a=new Neighbor{uid=47,lane=new(-9818.46f,6554.14f)};
+  var b=new Neighbor{uid=93,lane=new(-9820.98f,6547.21f)};
+  var tail=new Neighbor{uid=85,lane=new(-9816.46f,6559.54f)};
+  a.forward=tail.forward=(b.lane-a.lane).normalized;b.forward=-a.forward;
+  b.holding=b.returnNode99=20413;
+  traffic.Add(a);traffic.Add(b);traffic.Add(tail);
+  foreach(bool swap in new[]{false,true}){
+   if(swap)MeetPair92(a,b);else MeetPair92(b,a);
+   Check(a.meeting.first==93&&b.meeting.yieldTo==47&&b.meeting.back>=12,"85 pins 47, 93 backs");
+  }
+  traffic.Add(new Neighbor{lane=b.lane-b.forward*6});
+  MeetPair92(a,b);Check(b.meeting.back==0,"both pinned");
+  float last=-1.75f;
+  for(int i=0;i<=100;i++){
+   float side=Right99(-1.75f,4.265f,2,i*.01f);
+   Check(side>=last&&side+1<=4.265f,"King lane taper");last=side;
+  }
+  Check(2*last>2,"King opposing bodies clear");
+  Console.WriteLine("PASS King99 47/93 with 85 behind, both orders, pinned pair and lane taper");
+ }
+""" if 'bool RearBlocked99' in solid else 'void King99(){}') + r"""
  void King92(){
   var leader=new Neighbor{uid=5};var peer=new Neighbor{uid=7,forward=new(-1,0)};
   ref var a=ref leader.meeting;ref var b=ref peer.meeting;a.blocker=7;b.blocker=5;
@@ -558,6 +670,7 @@ tests = r"""
  }
  static void Run(){
   new Replay95().Run();
+  new Test().King99();new Test().TestExit99();
   if(Environment.GetCommandLineArgs().Length>1)return;
   int failures=0;
   foreach(var test in new Action[]{new Test().Approach92,new Test().Solo92,new Test().Queue92,new Test().King92}){

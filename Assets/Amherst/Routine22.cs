@@ -122,11 +122,10 @@ namespace Amherst
             var t = Now22;
             if (t.Night) return Mathf.Min(2,normal);
             var d = DistrictOf(p);
+            if (Crowd71 && (d==Valley.District.Downtown || d==Valley.District.Campus)) return normal;
             if (Campus22(d) && t.At(450,1080))
                 return t.Change ? Mathf.Min(FolkCapacity-16-Factions28Bodies, Mathf.RoundToInt(normal * (Crowd71?1.30f:1.18f))) :
                     Mathf.RoundToInt(normal * .52f);
-            if (Crowd71 && d == Valley.District.Downtown)
-                return t.Market || t.Lunch ? Mathf.RoundToInt(normal * 1.04f) : normal;
             if (d == Valley.District.Downtown && t.At(570,990))
                 return t.Market || t.Lunch ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.12f)) :
                     Mathf.RoundToInt(normal * .68f);
@@ -156,7 +155,7 @@ namespace Amherst
             if (Campus22(district) && t.Change && roll < .86f)
             {
                 f.wear = (f.wear & ~Kit22) | Pack22 | Student22;
-                f.speed = 1.48f + roll * .42f;
+                f.speed = 1.35f + roll * .28f;
                 return true;
             }
             if (Crowd71 && district==Valley.District.Downtown){
@@ -194,7 +193,7 @@ namespace Amherst
             if (t.Stroll && roll < .67f)
             {
                 f.wear |= Stroll22;
-                f.speed = .87f + .27f * roll;
+                f.speed = 1.1f + .27f * roll;
                 return true;
             }
             return false;
@@ -267,9 +266,7 @@ namespace Amherst
             if (!folkReady || folkPrefill != 0 || !folkWalks.Built(Cell(p)) ||
                 !FolkFree(p,.85f) || !Clear22(p,.24f)) return null;
             bool hidden = Hidden22(p,2.5f);
-            // A parked mail van supplies the driver even while a player
-            // watches successive stops. Keep the ordinary entrance blend.
-            if (!atVan && !hidden && (coop16On && !coop16Client ? Coop16Nearest2(p) : (p-FolkEye).sqrMagnitude) < 65*65) return null;
+            if (!hidden && (p-FolkEye).sqrMagnitude < 90*90) return null;
             if (folkAlive >= Mathf.Min(FolkCapacity-2,folkTarget+coop16FarFolk))
             {
                 int take = -1;

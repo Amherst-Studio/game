@@ -231,9 +231,10 @@ namespace Amherst
             if(!Coop29AcceptCrowd(m)||Coop16Overtaken(ref coop16FolkStamp,m.stamp))return;
             int pursuer=-1;
             double now=Coop16Now;
-            // A full snapshot can take up to four ticks to cover all 96 slots.
+            // At least 24 rotating records per tick, even with 14 close interactions.
+            double expiry=m.keeper==255?.85:1.8;
             for(int i=0;i<FolkCapacity;i++){
-                if(!rotating||now-crowdHeard71[i]>.55)coop16Folk[i].on=false;
+                if(!rotating||now-crowdHeard71[i]>expiry)coop16Folk[i].on=false;
                 else if(coop16Folk[i].on&&coop16Folk[i].id==rage27Mirror)pursuer=rage27Mirror;
             }
             for(int k=0;k<m.n;k++){
@@ -261,6 +262,8 @@ namespace Amherst
                 if(f.alive&&(!s.on||f.id!=s.id||f.rig!=s.rig||f.look!=s.look)){FolkRemove(i);coop16Reported[i]=-1;}
                 if(!s.on)continue;
                 if(!f.alive){
+                    // Only the receiving camera knows which side of a guest's street is visible.
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&CrowdSeen99(s.map))continue;
                     f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.speed=1.35f;f.clock=f.think=0;f.hidden=0;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
                     f.lead=-1;f.leadId=0;f.group=0;f.beside=0;f.vel=default;coop16Reported[i]=-1;
                 }
@@ -457,19 +460,45 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ people, host
+        int CrowdShare99(Vector2 map){
+            int target=FolkWanted(map);
+            if(!coop16On||!Coop29OwnCrowd)return target;
+            // Count independent neighborhoods only within this keeper's group.
+            int demand=coop16ServerOn?0:FolkWanted(FolkEye);
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(id==Coop16Me||!g.here||!g.heard||(coop16Client?!Coop29InGroup(id):Coop29Keeper(id)!=255))continue;
+                if(!coop16ServerOn&&(g.map-FolkEye).sqrMagnitude<80*80)continue;
+                demand+=FolkWanted(g.map);
+            }
+            return demand>CrowdLimit99?Mathf.FloorToInt(target*(float)CrowdLimit99/demand):target;
+        }
+        int crowdTurn99;
         void Coop16FolkAround(){
             coop16FarFolk=0;
             foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
-            for(int id=1;id<coop16Guests.Length;id++){
+            // Survey one guest per frame so three distant fills cannot coincide.
+            for(int seat=1;seat<coop16Guests.Length;seat++){
+                int id=crowdTurn99=crowdTurn99%(coop16Guests.Length-1)+1;
                 var g=coop16Guests[id];
                 if(id==Coop16Me||!g.here||!g.heard||(coop16Client?!Coop29InGroup(id):Coop29Keeper(id)!=255))continue;
                 var map=g.map;
                 if((map-folkCentre).sqrMagnitude<80*80)continue;
                 FolkCells(map,false);
-                int near=0;
-                foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-map).sqrMagnitude<120*120)near++;
-                int cap=DistrictOf(map)==Valley.District.Downtown?54:22;
-                if(near<Mathf.Min(cap,FolkWanted(map))&&folkAlive<FolkCapacity-6)FolkSpawn(map,near<6);
+                int target=CrowdShare99(map);
+                int radius=CrowdRadius99(map,target,out int near);
+                if(near<target&&CrowdRoom99>0)FolkSpawn(map,false,target,target-near);
+                else if(near>target||radius>0&&DistrictOf(map)==Valley.District.Downtown){
+                    // Return surplus outer walkers as the evening thins or another seat joins.
+                    for(int i=0;i<folks.Length;i++){
+                        var f=folks[i];
+                        if(!f.alive||Factions28Member(f)||(f.map-map).sqrMagnitude>=120*120||
+                            Coop16Nearest2(f.map)<94*94||Interrupted22(f)||Protected22(i,f)||
+                            Coop29Held(i)||Rage27Driver(f.id)||f.state==FolkState.Crossing||CrowdSeen99(f.map))continue;
+                        FolkRemove(i);break;
+                    }
+                }
+                break;
             }
         }
     }
