@@ -354,7 +354,7 @@ namespace Amherst
             pad16LbWas=lb;
             if(pad16WheelPulse&&pad16WheelFire!=Cmd.None)pad16HeldCommands.Add(pad16WheelFire);
 
-            if(rb&&!walking){
+            if(rb&&game!=null&&game.Radio15InCabin){
                 pad16Radio=true;
                 int push=right.x<-.55f?-1:right.x>.55f?1:0;
                 if(push!=0&&push!=pad16RadioDir){pad16RadioLeft=push<0;pad16RadioRight=push>0;pad16RadioDir=push;}
@@ -409,7 +409,7 @@ namespace Amherst
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Camera);
                 if(south)pad16HeldCommands.Add(Cmd.JumpBrake);
-                pad16LookYaw=right.x;pad16LookPitch=right.y;
+                if(!pad16Radio){pad16LookYaw=right.x;pad16LookPitch=right.y;}
             }else{
                 pad16Gas=rt-lt;pad16Turn=left.x;
                 if(south)pad16HeldCommands.Add(Cmd.JumpBrake);

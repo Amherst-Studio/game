@@ -24,7 +24,7 @@ namespace Amherst
                 life21Yaw=life21Pitch=life21Nod=life21LookFor=life21LookRest=0;life21LookAt=default;
             }
         }
-        partial class Neighbor { public byte life21; public Mesh life21Dent; }
+        partial class Neighbor { public byte life21; }
         internal static bool life21ProbeQuiet;
         static bool Life21On => life21Enabled && !life21ProbeQuiet;
         static bool life21Enabled=true;

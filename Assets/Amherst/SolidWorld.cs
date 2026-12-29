@@ -434,6 +434,7 @@ namespace Amherst
 
         internal void Solid8Gather(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
             var block=active[key];
+            Props124.Gather(w,key,into);
             var tile=block.tile;
             var stems=new List<Vector2>();
             // Trees.
@@ -622,6 +623,8 @@ namespace Amherst
         // Take a breakable's drawn original away and hand back what a loose copy is made of.
         internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves,out Matrix4x4 pose,out GameObject whole){
             whole=null;mesh=crown=null;material=leaves=null;pose=s.pose;
+            if(s.source==Solid8Source.Prop&&s.element==Props124.Element)
+                return Props124.Take(s,out mesh,out material,out crown,out leaves);
             Patches21Stop();
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
@@ -1095,7 +1098,7 @@ namespace Amherst
                 var s=solid8Found[i];
                 if(s.strength>0&&(int)s.source==source&&(s.c-at).sqrMagnitude<=.001f)return s;
             }
-            return null;
+            return source==(int)Solid8Source.Prop?Props124.Remote(at,solid8):null;
         }
         void Coop29Broken(in Coop29Item t,bool add,bool impact76=false){
             if(solid8==null)return;
@@ -1139,9 +1142,12 @@ namespace Amherst
             solid8Broken++;
             if(solid8.cells.TryGetValue(s.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(s.cell);
-                if(s.source==Solid8Source.Prop&&cell.props>0)cell.props--;
+                if(s.source==Solid8Source.Prop&&s.element!=Props124.Element&&cell.props>0)cell.props--;
             }
+            bool display124=s.source==Solid8Source.Prop&&s.element==Props124.Element;
+            if(display124&&!mesh)return true;
             var go=new GameObject("Broken "+s.source){layer=Solid8DebrisLayer};
+            if(display124&&crown)go.AddComponent<Mesh30Owner>().mesh=crown;
             go.transform.SetParent(solid8Root,false);
             var m=drawn;
             var scale=new Vector3(m.GetColumn(0).magnitude,m.GetColumn(1).magnitude,m.GetColumn(2).magnitude);

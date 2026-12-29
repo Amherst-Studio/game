@@ -252,6 +252,10 @@ namespace Amherst {
                 float yaw=Angle(bodyAngle,heading+gaze)*Mathf.Rad2Deg;
                 if(Mathf.Abs(yaw)<100)target.x+=Mathf.Clamp(yaw,-22,22)*(1-pace);
             }
+            if(walking&&anim124LookTime>0&&m10State==M10.Ground&&!guns27Aiming&&!inspecting){
+                float glance=Mathf.Sin(Mathf.PI*Mathf.Clamp01(anim124LookTime/.85f));
+                target.x=Mathf.Lerp(target.x,anim124LookYaw,glance*glance);
+            }
             rig.eyes=Vector2.Lerp(rig.eyes,target,1-Mathf.Exp(-30*dt));
             rig.nod=Vector2.Lerp(rig.nod,target*.72f,1-Mathf.Exp(-5*dt));
             Quaternion frame=walking?walker.rotation:car.rotation;
@@ -305,31 +309,25 @@ namespace Amherst {
             public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=guest==null?game.walker.position.y:guest.body.position.y;
-                float lift,grip,floor,toeFloor;
-                bool onToe;
-                Quaternion turn;
-                Vector3 pin;
-                if(guest==null){
-                    pin=game.Folk9Pin(side,a,ref b,baseY,out lift,out turn);
-                    grip=game.Folk9Grip(side);onToe=game.Folk9OnToe(side);
-                    a+=pin;b+=pin;
-                    floor=game.FootSurface(a);toeFloor=game.FootSurface(b);
-                }else{
-                    // A guest can be on a different floor. Use their own contacts and height.
-                    var s=guest.steps48;
-                    bool left=side.sign<0;
-                    ref var foot=ref (left?ref s.soles.left:ref s.soles.right);
-                    bool down=(s.gait.contact&(left?1:2))!=0;
-                    bool free=left?!s.soles.right.Stepping:!s.soles.left.Stepping;
-                    float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
-                    b=foot.Turn(a,b,Mathf.Min(heel,toe),down,dt);
-                    turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
-                    pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,guest.body.forward),
-                        down,s.gait.move>.5f?.24f:.12f,free,dt);
-                    lift=foot.lift;grip=foot.Grip;onToe=foot.OnToe;
-                    a+=pin;b+=pin;
-                    floor=game.GuestFloor48(a,baseY);toeFloor=game.GuestFloor48(b,baseY);
-                }
+                bool left=side.sign<0;
+                var state=guest?.steps48;
+                ref var soles=ref (guest==null?ref game.anim124Floor:ref state.soles);
+                ref var foot=ref (left?ref soles.left:ref soles.right);
+                ref var other=ref (left?ref soles.right:ref soles.left);
+                var gait=guest==null?game.folk9Gait:state.gait;
+                var mount=guest==null?game.walker:guest.body;
+                bool down=(gait.contact&(left?1:2))!=0;
+                float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
+                b=foot.Turn(a,b,Mathf.Min(heel,toe),down,dt);
+                var turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
+                var pin=foot.Solve(a,b,heel,toe,Vector3.Dot(a-side.thigh.position,mount.forward),
+                    down,gait.move>.5f?.24f:.12f,!other.Stepping,dt);
+                float lift=foot.lift,grip=foot.Grip;
+                bool onToe=foot.OnToe;
+                side.planted=foot.Planted;
+                a+=pin;b+=pin;
+                float floor=guest==null?game.FootSurface(a):game.GuestFloor48(a,baseY);
+                float toeFloor=guest==null?game.FootSurface(b):game.GuestFloor48(b,baseY);
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
                 // Tilt planted feet onto ramps. On discontinuous stair risers
                 // lift the foot to the higher tread instead of tipping it 90°.
@@ -338,10 +336,13 @@ namespace Amherst {
                 // A shoe the clip has down is put right down.
                 settle=clearance>0?Folk9Foot.Settle(clearance,grip):0;
                 a.y-=settle;b.y-=settle;clearance-=settle;
+                foot.Anim124Surface(ref floor,ref toeFloor);
                 float incline=toeFloor-floor;
+                bool ramp=sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f;
+                incline=foot.Anim124Slope(ramp?incline:0,dt);
                 Quaternion tilt=Quaternion.identity;
                 // A shoe up on its toe has no sole on the ramp any more: the tilt fades as the heel rises.
-                if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f)
+                if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)>.0001f)
                     tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
                 // It turns about the toe when that is what stands.
@@ -351,11 +352,15 @@ namespace Amherst {
                 // Preserve the sampled swing as it leaves the ground.
                 float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);
                 if(low<.003f)raise=Mathf.Max(raise,Mathf.Min(.209f,.003f-low));
+                // Lift a swinging toe before it reaches the next curb.
+                if(guest==null&&!down&&lift>0&&game.m10Speed>.2f&&game.m10Speed<3){
+                    float lip=game.FootSurface(b+mount.forward*.14f)-toeFloor;
+                    if(lip>.045f&&lip<=.22f)lift+=lip*Mathf.SmoothStep(0,1,lift/.03f);
+                }
                 bodyRise=lift>0?0:raise;
                 goal=a+Vector3.up*Mathf.Max(raise,lift>0?lift-low:raise);
                 if(guest==null&&game.floor==null){
                     var placed=goal;
-                    var mount=game.walker;
                     float weight=game.town.HawthornSole(mount.position,mount.forward,side.sign,
                         game.gaitBlend,side.heelHeight,ref placed);
                     if(weight>0){
@@ -364,6 +369,9 @@ namespace Amherst {
                         bodyRise=Mathf.Lerp(bodyRise,-.063f,weight);
                     }
                 }
+                var smooth=goal;
+                smooth.y=foot.Anim124Height(goal.y,dt);
+                goal=smooth;
             }
         }
         float GuestFloor48(Vector3 point,float height){
@@ -380,19 +388,19 @@ namespace Amherst {
         void PlantFeet(CastRig rig,float dt,bool guest=false){
             var left=new FootTarget(this,rig.left,guest?rig:null,dt);
             var right=new FootTarget(this,rig.right,guest?rig:null,dt);
-            // The lower planted foot limits how far down the hips can sit
-            // before reaching the leg extension limit.
+            ref var soles=ref (guest?ref rig.steps48.soles:ref anim124Floor);
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
-            float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
-            ref float sink=ref (guest?ref rig.steps48.soles.sink:ref walk23Sink);
-            ref float rate=ref (guest?ref rig.steps48.soles.sinkSpeed:ref walk23SinkSpeed);
-            sink=Folk9Foot.Sink(sink,ref rate,Mathf.Max(left.settle,right.settle),dt);
-            rig.body.position+=Vector3.up*rise;
-            rig.pelvis.position+=Vector3.down*sink;
-            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
+            float baseY=guest?rig.body.position.y:walker.position.y;
+            float rise=soles.Anim124Height(baseY,Mathf.Clamp(.55f*low+.23f*high,-.155f,.155f),dt);
+            soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
+            rig.pelvis.position+=Vector3.up*(rise-soles.sink);
+            float drop=Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
+            rig.pelvis.position-=Vector3.up*soles.Anim124Drop(drop,dt);
             var mount=guest?rig.body:walker;
             SetFoot(rig.left,left,mount);SetFoot(rig.right,right,mount);
+            soles.left.Anim124Solved(rig.left.ankle.position,rig.left.toe.position);
+            soles.right.Anim124Solved(rig.right.ankle.position,rig.right.toe.position);
             if(!guest)FootHooks(rig);
         }
 

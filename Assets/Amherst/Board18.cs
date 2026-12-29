@@ -63,20 +63,20 @@ namespace Amherst
             Pieces18 cutting38;
             int cutFrame38=-1;
             bool requested38;
-            Pieces18 Cut18(int id,Mesh dent){
+            Pieces18 Cut18(int id,Mesh dent,Mesh deform124Pane){
                 var b=Cars18.Body(id);
                 var made=new Pieces18{id=id,root=new GameObject("Open "+b.name).transform,parts=new Transform[b.pieces.Length]};
                 made.root.SetParent(Home18,false);
                 made.root.gameObject.SetActive(false);
                 made.source=dent;
                 if(dent)made.temporary=new List<Mesh>();
-                made.cut=Slice38(made);
+                made.cut=Slice38(made,deform124Pane);
                 return made;
             }
-            IEnumerator<bool> Slice38(Pieces18 made){
+            IEnumerator<bool> Slice38(Pieces18 made,Mesh deform124Pane){
                 var q=parts[made.id*Levels];var b=Cars18.Body(made.id);
                 var shell=new Doors18.Whole(made.source?made.source:q.shell);
-                var windows=new Doors18.Whole(q.windows);
+                var windows=new Doors18.Whole(deform124Pane?deform124Pane:q.windows);
                 yield return true;
                 // The index lists hold the body and then every piece, in the paint, in the trim after it and in the glass.
                 int paint=0,trim=b.bodyIndices,pane=0;
@@ -111,7 +111,7 @@ namespace Amherst
                 if(m.temporary!=null)foreach(var mesh in m.temporary){Object.Destroy(mesh);Player18.live38--;}
             }
             // Keep the whole car visible until every panel is ready.
-            Pieces18 Prepare38(int id,Mesh dent){
+            Pieces18 Prepare38(int id,Mesh dent,Mesh deform124Pane){
                 foreach(var m in pieces18)
                     if(m.id==id&&ReferenceEquals(m.source,dent)&&!m.wanted){m.wanted=true;return m;}
                 if(cutting38!=null&&(cutting38.id!=id||!ReferenceEquals(cutting38.source,dent)))return null;
@@ -119,7 +119,7 @@ namespace Amherst
                 if(cutFrame38==Time.frameCount||Homecoming.impactFrame38==Time.frameCount)return null;
                 cutFrame38=Time.frameCount;
                 long start=System.Diagnostics.Stopwatch.GetTimestamp();
-                cutting38??=Cut18(id,dent);
+                cutting38??=Cut18(id,dent,deform124Pane);
                 while(cutting38.cut.MoveNext()){
                     if(dent&&System.Diagnostics.Stopwatch.GetTimestamp()-start>=System.Diagnostics.Stopwatch.Frequency/1000)return null;
                 }

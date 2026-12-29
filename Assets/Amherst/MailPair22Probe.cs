@@ -36,22 +36,23 @@ namespace Amherst{
             missions13Day=routineFallbackDay22=1;routineLastHour22=missions13Hour=9.6f;missions13ClockWait=0;
             Valley.RequestHour(9.6f,true);Valley.RequestWeather(0,true);
             yield return null;
+            bool far=Valley.Has("-mailFar124Probe");
             var r=rounds22[2];
             float end=Time.realtimeSinceStartup+MailPairStay*MailPairStreets.Length+60;
             int vans=0,most=0,couriers=0,extra=0;bool success=false;string best="no van came";
             while(!success&&Time.realtimeSinceStartup<end){
                 // The whole test happens in the mail's hours.
                 if(Valley.Hour>10.6f){routineLastHour22=missions13Hour=9.6f;Valley.RequestHour(9.6f,true);}
-                // Beyond 330 to 400 m a guest keeps the people around him himself and the host has no yards there.
-                // So the host walks along at 230 m: out of reach of the guest's street, still running it.
+                // The far run needs a real keeper and unloaded host yards.
                 var ward=coop16Guests[1].map;float apart=(ward-player).magnitude;
-                if(!r.HasCar&&(apart<190||apart>300)){
-                    Place(ward+new Vector2(0,ward.y>3000?-230:230),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
+                if(!r.HasCar&&(far?apart<900||apart>1500:apart<190||apart>300)){
+                    Place(ward+new Vector2(0,(ward.y>3000?-1:1)*(far?1200:230)),0);walking=true;speed=0;ParkAside(player+Vector2.right*35,Vector2.up);
                     yield return Coop16Until(()=>town.Queued==0,30);
                     if(ProbePavement22(player,out var spot,out _)&&(spot-ward).magnitude>190)Place(spot,0);
                     walking=true;Debug.Log($"PROBE INFO mail host {(player-ward).magnitude:F0} m from the guest, guest's yards loaded={town.Resident(Cell(ward))}");
                 }
                 if(!r.HasCar){yield return null;continue;}
+                bool remote=net124Keeper==1&&!town.Resident(Cell(r.stop.target));
                 var van=r.car;int uid=van.uid,visits=mailboxVisits22,outs=0,windows=0;vans++;
                 var guest=coop16Guests[1].map;
                 float toGuest=(r.stop.centre-guest).magnitude,toHost=(r.stop.centre-player).magnitude,beside=99,near=99;
@@ -60,9 +61,10 @@ namespace Amherst{
                 Debug.Log($"PROBE INFO mail van {vans} uid={uid} stop={r.stop.centre:F0} guest={toGuest:F0} m, host={toHost:F0} m, window={r.stop.window}");
                 while(Time.realtimeSinceStartup<give&&van.uid==uid&&traffic.Contains(van)&&van.crash8==0){
                     if(r.HasCar&&r.parked&&van.speed<.1f)stopped=true;
-                    bool has=r.HasWorker;
-                    if(has&&!was){
-                        outs++;beside=Mathf.Min(beside,(r.worker.map-van.position).magnitude);
+                    bool has=far?DriverOut23(van):r.HasWorker;
+                    if(has&&!was)outs++;
+                    if(has&&!was&&r.HasWorker){
+                        beside=Mathf.Min(beside,(r.worker.map-van.position).magnitude);
                         near=Mathf.Min(near,(r.worker.map-coop16Guests[1].map).magnitude);
                     }
                     was=has;if(r.HasCar)left=MailWhere22(r);
@@ -78,7 +80,8 @@ namespace Amherst{
                 string line=$"boxes={counted} on foot={outs} by window={windows} guest={toGuest:F0} m host={toHost:F0} m courier {beside:F1} m from the van, {near:F0} m from the guest aboard={back} droveOn={on} {left}";
                 Debug.Log($"PROBE INFO mail van {vans} done: {line}");
                 if(counted>most||vans==1){most=counted;best=line;}
-                success=stopped&&on&&outs>0&&toGuest<160&&(player-coop16Guests[1].map).magnitude>150;
+                success=stopped&&on&&outs>0&&toGuest<160&&(!far||remote)&&
+                    (player-coop16Guests[1].map).magnitude>(far?900:150);
                 if(success)best=line;
                 while(!success&&r.HasCar&&van.uid==uid&&traffic.Contains(van)&&Time.realtimeSinceStartup<end)yield return null;
             }

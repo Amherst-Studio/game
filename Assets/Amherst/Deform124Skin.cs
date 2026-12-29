@@ -1,0 +1,190 @@
+using System;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Amherst
+{
+    // All panels bind in the same car space, including both copies of every seam.
+    internal sealed class Deform124Skin : IDisposable
+    {
+        const int Batch=512;
+        const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds;
+        struct Weight { public int cell; public float3 t; }
+        struct Box { public float3 lo,hi; }
+
+        NativeArray<Vector3> rest,flat,work,normals;
+        NativeArray<Vector4> stockTangents,tangents;
+        NativeArray<int> triangles;
+        NativeArray<Weight> weights;
+        NativeArray<Box> boxes;
+        readonly float3x3 toBody,fromBody;
+        readonly float3 scale;
+        readonly Bounds original;
+        JobHandle pending;
+
+        internal NativeArray<Vector3> Rest=>rest;
+        internal NativeArray<Vector3> Flat=>flat;
+        internal NativeArray<Vector3> Work=>work;
+        internal NativeArray<Vector3> Normals=>normals;
+        internal NativeArray<int> Triangles=>triangles;
+        internal int MeshBytes { get; }
+
+        static NativeArray<T> Buffer<T>(int n) where T:unmanaged =>
+            new NativeArray<T>(n,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+
+        internal Deform124Skin(Mesh readable,Matrix4x4 toBody,Bounds cage)
+        {
+            original=readable.bounds;
+            this.toBody=new float3x3((Vector3)toBody.GetColumn(0),(Vector3)toBody.GetColumn(1),(Vector3)toBody.GetColumn(2));
+            fromBody=math.inverse(this.toBody);
+            scale=new float3(4,3,8)/math.max((float3)cage.size,.001f);
+            int n=readable.vertexCount;
+            try {
+                rest=Buffer<Vector3>(n); flat=Buffer<Vector3>(n);
+                work=Buffer<Vector3>(n); normals=Buffer<Vector3>(n);
+                weights=Buffer<Weight>(n); boxes=Buffer<Box>((n+Batch-1)/Batch);
+                using(var snapshot=Mesh.AcquireReadOnlyMeshData(readable)){
+                    var data=snapshot[0];
+                    data.GetVertices(rest); data.GetNormals(flat);
+                    work.CopyFrom(rest); normals.CopyFrom(flat);
+                    int nt=data.HasVertexAttribute(VertexAttribute.Tangent)?n:0;
+                    stockTangents=Buffer<Vector4>(nt); tangents=Buffer<Vector4>(nt);
+                    if(nt>0)data.GetTangents(stockTangents);
+                    int count=0;
+                    for(int s=0;s<data.subMeshCount;s++)count+=data.GetSubMesh(s).indexCount;
+                    triangles=Buffer<int>(count);
+                    for(int s=0,at=0;s<data.subMeshCount;s++){
+                        int length=data.GetSubMesh(s).indexCount;
+                        if(length>0)data.GetIndices(triangles.GetSubArray(at,length),s,true);
+                        at+=length;
+                    }
+                    // Include CPU and GPU payloads of the readable copy. Shared stock is paid for once.
+                    int stride=0;
+                    for(int s=0;s<data.vertexBufferCount;s++)stride+=data.GetVertexBufferStride(s);
+                    int copy=n*stride+count*(data.indexFormat==IndexFormat.UInt16?2:4);
+                    MeshBytes=64*n+32*nt+4*count+24*boxes.Length+2*copy;
+                }
+                pending=new Bind {
+                    rest=rest,weights=weights,frame=this.toBody,offset=(float3)(Vector3)toBody.GetColumn(3)-(float3)cage.min,scale=scale
+                }.ScheduleParallel(n,Batch,default);
+            } catch {
+                Dispose();
+                throw;
+            }
+        }
+
+        [BurstCompile]
+        struct Bind : IJobFor
+        {
+            [ReadOnly] public NativeArray<Vector3> rest;
+            [WriteOnly] public NativeArray<Weight> weights;
+            public float3x3 frame;
+            public float3 offset,scale;
+            public void Execute(int i){
+                float3 grid=(math.mul(frame,(float3)rest[i])+offset)*scale;
+                float3 p=math.clamp(grid,0,new float3(4,3,8));
+                int3 a=math.min((int3)p,new int3(3,2,7));
+                // Outside the cage the nearest face carries the trim with it.
+                int clipped=math.bitmask(new bool4(grid!=p,false));
+                weights[i]=new Weight{cell=a.x+5*a.y+20*a.z+(clipped<<8),t=p-a};
+            }
+        }
+
+        [BurstCompile]
+        struct Bend : IJobFor
+        {
+            [ReadOnly] public NativeArray<Weight> weights;
+            [ReadOnly] public NativeArray<Vector3> rest,flat,nodes;
+            [ReadOnly] public NativeArray<Vector4> stockTangents;
+            // A batch owns one contiguous run of vertices and one bounds record.
+            [WriteOnly,NativeDisableParallelForRestriction] public NativeArray<Vector3> work,normals;
+            [WriteOnly,NativeDisableParallelForRestriction] public NativeArray<Vector4> tangents;
+            [WriteOnly] public NativeArray<Box> boxes;
+            public float3x3 toBody,fromBody;
+            public float3 scale;
+
+            public void Execute(int batch){
+                int start=batch*Batch,end=math.min(start+Batch,rest.Length);
+                float3 lo=new float3(float.MaxValue),hi=-lo;
+                for(int i=start;i<end;i++){
+                    var w=weights[i]; int k=w.cell&255; var t=w.t;
+                    float3 a=nodes[k],b=nodes[k+5],c=nodes[k+20],d=nodes[k+25];
+                    float3 ax=(float3)nodes[k+1]-a,bx=(float3)nodes[k+6]-b;
+                    float3 cx=(float3)nodes[k+21]-c,dx=(float3)nodes[k+26]-d;
+                    a+=ax*t.x; b+=bx*t.x; c+=cx*t.x; d+=dx*t.x;
+                    float3 rear=math.lerp(a,b,t.y),front=math.lerp(c,d,t.y);
+                    float3 p=(float3)rest[i]+math.mul(fromBody,math.lerp(rear,front,t.z));
+                    work[i]=p; lo=math.min(lo,p); hi=math.max(hi,p);
+
+                    // Differentiate the same eight weights. The cofactor transforms the
+                    // authored normal without rounding hard edges or splitting UV seams.
+                    var rate=math.select(scale,0f,((w.cell>>8)&new int3(1,2,4))!=0);
+                    float3 gx=math.lerp(math.lerp(ax,bx,t.y),math.lerp(cx,dx,t.y),t.z)*rate.x;
+                    float3 gy=math.lerp(b-a,d-c,t.z)*rate.y,gz=(front-rear)*rate.z;
+                    var j=float3x3.identity+math.mul(fromBody,math.mul(new float3x3(gx,gy,gz),toBody));
+                    float3 source=flat[i];
+                    var cofactor=new float3x3(math.cross(j.c1,j.c2),math.cross(j.c2,j.c0),math.cross(j.c0,j.c1));
+                    var normal=math.normalizesafe(math.mul(cofactor,source),source);
+                    normals[i]=normal;
+                    if(stockTangents.Length==0)continue;
+                    float4 original=stockTangents[i];
+                    var along=math.mul(j,original.xyz);
+                    tangents[i]=new float4(math.normalizesafe(along-normal*math.dot(normal,along),original.xyz),original.w);
+                }
+                boxes[batch]=new Box{lo=lo,hi=hi};
+            }
+        }
+
+        internal JobHandle Schedule(NativeArray<Vector3> displacement,JobHandle after=default){
+            var job=new Bend {
+                weights=weights,rest=rest,flat=flat,stockTangents=stockTangents,nodes=displacement,
+                work=work,normals=normals,tangents=tangents,boxes=boxes,toBody=toBody,fromBody=fromBody,scale=scale
+            };
+            pending=job.ScheduleParallel(boxes.Length,1,JobHandle.CombineDependencies(pending,after));
+            return pending;
+        }
+
+        internal void Upload(Mesh target){
+            pending.Complete();
+            var bounds=original;
+            if(boxes.Length>0){
+                var box=boxes[0];
+                for(int i=1;i<boxes.Length;i++){
+                    var other=boxes[i];
+                    box.lo=math.min(box.lo,other.lo); box.hi=math.max(box.hi,other.hi);
+                }
+                bounds.SetMinMax(box.lo,box.hi);
+            }
+            Write(target,bounds);
+        }
+
+        void Write(Mesh target,Bounds bounds){
+            target.SetVertices(work,0,work.Length,Flags);
+            target.SetNormals(normals,0,normals.Length,Flags);
+            if(tangents.Length>0)target.SetTangents(tangents,0,tangents.Length,Flags);
+            target.bounds=bounds;
+        }
+
+        internal void RestoreTangents(Mesh target){
+            if(stockTangents.Length>0)target.SetTangents(stockTangents,0,stockTangents.Length,Flags);
+        }
+
+        internal void Reset(Mesh copy){
+            pending.Complete();
+            work.CopyFrom(rest); normals.CopyFrom(flat);
+            if(tangents.Length>0)tangents.CopyFrom(stockTangents);
+            Write(copy,original);
+        }
+
+        public void Dispose(){
+            pending.Complete();
+            Burst21.Free(ref rest); Burst21.Free(ref flat); Burst21.Free(ref work); Burst21.Free(ref normals);
+            Burst21.Free(ref stockTangents); Burst21.Free(ref tangents); Burst21.Free(ref triangles);
+            Burst21.Free(ref boxes); Burst21.Free(ref weights);
+        }
+    }
+}

@@ -19,6 +19,7 @@ namespace Amherst
             if(looseSlot>=0)Homecoming.Game?.ProbeContact79(looseSlot,hit,false);
 #endif
             if(looseSlot<0)Homecoming.Game?.Crash8Contact(hit,false);
+            else Homecoming.Game?.Wreck31LooseContact(looseSlot,hit);
         }
     }
     // Per frame effects, after the camera has been posed by Update.

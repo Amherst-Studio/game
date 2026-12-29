@@ -209,6 +209,8 @@ namespace Amherst
         }
         partial void Coop29LawJoined(int seat){coop29Description[seat]=-1;}
         partial void Coop29LawGone(int seat){
+            net124Routes[seat]=default;
+            if(!coop16Client&&net124Keeper==seat)EndRound22(rounds22[2]);
             Coop29ClearGuest(seat);Coop29ReleaseSeat(seat);
             coop29Description[seat]=-1;coop29Groups[seat]=coop29Links[seat]=0;coop29OutUntil[seat]=0;
             if(rage27Guest==coop16Guests[seat])Rage27Reset();

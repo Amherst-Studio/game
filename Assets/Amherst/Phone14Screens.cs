@@ -51,7 +51,7 @@ namespace Amherst
                     case Screen14.Settings:Settings14();break;
                     case Screen14.Giver:Giver47();break;
                     case Screen14.Journal:Journal31();break;
-                    case Screen14.Vehicles:Vehicles14();break;
+                    case Screen14.Vehicles:Summon124List();break;
                     case Screen14.Market:Market15Draw();break;
                     case Screen14.Feed:FeedDraw21();break;
                 }
@@ -301,7 +301,7 @@ namespace Amherst
             const float Head=66;float high=SheetHigh14-(ride14.Wanted?92:26);
             Open14(0,Head,SheetWide14,high-Head);
             var centre=player;float zoom=.40f;
-            bool car=rideCar14!=null&&ride14.Wanted;
+            bool car=rideCar14!=null&&(ride14.Wanted||summon124Active);
             if(car&&!aboard14){
                 // Both in the picture: the player and the car, or the corner to walk to.
                 var other=meetAt14!=null&&ride14.state==Ride14.Waiting?meet14:rideCar14.lane;
@@ -330,7 +330,7 @@ namespace Amherst
                 Debug.LogError("Missing phone map texture in Resources: "+(fine?"Central":"PioneerValley"));
                 i5bMissingMap=true;
             }
-            if(car&&track14!=null&&!stand14){
+            if(car&&track14!=null&&!stand14&&!summon124Active){
                 float end=roam14?Mathf.Min(track14.Length,s14+500):stop14;
                 float gap=Mathf.Max(3.2f/zoom,(end-s14)/260);
                 for(float s=s14;s<end;s+=gap){
@@ -353,7 +353,7 @@ namespace Amherst
             }
             Collect31();
             if(car){
-                var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
+                var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,summon124Active?AppColor14[4]:friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
                 float w=15;Mark14(Icons14.Car,g.x-w*.5f,g.y-w*.5f,w,Color.white);
             }
             var symbols=i5bSheet.Element<Symbols31>(0,0,SheetWide14,high-Head);
@@ -424,19 +424,6 @@ namespace Amherst
                 Block14(10,324,SheetWide14-20,96,12,new Color(.36f,.12f,.13f));
                 Word14("Contacts could not be read",22,330,SheetWide14-44,20,12.5f,White14,true);
                 Word14(Friends14.trouble,22,350,SheetWide14-44,64,11,White14,false,TextAnchor.UpperLeft,true);
-            }
-        }
-        void Vehicles14(){
-            Head14("My vehicles");
-            int f=focus14[(int)Screen14.Vehicles];
-            for(int i=0;i<OwnCount78;i++){
-                float y=74+(i-Mathf.Clamp(f-2,0,Mathf.Max(0,OwnCount78-5)))*64;
-                if(y<74||y>=74+5*64)continue;
-                Row14(i,y,58,f==i);
-                Block14(20,y+10,38,38,10,OwnRow78==i?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
-                Mark14(Icons14.Car,28,y+18,22,Color.white);
-                Word14(NameOf78(ModelAt78(i)),68,y+10,150,20,14,White14,true);
-                Word14(OwnRow78!=i?"Switch to this car":walking||street13Other?"Route to parked car":"Currently driving",68,y+29,150,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.

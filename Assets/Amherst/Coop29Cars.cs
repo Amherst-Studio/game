@@ -50,9 +50,9 @@ namespace Amherst
         }
         // The other players, to the host's cars.
         void Coop16Obstacles(Neighbor car,Vector2 lane,Vector2 dir,Overpasses.Deck level,ref float following,ref bool wait){
-            for(int id=1;id<coop16Guests.Length;id++){
+            for(int id=coop16Client?0:1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(!g.here||!g.heard||(g.flags&(F16Walking|F16Riding))!=F16Walking||Coop29Phone(g))continue;
+                if(id==Coop16Me||!g.here||!g.heard||(g.flags&(F16Walking|F16Riding))!=F16Walking||Coop29Phone(g))continue;
                 var rel=g.map-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
@@ -127,6 +127,7 @@ namespace Amherst
                 var m=coop29Mounts[i];var p=Coop29At(m);
                 Coop29Box(data.World(p,0),data.Orientation(p,m.yaw),-1,-1,0,true);
             }
+            Summon124Boxes();
             for(int i=coop29SolidCount;i<was;i++)if(coop29Solids[i].collider)coop29Solids[i].collider.enabled=false;
         }
         readonly double[] coop29Bumped=new double[PoolCars];
@@ -166,12 +167,13 @@ namespace Amherst
             for(int pass=0;pass<2;pass++)
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
-                if((car.bus30Leg>=0)!=(pass==0))continue;
-                if(car.ride14&&aboard14)continue;
+                if((car.bus30Leg>=0||car.duty22==Duty22.Mail&&rounds22[2].car==car)!=(pass==0))continue;
+                if(car.ride14&&(aboard14||summon124Active))continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                int look=Cars124Code(car.type,paint);
+                w.U16(car.uid&0xffff);w.Byte((look>>4)|((look&15)<<4));w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
                 // After the records: the round (bits 0-3), the horn, an empty seat and the moving door.
                 float swing=Swing38(car);
                 carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0)|(swing<0?64:swing>0?128:0));
@@ -200,7 +202,9 @@ namespace Amherst
             int count=0;
             for(int i=0;i<n&&r.Ok;i++){
                 var c=new Coop16Car();
-                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
+                c.uid=r.U16();int look=r.Byte();
+                int pair=Cars124Appearance((look>>4)|((look&15)<<4));
+                c.type=pair&255;c.color=pair>>8;c.flags=r.Byte();
                 c.road=r.U16();c.road|=r.Byte()<<16;
                 if((c.flags&2)!=0){
                     c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
@@ -279,6 +283,7 @@ namespace Amherst
                 }
                 traffic.Add(car);
             }
+            if(RoutineOn22&&dt>0)try{Net124GuestMail(dt);}catch(System.Exception e){RoutineFault22(e);}
             // The car a friend fetches us in is ours alone: it is not in what the host sends.
             if(rideCar14!=null){
                 if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);

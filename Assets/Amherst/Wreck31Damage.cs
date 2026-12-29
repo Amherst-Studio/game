@@ -10,6 +10,8 @@ namespace Amherst
         public enum Step { Sound, Rattle, Steam, Smoke, Dead, Fire, Wreck }
         public float engine,cooling,fuel,left,right,steeringOffset;
         public readonly float[] wheel=new float[4];
+        internal byte[] deform124;
+        internal int deform124Parts;
         public float fire,ash,cycle;
         public bool exploded;
         public const float Fuse=15,Breakdown=.8f;
@@ -86,13 +88,19 @@ namespace Amherst
         // Save only cold mechanical state. A burning vehicle loads disabled, without a live fuse.
         public string Save(){
             var fields=new[]{engine,cooling,fuel,left,right,steeringOffset,wheel[0],wheel[1],wheel[2],wheel[3],exploded?1:0,Burning?1:0};
-            return string.Join(",",Array.ConvertAll(fields,x=>x.ToString("R",CultureInfo.InvariantCulture)));
+            var text=string.Join(",",Array.ConvertAll(fields,x=>x.ToString("R",CultureInfo.InvariantCulture)));
+            return deform124==null?text:text+","+Convert.ToBase64String(deform124);
         }
         public static Wreck31Damage Load(string value,bool legacy=false){
             var d=new Wreck31Damage();
             if(string.IsNullOrEmpty(value))return d;
             var fields=value.Split(',');
-            if(fields.Length!=12)return d;
+            if(fields.Length!=12&&fields.Length!=13)return d;
+            if(fields.Length==13&&fields[12].Length==1444){
+                try{d.deform124=Convert.FromBase64String(fields[12]);}
+                catch(FormatException){d.deform124=null;}
+                if(d.deform124?.Length!=1082)d.deform124=null;
+            }
             float Read(int i)=>float.TryParse(fields[i],NumberStyles.Float,CultureInfo.InvariantCulture,out float x)&&!float.IsNaN(x)?
                 i==5?Math.Max(-2.5f,Math.Min(2.5f,x)):Clamp(x):0;
             d.engine=Read(0);d.cooling=Read(1);d.fuel=Read(2);d.left=Read(3);d.right=Read(4);

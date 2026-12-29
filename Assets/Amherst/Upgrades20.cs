@@ -140,6 +140,7 @@ namespace Amherst
         }
         void Wreck31SaveKept(){
             if(upgrades20Book==null)return;
+            Deform124Flush();
             int seat=coop16Client?wreck31GuestSeat:0;
             for(int i=0;i<upgrades20Book.cars.Count;i++){
                 var c=upgrades20Book.cars[i];

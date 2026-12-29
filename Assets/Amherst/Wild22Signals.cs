@@ -217,13 +217,8 @@ namespace Amherst
             speed = Vector3.Dot(changed, rot * Vector3.forward);
             // Only the player's panels. The normal impact dispatcher also
             // breaks glass, emits debris and may touch an unrelated collider.
-            int which = touring ? 1 : 0;
-            if (crash8Built && Crash8On && crash8Bodies[which] != null && crash8Blows.Count < 8)
-            {
-                crash8Blows.Enqueue(new Crash8Blow { which = which, centre = local, inward = normal,
-                    dv = Mathf.Clamp(5.6f + flat * .16f, 5.9f, 10) });
-                crash8DentHits++;
-            }
+            if (crash8Built && Crash8On)
+                Wreck31Impact(centre + rot * local,rot * normal,Mathf.Clamp(5.6f + flat * .16f,5.9f,10),Wreck31Post);
             Crash8Sound(centre + rot * local, rot * normal, Mathf.Clamp(loss, 1.1f, 4));
             return true;
         }

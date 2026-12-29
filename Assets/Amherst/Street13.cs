@@ -222,7 +222,7 @@ namespace Amherst
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
         static string BlowCause76(int how)=>how switch{
-            3=>"stabbed",4=>"runover",5 or >=36 and <=40=>"shot",_=>null
+            3=>"stabbed",4=>"runover",5 or >=36 and <=41=>"shot",_=>null
         };
         void Street13Hurt(float amount,string cause76=null){
             if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
