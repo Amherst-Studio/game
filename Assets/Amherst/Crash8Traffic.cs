@@ -275,6 +275,10 @@ namespace Amherst
         void Crash8Retire(int i){
             var s=crash8Cars[i];
             var c=s.car;
+            // Release moves a kept car's damage to its new parking spot.
+            if(!coop16On&&s.parked&&s.kept==null&&s.wreck31Key>0&&
+                Wreck31At(s.wreck31Key) is Wreck31Damage d&&!d.Burning&&!d.exploded)
+                Wreck31Forget(s.wreck31Key);
             Crash8Release(i);
             if(c!=null)traffic.Remove(c);
             crash8Retired++;

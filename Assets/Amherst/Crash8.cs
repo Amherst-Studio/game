@@ -304,7 +304,7 @@ namespace Amherst
             crash8Window=crash8Hot=crash8Flipped=0;crash8Told=false;crash8Stuck=0;
             crash8Safe=new Vector3(player.x,0,-player.y);
             deform124Other=default;
-            if(!street13Other&&!missions13Lent&&Wreck31Current==null)Crash8Mend(touring?1:0);
+            if(!FleetOwn78&&!street13Other&&!missions13Lent&&Wreck31Current==null)Crash8Mend(touring?1:0);
         }
     }
     public sealed partial class Neighborhood

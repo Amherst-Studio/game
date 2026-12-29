@@ -135,6 +135,7 @@ namespace Amherst
             if(coop16On&&!coop16Client)for(int i=1;i<coop16Guests.Length;i++)
                 if(!Coop29Phone(coop16Guests[i])&&summon124Peers[i]?.active!=true)Wreck31Reuse(Wreck31Phone(i));
             Wreck31Mobile();
+            long submitted127=!coop16ServerOn&&(street13Other?!bus30Taken:FleetOwn78&&!missions13Lent)?Wreck31Active:0;
             int fx=0;
             for(int i=wreck31Live.Count-1;i>=0;i--){
                 var r=wreck31Live[i];var d=r.damage;
@@ -142,7 +143,7 @@ namespace Amherst
                 if(present){r.car=pose;r.missing=0;if(pose.key>0)r.looseParked=true;}
                 else r.missing+=dt;
                 if(r.stored){
-                    if(!present)continue;
+                    if(!present&&(d.Dead||!Summon127InTransit(r.car.key)))continue;
                     r.stored=false;Wreck31Send(r);Deform124SendSnapshot(r);
                 }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}
@@ -188,9 +189,10 @@ namespace Amherst
                     town.passing.Add(new Neighborhood.PassingCar{type=c.type,parked=true,pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});
                 if(r.deform124==null&&d.deform124!=null&&(present||!GarageKey78(c.key)))Deform124Restore(r,d.deform124);
                 if(!Valley.Headless&&r.deform124!=null)Deform124Distance(r,(c.Map-player).sqrMagnitude);
-                if(!coop16ServerOn&&(d.Dead||d.Flats!=0||r.deform124!=null))wreck31Look[Coop16CarKey(c.Map)]=r;
+                if(!coop16ServerOn&&c.key!=submitted127&&(d.Dead||d.Flats!=0||r.deform124!=null))wreck31Look[Coop16CarKey(c.Map)]=r;
                 if(!Valley.Headless&&(c.Map-player).sqrMagnitude<160*160)Wreck31Fx(r,dt,ref fx);
             }
+            if(!coop16ServerOn)Summon127Index();
             Wreck31Quiet(fx);
         }
         void Wreck31Solid(Wreck31Record r){

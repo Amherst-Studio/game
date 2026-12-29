@@ -130,6 +130,12 @@ namespace Amherst {
             Pose(1);
         }
 
+        // Interpolation moves the visible car after the wreck tick.
+        void Wreck127Submit(Vector3 at){
+            if(!coop16ServerOn&&wreck31.TryGetValue(Wreck31Active,out var r)&&
+                (r.damage.Dead||r.damage.Flats!=0||r.deform124!=null))
+                wreck31Look[Coop16CarKey(Move10Map(at))]=r;
+        }
         float travel78;
         void SubmitOwn78(float dt){
             if(!FleetOwn78||missions13Lent||!car.gameObject.activeInHierarchy)return;
@@ -148,6 +154,7 @@ namespace Amherst {
                 var motion=Tune18Motion(dt);
                 Neighborhood.Motion18Give(in pose,in motion);
             }
+            Wreck127Submit(pose.GetPosition());
             town.passing.Add(new Neighborhood.PassingCar{type=OwnShape78,paint=BodyPaint78(OwnTint124),
                 braking=!still&&braking,parked=still,travel=travel78,pose=pose,lift=Upgrades20Body,
                 flat=(byte)(Wreck31Current?.Flats??0)});
