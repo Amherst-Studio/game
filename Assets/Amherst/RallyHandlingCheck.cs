@@ -21,7 +21,7 @@ namespace Amherst
                 Require(Mathf.Approximately(row.Drive[0]+row.Drive[1],2)&&row.BrakeShare[0]==bias[i],"Axle and brake shares");
                 Require(row.Hand[0]==0&&row.Hand[1]>0,"Rear handbrake");
                 string stock=JsonUtility.ToJson(row);
-                var copy=row.Copy();copy.Drive[0]+=1;
+                var copy=row.Copy();copy.Drive=(float[])row.Drive.Clone();copy.Drive[0]+=1;
                 Require(JsonUtility.ToJson(row)==stock,"Stock row remains immutable");
                 var handling=new VehicleHandling();
                 foreach(VehicleHandling.Profile profile in Enum.GetValues(typeof(VehicleHandling.Profile))){
