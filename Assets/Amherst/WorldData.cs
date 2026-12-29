@@ -227,10 +227,12 @@ namespace Amherst
             for(int i=0;i<points.Length;i++)points[i]=new Vector2(a[i*2],a[i*2+1]);
             return points;
         }
+        internal readonly PizzaFront pizzaFront;
         internal readonly BoltwoodGarage boltwood;
         public WorldData(string root,string rules)
         {
             Site13.data=this;
+            pizzaFront=new PizzaFront(root);
             folder=root;controls=new Streets(root,rules);
             lakes=new Reservoirs(root);
             pavement=new Pavement(root);
@@ -474,6 +476,14 @@ namespace Amherst
                             int n=br.Read(mesh,pos,size-pos);
                             if(n==0)throw new EndOfStreamException("Truncated tile geometry");
                             pos+=n;
+                        }
+                        if(cell==PizzaFront.Cell){
+                            var fitted=pizzaFront.Fit(mesh,size,false);
+                            if(fitted!=mesh){
+                                mesh=fitted;
+                                size=mesh.Length;
+                                if(staging!=null&&!staging.Accepts(size))staging=null;
+                            }
                         }
                         tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging,(v,n)=>Kerb17.Raise(v,n,this,cell));
                     }
