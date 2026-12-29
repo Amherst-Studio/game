@@ -15,6 +15,8 @@ namespace Amherst
         // surface at the outboard edge, measured on the near shells in Cars18 order.
         static readonly float[] frontSkin22={1.958f,2.178f,1.703f,2.411f,2.322f,1.984f,2.385f,2.363f,1.932f,1.933f,2.385f,2.832f,2.297f};
         static readonly float[] rearSkin22={-1.925f,-2.362f,-1.714f,-2.605f,-2.36f,-1.926f,-2.425f,-2.447f,-2.059f,-2.058f,-2.425f,-2.786f,-2.259f};
+        // Newer cars carry their lamps on the skin already.
+        static float Skin22(float[] measured,int type,float lamp)=>type<measured.Length?measured[type]:lamp;
 
         partial void ClearManners22(){
             MannersEmpty22();
@@ -66,8 +68,8 @@ namespace Amherst
             for(int s=-1;s<=1;s+=2){
                 if(blink && (m.blink==3 || m.blink==(s<0?1:2))){
                     bool tractor=m.job==Job22.Tractor;
-                    var front=new Vector3((head.x+(tractor?.057f:service?.145f:.048f))*s,head.y,service?head.z+.015f:frontSkin22[c.type]);
-                    var rear=new Vector3((tail.x+(tractor?.066f:service?.12f:.048f))*s,tail.y,service?tail.z-.02f:rearSkin22[c.type]);
+                    var front=new Vector3((head.x+(tractor?.057f:service?.145f:.048f))*s,head.y,service?head.z+.015f:Skin22(frontSkin22,c.type,head.z+.015f));
+                    var rear=new Vector3((tail.x+(tractor?.066f:service?.12f:.048f))*s,tail.y,service?tail.z-.02f:Skin22(rearSkin22,c.type,tail.z-.02f));
                     if(c.ride14 && body14!=null){
                         front=body14.turnFront;rear=body14.turnRear;front.x*=s;rear.x*=s;
                     }
