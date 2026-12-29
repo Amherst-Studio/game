@@ -349,7 +349,7 @@ namespace Amherst {
                         // Unwrapped travel also catches complete turns between two frames.
                         float radians=old129<0?0:(travel-car10Was[old129].blur129Travel)/size.radius+
                             (now.slip[wheel]-car10Was[old129].motion.slip[wheel])*Mathf.Deg2Rad;
-                        cars128Kit.Wheel(slot128,wheel,tire,Mathf.Abs(radians)>Mathf.PI/6);
+                        cars128Kit.Wheel(slot128,wheel,tire,Mathf.Abs(radians));
                     }
                     // Save the final axle, including suspension, bends, spin and flat tires.
                     if(slot129>=0)blur129New[slot129*4+wheel]=tire;

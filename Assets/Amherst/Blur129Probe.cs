@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.RenderGraphModule.Util;
+using UnityEngine.Rendering.Universal;
 
 namespace Amherst
 {
@@ -15,11 +18,35 @@ namespace Amherst
         int blur129Copied=-1;
         bool blur129Capture;
 
-        // Copy before Render Graph recycles the camera's transient RG16 texture.
-        void Blur129Capture(RenderTargetIdentifier color,CommandBuffer commands){
-            if(!blur129Capture)return;
-            commands.CopyTexture(new RenderTargetIdentifier("_MotionVectorTexture"),blur129Vectors);
-            blur129Copied=Time.frameCount;
+        Blur130VectorPass blur130Pass;
+        string blur130Missing;
+
+        sealed class Blur130VectorPass : ScriptableRenderPass
+        {
+            readonly Homecoming probe;
+            readonly RTHandle target;
+            internal Blur130VectorPass(Homecoming owner,RTHandle destination){
+                probe=owner;target=destination;
+                renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
+                ConfigureInput(ScriptableRenderPassInput.Motion);
+            }
+            public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame){
+                var source=frame.Get<UniversalResourceData>().motionVectorColor;
+                if(!source.IsValid()){probe.blur130Missing="URP motionVectorColor unavailable";return;}
+                var desc=source.GetDescriptor(graph);
+                if(desc.width!=target.rt.width||desc.height!=target.rt.height){
+                    probe.blur130Missing=$"motion texture {desc.width}x{desc.height} differs from probe target";
+                    return;
+                }
+                // Imported targets survive the graph until the pixel readback.
+                graph.AddBlitPass(source,graph.ImportTexture(target),Vector2.one,Vector2.zero,
+                    passName:"BLUR130 capture motion");
+                probe.blur129Copied=Time.frameCount;
+            }
+        }
+
+        void Blur130Capture(ScriptableRenderContext context,Camera camera){
+            if(blur129Capture&&camera==lens)lensData.scriptableRenderer.EnqueuePass(blur130Pass);
         }
         bool blur129Finished;
         enum Blur129Shot { Pass, Houses, Follow, Rotor, Run, Punch, Can, Teleport }
@@ -50,6 +77,16 @@ namespace Amherst
                     var shorts=t.GetData<ushort>();
                     indices=new int[shorts.Length];
                     for(int i=0;i<indices.Length;i++)indices[i]=shorts[i];
+                }
+            }
+
+            internal void Blur130Hand(Vector3 wrist,in Matrix4x4 pose,ref Vector3 aim,ref float best){
+                for(int i=0;i+2<indices.Length;i+=3){
+                    var a=points[indices[i]];var b=points[indices[i+1]];var c=points[indices[i+2]];
+                    var center=pose.MultiplyPoint3x4((a+b+c)/3);
+                    float d=(center-wrist).sqrMagnitude;
+                    if(d>=best)continue;
+                    best=d;aim=center;
                 }
             }
 
@@ -90,7 +127,7 @@ namespace Amherst
             Blur129Surface[] skins=null,Blur129Surface[] prior=null,Matrix4x4[] poses=null,Matrix4x4[] last=null){
             var tex=blur129Vectors;
             if(blur129Copied!=Time.frameCount||!tex||tex.width!=lens.pixelWidth||tex.height!=lens.pixelHeight){
-                Blur129Check(false,label+" missing native motion texture");return;
+                Blur129Check(false,label+" "+(blur130Missing??"motion pass missing for this frame or lens size changed"));return;
             }
             var screen=lens.WorldToScreenPoint(aim);
             int x=Mathf.FloorToInt(screen.x),y=Mathf.FloorToInt(screen.y);
@@ -112,7 +149,9 @@ namespace Amherst
             var expected=zero?Vector2.zero:pixel-Vector2.Scale(size,new Vector2(ndc.x+1,ndc.y+1)*.5f);
             var request=AsyncGPUReadback.Request(tex,0,x,1,y,1,0,1,TextureFormat.RGFloat);
             request.WaitForCompletion();
-            if(request.hasError){Blur129Check(false,label+" vector readback");return;}
+            if(request.hasError||request.GetData<Vector2>().Length!=1){
+                Blur129Check(false,label+" RGFloat pixel readback failed");return;
+            }
             var measured=Vector2.Scale(size,request.GetData<Vector2>()[0]);
             float error=(measured-expected).magnitude;
             bool correct=zero?measured.magnitude<.01f:expected.magnitude>.5f&&error<.5f;
@@ -121,16 +160,28 @@ namespace Amherst
 
         static void Blur129Bake(SkinnedMeshRenderer[] actors,Mesh scratch,Blur129Surface[] surfaces,Matrix4x4[] poses){
             for(int i=0;i<actors.Length;i++){
+                surfaces[i]=null;
                 var skin=actors[i];
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
-                skin.BakeMesh(scratch);
+                skin.BakeMesh(scratch,true);
                 surfaces[i]=new Blur129Surface(scratch);
-                poses[i]=skin.localToWorldMatrix;
+                // BakeMesh returns vertices relative to the skin transform.
+                poses[i]=skin.transform.localToWorldMatrix;
             }
+        }
+
+        // A wrist pivot can land in empty space. Aim inside a nearby baked triangle.
+        static bool Blur130Punch(CastRig runner,Blur129Surface[] skins,Matrix4x4[] poses,out Vector3 aim){
+            var wrist=runner.right.wrist.position;
+            aim=default;
+            float best=.09f*.09f;
+            for(int i=0;i<skins.Length;i++)skins[i]?.Blur130Hand(wrist,poses[i],ref aim,ref best);
+            return best<.09f*.09f;
         }
 
         IEnumerator Blur129Probe(){
             if(coop16ServerOn||Valley.Headless)yield break;
+            if(!SystemInfo.supportsAsyncGPUReadback){Blur129Check(false,"GPU readback unsupported");yield break;}
             string folder=Path.Combine(TestFolder,"blur129");
             Directory.CreateDirectory(folder);
             testing=mute=trafficNone=crash8Scripted=true;
@@ -175,14 +226,19 @@ namespace Amherst
             var eof=new WaitForEndOfFrame();
             town.car10Feed=new List<Neighborhood.PassingCar>(1);
             blur129Vectors=new RenderTexture(lens.pixelWidth,lens.pixelHeight,0,RenderTextureFormat.RGHalf);
-            blur129Vectors.Create();
-            CameraCaptureBridge.AddCaptureAction(lens,Blur129Capture);
-            var meter=UnityEngine.Profiling.Recorder.Get("MotionBlur");
-            bool recording=meter.isValid&&meter.enabled;
-            if(meter.isValid)meter.enabled=true;
+            RTHandle target=null;
             try{
+                if(!blur129Vectors.Create()){Blur129Check(false,"cannot create RGHalf motion target");yield break;}
+                target=RTHandles.Alloc(blur129Vectors);
+                blur130Pass=new Blur130VectorPass(this,target);
+                RenderPipelineManager.beginCameraRendering+=Blur130Capture;
                 foreach(int fps in new[]{30,60,120}){
                     float step=1f/fps;
+                    float mid=Cars128Kit.Blur130RimFade(31*step,step,.01f);
+                    Blur129Check(Cars128Kit.Blur130RimFade(80*step,step,0)==0&&
+                        Cars128Kit.Blur130RimFade(16*step,step,.01f)==0&&Mathf.Abs(mid-.5f)<.001f&&
+                        Cars128Kit.Blur130RimFade(80*step,step,.00001f)<.001f&&
+                        Cars128Kit.Blur130RimFade(2*Mathf.PI,step,.01f)==1,$"{fps} fps rim fade midpoint={mid:F3}");
                     float shutter=2*step*Mathf.Clamp01(.5f*Blur129Exposure(1,true,0,0)/step);
                     Blur129Check(Mathf.Abs(shutter-.010f)<1e-6f,$"{fps} fps shutter={shutter:F5}s");
                     float previous=0;
@@ -235,14 +291,15 @@ namespace Amherst
                     runner.body.gameObject.SetActive(person);
                     bin.SetActive(shot==Blur129Shot.Can);
                     heli.Speaker76.gameObject.SetActive(shot==Blur129Shot.Rotor);
+                    float offMs=float.NaN;
                     foreach(int level in new[]{0,1}){
                         gfx15.blur=level;
                         CutHistory();
                         string label=shot+(level==0?"-Off":"-Full");
                         Matrix4x4 oldVP=default,old=default,oldWheel=default;
-                        using var stats=new Measure33();
-                        long gpu129=0;int samples129=0;
-                        for(int frame=-12;frame<=0;frame++){
+                        gfx15Gpu.Clear();
+                        ulong stamp=0;
+                        for(int frame=-26;frame<=0;frame++){
                             float time=frame*dt;
                             var eye=origin+right*5+up*1.35f;
                             var aim=origin+up*.83f;
@@ -279,14 +336,18 @@ namespace Amherst
                                 aim=origin+up*1.5f;
                             }
                             blur129Capture=frame==0;
+                            if(blur129Capture)blur130Missing=null;
                             HoldCamera(eye,aim,48);
                             yield return null;
                             yield return eof;
                             if(frame<0){
-                                if(frame>=-6){
-                                    stats.Sample();
-                                    long ns=meter.isValid?meter.gpuElapsedNanoseconds:0;
-                                    if(ns>0){gpu129+=ns;samples129++;}
+                                // Exclude the previous shot and delayed GPU results from the median.
+                                FrameTimingManager.CaptureFrameTimings();
+                                if(FrameTimingManager.GetLatestTimings(1,gfx15Timing)>0){
+                                    var sample=gfx15Timing[0];
+                                    if(frame>=-12&&sample.frameStartTimestamp>stamp&&CardTime33(sample.gpuFrameTime))
+                                        gfx15Gpu.Add((float)sample.gpuFrameTime);
+                                    stamp=sample.frameStartTimestamp;
                                 }
                                 if(frame!=-1)continue;
                                 oldVP=lens.nonJitteredProjectionMatrix*lens.worldToCameraMatrix;
@@ -295,9 +356,17 @@ namespace Amherst
                                 continue;
                             }
                             bool pan=shot==Blur129Shot.Houses;
-                            string cost=samples129==0?"n/a":(gpu129*1e-6/samples129).ToString("F3");
                             Blur129Check(gfx15Blur.active==(level!=0&&!pan),
-                                $"{label} intensity={gfx15Blur.intensity.value:F4} MotionBlur GPU ms={cost} GPU frame ms {stats.Results()}");
+                                $"{label} intensity={gfx15Blur.intensity.value:F4}");
+                            float ms=Gfx15At(gfx15Gpu,.5f);
+                            if(gfx15Gpu.Count<3){
+                                Blur129Check(false,$"{label} FrameTimingManager returned {gfx15Gpu.Count} fresh GPU times, need 3");
+                            }else{
+                                Blur129Check(true,$"{label} GPU frame median={ms:F3} ms samples={gfx15Gpu.Count}");
+                                if(level==0)offMs=ms;
+                                else if(!pan&&!float.IsNaN(offMs))
+                                    Debug.Log($"BLUR129 {label} estimated blur GPU cost (Full minus Off)={ms-offMs:F3} ms");
+                            }
                             if(vehicle){
                                 bool reset=shot==Blur129Shot.Teleport;
                                 Blur129Pixel(label+" body",pose.MultiplyPoint3x4(up*.72f),oldVP,drive||reset,shell,pose,old);
@@ -306,8 +375,10 @@ namespace Amherst
                             }else if(pan)Blur129Pixel(label+" camera only",aim,oldVP,false);
                             else if(person){
                                 Blur129Bake(actors,baked,skins,poses);
-                                var point=shot==Blur129Shot.Run?runner.spine.position:runner.right.wrist.position;
-                                Blur129Pixel(label,point,oldVP,false,skins:skins,prior:prior,poses:poses,last:last);
+                                var point=runner.spine.position;
+                                if(shot==Blur129Shot.Punch&&!Blur130Punch(runner,skins,poses,out point))
+                                    Blur129Check(false,label+" no baked hand within 9 cm of wrist");
+                                else Blur129Pixel(label,point,oldVP,false,skins:skins,prior:prior,poses:poses,last:last);
                             }else if(shot==Blur129Shot.Rotor)
                                 Blur129Pixel(label,rotor.TransformPoint(0,.085f,2.55f),oldVP,false,vane,pose,old);
                             else Blur129Pixel(label,bin.transform.TransformPoint(binMesh.bounds.center),oldVP,false,can,pose,old);
@@ -318,9 +389,11 @@ namespace Amherst
                 blur129Finished=true;
                 Debug.Log($"BLUR129 complete failures={blur129Failures}");
             }finally{
-                if(meter.isValid)meter.enabled=recording;
-                CameraCaptureBridge.RemoveCaptureAction(lens,Blur129Capture);
-                blur129Vectors.Release();Destroy(blur129Vectors);
+                RenderPipelineManager.beginCameraRendering-=Blur130Capture;
+                blur129Capture=false;blur130Pass=null;
+                target?.Release();
+                if(blur129Vectors){blur129Vectors.Release();Destroy(blur129Vectors);}
+                blur129Vectors=null;
                 lensData.taaSettings.jitterScale=jitter;
                 ReleaseCamera();town.car10Feed=null;
                 heli.Dispose73();Destroy(runner.body.gameObject);Destroy(baked);
