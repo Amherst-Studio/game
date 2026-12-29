@@ -117,8 +117,20 @@ namespace Amherst
             store30Menu.Sync();
         }
 
+        internal static void Order126Reply(bool accepted){
+            if(!Store30Up)return;
+            if(accepted)shops15Live.Shops15Close();
+            else shops15Live.store30Said="The counter is busy. Keep your slip and try again.";
+        }
+
         void Store30Deal(int row,bool ammo){
-            store30Said=shops15Game.Store30Buy(row,ammo,out bool sold);
+            // A host can answer inside Store30Buy. A guest waits for the same reply.
+            bool request=row==Arms29.SpecialTown84&&!ammo&&shops15Game.Coop16Runs&&
+                Events16Host.Live?.Events16Active==false;
+            if(request)store30Said="Checking your slip...";
+            string reply=shops15Game.Store30Buy(row,ammo,out bool sold);
+            if(request&&sold)return;
+            store30Said=reply;
             if(!sold)return;
             if(row==Arms29.SpecialTown84&&!ammo){Shops15Close();return;}
             Shops15Store();

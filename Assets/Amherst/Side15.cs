@@ -338,7 +338,7 @@ namespace Amherst
             return side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
                 +"|"+side15TaxiStreak+"|"+side15FoodStreak+"|"+new string(bits)+"|"+new string(jumps)+"|"+new string(won)+"|"+best
                 +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4]
-                +"|"+string.Join(",",side15RacePaid);        // or loading again would pay the full prize twice in a day
+                +"|"+string.Join(",",side15RacePaid)+"|"+Roof126Save();
         }
 
         void Side15Load(){
@@ -360,6 +360,7 @@ namespace Amherst
                 var paid=p[14].Split(',');
                 for(int i=0;i<6&&i<paid.Length;i++)int.TryParse(paid[i],out side15RacePaid[i]);
             }
+            if(p.Length>15)Roof126Load(p[15]);
             side15JumpsFound=Side15Count(side15JumpBit);
             side15FindsFound=Side15Count(side15FindBit);
         }

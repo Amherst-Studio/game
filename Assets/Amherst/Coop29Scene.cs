@@ -51,10 +51,11 @@ namespace Amherst
             public double seen,next,over;
             public Vector2 at;
             public string text,board;
+            public int quiz126Prompt;
             public readonly float[] times=new float[6];
             public Coop29Scene frame=new Coop29Scene{pictures=new Coop29Picture[24],points=new Coop29Mark[4],field=new Coop29FieldCar[6]};
             public void Reset(){
-                number=helpers=audience=roster=paid=0;seen=next=over=0;text=board=null;
+                number=helpers=audience=roster=paid=quiz126Prompt=0;seen=next=over=0;text=board=null;
                 frame.part=frame.stamp=0;
             }
             public int Seat(int slot)=>((roster>>(slot*3))&7)-1;
@@ -142,9 +143,10 @@ namespace Amherst
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
             bool bay=request.kind==Coop29Circuit;
-            if(!bay&&(GuestBusyOdd84(seat,here)||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
+            if(!bay&&(GuestBusyOdd84(seat,here,request.kind==26)||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
             var at=bay?Circuit23.Arch:new Vector2(request.x,request.y);
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>(bay?160*160:240*240))return;
+            if(request.kind==26&&(at-here).sqrMagnitude>2*2)return;
             if(bay&&coop29Bay!=null){
                 a=coop29Bay;
                 if((a.frame.part==6&&a.frame.stamp>=5200)||a.Grid(seat)>=0)return;
@@ -261,6 +263,8 @@ namespace Amherst
             if(s.part==5){Coop29Close(a);return;}
             if(s.part==3){
                 if(a==coop29Bay||s.seat==a.leader)return;
+                if(a.kind==Events16Host.Events16Visitor&&s.key is >=2 and <=4&&
+                    (s.stamp==0||s.stamp!=a.quiz126Prompt))return;
                 if(Coop29Host){
                     if(!Coop29Position(s.seat,out var here)||(here-new Vector2(s.x,s.y)).sqrMagnitude>6*6||
                         (here-a.at).sqrMagnitude>150*150)return;
@@ -274,7 +278,9 @@ namespace Amherst
             if(s.part==4){
                 if(a==coop29Bay||a.paid!=0)return;
                 if(Coop29Host){
-                    s.reward=Events16Host.Events16Reward(a.kind,(Events16Host.Prize)(-s.reward),a.number,
+                    // Part 4 carries the accepted outcome separately from the adjusted tip.
+                    s.stamp=-s.reward;
+                    s.reward=Events16Host.Events16Reward(a.kind,(Events16Host.Prize)s.stamp,a.number,
                         coop16ServerOn?null:Events16Host.Live);
                     if(s.reward==0)return;
                 }
@@ -284,7 +290,7 @@ namespace Amherst
                 if(!coop16ServerOn&&(coop16Client||a.leader==0||(a.helpers&1)!=0))
 {
                     StreetPay(s.reward,Events16Host.RewardLabel88(a.kind));
-                    Events16Host.Live?.Won84(this,a.kind,s.reward,a.leader==Coop16Me);
+                    Events16Host.Live?.Won84(this,a.kind,s.reward,a.leader==Coop16Me,(Events16Host.Prize)s.stamp);
                 }
                 return;
             }
@@ -301,7 +307,8 @@ namespace Amherst
                         live23?.Coop29Field(a);
                 }else{
                     if(s.text.Length==0||s.text[0]!='!')return;
-                    a.text=s.text;
+                    if(s.stamp>3||s.stamp<a.quiz126Prompt)return;
+                    a.quiz126Prompt=s.stamp;a.text=s.text;
                     if(coop29Watching==a.leader)Events16Host.Live?.Coop29Words(s.text);
                 }
                 if(Coop29Host)Coop29Relay(a,s);
@@ -339,16 +346,25 @@ namespace Amherst
                 nearby|=1<<seat;
                 if(s.part!=2&&(a.audience&(1<<seat))==0){
                     string line=a==coop29Bay?a.board:a.text;
-                    if(line!=null){var t=Coop29Part(a,2);t.text=line;Coop29SendScene(t,seat);}
+                    if(line!=null){
+                        var t=Coop29Part(a,2);t.text=line;
+                        if(a!=coop29Bay)t.stamp=a.quiz126Prompt;
+                        Coop29SendScene(t,seat);
+                    }
                 }
                 Coop29SendScene(s,seat);
             }
             if(s.part!=2)a.audience=nearby;
         }
+        internal void Quiz126Answered(){
+            // A second reply can arrive before the next picture goes out.
+            coop29Leases[Coop16Me].quiz126Prompt=0;
+        }
         internal void Coop29Assist(int leader,int key,int how){
             var a=coop29Leases[leader];
             if(a.number==0)return;
             var s=Coop29Part(a,3);s.key=key;s.seat=Coop16Me;s.how=how;s.x=player.x;s.y=player.y;
+            if(a.kind==Events16Host.Events16Visitor&&key is >=2 and <=4)s.stamp=a.quiz126Prompt;
             Coop29Publish(a,s);
         }
         internal void Coop29PayHelpers(Events16Host.Prize result){
@@ -586,8 +602,10 @@ namespace Amherst
                     s.stamp=Coop16Stamp;
                     var host=Events16Host.Live;
                     if(host==null||!host.Coop29Picture(new Coop29View(this,a.leader),out var line))continue;
-                    if(line!=a.text){
-                        a.text=line;var t=Coop29Part(a,2);t.text=line;Coop29Publish(a,t);
+                    int prompt=host.Quiz126Prompt;
+                    if(line!=a.text||prompt!=a.quiz126Prompt){
+                        var t=Coop29Part(a,2);t.text=a.text=line;t.stamp=a.quiz126Prompt=prompt;
+                        Coop29Publish(a,t);
                     }
                 }
                 a.seen=now;Coop29Publish(a,s);

@@ -509,7 +509,7 @@ namespace Amherst
             return Valley.Paused||!game.GameOwnsInput;
         }
 
-        internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet;
+        internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet&&kind!=26;
 
         void Events16Director(Homecoming game,float dt){
             if(dt<=0||!game.Calm31||game.WaitScene46||Echo17Host.Running||Events16Busy(game)||Events16Menu(game)){
@@ -997,11 +997,12 @@ namespace Amherst
             if(game.Coop16Runs){
                 if(events16LiveOn||pending49)return false;
                 return game.Coop29Encounter(kind,at,(yes,n)=>{
-                    if(!yes)return;
-                    if(!game.Events16Alive||!force&&!game.Calm31||events16LiveOn||pending49||kind!=26&&Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
-                        game.Coop29ReleaseScene(n);return;
-                    }
-                    Coop29BeginLocal(game,kind,at,face,force,n);
+                    bool ready=yes&&game.Events16Alive&&!events16LiveOn&&!pending49&&
+                        (game.Events16Player-at).sqrMagnitude<=240*240&&
+                        (kind==26?SlipTown84&&game.Order126Ready():(force||game.Calm31)&&!Events16Busy(game));
+                    if(yes&&!ready)game.Coop29ReleaseScene(n);
+                    bool began=ready&&Coop29BeginLocal(game,kind,at,face,force,n);
+                    if(kind==26)Shops15Host.Order126Reply(began);
                 });
             }
             return Coop29BeginLocal(game,kind,at,face,force,0,resume);
