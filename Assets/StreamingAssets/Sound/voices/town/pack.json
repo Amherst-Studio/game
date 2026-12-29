@@ -1,0 +1,53 @@
+{
+  "lines": [
+    {
+      "group": "town.town0",
+      "voice": 350,
+      "female": false,
+      "text": "Bring a coat! Forty percent chance the sky spits on you!",
+      "file": "town0.ogg"
+    },
+    {
+      "group": "town.town1",
+      "voice": 350,
+      "female": false,
+      "text": "You feed those pigeons and they still walk home. That's on you.",
+      "file": "town1.ogg"
+    },
+    {
+      "group": "town.town2",
+      "voice": 351,
+      "female": false,
+      "text": "Keep pedaling, loudmouth.",
+      "file": "town2.ogg"
+    },
+    {
+      "group": "town.town3",
+      "voice": 350,
+      "female": false,
+      "text": "Look at that meter. Got a better hourly rate than you!",
+      "file": "town3.ogg"
+    },
+    {
+      "group": "town.town4",
+      "voice": 350,
+      "female": false,
+      "text": "Hey, nice haircut! Did you lose a bet with a lawn mower?",
+      "file": "town4.ogg"
+    },
+    {
+      "group": "town.town5",
+      "voice": 351,
+      "female": false,
+      "text": "Get off that bike!",
+      "file": "town5.ogg"
+    },
+    {
+      "group": "town.town6",
+      "voice": 350,
+      "female": false,
+      "text": "Hey! Bad haircut! Help me out here!",
+      "file": "town6.ogg"
+    }
+  ]
+}

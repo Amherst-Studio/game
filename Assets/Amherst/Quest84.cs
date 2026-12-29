@@ -18,6 +18,7 @@ namespace Amherst
         void Pose84(CastRig rig,int folk,float dt){
             var host=Events16Host.Live;
             if(host==null||!host.Who84(folk,out int kind,out byte role,out byte act))return;
+            if(PoseTownFight84(rig,act))return;
             switch((kind-Events16Host.Quest84First)/5){
                 case 0:PosePond84(rig,kind,folk,role,act,dt);break;
                 case 1:PoseTown84(rig,kind,folk,role,act,dt);break;
@@ -147,27 +148,7 @@ namespace Amherst
         internal void Ask84(string question,string a,string b,string c=""){
             events20Asking=true;events16AskQ=question;events16Ask0=a;events16Ask1=b;events16Ask2=c;
         }
-        // The player's fists: who stands within reach, once a swing. Health falls from 100, at 0 they go down.
         internal readonly float[] health84=new float[Events16FolkMax];
-        int swung84=-1;
-        internal void Harm84(Homecoming g,int folk,float harm){
-            if((uint)folk>=Events16FolkMax||!events16Folk[folk].on||events16Folk[folk].down||harm<=0)return;
-            health84[folk]=Mathf.Max(0,health84[folk]-harm);
-            if(health84[folk]<=0){events16Folk[folk].down=true;events16Folk[folk].pace=0;}
-            Now84?.Hit(g,folk,harm);
-        }
-        void Swing84(Homecoming g){
-            if(!g.Events16Walking||!g.Events20PunchedNow){swung84=-1;return;}
-            if(swung84==1)return;
-            swung84=1;
-            int best=-1;float near=1.9f*1.9f;
-            for(int i=0;i<Events16FolkMax;i++){
-                if(!events16Folk[i].on||events16Folk[i].down||events16Folk[i].aboard)continue;
-                float d=(events16Folk[i].at-g.Events16Player).sqrMagnitude;
-                if(d<near){near=d;best=i;}
-            }
-            if(best>=0)Harm84(g,best,26);
-        }
         // Fights of quest people: against another of them, or the player with target -1. Town84Fight.cs runs them.
         internal readonly bool[] fights84=new bool[Events16FolkMax];
         partial void FightOn84(int folk,int target);
@@ -178,7 +159,7 @@ namespace Amherst
         void Tick84(Homecoming g,float dt){
             var q=Now84;
             if(q==null){Events16Clear("no quest");return;}
-            Swing84(g);
+            TickTownFight84(g,dt);
             if(events16LiveOn&&Now84==q)q.Tick(g,dt);
         }
 #if AMHERST_TESTS

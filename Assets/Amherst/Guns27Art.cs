@@ -35,7 +35,7 @@ namespace Amherst
             guns27Light.range=7;guns27Light.intensity=900;guns27Light.shadows=LightShadows.None;guns27Light.enabled=false;
         }
         void Guns27ArtDispose(){
-            guns27Props.Dispose();
+            DisposeTown84();guns27Props.Dispose();
             if(guns27Mesh)Destroy(guns27Mesh);
             if(guns27Holder)Destroy(guns27Holder);
             if(guns27Steel)Destroy(guns27Steel);
@@ -77,13 +77,14 @@ namespace Amherst
             if(distance76>reach76*reach76)return;
             bool far76=distance76>35*35;
             string key76=row switch{
+                _ when row==Arms29.SpecialTown84=>far76?"rifle_far":"rifle",
                 8=>far76?"revolver_far":"revolver",
                 9=>far76?"shotgun_far":"shotgun",
                 10=>far76?"rifle_far":"rifle",
                 11=>far76?"smg_far":"smg",
                 _=>far76?"pistol_far":"pistol"
             };
-            Fx76(key76,at);
+            Fx76(key76,at,row==Arms29.SpecialTown84?1.25f:1);
         }
         readonly float[] reloadPhase76=new float[Net16.Net16Session.MaxPeers+1];
         // Both the local grip and a friend's grip open at 20 percent and close at 90.

@@ -210,7 +210,7 @@ namespace Amherst
 
         internal void Events16CastShow(int folk,int body,Color tint,Vector2 at,float face,float speed,bool down,float dt,bool greeting){
             if(events16Cast==null||!Events16FolkReady||(uint)folk>=Events16Host.Events16FolkMax)return;
-            body=Mathf.Clamp(body,0,folk9Prefabs.Length-1);
+            if(body<folk9Prefabs.Length||body>folk9Prefabs.Length+3)body=Mathf.Clamp(body,0,folk9Prefabs.Length-1);
             int slot=-1;
             for(int i=0;i<events16Cast.Length;i++)if(events16Cast[i].folk==folk){slot=i;break;}
             if(slot<0)for(int i=0;i<events16Cast.Length;i++)if(events16Cast[i].folk<0&&events16Cast[i].root!=null&&events16Cast[i].body==body){slot=i;break;}
@@ -251,11 +251,11 @@ namespace Amherst
         }
 
         void Events16CastMake(Events16Rig slot,int body,Color tint){
-            if(!Events16FolkReady||folk9Prefabs[body]==null)return;
+            if(!Events16FolkReady)return;
             slot.root=new GameObject("Street events person");
             slot.root.transform.SetParent(events16CastRoot,false);
             // Scale the whole rig like a walker so stride and sole heights use the same units.
-            var prefab=folk9Prefabs[body];
+            var prefab=body>=folk9Prefabs.Length?People20Traveler(body-folk9Prefabs.Length):folk9Prefabs[body];
             var cast=new CastRig(prefab,slot.root.transform,body,true);
             slot.held=cast;
             cast.body.localScale=Vector3.one*Stature27.Of(prefab.name);
@@ -359,12 +359,13 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Events16Boot(){
             if(events16Live!=null)return;
-            bool probe=Valley.Probe("-events16Probe")||Valley.Probe("-events20Probe");
+            bool probe=Valley.Probe("-events16Probe")||Valley.Probe("-events20Probe")||Valley.Probe("-town84Probe");
             var go=new GameObject("Street events");
             DontDestroyOnLoad(go);
             events16Live=go.AddComponent<Events16Host>();
             events16Live.events16Probe=probe;
 #if AMHERST_TESTS
+            if(Valley.Has("-town84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunTown84());
             if(Valley.Has("-scene31Probe")){
                 events16Live.probing42=true;
                 events16Live.StartCoroutine(events16Live.Probe42());
@@ -1003,7 +1004,7 @@ namespace Amherst
                 if(events16LiveOn||pending49)return false;
                 return game.Coop29Encounter(kind,at,(yes,n)=>{
                     if(!yes)return;
-                    if(!game.Events16Alive||!force&&!game.Calm31||events16LiveOn||pending49||Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
+                    if(!game.Events16Alive||!force&&!game.Calm31||events16LiveOn||pending49||kind!=26&&Events16Busy(game)||(game.Events16Player-at).sqrMagnitude>240*240){
                         game.Coop29ReleaseScene(n);return;
                     }
                     Coop29BeginLocal(game,kind,at,face,force,n);
@@ -1046,7 +1047,8 @@ namespace Amherst
             events16Last=kind;events16Wait=Events16NextWait(Valley.Frame);
             game.SceneStarted46(kind);
             Events16Greet(game,kind);
-            if(force&&kind!=Events20Mugger)events16Joined=false;
+            if(kind==26){forced84=false;events16Joined=true;}
+            else if(force&&kind!=Events20Mugger)events16Joined=false;
             Notify42();
             return true;
         }
@@ -1084,6 +1086,7 @@ namespace Amherst
             if(events16Phase>=2&&(events16Kind==Events16Bag||events16Kind==Events16Wallet)&&!Events16Reach(game))
                 events16Near=events16Kind==Events16Bag?"Take the bag back to them":"Take the wallet to the address";
             Events20RefreshNear(game);
+            if(Now84 is StreetTown84 street)street.Hint(game);
         }
 
         internal void Events16Say(string who,string line,float seconds){
@@ -1153,13 +1156,15 @@ namespace Amherst
                 var to=events16Folk[i].goal;
                 float pace=events16Folk[i].pace;
                 if(pace<=.05f){
+                    if(events16Kind==27&&events16Folk[i].act84==4||events16Kind==28&&i==0||events16Kind==25&&i==0&&events16Folk[i].act84==1||
+                       events16Kind>=Quest84First&&events16Folk[i].act84>=20)continue;
                     var v=player-events16Folk[i].at;
                     if(v.sqrMagnitude<64f&&v.sqrMagnitude>.2f)
                         events16Folk[i].face+=Mathf.Clamp(Events16Angle(events16Folk[i].face,WorldData.Heading(v)),-3f*dt,3f*dt);
                     continue;
                 }
                 var was=events16Folk[i].at;
-                if(events16Kind>=Events16KindCount)Events20WalkFoot(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt,events16Kind==Events20Mugger);
+                if(events16Kind>=Events16KindCount)Events20WalkFoot(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt,events16Kind==Events20Mugger||events16Kind>=Quest84First&&fights84[i]);
                 else Events16Walk(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt);
                 events16Folk[i].travel+=(events16Folk[i].at-was).magnitude;
             }
@@ -1349,7 +1354,7 @@ namespace Amherst
                 int body=body84>=0?body84:f.role==Events20RoleMugger?events16Game.Mugger20Body():events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
                 events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt,
-                    i==0&&!events16Joined&&events16Kind!=Events20Mugger&&events16Kind!=Events20Protest&&events16Kind!=Events20Proposal);
+                    i==0&&!events16Joined&&events16Kind<Quest84First&&events16Kind!=Events20Mugger&&events16Kind!=Events20Protest&&events16Kind!=Events20Proposal);
             }
         }
 
@@ -1445,6 +1450,10 @@ namespace Amherst
         void Events16DrawPlay(){
             bool asking=Events16Asking&&events16AskQ.Length>0;
             bool task=events16Game.SideTask46&&!Side15Host.Events16SideBusy&&events16LiveOn;
+            if(task&&Now84 is StreetTown84 street&&street.Remaining.Length>0){
+                Events16Fill(452,228,54,36,Events16Shade);
+                Events16Text(street.Remaining,458,232,48,28,14,Events16Gold,true);
+            }
             if(task&&events16Near.Length>0){
                 events16Game.Task46();
                 float x=26,y=228,w=420;

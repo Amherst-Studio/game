@@ -41,6 +41,7 @@ namespace Amherst
         // Arrested: the guns go. The tools go too unless the player gave up (Street13.cs).
         void Arms29Take(int first,int last){
             for(int i=first;i<=last;i++){
+                if(i==Arms29.SpecialTown84)continue;
                 arms29Own&=~(1<<i);arms29Rounds[i]=arms29Mag[i]=0;
                 if(arms29Held==i)arms29Held=0;
             }
@@ -192,6 +193,11 @@ namespace Amherst
                     central=hit.kind==0?r.range:hit.distance;
                     switched=Switch30Hit(from,dir,least,central);
                 }
+                if(hit.kind==7){
+                    if(!switched)Events16Host.Live?.TownImpact84(this,hit.index,row,hit.head);
+                    if(coop16Client)Coop29RayAt(row,muzzle,way,default);
+                    continue;
+                }
                 if(coop16Client)Coop29RayAt(row,muzzle,way,switched?default:hit);
                 else if(!switched&&hit.kind==3)Wreck31Shoot(hit,row,Coop16Me);
                 else if(!switched&&hit.kind==6&&Hit73(hit,row))air73=hit;
@@ -212,6 +218,8 @@ namespace Amherst
                     Guns27Land(hit,way,0);
                 }
             }
+            if(row==Arms29.SpecialTown84&&guns27Aiming)pitch=Mathf.Min(pitch+.17f,Guns27PitchMost/Guns27PitchDeg);
+            if(dir.y>.65f)Events16Host.Live?.TownAir84(this);
             arms29Kick=1;
             Guns27Flash(muzzle,true);
             Report76(row,muzzle);

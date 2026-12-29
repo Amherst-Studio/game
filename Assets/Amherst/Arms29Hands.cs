@@ -7,9 +7,9 @@ namespace Amherst
     {
         // Model space, in meters from the grip. Positive Z runs out the barrel.
         static readonly Vector3[] muzzle70={default,default,default,default,default,default,default,
-            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f)};
+            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f),new(0,.085f,.643f)};
         static readonly Vector3[] chamber70={default,default,default,default,default,default,default,
-            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f)};
+            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f),new(0,.085f,.120f)};
         int poseRow70;
 
         readonly Street20Props arms29Props=new();
@@ -95,7 +95,7 @@ namespace Amherst
             var mid=(h.digits[1,0].position+h.digits[4,0].position)*.5f;
             return h.wrist.position+along*1.09f+normal*(radius+along.magnitude*.31f)+Vector3.Project(mid-h.wrist.position,axis);
         }
-        static Vector3 HandAxis79(int row)=>row==9||row==10?new Vector3(0,1,.58f).normalized:grips77[row].axis77;
+        static Vector3 HandAxis79(int row)=>row==9||row==10?new Vector3(0,1,.58f).normalized:GripTown84(row).axis77;
         static float Thickness77(int i)=>i==0?.22f:i==4?.17f:i==1?.082f:.135f;
         static float Skin77(BodySide h,int i)=>Along77(h).magnitude*Thickness77(i);
         static Vector3 Pad77(BodySide h,int i){
@@ -275,7 +275,7 @@ namespace Amherst
         // Solve the main arm first. At full reach the prop stays with the hand.
         Matrix4x4 Hold77(CastRig rig,int row,Vector3 center,Quaternion turn,Vector3 along,float release,
             float aimed=0,float reload=0,float strike79=0,float follow79=0,float short79=0){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref GripTown84(row);
             bool gun=row>=7,longGun=row>8;
             float scale=rig.WorldSize;
             var right=rig.body.right;var up=Vector3.up;
@@ -311,6 +311,7 @@ namespace Amherst
                     float away=Mathf.SmoothStep(0,1,Mathf.Min(reload,1-reload)*5);
                     float open=Mathf.Clamp01((Mathf.Min(reload,1-reload)-.1f)*10);
                     var target=row switch{
+                        _ when row==Arms29.SpecialTown84=>RockTown84(open).MultiplyPoint3x4(new Vector3(0,-.075f,.145f)),
                         7=>g.right77-g.axis77*.082f,
                         8=>Arms29Moved(row,"Cylinder",open).MultiplyPoint3x4(chamber70[row]),
                         9=>Arms29Moved(row,"Barrels",open).MultiplyPoint3x4(chamber70[row]),
@@ -319,7 +320,7 @@ namespace Amherst
                     };
                     local=Vector3.Lerp(local,target,away);
                     second=Mathf.Lerp(second,.017f,away);
-                    if(row==11){
+                    if(row==11||row==Arms29.SpecialTown84){
                         supportAxis=Vector3.Slerp(forward,turn*Vector3.up,away);
                         direction=Vector3.Slerp(direction,forward,away);
                     }
@@ -375,7 +376,7 @@ namespace Amherst
         static float Short79(CastRig rig)=>Mathf.Clamp01((.56f-ArmLength79(rig.right)/rig.WorldSize)/.12f);
         static float ArmLength79(BodySide h)=>Vector3.Distance(h.upper.position,h.lower.position)+Vector3.Distance(h.lower.position,h.wrist.position);
         Matrix4x4 Gun77(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref GripTown84(row);
             var r=rig.body.right;var f=rig.body.forward;var u=Vector3.up;
             float scale=rig.WorldSize;
             bool stock=row>8;
@@ -414,7 +415,7 @@ namespace Amherst
             return Hold77(rig,row,center,turn,along,run,aimed,reload,short79:small);
         }
         Matrix4x4 Arms29HoldTool(CastRig rig,int row,float t,float run=0){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref GripTown84(row);
             bool two=g.leftRadius77>0;
             var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;
             float scale=rig.WorldSize;

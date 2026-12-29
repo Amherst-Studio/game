@@ -191,6 +191,7 @@ namespace Amherst
             var dir=Direction(bodyAngle);
             if(!Knife20Drawn&&!coop29Away&&walker)PlayerBody76("punch",walker.position+Vector3.up*1.5f);
             if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
+            if(TownStrike84(dir,Knife20Drawn?1:Arms29Tool?arms29Held:street13Combo==3?14:0))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
             int w=Arms29Tool?arms29Held:0;
             ref readonly var blowRow=ref Arms29.Rows[w];

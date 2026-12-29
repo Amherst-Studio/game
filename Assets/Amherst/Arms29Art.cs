@@ -17,6 +17,7 @@ namespace Amherst
             if(row==1){if(knife20Mesh)into.Put(knife20Mesh,knife20Brass,at,knife20Steel,cast:!far);return;}
             if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:!far);return;}
             if(row<=0||row>=Arms29.Count)return;
+            if(row==Arms29.SpecialTown84){RifleTown84(into,at,work);return;}
             var levels=Wheels32Load(Arms29.Rows[row].art);
             if(levels==null)return;
             float open=Mathf.Clamp01((Mathf.Min(work,1-work)-.1f)*10);

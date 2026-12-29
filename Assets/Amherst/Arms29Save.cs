@@ -39,7 +39,9 @@ namespace Amherst
                 }
             }
             var minutes=new int[Arms29.PlaceCount+Arms29.BoxCount];
-            if(known)for(int i=0;i<minutes.Length;i++)minutes[i]=Read(10+i);
+            // The location timers follow the last saved gun, including in older saves.
+            int start=parts.Length-minutes.Length;
+            if(known&&start>=10)for(int i=0;i<minutes.Length;i++)minutes[i]=Read(start+i);
             Arms29PlacesPack(true,minutes);
         }
     }

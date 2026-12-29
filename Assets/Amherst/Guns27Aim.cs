@@ -57,7 +57,7 @@ namespace Amherst
                 if(poseRow70==row&&guns27Aiming&&arms29Aimed>=.99f)return arms29Pose;
                 var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
-                var grip=shoulder+turn*(row>8?-grips77[row].butt77:Vector3.forward*.48f-grips77[row].right77)*PlayerSize;
+                var grip=shoulder+turn*(row>8?-GripTown84(row).butt77:Vector3.forward*.48f-GripTown84(row).right77)*PlayerSize;
                 return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
             }
         }
@@ -158,6 +158,7 @@ namespace Amherst
                 bool head=Guns27Ball(from,dir,foot+Vector3.up*(1.64f*s),.17f*s,least,ref best);
                 if(head||Guns27Post(from,dir,foot,.28f*s,1.52f*s,least,ref best))hit=new Guns27Hit{kind=2,index=i,head=head};
             }
+            TownTrace84(from,dir,least,ref best,ref hit);
             if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             TraceHeli73(from,dir,least,ref best,ref hit);
