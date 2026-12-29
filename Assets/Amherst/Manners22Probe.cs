@@ -225,7 +225,7 @@ namespace Amherst
                 if(i==110)yield return Picture22("response",car.lane,-f*14-r*5,3.6f);
             }
             Check22(edge>.45f && Vector2.Dot(rescue.lane-car.lane,f)>5,$"yield right {edge:F2} m and fire engine clears");
-            Check22(Valley.Headless || wail22!=null && sound22!=null && sound22.samples>0,"siren source (probe muted)");
+            Check22(Valley.Headless || townAudio!=null&&townAudio.Live&&townAudio.Director23.bank.Cars75.Get75("wail")?.Pcm.Length>0,"siren source (probe muted)");
             var replica=new Neighbor();
             Mirror22(replica,Flags22(rescue),1/30f);
             Check22(replica.manners22.job==Job22.Fire && replica.manners22.blink==rescue.manners22.blink,"guest mirrors call and signal");

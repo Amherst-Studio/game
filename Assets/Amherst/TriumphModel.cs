@@ -381,6 +381,204 @@ namespace Amherst {
             return new Vector3((float)a[0],(float)a[1],(float)a[2]);
         }
 
+        // ------------------------------------------------------------ the club's motorcycles (Factions28Yard.cs)
+        // Club bikes share the player's source data but have their own plates and finish.
+        internal const float Factions28Lying=82;                        // degrees from upright of a bike that was tipped
+        static readonly string[] factions28Slots={"paint","cast","matte","seat","lens","face","plate","glass"};
+
+        internal sealed class ClubBike {
+            internal Mesh mesh;
+            internal Material[][] materials;
+            internal float lean,lift;
+            internal string error;
+            internal System.Collections.IEnumerator steps;
+        }
+
+        internal static int Factions28Club(Texture2D atlas,int bikes,List<Object> owned,ClubBike result,int level){
+            if(result.steps==null){
+                var load=triumphLive!=null?triumphLive.triumphLoad:null;
+                if(load==null)return -1;
+                if(!load.IsCompleted)return 0;
+                if(load.IsCanceled||load.IsFaulted||load.Result==null||load.Result.fault!=null)return -1;
+                var pack=load.Result;
+                // Only managed mesh data is touched by the worker. The iterator runs on the main thread.
+                var job=Task.Run(()=>ClubPrepare(pack,level,atlas,bikes,owned,result));
+                result.steps=ClubFinish(job,result);
+            }
+            if(result.steps.MoveNext())return 0;
+            result.steps=null;
+            return result.mesh?1:-1;
+        }
+
+        static System.Collections.IEnumerator ClubFinish(Task<System.Collections.IEnumerator> job,ClubBike result){
+            while(!job.IsCompleted)yield return null;
+            if(job.IsFaulted){result.error=job.Exception.GetBaseException().Message;yield break;}
+            if(job.IsCanceled)yield break;
+            var upload=job.Result;
+            while(upload.MoveNext())yield return null;
+        }
+
+        static System.Collections.IEnumerator ClubPrepare(TriumphPack pack,int level,Texture2D atlas,int bikes,List<Object> owned,ClubBike result){
+            var lod=pack.lods[level];
+            const int flat=8,groups=12;                                 // 0-7 textured, 8-11 one colour from the palette
+            var indices=new List<int>[groups];
+            var source=new int[flat];
+            var pos=new List<Vector3>(16384);var nrm=new List<Vector3>(16384);var uv=new List<Vector2>(16384);
+            var known=new Dictionary<long,int>(16384);
+            var colours=new List<Color32>(64);
+            var paletteIndex=new Dictionary<Color32,int>();
+            int stand=Array.IndexOf(TriumphPartNames,"sidestand");
+            var down=Quaternion.AngleAxis(-pack.standDown,TriumphSwap(pack.standAxis).normalized);
+            var pivot=new Vector3[TriumphPartNames.Length];
+            for(int i=0;i<pivot.Length;i++)pivot[i]=TriumphSwap(pack.pivot[i]);
+            Vector3 At(int v,int part)=>pivot[part]+(part==stand?down*TriumphSwap(lod.pos[v]):TriumphSwap(lod.pos[v]));
+            foreach(var piece in lod.pieces){
+                string slot=pack.slots[piece.slot].name;
+                bool solid=!pack.slotGlass[piece.slot]&&TriumphSolid(lod,piece);
+                Color average=Color.black;
+                for(int i=0;i<piece.vertexCount;i++)average+=lod.col[piece.vertexStart+i];
+                average/=Mathf.Max(1,piece.vertexCount);
+                for(int t=0;t<piece.indexCount;t+=3){
+                    int a=lod.idx[piece.indexStart+t],b=lod.idx[piece.indexStart+t+1],c=lod.idx[piece.indexStart+t+2];
+                    // The two badges on the tank go: the club rides no brand.
+                    if(slot=="chrome"&&TriumphPartNames[piece.part]=="body"&&Factions28Badge(At(a,piece.part))&&
+                        Factions28Badge(At(b,piece.part))&&Factions28Badge(At(c,piece.part)))continue;
+                    // Triangles left on one corner of the atlas are meant to take their vertex colour.
+                    bool plain=solid||Factions28Blank(lod.uv[a])&&Factions28Blank(lod.uv[b])&&Factions28Blank(lod.uv[c]);
+                    int group,colour=0;
+                    if(plain){
+                        Color tone=solid?average:(lod.col[a]+lod.col[b]+lod.col[c])/3;
+                        // Red paint (the front mudguard among it) becomes black.
+                        if(slot=="paint"&&tone.r>tone.g*2&&tone.r>tone.b*2)tone=new Color(.02f,.02f,.022f);
+                        Color32 want=tone;want.a=255;
+                        if(!paletteIndex.TryGetValue(want,out colour)){
+                            if(colours.Count<256){colour=colours.Count;colours.Add(want);paletteIndex.Add(want,colour);}else colour=0;
+                        }
+                        group=slot=="chrome"||slot=="blued"||slot=="polish"||slot=="mirror"?8:slot=="steel"||slot=="cast"?9:
+                            slot=="black"||slot=="paint"?10:11;
+                    }else{
+                        group=Array.IndexOf(factions28Slots,slot=="rubber"||slot=="blackmatt"?"matte":
+                            slot=="amber"||slot=="red_lens"?"lens":slot);
+                        if(group<0)group=2;
+                        source[group]=piece.slot;
+                    }
+                    var list=indices[group]??=new List<int>(1024);
+                    // (x,z,y) mirrors the source space, so the winding is reversed.
+                    for(int n=0;n<3;n++){
+                        int v=n==0?a:n==1?c:b;
+                        long key=(long)v*4096+group*256+colour;
+                        if(!known.TryGetValue(key,out int at)){
+                            at=pos.Count;known.Add(key,at);
+                            pos.Add(At(v,piece.part));
+                            var normal=TriumphSwap(lod.nrm[v]).normalized;
+                            nrm.Add(piece.part==stand?down*normal:normal);
+                            uv.Add(plain?new Vector2((colour+.5f)/256,.5f):lod.uv[v]);
+                        }
+                        list.Add(at);
+                    }
+                }
+            }
+            var tip=Quaternion.AngleAxis(Factions28Lying,Vector3.forward);
+            float lift=0;
+            foreach(var p in pos)lift=Mathf.Max(lift,-(tip*p).y);
+
+            // Accumulate UV derivatives before the upload. Constant palette UVs have no normal map.
+            var along=new Vector3[pos.Count];
+            var across=new Vector3[pos.Count];
+            foreach(var list in indices){
+                if(list==null)continue;
+                for(int i=0;i<list.Count;i+=3){
+                    int a=list[i],b=list[i+1],c=list[i+2];
+                    var u=uv[b]-uv[a];var v=uv[c]-uv[a];
+                    float det=u.x*v.y-u.y*v.x;
+                    if(Mathf.Abs(det)<1e-10f)continue;
+                    var ab=pos[b]-pos[a];var ac=pos[c]-pos[a];
+                    var t=(ab*v.y-ac*u.y)/det;
+                    var bit=(ac*u.x-ab*v.x)/det;
+                    along[a]+=t;along[b]+=t;along[c]+=t;
+                    across[a]+=bit;across[b]+=bit;across[c]+=bit;
+                }
+            }
+            var tangents=new Vector4[pos.Count];
+            for(int i=0;i<pos.Count;i++){
+                var normal=nrm[i];
+                var t=Vector3.ProjectOnPlane(along[i],normal);
+                if(t.sqrMagnitude<1e-10f)t=Vector3.Cross(normal,Mathf.Abs(normal.y)<.9f?Vector3.up:Vector3.right);
+                t.Normalize();
+                tangents[i]=new Vector4(t.x,t.y,t.z,Vector3.Dot(Vector3.Cross(normal,t),across[i])<0?-1:1);
+            }
+            return Upload();
+            System.Collections.IEnumerator Upload(){
+                var palette=new Texture2D(256,1,TextureFormat.RGBA32,false){name="Factions28 palette",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+                var paints=new Color32[256];
+                for(int i=0;i<colours.Count;i++)paints[i]=colours[i];
+                palette.SetPixels32(paints);palette.Apply(false,true);
+                owned.Add(palette);
+                var normalMap=Resources.Load<Texture2D>("Triumph/motorcycle_normal");
+                yield return null;
+
+                var used=new List<Material>(groups);
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="LooseGravel bike LOD"+level,
+                    indexFormat=pos.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                owned.Add(mesh);
+                mesh.SetVertices(pos);mesh.SetNormals(nrm);mesh.SetUVs(0,uv);mesh.SetTangents(tangents);
+                yield return null;
+                int subs=0,plate=-1;
+                for(int g=0;g<groups;g++)if(indices[g]!=null)subs++;
+                mesh.subMeshCount=subs;
+                for(int g=0,s=0;g<groups;g++){
+                    if(indices[g]==null)continue;
+                    mesh.SetTriangles(indices[g],s++,false);
+                    bool glass=g==7;
+                    var mat=Valley.NewMaterial(glass?"LitTransparent":"Lit");
+                    if(!mat){result.error="Missing bike material";yield break;}
+                    mat.name="LooseGravel "+(g<flat?factions28Slots[g]:g==8?"bright":g==9?"satin":g==10?"gloss":"dull");
+                    if(g<flat){
+                        var slot=pack.slots[source[g]];
+                        mat.SetTexture("_BaseMap",atlas);
+                        mat.SetColor("_BaseColor",glass?new Color(.78f,.86f,.84f,.28f):Color.white);
+                        mat.SetFloat("_Metallic",slot.metallic);
+                        mat.SetFloat("_Smoothness",slot.smoothness);
+                        // The normal map carries raised lettering on the tyres and the plate: none there.
+                        if(slot.normal!=0&&g!=2&&g!=6&&normalMap){
+                            mat.SetTexture("_BumpMap",normalMap);
+                            mat.SetFloat("_BumpScale",slot.normal);
+                            mat.EnableKeyword("_NORMALMAP");
+                        }
+                        if(glass)mat.SetFloat("_Cull",(float)CullMode.Off);
+                        if(g==6)plate=used.Count;
+                    }else{
+                        mat.SetTexture("_BaseMap",palette);
+                        mat.SetColor("_BaseColor",Color.white);
+                        mat.SetFloat("_Metallic",g<10?1:0);
+                        mat.SetFloat("_Smoothness",g==8?.92f:g==9?.6f:g==10?.8f:.38f);
+                    }
+                    owned.Add(mat);used.Add(mat);
+                    if((s&3)==0)yield return null;
+                }
+                mesh.RecalculateBounds();
+                yield return null;
+                mesh.UploadMeshData(true);
+
+                // Four plates share the one plate's place on the club's sheet, two by two.
+                var materials=new Material[bikes][];
+                for(int i=0;i<bikes;i++){
+                    materials[i]=used.ToArray();
+                    if(plate<0)continue;
+                    var own=new Material(used[plate]){name="LooseGravel plate "+(i+1)};
+                    own.SetTextureScale("_BaseMap",new Vector2(.5f,.5f));
+                    own.SetTextureOffset("_BaseMap",new Vector2(i%2*.125f,(i/2%2==0?.28076f:.15674f)*.5f));
+                    owned.Add(own);materials[i][plate]=own;
+                }
+                result.mesh=mesh;
+                result.materials=materials;
+                result.lean=pack.leanDeg;
+                result.lift=lift;
+            }
+        }
+        static bool Factions28Badge(Vector3 p)=>Mathf.Abs(p.x)>.11f&&p.y>.8f&&p.y<.89f&&p.z>.075f&&p.z<.3f;
+        static bool Factions28Blank(Vector2 uv)=>Mathf.Abs(uv.x-.015625f)<.005f&&Mathf.Abs(uv.y-.984375f)<.005f;
+
         sealed class TriumphPack {
             public string fault;
             public Vector3[] pivot;public int[] parent;

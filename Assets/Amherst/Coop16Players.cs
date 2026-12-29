@@ -13,21 +13,57 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const int Rage27Occupied=2048;
-        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Knife=1024,F16Slash=4096,F16Smoke=8192,F16SmokeFront=16384;
+        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Knife=1024,F16Slash=4096;
         static readonly Color[] coop16Colors={new Color(.93f,.33f,.28f),new Color(.3f,.6f,.95f),new Color(.38f,.82f,.42f),new Color(.93f,.76f,.22f),new Color(.75f,.48f,.93f)};
 
         // Where something was, a moment ago and now, on the sender's clock.
         sealed class Coop16Track {
-            const int Keep=10;
+            const int Keep=16;
+            readonly int[] ids=new int[Keep];
+            readonly byte[] armed34=new byte[Keep];
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
-            public void Clear(){count=head=0;}
-            public void Add(int stamp,double now,Vector3 p,float yaw){
+            int plane79;
+            public void Clear(){count=head=0;Shown=0;plane79=0;}
+            public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
+                if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
                 if(count>0&&t<=when[head]){if(when[head]-t<5)return;Clear();}     // older than what we have
+                // Car packets use map Y (+1) or world Z (-1). Keep the bearing while parked.
+                plane79=arc79;
+                if(arc79!=0&&count>0&&p.x==at[head].x&&p.z==at[head].z)yaw=turn[head];
                 double sample=now-t;
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
-                head=count==0?0:(head+1)%Keep;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
+                head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
+                armed34[head]=(byte)weapon;
+            }
+            // What the shooter was at the moment of firing: the pose before it, at most four ticks old. Never search past a down or disarmed pose.
+            public bool Shooter34(int stamp,int weapon,double now,Vector3 muzzle){
+                double t=stamp*.001;
+                if(count<2||Math.Abs(now-offset-t)>.5)return false;      // a lost packet and its second try take longer than .2 s
+                for(int k=0;k<count;k++){
+                    int i=(head-k+Keep)%Keep;
+                    if(when[i]>t)continue;
+                    return t-when[i]<=.2&&armed34[i]==weapon&&(muzzle-at[i]).sqrMagnitude<=9;
+                }
+                return false;
+            }
+            public bool Coop29At(int id,int stamp,double now,out Vector3 p,out float yaw){
+                p=default;yaw=0;
+                double t=stamp*.001;
+                if(count==0||ids[head]!=id||now-offset-t>Coop29RewindSeconds+.000001||t>when[head])return false;
+                int b=head;
+                for(int k=0;k<count;k++){
+                    int a=(head-k+Keep)%Keep;
+                    if(when[a]<=t){
+                        float u=a==b?0:(float)((t-when[a])/(when[b]-when[a]));
+                        if((at[b]-at[a]).sqrMagnitude>900)u=1;
+                        Between79(a,b,u,out p,out yaw);
+                        return true;
+                    }
+                    b=a;
+                }
+                return false;
             }
             // What was heard of a moment on the sender's clock (for the probe).
             public bool At(double t,out Vector3 p){
@@ -37,6 +73,23 @@ namespace Amherst
                     if(t<=when[b]&&t>=when[a]){p=Vector3.Lerp(at[a],at[b],(float)((t-when[a])/Math.Max(.001,when[b]-when[a])));return true;}
                 }
                 return false;
+            }
+            // Advance position and bearing through the same fraction of a circular arc.
+            void Between79(int a,int b,float f,out Vector3 p,out float yaw){
+                float angle=Mathf.DeltaAngle(turn[a]*Mathf.Rad2Deg,turn[b]*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+                p=Vector3.LerpUnclamped(at[a],at[b],f);
+                yaw=turn[a]+angle*f;
+                if(plane79==0||Mathf.Abs(angle)<.0001f)return;
+                var chord=at[b]-at[a];
+                float half=angle*.5f,offset=(2*f-1)*half;
+                float along=f,side=-half*f*(1-f);
+                if(Mathf.Abs(half)>.025f){
+                    float inv=.5f/Mathf.Sin(half);
+                    along=.5f+Mathf.Sin(offset)*inv;
+                    side=(Mathf.Cos(half)-Mathf.Cos(offset))*inv;
+                }
+                p.x=at[a].x+along*chord.x-side*plane79*chord.z;
+                p.z=at[a].z+along*chord.z+side*plane79*chord.x;
             }
             // About 100 ms behind what was last heard.
             public bool Sample(double now,out Vector3 p,out float yaw){
@@ -51,8 +104,7 @@ namespace Amherst
                         Shown=t;
                         // a jump of this size is a teleport, not a movement
                         if((at[newer]-at[older]).sqrMagnitude>30*30){p=at[newer];yaw=turn[newer];return true;}
-                        p=Vector3.LerpUnclamped(at[older],at[newer],f);
-                        yaw=turn[older]+Mathf.DeltaAngle(turn[older]*Mathf.Rad2Deg,turn[newer]*Mathf.Rad2Deg)*Mathf.Deg2Rad*f;
+                        Between79(older,newer,f,out p,out yaw);
                         return true;
                     }
                     newer=older;
@@ -61,27 +113,65 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal CastRig double85;
+            internal Vector2 echoAt85;
+            internal float echoYaw85,echoStep85,echoSpeed85;
+            internal int echoPerson85=-1;
+            internal bool echoOn85;
+            internal int motion77,sample77;
+            internal float progress77,firedAt77=-1;
+            internal int bailKind70;
+            internal Vector2 bailMap70;
+            internal float bailYaw70,bailSpeed70,bailDoor70;
+            internal readonly Boarding52 boarding52=new Boarding52();
+            internal readonly Neighborhood.Open18 open52=new Neighborhood.Open18();
+            internal readonly Doors18.Swing swing52=new Doors18.Swing();
+            internal float elapsed52=-1;
+            internal int stamp52;
+            internal void Stop52(){
+                elapsed52=-1;boarding52.settling=false;
+                swing52.Stop();
+                if(open52.on){open52.on=false;Neighborhood.peers52.Remove(open52);}
+            }
             public bool here,heard;
+            public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
+            internal int shape78=-1;
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
-            public float lift;public int spray,shellSpray;public Motion18 motion;      // shop: ride height, respray
+            public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
-            public double passedAt;public float moves,news;    // host: how much of theirs may still be passed on
+            public int shotId34=-1,shotStamp34,shotWeapon34;
+            public double passedAt;public float moves=40,news=30,scenes=15,crowds=15;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
+            public int coop29Id;
+            internal int footFrame76=-2,footMask76,movePose76,movePhase76,movePerson76;
+            internal float peak76,lastHeight76,runSeconds76;
+            public int bus30Ride=-1;
+            public float coop29Smoke;
+            public Rag10Body coop29Fall;
+            public CastRig coop29Driver;public int coop29DriverId=-1;
+            public Transform coop29Phone;
+            public bool coop29Style;
+            public Material coop29Glass,coop29Wheel;
+            public readonly List<Mesh> coop29Meshes=new List<Mesh>();
+            public Switch30Departure Switch30Leaving;
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
+            public Swim30Peer swim30;
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
-            public Transform[] hubs;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
+            public bool wreck31Burnt;
+            public int rallyLoan31;
+            public Transform[] hubs,carriers;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
         }
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPeers];
         Transform coop16Root;
-        readonly Dictionary<Vector2Int,Vector2> coop16MapCars=new Dictionary<Vector2Int,Vector2>(64);
+        readonly HashSet<Vector2Int> coop16MapCars=new HashSet<Vector2Int>();
         int coop16Seat=-1;float coop16RosterClock;
         readonly byte[] coop16Gen=new byte[Net16Session.MaxPeers];    // host: who sits in a slot, counted per join
         // Sender's clocks are 31-bit milliseconds.
@@ -92,8 +182,8 @@ namespace Amherst
         readonly Street20Props coop16KnifeProps=new();
         void Coop16PlayersBegin(){
             coop16Root=new GameObject("Coop16").transform;
-            for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest();
-            coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();
+            for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest{coop29Id=i};
+            coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();lastPoseStamp34=-1;
         }
         void Coop16PlayersEnd(){
             coop16KnifeProps.Dispose();
@@ -105,22 +195,29 @@ namespace Amherst
         }
         void Coop16Forget(int id){
             var g=coop16Guests[id];if(g==null)return;
+            if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
+            if(g.double85?.body)Destroy(g.double85.body.gameObject);
+            Shelter28Guest(g,null);
+            g.Stop52();
+            Coop29DisposeGuest(g);coop29Dressed[id]=false;
+            coop29Aimed[id]=coop29Ran[id]=0;
             if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
+            g.Switch30Leaving?.Dispose();
             if(g.shell)Destroy(g.shell.gameObject);
             if(g.bike)Destroy(g.bike.gameObject);
             if(g.Bike29Cycle?.Bike29Root)Destroy(g.Bike29Cycle.Bike29Root.gameObject);
             if(g.coat)Destroy(g.coat);
-            coop16Guests[id]=new Coop16Guest();
+            coop16Guests[id]=new Coop16Guest{coop29Id=id};
         }
 
         // ------------------------------------------------------------ sending
         float coop16MyStride;
-        void Coop16SendPlayers(){
-            if(Coop16Me<0)return;
-            var w=Coop16Begin16(C16Player);
-            w.Byte(Coop16Me);w.I32(Coop16Stamp);
-            bool triumph=TriumphRiding||Bike29Riding,riding=Coop16Riding,foot=walking&&!triumph;
+        int lastPoseStamp34=-1;
+        void Coop16SendPlayers(bool firing=false){
+            if(coop16==null||coop16.MyId<0)return;
+            bool triumph=TriumphRiding||Bike29Riding,riding=Coop16Riding,phone=aboard14&&rideCar14!=null;
+            bool foot=walking&&!triumph&&!phone&&!lake27Riding&&bus30Seat==null;
             int flags=(foot?F16Walking:0)|(triumph?F16Triumph:0)|(touring?F16Coupe:0)|(riding||aboard14?F16Riding:0);
             var map=player;
             Vector3 at=foot?walker.position:car.position;
@@ -129,7 +226,21 @@ namespace Amherst
                 var e=car.eulerAngles;yaw=e.y*Mathf.Deg2Rad;pitchNow=Mathf.DeltaAngle(0,e.x);rollNow=Mathf.DeltaAngle(0,e.z);
             }
             int type=0,paint=0;
-            if(Bike29Riding){
+            if(bus30Seat!=null){
+                var pose=CarPose14(bus30Seat);
+                at=pose.GetPosition();map=bus30Seat.lane;yaw=Heading(bus30Seat.forward);
+                pitchNow=rollNow=0;
+            }else if(phone){
+                var pose=CarPose14(rideCar14);var e=pose.rotation.eulerAngles;
+                map=rideCar14.lane;at=pose.GetPosition();type=rideCar14.type;paint=rideCar14.color;
+                yaw=e.y*Mathf.Deg2Rad;pitchNow=Mathf.DeltaAngle(0,e.x);rollNow=Mathf.DeltaAngle(0,e.z);
+                if(rideCar14.braking)flags|=F16Braking;
+            }else if(lake27Riding){
+                var boat=Lake27Boat.Live.body;at=boat.transform.position;var e=boat.transform.eulerAngles;
+                map=TriumphMap(at);yaw=e.y*Mathf.Deg2Rad;pitchNow=Mathf.DeltaAngle(0,e.x);rollNow=Mathf.DeltaAngle(0,e.z);
+            }else if(riding){
+                var d=coop16Guests[coop16Seat];at=d.at;yaw=d.yaw;
+            }else if(Bike29Riding){
                 type=Bike29Type;at=Bike29Body.position;yaw=Bike29Bearing;
                 pitchNow=-Bike29Core.Pitch*Mathf.Rad2Deg;rollNow=-Bike29Core.Lean*Mathf.Rad2Deg;
                 if(Bike29Core.Braking>0||Bike29RearBrake)flags|=F16Braking;
@@ -138,74 +249,189 @@ namespace Amherst
             if(!walking&&!triumph){
                 if(street13Other){flags|=F16Other;type=street13Type;paint=street13Paint;}
                 else if(missions13LoanActor>=0){flags|=F16Other;type=missions13LoanShape;paint=3;}
+                else if(FleetOwn78){type=OwnShape78;paint=FleetPaint78(enamel);}
                 if(braking)flags|=F16Braking;
-                if(Burnout20Smoking)flags|=Burnout20SmokingFront?F16Smoke|F16SmokeFront:F16Smoke;
+                if(Burnout20Smoking){
+                    if(Burnout20Driven(2))flags|=F16Smoke1;
+                    if(Burnout20Driven(0))flags|=F16Smoke2;
+                }
                 if(Held(Key.E))flags|=F16Horn;
             }
-            if(Move10Limp||street13Outcome!=0)flags|=F16Down;
-            if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
+            if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
+            if(QuestOn84||Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
             if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
-            bool left=walking&&!missions13Lent&&!riding;
+            bool left=(walking||riding||aboard14||street13Other||triumph)&&!missions13Lent;
             if(left)flags|=F16Parked;
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
-            w.U16(flags);w.Byte(traveler);w.Byte(enamel);w.Byte(type);w.Byte(paint);
-            w.Byte((Bike29Riding?Bike29Loan:missions13LoanActor)+1);w.Byte(coop16Seat+1);
-            w.Fixed32(at.x,200);w.Fixed32(at.y,200);w.Fixed32(at.z,200);
-            w.Fixed32(map.x,200);w.Fixed32(map.y,200);
-            w.Fixed16(Mathf.Repeat(yaw+Mathf.PI,Mathf.PI*2)-Mathf.PI,10000);
-            w.Fixed16(pitchNow,100);w.Fixed16(rollNow,100);
-            w.Fixed16(foot?pace*FootSpeed(runWeight>.5f):Bike29Riding?Bike29Core.U:triumph?TriumphSpeed:speed,200);
-            w.Fixed16(Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:steering,100);
-            w.Byte((int)(Mathf.Clamp01(Bike29Riding?Bike29Core.Throttle:pace)*255));
-            w.Byte((int)(Mathf.Clamp01(Bike29Riding?Bike29Effort:runWeight)*255));
-            w.Byte((int)(Mathf.Repeat((Bike29Riding?Bike29Core.Crank:stride)/(Mathf.PI*2),1)*255));
-            w.Fixed32(parked.x,200);w.Fixed32(parked.y,200);w.Fixed16(Mathf.Repeat(parkedHeading+Mathf.PI,Mathf.PI*2)-Mathf.PI,10000);
-            w.Byte((int)(Mathf.Clamp01(missions13Lean/2)*255));
-            int race=Coop16RaceNow(out int gate);w.Byte(race+1);w.Byte(gate);
-            // The tuning shop: how high the car they see stands (cm), and the garage's respray of one's own.
-            w.Byte(128+Mathf.RoundToInt(Upgrades20Lift*100));
-            w.Byte((flags&F16Other)!=0?0:Shops15Host.Shops15PaintCode);
-            Coop16Send(w,false);
+            if(Coop29Safe(Coop16Me))flags|=F16Safe;
+            if(!walking&&Drive10On&&!Burnout20Smoking){
+                for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
+                    flags|=F16Smoke1;
+            }
+            // At rest the sprung offset is visual only. Send the same body origin as at speed.
+            if(!motoring&&!walking&&!triumph&&!riding&&!phone&&!lake27Riding)at+=car.up*Upgrades20Lift;
+            var own=street13Other?street13OwnMap:parked;
+            // A shot and a holster can share a millisecond. Preserve their order on the guest clock.
+            int stamp=Coop16Stamp;
+            if(coop16Client){
+                if(lastPoseStamp34>=0&&!Coop16Newer(stamp,lastPoseStamp34))stamp=(lastPoseStamp34+1)&int.MaxValue;
+                lastPoseStamp34=stamp;
+            }
+            var p=new Coop29Player{
+                seat=Coop16Me,stamp=stamp,flags=flags,person=traveler,finish=enamel+(FleetOwn78?OwnModel78==2?12:6:0),type=type,paint=paint,
+                loan=(Bike29Riding?Bike29Loan:missions13LoanActor)+1,ride=(coop16Seat+1)|(phone?64:0)|(riding?Coop29SeatNumber(coop16Seat)<<4:0)|(candidoLocked?0:128),x=at.x,y=at.y,z=at.z,mapX=map.x,mapY=map.y,
+                yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?Swim21Swimming?m10Vel.magnitude:pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
+                steer=Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:lake27Riding?lake27Steer:steering,
+                pace=(int)(Mathf.Clamp01(Bike29Riding?Bike29Core.Throttle:pace)*255),run=(int)(Mathf.Clamp01(Bike29Riding?Bike29Effort:runWeight)*255),
+                stride=(int)(Mathf.Repeat((Bike29Riding?Bike29Core.Crank:stride)/(Mathf.PI*2),1)*255),parkX=own.x,parkY=own.y,
+                parkYaw=Coop16Wrap(street13Other?street13OwnHeading:parkedHeading),lean=(int)(Mathf.Clamp01(missions13Lean/2)*255),
+                pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
+            };
+            if(foot&&(flags&F16Down)!=0)p.pace=playerHit80;
+            p.race=Coop16RaceNow(out p.gate)+1;
+            if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
+            else Coop29SendPose(ref p.pose);
+            if(bus30Seat!=null){
+                p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
+                p.speed=bus30Seat.speed;
+            }else if((flags&F16Other)!=0&&(street13Other?bus30Taken:MissionBus56))p.pose.pose=Bus30DriverPose;
+            // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
+            if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
+            if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
+            // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
+            if(foot&&!riding){
+                if(Move10Limp&&m10LastKnock=="jump out"){
+                    p.speed=bailLaunch70.magnitude;
+                    p.yaw=Coop16Wrap(Mathf.Atan2(bailLaunch70.x,bailLaunch70.z));
+                }
+                if(bailRoll70){
+                    p.ride|=street13Other||missions13LoanActor>=0?32:16;p.steer=p1Along;p.pitch=bailSwing70;
+                    p.parkX=parked.x;p.parkY=parked.y;p.parkYaw=Coop16Wrap(parkedHeading);
+                    if(street13Other){p.type=street13Type;p.paint=(street13Paint%12+12)%12;}
+                    else if(missions13LoanActor>=0){p.type=missions13LoanShape;p.paint=3;}
+                }
+            }
+            Pack85(ref p);
+            var w=Coop16Begin16(C16Player);p.Write(w);
+            Coop16Send(w,firing);
         }
         void Coop16HearPlayer(int from,Net16Reader r){
-            int start=r.At-1,id=r.Byte(),stamp=r.I32();
-            // A guest speaks only for themselves.
-            if(!coop16Client)id=from;
-            if(id<0||id>=Net16Session.MaxPeers||id==Coop16Me){r.Ok=false;return;}
-            int flags=r.U16(),person=r.Byte(),finishNow=r.Byte(),type=r.Byte(),paint=r.Byte(),loan=r.Byte()-1,seat=r.Byte()-1;
-            const float far=Coop16Edge;
-            var at=new Vector3(r.Fixed32(200,far),r.Fixed32(200,far),r.Fixed32(200,far));
-            var map=new Vector2(r.Fixed32(200,far),r.Fixed32(200,far));
-            float yaw=r.Fixed16(10000),pitchNow=r.Fixed16(100),rollNow=r.Fixed16(100),speedNow=r.Fixed16(200),steer=r.Fixed16(100);
-            float paceNow=r.Byte()/255f,runNow=r.Byte()/255f,strideNow=r.Byte()/255f;
-            var parkAt=new Vector2(r.Fixed32(200,far),r.Fixed32(200,far));float parkYaw=r.Fixed16(10000);
-            float lean=r.Byte()/255f*2;int race=r.Byte()-1,gate=r.Byte();
-            float lift=(r.Byte()-128)*.01f;int spray=r.Byte();
-            if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||(type>=Cars18.Loaded&&((flags&F16Triumph)==0||type!=Bike29Type))||paint>=12||
-               loan>=Activities.Book.MaxActors||seat>=Net16Session.MaxPeers||race>=6||
-               Mathf.Abs(lift)>.1f||spray>Shops15Places.Paints*3){r.Ok=false;return;}
+            int start=r.At-1;
+            Coop29Player p=default;
+            if(!p.Read(r))return;
+            int id=p.seat,stamp=p.stamp,flags=p.flags,person=p.person,finishNow=p.finish,type=p.type,paint=p.paint;
+            int loan=p.loan-1,seat=(p.ride&15)-1,race=p.race-1,gate=p.gate;
+            if(!coop16Client&&id!=from||id==Coop16Me||person>=travelers.Length||finishNow>=3*finishes.Length){r.Ok=false;return;}
+            // Six finishes per body group. The personal car remains identifiable while a street car is in use.
+            int shape78=finishNow<6?-1:finishNow<12?Cars18.Hatchback:Cars18.Muscle;
+            finishNow%=finishes.Length;
+            var at=new Vector3(p.x,p.y,p.z);var map=new Vector2(p.mapX,p.mapY);var parkAt=new Vector2(p.parkX,p.parkY);
+            float yaw=p.yaw,pitchNow=p.pitch,rollNow=p.roll,speedNow=p.speed,steer=p.steer,parkYaw=p.parkYaw;
+            float paceNow=p.pace/255f,runNow=p.run/255f,strideNow=p.stride/255f,lean=p.lean/255f*2;
             var g=coop16Guests[id];
+            int weapon=(flags&(F16Walking|F16Riding|F16Down|F16Indoors))==F16Walking?p.pose.held:0;
+            if(!coop16Client&&coop16.ReliableId>=0){
+                // The firing pose dates the next reliable shot. It cannot rewrite movement history.
+                g.shotId34=(ushort)(coop16.ReliableId+1);
+                g.shotStamp34=stamp;
+                g.shotWeapon34=weapon;
+                return;
+            }
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
             if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            // A claimed mission car would move the actor and redirect damage to it.
+            if(Coop29Host&&loan>=0&&loan!=g.loan){
+                if(missions13?.Now==null||loan>=missions13.CastCount||Coop16LoanHolder(loan)>=0)return;
+                var actor=missions13Actors[loan];
+                if(actor.model=="bicycle"){
+                    if((flags&F16Triumph)==0||type!=Bike29Type)return;
+                }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
+            }
+            // Only accepted packets can start a transition. Keep movement history intact for hit tests.
+            bool forced94=stops94[id].gripped&&!stops94[id].high&&(flags&(F16Walking|F16Riding))==F16Walking&&
+                (g.flags&F16Riding)!=0;
+            if(g.heard&&(((g.flags^flags)&F16Walking)!=0||forced94)){
+                g.Stop52();
+                bool into=(flags&F16Walking)==0;
+                int vehicle=into?flags:g.flags;
+                if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy&&person==g.person&&
+                    ((flags|g.flags)&(F16Down|F16Indoors))==0&&
+                    (((flags|g.flags)&(F16Triumph|F16Riding))==0||!into&&stops94[id].gripped)&&
+                    g.pose.pose!=Lake27BoatPose&&p.pose.pose!=Lake27BoatPose&&(map-g.map).sqrMagnitude<30){
+                    int fleet78=(vehicle&F16Other)!=0?into?type:g.type:into?shape78:g.shape78;
+                    var body=fleet78>=0&&(vehicle&(F16Triumph|F16Riding))==0?Cars18.Body(fleet78):null;
+                    var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
+                    var motion=g.boarding52;
+                    if(into)Fx76("seat",g.rig.pelvis.position,.4f);
+                    motion.Capture(g.rig,Mathf.Abs(g.speed)<.1f);
+                    motion.Begin(into,body,(vehicle&F16Coupe)!=0,(vehicle&(F16Triumph|F16Riding))==0&&g.shell?g.shell.GetChild(0):null,
+                        into?at:g.at,turn,into?g.rig.pelvis.position:at);
+                    g.elapsed52=!into&&stops94[id].gripped&&!stops94[id].high?Open18Long:0;
+                    if(g.elapsed52>0)motion.Forced94((vehicle&F16Triumph)!=0);
+                    g.stamp52=stamp;
+                    if(motion.door>=0){
+                        g.open52.on=true;g.open52.at=motion.origin;
+                        System.Array.Clear(g.open52.door,0,g.open52.door.Length);
+                        Neighborhood.peers52.Add(g.open52);
+                    }
+                }
+            }
             // Only an accepted driver-to-foot transition beside the car can sound its door.
-            if(g.heard&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
+            if(g.heard&&g.pose.pose!=Lake27BoatPose&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
                 &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);
             // Several packets may arrive between updates. Keep the final riding sample
             // even if the next packet already shows the rider on foot.
-            if(g.heard&&Bike29Peer(g)&&!Bike29Riding&&Bike29Actor<0&&(flags&F16Triumph)==0)
+            if(coop29Mounts[Coop29Cycle].number==0&&g.heard&&Bike29Peer(g)&&!Bike29Riding&&Bike29Actor<0&&(flags&F16Triumph)==0)
                 Bike29Park(g.map,g.heading);
+            if(g.heard&&g.person!=person){
+                Coop29DropDoll(g);g.coop29Style=false;
+                // A change of body also marks a teleport for the interpolation buffer, even across a street.
+                g.track.Clear();
+                if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy){
+                    g.Switch30Leaving?.Dispose();
+                    g.Switch30Leaving=new Switch30Departure(g.rig,g.at,g.yaw);
+                    g.rig=null;
+                }
+            }
+            // Import a car the guest already had on joining. Later ownership
+            // changes only on reliable grants, never from delayed movement.
+            int rallyLoan=(flags&F16Other)!=0&&loan<0?p.stride:0;
+            if(Coop29Host&&g.rallyLoan31!=0&&g.rallyLoan31!=rallyLoan)Wreck31Forget(Wreck31Rally(id));
+            g.rallyLoan31=rallyLoan;
+            if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
+                coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
+            int coast70=(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&
+                ((flags&F16Parked)!=0||loan>=0)?p.ride&48:0;
+            // A coasting car can only continue from a recent vehicle sample.
+            if(coast70!=0){
+                var from70=g.bailKind70!=0?g.bailMap70:g.map;
+                float span70=Mathf.Clamp((float)(Coop16Now-g.last),0,1.5f);
+                float max70=Mathf.Abs(g.bailKind70!=0?g.bailSpeed70:g.speed)+5;
+                if(!g.heard||g.bailKind70==0&&(g.flags&F16Walking)!=0||
+                    Mathf.Abs(steer)>max70||Vector2.Distance(from70,parkAt)>6+span70*max70)coast70=0;
+                else{
+                    g.bailMap70=parkAt;g.bailYaw70=parkYaw;g.bailSpeed70=steer;g.bailDoor70=Mathf.Clamp01(pitchNow);
+                    if(coast70==32&&loan<0){parkAt=g.parkedMap;parkYaw=g.parkedHeading;}
+                }
+            }
+            PeerHeld82(g,flags,p.pose.held,at);
+            g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
-            g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
+            g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
+            g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
+            guestY73[id]=at.y;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
-            g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;g.lift=lift;g.spray=spray;
-            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw);
+            g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
+            g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw,id,weapon,(p.ride&64)!=0?-1:0);
+            Hear85(g,in p);
+            g.pose=p.pose;g.ride=p.ride;Coop29Protection(id,(flags&F16Down)!=0);Coop29HearPose(id,p.pose);
             // The host passes it on to the other guests as it came, under the right number.
-            if(!coop16Client&&Coop16MayPassOn(id,true)){
+            if(!coop16Client&&Coop16MayPassOn(id,Coop29Channel.Movement)){
                 r.Data[start+1]=(byte)id;
                 var relay=coop16Out.Reset();relay.Bytes(r.Data,start,r.End-start);
                 coop16.SendAll(relay.Data,relay.Length,false,id);
@@ -246,8 +472,22 @@ namespace Amherst
                 if(!g.here||!g.heard||id==Coop16Me)continue;
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
+                var previous79=g.at;
                 g.track.Sample(now,out g.at,out g.yaw);
+                if(Coop29Phone(g)){
+                    var delta=g.at-previous79;
+                    if(delta.sqrMagnitude<400)g.travel+=delta.magnitude*Mathf.Sign(Vector2.Dot(new Vector2(delta.x,-delta.z),Direction(g.yaw)));
+                }
+                if(g.elapsed52>=0){
+                    if(g.elapsed52>=g.boarding52.walk+Open18Long+Climb18Long+Shut18Long||
+                       (g.flags&(F16Down|F16Triumph|F16Riding))!=0||g.person!=g.rigPerson)g.Stop52();
+                    else if(g.boarding52.entering&&g.track.Shown<g.stamp52*.001){
+                        g.at=g.boarding52.origin;g.yaw=g.heading;
+                    }
+                }
+                if(g.Switch30Leaving!=null&&g.Switch30Leaving.Tick(dt))g.Switch30Leaving=null;
                 Coop16ShowPlayer(g,dt);
+                ShowEcho85(g,late);
             }
             coop16KnifeProps.Finish();
             if(Coop16Riding)Coop16RideAlong();
@@ -258,41 +498,83 @@ namespace Amherst
             bool foot=(g.flags&F16Walking)!=0,triumph=(g.flags&F16Triumph)!=0,riding=(g.flags&F16Riding)!=0;
             var turn=foot?Quaternion.Euler(0,g.yaw*Mathf.Rad2Deg,0):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
             bool near=(g.map-player).sqrMagnitude<300*300;
-            // Their own car, left standing.
-            // A changed one is drawn as the model itself, so that its height and colour are seen.
-            bool changed=g.lift!=0||g.spray!=0;
-            bool standing=(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
-            if(standing&&!changed)
-                town.passing.Add(new Neighborhood.PassingCar{type=(g.flags&F16Coupe)!=0?0:1,paint=11004+g.finish,parked=true,
-                    pose=Matrix4x4.TRS(data.World(g.parkedMap,-.012f),Quaternion.Euler(0,g.parkedHeading*Mathf.Rad2Deg,0),Vector3.one)});
-            bool own=!foot&&!triumph&&!riding&&(g.flags&F16Other)==0;
-            if(near&&!foot&&!riding&&(g.flags&F16Smoke)!=0)
-                try{Burnout20Partner(Matrix4x4.TRS(g.at,turn,Vector3.one),(g.flags&F16SmokeFront)!=0,dt);}
-                catch(Exception e){Cars20Fail(e);}
-            if(!foot&&!triumph&&!riding&&!own){
-                g.travel+=g.speed*dt;
+            bool phone=Coop29Phone(g);
+            bool own=!foot&&!triumph&&!riding&&g.pose.pose!=Lake27BoatPose&&(g.flags&F16Other)==0;
+            bool parked=!own&&(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
+            if((!foot&&!triumph&&!riding&&!own&&g.pose.pose!=Lake27BoatPose||phone)&&near){
+                if(!phone)g.travel+=g.speed*dt;
                 var pose=Matrix4x4.TRS(g.at,turn,Vector3.one);
                 // Their place already counts the height: the wheels go back down to the road.
-                if(g.lift!=0){
+                if(!phone&&g.takenLift!=0){
                     g.motion.lean=Lean20Shape(g.type);
                     g.motion.Step(in pose,2.8f,dt);
-                    g.motion.lift=Vector4.one*-g.lift;
+                    g.motion.lift=Vector4.one*-g.takenLift;
                     Neighborhood.Motion18Give(in pose,in g.motion);
                 }
-                town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
+                if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
             }
-            bool left=standing&&changed&&!own;
-            if(own&&near||left){
-                Coop16Shell(g);
-                if(left)g.shell.SetPositionAndRotation(data.World(g.parkedMap,-.012f)+Vector3.up*g.lift,Quaternion.Euler(0,g.parkedHeading*Mathf.Rad2Deg,0));
-                else{g.shell.SetPositionAndRotation(g.at,turn);g.travel+=g.speed*dt;}
-                for(int i=0;i<4;i++)if(g.hubs[i]){
-                    g.hubs[i].localPosition=g.hubHome[i]-Vector3.up*g.lift;
-                    g.hubs[i].localRotation=left?Quaternion.identity:Quaternion.Euler(0,i<2?g.steer*22:0,0)*Quaternion.Euler(g.travel/.359f*Mathf.Rad2Deg,0,0);
+            bool shell=own&&near||parked;
+            if(shell&&g.shape78>=0){
+                shell=false;
+                var pose=parked?Matrix4x4.TRS(data.World(g.parkedMap,-.012f),data.Orientation(g.parkedMap,g.parkedHeading),Vector3.one):
+                    Matrix4x4.TRS(g.at,turn,Vector3.one);
+                if(!parked){
+                    g.travel+=g.speed*dt;
+                    g.motion.lean=Lean20Shape(g.shape78);g.motion.Step(in pose,2.8f,dt);
+                    g.motion.lift=Vector4.one*-g.lift;Neighborhood.Motion18Give(in pose,in g.motion);
+                }
+                int spray78=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id].paint:0;
+                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,paint=11600+(spray78>0?5+spray78:g.finish),travel=g.travel,
+                    braking=!parked&&(g.flags&F16Braking)!=0,parked=parked,pose=pose,lift=parked?g.lift:0});
+            }
+            if(g.elapsed52<0&&g.open52.on&&Preview94(g.coop29Id,out _)<=0&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
+            if(g.bailKind70!=0){
+                g.travel+=g.bailSpeed70*dt;
+                if(g.bailKind70==32&&(g.bailMap70-player).sqrMagnitude<400*400){
+                    var pose=Matrix4x4.TRS(data.World(g.bailMap70),data.Orientation(g.bailMap70,g.bailYaw70),Vector3.one);
+                    if(g.bailDoor70>0&&near){
+                        int door=BailPanel70(Cars18.Body(g.type));
+                        if(door>=0&&door<g.open52.door.Length){
+                            if(!g.open52.on){
+                                g.open52.on=true;Neighborhood.peers52.Add(g.open52);
+                                System.Array.Clear(g.open52.door,0,g.open52.door.Length);
+                            }
+                            g.open52.at=pose.GetPosition();g.open52.door[door]=g.bailDoor70;
+                        }
+                    }
+                    town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,pose=pose});
                 }
             }
-            bool shown=own&&near||left;
-            if(g.shell&&g.shell.gameObject.activeSelf!=shown)g.shell.gameObject.SetActive(shown);
+            if(shell){
+                Coop16Shell(g);
+                if(parked)g.shell.SetPositionAndRotation(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading));
+                else{
+                    g.shell.SetPositionAndRotation(g.at,turn);
+                    g.travel+=g.speed*dt;
+                }
+                for(int i=0;i<4;i++){
+                    var hub=g.hubHome[i]-Vector3.up*g.lift;
+                    var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
+                    var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
+                    var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
+                    if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
+                    if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
+                }
+            }
+            if(shell){
+                var damage=Wreck31At(Wreck31Own(g.coop29Id));
+                int flats=damage?.DriveFlats??0;
+                for(int i=0;i<4;i++)if(g.hubs[i])g.hubs[i].localScale=(flats&(1<<i))==0?Vector3.one:new Vector3(1.05f,.74f,.74f);
+                bool burnt=damage?.exploded==true;
+                if(g.wreck31Burnt!=burnt){
+                    g.shell.GetComponentsInChildren(true,wreck31PeerPanels);
+                    Wreck31Char(wreck31PeerPanels,burnt);g.wreck31Burnt=burnt;
+                }
+            }
+            if(shell&&parked&&g.elapsed52<0&&(g.bailKind70==16||g.swing52.On))
+                g.swing52.Pose(g.shell.GetChild(0),g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,0,g.bailKind70==16?g.bailDoor70:0);
+            if(g.shell&&g.shell.gameObject.activeSelf!=shell)g.shell.gameObject.SetActive(shell);
+            Coop29Driver(g,phone&&near&&!Wreck31Dead(Wreck31Phone(g.coop29Id)),turn,dt);
             bool motorcycle=triumph&&!Bike29Peer(g);
             if(motorcycle&&near&&triumphModel){
                 if(!g.bike){g.bike=Instantiate(triumphModel.gameObject,coop16Root).transform;Coop16Strip(g.bike);}
@@ -307,9 +589,12 @@ namespace Amherst
             foreach(var c in root.GetComponentsInChildren<Light>(true))c.enabled=false;
         }
         // A copy of the garage's own coupe or GT, in their paint, solid to our car.
+        readonly System.Collections.Generic.List<MeshRenderer> wreck31PeerPanels=new System.Collections.Generic.List<MeshRenderer>(200);
         void Coop16Shell(Coop16Guest g){
             bool coupeNow=(g.flags&F16Coupe)!=0;
-            if(g.shell&&g.shellCoupe==coupeNow&&g.shellFinish==g.finish&&g.shellSpray==g.spray)return;
+            if(g.shell&&g.shellCoupe==coupeNow&&g.shellFinish==g.finish)return;
+            g.swing52.Stop();
+            Coop29ReleaseShell(g);
             if(g.shell)Destroy(g.shell.gameObject);
             if(g.coat)Destroy(g.coat);
             var root=new GameObject("Coop16 car").transform;root.SetParent(coop16Root,false);
@@ -319,109 +604,211 @@ namespace Amherst
             var mine=coupeNow?coachwork[14]:finish[11];
             g.coat=new Material(mine);
             ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);Flaked18(g.coat,g.finish);
-            Shops15Host.Shops15PaintOn(g.coat,g.spray);
             foreach(var r in model.GetComponentsInChildren<Renderer>(true)){
                 r.forceRenderingOff=false;
                 var set=r.sharedMaterials;bool changed=false;
                 for(int i=0;i<set.Length;i++)if(set[i]==mine){set[i]=g.coat;changed=true;}
                 if(changed)r.sharedMaterials=set;
             }
-            g.hubs=new Transform[4];
-            foreach(var t in model.GetComponentsInChildren<Transform>(true))
-                for(int i=0;i<4;i++)if(t.name=="Hub "+i)g.hubs[i]=t;
-            g.hubHome=new Vector3[4];
-            for(int i=0;i<4;i++)if(g.hubs[i])g.hubHome[i]=g.hubs[i].localPosition;
-            var body=root.gameObject.AddComponent<Rigidbody>();body.isKinematic=true;body.useGravity=false;
-            var box=root.gameObject.AddComponent<BoxCollider>();box.size=new Vector3(1.93f,.76f,4.3f);box.center=new Vector3(0,.64f,.12f);
-            g.shell=root;g.shellCoupe=coupeNow;g.shellFinish=g.finish;g.shellSpray=g.spray;
+            // The source model may be on compressed springs or a different ride height.
+            g.hubs=new Transform[4];g.carriers=new Transform[4];g.hubHome=new Vector3[4];
+            for(int i=0;i<4;i++){
+                g.hubs[i]=model.Find((coupeNow?"Hub ":"Wheel ")+i);
+                g.carriers[i]=model.Find((coupeNow?"Touring carrier ":"GT caliper ")+i);
+                g.hubHome[i]=coupeNow?sockets[i]:Original(i);
+            }
+            Coop29FinishCar(g,model,coupeNow);
+            g.wreck31Burnt=false;g.shell=root;g.shellCoupe=coupeNow;g.shellFinish=g.finish;
         }
         void Coop16Body(Coop16Guest g,bool foot,bool triumph,bool riding,Quaternion turn,bool near,float dt){
             if(g.rig==null||g.rigPerson!=g.person){
                 if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
-                g.rig=new CastRig(g.person,coop16Root);g.rigPerson=g.person;
+                g.rig=new CastRig(g.person,coop16Root);g.coop29Style=false;g.rigPerson=g.person;
             }
             var rig=g.rig;
+            if(g.coop29Phone)g.coop29Phone.gameObject.SetActive(false);
+            if((g.flags&F16Down)==0||!near){Rag10End(g.coop29Fall);g.coop29Fall=null;}
+            if(!near||!foot||riding||triumph||(g.flags&F16Down)!=0||g.coop29Fall!=null){
+                if(g.elapsed52<0)rig.steps48.Clear48();
+                if(g.swim30!=null){g.swim30.seen=g.swim30.swimming=false;g.swim30.pose.leaving=0;}
+            }
+            if(g.coop29Fall!=null){P1DrawDoll(g.coop29Fall);return;}
+            bool boat=g.pose.pose==Lake27BoatPose;
+            bool bus=g.bus30Ride>=0;
             // Whose seat are they in?
             Vector3 at=g.at;Quaternion facing=turn;bool seated=!foot;
             if(riding){
                 seated=true;
-                if(g.seat>=0&&g.seat<Net16Session.MaxPeers){
-                    if(g.seat==Coop16Me){at=car.position;facing=car.rotation;}
-                    else{var d=coop16Guests[g.seat];at=d.at;facing=Quaternion.Euler(d.pitch,d.yaw*Mathf.Rad2Deg,d.roll);}
-                    at+=facing*new Vector3(.36f,0,0);
-                }else near=false;      // in a friend's car from the phone: not shown
+                if(bus){
+                    var c=Bus30Find(g.bus30Ride);
+                    if(c==null)near=false;
+                    else{var pose=CarPose14(c);at=pose.GetPosition();facing=pose.rotation;}
+                }else if(g.seat>=0&&g.seat<Net16Session.MaxPeers){
+                    if(g.seat==Coop16Me){
+                        boat=lake27Riding;
+                        if(boat){var t=Lake27Boat.Live.body.transform;at=t.position;facing=t.rotation;}
+                        else if(aboard14&&rideCar14!=null){var pose=CarPose14(rideCar14);at=pose.GetPosition();facing=pose.rotation;}
+                        else{at=car.position;facing=car.rotation;}
+                    }else{
+                        var d=coop16Guests[g.seat];at=d.at;facing=Quaternion.Euler(d.pitch,d.yaw*Mathf.Rad2Deg,d.roll);boat=d.pose.pose==Lake27BoatPose;
+                    }
+                }else if(!Coop29Phone(g))near=false;
             }
             bool show=near&&(g.map-player).sqrMagnitude<170*170;
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
-            if(!show)return;
+            if(!show){g.Stop52();rig.steps48.Clear48();Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
-                bool gt=!riding&&(g.flags&(F16Coupe|F16Other))==0;
+                bool gt=!riding&&g.shape78<0&&(g.flags&(F16Coupe|F16Other))==0;
                 var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
-                if(!triumph)rig.body.localScale=Vector3.one*(gt?.85f:.9f);
+                bool driving52=!riding&&!triumph&&!boat&&!bus&&!Bus30Driver(g);
+                int fleet78=(g.flags&F16Other)!=0?g.type:g.shape78;
+                var body52=driving52&&fleet78>=0?Cars18.Body(fleet78):null;
+                if(body52!=null)seat=body52.Seat+new Vector3(0,.088f,.005f);
+                if(bus)seat=Bus30Place(g.coop29Id);
+                else if(boat)seat=riding?Coop29Passenger((g.ride>>4)&3,true):Lake27Table.Seat+new Vector3(0,.1f,.02f);
+                else if(riding)seat=Coop29Passenger((g.ride>>4)&3,false);
+                if(!triumph&&!riding&&!boat)seat+=Stature27.SeatShift(rig.stature);
+                if(!triumph&&!boat)rig.body.localScale=Vector3.one*(gt?.85f:.9f);
                 rig.body.SetPositionAndRotation(at,facing);
                 rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
                 rig.body.position+=at+facing*seat-rig.pelvis.position;
+                if(driving52){
+                    if(body52!=null)rig.body.position-=facing*Vector3.up*
+                        Over18(rig,at,facing*Vector3.up,.239f*rig.WorldSize,body52.roofInside);
+                    var column=body52?.Wheel??(gt?new Vector3(.001f,.653f,.934f):coupeColumn);
+                    var hub=at+facing*column;
+                    var rim=facing*(body52!=null?Quaternion.LookRotation(-Cars18.V(body52.wheelAxis)):Quaternion.Euler(20,0,0))
+                        *Quaternion.AngleAxis(-g.steer*48.4f,Vector3.forward);
+                    var across=rim*Vector3.right*(body52?.wheelSize??(gt?.144f:.177f));
+                    PlaceArm(rig.left,hub-across,rim,facing);PlaceArm(rig.right,hub+across,rim,facing);
+                }
+                Shelter28Guest(g,null);
+                Coop29Dress(g,rig,dt);
+                PoseFriend52(g,turn,dt);
                 return;
             }
             rig.body.SetPositionAndRotation(at,facing);
-            g.idle=Mathf.Repeat(g.idle+dt,rig.idle.duration);
-            float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
-            // between two snapshots the step carries on at its own pace
-            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint),1);
-            if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
-            if(drive>0){
-                float running=drive*sprint;
-                if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
-                rig.run.Apply(g.stride,running);
+            if((g.flags&F16Down)!=0){
+                Shelter28Guest(g,null);
+                g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
+                int code80=Mathf.RoundToInt(g.pace*255);
+                if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
+                if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
+                return;
             }
-            if((g.flags&F16Knife)!=0&&(g.flags&F16Down)==0){
-                bool slash=(g.flags&F16Slash)!=0;
-                if(slash){g.slashClock=Mathf.Min(Knife20SlashTime,g.slashClock+dt);Knife20PoseSlash(rig,g.slashClock/Knife20SlashTime);}
-                else g.slashClock=0;
-                Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
+            CoopSteps48(g,rig,dt);
+            PeerSteps76(g,rig,dt);
+            Shelter28Guest(g,rig,dt);
+            Coop29Dress(g,rig,dt);
+            PoseFriend52(g,turn,dt);
+        }
+        void PoseFriend52(Coop16Guest g,Quaternion turn,float dt){
+            var m=g.boarding52;
+            if(g.elapsed52<0){
+                PreviewPeer94(g);
+                return;
             }
-            if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
+            if(m.rig!=g.rig){g.Stop52();return;}
+            if(m.entering){m.origin=g.at;m.frame=turn;}
+            float swing=m.Swing(g.elapsed52-m.walk);
+            if(m.door>=0){
+                var o=g.open52;o.at=m.origin;o.door[m.door]=swing;
+                m.ReadPanel(o);
+            }else if(!m.bike94&&g.shell&&g.shell.gameObject.activeSelf){
+                m.model=g.shell.GetChild(0);
+                if(m.panel.box.size.z==0)m.panel=Doors18.PanelFor52(m.model,m.side<0?0:1);
+                g.swing52.Pose(m.model,g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,m.side<0?0:1,swing);
+                m.ReadPanel(g.swing52);
+            }
+            m.Pose(this,m.origin,m.frame,g.elapsed52,dt);
+            g.elapsed52+=dt;
+        }
+        void CoopSteps48(Coop16Guest g,CastRig rig,float dt){
+            g.idle+=dt;
+            var facing=rig.body.rotation;
+            bool water=Swim21Level(g.map,out float level)&&level-g.at.y>1.17f;
+            if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
+            else if(g.pose.pose==16)rig.steps48.Clear48();
+            else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
+                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,g.at,facing,true,dt);
         }
         // ------------------------------------------------------------ riding along
         // F on foot beside another player's car. True when the key was about that.
+        static bool Coop29Phone(Coop16Guest g)=>(g.ride&64)!=0;
+        static Vector3 Coop29Passenger(int seat,bool boat)=>boat?
+            new Vector3(seat==1?-.32f:.32f,.45f,seat==0?.95f:-.16f):
+            new Vector3(seat==1?-.36f:.36f,.39f,seat==0?.11f:-.82f);
+        int Coop29SeatNumber(int driver){
+            int n=Coop29Phone(coop16Guests[driver])?1:0;
+            for(int i=0;i<Coop16Me;i++)if(coop16Guests[i].here&&coop16Guests[i].seat==driver)n++;
+            return Mathf.Min(2,n);
+        }
         bool Coop16Door(){
             if(!coop16On)return false;
             if(Coop16Riding){
                 var d=coop16Guests[coop16Seat];
-                if(Mathf.Abs(d.speed)>3){Tell("Wait until the car stops");return true;}
+                if(Mathf.Abs(d.speed)>BailSpeed70){BailPassenger70(d);return true;}
                 Coop16GetOut(true);return true;
             }
-            if(!walking||aboard14||Move10Busy||Move10Limp)return false;
+            if(!walking||aboard14||Move10Busy&&!Swim21Swimming||Move10Limp||Lake27Mounted)return false;
             float best=4;int found=-1;
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Triumph|F16Riding))!=0||Mathf.Abs(g.speed)>2)continue;
+                if(!g.here||!g.heard||id==Coop16Me||!Coop29Phone(g)&&(g.flags&(F16Walking|F16Triumph|F16Riding))!=0||Mathf.Abs(g.speed)>2)continue;
                 float d=Vector2.Distance(player,g.map);
                 if(d<best){best=d;found=id;}
             }
-            if(found<0||(parked-player).magnitude<best)return false;
-            coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
-            Tell("Riding with "+coop16Guests[found].name+"    /    F to get out");
+            if(found<0||(parked-player).magnitude<best||Wreck31Dead(Wreck31Peer(found)))return false;
+            coop29OnBoat=coop16Guests[found].pose.pose==Lake27BoatPose;
+            if(coop29OnBoat)Lake27Hold(true);
+            Swim21Reset();coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
+            Tell(Pad16Hints.Either("    /    {EnterExit} to get out","    /    {Board} to get out"),literal:"Riding with "+coop16Guests[found].name);
             return true;
         }
+        bool coop29OnBoat;
         void Coop16GetOut(bool told){
             if(coop16Seat<0)return;
             var d=coop16Guests[coop16Seat];coop16Seat=-1;
-            var side=Direction(d.heading+Mathf.PI*.5f)*1.9f;
+            var side=Direction(d.heading+Mathf.PI*.5f)*(forceSide94<0?-1.9f:1.9f);
             var at=d.map+side;
             if(town.Blocked(at,.3f))at=d.map-side;
             player=lastPose=at;
+            walker.gameObject.SetActive(true);
+            if(coop29OnBoat){
+                coop29OnBoat=false;Lake27Hold(false);
+                walker.rotation=Quaternion.Euler(0,heading*Mathf.Rad2Deg,0);
+                if(Move10On){
+                    Move10Begin();
+                    if(town.Swim21Surface(at,out float level))Coop29EnterWater(at,level);
+                }
+            }
             ReleaseCamera();
         }
         void Coop16RideAlong(){
+            if(Wreck31Dead(Wreck31Peer(coop16Seat))){Coop16GetOut(true);return;}
             var d=coop16Guests[coop16Seat];
-            if(!d.here||(d.flags&(F16Walking|F16Triumph))!=0){Coop16GetOut(true);return;}
+            if(d.here&&d.bailKind70!=0){BailPassenger70(d);return;}
+            if(!d.here||coop29OnBoat!=(d.pose.pose==Lake27BoatPose)||!Coop29Phone(d)&&(d.flags&(F16Walking|F16Triumph|F16Riding))!=0){Coop16GetOut(true);return;}
+            if(Coop29Phone(d)){
+                int rank=0;
+                for(int i=0;i<Coop16Me;i++)if(coop16Guests[i].here&&coop16Guests[i].seat==coop16Seat)rank++;
+                if(rank>=2){Coop16GetOut(true);Tell("No more room");return;}
+            }
             var map=new Vector2(d.at.x,-d.at.z);
             player=lastPose=map;walking=true;
             heading+=Angle(heading,d.yaw)*Mathf.Min(1,Time.unscaledDeltaTime*3);bodyAngle=heading;
-            walker.gameObject.SetActive(false);
+            walker.gameObject.SetActive(coop29OnBoat);
+            if(coop29OnBoat&&activePerson!=null){
+                var rig=activePerson;
+                walker.SetPositionAndRotation(d.at,Quaternion.Euler(d.pitch,d.yaw*Mathf.Rad2Deg,d.roll));
+                if(rig.body.parent!=walker)rig.body.SetParent(walker,false);
+                rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
+                rig.seat.Apply(0);
+                rig.pelvis.position=walker.TransformPoint(Coop29Passenger(Coop29SeatNumber(coop16Seat),true));
+            }
             var turn=Quaternion.Euler(0,d.yaw*Mathf.Rad2Deg,0);
             HoldCamera(d.at+turn*new Vector3(0,2.4f,-6.4f),d.at+turn*new Vector3(0,.9f,5),58);
         }
@@ -438,7 +825,7 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(!g.here||!g.heard||id==Coop16Me||(g.map-player).sqrMagnitude>40*40)continue;
-                var head=g.at+Vector3.up*((g.flags&F16Walking)!=0?2.1f:1.9f);
+                var head=g.at+Vector3.up*((g.flags&F16Walking)!=0?2.1f*(g.rig?.stature??1):1.9f);
                 var p=lens.WorldToScreenPoint(head);
                 if(p.z<=0)continue;
                 float x=p.x/scale,y=H-p.y/scale;

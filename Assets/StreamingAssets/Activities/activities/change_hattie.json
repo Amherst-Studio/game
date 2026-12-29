@@ -1,0 +1,24 @@
+{
+ "id":"change_hattie","rank":33,"kind":"job","title":"One Hand","giver":"hattie","plan":"change_job","cash":25,
+ "blurb":"Take Hattie back to two of her old crossings. She'll return the favor on the way home from the lot.",
+ "offer":{"by":"person","at":"lantern_1","after":["change_case"],"message":"I'd like to see if I've still got it. Take me for a spin?","yes":"Hop in.","no":"Maybe later."},
+ "actors":[
+  {"id":"hattie","person":"hattie","at":"lantern_1"},
+  {"id":"sedan","vehicle":"sedan","driver":"change_driver","at":"change_sedan_start","gone":true},
+  {"id":"pickup","vehicle":"pickup","driver":"change_driver","at":"change_pickup_start","gone":true}
+ ],
+ "steps":[
+  {"id":"first","goal":"Take Hattie to the first crossing","set":{"hattie":"ride"},"say":[["hattie","I used to stop a whole line of cars with one hand. Held my tea in the other."]],
+   "need":[{"is":"drive","types":["car"]},{"is":"aboard","actor":"hattie"},{"is":"at","place":"door_triangle","radius":10,"stop":true}]},
+  {"id":"sedan","goal":"Stand beside Hattie on the curb","checkpoint":true,"set":{"hattie":"stand:door_triangle","sedan":"stand:change_sedan_start"},"need":[{"is":"foot"},{"is":"near","actor":"hattie","max":3}]},
+  {"id":"watch","goal":"Watch the sedan stop","set":{"sedan":"drive:change_sedan_stop:0.5"},"say":[["hattie","Here comes one. Watch."]],"need":[{"is":"arrived","actor":"sedan"},{"is":"heard"}]},
+  {"id":"second","goal":"Take Hattie to the next crossing","checkpoint":true,"set":{"sedan":"gone","hattie":"ride"},"say":[["hattie","Very polite. Let's try somebody in a hurry."]],
+   "need":[{"is":"drive","types":["car"]},{"is":"aboard","actor":"hattie"},{"is":"at","place":"fare_college","radius":10,"stop":true}]},
+  {"id":"pickup","goal":"Join Hattie on the curb","checkpoint":true,"set":{"hattie":"stand:fare_college","pickup":"stand:change_pickup_start"},"need":[{"is":"foot"},{"is":"near","actor":"hattie","max":3}]},
+  {"id":"watchagain","goal":"Watch the pickup stop","set":{"pickup":"drive:change_pickup_stop"},"say":[["change_driver","I'M LATE!"],["hattie","You can be a little later."]],"need":[{"is":"arrived","actor":"pickup"},{"is":"heard"}]},
+  {"id":"driver","goal":"Hear what the driver has to say","say":[["change_driver","I don't know why I stopped."],["hattie","Yes you do."]],"need":[{"is":"heard"}]},
+  {"id":"home","goal":"Drive Hattie back to the common","checkpoint":true,"set":{"pickup":"gone","hattie":"ride"},"need":[{"is":"drive","types":["car"]},{"is":"aboard","actor":"hattie"},{"is":"at","place":"common_east","radius":12,"stop":true}]}
+ ],
+ "bonus":[{"text":"No collisions","hits":0},{"text":"First try","fails":0}],
+ "ending":[["hattie","If you need me to stop somebody, I don't ask what it's for, dear. I ask what time."]]
+}

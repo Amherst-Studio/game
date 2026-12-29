@@ -22,6 +22,7 @@ namespace Amherst
         public float sharp=.45f,fov;
         public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
         public int ao=-1;               // ambient occlusion: 0 off, 1 standard (SSAO), 2 GTAO, -1 not yet known
+        public bool intro30Off;
         public int blur=1;              // a trace of motion blur at speed: 0 off, 1 on
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
@@ -96,6 +97,7 @@ namespace Amherst
         Volume gfx15Volume;
         ScreenSpaceReflectionVolumeSettings gfx15Mirror;
         MotionBlur gfx15Blur;
+        DepthOfField focusTalk32;
         ScreenSpaceAmbientOcclusionVolumeOverride gfx15Meet;
 
         void Gfx15PlayStart(){
@@ -115,6 +117,11 @@ namespace Amherst
             gfx15Blur.quality.Override(MotionBlurQuality.Medium);
             gfx15Blur.clamp.Override(.012f);
             gfx15Blur.active=false;
+            focusTalk32=profile.Add<DepthOfField>();
+            focusTalk32.active=false;
+            focusTalk32.mode.Override(DepthOfFieldMode.Bokeh);
+            focusTalk32.focalLength.Override(50);
+            focusTalk32.aperture.Override(4);
             gfx15On=true;
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
@@ -123,6 +130,7 @@ namespace Amherst
             if(!gfx15On)return;
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
+            Neighborhood.gfx15CarShade=60;
             Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;
             if(gfx15Volume!=null)Destroy(gfx15Volume.gameObject);
         }
@@ -147,16 +155,19 @@ namespace Amherst
             o.plants=preset==0?0:2;
             o.crowd=preset==0?.5f:preset==1?.8f:1;
         }
+        static Gfx15Options Gfx15Read(){
+            if(!PlayerPrefs.HasKey(Gfx15Save))return null;
+            try{return JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));}
+            catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);return null;}
+        }
         void Gfx15Choose(){
             gfx15=new Gfx15Options();
             Gfx15Preset(gfx15,Gfx15Guess());
             string word=Gfx15Word("-gfx"),single=Gfx15Word("-gfxSet");
             gfx15Pinned=Valley.Testing||word!=null||single!=null;
-            if(!gfx15Pinned&&PlayerPrefs.HasKey(Gfx15Save)){
-                try{
-                    var read=JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));
-                    if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
-                }catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);}
+            if(!gfx15Pinned){
+                var read=Gfx15Read();
+                if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
             }
             if(word!=null){
                 int at=Array.FindIndex(Gfx15Presets,p=>string.Equals(p,word,StringComparison.OrdinalIgnoreCase));
@@ -204,18 +215,21 @@ namespace Amherst
             if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=DepthPrimingMode.Auto;
             RenderSettings.ambientIntensity=1;DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(true);
-            bounceLight.volumeSize.Override(256);bounceLight.volumeCascadeCount.Override(4);
-            // Unity's manual (surface-cache-gi/troubleshoot) on black patches while the camera moves fast: raise the defrag count. At the preset's 2 to 4, a
-            // drive through town left walls, kerbs and people black; at 16 they are lit.
-            bounceLight.lightTransportDefragCount.Override(16);
+            // Unity stores bounced light in at most 65536 places. A drive through woods at 30 pictures a second filled them all, and shaded trunks,
+            // grass and ground without a place went black for a moment. Unity's manual (urp/surface-cache-gi-troubleshoot) says: a lower resolution
+            // and a higher defrag count. The fifth cascade keeps the smallest cell at 1 m, as with 32 cells in four cascades.
+            bounceLight.volumeSize.Override(256);bounceLight.volumeResolution.Override(16);bounceLight.volumeCascadeCount.Override(o.gi==2?5:4);
+            bounceLight.lightTransportDefragCount.Override(32);
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
+            gfx15Mirror.roughnessScale.Override(-3);        // as Unity has it, trees on a wet road melt into one dark smudge beside the car
             Ao28Apply(o);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
+            Neighborhood.gfx15CarShade=o.shadow==0?36:o.shadow==1?60:90;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
             // Pop-in (popin21): how much further the near forms of houses, kit pieces, props and parked cars are held, and the
             // head start (m) the near houses are asked for. Low is as it was; the card mostly waits (PERFORMANCE.md).
@@ -250,14 +264,26 @@ namespace Amherst
             governorOff=Valley.Has("-quality");
         }
         partial void PlayCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
-            if(!gfx15On||view>3||Mathf.Abs(gfx15.fov)<.5f)return;
-            fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
+            if(gfx15On&&view<=3&&Mathf.Abs(gfx15.fov)>=.5f){
+                fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
+            }
+            if(returningTalk32)ReturnTalk32(dt,ref eye,ref aim,ref fov,ref handled);
         }
         void Gfx15PlayLate(float dt){
+            if(introShotIndex>=0||returningTalk32)FrameTalk32(dt);
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
             Gfx15SpeedBlur();
+        }
+        void FocusTalk32(float distance,float weight){
+            if(!focusTalk32)return;
+            int quality=gfx15.preset==4?gfx15.shadow:gfx15.preset;
+            focusTalk32.active=weight>0&&quality>=1;
+            if(!focusTalk32.active)return;
+            focusTalk32.focusDistance.Override(distance);
+            // Scale the pupil, since changing volume weight would also fade reflections and AO.
+            focusTalk32.aperture.Override(4/weight);
         }
         // A sense of speed that is felt more than seen: nothing below 27 mph, then growing up to 85 mph. The strength is a time of
         // exposure, not a share of the frame, so that it looks the same at 60 and at 120 frames a second. Switched off it costs nothing.
@@ -282,6 +308,7 @@ namespace Amherst
         // Share of the grass clumps drawn (of four) and how far, for the vegetation option (Grass9.cs).
         internal static int gfx15Thin=4;
         internal static float gfx15Reach=1;
+        internal static float gfx15CarShade=60;
         // Squared distance to a tree counts this many times when its level of detail is picked (GatherGrove).
         internal static float gfx15Leaf=1;
         // Share of the squared range the valley forest is drawn to (DrawForest).

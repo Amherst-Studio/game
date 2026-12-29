@@ -54,19 +54,30 @@
 }
 .card Button.primary { background-color: var(--gold); color: var(--ink); }
 .card Button:hover, .card Button:active { background-color: var(--milk); color: var(--ink); }
-.card Button:focus { border-width: 2px; border-color: var(--mint); }
-#resume { left: 44px; width: 209px; }
-#journal { left: 270px; width: 235px; }
-#quit { left: 522px; width: 223px; }
-#graphics-link, #coop-link { left: 292px; width: 176px; height: 38px; top: 10px; }
-#coop-link { top: 54px; }
-#leave { left: 530px; top: 6px; width: 226px; height: 30px; }
-#echo-mic { top: -46px; left: 200px; width: 388px; height: 40px; }
-#controls { top: 606px; left: 294px; width: 200px; height: 36px; font-size: 14px; }
-#opening { top: 606px; left: 522px; width: 223px; height: 36px; font-size: 14px; }
+.card Button:focus { border-width: 2px; border-color: var(--mint); color: var(--ink); background-color: var(--milk); scale: 1.035 1.035; }
+#pause { height: 666px; }
+#pause Button { top: 91px; width: 111px; height: 42px; font-size: 17px; }
+#resume { left: 42px; }
+#map74 { left: 161px; }
+#quests74 { left: 280px; }
+#save74 { left: 399px; }
+#options74 { left: 518px; }
+#quit { left: 637px; }
+#pause #journal, #pause #coop-link, #pause #controls, #pause #opening, #pause #leave {
+    top: 516px; width: 135px; height: 36px; font-size: 14px;
+}
+#journal { left: 42px; }
+#coop-link { left: 185px; }
+#controls { left: 328px; }
+#opening { left: 471px; }
+#leave { left: 614px; }
+#pause #echo-mic { top: 561px; left: 200px; width: 388px; height: 32px; font-size: 14px; }
+#pause #shortcuts { top: 143px; }
+#pause .shortcut, #pause .shortcut Label { height: 40px; }
+#pause .hint { top: 31px; font-size: 14px; }
 .card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
-#sources { top: 539px; height: 24px; font-size: var(--credit); }
-#models { top: 561px; height: 23px; font-size: var(--fine); }
+#sources { top: 597px; height: 22px; font-size: var(--credit); }
+#models { top: 619px; height: 40px; font-size: var(--fine); }
 #shortcuts, #options { position: absolute; top: 101px; left: 42px; width: 705px; }
 .shortcut, .option { height: 41px; border-top-width: 1px; border-top-color: var(--rule); }
 .shortcut Label { left: 291px; height: 40px; font-size: var(--copy); }

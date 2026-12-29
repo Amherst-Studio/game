@@ -23,6 +23,8 @@ namespace Amherst {
         }
 
         bool cockpit,lookingBack;
+        float look32;
+        bool ChaseLook32=>!walking&&!inspecting&&!aboard14&&!Coop16Riding&&View33<=ViewFar;
         float surge,surgeRate,lag,lagRate,camLean,seatFov,seatTurn,camHeading;
         bool camFresh=true,seatFresh=true;
         Vector3 headSeat,headScale;
@@ -30,6 +32,7 @@ namespace Amherst {
         static readonly string[] gearNames={"R","N","1","2","3","4","5","6","7"};
 
         void ResetSeat(){
+            look32=0;
             surge=surgeRate=lag=lagRate=camLean=seatTurn=0;
             camFresh=seatFresh=true;lookingBack=false;
         }
@@ -80,13 +83,6 @@ namespace Amherst {
                 Vector3 side=new Vector3(forward.z,0,-forward.x);
                 Vector3 moved=pivot+Turned(eye-pivot,-lag)-forward*surge-side*(camLean*.018f);
                 Vector3 target=pivot+Turned(aim-pivot,-lag*.4f);
-                // A small road shiver above about 55 mph.
-                float rush=Mathf.SmoothStep(0,1,(v-24)/17);
-                if(rush>0){
-                    float t=Valley.Time;
-                    moved+=side*((Mathf.PerlinNoise(t*13,.37f)-.5f)*.022f*rush)
-                        +Vector3.up*((Mathf.PerlinNoise(.81f,t*17)-.5f)*.026f*rush);
-                }
                 if(!town.InBuilding(new Vector2(moved.x,-moved.z))){eye=moved;aim=target;}
                 fov+=4.5f*Mathf.SmoothStep(0,1,(v-9)/32)+Mathf.Clamp(swayAccel,0,8)*.16f-(Drive10On?Mathf.Clamp(-swayAccel,0,11)*.22f:0);
                 handled=true;
@@ -117,7 +113,7 @@ namespace Amherst {
             head.localScale=headScale*.001f;
             // Eyes sit a little above and ahead of the head joint, under the roof lining.
             // The GT's cowl is high and its canopy long, so its driver is seated taller.
-            Vector3 eyes=headSeat+(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
+            Vector3 eyes=headSeat+PlayerSize*(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
             if(Taken18)eyes.y+=seatDrop18;      // the view stays as high as it was
             eyes.y=Mathf.Min(eyes.y,Taken18?Eye18:touring?1.085f:1.065f);
             seatTurn=Mathf.Lerp(seatTurn,Mathf.Clamp(turning*.24f,-.16f,.16f),1-Mathf.Exp(-dt*4));

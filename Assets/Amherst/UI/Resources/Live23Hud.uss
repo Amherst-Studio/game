@@ -35,7 +35,7 @@
 #live #card-mode { top: 78px; font-size: 16px; -unity-font: var(--heavy); }
 #live #card-car { top: 106px; font-size: 16px; -unity-font: var(--heavy); }
 #live #card-best { top: 140px; color: var(--mint); }
-#live #card-keys { top: 176px; color: var(--muted); }
+#live #card-keys { top: 176px; font-size: 16px; color: var(--muted); }
 #live #result-time { top: 42px; font-size: 17px; -unity-font: var(--heavy); }
 #live #row-1 { top: 76px; }
 #live #row-2 { top: 102px; }

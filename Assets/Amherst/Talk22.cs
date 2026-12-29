@@ -78,12 +78,15 @@ namespace Amherst
         }
         bool DrawTalk22()
         {
-            if (!owner22.TalkBubble22(out var head,out string words,out float fade)) return true;
-            if (talk16ActiveWrapped!=words) { talk16ActiveWrapped=words; talk16BubbleSerial++; }
-            talk16Alpha=fade;
-            talk16HeadWorld=head;
-            Talk16DrawBubble(owner22);
-            return true;
+            bool shown=false;
+            if(owner22.Coop29Bubble(out var head,out string words,out float fade)
+                ||owner22.Factions28Bubble(out head,out words,out fade)
+                ||owner22.TalkBubble22(out head,out words,out fade))
+                shown=Talk16DrawBubble(owner22,head,words,fade);
+            for(int i=0;i<3;i++)
+                if(owner22.ReactionBubble76(i,out head,out words,out fade))
+                    shown|=Talk16DrawBubble(owner22,head,words,fade);
+            return shown;
         }
     }
 
@@ -114,10 +117,11 @@ namespace Amherst
         }
         internal void TalkStop22()
         {
+            StopTalk76();
             memory22=null; book22=null; current22=interrupted22=default; prompt22=-1;
         }
 
-        bool TalkHidden22 => Valley.Paused || page!=0 || cleanFrame || inspecting || typing || window16
+        bool TalkHidden22 => Scene94 || Valley.Paused || page!=0 || cleanFrame || inspecting || typing || window16
             || Talk16PhoneUp || Talk16PhoneSpeaking || Talk16MissionBlocking || Talk16OutcomeActive
             || aboard14 || Coop16Riding || coop16ServerOn || Pad16.OverMenu || Pad16.Lost
             || (Pad16.On && Pad16.Host.pad16Wheel) || lens==null;
@@ -158,19 +162,19 @@ namespace Amherst
 
         int promptRevision22=-1;
         string keyboardPrompt22, footPrompt22, drivePrompt22;
-        internal bool TalkOffered22=>prompt22>=0 && !mutedView22 && !TalkHidden22;
+        internal bool TalkOffered22=>prompt22>=0 && !mutedView22 && !TalkHidden22 || Factions28Offers;
         void TalkPrompt22()
         {
             if (prompt22<0 || mutedView22 || TalkHidden22) return;
             bool pad=Pad16.UsingPad;
             float width=pad ? 342 : 200;
             Fill((W-width)*.5f,H-132,width,28,Glass);
-            if (promptRevision22!=Actions.Revision)
+            if (promptRevision22!=Pad16Hints.Stamp)
             {
-                promptRevision22=Actions.Revision;
-                keyboardPrompt22=Actions.Label(Cmd.Greet,"[")+"   GREET      /      "+Actions.Label(Cmd.Insult,"]")+"   INSULT";
-                footPrompt22=Actions.Label(Cmd.PadGreet,"D-PAD LEFT")+"   GREET     /     "+Actions.Label(Cmd.PadInsult,"DOWN")+"   INSULT";
-                drivePrompt22=Actions.Label(Cmd.DriveTalk,"D-PAD DOWN")+"    TAP   GREET     /     HOLD   INSULT";
+                promptRevision22=Pad16Hints.Stamp;
+                keyboardPrompt22=Pad16.Text("{Greet}")+"   GREET      /      "+Pad16.Text("{Insult}")+"   INSULT";
+                footPrompt22=Pad16.Text("{PadGreet}")+"   GREET     /     "+Pad16.Text("{PadInsult}")+"   INSULT";
+                drivePrompt22=Pad16.Text("{DriveTalk}")+"    TAP   GREET     /     HOLD   INSULT";
             }
             Center(!pad ? keyboardPrompt22 : walking ? footPrompt22 : drivePrompt22,
                 0,H-132,W,28,15,Gold,bold);
@@ -182,6 +186,16 @@ namespace Amherst
                 | TalkSeen22(slot,now,out fresh);
         }
 
+        void Coop29Address(int slot,Kind kind)
+        {
+            int id=folks[slot].id;
+            Coop29Ask(Coop29Hold,1,id&65535,player,0,(ok,_)=>{
+                if (!ok){Tell("They're already talking.",2);return;}
+                if (street13Outcome==0 && folkReady && folks[slot].id==id && TalkAddress22(slot,kind,Valley.Time))
+                    coop29Talking=id&65535;
+                else Coop29Ask(Coop29Release,1,id&65535,player,0,null);
+            });
+        }
         bool TalkAddress22(int slot,Kind kind,float now)
         {
             if (slot<0 || !TalkBody22(slot,out var at,out _) || (at-player).sqrMagnitude>9 || TalkScared22(slot,now)) return false;
@@ -374,15 +388,15 @@ namespace Amherst
             if (mutedView22 || !Pad16.On) downTarget22=-1;
             if (dt<=0 || coop16ServerOn || World16Frozen) return;
             TalkTrack22(now);
-            if (mutedView22) { scanFrom22=player; return; }
+            if (mutedView22) { if(current22.record76!=null)TalkSuspend22(now);scanFrom22=player; return; }
             TalkAdvance22(now,dt);
-            prompt22=Events16Host.Events16Offers?-1:TalkTarget22(now);      // one prompt at a time; the talk around goes on
+            prompt22=Events16Host.Events16Offers||Factions28Offers?-1:TalkTarget22(now);      // one prompt at a time; the talk around goes on
             if (walking || prompt22!=downTarget22) downTarget22=-1;
             if (prompt22>=0)
             {
                 bool pad=!testing && Pad16.On;
-                bool greet=I1Tap(Cmd.Greet) || walking && pad && Actions.Tap(Cmd.PadGreet);
-                bool insult=I1Tap(Cmd.Insult);      // D-pad down is shared with the knife: Pad16.cs decides
+                bool greet=I1Tap(Cmd.Greet) || walking&&!wheelOpen70&&pad&&Actions.Tap(Cmd.PadGreet);
+                bool insult=I1Tap(Cmd.Insult);
                 if (!walking && pad)
                 {
                     int generation=TalkKnow22(prompt22).generation;
@@ -399,7 +413,9 @@ namespace Amherst
                 if (greet || insult)
                 {
                     downTarget22=-1;
-                    TalkAddress22(prompt22,greet ? Kind.greet : Kind.insult,now);
+                    var kind=greet ? Kind.greet : Kind.insult;
+                    if (coop16On && prompt22<FolkCapacity) Coop29Address(prompt22,kind);
+                    else TalkAddress22(prompt22,kind,now);
                     prompt22=-1;
                     return;
                 }
@@ -409,7 +425,7 @@ namespace Amherst
             if (scanIn22>0) return;
             float elapsed=Mathf.Min(.3f,.16f-scanIn22);
             scanIn22=.16f;
-            TalkScan22(now,elapsed);
+            if(Coop29OwnCrowd)TalkScan22(now,elapsed);
         }
     }
 }

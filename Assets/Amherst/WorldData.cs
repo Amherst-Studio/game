@@ -68,11 +68,15 @@ namespace Amherst
         }
         public sealed class Tile
         {
+#if AMHERST_TESTS
+            internal int mended90;
+#endif
             public Vector2Int cell;
             public byte[] pixels;
             internal Neighborhood.PaintData paint;
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
+            internal System.Collections.Generic.List<Post30> posts30;   // lamp posts cut out of 'surfaces'
             internal Vector2[] bank;
             internal byte[] aprons,walkField,ground,fields,loose;
             internal Gardens.Page garden;
@@ -142,7 +146,15 @@ namespace Amherst
             float offset=RightLane(road,p,dir.x);
             // Beside parked cars both directions move to the free side (Parking17Plan.cs).
             if(parking17!=null)offset+=parking17.Delta(road,p,dir,offset);
-            return p+new Vector2(-dir.y,dir.x)*offset;
+            var right=new Vector2(-dir.y,dir.x);
+            if(road==2021){
+                // Eastman Lane bends past a raised curb on the return side.
+                var curb=new Vector2(-914.5f,-611)-p;
+                float side=Vector2.Dot(curb,right)-offset;
+                float shift=Mathf.SmoothStep(.75f,0,Mathf.InverseLerp(5,19,curb.magnitude));
+                offset-=Mathf.Clamp(side/.65f,-1,1)*shift;
+            }
+            return p+right*offset;
         }
         internal Parking17Plan parking17;
         public float RightLane(int i,Vector2 position,float east=0){
@@ -387,10 +399,10 @@ namespace Amherst
         }
         public Tile Read(Vector2Int cell,byte[] reuse=null)=>Read(cell,reuse,null);
         internal Tile Read(Vector2Int cell,byte[] reuse,Neighborhood.MeshStaging staging,
-            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null)
+            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null,bool flight41=false)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
-            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage);return tile;}
+            if(!directory.TryGetValue(cell,out var spec)){lake27?.Fill(tile,this,reuse,groundPage,flight41);return tile;}
             using(var file=new FileStream(Path.Combine(folder,"world.bin"),FileMode.Open,FileAccess.Read,FileShare.Read))
             {
                 file.Seek(spec[0]+2,SeekOrigin.Begin); // Skip RFC 1950 CMF/FLG for the raw DeflateStream.
@@ -399,13 +411,18 @@ namespace Amherst
                 {
                     int len=br.ReadInt32();
                     var meta=JArray.Parse(Encoding.UTF8.GetString(br.ReadBytes(len)));
-                    tile.repairs=pavement.Load(cell,this);
-                    tile.aprons=aprons.Read(cell,apronPage);
+                    // Flight pages need just the land cover, footprints and paving.
+                    if(!flight41){
+                        tile.repairs=pavement.Load(cell,this);
+                        tile.aprons=aprons.Read(cell,apronPage);
+                    }
                     tile.walkField=walks.Read(cell,walkPage);
                     tile.ground=groundwork?.Read(cell,groundPage);
-                    tile.garden=gardens.Read(cell);
-                    tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
-                        packet?.stripes,packet?.terrain);
+                    if(!flight41){
+                        tile.garden=gardens.Read(cell);
+                        tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
+                            packet?.stripes,packet?.terrain);
+                    }
                     tile.instances=(JArray)meta[0];tile.signs=(JArray)meta[2];tile.roadIds=meta[3].ToObject<int[]>();Campus10.Seat(tile.instances);
                     foreach(var item in meta[1]){
                         var center=new Vector2((float)item[0],(float)item[1]);
@@ -448,6 +465,10 @@ namespace Amherst
                         int n=br.Read(tile.pixels,pos,pitch-pos);
                         if(n==0)throw new EndOfStreamException("Truncated tile page");
                         pos+=n;
+                    }
+                    if(flight41){
+                        lake27?.Fill(tile,this,reuse,groundPage);
+                        return tile;
                     }
                     if(groundSurvey)return tile;
                     int size=spec[2]-len-4-tile.pixels.Length;
@@ -650,7 +671,7 @@ namespace Amherst
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
             pin.position=result;pin.name=name;pin.area="Map pin";pin.heading=Heading(nodes[b]-nodes[a]);pin.a=a;pin.b=b;
-            pin.note="This stop follows the nearest connected road. Right-click the map to move the pin.";
+            pin.note="This stop follows the nearest connected road. "+Pad16Hints.Either("{Secondary} on the map moves the pin.","On the map, {Click} sets or clears the pin.");
             return pin;
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.

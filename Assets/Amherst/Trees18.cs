@@ -157,6 +157,7 @@ namespace Amherst
         }
         void Trees18Draw(){
             if(kinds18==null)return;
+            if(low73!=0||restore73!=0)BendTrees73();
             int n=0;
             for(int pass=0;pass<2;pass++)foreach(var k in kinds18){
                 // Only receives bounced light, as the near ones.

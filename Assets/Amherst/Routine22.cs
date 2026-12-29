@@ -47,7 +47,10 @@ namespace Amherst
             }
         }
         internal bool CpuKerbs22 => RoutineOn22 && (coop16ServerOn || Valley.Headless);
-        static float Range22(float d2) => d2<78*78 ? 1 : Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-78)/17);
+        float Range22(float d2){
+            float start=Crowd71?103:78;
+            return d2<start*start?1:Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-start)/17);
+        }
         int routineGuestDay22, routineFallbackDay22;
         float routineLastHour22 = -1;
         int RoutineDay22 => coop16Client ? routineGuestDay22 :
@@ -119,8 +122,9 @@ namespace Amherst
             var t = Now22;
             if (t.Night) return Mathf.Min(2,normal);
             var d = DistrictOf(p);
+            if (Crowd71 && (d==Valley.District.Downtown || d==Valley.District.Campus)) return normal;
             if (Campus22(d) && t.At(450,1080))
-                return t.Change ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.18f)) :
+                return t.Change ? Mathf.Min(FolkCapacity-16-Factions28Bodies, Mathf.RoundToInt(normal * (Crowd71?1.30f:1.18f))) :
                     Mathf.RoundToInt(normal * .52f);
             if (d == Valley.District.Downtown && t.At(570,990))
                 return t.Market || t.Lunch ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.12f)) :
@@ -151,8 +155,18 @@ namespace Amherst
             if (Campus22(district) && t.Change && roll < .86f)
             {
                 f.wear = (f.wear & ~Kit22) | Pack22 | Student22;
-                f.speed = 1.48f + roll * .42f;
+                f.speed = 1.35f + roll * .28f;
                 return true;
+            }
+            if (Crowd71 && district==Valley.District.Downtown){
+                if(t.At(465,1140)&&roll<.14f){
+                    f.wear=(f.wear&~Kit22)|Pack22|Student22;
+                    return false;
+                }
+                if(!t.wet && t.Lunch && roll>.90f && DogStart22(f)){
+                    f.wear=Dog22;f.speed=1.12f;return true;
+                }
+                if(t.At(480,1440)&&roll>.54f&&ShopAim71(f))return true;
             }
             if (district == Valley.District.Downtown && t.Lunch && roll < .57f)
             {
@@ -179,10 +193,26 @@ namespace Amherst
             if (t.Stroll && roll < .67f)
             {
                 f.wear |= Stroll22;
-                f.speed = .87f + .27f * roll;
+                f.speed = 1.1f + .27f * roll;
                 return true;
             }
             return false;
+        }
+
+        // Use the actual facades. Stay on the walk even when a door is recessed.
+        bool ShopAim71(Folk f){
+            float best=9*9;
+            int pick=-1;
+            for(int i=0;i<fronts.Length;i++){
+                if(!ShopOpen71(i))continue;
+                float d=(fronts[i].door-f.map).sqrMagnitude;
+                if(d<best){best=d;pick=i;}
+            }
+            if(pick<0)return false;
+            f.face=fronts[pick].door;
+            f.visit71=8;
+            f.think=0;
+            return true;
         }
 
         // Dog poses follow the last valid patch of path. Never place a dog in the
@@ -231,12 +261,12 @@ namespace Amherst
 
         // Exchange one unseen ordinary pedestrian for a stop, courier or stall
         // assignment. Leave the same co-op reserve as StreetNewAt.
-        Folk PlaceFolk22(Vector2 p, Vector2 face, int wear, float scale = 1)
+        Folk PlaceFolk22(Vector2 p, Vector2 face, int wear, float scale = 1, bool atVan = false)
         {
             if (!folkReady || folkPrefill != 0 || !folkWalks.Built(Cell(p)) ||
                 !FolkFree(p,.85f) || !Clear22(p,.24f)) return null;
             bool hidden = Hidden22(p,2.5f);
-            if (!hidden && (coop16On && !coop16Client ? Coop16Nearest2(p) : (p-FolkEye).sqrMagnitude) < 65*65) return null;
+            if (!hidden && (p-FolkEye).sqrMagnitude < 90*90) return null;
             if (folkAlive >= Mathf.Min(FolkCapacity-2,folkTarget+coop16FarFolk))
             {
                 int take = -1;
@@ -246,8 +276,8 @@ namespace Amherst
                     var f = folks[i];
                     if (!f.alive || Interrupted22(f) || Protected22(i,f) || f.lead >= 0 || f.partner >= 0 ||
                         f.state != FolkState.Walking || f.jogger || (f.wear & Special22) != 0) continue;
-                    float d = (f.map-FolkEye).sqrMagnitude;
-                    if (d > far && Hidden22(f.map,3)) { far = d; take = i; }
+                    float d = Coop29RoundDistance(f.map);
+                    if (d > far && Hidden22(f.map,3) && !Coop29Keeps(f.map,Coop16FolkReach)) { far = d; take = i; }
                 }
                 // A server has no frustum. The 16 StreetLife reserve slots
                 // are also used for ordinary bus stops and bench occupants.

@@ -16,7 +16,8 @@ namespace Amherst {
         readonly Props22 fabric=new Props22("Front22 cloth",64,false,joint:true);
         readonly List<FrontSite22>[] pages=new List<FrontSite22>[50];
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
-        Material fadePaint,fadeStreet,fadeLetter;
+        Material fadePaint,fadeLetter;
+        readonly Material[] fadeStreet=new Material[3];
         bool borrowed;
         internal float fade=1;
         Material lit,letter,furniture,mist,tv,warm;
@@ -85,17 +86,27 @@ namespace Amherst {
             }
             paints.Apply(false,true);
             lit=MakeInk("Lit",paints);lit.SetFloat("_Smoothness",.23f);
-            letter=MakeInk("LitEmissive",paints);letter.SetTexture("_EmissionMap",paints);
-            LitGlow.Shown(letter,new Color(.78f,.78f,.78f));
             borrowed=kerb!=null;
             if(borrowed)furniture=kerb.field.material;
             else{street=KerbsideKit.Atlas();furniture=MakeInk("Lit",street);furniture.SetFloat("_Smoothness",.32f);}
             fadePaint=MakeInk("LitTransparent",paints);fadePaint.SetFloat("_Smoothness",.23f);
-            fadeLetter=MakeInk("UnlitTransparent",paints);
-            fadeStreet=MakeInk("LitTransparent",furniture.GetTexture("_BaseMap"));fadeStreet.SetFloat("_Smoothness",.32f);
             void Street(Part id,KerbsideKit.Kind kind){
-                mesh[(int)id]=borrowed?kerb.field.Near((int)kind):KerbsideKit.Build(kind,false);
-                ink[(int)id]=furniture;
+                if(!borrowed&&kind==KerbsideKit.Kind.HoseReel){
+                    if(Valley.Headless)return;
+                    const string path="Props29/HoseReel/HoseReel";
+                    var model=Resources.Load<GameObject>(path);
+                    if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true))
+                        if(part.name.EndsWith("_LOD0"))mesh[(int)id]=Object.Instantiate(part.sharedMesh);
+                    if(!mesh[(int)id]){Debug.LogError("Missing "+path);return;}
+                }else mesh[(int)id]=borrowed?kerb.field.Near((int)kind):KerbsideKit.Build(kind,false);
+                var source=borrowed?kerb.field.Look((int)kind):kind==KerbsideKit.Kind.HoseReel?
+                    Resources.Load<Material>("Props29/HoseReel/HoseReel"):furniture;
+                if(!source){Debug.LogError("Missing furniture material "+kind);return;}
+                ink[(int)id]=source;
+                var faded=MakeInk("LitTransparent",source.GetTexture("_BaseMap"));
+                faded.SetFloat("_Smoothness",source.GetFloat("_Smoothness"));
+                if(source.HasProperty("_Cull"))faded.SetFloat("_Cull",source.GetFloat("_Cull"));
+                fadeStreet[(int)id-(int)Part.Hose]=faded;
             }
             Street(Part.Hose,KerbsideKit.Kind.HoseReel);Street(Part.Board,KerbsideKit.Kind.AFrame);Street(Part.Table,KerbsideKit.Kind.CafeSet);
             Cloth();Garage();Garden();Signs();
@@ -154,32 +165,27 @@ namespace Amherst {
             for(int i=0;i<3;i++)Box(V(0,.88f+i*.04f,-.167f),V(1,.005f,.009f),Colour.Iron);
             for(int s=-1;s<=1;s+=2)Box(V(.49f*s,.435f,-.128f),V(.02f,.87f,.06f),Colour.Iron);
             Make(Part.Bay,lit);
-            Box(V(-.13f,.87f,-.34f),V(1.46f,.073f,.39f),Colour.Oak);
-            Box(V(-.13f,.9f,-.34f),V(1.48f,.026f,.4f),Colour.Birch);
-            Box(V(-.59f,.43f,-.33f),V(.47f,.83f,.36f),Colour.Rust);
-            for(int i=0;i<4;i++)Box(V(-.59f,.18f+i*.18f,-.52f),V(.28f,.023f,.04f),Colour.Zinc);
-            for(int s=-1;s<=1;s+=2)Box(V(.51f,.43f,-.34f+s*.14f),V(.067f,.86f,.064f),Colour.Oak);
-            Box(V(-.2f,1.48f,-.19f),V(1.32f,.042f,.15f),Colour.Oak);
-            for(int i=0;i<6;i++){
-                float x=-.78f+i*.145f;
-                Rod(V(x,1.5f,-.2f),V(x,1.62f+.05f*(i%3),-.2f),.056f,i%2==0?Colour.Moss:Colour.Zinc);
-                if(i%2==0)Rod(V(x,1.16f,-.16f),V(x+.03f,1.39f,-.16f),.023f,Colour.Birch);
+            if(Valley.Headless)return;
+            const string path="Props32Town/Garage";
+            var model=Resources.Load<GameObject>(path);
+            var surface=Resources.Load<Material>(path);
+            var glow=Resources.Load<Texture2D>(path+"_Glow");
+            int k=(int)Part.Bench;
+            if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                if(part.name=="Garage_LOD0")mesh[k]=part.sharedMesh;
+                if(part.name=="Garage_LOD1")simple[k]=part.sharedMesh;
             }
-            Box(V(-.39f,.963f,-.446f),V(.48f,.095f,.12f),Colour.Blue);
-            // Cap, collar and flannel shirt. Bent elbows meet a board in the vice.
-            for(int s=-1;s<=1;s+=2){
-                float x=.19f+s*.136f;
-                Box(V(x,.06f,-.71f),V(.14f,.12f,.27f),Colour.Iron);
-                Rod(V(x,.09f,-.77f),V(.17f+s*.082f,.89f,-.68f),.073f,Colour.Navy,1.34f);
-                Rod(V(.09f+s*.163f,1.33f,-.63f),V(.04f+s*.215f,1.095f,-.64f),.074f,Colour.Flannel,.81f);
-                Rod(V(.04f+s*.215f,1.095f,-.64f),V(-.18f+s*.104f,.996f,-.46f),.049f,Colour.Skin,.77f);
-            }
-            Rod(V(.17f,.79f,-.695f),V(.08f,1.365f,-.63f),.166f,Colour.Flannel,1.17f,10);
-            Rod(V(.083f,1.35f,-.64f),V(-.015f,1.45f,-.55f),.095f,Colour.Flannel,.74f);
-            Rod(V(-.01f,1.4f,-.55f),V(-.05f,1.602f,-.52f),.094f,Colour.Skin,1.12f,10);
-            Rod(V(-.03f,1.55f,-.524f),V(-.049f,1.66f,-.53f),.125f,Colour.Navy,.69f,10);
-            Box(V(-.12f,1.546f,-.44f),V(.17f,.023f,.14f),Colour.Navy);
-            Make(Part.Bench,lit);
+            if(!mesh[k]||!simple[k]||!surface||!glow){Debug.LogError("Missing garage art");return;}
+            var map=surface.GetTexture("_BaseMap");
+            garage=ink[k]=MakeInk("LitEmissive",map);
+            garage.SetTexture("_EmissionMap",glow);
+            garage.SetTexture("_BumpMap",surface.GetTexture("_BumpMap"));
+            garage.EnableKeyword("_NORMALMAP");
+            garage.SetTexture("_MetallicGlossMap",surface.GetTexture("_MetallicGlossMap"));
+            garage.EnableKeyword("_METALLICSPECGLOSSMAP");garage.SetFloat("_Smoothness",1);
+            garage.enableInstancing=true;
+            LitGlow.Set(garage,Color.white*4300);
+            fadeGarage=MakeInk("LitTransparent",map);
         }
         void Garden(){
             for(int s=-1;s<=1;s+=2){
@@ -213,34 +219,44 @@ namespace Amherst {
             Make(Part.Rake,lit);
         }
 
-        // Three by five enamel lettering. Adjacent dots share an unbroken face.
-        const string Letters="0123456789:-OPENC LSD";
-        static readonly string[] rows={"75557","26227","71747","71717","55711","74717","74757","71111","75757","75717",
-            "02020","00700","75557","75744","74647","57775","74447","00000","44447","74717","65556"};
-        void Type(string word,float x,float y,float pitch,Colour colour){
-            foreach(char ch in word){
-                var mask=rows[Letters.IndexOf(ch)];
-                for(int j=0;j<5;j++)for(int i=0;i<3;i++){
-                    if(((mask[j]-'0')&(4>>i))==0)continue;
-                    float u=x+i*pitch,v=y-j*pitch;
-                    Quad(V(u,v,0),V(u+pitch,v,0),V(u+pitch,v-pitch,0),V(u,v-pitch,0),colour);
-                }
-                x+=4*pitch;
-            }
-        }
+        readonly Mesh[] simple=new Mesh[(int)Part.Count];
+        readonly Dictionary<Props22.Slot,(int part,Vector3 at)> detailed=new(768);
+        Material fadeEnamel,garage,fadeGarage;
+
         void Signs(){
-            Box(V(0,0,.014f),V(.64f,.344f,.022f),Colour.Navy);
-            for(int s=-1;s<=1;s+=2)Box(V(0,s*.156f,-.001f),V(.61f,.008f,.004f),Colour.Birch);
-            Type("07:00-",-.269f,-.045f,.012f,Colour.Canvas);
-            Type(":",.115f,-.045f,.012f,Colour.Canvas);
-            Make(Part.Hours,lit);
-            for(int i=0;i<10;i++){
-                Type(i.ToString(),0,0,.012f,Colour.Canvas);
-                Make(Part.Digit+i,lit);
+            if(Valley.Headless)return;
+            const string path="Props32Town/Shop";
+            var model=Resources.Load<GameObject>(path);
+            var enamel=Resources.Load<Material>(path);
+            var glow=Resources.Load<Texture2D>(path+"_Glow");
+            if(!model||!enamel||!glow){Debug.LogError("Missing shop sign art");return;}
+            var map=enamel.GetTexture("_BaseMap");
+            letter=MakeInk("LitEmissive",map);
+            letter.SetTexture("_EmissionMap",glow);
+            letter.SetFloat("_Smoothness",.63f);
+            letter.enableInstancing=true;
+            LitGlow.Set(letter,Color.white*4050);
+            fadeLetter=MakeInk("UnlitTransparent",map);
+            fadeEnamel=MakeInk("LitTransparent",map);
+            var parts=model.GetComponentsInChildren<MeshFilter>(true);
+            void Load(Part id,string key){
+                int i=(int)id;
+                foreach(var part in parts){
+                    if(part.name=="Shop_"+key+"_LOD0")mesh[i]=part.sharedMesh;
+                    if(part.name=="Shop_"+key+"_LOD1")simple[i]=part.sharedMesh;
+                }
+                ink[i]=id==Part.Open?letter:enamel;
             }
-            Type("OPEN",-.203f,.0675f,.027f,Colour.Mint);Make(Part.Open,letter);
-            Type("CLOSED",-.253f,.055f,.022f,Colour.Tomato);Make(Part.Closed,letter);
+            Load(Part.Hours,"Hours");Load(Part.Open,"Open");Load(Part.Closed,"Closed");
+            for(int i=0;i<10;i++)Load(Part.Digit+i,"Digit"+i);
+            for(int i=0;i<mesh.Length;i++)if(IsSign((Part)i)&&(!mesh[i]||!simple[i])){
+                Debug.LogError("Incomplete shop sign "+(Part)i);break;
+            }
         }
+        static bool IsSign(Part part)=>part==Part.Open||part==Part.Closed||part==Part.Hours||part>=Part.Digit;
+#if AMHERST_TESTS
+        internal Mesh Props32Part(Part part,bool far)=>(far?simple:mesh)[(int)part];
+#endif
         internal void Begin(){
             instances=0;fade=1;
             var c=Color.Lerp(new Color(.76f,.76f,.73f,.24f),new Color(.41f,.46f,.52f,.18f),Valley.Night);
@@ -257,6 +273,9 @@ namespace Amherst {
             for(int n=0;n<old.Count;n++){
                 var s=old[n];
                 if(s.main==null)continue;
+                detailed.Remove(s.main);
+                if(s.word!=null)detailed.Remove(s.word);
+                if(s.second!=null)detailed.Remove(s.second);
                 fixtures.Return(ref s.main);fixtures.Return(ref s.second);
                 fixtures.Return(ref s.tens);fixtures.Return(ref s.ones);
                 fixtures.Return(ref s.minute);fixtures.Return(ref s.word);
@@ -268,13 +287,17 @@ namespace Amherst {
             var mat=ink[i];
             if(fade>=1){slot.Bind(mesh[i],mat);return;}
             tint.SetColor("_BaseColor",new Color(1,1,1,fade));
-            slot.Bind(mesh[i],mat==furniture?fadeStreet:mat==letter?fadeLetter:fadePaint,tint);
+            slot.Bind(mesh[i],i>=(int)Part.Hose&&i<=(int)Part.Table?fadeStreet[i-(int)Part.Hose]:part==Part.Bench?fadeGarage:mat==letter?fadeLetter:IsSign(part)?fadeEnamel:fadePaint,tint);
         }
         internal bool Exhausted=>fixtures.Exhausted||air.Exhausted||fabric.Exhausted;
         internal bool Room(FrontKind22 kind)=>fixtures.HasRoom(kind==FrontKind22.Shop?6:kind==FrontKind22.Workshop?2:1);
         internal void Keep(ref Props22.Slot slot,Part part,in Matrix4x4 m){
             slot??=fixtures.Rent();
             if(slot==null)return;
+            if(simple[(int)part]&&part<Part.Digit){
+                if(fade>=1)detailed[slot]=((int)part,m.GetColumn(3));
+                else detailed.Remove(slot);
+            }
             Paint(slot,part);
             slot.Place(m);
         }
@@ -289,6 +312,12 @@ namespace Amherst {
             slot.Place(matrix);
         }
         internal void Draw(){
+            // FrontKeep22 only runs when a facade changes. Refresh the shared
+            // mesh as the camera passes a stationary sign. Bind skips unchanged pairs.
+            foreach(var entry in detailed){
+                var (i,at)=entry.Value;
+                entry.Key.Bind(Valley.CamDistance2(at)<16*16?mesh[i]:simple[i],ink[i]);
+            }
             instances+=air.Count+fabric.Count;
             air.End();fabric.End();
         }
@@ -296,11 +325,12 @@ namespace Amherst {
             for(int i=0;i<pages.Length;i++)Track(i,null);
             fixtures.Dispose();air.Dispose();fabric.Dispose();
             for(int i=0;i<mesh.Length;i++){
-                if(i==(int)Part.TV||i==(int)Part.Warm||borrowed&&ink[i]==furniture)continue;
+                if(i==(int)Part.Bench||IsSign((Part)i)||i==(int)Part.TV||i==(int)Part.Warm||borrowed&&i>=(int)Part.Hose&&i<=(int)Part.Table)continue;
                 if(mesh[i])Object.Destroy(mesh[i]);
             }
+            Object.Destroy(garage);Object.Destroy(fadeGarage);
             Object.Destroy(lit);Object.Destroy(letter);if(!borrowed)Object.Destroy(furniture);
-            Object.Destroy(fadePaint);Object.Destroy(fadeStreet);Object.Destroy(fadeLetter);
+            Object.Destroy(fadePaint);foreach(var faded in fadeStreet)Object.Destroy(faded);Object.Destroy(fadeLetter);Object.Destroy(fadeEnamel);
             Object.Destroy(mist);Object.Destroy(tv);Object.Destroy(warm);
             Object.Destroy(paints);Object.Destroy(street);Object.Destroy(soft);
         }

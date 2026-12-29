@@ -22,6 +22,7 @@ namespace Amherst
                 Hoops21Arm((CastRig)rig.held,ball+right*.1f,raise,ball-right*.1f,raise);
             }
         }
+        internal static float Hoops21PersonSize(Events16Rig rig)=>rig?.held is CastRig cast?cast.WorldSize:1;
         internal static void Hoops21PersonDrop(Events16Rig rig)=>Events16CastDrop(rig);
     }
 
@@ -57,8 +58,7 @@ namespace Amherst
         readonly Homecoming.Events16Rig[] hoops21Rigs={new Homecoming.Events16Rig(),new Homecoming.Events16Rig(),new Homecoming.Events16Rig()};
         Homecoming.Events16Rig hoops21Rig;
         string hoops21Title="",hoops21Sub="",hoops21Records="",hoops21StakeLine="";
-        int hoops21Revision=-1;
-        bool hoops21UsingPad;
+        int hoops21Stamp=-1;
         string hoops21Use,hoops21Shoot,hoops21Games,hoops21Drop,hoops21Take,hoops21Options;
         readonly string[] hoops21MenuLines=new string[4];
 
@@ -99,7 +99,12 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
 
-        internal void Hoops21Say(string who,string line,float seconds=4){hoops21Who=who;hoops21Line=line;hoops21LineLeft=seconds;}
+        internal void Hoops21Say(string who,string line,float seconds=4){
+            hoops21Who=who;hoops21Line=line;hoops21LineLeft=seconds;
+            if(hoops21Game==null||who!=Hoops21Name)return;
+            int voice76=hoops21Teacher?314:(hoops21At&1)==0?315:316;
+            hoops21LineLeft=Homecoming.Named76(voice76,line,seconds,hoops21Game.TownData.World(hoops21OppAt,1.6f));
+        }
         string Hoops21Name=>hoops21Teacher?"Coach (retired)":"Student";
         void Hoops21Speak(int kind){
             var lines=(hoops21Teacher?Hoops21Coach:Hoops21Kids)[kind];
@@ -110,19 +115,19 @@ namespace Amherst
         // Rebuild the prompts only after a device or binding change.
         void Hoops21Labels(){
             bool pad=Pad16.UsingPad;
-            if(hoops21Revision==Actions.Revision&&hoops21UsingPad==pad)return;
-            hoops21Revision=Actions.Revision;hoops21UsingPad=pad;hoops21StakeShown=-1;
-            hoops21Use=pad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E");
-            var shoot=pad?Actions.Label(Cmd.Punch,"X"):Actions.Label(Cmd.Primary,"click");
+            if(hoops21Stamp==Pad16Hints.Stamp)return;
+            hoops21Stamp=Pad16Hints.Stamp;hoops21StakeShown=-1;
+            hoops21Use=Pad16.Text(Pad16Hints.Either("{Interact}","{Talk}"));
+            var shoot=Pad16.Text(Pad16Hints.Either("{Primary}","{Punch}"));
             hoops21Shoot=$"Hold {shoot} to shoot, release at the top    Hold {hoops21Use} to quit";
-            hoops21Games=$"{hoops21Use}   Games      Hold {shoot} to shoot";
-            hoops21Drop=hoops21Use+"   Put the ball down";
-            hoops21Take=hoops21Use+"   Take the ball";
+            hoops21Games=$"{hoops21Use} Games      Hold {shoot} to shoot";
+            hoops21Drop=hoops21Use+" Put the ball down";
+            hoops21Take=hoops21Use+" Take the ball";
             string[] names={"Shoot around","Around the World","HORSE","Put the ball down"};
             hoops21Options="";
             for(int i=0;i<names.Length;i++){
                 hoops21MenuLines[i]=$"> {names[i]}      {hoops21Use} next    Hold to pick";
-                var digit=pad?"":Actions.Label(Cmd.Answer1+i,(i+1).ToString())+" ";
+                var digit=pad?"":Actions.Label(Cmd.Answer1+i)+" ";
                 hoops21Options+=(i==0?"":"    ")+digit+(i==3?"Drop":names[i]);
             }
         }
@@ -135,7 +140,7 @@ namespace Amherst
         }
         bool Hoops21Busy(){
             var game=hoops21Game;
-            if(game.Hoops21Down||game.Events16MissionBusy||Side15Host.Events16SideBusy)return true;
+            if(game.QuestOn84||game.Hoops21Down||game.Events16MissionBusy||Side15Host.Events16SideBusy)return true;
             return game.StreetStars>0;
         }
         internal bool Hoops21MayShoot(int rim){
@@ -206,7 +211,7 @@ namespace Amherst
                 else if(held){hoops21UseSpent=true;Hoops21PickOption(hoops21Pick);}
             }else if(hoops21Mode==Hoops21Mode.Stake){
                 mine=true;
-                int stamp=hoops21Stake*2+(Pad16.UsingPad?1:0);
+                int stamp=hoops21Stake;
                 if(stamp!=hoops21StakeShown){
                     hoops21StakeShown=stamp;
                     hoops21StakeLine=$"Stake ${hoops21Stake}      {hoops21Use} raise    Hold to shake on it";
@@ -236,6 +241,10 @@ namespace Amherst
                 var at=hoops21Body.position;
                 if((new Vector2(at.x,-at.z)-me).sqrMagnitude<1.4f*1.4f&&at.y<game.Hoops21Ground(me)+1.6f){
                     mine=true;
+                    if(game.QuestOn84){
+                        if(press)game.RefuseOdd84(Homecoming.LaneOdd84.Hoops);
+                        return;
+                    }
                     hoops21Prompt=hoops21Take;
                     if(press){hoops21UseSpent=true;Hoops21Take();}
                 }
@@ -324,12 +333,13 @@ namespace Amherst
             hoops21State=Hoops21Ball.Theirs;
             var toward=(rim.map-hoops21OppAt).normalized;
             float t=Mathf.Clamp01(hoops21OppAim/.9f);
-            var ball=Hoops21World(hoops21OppAt+toward*.28f,hoops21Game.Hoops21Ground(hoops21OppAt)+Mathf.Lerp(1.15f,2.05f,t));
+            float size=Homecoming.Hoops21PersonSize(hoops21Rig);
+            var ball=Hoops21World(hoops21OppAt+toward*.28f,hoops21Game.Hoops21Ground(hoops21OppAt)+Mathf.Lerp(1.15f,2.05f,t)*size);
             Hoops21Still(ball);
             if(hoops21OppAim<1.1f)return;
             float d=Vector2.Distance(hoops21OppAt,rim.map);
             hoops21OppShot=true;hoops21OppAim=0;
-            Hoops21Shoot(rim,hoops21OppAt,0,false,Hoops21Skill(hoops21Teacher,d),2.2f);
+            Hoops21Shoot(rim,hoops21OppAt,0,false,Hoops21Skill(hoops21Teacher,d),2.2f*size);
         }
         internal static float Hoops21Skill(bool teacher,float d){
             float far=Mathf.Clamp01((d-Hoops21Line-.3f)/(Hoops21Arc-Hoops21Line-.3f));
@@ -446,7 +456,7 @@ namespace Amherst
             if(!posed||!hoops21Game.Events16FolkReady)return;
             if(hoops21Body21<0)hoops21Body21=hoops21Game.Events16Body(hoops21Teacher?2154:874,!hoops21Teacher&&(hoops21At&1)==0);
             var at=hoops21State==Hoops21Ball.Theirs&&hoops21Body!=null?hoops21Body.position:
-                Hoops21World(hoops21OppAt,hoops21Game.Hoops21Ground(hoops21OppAt)+2);
+                Hoops21World(hoops21OppAt,hoops21Game.Hoops21Ground(hoops21OppAt)+2*Homecoming.Hoops21PersonSize(hoops21Rig));
             hoops21Game.Hoops21PersonShow(hoops21Rig,hoops21Body21,hoops21Teacher?new Color(.5f,.1f,.1f):new Color(.1f,.3f,.6f),
                 hoops21OppAt,hoops21OppFace,hoops21OppSpeed,hoops21OppRaise,at,Valley.Dt);
         }

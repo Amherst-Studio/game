@@ -51,7 +51,9 @@ namespace Amherst
             try{
                 live23=new Live23(this);
 #if AMHERST_TESTS
+                if(Valley.Has("-organizer30Probe"))StartCoroutine(Organizer30Probe(live23));
                 if(Valley.Has("-live23Probe"))StartCoroutine(Probe23(live23));
+                if(Valley.Has("-dirt29Probe"))StartCoroutine(Probe29(live23));
 #endif
             }catch(Exception e){Fault23(e);}
         }
@@ -66,11 +68,6 @@ namespace Amherst
 
         // ---- hooks in older files
         bool Mask23(Key k)=>live23!=null&&live23.Masks(k);
-        void Map23(in Valley.MapView view){
-            if(live23==null)return;
-            var p=view.Project(Circuit23.Arch);
-            if(view.Inside(p,-6))I5aDot(p,8,Live23.Blue,"Circuit: "+live23.Status());
-        }
         internal bool Live23Mark=>live23!=null;
         internal bool Live23Racing=>live23!=null&&(live23.Now==Live23.State.Count||live23.Now==Live23.State.Run);
         // A race car as Collide16.cs sees it: the six cars are movers 9 to 14.
@@ -131,7 +128,7 @@ namespace Amherst
             public readonly int[] Points=new int[Cars+1];              // six drivers, then the player
             float lastHour=-1;
             public readonly System.Diagnostics.Stopwatch Cost=new System.Diagnostics.Stopwatch();
-            public double CostSum,CostMost,Longest;public int CostFrames;double frameCost;    // Longest: since the probe cleared it
+            public double CostSum,CostMost,Longest;public int CostFrames;double frameCost;    // Longest: in sight, since the probe cleared it
             public Live23Hud Hud;
 
             public Live23(Homecoming game){
@@ -193,7 +190,7 @@ namespace Amherst
                         look=.5f;
                         float d=(g.player-middle).magnitude-reach;
                         if(step==0&&d<Near)step=1;
-                        else if(step>0&&d>Far&&Now==State.Idle&&act==0)Unbuild();
+                        else if(step>0&&d>Far&&Now==State.Idle&&act==0&&coop29Number==0)Unbuild();
                     }
                 }
                 if(!Built){
@@ -211,7 +208,7 @@ namespace Amherst
                     if(talkWait>0)talkWait-=dt;
                     switch(Now){
                         case State.Idle:Watching(dt);Look();break;
-                        case State.Card:Watching(dt);Card();break;
+                        case State.Card:if(!swapped)Watching(dt);Card();break;
                         case State.Count:Counting(dt);break;
                         case State.Run:Running(dt);break;
                         case State.Results:Results(dt);break;
@@ -237,7 +234,7 @@ namespace Amherst
 #if AMHERST_TESTS
                 if(all>5)Debug.Log("PROBE live slow frame "+all.ToString("0.0")+" ms: tick "+frameCost.ToString("0.0")+", made "+made+", race at "+(race!=null?race.Time:0).ToString("0.0")+", state "+Now);
 #endif
-                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest)Longest=all;}
+                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest&&black<=0)Longest=all;}   // nobody sees a long frame on a black screen
             }
 
             void DayCount(){
@@ -274,6 +271,7 @@ namespace Amherst
 
             // ---- the race everybody can watch
             void Watching(float dt){
+                if(Coop29Remote)return;
                 if(alone){
                     Clock+=dt;Advance(Clock,true);
                     if(race.Over)Settle();
@@ -286,7 +284,7 @@ namespace Amherst
                 float target=phase==Meet23.Phase.Gather?-5:phase==Meet23.Phase.Grid?Mathf.Max(-5,into-15):
                     phase==Meet23.Phase.Race?into:225+into;
                 // The race the player was in is over for this meet.
-                if(raceOwn&&meet==joinedMeet)return;
+                if(meet==joinedMeet&&(raceOwn||race==null))return;
                 bool fresh=race==null||raceFor!=meet||raceOwn||race.Time>target+2;
                 // Someone who comes near, or a clock that was put on: the cars are where they belong at once. Else they drive there.
                 placeDue|=race==null||Mathf.Abs(target-lastTarget)>20&&!(meet==raceFor+1&&into<5);
@@ -308,6 +306,7 @@ namespace Amherst
             }
 
             void Advance(float target,bool heard){
+                if(Coop29Remote)return;
                 while(!race.Over&&race.Time<target-1e-4f){
                     Array.Copy(race.Cars,was,Cars);
                     if(alone){
@@ -318,6 +317,7 @@ namespace Amherst
                         // Race23 takes the player's place only within 40 m of where it has them.
                         race.Player(Along,Across,Pace());
                     }
+                    Coop29Drivers();
                     race.Step();
                     HoldLoose();
                     if(heard)Yield();
@@ -358,38 +358,44 @@ namespace Amherst
                 if(!big&&talkWait>0)return;
                 lineStep++;
                 Who=Race23.Drivers[id].name;Said=lines[(lineStep*7+(int)(Time.unscaledTime*3))%lines.Length];
-                SaidLeft=4.5f;talkWait=8;SubStamp++;
+                SaidLeft=Named76(Racer76(Who),Said,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;
             }
-            public void Say(string who,string text){Who=who;Said=text;SaidLeft=4.5f;talkWait=8;SubStamp++;}
+            public void Say(string who,string text){Who=who;Said=text;SaidLeft=Named76(Racer76(who),text,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;}
 
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
+                if(coop29Number!=0||Organizer30Look())return;
                 if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
-                Now=State.Card;CardStamp++;Entry();
+                Organizer=false;StagePick=-1;Now=State.Card;CardStamp++;Entry();
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                 Timed=false;
             }
             bool InReach()=>(phase==Meet23.Phase.Gather||phase==Meet23.Phase.Grid)&&(g.player-StartSpot).sqrMagnitude<GridReach*GridReach;
             void Card(){
+                if(coop29Asking)return;
                 if(act!=0||swapped)return;                              // the screen is going black, or the car is moved already
+                if(Organizer){Organizer30Card();return;}
                 if(g.walking||!InReach()||Mathf.Abs(g.speed)>3||g.Busy21()!=null){Now=State.Idle;return;}
                 if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;CardStamp++;}
                 if(g.Card21(Key.Period)){Timed=!Timed;CardStamp++;}
                 if(g.Card21(Key.E))Act(1);
             }
-            public bool Masks(Key k)=>k==Key.E?Now==State.Card||Now==State.Results:
+            public bool Masks(Key k)=>k==Key.E?Now==State.Card||Now==State.Results||Offer30:
                 k==Key.R?Now==State.Count||Now==State.Run:
                 Now==State.Card&&(k==Key.Comma||k==Key.Period);
 
-            void Act(int what){act=what;fadingOut=true;}
+            void Act(int what){
+                if(what==1&&g.coop16On&&!Timed){Coop29Enter();return;}
+                act=what;fadingOut=true;
+            }
             void Fading(float dt){
                 if(black>0){black-=Mathf.Min(dt,.05f);return;}
                 if(act==0){fade=Mathf.MoveTowards(fade,0,dt*4);return;}
                 fade=Mathf.MoveTowards(fade,fadingOut?1:0,dt*4);
                 if(!fadingOut||fade<1)return;
                 // The screen stays black until the race is there.
-                if(act==1&&!Timed&&!Entry().IsCompleted)return;
+                if(act==1&&!swapped&&!Timed&&!Entry().IsCompleted)return;
                 // Two dark frames for a start: the car first, the race cars in the next.
 #if AMHERST_TESTS
                 var part=System.Diagnostics.Stopwatch.StartNew();
@@ -399,7 +405,7 @@ namespace Amherst
 #if AMHERST_TESTS
                     Debug.Log("PROBE live start player car "+part.Elapsed.TotalMilliseconds.ToString("0.0")+" ms");
 #endif
-                    if(!swapped){act=0;fadingOut=false;black=.3f;}return;}
+                    if(!swapped){Coop29Exit();act=0;fadingOut=false;black=.3f;}return;}
                 int what=act;act=0;fadingOut=false;black=.3f;
                 if(what==1){
                     Ready();
@@ -413,8 +419,12 @@ namespace Amherst
             bool swapped;
             // The player into the grid place, in their own car or one on loan.
             bool Swap(){
-                if(Now!=State.Card||g.walking){Now=State.Idle;return false;}
+                if(Now!=State.Card||g.walking&&(!Organizer||Choice==0)||Organizer&&!Organizer30Allowed()){Now=State.Idle;return false;}
                 float along=Timed?-8:-6-Me*3.5f,across=Timed?0:(Me%2==0?-1.6f:1.6f);
+                if(!Timed&&coop29Grid>=0){
+                    along=SlotAlong(coop29Grid)-L;
+                    across=SlotAcross(coop29Grid);
+                }
                 Vector2 at=Beside(along,across);float bearing=WorldData.Heading(Way(along));
                 loaned=Choice>0;
                 if(loaned){
@@ -425,7 +435,7 @@ namespace Amherst
                 Rally21.Held=true;
                 Along=along;Across=across;OffTime=StopTime=stuckTime=0;Place=Paid=0;BeatDanny=false;Ended="";
                 Clock=-5;TimedDone=false;LapNow=1;LapStart=0;BestLap=LastLap=0;
-                Settle();joinedMeet=meet;made23=null;
+                Settle();joinedMeet=meet;made23=null;placeDue=false;
                 return true;
             }
             // The car changes hands without a new route to the destination: plotting one across town takes several frames.
@@ -437,9 +447,11 @@ namespace Amherst
             void Ready(){
                 swapped=false;
                 Now=State.Count;CardStamp++;
+                Array.Clear(coop29Seats,0,Cars);
+                coop29Copy=null;
                 if(Timed){race=null;raceOwn=false;}
                 else{
-                    race=Entry().Result;entry=null;raceFor=meet;raceOwn=true;
+                    race=entry.Result;entry=null;raceFor=joinedMeet;raceOwn=true;
                     Array.Copy(race.Cars,was,Cars);
                 }
                 CarsNewRace();CarsPlace();
@@ -451,7 +463,7 @@ namespace Amherst
                 if(Left())return;
                 if(act!=0)return;
                 int before=Lamps;
-                Clock+=dt;
+                if(!Coop29Remote)Clock+=dt;
                 if(Lamps>before&&Clock<0)Play(beep);
                 if(race!=null)Advance(Mathf.Min(Clock,0),false);
                 if(Clock<0)return;
@@ -461,7 +473,7 @@ namespace Amherst
 
             bool Left(){
                 if(g.walking||loaned&&g.Lent21<0){Stop("You left the car");return true;}
-                if(g.Card21(Key.Digit9)){Stop("Race left");return true;}
+                if(g.Card21(Cmd.LeaveRace)){Stop("Race left");return true;}
                 var busy=g.Busy21();
                 if(busy!=null){Stop(busy);return true;}
                 return false;
@@ -498,8 +510,8 @@ namespace Amherst
                     return;
                 }
                 Advance(Clock,true);
-                Place=race.Cars[Me].place;
-                if(race.Cars[Me].finish>0||race.Over)Finish();
+                Place=race.Cars[Coop29Me].place;
+                if(race.Cars[Coop29Me].finish>0||race.Over)Finish();
             }
             void PutBack(){
                 if(Now!=State.Count&&Now!=State.Run)return;
@@ -511,11 +523,11 @@ namespace Amherst
             public float GapAhead(){
                 if(race==null||Place<=1)return 0;
                 ref var front=ref race.Cars[race.Order[Place-2]];
-                return (front.along-race.Cars[Me].along)/Mathf.Max(10,Mathf.Abs(g.speed));
+                return (front.along-race.Cars[Coop29Me].along)/Mathf.Max(10,Mathf.Abs(g.speed));
             }
 
             void Finish(){
-                ref var me=ref race.Cars[Me];
+                ref var me=ref race.Cars[Coop29Me];
                 Place=me.place;
                 bool finished=me.finish>0;
                 BeatDanny=false;
@@ -537,8 +549,9 @@ namespace Amherst
             void Standings(){
                 standingsDue=false;
                 for(int i=0;i<Cars;i++){
-                    int who=i==Me?Cars:race.Cars[i].driver;
-                    if(i==Me&&race.Retired&&race.Cars[Me].finish<=0)continue;      // left it: no points for them
+                    int who=i==Coop29Me?Cars:race.Cars[i].driver;
+                    if(who<0)continue;
+                    if(i==Coop29Me&&race.Retired&&race.Cars[Coop29Me].finish<=0)continue;      // left it: no points for them
                     Points[who]+=Race23.Points(race.Cars[i].place);
                 }
                 Save();ResultStamp++;BoardWrite();
@@ -549,9 +562,9 @@ namespace Amherst
                 int id=danny&&(!bah||(meet&3)!=0)?0:bah?1:race.Cars[race.Order[0]].driver;
                 if(id<0)id=race.Cars[race.Order[1]].driver;
                 int slot=-1;for(int i=0;i<Me;i++)if(race.Cars[i].driver==id)slot=i;
-                if(slot<0)return;
-                Say(id,race.Cars[slot].place<race.Cars[Me].place?Race23.Drivers[id].won:Race23.Drivers[id].lost,true);
-                SaidLeft=8;
+                if(slot<0||id<0)return;
+                Say(id,race.Cars[slot].place<race.Cars[Coop29Me].place?Race23.Drivers[id].won:Race23.Drivers[id].lost,true);
+                if(SaidLeft==4.5f)SaidLeft=8;
             }
             bool Has(int driver){for(int i=0;i<Me;i++)if(race.Cars[i].driver==driver)return true;return false;}
             void FinishTimed(){
@@ -580,8 +593,16 @@ namespace Amherst
                 loaned=false;Close();
             }
             void Close(){
+                if(Coop29Remote&&coop29Number!=0&&Now==State.Results&&standingsDue&&!race.Over&&race.Cars[Coop29Me].finish>0){
+                    Now=State.Idle;loaned=false;CardStamp++;return;     // hidden: seat and points wait for the last board (Coop29Field)
+                }
+                if(coop29Number!=0&&(Coop29Remote||race==null||!raceOwn||race.Cars[Coop29Me].finish<=0||race.Over)){
+                    if(Coop29Remote){raceOwn=false;standingsDue=alone=false;}
+                    Coop29Exit();
+                }
+                if(coop29Number==0&&Now==State.Results)coop29Grid=-1;
                 // Whoever leaves early leaves only their own race: the others drive theirs to the end.
-                if(race!=null&&raceOwn&&!race.Over){alone=standingsDue=true;race.Retire();}
+                if(race!=null&&raceOwn&&!race.Over&&!Coop29Remote){alone=standingsDue=true;race.Retire();}
                 Now=State.Idle;loaned=false;CardStamp++;
             }
             // The race that went on alone is over, or nobody is there to see its end: then it is worked out.

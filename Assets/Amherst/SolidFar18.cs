@@ -76,6 +76,9 @@ namespace Amherst
         bool shown=true;
         ShadowCastingMode cast=ShadowCastingMode.Off;
         internal readonly int total;
+#if AMHERST_TESTS
+        internal MeshRenderer View44(int index)=>index<count?made[index].view:null;
+#endif
         internal int Shown=>shown?total-hiding:0;
         internal FarSet18(List<FarLot18> parts,bool receive){
             lots=parts.ToArray();this.receive=receive;
@@ -224,7 +227,9 @@ namespace Amherst
         void Far18(){
             farStore18.Show(true);
             bool all=!farOn18||Distance(previous,farHere18)>1;
-            farStore18.Begin(all);
+            bool flight44=host!=null&&host.Flying44;
+            // A switch moves the stream in one step while the camera is still rolling.
+            farStore18.Begin(all&&!flight44);
             if(!farOn18||previous!=farHere18){
                 farOn18=true;farHere18=previous;
                 for(int j=-FarCells;j<=FarCells;j++)for(int i=-FarCells;i<=FarCells;i++)
@@ -233,9 +238,15 @@ namespace Amherst
             // The numbers for the CSV of PlayCheck count what stands in range, not what is in view; faces stay 0.
             closeCount=distantCount=skinFaces=oldFaces=sameBlock=farOnly=activeSwaps=0;
             bool loop=cherry.activeSelf;
+            // Newly requested landing cells are at the back of this list.
+            // Give the visible departure shells first use of the same budget.
+            if(host!=null&&(host.Rising49||host.Switch30Strip))foreach(var cell in farNear18){
+                if(cell.homes!=null&&InTakeoff49(cell.key))cell.homes.Step(farStore18,true);
+            }
             for(int n=farNear18.Count-1;n>=0;n--){
                 var c=farNear18[n];
                 bool want=Distance(previous,c.key)<=FarCells,live=active.ContainsKey(c.key),done=true;
+                if(flight44&&(Gap2(c.key,host.Eye44)<=host.ReachSquared44||InTakeoff49(c.key)))want=true;
                 if(c.sky!=null){c.sky.Show(!live);done&=c.sky.Step(farStore18,want);}
                 if(c.loop!=null){c.loop.Show(!live&&!loop);done&=c.loop.Step(farStore18,want);}
                 if(c.homes!=null){Shells18(c,live,loop);done&=c.homes.Step(farStore18,want);}

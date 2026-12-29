@@ -32,10 +32,10 @@ namespace Amherst
         int[] ridgeOrder;
         Vector2Int ridgeCell;
         Task<Bounds> pendingRidge;
-        void InitHorizon(){
+        void InitHorizon(Texture2D distant){
             InitForest();
             InitApproachPaint();
-            land=Resources.Load<Texture2D>("DistantStreets");
+            land=distant;
             if(land.width!=8192||land.height!=8192)throw new System.IO.InvalidDataException("Incomplete town background");
             land.filterMode=FilterMode.Trilinear;
             land.anisoLevel=4;
@@ -65,6 +65,9 @@ namespace Amherst
                 new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
                 new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3),
                 new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+            // The start draws frames before the first mountains are made. A new buffer holds whatever was in memory,
+            // and Unity drops a mesh whose points are not numbers.
+            ridge.SetVertexBufferData(samples,0,0,samples.Length,0,MeshUpdateFlags.DontRecalculateBounds);
             CreateBendRidge();
         }
         Bounds Mountains(Vector2Int cell){
@@ -102,8 +105,13 @@ namespace Amherst
             PrepareApproachPaint(cell);
             return bounds;
         }
-        void UpdateHorizon(Vector2Int cell,bool move,bool jump){
+        bool ridgePublished31;
+        Vector2Int intro32PublishedCell;
+        Task<Bounds> StartHorizon(Vector2Int cell)=>Task.Run(()=>Mountains(cell));
+        void UpdateHorizon(Vector2Int cell,bool move,bool jump,bool covered){
             if(!move&&pendingRidge==null)return;
+            // Place immediately follows a covered load. Its horizon is already on the GPU.
+            if(jump&&pendingRidge==null&&ridgePublished31&&ridgeCell==cell)return;
             if(pendingRidge!=null&&ridgeCell!=cell){
                 if(!jump&&!pendingRidge.IsCompleted)return;
                 pendingRidge.GetAwaiter().GetResult();
@@ -111,10 +119,15 @@ namespace Amherst
             }
             if(pendingRidge==null){
                 ridgeCell=cell;
-                pendingRidge=Task.Run(()=>Mountains(cell));
+                pendingRidge=StartHorizon(cell);
             }
+            // The worker can finish under the old sky. Swap land, trees and paint together on the cut.
+            if(Intro32Waiting)return;
             // Do not make the final tile pay for the horizon as well.
-            if(!jump&&(!pendingRidge.IsCompleted||Queued>0||StreamEvents!=0))return;
+            if(!jump&&(!pendingRidge.IsCompleted||(!covered&&Queued>0)||StreamEvents!=0))return;
+            PublishHorizon(cell);
+        }
+        void PublishHorizon(Vector2Int cell){
             var bounds=pendingRidge.GetAwaiter().GetResult();
             pendingRidge=null;
             ridge.SetVertexBufferData(samples,0,0,samples.Length,0,MeshUpdateFlags.DontRecalculateBounds);
@@ -123,6 +136,8 @@ namespace Amherst
             PublishApproachPaint();
             PublishRidgeLot(cell);
             forest=preparedForest;preparedForest=null;
+            intro32PublishedCell=cell;
+            ridgePublished31=true;
             StreamEvents|=32;
         }
         void ReleaseHorizon(){ReleaseJunctionApproach();ReleaseForest();foreach(var mesh in approach)Destroy(mesh);Destroy(bendSlope);Destroy(slope);Destroy(ridge);Destroy(land);}

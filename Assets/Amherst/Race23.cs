@@ -175,7 +175,8 @@ namespace Amherst
             public float reaction, form, rhythm, goal, change;
             public float elapsed, duration, angle, outside, recoverySpeed;
             public float pace, bend, turn, factor, line, speed, priority;
-            public float left, right, road, wait;
+            public float left, right, road, wait, back86;
+            public int attempts86;
             public bool avoiding, blocked, returning;
         }
 
@@ -188,6 +189,15 @@ namespace Amherst
 
         readonly RaceTrack23 track;
         readonly int bots;
+        readonly int[] coop29Original=new int[Most];
+
+        // Human slots keep the same score and braking-distance rules as slot
+        // five. If a friend leaves, the original driver resumes in place.
+        public void Coop29Human(int slot,bool human)
+        {
+            if(slot<2||slot>=bots)return;
+            Cars[slot].driver=human?-1:coop29Original[slot];
+        }
         readonly float edge, hazard;
         readonly float[] limit, line;
         readonly Pilot[] plan = new Pilot[Most];
@@ -239,6 +249,7 @@ namespace Amherst
             for (int i = 0; i < Most; i++)
             {
                 int id = i < bots ? Order[i] : -1;
+                coop29Original[i]=id;
                 Cars[i] = new RaceCar23 { driver = id, along = -6 - i * 3.5f,
                     across = i % 2 == 0 ? -1.6f : 1.6f, place = i + 1 };
                 Order[i] = i;
@@ -326,23 +337,46 @@ namespace Amherst
 
             for (int i = 0; i < Most; i++) Prepare(i);
             for (int i = 0; i < bots; i++)
+                if(Cars[i].driver>=0)
                 for (int j = i + 1; j < (Retired && !inWay ? bots : Most); j++)
                     Traffic(i, j, Distance(Cars[j].along - Cars[i].along));
 
             for (int i = 0; i < bots; i++)
             {
                 ref RaceCar23 c = ref Cars[i];
+                if(c.driver<0)continue;
                 ref Pilot p = ref plan[i];
-                if (!p.avoiding) p.wait = 0;
+                if (!p.avoiding) { p.wait = p.back86 = 0; p.attempts86 = 0; }
                 else if (p.wait < YieldTime) p.wait = p.speed < .5f ? p.wait + Tick : 0;
-                if (p.wait >= YieldTime) p.speed = Math.Min(p.speed, 3);
+                if (p.wait >= YieldTime) {
+                    p.speed = Math.Min(p.speed, 3);
+                    if (p.back86 <= 0 && p.speed < .1f && c.speed == 0 && p.attempts86 < 5) {
+                        p.back86 = 4;
+                        p.attempts86++;
+                    }
+                    if (p.back86 > 0) {
+                        // Keep the rear corridor clear for the full steering arc.
+                        float step = Math.Min(p.back86, 1.5f * Tick);
+                        for (int j = 0; j < (Retired && !inWay ? bots : Most); j++) {
+                            if (j == i || Math.Abs(Cars[j].across - c.across) > Clearance + 1) continue;
+                            float behind = Distance(c.along - Cars[j].along);
+                            if (behind > 0 && behind < Headway + step + Math.Max(0, Cars[j].speed) * .6f) {
+                                step = 0; break;
+                            }
+                        }
+                        // A try that never moved the car was no try.
+                        if (step == 0 && p.back86 == 4) p.attempts86--;
+                        p.back86 -= step;
+                        p.speed = -step / Tick;
+                        if (step == 0 || p.back86 < .001f) { p.back86 = 0; p.wait = 0; }
+                    }
+                }
                 c.braking = p.speed < c.speed;
                 c.speed = p.speed;
+                float from86 = c.along;
                 c.along += c.speed * Tick;
                 float aim = Clamp(p.line, p.left, p.right);
-                float travel = Math.Min(Steering, .5f * c.speed * Tick);
-                // A boxed-in car can run out of forward room before it can turn.
-                if (p.wait >= YieldTime && c.speed < .1f) travel = .8f * Tick;
+                float travel = Math.Min(Steering, .5f * Math.Abs(c.along - from86));
                 c.across += Clamp(aim - c.across, -travel, travel);
             }
             Score();
@@ -363,7 +397,7 @@ namespace Amherst
             c.slew = Clamp(p.bend * 10, -.45f, .45f);
             // An excursion reserves its path back to the edge of the road.
             p.road = c.mood == RaceMood23.Off ? Clamp(c.across, -edge, edge) : c.across;
-            if (i == bots) return;
+            if (c.driver < 0) return;
 
             RaceDriver23 d = Drivers[c.driver];
             if (Time >= p.change)
@@ -396,7 +430,7 @@ namespace Amherst
             }
             p.blocked = false;
             float power = 5.5f - Clamp((c.speed - 12) * (4f / 23), 0, 4);
-            p.speed = Clamp(target, c.speed - Brake * Tick, c.speed + power * Tick);
+            p.speed = c.speed < 0 ? 0 : Clamp(target, c.speed - Brake * Tick, c.speed + power * Tick);
         }
 
         void Mistake(int i)
@@ -475,8 +509,8 @@ namespace Amherst
             if (gap < 8) plan[i].blocked = plan[j].blocked = true;
 
             float reserve = 0;
-            bool stopping = (front == bots && b.speed == 0) || b.mood == RaceMood23.Spin;
-            if (stopping && rear != bots && a.mood != RaceMood23.Spin && gap < 18 + a.speed * 2)
+            bool stopping = (b.driver < 0 && b.speed == 0) || b.mood == RaceMood23.Spin;
+            if (stopping && a.driver >= 0 && a.mood != RaceMood23.Spin && gap < 18 + a.speed * 2)
             {
                 ref Pilot p = ref plan[rear];
                 // Keep an open lane. Otherwise aim for the wider side, even at close range.
@@ -490,7 +524,7 @@ namespace Amherst
                 if (width < Clearance && p.wait < YieldTime)
                     reserve = 2 * (Clearance - side * x);
             }
-            else if (j == bots)
+            else if (Cars[j].driver < 0)
             {
                 if (gap < 18 + Math.Max(0, closing) * 2)
                 {
@@ -509,13 +543,13 @@ namespace Amherst
             // Even if both brake flat out next tick, the follower can still stop short.
             float room = gap - Headway;
             if (room > 0 && closing < -.6f) return;
-            if (width < Clearance && rear != bots && room > 0)
+            if (width < Clearance && a.driver >= 0 && room > 0)
             {
                 float follow = Root(b.speed * b.speed + 12 * Math.Max(0, room - reserve)) - Brake * Tick;
                 float minimum = Math.Max(0, a.speed - Brake * Tick);
                 plan[rear].speed = Math.Min(plan[rear].speed, Math.Max(minimum, follow));
             }
-            float next = rear == bots ? a.speed : plan[rear].speed;
+            float next = a.driver < 0 ? a.speed : plan[rear].speed;
             float slow = Math.Max(0, b.speed - Brake * Tick);
             float remaining = room - (next - slow) * Tick;
             if (remaining > 0 && next * next <= slow * slow + 2 * Brake * remaining) return;
@@ -528,7 +562,7 @@ namespace Amherst
                 plan[left].right = Math.Min(plan[left].right, plan[left].road + slack);
                 plan[right].left = Math.Max(plan[right].left, plan[right].road - slack);
             }
-            else if (rear != bots)
+            else if (a.driver >= 0)
                 plan[rear].speed = Math.Max(0, a.speed - Brake * Tick);
         }
 

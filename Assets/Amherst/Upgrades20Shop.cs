@@ -34,17 +34,76 @@ namespace Amherst
             }catch(Exception e){Cars20Fail(e);}
         }
 
+        // Mixed radix in shop order. All nine fitted parts fit in 5,760 combinations.
+        // Neither the price paid nor the owner's private record goes to the driver.
+        static int Coop29Pack(Car20 c){
+            int build=0;
+            for(int p=Upgrades20.Parts-1;p>=0;p--){
+                int count=Upgrades20.Choices(p);
+                build=build*count+Mathf.Clamp(Upgrades20.Get(c,p),0,count-1);
+            }
+            return build;
+        }
+        static int Coop29Part(int build,int part){
+            for(int p=0;p<part;p++)build/=Upgrades20.Choices(p);
+            return build%Upgrades20.Choices(part);
+        }
+        static Car20 Coop29Unpack(int build,int type,int paint){
+            if(build<=0||build>=Coop29Item.BuildCount||Rally21.Is(type))return null;
+            var car=new Car20{type=type,paint=paint};
+            for(int p=0;p<Upgrades20.Parts;p++)Upgrades20.Set(car,p,Coop29Part(build,p));
+            return car;
+        }
+        int Coop29Garage(Car20 c){
+            int index=Upgrades20Cars.IndexOf(c)+1;
+            return index>0&&index<=8191?(Coop16Me<<13)|index:0;
+        }
+        void Coop29OfferCar(Car20 c,bool driving=false){
+            int garage=Coop29Garage(c);
+            if(garage==0)return;
+            Coop29QueueReturn(3,Coop29CarCode(c.type,c.paint,c.heading),new Vector2(c.x,c.y),garage|(Coop29Pack(c)<<16)|(driving?int.MinValue:0));
+        }
+        Car20 Coop29LocalCar(int garage,int appearance){
+            if(garage==0||garage>>13!=Coop16Me||upgrades20Book==null)return null;
+            int index=(garage&8191)-1;
+            if((uint)index>=upgrades20Book.cars.Count)return null;
+            var c=upgrades20Book.cars[index];
+            return c.own<0&&Coop29Paint(c.type,c.paint)==appearance?c:null;
+        }
+        void Coop29ParkBuild(in Coop29Item t){
+            var c=Coop29LocalCar(t.garage,t.data);
+            if(c==null)return;
+            c.x=t.x;c.y=t.y;c.heading=t.yaw;
+        }
+        internal bool Coop29CanFit(in Listed20 l){
+            if(!coop16On||l.type<0)return true;
+            int i=Coop29Find(0,l.at);
+            if(i<0)return false;
+            var t=coop29Things[i];
+            return t.data==Coop29Paint(l.type,l.paint)&&(l.car==null?t.garage==0:t.garage==Coop29Garage(l.car));
+        }
+        internal void Coop29Fit(in Listed20 l){
+            if(!coop16On||l.type<0)return;
+            int i=Coop29Find(0,l.at);
+            if(i>=0)Coop29QueueReturn(6,coop29Things[i].number,l.at,Coop29Garage(l.car)|(Coop29Pack(l.car)<<16));
+        }
+
         // ---- the cars the page can work on ----
         internal struct Listed20 { public Car20 car;public Vector2 at;public int type,paint; }
         internal void Upgrades20List(List<Listed20> into,Vector2 near){
             into.Clear();
-            into.Add(new Listed20{car=Upgrades20Own(0),type=-1});
-            into.Add(new Listed20{car=Upgrades20Own(1),type=-2});
+            for(int row=0;row<OwnCount78;row++){
+                int model=ModelAt78(row),slot=model<0?3:model;
+                into.Add(new Listed20{car=Upgrades20Own(slot),type=-1-slot});
+            }
             // Rally cars are as entered: nothing sold here would be fitted to them.
-            foreach(var c in Upgrades20Cars)if(c.own<0&&!Rally21.Is(c.type))into.Add(new Listed20{car=c,type=c.type,paint=c.paint,at=new Vector2(c.x,c.y)});
+            foreach(var c in Upgrades20Cars)if(c.own<0&&!Rally21.Is(c.type)){
+                var l=new Listed20{car=c,type=c.type,paint=c.paint,at=new Vector2(c.x,c.y)};
+                if(Coop29CanFit(l))into.Add(l);
+            }
             // Cars left near the garage that have not been worked on yet.
             foreach(var slot in street13Left){
-                if(Rally21.Is(slot.type)||(slot.map-near).sqrMagnitude>80*80)continue;
+                if(slot.garage!=0||Rally21.Is(slot.type)||(slot.map-near).sqrMagnitude>80*80)continue;
                 bool known=false;
                 foreach(var l in into)if(l.car!=null&&l.car.own<0&&(l.at-slot.map).sqrMagnitude<2.25f){known=true;break;}
                 if(!known)into.Add(new Listed20{type=slot.type,paint=slot.paint,at=slot.map});
@@ -57,12 +116,16 @@ namespace Amherst
             Upgrades20Cars.Add(made);return made;
         }
         internal VehicleTable Upgrades20Stock(Car20 c,int type){
-            if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:VehicleTables.Roadster;
+            if(c!=null&&c.own>=0)return c.own==0?VehicleTables.Coupe:c.own==1?VehicleTables.Roadster:
+                Tune18Row(c.own==2?Cars18.Muscle:Cars18.Hatchback);
             return type==-1?VehicleTables.Coupe:type==-2?VehicleTables.Roadster:Tune18Row(type);
         }
         internal static string Upgrades20Title(in Listed20 l){
-            if(l.type==-1)return "Your coupe";
-            if(l.type==-2)return "Your GT";
+            if(l.type<0)return NameOf78(l.type==-4?-1:-1-l.type);
+            if(l.type==Cars18.Muscle){
+                int model78=RareModel78(l.type,l.paint);
+                return "Kept "+Models78[model78<0?2:model78];
+            }
             var row=Lean20Kind(l.type);
             if(Manual20.Trim(l.type,l.paint))return Manual20.Name(row);
             string name=row.Name.StartsWith("sedan")?"sedan":row.Name=="suv"?"SUV":row.Name;
@@ -89,7 +152,7 @@ namespace Amherst
             var seen=new List<string>();
             for(int type=0;type<tune18Kind.Length&&into.Count<4;type++){
                 var row=tune18Kind[type];
-                if(!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
+                if(type==Cars18.Muscle||!Manual20.Trimmable(row)||seen.Contains(row.Name))continue;
                 for(int paint=0;paint<12;paint++)if(Manual20.Trim(type,paint)){into.Add((type,paint));seen.Add(row.Name);break;}
             }
         }
@@ -99,6 +162,7 @@ namespace Amherst
                 if(town.Blocked(at,1.2f)||town.InBuilding(at))continue;
                 bool taken=false;
                 foreach(var c in Upgrades20Cars)if(c.own<0&&(new Vector2(c.x,c.y)-at).sqrMagnitude<20)taken=true;
+                if(coop16On)foreach(var slot in street13Left)if((slot.map-at).sqrMagnitude<20)taken=true;
                 if(taken||(parked-at).sqrMagnitude<20)continue;
                 var car20=new Car20{type=type,paint=paint,x=at.x,y=at.y,heading=0};
                 Upgrades20Cars.Add(car20);Upgrades20Stand(car20);Upgrades20Save();

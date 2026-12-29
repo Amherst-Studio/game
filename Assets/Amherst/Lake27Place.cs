@@ -14,6 +14,26 @@ namespace Amherst
         GameObject lake27Things;
         Lake27Model lake27Moored,lake27Floating;
         int lake27Set;
+        internal Lake27Model lakeBoat36;
+        Texture2D lakeColor36,lakeNormal36;
+
+        // Keep the shared art through cuts. Only the instances follow the streaming radius.
+        internal System.Collections.IEnumerator LakeWarm36(){
+            if(Data.lake27==null)yield break;
+            lakeColor36=Lake27Model.Picture("boat_color",false);
+            yield return null;
+            lakeNormal36=Lake27Model.Picture("boat_normal",true);
+            if(!lakeColor36||!lakeNormal36)yield break;
+            yield return null;
+            double start=Time.realtimeSinceStartupAsDouble;
+            lake27Moored=Lake27Model.Load("moored",lakeColor36,lakeNormal36);
+            if(Valley.Testing)Debug.Log($"AMHERST lake36 moored read+mesh={(Time.realtimeSinceStartupAsDouble-start)*1000:F2}ms");
+            yield return null;
+            lake27Floating=Lake27Model.Load("dock",lakeColor36,lakeNormal36);
+            yield return null;
+            lakeBoat36=Lake27Model.Load("boat",lakeColor36,lakeNormal36);
+            yield return null;
+        }
 
         // ---------------------------------------------------------------- what is solid
         // North of the old map there is only the land of the lake.
@@ -94,12 +114,15 @@ namespace Amherst
             if(lake27Water.Count>0&&lake27Water[0].activeSelf!=seen)foreach(var face in lake27Water)face.SetActive(seen);
             bool near=away<Lake27Near+1200+(lake27Things?200:0);
             if(!near){
-                if(lake27Things)Lake27Release();
+                if(lake27Things){Destroy(lake27Things);lake27Things=null;}
                 return;
             }
             if(!lake27Things){lake27Things=new GameObject("Lake boats and docks");lake27Things.transform.SetParent(transform,false);lake27Set=0;}
             int n=lake27Set,docks=lake.docks.Count,boats=lake.boats.Count,floats=lake.floats.Count;
             if(n>=docks+boats+floats)return;
+#if AMHERST_TESTS
+            Hitch36.Current?.Lake(n+1);
+#endif
             lake27Set++;
             var root=lake27Things.transform;
             if(n<docks){
@@ -111,14 +134,14 @@ namespace Amherst
                 var box=go.AddComponent<BoxCollider>();box.center=new Vector3(0,-.3f,0);box.size=new Vector3(dock.half*2,.6f,way.magnitude);
                 if(dock.head){var end=go.AddComponent<BoxCollider>();end.center=new Vector3(0,-.3f,way.magnitude*.5f-1.22f);end.size=new Vector3(3.276f,.6f,2.44f);}
             }else if(n<docks+boats){
-                lake27Moored??=Lake27Model.Load("moored");
                 var b=lake.boats[n-docks];
-                if(lake27Moored==null){lake27Set=docks+boats;return;}
-                var go=lake27Moored.Make(root);go.name="Moored boat";
+                // The server still needs the hull even without the model.
+                var go=lake27Moored?.Make(root);
+                if(!go){go=new GameObject();go.transform.SetParent(root,false);}
+                go.name="Moored boat";
                 go.transform.SetPositionAndRotation(new Vector3(b.x,lake.Level-.07f,-b.y),Quaternion.Euler(0,b.z*Mathf.Rad2Deg,0));
                 var box=go.AddComponent<BoxCollider>();box.center=new Vector3(0,.3f,-.1f);box.size=new Vector3(1.4f,.6f,3.9f);
             }else{
-                lake27Floating??=Lake27Model.Load("dock");
                 var f=lake.floats[n-docks-boats];
                 if(lake27Floating==null){lake27Set=docks+boats+floats;return;}
                 var go=lake27Floating.Make(root,f.part[(f.part.IndexOf('_')+1)..]);
@@ -127,7 +150,9 @@ namespace Amherst
         }
         void Lake27Release(){
             Destroy(lake27Things);lake27Things=null;
-            lake27Moored?.Release();lake27Floating?.Release();lake27Moored=lake27Floating=null;
+            lake27Moored?.Release();lake27Floating?.Release();lakeBoat36?.Release();
+            if(lakeColor36)Destroy(lakeColor36);
+            if(lakeNormal36)Destroy(lakeNormal36);
         }
         // All of it stands (for the test).
         internal bool Lake27Ready=>lake27Things&&Data.lake27!=null&&lake27Set>=Data.lake27.docks.Count+Data.lake27.boats.Count+Data.lake27.floats.Count;

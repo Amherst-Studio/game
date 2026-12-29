@@ -10,8 +10,6 @@ namespace Amherst
         enum Lens22 { Amber, Red, Blue, White, Tail, Coat, Hand }
         readonly Material[] lamps22=new Material[7];
         Props22 signals22;
-        AudioSource wail22;
-        AudioClip sound22;
         int drawnSignals22;
         // The fleet's head/tail points are inside the reflectors. Longitudinal
         // surface at the outboard edge, measured on the near shells in Cars18 order.
@@ -22,7 +20,6 @@ namespace Amherst
             MannersEmpty22();
             System.Array.Clear(nearby22,0,nearby22.Length);
             if(Valley.Headless || coop16ServerOn)return;
-            if(wail22!=null){wail22.Stop();wail22.volume=0;}
             if(vehicles22!=null)return;
             vehicles22=new Manners22Vehicles();
             unit22=Street13Box();
@@ -38,33 +35,9 @@ namespace Amherst
             Make(Lens22.Tail,new Color(.8f,.022f,.006f),780);
             Make(Lens22.Coat,new Color(.14f,.23f,.35f),0);
             Make(Lens22.Hand,new Color(.65f,.42f,.26f),0);
-            // TrafficStart precedes AudioStart. Check the switch here and
-            // the running mixer when setting the level each frame.
-            if(!Valley.Failed(Valley.Sys.Audio))Siren22();
-        }
-        // Independent of the wanted level and police mixer. Integral cycles at
-        // the loop seam. Only the closest call owns this voice.
-        void Siren22(){
-            const int rate=22050;
-            var samples=new float[rate*3];
-            double phase=0;
-            for(int i=0;i<samples.Length;i++){
-                double t=i/(double)rate;
-                phase+=(850-210*System.Math.Cos(t*(2*System.Math.PI/3)))/rate;
-                double a=phase*2*System.Math.PI;
-                samples[i]=(float)(.49*System.Math.Sin(a)+.11*System.Math.Sin(2*a)+.052*System.Math.Sin(3*a));
-            }
-            sound22=AudioClip.Create("Approaching call",samples.Length,1,rate,false);
-            sound22.SetData(samples,0);
-            var go=new GameObject("Traffic siren");
-            go.transform.SetParent(transform,false);
-            wail22=go.AddComponent<AudioSource>();
-            wail22.playOnAwake=false;wail22.loop=true;wail22.clip=sound22;wail22.volume=0;
         }
         partial void ReleaseManners22(){
             MannersEmpty22();
-            if(wail22!=null){wail22.Stop();Destroy(wail22.gameObject);}
-            if(sound22!=null)Destroy(sound22);
             if(unit22!=null)Destroy(unit22);
             foreach(var ink in lamps22)if(ink)Destroy(ink);
             signals22?.Dispose();signals22=null;
@@ -120,7 +93,7 @@ namespace Amherst
                         Put22(red?Lens22.Red:Lens22.Blue,pose,Cars18.V(lens.at),new Vector3(.21f,.085f,.274f)*scale);
                     }
                 }else if(m.job==Job22.Fire){
-                    Put22(red?Lens22.Red:Lens22.Blue,pose,new Vector3(red?-.48f:.48f,2.94f,1.92f),new Vector3(.42f,.12f,.31f)*scale);
+                    vehicles22.FireFlash(signals22,pose,red,lamps22[(int)(red?Lens22.Red:Lens22.White)]);
                     Put22(Lens22.Red,pose,new Vector3(red?.77f:-.77f,2.08f,-2.764f),new Vector3(.18f,.13f,.064f)*scale);
                 }else{
                     Put22(red?Lens22.Red:Lens22.White,pose,new Vector3(red?-.62f:.62f,2.237f,.28f),new Vector3(.34f,.117f,.27f)*scale);
@@ -147,21 +120,24 @@ namespace Amherst
         void LateManners22(float dt){
             if(!mannersLive22 || vehicles22==null || Valley.Headless)return;
             long mark=StartCost22();
+            vehicles22.seated30=bus30Seat!=null?bus30Uid:-1;
             vehicles22.Begin();drawnSignals22=0;
-            float nearest=250*250;Neighbor call=null;
+            MissionBuses56(dt);
+            int service83=6;
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];
                 ref var m=ref c.manners22;
-                if(c.duty22!=Duty22.None || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
+                if(c.duty22!=Duty22.None && c.duty22!=Duty22.Mail || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
-                if(m.Priority && c.crash8==0 && d<nearest){call=c;nearest=d;}
+                if(m.Priority&&c.crash8==0&&d<62500&&service83<14)
+                    townAudio?.Director23?.SignalAt83(service83++,world.x,-world.z,(int)m.job,c.curving||c.planned&&ToNode(c)<16,1);
                 if(d>=225*225 || !Valley.Visible(world+Vector3.up,4.5f))continue;
                 // The through-stream can spawn at 230 m in open sight.
                 float scale=d<175*175?1:Mathf.SmoothStep(1,0,Mathf.InverseLerp(175,225,Mathf.Sqrt(d)));
                 var saved=c.pose22;
                 if(scale<1 && m.Special)c.pose22=saved*Matrix4x4.Scale(Vector3.one*scale);
-                if(m.Special)vehicles22.Add(c.uid,(int)m.job,c.pose22,c.traveled,m.door);
+                if(m.Special)vehicles22.Add(c.uid,(int)m.job,c.pose22,c.traveled,m.door,c.steer79.wheel79);
                 if(c.crash8==0)LampsFor22(c,town.RoadTime,m.Special?1:scale);
                 c.pose22=saved;
             }
@@ -170,21 +146,18 @@ namespace Amherst
                 if(LooseService22(loose.flags) && Valley.Visible(loose.at,4.5f))
                     vehicles22.Add(loose.uid,(loose.flags>>4)&7,Matrix4x4.TRS(loose.at,loose.turn,Vector3.one),0,0);
             }
+            if(bus30Taken&&street13Other&&!walking)
+                vehicles22.Add(-30,2,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),street13Travel,0,steering*22*Mathf.Deg2Rad);
+            foreach(var slot in parkedNear)if(slot.bus30)
+                vehicles22.Add(-100-(slot.map.GetHashCode()&0xffff),2,slot.pose,0,0);
+            if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
+                var guest=coop16Guests[i];
+                if(i==Coop16Me||!guest.here||!guest.heard||!Bus30Driver(guest))continue;
+                var turn=Quaternion.Euler(guest.pitch,guest.yaw*Mathf.Rad2Deg,guest.roll);
+                vehicles22.Add(-40-i,2,Matrix4x4.TRS(guest.at,turn,Vector3.one),guest.travel,0,guest.steer*22*Mathf.Deg2Rad);
+            }
             vehicles22.Draw();
             signals22.End();
-            if(wail22!=null){
-                float volume=0;
-                if(call!=null && !Valley.Muted && !Valley.Paused && On(Valley.Sys.Audio)){
-                    float distance=Mathf.Sqrt(nearest);
-                    volume=.41f*MixBus.AmbienceVolume*Mathf.InverseLerp(235,145,distance)/(1+distance/33);
-                    Vector3 delta=(Vector3)call.pose22.GetColumn(3)-Valley.CamPos;
-                    wail22.panStereo=.82f*Vector3.Dot(delta.normalized,lens.transform.right);
-                    wail22.pitch=call.manners22.job==Job22.Fire?.84f:call.manners22.job==Job22.Police?1.12f:1;
-                }
-                wail22.volume=Valley.Muted || Valley.Paused?0:Mathf.MoveTowards(wail22.volume,volume,dt*1.25f);
-                if(wail22.volume>0 && !wail22.isPlaying)wail22.Play();
-                if(wail22.volume==0 && wail22.isPlaying)wail22.Stop();
-            }
             EndCost22(mark);
         }
     }

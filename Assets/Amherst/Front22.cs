@@ -15,6 +15,39 @@ namespace Amherst {
     }
 
     public sealed partial class Homecoming {
+        // One visual shop worker. Rooms19 owns the standing animation and
+        // wardrobe. This figure never takes a pedestrian slot or a network id.
+        Rooms19Guest front32Worker;
+        internal void Front32Garage(bool active,Vector3 at,Quaternion turn){
+            if(!active){
+                if(front32Worker!=null&&front32Worker.body&&front32Worker.body.activeSelf)
+                    front32Worker.body.SetActive(false);
+                return;
+            }
+            if(front32Worker==null||!front32Worker.body){
+                if(!folk9On||folk9Library==null||folk9Bodies==0||walker==null)return;
+                int who=Valley.HashInt(32023,folk9Bodies);
+                var rig=new CastRig(folk9Prefabs[who],transform,1923);
+                front32Worker=new Rooms19Guest{
+                    spot=new Rooms19Spot{staff=true},body=rig.body.gameObject,rig=rig,
+                    clips=folk9Library.sets[folk9Female[who]]
+                };
+                rig.person.Wear(Valley.HashInt(32034,People20Rig.Outfits));
+            }
+            var worker=front32Worker;
+            if(!worker.body.activeSelf)worker.body.SetActive(true);
+            worker.floor=at;
+            worker.turn=turn;
+            Rooms19PoseGuest(worker,Valley.Dt);
+            var head=((CastRig)worker.rig).head;
+            if(head)head.rotation=Quaternion.AngleAxis(19,turn*Vector3.right)*head.rotation;
+        }
+
+        internal void Front32Release(){
+            if(front32Worker!=null&&front32Worker.body)Destroy(front32Worker.body);
+            front32Worker=null;
+        }
+
         internal bool FrontPasser22(Vector2 p,float radius=9.5f){
             if((player-p).sqrMagnitude<radius*radius)return true;
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++)
@@ -41,7 +74,11 @@ namespace Amherst {
         Plane[] frontLast22;
         bool frontCut22;
 
+        float front32Distance;
+        Vector3 front32At;
+        Quaternion front32Turn;
         void FrontRelease22(){
+            if(host)host.Front32Release();
             frontArt22?.Release();frontArt22=null;
             frontLampCount22=0;frontLamps22=null;frontHits22=null;frontLast22=null;
         }
@@ -73,6 +110,7 @@ namespace Amherst {
                     Mathf.Clamp01(.64f+.28f*Valley.Wet+(Valley.Weather==0?0:.17f));
                 var wind=Valley.Wind;wind.y=0;
                 frontWind22=Vector3.ClampMagnitude(wind,8);
+                front32Distance=30*30;
                 frontArt22.Begin();
                 var home=WorldData.Cell(FrontMap22(frontEye22));
                 bool worked=false;
@@ -92,6 +130,7 @@ namespace Amherst {
                     if(houses!=null)FrontPage22(houses,ref worked);
                 }
                 frontArt22.Draw();
+                host.Front32Garage(front32Distance<30*30,front32At,front32Turn);
                 frontFrame22.instances=frontArt22.instances;
                 Array.Copy(planes,frontLast22,6);
             }catch(Exception e){FrontError22(e);}
@@ -187,6 +226,15 @@ namespace Amherst {
                     if(s.main==null&&!frontArt22.Room(s.kind))continue;
                     FrontKeep22(ref s,scale);
                     page[n]=s;
+                }
+                if(s.kind==K.Workshop&&s.glow>=.99f&&s.second!=null&&FrontWanted22(s,Valley.Hour)){
+                    float distance=(Valley.PlayerPos-s.at).sqrMagnitude;
+                    if(distance<front32Distance){
+                        front32Distance=distance;
+                        var rotation=FrontRotation22(s);
+                        front32At=s.at+rotation*(new Vector3(.03f,.006f,-.82f)*Mathf.Min(1,s.height/1.94f));
+                        front32Turn=rotation*Quaternion.Euler(0,-36,0);
+                    }
                 }
                 if(seen)FrontSolid22(s,scale);
             }

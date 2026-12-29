@@ -2810,9 +2810,9 @@ MonoBehaviour:
     name: Cameron
     female: 0
     prefab: {fileID: 5427101845011799910, guid: 76d9e67ef3a8d4a688272bb40f632bce, type: 3}
-    back: 0.14839566
-    front: 0.09591591
-    shoulder: 0.4062593
+    back: 0.14386943
+    front: 0.09299037
+    shoulder: 0.39386794
     looks: []
   people:
   - name: Vivian
@@ -2825,7 +2825,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: e592a252d6c334b76a3a327c9bfd72bd, type: 2}
     - {fileID: 2100000, guid: 989877d9153db4f2eb186c81bfb8e14d, type: 2}
     - {fileID: 2100000, guid: aaa6ca955099244b88921c53c855f25d, type: 2}
-    - {fileID: 2100000, guid: 2371ae39e2a44423aa856a05116edc89, type: 2}
   - name: Jorge
     female: 0
     prefab: {fileID: 8682187667226019338, guid: 34b2da384968c46a19971a86166d67ae, type: 3}
@@ -2836,7 +2835,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 579733ca47cdc4e78904228afb077f3f, type: 2}
     - {fileID: 2100000, guid: 460b54393694b484ba5a5d051a6595b5, type: 2}
     - {fileID: 2100000, guid: c3209f5f7ca11425c87de11564c35379, type: 2}
-    - {fileID: 2100000, guid: 2a8b71e9af09447c99b64cfb2cd18f68, type: 2}
   - name: Zuri
     female: 1
     prefab: {fileID: 5386782576924837772, guid: eccb6245303d64cf8a7d09884d498074, type: 3}
@@ -2847,7 +2845,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 6a3e003b73a0b4a14bc8665fac9f00b9, type: 2}
     - {fileID: 2100000, guid: 51db286d521f24fc6bdee1e901ce6ef8, type: 2}
     - {fileID: 2100000, guid: 3f937975d4f09416090f469a9c15f0a4, type: 2}
-    - {fileID: 2100000, guid: 13e8141b8942a4d6c810b18255bf4890, type: 2}
   - name: Walter
     female: 0
     prefab: {fileID: 8711329904073805979, guid: 24dbf476f31ab4d0fa85c38983b67290, type: 3}
@@ -2858,7 +2855,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: d27c0864d482542cf9ca8917966dab9d, type: 2}
     - {fileID: 2100000, guid: 1349e667907d648188a1ed5bc795dad8, type: 2}
     - {fileID: 2100000, guid: 4405c8847070b461fafaf92893d5e63d, type: 2}
-    - {fileID: 2100000, guid: 7a644c49c467e463fb1aabf8ab383c39, type: 2}
   - name: Grace
     female: 1
     prefab: {fileID: 7563779173916909927, guid: 3985a7680d11947d39d2c67e65d0f455, type: 3}
@@ -2869,7 +2865,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: fe9767615da544dbb8af085fbec87d87, type: 2}
     - {fileID: 2100000, guid: 0a9acf74d396f47d5856b64ad0bb92ce, type: 2}
     - {fileID: 2100000, guid: a7afe0985b9f14dda814b2082fbdb367, type: 2}
-    - {fileID: 2100000, guid: f97aef6aed46743bc801331610fa530e, type: 2}
   - name: Omari
     female: 0
     prefab: {fileID: 535955113626359650, guid: 4f84db2dfe7f84927aad23183062eadd, type: 3}
@@ -2880,7 +2875,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 3d2a5983a22b449ef9271e03eb358343, type: 2}
     - {fileID: 2100000, guid: f64b2f4112474499b8a9ef494e112591, type: 2}
     - {fileID: 2100000, guid: 12523cfb78b764755b392a74f26f1913, type: 2}
-    - {fileID: 2100000, guid: b71c9f74aebc843969e4bc20c34b5944, type: 2}
   - name: Sunita
     female: 1
     prefab: {fileID: 6712052111669124254, guid: 67b2ba63e2f5044ba9bdaeaeae065b55, type: 3}
@@ -2891,7 +2885,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 72cc69ba0e3b940449fd2e76a95d8bb3, type: 2}
     - {fileID: 2100000, guid: 92c5c555be6234db887fd2f96ff4d3bb, type: 2}
     - {fileID: 2100000, guid: 8712cf96ee18a4216ba8b84fc1b0784f, type: 2}
-    - {fileID: 2100000, guid: 3c3131d10abcf4054a3ef5f1fbfa2c28, type: 2}
   - name: Bo
     female: 0
     prefab: {fileID: 9099718877500140694, guid: 5e2bf3ca9d64e4358891d62357147713, type: 3}
@@ -2902,7 +2895,6 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 52fd16257e1d14b2da2c437c006cc415, type: 2}
     - {fileID: 2100000, guid: 74e7156addb634d6ea7a18c484bc6a41, type: 2}
     - {fileID: 2100000, guid: 34712b4bcb0da439891ede9e5936b7af, type: 2}
-    - {fileID: 2100000, guid: c9675d97ace8a4838b295fba7fd080e9, type: 2}
   - name: Aoi
     female: 0
     prefab: {fileID: 719324610575953488, guid: 67411ae3c02ee40e2bba552aaa8cb3c3, type: 3}
@@ -2913,5 +2905,4 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 09d20f7f730ef47818cd86fef2a68d56, type: 2}
     - {fileID: 2100000, guid: 494f82a7751b44fc395cef5b2a95a586, type: 2}
     - {fileID: 2100000, guid: edcdeb9679250422bb74f56760c4722f, type: 2}
-    - {fileID: 2100000, guid: dcf400ef0878e46e8a8f1b1b4327c4fa, type: 2}
   humanScale: 1.0671158

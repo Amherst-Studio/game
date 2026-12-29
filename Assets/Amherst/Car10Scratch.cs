@@ -221,8 +221,10 @@ namespace Amherst
         }
         void Car10Clear(Crash8Shape_ body){
             var s=car10Sheets[body.gt?0:1];
-            if(s==null)return;
-            s.Wipe();Car10Upload(body);
+            if(s==null||s.strokes==0&&!s.fresh)return;
+            // Mend hides and clears the scratch geometry. The next mark uploads the
+            // complete clean-based atlas before Crash8Lay can show it again.
+            s.Wipe();s.fresh=false;
         }
         void Car10Dispose(){
             foreach(var s in car10Sheets)if(s!=null){Destroy(s.ink);Destroy(s.picture);}

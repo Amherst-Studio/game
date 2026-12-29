@@ -112,7 +112,7 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if(c.crash8!=0)continue;
-                Collide16Add(Collide16IsTraffic,i,1000+c.uid,c.lane,c.forward,c.forward*c.speed,BodyLength(c),BodyWidth(c),c.deck,c);
+                Collide16Add(Collide16IsTraffic,i,1000+c.uid,c.lane,c.Facing,c.Facing*c.speed,BodyLength(c),BodyWidth(c),c.deck,c);
             }
             for(int k=0;k<Crash8Slots;k++){
                 var s=crash8Cars[k];
@@ -171,7 +171,8 @@ namespace Amherst
         // beside it when that side is free and still on the road.
         void Collide16Steer(int m,Vector2 map,Vector2 forward,float pace,float length,float width,bool minds,float braking,
                 ref float want,ref Vector2 target){
-            if(collide16NoAvoid)return;
+            // A blocker ahead cannot prevent backing away. Contact checks still cover the rear.
+            if(collide16NoAvoid||m<6&&street13Cops[m].steer79.phase79==2)return;
             long began=Stopwatch.GetTimestamp();
             Collide16Build();
             var dir=target-map;
@@ -219,8 +220,11 @@ namespace Amherst
                 collide16PassKey[m]=0;
                 if(m<6||nearest>0)want=Mathf.Min(want,gapAt<1.6f?lead*.8f:Mathf.Sqrt(lead*lead+braking*(gapAt-1.6f)));
             }
+            if((m<6||m==Collide16Movers)&&gapAt<1.6f&&want<.1f&&Mathf.Abs(pace)<.5f&&collide16List[blocker].velocity.sqrMagnitude<.25f)
+                stopped79[m]=Time.frameCount;
             collide16Spent+=Stopwatch.GetTimestamp()-began;
         }
+        readonly int[] stopped79=new int[Collide16Movers+1];
         // Whom the police are after: this player, or in a session the guest they are chasing now.
         bool Collide16Quarry(in Collide16V e,int own){
             int peer=own==1000+rage27Uid?rage27Peer:coop16PoliceFor;
@@ -309,10 +313,6 @@ namespace Amherst
             long began=Stopwatch.GetTimestamp();
             Collide16Build();
             float dt=Valley.Dt;
-            if(collide16Back[m]>0){
-                // Wedged nose first: back off to get room to turn.
-                collide16Back[m]-=dt;next=map-forward*(3*dt);pace=0;
-            }
             int n=Collide16Near(next,9);
             bool held=false,whole=true;
             for(int k=0;k<n&&whole;k++){
@@ -321,21 +321,22 @@ namespace Amherst
                 if(e.key==10+m||e.deck!=null)continue;
                 // Traffic may have moved since the list was made this frame: a car made loose from its old place
                 // would be born inside the other.
-                if(e.kind==Collide16IsTraffic&&e.car.crash8==0){e.map=e.car.lane;e.forward=e.car.forward;}
+                if(e.kind==Collide16IsTraffic&&e.car.crash8==0){e.map=e.car.lane;e.forward=e.car.Facing;}
                 float gap=BoxGap(next,forward,length,width,e.map,e.forward,e.length,e.width,out var normal);
                 if(gap>.05f||gap>=BoxGap(map,forward,length,width,e.map,e.forward,e.length,e.width,out _)-.001f)continue;
                 float closing=Vector2.Dot(forward*pace-e.velocity,normal);
                 if(closing>Collide16Hard&&Collide16Crash(m,i,normal,closing)){whole=false;break;}
-                // Softly: stop against it, or slide along.
-                var step=next-map;
-                float into=Vector2.Dot(step,normal);
-                if(into>0)step-=normal*into;
-                next=map+step;
-                pace=Mathf.Min(pace,Mathf.Max(0,Vector2.Dot(e.velocity,forward)));
+                // Keep the rolling direction when only part of the step fits.
+                float into=Vector2.Dot(next-map,normal);
+                if(into>0)next=Vector2.Lerp(map,next,1+(gap-.05f)/into);
+                else next=map;
+                float sign=Mathf.Sign(pace);
+                pace=sign*Mathf.Min(Mathf.Abs(pace),Mathf.Max(0,Vector2.Dot(e.velocity,forward)*sign));
                 held=true;
             }
-            collide16Jam[m]=held&&pace<.5f?collide16Jam[m]+dt:Mathf.Max(0,collide16Jam[m]-dt*.5f);
-            if(collide16Jam[m]>1.2f){collide16Jam[m]=0;collide16Back[m]=.8f;}
+            bool blocked=held||m<6&&stopped79[m]==Time.frameCount;
+            collide16Jam[m]=blocked&&Mathf.Abs(pace)<.5f?collide16Jam[m]+dt:Mathf.Max(0,collide16Jam[m]-dt*.5f);
+            if(m<6&&collide16Jam[m]>1.2f){collide16Jam[m]=0;collide16Back[m]=.8f;}
             // The list shows where it went, for whoever moves next.
             if(whole)for(int i=0;i<collide16Count;i++)if(collide16List[i].key==10+m){collide16List[i].map=next;collide16List[i].velocity=forward*pace;break;}
             collide16Spent+=Stopwatch.GetTimestamp()-began;
@@ -346,6 +347,15 @@ namespace Amherst
             var mine=Collide16Loosen(m);
             if(mine==null)return false;
             var e=collide16List[other];
+            if(m<6&&!coop16Client){
+                var c=street13Cops[m];
+                var point=data.World(c.map+normal*2,.65f);
+                float loss=Wreck31Damage.Energy(closing*.65f);
+                Wreck31Hit(new Wreck31Car(Wreck31Police(m),c.at,c.turn,Street13PoliceType),point,loss,-1);
+                if(e.kind==Collide16IsTraffic)Wreck31Hit(Wreck31Lane(e.car),point,loss,-1);
+                if(e.kind==Collide16IsParked&&Coop29KerbAt(e.map,out var parkedCar))
+                    Wreck31Hit(Wreck31Standing(parkedCar.pose,parkedCar.type),point,loss,-1);
+            }
             switch(e.kind){
                 case Collide16IsTraffic:
                     if(e.car.crash8==0&&Crash8Wake(e.car)){
@@ -391,7 +401,9 @@ namespace Amherst
             var n=new Vector3(normal.x,0,-normal.y);
             var point=at+n*1.6f+Vector3.up*.7f;
             Crash8Sparks(point,new Vector3(-n.z,0,n.x)*closing,-n);
-            Crash8Sound(point,-n,closing*.55f*(1-far/80));
+            // A remote collision has a location and cannot fire the listener's airbag.
+            if(townAudio!=null&&townAudio.Live&&On(Valley.Sys.Audio))
+                townAudio.Director23.RemoteImpact83(point.x,-point.z,closing);
             crash8Other=null;
             Crash8DentOther(point,-n,closing*.55f);
         }
@@ -404,7 +416,7 @@ namespace Amherst
         }
         void Collide16WakeParked(Vector2 map){
             for(int i=0;i<parkedNear.Count;i++){
-                if((parkedNear[i].map-map).sqrMagnitude>.01f)continue;
+                if(Coop16CarKey(parkedNear[i].map)!=Coop16CarKey(map))continue;
                 var slot=parkedNear[i];
                 Crash8WakeParked(in slot);
                 return;
@@ -434,7 +446,7 @@ namespace Amherst
             s.collide16Owner=m+1;
             collide16Slot[m]=System.Array.IndexOf(crash8Cars,s)+1;
             collide16Still[m]=collide16Age[m]=collide16Jam[m]=collide16Back[m]=0;collide16PassKey[m]=0;
-            if(m<6)street13Cops[m].go.SetActive(false);
+            if(m<6){street13Cops[m].steer79=default;street13Cops[m].go.SetActive(false);}
             if(m>=9)s.color=Live23Loose(m-9);
             return s;
         }
@@ -495,9 +507,9 @@ namespace Amherst
             if(m<6){
                 var c=street13Cops[m];
                 var map=new Vector2(p.x,-p.z);
-                c.travel+=(map-c.map).magnitude;c.map=map;
+                c.travel+=Vector2.Dot(map-c.map,c.forward);c.map=map;
                 c.forward=Collide16Flat(turn,c.forward);
-                c.speed=Mathf.Max(0,v.x*c.forward.x-v.z*c.forward.y);
+                c.speed=v.x*c.forward.x-v.z*c.forward.y;
                 c.at=p+Vector3.up*.012f;c.turn=turn;
             }
             return true;
@@ -540,7 +552,7 @@ namespace Amherst
                 Collide16Drop(m);
                 if(m<6){
                     var c=street13Cops[m];
-                    c.speed=c.stuck=0;c.repath=Mathf.Min(c.repath,0);
+                    c.stuck=0;c.repath=Mathf.Min(c.repath,0);
                     Street13Place(c);
                 }else if(m>=9)Live23RivalPlace(m-9,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
                 else Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
@@ -584,6 +596,12 @@ namespace Amherst
             }
         }
         void Collide16Shove(ref Collide16V v,Vector2 by){
+#if AMHERST_TESTS
+            if(log79!=null){
+                if(v.kind==Collide16IsTraffic)v.car.shoved79=Time.frameCount;
+                else shoved79[v.index]=Time.frameCount;
+            }
+#endif
             v.map+=by;
             if(v.kind==Collide16IsTraffic){
                 if(v.car.crash8!=0)return;
@@ -633,7 +651,11 @@ namespace Amherst
                 float ahead=Vector2.Dot(rel,way);
                 if(ahead<-6||ahead>25||Mathf.Abs(rel.x*way.y-rel.y*way.x)>9)continue;
                 if(c.collide16Uid!=c.uid){c.collide16Uid=c.uid;c.collide16Over=c.collide16Back=0;c.collide16For=0;}
-                if(c.collide16For==0)c.collide16Since=0;
+                if(c.collide16For==0){
+                    c.collide16Since=0;
+                    // Move the whole row away from the rival so each driver has steering room.
+                    if(c.speed<.2f&&Vector2.Dot(c.forward,way)<0)c.collide16Back=8;
+                }
                 c.collide16For=n+1;
             }
             collide16Spent+=Stopwatch.GetTimestamp()-began;
@@ -687,7 +709,7 @@ namespace Amherst
             return BoxGap(next,c.forward,length,width,shellMap,shellForward,shellLength,shellWidth,out _)>.3f;
         }
         // After the lane pose is set: the move over to the kerb, the backing up, and the way back.
-        void Collide16Aside(Neighbor c,float meters,float dt){
+        void Collide16Aside(Neighbor c,float meters,float dt,bool released){
             if(c.collide16Uid!=c.uid)return;
             if(c.collide16For!=0){
                 int n=c.collide16For-1;var at=collide16At[6+n];var way=collide16Way[6+n];
@@ -695,14 +717,26 @@ namespace Amherst
                 // Until the rival is past, or has gone, or there is no more race.
                 if(way==default||Vector2.Dot(c.lane-at,way)<-7||(c.lane-at).sqrMagnitude>50*50||c.collide16Since>30)c.collide16For=0;
             }
+            // The front row pulls forward. The facing row backs out of its way.
+            if(released&&c.collide16For!=0&&meters==0&&c.collide16Back<=0&&c.collide16Since<6&&
+                !c.curving&&!c.held&&c.walk12Hit<=0&&c.waitReason62!="walker"&&
+                Vector2.Dot(c.forward,collide16Way[5+c.collide16For])>.6f){
+                float step=dt*Mathf.Min(1.4f,c.collide16Since*2);
+                var next=c.at18+c.Facing*step;
+                if(!Obstacle22(c,next,c.Facing,true)&&Collide16NotInto(c,c.at18,next)&&
+                    !ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c))&&!town.InBuilding(next+c.Facing*(BodyLength(c)*.5f))){
+                    meters=step;MoveCar(c,step);PoseCar(c);
+                }
+            }
             var right=new Vector2(-c.forward.y,c.forward.x);
             float over=0;
             if(c.collide16For!=0&&RoadNear(c.lane,out var road))
-                over=Mathf.Clamp(road.width-BodyWidth(c)*.5f-.2f-Vector2.Dot(c.lane-road.point,right),0,2.8f);
+                over=Mathf.Clamp(road.width-BodyWidth(c)*.5f-.2f-Vector2.Dot(c.lane-road.point,right),0,1.2f);
             else if(c.collide16For!=0)over=c.collide16Over;
             if(c.collide16Over!=over){
-                // Rolling over if it rolls; a standing one is eased across at a walk. Never into something.
-                float next=Mathf.MoveTowards(c.collide16Over,over,Mathf.Max(meters*.6f,c.collide16For!=0?dt*.8f:0));
+                // The target can move to the curb only as the wheels roll.
+                float roll=c.collide16Back>0?Mathf.Min(c.collide16Back,1.5f*dt):meters;
+                float next=Mathf.MoveTowards(c.collide16Over,over,roll*.45f);
                 var to=c.lane+right*next;
                 bool free=!ParkedHitsCar(to,c.forward,BodyLength(c),BodyWidth(c))&&Collide16NotInto(c,c.lane+right*c.collide16Over,to);
                 for(int i=0;i<traffic.Count&&free;i++){
@@ -713,18 +747,8 @@ namespace Amherst
                 if(free)c.collide16Over=next;
             }
             c.lane+=right*c.collide16Over;
-            if(c.collide16Back>0){
-                float step=Mathf.Min(c.collide16Back,1.5f*dt);
-                int from=c.to-c.step;var points=c.road.points;
-                if(c.curving||from<0||from>=points.Length||!Collide16BehindFree(c,step+.3f)){c.collide16Back=0;return;}
-                var line=(points[c.to]-points[from]).normalized;
-                var back=c.position-line*step;
-                if(Vector2.Dot(back-points[from],line)<=0){
-                    int before=from-c.step;
-                    if(before<0||before>=points.Length){c.collide16Back=0;return;}
-                    c.to=from;back=points[from];
-                }
-                c.position=back;c.collide16Back-=step;c.traveled-=step;
+            if(c.collide16Back>0&&meters<=0&&c.speed<.1f){
+                if(c.curving||!Reverse86(c,ref c.collide16Back,dt,c.collide16Over,1.5f))c.collide16Back=0;
             }
         }
 
@@ -749,7 +773,7 @@ namespace Amherst
                     &&aside>.5f*(BodyWidth(self)+e.width*Mathf.Abs(Vector2.Dot(e.forward,dir))+e.length*Mathf.Abs(e.forward.x*dir.y-e.forward.y*dir.x))+.1f)continue;
                 float lead=Mathf.Max(0,Vector2.Dot(e.velocity,dir));
                 following=Mathf.Min(following,QueueSpeed(ahead,lead));
-                if(ahead<9&&lead<1)wait=true;
+                if(ahead<9&&lead<1){wait=true;self.waitReason62="police or opponent";self.waitUid62=0;}
             }
             collide16Spent+=Stopwatch.GetTimestamp()-began;
         }
@@ -785,7 +809,8 @@ namespace Amherst
         }
         internal void Collide16RivalPlace(int i,Vector2 map,Vector2 forward,float pace,bool wreck){
             var r=side15Rival[i];
-            r.travel+=(map-r.map).magnitude;
+            r.travel+=Vector2.Dot(map-r.map,forward);
+            r.steer79=default;
             r.map=map;r.forward=forward;r.speed=r.wasSpeed=pace;
             if(wreck)r.done=true;
             var path=side15Race>=0?side15RacePath[side15Race]:null;
@@ -806,13 +831,19 @@ namespace Amherst
             if(seconds<=0)collide16Try[6+i]=0;
         }
         // Back off, touching or not, and then take the other side.
+        internal int PassSide86(int i)=>collide16Try[6+i];
         internal void Collide16RivalEscape(int i,int tries){
             int m=6+i;
             int was=collide16Try[m]!=0?collide16Try[m]:collide16PassSide[m]!=0?collide16PassSide[m]:-1;
             collide16Try[m]=-was;collide16PassKey[m]=0;collide16Jam[m]=0;
             collide16Back[m]=1.5f;
         }
-        internal bool Collide16RivalBacking(int i)=>collide16Back[6+i]>0;
+        // Let the driver shift into reverse instead of forcing a backward step.
+        internal bool Blocked79(int m){
+            if(collide16Back[m]<=0)return false;
+            collide16Back[m]=0;
+            return true;
+        }
 #if AMHERST_TESTS
         // For a failed check: how a loose rival lies.
         internal string Collide16RivalLies(int i)=>collide16Slot[6+i]==0?""

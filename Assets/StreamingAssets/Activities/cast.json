@@ -1,5 +1,8 @@
 {
  "people": {
+  "wendell": {"name": "Wendell Ploof", "look": "driver_cap", "about": "Experience Host at Blaine Boutique Parking. Has a birthday written down for each space."},
+  "machine": {"name": "The machine", "look": "driver_cap", "about": "Accepts quarters and compliments. Gives change under protest."},
+  "change_driver": {"name": "The driver", "look": "driver_cap", "about": "Has somewhere to be. Can spare a minute for Hattie."},
   "candido": {"name": "Candido Vega", "look": "man_cardigan", "about": "Back in Amherst after twelve years in Los Angeles with two linen suits, indoor sunglasses and a habit of calling Main Street 'the boulevard'."},
   "tomas": {"name": "Tomas Vega", "look": "driver_cap", "about": "Candido's cousin. Keeps a two-wrench garage off Boltwood Walk and knows every engine in town by its cough."},
   "sterling": {"name": "Sterling Blaine", "look": "man_suit_sneakers", "about": "Developer of 'boutique parking concepts'. Wears crisp white sneakers with a three-piece suit and smiles like a lease with small print."},

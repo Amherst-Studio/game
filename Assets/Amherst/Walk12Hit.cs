@@ -159,6 +159,7 @@ namespace Amherst
             if(!Move10Knock(own,default,low,"car")){Walk12HitEnd();return false;}
             // Rag10 caps a limb's speed by what hit them.
             m10Doll.hitSpeed=speed;
+            PlayerHit80(closing,new Vector3(vel.x,0,-vel.y));
             walk12Striker.walk12Hit=4;
             walk12Fold=walk12High=0;walk12Steps=0;
             // Side on to the car's path, on whichever side the lens already is, if there is room there.

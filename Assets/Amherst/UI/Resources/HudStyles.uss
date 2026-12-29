@@ -10,6 +10,10 @@
     overflow: hidden;
 }
 #hud .heavy { -unity-font: var(--heavy); }
+#hud #caption36 Label {
+    /* No outline: it is drawn over the strokes and thins the letters. */
+    text-shadow: 0 1px 5px rgb(0, 0, 0);
+}
 #hud .script { -unity-font: var(--script); overflow: visible; }  /* the slanted letters lean out of their box */
 /* Only measured, never seen. */
 #hud #ruler, #hud #heavy-ruler { visibility: hidden; white-space: pre; }

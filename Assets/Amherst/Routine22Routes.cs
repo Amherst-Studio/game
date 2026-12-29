@@ -43,8 +43,12 @@ namespace Amherst
         }
         struct Stop22
         {
-            public Vector2 target, centre, forward, wait, first, second, box;
-            public int road, step;
+            public Vector2 target, centre, forward, wait, first, box;
+            public int road, step, segment;
+            internal Vector2 projection62;
+            internal bool projected62;
+            public Vector2Int source;
+            public bool window;
             public float pull;
         }
         sealed class Round22
@@ -67,7 +71,7 @@ namespace Amherst
         readonly Vector2[] doors22 = new Vector2[96], normals22 = new Vector2[96];
         readonly List<Vector2> posts22 = new List<Vector2>(192);
         readonly Vector2[] bins22 = new Vector2[128];
-        int routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
+        int coop29RoundEye,routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
         // Do not collect the same bin twice when a truck recirculates. One
         // weekday's local working set goes away with the session.
         readonly Vector2[] collected22=new Vector2[256];
@@ -135,10 +139,10 @@ namespace Amherst
         static float CurbRoom22(Match road,Vector2 lane,Vector2 right,float halfWidth) =>
             Mathf.Max(0,road.width-Vector2.Dot(lane-road.point,right)-halfWidth-.23f);
 
-        bool Locate22(Vector2 p,Duty22 job,out Stop22 s)
+        bool Locate22(Vector2 p,Duty22 job,out Stop22 s,int requiredRoad62=-1)
         {
             s=default;
-            if (!RoadNear(p,out var r) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
+            if (!RoadNear(p,out var r) || (requiredRoad62>=0 && r.id!=requiredRoad62) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
                 r.distance < r.width-.25f || r.distance > r.width + (job == Duty22.Delivery ? 29 : 8) ||
                 data.spans.At(r.point) != null || job == Duty22.Refuse &&
                 (CollectionDay22(r) != RoutineDay22 || Collected22(p))) return false;
@@ -159,8 +163,20 @@ namespace Amherst
                 int node=NodeAt(point);
                 if (i==0 || i==street.points.Length-1 || node>=0 && roadNodes[node].legs>=3) return false;
             }
+            if (job==Duty22.Mail) s.centre-=d*Cars18.Body(Cars18.Van).Seat.z;
             var lane=data.LanePoint(r.id,s.centre,d)+side*SideOffset(street);
-            if (job == Duty22.Mail || job == Duty22.Delivery)
+            if (job == Duty22.Mail)
+            {
+                float half=Cars18.Body(Cars18.Van).width;
+                // Put the passenger window alongside the post. Keep clearance
+                // for the mirror even when the post is inside the mapped edge.
+                float edge=Mathf.Min(r.width+.32f,r.distance-.48f);
+                s.pull=Mathf.Clamp(edge-Vector2.Dot(lane-r.point,side)-half,0,2.65f);
+                float gap=Vector2.Dot(p-lane,side)-half-s.pull;
+                if (gap<.38f || gap>6) return false;
+                s.window=gap<=1.05f;
+            }
+            else if (job == Duty22.Delivery)
                 s.pull=Mathf.Min(CurbRoom22(r,lane,side,1.04f),1.65f);
             if (ParkedHitsCar(lane+side*s.pull,d,job == Duty22.Bus ? 12 : 6,2.65f)) return false;
             return true;
@@ -183,27 +199,129 @@ namespace Amherst
             return true;
         }
 
-        bool PostRoute22(ref Stop22 s)
+        // One mail van. Keep its look-ahead separate from Fixtures22:
+        // the bus and the refuse truck borrow that scratch list between frames.
+        readonly HashSet<Vector2> deliveredMail22=new HashSet<Vector2>(512);
+        readonly List<Vector2> mailPosts22=new List<Vector2>(192);
+        Stop22 mailFrom22, mailNext22;
+        Vector2Int mailCell22, mailLow22, mailHigh22;
+        int mailIndex22;
+        float mailBest22;
+        bool mailScanning22, mailFound22;
+
+        bool MailPresent22(in Stop22 s)
         {
-            var side=RoutineRight22(s.forward);
-            // Walk along the garden side, where bins and the boxes themselves
-            // won't be in the carrier's line. Stop within arm's reach of both.
-            float best=28*28;
-            Vector2 other=default;
-            foreach (var p in posts22)
-            {
-                var delta=p-s.target;
-                float d=delta.sqrMagnitude;
-                if (d<3*3 || d>=best || Mathf.Abs(Vector2.Dot(delta,side))>2.5f ||
-                    !RoadNear(p,out var r) || r.id!=s.road) continue;
-                best=d;other=p;
-            }
-            if (best>=28*28) return false;
-            s.first=s.target+side*.88f;
-            s.second=other+side*.88f;
-            s.wait=s.first-s.forward*(Vector2.Dot(other-s.target,s.forward)>0 ? 1.65f : -1.65f);
-            return WalkLine22(s.wait,s.first) && WalkLine22(s.first,s.second);
+            Fixtures22(s.source);
+            foreach (var p in posts22) if ((s.target-p).sqrMagnitude<.001f) return true;
+            return false;
         }
+
+        void ServeMail22(in Stop22 stop)
+        {
+            if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) { mailboxVisits22++; LifeFx82("fx.mailtap82", data.World(stop.target,1),.23f); }
+        }
+
+        bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s,int requiredRoad62=-1)
+        {
+            s=default;
+            if (deliveredMail22.Contains(p) || !Locate22(p,Duty22.Mail,out s,requiredRoad62)) return false;
+            s.source=key;
+            s.segment=StopSegment22(s,out var projection62);
+            s.projection62=projection62; s.projected62=s.segment>=0;
+            return s.segment>=0;
+        }
+
+        bool MailReach22(ref Stop22 s)
+        {
+            if (s.window) return true;
+            var p=s.target;
+            var side=RoutineRight22(s.forward);
+            // Stand on the road-facing side, short of the mailbox footprint.
+            // For posts immediately beside the pavement approach from behind.
+            s.first=p-side*.85f;
+            s.wait=s.wait-s.forward*.85f;
+            if (WalkLine22(s.wait,s.first)) return true;
+            s.first=p-s.forward*.85f;
+            return WalkLine22(s.wait,s.first);
+        }
+
+        // Signed distance along the way, including bends between the two
+        // projections. A hairpin must never bring a visited post back ahead.
+        float MailDistance22(Vector2 from,int to,in Stop22 dest)
+        {
+            var line=data.roads[dest.road].points;
+            if ((dest.segment-to)*dest.step<0) return -2;
+            float metres=0;
+            while (to!=dest.segment)
+            {
+                metres+=(line[to]-from).magnitude;
+                if (metres>151) return metres;
+                from=line[to]; to+=dest.step;
+            }
+            return metres+Vector2.Dot(dest.centre-from,dest.forward);
+        }
+
+        void MailLook22(in Stop22 from)
+        {
+            mailFrom22=from;
+            mailBest22=150.01f; mailFound22=false; mailScanning22=true;
+            // Kerbside yard props belong to the house cell, which can be
+            // across a boundary from the post itself.
+            mailLow22=Cell(from.centre-Vector2.one*200);
+            mailHigh22=Cell(from.centre+Vector2.one*200);
+            mailCell22=mailLow22; mailIndex22=-1;
+        }
+
+        void MailSlice22()
+        {
+            for (int budget=0;budget<2 && mailScanning22;budget++)
+            {
+                if (mailIndex22<0)
+                {
+                    Fixtures22(mailCell22);
+                    mailPosts22.Clear(); mailPosts22.AddRange(posts22);
+                    mailIndex22=0;
+                }
+                if (mailIndex22>=mailPosts22.Count)
+                {
+                    mailIndex22=-1;
+                    if (++mailCell22.x>mailHigh22.x)
+                    {
+                        mailCell22.x=mailLow22.x;
+                        if (++mailCell22.y>mailHigh22.y) mailScanning22=false;
+                    }
+                    continue;
+                }
+                var p=mailPosts22[mailIndex22++];
+                if ((p-mailFrom22.target).sqrMagnitude>160*160 ||
+                    p==mailFrom22.target ||
+                    !MailStop22(p,mailCell22,out var candidate,mailFrom22.road) || candidate.step!=mailFrom22.step) continue;
+                float distance=MailDistance22(mailFrom22.centre,mailFrom22.segment,candidate);
+                if (distance<2 || distance>=mailBest22) continue;
+                if (MailReach22(ref candidate))
+                {
+                    mailBest22=distance; mailNext22=candidate; mailFound22=true;
+                }
+                // At most one potential walk per slice, including rejected walks.
+                if (!candidate.window) break;
+            }
+        }
+
+        void LeavePost22(Round22 r)
+        {
+            r.worker=null; r.car.away23=0;
+            Indicate22(ref r.car.manners22,0,0);
+            if (!mailFound22 || !Now22.Mail || !MailPresent22(mailNext22))
+            {
+                EndRound22(r); return;
+            }
+            r.stop=mailNext22;
+            r.leg=0; r.dwell=r.pause=r.elapsed=0;
+            r.parked=r.finished=false;
+            MailLook22(r.stop);
+        }
+
+        float Coop29RoundDistance(Vector2 at)=>coop16On?Coop16Nearest2(at):(at-FolkEye).sqrMagnitude;
 
         bool Candidate22(Round22 round,Vector2Int key,out Stop22 s)
         {
@@ -218,7 +336,7 @@ namespace Amherst
                 int i=pick%n;
                 var normal=normals22[i];
                 if (!Locate22(doors22[i],job,out s) || Vector2.Dot(normal,RoutineRight22(s.forward))>-.56f ||
-                    (s.wait-FolkEye).sqrMagnitude>88*88 || !Approach22(s,26,out _,out _)) return false;
+                    Coop29RoundDistance(s.wait)>88*88 || !Approach22(s,26,out _,out _)) return false;
                 s.first=s.target+normal*1.14f;
                 s.box=s.target+normal*.74f+RoutineRight22(normal)*.38f;
                 return Clear22(s.box,.21f) && WalkLine22(s.wait,s.first);
@@ -229,14 +347,21 @@ namespace Amherst
                 for (int i=0;i<bins && i<16;i++)
                 {
                     var p=bins22[(pick+i)%bins];
-                    if (Locate22(p,job,out s) && (s.centre-player).sqrMagnitude<135*135 &&
+                    if (Locate22(p,job,out s) && Coop29RoundDistance(s.centre)<135*135 &&
                         Approach22(s,26,out _,out _)) return true;
                 }
                 return false;
             }
             if (job == Duty22.Mail)
-                return posts22.Count>1 && Locate22(posts22[pick%posts22.Count],job,out s) &&
-                    (s.target-FolkEye).sqrMagnitude<90*90 && Approach22(s,26,out _,out _) && PostRoute22(ref s);
+            {
+                // Services22 dispatches only after the look-ahead confirms a second stop.
+                if (posts22.Count==0) return false;
+                var p=posts22[pick%posts22.Count];
+                if ((p-player).sqrMagnitude<150*150 && MailStop22(p,key,out s) &&
+                    (s.centre-player).sqrMagnitude<135*135 && Approach22(s,MailApproach22,out _,out _) &&
+                    MailReach22(ref s)) MailLook22(s);
+                return false;
+            }
             // Use the actual stop poles. A residential street without a transit
             // stop gets a school pickup on a clear stretch by a mailbox.
             for (int i=0;i<lifeStops.Count;i++)
@@ -259,11 +384,13 @@ namespace Amherst
             return false;
         }
 
-        // Project the start backwards along the measured way. Reject a bend
-        // or junction that could make the traffic planner turn before the call.
-        bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
+        // At 7 m/s the mail van needs about 11 m to brake. Keep the lead-in
+        // short enough to start after a bend on a residential street.
+        const float MailApproach22=18;
+
+        int StopSegment22(in Stop22 s,out Vector2 start)
         {
-            to=-1; start=default;
+            int to=-1; start=default;
             var points=data.roads[s.road].points;
             float best=4;
             for (int i=1;i<points.Length;i++)
@@ -275,7 +402,21 @@ namespace Amherst
                 if (e>=best) continue;
                 best=e; start=q; to=s.step>0?i:i-1;
             }
+            return to;
+        }
+
+        // Project the start backwards along the measured way. Reject a bend
+        // or junction that could make the traffic planner turn before the call.
+        bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
+        {
+            // The same mail stop is checked at selection and again at dispatch.
+            if(s.projected62)
+            {
+                to=s.segment; start=s.projection62;
+            }
+            else to=StopSegment22(s,out start);
             if (to<0) return false;
+            var points=data.roads[s.road].points;
             for (int k=0;k<40;k++)
             {
                 int prev=to-s.step;
@@ -305,7 +446,7 @@ namespace Amherst
                 var c=traffic[i];
                 if (c.ride14 || c.crash8!=0 || c.life21!=0 || c.inStream || c.duty22!=Duty22.None ||
                     mannersLive22 && (c.manners22.job!=Job22.Car || c.manners22.move!=Move22.Lane)) continue;
-                float d=(c.lane-player).sqrMagnitude;
+                float d=Coop29RoundDistance(c.lane);
                 if (d>far && Hidden22(c.lane,9)) { far=d; spare=i; }
             }
             return spare;
@@ -314,10 +455,11 @@ namespace Amherst
         bool Dispatch22(Round22 round,in Stop22 s)
         {
             if (trafficTarget<=0 || traffic.Count>=PoolCars ||
-                round.duty!=Duty22.Refuse && (s.wait-FolkEye).sqrMagnitude>88*88 ||
-                round.Driver && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
-                    ((round.duty==Duty22.Mail?s.second:s.first)-FolkEye).sqrMagnitude>90*90) ||
-                (s.centre-player).sqrMagnitude>135*135 || !Approach22(s,26,out int to,out var start) ||
+                round.duty!=Duty22.Refuse && round.duty!=Duty22.Mail && (s.wait-FolkEye).sqrMagnitude>88*88 ||
+                round.duty==Duty22.Delivery && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
+                    (s.first-FolkEye).sqrMagnitude>90*90) ||
+                (s.centre-player).sqrMagnitude>135*135 ||
+                !Approach22(s,round.duty==Duty22.Mail?MailApproach22:26,out int to,out var start) ||
                 !town.Resident(Cell(start))) return false;
             if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
             bool hidden=Hidden22(start,15);
@@ -389,6 +531,7 @@ namespace Amherst
         // FolkClear resets both the serial and all the slots.
         void Unlink22()
         {
+            mailScanning22=false;
             foreach (var r in rounds22) if (r.car!=null) EndRound22(r);
             foreach (var l in left22) if (l.car!=null && l.car.uid==l.uid) l.car.away23=0;
             Array.Clear(left22,0,left22.Length);
@@ -397,6 +540,11 @@ namespace Amherst
         }
         void EndRound22(Round22 round)
         {
+            if (round.duty==Duty22.Mail)
+            {
+                mailScanning22=false;
+                if (round.HasCar) Indicate22(ref round.car.manners22,0,0);
+            }
             var w=round.worker;
             bool left=false;
             if (round.Driver && round.HasCar && DriverOut23(round.car) && w!=null && w.alive && w.id==round.person)
@@ -433,7 +581,7 @@ namespace Amherst
                     float ahead=Vector2.Dot(p-s.target,s.forward);
                     if (ahead<(school?34:4) || ahead>=best || !Locate22(p,r.duty,out var t) ||
                         t.road!=s.road || t.step!=s.step || Vector2.Dot(t.forward,s.forward)<.92f) continue;
-                    if (school && (!WaitSpot22(ref t) || (t.wait-FolkEye).sqrMagnitude>88*88)) continue;
+                    if (school && (!WaitSpot22(ref t) || Coop29RoundDistance(t.wait)>88*88)) continue;
                     best=ahead; next=t; found=true;
                 }
             }
@@ -469,7 +617,7 @@ namespace Amherst
             if (coop16Client) return;
             Left22Tick();
             var now=Now22;
-            if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; }
+            if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; deliveredMail22.Clear(); }
             // Dedicated servers skip all Late hooks. Advance the same CPU
             // placement job in bounded slices instead of inventing bin sites.
             if (coop16ServerOn && kerbside!=null && Valley.Frame%24==0 && now.At(300,950))
@@ -485,20 +633,42 @@ namespace Amherst
                 {
                     EndRound22(r); continue;
                 }
+                bool mail=r.duty==Duty22.Mail;
+                if (mail && mailScanning22) MailSlice22();
                 if (!r.parked) continue;
                 r.dwell+=dt;
+                if (mail)
+                {
+                    Indicate22(ref r.car.manners22,3,dt);
+                    if (r.stop.window)
+                    {
+                        if (r.dwell<1.8f || mailScanning22) continue;
+                        var van=Cars18.Body(Cars18.Van);
+                        var window=r.car.lane+r.car.forward*van.Seat.z+RoutineRight22(r.car.forward)*van.width;
+                        if ((window-r.stop.target).sqrMagnitude<=1.2f*1.2f) ServeMail22(r.stop);
+                        LeavePost22(r);
+                        continue;
+                    }
+                }
                 if (r.Driver && r.worker==null)
                 {
-                    // The driver first appears on the kerb after the van has
-                    // come to rest, and only on an unwatched stretch of walk.
+                    // Wait for the van to settle before stepping out. Recheck
+                    // the source cell in case the post fell during the drive.
                     if (r.dwell<.32f) continue;
+                    if (mail && !MailPresent22(r.stop))
+                    {
+                        if (!mailScanning22) LeavePost22(r);
+                        continue;
+                    }
                     int wear=Worker22|(r.duty==Duty22.Mail ? Bag22 : Parcel22);
-                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear);
+                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear,atVan:mail);
                     if (r.worker==null)
                     {
-                        // A passing camera can keep the kerb in sight briefly.
-                        // Leave the van stopped, never reveal a new near actor.
-                        if (r.dwell>4) EndRound22(r);
+                        // Allow a pedestrian time to clear the door.
+                        if (r.dwell>4 && (!mail || !mailScanning22))
+                        {
+                            if (mail) LeavePost22(r); else EndRound22(r);
+                        }
                         continue;
                     }
                     changedFolk22=true;
@@ -516,10 +686,12 @@ namespace Amherst
                 else if (r.Driver && (r.finished || r.dwell>40 || r.leg>3))
                 {
                     // Back in before the van moves: at once when unseen, else on foot to its door (leg 7).
+                    if (mail && mailScanning22) continue;
                     if (r.leg>6 || Hidden22(r.worker.map,2))
                     {
                         int index=Array.IndexOf(folks,r.worker);
                         if (index>=0) FolkRemove(index);
+                        if (mail) { LeavePost22(r); continue; }
                     }
                     else if (r.dwell<75)
                     {
@@ -528,6 +700,18 @@ namespace Amherst
                     }
                     EndRound22(r);
                 }
+            }
+            var post=rounds22[2];
+            if (post.car==null && mailScanning22)
+            {
+                if (!now.Mail) mailScanning22=false;
+                else
+                {
+                    MailSlice22();
+                    if (!mailScanning22 && mailFound22 && MailPresent22(mailFrom22) && MailPresent22(mailNext22))
+                        Dispatch22(post,mailFrom22);
+                }
+                return;
             }
             if ((search22-=dt)>0 || !folkReady || folkPrefill!=0 || trafficTarget<1) return;
             search22=.115f;
@@ -538,10 +722,19 @@ namespace Amherst
                 if (r.car!=null || r.cooldown>0 || !Due22(r.duty,now)) continue;
                 bool nearby=false;
                 foreach (var c in traffic)
-                    if (c.duty22==r.duty && (c.lane-player).sqrMagnitude<160*160) { nearby=true; break; }
+                    if (c.duty22==r.duty && Coop29RoundDistance(c.lane)<160*160) { nearby=true; break; }
                 if (nearby) continue;
                 int k=r.pick++%9;
-                var key=Cell(player)+new Vector2Int(k%3-1,k/3-1);
+                var centre=player;
+                if(coop16On){
+                    for(int j=0;j<coop16Guests.Length;j++){
+                        int id=coop29RoundEye++%coop16Guests.Length;
+                        if(id==Coop16Me){if(!coop16ServerOn)break;continue;}
+                        var g=coop16Guests[id];
+                        if(g.here&&g.heard&&town.Resident(Cell(g.map))){centre=g.map;break;}
+                    }
+                }
+                var key=Cell(centre)+new Vector2Int(k%3-1,k/3-1);
                 if (Candidate22(r,key,out var stop) && Dispatch22(r,stop) && r.HasWorker) changedFolk22=true;
                 break;
             }
@@ -552,7 +745,8 @@ namespace Amherst
             using var sample=Measure22();
             var r=rounds22[(int)car.duty22-1];
             if (car!=r.car || !r.HasCar) return;
-            float distance=Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
+            float distance=r.duty==Duty22.Mail ? MailDistance22(car.position,car.to,r.stop) :
+                Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
             if (distance< -1.5f) { EndRound22(r); return; }
             if (!r.parked && distance<.28f && car.speed<.18f)
             {
@@ -576,7 +770,8 @@ namespace Amherst
             float want=0;
             if (r.car==car && r.HasCar && r.Driver)
             {
-                float left=Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
+                float left=r.duty==Duty22.Mail ? MailDistance22(car.position,car.to,r.stop) :
+                    Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
                 want=r.stop.pull*Mathf.SmoothStep(0,1,1-left/16);
                 if (ParkedHitsCar(car.lane+RoutineRight22(car.forward)*want,car.forward,6,2.4f)) want=0;
             }
@@ -655,22 +850,23 @@ namespace Amherst
                 }
                 var s=r.stop;
                 bool mail=r.duty==Duty22.Mail;
-                var to=r.leg==0 ? s.first : r.leg==1 ? s.second : r.leg==2 ? s.first : s.wait;
+                var to=r.leg==0 ? s.first : s.wait;
                 var delta=to-f.map;
                 float left=delta.magnitude;
                 bool halt=left<.06f;
-                Vector2 aim=halt ? (mail ? -RoutineRight22(s.forward) : (s.target-f.map).normalized) : delta.normalized;
+                Vector2 aim=halt ? (s.target-f.map).normalized : delta.normalized;
                 f.heading=FolkTurn(f.heading,Heading(aim),dt*4);
                 float target=halt || Vector2.Dot(Direction(f.heading),aim)<.7f ? 0 :
                     Mathf.Min(mail?1.34f:2.92f,Mathf.Sqrt(6*left));
                 float speed=Mathf.MoveTowards(f.vel.magnitude,target,dt*3.6f);
                 var move=Vector2.ClampMagnitude(delta,speed*dt);
                 var p=f.map+move;
-                bool blocked=false;
-                foreach (var other in folks)
-                    if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
-                        (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
-                if (move.sqrMagnitude>0 && (blocked || !Clear22(p,.22f) || (player-p).sqrMagnitude<.45f*.45f))
+                bool moving=move.sqrMagnitude>0, blocked=false;
+                if (moving)
+                    foreach (var other in folks)
+                        if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
+                            (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
+                if (moving && (blocked || !Clear22(p,.22f) || Coop29RoundDistance(p)<.45f*.45f))
                 {
                     move=default;
                     if ((r.pause+=dt)>2.5f) r.finished=true;
@@ -686,12 +882,13 @@ namespace Amherst
                     if (r.leg==3) r.finished=true;
                     else if (mail)
                     {
-                        if (r.leg<2) mailboxVisits22++;
-                        r.leg++;
+                        if ((s.target-f.map).sqrMagnitude<1) ServeMail22(s);
+                        r.leg=3;
                     }
                     else
                     {
                         drops22[nextDrop22]=new Drop22{map=s.box,lift=Lift22(s.box),until=Valley.Time+150};
+                        LifeFx82("fx.cratetap82",data.World(s.box,Lift22(s.box)),.25f,.88f);
                         nextDrop22=(nextDrop22+1)%drops22.Length;
                         deliveries22++; f.wear &= ~Parcel22;
                         r.leg=3;

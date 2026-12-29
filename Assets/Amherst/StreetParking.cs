@@ -18,9 +18,11 @@ namespace Amherst
     {
         struct ParkedSlot {
             public Vector2 map,forward;
-            public int type,paint;
+            public int type,paint,roadKey; // road index + 1 for generated spaces
+            public int garage,build;  // session only, never an entry in somebody else's book
             public float roll,length,width;
             public Matrix4x4 pose;
+            public bool bus30;
             // Set while drawing: a space fills or empties only where nobody sees it happen.
             public bool parking17Street,parking17Shown,parking17Known,parking17Drawn;
         }
@@ -44,9 +46,10 @@ namespace Amherst
                 if(!more){parkedMaking=null;parkedBuilt++;parkedSlots+=parkedMade.Count;}
                 return;
             }
-            if((parkedClock-=dt)>0)return;
+            bool flight44=Flying44&&!Coop16Runs;
+            if(!flight44&&(parkedClock-=dt)>0)return;
             parkedClock=.2f;
-            var centre=WorldData.Cell(player);
+            var centre=WorldData.Cell(flight44?Switch30Stream:player);
             for(int ring=0;ring<=2;ring++)for(int i=-ring;i<=ring;i++)for(int j=-ring;j<=ring;j++){
                 if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                 var key=centre+new Vector2Int(i,j);
@@ -58,6 +61,8 @@ namespace Amherst
         }
         void ParkedFill(){
             parking17Fresh=Time.realtimeSinceStartup+2;
+            // TrafficTick advances the destination one slice at a time through landing.
+            if(Flying44&&!Coop16Runs)return;
             for(int i=0;i<25;i++){
                 if(parkedMaking==null){parkedClock=0;ParkedStep(0);}
                 if(parkedMaking==null)continue;
@@ -67,11 +72,13 @@ namespace Amherst
         }
         System.Collections.IEnumerator parkedMaking;
         List<ParkedSlot> parkedMade;
-        System.Collections.IEnumerator ParkedBuild(Vector2Int key,List<ParkedSlot> made){
-            var tile=town.Tile(WorldData.Origin(key)+Vector2.one*72);
-            if(tile==null)yield break;
-            if(lifeStops.Count==0)town.LifeStopList(lifeStops);
-            foreach(int id in tile.roadIds){
+        // For a distant guest verify a single road's generated candidate without streaming its tile.
+        System.Collections.IEnumerator ParkedBuild(Vector2Int key,List<ParkedSlot> made,int roadId=-1,Vector2 wanted=default){
+            bool remote=roadId>=0;
+            var ids=remote?new[]{roadId}:town.Tile(WorldData.Origin(key)+Vector2.one*72)?.roadIds;
+            if(ids==null)yield break;
+            if(!remote&&lifeStops.Count==0)town.LifeStopList(lifeStops);
+            foreach(int id in ids){
                 var road=data.roads[id];
                 if(road.type<2||string.IsNullOrEmpty(road.name)||road.points.Length<2)continue;
                 int only=data.controls.direction[id];
@@ -85,20 +92,21 @@ namespace Amherst
                     float wb=road.widths!=null?road.widths[s]*.5f:wa;
                     for(float at=2.6f;at<length;at+=6.3f){
                         var centre=a+along*at;
-                        if(WorldData.Cell(centre)!=key||!Downtown(centre))continue;
+                        if(!Downtown(centre)||(remote?(centre-wanted).sqrMagnitude>400:WorldData.Cell(centre)!=key))continue;
                         float width=Mathf.Lerp(wa,wb,at/length);
                         for(int side=-1;side<=1;side+=2){
                             int hx=Mathf.RoundToInt(centre.x*2),hy=Mathf.RoundToInt(centre.y*2)+side*7919;
                             float roll=Valley.Hash01(hx,hy,1);
                             if(roll>.78f)continue;
-                            yield return null;
+                            if(!remote)yield return null;
                             var forward=only!=0?along*only:side>0?along:-along;
                             // Widest first: as near the kerb as the asphalt allows.
                             for(float inset=1.05f;inset<=2.05f;inset+=.25f){
                                 float shift=(Valley.Hash01(hx,hy,2)-.5f)*.7f;
                                 var p=centre+along*shift+across*(side*(width+1.2f-inset-1.2f));
-                                if(!ParkedClear(p,forward,made))continue;
-                                var slot=new ParkedSlot{map=p,forward=forward,roll=roll,type=Cars18.PickParked(Valley.HashInt(hx*31+hy,1000)),paint=Valley.HashInt(hx+hy*17+3,12)};
+                                if(remote?Coop16CarKey(p)!=Coop16CarKey(wanted):!ParkedClear(p,forward,made))continue;
+                                var slot=new ParkedSlot{roadKey=id+1,map=p,forward=forward,roll=roll,type=Cars18.PickParked(Valley.HashInt(hx*31+hy,1000)),paint=Valley.HashInt(hx+hy*17+3,12)};
+                                if(remote){made.Add(slot);yield break;}
                                 slot.length=Valley.CarLength[slot.type];slot.width=Valley.CarWidth[slot.type];
                                 var deck=data.spans.ForRoad(p,id);
                                 float yaw=Heading(forward)+(Valley.Hash01(hx,hy,3)-.5f)*.05f;
@@ -110,10 +118,15 @@ namespace Amherst
                     }
                 }
             }
-            foreach(int id in tile.roadIds){
+            foreach(int id in ids){
                 var street=data.parking17.Of(id);
                 if(street==null)continue;
                 foreach(var space in street.spaces){
+                    if(remote){
+                        Parking17Slot(street,in space,null,out var candidate);
+                        if(Coop16CarKey(candidate.map)==Coop16CarKey(wanted)){made.Add(candidate);yield break;}
+                        continue;
+                    }
                     if(WorldData.Cell(space.point)!=key)continue;
                     yield return null;
                     if(Parking17Slot(street,in space,made,out var slot))made.Add(slot);
@@ -129,11 +142,13 @@ namespace Amherst
         bool Parking17Slot(Parking17Plan.Street street,in Parking17Plan.Space space,List<ParkedSlot> made,out ParkedSlot slot){
             var side=new Vector2(-space.along.y,space.along.x)*street.side;
             var forward=space.along*street.side;
-            slot=new ParkedSlot{forward=forward,type=space.type,paint=space.paint,roll=Mathf.Max(.001f,space.roll),parking17Street=true,
+            slot=new ParkedSlot{roadKey=street.road+1,forward=forward,type=space.type,paint=space.paint,roll=Mathf.Max(.001f,space.roll),parking17Street=true,
                 length=Valley.CarLength[space.type],width=Valley.CarWidth[space.type]};
             var p=space.point+space.along*space.nudge+side*(space.half-space.gap-slot.width*.5f);
-            if(data.boltwood?.Opening(p,3)==true)return Parking17No(0);
             slot.map=p;
+            if(DealerLot78.Reserved78(p))return false;
+            if(made==null)return true;
+            if(data.boltwood?.Opening(p,3)==true)return Parking17No(0);
             if(space.half*2-space.gap-slot.width<Parking17Plan.Free)return Parking17No(0);
             float l=slot.length*.5f-.25f,w=slot.width*.5f-.1f;
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j+=2){
@@ -206,6 +221,7 @@ namespace Amherst
             return false;
         }
         bool ParkedClear(Vector2 p,Vector2 forward,List<ParkedSlot> made){
+            if(DealerLot78.Reserved78(p))return false;
             if(data.boltwood?.Opening(p,3)==true)return false;
             var side=new Vector2(-forward.y,forward.x);
             // Asphalt under the whole body, off every building and bridge.
@@ -278,6 +294,7 @@ namespace Amherst
                 if(!parkedCells.TryGetValue(centre+new Vector2Int(i,j),out var list))continue;
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
+                    if(coop16On&&coop29Kerb.Contains(Coop16CarKey(s.map)))continue;
                     float far=(s.map-player).sqrMagnitude;
                     // popin21: in at 230 m, out at 260, both further on the better presets.
                     float cut=(s.parking17Drawn?260:230)*Neighborhood.gfx15Near;
@@ -307,7 +324,9 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
-            foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
+            if(!coop16On&&rareLot78>=0&&(rareSlot78.map-player).sqrMagnitude<260*260)parkedNear.Add(rareSlot78);
+            if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
+            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){

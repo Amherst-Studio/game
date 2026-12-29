@@ -6,12 +6,13 @@ using static Amherst.WorldData;
 // swims: Shift sprints while the wind lasts, hold E (pad D-pad right) or Left Ctrl to dive,
 // Space (pad A) comes up or climbs out. Breath, October cold and wet clothes.
 // Nothing is saved: all of it is over within a minute or two of leaving the water.
-// Test switch: -swim21Probe (with -amherstTest -detail).
+// Test switches: -swim21Probe (the rules) and -swim30Probe (the motion), with -amherstTest -detail.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Swim21Float=1.2f,Swim21Stand=1.05f,Swim21Body=1.35f;
+        const float Swim21Float=1.2f,Swim21Stand=1.05f;
+        float Swim21Body=>1.35f*PlayerSize;
         const float Swim21Slow=1.3f,Swim21Fast=2.1f,Swim21Under=1f;
         const float Swim21Lungs=25,Swim21Complain=90,Swim21Hurting=180,Swim21Ledge=1.2f;
         int swim21Splashes,swim21Lines,swim21Hops;
@@ -22,7 +23,7 @@ namespace Amherst
         internal int Swim21Hops=>swim21Hops;
 
         bool Swim21On{get{
-            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-lake27Probe");}
+            if(!swim21Known){swim21Known=true;swim21Live=!testing||Valley.Has("-swim21Probe")||Valley.Has("-swim30Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop");}
             return swim21Live&&Move10On&&town!=null;
         }}
         bool Swim21Swimming=>Move10Active&&m10State==M10.Swim;
@@ -85,7 +86,7 @@ namespace Amherst
             if(Valley.Headless)return;
             float power=Mathf.Clamp(count*.085f,.25f,1f);
             town.WaterKick(at,m10Vel.normalized,power);
-            WaterSpray(at,level,m10Vel.normalized,power);
+            WaterSpray(at,level,m10Vel.normalized,power,sound:reach>=.2f);
         }
 
         // ------------------------------------------------------------ swimming
@@ -216,7 +217,7 @@ namespace Amherst
         // A jump of position, not a swim: the mover's step ends here (Move10Step10) and Skills16 skips it.
         void Swim21Scramble(){
             swim21Offer=0;
-            if(!Swim21Dry(out var at,out float y)){Tell("No dry spot in reach. R puts you back on the road.",4);return;}
+            if(!Swim21Dry(out var at,out float y)){Tell(Pad16Hints.Either("No dry spot in reach. {Recover} puts you back on the road.","No dry spot in reach. Use Recover on the {Wheel} wheel."),4);return;}
             player=at;
             Move10Begin();
             m10Y=m10ViewY=m10CamY=y;pace=runWeight=0;swim21Jumped=true;swim21Hops++;
@@ -229,7 +230,7 @@ namespace Amherst
 #endif
         void Swim21Tick(float dt){
 #if AMHERST_TESTS
-            if(!swim21Probed){swim21Probed=true;if(testing&&Valley.Has("-swim21Probe"))StartCoroutine(Swim21Probe());}
+            if(!swim21Probed){swim21Probed=true;if(testing&&Valley.Has("-swim21Probe"))StartCoroutine(Swim21Probe());else if(testing&&Valley.Has("-swim30Probe"))StartCoroutine(Swim30Probe());}
 #endif
             if(!Swim21On||dt<=0)return;
             float deep=Swim21Immersion();
@@ -240,7 +241,7 @@ namespace Amherst
             else swim21Breath=Mathf.Min(Swim21Lungs,Mathf.Max(0,swim21Breath)+dt*10);
             if(under&&swim21Breath<=0){
                 swim21Drown-=dt;
-                if(swim21Drown<=0){swim21Drown=1;if(hurt)Street13Hurt(20);}
+                if(swim21Drown<=0){swim21Drown=1;if(hurt)Street13Hurt(20,"drowning");}
             }else swim21Drown=0;
             swim21Cold=deep>.6f?swim21Cold+dt:Mathf.Max(0,swim21Cold-dt*3);
             if(swim21Cold<30){swim21Said=false;}
@@ -302,14 +303,13 @@ namespace Amherst
                 Fill(W*.5f-102,H-91,204,9,Ink);
                 Fill(W*.5f-100,H-89,200*part,5,part<.25f?Gold:Mint);
             }
-            bool pad=Pad16.UsingPad;
-            string prompt=swim21Offer>0?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Climb out at the nearest dry spot":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out at the nearest dry spot":
-                swim21Dive>.08f?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Come up":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Come up":
-                swim21CanClimb?pad?Actions.Label(Cmd.Jump,Pad16Hints.Name("A"))+"   Climb out":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out":
-                swim21Since<7?pad?"Hold D-right   Dive":"Hold "+Actions.Label(Cmd.Interact,"E")+"   Dive":null;
+            string prompt=swim21Offer>0?Pad16Hints.Either("{JumpBrake} Climb out at the nearest dry spot","{Jump} Climb out at the nearest dry spot"):
+                swim21Dive>.08f?Pad16Hints.Either("{JumpBrake} Come up","{Jump} Come up"):
+                swim21CanClimb?Pad16Hints.Either("{JumpBrake} Climb out","{Jump} Climb out"):
+                swim21Since<7?Pad16Hints.Either("Hold {Interact} Dive","Hold {Talk} Dive"):null;
             if(prompt==null)return;
             Fill(W*.5f-190,H-135,380,36,Ink);Fill(W*.5f-190,H-135,3,36,Gold);
-            Center(prompt,W*.5f-190,H-135,380,36,15,Milk,bold);
+            Center(Pad16.Text(prompt),W*.5f-190,H-135,380,36,15,Milk,bold);
         }
     }
 }

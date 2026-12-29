@@ -12,8 +12,6 @@ namespace Amherst
     sealed class Lake27Model
     {
         struct Piece{internal int part,look;internal Mesh mesh;}
-        static Texture2D colours,bumps;
-        static int users;      // the pictures go with the last model
         readonly string name;
         readonly Material[] looks;
         readonly string[] parts;
@@ -23,23 +21,25 @@ namespace Amherst
 
         internal static string Folder=>Path.Combine(Application.streamingAssetsPath,"Amherst","lake");
         // Null when the file is absent or broken; the rest of the lake does without it.
-        internal static Lake27Model Load(string name){
+        internal static Lake27Model Load(string name,Texture2D colours,Texture2D bumps){
             string file=Path.Combine(Folder,name+".bin");
             if(!File.Exists(file)){Debug.LogError("AMHERST lake absent: "+name+".bin");return null;}
-            try{return new Lake27Model(name,File.ReadAllBytes(file));}
+            try{return new Lake27Model(name,File.ReadAllBytes(file),colours,bumps);}
             catch(Exception e){Debug.LogException(e);return null;}
         }
-        static Texture2D Picture(string name,bool linear){
+        internal static Texture2D Picture(string name,bool linear){
             var t=new Texture2D(2,2,TextureFormat.RGBA32,true,linear){name="Lake "+name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4};
-            if(!ImageConversion.LoadImage(t,File.ReadAllBytes(Path.Combine(Folder,name+".png")),false))throw new InvalidDataException(name+".png");
-            t.Compress(true);t.Apply(false,true);
-            return t;
+            try{
+                double start=Time.realtimeSinceStartupAsDouble;
+                if(!ImageConversion.LoadImage(t,File.ReadAllBytes(Path.Combine(Folder,name+".png")),false))throw new InvalidDataException(name+".png");
+                double decoded=Time.realtimeSinceStartupAsDouble;
+                t.Compress(true);t.Apply(false,true);
+                if(Valley.Testing)Debug.Log($"AMHERST lake36 {name} read+decode={(decoded-start)*1000:F2}ms compress+apply={(Time.realtimeSinceStartupAsDouble-decoded)*1000:F2}ms");
+                return t;
+            }catch(Exception e){UnityEngine.Object.Destroy(t);Debug.LogException(e);return null;}
         }
-        Lake27Model(string name,byte[] data){
+        Lake27Model(string name,byte[] data,Texture2D colours,Texture2D bumps){
             this.name=name;
-            if(!colours)colours=Picture("boat_color",false);
-            if(!bumps)bumps=Picture("boat_normal",true);
-            users++;
             using var r=new BinaryReader(new MemoryStream(data));
             if(r.ReadUInt32()!=0x31424b4c)throw new InvalidDataException("Expected LKB1");
             string Text()=>Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));
@@ -106,13 +106,20 @@ namespace Amherst
             group.SetLODs(lods);group.RecalculateBounds();
             return root;
         }
+        // Use the real vertex layout and both normal-map states on the warm-up camera.
+        internal void Warm36(Action<Mesh,Material> add){
+            int seen=0;
+            foreach(var piece in levels[0]){
+                var look=looks[piece.look];
+                int bit=look.IsKeywordEnabled("_NORMALMAP")?2:1;
+                if((seen&bit)!=0)continue;
+                seen|=bit;
+                add(piece.mesh,look);
+            }
+        }
         internal void Release(){
             foreach(var level in levels)foreach(var piece in level)UnityEngine.Object.Destroy(piece.mesh);
             foreach(var look in looks)UnityEngine.Object.Destroy(look);
-            if(--users>0)return;
-            if(colours)UnityEngine.Object.Destroy(colours);
-            if(bumps)UnityEngine.Object.Destroy(bumps);
-            colours=bumps=null;
         }
     }
 }

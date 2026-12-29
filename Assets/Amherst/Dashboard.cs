@@ -8,7 +8,6 @@ namespace Amherst
     {
         Font normal,bold,script;
         Texture2D atlas,central,dot;
-        Texture2D[] arrows=new Texture2D[72];
         ScreenLayer i4Layer;
         readonly Dictionary<(string text,float width,int size,int least),(int size,float width)> i4Fits=new Dictionary<(string,float,int,int),(int,float)>(64);
         float fit17Width;
@@ -35,15 +34,17 @@ namespace Amherst
             gameObject.AddComponent<Screens>().game=this;
             if(!Valley.Headless){gameObject.AddComponent<Hud>();Hud.Paint+=I4Paint;}
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
-            dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
+            double start=Time.realtimeSinceStartupAsDouble;
+            dot=Icon();
+            if(testing)Debug.Log($"AMHERST icons31 work={(Time.realtimeSinceStartupAsDouble-start)*1000:F2}ms");
         }
-        static Texture2D Icon(bool pointer,float angle=0){
+        static Texture2D Icon(){
             var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);
-            for(int x=0;x<64;x++)for(int y=0;y<64;y++){
-                float dx=Mathf.Abs((x-31.5f)*Mathf.Cos(angle)-(y-31.5f)*Mathf.Sin(angle));
-                float v=(x-31.5f)*Mathf.Sin(angle)+(y-31.5f)*Mathf.Cos(angle)+31.5f;
-                bool draw=pointer?dx<(63-v)*.432f&&v>14-dx*.46f:dx*dx+(y-31.5f)*(y-31.5f)<966;
-                tex.SetPixel(x,y,draw?Color.white:Color.clear);
+            var pixels=tex.GetPixelData<Color32>(0);
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                float dx=x-31.5f,dy=y-31.5f;
+                bool draw=dx*dx+dy*dy<966;
+                pixels[y*64+x]=draw?new Color32(255,255,255,255):default;
             }
             tex.Apply();return tex;
         }
@@ -63,6 +64,7 @@ namespace Amherst
             i4Dark=0;
             if(auditTarget!=null||cleanFrame)return;
             if(!ready){
+                if(use72)return;
                 I4On("loading");
                 Fill(0,0,W,H,Ink);
                 Center("Amherst",0,H*.5f-109,W,118,92,Gold,script);
@@ -89,14 +91,23 @@ namespace Amherst
         }
         // The numbers on the display and the words made from them.
         int i4Act=-1,i4Left=-1,i4Tag=-1,i4Pace=-1;
+        string i4Row;
+        float i4RowWidth;
         string i4ActText,i4LeftText,i4TagText,i4PaceText;
         void Dashboard(){
             var shade=new Color(.018f,.03f,.044f,.88f);
-            string obj=Pad16.Text(Objective());
-            int objSize=Fitted(obj,260,17,13);
-            float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
-            bool rally=Rally21.Running>=0;       // a stage is on: no other goal, no way there
-            if(!rally){
+            if(Scene94){
+                I4On("street");PlayHud();
+                I4On("messages");
+                var notice=Notice94();
+                if(notice!=null)Banner97(Pad16.Text(notice),shade);
+                return;
+            }
+            if(Tour46){
+                string obj=Pad16.Text(Objective());
+                int objSize=Fitted(obj,260,17,13);
+                float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
+                Task46(true);
             Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
             if(i4Act!=Act){i4Act=Act;i4ActText=Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM";}
             Text(i4ActText,42,26,256,22,12,Gold,bold);
@@ -105,14 +116,14 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(target>=0&&!rally){
+            if(target>=0&&!Switch30Strip&&Rally21.Running<0&&(target==PinId||!Missions13OnJob&&!TrackTask46)){
                 var to=Destination(target);
-                Fill(25,H-238,214,49,shade);
+                Fill(25,H-238,244,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
                 int left=remaining<152?Mathf.RoundToInt(remaining*3.28084f):1000+Mathf.RoundToInt(remaining/8);
                 if(i4Left!=left){i4Left=left;i4LeftText=DistanceText(remaining);}
-                Text(i4LeftText,36,H-217,89,23,15,Gold,bold);
-                Right(Pad16.Text(cruise?"G   TAKE OVER":"G   GUIDED RIDE"),119,H-217,108,23,11,Mint,bold);
+                Text(i4LeftText,36,H-217,60,23,15,Gold,bold);
+                Right(Pad16.Text(cruise?Pad16Hints.Either("{Guided} TAKE OVER","{Wheel} + {Look}: TAKE OVER"):Pad16Hints.Either("{Guided} GUIDED RIDE","{Wheel} + {Look}: GUIDED")),94,H-217,170,23,13,Mint,bold);
             }
             if(!walking){
                 int speedTag=data.controls.Speed(street.id,player,WorldData.Direction(heading));
@@ -137,22 +148,25 @@ namespace Amherst
             I4On("players");Coop16Hud();
             I4On("messages");
             if(memory22!=null)try{TalkPrompt22();}catch(System.Exception e){TalkFault22(e);}
-            string hint=Hint14??(rooms19Room!=null?"O   PHONE     C   VIEW     M   MAP":walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
-                !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
-                "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
-            Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
-            if(Time.unscaledTime<toastUntil){
-                string told=Pad16.Text(toast);
-                float width=Mathf.Clamp(9*told.Length+46,285,646);
-                Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
+            string hint=BailHint70()??Hint14??(rooms19Room!=null?Pad16Hints.Either("{Phone} PHONE     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: VIEW     {Raise} PHONE     {OpenMap} MAP"):walking?live14?
+                Pad16Hints.Either("{EnterExit} CAR     {Phone} PHONE     {Traveler} SWITCH     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: SWITCH, INSPECT, VIEW     {Board} CAR     {Raise} PHONE     {OpenMap} MAP"):
+                Pad16Hints.Either("{EnterExit} CAR     {Traveler} SWITCH     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: SWITCH, INSPECT, VIEW     {Board} CAR     {OpenMap} MAP"):
+                !cruise&&Mathf.Abs(speed)<.2f?Pad16Hints.Either("{EnterExit} WALK     {Traveler} SWITCH     {SwapCar} CAR     {Paint} PAINT     {Inspect} INSPECT     {Map} MAP","{Wheel} + {Look}: SWITCH, CAR, PAINT, INSPECT     {Board} WALK     {OpenMap} MAP"):
+                Pad16Hints.Either("{EnterExit} WALK     {Camera} VIEW     {Map} MAP     {Journal} JOURNAL     {Pause} MENU","{Wheel} + {Look}: JOURNAL     {Board} WALK     {View} VIEW     {OpenMap} MAP     {Menu} MENU"));
+            // On a strip of its own: the near black buttons are lost on dark asphalt.
+            string row=Pad16.Text(hint);
+            if(row.Length>0){
+                if(row!=i4Row){i4Row=row;i4RowWidth=Mathf.Ceil(Hud.Measure(row,14,true).x);}
+                Fill(W-40-i4RowWidth,H-37,i4RowWidth+24,28,shade);
+                Right(row,W-928,H-35,900,24,14,Milk,bold);
             }
-            if(chapter==0&&walking&&Near(1,102)&&!AtBeach&&!Echo17Host.Staged){
-                var pt=lens.WorldToScreenPoint(data.World(Beach,2));
-                if(pt.z>0){
-                    var p=new Vector2(pt.x/scale,H-pt.y/scale);
-                    Circle(p,8,Gold,dot);Fill(p.x-66,p.y-38,132,26,Ink);Center("South Beach",p.x-66,p.y-38,132,26,16,Milk);
-                }
+            if(Time.unscaledTime<toastUntil&&QuietNotice46){
+                Banner97(ToastDisplay(),shade);
             }
+        }
+        void Banner97(string told,Color shade){
+            float width=Mathf.Clamp(Hud.Measure(told,15).x+46,285,646);
+            Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
         }
     }
 }

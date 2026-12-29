@@ -1,0 +1,23 @@
+{
+ "id":"change_case","rank":31,"kind":"job","title":"Free Parking",
+ "blurb":"Candido wants a witness. Bring a camera to the common.",
+ "giver":"candido","hours":[9,17],"hour":11,"weather":"fair","cash":40,"needs":["candido","pickup"],
+ "offer":{"by":"phone","after":["vega_arrival"],"message":"Meet me on the common. I'm being charged by the minute. For standing here.","yes":"Stay put.","no":"Try sitting."},
+ "actors":[
+  {"id":"candido","person":"candido","at":"common_walk"},
+  {"id":"paybox","thing":"paybox","at":"change_demo"},
+  {"id":"sterling","person":"sterling","at":"change_speaker"},
+  {"id":"tomas","person":"tomas","at":"cover"},
+  {"id":"jasper","person":"jasper","at":"cover"}
+ ],
+ "steps":[
+  {"id":"meet","goal":"Meet Candido on the common","need":[{"is":"foot"},{"is":"talk","actor":"candido"}]},
+  {"id":"bill","goal":"Hear both sides","say":[["candido","I paid your fine. Three hundred and forty dollars! Now give it back."],["machine","You have been standing for eleven seconds."],["candido","I'm waiting for a receipt!"],["machine","Twelve."]],"need":[{"is":"heard"}]},
+  {"id":"picture","goal":"Photograph the front of the pay machine","checkpoint":true,"say":[["candido","Get the whole thing in. I want to remember that face."]],"need":[{"is":"foot"},{"is":"photo","actor":"paybox","range":15}]},
+  {"id":"pitch","goal":"Listen to Blaine","say":[["sterling","Just a demonstration. Our first real one is out east, alone in a field. Twenty-four spaces."],["sterling","No fence. A fence says no. We say boutique."],["machine","Transferring your payment to the main unit."],["candido","A field, huh? Take me to my cousin's."]],"need":[{"is":"heard"}]},
+  {"id":"garage","goal":"Drive Candido to the garage","checkpoint":true,"set":{"candido":"ride"},"need":[{"is":"drive","types":["car"]},{"is":"aboard","actor":"candido"},{"is":"at","place":"cover","radius":11,"stop":true}]},
+  {"id":"plan","goal":"Ask Tomas for the pickup","set":{"candido":"stand:cover"},"say":[["candido","Can we borrow the pickup? We're moving a couch."],["tomas","Bring it back with the same number of wheels."],["jasper","Validated gets us through the gate. One Hand gets Hattie on our side."],["jasper","Or we go straight to Exact Change. Meet here at dawn."]],"need":[{"is":"foot"},{"is":"near","actor":"tomas","max":8},{"is":"heard"}]}
+ ],
+ "bonus":[{"text":"No collisions","hits":0},{"text":"First try","fails":0}],
+ "ending":[["candido","Do both. Do neither. I'm a leader, not a cop."]]
+}

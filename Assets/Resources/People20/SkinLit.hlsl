@@ -1,6 +1,8 @@
 #ifndef SKIN_LIT_INCLUDED
 #define SKIN_LIT_INCLUDED
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+// Both graphs use this file's stable Unity reference.
+#include "HairLit.hlsl"
 
 // URP has no skin: its Lit shader stops all light where it lands. In skin light travels on for a while, red the furthest.
 // URP Lit still does everything here (sun, lamps, sky, reflections, shadows). This only works out how the sunlight looks
@@ -26,22 +28,106 @@ float3 SkinBumps(UnityTexture2D bump, UnityTexture2D pores, float2 uv, float2 fi
     float3 fine = UnpackNormalScale(SAMPLE_TEXTURE2D_LOD(pores.tex, pores.samplerstate, fineUV, lods.y), fineScale);
     return normalize(BlendNormalRNM(normalize(big), normalize(fine)));
 }
+float SkinInset37(float2 p, float2 center, float2 size)
+{
+    float2 d = (p - center) / size;
+    return 1 - smoothstep(.35, 1, dot(d, d));
+}
+
+// Face sheets use the same landmarks as the upper left quarter of a crowd sheet.
+void SkinFace37(float2 p, float3 tone, float scalp, inout float3 color, out float dull)
+{
+    p.x = abs(p.x - .5);
+    float lip = SkinInset37(p, float2(0, .586), float2(.083, .008));
+    float nose = SkinInset37(p, float2(.038, .501), float2(.014, .013));
+    float duct = SkinInset37(p, float2(.079, .381), float2(.012, .007));
+    // The inner mouth is split across the two corners, away from the lip seam.
+    float mouth = smoothstep(.378, .392, p.x) * (1 - smoothstep(.072, .081, p.y));
+    float inset = max(max(lip, mouth), max(nose, duct));
+    // Stop above the ears and clear of the mouth islands at the top corners.
+    float edge = .126 + .18 * smoothstep(.16, .36, p.x);
+    float cap = (1 - smoothstep(edge - .035, edge, p.y)) *
+        (1 - smoothstep(.33, .43, p.x) * (1 - smoothstep(.07, .15, p.y))) * scalp;
+    color = lerp(color, tone, cap) * (1 - .9 * inset);
+    dull = max(inset, cap);
+}
+
+void SkinBrightest37(Light lamp, float3 n, inout float3 best, inout float3 direction)
+{
+    float3 c = lamp.color * (lamp.distanceAttenuation * lamp.shadowAttenuation * saturate(dot(n, lamp.direction)));
+    if (Luminance(c) > Luminance(best)) { best = c; direction = lamp.direction; }
+}
+
+float3 SkinEye37(float3 world, float3 n, float3 view)
+{
+    float3 best = 0, direction = 0;
+#if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
+    SkinBrightest37(GetMainLight(TransformWorldToShadowCoord(world)), n, best, direction);
+    #if defined(_ADDITIONAL_LIGHTS)
+        InputData inputData = (InputData)0;
+        inputData.positionWS = world;
+        float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
+        inputData.normalizedScreenSpaceUV = screen.xy / max(screen.w, .0001);
+        uint count = GetAdditionalLightsCount();
+        LIGHT_LOOP_BEGIN(count)
+            SkinBrightest37(GetAdditionalLight(lightIndex, world), n, best, direction);
+        LIGHT_LOOP_END
+    #endif
+#endif
+    return best * (.65 * pow(saturate(dot(n, SafeNormalize(view + direction))), 256));
+}
+
 void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 bitangentWS, float4 uv,
     UnityTexture2D look, UnityTexture2D bump, UnityTexture2D pores, UnityTexture2D mask, float4 tint,
     float gloss, float bumpScale, float poreTiling, float poreScale, float scatter,
+    float layout, float scalp, float grazing, float4 hairTone,
     out float3 albedo, out float3 n, out float smoothness, out float occlusion, out float3 through, out float3 specular)
 {
-    albedo = SAMPLE_TEXTURE2D(look.tex, look.samplerstate, uv.xy).rgb * tint.rgb;
-    float4 m = SAMPLE_TEXTURE2D(mask.tex, mask.samplerstate, uv.xy);    // g shade, a shine: the same map as URP Lit
-    smoothness = m.a * gloss;
-    occlusion = m.g;
-    specular = SKIN_F0;
+    float4 sheet = SAMPLE_TEXTURE2D(look.tex, look.samplerstate, uv.xy);
+    albedo = sheet.rgb * tint.rgb;
     float2 fineUV = uv.xy * poreTiling;
     float3 round = SafeNormalize(normalWS);
     float3x3 frame = float3x3(tangentWS, bitangentWS, round);
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex, bump.samplerstate, uv.xy), bumpScale);
+    float3 view = GetWorldSpaceNormalizeViewDir(world);
+    float2 p = float2(uv.x, 1 - uv.y);
+    float dull = 0;
+    // The crowd shares one material for skin, hair, eyes and clothing. Skip pore and scatter work.
+    if (layout >= 2)
+    {
+        n = SafeNormalize(mul(ts, frame));
+        smoothness = sheet.a * gloss;
+        specular = .04;
+        occlusion = 1;
+        through = 0;
+        if (layout == 3 || (p.x >= .5 && p.x < .75 && p.y >= .75 && p.y < .875))
+        {
+            smoothness = 0;
+            specular = 0;
+            through = SkinEye37(world, n, view);
+        }
+        else if (p.x < .5 && p.y < .5)
+        {
+            SkinFace37(p * 2, hairTone.rgb, scalp, albedo, dull);
+            float edge = saturate(dot(n, view) * 3);
+            smoothness *= (1 - dull) * lerp(.45 * grazing, 1, edge);
+            specular = SKIN_F0 * (1 - dull) * lerp(grazing, 1, edge);
+        }
+        else if (p.x >= .75 && p.y >= .5 && p.y < .75)
+        {
+            smoothness = 0;
+            specular = 0;
+        }
+        return;
+    }
+    if (layout == 1) SkinFace37(p, hairTone.rgb, scalp, albedo, dull);
+    float4 m = SAMPLE_TEXTURE2D(mask.tex, mask.samplerstate, uv.xy);
+    occlusion = m.g;
     float3 fine = UnpackNormalScale(SAMPLE_TEXTURE2D(pores.tex, pores.samplerstate, fineUV), poreScale);
     n = SafeNormalize(mul(BlendNormalRNM(normalize(ts), normalize(fine)), frame));
+    float edge = saturate(dot(n, view) * 3);
+    smoothness = m.a * gloss * (1 - dull) * lerp(.45 * grazing, 1, edge);
+    specular = SKIN_F0 * (1 - dull) * lerp(grazing, 1, edge);
     through = 0;
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
     Light sun = GetMainLight(TransformWorldToShadowCoord(world));

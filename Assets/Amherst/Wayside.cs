@@ -38,8 +38,7 @@ namespace Amherst {
                 if(at!=waysideData.Length)throw new InvalidDataException("Incomplete roadside records");
             }
             Resources.UnloadAsset(file);
-            AddStreetLamps();
-            ReadClearances();
+            Street20Begin();   // overlap the plan with the remaining model setup
             streetLens=Valley.NewMaterial("LitEmissive");
             streetLens.SetTexture("_BaseMap",Texture2D.whiteTexture);
             streetLens.SetFloat("_Metallic",.03f);streetLens.SetFloat("_Smoothness",.46f);
@@ -50,12 +49,19 @@ namespace Amherst {
         // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
         void AddStreetLamps(){
             if(fabric==null)return;
-            var lit=new List<Vector2>();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            // Looked up by square: with power lines on most streets, comparing each pole with all of them takes seconds.
+            var lit=new Dictionary<Vector2Int,List<Vector2>>();
+            var homesAt=new Dictionary<Vector2Int,List<Vector2>>();
+            foreach(var b in fabric.buildings){
+                var centre=new Vector2((b.lo.x+b.hi.x)*.5f,(b.lo.y+b.hi.y)*.5f);
+                WaysidePut(homesAt,WaysideSquare(centre,60),centre);
+            }
             var plain=new List<(int at,Vector2 p)>();
             foreach(var page in waysideIndex.Values)for(int k=0;k<page.posts;k++){
                 int at=page.start+k*16;
                 var p=new Vector2(BitConverter.ToSingle(waysideData,at),BitConverter.ToSingle(waysideData,at+4));
-                if((waysideData[at+12]&3)!=0)lit.Add(p);else plain.Add((at,p));
+                if((waysideData[at+12]&3)!=0)WaysidePut(lit,WaysideSquare(p,45),p);else plain.Add((at,p));
             }
             // A fixed order: the same poles every run.
             plain.Sort((a,b)=>a.p.x!=b.p.x?a.p.x.CompareTo(b.p.x):a.p.y.CompareTo(b.p.y));
@@ -63,13 +69,14 @@ namespace Amherst {
             foreach(var pole in plain){
                 var p=pole.p;
                 bool near=false;
-                foreach(var other in lit)if((other-p).sqrMagnitude<45*45){near=true;break;}
+                var square=WaysideSquare(p,45);
+                for(int x=-1;x<=1&&!near;x++)for(int y=-1;y<=1&&!near;y++)
+                    if(lit.TryGetValue(square+new Vector2Int(x,y),out var lamps))foreach(var other in lamps)if((other-p).sqrMagnitude<45*45){near=true;break;}
                 if(near)continue;
                 int homes=0;
-                foreach(var b in fabric.buildings){
-                    float x=(b.lo.x+b.hi.x)*.5f-p.x,z=(b.lo.y+b.hi.y)*.5f-p.y;
-                    if(x*x+z*z<60*60&&++homes>=4)break;
-                }
+                square=WaysideSquare(p,60);
+                for(int x=-1;x<=1&&homes<4;x++)for(int y=-1;y<=1&&homes<4;y++)
+                    if(homesAt.TryGetValue(square+new Vector2Int(x,y),out var houses))foreach(var house in houses)if((house-p).sqrMagnitude<60*60&&++homes>=4)break;
                 if(homes<4)continue;
                 if(!RoadSide(p,out var road))continue;
                 // The arm reaches along the pole's own +x: turn it to the road side.
@@ -80,22 +87,35 @@ namespace Amherst {
                     Array.Copy(turned,0,waysideData,pole.at+8,4);
                 }
                 waysideData[pole.at+12]|=2;
-                lit.Add(p);added++;
+                WaysidePut(lit,WaysideSquare(p,45),p);added++;
             }
-            Debug.Log($"AMHERST night homes: street lamps added to {added} of {plain.Count} plain poles");
+            Debug.Log($"AMHERST night homes: street lamps added to {added} of {plain.Count} plain poles, {watch.Elapsed.TotalMilliseconds:F0} ms");
         }
+        static Vector2Int WaysideSquare(Vector2 p,float size)=>new Vector2Int(Mathf.FloorToInt(p.x/size),Mathf.FloorToInt(p.y/size));
+        static void WaysidePut<T>(Dictionary<Vector2Int,List<T>> map,Vector2Int key,T value){
+            if(!map.TryGetValue(key,out var list))map[key]=list=new List<T>(4);
+            list.Add(value);
+        }
+        // Every road segment, listed in each 64 m square that it comes within 14 m of. Built once, on first use.
+        Dictionary<Vector2Int,List<(Vector2 a,Vector2 b)>> waysideRoads;
         // The nearest point of any road within 14 m of a map point.
         bool RoadSide(Vector2 p,out Vector2 on){
-            float best=14*14;on=p;
-            foreach(var road in Data.roads){
-                var line=road.points;
-                for(int i=1;i<line.Length;i++){
-                    Vector2 a=line[i-1],b=line[i];
-                    if(Mathf.Min(a.x,b.x)>p.x+14||Mathf.Max(a.x,b.x)<p.x-14||Mathf.Min(a.y,b.y)>p.y+14||Mathf.Max(a.y,b.y)<p.y-14)continue;
-                    var ab=b-a;
-                    var at=a+ab*Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(ab.sqrMagnitude,.001f));
-                    if((at-p).sqrMagnitude<best){best=(at-p).sqrMagnitude;on=at;}
+            if(waysideRoads==null){
+                waysideRoads=new Dictionary<Vector2Int,List<(Vector2,Vector2)>>(8192);
+                foreach(var road in Data.roads){
+                    var line=road.points;
+                    for(int i=1;i<line.Length;i++){
+                        Vector2 a=line[i-1],b=line[i];
+                        var lo=WaysideSquare(Vector2.Min(a,b)-Vector2.one*14,64);var hi=WaysideSquare(Vector2.Max(a,b)+Vector2.one*14,64);
+                        for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++)WaysidePut(waysideRoads,new Vector2Int(x,y),(a,b));
+                    }
                 }
+            }
+            float best=14*14;on=p;
+            if(waysideRoads.TryGetValue(WaysideSquare(p,64),out var segments))foreach(var (a,b) in segments){
+                var ab=b-a;
+                var at=a+ab*Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(ab.sqrMagnitude,.001f));
+                if((at-p).sqrMagnitude<best){best=(at-p).sqrMagnitude;on=at;}
             }
             return best<14*14;
         }
@@ -153,6 +173,7 @@ namespace Amherst {
         void PlaceWayside(Block b){
             TrimRightOfWay(b);
             StandSignals18(b);
+            Posts30Stand(b);
             var parts=b.tile.roadside;
             if(parts==null)return;
             if(Solid18.New)b.wayside18=StandWayside18(b,parts);

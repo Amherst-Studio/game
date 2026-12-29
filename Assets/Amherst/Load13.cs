@@ -4,6 +4,20 @@ using System.Diagnostics;
 // Main-thread load timers for the streaming probe (-streamProbe). Off (one bool test) unless the probe turns it on.
 namespace Amherst {
     internal static class Load13 {
+        // Only while loading. Each step finishes a whole object or pose before we can yield.
+        internal static System.Collections.IEnumerator Slices31(string stage,System.Collections.IEnumerable steps){
+            double start=UnityEngine.Time.realtimeSinceStartupAsDouble,peak=0,work=0;
+            int frames=1;
+            foreach(var step in steps){
+                double cost=UnityEngine.Time.realtimeSinceStartupAsDouble-start;
+                if(cost<.006)continue;
+                peak=Math.Max(peak,cost);work+=cost;frames++;
+                yield return null;
+                start=UnityEngine.Time.realtimeSinceStartupAsDouble;
+            }
+            double last=UnityEngine.Time.realtimeSinceStartupAsDouble-start;
+            if(Valley.Testing)UnityEngine.Debug.Log($"AMHERST {stage}31 frames={frames} peak={Math.Max(peak,last)*1000:F2}ms work={(work+last)*1000:F1}ms");
+        }
         internal const int Ring=0,Retire=1,Attach=2,Detail=3,Horizon=4,Night=5,Folk=6,Traffic=7,Kerbside=8,Roadwear=9,
             Nature=10,Errands=11,CellHooks=12,FabricStream=13,FabricPublish=14,FabricKit=15,Stream=16,Draw=17,Tick=18,Late=19,SysTick=20,SysLate=32,
             FolkRaster=44,FolkCrowd=45,FolkFurnish=46,FolkAnchors=47,FolkRag=48,FolkStep=49,FolkPublish=50,
@@ -16,7 +30,12 @@ namespace Amherst {
             AttachGround=77,AttachShore=78,AttachRoads=79,AttachMesh=80,AttachThings=81,AttachTrees=82,AttachPages=83,AttachBlit=84,
             AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,
             // Baked ground: everything about it in a frame, and the part in which the main thread waits for a worker.
-            ContactAll=90,ContactWait=91,Count=92;
+            ContactAll=90,ContactWait=91,FlightStart=92,FlightFloor=93,FlightArrive=94,FlightReset=95,FlightRepair=96,
+            Lake=97,RoomStart=98,RoomPart=99,RoomSeat=100,Resource=101,IntroFill=102,IntroRidge=103,IntroPlace=104,
+            FabricCopy=105,FabricPaint=106,FabricStand=107,FabricFinish=108,GroundMesh=109,GroundMaps=110,
+            Prepare44=111,Stand44=112,Vehicle44=113,Coat44=114,Traveler44=115,Traffic44=116,Pose44=117,
+            Finish44=118,ResetWorld44=119,ResetLife44=120,ResetFolk44=121,ResetTraffic44=122,
+            ResetAudio44=123,ResetPlay44=124,ResetJobs44=125,Arrival72=126,Cars75=127,Count=128;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -27,7 +46,12 @@ namespace Amherst {
             "draw-shadows","draw-night","draw-folk","draw-traffic","draw-kerbside","draw-roadwear","draw-nature","draw-errands",
             "draw-fabric","draw-homelight","draw-bounce","draw-trees","draw-batches","patch-wait",
             "attach-ground","attach-shore","attach-roads","attach-mesh","attach-things","attach-trees","attach-pages","attach-blit",
-            "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame","contact-all","contact-wait"};
+            "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame","contact-all","contact-wait",
+            "flight-start","flight-floor","flight-arrive","flight-reset","flight-repair",
+            "lake","room-start","room-part","room-seat","resource","intro-fill","intro-ridge","intro-place",
+            "fabric-copy","fabric-paint","fabric-stand","fabric-finish","ground-mesh","ground-maps",
+            "prepare","stand","vehicle","coat","traveler","traffic","pose","finish",
+            "reset-world","reset-life","reset-folk","reset-traffic","reset-car-audio","reset-play","reset-jobs","arrival72","vehicle-sounds"};
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];

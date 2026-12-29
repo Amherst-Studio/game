@@ -184,7 +184,8 @@ namespace Amherst
             var s=new Rally21Surface{grip=1,peak=1,shape=1.35f,rolling=.013f};
             if(soil==Rally21Soil.Mud)s=new Rally21Surface{grip=Mathf.Lerp(.52f,.40f,wet),peak=3,shape=1.6f,tail=.02f,rolling=Mathf.Lerp(.06f,.085f,wet),plough=.12f};
             else if(soil==Rally21Soil.Gravel)s=Is(body)?
-                new Rally21Surface{grip=Mathf.Lerp(.72f,.60f,loose)*(1-.06f*wet),peak=Mathf.Lerp(2,2.8f,loose),shape=1.65f,
+                new Rally21Surface{grip=Mathf.Lerp(.72f,.60f,loose)*(1-.06f*wet),// The pickup keeps the wide peak: its slide is held on the throttle, and with the narrow one it was not.
+                    peak=body==Quabbin?Mathf.Lerp(2,2.8f,loose):Mathf.Lerp(1.7f,2.3f,loose),shape=1.65f,
                     tail=Mathf.Lerp(.12f,.04f,loose),rolling=Mathf.Lerp(.025f,.045f,loose),plough=.14f*loose}:
                 new Rally21Surface{grip=Mathf.Lerp(.66f,.6f,wet),peak=2.2f,shape=1.22f,rolling=.035f};
             return s;
@@ -391,7 +392,7 @@ namespace Amherst
         int lent21=-1;                           // cars sets it to -1 when the player walks away from the car
         internal int Lent21=>lent21;             // body on loan, or -1
         // The body being driven: 0 and up a street body, -1 the coupe, -2 the GT. For Surface() and the card.
-        internal int Body21=>street13Other&&!walking?lent21>=0&&street13Type==Rally21.Shown(lent21)?lent21:street13Type:touring?-1:-2;
+        internal int Body21=>street13Other&&!walking?lent21>=0&&street13Type==Rally21.Shown(lent21)?lent21:street13Type:FleetOwn78?OwnShape78:touring?-1:-2;
         // The car back on the track, on its wheels, facing along it, rolling at this speed: a rewind, a reset, the start line.
         // Damage stays. across: metres to the right of the line.
         internal void PutBack21(int stage,float along,float speed,float across=0){

@@ -74,10 +74,9 @@ namespace Amherst
             Rage27Driver(folkId)&&rage27Stage!=Rage27Stage.Back;
         // A mirrored attacker takes the same punch message as any other guest victim.
         // Wait for the host's ragdoll snapshot rather than starting a second fight.
-        bool Rage27ReportHit(Folk f){
-            if(!coop16Client||!Rage27Pursuer(f.id))return false;
-            var w=Coop16Begin16(C16Punch);w.U16(f.id);Coop16Send(w);
-            Street13Thump(f.map);return true;
+        bool Rage27ReportHit(Folk f,int how,Vector2 dir){
+            if(!coop16Client||!Rage27Pursuer(f.id)||!Coop29ReportFolk(f,how,dir,0))return false;
+            Street13Thump(f.map,how);return true;
         }
         void Rage27Blow(){
             var w=Coop16Begin16(C16Hurt);w.F32(Street13FighterPunch);
@@ -90,11 +89,15 @@ namespace Amherst
         }
         bool Rage27Driving(Neighbor c)=>c==rage27Car&&c.uid==rage27Uid&&!coop16Client;
         bool Rage27Busy(Coop16Guest guest)=>!street13On||coop16Client||Events16MissionBusy||
-            (guest==null?Life21Dedicated||aboard14||Coop16Riding||Lake27Mounted||street13Outcome!=0||
+            NearOdd84(guest?.map??player)||(guest==null?SceneLive46||Life21Dedicated||aboard14||Coop16Riding||Lake27Mounted||street13Outcome!=0||
                 street13Stars!=0||RaceBusy23||Side15Host.Events16SideBusy:
                 !coop16On||!guest.here||!guest.heard||guest.stars!=0||guest.loan>=0||guest.race>=0||
                 (guest.flags&(F16Triumph|F16Riding|F16Down|Rage27Occupied))!=0||
-                (guest.map-player).sqrMagnitude>Coop16Full*Coop16Full);
+                !Coop29RoadGuest(guest));
+        bool Coop29RoadGuest(Coop16Guest guest){
+            int seat=System.Array.IndexOf(coop16Guests,guest);
+            return seat>0&&Coop29Keeper(seat)==255;
+        }
         static bool Rage27Eligible(Neighbor c)=>!c.gone&&!c.ride14&&c.duty22==Duty22.None&&
             c.manners22.job==Job22.Car&&c.type!=Cars18.Police&&c.type!=Cars18.Ambulance&&c.type<Cars18.WhiteSedan;
         static bool Rage27Draw(int uid,int number)=>Valley.Hash01(uid,number)<Rage27Odds;
@@ -145,7 +148,7 @@ namespace Amherst
                             rage27Pace=Mathf.Abs(Rage27Velocity);rage27SeenAt=Rage27Target;
                             rage27Time=rage27Lost=rage27Scan=rage27Horn=0;
                             rage27Nudged=rage27Handled=false;
-                            rage27Pilot.repath=0;rage27Pilot.route=null;
+                            rage27Pilot.repath=0;rage27Pilot.route=null;rage27Pilot.steer79=default;
                             collide16PassKey[Collide16Movers]=0;
                             rage27Count=0;return;
                         }
@@ -185,6 +188,9 @@ namespace Amherst
                     if(loose==null||loose.wreck){Rage27Finish(false);return;}
                     if(loose.still<Rage27Wait)return;
                     if(!Crash8CanDrive(loose)){Rage27Finish(false);return;}
+                    c.lane=c.at18=SolidMap(loose.body.position);
+                    c.forward=c.facing18=SolidMap(loose.body.rotation*Vector3.forward).normalized;
+                    rage27Pilot.steer79=default;
                     Crash8Release(c.crash8-1);
                 }
                 c.life21=Rage27Held;
@@ -192,10 +198,10 @@ namespace Amherst
                 rage27Pace=Mathf.Lerp(rage27Pace,Mathf.Abs(Rage27Velocity),dt/Rage27Average);
                 if(rage27Sight)rage27SeenAt=Rage27Target;
                 var pilot=rage27Pilot;
-                pilot.map=c.lane;pilot.forward=c.forward;pilot.speed=c.speed;
+                pilot.map=c.lane;pilot.forward=c.Facing;pilot.speed=c.speed;pilot.travel=c.traveled;
                 bool planned=false;
                 Street13Drive(pilot,Collide16Movers,dt,ref planned,c);
-                if(rage27Sight&&d<=Rage27Exit&&c.speed<=Rage27Park&&(Rage27Feet||Mathf.Abs(Rage27Velocity)<Rage27Stop))
+                if(rage27Sight&&d<=Rage27Exit&&Mathf.Abs(c.speed)<=Rage27Park&&(Rage27Feet||Mathf.Abs(Rage27Velocity)<Rage27Stop))
                     Rage27StepOut(c);
             }finally{Rage27Measure(false);}
         }
@@ -219,10 +225,10 @@ namespace Amherst
                 Collide16Steer(Collide16Movers,c.lane,c.forward,c.speed,BodyLength(c),BodyWidth(c),false,Rage27Brake,ref want,ref target);
             return want;
         }
-        void Rage27Advance(Neighbor c,float dt){
+        void Rage27Advance(Neighbor c,float dt,Vector2 target,float want){
             var pilot=rage27Pilot;
             var dir=pilot.forward;
-            float pace=pilot.speed,half=BodyLength(c)*.5f,width=BodyWidth(c)*.5f;
+            float pace=want,half=BodyLength(c)*.5f,width=BodyWidth(c)*.5f;
             var right=Life21Right(dir);
             // Only the first approach squarely behind a rolling car may touch its bumper.
             SolidShell();
@@ -247,12 +253,9 @@ namespace Amherst
                 Rage27BrakeFor(walker.map,c.lane,dir,right,half,width,ref pace);
                 if(walker.vel!=default)Rage27BrakeFor(walker.map+walker.vel*Rage27Predict,c.lane,dir,right,half,width,ref pace);
             }
-            float move=Mathf.Min(Rage27Step,pace*dt);
-            var nose=c.lane+dir*(move+half);
-            if(town.InBuilding(nose)||Swim21Holds(nose)||ParkedHitsCar(c.lane+dir*move,dir,half*2,width*2)){
-                pace=move=0;pilot.repath=Mathf.Min(pilot.repath,Rage27Wait);
-            }
-            c.braking=pace<c.speed;c.speed=pace;c.forward=dir;c.lane+=dir*move;c.traveled+=move;
+            Pursue79(pilot,Collide16Movers,target,pace,dt,c);
+            c.braking=pilot.speed<c.speed;c.speed=pilot.speed;c.forward=c.facing18=pilot.forward;
+            c.lane=c.at18=pilot.map;c.traveled=pilot.travel;c.steer79=pilot.steer79;
         }
         static void Rage27BrakeFor(Vector2 at,Vector2 map,Vector2 dir,Vector2 right,float half,float width,ref float pace){
             var rel=at-map;
@@ -316,7 +319,7 @@ namespace Amherst
                 if(rage27Guest==null&&Board18Busy)return;
                 rage27Stage=Rage27Stage.Fight;
                 Rage27Attack(rage27Slot,ref rage27Handled);
-                if(!rage27Handled)Street13Fighter(rage27Slot,f);
+                if(!rage27Handled)Street13Fighter(rage27Slot,f,rage27Peer);
                 return;
             }
             var dir=Direction(rage27Guest?.heading??heading);

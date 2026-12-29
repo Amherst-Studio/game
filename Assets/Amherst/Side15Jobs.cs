@@ -32,13 +32,15 @@ namespace Amherst
         }
 
         void Side15ToggleJob(Homecoming game,bool food){
+            if(game.RefuseOdd84(Homecoming.LaneOdd84.Job))return;
             if(side15RaceOn){game.Side15Tell("Finish the race first");return;}
             if(side15JobOn&&side15JobFood==food){Side15JobsClear("shift ended");game.Side15Tell(food?"Supper run ended":"Fare shift ended");return;}
             if(side15JobOn)Side15JobsClear("switched");
             if(game.Side15Walking){game.Side15Tell("Get in a car first");return;}
             side15JobOn=true;side15JobFood=food;side15JobMiss=0;side15JobCarry=false;
             if(food)side15FoodStreak=0;else side15TaxiStreak=0;
-            game.Side15Tell(food?"Hold 6 again to stop the supper run":"Hold 5 again to stop the fare shift");
+            game.Side15Tell(food?Pad16Hints.Either("Hold {Supper} again to stop the supper run","Hold Supper on the {Wheel} wheel again to stop the supper run"):
+                Pad16Hints.Either("Hold {Taxi} again to stop the fare shift","Hold Taxi on the {Wheel} wheel again to stop the fare shift"));
             Side15JobNext(game);
         }
 
@@ -78,13 +80,14 @@ namespace Amherst
             if(!side15JobCarry){
                 if((here-side15JobPick).sqrMagnitude<9*9&&pace<2.4f){
                     side15JobCarry=true;
+                    Homecoming.LifeFx82(side15JobFood?"fx.cratetap82":"fx.clothes",Valley.CarPos+Vector3.up,.22f);
                     Side15JobRoute(game,here,side15JobDrop);
                     side15JobMark=side15JobDrop;
                     side15JobLimit=Side15LimitSeconds(game,side15JobRoute);
                     side15JobLeft=side15JobLimit;
                     side15JobClock=0;side15JobHits=0;side15JobSmooth=0;
                     Side15JobText();
-                    Side15ChimePlay(side15Chime,.45f);
+                    Homecoming.Ui76("step");
                     game.Side15Tell(side15JobFood?"Order aboard":"Passenger aboard");
                 }
             }else if((here-side15JobDrop).sqrMagnitude<9*9&&pace<2.4f){
@@ -170,6 +173,7 @@ namespace Amherst
         }
 
         void Side15JobPay(Homecoming game){
+            Homecoming.LifeFx82("fx.notes",Valley.CarPos+Vector3.up,.21f);
             int streak=side15JobFood?side15FoodStreak:side15TaxiStreak;
             float early=side15JobLimit>1?Mathf.Clamp01(side15JobLeft/side15JobLimit):0;
             int basePay=side15JobFood?18:22;
@@ -180,7 +184,7 @@ namespace Amherst
             Side15Pay(game,pay,side15JobFood?"supper":"fare");
             if(side15JobFood){side15Foods++;side15FoodStreak++;}
             else{side15Fares++;side15TaxiStreak++;}
-            Side15ChimePlay(side15Chime,.55f);
+            Homecoming.Ui76("step");
             game.Side15Tell((side15JobFood?"Supper paid  $":"Fare paid  $")+pay+(streak>0?"   streak "+(streak+1):""));
         }
 
@@ -227,13 +231,6 @@ namespace Amherst
             set{if(side15Live!=null)side15Live.side15JobLimit=value;}
         }
 
-        void Side15DrawJobMark(){
-            if(!side15JobOn||side15Game==null||side15Game.TownData==null)return;
-            var data=side15Game.TownData;
-            var at=data.World(side15JobMark,1.4f+Mathf.Sin(Valley.Time*3f)*.15f);
-            if(!Valley.Visible(at,3))return;
-            var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,Valley.Time*40,0),Vector3.one*1.1f);
-            Side15Put(side15Spike,side15Glow,pose);
-        }
+
     }
 }
