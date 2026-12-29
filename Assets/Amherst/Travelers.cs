@@ -422,16 +422,19 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
-            reachMissing=Mathf.Min(.14f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius,turn),ArmShort(rig.right,midpoint,radius,turn))));
-            sightMissing=Mathf.Min(.06f,sightMissing+Mathf.Max(0,EyesLow(rig,wheel,radius,turn)));
+            if(Valley.Time<reachUntil){
+                reachMissing=Mathf.Min(.14f,reachMissing+Mathf.Max(0,Mathf.Max(ArmShort(rig.left,midpoint,radius,turn),ArmShort(rig.right,midpoint,radius,turn))));
+                sightMissing=Mathf.Min(.06f,sightMissing+Mathf.Max(0,EyesLow(rig,wheel,radius,turn)));
+            }
             PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
-        // What the arms of this body lack to the rim of this car, at any angle of the wheel. Measured on the posed body and
+        // What the arms of this body lack to the rim of this car, at any angle of the wheel. Measured on the posed body in
+        // the first second and
         // kept until the car or the person changes, so that breathing and steering do not move the seat.
-        float reachMissing,sightMissing,reachRadius;Vector3 reachWheel;int reachWho=-1;
+        float reachMissing,sightMissing,reachRadius,reachUntil;Vector3 reachWheel;int reachWho=-1;
         float ReachFor(Vector3 wheel,float radius){
-            if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=sightMissing=0;}
+            if(reachWho!=traveler||reachWheel!=wheel||reachRadius!=radius){reachWho=traveler;reachWheel=wheel;reachRadius=radius;reachMissing=sightMissing=0;reachUntil=Valley.Time+1;}
             return reachMissing;
         }
         // turn: how far the wheel is turned now, 1 at the stop. The driver leans in by up to 8 degrees there by himself.
