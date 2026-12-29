@@ -121,6 +121,7 @@ namespace Amherst
         }
         sealed class Coop16Guest {
             internal int cars128Id;
+            internal readonly Neighborhood.Seat124View seat124=new();
             internal CastRig double85;
             internal Vector2 echoAt85;
             internal float echoYaw85,echoStep85,echoSpeed85;
@@ -561,6 +562,7 @@ namespace Amherst
             at=data.spans.Position(g.parkedMap,g.parkDeck124,-.012f);
             turn=data.spans.Rotation(g.parkedMap,g.parkedHeading,g.parkDeck124);
         }
+        bool Seat124Near(Coop16Guest g)=>(g.map-player).sqrMagnitude<170*170;
         void Coop16ShowPlayer(Coop16Guest g,float dt){
             bool foot=(g.flags&F16Walking)!=0,triumph=(g.flags&F16Triumph)!=0,riding=(g.flags&F16Riding)!=0;
             var turn=foot?Quaternion.Euler(0,g.yaw*Mathf.Rad2Deg,0):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
@@ -568,17 +570,21 @@ namespace Amherst
             bool phone=Coop29Phone(g);
             bool own=!foot&&!triumph&&!riding&&g.pose.pose!=Lake27BoatPose&&(g.flags&F16Other)==0;
             bool parked=!own&&(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
+            // A parked personal car and a borrowed car can be visible at the same time.
+            g.seat124.shell=null;
+            g.seat124.glass=windshield;
+            var driver124=!phone&&Seat124Near(g)?g.seat124:null;
             if((!foot&&!triumph&&!riding&&!own&&g.pose.pose!=Lake27BoatPose||phone)&&near){
                 if(!phone)g.travel+=g.speed*dt;
                 var pose=Matrix4x4.TRS(g.at,turn,Vector3.one);
                 // Their place already counts the height: the wheels go back down to the road.
-                if(!phone&&g.takenLift!=0){
+                if(!phone){
                     g.motion.lean=Lean20Shape(g.type);
                     g.motion.Step(in pose,2.8f,dt);
                     g.motion.lift=Vector4.one*-g.takenLift;
                     Neighborhood.Motion18Give(in pose,in g.motion);
                 }
-                if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,cars128Id=phone?Cars128Phone(g.coop29Id):g.loan>=0?21000+g.loan:g.cars128Id,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
+                if(!Bus30Driver(g))town.passing.Add(new Neighborhood.PassingCar{type=g.type,seat124=driver124,cars128Id=phone?Cars128Phone(g.coop29Id):g.loan>=0?21000+g.loan:g.cars128Id,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
             }
             bool shell=own&&near||parked;
             var shellAt=g.at;
@@ -593,7 +599,7 @@ namespace Amherst
                     g.motion.lift=Vector4.one*-g.lift;Neighborhood.Motion18Give(in pose,in g.motion);
                 }
                 int spray78=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id].paint:0;
-                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,cars128Id=Cars128Own(g.coop29Id,g.shape78),paint=11600+(spray78>0?5+spray78:g.finish+(g.faded124?Faded124:0)),travel=g.travel,
+                town.passing.Add(new Neighborhood.PassingCar{type=g.shape78,seat124=parked?null:driver124,cars128Id=Cars128Own(g.coop29Id,g.shape78),paint=11600+(spray78>0?5+spray78:g.finish+(g.faded124?Faded124:0)),travel=g.travel,
                     braking=!parked&&(g.flags&F16Braking)!=0,parked=parked,pose=pose,lift=parked?g.lift:0});
             }
             if(g.elapsed52<0&&g.open52.on&&Preview94(g.coop29Id,out _)<=0&&(g.bailKind70!=32||g.bailDoor70<=0||!near))g.Stop52();
@@ -619,6 +625,7 @@ namespace Amherst
                 if(parked)shellAt.y+=g.lift;
                 else g.travel+=g.speed*dt;
                 g.shell.SetPositionAndRotation(shellAt,shellTurn);
+                if(!parked)g.seat124.shell=g.shell;
                 Summon124Wheels(g,parked,Wreck31At(Wreck31Own(g.coop29Id)));
             }
             if(shell){
@@ -716,18 +723,27 @@ namespace Amherst
                     }
                 }else if(!Coop29Phone(g))near=false;
             }
-            bool show=near&&(g.map-player).sqrMagnitude<170*170;
+            bool show=near&&Seat124Near(g);
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
             if(!show){g.Stop52();rig.steps48.Clear48();Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
-                bool gt=!riding&&g.shape78<0&&(g.flags&(F16Coupe|F16Other))==0;
-                var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
                 bool driving52=!riding&&!triumph&&!boat&&!bus&&!Bus30Driver(g);
-                int fleet78=(g.flags&F16Other)!=0?g.type:g.shape78;
-                var body52=driving52&&fleet78>=0?Cars18.Body(fleet78):null;
-                if(body52!=null)seat=body52.Seat+new Vector3(0,.088f,.005f);
+                bool borrowed=(g.flags&F16Other)!=0;
+                int fleet78=borrowed?g.type:g.shape78;
+                // A rare street car carries its coupe or GT body in the paint byte.
+                int rare124=driving52&&borrowed?RareModel78(g.type,g.paint):-1;
+                bool gt=rare124==1||!riding&&g.shape78<0&&(g.flags&(F16Coupe|F16Other))==0;
+                var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
+                var body52=driving52&&fleet78>=0&&rare124<0?Cars18.Body(fleet78):null;
+                if(driving52&&fleet78>=0){
+                    // Follow the same pitch and roll as the cushion and wheel.
+                    var pose=Matrix4x4.TRS(at,facing,Vector3.one);
+                    var cabin=g.motion.Body(in pose);
+                    at=cabin.GetPosition();facing=cabin.rotation;
+                    if(body52!=null)seat=body52.Seat+new Vector3(0,.088f,.005f);
+                }
                 if(bus)seat=Bus30Place(g.coop29Id);
                 else if(boat)seat=riding?Coop29Passenger((g.ride>>4)&3,true):Lake27Table.Seat+new Vector3(0,.1f,.02f);
                 else if(riding){

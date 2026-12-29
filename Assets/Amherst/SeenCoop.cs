@@ -338,9 +338,17 @@ namespace Amherst
             Coop16OnRoad(coop16Town,lead?0:12);      // the one who drives off is in front
             yield return Coop16Wait(4);
             yield return Coop16Stage(61);
-            Coop16Check(other.shell&&other.shell.gameObject.activeSelf&&
-                (other.shell.position-other.at).sqrMagnitude<.25f&&other.rig!=null&&other.rig.body.gameObject.activeSelf&&
-                (other.rig.pelvis.position-other.at).magnitude<1.4f,"sees the other sitting in their car");
+            var shell=other.seat124.shell;
+            var body=other.rig?.body;
+            var pelvis=other.rig?.pelvis;
+            bool shown=shell&&shell.gameObject.activeSelf&&shell.gameObject.activeInHierarchy;
+            bool seated=body&&body.gameObject.activeSelf&&body.gameObject.activeInHierarchy;
+            float offset2=shell?(shell.position-other.at).sqrMagnitude:float.PositiveInfinity;
+            float distance=pelvis?(pelvis.position-other.at).magnitude:float.PositiveInfinity;
+            Coop16Check(shown,"sees the other's car shell",$"active={(shown?1:0)} shape={other.shape78} type={other.type}");
+            Coop16Check(offset2<.25f,"other car shell within 0.5 m",$"distance_m={Mathf.Sqrt(offset2):F4}");
+            Coop16Check(seated,"sees the other driver's body",$"active={(seated?1:0)} person={other.person}");
+            Coop16Check(distance<1.4f,"other driver's pelvis within 1.4 m",$"distance_m={distance:F4}");
             yield return Coop29Photo((lead?"lead":"follow")+"-car",other.at+Vector3.up*.8f,
                 Quaternion.Euler(0,other.yaw*Mathf.Rad2Deg+55,0)*new Vector3(0,1.2f,5.5f));
             yield return Coop16Stage(62);

@@ -83,7 +83,7 @@ namespace Amherst
         internal void EndBodies78(){
             foreach(var item in bodies78)if(!item.used78&&item.root78.gameObject.activeSelf)item.root78.gameObject.SetActive(false);
         }
-        internal void StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned){
+        internal Transform StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned){
             StreetBody78 item=null;
             foreach(var entry in bodies78)if(!entry.used78&&entry.model78==model){item=entry;break;}
             if(item==null){
@@ -106,6 +106,7 @@ namespace Amherst
                 item.wheels78[i].SetLocalPositionAndRotation(at+Vector3.up*motion.lift[i],
                     turn*spin*Quaternion.Euler(0,model==1&&i<2?30:0,0));
             }
+            return item.root78;
         }
         float RareDistance78(Vector2 at)=>coop16On?Coop16Nearest2(at):(at-player).sqrMagnitude;
         void RareDrive78(Neighbor car,Vector2 toPlayer){

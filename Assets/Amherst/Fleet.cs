@@ -8,6 +8,11 @@ using Object=UnityEngine.Object;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
+        // The occupied shell can be a whole car, a set of moving doors or a dented mesh.
+        internal sealed class Seat124View {
+            internal Transform shell;
+            internal Material glass;
+        }
         // The map and its colliders continue to own every parked transform.
         // All moving and parked cars use the same immutable body and wheel set.
         sealed partial class StreetFleet {
@@ -35,7 +40,7 @@ namespace Amherst {
             // Moving car detail distances in meters.
             const float MovingNear=24,MovingMiddle=68;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
-            // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
+            // Keep individual renderers for friends, damaged cars and moving doors.
             Transform home18;
             Transform Home18=>home18?home18:home18=new GameObject("Street cars").transform;
             internal sealed class Dented18 {
@@ -44,7 +49,7 @@ namespace Amherst {
                 public bool wanted,deform124Dark;
                 public MeshRenderer view,deform124Window;
             }
-            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark,bool open126)> dented=new List<(Mesh,Mesh,int,int,Matrix4x4,bool,bool)>(8);
+            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark,bool open126,Seat124View driver)> dented=new(8);
             readonly List<Dented18> dents18=new List<Dented18>(8);
             public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             public Mesh Deform124Glass(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].windows;
@@ -240,12 +245,13 @@ namespace Amherst {
                 Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0,bool cars128Bay=false){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null,int cars128Id=0,bool cars128Bay=false,Seat124View seat124=null){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
                 if(d<45*45)Homecoming.Game?.Deform129Near(id,d);
-                if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
+                // A friend's car stays active behind the camera just like the driver. Unity culls its renderers.
+                if(d>520*520||seat124==null&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
 #if AMHERST_TESTS
                 Hitch36.Current?.Vehicle(id);
 #endif
@@ -291,29 +297,33 @@ namespace Amherst {
                 int rare78=Homecoming.RareModel78(id,color);
                 if(rare78>=0&&Homecoming.Game!=null){
                     if(show128>0)cars128Kit.Sport(body,rare78,style128,show128);
-                    Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
+                    var rare=Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true);
+                    if(seat124!=null)seat124.shell=rare;
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
                 Transform[] panels128=null;
                 if(burnt){
-                    if(dent)dented.Add((dent,pane,finish,-1,body,false,false));
+                    if(dent)dented.Add((dent,pane,finish,-1,body,false,false,seat124));
                     else q.burnt.Add(at);
                 }
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
                     panels128=ready.parts;
+                    if(seat124!=null)seat124.shell=ready.root;
                     opened18.Add((id,finish,state,body,ready,open52,fabric128));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
-                    if(dent)dented.Add((dent,pane,finish,state,body,false,true));
+                    if(dent)dented.Add((dent,pane,finish,state,body,false,true,null));
                     if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
                 }
                 else{
                     if(pieces)open52.preparing38=true;
                     if(d<196||open52!=null)Queue64(id,fabric128,at,open52==Player18);
                     const int bulbs=Deform124Solver.LeftLamp|Deform124Solver.RightLamp;
-                    if(dent!=null)dented.Add((dent,pane,finish,state,body,(broken&bulbs)==bulbs,false));
-                    else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
-                    if(!dent||!pane)q.panes.Add(at);
+                    if(dent||seat124!=null){
+                        // Use the same car and glass mounts for a driver before and after a dent.
+                        dented.Add((dent?dent:q.shell,pane?pane:seat124!=null?q.windows:null,finish,state,body,(broken&bulbs)==bulbs,false,seat124));
+                    }else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
+                    if(seat124==null&&(!dent||!pane))q.panes.Add(at);
                 }
                 int slot128=show128>0?cars128Kit.Body(id,body,style128,show128,bend128,panels128):-1;
                 var size=sizes[id];
@@ -401,12 +411,12 @@ namespace Amherst {
                 foreach(var car in dented){
                     Car10Count(car.shell,1);
                     Dented18 d=null;
-                    foreach(var one in dents18)if(one.shell==car.shell){d=one;break;}
+                    // Two players can drive identical stock meshes.
+                    foreach(var one in dents18)if(!one.wanted&&one.shell==car.shell){d=one;break;}
                     d??=Deform129Stand(car.shell,car.pane);
                     d.wanted=true;
                     var view=d.view;
-                    var changed=d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark;
-                    if(changed){
+                    if(d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark){
                         Wear18(view,car.shell,d.finish=car.finish,d.state=car.state,d.deform124Dark=car.dark);
                         Homecoming.Game?.Deform124Pane(car.shell,view.transform,car.state<0?Deform124Char():trims[car.state]);
                     }
@@ -414,19 +424,20 @@ namespace Amherst {
                         d.deform124Pane=car.pane;
                         if(d.deform124Window)Object.Destroy(d.deform124Window.gameObject);
                         if(car.pane)d.deform124Window=Doors18.Stand(view.transform,car.pane,ShadowCastingMode.Off,glass);
-                        changed=true;
                     }
                     bool first=!view.gameObject.activeSelf;
                     if(view.enabled==car.open126)view.enabled=!car.open126;
                     Doors18.Moves(view,!first);
                     if(car.pane&&d.deform124Window){
-                        if(changed)d.deform124Window.sharedMaterial=car.state<0?Deform124Char():glass;
+                        var window=car.state<0?Deform124Char():car.driver?.glass??glass;
+                        if(d.deform124Window.sharedMaterial!=window)d.deform124Window.sharedMaterial=window;
                         if(d.deform124Window.enabled==car.open126)d.deform124Window.enabled=!car.open126;
                         Doors18.Moves(d.deform124Window,!first);
                         Car10Count(car.pane,1);
                     }
                     view.transform.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
                     if(first)view.gameObject.SetActive(true);
+                    if(car.driver!=null)car.driver.shell=view.transform;
                 }
                 for(int i=dents18.Count-1;i>=0;i--){
                     var d=dents18[i];if(d.wanted)continue;
@@ -483,6 +494,7 @@ namespace Amherst {
         public struct PassingCar {
             public int type,paint;
             internal int cars128Id;
+            internal Seat124View seat124;
             public Matrix4x4 pose;
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;

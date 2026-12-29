@@ -57,10 +57,9 @@ namespace Amherst
                 bool loaded53,tip53;
                 Vector3 point53;
                 internal Vector3 Goal53(BodySide leg,bool down,bool toe,Vector3 mark){
-                    var support=toe?leg.toe.position:leg.ankle.position;
                     if(!loaded53||toe!=tip53)point53=mark;
                     loaded53=down;tip53=toe;
-                    return leg.ankle.position+(point53-support);
+                    return toe?leg.ankle.position+(point53-leg.toe.position):point53;
                 }
             }
             internal const float Take55=.19f,Release55=.15f;
@@ -299,7 +298,8 @@ namespace Amherst
                     var upright=entering?b.localRotation:Quaternion.Slerp(b.localRotation,destination[i],leave);
                     b.localRotation=Quaternion.Slerp(upright,entering?destination[i]:source[i],sit);
                 }
-                Scale(Mathf.Lerp(size,seatSize,sit));
+                // Restore walking size before the first sole takes weight.
+                Scale(Mathf.Lerp(size,seatSize,entering?sit:Ease(Plant124First,.94f,inside)));
                 rig.body.rotation=Quaternion.Slerp(rotation,frame*seatTurn,sit);
                 float begin55=entering?Mathf.Max(-walk,-.22f):0;
                 float open=Ease(begin55,Take55,t)*(1-Ease(Open18Long,Open18Long+.28f,t));
@@ -362,15 +362,15 @@ namespace Amherst
                 rig.body.position-=frame*Vector3.up*(duck*(1-Ease(.90f,1,inside)));
                 outerDown=innerDown=false;
                 if(settle>0||entering&&farSet){
-                    float lead=Mathf.InverseLerp(.035f,.70f,inside),trail=Mathf.InverseLerp(.37f,.99f,inside);
+                    float lead=Mathf.InverseLerp(.035f,.70f,inside),trail=Mathf.InverseLerp(Plant124First,.99f,inside);
 #if AMHERST_TESTS
                     crossingNear53=lead>0&&lead<1;
                     crossingFar53=trail>0&&trail<1;
 #endif
                     // Carry the heels through the footwell before lifting them over the sill.
                     var shift127=across127?bench-seat:Vector3.zero;
-                    var near=Foot(Local(nearPlant),first+shift127,lead,inner,size);
-                    var far=Foot(Local(farPlant),second+shift127,trail,outer,size);
+                    var near=Foot(nearPlant,first+shift127,lead,inner,size);
+                    var far=Foot(farPlant,second+shift127,trail,outer,size);
                     if(forced94){
                         float step=Ease(.55f,.96f,u);
                         near+=frame*new Vector3(-side*.13f*(1-step)*Ease(.30f,.55f,u),.095f*Mathf.Sin(Mathf.PI*step),0);
@@ -388,7 +388,8 @@ namespace Amherst
                         near.y+=.06f*Mathf.Sin(Mathf.PI*plant);
                         far.y+=.09f*Mathf.Sin(Mathf.PI*weight);
                     }
-                    float sink=Mathf.Max(Folk9Drop(inner,near)*plant*(1-lead),Folk9Drop(outer,far)*weight*(1-trail));
+                    float sink=entering?Mathf.Max(Folk9Drop(inner,near)*plant*(1-lead),Folk9Drop(outer,far)*weight*(1-trail)):
+                        Plant124Drop(near,far,plant,weight,lead,trail);
                     rig.body.position-=Vector3.up*sink;
                     float land53=Ease(-.18f,-.05f,t);
                     // The seated clip moves with the hips. Keep the pedals fixed until the slide ends.
@@ -428,7 +429,8 @@ namespace Amherst
                 // Transfer the support error to the root instead of snapping the knee back.
                 if(innerDown!=outerDown){
                     var error=innerDown?nearGoal53-inner.ankle.position:farGoal53-outer.ankle.position;
-                    error.y=0;
+                    // On exit the first heel bears the weight until the other one lands.
+                    if(entering)error.y=0;
                     rig.body.position+=error;
                 }
                 if(forced94)game.Plant97(rig,side<0?outerDown:innerDown,side<0?innerDown:outerDown,false);
@@ -505,13 +507,24 @@ namespace Amherst
                 p.x=side*Mathf.Max(width+.24f,p.x*side);
                 return World(p);
             }
-            Vector3 Foot(Vector3 outside,Vector3 pedal,float k,BodySide leg,float size){
+            // Start down as the heel clears the sill. The knee needs time to unfold before contact.
+            const float Plant124First=.37f,Plant124Descent=.5f;
+            float Plant124Drop(Vector3 near,Vector3 far,float plant,float weight,float lead,float trail){
+                float support=Folk9Drop(outer,far)*weight*(1-Ease(0,Plant124Descent,trail));
+                float transfer=1-Ease(0,Plant124Descent,lead);
+                if(transfer<=0)return support;
+                // Ease into the two-foot stance before touchdown so the supporting knee can keep up.
+                float drop=Folk9Drop(inner,outerDown?nearPlant:near)*plant;
+                return outerDown?Mathf.Lerp(support,Mathf.Max(support,drop),transfer):Mathf.Max(support,drop*transfer);
+            }
+            Vector3 Foot(Vector3 mark,Vector3 pedal,float k,BodySide leg,float size){
+                if(k==0)return mark;
+                var outside=Local(mark);
                 // Keep the shoe forward of the hip while the knee folds over the sill.
                 var crossing=new Vector3(side*width,sill+.165f+leg.heelHeight*size,Mathf.Max(stand.z+.34f,seat.z+.16f));
                 var p=Vector3.Lerp(outside,crossing,Ease(.19f,.55f,k));
                 p=Vector3.Lerp(p,pedal,Ease(.55f,.98f,k));
-                // A quick lift on the high sill pulls a short rider off the trailing heel.
-                float liftEnd=Door128RaisedGrip&&leg==outer?.36f:.31f;
+                float liftEnd=!entering?Plant124Descent:Door128RaisedGrip&&leg==outer?.36f:.31f;
                 p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,liftEnd,k));
                 p.y=Mathf.Lerp(p.y,pedal.y,Ease(.74f,1,k));
                 // Keep the heel up until the whole shoe has crossed the lip.
