@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #242 Service tunnel integration | Codex | Assets/Amherst/ServiceTunnels.cs, Assets/Amherst/ServiceTunnels.cs.meta, Assets/Amherst/TunnelDriver.cs, Assets/Amherst/TunnelDriver.cs.meta, Assets/Amherst/TunnelProbe.cs, Assets/Amherst/TunnelProbe.cs.meta, Assets/Amherst/SurveyTerrain.cs, Assets/Amherst/Streaming.cs, Assets/Amherst/Neighborhood.cs, Assets/Amherst/WorldData.cs, Assets/Amherst/BoltwoodGarage.cs, Assets/Amherst/BoltwoodSupport.cs, Assets/Amherst/Homecoming.cs, Assets/Amherst/Switch30.cs, Assets/Amherst/Switch30Flight.cs, Assets/Amherst/Move10.cs, Assets/Amherst/ShotTour.cs | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
