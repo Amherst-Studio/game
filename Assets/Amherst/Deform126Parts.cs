@@ -215,7 +215,8 @@ namespace Amherst
             }
         }
         void Deform126Dispose(){
-            foreach(var p in deform126Loose)if(p!=null){Destroy(p.mesh);Destroy(p.rigid.gameObject);}
+            // Leaving the game removes the loose parts before this runs.
+            foreach(var p in deform126Loose)if(p!=null){Destroy(p.mesh);if(p.rigid)Destroy(p.rigid.gameObject);}
             System.Array.Clear(deform126Loose,0,deform126Loose.Length);
             if(deform126Metal)Destroy(deform126Metal);
         }
