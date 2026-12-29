@@ -15,10 +15,8 @@ namespace Amherst
         float Swim21Body=>1.35f*PlayerSize;
         const float Swim21Slow=1.3f,Swim21Fast=2.1f,Swim21Under=1f;
         const float Swim21Lungs=25,Swim21Complain=90,Swim21Hurting=180,Swim21Ledge=1.2f;
-        struct Swim21Ring { public Vector2 at;public float level,born;public bool foot; }
-        readonly Swim21Ring[] swim21Rings=new Swim21Ring[10];
-        int swim21Next,swim21Splashes,swim21Lines,swim21Hops;
-        float swim21Surf,swim21Dive,swim21Breath=Swim21Lungs,swim21Wind=12,swim21Cold,swim21Wet,swim21Clock;
+        int swim21Splashes,swim21Lines,swim21Hops;
+        float swim21Surf,swim21Dive,swim21Breath=Swim21Lungs,swim21Wind=12,swim21Cold,swim21Wet;
         float swim21Stuck,swim21Barred,swim21Offer,swim21Look,swim21Stroke,swim21Drown,swim21Chill,swim21Since;
         bool swim21Known,swim21Live,swim21Rising,swim21CanClimb,swim21Said,swim21Gasping,swim21Jumped;
         // For Skills16: rises with every rescue, which is not ground the player covered.
@@ -76,24 +74,19 @@ namespace Amherst
         void Swim21Watch(float dt){
             if(!Swim21On||m10State!=M10.Ground&&m10State!=M10.Land&&m10State!=M10.Stagger&&m10State!=M10.Roll)return;
             float deep=Swim21Immersion();
-            bool river=deep>.045f&&deep<Swim21Float&&town.FortWater(player,out _);
-            FortSteps(dt,river?deep:0,m10Y+deep);
-            if(river||deep<=.08f)return;
-            float level=m10Y+deep;
-            if(deep>=Swim21Float){swim21Surf=level;Swim21Enter(0);Swim21Splash(player,level,8,.3f);return;}
-            float speed=m10Vel.magnitude;
-            if(speed<.25f)return;
-            swim21Stroke+=dt*Mathf.Max(.8f,speed);
-            if(swim21Stroke>.8f){swim21Stroke=0;Swim21Splash(player,level,deep<.5f?5:3,.18f);}
+            WaterContact(dt,deep<Swim21Float?deep:0,m10Y+deep);
+            if(deep<Swim21Float)return;
+            swim21Surf=m10Y+deep;
+            Swim21Enter(0);
+            Swim21Splash(player,swim21Surf,8,.3f);
         }
-        void Swim21Splash(Vector2 at,float level,int count,float reach,bool foot=false){
+        void Swim21Splash(Vector2 at,float level,int count,float reach){
+            if(count<=0)return;
             swim21Splashes++;
-            swim21Rings[swim21Next]=new Swim21Ring{at=at,level=level,born=swim21Clock,foot=foot};
-            swim21Next=(swim21Next+1)%swim21Rings.Length;
             if(Valley.Headless)return;
-            if(!foot&&kitSpray18!=null&&OnSpray18)kitSpray18.Swim21Splash(new Vector3(at.x,level,-at.y),count,count>10?.3f:.14f,reach);
-            // Wading sounds follow the planted shoe, swimming follows the splash.
-            if(!foot&&reach>=.2f)townAudio?.Swim21Step(at.x,at.y,count>10?9:-2);
+            float power=Mathf.Clamp(count*.085f,.25f,1f);
+            town.WaterKick(at,m10Vel.normalized,power);
+            WaterSpray(at,level,m10Vel.normalized,power,sound:reach>=.2f);
         }
 
         // ------------------------------------------------------------ swimming
@@ -240,7 +233,6 @@ namespace Amherst
             if(!swim21Probed){swim21Probed=true;if(testing&&Valley.Has("-swim21Probe"))StartCoroutine(Swim21Probe());else if(testing&&Valley.Has("-swim30Probe"))StartCoroutine(Swim30Probe());}
 #endif
             if(!Swim21On||dt<=0)return;
-            swim21Clock+=dt;
             float deep=Swim21Immersion();
             bool swimming=Swim21Swimming,under=swimming&&swim21Dive>.35f;
             if(!(swimming&&m10InRun&&m10InDir.sqrMagnitude>.01f))swim21Wind=Mathf.Min(Swim21WindMost,swim21Wind+dt*(swimming?.6f:2));
@@ -305,22 +297,6 @@ namespace Amherst
             if(!Swim21On||!walking||inspecting)return;
             bool swimming=Swim21Swimming;
             if(swimming&&lens.transform.position.y<swim21Surf)Fill(0,0,W,H,new Color(.02f,.11f,.12f,.55f));
-            // Rings spreading on the surface.
-            for(int i=0;i<swim21Rings.Length;i++){
-                var ring=swim21Rings[i];
-                float age=swim21Clock-ring.born;
-                if(ring.born<=0||age>1.4f||age<0)continue;
-                if(ring.foot&&age>1)continue;
-                var c=Milk;c.a=ring.foot?.29f*(1-age):.42f*(1-age/1.4f);
-                float radius=ring.foot?.11f+.52f*age:.62f+.8f*age;
-                // From outside the shoulders: this is drawn over the swimmer.
-                for(int k=0;k<60;k++){
-                    float a=k*(2*Mathf.PI/60);
-                    var p=ring.at+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius;
-                    if(ring.foot&&town.FortGround(p)>=ring.level)continue;
-                    Circle(SkipPixel(p,ring.level+.012f),.9f,c,dot);
-                }
-            }
             if(!swimming)return;
             if(swim21Breath<Swim21Lungs-.05f){
                 float part=Mathf.Clamp01(swim21Breath/Swim21Lungs);
