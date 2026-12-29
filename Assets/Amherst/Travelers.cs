@@ -86,7 +86,7 @@ namespace Amherst {
             internal Vector3 last79;
             internal float plant79;
             internal int holdFrame116=-2;
-            internal bool gun116;
+            internal bool gun116,eyes116;
             internal Vector3 grip116;
             internal Quaternion turn116,hand116;
             public readonly Transform body,pelvis,head,spine;
