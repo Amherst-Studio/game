@@ -239,9 +239,10 @@ namespace Amherst
             foreach(var data in Data.lakes.sectors){
                 var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points,triangles=data.indices};
                 WaterFrame(wet,data.points);
-                wet.RecalculateBounds();wet.UploadMeshData(true);
+                wet.RecalculateBounds();wet.UploadMeshData(false);
                 var face=Make(transform,"Reservoir · open water",wet,lake);face.GetComponent<MeshRenderer>().Unbounced();
                 face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                WaterRegister(face,Vector2.zero);
                 openWater.Add(wet);
             }
             Data.lakes.sectors.Clear();

@@ -4,7 +4,8 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        readonly Mesh[] stones=new Mesh[6];
+        const int BankShapes=6, RiverShapes=4;
+        readonly Mesh[] stones=new Mesh[BankShapes+RiverShapes];
         Material mineral;
         void RockKit(){
             var tex=Resources.Load<Texture2D>("BankGranite");
@@ -13,7 +14,7 @@ namespace Amherst
             // cleaved planes and a beveled crown. UVs stay inside one swatch.
             var random=new System.Random(17391);
             float R()=>(float)random.NextDouble();
-            for(int k=0;k<stones.Length;k++){
+            for(int k=0;k<BankShapes;k++){
                 var v=new List<Vector3>();var uv=new List<Vector2>();var tris=new List<int>();
                 int sides=6+k%3;
                 var ring=new Vector3[3,sides];
@@ -46,6 +47,7 @@ namespace Amherst
                 var mesh=stones[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=v.ToArray(),uv=uv.ToArray(),triangles=tris.ToArray()};
                 mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
             }
+            for(int k=0;k<RiverShapes;k++)stones[BankShapes+k]=WaterBoulder(k);
         }
         void RockBank(Block block,Vector2 origin,Vector2[] shore){
             bool onDam=origin.x>13745&&origin.x<14410&&origin.y>11354&&origin.y<12161;
@@ -77,7 +79,7 @@ namespace Amherst
                     }
                     float w=revetment?.92f+.53f*R():.18f+.84f*R()*R();
                     float h=w*(.43f+R()*.49f)*(revetment?.83f:1);
-                    int id=rng.Next(stones.Length);
+                    int id=rng.Next(BankShapes);
                     var group=groups[id]??=new List<Matrix4x4>();
                     float angle=360*R();
                     var rot=Quaternion.Euler(-14+R()*28,angle,-12+R()*24);
@@ -94,6 +96,7 @@ namespace Amherst
                     block.shingle.Add((i,poses));
                 }
             }
+            WaterStones(block);
             BedStones18(block,origin);
         }
     }

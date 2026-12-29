@@ -84,22 +84,22 @@ namespace Amherst
             int queue=m.renderQueue;
             m.shader=waterGraph18;m.renderQueue=queue;
             m.SetTexture("_Ripples",old.GetTexture("_BumpMap"));
-            m.SetTexture("_FoamMap",Resources.Load<Material>("Fx/Falls").GetTexture("_BaseMap"));
+            m.SetTexture("_FoamMap",kind==WaterKind18.Falling?Resources.Load<Material>("Fx/Falls").GetTexture("_BaseMap"):FrothMap());
             bool falls=kind==WaterKind18.Falling,flows=kind==WaterKind18.Flowing;
             // The alpha of a colour is how much it hides: of the bottom near the shore, and where the water is deep.
-            m.SetColor("_Shallow",falls?new Color(.30f,.42f,.43f,.55f):new Color(.16f,.25f,.21f,.45f));
-            m.SetColor("_Deep",falls?new Color(.30f,.42f,.43f,.55f):new Color(.085f,.17f,.17f,.92f));
+            m.SetColor("_Shallow",falls?new Color(.30f,.42f,.43f,.55f):new Color(.17f,.225f,.162f,.79f));
+            m.SetColor("_Deep",falls?new Color(.30f,.42f,.43f,.55f):new Color(.076f,.14f,.13f,.98f));
             m.SetColor("_FoamColor",new Color(.74f,.84f,.86f,.95f));
-            m.SetFloat("_Clear",.5f);
+            m.SetFloat("_Clear",falls?.5f:.32f);
             // Straight down to the bottom, or for the upright sheet of the falls along the view to the stone behind it,
             // which is only a few centimetres away.
             m.SetFloat("_Falling",falls?1:0);
             m.SetFloat("_Shore",falls?.02f:.12f);
             m.SetFloat("_FoamDepth",flows?.2f:.1f);
-            m.SetFloat("_FoamEdge",falls?0:flows?.45f:.15f);
+            m.SetFloat("_FoamEdge",falls?0:flows?.63f:.35f);
             m.SetFloat("_FoamSheet",falls?1:0);
-            m.SetFloat("_Smoothness",falls?.55f:.94f);
-            m.SetFloat("_BumpScale",falls?.65f:.15f);
+            m.SetFloat("_Smoothness",falls?.55f:flows?.94f:.81f);
+            m.SetFloat("_BumpScale",falls?.65f:.105f);
             // One unit of the lakes' and the river's map is 6 m, and a layer moves against its flow. The river runs west.
             // On the falls the map is the water's travel time in seconds, so one unit a second is its true speed.
             m.SetVector("_TilingA",Vector2.one);
