@@ -74,7 +74,7 @@ namespace Amherst
         // RouteBetween follows the right lane. For a pass, aim relative to the
         // local road center so the offset survives changes to the lane width.
         internal float ClubCruise,ClubCornerLimit,ClubBrakeRate;
-        float clubLine,clubMerge,clubExit,clubBend;
+        float clubLine,clubMerge,clubExit,clubBend,clubGridWait;
         int clubTrace;
         // Score a set of possible lines against the same obstacle shapes and
         // vehicle list used by the game. Only the pilot reads these scores.
@@ -95,9 +95,12 @@ namespace Amherst
             // Once between the streams, switching shoulders is too abrupt
             // at speed. Stay near the centre until there is room to turn.
             float reach=Mathf.Lerp(1.35f,4.5f,Mathf.Max(pass,sweep));
-            if(clubBend!=0&&along>=490&&along<533){
-                lane=.45f;
-                reach=.9f;
+            if(clubBend!=0&&along>=490){
+                // Let the car straighten over the crest, then give it room
+                // to pass a queue on either side before the hairpin.
+                float room=Mathf.InverseLerp(516,530,along)*Mathf.InverseLerp(584,562,along);
+                lane=Mathf.Lerp(.45f,clubExit,room);
+                reach=Mathf.Lerp(.9f,4.5f,room);
             }
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
@@ -237,7 +240,11 @@ namespace Amherst
                     // passing the three rivals. The mission still owns the road.
                     // Keep the passing side, merge point and cruising
                     // speed paired. Each attempt starts a fresh mission.
+                    int attempt=0;
                     foreach(var plan in DrivingPlans(id)){
+                        // Stagger entry before the countdown so we encounter
+                        // moving traffic at different points along the course.
+                        clubGridWait=1+1.25f*((attempt++/3)%5);
                         while(street13Outcome!=0)yield return null;
                         street13Health=Street13MaxHealth;
                         clubLine=plan.line;
@@ -259,11 +266,10 @@ namespace Amherst
 
         static System.Collections.Generic.IEnumerable<(float cruise,float line,float merge,float exit,float bend,float corner,float brake)> DrivingPlans(int id){
             if(id==2){
-                foreach(float side in new[]{4.5f,-4.5f,4.05f,-4.05f}){
-                    yield return (43.5f,4.5f,53,0,side,135,17);
-                    yield return (42f,4.5f,56,.45f,side,136,16);
-                    yield return (44f,4.5f,54,.45f,side,130,16);
+                foreach(float side in new[]{-4.5f,-4.05f,-4.5f,-4.05f,-4.5f,-4.05f}){
+                    yield return (44f,4.5f,54,.45f,side,135,17);
                     yield return (43f,4.5f,56,.45f,side,135,16);
+                    yield return (43.5f,4.5f,53,0,side,136,17);
                 }
             }else{
                 foreach(float side in new[]{-4.5f,4.5f}){
@@ -301,7 +307,7 @@ namespace Amherst
                 Place(start,bearing);
                 ClubFreshStart();
                 Engage();
-                yield return new WaitForSeconds(1);
+                yield return new WaitForSeconds(Application.isBatchMode?clubGridWait:1);
                 if(!host.ClubStartRace(this,id))Tell("Stop at the start gate to enter the race",3);
             } finally { ClubHatchBusy=false; ClubRestoreRoad(); }
         }
@@ -328,7 +334,7 @@ namespace Amherst
             clubRace=host;
             float begin=Time.fixedTime;
             int lastGate=0;
-            Debug.Log($"CLUBRACE start {host.ClubName(id)} {host.ClubLength:F0} m gates {gates} {tune18.Power/1000:F1} kW traffic {!trafficNone} cars {traffic.Count} line {clubLine} cruise {ClubCruise} merge {clubMerge} sweep {clubBend}");
+            Debug.Log($"CLUBRACE start {host.ClubName(id)} {host.ClubLength:F0} m gates {gates} {tune18.Power/1000:F1} kW traffic {!trafficNone} cars {traffic.Count} line {clubLine} cruise {ClubCruise} merge {clubMerge} sweep {clubBend} wait {clubGridWait}");
             while(host.ClubRacing&&Time.fixedTime-begin<90){
                 if(lastHit!=Side15Impacts){
                     lastHit=Side15Impacts;
