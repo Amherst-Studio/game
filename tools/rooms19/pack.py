@@ -80,7 +80,7 @@ def weld(pos, nrm, tan, uv, col):
 
 
 def read_rooms(folder):
-    # The runtime catalog has only a lift flag. Every other value becomes a fade.
+    # A walk-through entry must declare its mechanism. Never silently convert it to a fade.
     # Validate the whole set before replacing even the first existing room binary.
     rooms = []
     for filename in sorted(os.listdir(folder)):
@@ -90,9 +90,10 @@ def read_rooms(folder):
             info = json.load(source)
         access = info.get('access')
         if (not isinstance(access, dict) or access.get('enabled', True) is not True
-                or access.get('way') not in ('fade', 'lift')):
+                or access.get('way') not in ('fade', 'lift', 'walk')
+                or (access['way'] == 'walk' and access.get('doorType') not in ('hinge', 'sliding'))):
             raise ValueError(f'{filename}: disabled or unsupported access. '
-                             'Use an approved fade or lift room before packing.')
+                             'Check entry type and mechanism before packing.')
         rooms.append((filename[:-5], info))
     return rooms
 
@@ -184,6 +185,8 @@ def room_json(info):
                           range=l['range'], cone=l.get('cone') or 0, aim=l.get('aim') or []) for l in info['lights']],
              stories=[dict(x=s['x'], y=s['y'], z=s['z'], text=us(s['text'])) for s in info['stories']],
              entries=[dict(name=e['name'], x=e['x'], y=e['y'], heading=e['heading'], floor=e['floor']) for e in info.get('entry', [])])
+    if info['access']['way'] == 'walk':
+        r['doorType'] = info['access']['doorType']
     return r
 
 
@@ -222,6 +225,8 @@ def signs(name, sheet):
         key, note = 'chess', lettered(220, 120, '#f2e9c8', 21, 4, [(110, 12 + i * 27, t, s, '#23262e', 2, i, 'c') for i, (t, s) in
                                       enumerate((('DO NOT TOUCH.', 17), ('IT IS HIS MOVE', 15), ('SINCE SEPT 9', 14), ('HE IS THINKING.', 13)))])
     elif name == 'sign_library':
+        if 'gap' not in rects:
+            return sheet
         key, note = 'gap', lettered(110, 220, '#f2e9c8', 1, 3, [(55, 16 + i * 40, t, 17, '#24425a', 2, i, 'c')
                                     for i, t in enumerate(('OUT', 'SINCE', 'OCT 14', '1987', 'STILL'))])
     else:
@@ -247,7 +252,12 @@ def only(name):
     if os.path.exists(f'{SRC}/out/{name}_front.npz'):
         pack_room(name + '_front', dict(instances=[]))
     book = json.load(open(f'{OUT}/rooms.json', encoding='utf-8'))
-    book['rooms'] = [r for r in book['rooms'] if r['name'] != name] + [new]
+    for i, old in enumerate(book['rooms']):
+        if old['name'] == name:
+            book['rooms'][i] = new
+            break
+    else:
+        book['rooms'].append(new)
     json.dump(book, open(f'{OUT}/rooms.json', 'w', encoding='utf-8'), separators=(',', ':'))
     signs('sign_' + name, Image.open(f'{SRC}/tex/sign_{name}.png')).save(f'{TEX}/sign_{name}.png', optimize=True)
 

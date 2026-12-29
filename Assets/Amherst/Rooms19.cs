@@ -95,7 +95,8 @@ namespace Amherst
                 Debug.Log("AMHERST rooms19 ready: "+book.rooms.Length+" rooms");
                 Restore();
 #if AMHERST_TESTS
-                if(Valley.Has("-rooms19Probe"))StartCoroutine(Probe());
+                if(Valley.Has("-doorwayProbe"))StartCoroutine(DoorwayProbe());
+                else if(Valley.Has("-rooms19Probe"))StartCoroutine(Probe());
                 if(Valley.Has("-store30Probe"))StartCoroutine(Store30Probe());
 #endif
             }
@@ -136,6 +137,7 @@ namespace Amherst
                     Closing(dt);
                 }
             }
+            PreparePassages();
             Store30Tick();
             Use();
         }
@@ -146,7 +148,7 @@ namespace Amherst
             if(Fading||Shops15Host.Pad16MenuUp||game.Rooms19Talking)return;
             if(closing<0){closing=10;game.Rooms19Tell("Closing time");return;}
             closing-=dt;
-            if(closing<=0)Leave();
+            if(closing<=0&&!Continuous(inside.room))Leave();
         }
 
         void Stream(){
@@ -156,7 +158,7 @@ namespace Amherst
                 foreach(var d in doors[i])near=Mathf.Min(near,(d-at).sqrMagnitude);
                 if(live[i]==null){
                     if(near<LoadAt*LoadAt&&game.Rooms19Resident(doors[i][0]))Load(i);
-                }else if(near>DropAt*DropAt&&live[i]!=inside){
+                }else if(near>DropAt*DropAt&&live[i]!=inside&&!HasVisitor(live[i])){
                     Drop(i);
                 }
             }
@@ -175,6 +177,7 @@ namespace Amherst
         }
         void Drop(int i){
             if(live[i]==null)return;
+            RetirePassage(live[i]);
             Release(live[i]);
             Rooms19Look.Drop(live[i]);
             planned.Remove(live[i]);
@@ -233,7 +236,7 @@ namespace Amherst
                 int d=Mathf.Clamp(entryUsed,0,doors[IndexOf(room)].Length-1);
                 game.Rooms19Out(doors[IndexOf(room)][d],doorHeadings[IndexOf(room)][d]);
             }else game.Rooms19Gone();
-            if(room.root)room.root.gameObject.SetActive(false);
+            if(room.root&&!Continuous(room.room))room.root.gameObject.SetActive(false);
             Dull(false);
             Remember(-1);
             Debug.Log("AMHERST rooms19 out "+room.room.name+(toStreet?"":" (moved)"));
@@ -316,7 +319,7 @@ namespace Amherst
             Hud.Paint-=Paint;
             Uncut();
             Dull(false);
-            if(live!=null)for(int i=0;i<live.Length;i++)if(live[i]!=null){Release(live[i]);Rooms19Look.Drop(live[i]);}
+            if(live!=null)for(int i=0;i<live.Length;i++)if(live[i]!=null){RetirePassage(live[i]);Release(live[i]);Rooms19Look.Drop(live[i]);}
             Rooms19Look.Release();
             if(Live==this)Live=null;
         }

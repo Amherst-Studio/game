@@ -70,6 +70,7 @@ namespace Amherst
             internal void Capture(CastRig actor,bool still59){
                 this.still59=still59;
                 rig=actor;settling=false;
+                rig.person.PrepareContact();
                 bones.Clear();source.Clear();last.Clear();destination.Clear();
                 foreach(var b in rig.named.Values){
                     if(!b||bones.Contains(b))continue;
@@ -454,9 +455,8 @@ namespace Amherst
                 ankle.rotation=rotation;
             }
             struct Arm55 {
-                internal Vector3 pole55,line55,start55,speed55;
+                internal Vector3 start55,speed55;
                 internal float span55;
-                internal Quaternion roll55;
             }
             void Trace55(BodySide arm,float dt,ref Arm55 state){
                 var p=Local(Arms29Palm(arm));
@@ -465,8 +465,6 @@ namespace Amherst
             }
             void Grip55(BodySide arm,Vector3 point,float weight,float progress,float dt,ref Arm55 state){
                 if(weight<=0)return;
-                var upper=arm.upper;var lower=arm.lower;var wrist=arm.wrist;
-                var shoulder=upper.position;
                 var palm=Arms29Palm(arm);
                 // Start with the measured palm velocity. The tangent fades to zero at pickup.
                 var goal=Vector3.Lerp(palm,point,weight);
@@ -476,47 +474,8 @@ namespace Amherst
                     goal=Vector3.Lerp(World(state.start55),point,weight)
                         +frame*state.speed55*(state.span55*left*left);
                 }
-                var line=(goal-shoulder).normalized;
-                if(line.sqrMagnitude<.5f)return;
-                var clipPole=lower.position-shoulder;
-                var pole=clipPole;
-                bool first=state.line55.sqrMagnitude<.5f;
-                if(!first){
-                    // Transport the bend plane through vertical reaches without flipping the elbow.
-                    pole=Quaternion.FromToRotation(frame*state.line55,line)*(frame*state.pole55);
-                }
-                pole=Vector3.ProjectOnPlane(pole,line);
-                var rest=frame*new Vector3(arm.sign*.68f,-1,-.62f);
-                var aim=Vector3.ProjectOnPlane(Vector3.Lerp(clipPole.normalized,rest,weight),line);
-                if(pole.sqrMagnitude<1e-8f)pole=aim;
-                if(pole.sqrMagnitude<1e-8f)pole=Vector3.Cross(line,frame*Vector3.right);
-                if(aim.sqrMagnitude>1e-6f){
-                    float turn=Vector3.SignedAngle(pole,aim,line);
-                    pole=Quaternion.AngleAxis(Mathf.Clamp(turn,-140*dt,140*dt),line)*pole;
-                }
-                state.line55=Quaternion.Inverse(frame)*line;
-                state.pole55=Quaternion.Inverse(frame)*pole.normalized;
-
-                // Use the palm as the end of the forearm. A wrist offset from the previous
-                // pose misses the latch when the forearm rotates through a large angle.
-                var a=upper.localRotation;var b=lower.localRotation;
-                var hand=palm-wrist.position;
-                wrist.rotation=Quaternion.Slerp(Quaternion.identity,
-                    Quaternion.FromToRotation(hand,wrist.position-lower.position),weight)*wrist.rotation;
-                var fore=Arms29Palm(arm)-lower.position;
-                float u=clipPole.magnitude,v=fore.magnitude;
-                float d=Mathf.Clamp(Vector3.Distance(shoulder,goal),Mathf.Abs(u-v)+.001f,u+v-.001f);
-                float x=(u*u-v*v+d*d)/(2*d);
-                var elbow=line*x+pole.normalized*Mathf.Sqrt(Mathf.Max(0,u*u-x*x));
-                // Carry the upper arm's roll with the bend plane instead of re-aiming from idle.
-                var basis=Quaternion.LookRotation(elbow,Vector3.Cross(line,pole));
-                if(first)state.roll55=Quaternion.Inverse(basis)*Quaternion.FromToRotation(clipPole,elbow)*upper.rotation;
-                upper.rotation=basis*state.roll55;
-                lower.rotation=Quaternion.FromToRotation(Arms29Palm(arm)-lower.position,line*d-elbow)*lower.rotation;
-                // Return the remaining roll to the clip as the hand lets go.
-                float roll=Ease(0,.45f,weight);
-                upper.localRotation=Quaternion.Slerp(a,upper.localRotation,roll);
-                lower.localRotation=Quaternion.Slerp(b,lower.localRotation,roll);
+                // The timed latch target already contains the pickup and release blend.
+                rig.person.HandTarget(arm.sign>0,goal,Vector3.zero,Ease(0,.45f,weight));
                 Arms29Curl(arm,1,32*weight);
             }
         }

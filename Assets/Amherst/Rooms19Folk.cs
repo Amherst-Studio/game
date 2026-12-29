@@ -5,6 +5,17 @@ using UnityEngine;
 // frame while the room is put up.
 namespace Amherst
 {
+    // One street visitor at a time per entrance. This carries no rig,
+    // GameObject or pooled street-actor reference across a stream-out.
+    sealed class Rooms19Visit
+    {
+        internal Rooms19Room room;
+        internal int index,stop;
+        internal float side,blocked,until,wait=3;
+        internal Vector2 at;
+        internal bool leaving,yielding;
+    }
+
     sealed class Rooms19Guest
     {
         public Rooms19Spot spot;
@@ -20,6 +31,67 @@ namespace Amherst
     {
         const int Most=8;
         readonly Dictionary<Rooms19Live,int> planned=new Dictionary<Rooms19Live,int>();
+        readonly Dictionary<Rooms19Room,Rooms19Visit> visits=new();
+
+        internal bool HasVisitor(Rooms19Live site) =>
+            site!=null&&visits.TryGetValue(site.room,out var v)&&Time.time<v.until;
+
+        internal Rooms19Visit BeginVisit(Vector2 frontage,Vector2 from){
+            if(failed||!game||book==null||Fading)return null;
+            for(int i=0;i<live.Length;i++){
+                var site=live[i];
+                if(site==null||!site.ready||site.failed||!site.leaf||site.leaf.Locked||
+                    !site.leaf.isActiveAndEnabled||site.aperture==null||!site.aperture.Ready||
+                    HasVisitor(site)||(frontage-doors[i][0]).sqrMagnitude>4)continue;
+                var r=site.room;
+                var p=r.Local(from);
+                if(!r.Open(Valley.Hour)||p.y>-.35f||p.y< -4||Mathf.Abs(p.x)>3.5f||
+                    !game.Rooms19Clear(r.Map(0,-1.45f))||!r.Walkable(0,1.75f))continue;
+                // Stop beside the aisle rather than blocking it during the visit.
+                foreach(float side in BrowseSides){
+                    if(!r.Walkable(side,1.75f)||!r.Walkable(side*.5f,1.75f))continue;
+                    var v=new Rooms19Visit{room=r,index=i,at=p,side=side,until=Time.time+2};
+                    visits[r]=v;
+                    return v;
+                }
+            }
+            return null;
+        }
+        static readonly float[] BrowseSides={-.72f,.72f};
+
+        internal bool VisitReady(Rooms19Visit v){
+            if(failed||!game||book==null||v.index>=live.Length||
+                !visits.TryGetValue(v.room,out var owner)||owner!=v)return false;
+            var site=live[v.index];
+            if(site==null||site.failed||!site.leaf||!site.leaf.isActiveAndEnabled)return false;
+            v.until=Time.time+2;
+            return true;
+        }
+        internal void EndVisit(Rooms19Visit v){
+            if(visits.TryGetValue(v.room,out var owner)&&owner==v)visits.Remove(v.room);
+        }
+        internal bool VisitStep(Rooms19Visit v,Vector2 from,Vector2 to,float dt,out float y){
+            var site=live[v.index];
+            var r=v.room;
+            var a=r.Local(from);
+            var b=r.Local(to);
+            y=Surface(site,to,b.y);
+            if(b.y<0&&!game.Rooms19Clear(to))return false;
+            if(b.y>1.4f&&!r.Walkable(b.x,b.y))return false;
+            if(b.y>0&&b.y<=1.4f)
+                foreach(var box in r.boxes)
+                    if(box.z0<1.5f&&box.z1>.25f&&Rooms19Room.InBox(box,b.x,b.y,BodyRadius))return false;
+            foreach(var guest in site.guests){
+                var p=new Vector2(guest.spot.x,guest.spot.y);
+                if((p-b).sqrMagnitude<.25f&&(p-b).sqrMagnitude<(p-a).sqrMagnitude)return false;
+            }
+            var vel=(to-from)/dt;
+            site.leaf.Sense(site.World(a.x,a.y),new Vector3(vel.x,0,-vel.y),BodyRadius);
+            if(Mathf.Min(a.y,b.y)<BodyRadius&&Mathf.Max(a.y,b.y)>-BodyRadius&&
+                (!site.aperture.Ready||!site.leaf.CanPass(site.World(b.x,b.y),BodyRadius)))return false;
+            v.at=b;
+            return true;
+        }
 
         static int Stamp(Rooms19Room r)=>r.Open(Valley.Hour)?1+(int)(Valley.Hour/3):0;
 
@@ -71,6 +143,7 @@ namespace Amherst
             if(guest!=null)live.guests.Add(guest);
         }
         void Release(Rooms19Live live){
+            visits.Remove(live.room);
             foreach(var g in live.guests)if(g.body)Destroy(g.body);
             live.guests.Clear();live.seats.Clear();
         }
@@ -79,6 +152,10 @@ namespace Amherst
         }
         // Somebody standing there. A step away from them is always allowed.
         public bool Stands(Rooms19Room r,float px,float py,Vector2 from){
+            if(visits.TryGetValue(r,out var v)&&Time.time<v.until){
+                float d=(v.at-new Vector2(px,py)).sqrMagnitude;
+                if(d<.25f&&d<(v.at-from).sqrMagnitude)return true;
+            }
             if(inside==null)return false;
             foreach(var g in inside.guests){
                 if(g.spot.sit)continue;

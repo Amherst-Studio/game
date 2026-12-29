@@ -68,6 +68,7 @@ namespace Amherst
 
         internal void Rooms19In(Rooms19Live room){
             var r=room.room;
+            thresholdGround=false;
             rooms19Room=room;
             if(r.lift)Fx76("lift",new Vector3(r.x,room.floorY+1,-r.y));
             else Fx76("shop",new Vector3(r.x,room.floorY+1,-r.y),.7f);
@@ -89,6 +90,7 @@ namespace Amherst
             Rooms19Pose(1);
         }
         void Rooms19Shut(){
+            thresholdGround=false;
             rooms19Room=null;
             if(lens)lens.nearClipPlane=.11f;
             walker.gameObject.SetActive(walking);
@@ -130,6 +132,7 @@ namespace Amherst
         internal bool Rooms19StillIn(Rooms19Live room){
             if(rooms19Room!=room||!walking)return false;
             var p=room.room.Local(player);
+            if(OnThreshold&&!room.room.lift&&Mathf.Abs(p.x)<room.room.doorWidth*.5f&&Mathf.Abs(p.y)<1)return true;
             return Rooms19Room.InRing(room.room.outline,p.x,p.y)||Rooms19Room.ToRing(room.room.outline,p.x,p.y)<.6f;
         }
 
@@ -141,7 +144,9 @@ namespace Amherst
             bool moving=false;
             if(dir.sqrMagnitude>.01f&&!(Rooms19Host.Live!=null&&Rooms19Host.Live.Fading)){
                 dir.Normalize();bodyAngle+=Angle(bodyAngle,WorldData.Heading(dir))*Mathf.Min(1,dt*17);
-                float amount=dt*FootSpeed(running)*.85f;
+                float speed=ThresholdSpeed(running);
+                float amount=dt*speed;
+                running=speed>2.4f;
                 // Straight on, else along whatever is in the way.
                 for(int i=0;i<7;i++){
                     float turn=i==0?0:(i%2==1?1:-1)*.45f*((i+1)/2),c=Mathf.Cos(turn),s=Mathf.Sin(turn);
@@ -149,10 +154,12 @@ namespace Amherst
                     var p=room.Local(next);
                     if(!room.Walkable(p.x,p.y))continue;
                     if(Rooms19Host.Live!=null&&Rooms19Host.Live.Stands(room,p.x,p.y,room.Local(player)))continue;
-                    player=next;AdvanceStride(amount,running);moving=true;
+                    if(Rooms19Host.Live!=null&&!Rooms19Host.Live.AllowStep(player,next))continue;
+                    AdvanceStride((next-player).magnitude,running);player=next;moving=true;
                     break;
                 }
             }
+            m10RunHeld=moving&&running?m10RunHeld+dt:0;
             pace=Mathf.MoveTowards(pace,moving?1:0,dt*9);
             runWeight=Mathf.MoveTowards(runWeight,moving&&running?1:0,dt*6);
         }
@@ -164,6 +171,7 @@ namespace Amherst
             var room=live.room;
             var at=room.Local(player);
             var feet=live.World(at.x,at.y);
+            if(OnThreshold)feet.y=thresholdY;
             walker.SetPositionAndRotation(feet+Vector3.up*.009f,Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
             PosePerson(dt);
             yaw+=Angle(yaw,heading)*(1-Mathf.Exp(-dt*19));
@@ -174,14 +182,18 @@ namespace Amherst
             float range=0,want=onFootView?0:1.9f;
             for(float t=.1f;t<=want;t+=.05f){
                 float h=Mathf.Clamp(head+.3f*t/1.9f+pitch*.28f,.5f,room.height-.2f);
-                if(!room.Airy(at.x-ahead.x*t,at.y-ahead.y*t,h))break;
+                var sample=at-ahead*t;
+                if(!room.Airy(sample.x,sample.y,h)){
+                    if(h>room.doorHeight-.1f||room.lift||Rooms19Host.Live==null||
+                        !Rooms19Host.Live.OpenSight(player,room.Map(sample.x,sample.y)))break;
+                }
                 range=t;
             }
             rooms19Range=range<rooms19Range?range:Mathf.MoveTowards(rooms19Range,range,dt*2.5f);
             bool eyes=onFootView||rooms19Range<.65f;
             walker.gameObject.SetActive(!eyes);
             if(eyes){
-                lens.transform.SetPositionAndRotation(live.World(at.x,at.y,1.62f),
+                lens.transform.SetPositionAndRotation(feet+Vector3.up*1.62f,
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=70;
                 return true;
@@ -189,6 +201,7 @@ namespace Amherst
             float up=Mathf.Clamp(head+.3f*rooms19Range/1.9f+pitch*.28f,.5f,room.height-.2f);
             var eye=live.World(at.x-ahead.x*rooms19Range,at.y-ahead.y*rooms19Range,up);
             var aim=live.World(at.x+ahead.x*1.1f,at.y+ahead.y*1.1f,1.12f);
+            if(OnThreshold){eye.y+=thresholdY-live.floorY;aim.y+=thresholdY-live.floorY;}
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=66;
             return true;
