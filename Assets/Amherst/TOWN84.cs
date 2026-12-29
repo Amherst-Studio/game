@@ -347,8 +347,20 @@ namespace Amherst
                 host.events16Phase=step;
                 if(elapsed>=15)host.Events16Finish(g,Prize.Complete,0,"Special order");
             }
-            internal override void Draw(Homecoming g,WorldData data)=>g.CounterTown84(Rooms19Host.Live?.RoomTown84,host.events16Phase);
-            internal override void Cleared()=>host.events16Game?.ClearTown84();
+            string spoken;
+            internal override void Draw(Homecoming g,WorldData data){
+                var room=Rooms19Host.Live?.RoomTown84;
+                g.CounterTown84(room,host.events16Phase);
+                if(room==null||host.events16SayLeft<=0||spoken==host.events16Say)return;
+                spoken=host.events16Say;
+                var line=Voice76.Find76(spoken);
+                if(line==null)return;
+                foreach(var action in room.room.actions)if(action.service=="guns"){
+                    Voice76.Play76(line,84350+line.voice,3,room.World(action.x,16.3f,1.6f));
+                    break;
+                }
+            }
+            internal override void Cleared(){spoken=null;host.events16Game?.ClearTown84();}
             internal override void Won(Homecoming g,int dollars,bool leader)=>g.ReceiveTown84();
         }
         internal bool SlipTown84=>Done84("special")&&!Done84("order");
