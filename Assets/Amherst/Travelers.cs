@@ -89,6 +89,8 @@ namespace Amherst {
             internal bool gun116,eyes116;
             internal Vector3 grip116;
             internal Quaternion turn116,hand116;
+            internal float supportRoll119;
+            internal int tool119;
             public readonly Transform body,pelvis,head,spine;
             public int glance,blink;
             public float lookTime,blinkTime,posture;
