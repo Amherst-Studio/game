@@ -145,7 +145,7 @@ namespace Amherst
             yield return CandidoRound("N reaches him",true);
 
             // Old saves.
-            void Lock(){candidoLocked=true;e.Can.Remove("candido");}
+            void Lock(){candidoLocked=true;e.Can.Remove("candido");U4Save.Set(CandidoKey,null);}   // such a save has no entry for him
             Lock();CandidoLoaded();
             Missions13Check(candidoLocked,"old save with nothing of his stays locked");
             int was=e.Times[arrival];
