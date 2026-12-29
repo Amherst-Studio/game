@@ -95,6 +95,13 @@ namespace Amherst
             internal readonly Mesh[,] close=new Mesh[FolkLooks.Rigs,12];
             internal readonly Mesh[,,] poses=new Mesh[FolkLooks.Rigs,3,FolkLooks.Frames];
             internal readonly Material[,][] sets=new Material[FolkLooks.Rigs*folk9Looks,4][];
+            internal readonly Material[,][] baked=new Material[FolkLooks.Rigs*folk9Looks,4][];
+            internal readonly Matrix4x4[,] headPose=new Matrix4x4[FolkLooks.Rigs,FolkLooks.Frames],toHead=new Matrix4x4[FolkLooks.Rigs,2];
+            internal readonly Texture2D[] weave=new Texture2D[2];
+            internal Texture2D grain;
+            internal Color32[] facePixels;
+            internal readonly Mesh[] full=new Mesh[FolkLooks.Rigs],face=new Mesh[FolkLooks.Rigs],locks=new Mesh[FolkLooks.Rigs];
+            internal readonly Mesh[,] cards=new Mesh[FolkLooks.Rigs,3];
             internal readonly SkinnedMeshRenderer[] hair=new SkinnedMeshRenderer[FolkLooks.Rigs*folk9PerBody];
             internal readonly System.Collections.Generic.List<Object> assets=new();
             internal double seconds;
@@ -115,60 +122,92 @@ namespace Amherst
         static int Finish105(Cut104 cut)=>cut switch{
             Cut104.Denim=>1,Cut104.Office=>2,Cut104.Safety=>3,_=>0
         };
-        // Four finishes share one jacket. Each column repeats the same trousers and trim.
+        // The same stitch spacing runs across both panels. Dye varies by wearer.
+        const int BoltWidth106=768,BoltHeight106=2304;
+        System.Collections.IEnumerable Weave106(int pattern){
+            var w=wardrobe105;
+            var map=new Texture2D(BoltWidth106,BoltHeight106,TextureFormat.RGBA32,true,true){
+                wrapMode=TextureWrapMode.Clamp,anisoLevel=4,filterMode=FilterMode.Trilinear};
+            w.Keep(folkLooks,map);w.weave[pattern]=map;
+            var pixels=new Color32[BoltWidth106*32];
+            for(int y=0;y<BoltHeight106;y+=32){
+                for(int i=0;i<pixels.Length;i++){
+                    int x=i%BoltWidth106,v=y+i/BoltWidth106,row=v%1024;
+                    int dx=Mathf.Abs(x-384);
+                    int value=128+(((x+2*v)&7)-4)*(pattern==0?3:2);
+                    if(v<2048){
+                        if(pattern==1){
+                            int a=dx%128,b=row%128;
+                            if(a<36)value=value*7/10;
+                            if(b<36)value=value*7/10;
+                            if(a>=61&&a<=64||b>=61&&b<=64)value+=50;
+                        }
+                        if(row==37||row==42||dx==328)value-=35;
+                        if(v<1024){
+                            if(dx==14||dx==17)value-=36;
+                            if(dx<2)value-=42;
+                            if(row>=180&&row<=335&&dx>=94&&dx<=244&&
+                                (row<=182||row>=333||dx<=96||dx>=242))value-=32;
+                            int dy=row%110-55;
+                            int radius=dx*dx+dy*dy;
+                            if(radius<=49&&row>90&&row<920)
+                                value=radius>35?63:Mathf.Abs(dx-2)<=1&&Mathf.Abs(dy)<=1?58:175+dy*5;
+                        }
+                    }else if(v>=2160)value=128+((x+((v/5)&1))%6-3)*8;
+                    byte gray=(byte)(x<6?128:Mathf.Clamp(value,0,255));
+                    pixels[i]=new Color32(gray,gray,gray,255);
+                }
+                map.SetPixels32(0,y,BoltWidth106,32,pixels);
+                yield return null;
+            }
+            map.Apply(true,true);
+            if(pattern!=0)yield break;
+            var grain=w.grain=new Texture2D(128,256,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
+            var threads=new Color32[128*256];
+            for(int i=0;i<threads.Length;i++){
+                int d=i%128==0?0:((i+2*(i/128))&7)-4;
+                threads[i]=new Color32((byte)(128+d),(byte)(128-d),255,255);
+            }
+            grain.SetPixels32(threads);grain.Apply(true,true);w.Keep(folkLooks,grain);
+        }
+        // Keep the original skin atlas beside the dyes so baked poses need one draw.
         void Fabric105(int key){
             var w=wardrobe105;
-            var tile=new Texture2D(256,256,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
-            var bump=key==0?new Texture2D(256,256,TextureFormat.RGBA32,true,true):null;
-            var pixels=new Color32[65536];
-            var normals=bump?new Color32[65536]:null;
-            int top=Top104(key),leg=Leg104(key),shoe=Shoe104(key);
-            bool plaid=Plaid104(key);
-            for(int y=0,i=0;y<256;y++)for(int x=0;x<256;x++,i++){
-                int column=x/64,dx=Mathf.Abs(x%64-32);
-                int row=y<112?y:y-112;
-                int dye=column switch{1=>4,2=>31,3=>row>=27&&row<36?21:20,_=>top};
-                float twill=((x+2*y)&7)/7f-.5f;
-                int rib=(x+(y/3%2))&3;
-                float shade=1+twill*.12f+(rib-1.5f)*.025f;
-                bool seam=false;
-                if(y<192){
-                    if(column==0&&plaid){
-                        int a=x%10,b=row%14;
-                        if(a<4)shade*=.71f;
-                        if(b<5)shade*=.71f;
-                        if(a==6||b==9)shade*=1.37f;
-                    }
-                    seam=row==7||row==9||dx==27;
-                    if(y<112){
-                        if(dx==0){shade*=row%2==0?1.42f:.51f;seam=true;}
-                        if((column==1||column==2||plaid)&&dx<=1&&row%16<=2){dye=19;shade=.88f;}
-                        if(row>=24&&row<=44&&dx>=8&&dx<=19)
-                            seam|=row==24||row==43||dx==8||dx==19;
-                    }
-                    if(row<7)shade*=rib==0?.65f:.92f;
-                }else if(y<232){
-                    dye=leg;seam=y==197||dx==27;
-                }else dye=(x%64/8) switch{
-                    0=>shoe,1=>16,2=>8,3=>column==2?19:column==1?4:top,
-                    4=>(top+5)%12,5=>19,6=>Hair104(key),_=>22
-                };
-                if(seam)shade*=.69f;
-                var c=colors104[dye];
-                byte Tint(byte channel)=>(byte)Mathf.Min(255,channel*shade);
-                pixels[i]=new Color32(Tint(c.r),Tint(c.g),Tint(c.b),255);
-                if(normals!=null)normals[i]=new Color32((byte)(128+12*(rib-1)),(byte)(seam?73:128+32*twill),252,255);
+            var skin=folkLooks.materials[key][0];
+            if(key%folk9Looks==0){
+                var active=RenderTexture.active;
+                var rt=RenderTexture.GetTemporary(64,128,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                var read=new Texture2D(64,128,TextureFormat.RGBA32,false);
+                try{
+                    Graphics.Blit(skin.GetTexture("_BaseMap"),rt);
+                    RenderTexture.active=rt;read.ReadPixels(new Rect(0,0,64,128),0,0,false);
+                    w.facePixels=read.GetPixels32();
+                }finally{
+                    RenderTexture.active=active;RenderTexture.ReleaseTemporary(rt);Destroy(read);
+                }
             }
-            tile.SetPixels32(pixels);tile.Apply(true,true);w.Keep(folkLooks,tile);
-            if(bump){bump.SetPixels32(normals);bump.Apply(true,true);w.Keep(folkLooks,bump);}
-            else bump=(Texture2D)w.sets[0,0][1].GetTexture("_BumpMap");
+            var dyes=new Color32[64*128];
             for(int col=0;col<4;col++){
+                int top=col switch{1=>4,2=>31,3=>20,_=>Top104(key)};
+                for(int y=0,i=0;y<128;y++)for(int x=0;x<64;x++,i++){
+                    int dye=y>=124?(top+5)%12:y<114?col==3&&y%57>=13&&y%57<18?21:top:y<120?Leg104(key):
+                        (x/8) switch{0=>Shoe104(key),1=>16,2=>8,3=>top,4=>(top+5)%12,5=>19,6=>Hair104(key),_=>22};
+                    dyes[i]=colors104[dye];
+                }
+                var tile=new Texture2D(128,128,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+                tile.SetPixels32(0,0,64,128,w.facePixels);tile.SetPixels32(64,0,64,128,dyes);
+                tile.Apply(true,true);w.Keep(folkLooks,tile);
                 var m=Valley.NewMaterial("Lit");
                 m.SetColor("_BaseColor",Color.white);m.SetFloat("_Smoothness",.19f);
-                m.SetTexture("_BaseMap",tile);m.SetTextureOffset("_BaseMap",new Vector2(col*.25f,0));
-                m.SetTexture("_BumpMap",bump);m.EnableKeyword("_NORMALMAP");
+                m.SetTexture("_BaseMap",tile);
+                m.SetTexture("_DetailAlbedoMap",w.weave[col==0&&Plaid104(key)?1:0]);
+                m.SetTextureScale("_DetailAlbedoMap",new Vector2(2,1));
+                m.SetTextureOffset("_DetailAlbedoMap",Vector2.left);
+                m.SetTexture("_DetailNormalMap",w.grain);m.SetFloat("_DetailNormalMapScale",.25f);
+                m.SetFloat("_DetailAlbedoMapScale",1);m.EnableKeyword("_DETAIL_SCALED");
                 w.Keep(folkLooks,m);
-                w.sets[key,col]=new[]{folkLooks.materials[key][0],m};
+                w.sets[key,col]=new[]{m,skin};
+                w.baked[key,col]=new[]{m,skin,w.hair[key/folk9Looks*folk9PerBody].sharedMaterial};
             }
         }
         void Fit104(Folk f,int slot,Cut104 cut){
@@ -180,8 +219,11 @@ namespace Amherst
             if(next>=1000||folkPoolLook[slot]>=1000)Factions28Fit(f,skin);
             if(wardrobe105!=null){
                 var mid=folkPool[slot].person.mid;
-                skin.enabled=!dress;
-                if(wardrobe105.hair[slot])wardrobe105.hair[slot].enabled=!dress;
+                var w=wardrobe105;
+                if(next<1000)skin.sharedMesh=dress?w.face[f.rig]:w.full[f.rig];
+                if(dress)skin.sharedMaterials=folkLooks.materials[key];
+                var hair=w.hair[slot];
+                if(hair)hair.sharedMesh=dress?w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]:w.locks[f.rig];
                 if(dress){
                     mid.sharedMesh=wardrobe105.close[f.rig,(int)cut];
                     mid.sharedMaterials=wardrobe105.sets[key,Finish105(cut)];
