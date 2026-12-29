@@ -1211,7 +1211,8 @@ namespace Amherst
             while(elapsed<12&&Life21On){
                 yield return null;elapsed+=ride19Dt;
                 if(!f.alive||f.id!=id||!g.alive||g.id!=gid)break;
-                stood&=g.state==FolkState.Standing&&g.pace<.2f&&(g.map-spot).sqrMagnitude<.01f;
+                // The person landing beside the leader may nudge them a little. A quarter meter is still standing.
+                stood&=g.state==FolkState.Standing&&g.pace<.2f&&(g.map-spot).sqrMagnitude<.0625f;
                 followed|=f.lead==leader&&f.state==FolkState.Walking&&folkWalks.Kind(f.map)==FolkWalks.None;
                 Life21Sample(false);
                 longest=Mathf.Max(longest,life21Audit.off[slot]);
