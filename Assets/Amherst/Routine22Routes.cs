@@ -360,8 +360,8 @@ namespace Amherst
                 // Services22 dispatches only after the look-ahead confirms a second stop.
                 if (posts22.Count==0) return false;
                 var p=posts22[pick%posts22.Count];
-                if ((p-player).sqrMagnitude<150*150 && MailStop22(p,key,out s) &&
-                    (s.centre-player).sqrMagnitude<135*135 && Approach22(s,MailApproach22,out _,out _) &&
+                if (Coop29RoundDistance(p)<150*150 && MailStop22(p,key,out s) &&
+                    Coop29RoundDistance(s.centre)<135*135 && Approach22(s,MailApproach22,out _,out _) &&
                     MailReach22(ref s)) MailLook22(s);
                 return false;
             }
@@ -461,7 +461,7 @@ namespace Amherst
                 round.duty!=Duty22.Refuse && round.duty!=Duty22.Mail && (s.wait-FolkEye).sqrMagnitude>88*88 ||
                 round.duty==Duty22.Delivery && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
                     (s.first-FolkEye).sqrMagnitude>90*90) ||
-                (s.centre-player).sqrMagnitude>135*135 ||
+                (round.duty==Duty22.Mail ? Coop29RoundDistance(s.centre) : (s.centre-player).sqrMagnitude)>135*135 ||
                 !Approach22(s,round.duty==Duty22.Mail?MailApproach22:26,out int to,out var start) ||
                 !town.Resident(Cell(start))) return false;
             if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
