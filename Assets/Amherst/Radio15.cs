@@ -762,7 +762,7 @@ namespace Amherst
     {
         internal bool Radio15Ready=>ready;
         internal bool Radio15Clean=>cleanFrame;
-        internal bool Radio15InCabin=>!walking||aboard14;
+        internal bool Radio15InCabin=>!walking||aboard14||Coop16Riding&&!coop29OnBoat;
         internal bool Radio15PhoneUp=>up14;
         internal bool Radio15PhoneTalk=>sayTime14<sayLong14;
         internal float Radio15MissionSaid=>missions13SaidLeft;
@@ -771,6 +771,7 @@ namespace Amherst
         internal bool Radio15OverPhone=>Over14();
         internal Vector3 Radio15CabinPos{
             get{
+                if(Coop16Riding&&!coop29OnBoat)return coop16Guests[coop16Seat].at+Vector3.up*.8f;
                 if(aboard14&&rideCar14!=null&&data!=null)return data.spans.Position(rideCar14.lane,rideCar14.deck,.8f);
                 return car!=null?car.position:Valley.CarPos;
             }

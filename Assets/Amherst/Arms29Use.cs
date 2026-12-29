@@ -189,7 +189,7 @@ namespace Amherst
             float spread=CrossSpread70();
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
             int struck=0,puffs=0;
-            Guns27Hit air73=default;
+            Guns27Hit air73=default,net124Surface=default;
             var obstruction=CrossBarrel70(muzzle);
             float central=r.range;bool switched=false;
             for(int pellet=0;pellet<r.pellets;pellet++){
@@ -199,7 +199,7 @@ namespace Amherst
                     central=hit.kind==0?r.range:hit.distance;
                     switched=Switch30Hit(from,dir,least,central);
                 }
-                if(hit.kind==7){
+                if(hit.kind==Net124QuestHit){
                     if(!switched)Events16Host.Live?.TownImpact84(this,hit.index,row,hit.head);
                     if(coop16Client)Coop29RayAt(row,muzzle,way,default);
                     continue;
@@ -221,7 +221,7 @@ namespace Amherst
                     arms29StruckHarm[k]+=harm;
                 }else if(hit.kind!=0&&puffs<r.wallPuffs){
                     // Keep one impact for a cluster of pellets.
-                    if(puffs++==0&&!switched)BulletSound76(hit,way);
+                    if(puffs++==0&&!switched){BulletSound76(hit,way);net124Surface=hit;}
                     Guns27Land(hit,way,0);
                 }
             }
@@ -254,26 +254,39 @@ namespace Amherst
                 Coop29Confirm(ref fired,hit);
             }
             if(!coop16On)CrossConfirm70(fired.verdict);
-            else if(!coop16Client)Coop29Broadcast(fired);
+            else if(!coop16Client){
+                if(fired.verdict==0&&net124Surface.kind is 3 or 4){
+                    var path=net124Surface.point-muzzle;
+                    fired.what=net124Surface.kind;fired.hit=Net124Material(net124Surface);
+                    fired.distance=Mathf.RoundToInt(path.magnitude*100);
+                    fired.yaw=Coop29Azimuth(path);fired.pitch=Coop29Elevation(path);
+                }
+                Coop29Broadcast(fired);
+            }
         }
-        void BulletSound76(Guns27Hit hit,Vector3 dir){
-            if(Valley.Headless||(hit.point-Valley.CamPos).sqrMagnitude>50*50)return;
+        // Surface hits have no actor ID. Keep the glass or wall bit for nearby listeners.
+        static int Net124Material(in Guns27Hit hit){
+            if(hit.kind!=3)return hit.built76?1:0;
+            var car76=hit.wreck31Car;
+            Vector3 local76=Quaternion.Inverse(car76.turn)*(hit.point-car76.at);
+            return local76.y>.94f&&Mathf.Abs(local76.z)<car76.length*.32f?1:0;
+        }
+        void BulletSound76(Guns27Hit hit,Vector3 dir)=>Net124Impact(hit.kind,Net124Material(hit),hit.point,dir);
+        void Net124Impact(int kind,int material,Vector3 point,Vector3 dir){
+            if(Valley.Headless||(point-Valley.CamPos).sqrMagnitude>50*50)return;
             string key76;
-            if(hit.kind==3){
-                var car76=hit.wreck31Car;
-                Vector3 local76=Quaternion.Inverse(car76.turn)*(hit.point-car76.at);
-                key76=local76.y>.94f&&Mathf.Abs(local76.z)<car76.length*.32f?"glass":"metal";
-            }else if(hit.kind==6)key76="metal";
+            if(kind==3)key76=material==1?"glass":"metal";
+            else if(kind==6)key76="metal";
             else{
-                var map76=Move10Map(hit.point);
-                if(hit.built76||FrontDeck(map76)>.02f||Neighborhood.AtFootbridge(map76))key76="wood";
+                var map76=Move10Map(point);
+                if(material==1||FrontDeck(map76)>.02f||Neighborhood.AtFootbridge(map76))key76="wood";
                 else key76=GroundKind(map76) switch{
                     Valley.Ground.Water=>"water",Valley.Ground.Wood=>"wood",
                     Valley.Ground.Asphalt or Valley.Ground.Concrete when Mathf.Abs(dir.y)<.25f=>"ricochet",
                     _=>"dirt"
                 };
             }
-            Fx76(key76,hit.point);
+            Fx76(key76,point);
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir,float harm,int row80=-1){
             bool close80=row80>=0&&Arms29.Rows[row80].pellets>1&&hit.distance<=3;

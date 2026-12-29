@@ -166,7 +166,7 @@ namespace Amherst
             for(int pass=0;pass<2;pass++)
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
-                if((car.bus30Leg>=0)!=(pass==0))continue;
+                if((car.bus30Leg>=0||car.duty22==Duty22.Mail&&rounds22[2].car==car)!=(pass==0))continue;
                 if(car.ride14&&aboard14)continue;
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
@@ -279,6 +279,7 @@ namespace Amherst
                 }
                 traffic.Add(car);
             }
+            if(RoutineOn22&&dt>0)try{Net124GuestMail(dt);}catch(System.Exception e){RoutineFault22(e);}
             // The car a friend fetches us in is ours alone: it is not in what the host sends.
             if(rideCar14!=null){
                 if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
