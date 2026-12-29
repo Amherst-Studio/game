@@ -217,11 +217,11 @@ namespace Amherst
                     if(Mathf.Min(from.y,from.y+dir.y*nearest)>box.at.y+1.08f)continue;
                 }
                 if(Car(box.map,box.forward,box.size.z,box.size.x,box.at.y)){
-                    long id=box.seat<0?Wreck31Park(box.map):box.size.y<1?Wreck31Own(box.seat):Wreck31Peer(box.seat);
+                    long id=box.seat<=-2?Wreck31Phone(-2-box.seat):box.seat<0?Wreck31Park(box.map):box.size.y<1?Wreck31Own(box.seat):Wreck31Peer(box.seat);
                     found=Vehicle(new Wreck31Car(id,box.at,coop29Solids[i].turn){width=box.size.x,length=box.size.z});
                 }
             }
-            if(!coop16ServerOn&&Coop29Guest==null&&walking&&Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=Vehicle(Wreck31Here(),true);
+            if(!coop16ServerOn&&Coop29Guest==null&&!Summon124Moving&&walking&&Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=Vehicle(Wreck31Here(),true);
             // The shared boxes omit the local seat. A guest's ray is checked
             // before stepping into their shoes, while the host may be driving.
             if(coop16On&&!coop16ServerOn&&car&&(coop29Away||!walking&&(!standing||Mathf.Abs(speed)<.5f))&&

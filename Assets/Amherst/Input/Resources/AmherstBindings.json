@@ -185,6 +185,8 @@
     },
     { "name": "Phone", "id": "bd8a5ee9-218d-413b-af6c-1d21d4d15431",
       "actions": [
+        {"name":"Summon124","type":"Button","id":"eb653a27-456f-4943-9f0d-f189df103120","expectedControlType":"Button"},
+        {"name":"PadSummon124","type":"Button","id":"eb653a27-456f-4943-9f0d-f189df103121","expectedControlType":"Button"},
         {"name":"Phone","type":"Button","id":"c0e8e45b-db76-422a-98ac-9f6e809733af","expectedControlType":"Button"},
         {"name":"Up","type":"Button","id":"7da41d6b-09db-476c-99d7-c9c97e357872","expectedControlType":"Button"},
         {"name":"Down","type":"Button","id":"19401efd-4740-4c49-8e5c-60da0ae506b2","expectedControlType":"Button"},
@@ -201,6 +203,8 @@
         {"name":"RightStep","type":"Button","id":"3078e674-6eea-427b-8dd4-12e389d4c574","expectedControlType":"Button"}
       ],
       "bindings": [
+        {"name":"Backslash","id":"78c5f130-928c-4c46-855f-fdfcf2700ba1","path":"<Keyboard>/backslash","groups":"KeyboardMouse","action":"Summon124"},
+        {"name":"","id":"78c5f130-928c-4c46-855f-fdfcf2700ba2","path":"<Gamepad>/dpad/up","groups":"Gamepad","action":"PadSummon124"},
         {"name":"O","id":"ed70dd59-2d0c-4c5a-8873-f270245c8fc6","path":"<Keyboard>/o","groups":"KeyboardMouse","action":"Phone"},
         {"name":"UpArrow","id":"911843ff-ba8e-4bfe-92d3-74b7f0912c7c","path":"<Keyboard>/upArrow","groups":"KeyboardMouse","action":"Up"},
         {"name":"DownArrow","id":"c5d95161-8dd1-43a3-bf9a-e123d87dbec8","path":"<Keyboard>/downArrow","groups":"KeyboardMouse","action":"Down"},

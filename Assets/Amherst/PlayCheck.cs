@@ -552,6 +552,7 @@ namespace Amherst
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-summon124Probe")){yield return ShotGuard(Summon124Probe());Application.Quit(summon124Fails==0?0:3);yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
@@ -571,7 +572,7 @@ namespace Amherst
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -looks104Probe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
-                " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
+                " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -summon124Probe -phoneProbe -phoneShots" +
                 " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"

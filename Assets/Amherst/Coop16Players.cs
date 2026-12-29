@@ -194,6 +194,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
@@ -264,7 +265,7 @@ namespace Amherst
             if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
             bool left=(walking||riding||aboard14||street13Other||triumph)&&!missions13Lent;
-            if(left)flags|=F16Parked;
+            if(left&&!Summon124Moving)flags|=F16Parked;
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
@@ -555,14 +556,7 @@ namespace Amherst
                     g.shell.SetPositionAndRotation(g.at,turn);
                     g.travel+=g.speed*dt;
                 }
-                for(int i=0;i<4;i++){
-                    var hub=g.hubHome[i]-Vector3.up*g.lift;
-                    var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
-                    var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
-                    var spin=parked&&g.bailKind70!=16?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
-                    if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
-                    if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
-                }
+                Summon124Wheels(g,parked);
             }
             if(shell){
                 var damage=Wreck31At(Wreck31Own(g.coop29Id));
