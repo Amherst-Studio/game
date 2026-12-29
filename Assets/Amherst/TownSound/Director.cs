@@ -53,12 +53,14 @@ namespace Amherst.TownSound
         readonly float[] bedGain=new float[Beds];readonly int[] bedSound=new int[Beds];
         readonly float[] layers=new float[SoundMap.Layers],want=new float[SoundMap.Layers];
         readonly int[,] steps;readonly int[] engineIds75=new int[EngineKind.All.Length];
-        int implement75=-1;
+        int implement75=-1,tread122=-1,motorcycle122=-1;
         internal void Install75(Cars75 cars){
             bank.Install75(cars);
             mix.Engine.Cars75=cars;mix.Road.Install75(cars);
             for(int i=0;i<engineIds75.Length;i++)engineIds75[i]=bank.Find("cars/"+EngineKind.All[i].Name);
             implement75=bank.Find("cars/implement");
+            tread122=bank.Find("cars/d83tread0");
+            motorcycle122=bank.Find("cars/d83moto0");
         }
         static readonly string[] stepNames={"asphalt","concrete","brick","tile","wood","stairs","stairs_wood","gravel","grass","leaves_dry","leaves_wet"};
         readonly int wetStep,cloth,tick,wiper,cooling,passDry,passWet,passGravel,scrapeMetal,scrapeHedge,goose,curb,trainRoll,trainHorn,leafBlower,drip,stream,shore;
@@ -362,12 +364,12 @@ namespace Amherst.TownSound
             float slip83=MathF.Max(w.SlipFront,w.SlipRear);
             bool skid=on&&w.Grounded&&slip83>(skid75?.08f:.24f);
             if(skid&&!skid75&&!RoadVoice.Loose(w.GroundLeft))
-                Detail75(w.Wet>.45f?"cars/d83cycle0":"cars/chirp",-14+4*Dsp.Sat(w.Load75)+6*slip83);
+                Detail75(w.Wet>.45f?"cars/d83wetchirp0":"cars/d83drychirp0",-14+4*Dsp.Sat(w.Load75)+6*slip83);
             if(rolled83&&w.Speed<.8f){rolled83=false;Detail75("cars/d83settle0",-3,.23f);}
             if(!on)air83=0;
             else if(!w.Grounded)air83+=dt;
             else{
-                if(on&&air83>.13f)Detail75(air83>.8f?"cars/d83bottom1":air83>.42f?"cars/d83bottom0":"cars/d83bounce0",-5);
+                if(on&&air83>.13f)Detail75(air83>1.2f?"cars/d83pan0":air83>.8f?"cars/d83bottom1":air83>.42f?"cars/d83bottom0":"cars/d83bounce0",-5);
                 air83=0;
             }
             rattle83=MathF.Max(rattle83*MathF.Exp(-5*dt),Dsp.Sat(w.Travel75*7)*.09f);
@@ -639,7 +641,11 @@ namespace Amherst.TownSound
                 float dx=m.X-w.X,dy=m.Y-w.Y,d=MathF.Sqrt(dx*dx+dy*dy)+.01f;if(d>260)continue;
                 float toward=-(dx*(m.Vx-(w.Kind!=null?MathF.Sin(w.Heading)*w.Speed:0))+dy*(m.Vy+(w.Kind!=null?MathF.Cos(w.Heading)*w.Speed:0)))/d;
                 float shift=343/(343-Dsp.Clamp(toward,-60,60)),v=MathF.Sqrt(m.Vx*m.Vx+m.Vy*m.Vy);
-                if(v>1.5f)Add(MoverKeys+4*i,RoadVoice.Loose(m.Ground)?passGravel:w.Wet>.4f?passWet:passDry,m.X,m.Y,.3f,m.Gain-7.5f+30*MathF.Log10(v/13.9f),shift*(.8f+.2f*v/13.9f));
+                if(v>1.5f){
+                    int pass=m.Kind==EngineKind.Tractor75?tread122:m.Kind==EngineKind.Twin?motorcycle122:
+                        RoadVoice.Loose(m.Ground)?passGravel:w.Wet>.4f?passWet:passDry;
+                    if(pass>=0)Add(MoverKeys+4*i,pass,m.X,m.Y,.3f,m.Gain-7.5f+30*MathF.Log10(v/13.9f),shift*(.8f+.2f*v/13.9f));
+                }
                 if(m.Kind!=null&&m.Rpm>100){
                     int kind75=Array.IndexOf(EngineKind.All,m.Kind);
                     int id=kind75>=0?engineIds75[kind75]:-1;

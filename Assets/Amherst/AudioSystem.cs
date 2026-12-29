@@ -65,6 +65,7 @@ namespace Amherst
 #endif
         }
         bool cycleBrake83,bikeOn83;
+        readonly bool[] nearBike122=new bool[Net16.Net16Session.MaxPeers];
         int contact83;
         float pressure83;
         partial void AudioImpact(in Valley.Impact impact){
@@ -81,7 +82,8 @@ namespace Amherst
             if(Lake27Mounted)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             if(Swim21Swimming)return;
-            if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f);return;}
+            if(Swim21Immersion()>.08f){LifeFx82("fx.stream82",position,.48f);return;}
+            if(ground==Valley.Ground.Wood){LifeFx82("fx.dock82",position,.38f);return;}
             if(Surface80(ground,position,pace>.5f,.8f))return;
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
@@ -124,7 +126,13 @@ namespace Amherst
             bikeOn83=TriumphRiding;
             if(coop16On)for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0)continue;
+                if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0){nearBike122[id]=false;continue;}
+                float distance122=(g.map-player).sqrMagnitude;
+                if((g.flags&F16Triumph)==0||distance122>16*16)nearBike122[id]=false;
+                else if(distance122<9*9&&!nearBike122[id]){
+                    nearBike122[id]=true;
+                    if(Mathf.Abs(g.speed)>3)LifeFx82(Bike29Peer(g)?"fx.cycle82":"fx.motor82",data.World(g.map,.4f),.25f);
+                }
                 if(Bike29Peer(g))continue;
                 var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading,braking=(g.flags&F16Braking)!=0};
                 townAudio.Traffic(peer,dt,PeerVehicle23(g),(g.flags&F16Horn)!=0);
@@ -213,8 +221,9 @@ namespace Amherst
                 if((i&1)==0)w.GroundLeft=ground;else w.GroundRight=ground;
             }
             if((touch83&~mark83)!=0){
-                string cue83=(touch83&1)!=0?"cars/d83diff1":"cars/chirp";
-                townAudio.Director23.Once83(cue83,w.X,w.Y,.3f,(touch83&1)!=0?-7:-16,0);
+                bool cover=(touch83&~mark83&1)!=0;
+                string cue83=cover?"cars/d83manhole0":"cars/d83paint0";
+                townAudio.Director23.Once83(cue83,w.X,w.Y,.3f,cover?-7:-16,0);
             }
             mark83=touch83;
             w.Load75=load/Mathf.Max(1,chassis.mass*9.81f);w.Grounded=mask!=0;grounded75=mask;
@@ -269,7 +278,12 @@ namespace Amherst
                 for(int foot=1;foot<=2;foot*=2)if((landed&foot)!=0){
                     Vector3 point=f.near<0?data.World(f.map,f.lift):
                         (foot==1?folkPool[f.near].left:folkPool[f.near].right).ankle.position;
-                    if(!Surface80(road?Valley.Ground.Asphalt:Valley.Ground.Concrete,point,run,.42f))townAudio.Landing23(point,road,run,foot);
+                    if(f.near>=0&&distance23[i]<64&&(f.wear&Child22)==0){
+                        string shoe=Style104(f) switch{
+                            Cut104.Safety=>"fx.boot82",Cut104.Office=>"fx.dress82",_=>"fx.sneaker82"
+                        };
+                        LifeFx82(shoe,point,run?.21f:.15f);
+                    }else if(!Surface80(road?Valley.Ground.Asphalt:Valley.Ground.Concrete,point,run,.42f))townAudio.Landing23(point,road,run,foot);
                 }
             }
         }

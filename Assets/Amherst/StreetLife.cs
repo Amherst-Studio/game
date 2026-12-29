@@ -122,21 +122,16 @@ namespace Amherst
             f.trim=Valley.HashInt(f.id*17+9,StreetKit.Colours);
             f.wear=0;
             var district=DistrictOf(f.map);
+            District104(f,district);
             bool campus=district==Valley.District.Campus||district==Valley.District.College;
-            bool rain=Valley.Weather==2,cold=Valley.Hour<10||Valley.Hour>17;
+            bool rain=Valley.Weather==2;
             float Roll(int salt)=>Valley.Hash01(f.id,salt);
             void Put(StreetKit.Item item)=>f.wear|=1<<(int)item;
             if(f.jogger)return;
             if(Roll(23)<(campus?.55f:district==Valley.District.Downtown?.25f:.12f))Put(StreetKit.Item.Backpack);
             else if(Roll(24)<.2f)Put(StreetKit.Item.Shoulder);
             else if(Roll(25)<(district==Valley.District.Commercial?.45f:.13f))Put(StreetKit.Item.Tote);
-            if(Roll(26)<(cold?.34f:.18f))Put(StreetKit.Item.Scarf);
-            if(rain){
-                if(Roll(27)<.55f)Put(StreetKit.Item.Umbrella);
-                else if(Roll(28)<.75f)Put(StreetKit.Item.Hood);
-            }else if(Roll(28)<(cold?.3f:.15f))Put(StreetKit.Item.Beanie);
-            // These bodies bring their own collars and hair: add-ons would cut through them.
-            f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
+            if(rain&&Roll(27)<.55f)Put(StreetKit.Item.Umbrella);
         }
         void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig){
             var size=new Vector3(f.wide,f.scale,f.wide);

@@ -160,6 +160,48 @@
       "female": true,
       "text": "My wedding ring! See that little box out there? Grab it!",
       "file": "pond23.ogg"
+    },
+    {
+      "group": "pond.swim.drunk",
+      "voice": 340,
+      "female": false,
+      "text": "Double or nothing. Same buoy. Just us. Obviously.",
+      "file": "pond06.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "Don't open it! The latch is... expensive.",
+      "file": "pond24.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "Fine. It's a microphone. My husband's out there with his girlfriend.",
+      "file": "pond25.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "Thanks. I'm gonna play this at dinner.",
+      "file": "pond26.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "You drowned the evidence! I had him in stereo!",
+      "file": "pond27.ogg"
+    },
+    {
+      "group": "pond.ring.newlywed",
+      "voice": 343,
+      "female": true,
+      "text": "Forget it. I'll just check his phone.",
+      "file": "pond28.ogg"
     }
   ]
 }

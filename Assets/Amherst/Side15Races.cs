@@ -279,7 +279,10 @@ namespace Amherst
             // Trading paint with an opponent is racing, not a wreck.
             if(Side15HitHard(game)&&!game.Collide16RivalStruck){Side15RaceClear(false);game.Side15Tell("The race ends with the wreck");return;}
             if(side15RaceCount>0){
+                int tick=Mathf.CeilToInt(side15RaceCount);
                 side15RaceCount-=dt;
+                if(side15RaceCount<=0)Homecoming.LifeFx82("fx.start82",Valley.CarPos,.4f);
+                else if(Mathf.CeilToInt(side15RaceCount)<tick)Homecoming.LifeFx82("fx.clock82",Valley.CarPos,.26f);
                 Side15RaceText();
                 return;
             }
@@ -288,7 +291,7 @@ namespace Amherst
             var here=game.Side15Player;
             if(side15RaceGate<side15GateCount&&(here-side15Gate[side15RaceGate]).sqrMagnitude<14*14){
                 side15RaceGate++;
-                Homecoming.Ui76("step");
+                Homecoming.LifeFx82(side15RaceGate==side15GateCount?"fx.finish82":"fx.split82",Valley.CarPos,.3f);
             }
             bool playerDone=side15RaceGate>=side15GateCount;
             side15RacePlace=1;

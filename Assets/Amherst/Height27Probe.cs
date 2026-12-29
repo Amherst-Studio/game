@@ -140,13 +140,14 @@ namespace Amherst
                     Height27F($"{(g==0?"men":"women")} {count[g]} drawn: mean {mean:F3} m, {least[g]:F3}..{most[g]:F3}, wanted {wanted:F2} within {Height27Least:F2}..{Height27Most:F2}"));
             }
         }
-        // At the wheel of both cars: the wrists where the rim wants them, the head under the roof, the eyes over the wheel.
+        // At the wheel of the first car, the coupe and the GT: the wrists where the rim wants them, the head under the roof, the eyes over the wheel.
         IEnumerator Height27Seated(){
             yield return Height27OnFoot();
             walking=false;ChooseTraveler(0);Pose(1);
             var end=new WaitForEndOfFrame();
-            for(int car27=0;car27<2;car27++){
-                if(car27==1){castTaps.Add(Key.B);yield return null;castTaps.Remove(Key.B);}
+            for(int car27=0;car27<3;car27++){
+                // Set, not switched with the key: that works only for a car the player owns.
+                SelectOwn78(car27-1);
                 yield return Settle(30);
                 for(int who=0;who<Mathf.Min(3,travelers.Length);who++){
                     ChooseTraveler(who);
@@ -166,22 +167,23 @@ namespace Amherst
                             worst=Mathf.Max(worst,(side.wrist.position-goal).magnitude);
                         }
                         Height27Span(rig.body,out var top,out _);
-                        float roof=Taken18?Body18.roofInside:touring?1.14f:1.023f;
+                        float roof=Taken18?Body18.roofInside:touring?1.17f:1.023f;
                         head=Mathf.Min(head,roof-car.InverseTransformPoint(top).y);
                         var eye=rig.left.eye?rig.left.eye.position:rig.head.position;
                         eyes=Mathf.Min(eyes,car.InverseTransformPoint(eye).y-(wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)));
                     }
                     steering=0;
-                    string line=Height27F($"at the wheel, car {(touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F1} cm under the roof, eyes {eyes*100:F1} cm over the wheel");
+                    string line=Height27F($"at the wheel, car {(FleetOwn78?"hatchback":touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F1} cm under the roof, eyes {eyes*100:F1} cm over the wheel, reach made up {reachMissing*100:F1} cm, seat raised {sightMissing*100:F1} cm");
                     if(who==0)Height27Line(worst<=Height27Rim&&head>0&&eyes>0,line);
                     else Debug.Log("AMHERST height27 "+line);
                 }
                 ChooseTraveler(0);
                 yield return Settle(10);
+                yield return Height27Look("hands-"+car27,car.TransformPoint(new Vector3(.5f,1.12f,.62f)),car.TransformPoint(new Vector3(-.34f,.86f,.3f)),72);
                 yield return Height27Look("wheel-"+car27,car.TransformPoint(new Vector3(-2.3f,1.25f,1.3f)),car.TransformPoint(new Vector3(-.15f,.7f,.3f)),42);
                 ReleaseCamera();
             }
-            castTaps.Add(Key.B);yield return null;castTaps.Remove(Key.B);
+            SelectOwn78(-1);
             yield return Settle(10);
         }
         float Height27Tall(int rig)=>Stature27.Of(people20.source.people[rig].name);

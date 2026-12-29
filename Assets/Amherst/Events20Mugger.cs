@@ -50,11 +50,13 @@ namespace Amherst
             for(int i=0;i<all.Length;i++)if(all[i].prefab.name=="Jorge")return i;
             return People20Body(1,false);
         }
-        // The navy outfit (the last on each sheet) is the only one dark from collar to shoes.
+        // The navy sheet is the only one dark from collar to shoes. No townsperson wears it.
         static void Mugger20Dress(CastRig cr){
-            var looks=cr.person.looks;
-            if(looks==null||looks.Length==0||cr.person.skin.sharedMaterial==looks[looks.Length-1])return;
-            cr.person.Wear(looks.Length-1);
+            var dark=cr.person.dark;var skin=cr.person.skin;
+            if(!dark||skin.sharedMaterial==dark)return;
+            var set=skin.sharedMaterials;
+            for(int i=0;i<set.Length;i++)set[i]=dark;
+            skin.sharedMaterials=set;
             Mugger20Hair(cr,false);      // under the cap
         }
         static void Mugger20Hair(CastRig cr,bool on){

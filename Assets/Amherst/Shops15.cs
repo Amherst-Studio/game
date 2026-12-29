@@ -463,6 +463,7 @@ namespace Amherst
                     :(shops15Bank==0?"Nothing stored":"Wallet full"));
                 return;
             }
+            Homecoming.LifeFx82("fx.slot82",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.23f);
             Shops15Store();
         }
 
@@ -470,7 +471,12 @@ namespace Amherst
         {
             if(dollars<=0)return false;
             if(!shops15Wallet.TrySpend(dollars,why)){shops15Game.Shops15Tell("Not enough cash");return false;}
-            Homecoming.LifeFx82("fx.coins",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.19f);
+            string cue=why switch{
+                "repair" or "upgrade"=>"fx.wrench82","wheels"=>"fx.impact82",
+                "respray"=>"fx.paint82","glass"=>"fx.glassfilm82",
+                "car" or "home"=>"fx.receipt82",_=>"fx.coins"
+            };
+            Homecoming.LifeFx82(cue,shops15Game.StandingPoint(shops15Game.Shops15Player,1),.19f);
             Shops15Store();
             return true;
         }
