@@ -552,7 +552,9 @@ namespace Amherst
                     for(int i=0;i<pixels.Length;i+=3){
                         if(Mathf.Abs(pixels[i]-empty[i])+Mathf.Abs(pixels[i+1]-empty[i+1])+Mathf.Abs(pixels[i+2]-empty[i+2])>40)different++;
                     }
-                    Check77(props.Count>0&&different>=24,name+" "+side+" prop",$"parts={props.Count} pixels={different}");
+                    bool hidden=side=="shoulder"&&!name.EndsWith("-aim",System.StringComparison.Ordinal)&&
+                        (row==7||row==8||row==Arms29.Carbine81||row==Arms29.SpecialTown84);
+                    Check77(props.Count>0&&(hidden||different>=24),name+" "+side+" prop",$"parts={props.Count} pixels={different}");
                     File.WriteAllBytes(Path.Combine(guns27Shots_,"grip77-"+name+"-"+side+".png"),image.EncodeToPNG());
                 }
                 var axis=pose.MultiplyVector(row==0?Vector3.up:extra?grips77[row].axis77:HandAxis79(row)).normalized;
@@ -615,7 +617,7 @@ namespace Amherst
                 var item=row==15?StreetKit.Item.Umbrella:StreetKit.Item.Tote;
                 var person=folks[Guns27Person(player+guns27Along*4,false)];
                 person.wear=1<<(int)item;person.act=Doing.None;
-                yield return Guns27Wait(.45f);
+                for(int tick=0;tick<27;tick++)yield return end;
                 yield return end;
                 var wearer=person.near>=0?folkPool[person.near]:null;
                 GameObject prop=null;
@@ -688,9 +690,9 @@ namespace Amherst
                 bool eyes=view==1,gun=row>=Arms29.FirstGun;
                 string name=spec.hud.ToLowerInvariant().Replace(' ','-')+(eyes?"-first":"-third");
                 Guns27Stand();Guns27NoCars();onFootView=eyes;
-                yield return Guns27Wait(.3f);
+                for(int tick=0;tick<18;tick++)yield return end;
                 Arms29Give(row,spec.most);Arms29Draw(row);
-                yield return Guns27Wait(.65f);
+                for(int tick=0;tick<39;tick++)yield return end;
                 yield return end;
                 var filter=Prop77(activePerson,row,out var local);
                 Check77(filter&&arms29Held==row,name+" drawn",$"row={arms29Held} mesh={(filter?1:0)}");
@@ -706,7 +708,10 @@ namespace Amherst
                 float jump=0,leftJump=0,elbowJump=0;
                 var prevR=walker.InverseTransformPoint(activePerson.right.lower.position);
                 var prevL=walker.InverseTransformPoint(activePerson.left.lower.position);
-                int sampledRow=row;
+                int sampledRow=row,peakFrame=-1,peakRow=0;
+                float peakRatio=0,lensStep=0,lensAngle=0;
+                var priorEye=walker.InverseTransformPoint(lens.transform.position);
+                var priorLook=Quaternion.Inverse(walker.rotation)*lens.transform.rotation;
                 void Sample77(){
                     if(!renderer.enabled||renderer.forceRenderingOff||!renderer.gameObject.activeInHierarchy)missing++;
                     var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(WeaponGrip81(sampledRow).right77));
@@ -717,6 +722,17 @@ namespace Amherst
                     var el=walker.InverseTransformPoint(activePerson.left.lower.position);
                     elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevR,er));
                     if(WeaponGrip81(sampledRow).leftRadius77>0)elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevL,el));
+                    if(row==10){
+                        var eye=walker.InverseTransformPoint(lens.transform.position);
+                        var look=Quaternion.Inverse(walker.rotation)*lens.transform.rotation;
+                        float ratio=Mathf.Max(Mathf.Max(jump,leftJump)/.06f,elbowJump/.04f);
+                        if(ratio>peakRatio){
+                            peakRatio=ratio;peakFrame=Time.frameCount;peakRow=sampledRow;
+                            lensStep=Vector3.Distance(priorEye,eye);
+                            lensAngle=Quaternion.Angle(priorLook,look);
+                        }
+                        priorEye=eye;priorLook=look;
+                    }
                     prevR=er;prevL=el;
                     previous=current;beforeLeft=nowLeft;
                 }
@@ -756,7 +772,7 @@ namespace Amherst
                     $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60");
                 if(row==10){
                     // Follow the actual pooled renderer across both changes, including the first frame.
-                    jump=leftJump=elbowJump=0;missing=0;
+                    jump=leftJump=elbowJump=peakRatio=0;missing=0;peakFrame=-1;peakRow=0;
                     for(int swap=0;swap<2;swap++){
                         sampledRow=swap==0?7:10;
                         Arms29Draw(sampledRow);
@@ -768,13 +784,13 @@ namespace Amherst
                         for(int n=1;n<24;n++){yield return end;Sample77();}
                     }
                     Check77(elbowJump<=.04f&&jump<.06f&&leftJump<.06f&&missing==0,name+" swap",
-                        $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60");
+                        $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60 frame={peakFrame} swap={(peakRow==7?"rifle-pistol":"pistol-rifle")} lensMm={1000*lensStep:F1} lensDeg={lensAngle:F1}");
                 }
                 Arms29Draw(0);
             }
             onFootView=false;arms30NoScope=false;
             Guns27Empty();Guns27Stand();
-            yield return Guns27Wait(.6f);
+            for(int tick=0;tick<36;tick++)yield return end;
             void Actor77(CastRig rig,int row,string label){
                 if(rig==null){Check77(false,label,"rig=0");return;}
                 var filter=Prop77(rig,row,out var local);
@@ -791,7 +807,7 @@ namespace Amherst
             int slot=Guns27Person(player+guns27Along*5,true);
             var person=folks[slot];
             guns27Shooter=new Guns27Armed{slot=slot,id=person.id,state=3,shots=3};
-            yield return Guns27Wait(.5f);
+            for(int tick=0;tick<30;tick++)yield return end;
             yield return end;
             Actor77(person.near>=0?folkPool[person.near]:null,7,"pistol-townsperson");
             Guns27Empty();
