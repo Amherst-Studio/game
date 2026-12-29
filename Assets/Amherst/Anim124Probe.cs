@@ -19,7 +19,15 @@ namespace Amherst
                 internal int frame,sample;
                 internal Transform joint;
                 internal float mix,carry,feet;
+                internal Step20 step131From,step131To;
+                internal Step131Weights step131Before,step131After;
             }
+            struct Step131Weights {
+                internal float blend,stance,left,right,phase;
+                internal Folk9Clip clip;
+            }
+            Step131Weights step131Before,step131After;
+            Step20 step131To;
             readonly Anim128Peak[] anim128Peaks=new Anim128Peak[17];
             readonly Quaternion[] anim128Previous=new Quaternion[27];
             readonly float[] anim128Angles=new float[27];
@@ -36,15 +44,24 @@ namespace Amherst
             void Anim128Keep(CastRig rig,int slot,int i){
                 anim128Peaks[slot]=new Anim128Peak{
                     frame=Time.frameCount,sample=frames-1,joint=Anim128Joint(rig,i),
-                    mix=anim128Angles[i],carry=anim128Angles[9+i],feet=anim128Angles[18+i]
+                    mix=anim128Angles[i],carry=anim128Angles[9+i],feet=anim128Angles[18+i],
+                    step131From=last,step131To=step131To,step131Before=step131Before,step131After=step131After
                 };
+            }
+            internal string Step131Detail(int slot){
+                var p=anim128Peaks[slot];
+                if(!p.joint)return "";
+                var a=p.step131Before;var b=p.step131After;
+                string detail=Move10F($" frame={p.frame} sample={p.sample} joint={p.joint.name} {p.step131From}->{p.step131To} weight={a.blend:F4}->{b.blend:F4} outgoing={1-b.blend:F4} incoming={b.blend:F4} gripL={a.left:F3}->{b.left:F3} gripR={a.right:F3}->{b.right:F3}");
+                if(b.clip!=null)detail+=Move10F($" stance={b.stance:F4} clip={a.clip?.name}@{a.phase:F3}->{b.clip.name}@{b.phase:F3} mixer={p.mix:F2} inertia={p.carry:F2} feet={p.feet:F2}");
+                return detail;
             }
             internal void Anim128Report(string name){
                 for(int i=0;i<anim128Peaks.Length;i++){
                     var p=anim128Peaks[i];
                     if(!p.joint)continue;
                     string label=i==16?"peak":$"{(Step20)(i/4)} to {(Step20)(i%4)}";
-                    Debug.Log(Move10F($"anim128 {name} {label} frame={p.frame} sample={p.sample} joint={p.joint.name} mixer={p.mix:F2} inertia={p.carry:F2} feet={p.feet:F2} final={(i==16?peak:jumps[i]):F2}"));
+                    Debug.Log(Move10F($"anim128 {name} {label}{Step131Detail(i)} final={(i==16?peak:jumps[i]):F2}"));
                 }
                 Debug.Log(Move10F($"anim128 {name} ankle drop={anim125Drop:F2} mm side={anim128DropSign} frame={anim128DropFrame}"));
             }
@@ -65,8 +82,18 @@ namespace Amherst
             }
             internal float Slip=>10*Mathf.Max(left.worst,right.worst);
             internal int Plants=>left.steps+right.steps;
-            internal void Read(CastRig rig,Step20 state,in Folk9Foot a,in Folk9Foot b){
+            internal void Read(CastRig rig,Step20 state,in Folk9Foot a,in Folk9Foot b,Anim128Motion motion=null){
                 frames++;
+                step131To=state;
+                step131Before=step131After;
+                step131After=new Step131Weights{blend=motion?.Step131Weight??rig.steps48.fade48.Step131Weight,left=a.Grip,right=b.Grip};
+                // Crowd rigs reuse one mixer, so only the player still owns the sampled layers.
+                var pose=rig.person.last;
+                if(motion!=null&&pose!=null&&pose.count>0){
+                    step131After.stance=motion.Step131StanceWeight;
+                    step131After.clip=pose.layers[0].clip;
+                    step131After.phase=pose.layers[0].phase;
+                }
                 left.Read(rig.left,a,false);right.Read(rig.right,b,false);
                 float ly=rig.left.ankle.position.y,ry=rig.right.ankle.position.y;
                 float drop=1000*Mathf.Max(anim125LeftY-ly,anim125RightY-ry);
@@ -115,7 +142,7 @@ namespace Amherst
             float startYaw=bodyAngle;
             bool spot=turn!=0,idle=name=="idle",reverse=name=="reverse";
             bool freeLook=spot&&turn*Mathf.Deg2Rad<=1.9f,held=true;
-            sample.Read(activePerson,step20,folk9Left,folk9Right);
+            sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
             // Use the stick radius that requests a walk through Move33.Demand.
             Vector2 stick=way*(jog||terrain?1:Move33.Walk/Move33.Jog);
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
@@ -130,7 +157,7 @@ namespace Amherst
                 if(spot&&(freeLook||n<34))held&=Mathf.Abs(Angle(startYaw,bodyAngle))<.01f;
                 if(first==0&&(player-origin).sqrMagnitude>1e-8f)first=n+1;
                 ground&=m10State==M10.Ground;
-                sample.Read(activePerson,step20,folk9Left,folk9Right);
+                sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
                 int next=idle?10+taken*100:reverse?66+taken*8:spot?34+taken*gap:terrain?30+taken*gap:
                     taken<4?taken*gap:stop-2+(taken-4)*gap;
                 if(taken<8&&n>=next)Walk23Take(taken++,walker.position,way,8);
@@ -158,7 +185,7 @@ namespace Amherst
                 };
                 string old=before<0?"n/a":Move10F($"{before:F2}");
                 bool smooth=reverse&&i==restart?sample.jumps[i]<12:sample.jumps[i]<=(before<0?15:before+.005f);
-                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}"));
+                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}")+(smooth?"":sample.Step131Detail(i)));
             }
             Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
@@ -187,7 +214,7 @@ namespace Amherst
             Destroy(cast.root);
             foreach(int k in new[]{1,7,13,6,11,12})
                 Move10Line(sample.changes[k]>0&&sample.jumps[k]<=15,
-                    Move10F($"anim125 walker {(Step20)(k/4)} to {(Step20)(k%4)} n={sample.changes[k]} peak={sample.jumps[k]:F2} degrees/frame"));
+                    Move10F($"anim125 walker {(Step20)(k/4)} to {(Step20)(k%4)} n={sample.changes[k]} peak={sample.jumps[k]:F2} degrees/frame")+sample.Step131Detail(k));
         }
 
         IEnumerator Anim124Crowd(){
@@ -238,11 +265,12 @@ namespace Amherst
             frames=folkCostFrames-frames;
             double mean=(folkCostSum-sum)/System.Math.Max(1,frames);
             for(int k=0;k<16;k++){
-                int changes=0;float jump=0;
+                int changes=0,worst=0;float jump=0;
                 for(int i=0;i<count;i++){
-                    changes+=people[i].changes[k];jump=Mathf.Max(jump,people[i].jumps[k]);
+                    changes+=people[i].changes[k];
+                    if(people[i].jumps[k]>jump){worst=i;jump=people[i].jumps[k];}
                 }
-                if(changes>0)Move10Line(jump<=15,Move10F($"anim124 crowd {(Step20)(k/4)} to {(Step20)(k%4)} n={changes} peak={jump:F2} degrees/frame"));
+                if(changes>0)Move10Line(jump<=15,Move10F($"anim124 crowd {(Step20)(k/4)} to {(Step20)(k%4)} n={changes} peak={jump:F2} degrees/frame")+(jump<=15?"":people[worst].Step131Detail(k)));
             }
             Move10Line(minimum>=20&&frames>0&&mean<=1&&folkCostPeak<=1.8&&taken==8&&plants>1&&slip<=30,
                 Move10F($"anim124 crowd min={minimum} frames={frames} mean={mean:F3} peak={folkCostPeak:F3} ms near={seen} plants={plants} slide={slip:F2} mm peak={peak:F2} degrees/frame"));
