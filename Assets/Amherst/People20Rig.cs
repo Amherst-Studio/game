@@ -139,8 +139,8 @@ namespace Amherst
         // staged by this point. Map the target into the clip's shoulder frame and
         // keep only the solved arm. Resampling at zero time must not move the shoes,
         // shift a passenger across the bench or overwrite the other hand.
-        internal void HandTarget(bool right,Vector3 point,Vector3 face,float blend){
-            if(!contact||!graph.IsValid()||!animator.isActiveAndEnabled||blend<=0)return;
+        internal bool HandTarget(bool right,Vector3 point,Vector3 face,float blend){
+            if(!contact||!graph.IsValid()||!animator.isActiveAndEnabled||blend<=0)return false;
             var solved=false;
             var upper=animator.GetBoneTransform(right?HumanBodyBones.RightUpperArm:HumanBodyBones.LeftUpperArm);
             var fore=animator.GetBoneTransform(right?HumanBodyBones.RightLowerArm:HumanBodyBones.LeftLowerArm);
@@ -148,7 +148,7 @@ namespace Amherst
             var middle=animator.GetBoneTransform(right?HumanBodyBones.RightMiddleProximal:HumanBodyBones.LeftMiddleProximal);
             var index=animator.GetBoneTransform(right?HumanBodyBones.RightIndexProximal:HumanBodyBones.LeftIndexProximal);
             var little=animator.GetBoneTransform(right?HumanBodyBones.RightLittleProximal:HumanBodyBones.LeftLittleProximal);
-            if(!upper||!fore||!hand||!middle)return;
+            if(!upper||!fore||!hand)return false;
             var shoulder=upper.position;
             var parent=upper.parent.rotation;
             var elbowOut=transform.right*(right?.25f:-.25f)-Vector3.up*.35f-transform.forward*.15f;
@@ -158,7 +158,8 @@ namespace Amherst
                 graph.Evaluate(0);
                 var toClip=upper.parent.rotation*Quaternion.Inverse(parent);
                 var target=upper.position+toClip*(point-shoulder);
-                var handAxis=middle.position-hand.position;
+                // Finger bones are optional on Humanoid avatars.
+                var handAxis=middle?middle.position-hand.position:(hand.position-fore.position).normalized*.085f;
                 var turn=Quaternion.FromToRotation(handAxis,target-upper.position);
                 if(face.sqrMagnitude>.5f&&index&&little){
                     // Open palm on the push bar. Use the actual hand frame so mirrored
@@ -184,6 +185,7 @@ namespace Amherst
                     else t.SetLocalPositionAndRotation(positions[i],rotations[i]);
                 }
             }
+            return solved;
         }
 
         // Epic's neutral clips were made on a smaller, sturdier body: played on these it stands with its feet 47 cm
