@@ -204,10 +204,10 @@ namespace Amherst
                 else if(kind==44)Local(g);
                 else Zero(g);
                 if(!root.activeSelf)root.SetActive(true);
+                source.volume=Valley.Muted?0:.72f*MixBus.AmbienceVolume;
                 if(previous!=Phase){
                     if(previous>=0&&Phase!=Choice&&Clock<.6f){
                         source.transform.position=data.World(host.events16Mark,1);
-                        source.volume=.72f*MixBus.AmbienceVolume;
                         source.Play();
                     }
                     previous=Phase;
