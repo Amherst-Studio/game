@@ -52,6 +52,7 @@ namespace Amherst {
                 else Glass18.Add(shops12Glass,Glass18.Shop);
                 slots[first+Shops12Book.Glass]="shopfront";mats[first+Shops12Book.Glass]=glass?shops12Glass:mats[plain];
                 slots[first+Shops12Book.Fronts128Glass]=Shops12Book.Fronts128Slot;
+                slots[first+Shops12Book.Fronts129Paint]=Shops12Book.SlotNames[Shops12Book.Fronts129Paint];
                 bool day=fabricShown==fabricMats;
                 fabric.slots=slots;fabric.periods=periods;
                 var other=new Material[mats.Length];
@@ -100,6 +101,7 @@ namespace Amherst {
         void Shops12Frame(Camera cam){
             if(Shops12Book.First<0)return;
             shops12Watch.Restart();
+            Fronts129Daylight();
             for(int k=0;k<4;k++){
                 float level=Shops12Lit(k)*(k==Shops12Book.Lamp?.55f:k==Shops12Book.Night?1.15f:1.2f);
                 if(Mathf.Abs(level-shops12Level[k])<.004f)continue;
@@ -199,6 +201,8 @@ namespace Amherst {
 #endif
         void Shops12Release(){
             if(shops12Palette)Destroy(shops12Palette);
+            if(fronts129Base)Destroy(fronts129Base);
+            if(fronts129Goods)Destroy(fronts129Goods);
             Shops12Book.First=-1;
         }
     }
