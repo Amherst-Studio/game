@@ -167,7 +167,7 @@ namespace Amherst
                 Street13Stagger36(dt);
                 Pose94();
                 Street13Scene32(dt);
-                Life21SlideLate32();
+                Exit125Late();
             }
             Street13HudClock(dt);
         }
