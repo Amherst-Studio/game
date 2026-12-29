@@ -123,6 +123,7 @@ namespace Amherst
         // A step asks for the same few points several times and the walk surface is a search, so the last are kept.
         readonly Vector2[] m10AskedAt=new Vector2[8];readonly float[] m10Asked=new float[8];int m10AskNext,m10AskCount;
         float Move10Base(Vector2 p){
+            if(Move10Active&&Neighborhood.FortUnder(p,m10Y))return data.Height(p);
             if(BoltwoodAt(p,out var site))return site.Height;
             var deck=data.spans.At(p);
             if(deck!=null&&floor==deck)return data.spans.Position(p,deck,Mathf.Abs(deck.Across(p))>deck.carriageway*.5f?.19f:0).y;
@@ -163,6 +164,7 @@ namespace Amherst
         Vector2 m10BlockedAt58;
         long m10Longest58;
         bool Move10Blocked(Vector2 p,float margin){
+            if(Move10Active&&Neighborhood.FortUnder(p,m10Y))return false;
             if(Wreck31Blocked(p)||BoltwoodFootBlocked(p,margin))return true;
             if(BoltwoodAt(p,out _))return false;
             long began=Stopwatch.GetTimestamp();

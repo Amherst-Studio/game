@@ -1,4 +1,4 @@
-"""Run from the worktree root with Python and .NET. Use --before for the HEAD baseline."""
+"""Use --king95 for junctions and way ends only. Add --before for the HEAD baseline."""
 from pathlib import Path
 import json, os, subprocess, sys, tempfile
 
@@ -155,13 +155,150 @@ support += solid[solid.index('        struct TrafficWait'):solid.index('        
 probe = source('Stuck86Probe')
 # Clear terrain for the two drivers. Extract the pair decision and shoulder distance.
 if 'void MeetPair92' in solid:
-    support += solid[solid.index('        void MeetPair92'):solid.index('        void SolidStep')]
+    support += solid[solid.index('        void MeetPair92'):solid.index('\n        }',solid.index('        void MeetPair92'))+10]
     support += 'float Shoulder92(Neighbor c,float travel){'+solid[solid.index('            return 1.2f;',solid.index('float Shoulder92')):solid.index('        void MeetPair92')]
     support += 'float Target92(Neighbor c)=>c.meeting.shoulder92;'
 else:
     support += 'void MeetPair92(Neighbor go,Neighbor back){go.meeting.Meet(back.uid,true);back.meeting.Meet(go.uid,false);} float Target92(Neighbor c)=>0;'
 
 life = source('TrafficLife')
+
+# Run the actual routing, ring and crossing methods with controlled obstacle queries.
+def method95(src, name):
+    start = src.index("        " + name)
+    return src[start:src.index("\n        }", start) + 10].replace("Mathf.", "M.")
+
+ring = (method95(solid, "void ResolveRing95") if "ResolveRing95" in solid
+        else "void ResolveRing95(Neighbor c){}")  # The old pair timer has not elapsed at two seconds.
+cross = method95(life, "bool Crosses")
+if "out float room" not in cross:
+    cross = cross.replace("Vector2 node){", "Vector2 node,out float room){room=999;")
+support += r"""
+#pragma warning disable CS0649
+class Replay95 {
+    class Road { public int id,type; public string name; public Vector2[] points; }
+    class Neighbor {
+        public int uid,waitUid62,step,exitStep,exitTo,turnKind,deck,duty22;
+        public float speed,along; public bool curving,playerAhead,stream;
+        public string waitReason62; public Vector2 lane,forward,Facing;
+        public Road road,exit; public Wait meeting=new Wait();
+        public int planAt,planNode,to,holding,want,bus30Leg=-1,manners22;
+        public bool held,planned,gone;
+        public float traveled,offset,recover79;
+        public Vector2 position,exitPosition;
+        public float[] arc=new float[CurveSteps+1];
+        public Driver driver=new(),steer79=new();
+    }
+    class Driver { public void Reset(){} public void Start79(int side){} }
+    const int CurveSteps=16;
+    void FinishLane71(Neighbor c){}
+    float SideOffset(Road r)=>0;
+    float LaneProgress(Neighbor c,Vector2 p,float m)=>m;
+    void PlanWay(Neighbor c){c.planned=true;c.planAt=c.to;Choose(c,0,c.to);}
+    bool SameWay(Neighbor c)=>c.exit==c.road;
+    float ToNode(Neighbor c)=>(c.position-c.road.points[c.to]).magnitude;
+    float TurnEntry(Neighbor c)=>5;
+    void Advance(Neighbor c,float m){}
+    Vector2 TrafficLane(Neighbor c,Vector2 p,int to,out Vector2 d){d=c.forward;return p;}
+    void CountTurn(Neighbor c){}
+    bool StartCurve(Neighbor c)=>c.curving=true;
+    float Coop16Nearest2(Vector2 p)=>0;
+    void Indicate22(ref int blink,int side,float dt)=>blink=side;
+    class Wait { public int blocker; public float left,back; }
+    class Round { public Neighbor car; public bool HasCar; }
+    class Duty22 { public const int None=0,Mail=1; }
+    class Link { public int road,index; }
+    class Node { public int first,count; }
+    class Lane { public int count71; }
+    class Controls { public int[] direction={1,1}; }
+    class Data { public Road[] roads; public Controls controls=new Controls(); }
+    class Valley { public static float Hash01(int id,int n){return .5f;} }
+    Round[] rounds22=new Round[3];
+    Data data=new Data();
+    Node[] roadNodes={new Node{count=2}};
+    Link[] roadLinks={new Link{index=1},new Link{road=1}};
+    Lane[] lanes71={new Lane(),new Lane()};
+    const int ChoiceLimit=32,PathSteps=13;
+    const float PathStep=3;
+    Link[] choice=new Link[32];int[] choiceStep=new int[32],choiceKind=new int[32];
+    float[] choiceWeight=new float[32];
+    bool Bus30Choose(Neighbor c,int i){return false;}
+    bool DeadEnd(Road r,int i,int s){return false;}
+    float ClassWeight(int t){return 1;}
+    Neighbor[] traffic=new Neighbor[4];
+    Vector2[] pathPoint=new Vector2[26],pathDir=new Vector2[26];
+    Neighbor ById22(int id){foreach(var c in traffic)if(c!=null&&c.uid==id)return c;return null;}
+    bool TrafficCanYield(Neighbor c){return true;}
+    float BodyLength(Neighbor c)=>free<0?fleet[c.uid==5?7:9].length:4.6f;
+    float BodyWidth(Neighbor c)=>free<0?fleet[c.uid==5?7:9].width:2;
+    readonly Neighbor[] ring95=new Neighbor[4];
+    int winner,free;
+    void MeetPair92(Neighbor a,Neighbor b){winner=a.uid;}
+    Vector2 OnCurve(Neighbor c,float m,out Vector2 way){way=c.forward;return c.lane+way*m;}
+    bool Obstacle22(Neighbor c,Vector2 p,Vector2 d){
+        if(free>=0)return c.uid!=free;
+        var o=traffic[c==traffic[0]?1:0];
+        return Overlap(p,d,BodyLength(c)+.32f,BodyWidth(c)+.28f,
+                       o.lane,o.forward,BodyLength(o),BodyWidth(o));
+    }
+    bool ParkedHitsCar(Vector2 p,Vector2 d,float l,float w){return false;}
+    int errors;
+    void Check(bool ok,string name){Console.WriteLine((ok?"PASS ":"FAIL ")+name);if(!ok)errors++;}
+    public void Run(){
+        var a=new Road{points=new[]{-new Vector2(1,0),new Vector2(0,0)}};
+        var b=new Road{id=1,points=new[]{new Vector2(0,0),new Vector2(-4,3)}};
+        data.roads=new[]{a,b};
+        var driver=new Neighbor{road=a,step=1};
+        Choose(driver,0,1);Check(driver.exit==b&&driver.exitStep==1,"legal acute exit");
+        data.controls.direction[1]=-1;
+        Choose(driver,0,1);Check(driver.exit==null,"wrong way rejected");
+        b.points[1]=new Vector2(1,0);data.controls.direction[1]=1;
+        Choose(driver,0,1);Check(driver.exit==b,"straight connector");
+        driver.to=driver.planAt=1;driver.planned=driver.held=true;
+        driver.position=new(-.05f,0);
+        MoveCar(driver,.1f);
+        Check(!driver.gone&&driver.exit==b&&driver.position.x<0,"held car keeps its exit");
+        driver.held=false;MoveCar(driver,.1f);
+        Check(driver.curving&&!driver.gone,"released car continues");
+        driver=new Neighbor{road=a,to=1,step=1,position=new(-.05f,0)};
+        MoveCar(driver,.1f);
+        Check(driver.curving&&!driver.gone,"connector ends inside one step");
+        data.controls.direction[1]=-1;
+        driver=new Neighbor{road=a,to=1,step=1,position=new(-.05f,0)};
+        MoveCar(driver,.1f);
+        Check(driver.gone&&driver.manners22==3,"no legal exit has hazards");
+        // Logged poses and fleet sizes. Extrapolate the tangent for the missing curve.
+        traffic[0]=new Neighbor{uid=5,waitUid62=47,waitReason62="following",curving=true,
+            lane=new(-9822.92f,6541.91f),forward=new(.61f,.79f)};
+        traffic[1]=new Neighbor{uid=47,waitUid62=5,waitReason62="reserved",
+            lane=new(-9821.81f,6548.94f),forward=new(-.45f,-.90f)};
+        free=-1;
+        for(int i=0;i<2;i++)traffic[i].Facing=traffic[i].forward.normalized;
+        ResolveRing95(traffic[0]);
+        Check(winner==47,"King Street reservation yields to 47");
+        int[] ids={5,47,11,24};
+        for(int n=2;n<=4;n++){
+            for(int i=0;i<n;i++)traffic[i]=new Neighbor{uid=ids[i],waitUid62=ids[(i+1)%n],
+                waitReason62=i==1?"reserved":"following",forward=i%2==0?new Vector2(1,0):-new Vector2(1,0)};
+            free=ids[n-1];winner=0;
+            ResolveRing95(traffic[0]);Check(winner==free,"free car in ring of "+n);
+            traffic[n-1].waitUid62=0;winner=0;
+            ResolveRing95(traffic[0]);Check(winner==0,"open queue "+n);
+        }
+        for(int i=0;i<PathSteps;i++){
+            pathPoint[i]=new Vector2(1,0)*(i*3);pathDir[i]=new Vector2(1,0);
+            pathPoint[i+PathSteps]=new Vector2(12,i*3-12);pathDir[i+PathSteps]=new Vector2(0,1);
+        }
+        traffic[1].lane=pathPoint[PathSteps];traffic[1].forward=new Vector2(0,1);
+        float room;
+        Check(Crosses(0,traffic[1],1,new Vector2(21,0),out room)&&room>0&&room+2.3f<11,
+              "bumper stops before adjacent crossing");
+        Test.Check(errors==0,"KING95");
+    }
+""" + method95(life,"void Choose") + method95(life,"void MoveCar") + ring + cross
+support += life[life.index('        static bool Overlap'):life.index('        static float BodyLength')].replace('Mathf.', 'M.')
+support += "}\n#pragma warning restore CS0649\n"
+
 decision = life[life.index('                if(car.pull22==0&&'):life.index('                Crash8Offset(car,meters,dt);')]
 support += 'void Decide92(Neighbor car,Vector2 lane,float meters){'+decision[decision.index('))')+2:]+'}\n'
 if 'ServiceQueue92' not in traffic:
@@ -414,6 +551,8 @@ tests = r"""
   try{Run();}catch(Exception e){Console.Error.WriteLine(e);Environment.ExitCode=1;}
  }
  static void Run(){
+  new Replay95().Run();
+  if(Environment.GetCommandLineArgs().Length>1)return;
   int failures=0;
   foreach(var test in new Action[]{new Test().Approach92,new Test().Solo92,new Test().Queue92,new Test().King92}){
    try{test();Console.WriteLine(test.Method.Name+" passed");}
@@ -483,5 +622,5 @@ with tempfile.TemporaryDirectory(dir='.') as temp:
     subprocess.run(['dotnet',base/ver/'Roslyn/bincore/csc.dll','-nologo','-optimize+',
                     '-out:'+str(dll),'Assets/Amherst/Race23.cs',*['-r:'+str(p) for p in refs.glob('*.dll')],cs],check=True)
     (tmp/'test.runtimeconfig.json').write_text('{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}')
-    status = subprocess.run(['dotnet',dll],env=dict(os.environ,DOTNET_TieredCompilation='0')).returncode
+    status = subprocess.run(['dotnet',dll]+(['king95'] if '--king95' in sys.argv else []),env=dict(os.environ,DOTNET_TieredCompilation='0')).returncode
 sys.exit(status)
