@@ -434,9 +434,15 @@ namespace Amherst
             if(!coop16On)return;
             if(!coop16ServerOn)Coop29Protection(Coop16Me,Move10Limp||street13Outcome!=0);
             if(coop29WaitingCount>0)Coop29FlushFired();
+            fireX46=fireY46=Vector4.positiveInfinity;
             if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)if(coop16Guests[i].here){
                 Coop29Reap(i,coop16.Peers[i],false);
                 Coop29FlushTell(i);
+                var guest=coop16Guests[i];
+                if(guest.here&&guest.heard&&(guest.flags&F16Indoors)==0){
+                    fireX46[i-1]=guest.map.x;
+                    fireY46[i-1]=guest.map.y;
+                }
             }
             Coop29Sample();
             Coop29ShotsTick(dt);Coop29LawTick(dt);Coop29SeenTick(dt);Coop29SceneTick(dt);

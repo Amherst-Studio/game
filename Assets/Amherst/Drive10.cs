@@ -84,7 +84,12 @@ namespace Amherst
             // The player's own correction gets the lock the slide needs.
             if(steering*slide>0)steerDegrees=steering*Mathf.Max(limit,Mathf.Min(Mathf.Abs(slide)*1.1f,32));
             float most=Mathf.Max(37,tune18.SteerMax+2);
-            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*tune18.Counter*Skills16.SteerHelp,24),-most,most);
+            float counter=tune18.Counter;
+            // Under power the pickup spends rear grip on drive. Let the front wheels follow the slide sooner.
+            if(RallyDrive21&&tune18.Drive[0]==0&&steering*slide>0&&
+                drive10Wheels[2].surface==Drive10Surface.Gravel&&drive10Wheels[3].surface==Drive10Surface.Gravel)
+                counter+=.15f*Mathf.Clamp01(throttle*3);
+            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*counter*Skills16.SteerHelp,24),-most,most);
         }
         void Drive10Rest(){
             drive10Fresh=true;

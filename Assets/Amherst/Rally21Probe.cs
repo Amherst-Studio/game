@@ -330,22 +330,22 @@ namespace Amherst
                     if(!g.Lend21(Rally21.Pippin+car,farm.Point(farm.start+60),farm.Bearing(farm.start+60)))yield break;
                     yield return Wait(pad,1);
                 }
-                float way=half==0?1:-1,bestHold=0,bestGas=0,bestMean=0,bestSpeed=0;string soil="";
+                float way=half==0?1:-1,bestHold=0,bestGas=0,bestMean=0,bestSpeed=0,below=0,above=0;Drive10Surface soil=default;
                 foreach(float gas in new[]{.35f,.5f,.7f,1f}){
                     g.SetPlace21(field,Mathf.PI/2);yield return Wait(pad,1.2f);
                     pad.Drive21(.3f,0,false,false,0);yield return null;yield return null;
                     g.Throw21(16,20*way,-.5f*way);
-                    float t=0,held=0,sum=0,speed=0,last=20*way;int n=0;
+                    float t=0,held=0,low=0,high=0,sum=0,speed=0,last=20*way;int n=0;
                     while(t<6){
                         yield return null;float dt=Time.deltaTime;t+=dt;
                         float b=g.Slide21,rate=(b-last)/Mathf.Max(.001f,dt);last=b;
                         pad.Drive21(gas,Mathf.Clamp((b-20*way)*.06f+rate*.012f,-1,1),false,false,0);
-                        if(t>1){sum+=b*way;speed+=g.Speed21;n++;if(b*way>15&&b*way<25)held+=dt;}
-                        soil=g.Under21.ToString();
+                        if(t>1){sum+=b*way;speed+=g.Speed21;n++;if(b*way>15&&b*way<25)held+=dt;else if(b*way<=15)low+=dt;else high+=dt;}
+                        soil=g.Under21;
                     }
-                    if(held>bestHold||n>0&&bestHold==0){bestHold=held;bestGas=gas;bestMean=sum/n;bestSpeed=speed/n;}
+                    if(held>bestHold||n>0&&bestHold==0){bestHold=held;below=low;above=high;bestGas=gas;bestMean=sum/n;bestSpeed=speed/n;}
                 }
-                string text=Rally21.Cars[car].name+(way>0?" right":" left")+" on "+soil,numbers="within 15-25 deg for "+bestHold.ToString("0.0")+" of 5 s at gas "+bestGas.ToString("0.00")+", mean "+bestMean.ToString("0")+" deg, "+(bestSpeed*3.6f).ToString("0")+" km/h";
+                string text=Rally21.Cars[car].name+(way>0?" right":" left")+" on "+soil,numbers="within 15-25 deg for "+bestHold.ToString("0.0")+" of 5 s at gas "+bestGas.ToString("0.00")+", mean "+bestMean.ToString("0")+" deg, "+(bestSpeed*3.6f).ToString("0")+$" km/h, low {below:F2} s, high {above:F2} s";
                 if(car==0)Debug.Log("PROBE NUMBERS slide "+text+" "+numbers+" (front-wheel drive: a lift or the brake starts it)");
                 else Line(bestHold>3,"slide held on the throttle "+text,numbers);
                 if(half==1){g.PutBack21(0,farm.start+60,0);yield return Wait(pad,1);g.GiveBack21(farm.Point(farm.start+60),farm.Bearing(farm.start+60));yield return Wait(pad,1);}

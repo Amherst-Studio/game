@@ -344,9 +344,20 @@ namespace Amherst
                     continue;
                 }
                 var place=t.localToWorldMatrix;string name=filter.name;
+                // Landmarks batches curbs, walks and driveways under one renderer.
+                var materials=name=="Landmarks"?view.sharedMaterials:null;
+                int part=0,end=0;
                 // Shared vertices need only one transform per mesh instance.
                 for(int i=0;i<v.Length;i++)v[i]=place.MultiplyPoint3x4(v[i]);
                 for(int i=0;i+2<index.Count;i+=3){
+                    while(materials!=null&&i>=end&&part<mesh.subMeshCount){
+                        var sub=mesh.GetSubMesh(part);
+                        var mat=part<materials.Length?materials[part]:null;
+                        part++;
+                        if(sub.topology!=MeshTopology.Triangles)continue;
+                        end+=sub.indexCount;
+                        name=mat&&mat.mainTexture?mat.mainTexture.name:mat?mat.name:"Landmarks";
+                    }
                     Vector3 a=v[index[i]],b=v[index[i+1]],c=v[index[i+2]];
                     var from=Umass23Cell(Mathf.Max(low.x-1,Mathf.Min(a.x,Mathf.Min(b.x,c.x))),Mathf.Max(low.y-1,-Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
                     var to=Umass23Cell(Mathf.Min(high.x+1,Mathf.Max(a.x,Mathf.Max(b.x,c.x))),Mathf.Min(high.y+1,-Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
@@ -407,7 +418,7 @@ namespace Amherst
         // Under both wheel tracks of a line, every 5 cm, 100 m at a time with the streets there loaded.
         IEnumerator Umass23Rule(string name,Vector2[] line){
             umass23Drawn=0;umass23Unread=0;umass23DrawnAt=line[0];
-            var under=new[]{new Queue<(float s,float h)>(),new Queue<(float s,float h)>()};
+            var under=new[]{new Queue<(float s,float h,string surface)>(),new Queue<(float s,float h,string surface)>()};
             var way=new float[2];int listed=0,read=0,unread=0;var listedAt=new Vector2(1e9f,0);
             for(int from=0;from<line.Length-1;from+=50){
                 int to=Mathf.Min(line.Length-1,from+50);
@@ -431,11 +442,15 @@ namespace Amherst
                     if(!Umass23Seen(p,out float h,out string what)){unread++;q.Clear();continue;}
                     read++;
                     while(q.Count>0&&s-q.Peek().s>Umass23Near)q.Dequeue();
-                    float step=0;foreach(var old in q)step=Mathf.Max(step,Mathf.Abs(h-old.h));
-                    q.Enqueue((s,h));
+                    float step=0;string previous=what;
+                    foreach(var old in q){
+                        float change=Mathf.Abs(h-old.h);
+                        if(change>step){step=change;previous=old.surface;}
+                    }
+                    q.Enqueue((s,h,what));
                     if(step>umass23Drawn){umass23Drawn=step;umass23DrawnAt=p;}
                     if(step>Umass23Step&&listed<8&&(p-listedAt).sqrMagnitude>9){
-                        listed++;listedAt=p;Debug.Log($"PROBE umass23 fault {name}: drawn step {U23(step*100)} cm on {what} at {U23(p)}");
+                        listed++;listedAt=p;Debug.Log($"PROBE umass23 fault {name}: drawn step {U23(step*100)} cm from {previous} to {what} at {U23(p)}");
                     }
                 }
                 umass23Cells.Clear();
