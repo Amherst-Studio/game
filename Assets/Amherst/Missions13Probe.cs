@@ -463,6 +463,7 @@ namespace Amherst
             float scale54=Time.timeScale,progress54=opened,held54=0,nearest54=float.PositiveInfinity;
             int step54=-1,count54=0;
             var goalWas54=Vector2.zero;
+            missions13ProbeWaits=false;
             var play54=StartCoroutine(Missions13Run54(id,sabotage));
             while(!missions13Finished54){
                 // A nested drive can run for ten minutes. Only new progress buys more time.
@@ -470,6 +471,7 @@ namespace Amherst
                     if(step54!=e.StepIndex||e.Count>count54){
                         step54=e.StepIndex;count54=e.Count;held54=0;nearest54=float.PositiveInfinity;progress54=missions13ProbeClock;
                     }
+                    if(missions13ProbeWaits)progress54=missions13ProbeClock;
                     if(e.Holding>held54){held54=e.Holding;progress54=missions13ProbeClock;}
                     if(e.MarkerCount>0){
                         var m=e.Markers[0];
@@ -573,9 +575,13 @@ namespace Amherst
             Missions13Check(e.State==A13.State.Running,"retry "+id,e.State+" "+e.Why);
             missions13ProbeStep=-1;
         }
+        // Waiting on purpose, with its own limit: the watchdog must not take it for a stall.
+        bool missions13ProbeWaits;
         IEnumerator Missions13Until(float seconds){
             float end=missions13ProbeClock+seconds;
+            missions13ProbeWaits=true;
             while(missions13.State==A13.State.Running&&missions13ProbeClock<end)yield return null;
+            missions13ProbeWaits=false;
         }
         Vector2 Missions13Ahead(float metres){
             var from=player;var dir=Direction(heading);var best=player+dir*metres;
