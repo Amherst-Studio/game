@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Native river spray and wakes | Codex | `Assets/Amherst/WaterFoam.cs`, `Assets/Amherst/WaterSpray.cs`, `Assets/Amherst/WaterLocal.cs`, `Assets/Amherst/WaterField.cs`, `Assets/Amherst/Water18.cs`, `Assets/Amherst/FortFinish.cs` | In progress |
 
 ## Grok-Build
 
