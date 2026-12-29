@@ -81,10 +81,12 @@ namespace Amherst
             rag10Skin=new PhysicsMaterial("Person"){dynamicFriction=.62f,staticFriction=.75f,bounciness=.04f};
             Physics.IgnoreLayerCollision(Rag10Layer,11);   // wheels do not ride up on people
             Physics.IgnoreLayerCollision(Rag10Layer,13);
+            if(!Valley.Headless&&!coop16ServerOn)Init80();
             rag10Ready=true;
         }
         void Rag10Dispose(){
             foreach(var d in rag10Dolls.Values)if(d.holder)Destroy(d.holder);
+            Dispose80();
             rag10Dolls.Clear();
             if(rag10Skin)Destroy(rag10Skin);
             rag10Ready=false;
@@ -279,6 +281,7 @@ namespace Amherst
         }
         void Rag10End(Rag10Body r){
             if(r==null||!r.used)return;
+            Restore80(r);
             Rag10Park(r);
             r.used=r.rising=r.risen=false;r.folk=null;r.doll=null;
         }

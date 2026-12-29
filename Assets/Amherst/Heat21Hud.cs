@@ -86,10 +86,10 @@ namespace Amherst
                 Fill(p.x-16,p.y+19,32,4,Ink);
                 Fill(p.x-16,p.y+19,32*Mathf.Clamp01(heat21Calls[i].clock/Heat21CallTime),4,new Color(.95f,.35f,.3f));
             }
+            if(event81!=null){Ring81();return;}
             if(heat21Prompt==0)return;
             string line=heat21Prompt==1?"{Use} TALK THEM OUT OF IT":heat21Give==2?"MASH {Use} TO BREAK FREE":"HOLD {Use} TO GIVE UP";
-            Fill(W*.5f-150,H-162,300,34,Ink);Fill(W*.5f-150,H-162,3,34,Gold);
-            Center(Pad16.Text(line),W*.5f-150,H-162,300,34,15,Milk,bold);
+            ArrestPrompt81(line);
             if(heat21Give==0)return;
             float part=Mathf.Clamp01(heat21GiveClock/(heat21Give==1?Heat21GiveHold:Heat21CuffTime));
             Fill(W*.5f-80,H-124,160,5,Ink);

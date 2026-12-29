@@ -285,6 +285,7 @@ namespace Amherst
                 parkYaw=Coop16Wrap(street13Other?street13OwnHeading:parkedHeading),lean=(int)(Mathf.Clamp01(missions13Lean/2)*255),
                 pose=new Coop29Pose{aim=90,held=Knife20Drawn?1:street13Bat?3:0}
             };
+            if(foot&&(flags&F16Down)!=0)p.pace=playerHit80;
             p.race=Coop16RaceNow(out p.gate)+1;
             if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
             else Coop29SendPose(ref p.pose);
@@ -355,6 +356,7 @@ namespace Amherst
                     var body=fleet78>=0?Cars18.Body(fleet78):null;
                     var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
                     var motion=g.boarding52;
+                    if(into)Fx76("seat",g.rig.pelvis.position,.4f);
                     motion.Capture(g.rig,Mathf.Abs(g.speed)<.1f);
                     motion.Begin(into,body,(vehicle&F16Coupe)!=0,g.shell?g.shell.GetChild(0):null,
                         into?at:g.at,turn,into?g.rig.pelvis.position:at);
@@ -404,6 +406,7 @@ namespace Amherst
                     if(coast70==32&&loan<0){parkAt=g.parkedMap;parkYaw=g.parkedHeading;}
                 }
             }
+            PeerHeld82(g,flags,p.pose.held,at);
             g.bailKind70=coast70;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
@@ -676,6 +679,8 @@ namespace Amherst
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
+                int code80=Mathf.RoundToInt(g.pace*255);
+                if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
                 return;
             }

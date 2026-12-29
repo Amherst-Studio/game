@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 
 // Core plumbing for the Events20 street encounters: 12-figure hand/sign posing,
 // hand-painted protest sign textures, overhead speech bubbles, extra encounter cars,
-// safe sidewalk/grass placement, and 1-hour repeat cooldowns.
+// safe sidewalk/grass placement, and repeat cooldowns (Quest84.cs).
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -115,10 +115,10 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         internal const int Events20KindCount=10;
-        internal const int Events20TotalKinds=Events16KindCount+Events20KindCount;
+        internal const int Events20TotalKinds=Events16KindCount+Events20KindCount+Quest84Count;
         internal const int Events20Protest=10,Events20Dent=11,Events20Influencer=12,Events20Turkey=13,Events20Tow=14;
         internal const int Events20LostStudent=15,Events20Cousin=16,Events20Proposal=17,Events20Prophet=18;
-        internal const float Events20RepeatSeconds=3600f;
+        internal const float Events20RepeatSeconds=1200f;     // from the end of an unfinished or failed one
         internal const int Events20CarMax=4,Events20BubbleMax=3,Events20SignSlots=5;
 
         // Roles in events16Folk for Events20:
@@ -175,7 +175,7 @@ namespace Amherst
         }
         internal bool Events20TooSoon(int kind){
             Events20EnsureHistory();
-            return (uint)kind<Events20TotalKinds&&events20LastAt[kind]>-5000f&&Valley.Time-events20LastAt[kind]<Events20RepeatSeconds;
+            return (uint)kind<Events20TotalKinds&&Closed84(kind)||(uint)kind<Events20TotalKinds&&events20LastAt[kind]>-5000f&&Valley.Time-events20LastAt[kind]<Events20RepeatSeconds;
         }
 #if AMHERST_TESTS
         internal void Events20ResetHistory(){
@@ -191,6 +191,7 @@ namespace Amherst
         void Events20OnBegin(int kind,bool force){
             Events20EnsureHistory();
             if(!force&&(uint)kind<Events20TotalKinds)events20LastAt[kind]=Valley.Time;
+            forced84=force;for(int i=0;i<health84.Length;i++)health84[i]=100;
             events20SubStep=0;events20Honks=0;events20SuitFolk=-1;events20CounterFolk=-1;
             events20PlayerSign=false;events20Honked=false;events20Fought=false;
             events20Crashed=false;events20Prevented=false;events20Asking=false;
@@ -204,6 +205,7 @@ namespace Amherst
 
         void Events20Clear(string why){
             Mugger20Clear(why);
+            Now84?.Cleared();
             for(int i=0;i<Events20CarMax;i++)events20Cars[i]=default;
             for(int i=0;i<Events20BubbleMax;i++)events20Bubbles[i]=default;
             events20PlayerSign=false;events20Asking=false;events20Fought=false;events20Honked=false;
@@ -687,6 +689,7 @@ namespace Amherst
         void Events20DrawWorld(WorldData data){
             if(!events16LiveOn||events16Game==null||events16Kind<Events16KindCount)return;
             if(events16Kind==Events20Mugger){Mugger20DrawWorld(data);return;}
+            if(Now84 is Quest84 quest){quest.Draw(events16Game,data);return;}
             if(events16Kind==Events20Protest){
                 for(int i=0;i<Events16FolkMax;i++){
                     if(!events16Folk[i].on||events16Folk[i].aboard||events16Folk[i].down)continue;

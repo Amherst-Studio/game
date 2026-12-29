@@ -85,6 +85,7 @@ namespace Amherst
             if(s.state==0)return;
             var f=folkReady&&(uint)s.slot<folks.Length?folks[s.slot]:null;
             if(f==null||!f.alive||f.id!=s.id){Guns27Release();return;}
+            if(HeldFolk81(f))return;
             s.clock+=dt;
             if(f.rag!=null||f.coop29Down>0){
                 if(s.state>=2)Guns27ShooterDown(s.slot,s.id);
@@ -120,10 +121,10 @@ namespace Amherst
             guns27Shooter.state=4;guns27Shooter.clock=0;
         }
         // Somebody else's shot at the player.
-        void Guns27Fired(Vector3 muzzle,Vector2 from,float chance,float harm,int shooter,int index){
+        void Guns27Fired(Vector3 muzzle,Vector2 from,float chance,float harm,int shooter,int index,int row81=7){
             if(coop16On&&Coop29Safe(Coop29Actor))return;
-            Coop29ReportGun(muzzle,player,shooter,index);
-            chance/=1+guns27Speed*Guns27CopSpeedMiss;
+            Coop29ReportGun(muzzle,player,shooter,index,row81);
+            chance/=1+(Coop29Guest!=null?Mathf.Abs(Pace13):guns27Speed)*Guns27CopSpeedMiss;
             if(Valley.Hash01(++guns27Serial,2713)<chance){
                 if(coop16On)Coop29HurtPlayer(Coop29Actor,harm,5,255,Heading(player-from),false);
                 else Street13Blow32(harm/Street13Tough,Heading(player-from),5);
@@ -137,44 +138,47 @@ namespace Amherst
             BulletSound76(new Guns27Hit{point=at76,kind=4},(at76-muzzle).normalized);
             Knife20EmitPuffs(at76,2,3);
         }
-        void Coop29ReportGun(Vector3 muzzle,Vector2 to,int shooter,int index){
+        void Coop29ReportGun(Vector3 muzzle,Vector2 to,int shooter,int index,int row81=7){
             if(!coop16On||coop16Client){
-                Guns27Flash(muzzle);Report76(7,muzzle);
+                Guns27Flash(muzzle);
+                if(row81==Arms29.Carbine81)OfficerReport81(index,muzzle);else Report76(row81,muzzle);
                 if(!coop16Client||shooter!=2||coop29Keeper!=Coop16Me)return;
             }
             var line=Guns27Chest(to,1)-muzzle;
-            Coop29Broadcast(new Coop29Fired{shooter=shooter,index=index,weapon=2,seq=coop16Client?coop29Serial:0,x=muzzle.x,y=muzzle.y,z=muzzle.z,
+            Coop29Broadcast(new Coop29Fired{shooter=shooter,index=index,weapon=Arms29.Rows[row81].wire,seq=coop16Client?coop29Serial:0,x=muzzle.x,y=muzzle.y,z=muzzle.z,
                 yaw=Coop29Azimuth(line),pitch=Coop29Elevation(line),distance=Mathf.RoundToInt(line.magnitude*100)});
         }
-        // An officer on foot (Street13Walk). True: they stand and use the pistol, nothing else this frame.
+        // An officer on foot (Street13Walk). True: they stand and fire, nothing else this frame.
         bool Guns27Officer(Street13Officer o,float dt,Vector2 to,float d){
             o.guns27Cool-=dt;
             if(!Guns27Live||heat21Give==2){o.guns27Drawn=false;return false;}
             // Somebody else is shooting: that comes first.
-            if(guns27Shooter.state==3){
-                var f=folks[guns27Shooter.slot];var at=f.map-o.map;
-                if(f.alive&&f.id==guns27Shooter.id&&f.rag==null&&at.sqrMagnitude<Guns27CopFar*Guns27CopFar&&Guns27Sight(Guns27Chest(o.map,o.rig.stature),data.World(f.map,f.lift+1.38f*f.scale))){
-                    o.guns27Drawn=true;o.arrest=0;
-                    o.heading=FolkTurn(o.heading,Heading(at),8*dt);
-                    Street13Stand(o,0);
-                    if(o.guns27Cool<=0){
-                        o.guns27Cool=Guns27CopEvery;guns27CopShots++;
-                        var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature);
-                        Coop29ReportGun(muzzle,f.map,1,System.Array.IndexOf(street13Officers,o));
-                        if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default,"shot");
-                    }
-                    return true;
+            if(OfficerShooter81(o,out var f)){
+                if(HeldFolk81(f))return false;
+                var at=f.map-o.map;
+                if(o.carbine81)return FireCarbine81(o,dt,f.map,f.scale,f);
+                o.guns27Drawn=true;o.arrest=0;
+                o.heading=FolkTurn(o.heading,Heading(at),8*dt);
+                Street13Stand(o,0);
+                if(o.guns27Cool<=0){
+                    o.guns27Cool=Guns27CopEvery;guns27CopShots++;
+                    var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature);
+                    Coop29ReportGun(muzzle,f.map,1,System.Array.IndexOf(street13Officers,o));
+                    if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default,"shot");
                 }
+                return true;
             }
+            if(Bitten81(Coop29Quarry))return false;
             bool armed=Guns27Out&&d<Guns27CopSees||Valley.Time-guns27FiredAt<Guns27Remembers;
             if(!Feet13||street13Outcome!=0||!(street13Stars>=Guns27OfficerStars||armed&&street13Stars>0)){
                 o.guns27Drawn=o.guns27Warned=false;return false;
             }
-            o.guns27Drawn=true;
+            o.guns27Drawn=!o.carbine81;
             if(d<Guns27CopNear||d>Guns27CopFar)return false;
             if(coop29Away&&Coop29Host&&Coop29Keeper(Coop29Actor)!=255){
                 if(!Coop29Clear(Coop29Actor,2,System.Array.IndexOf(street13Officers,o)))return false;
             }else if(!Guns27Sight(Guns27Chest(o.map,o.rig.stature),Guns27Chest(player,PlayerSize)))return false;
+            if(o.carbine81)return FireCarbine81(o,dt,player,PlayerSize,null);
             o.arrest=0;
             o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             Street13Stand(o,0);

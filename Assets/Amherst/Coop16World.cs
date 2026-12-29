@@ -142,7 +142,7 @@ namespace Amherst
                     slot=i,id=f.id&65535,rig=f.rig,look=f.look,state=(int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?8:0)|
                         (guns27Shooter.slot==i&&guns27Shooter.id==f.id&&guns27Shooter.state>=2?16:0)|(Coop29Held(i)?32:0),
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
-                    x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=(int)(Mathf.Clamp01(f.pace)*255),
+                    x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=f.rag!=null||f.coop29Down>0?f.impact80:(int)(Mathf.Clamp01(f.pace)*255),
                     phase=(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
                     wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.coat,trim=f.trim
                 };
@@ -165,8 +165,8 @@ namespace Amherst
                 var o=street13Officers[i];
                 if(o==null||!o.on||(o.map-map).sqrMagnitude>=150*150)continue;
                 m.men|=1<<i;
-                m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=Coop16Wrap(o.heading),
-                    cop=o.cop|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)};
+                m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=o.impact80>0&& (o.rag!=null||o.coop29Down>0)?o.impact80*.02f:Coop16Wrap(o.heading),
+                    cop=o.cop|(o.impact80>0?64:0)|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)|(o.carbine81?128:0)};
             }
             PackAir73(ref m,map);
             var w=Coop16Begin16(C16Police);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
@@ -289,7 +289,12 @@ namespace Amherst
                 f.phase=Mathf.Abs(Mathf.DeltaAngle(f.phase*360,s.phase*360))>60?s.phase:Mathf.Repeat(f.phase+f.vel.magnitude*dt/(f.jogger?2.36f:1.5f),1);
                 if((s.flags&2)==0&&!s.dead)coop16Reported[i]=-1;
                 else if(coop16Reported[i]!=f.id){
-                    if(Rag10Hit(i,Vector3.up,1.5f))coop16Reported[i]=f.id;
+                    int code80=(s.flags&2)!=0?Mathf.RoundToInt(s.pace*255):0;
+                    f.pace=0;
+                    if(Rag10Hit(i,Vector3.up,1.5f)){
+                        coop16Reported[i]=f.id;
+                        if((f.wear&Child22)==0)Hit80(f.rag,f.id,code80,false);
+                    }
                 }
             }
             Rag10Tick(dt);
@@ -317,7 +322,9 @@ namespace Amherst
                 if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
                 var q=m.officers[i];
                 if(o.cop!=(q.cop&7)||o.coop29Down>0||(q.cop&48)!=0)o.rig.steps48.Clear48();
+                if(!o.on||o.cop!=(q.cop&7)||o.carbine81!=((q.cop&128)!=0))o.Equip81((q.cop&128)!=0?5:0);
                 o.cop=q.cop&7;
+                o.impact80=(q.cop&64)!=0?Mathf.Clamp(Mathf.RoundToInt(q.yaw*50),0,111):0;
                 t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,o.cop);
                 bool down=(q.cop&48)!=0;
                 o.guns27Dead=(q.cop&32)!=0;o.guns27Drawn=(q.cop&8)!=0;
@@ -355,7 +362,7 @@ namespace Amherst
                 o.map=map;o.heading=yaw;o.clock+=dt;
                 if(o.rag==null){
                     Street13Stand(o,moved,dt);
-                    if(o.coop29Down>0)Street13Floor(o,default);
+                    if(o.coop29Down>0){Street13Floor(o,default);Hit80(o.rag,o.cop,o.impact80,false);}
                 }
             }
         }

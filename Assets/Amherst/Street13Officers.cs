@@ -25,6 +25,7 @@ namespace Amherst
             o.hits+=row==1?Knife20Strength:1;o.arrest=o.down=0;
             if(!coop29Away&&row!=1)TalkDeed22(TalkWord22.punched);
             Street13Thump(o.map,kind);
+            Wound80(o.rag!=null?o.rag.doll.hips.position:o.rig.spine.position,push.normalized,false);
             if(o.rag!=null&&o.rag.rising){Rag10End(o.rag);o.rag=null;Street13Floor(o,push);}
             else if(o.rag!=null)Fight30Jolt(o.rag,2,push*5);
             if(Fight30HarmOfficer(o,row==0?Fight30Damage(kind):weapon.harm,push))return;

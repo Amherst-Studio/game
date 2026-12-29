@@ -205,7 +205,7 @@ namespace Amherst {
                 if(!Owned78(model))return;
                 ClaimModel78(model);SelectOwn78(model);Tell(OwnName78);
             }
-            if(paint){enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
+            if(paint){Clean80();enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }
         void MotorPose(float dt){
             var distant=touring?parkedModel:parkedGT;

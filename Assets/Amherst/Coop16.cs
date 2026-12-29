@@ -156,7 +156,7 @@ namespace Amherst
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
-            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
+            ResetDogs81();Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
         }
         // A session, and the call back to a lost one, go on while the player is in another window.
         void Coop16Awake(){
@@ -184,7 +184,7 @@ namespace Amherst
             Coop29End(guest);
             Window16Shut();
             Coop16MissionEnd(guest);
-            Coop16WorldEnd(guest);
+            ResetDogs81();Coop16WorldEnd(guest);
             Coop16PlayersEnd();
         }
         void Coop16Dispose(){
@@ -293,6 +293,7 @@ namespace Amherst
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
+                    case C16Dogs81:HearDogs81(from,r);break;
                     case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS
                     case C16Probe:{

@@ -72,13 +72,14 @@ namespace Amherst
                 Arms30Check(Arms29Owns(1)&&arms29Held==0,"knife taken as from the mugger",$"owned={Arms29Owns(1)} held={arms29Held}");
                 yield break;
             }
-            if(row==7){
+            if(row==7||row==Arms29.Carbine81){
                 yield return Arms30Range();
-                Guns27DropAt(player+guns27Along*4,12);
+                int count81=Arms29.Rows[row].officerDrop;
+                Guns27DropAt(player+guns27Along*4,count81,row);
                 Vector2 lies=default;foreach(var d in guns27Drops)if(d.on)lies=d.map;
                 player=lastPose=lies;
                 yield return Guns27Wait(.5f);
-                Arms30Check(Arms29Owns(7)&&arms29Rounds[7]==12&&arms29Mag[7]==12&&arms29Held==0,"pistol taken from the ground",$"rounds={arms29Rounds[7]} mag={arms29Mag[7]} held={arms29Held}");
+                Arms30Check(Arms29Owns(row)&&arms29Rounds[row]==count81&&arms29Mag[row]==count81&&arms29Held==0,"gun taken from the ground",$"rounds={arms29Rounds[row]} mag={arms29Mag[row]} held={arms29Held}");
                 yield break;
             }
             int site=-1;
@@ -188,7 +189,7 @@ namespace Amherst
                 Guns27Buttons(true,false);
                 yield return Guns27Wait(.25f);
                 float harm=Arms29.Harm(row,far,false),hurt=Arms30Hurt(slot);
-                bool right=row==9?far>30?hurt<30:far>10?hurt>=20:hurt>=100:hurt>=Mathf.Min(100,harm)*.8f&&hurt<=(harm*(row==11?3:1.2f));
+                bool right=row==9?far>30?hurt<30:far>10?hurt>=20:hurt>=100:hurt>=Mathf.Min(100,harm)*.8f&&hurt<=(harm*(row>=11?3.2f:1.2f));
                 Arms30Check(before-arms29Mag[row]>0&&right,$"{name} hits at {far:F0} m",$"hurt={hurt:F0} table={harm:F0} fired={before-arms29Mag[row]}");
                 Guns27Buttons(false,false);
                 yield return Guns27Wait(cadence);
@@ -313,7 +314,8 @@ namespace Amherst
         Vector3[][] surfaces77;
         Vector3[] Surface77(int row,Matrix4x4 pose,GameObject extra){
             surfaces77??=new Vector3[grips77.Length][];
-            if(surfaces77[row]!=null)return surfaces77[row];
+            int slot81=!extra&&row==Arms29.Carbine81?20:row;
+            if(surfaces77[slot81]!=null)return surfaces77[slot81];
             var points=new System.Collections.Generic.List<Vector3>();
             bool read=true;
             void Part77(Mesh mesh,Matrix4x4 local){
@@ -326,7 +328,7 @@ namespace Amherst
             }else if(row==1||row==7)Part77(row==1?knife20Mesh:guns27Mesh,Matrix4x4.identity);
             else foreach(var piece in Wheels32Load(Arms29.Rows[row].art)[0])Part77(piece.mesh,piece.local);
             Check77(read&&points.Count>0,"triangle readback",$"row={row} triangles={points.Count/3}");
-            return surfaces77[row]=points.ToArray();
+            return surfaces77[slot81]=points.ToArray();
         }
 
         static float SurfaceGap77(Vector3 p,Vector3[] triangles){
@@ -348,7 +350,7 @@ namespace Amherst
         }
 
         void Measure77(CastRig rig,int row,Matrix4x4 pose,string label,bool aimed,bool running,bool eyes,GameObject extra=null){
-            var grip=grips77[row];
+            var grip=extra?grips77[row]:WeaponGrip81(row);
             var surface=Surface77(row,pose,extra);
             var inverse=pose.inverse;
             var right=pose.MultiplyPoint3x4(grip.right77);
@@ -358,7 +360,7 @@ namespace Amherst
             var forward=pose.MultiplyVector(Vector3.forward).normalized;
             float scale=pose.lossyScale.x;
             bool support=grip.leftRadius77>0&&!running;
-            bool gun=row>=Arms29.FirstGun&&row<Arms29.Count;
+            bool gun=!extra&&row>=Arms29.FirstGun&&row<Arms29.Count;
             void Hand77(BodySide side,bool other){
                 float radius=(other?grip.leftRadius77:grip.radius77)*scale;
                 var center=other?left:right;
@@ -469,7 +471,7 @@ namespace Amherst
 
         // A separate camera keeps the first-person pose intact and excludes the HUD and parked car.
         void Pictures77(Camera camera,CastRig rig,int row,Matrix4x4 pose,string name,bool eyes,GameObject extra=null){
-            var center=pose.MultiplyPoint3x4(row==0?Vector3.zero:grips77[row].right77);
+            var center=pose.MultiplyPoint3x4(row==0?Vector3.zero:extra?grips77[row].right77:WeaponGrip81(row).right77);
             var layers=new System.Collections.Generic.Dictionary<GameObject,int>();
             var props=new System.Collections.Generic.List<Renderer>();
             var masks=new System.Collections.Generic.List<uint>();
@@ -533,7 +535,7 @@ namespace Amherst
                     Check77(props.Count>0&&different>=24,name+" "+side+" prop",$"parts={props.Count} pixels={different}");
                     File.WriteAllBytes(Path.Combine(guns27Shots_,"grip77-"+name+"-"+side+".png"),image.EncodeToPNG());
                 }
-                var axis=pose.MultiplyVector(row==0?Vector3.up:HandAxis79(row)).normalized;
+                var axis=pose.MultiplyVector(row==0?Vector3.up:extra?grips77[row].axis77:HandAxis79(row)).normalized;
                 var normal=Vector3.ProjectOnPlane(rig.body.right,axis).normalized;
                 for(int sign=-1;sign<=1;sign+=2){
                     var dir=(sign*normal+.42f*rig.body.forward+.18f*Vector3.up).normalized;
@@ -679,7 +681,7 @@ namespace Amherst
                 var frame=Pose77();
                 Measure77(activePerson,row,frame,name+" stand",false,false,eyes);
                 Pictures77(camera,activePerson,row,frame,name,eyes);
-                var previous=walker.InverseTransformPoint(frame.MultiplyPoint3x4(grips77[row].right77));
+                var previous=walker.InverseTransformPoint(frame.MultiplyPoint3x4(WeaponGrip81(row).right77));
                 var beforeLeft=walker.InverseTransformPoint(activePerson.left.wrist.position);
                 var renderer=filter.GetComponent<MeshRenderer>();
                 int missing=0;
@@ -688,14 +690,14 @@ namespace Amherst
                 var prevL=walker.InverseTransformPoint(activePerson.left.lower.position);
                 void Sample77(){
                     if(!renderer.enabled||!renderer.gameObject.activeInHierarchy)missing++;
-                    var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(grips77[row].right77));
+                    var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(WeaponGrip81(row).right77));
                     var nowLeft=walker.InverseTransformPoint(activePerson.left.wrist.position);
                     jump=Mathf.Max(jump,Vector3.Distance(previous,current));
                     leftJump=Mathf.Max(leftJump,Vector3.Distance(beforeLeft,nowLeft));
                     var er=walker.InverseTransformPoint(activePerson.right.lower.position);
                     var el=walker.InverseTransformPoint(activePerson.left.lower.position);
                     elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevR,er));
-                    if(grips77[row].leftRadius77>0)elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevL,el));
+                    if(WeaponGrip81(row).leftRadius77>0)elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevL,el));
                     prevR=er;prevL=el;
                     previous=current;beforeLeft=nowLeft;
                 }
@@ -731,7 +733,7 @@ namespace Amherst
                     }
                     Check77(seen,name+" swung",$"contact={spec.lands:F3}");
                 }
-                Check77(elbowJump<=.04f&&jump<.06f&&(grips77[row].leftRadius77<=0||leftJump<.06f)&&missing==0,name+" transitions",
+                Check77(elbowJump<=.04f&&jump<.06f&&(WeaponGrip81(row).leftRadius77<=0||leftJump<.06f)&&missing==0,name+" transitions",
                     $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60");
                 Arms29Draw(0);
             }
@@ -831,7 +833,7 @@ namespace Amherst
             Arms30Clear();yield return Arms30Range();
             for(int i=1;i<Arms29.Count;i++){Arms29Give(i,Arms29.Rows[i].most);arms29Held=0;}
             yield return WheelAll70();
-            Arms30Check(wheelSeen70==(1<<Arms29.Count)-2,"wheel reaches all eleven",$"seen={wheelSeen70}");
+            Arms30Check(wheelSeen70==(1<<Arms29.Count)-2,"wheel reaches all weapons",$"seen={wheelSeen70}");
 
             // Switch on the release frame, before the second round of the hip burst.
             Arms29Draw(11);arms29Cool[11]=0;

@@ -44,7 +44,12 @@ namespace Amherst
             PhoneNote78("First $10,000 earned! See the cars at Zbylut Motor Works, 398 Northampton Rd. Open 9 AM to 6 PM.");
         }
 
-        void Speak78(int line)=>Talk16Host.Instance?.Talk23(new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f),SalesLines78[line],-1);
+        void Speak78(int line){
+            var head=new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f);
+            // The counter owns the text while the bubble is hidden.
+            if(DealerUp78)Named76(320,SalesLines78[line],4.5f,head);
+            else Talk16Host.Instance?.Talk23(head,SalesLines78[line],320);
+        }
 
         bool DealerLock78(){
             if(near78<0||!walking||DealerUp78||Vector2.SqrMagnitude(player-parked)<9)return false;
@@ -132,6 +137,7 @@ namespace Amherst
             counter78.Bind("paint78",()=>{finish78=(finish78+1)%finishes.Length;RefreshDealer78();});
             counter78.Bind("sit78",()=>{
                 seated78=!seated78;
+                if(seated78)Fx76("seat",DisplayBody78(choice78).position+Vector3.up,.46f);
                 DisplayDoor78(choice78,0,seated78?1:0);
                 RefreshDealer78();
             });
@@ -193,6 +199,7 @@ namespace Amherst
             if(bay==default){label.text="The lot is full. Have a friend move a car first.";return;}
             int due=buy?Prices78[choice78]:Deposit78;
             if(!StreetWallet.TrySpend(due,buy?Models78[choice78]:"deposit")){
+                Speak78(1);
                 label.text=SalesLines78[1]+$"   Short ${due-StreetCash:N0}.";return;
             }
             if(buy)stockPaint78[choice78]=(finish78+1)%finishes.Length;

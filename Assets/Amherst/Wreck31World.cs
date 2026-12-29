@@ -117,7 +117,7 @@ namespace Amherst
             if(Switch30Open)Switch30Finish(-1);
             if(Switch30Locked)return;
             if(!r.warned){
-                Tell(r.damage.Burning?"Fire! Get out and run!":"Engine dead. Pull over.",5);r.warned=true;
+                Tell(r.damage.Burning?"The engine is on fire! Get out and run!":"Engine dead. Pull over.",5);r.warned=true;
             }
             cruise=false;
             if(Mathf.Abs(speed)<=3&&!Board18Busy&&rooms19Room==null){
@@ -141,7 +141,7 @@ namespace Amherst
                     if(!present)continue;
                     r.stored=false;Wreck31Send(r);
                 }
-                if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&d.overheat<=0&&r.missing>3){Wreck31Forget(r.car.key);continue;}
+                if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
                 if(!coop16Client&&present&&(c.key<=-21&&!GarageKey78(c.key)||c.key>0)&&!d.Dead){
                     float up=(c.turn*Vector3.up).y;
@@ -149,7 +149,7 @@ namespace Amherst
                     if(up>.6f)r.rolled=false;
                 }
                 // The other personal body is in storage. Its wreck must not block the selected car.
-                if(!present&&GarageKey78(c.key)&&!d.Burning&&d.overheat<=0){
+                if(!present&&GarageKey78(c.key)&&!d.Burning){
                     if(d.exploded)d.Advance(dt,false);
                     if(r.solid)r.solid.enabled=false;
                     continue;
@@ -165,14 +165,13 @@ namespace Amherst
                         if(d.Burning&&(r.alarm-=dt)<=0){r.alarm=.5f;Wreck31Flee(c.Map);}
                     }
                 }
-                bool lit=d.Burning;
                 // Give the full fuse after the warning. A remote rider's exit is confirmed by their pose.
-                bool hold=lit&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
+                bool hold=d.Burning&&!coop16Client&&c.key<=-1000&&c.key>=-66535&&
                     Bus30Find((int)(-1000-c.key)) is Neighbor bus&&Bus30Occupied(bus);
                 if(d.Advance(hold?0:dt,!coop16Client)){
                     Wreck31Send(r,true);
                     Wreck31Explosion(r);
-                }else if(!lit&&d.Burning){r.warned=false;Wreck31Send(r);}
+                }
                 if(d.exploded)Wreck31Solid(r);
                 if(!present&&(c.key< -20||r.looseParked)&&c.type>=0&&!coop16ServerOn&&(d.exploded||d.Burning)&&(c.Map-player).sqrMagnitude<400*400)
                     town.passing.Add(new Neighborhood.PassingCar{type=c.type,parked=true,pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});
@@ -219,7 +218,8 @@ namespace Amherst
             var center=Move10Map(at);
             if(!coop16ServerOn&&harm>0&&!Switch30Open&&!Switch30Locked){
                 Street13Hurt(harm/Street13Tough);
-                if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp)Move10Knock(Wreck31Push(player-center),default,default,"blast");
+                if(walking&&!Coop16Riding&&!aboard14&&!Move10Limp&&Move10Knock(Wreck31Push(player-center),default,default,"blast"))
+                    PlayerHit80(Damage31.Pressure((player-center).magnitude)*36,Wreck31Push(player-center));
             }
             int count=Physics.OverlapSphereNonAlloc(at,12,wreck31Hits,~0,QueryTriggerInteraction.Ignore),used=0;
             for(int i=0;i<count;i++){
@@ -248,13 +248,17 @@ namespace Amherst
                 var delta=f.map-c.Map;float harm=Damage31.Harm(delta.magnitude);
                 if(harm<=0)continue;
                 var push=Wreck31Push(delta);
-                if(Guns27Harm(i,harm,false,push))stars=Mathf.Max(stars,2);
+                if(Damage31.Pressure(delta.magnitude)*36>21&&(gore80!=2||coop16On))harm=Mathf.Max(Guns27Health,harm);
+                if(Guns27Harm(i,harm,false,push,"blast"))stars=Mathf.Max(stars,2);
                 else if(f.rag==null&&f.alive)Rag10Hit(i,push,3);
+                FolkHit80(f,Damage31.Pressure(delta.magnitude)*36,push);
             }
             foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead){
                 var delta=o.map-c.Map;float harm=Damage31.Harm(delta.magnitude);if(harm<=0)continue;
                 stars=3;var push=Wreck31Push(delta);
+                if(Damage31.Pressure(delta.magnitude)*36>21&&(gore80!=2||coop16On))harm=Mathf.Max(Guns27Health,harm);
                 if(!Guns27HarmOfficer(o,harm,false,push)&&o.rag==null)Street13Floor(o,push);
+                Hit80(o.rag,o.cop,o.impact80=Code80(Damage31.Pressure(delta.magnitude)*36,push),false);
             }
             if(seat>=0){
                 if(coop16On)Coop16Raise(seat,1,stars);

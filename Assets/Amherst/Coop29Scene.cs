@@ -273,7 +273,10 @@ namespace Amherst
                 if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)
                     if(i==a.leader||(a.helpers&(1<<i))!=0)Coop29SendScene(s,i);
                 if(!coop16ServerOn&&(coop16Client||a.leader==0||(a.helpers&1)!=0))
+{
                     StreetPay(s.reward,a.leader==Coop16Me?"Street encounter":"Helping a friend");
+                    Events16Host.Live?.Won84(this,a.kind,s.reward,a.leader==Coop16Me);
+                }
                 return;
             }
             if(s.part==2){
@@ -598,7 +601,7 @@ namespace Amherst
             for(int i=0;i<count;i++){
                 var f=events16Folk[i];Color.RGBToHSV(f.tint,out float hue,out _,out _);
                 s.Put(i,f.role,Mathf.RoundToInt(hue*255),f.at,f.face,
-                    (f.on?1:0)|(f.down?2:0)|(f.aboard?4:0),f.pace);
+                    (f.on?1:0)|(f.down?2:0)|(f.aboard?4:0)|(f.act84&31)<<3,f.pace);
             }
             for(int i=0;i<12;i++){
                 var p=events16Prop[i];if(p.on)s.Put(-1,p.kind,0,p.at,p.face,p.on?1:0,p.speed);
@@ -663,7 +666,7 @@ namespace Amherst
             Array.Clear(events16Folk,0,events16Folk.Length);Array.Clear(events16Prop,0,events16Prop.Length);
             for(int i=0;i<n;i++){
                 var p=s.Get(i);
-                events16Folk[i]=new Events16Folk{role=(byte)p.body,on=(p.pose&1)!=0,down=(p.pose&2)!=0,aboard=(p.pose&4)!=0,
+                events16Folk[i]=new Events16Folk{role=(byte)p.body,on=(p.pose&1)!=0,down=(p.pose&2)!=0,aboard=(p.pose&4)!=0,act84=(byte)(p.pose>>3),
                     at=new Vector2(p.x,p.y),face=p.face,pace=p.speed*.1f,tint=Color.HSVToRGB(p.tint/255f,.7f,.55f)};
                 if(kind==Events20Mugger&&p.body==Events20RoleMugger){
                     mugger20Folk=i;mugger20State=events16Phase;mugger20DropAt=events16Mark;

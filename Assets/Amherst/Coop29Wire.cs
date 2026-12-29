@@ -18,7 +18,7 @@ namespace Amherst
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
         static bool Coop29Target(int kind,int index)=>kind<=6&&(kind!=2||index<Street13OfficerCount)&&(kind<5||Coop29Seat(index));
-        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,_=>0};
+        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,40=>125,_=>0};
         static bool Coop29Weapon(int w)=>w<=2||w>=32&&w<=63;
         static float Coop29Limit(float value,float min,float max)=>float.IsNaN(value)?0:Math.Clamp(value,min,max);
         static float Coop29Coord(float value)=>Coop29Limit(value,-Coop16Edge,Coop16Edge);
@@ -33,7 +33,7 @@ namespace Amherst
         }
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
-            public bool Gun=>held==2||held>=36&&held<=39;
+            public bool Gun=>held==2||held>=36&&held<=40;
             public void Write(Net16Writer w){
                 w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte(lamps&15);w.Byte(carsClear);w.Byte(menClear);
             }
@@ -175,7 +175,7 @@ namespace Amherst
                 w.I32(stamp);w.Byte(Math.Clamp(stars,0,5));w.Byte(mask&((1<<Street13CopCount)-1));
                 for(int i=0;i<Street13CopCount;i++)if((mask>>i&1)!=0)cars[i].Write(w);
                 w.Byte(men&((1<<Street13OfficerCount)-1));
-                for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){officers[i].Write(w);w.Byte((officers[i].cop&120)|Math.Min(officers[i].cop&7,Street13CopCount-1));}
+                for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){officers[i].Write(w);w.Byte((officers[i].cop&248)|Math.Min(officers[i].cop&7,Street13CopCount-1));}
                 heat.Write(w);
                 if(mask73!=0){
                     w.Byte(73);w.Byte(mask73);
@@ -188,7 +188,7 @@ namespace Amherst
                 men=r.Byte();
                 for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){
                     officers[i].Read(r);int c=officers[i].cop=r.Byte();
-                    if(c>=128||(c&7)>=Street13CopCount)r.Ok=false;
+                    if((c&7)>=Street13CopCount)r.Ok=false;
                 }
                 heat=default;if(r.Left>0)heat.Read(r,true);
                 mask73=0;
@@ -201,7 +201,7 @@ namespace Amherst
                 return Coop29Done(r,stamp>=0&&stars<=5&&mask<1<<Street13CopCount&&men<1<<Street13OfficerCount);
             }
         }
-        // 32..39 are assigned to Arms29. Reserve the last extension code for the boot.
+        // 32..40 are assigned to Arms29. Reserve the last extension code for the boot.
         const int Fight30Kick=63;
         partial void Coop29Contact(in Coop29Blow blow,int slot,ref bool fall);
         struct Coop29Blow {
@@ -284,7 +284,7 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 what=r.Byte();index=r.U16();distance=r.U16();yaw=r.I16();pitch=r.I16();seen=r.I32();
-                if(what>=32||!Coop29Target(what&7,index)||seen<0)r.Ok=false;
+                if(what>=32||!((what&7)==7?index<2:Coop29Target(what&7,index))||seen<0)r.Ok=false;
             }
         }
         struct Coop29Shot {
@@ -321,7 +321,7 @@ namespace Amherst
                 }
                 // A rejected burst must not lock out the next in-order packet.
                 last=shot.seq;
-                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,_=>3};
+                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,40=>10,_=>3};
                 double left=started?Math.Min(2+rate*(shot.weapon==39?.34:0),credit+(now-at)*rate):Math.Max(2,bullets);
                 if(left+.000001<bullets)return false;
                 credit=left-bullets;at=now;started=true;
@@ -461,7 +461,7 @@ namespace Amherst
                         if(!Coop29Seat(seat)||key>5||how>2)r.Ok=false;break;
                     case 4:
                         reward=r.I32();
-                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>60)r.Ok=false;
+                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>5000)r.Ok=false;
                         break;
                     case 5:break;
                     case 6:for(int i=0;i<6;i++){field[i].x=r.I16();field[i].y=r.I16();field[i].yaw=Coop29Angle(r);}break;

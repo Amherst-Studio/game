@@ -172,6 +172,7 @@ namespace Amherst
             h.pos73=pos;
             float yaw=h.rot73.eulerAngles.y+dt*(h.spin73>0?179:17);
             h.rot73=Quaternion.Euler(Mathf.Lerp(10,-6,t),yaw,(h.spin73>0?22:10)*Mathf.Sin(t*4));
+            if(h.pos73.y-data.Height(Flat73(h.pos73))<8&&Lead73())AirContact80(h);
             if(t<1)return;
             h.falling73=false;h.wreck73=true;h.velocity73=Vector3.zero;
             h.rot73=Quaternion.Euler(2,yaw,-9);

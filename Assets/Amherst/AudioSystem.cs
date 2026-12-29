@@ -51,6 +51,7 @@ namespace Amherst
             Listen(0);
         }
         partial void AudioDispose(){
+            End80();
             if(mix!=null)mix.town=null;
             if(townAudio!=null){townAudio.Dispose();townAudio=null;}
             if(sound!=null)sound.Attach(null);mix=null;
@@ -75,9 +76,11 @@ namespace Amherst
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             if(Swim21Swimming)return;
             if(Swim21Immersion()>.08f){StepSound76(Valley.Ground.Water,position,pace>.5f,.72f);return;}
+            if(Surface80(ground,position,pace>.5f,.8f))return;
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
         partial void AudioLate(float dt){
+            World80(dt);
             if(mix==null)return;
             long began;
             try{
@@ -125,7 +128,7 @@ namespace Amherst
         readonly float[] travel75=new float[4];
         int grounded75;
         internal void Wheels75(TownSound.World w,bool bike,float dt){
-            w.Gear75=TriumphRiding&&triumphBike!=null?triumphBike.Box.Gear:Valley.Gear;w.Speech75=Score17Talk;w.Travel75=0;
+            w.Gear75=TriumphRiding&&triumphBike!=null?triumphBike.Box.Gear:Valley.Gear;w.Speech75=Score17Talk||Voice76.Duck80;w.Travel75=0;
             w.Flats75=Wreck31Current?.Flats??0;
             w.Indicator=!walking&&(lampTurn!=0||lampHazards);
             w.Water75=Valley.OnSurface==Valley.Ground.Water;
@@ -139,6 +142,7 @@ namespace Amherst
                     Ground.Gravel=>TownSound.Ground.Gravel,Ground.Grass=>TownSound.Ground.Grass,
                     Ground.Sand or Ground.Mud=>TownSound.Ground.Dirt,_=>TownSound.Ground.Asphalt};
             }
+            w.Wipers=!walking&&Valley.FirstPerson&&Valley.Rain>.14f;
             w.Brake75=!walking&&(I1Held(Cmd.JumpBrake)||handbrakeInput);
             var build=walking?null:Upgrades20Current;
             w.Tune75=build?.engine??0;
@@ -217,7 +221,7 @@ namespace Amherst
                 for(int foot=1;foot<=2;foot*=2)if((landed&foot)!=0){
                     Vector3 point=f.near<0?data.World(f.map,f.lift):
                         (foot==1?folkPool[f.near].left:folkPool[f.near].right).ankle.position;
-                    townAudio.Landing23(point,road,run,foot);
+                    if(!Surface80(road?Valley.Ground.Asphalt:Valley.Ground.Concrete,point,run,.42f))townAudio.Landing23(point,road,run,foot);
                 }
             }
         }

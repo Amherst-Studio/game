@@ -420,6 +420,7 @@ namespace Amherst
             StepSound76(ground,point,speed>=2.4f,.52f);
         }
         internal static void StepSound76(Valley.Ground ground,Vector3 at,bool run,float gain){
+            if(Game&&Game.Surface80(ground,at,run,gain))return;
             string key=ground switch{
                 Valley.Ground.Grass or Valley.Ground.Sand=>run?"run_grass":"walk_grass",
                 Valley.Ground.Forest=>run?"run_leaves":"walk_leaves",
@@ -678,6 +679,7 @@ namespace Amherst
                 var p=player+Move10Turn(lead,m10Rounds[k%7]*1.1f+(k==7?Mathf.PI:0))*r;
                 if(Move10Thin(p,m10Y)||Move10Top(p,m10Y,m10Y+.02f,.05f)>m10Y-.2f)continue;
                 if(Move10House(p,.16f)||!Move10Legal(p,m10Y)||!Move10Path(player,p,m10Y))continue;
+                Fx76("fence",walker.position,.56f);
                 player=p;m10Vy=0;m10State=M10.Air;m10Slips++;
                 return true;
             }

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
 // The open-world crime loop: health and money, other people's cars, fists and a bat,
-// a wanted level with police, and being knocked out or arrested. Arcade tone, no gore.
+// a wanted level with police, and being knocked out or arrested. Impact detail follows the local Gore option.
 // This file: tuning, state, hooks, damage, money, crimes and the two outcomes.
 // Street13Cars / Fight / Police / Hud / Probe hold the rest.
 // Test switch: -street13Probe (with -amherstTest -detail).
@@ -162,6 +162,7 @@ namespace Amherst
             Street13PoliceLate(dt);
             Factions28Late(dt);
             Guns27Late(dt);
+            if(live81>0)DogsLate81(dt);
             if(!Life21Dedicated){
                 Street13Stagger36(dt);
                 Street13Scene32(dt);
@@ -175,6 +176,8 @@ namespace Amherst
                 // A residual shove would steer the next stride toward the blow.
                 m10State=M10.Ground;m10Time=0;m10Vel=default;
             }
+            Input81();
+            if(event81!=null){gas=turn=0;run=false;return;}
             Heat21Input(ref gas,ref turn,ref run);
             Shelter28Input(ref gas,ref turn,ref run);
             if(!street13On||aboard14||street13Outcome==0)return;
@@ -182,6 +185,7 @@ namespace Amherst
         }
         partial void PlayReset(){
             Shelter28Reset();
+            StopEvent81();
             if(!street13On)return;
             if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
             Street13PoliceClear();
@@ -215,7 +219,7 @@ namespace Amherst
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
         static string BlowCause76(int how)=>how switch{
-            3=>"stabbed",4=>"runover",5 or >=36 and <=39=>"shot",_=>null
+            3=>"stabbed",4=>"runover",5 or >=36 and <=40=>"shot",_=>null
         };
         void Street13Hurt(float amount,string cause76=null){
             if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
@@ -432,6 +436,7 @@ namespace Amherst
                 if(street13Outcome==1){
                     int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(StreetCash*Street13KoShare));
                     StreetPay(-lost,"clinic");
+                    if(m10Doll!=null)Restore80(m10Doll);
                     Street13Wake(Street13Nearest(street13Clinics));
                     street13Health=Street13MaxHealth;
                 }else{

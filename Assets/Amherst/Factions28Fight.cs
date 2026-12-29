@@ -778,6 +778,7 @@ namespace Amherst
             (to-from).sqrMagnitude>1?Factions28Brawl.Run:(to-from).sqrMagnitude>.04f?Factions28Brawl.Walk:0;
         void Factions28FightAct(int i,float dt){
             var m=factions28Members[i];var s=factions28Fighters[i];
+            if(live81>0&&Factions28Whose(m.slot)==m&&HeldFolk81(folks[m.slot])){m.pace=s.wind=0;m.pose=Life21Pose.Crouch;return;}
             int p=m.target;var w=factions28Who[p];float now=factions28FightNow;
             bool afoot=w.foot||w.saddle;                              // within reach of a fist
             var to=w.map-m.map;float d=to.magnitude;

@@ -28,6 +28,7 @@ namespace Amherst
             internal string waitReason62;
             internal int waitUid62;
             public void Fresh(){
+                approaching82=false;
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
                 along=stuck=waited=0;meeting=default;traveled=0;speed=0;startSpeed=0;deck=null;driver.Fresh71();
                 shift71=drift71=rate71=target71=review71=0;
@@ -975,6 +976,7 @@ namespace Amherst
                 var car=traffic[i];
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
                 if(car.duty22!=Duty22.None)try{if(Vehicle22(car,ref pose,dt))continue;}catch(System.Exception e){RoutineFault22(e);}
+                Pass82(car,pose.GetPosition());
                 if(PoseManners22(car,pose))continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,
                     reverse79=car.backing79&&car.crash8==0,rack79=car.crash8==0?car.steer79.wheel79:null,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});

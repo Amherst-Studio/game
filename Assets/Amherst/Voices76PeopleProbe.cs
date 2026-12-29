@@ -91,7 +91,9 @@ namespace Amherst
                 float x=pt.x/Hud.Scale,y=Hud.H-pt.y/Hud.Scale;
                 bool visible=frame76==Time.frameCount&&pt.z>0&&x>0&&x<Hud.W&&y>0&&y<Hud.H&&
                     box76.yMax<=y+3&&Mathf.Abs(box76.center.x-x)<box76.width*.55f;
-                CheckPeople76(visible&&spoken76>before&&reactionId76==f.id&&reactionLine76?.group==groups[k]&&
+                string expected80=groups[k]==Gun76&&Cast76(f)%4==1&&activePerson!=null&&activePerson.person&&
+                    activePerson.person.female?"people.gunWoman.afraid":groups[k];
+                CheckPeople76(visible&&spoken76>before&&reactionId76==f.id&&reactionLine76?.group==expected80&&
                     drawn76==reactionLine76.text&&Voice76.Audible76(100000+f.id,reactionLine76),
                     $"{labels[k]} event={step} voice={reactionLine76?.voice} head={x:F0},{y:F0} bottom={box76.yMax:F0} frame={frame76}");
                 SaveView("people76-"+labels[k]+(step>3?"-2":"")+".png");

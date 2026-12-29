@@ -5,14 +5,16 @@
             <ui:Label name="help74" class="hint" />
             <ui:Button name="graphics-link" text="Picture" style="top: 108px;" />
             <ui:Label class="explain74" text="Choose image quality and frame rate for this computer." style="top: 108px;" />
-            <ui:Button name="sound74" text="Sound" style="top: 179px;" />
-            <ui:Label class="explain74" text="Turn game audio on or off." style="top: 179px;" />
-            <ui:Button name="input74" text="Controls" style="top: 250px;" />
-            <ui:Label class="explain74" text="Change keys, stick sensitivity, vibration and shifting." style="top: 250px;" />
-            <ui:Button name="game74" text="Game" style="top: 321px;" />
-            <ui:Label class="explain74" text="Choose how many markers appear around town." style="top: 321px;" />
-            <ui:Button name="friends74" text="Friends" style="top: 392px;" />
-            <ui:Label class="explain74" text="Host a game, join a friend or see who is playing." style="top: 392px;" />
+            <ui:Button name="sound74" text="Sound" style="top: 167px;" />
+            <ui:Label class="explain74" text="Turn game audio on or off." style="top: 167px;" />
+            <ui:Button name="input74" text="Controls" style="top: 226px;" />
+            <ui:Label class="explain74" text="Change keys, stick sensitivity, vibration and shifting." style="top: 226px;" />
+            <ui:Button name="game74" text="Game" style="top: 285px;" />
+            <ui:Label class="explain74" text="Choose how many markers appear around town." style="top: 285px;" />
+            <ui:Button name="gore80" text="Gore" style="top: 344px;" />
+            <ui:Label class="explain74" text="Choose impact detail on this screen." style="top: 344px;" />
+            <ui:Button name="friends74" text="Friends" style="top: 403px;" />
+            <ui:Label class="explain74" text="Host a game, join a friend or see who is playing." style="top: 403px;" />
             <ui:Button name="return74" text="Back" />
             <ui:Button name="reset74" text="Back to standard" />
             <ui:Label name="note74" text="Restore picture, audio, controls, key bindings and markers." />

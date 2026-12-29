@@ -57,6 +57,7 @@ namespace Amherst
             if (!near || !I3MenuTap(Cmd.Interact)) return;
             if (StreetCash < 5) { Tell("Not enough cash ($5 for cider)"); return; }
             StreetPay(-5, "cider");
+            LifeFx82("fx.drink",StandingPoint(player,1.45f),.28f);
             street13Health = Mathf.Clamp(street13Health + 18f, 0f, Street13MaxHealth);
             Tell("Fresh cider (+18 health)");
         }
@@ -468,6 +469,7 @@ namespace Amherst
             Levels(go, nearMeshes[p.kind], farMeshes[p.kind],p.kind==Autumn21Mesh.HaySquare,p.kind==Autumn21Mesh.HaySquare);
             var item = new Loose { id = p.id, kind = p.kind, at = go.transform, solid = p.solid, height = p.height, radius = p.radius };
             var body = item.body = go.AddComponent<Rigidbody>();
+            Life82.Attach82(body,Autumn21Mesh.IsPumpkin(p.kind)?9:25,p.height,false);
             body.isKinematic = true;          // until the player is near
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.linearDamping = .5f;

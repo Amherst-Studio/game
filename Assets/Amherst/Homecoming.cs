@@ -693,7 +693,7 @@ namespace Amherst
             if(walking)SteadyCamera(dt,ref eye);
             BoltwoodCamera(ref eye,ref aim);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=walking?53+4*run32:hood?63:48.5f+v*.25f;
+            lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
             if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
             else if(hood)Cabin21(dt);
         }
@@ -719,6 +719,7 @@ namespace Amherst
             Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
+            if(live80&&dt>0)Tick80(dt);
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             DealerTick78(dt);
@@ -817,7 +818,7 @@ namespace Amherst
                 if(coop16Menu)gas=turn=0;
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){
-                    if(!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
+                    if(event81==null&&!inspecting&&!wheelOpen70)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted&&GameOwnsInput){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
@@ -825,6 +826,7 @@ namespace Amherst
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
             }
+            if(event81!=null&&(!play||!GameOwnsInput))StopEvent81();
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
             if(play){

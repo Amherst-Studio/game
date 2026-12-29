@@ -90,6 +90,7 @@ namespace Amherst
         static int Events20Weight(Homecoming game,int kind,int band,float hour,int weather,int rep){
             bool day=hour>=7.5f&&hour<19.5f;
             bool wet=weather==2||weather==3;
+            if(Quest84Of(kind) is Quest84 quest)return quest.Weight(game,band,hour,weather,rep);
             switch(kind){
                 case Events20Protest:{
                     if(!day||wet)return 0;
@@ -127,6 +128,7 @@ namespace Amherst
 
         float Events20IgnoreSeconds(){
             if(events16Kind<Events16KindCount)return Events16Ignore;
+            if(Now84 is Quest84 quest)return quest.Ignore;
             switch(events16Kind){
                 case Events20Protest:return 115f;
                 case Events20Dent:return 40f;
@@ -140,6 +142,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ greetings & prompts
         void Events20Greet(Homecoming game,int kind){
+            Now84?.Greet(game);
             switch(kind){
                 case Events20Protest:{
                     var c=Events20Causes[events20Cause];
@@ -164,6 +167,7 @@ namespace Amherst
         }
 
         string Events20NearText(Homecoming game){
+            if(Now84 is Quest84 quest)return events20Asking?Events16AnswerPrompt:quest.Prompt(game);
             switch(events16Kind){
                 case Events20Protest:
                     if(events20Fought)return "Police are coming—everybody scattered!";
@@ -200,6 +204,7 @@ namespace Amherst
 
         void Events20RefreshNear(Homecoming game){
             if(events16Kind<Events16KindCount)return;
+            if(events16Kind>=Quest84First){if(!Events16KeyTaken(game)&&(events20Asking||Events20Reach(game)))events16Near=Events20NearText(game);return;}
             if(events16Kind==Events20Mugger&&!Events16KeyTaken(game))
                 events16Near=Mugger20NearText();
             else if(events16Kind==Events20Protest&&game!=null&&(game.Events16Player-events16At).sqrMagnitude<30f*30f&&!Events16KeyTaken(game))
@@ -210,11 +215,12 @@ namespace Amherst
                 events16Near=Events20NearText(game);
         }
 
-        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin)||Mugger20IsAsking();
+        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin||events16Kind>=Quest84First)||Mugger20IsAsking();
 
         bool Events20Reach(Homecoming game){
             if(!events16LiveOn||game==null)return false;
             if(events16Kind==Events20Mugger)return Mugger20Reach(game);
+            if(Now84 is Quest84 quest)return quest.Reach(game);
             var me=game.Events16Player;
             bool Within(Vector2 at,float r)=>(me-at).sqrMagnitude<r*r;
             switch(events16Kind){
@@ -245,6 +251,7 @@ namespace Amherst
 
         bool Events20HasAlt(Homecoming game){
             if(!events16LiveOn)return false;
+            if(Now84 is Quest84 quest)return quest.HasAlt;
             switch(events16Kind){
                 case Events20Protest:return !events20Fought&&(game==null||game.Events16Walking);
                 case Events20Dent:return !events16Joined;
@@ -322,6 +329,7 @@ namespace Amherst
         void Events20SpawnKind(Homecoming game,int kind,Vector2 at,float face){
             Events20SafeFootSpot(game,at,at,out at);
             events16At=at;events16Home=at;events16Mark=at;events16Goal=at;
+            if(Now84 is Quest84 quest){quest.Begin(game,at,face);return;}
             switch(kind){
                 case Events20Protest:Events20SpawnProtest(game,at,face);break;
                 case Events20Dent:Events20SpawnDent(game,at,face);break;
@@ -521,6 +529,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ joining, help, alt, answers
         void Events20JoinKind(Homecoming game){
+            if(events16Kind>=Quest84First){events16Joined=false;Now84?.Use(game);return;}      // Use decides who takes part
             switch(events16Kind){
                 case Events20Protest:
                     if(!game.Events16Walking){Events20ProtestHonk(game);events16Joined=false;return;}
@@ -596,11 +605,13 @@ namespace Amherst
         }
 
         void Events20HelpKind(Homecoming game){
+            if(Now84 is Quest84 quest){quest.Use(game);return;}
             if(events16Kind==Events20Turkey&&events16Phase==2)Events20ReturnTurkey(game);
             else if(events16Kind==Events20Protest&&Events20NearSuit(game)&&!events20Fought)Events20ProtestBribe(game);
         }
 
         void Events20AltKind(Homecoming game){
+            if(Now84 is Quest84 quest){quest.Alt(game);return;}
             switch(events16Kind){
                 case Events20Protest:
                     if(events20Fought)return;
@@ -679,6 +690,7 @@ namespace Amherst
             if(!events20Asking)return;
             events20Asking=false;
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
+            if(Now84 is Quest84 quest){quest.Answer(game,pick);return;}
             if(events16Kind==Events20Dent){
                 if(pick==0){
                     Events16Say("Driver B","Finally, someone with eyes! Here's twenty.",2.8f);
@@ -773,6 +785,7 @@ namespace Amherst
         }
 
         void Events20KindTick(Homecoming game,float dt){
+            if(events16Kind>=Quest84First){Tick84(game,dt);return;}
             switch(events16Kind){
                 case Events20Protest:Events20TickProtest(game,dt);break;
                 case Events20Dent:Events20TickDent(game,dt);break;
@@ -1089,6 +1102,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ fail & ignored short endings
         void Events20FailKind(Homecoming game,string why){
+            Now84?.Failed(game,why);
             switch(events16Kind){
                 case Events20Protest:Events16Say("Protester","Walked off the line? Fine, we'll chant louder.",2.8f);break;
                 case Events20Dent:Events16Say("Driver A","Forget it! Talk to my cousin's lawyer!",2.8f);break;
@@ -1106,6 +1120,7 @@ namespace Amherst
 
         void Events20Ignored(Homecoming game){
             if(events16Kind<Events16KindCount)return;
+            Now84?.Ignored(game);
             switch(events16Kind){
                 case Events20Protest:Events16Say("Protester","Alright, same time Tuesday! Bring snacks!",2.8f);break;
                 case Events20Dent:Events16Say("Driver B","Forget it! I'm calling insurance—and my mom!",2.8f);break;

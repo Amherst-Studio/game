@@ -117,6 +117,8 @@ namespace Amherst
             frame31=Time.frameCount;
             if(!loaded31&&U4Save!=null){
                 loaded31=true;
+                int.TryParse(U4Save.Get("gore80"),out gore80);
+                gore80=Mathf.Clamp(gore80,0,2);
                 int.TryParse(U4Save.Get(Mode31),out mode31);
                 mode31=Mathf.Clamp(mode31,0,2);
                 var known=U4Save.Get(Seen31);

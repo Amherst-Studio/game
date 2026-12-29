@@ -70,7 +70,7 @@ namespace Amherst
         // The real weapon models of Arms29, placed once on going in. 'root' is the room's.
         internal int Store30Rack(Transform root){
             int placed=0;
-            for(int row=1;row<Arms29.Count;row++){
+            for(int row=1;row<Store30.Price.Length;row++){
                 var at=Store30.Spot[row];
                 Vector3 along=root.right,up=Vector3.up,into=root.forward;
                 var turn=Quaternion.LookRotation(along,Store30.Flat(row)?into:up);
@@ -89,7 +89,7 @@ namespace Amherst
         internal string Store30Refuses()
             =>StreetStars>0?"The clerk will not serve you while the police are after you":
               guns27Out||arms29Held>=Arms29.FirstGun?"Put the gun away first":null;
-        internal int Store30Owned{get{int mask=0;for(int i=1;i<Arms29.Count;i++)if(Arms29Owns(i))mask|=1<<i;return mask;}}
+        internal int Store30Owned{get{int mask=0;for(int i=1;i<Store30.Price.Length;i++)if(Arms29Owns(i))mask|=1<<i;return mask;}}
         internal bool Store30Holstered=>!Guns27Live;
         internal int Store30Rounds(int row)=>arms29Rounds[row];
         internal bool Store30Fits(int row)=>arms29Rounds[row]+Arms29.Rows[row].pickup<=Arms29.Rows[row].most;
@@ -97,7 +97,7 @@ namespace Amherst
         // A weapon, or a box for a gun already owned. Returns what the clerk says; 'sold' when money changed hands.
         internal string Store30Buy(int row,bool ammo,out bool sold){
             sold=false;
-            if(row<=0||row>=Arms29.Count||ammo&&!Store30.Gun(row))return "";
+            if(row<=0||row>=Store30.Price.Length||ammo&&!Store30.Gun(row))return "";
             var no=Store30Refuses();
             if(no!=null)return no;
             if(!ammo&&Arms29Owns(row))return "You own that one already";
@@ -110,6 +110,7 @@ namespace Amherst
             if(!Arms29Give(row,Store30.Gun(row)?r.pickup:0))return "You cannot carry more";
             StreetWallet.TrySpend(price,ammo?r.name+" ammunition":r.name);
             sold=true;
+            LifeFx82("fx.register",StandingPoint(player,1),.28f);
             return ammo?$"Bought: {r.pickup} {r.hud.ToLowerInvariant()} rounds, ${price}":$"Bought: {r.name}, ${price}";
         }
     }
