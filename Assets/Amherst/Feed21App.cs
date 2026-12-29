@@ -364,7 +364,7 @@ namespace Amherst
         void FeedDrawReminders21(Feed21Host h)
         {
             const float top = 96f;
-            const float step = 54f;
+            const float step = 74f;
             float room = SheetHigh14 - top - 18f;
             int f = focus14[(int)Screen14.Feed];
             int count = h.feed21RemCount;
@@ -383,24 +383,24 @@ namespace Amherst
             for (int i = 0; i < count; i++)
             {
                 float y = 2f + i * step - roll;
-                if (y + 48f < -4f || y > room + 4f) continue;
+                if (y + 68f < -4f || y > room + 4f) continue;
                 int row = FeedTop21 + i;
                 var rem = h.feed21Rems[i];
                 bool on = f == row;
-                Block14(10, y, SheetWide14 - 20, 48, 12, on ? Lit14 : Card14);
-                if (on) Block14(10, y, SheetWide14 - 20, 48, 12, new Color(1, 1, 1, .65f), null, 1.3f);
-                if (y + 24f >= 0f && y + 24f <= room) Touch14(row, 10, y, SheetWide14 - 20, 48);
+                Block14(10, y, SheetWide14 - 20, 68, 12, on ? Lit14 : Card14);
+                if (on) Block14(10, y, SheetWide14 - 20, 68, 12, new Color(1, 1, 1, .65f), null, 1.3f);
+                if (y + 34f >= 0f && y + 34f <= room) Touch14(row, 10, y, SheetWide14 - 20, 68);
 
                 Color badge = rem.kind == Feed21Host.RemMission ? AppColor14[2] :
                               rem.kind == Feed21Host.RemTill ? Green14 :
                               rem.kind == Feed21Host.RemHome ? AppColor14[8] : Blue14;
                 Texture2D icon = rem.kind == Feed21Host.RemTill ? Icons14.Market :
                                  rem.kind == Feed21Host.RemRace ? Icons14.Wheel : Icons14.Pin;
-                Block14(18, y + 10, 28, 28, 14, badge, Icons14.Shade);
-                Mark14(icon, 24, y + 16, 16, Color.white);
-                Word14(rem.title, 54, y + 7, 144, 18, 12f, White14, true, TextAnchor.MiddleLeft, false, true);
-                Word14(rem.sub, 54, y + 25, 144, 16, 10.5f, Dim14, false, TextAnchor.MiddleLeft, false, true);
-                Mark14(Icons14.Next, SheetWide14 - 30, y + 17, 12, Dim14);
+                Block14(18, y + 20, 28, 28, 14, badge, Icons14.Shade);
+                Mark14(icon, 24, y + 26, 16, Color.white);
+                Word14(rem.title, 54, y + 3, SheetWide14 - 86, 32, 12f, White14, true, TextAnchor.MiddleLeft, true);
+                Word14(rem.sub, 54, y + 35, SheetWide14 - 86, 30, 10.5f, Dim14, false, TextAnchor.MiddleLeft, true);
+                Mark14(Icons14.Next, SheetWide14 - 30, y + 27, 12, Dim14);
             }
             I5bEndViewport();
         }

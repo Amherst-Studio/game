@@ -398,8 +398,9 @@ namespace Amherst
         bool aroundReady;
         readonly List<Vector2> trunks=new List<Vector2>(1024);
         // The step it takes when the player looks straight at it.
-        const float DriftPace=1.15f,DriftReach=2.5f;
-        IEnumerator<bool> shy;
+        const float DriftPace=2.35f,DriftReach=2.5f;
+        int shy;
+        Vector2 shyLens;
         bool drifting,hasHome;
         Vector2 driftTo,driftHome;
         float hiddenFor;
@@ -424,6 +425,18 @@ namespace Amherst
         internal Vector2 KeepAt=>keepAt;
         internal int Hops=>hops;
         internal int Spoke=>spoke;
+#if AMHERST_TESTS
+        internal int LineSamples { get; private set; }
+        internal string StepWait {
+            get {
+                string reason=probeNoShy?"probe":game.Echo17Pace>0?"walking":drifting?"stepping":
+                    aside!=null?"initial step":TurningAside?"turning":shy!=0?"searching":
+                    hiddenFor<0?"no clear ground":!Seen(figureAt,1)?"outside view":
+                    Echo17Beside(figureAt)>=.7f?"clear":"checking shoulder";
+                return $"wait={reason} turn={turnClock:F2} hidden={hiddenFor:F2} candidate={shy} steps={Drifts} remaining={(drifting?Vector2.Distance(figureAt,driftTo):0):F2}";
+            }
+        }
+#endif
         internal int Kept=>saved.kept;
         internal float Spent=>saved.spent;
         internal string Line=>lineLeft>0?line:"";
@@ -755,7 +768,7 @@ namespace Amherst
         }
         void Stop_(){
             work?.Dispose();work=null;job=Job.None;jobDone=false;aside=null;
-            shy=null;drifting=hasHome=false;hiddenFor=0;
+            shy=0;drifting=hasHome=false;hiddenFor=0;
         }
         // For the probe: what every step cost, by kind.
         internal readonly Dictionary<string,List<float>> Costs=new Dictionary<string,List<float>>();
@@ -791,7 +804,7 @@ namespace Amherst
             Echo17Viewed(figureAt,at);
             figureAt=at+new Vector2(0,8);
             Echo17Beside(figureAt);
-            for(var step=Away(at,at-new Vector2(0,3));step.MoveNext();){}
+            shy=1;while(shy!=0)Away(at,at-new Vector2(0,3));
             figureAt=kept;AsideSteps=0;
             drifting=hasHome=false;hiddenFor=0;Drifts=0;DriftFar=0;
             spots.Clear();spots.Add((0,at));spots.Add((1,at));
@@ -957,7 +970,7 @@ namespace Amherst
                         playerAnchor=me;figureAnchor=figureAt;
                         mirrorNormal=(figureAt-me).normalized;
                         aside=Aside(me);
-                        shy=null;drifting=hasHome=false;hiddenFor=0;
+                        shy=0;drifting=hasHome=false;hiddenFor=0;
                         pastCount=0;passing=0;passClock=passBan=0;hiddenClock=0;inSight=true;openAt=figureAt;
                     }
                     break;
@@ -1042,7 +1055,7 @@ namespace Amherst
             float toPlayer=WorldData.Heading(me-figureAt);
             float want=turnClock<Lag+.2f?toPlayer:figureFace;
             // The step aside, while it turns round.
-            if(turnClock<Lag+.2f&&(figureAt-figureAnchor).sqrMagnitude>.0001f)figureAt=Vector2.MoveTowards(figureAt,figureAnchor,2.6f*dt);
+            if(!drifting&&TurningAside)figureAt=Vector2.MoveTowards(figureAt,figureAnchor,2.6f*dt);
             if(drifting){
                 StepAside65(me,dt);
                 want=toPlayer;
@@ -1157,53 +1170,57 @@ namespace Amherst
         // Looked at straight, with the player's own back in the way: it does not want to be looked at, and
         // steps quietly aside, once, only far enough to show beside that back. Never while the player walks,
         // and it is done early in the five seconds of standing still, not creeping on through them.
+        bool TurningAside=>stage==Echo17Stage.Facing&&turnClock<Lag+.2f&&(figureAt-figureAnchor).sqrMagnitude>.0001f;
         void Shy(Vector2 me,float dt){
             if(game.Echo17Pace>0||probeNoShy){
                 if(drifting){drifting=false;Rebase(me);}
-                shy=null;hasHome=false;hiddenFor=0;
+                shy=0;hasHome=false;hiddenFor=0;
                 return;
             }
-            if(drifting||stage==Echo17Stage.Facing&&(aside!=null||turnClock<Lag+.2f))return;
-            if(shy!=null){
-                long timed=System.Diagnostics.Stopwatch.GetTimestamp();
-                if(!shy.MoveNext())shy=null;
-                double took=Since(timed);Note("drift",took);Cost(took,"drift");
-                return;
-            }
+            if(drifting)return;
             var cam=Valley.Cam;
             if(cam==null)return;
             var lens=new Vector2(cam.transform.position.x,-cam.transform.position.z);
-            // Through the player's own eyes there is no back in the way.
-            bool hidden=(lens-me).sqrMagnitude>1.5f*1.5f&&Seen(figureAt,1)&&Echo17Beside(figureAt)<.7f;
-            hiddenFor=hidden?hiddenFor+dt:Mathf.Min(hiddenFor+dt,0);
-            if(hiddenFor>.3f){hiddenFor=0;shy=Away(me,lens);}
+            // A turn can uncover a place we just ruled out.
+            if((lens-shyLens).sqrMagnitude>.25f){
+                shy=0;hiddenFor=Mathf.Max(0,hiddenFor);shyLens=lens;
+            }
+            if((lens-me).sqrMagnitude<=2.25f||!Seen(figureAt,1)||Echo17Beside(figureAt)>=.7f){
+                shy=0;hiddenFor=0;return;
+            }
+            hiddenFor+=dt;
+            if(aside!=null||TurningAside||hiddenFor<.05f)return;
+            if(shy==0){shy=1;shyLens=lens;}
+            long timed=System.Diagnostics.Stopwatch.GetTimestamp();
+            Away(me,lens);
+            double took=Since(timed);Note("drift",took);Cost(took,"drift");
         }
-        // The nearest place to either side where it shows. One or two tries a frame.
-        IEnumerator<bool> Away(Vector2 me,Vector2 lens){
+        // Skip covered spots before spending a frame on sight lines through trees.
+        void Away(Vector2 me,Vector2 lens){
             var from=figureAt;
             if(!hasHome){driftHome=from;hasHome=true;}
             var line=(from-lens).normalized;
             var across=new Vector2(-line.y,line.x);
             var back=me-lens;
-            float first=back.x*(from.y-lens.y)-back.y*(from.x-lens.x)<0?-1:1;      // the side it is on already
-            // Well clear of the body first; among close trunks, just enough of it.
-            int ground=0,covered=0,behind=0;
-            for(int round=0;round<2;round++)for(float far=.3f;far<=DriftReach;far+=.15f)for(int k=0;k<2;k++){
-                float beside=round==0?.8f:.7f,open=round==0?Enough:.62f;
-                var q=from+across*(k==0?first:-first)*far;
+            float first=Vector2.Dot(across,back)>0?-1:1;
+            const int pairs=15; // From 0.30 to 2.40 meters in 0.15 meter steps.
+            int rays=0;
+            for(int tries=0;tries<8&&rays<2&&shy<=4*pairs;tries++){
+                int i=shy++-1;
+                bool strict=i<2*pairs;
+                float far=.3f+.15f*((i/2)%pairs);
+                var q=from+across*((i&1)==0?first:-first)*far;
                 if((q-driftHome).sqrMagnitude>DriftReach*DriftReach||(q-me).sqrMagnitude<2.6f*2.6f)continue;
-                if(!game.Echo17Ground(q)||!game.Echo17OffRoad((from+q)*.5f)){ground++;continue;}
-                yield return true;
-                // Beside the back, and no trunk before it there or on the way.
-                if(Echo17Beside(q)<beside){covered++;continue;}
-                if(Echo17Share(q)<open||Echo17Share((from+q)*.5f)<.5f&&Echo17Beside((from+q)*.5f)>.3f){behind++;continue;}
-                driftTo=q;drifting=true;Drifts++;
-                yield break;
+                if(Echo17Beside(q)<(strict?.85f:.7f))continue;
+                if(!game.Echo17Ground(q)||!game.Echo17OffRoad((from+q)*.5f))continue;
+                rays++;
+                if(Echo17Share(q)<(strict?Enough:.62f)||Echo17Share((from+q)*.5f)<.5f&&Echo17Beside((from+q)*.5f)>.3f)continue;
+                driftTo=q;drifting=true;Drifts++;shy=0;hiddenFor=0;
+                return;
             }
-            hiddenFor=-2;      // nowhere to go: try again later
-            if(probe)Debug.Log("AMHERST echo17: nowhere to step, no ground "+ground+", still covered "+covered+", behind something "+behind);
+            if(shy>4*pairs){shy=0;hiddenFor=-.35f;}
         }
-        // The share of the figure at 'at' that the player's body does not cover, seen by the real lens.
+
         internal float Echo17Beside(Vector2 at){
             var cam=Valley.Cam;
             if(cam==null)return 1;
@@ -1278,6 +1295,10 @@ namespace Amherst
             }
             utter++;lineLeft=3.6f;
             Play(sound,at,theirs);
+#if AMHERST_TESTS
+            // The caption outlasts the clip. Keep only the count for this line.
+            LineSamples=voice.isPlaying?clip.samples:0;
+#endif
         }
 
         bool copy;      // what is playing was made from the player's own sound
@@ -1538,7 +1559,8 @@ namespace Amherst
             float W=bounds.width,H=bounds.height,x=W*.5f-290,scale=Screen.width/W;
             Show(sign,listening);
             if(listening){
-                sign.style.left=W*.5f-19;
+                // The centered notice extends up to 323 units on either side.
+                sign.style.left=W*.5f+335;
                 if(sign.resolvedStyle.display==UIT.DisplayStyle.Flex&&sign.visible&&sign.worldBound.width>0&&sign.worldBound.height>0)
                     signFrame=Time.frameCount;
             }

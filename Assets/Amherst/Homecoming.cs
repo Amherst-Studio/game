@@ -741,7 +741,7 @@ namespace Amherst
                 if(town.Queued>0)town.Stream(player);
                 if(!Coop16Runs){LateHooks(0);town.Draw(lens);return;}
             }
-            if(!coop16Typed&&closedFrame78!=Time.frameCount&&!DealerUp78&&I1Tap(Cmd.Pause)){
+            if(!window16&&!coop16Typed&&closedFrame78!=Time.frameCount&&!DealerUp78&&I1Tap(Cmd.Pause)){
                 if(inspecting)inspecting=false;
                 else if(page==0)page=3;
                 else if(Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){page=0;Lower14();}

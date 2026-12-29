@@ -244,7 +244,7 @@ namespace Amherst
         void Places14(){
             Head14(Riding14?"Where to now?":"Where to?");
             int n=WhereRows14,f=focus14[(int)Screen14.Where];
-            const float step=46;float room=SheetHigh14-74-20;
+            const float step=58;float room=SheetHigh14-74-20;
             float want=Mathf.Clamp(f*step-room*.45f,0,Mathf.Max(0,n*step-room));
             ref float roll=ref scroll14[(int)Screen14.Where];
             roll=Mathf.Lerp(roll,want,1-Mathf.Exp(-Time.unscaledDeltaTime*14));
@@ -260,16 +260,20 @@ namespace Amherst
                 if(y<-step||y>SheetHigh14)continue;
                 int row=WhereRow14(i);
                 bool dull=row==0&&target<0;
-                Row14(i,y,42,f==i);
-                Block14(18,y+7,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
-                Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+13,16,Color.white);
+                Row14(i,y,54,f==i);
+                Block14(18,y+13,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
+                Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+19,16,Color.white);
                 bool store=row==data.stops.Length+2;
                 string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":store?Store30.Title:data.stops[row-2].name;
                 string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":store?"Hampshire Mall, Hadley, 9 to 21":data.stops[row-2].area;
-                float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
-                Word14(title,54,y+4,room14,19,12.5f,dull?Dim14:White14,true,ellipsis:true);
-                Word14(dull?Pad16.Text(under):under,54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
-                if(row>=2||row==0&&target>=0)Word14(far14[store?data.stops.Length+1:row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
+                // A custom pin puts the long street name on the second line.
+                bool pinMiles=row==0&&target>=0;
+                Word14(title,54,y+2,SheetWide14-(pinMiles?116:70),18,12.5f,dull?Dim14:White14,true);
+                Word14(dull?Pad16.Text(under):under,54,y+20,SheetWide14-(row>=2?116:70),32,10.5f,Dim14,wrap:true);
+                if(row>=2||pinMiles){
+                    int index=store?data.stops.Length+1:pinMiles?data.stops.Length:row-2;
+                    Word14(far14[index],SheetWide14-62,y+(pinMiles?2:20),46,pinMiles?18:32,10.5f,Dim14,true,TextAnchor.MiddleRight);
+                }
             }
             I5bEndViewport();
         }

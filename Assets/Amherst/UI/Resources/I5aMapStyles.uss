@@ -39,10 +39,11 @@
 #fit, #out, #in { top: 22px; height: 42px; width: 90px; right: 35px; }
 #out { right: 133px; }
 #fit { right: 231px; width: 128px; }
-#details { position: absolute; left: 414px; right: 32px; bottom: 30px; height: 136px; background-color: var(--ink); }
-#area { left: 22px; top: 9px; right: 365px; height: 28px; color: var(--mint); font-size: var(--caption); -unity-font: var(--heavy); }
-#destination { left: 22px; top: 30px; right: 365px; height: 44px; -unity-font: var(--heavy); }
-#note { left: 22px; top: 70px; right: 371px; height: 57px; white-space: normal; color: var(--muted); }
+#details { position: absolute; left: 414px; right: 32px; bottom: 30px; min-height: 136px; padding: 9px 365px 9px 22px; background-color: var(--ink); }
+#details Label { position: relative; white-space: normal; }
+#area { min-height: 21px; color: var(--mint); font-size: var(--caption); -unity-font: var(--heavy); }
+#destination { min-height: 40px; -unity-font: var(--heavy); }
+#note { min-height: 57px; color: var(--muted); }
 #route-to { right: 194px; top: 20px; width: 154px; height: 43px; }
 #go { right: 23px; top: 20px; width: 160px; height: 43px; }
 #ride { right: 23px; top: 73px; width: 325px; height: 42px; }
@@ -50,7 +51,7 @@
     position: absolute; left: 399px; right: 16px; background-color: var(--ink);
     -unity-text-align: middle-center; -unity-font: var(--heavy);
 }
-#pad30-target { top: 14px; height: 38px; color: var(--mint); font-size: 18px; }
+#pad30-target { top: 14px; height: 52px; white-space: normal; color: var(--mint); font-size: 18px; }
 #pad30-controls { bottom: 14px; height: 62px; font-size: 15px; white-space: normal; }
 #map.pad30 #instructions, #map.pad30 #details, #map.pad30 #fit, #map.pad30 #in, #map.pad30 #out { display: none; }
 #map.pad30 #cursor { border-width: 2px; border-color: var(--ink); }
@@ -62,11 +63,11 @@
     position: relative; top: 0; height: 34px; flex-grow: 1; padding: 0 4px;
     background-color: transparent; font-size: 13px; color: var(--milk);
 }
-#legend31 Button.kind31 { padding-left: 22px; }
+#legend31 Button.kind31 { padding-left: 22px; min-width: 64px; }
+#legend31 Button.wide31 { min-width: 76px; }
 #legend31 .key31 { position: absolute; left: 3px; top: 8px; width: 17px; height: 17px; }
 #legend31 Button.on31, #legend31 Button:hover { background-color: var(--slate); color: var(--mint); border-bottom-width: 2px; border-bottom-color: var(--mint); }
-#info31 { position: absolute; width: 516px; height: 62px; background-color: var(--ink); border-left-width: 3px; border-left-color: var(--gold); }
-#info31 Label { left: 13px; right: 12px; height: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#title31 { top: 5px; font-size: 17px; -unity-font: var(--heavy); color: var(--gold); }
-#line31 { top: 31px; font-size: 15px; }
-#pad30-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#info31 { position: absolute; width: 516px; padding: 5px 12px 6px 13px; background-color: var(--ink); border-left-width: 3px; border-left-color: var(--gold); }
+#info31 Label { position: relative; min-height: 25px; white-space: normal; }
+#title31 { font-size: 17px; -unity-font: var(--heavy); color: var(--gold); }
+#line31 { font-size: 15px; }
