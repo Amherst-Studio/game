@@ -43,6 +43,7 @@ namespace Amherst
             go.AddComponent<MeshFilter>().sharedMesh=slabMesh14;
             go.AddComponent<MeshRenderer>().Unbounced().sharedMaterials=new[]{slabBody14,slabGlass14};
             slab14=go.transform;go.SetActive(false);
+            Blur129.Track(slab14);
         }
         void HandDispose14(){
             if(slab14!=null)Destroy(slab14.gameObject);

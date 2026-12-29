@@ -42,7 +42,13 @@ namespace Amherst
 #if AMHERST_TESTS
             internal MeshRenderer View58=>view;
 #endif
-            internal void Motion(MotionVectorGenerationMode mode) => view.motionVectorGenerationMode = mode;
+            Blur129.Slot blur129Slot;
+            internal void Blur129Pose(Mesh mesh,Material ink,in Matrix4x4 matrix,object owner,int index)
+            {
+                bool same = ReferenceEquals(shape,mesh) && ReferenceEquals(this.ink,ink);
+                if (!same) Blur129.MaterialPass(ink);
+                blur129Slot.Pose(view,matrix,same && visible,owner,index);
+            }
 
             internal void Show(bool on)
             {
@@ -132,10 +138,11 @@ namespace Amherst
             slot = null;
         }
 
-        internal void Next(Mesh mesh, Material ink, in Matrix4x4 matrix, Material[] pair = null)
+        internal void Next(Mesh mesh, Material ink, in Matrix4x4 matrix, Material[] pair = null, object owner129 = null, int part129 = 0)
         {
             var slot = Rent();
             if (slot == null) return;
+            if (owner129 != null) slot.Blur129Pose(mesh,ink,matrix,owner129,part129);
             slot.Bind(mesh, ink, pair: pair);
             slot.Place(matrix);
         }

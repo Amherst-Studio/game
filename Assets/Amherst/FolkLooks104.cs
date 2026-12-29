@@ -208,6 +208,7 @@ namespace Amherst
                 w.Keep(folkLooks,m);
                 w.sets[key,col]=new[]{m,skin};
                 w.baked[key,col]=new[]{m,skin,w.hair[key/folk9Looks*folk9PerBody].sharedMaterial};
+                foreach(var material in w.baked[key,col])Blur129.MaterialPass(material);
             }
         }
         void Fit104(Folk f,int slot,Cut104 cut){
@@ -216,6 +217,7 @@ namespace Amherst
             int next=f.faction28!=0?Factions28LookKey(f):dress?100+key*12+(int)cut:key;
             if(folkPoolLook[slot]==next)return;
             var skin=folkSkins[slot];
+            if(folkPool[slot].body.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
             if(next>=1000||folkPoolLook[slot]>=1000)Factions28Fit(f,skin);
             if(wardrobe105!=null){
                 var mid=folkPool[slot].person.mid;

@@ -50,6 +50,7 @@ namespace Amherst
                 coat[i].SetTexture("_BaseMap", Resources.Load<Texture2D>(i == 0 ? "Wild22/doe-body" : "Wild22/doe-head"));
                 coat[i].SetColor("_BaseColor", Color.white);
                 coat[i].SetFloat("_Smoothness", .14f);
+                Blur129.MaterialPass(coat[i]);
             }
             for (int i = 0; i < Herd; i++)
             {
@@ -58,6 +59,7 @@ namespace Amherst
                 var body = Object.Instantiate(model, d.go.transform);
                 d.skin = body.GetComponentInChildren<SkinnedMeshRenderer>();
                 d.skin.sharedMaterials = coat;
+                d.skin.skinnedMotionVectors = true;
                 d.skin.renderingLayerMask = LitMesh.Receives;
                 d.skin.quality = SkinQuality.Bone4;
                 d.skin.localBounds = new Bounds(d.skin.localBounds.center, d.skin.localBounds.size * 1.9f);
@@ -114,6 +116,7 @@ namespace Amherst
             if (!Ready || scale <= .001f) return;
             var d = Find(owner, index);
             if (d == null) return;
+            bool fresh129 = d.run < 0 || (d.go.transform.position - feet).sqrMagnitude > 4;
             float run = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.3f, 2.2f, speed)), graze = 1 - alert;
             if (d.run < 0) { d.run = run; d.graze = graze; d.time = 7 * Mathf.Repeat(phase, 1); }
             d.used = true;
@@ -139,7 +142,10 @@ namespace Amherst
             d.go.transform.SetPositionAndRotation(feet, facing);
             d.go.transform.localScale = Vector3.one * scale;
             d.graph.Evaluate();
-            d.skin.forceMeshLod = (short)(distance > 80 ? 2 : distance > 40 ? 1 : 0);
+            short level = (short)(distance > 80 ? 2 : distance > 40 ? 1 : 0);
+            d.skin.motionVectorGenerationMode = !Blur129.cut && !fresh129 && d.skin.forceMeshLod == level
+                ? MotionVectorGenerationMode.Object : MotionVectorGenerationMode.Camera;
+            d.skin.forceMeshLod = level;
             d.skin.shadowCastingMode = distance > 60 ? ShadowCastingMode.Off : ShadowCastingMode.On;
         }
 

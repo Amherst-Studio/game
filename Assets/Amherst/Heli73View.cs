@@ -226,6 +226,7 @@ namespace Amherst
                 }
                 soft.Apply(false,true);puff.SetTexture("_BaseMap",soft);
                 dust73.GetComponent<ParticleSystemRenderer>().sharedMaterial=puff;
+                Blur129.Track(root);
             }
             void Light73(bool on){
                 if(spot73.enabled==on)return;

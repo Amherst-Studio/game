@@ -266,7 +266,7 @@ namespace Amherst
                     continue;
                 }
                 wildModels22.Add(g.kind, b.feet, b.facing, scale * (.945f + b.offset * .11f),
-                    b.phase, b.speed, b.alert, b.flight, b.flap, impact: b.impact);
+                    b.phase, b.speed, b.alert, b.flight, b.flap, impact: b.impact, owner129:g, index129:i);
             }
         }
 

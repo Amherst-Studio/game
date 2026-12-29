@@ -25,12 +25,15 @@ namespace Amherst
         Transform root;
         int frame;                  // the frame Draw last ran
         public int drawn;
+        internal int blur129Wearer;
+        readonly Blur129.Slot[][] blur129Slots=new Blur129.Slot[(int)Item.Count*palette.Length][];
         public bool Build(){
             root=new GameObject("Street kit").transform;
             Application.onBeforeRender+=HideStale;
             for(int i=0;i<cloth.Length;i++){
                 var m=Valley.NewMaterial("Lit");
                 if(m==null)return false;
+                Blur129.MaterialPass(m);
                 m.SetColor("_BaseColor",palette[i]);m.SetFloat("_Smoothness",.22f);
                 m.SetFloat("_Metallic",0);m.enableInstancing=true;
                 cloth[i]=m;
@@ -187,6 +190,7 @@ namespace Amherst
             int n=used[k];
             if(n>=Batch)return;
             var view=n<pool.Count?pool[n]:Make(k,pool);
+            blur129Slots[k][n].Pose(view,pose,view.enabled,this,blur129Wearer);
             var t=view.transform;
             t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=pose.lossyScale;
             if(!view.enabled)view.enabled=true;
@@ -197,6 +201,7 @@ namespace Amherst
         internal Transform Rooms128Carry(Item item,int color,Transform parent){
             var view=Make((int)item*palette.Length+color,null);
             view.transform.SetParent(parent,false);
+            view.motionVectorGenerationMode=MotionVectorGenerationMode.Object;
             view.enabled=true;
             return view.transform;
         }
@@ -211,6 +216,7 @@ namespace Amherst
             view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=true;
             view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;
             view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+            if(pool!=null)blur129Slots[k]??=new Blur129.Slot[Batch];
             pool?.Add(view);
             return view;
         }

@@ -121,6 +121,7 @@ namespace Amherst
                 renderer.sharedMaterial=materials[finish];
                 if(finish==1)renderer.shadowCastingMode=ShadowCastingMode.Off;
             }
+            Blur129.Track(root);
         }
 
         internal void Place(Vector3 at,Quaternion facing,float travel,float speed,float open,float gain){

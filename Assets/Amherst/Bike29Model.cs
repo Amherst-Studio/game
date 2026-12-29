@@ -13,6 +13,7 @@ namespace Amherst
             internal Bike29Model(GameObject prefab, Transform parent)
             {
                 Bike29Root = Instantiate(prefab, parent, false).transform;
+                Blur129.Track(Bike29Root);
                 var frame = Bike29Root.Find("frame");
                 Bike29Fork = frame.Find("fork");
                 Bike29Front = frame.Find("fork/wheel_front");

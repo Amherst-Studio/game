@@ -104,6 +104,7 @@ namespace Amherst
             }
             var group=root.AddComponent<LODGroup>();
             group.SetLODs(lods);group.RecalculateBounds();
+            if(found!=null)Blur129.Track(root.transform);
             return root;
         }
         // Use the real vertex layout and both normal-map states on the warm-up camera.

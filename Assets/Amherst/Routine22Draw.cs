@@ -92,13 +92,13 @@ namespace Amherst
             }
             internal void Board(Matrix4x4 frame,int color,Vector3 at,Vector3 size,float angle=0)
             {
-                props.Next(parts[0],paint[color],frame*Matrix4x4.TRS(at,Quaternion.Euler(angle,0,0),size));
+                props.Next(parts[0],paint[color],frame*Matrix4x4.TRS(at,Quaternion.Euler(angle,0,0),size),owner129:this);
             }
             internal void Flush() => props.End();
             void MarketPart(Matrix4x4 pose,int index)
             {
                 var mesh=MarketMesh(index,Valley.CamDistance2(pose.GetColumn(3))<18*18?0:1);
-                if(mesh)props.Next(mesh,market,pose);
+                if(mesh)props.Next(mesh,market,pose,owner129:this);
             }
             internal void Stall(Matrix4x4 m,int tint)=>MarketPart(m,tint-Green22);
             internal void Package(Matrix4x4 m)=>MarketPart(m,3);
@@ -106,7 +106,7 @@ namespace Amherst
             {
                 // District coachwork faces -Z in the original school yard pack.
                 var body=pose*Matrix4x4.Rotate(Quaternion.Euler(0,180,0));
-                for (int i=0;i<layers;i++) props.Next(coach[i],bus[i],body);
+                for (int i=0;i<layers;i++) props.Next(coach[i],bus[i],body,owner129:this,part129:i);
                 if (!blink) return;
                 float x=left?-1.03f:1.03f;
                 var scale=new Vector3(.116f,.116f,.075f);
