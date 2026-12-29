@@ -520,6 +520,8 @@ namespace Amherst
                     var other=traffic[j];
                     if(other.uid!=car.crash8Past&&!Life21Beside(car,other))continue;
                     if(other.crash8==0&&!Parked86(other)&&other.manners22.move!=Move22.Merge)continue;
+                    // Who still stands behind a bus or van that signals to pull out lets it go first.
+                    if(other.manners22.move==Move22.Merge&&car.crash8Swerve==0&&car.speed<.2f)continue;
                     float tail=Return89(BodyLength(car),BodyLength(other));
                     keep|=Vector2.Dot(other.lane-car.lane,car.forward)>-tail&&(other.lane-car.lane).sqrMagnitude<26*26;
                 }
