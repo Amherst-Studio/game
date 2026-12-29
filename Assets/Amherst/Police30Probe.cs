@@ -235,6 +235,31 @@ namespace Amherst
             for(int i=0;i<street13Cops.Length;i++)if(street13Cops[i].on&&!Police30Empty(i))all+=Who("car",street13Cops[i].map);
             Debug.Log($"PROBE NOTE police30 woods gone {police30Gone:F0} m, here wood {(Police30Wood(player)?1:0)}, seen {(street13Seen?1:0)}, earned {police30Earned:F1}:{all}");
         }
+        // The chase clears its cars before the failed run can print them.
+        struct Police117Wait{
+            internal string reason,kind;
+            internal int car,key,phase,next,count,detour;
+            internal float seconds,speed;
+            internal Vector2 at,goal,waypoint;
+        }
+        Police117Wait police117Wait;
+        void Police117Record(int i,Street13Cop c){
+            if(c.sent||c.dispatchStill61<police117Wait.seconds||c.wait101=="report"&&police117Wait.seconds>0)return;
+            int key=c.blocker101;
+            string kind="none";
+            if(key>=0)for(int j=0;j<collide16Count;j++){
+                var e=collide16List[j];
+                if(e.key!=key)continue;
+                kind=e.kind switch{
+                    Collide16IsParked=>"parked",Collide16IsTraffic=>"traffic",Collide16IsPlayer=>"player",
+                    Collide16IsPolice=>"patrol",Collide16IsLoose=>"loose",Collide16IsRival=>"rival",_=>"other"};
+                break;
+            }
+            int count=c.route?.Count??0;
+            police117Wait=new Police117Wait{car=i,seconds=c.dispatchStill61,speed=c.speed,at=c.map,goal=c.goal,
+                reason=Collide16Down(i)?"down":c.wait101,key=key,kind=kind,phase=c.steer79.phase79,
+                next=c.next,count=count,waypoint=c.next<count?c.route[c.next]:c.goal,detour=c.detour117};
+        }
         IEnumerator Police30Run(int stars,int route,int run,bool still=false){
             var start=police30Starts[route][run%police30Starts[route].Length];
             StreetSetStars(0);
@@ -249,10 +274,16 @@ namespace Amherst
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
             police30Said=police30Gone=0;police30Was=player;
+            police117Wait=default;
             if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){
                 yield return Police30Frame();Police30Trace();
                 if(street13Seen)seen+=Mathf.Min(.066f,Time.deltaTime);
-                foreach(var c in street13Cops)if(c.on)close=Mathf.Min(close,Vector2.Distance(c.map,player));
+                for(int i=0;i<street13Cops.Length;i++){
+                    var c=street13Cops[i];
+                    if(!c.on)continue;
+                    close=Mathf.Min(close,Vector2.Distance(c.map,player));
+                    Police117Record(i,c);
+                }
             }
             else{
                 var act=route==2?Police30Hike():Police30Drive(stars,route,run);
@@ -266,6 +297,12 @@ namespace Amherst
             }
             police30Took=police30Clock-began;
             police30Result=street13Arrests>arrests||street13Outcome==2?"caught":street13Stars==0?"free":"still chased";
+            if(still&&police30Result!="caught"){
+                var w=police117Wait;
+                Debug.Log(w.reason==null?"PROBE NOTE police117 no active response recorded":
+                    $"PROBE NOTE police117 car={w.car} at={w.at} speed={w.speed:F2} held={w.seconds:F2}s wait={w.reason} blocker={w.kind}/{w.key} "+
+                    $"steering={w.phase} route={w.next}/{w.count} next={w.waypoint} goal={w.goal} detour={w.detour}");
+            }
             Debug.Log($"PROBE NOTE police30 run stars={stars} route={(still?"standing":police30Names[route])} start=({start.x:F0},{start.y:F0}) {police30Result} after {police30Took:F0} s, in view {seen:F0} s, closest {close:F0} m");
             for(float t=0;t<8&&street13Outcome!=0;t+=.066f)yield return Police30Frame();
         }
