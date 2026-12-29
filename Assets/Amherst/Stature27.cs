@@ -30,6 +30,16 @@ namespace Amherst
             float size=Of(name);
             if(size!=1)rig.animator.transform.localScale=Vector3.one*size;
         }
+        // The hero in the private clothes comes from another repository, which may still hold him at his old size.
+        // His hips against those of the hero in Git say by how much, so that body, seat and stride agree.
+        internal static void FitHero(People20Rig rig,People20Rig sized){
+            float size=Hips(sized)/Hips(rig);
+            if(Mathf.Abs(size-1)>1e-4f)rig.animator.transform.localScale=Vector3.one*size;
+        }
+        static float Hips(People20Rig rig){
+            foreach(var t in rig.animator.GetComponentsInChildren<Transform>(true))if(t.name=="pelvis")return t.localPosition.magnitude;
+            throw new System.InvalidOperationException("no pelvis in "+rig.name);
+        }
         internal static float Worn(People20Rig rig)=>rig.animator.transform.localScale.y;
     }
 }

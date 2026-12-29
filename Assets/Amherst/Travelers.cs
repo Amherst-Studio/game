@@ -110,8 +110,10 @@ namespace Amherst {
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
                 body.gameObject.SetActive(false);
                 person=body.GetComponent<People20Rig>();
-                if(!crowd)Stature27.Fit(person,prefab.name);
-                stature=prefab.name==people20.source.hero.name?Stature27.HeroImport:Stature27.Worn(person);
+                bool hero=prefab.name==people20.source.hero.name;
+                if(hero)Stature27.FitHero(person,people20.source.hero.prefab.GetComponent<People20Rig>());
+                else if(!crowd)Stature27.Fit(person,prefab.name);
+                stature=hero?Stature27.HeroImport:Stature27.Worn(person);
                 person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
                 face61=Quaternion.Inverse(head.rotation)*body.rotation;mouth61=Mouth61(prefab.name);
