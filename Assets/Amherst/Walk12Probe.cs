@@ -62,8 +62,11 @@ namespace Amherst
             if(b.fixedCars!=null)foreach(var car in b.fixedCars)hitch131Hash.Add(car);
             if(b.walks!=null)foreach(var p in b.walks)hitch131Hash.Add(p);
             if(b.detailSlots!=null)foreach(int slot in b.detailSlots)hitch131Hash.Add(slot);
-            foreach(var v in b.ground.vertices)hitch131Hash.Add(v);
-            foreach(var index in b.ground.triangles)hitch131Hash.Add(index);
+            // Only cut beds and the garage still have a ground mesh. Elsewhere the terrain carries the wheels.
+            if(b.ground!=null){
+                foreach(var v in b.ground.vertices)hitch131Hash.Add(v);
+                foreach(var index in b.ground.triangles)hitch131Hash.Add(index);
+            }
             foreach(var box in b.root.GetComponentsInChildren<BoxCollider>(true)){
                 hitch131Hash.Add(box.center);hitch131Hash.Add(box.size);
             }
