@@ -417,13 +417,19 @@ namespace Amherst
                 (!first.ride14||!stand14&&retreat14<=0&&passWant14==0);
             bool open=ready&&nearest<=24&&gate.release<=0&&
                 !Wreck124Leaving(w)&&!Wreck124Leaving(mate);
+            bool linedUp=open&&nearest>=9&&nearest<=16&&first.speed<=8;
             if(open||busy)foreach(var c in traffic){
                 if(c.crash8!=0||c.deck!=w.deck||Vector2.Dot(c.forward,f)>-.65f)continue;
                 var d=c.lane-w.lane;
                 float room=Vector2.Dot(d,f)-front-BodyLength(c)*.5f;
                 if(room>75||Mathf.Abs(Vector2.Dot(d,right))>6)continue;
                 if(room<18){
-                    if(busy&&Vector2.Dot(d,f)>rear-5&&c.stuck>=2)Wreck124Room(c,23-room);
+                    // A stalled oncoming car can prevent the very first pass.
+                    if((busy||linedUp&&first.stuck>1.5f)&&Vector2.Dot(d,f)>rear-7&&c.stuck>=2){
+                        Wreck124Room(c,23-room);
+                        // Time spent making room isn't a turn through the opening.
+                        if(!busy&&c.backing79)gate.batch=0;
+                    }
                     continue;
                 }
                 // Cars past the braking point clear the narrows before we admit anyone.
@@ -435,7 +441,7 @@ namespace Amherst
                 Wreck124Room(first,11-nearest);
                 return;
             }
-            if(!open||inside||nearest>16||nearest<9||first.speed>8)return;
+            if(!linedUp||inside)return;
             // Keep enough space to follow the preceding car even as it leaves our lane.
             foreach(var c in traffic){
                 if(c==first||c==w||c==mate||c.deck!=w.deck)continue;
