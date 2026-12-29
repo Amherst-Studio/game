@@ -264,8 +264,19 @@ namespace Amherst
             Coop16Check(coop16Waited,"both line up in the street race");
             yield return Coop16Wait(5);
             yield return Coop16Stage(10,45);
-            Coop16RaceFinished(0,lead?61:63);
-            var run=coop29Runs[0];
+            var run=coop29Runs[0];float mine=lead?61:63;
+            // Nobody has passed a gate yet: the host must not take a guest's word for a finish.
+            if(!Coop29Host)Coop16RaceFinished(0,mine);
+            yield return Coop16Wait(2);
+            if(Coop29Host){
+                Coop16Check((run.finished&2)==0,"a finish without driving the gates does not count");
+                run.start=Coop16Now-3.2-62;run.server130Progress|=2;
+                Coop16RaceFinished(0,mine);
+            }else{
+                // The host's standings replace the refused time.
+                yield return Coop16Until(()=>(run.finished&3)==1,10);
+                Coop16RaceFinished(0,mine);
+            }
             yield return Coop16Until(()=>(run.finished&3)==3,10);
             string line=Coop29RunningLine(0);
             Coop16Check(coop16Waited&&run.time[Coop16Me]==(lead?61:63)&&run.time[1-Coop16Me]==(lead?63:61),
