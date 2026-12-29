@@ -11,7 +11,11 @@ using System.Security.Cryptography;
 namespace Amherst.Net16 {
     public enum Net16State{Off,Hosting,Searching,Joining,Joined,Failed}
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
-    public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
+    public struct Net16Found{
+        public Net16Address Address;public int Players,Capacity126;public string Name;public bool SameContent;public double Seen;
+        public bool CanJoin126=>SameContent&&Players<(Capacity126>0?Capacity126:Net16Session.MaxPlayers);
+        public string Listing126;
+    }
     public sealed class Net16Session {
         public const int Version=5,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
@@ -315,16 +319,21 @@ namespace Amherst.Net16 {
                     uint theirs=r.U32();if(!r.Ok)return;
                     // With their number on it, a game of another version reads it and lists us as different.
                     var w=control.Reset();Header(w,KHere,version);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
+                    // Older readers stop after the name.
+                    w.Byte(Dedicated?Seats-1:Seats);
                     link.Send(from,w.Data,w.Length);
                 }
                 return;
             }
-            // A search answer and a refusal are read whatever version they carry: they never change their form.
+            // Search answers and refusals keep the same prefix across versions.
             if(kind==KHere){
                 if(State!=Net16State.Searching)return;
                 int players=r.Byte();bool same=r.Bool()&&version==Version;string name=r.Text(NameLength);
-                if(!r.Ok||players<0||players>MaxPlayers)return;
-                var f=new Net16Found{Address=from,Players=players,Name=CleanName(name),SameContent=same,Seen=Now};
+                int capacity=r.Left>0?r.Byte():0;
+                if(!r.Ok||players>MaxPlayers||capacity>MaxPlayers||capacity!=0&&players>capacity)return;
+                var f=new Net16Found{Address=from,Players=players,Capacity126=capacity,Name=CleanName(name),SameContent=same,Seen=Now};
+                string count=capacity>0?$"{players} / {capacity}":$"{players} playing";
+                f.Listing126=$"{f.Name}   {from.Host}   {count}{(same?"":"   different version")}";
                 for(int i=0;i<Found.Count;i++)if(Found[i].Address.Equals(from)){Found[i]=f;return;}
                 if(Found.Count<8)Found.Add(f);
                 return;

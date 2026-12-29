@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 namespace Amherst.Net16 {
     public readonly struct Net16Address:IEquatable<Net16Address> {
         public readonly uint Ip;public readonly int Port;   // Ip: a.b.c.d as 0xAABBCCDD
@@ -15,16 +16,21 @@ namespace Amherst.Net16 {
         public static Net16Address Broadcast(int port)=>new Net16Address(0xffffffffu,port);
         public static Net16Address From(IPAddress ip,int port){var b=ip.GetAddressBytes();return new Net16Address((uint)(b[0]<<24|b[1]<<16|b[2]<<8|b[3]),port);}
         /// <summary>"a.b.c.d", "a.b.c.d:port" or a host name. IPv4 only.</summary>
-        public static bool TryParse(string text,int fallbackPort,out Net16Address address){
-            address=default;if(string.IsNullOrWhiteSpace(text))return false;
+        public static Task<Net16Address> Resolve126(string text,int fallbackPort){
+            if(string.IsNullOrWhiteSpace(text))return null;
             text=text.Trim();int port=fallbackPort,colon=text.LastIndexOf(':');
-            if(colon>=0){if(!int.TryParse(text.Substring(colon+1),out port))return false;text=text.Substring(0,colon);}
-            if(port<1||port>65535||text.Length==0)return false;
-            try{
-                if(IPAddress.TryParse(text,out var ip)){if(ip.AddressFamily!=AddressFamily.InterNetwork)return false;address=From(ip,port);return true;}
-                foreach(var a in Dns.GetHostAddresses(text))if(a.AddressFamily==AddressFamily.InterNetwork){address=From(a,port);return true;}
-            }catch(Exception){}
-            return false;
+            if(colon>=0){if(!int.TryParse(text.Substring(colon+1),out port))return null;text=text.Substring(0,colon);}
+            if(port<1||port>65535||text.Length==0)return null;
+            if(IPAddress.TryParse(text,out var ip))
+                return ip.AddressFamily==AddressFamily.InterNetwork?Task.FromResult(From(ip,port)):null;
+            // The system resolver can block even before returning an async operation.
+            return Task.Run(()=>{
+                try{
+                    foreach(var a in Dns.GetHostAddresses(text))
+                        if(a.AddressFamily==AddressFamily.InterNetwork)return From(a,port);
+                }catch(Exception){}
+                return default(Net16Address);
+            });
         }
     }
     public interface INet16Link {

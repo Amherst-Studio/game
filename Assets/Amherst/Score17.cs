@@ -43,6 +43,7 @@ namespace Amherst
         internal static void Yield(){if(score17Live!=null)score17Live.score17Yield=score17Live.score17Mood;}
 
         readonly AudioSource[] score17Src=new AudioSource[2];
+        readonly AudioClip[] score126Clips=new AudioClip[2];
         readonly UnityWebRequest[] score17Req=new UnityWebRequest[2];
         AudioSource score17Hit;
         readonly AudioClip[] score17Hits=new AudioClip[2];
@@ -90,11 +91,17 @@ namespace Amherst
             r.SendWebRequest();return r;
         }
         void OnDestroy(){
-            for(int i=0;i<2;i++){Drop(i);if(score17HitReq[i]!=null)score17HitReq[i].Dispose();}
+            if(score17Hit!=null){score17Hit.Stop();score17Hit.clip=null;}
+            for(int i=0;i<2;i++){
+                Drop(i);
+                if(score17Hits[i]!=null)Destroy(score17Hits[i]);
+                score17HitReq[i]?.Dispose();
+            }
             Takes=false;if(score17Live==this)score17Live=null;
         }
         void Drop(int i){
             var s=score17Src[i];if(s!=null){s.Stop();s.clip=null;s.volume=0;}
+            if(score126Clips[i]!=null){Destroy(score126Clips[i]);score126Clips[i]=null;}
             if(score17Req[i]!=null){score17Req[i].Dispose();score17Req[i]=null;}
         }
 
@@ -179,7 +186,7 @@ namespace Amherst
             var req=score17Req[score17On];var src=score17Src[score17On];
             if(req!=null&&src.clip==null&&req.isDone){
                 if(req.result==UnityWebRequest.Result.Success){
-                    src.clip=DownloadHandlerAudioClip.GetContent(req);
+                    src.clip=score126Clips[score17On]=DownloadHandlerAudioClip.GetContent(req);
                     if(score17Mood==Mood.Build&&score17SongAt<src.clip.length-5)src.time=score17SongAt;
                     src.Play();
                 }
@@ -230,7 +237,9 @@ namespace Amherst
             Line(loop.isPlaying&&loop.time<5,"loops",loop.time.ToString());
             Line(Takes,"a chase quiets the radio");
             for(int i=0;i<2;i++){Hit(i);yield return null;Line(score17Hit.isPlaying,i==0?"mission passed":"arrested");}
+            var outgoing126=loop.clip;
             Go(Mood.None);end=Time.realtimeSinceStartup+3;score17Hit.Stop();while(Time.realtimeSinceStartup<end)yield return null;
+            Line(!ReferenceEquals(outgoing126,null)&&outgoing126==null,"released the chase clip after fading out");
             Line(!score17Src[0].isPlaying&&!score17Src[1].isPlaying&&!Takes,"silence");
             Debug.Log("PROBE "+(fails==0?"PASS":"FAIL")+" score17 "+fails);Application.Quit(fails==0?0:3);
         }
