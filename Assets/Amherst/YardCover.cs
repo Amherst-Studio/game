@@ -43,6 +43,9 @@ namespace Amherst {
         Vector2 yardEye=new Vector2(1e9f,0);
         int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls;
         double yardMs,yardBuildMs;
+        // Two views let the probe count an uncovered patch once on entry.
+        HashSet<Vector2Int> yard126Last=Valley.Testing?new HashSet<Vector2Int>(289):null;
+        HashSet<Vector2Int> yard126View=Valley.Testing?new HashSet<Vector2Int>(289):null;
 
         void YardInit(){
             yardReady=true;
@@ -566,7 +569,6 @@ namespace Amherst {
                     }
                 }
             }
-            yardBuilt++;
             return new YardPatch{key=key,cell=cell,tile=tile,litter=litterMade.ToArray(),
                 centre=YardPoint(centre,out _),beds=nearBeds.Count};
         }
@@ -597,20 +599,25 @@ namespace Amherst {
             var look=cam.transform.forward;
             var flat=new Vector2(look.x,-look.z);
             var eyeMap=new Vector2(eye.x,-eye.z);
-            if((eyeMap-yardEye).sqrMagnitude>12*12){yardHurry=45;}
+            if((eyeMap-yardEye).sqrMagnitude>12*12){
+                yardHurry=45;
+                if(Valley.Testing)yard126Jump=yard126Stats;
+            }
             yardEye=eyeMap;
             float quality=Mathf.InverseLerp(.35f,1,Valley.Quality);
             float litterFar=Mathf.Lerp(18,30,quality);
             // High above the ground there is nothing to see of a few centimetres.
             float height=eye.y-Data.Height(eyeMap);
-            if(height>18){YardBedsDraw(eye,cam);return;}
+            if(height>18){yard126Last?.Clear();YardBedsDraw(eye,cam);return;}
             var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
             PlantCells(eyeMap);
             // Make the missing patches, nearest first, within a time budget.
             yardClock.Restart();
-            float budget=yardHurry>0?5f:.45f;
-            bool workers=patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3);
-            if(yardHurry>0)yardHurry--;
+            bool recovery=yardHurry>0;
+            float budget=recovery?5f:.45f;
+            bool workers=patches21&&yard126Misses<3&&(yardCrew21==null||yardCrew21.missed<3);
+            if(recovery)yardHurry--;
+            yard126View?.Clear();
             int rings=Mathf.CeilToInt(litterFar/4);
             var home=Vector2Int.FloorToInt(focus/4);
             foreach(var entry in cellCover.Values){entry.used=false;foreach(var list in entry.lists)list?.Clear();}
@@ -624,11 +631,28 @@ namespace Amherst {
                 yardPatches.TryGetValue(key,out var patch);
                 if(patch!=null&&(!active.TryGetValue(cell,out var now)||now.tile!=patch.tile)){yardPatches.Remove(key);patch=null;}
                 if(patch==null){
-                    if(workers){if(yardAsks21.Count<16&&YardCellReady(cell,eye))yardAsks21.Add((key,cell));continue;}
-                    if(yardClock.Elapsed.TotalMilliseconds>budget||!YardCellReady(cell,eye))continue;
-                    patch=yardPatches[key]=MakePatch(key,cell);
+                    // Keep the near ring and anything in view on the landing frame.
+                    bool visible=(Valley.Testing||recovery&&workers&&ring>1)&&Valley.Visible(YardPoint(middle,out _),4.6f);
+                    bool local=!workers||recovery&&(ring<=1||visible);
+                    bool make=local&&yardClock.Elapsed.TotalMilliseconds<=budget;
+                    bool ask=patches21&&yardAsks21.Count<16;
+                    if((make||ask)&&YardCellReady(cell,eye)){
+                        if(make){
+                            patch=yardPatches[key]=MakePatch(key,cell);
+                            yardBuilt++;
+                            yard126Stats.main++;
+                        }else yardAsks21.Add((key,cell));
+                    }
+                    if(patch==null){
+                        if(Valley.Testing&&visible){
+                            yard126View.Add(key);
+                            if(!yard126Last.Contains(key))yard126Stats.firstMissing++;
+                        }
+                        continue;
+                    }
                 }
                 if(!Valley.Visible(patch.centre,4.6f))continue;
+                yard126View?.Add(key);
                 if(!cellCover.TryGetValue(cell,out var cover))cellCover[cell]=cover=new CellCover{props=new MaterialPropertyBlock()};
                 cover.used=true;
                 for(int n=0;n<patch.litter.Length;n++){
@@ -657,9 +681,18 @@ namespace Amherst {
                 foreach(var c in trunkGrids.Keys)if(!active.ContainsKey(c))yardGone.Add(c);
                 foreach(var c in yardGone){trunkGrids.Remove(c);cellCover.Remove(c);}
             }
-            yardMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            double elapsed=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            yardMs+=elapsed;
+            if(Valley.Testing){
+                (yard126Last,yard126View)=(yard126View,yard126Last);
+                yard126Stats.cpu+=elapsed;
+                yard126Stats.draws++;
+                if(recovery&&yardHurry==0&&Valley.Has("-threads21Jumps"))
+                    Debug.Log("AMHERST threads21 recovery "+yard126Stats.Since(yard126Jump));
+            }
             if(Valley.Testing&&++yardFrames==240){
-                Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames}"));
+                Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames} {yard126Stats.Since(yard126Window)}"));
+                yard126Window=yard126Stats;
                 yardFrames=yardBuilt=yardDrawn=yardDrawCalls=0;yardMs=yardBuildMs=0;
             }
         }

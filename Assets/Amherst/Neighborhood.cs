@@ -344,6 +344,7 @@ namespace Amherst
         internal System.Collections.IEnumerable Initialize(WorldData geo,Task<FabricData> buildings,Texture2D distantLand)
         {
             InitStream();Data=geo;FabricInit(buildings);yield return null;
+            var fixtures126=Wayside126Read();yield return null;
             HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();yield return null;
             InitHorizon(distantLand);yield return null;
             ReservoirSurfaces();Lake27Surfaces();yield return null;
@@ -384,7 +385,7 @@ namespace Amherst
             ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();yield return null;
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
-            LoadWayside();
+            LoadWayside(fixtures126);fixtures126=null;
             LoadTransit();
             yield return null;
             highResWood=models.Count;highResLeaves=highResWood+18;
@@ -417,6 +418,9 @@ namespace Amherst
             LoadFlora13();
             localBoxes=new Bounds[models.Count];
             for(int i=0;i<models.Count;i++)if(models[i]!=null)localBoxes[i]=models[i].bounds;
+#if AMHERST_TESTS
+            if(Valley.Testing)StartCoroutine(Wayside126Probe());
+#endif
         }
         static Material Lit(Texture tex,float smoothness)
         {

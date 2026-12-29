@@ -12,7 +12,7 @@ using UnityEngine;
 // The map lists it reads are only changed by the main thread, in known places. So the workers get the part of the frame in
 // which nothing changes: from the end of Neighborhood.Draw, while Unity draws, to the next Update. Every place that changes
 // those lists calls Patches21Stop first, which ends the work after the square in hand. The finished patches are taken over
-// in the next NatureDraw. After a jump the main thread makes them as before, behind the settling picture.
+// in the next NatureDraw. After a jump the main thread covers the view while the crew fills the outer rings.
 namespace Amherst {
     public sealed partial class Neighborhood {
         internal static bool patches21=SystemInfo.processorCount>=4;     // only the probe changes it, to compare
@@ -87,12 +87,29 @@ namespace Amherst {
         readonly Bounds[] brushBounds21=new Bounds[3];
         readonly List<YardPatch> yardReady21=new List<YardPatch>(16);
 
+        struct Yard126Sample {
+            internal int requested,completed,stale,missed,main,firstMissing,draws;
+            internal double cpu,wait;
+            internal string Since(Yard126Sample from){
+                int count=draws-from.draws;
+                double scale=1.0/Math.Max(1,count);
+                int asks=requested-from.requested;
+                double waitMs=(wait-from.wait)*scale;
+                return FormattableString.Invariant($"yard126 draws {count} requested {asks} meanQueue {asks*scale:F2} completed {completed-from.completed} stale {stale-from.stale} missedBatches {missed-from.missed} main {main-from.main} firstMissing {firstMissing-from.firstMissing} wait {waitMs:F4} ms inclWait {(cpu-from.cpu)*scale+waitMs:F4} ms");
+            }
+        }
+        Yard126Sample yard126Stats,yard126Window,yard126Probe,yard126Jump;
+        int yard126Misses;
+
         // Before anything changes the blocks, their houses, walks and trees, the record town's floors, or the beds.
         internal void Patches21Stop(){
             if(!patches21Out)return;
             long t21=Load13.Begin();
             patches21Out=false;
-            grassCrew21.Stop();underCrew21.Stop();yardCrew21.Stop();
+            grassCrew21.Stop();underCrew21.Stop();
+            long start=Valley.Testing?System.Diagnostics.Stopwatch.GetTimestamp():0;
+            yardCrew21.Stop();
+            if(Valley.Testing)yard126Stats.wait+=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             Load13.End(Load13.PatchWait,t21);
         }
         // The last thing in Draw.
@@ -104,12 +121,14 @@ namespace Amherst {
             patches21Out=true;
             if(grass18!=null&&grass18.Plan21(eye))grassCrew21.Go();
             if(under18!=null&&under18.Plan21(eye))underCrew21.Go();
+            long start=Valley.Testing?System.Diagnostics.Stopwatch.GetTimestamp():0;
             for(int i=yardAsks21.Count-1;i>=0;i--)if(!YardCellReady(yardAsks21[i].cell,eye))yardAsks21.RemoveAt(i);
             // A block that has gone takes its lists with it.
             var bed=bedsJob21;
             if(bed!=null&&(!active.TryGetValue(bed.key,out var home)||home!=bed.block||!fabricLive.TryGetValue(bed.key,out var live)||
                 live.groups==null||live.nearMesh!=bed.source))bedsJob21=null;
             if(yardAsks21.Count>0||bedsJob21!=null&&!bedsJob21.done)yardCrew21.Go();
+            if(Valley.Testing)yard126Stats.cpu+=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         }
         void YardWork21(Crew21 crew){
             var bed=bedsJob21;
@@ -118,17 +137,45 @@ namespace Amherst {
                 if(!crew.Goes)return;
             }
             int n=0;
-            if(yardAsks21.Count>0)do{var (key,cell)=yardAsks21[n];yardReady21.Add(MakePatch(key,cell));}while(++n<yardAsks21.Count&&crew.Goes);
+            while(n<yardAsks21.Count&&crew.Goes){
+                var (key,cell)=yardAsks21[n++];
+                yardReady21.Add(MakePatch(key,cell));
+            }
         }
         // In NatureDraw, before anything asks for a patch.
         void Patches21Take(){
-            if(!patches21)return;
             Patches21Stop();
-            foreach(var patch in yardReady21)
-                if(!yardPatches.ContainsKey(patch.key)&&active.TryGetValue(patch.cell,out var block)&&block.tile==patch.tile)yardPatches[patch.key]=patch;
+            if(!patches21&&yardAsks21.Count==0&&yardCrew21==null)return;
+            long start=Valley.Testing?System.Diagnostics.Stopwatch.GetTimestamp():0;
+            int stale=0;
+            foreach(var patch in yardReady21){
+                if(active.TryGetValue(patch.cell,out var block)&&block.tile==patch.tile&&
+                    (!yardPatches.TryGetValue(patch.key,out var current)||current.tile!=block.tile))yardPatches[patch.key]=patch;
+                else stale++;
+            }
+            // An empty patch counts as progress. A replaced tile or a missed slice doesn't.
+            if(yardAsks21.Count>0&&yardReady21.Count==stale){
+                yard126Misses++;
+                yard126Stats.missed++;
+            }else{
+                yard126Misses=0;
+                if(yardCrew21!=null&&(bedsJob21==null||bedsJob21.done))yardCrew21.missed=0;
+            }
+            yardBuilt+=yardReady21.Count;
+            yard126Stats.requested+=yardAsks21.Count;
+            yard126Stats.completed+=yardReady21.Count;
+            yard126Stats.stale+=stale;
             yardReady21.Clear();yardAsks21.Clear();
-            foreach(var crew in new[]{grassCrew21,underCrew21,yardCrew21})
-                if(crew?.fault!=null){var fault=crew.fault;crew.fault=null;throw new InvalidOperationException("patch worker: "+fault.Message,fault);}
+            Yard126Fault(grassCrew21);
+            Yard126Fault(underCrew21);
+            Yard126Fault(yardCrew21);
+            if(Valley.Testing)yard126Stats.cpu+=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        }
+        static void Yard126Fault(Crew21 crew){
+            if(crew?.fault==null)return;
+            var fault=crew.fault;
+            crew.fault=null;
+            throw new InvalidOperationException("patch worker: "+fault.Message,fault);
         }
         // For the probe: is what the workers laid out exactly what the main thread lays out at the same place?
         internal string Patches21Check(){
@@ -138,7 +185,12 @@ namespace Amherst {
                 if(!active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
                 var again=MakePatch(patch.key,patch.cell);yards++;
                 bool same=again.litter.Length==patch.litter.Length;
-                for(int i=0;same&&i<again.litter.Length;i++)same=again.litter[i].m==patch.litter[i].m&&again.litter[i].mesh==patch.litter[i].mesh&&again.litter[i].pick==patch.litter[i].pick;
+                for(int i=0;same&&i<again.litter.Length;i++){
+                    ref var a=ref again.litter[i];
+                    ref var b=ref patch.litter[i];
+                    same=a.mesh==b.mesh&&BitConverter.SingleToInt32Bits(a.pick)==BitConverter.SingleToInt32Bits(b.pick);
+                    for(int k=0;same&&k<16;k++)same=BitConverter.SingleToInt32Bits(a.m[k])==BitConverter.SingleToInt32Bits(b.m[k]);
+                }
                 if(!same)wrong++;
             }
             int beds=0,badBeds=0;
@@ -150,7 +202,9 @@ namespace Amherst {
                 for(int i=0;same&&i<have.Count;i++)same=have[i].p==again[i].p&&have[i].bed==again[i].bed&&have[i].mesh==again[i].mesh&&have[i].shrub==again[i].shrub;
                 if(!same)badBeds++;
             }
-            return $"beds of {beds} cells checked, {badBeds} different; yard patches {yards} checked, {wrong} different; grass {grass18?.Check21()}; undergrowth {under18?.Check21()}";
+            string sample=yard126Stats.Since(yard126Probe);
+            yard126Probe=yard126Stats;
+            return $"beds of {beds} cells checked, {badBeds} different; yard patches {yards} checked, {wrong} different; grass {grass18?.Check21()}; undergrowth {under18?.Check21()}; {sample}";
         }
     }
 }
