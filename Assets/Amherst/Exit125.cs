@@ -189,19 +189,46 @@ namespace Amherst
                 if(panel==null||panel.panel52.box.size.z<.1f)return float.PositiveInfinity;
                 return Mathf.Sqrt(panel.panel52.box.SqrDistance(PanelPoint(p)));
             }
+            static float Board131Duck(float edge,float crossing,float seated,bool fullCabin){
+                if(!fullCabin)edge=Mathf.Abs(edge);
+                return Mathf.Max(seated,crossing*(1-Exit125Ease(.16f,.32f,edge)));
+            }
+            internal Vector3 Board131Head(Vector3 head,float crown,float width,float roof,
+                float crossing,float seated,float radius,bool fullCabin=false){
+                var move=radius>0?Clear(head,radius):Vector3.zero;
+                var local=Local(head+move);
+                float weight=Board131Duck(local.x*side-width,crossing,seated,fullCabin);
+                float drop=local.y+crown-roof+.035f;
+                if(drop<=0||weight<=0)return move;
+                var down=frame*Vector3.down*drop;
+                move+=down*weight;
+                if(radius<=0)return move;
+                // Ducking can put the head back against the panel. Slide clear at roof height.
+                var shift=Clear(head+move,radius,true);
+                if(shift.sqrMagnitude<=0)return move;
+                // A sideways step can carry the crown farther under the roof.
+                float edge=Local(head+move+shift).x*side-width;
+                return move+shift+down*Mathf.Max(0,Board131Duck(edge,crossing,seated,fullCabin)-weight);
+            }
             // The shoulder goes behind the door as it opens. Its rear edge swings back on closing.
-            internal Vector3 Clear(Vector3 point,float radius){
+            internal Vector3 Clear(Vector3 point,float radius,bool level=false){
                 if(panel==null||panel.panel52.box.size.z<.1f)return default;
                 var box=panel.panel52.box;
                 var p=PanelPoint(point);
                 var delta=p-box.ClosestPoint(p);
+                if(level&&delta.y!=0){
+                    if(delta.sqrMagnitude>=radius*radius)return default;
+                    delta.y=0;
+                }
                 float distance=delta.magnitude;
                 if(distance>=radius)return default;
                 if(distance>.0001f)delta*=radius/distance-1;
                 else{
                     float inside=box.extents.x+side*(p.x-box.center.x);
                     float behind=p.z-box.min.z;
-                    delta=inside<behind?Vector3.left*(side*(inside+radius)):Vector3.back*(behind+radius);
+                    float outside=box.size.x-inside;
+                    if(level&&outside<Mathf.Min(inside,behind))delta=Vector3.right*(side*(outside+radius));
+                    else delta=inside<behind?Vector3.left*(side*(inside+radius)):Vector3.back*(behind+radius);
                 }
                 if(panel.kind!="slide")delta=Quaternion.AngleAxis(-side*panel.open*swing,Vector3.up)*delta;
                 return frame*delta;
@@ -260,12 +287,9 @@ namespace Amherst
             float pitch=(Mathf.Lerp(-5,34,turn)*(1-rise)+5*load-crouch)*(1-release);
             rig.spine.rotation=Quaternion.AngleAxis(pitch,rig.body.right)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-.6f*pitch,rig.body.right)*rig.head.rotation;
-            rig.pelvis.position+=d.Clear(rig.head.position,.14f);
-            float edge=d.Local(rig.head.position).x*side-d.body.width;
-            if(edge<.21f){
-                float drop=Over18(rig,d.origin,d.frame*Vector3.up,.239f*rig.WorldSize,d.body.roofInside);
-                rig.pelvis.position-=Vector3.up*(drop*(1-Exit125Ease(.06f,.21f,edge)));
-            }
+            // The player blends into a fitted seat pose. A street driver needs the whole roof.
+            rig.pelvis.position+=d.Board131Head(rig.head.position,.239f*rig.WorldSize,d.body.width,
+                d.body.roofInside,1,0,.14f,fullCabin:true);
             var lead=side<0?rig.left:rig.right;
             var trail=side<0?rig.right:rig.left;
             var first=Exit125Foot(in d,lead,size,true,out var turnA);

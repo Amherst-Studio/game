@@ -55,12 +55,16 @@ namespace Amherst
             Anchor53 nearAnchor53,farAnchor53;
             struct Anchor53 {
                 bool loaded53,tip53;
-                Vector3 point53;
+                Vector3 point53,board131Other;
                 internal Vector3 Goal53(BodySide leg,bool down,bool toe,Vector3 mark){
-                    if(!loaded53||toe!=tip53)point53=mark;
+                    if(!loaded53)point53=mark;
+                    else if(down&&toe!=tip53)point53=new Vector3(board131Other.x,mark.y,board131Other.z);
                     loaded53=down;tip53=toe;
                     return toe?leg.ankle.position+(point53-leg.toe.position):point53;
                 }
+                // Limiting the ankle can turn the toe even when the heel stays put.
+                internal Vector3 Board131Error(BodySide leg)=>point53-(tip53?leg.toe.position:leg.ankle.position);
+                internal void Board131Roll(BodySide leg)=>board131Other=tip53?leg.ankle.position:leg.toe.position;
             }
             internal const float Take55=.19f,Release55=.15f;
             Vector3 tangent55,leftPalm55,rightPalm55;
@@ -346,20 +350,17 @@ namespace Amherst
                 if(outside>0)Lean(inner,Handle(true,swing53),outside);
                 if(within>0)Lean(outer,Handle(false,swing53),within);
                 float reach128=Door128RaisedGrip?(swing53>0?Ease(0,.5f,outside):outside):0;
+                var door127=new Exit125Door{origin=origin,frame=frame,side=side,panel=piece,swing=swing53};
+                float size128=rig.WorldSize;
                 if(piece!=null&&(swing53>0||reach128>0)){
-                    var door127=new Exit125Door{origin=origin,frame=frame,side=side,panel=piece,swing=swing53};
-                    float size128=rig.WorldSize;
                     if(swing53>0)rig.body.position+=door127.Clear(rig.pelvis.position,.135f*size128);
                     if(reach128>0)Door128Reach(in door127,.14f*size128,reach128);
-                    if(swing53>0&&reach128<1)rig.body.position+=door127.Clear(rig.head.position,.14f*size128);
                 }
                 float crown=(rig==game.activePerson?game.TravelerCrown/game.driver.localScale.y:.239f*rig.stature)*rig.body.lossyScale.y;
-                float edge=Mathf.Abs(Local(rig.head.position).x*side-width);
-                float drop=Mathf.Max(0,Local(rig.head.position).y+crown-roof+.035f);
-                float duck=drop*(1-Ease(.16f,.32f,edge))*Ease(0,.21f,inside);
-                // A tall passenger needs to duck before reaching the roof edge.
-                if(Door128RaisedGrip)duck=Mathf.Max(duck,drop*descent);
-                rig.body.position-=frame*Vector3.up*(duck*(1-Ease(.90f,1,inside)));
+                float sit131=1-Ease(.90f,1,inside);
+                rig.body.position+=door127.Board131Head(rig.head.position,crown,width,roof,
+                    Ease(0,.21f,inside)*sit131,Door128RaisedGrip?descent*sit131:0,
+                    swing53>0&&reach128<1?.14f*size128:0);
                 outerDown=innerDown=false;
                 if(settle>0||entering&&farSet){
                     float lead=Mathf.InverseLerp(.035f,.70f,inside),trail=Mathf.InverseLerp(Plant124First,.99f,inside);
@@ -428,10 +429,14 @@ namespace Amherst
                 Limit(dt);
                 // Transfer the support error to the root instead of snapping the knee back.
                 if(innerDown!=outerDown){
-                    var error=innerDown?nearGoal53-inner.ankle.position:farGoal53-outer.ankle.position;
+                    var error=innerDown?nearAnchor53.Board131Error(inner):farAnchor53.Board131Error(outer);
                     // On exit the first heel bears the weight until the other one lands.
                     if(entering)error.y=0;
                     rig.body.position+=error;
+                }
+                if(approaching){
+                    if(innerDown)nearAnchor53.Board131Roll(inner);
+                    if(outerDown)farAnchor53.Board131Roll(outer);
                 }
                 if(forced94)game.Plant97(rig,side<0?outerDown:innerDown,side<0?innerDown:outerDown,false);
                 if(outside<=0)Trace55(inner,dt,ref outside55);
@@ -530,8 +535,14 @@ namespace Amherst
                 // Keep the heel up until the whole shoe has crossed the lip.
                 float edge57=Mathf.Abs(p.x*side-width);
                 float lift57=sill+.065f+leg.heelHeight*size;
-                float clear57=Ease(0,.12f,k)*(1-Ease(.88f,1,k))*(1-Ease(.10f,.22f,edge57));
+                float over131=1-Ease(.10f,.22f,edge57);
+                float clear57=Ease(0,.12f,k)*(1-Ease(.88f,1,k))*over131;
                 p.y=Mathf.Lerp(p.y,Mathf.Max(p.y,lift57),clear57);
+                // The bench can carry a low pedal target back over the lip after the step ends.
+                if(k>.74f&&over131>0){
+                    float sole=sill+leg.heelHeight*rig.body.lossyScale.y+.015f;
+                    p.y=Mathf.Lerp(p.y,Mathf.Max(p.y,sole),over131);
+                }
                 // The toe can still straddle the lip as the ankle turns down toward the pedal.
                 if(shortStep59)p.y+=.045f*Ease(.12f,.34f,k)*(1-Ease(.93f,1,k));
                 return World(p);
@@ -569,8 +580,23 @@ namespace Amherst
                 state.speed55=dt>0?(p-state.start55)/dt:Vector3.zero;
                 state.start55=p;
             }
+            // Turning the chest away from the panel can pull the shoulder off a low handle.
+            void Board131Shoulder(BodySide arm,Vector3 point,float weight){
+                float reach=Reach64(arm,0)+Vector3.Distance(arm.wrist.position,Arms29Palm(arm))-.001f;
+                var shoulder=arm.upper.position;
+                if((point-shoulder).sqrMagnitude<=reach*reach||
+                   !rig.named.TryGetValue(arm.sign<0?"Bip01 L Clavicle":"Bip01 R Clavicle",out var collar))return;
+                var bone=shoulder-collar.position;
+                var target=point-collar.position;
+                float span=2*bone.magnitude*target.magnitude;
+                if(span<.0001f)return;
+                float cosine=(bone.sqrMagnitude+target.sqrMagnitude-reach*reach)/span;
+                float turn=Vector3.Angle(bone,target)-Mathf.Acos(Mathf.Clamp(cosine,-1,1))*Mathf.Rad2Deg;
+                Arms29Collar(rig,arm,target,weight*Mathf.Clamp(turn,0,22));
+            }
             void Grip55(BodySide arm,Vector3 point,float weight,float progress,float dt,ref Arm55 state){
                 if(weight<=0)return;
+                if(arm==inner&&Door128RaisedGrip)Board131Shoulder(arm,point,weight);
                 var upper=arm.upper;var lower=arm.lower;var wrist=arm.wrist;
                 var shoulder=upper.position;
                 var palm=Arms29Palm(arm);
