@@ -212,7 +212,7 @@ namespace Amherst
                 mesh.SetNormals(part.normals);
                 if(part.split){
                     part.split=false;
-                    LifeFx82("fx.glass",part.view.bounds.center,.35f,1.16f);
+                    LifeFx82("fx.lens82",part.view.bounds.center,.35f);
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
                     part.view.sharedMaterials=new[]{part.materials[0],crash8DeadLamp};
@@ -223,7 +223,12 @@ namespace Amherst
             }
             if(Car10Upload(body))return false;
             if(Crash8Lay(body.scratch))return false;
-            if(Crash8Lay(body.screen))return false;
+            if(Crash8Lay(body.screen)){
+                // The worker only marks cracks. Play them when the glass changes.
+                if(body.screen.go.activeSelf)
+                    LifeFx82("fx.screen82",body.screen.go.transform.TransformPoint(body.screen.mesh.bounds.center),.36f);
+                return false;
+            }
             if(Crash8Lay(body.lamp))return false;
             crash8Busy=null;crash8Task=null;
             return true;

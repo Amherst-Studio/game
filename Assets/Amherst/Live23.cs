@@ -346,11 +346,13 @@ namespace Amherst
                             int rival=news.who==Me?news.other:news.who,id=race.Cars[rival].driver;
                             if(id>=0)Say(id,news.who==Me?Race23.Drivers[id].passed:Race23.Drivers[id].passing,false);
                         }
-                    }else if(news.kind==RaceEvent23.Spin&&raceOwn&&!alone){
+                    }else if(news.kind==RaceEvent23.Spin){
+                        Cheer(news.who,spin:true);
+                        if(!raceOwn||alone)continue;
                         int id=news.who<Cars?race.Cars[news.who].driver:-1;
                         if(id>=0)Say(id,Race23.Drivers[id].spun,false);
                     }else if(news.kind==RaceEvent23.Go){Wave();if(raceOwn&&!alone)Play(go);}
-                    else if(news.kind==RaceEvent23.Finish){Wave();Cheer(news.who);}
+                    else if(news.kind==RaceEvent23.Finish){Wave();Cheer(news.who,finish:true);}
                 }
             }
 

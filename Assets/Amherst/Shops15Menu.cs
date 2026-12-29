@@ -104,7 +104,13 @@ namespace Amherst
             else return false;
             shops15Styled=true;
             Shops15ApplyLook(who);
-            if(charge&&row!=0)Homecoming.Fx76(row==1?"zipper":"clothes",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.55f);
+            if(charge){
+                string cue=row switch{
+                    0=>(shops15Hair[who]&1)==0?"fx.shears82":"fx.clipper82",
+                    1=>"fx.rackslide82",2=>"fx.curtain82",_=>"fx.clothes"
+                };
+                Homecoming.LifeFx82(cue,shops15Game.StandingPoint(shops15Game.Shops15Player,1),.28f);
+            }
             return true;
         }
 
@@ -269,8 +275,12 @@ namespace Amherst
             shops15Game.Shops15Health=shops15Game.Shops15Health+Shops15Places.FoodHeal[slot];
             if(Shops15Places.FoodFx[slot]==1)shops15Sprint=60f;
             if(Shops15Places.FoodFx[slot]==2)shops15Calm=60f;
-            // Every menu keeps its drink in the third slot.
-            Homecoming.Fx76(slot%Shops15Places.FoodItems==2?"drink":"food",shops15Game.StandingPoint(shops15Game.Shops15Player,1.5f),.6f);
+            string cue=Shops15Places.FoodName[slot] switch{
+                "Mocha"=>"fx.coffee82","Juice"=>"fx.ice82","Fizz"=>"fx.fizz82",
+                "Tea" or "Cocoa" or "Cider" or "Shake" or "Malt" or "Soup" or "Broth"=>"fx.sip82",
+                _=>"fx.bite82"
+            };
+            Homecoming.LifeFx82(cue,shops15Game.StandingPoint(shops15Game.Shops15Player,1.5f),.28f);
             shops15Game.Shops15Tell(Shops15Places.FoodName[slot]);
         }
 

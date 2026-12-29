@@ -41,6 +41,167 @@
       "female": true,
       "text": "Clinic, please. Easy on the bumps. He's delicate.",
       "file": "road7.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 360,
+      "female": false,
+      "text": "One star! And I'm keeping the little water!",
+      "file": "road4.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 361,
+      "female": false,
+      "text": "My wife's in labor! I can't feel my knees!",
+      "file": "road6.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 361,
+      "female": false,
+      "text": "Is that a contraction? Oh, that's my seat belt.",
+      "file": "road8.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 362,
+      "female": true,
+      "text": "He's out. Follow the signs. I'll tell you when to stop.",
+      "file": "road9.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 362,
+      "female": true,
+      "text": "Right here. Thanks. Can we leave him in the car?",
+      "file": "road10.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 362,
+      "female": true,
+      "text": "Pull over. I'm fine. He needs an ambulance.",
+      "file": "road11.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 363,
+      "female": false,
+      "text": "Hundred bucks says you can't get that cow back to my gate.",
+      "file": "road12.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 363,
+      "female": false,
+      "text": "Get behind her. Tap the horn. Don't touch the merchandise.",
+      "file": "road13.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 363,
+      "female": false,
+      "text": "Here comes the bus! She thinks it's her mother!",
+      "file": "road14.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 363,
+      "female": false,
+      "text": "Well, I'll be damned. She hasn't come home for me since April.",
+      "file": "road15.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 363,
+      "female": false,
+      "text": "Bet's off! Go pick on something with a deductible!",
+      "file": "road16.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 364,
+      "female": false,
+      "text": "They took my pickup. Help me bust it out tonight?",
+      "file": "road17.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 364,
+      "female": false,
+      "text": "Pull the chain or get the key. Watch those teeth.",
+      "file": "road18.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 364,
+      "female": false,
+      "text": "Tow truck! Get my pickup to the drop!",
+      "file": "road19.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 364,
+      "female": false,
+      "text": "Huh. Mine had a stick shift. Still want your half?",
+      "file": "road20.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 364,
+      "female": false,
+      "text": "Title's just a piece of paper. So's your share.",
+      "file": "road21.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 364,
+      "female": false,
+      "text": "You're giving it back? I already sold it!",
+      "file": "road22.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 365,
+      "female": false,
+      "text": "Last movie. You drive. I'll be the hood ornament.",
+      "file": "road23.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 365,
+      "female": false,
+      "text": "Sixty miles an hour. Hit the ramp. Wait for my cue!",
+      "file": "road24.ogg"
+    },
+    {
+      "group": "road.quest.urgent",
+      "voice": 365,
+      "female": false,
+      "text": "Brake! Put me to bed!",
+      "file": "road25.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 365,
+      "female": false,
+      "text": "Cut! That's my first good landing in three marriages.",
+      "file": "road26.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 365,
+      "female": false,
+      "text": "Cut! Who the hell moved the bed?",
+      "file": "road27.ogg"
+    },
+    {
+      "group": "road.quest.calm",
+      "voice": 365,
+      "female": false,
+      "text": "Fine. We'll sell it as a blooper.",
+      "file": "road28.ogg"
     }
   ]
 }

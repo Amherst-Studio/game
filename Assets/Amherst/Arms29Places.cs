@@ -148,7 +148,7 @@ namespace Amherst
                 arms29Blows[s.slot]+=(byte)(6/tool.boxBlows);
                 if(arms29Blows[s.slot]<6)return;
                 arms29Blows[s.slot]=0;
-                LifeFx82("fx.cratehit82",data.World(s.box,.5f),.34f);
+                LifeFx82(row==4?"fx.lockbreak82":"fx.boxbreak82",data.World(s.box,.5f),.34f);
                 if(!Arms29Fill(s.row>=Arms29.FirstGun?s.row:0)){
                     Tell((arms29Own>>Arms29.FirstGun)==0?"No gun to load":"All full",2);
                     return;

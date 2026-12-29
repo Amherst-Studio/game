@@ -387,16 +387,22 @@ namespace Amherst
             public int Horns;
             void Horn(){if(hooter&&!Valley.Muted){hooter.Play();Horns++;}}
             void Wave(){waving=4;if(flag)Fx76("canvas",flag.position,.4f);}
-            void Cheer(int who){
+            void Cheer(int who,bool finish=false,bool spin=false){
                 if(who<0||who>=Cars||race==null)return;
                 int id=race.Cars[who].driver;
                 if(id<0||cars[id]==null)return;
-                float best=30*30;cheerAt=-1;
-                for(int i=0;i<groups.Length;i++){float d=(groups[i]-cars[id].map).sqrMagnitude;if(d<best){best=d;cheerAt=i;}}
-                if(cheerAt>=0){
-                    if(cheering<=0)Fx76("cheers",g.TownData.World(groups[cheerAt],1.5f),.64f);
-                    cheering=2.5f;
+                float best=30*30;
+                int closest=-1;
+                for(int i=0;i<groups.Length;i++){
+                    float d=(groups[i]-cars[id].map).sqrMagnitude;
+                    if(d<best){best=d;closest=i;}
                 }
+                if(closest<0)return;
+                if(cheering<=0){
+                    string cue=spin?"fx.groan82":!finish?"fx.three82":race.Cars[who].place==1?"fx.many82":"fx.ten82";
+                    LifeFx82(cue,g.TownData.World(groups[closest],1.5f),.42f);
+                }
+                if(!spin){cheerAt=closest;cheering=2.5f;}
             }
 
             // ---- people

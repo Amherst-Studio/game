@@ -25,7 +25,7 @@ namespace Amherst
             return false;
         }
         int bus30ExitFrame=-1;
-        int bus30Uid,bus30Here,bus30Destination,bus30Bell;
+        int bus30Uid,bus30Here,bus30Destination;
         bool bus30Requested,bus30Taken,bus30GuestTaken;
         float bus30Hold;
         string bus30Hint,bus30Eta,bus30Title;
@@ -54,14 +54,10 @@ namespace Amherst
             if(!bus30Ready||dt<=0)return;
             bus30Door=null;
             bus30Here=Bus30Nearest(player);
-            int bell=0;
             foreach(var c in traffic){
                 if(!Bus30Open(c)||(c.lane-player).sqrMagnitude>24*24)continue;
-                bell=c.uid;
                 if(Bus30AtDoor(c,player,bus30Here))bus30Door=c;
             }
-            if(bell!=0&&bell!=bus30Bell&&!Valley.Muted)voice14?.Door(.75f);
-            bus30Bell=bell;
             if(bus30Seat==null){
                 if(bus30Door!=null&&!up14&&I1Tap(Cmd.Interact)&&!RefuseOdd84(LaneOdd84.Bus))Bus30Board();
                 return;
@@ -131,7 +127,7 @@ namespace Amherst
         void Bus30Request(){
             if(skipping14)return;
             if(Bus30Open(bus30Seat)){Bus30Leave(true);return;}
-            if(!bus30Requested){bus30Requested=true;voice14?.Chime();}
+            if(!bus30Requested){bus30Requested=true;LifeFx82("fx.request82",Valley.PlayerPos+Vector3.up,.35f);}
         }
         void Bus30Evacuate(bool fire){
             Bus30Leave(true,true);
