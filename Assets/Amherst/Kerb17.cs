@@ -56,9 +56,29 @@ namespace Amherst
             }
             return best;
         }
+        // The downtown covers were baked level. Seat all three rims and the bars on the road grade.
+        static void Seat124Covers(Vector3[] v,int count,WorldData data){
+            const int rim=22*2*3,cover=3*rim+9*12*3;
+            for(int i=0;i+cover<=count;i+=3){
+                var p=v[i];
+                // The three concentric rims start at radii 395, 355 and 322 mm.
+                if(v[i+1].y!=p.y||Mathf.Abs(v[i+2].y-p.y-.026f)>.0001f||
+                    Mathf.Abs(v[i+rim].z-p.z-.04f)>.0002f||
+                    Mathf.Abs(v[i+2*rim].z-p.z-.073f)>.0002f||
+                    Mathf.Abs(v[i+3*rim].y-p.y-.042f)>.0001f)continue;
+                for(int j=i;j<i+cover;j++){
+                    var point=v[j];
+                    float road=data.Height(new Vector2(point.x,-point.z));
+                    // Keep the lip above paint and the highest bar below the curb lift.
+                    v[j].y=road+.004f+(point.y-p.y-.026f)*.5f;
+                }
+                i+=cover-3;
+            }
+        }
         // The distance is worked out on a one-metre lattice of the whole map and is the same from both sides of a tile's border.
         internal static void Raise(Vector3[] v,int count,WorldData data,Vector2Int cell){
             Index(data);
+            if(cell.x==-3&&(cell.y==10||cell.y==11))Seat124Covers(v,count,data);
             const int side=(int)WorldData.Size+17;
             var origin=WorldData.Origin(cell)-Vector2.one*8;
             var away=new float[side*side];                // distance + 1000 once known
@@ -77,6 +97,11 @@ namespace Amherst
                 if(edge>End+2)continue;
                 float up=v[i].y-data.Height(map);
                 if(up<=.015f||up>=High)continue;
+                // Eastman Lane's drain was baked on a 6 cm plinth. Leave the adjoining curb intact.
+                if(up>=.062f&&up<=.074f&&(map-new Vector2(-914.055f,-611.093f)).sqrMagnitude<.54f*.54f){
+                    v[i].y-=.059f;
+                    continue;
+                }
                 edge=Mathf.Lerp(Mathf.Lerp(edge,At(x+1,y),fx),Mathf.Lerp(At(x,y+1),At(x+1,y+1),fx),fy);
                 // Thin paving, such as a crossing of pavers, needs clearance and not a second curb.
                 float add=up*(1-up/High)*Mathf.SmoothStep(0,1,(up-.025f)/.025f)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));

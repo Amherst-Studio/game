@@ -252,6 +252,7 @@ namespace Amherst
                 test.Play(i,profile,0,false,.012f,.018f,9000,1600+i*180,.004f);
             }
             long ticks=0;float peak=0,jump=0,prior=0,shiftStep75=0;
+            var buffers124Sound=new long[240];
             int gears=0;
             long bytes=GC.GetAllocatedBytesForCurrentThread();
             for(int frame=0;frame<320;frame++){
@@ -262,7 +263,10 @@ namespace Amherst
                     for(int j=0;j<8;j++)Array.Clear(bus[j],0,64);
                     test.Render(bus,64);
                     long measured=Stopwatch.GetTimestamp();
-                    if(frame>=80)ticks+=measured-t;
+                    if(frame>=80){
+                        ticks+=measured-t;
+                        buffers124Sound[frame-80]+=measured-t;
+                    }
                     for(int j=0;j<64;j++){
                         for(int side=0;side<2;side++){
                             float side75=bus[side][j]+bus[2+side][j]+bus[4+side][j];
@@ -277,7 +281,11 @@ namespace Amherst
             }
             bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
             double ms=ticks*1000.0/Stopwatch.Frequency/240;
-            Check75(ms<.6&&bytes==0&&test.Active==8,$"1024 frames ms={ms:F4} alloc={bytes} movers={test.Active}");
+            // Show scheduling spikes separately without changing the mean budget.
+            Array.Sort(buffers124Sound);
+            double median124Sound=(buffers124Sound[119]+buffers124Sound[120])*500.0/Stopwatch.Frequency;
+            double p95124Sound=buffers124Sound[227]*1000.0/Stopwatch.Frequency;
+            Check75(ms<.6&&bytes==0&&test.Active==8,$"1024 frames ms={ms:F4} alloc={bytes} movers={test.Active} median={median124Sound:F4} p95={p95124Sound:F4}");
             Check75(peak>.01f&&peak<1&&jump<.38f,$"peak={peak:F4} maxStep={jump:F4} shiftStep={shiftStep75:F4} shifts={gears}");
             soundPassed75=failures75==0;
         }

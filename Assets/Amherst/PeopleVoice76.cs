@@ -195,7 +195,7 @@ namespace Amherst
             }
             reactions76[index]=new Said76{slot76=slot,id76=id,line76=line,until76=Valley.Time+seconds};
 #if AMHERST_TESTS
-            reactionId76=id;reactionLine76=line;
+            if(probing76&&id==label124Speaker){reactionId76=id;reactionLine76=line;}
 #endif
         }
         internal bool ReactionBubble76(int i,out Vector3 head,out string text,out float alpha){
