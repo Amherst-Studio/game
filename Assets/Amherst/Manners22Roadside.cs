@@ -463,7 +463,12 @@ namespace Amherst
                 // Someone stands half a meter beside the car: roll past at a walk instead of waiting until they leave.
                 if(m.job!=Job22.Bus && m.shift!=0 && c.waitUid62==0){
                     var by=c.lane+c.forward*metres;
-                    if(!Obstacle22(c,by,c.Facing,false,true) && !ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c))){
+                    // Already flank to flank with a parked car: straight on makes it no worse, only its bumper would.
+                    bool parked=ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c)) &&
+                        (!ParkedHitsCar(c.lane,c.Facing,BodyLength(c),BodyWidth(c)) || ParkedHitsCar(by,c.Facing,BodyLength(c),BodyWidth(c)-.4f));
+                    bool other=Obstacle22(c,by,c.Facing,false,true);
+                    c.waitReason62=other?"roadside person or car":parked?"roadside parked car":"roadside squeeze";
+                    if(!other && !parked){
                         c.speed=Mathf.Min(c.speed,1.4f);m.rate=0;c.lane-=m.offset;return;
                     }
                 }
