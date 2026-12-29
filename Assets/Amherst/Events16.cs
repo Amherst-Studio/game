@@ -365,6 +365,7 @@ namespace Amherst
             events16Live=go.AddComponent<Events16Host>();
             events16Live.events16Probe=probe;
 #if AMHERST_TESTS
+            if(Valley.Has("-odd84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunOdd84());
             if(Valley.Has("-scene31Probe")){
                 events16Live.probing42=true;
                 events16Live.StartCoroutine(events16Live.Probe42());
@@ -462,6 +463,7 @@ namespace Amherst
                 if(game.Events16Tap(Cmd.Interact))game.Mugger20DismissOffer();
             }
             if((Valley.Paused&&!muggerPreempted)||game.Events16Clean||Valley.Page!=0)return;
+            if(events16LiveOn&&!events16Joined&&game.LeavesOdd84()){Events16Clear("busy");return;}
             if(!Valley.Testing||events16Probe||Pad16.Testing)Events16ReadKeys(game,dt);
             if(Valley.Paused)return;
             if(pending49){
@@ -500,15 +502,7 @@ namespace Amherst
             events16LastMap=map;
         }
 
-        bool Events16Busy(Homecoming game){
-            if(Rally21.Running>=0)return true;
-            if(Homecoming.Rooms19Inside)return true;
-            if(game.Events16MissionBusy)return true;
-            if(Side15Host.Events16SideBusy)return true;
-            if(game.StreetStars>0)return true;
-            if(game.Events16Aboard)return true;
-            return false;
-        }
+        bool Events16Busy(Homecoming game)=>game.OccupiedOdd84();
 
         bool Events16Menu(Homecoming game){
             return Valley.Paused||!game.GameOwnsInput;
@@ -912,9 +906,9 @@ namespace Amherst
             return false;
         }
 
-        internal bool Events16TakesKeys=>Events16Asking||events16LiveOn&&events16Joined&&events16Kind==Events20Mugger;
+        internal bool Events16TakesKeys=>Events16Asking||Events16TakesPart;
         bool Events16KeyTaken(Homecoming game){
-            if(Mugger20IsAsking())return false;
+            if(events16Joined||Mugger20IsAsking())return false;
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
             if(game.Heat21HoldsE)return true;
@@ -1067,7 +1061,6 @@ namespace Amherst
                 idle42+=dt;
                 if(events16Age>=Mathf.Min(90,Events20IgnoreSeconds())||idle42>=150||far>=320){Events20Ignored(game);Events16Clear("ignored");return;}
             }else if(far>=Events16Leave+40f){Events16FailKind(game,"left");return;}
-            if(Events16Busy(game)&&!events16Joined){Events16Clear("busy");return;}
             Events16KindTick(game,dt);
             Events16FolkTick(game,dt);
             Events16PropTick(game,dt);
@@ -1444,7 +1437,7 @@ namespace Amherst
 
         void Events16DrawPlay(){
             bool asking=Events16Asking&&events16AskQ.Length>0;
-            bool task=events16Game.SideTask46&&!Side15Host.Events16SideBusy&&events16LiveOn;
+            bool task=events16LiveOn&&(events16Joined||events16Game.SideTask46&&!Side15Host.Events16SideBusy);
             if(task&&events16Near.Length>0){
                 events16Game.Task46();
                 float x=26,y=228,w=420;

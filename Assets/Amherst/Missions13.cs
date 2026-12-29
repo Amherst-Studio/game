@@ -232,6 +232,11 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
+            if(QuestOn84){
+                if(talkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Mission);
+                missions13Near=-1;
+                return;
+            }
             if(talkable&&walking&&!Bike29Riding&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
             if(e.State==A13.State.Stopped){
                 if(Missions13Digit(0))Missions13Retry();
@@ -269,6 +274,8 @@ namespace Amherst
             Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
         bool Missions13Begin(int i,int by=0){
+            if(RefuseOdd84(LaneOdd84.Mission))return false;
+            if(SharedOdd84(false)){Tell("Wait for the street encounter to end");return false;}
             if(Coop16Ask(C16Begin,i)){missions13Offer=-1;return true;}
             if(!missions13.CanStart(i)){Tell("Not just now");return false;}
             // A borrowed vehicle still on loan goes back first.

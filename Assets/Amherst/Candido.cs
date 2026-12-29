@@ -129,6 +129,10 @@ namespace Amherst
             if(missions13!=null)CandidoClear();
         }
         void CandidoTick(float dt){
+            if(QuestOn84){
+                if(CandidoTalkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Candido);
+                return;
+            }
             if(!CandidoOn||dt<=0){
                 if(candidoMan!=null&&!CandidoOn)CandidoClear();
                 return;

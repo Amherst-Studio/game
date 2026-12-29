@@ -178,6 +178,7 @@ namespace Amherst
                         Lower14();Tell("Follow the marked route.");
                     }
                 }else if(row==2&&GiverIndex74()>=0){
+                    if(RefuseOdd84(LaneOdd84.Call))return;
                     giver47=GiverIndex74();ringUntil74=Time.unscaledTime+.9f;if(!silent14)voice14?.Ring(ring14Kind);Go14(Screen14.Giver);
                 }else if(!Running74&&!SideRunning74){Toggle74(quest74);Tab74(1);}
                 else if(Time.unscaledTime>=confirmUntil74)confirmUntil74=Time.unscaledTime+3;

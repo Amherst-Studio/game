@@ -252,7 +252,7 @@ namespace Amherst
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(!active72&&(Move10Limp||street13Outcome!=0))flags|=F16Down;
-            if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
+            if(QuestOn84||Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
             if(rooms19Room!=null)flags|=F16Indoors;

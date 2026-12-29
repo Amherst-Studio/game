@@ -132,7 +132,7 @@ namespace Amherst
             if(side15RaceOn||side15JobOn)return;
             if(game.Side15Walking){return;}
             int near=Side15NearestRace(game.Side15Player,22);
-            if(near<0)return;
+            if(near<0||game.RefuseOdd84(Homecoming.LaneOdd84.Race))return;
             if(Mathf.Abs(game.Side15Speed)>3.5f){game.Side15Tell("Stop at the gate to start");return;}
             if(game.Coop29TryRace(near,side15RaceNight[near]))Side15RaceBegin(game,near);
         }

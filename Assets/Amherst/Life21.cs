@@ -117,7 +117,7 @@ namespace Amherst
         }
         bool Life21Event(Vector2 at){
             var h=Events16Host.Live;
-            return h!=null&&h.Events16Active&&((h.Events16HomeNow-at).sqrMagnitude<1600||(h.Events16MarkNow-at).sqrMagnitude<1600);
+            return NearOdd84(at)||h!=null&&h.Events16Active&&((h.Events16HomeNow-at).sqrMagnitude<1600||(h.Events16MarkNow-at).sqrMagnitude<1600);
         }
         float Life21Random(int salt)=>Valley.Hash01(++life21Roll,salt);
         void Life21Schedule(int k){

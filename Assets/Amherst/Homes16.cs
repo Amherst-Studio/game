@@ -181,6 +181,11 @@ namespace Amherst
             if(homes16Game.Homes16PhoneUp||homes16Game.Homes16Aboard||homes16Game.Homes16PhoneOver)return;
             homes16Near=Homes16Find();
             if(homes16Near<0)return;
+            if(homes16Game.QuestOn84){
+                homes16Near=-1;
+                if(homes16Game.I3MenuTap(Cmd.Interact))homes16Game.RefuseOdd84(Homecoming.LaneOdd84.Shop);
+                return;
+            }
             if(homes16Game.Heat21HoldsE)return;
             if((!Valley.Testing||homes16Probe||Pad16.Testing)&&homes16Game.I3MenuTap(Cmd.Interact))Homes16Open(homes16Near);
         }

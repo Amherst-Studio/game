@@ -97,6 +97,10 @@ namespace Amherst
             }
             if(!desk)greeted78=false;
             if(desk&&near78<0)near78=-2;
+            if(QuestOn84&&(desk||near78>=0)){
+                if(I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Dealer);
+                return;
+            }
             if(DealerOpen78&&(desk||near78>=0)){
                 if(desk&&!greeted78){Speak78(0);greeted78=true;}
                 if(near78!=was){

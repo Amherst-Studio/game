@@ -158,6 +158,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-gore80Probe",
+            "-odd84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe",
             "-steer79Probe",

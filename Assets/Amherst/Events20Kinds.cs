@@ -687,7 +687,7 @@ namespace Amherst
         }
 
         internal void Events20Answer(Homecoming game,int pick){
-            if(!events20Asking)return;
+            if(!events20Asking||events16Kind>=Quest84First&&(pick<0||pick>2||pick==2&&string.IsNullOrEmpty(events16Ask2)))return;
             events20Asking=false;
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
             if(Now84 is Quest84 quest){quest.Answer(game,pick);return;}
