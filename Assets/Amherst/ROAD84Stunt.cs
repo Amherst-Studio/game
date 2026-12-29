@@ -10,6 +10,12 @@ namespace Amherst
             internal override string Title=>"One More Take";
             protected override Vector2 Corner=>new(-409.8f,1370.1f);
             protected override int Intro=>23;
+            // Leave 90 game minutes for the full three-minute take before dusk.
+            protected override bool Open(float hour)=>hour>=7.5f&&hour<16.5f;
+            protected override bool CanStart(Homecoming g)=>Open(Valley.Hour)&&base.CanStart(g);
+            protected override void Meet(Homecoming g,float dt){
+                if(!Open(Valley.Hour))H.Events16Clear("wrap");
+            }
             protected override string Offer=>"{Use} Film the stunt";
             internal override int Reward(Prize p,int n)=>p==Prize.Keep?65:300;
             Vector2 ramp,bed;

@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        internal Material LotSurfaceRoad84=>lots10Surface;
+    }
+
     public sealed partial class Events16Host
     {
         sealed class TowRoad84:TripRoad84
@@ -21,6 +26,19 @@ namespace Amherst
             int next;
             readonly WorldData.RouteWork route=new();
             Rigidbody solid;
+            Mesh poles;
+            Light yardLamp,dropLamp;
+            static Light Lamp(WorldData data,Lots10Mesh kit,Vector2 place){
+                var foot=place+new Vector2(4.5f,2);
+                kit.Pole(foot,Vector2.right);
+                var lamp=new GameObject("Pickup lot light").AddComponent<Light>();
+                lamp.transform.SetPositionAndRotation(data.World(foot,8.2f),Quaternion.LookRotation(Vector3.down,Vector3.forward));
+                lamp.type=LightType.Spot;
+                lamp.color=new Color(1,.82f,.59f);
+                lamp.range=32;lamp.spotAngle=146;lamp.innerSpotAngle=85;
+                lamp.shadows=LightShadows.None;
+                return lamp;
+            }
             protected override void Setup(Homecoming g,float face){
                 chase=lure=repath=0;next=0;route.path.Clear();
                 Vector2 yard=Corner;
@@ -142,6 +160,15 @@ namespace Amherst
             }
             internal override void Draw(Homecoming g,WorldData data){
                 base.Draw(g,data);
+                if(Valley.Headless)return;
+                if(!poles){
+                    var kit=new Lots10Mesh{data=data};
+                    yardLamp=Lamp(data,kit,Corner);
+                    dropLamp=Lamp(data,kit,Drop);
+                    poles=kit.Take("Pickup lot poles");
+                }
+                H.Events16Put(poles,g.TownView.LotSurfaceRoad84,Matrix4x4.identity);
+                yardLamp.intensity=dropLamp.intensity=Homecoming.LampLight(520000)*NightRig.Lamps;
                 // The scene packs active vehicles contiguously after the pickup leaves.
                 ref var truck=ref Car(Car(1).on?1:0);
                 var frame=Matrix4x4.TRS(data.spans.Position(truck.at,null,.012f),data.spans.Rotation(truck.at,truck.face,null),Vector3.one);
@@ -167,7 +194,14 @@ namespace Amherst
                         Matrix4x4.TRS(p,Quaternion.LookRotation(end-start),new Vector3(.065f,.085f,(end-start).magnitude/35)));
                 }
             }
-            internal override void Cleared(){base.Cleared();if(solid)Object.Destroy(solid.gameObject);solid=null;}
+            internal override void Cleared(){
+                base.Cleared();
+                if(solid)Object.Destroy(solid.gameObject);
+                if(yardLamp)Object.Destroy(yardLamp.gameObject);
+                if(dropLamp)Object.Destroy(dropLamp.gameObject);
+                Events16DropMesh(ref poles);
+                solid=null;
+            }
         }
     }
 }

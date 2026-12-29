@@ -163,7 +163,7 @@ namespace Amherst
         string prompt31;
         readonly int[] metres31={-1,-1,-1,-1,-1,-1,-1};
         readonly string[] distances31=new string[7];
-        static readonly string[] tabs74={"ACTIVE","FIND","DONE"};
+        static readonly string[] tabs74={"ACTIVE","FIND","DONE","SLIP"};
         static readonly string[] filters74={"All quests","Story","Race","Work","Police","Friends","New"};
         static readonly string[] stars74={"0 / 3","1 / 3","2 / 3","3 / 3"};
         static readonly string[] actions74={"Show on map","Set route","Call giver","Give up"};
@@ -193,6 +193,7 @@ namespace Amherst
         }
         int JournalCount31(){
             Collect31();
+            if(tab74==3)return 0;
             if(tab74==0)return Running74||SideRunning74||present74?(GiverIndex74()>=0?4:3):1;
             if(journalFrame31==Time.frameCount)return journal31.Count;
             journalFrame31=Time.frameCount;
@@ -263,7 +264,15 @@ namespace Amherst
                 filterHint74=Pad16.Text(Pad16Hints.Either("{Answer4} Filter","{Pin} Filter"));
                 trackHint74=Pad16.Text(Pad16Hints.Either("{Select} Track","{Accept} Track"));
             }
-            for(int i=0;i<3;i++)Chip74(-1-i,tabs74[i],10+73*i,69,70,i==tab74);
+            int tabs=JournalTabs88;
+            float stride=219f/tabs;
+            for(int i=0;i<tabs;i++)Chip74(i==3?-6:-1-i,tabs74[i],10+stride*i,69,stride-3,i==tab74);
+            if(tab74==3){
+                Slip88(i5bSheet,new Rect(18,147,200,112.5f),1);
+                Word14(Events16Host.Live?.SlipTown84==true?"Hand over the slip at the gun counter.":"Order picked up",
+                    18,280,200,56,14,White14,true,TextAnchor.MiddleCenter,true);
+                return;
+            }
             int count=JournalCount31(),f=focus14[(int)Screen14.Journal];
             if(tab74==0){Active74(count,f);return;}
             if(tab74==1){

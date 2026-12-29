@@ -49,6 +49,7 @@ namespace Amherst
             var boxes=new Button[Arms29.Count];
             var prices=new Label[Arms29.Count];
             var rounds=new Label[Arms29.Count];
+            bool redeem=Events16Host.Live?.SlipTown84==true&&!game.HasTown84;
             for(int i=1;i<Arms29.Count;i++){
                 int row=i;
                 if(row>=Store30.Price.Length&&row!=Arms29.SpecialTown84)continue;
@@ -59,8 +60,8 @@ namespace Amherst
                 picture.generateVisualContent+=context=>Store30Draw(context.painter2D,row);
                 line.Add(picture);
                 void Column(string kind,string text){var label=new Label(text);label.AddToClassList(kind);line.Add(label);}
-                Column("name",row==Arms29.SpecialTown84&&!game.HasTown84?"Hand over the slip":Arms29.Rows[row].name);
-                Column("harm",row==Arms29.SpecialTown84?"Heavy recoil":Store30.Damage(row));
+                Column("name",Arms29.Rows[row].name);
+                Column("harm",row==Arms29.SpecialTown84?redeem?"Hand over the slip":"Heavy recoil":Store30.Damage(row));
                 var held=rounds[row]=new Label();held.AddToClassList("magazine");line.Add(held);
                 prices[row]=new Label();prices[row].AddToClassList("price");line.Add(prices[row]);
                 var buy=buys[row]=new Button{name="buy-"+row};
@@ -73,7 +74,8 @@ namespace Amherst
                 line.RegisterCallback<FocusInEvent>(_=>{
                     foreach(var other in rows.Children())other.EnableInClassList("selected",other==line);
                 });
-                rows.Add(line);
+                if(redeem&&row==Arms29.SpecialTown84)rows.Insert(0,line);
+                else rows.Add(line);
             }
             var cash=root.Q<Label>("cash");
             var said=root.Q<Label>("said");
@@ -107,10 +109,11 @@ namespace Amherst
                     bool fits=game.Store30Fits(row);
                     boxes[row].text=has&&!fits?"FULL":Arms29.Rows[row].pickup+" ROUNDS  $"+Skills16.ShopPrice(special?55:Store30.Ammo[row]);
                     // Grey without the gun. A full one can still be pressed and says why.
+                    if(special&&!has)boxes[row].style.display=DisplayStyle.None;
                     boxes[row].SetEnabled(has);
                 }
             };
-            I3Menu.FocusShown(buys[1]);
+            I3Menu.FocusShown(buys[redeem?Arms29.SpecialTown84:1]);
             store30Menu.Sync();
         }
 

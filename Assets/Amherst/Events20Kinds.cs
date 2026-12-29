@@ -591,7 +591,7 @@ namespace Amherst
                     break;
                 case Events20Prophet:
                     events16Phase=1;events20Timer=0;
-                    if(game.StreetCash>=20&&Events16Pay(game,-20,"prophet bet")){
+                    if(game.StreetCash>=20&&Events16Pay(game,-20,"Bet")){
                         events16Stake=20;
                         Events16Say("Prophet","Twenty down! Watch the road—five seconds!",3f);
                     }else{
@@ -677,7 +677,7 @@ namespace Amherst
                     Events16Finish(game,0,-8,"ruined proposal");
                     break;
                 case Events20Prophet:
-                    if(game.StreetCash>=10)Events16Pay(game,-10,"prophet tip");
+                    if(game.StreetCash>=10)Events16Pay(game,-10,"Tip");
                     events16Joined=true;events16Phase=2;events20Timer=0;
                     events16GoalLine="Witness the prophecy";
                     Events16Say("Prophet","Wise soul. Stand back and behold the crunch!",3f);
@@ -704,7 +704,7 @@ namespace Amherst
                 }
             }else if(events16Kind==Events20Cousin){
                 if(pick==0){
-                    if(!Events16Pay(game,-35,"cousin")){
+                    if(!Events16Pay(game,-35,"Loan")){
                         Events16Say("Cousin","Not even thirty-five on you? Classic Donny.",2.8f);
                         Events16Finish(game,0,1,"cousin broke");
                         return;

@@ -94,13 +94,18 @@ namespace Amherst
             var q=Quest84Of(k);q.Place(g,out var at,out float yaw);
             return Events16Begin(g,k,at,yaw,true);
         }
-        internal IEnumerator PictureRoad84(Homecoming g,string id,string moment,bool meeting){
+        internal IEnumerator PictureRoad84(Homecoming g,string id,string moment,bool meeting,float? cowAngle=null){
             var point=events16Folk[0].at;
             if(!meeting&&id=="cow")point=events16Prop[0].at;
             if(!meeting&&id=="tow2")point=g.DriverRoad84;
             if(!meeting&&id=="stunt"&&events16Folk[0].act84>=12)point=events16Prop[1].at;
             var target=g.TownData.World(point,1.05f);
-            if(!meeting){
+            if(cowAngle.HasValue){
+                var cow=events16Prop[0];
+                var middle=cow.at+WorldData.Direction(cow.face)*.3f;
+                target=g.TownData.World(middle,.8f);
+                g.HoldCamera(g.TownData.World(middle+WorldData.Direction(cow.face+cowAngle.Value)*3.7f,1.13f),target,36);
+            }else if(!meeting){
                 var side=WorldData.Direction(g.Events16Heading+Mathf.PI*.5f);
                 g.HoldCamera(g.TownData.World(point+side*6,2.1f),target,56);
             }
@@ -137,6 +142,7 @@ namespace Amherst
                         PrepareRoad84();g.StreetSetStars(0);
                         q.Place(g,out var at,out float face);
                         if(k==33)Valley.RequestHour(23,true);
+                        if(k==34)Valley.RequestHour(15,true);
                         g.Teleport(at,face);
                         q.Place(g,out at,out face);
                         g.Teleport(at+WorldData.Direction(face)*7,face+Mathf.PI);
@@ -187,6 +193,11 @@ namespace Amherst
                         }
                         CheckRoad84(events16Phase==new[]{3,4,2,5,4}[k-30],q.Id+" turn","phase="+events16Phase);
                         if(path==0)yield return PictureRoad84(g,q.Id,"turn",false);
+                        if(path==0&&k==32){
+                            yield return PictureRoad84(g,q.Id,"front",false,.22f);
+                            yield return PictureRoad84(g,q.Id,"side",false,Mathf.PI*.5f);
+                            yield return PictureRoad84(g,q.Id,"rear",false,-2.75f);
+                        }
                         if(k==30){
                             if(path==0)g.Teleport(events16Goal,0);
                             else if(path==1){g.StreetSetStars(0);Events16LiveTick(g,5);}

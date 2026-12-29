@@ -609,7 +609,7 @@ namespace Amherst
             if (feed21 == null || feedBannerBody21 == null || feedBannerLeft21 > 6.2f || up14) return;
             float t = Mathf.Clamp01(feedBannerLeft21 * 4f) * Mathf.Clamp01((6.2f - feedBannerLeft21) * 4f);
             t = t * t * (3f - 2f * t);
-            float w = 318f, h = 78f, x = W - w * t - 26f * t, y = 74f;
+            float w = 318f, h = 78f, x = W - w * t - 26f * t, y = BannerTop88;
             i4Layer.Block(x, y + 3f, w, h, 17f, new Color(0, 0, 0, .25f));
             i4Layer.Block(x, y, w, h, 16f, new Color(.05f, .062f, .085f, .95f));
             var who = Feed21Posts.Cast[Mathf.Clamp(feedBannerAuthor21, 0, Feed21Posts.Cast.Length - 1)];

@@ -167,8 +167,23 @@ namespace Amherst
                     yield return ShotOdd84(g,id+"-turn",events16Folk[1].at);
                     break;
                 case 39:
+                    CheckOdd84(g.TownView.ClearSkyOdd84(events16Mark),"north clear",$"field={events16Mark:F1} radius=25");
                     g.StandOdd84(events16Mark+Vector2.up*2,events16Mark);
                     Events16Help(g);
+                    if(choice==0){
+                        // Let the ordinary camera find the lights without a test camera override.
+                        float began=events16Play;
+                        while(events16LiveOn&&events16Play-began<6)yield return null;
+                        yield return new WaitForEndOfFrame();
+                        var track=events16At-events16Goal;
+                        var lights=g.TownData.World(events16Goal,39)+new Vector3(track.x,0,-track.y);
+                        var uv=Valley.Cam.WorldToViewportPoint(lights);
+                        CheckOdd84(uv.z>0&&Mathf.Abs(uv.x-.5f)<.18f&&Mathf.Abs(uv.y-.5f)<.23f,
+                            "idle view",$"viewport={uv:F2}");
+                        ScreenCapture.CaptureScreenshot(Path.Combine(Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??
+                            Application.temporaryCachePath,"odd84-ufo-sky.png"));
+                        yield return null;
+                    }
                     UntilOdd84(g,()=>events16Phase==3,55);
                     yield return ShotOdd84(g,id+"-turn",events16At,39);
                     UntilOdd84(g,()=>events16Phase==4,10);
