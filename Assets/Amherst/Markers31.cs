@@ -208,7 +208,7 @@ namespace Amherst
                 var yard=marks31[^1];yard.yard=true;marks31[^1]=yard;
             }
             if(shelter28View!=null)
-                Add31(Kind31.Job,shelter28Site.centre,"Woods shelter",Shelter28Built?"Repaired, allegedly.":"Broken. Axe included.","$60",110,!shelter28State.paid,shelter28State.paid);
+                Add31(Kind31.Job,shelter28Site.centre,"Gazebo in the woods",Shelter28Built?"Repaired, allegedly.":"Broken. Axe included.","$60",110,!shelter28State.paid,shelter28State.paid);
         }
 
         internal bool Visible31(in Mark31 m)=>m.open&&!m.yard&&!m.grouped&&(m.objective||mode31==0||mode31==1&&(m.Rim||m.d2<40*40));

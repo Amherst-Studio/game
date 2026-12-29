@@ -597,7 +597,7 @@ namespace Amherst {
             if(shelter28View==null)return;
             var p=i5aView.Project(shelter28Site.centre);
             if(!i5aView.Inside(p,-8))return;
-            I5aDot(p,7,new Color(.55f,.78f,.4f),Shelter28Built?"Woods shelter. Repaired, allegedly.":"Broken shelter. Axe included.");
+            I5aDot(p,7,new Color(.55f,.78f,.4f),Shelter28Built?"Gazebo in the woods. Repaired, allegedly.":"Broken gazebo. Axe included.");
         }
     }
 }
