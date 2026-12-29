@@ -398,13 +398,6 @@ namespace Amherst
             }
             return meters;
         }
-        void Crash8Ease(Neighbor car,float dt){
-            float next=Mathf.MoveTowards(car.crash8Swerve,car.crash8Want,.5f*dt);
-            var at=car.lane+new Vector2(-car.forward.y,car.forward.x)*(next-car.crash8Swerve);
-            foreach(var o in traffic)if(o!=car&&o.deck==car.deck&&(o.lane-at).sqrMagnitude<144&&
-                Overlap(at,car.forward,BodyLength(car),BodyWidth(car),o.lane,o.forward,BodyLength(o),BodyWidth(o)))return;
-            car.crash8Swerve=next;
-        }
         // Pulled up too close to get its nose out: back, as a driver would, and come at it again.
         bool Crash8Back(Neighbor c,float dt){
             if(c.crash8Back<=0)return false;

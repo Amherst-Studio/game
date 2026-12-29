@@ -1078,21 +1078,16 @@ namespace Amherst
             if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)car.waitReason62="wreck or ramp";}
             if(meters>0){meters=Street13Limit(car,meters);if(meters<=0)car.waitReason62="police";}
-            try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
-            // Count the stopped time once, after all limits on travel.
-            bool stopped=meters<.1f*dt;
-            car.stuck=car.speed<.1f||stopped?car.stuck+dt:0;
-            if(stopped&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
-                !car.curving&&Mathf.Abs(car.crash8Want-(car.crash8Past==RampPast?car.offset86:car.crash8Swerve))>.1f){
-                if(car.crash8Past!=RampPast&&!Collide16BehindFree(car,.4f)){
-                    if(car.stuck>6)Crash8Ease(car,dt);
-                }else if(car.steer79.Try86(car.lane)){
-                    if(car.crash8Past==RampPast)car.crash8Swerve=car.offset86;
-                    car.crash8Back=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.crash8Swerve)*1.5f+2,3,7);
-                    if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
-                    car.stuck=0;
-                }
+            // A hard stop can cancel every attempt to start. Count that time toward backing up.
+            car.stuck=car.speed<.1f?car.stuck+dt:0;
+            if(meters<=0&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
+                !car.curving&&Mathf.Abs(car.crash8Want-(car.crash8Past==RampPast?car.offset86:car.crash8Swerve))>.1f&&car.steer79.Try86(car.lane)){
+                if(car.crash8Past==RampPast)car.crash8Swerve=car.offset86;
+                car.crash8Back=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.crash8Swerve)*1.5f+2,3,7);
+                if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
+                car.stuck=0;
             }
+            try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
             if(data.boltwood!=null&&meters>0){
                 var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
                 if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){
