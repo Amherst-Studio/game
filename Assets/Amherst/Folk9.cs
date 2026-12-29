@@ -190,7 +190,13 @@ namespace Amherst
             body.SetPositionAndRotation(at,facing);
             s.clock+=dt*Mathf.Lerp(.88f,1.12f,Valley.Hash01(f.id,61));     // no two breathe in step
             var idle=Folk9Idle(f,set);
+            int before=rig.steps48.gait.contact;
             GangSteps48(f,rig,idle,dt);
+            int down=rig.steps48.gait.contact&~before&3;
+            if(down!=0&&f.vel.sqrMagnitude>.09f&&rig.steps48.visible48&&town.WaterNearby(f.map)){
+                var foot=(down&1)!=0?rig.left:rig.right;
+                WaterStep107(foot.ankle.position,at.y,f.vel.normalized,f.vel.magnitude,.65f);
+            }
         }
         void FolkHead48(Folk f,CastRig rig,float dt){
             // Heads: look both ways at the kerb, glance at a companion or the player.

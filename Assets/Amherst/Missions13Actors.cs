@@ -33,6 +33,7 @@ namespace Amherst
             public Vector3 flung;public string wear;
             public List<Vector2> path;
             public int pathAt,trailAt,shape,paint,id;
+            public float driveBest104;
             public Steer79 steer79;
         }
         readonly Missions13Actor[] missions13Actors=new Missions13Actor[A13.Book.MaxActors];
@@ -329,6 +330,7 @@ namespace Amherst
                     var p=missions13Book.Places[told.Place];var end=new Vector2(p.StandX,p.StandY);
                     var path=RouteBetween(a.at,end);path.Add(end);
                     a.path=path;a.pathAt=0;
+                    a.driveBest104=float.PositiveInfinity;
                 }break;
                 case A13.Order.Follow:
                     a.trailAt=Mathf.Max(0,missions13TrailCount-1);break;
@@ -565,18 +567,45 @@ namespace Amherst
             a.travel+=a.steer79.travel79-before;
             a.speed=a.wait;
         }
+        bool Missions13InLane104(Vector2 at,Vector2 forward){
+            int seats=coop16On?coop16Guests.Length:1;
+            for(int i=0;i<seats;i++){
+                if(!Coop16Read(i,out var who))continue;
+                var ahead=who.map-at;
+                if(ahead.sqrMagnitude<100&&Vector2.Dot(ahead,forward)>0&&Mathf.Abs(ahead.x*forward.y-ahead.y*forward.x)<2)return true;
+            }
+            return false;
+        }
+        // A rival's arrival loses the race. Only a required stop can finish early.
+        bool Missions13NeedsStop104(int actor){
+            if(missions13.State!=A13.State.Running)return false;
+            foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need)
+                if(c.Is==A13.Is.Arrived&&!c.Not&&c.Actor==actor)return true;
+            return false;
+        }
         // Along the road route at about the limit, slower for corners, never through the player.
         void Missions13DriveAlong(Missions13Actor a,float dt){
             float lead=Mathf.Clamp(4+a.wait*.55f,4,12);
+            int previous=a.pathAt;
             while(a.pathAt<a.path.Count&&(a.path[a.pathAt]-a.at).sqrMagnitude<(a.pathAt+1==a.path.Count?4:lead*lead))a.pathAt++;
-            if(a.pathAt>=a.path.Count){a.arrived=true;return;}
+            if(a.pathAt>=a.path.Count){a.arrived=true;a.wait=0;return;}
             var next=a.path[a.pathAt];
+            float distance=Vector2.Distance(next,a.at);
+            bool yields=Missions13InLane104(a.at,WorldData.Direction(a.facing));
+            // Close to its place a held-up car counts as there. Farther out it waits for whoever stands
+            // in front of it, and only something it cannot get past ends the drive.
+            bool close=(a.path[a.path.Count-1]-a.at).sqrMagnitude<45*45;
+            // Backing up and trying the same turn again doesn't count as progress.
+            if(previous!=a.pathAt||distance<=a.driveBest104-1){
+                a.driveBest104=distance;a.stuck=0;
+            }else if(yields&&!close)a.stuck=0;
+            else if((a.stuck+=dt)>=(close?5:30)&&Missions13NeedsStop104(a.id)){
+                a.arrived=true;a.wait=0;return;
+            }
             float bend=Mathf.Abs(Angle(a.facing,WorldData.Heading(next-a.at)));
             float want=13.4f*a.pace*(bend>.5f?.45f:1)*missions13Haste;
-            if(a.pathAt+1==a.path.Count)want=Mathf.Min(want,Mathf.Sqrt(10*Mathf.Max(0,Vector2.Distance(next,a.at)-1.5f)));
-            var ahead=player-a.at;
-            var f=WorldData.Direction(a.facing);
-            if(ahead.sqrMagnitude<100&&Vector2.Dot(ahead,f)>0&&Mathf.Abs(ahead.x*f.y-ahead.y*f.x)<2)want=0;
+            if(a.pathAt+1==a.path.Count)want=Mathf.Min(want,Mathf.Sqrt(10*Mathf.Max(0,distance-1.5f)));
+            if(yields)want=0;
             Missions13Roll(a,next,want,dt);
         }
         void Missions13Show(Missions13Actor a,float dt){

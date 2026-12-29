@@ -35,9 +35,24 @@ namespace Amherst
         }
         // Walk one officer toward the player from 'from', stopping within reach so nobody is booked.
         void Swim21Officer(Street13Officer o,Vector2 from,int steps){
+            // These steps run without the pursuit tick that normally records a sighting.
+            bool seen=street13Seen;
+            var last=street13LastSeen;
+            street13LastSeen=player;
+            o.rig.steps48.Clear48();
+            o.best65=o.stalled65=o.detour65=o.back94=o.coop29Down=0;o.side65=1;
             o.on=true;o.cop=0;o.map=from;o.heading=Heading(player-from);o.phase=o.clock=o.arrest=o.cool=o.down=0;o.hits=0;o.rag=null;
             o.rig.body.gameObject.SetActive(true);
-            for(int i=0;i<steps&&o.on&&o.arrest<.2f;i++)Street13Walk(o,1/30f);
+            int index=Array.IndexOf(street13Officers,o);
+            for(int i=0;i<steps&&o.on&&o.arrest<.2f;i++){
+                if(i%6==0){
+                    bool near=false;
+                    street13Seen=false;
+                    Police30Eye(2,index,o.map,Direction(o.heading),Police30Range,ref street13Seen,ref near);
+                }
+                Street13Walk(o,1/30f);
+            }
+            street13Seen=seen;street13LastSeen=last;
         }
         // How far the player's figure leans off the way it stands at rest.
         float Swim21Tipped()=>Quaternion.Angle(activePerson.body.localRotation,m10RestTurn[traveler]);
@@ -326,10 +341,15 @@ namespace Amherst
                 Swim21Line(Swim21Depth(officer.map)<=.36f&&Vector2.Distance(officer.map,dry)>.5f&&street13Outcome==0&&officer.arrest==0,
                     "an officer comes down the shore and stops at the water",Swim21N($"depth under him {Swim21Depth(officer.map):F2}, {Vector2.Distance(officer.map,player):F1} m short"));
                 // A guest on land while the host swims is still arrested.
-                var swimmer=player;coop16PoliceFor=1;player=dry;
+                var swimmer=player;
+                var guest=coop16Guests[1];
+                coop16Guests[1]=new Coop16Guest{map=dry,flags=F16Walking,here=true,heard=true};
+                coop16PoliceFor=1;coop29Away=true;player=dry;
                 Swim21Officer(officer,dry+way*-1,15);
-                Swim21Line(officer.arrest>0,"co-op: the host swimming does not protect a guest on land");
-                coop16PoliceFor=-1;player=swimmer;officer.arrest=0;
+                Swim21Line(Swim21Swimming&&officer.arrest>0,"co-op: the host swimming does not protect a guest on land",
+                    Swim21N($"arrest {officer.arrest:F2}, depth {Swim21Depth(player):F2}"));
+                coop16PoliceFor=-1;coop29Away=false;coop16Guests[1]=guest;player=swimmer;officer.arrest=0;
+                Street13Dismiss(officer);
 
                 // The Campus Pond footbridge stands over deep water and is not one of the road decks.
                 yield return Swim21Visit(new Vector2(-945,173));

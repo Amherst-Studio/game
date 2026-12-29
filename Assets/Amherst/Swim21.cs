@@ -80,13 +80,14 @@ namespace Amherst
             Swim21Enter(0);
             Swim21Splash(player,swim21Surf,8,.3f);
         }
-        void Swim21Splash(Vector2 at,float level,int count,float reach){
+        void Swim21Splash(Vector2 at,float level,int count,float reach,Vector2? peer=null){
             if(count<=0)return;
-            swim21Splashes++;
+            if(!peer.HasValue)swim21Splashes++;
             if(Valley.Headless)return;
             float power=Mathf.Clamp(count*.085f,.25f,1f);
-            town.WaterKick(at,m10Vel.normalized,power);
-            WaterSpray(at,level,m10Vel.normalized,power,sound:reach>=.2f);
+            var along=peer??m10Vel.normalized;
+            town.WaterKick(at,along,power,nearby:peer.HasValue);
+            WaterSpray(at,level,along,power,sound:reach>=.2f);
         }
 
         // ------------------------------------------------------------ swimming

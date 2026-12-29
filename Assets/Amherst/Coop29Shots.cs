@@ -210,10 +210,10 @@ namespace Amherst
                     if(impact<=Rag10HitSpeed||f.rag!=null||f.coop29Down>0)return;
                     street13Counted[slot]=f.id;
                     // Rag10Free clears the current activity. Check protection before the fall.
-                    bool spared=Guns27Spared(slot,f);
+                    bool spared=Guns27Kept(f)||Assigned22(f);
                     if(!Rag10Hit(slot,default,impact))return;
                     var way80=Direction(g.heading);
-                    FolkHit80(f,impact,new Vector3(way80.x,0,-way80.y));
+                    if(!spared)FolkHit80(f,impact,new Vector3(way80.x,0,-way80.y));
                     PatrolImpact76(seat,true);
                     if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default,"runover"))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
