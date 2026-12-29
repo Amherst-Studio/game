@@ -564,8 +564,10 @@ namespace Amherst {
             // Keep the old blocks until a completed packet is ready. Lend
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
+            // Ground beside the player never waits for the steps of a tile farther out.
+            bool beside=!float.IsInfinity(best)&&Distance(center,next)<=1;
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,slice);
+                PublishBlock49(building49.tile.cell,player,slice&&!beside);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -599,7 +601,7 @@ namespace Amherst {
                     // Start in the vacated slot so each extra slice need not delay the rest of the row.
                     if(slice&&!flush&&Distance(previous,next)>1)PublishBlock49(next,player,true);
                 }
-            }else if(!float.IsInfinity(best)&&(!flush||!slice)){
+            }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
                 PublishBlock49(next,player,slice);
             }
             bool contacts=U2Refresh(player,covered);
