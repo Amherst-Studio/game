@@ -44,12 +44,17 @@ namespace Amherst
             var g=events16Game;
             var at=events16At;
             var dir=WorldData.Direction(events16Prop[0].face);
-            if(name!="point")g.StandPond84(at+dir*5.8f,at);
+            // Keep the player on the surveyed apron, clear of passing and parked cars.
+            if(name!="point"){
+                g.StandPond84(at+dir*1.85f+new Vector2(-dir.y,dir.x)*3.4f,at);
+                g.HoldCamera(g.Events20ProbeAt(at+dir*6.3f,2.65f),g.Events20ProbeAt(at,1.1f),51);
+            }
             float until=Time.realtimeSinceStartup+10;
             while(!q.Visible124&&events16LiveOn&&Time.realtimeSinceStartup<until)yield return null;
             yield return null;yield return null;
             Exhibits124Check(q.Visible124&&Events16BodiesShown==2,q.Id+" "+name+" cast and LODs");
             if(q.Visible124)yield return g.Exhibits124Photo(q.Id+"-"+name);
+            if(name!="point")g.ReleaseCamera();
         }
         IEnumerator Exhibits124Run(){
             float start=Time.realtimeSinceStartup;
@@ -92,7 +97,10 @@ namespace Amherst
                     for(int i=0;i<90&&pending49;i++)yield return null;
                     Exhibits124Check(began&&events16LiveOn&&events16Kind==k,id+" publish");
                     if(!events16LiveOn)continue;
-                    if(!other)yield return Exhibits124Snap(q,"offer");
+                    if(!other){
+                        yield return Exhibits124Snap(q,"offer");
+                        yield return Events128Approach(g,q.Id,front);
+                    }
                     before=g.StreetCash;
                     g.StandPond84(events16Mark+front,at);
                     Exhibits124Press();Exhibits124Step(10,2);
@@ -175,11 +183,10 @@ namespace Amherst
                             Exhibits124Check(q.Shown124(key)&&delta.sqrMagnitude<.001f,id+" heel "+i);
                         }
                     }
-                    float duration=events16Play;
                     Exhibits124Step(5);
                     int expected=k==49?(other?23:20):k==50?(other?22:26):(other?23:25);
                     Exhibits124Check(!events16LiveOn&&g.StreetCash-before==expected&&!q.Visible124&&events16Near=="",id+" paid once "+expected);
-                    Exhibits124Check(duration+3>=30&&duration<120,id+" duration "+duration);
+                    Exhibits124Check(!events16LiveOn&&events16Play>=30&&events16Play<120,id+" duration "+events16Play);
                     if(events16LiveOn)Events16Clear("probe");
                     if(other){
                         Save84();done84.Remove(id);Load84();

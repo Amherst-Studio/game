@@ -10,6 +10,15 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         int Civic124Failures;
+        // Keep the unzoomed approach, including any street furniture in the way.
+        IEnumerator Events128Approach(Homecoming g,string id,Vector2 front){
+            var aim=g.Events20ProbeAt(events16At,1.25f);
+            var eye=g.Events20ProbeAt(events16At+front.normalized*40,1.65f);
+            g.HoldCamera(eye,aim,60);
+            for(int i=0;i<5;i++)yield return null;
+            yield return g.Exhibits124Photo(id+"-40m");
+            g.ReleaseCamera();
+        }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Civic124Probe(){
             if(!Valley.Probe("-civic124Probe")||Valley.Headless)return;
@@ -76,7 +85,10 @@ namespace Amherst
             g.StandPond84(q.Point(.35f,-1.5f),at);
             int before=g.StreetCash;
             for(int i=0;i<600&&events16LiveOn&&!q.Visible;i++)yield return null;
-            if(!second)yield return Civic124Shot(g,q,"street");
+            if(!second){
+                yield return Civic124Shot(g,q,"street");
+                yield return Events128Approach(g,q.Id,at-events16Home);
+            }
             Civic124Press(g);
             Civic124Check(events16Joined&&events16Limit==120&&!Events16HasAlt(),"joined");
             if(k==40){

@@ -1074,6 +1074,7 @@ namespace Amherst
                 if(events16Age>=Mathf.Min(90,Events20IgnoreSeconds())||idle42>=150||far>=320){Events20Ignored(game);Events16Clear("ignored");return;}
             }else if(far>=Events16Leave+40f){Events16FailKind(game,"left");return;}
             Events16KindTick(game,dt);
+            if(!events16LiveOn)return; // A close here must not rebuild the prompt for kind -1.
             Events16FolkTick(game,dt);
             Events16PropTick(game,dt);
             Events20LiveTick(game,dt);
@@ -1161,7 +1162,7 @@ namespace Amherst
                 if(pace<=.05f){
                     if(events16Kind==27&&events16Folk[i].act84==4||events16Kind==28&&i==0||events16Kind==25&&i==0&&events16Folk[i].act84==1||
                        events16Kind>=Quest84First&&events16Folk[i].act84>=20)continue;
-                    var v=player-events16Folk[i].at;
+                    var v=Events128Focus(i,player)-events16Folk[i].at;
                     if(v.sqrMagnitude<64f&&v.sqrMagnitude>.2f)
                         events16Folk[i].face+=Mathf.Clamp(Events16Angle(events16Folk[i].face,WorldData.Heading(v)),-3f*dt,3f*dt);
                     continue;
@@ -1462,6 +1463,7 @@ namespace Amherst
         int lord124Shown;
         int Lord124Page=>events16Ask2==Lord124.Lord124More?1:2;
         void Events16DrawPlay(){
+            bool show128=events16Kind is >=40 and <=51 or >=53 and <=63;
             bool asking=Events16Asking&&events16AskQ.Length>0&&!Scene124Blocked(events16Game);
             // A remote reply can change the menu before this frame reads local input.
             lord124Shown=asking&&events16Kind==Lord124Kind?Lord124Page:0;
@@ -1472,20 +1474,20 @@ namespace Amherst
             }
             if(task&&events16Near.Length>0){
                 events16Game.Task46();
-                float x=26,y=228,w=420;
+                float x=26,y=show128?112:228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
                 Events16Text(Events16Prompt(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
             else if(task&&events16Joined&&events16GoalLine.Length>0){
                 events16Game.Task46();
-                float x=26,y=268,w=420;
+                float x=26,y=show128?112:268,w=420;
                 Events16Fill(x,y,w,28,Events16Shade);
                 events16GoalShown=Events16GoalText();
                 Events16Text(events16GoalShown,x+12,y+2,w-20,24,13,Events16Mint,false);
             }
             if(!asking&&events16SayLeft>0&&events16Say.Length>0){
-                float low=Hud.H-168;
+                float low=Hud.H-(show128?108:168);
                 Events16Fill(Hud.W*.5f-290,low-78,580,72,Events16Shade);
                 Events16Text(events16Who,Hud.W*.5f-274,low-74,548,20,13,Events16Mint,true);
                 Events16Text(Pad16.Text(events16Say),Hud.W*.5f-274,low-52,548,40,16,Events16Milk,false);

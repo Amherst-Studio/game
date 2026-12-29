@@ -88,6 +88,7 @@ namespace Amherst
                 if(pass==-3){
                     for(int i=0;i<600&&!q.OnStage;i++)yield return null;
                     yield return Season127Picture(g,q,"arrival");
+                    yield return Events128Approach(g,q.Id,WorldData.Direction(face));
                 }
                 Season127Check(q.Reach(g)&&!q.HasAlt&&q.Prompt(g).Contains("{Use}"),"offer");
                 Civic124Press(g);

@@ -93,6 +93,7 @@ namespace Amherst
                         for(int frame=0;frame<300&&q.stage?.Visible!=true;frame++)yield return null;
                         CheckCampus124(q.stage?.Visible==true&&events16FolkN==2,q.Id+" cast and mesh");
                         yield return PictureCampus124(g,q.Id+"-meet");
+                            yield return Events128Approach(g,q.Id,f);
                     }
                     PressCampus124(g);
                     CheckCampus124(events16Joined&&events16Phase==1&&events16Limit==120,q.Id+" answer");

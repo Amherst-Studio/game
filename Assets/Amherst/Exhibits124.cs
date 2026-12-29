@@ -85,11 +85,15 @@ namespace Amherst
                     var p=at+r*x+f*z;
                     if(!Dry(g,p)||Mathf.Abs(Ground(g,p)-y-dx*x-dz*z)>(kind is 51 or 62?.085f:.19f))return false;
                 }
-                return true;
+                return g.Events128Room(at,f,2.1f,4.15f)&&g.Events128Room(at+f*3.4f,f,1.3f,.88f);
             }
             internal bool Survey(Homecoming g,int tries){
                 host=Live;
                 for(int i=0;i<tries;i++){
+                    if(kind==63){
+                        if(!Events128Plaza(g,Seed,cursor++%512,40,out var plaza,out var front)||!Room(g,plaza,front))continue;
+                        site=plaza;face=WorldData.Heading(front);found=true;return true;
+                    }
                     int j=cursor++%96;
                     float a=(j/2)*2.4f;
                     var start=Seed+WorldData.Direction(a)*(j/2*1.12f);
@@ -185,7 +189,8 @@ namespace Amherst
                     }
                     if(Phase<=22&&!reply&&Beat>=2.6f){Say(second?6:4);reply=true;}
                     if(Phase<=22&&Beat>=7&&reply){Say(second?7:5);reply=false;host.events16Phase+=2;}
-                    if(Phase>=23&&Beat>=11.5f)
+                    // Helpers can already be at the next station when the demo starts.
+                    if(Phase>=23&&Beat>=11.5f&&host.events16Play>=30)
                         host.Events16Finish(g,Phase==24?Prize.Answer2:Prize.Answer1,0,Id);
                     return;
                 }

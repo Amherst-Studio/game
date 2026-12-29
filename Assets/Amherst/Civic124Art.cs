@@ -293,7 +293,8 @@ namespace Amherst
                     next=b?.61f:2.35f;chorus++;
                 }
                 Place(0,0,0,.78f);
-                Place(1,0,1.68f,.67f,0,0,a?-39*Ease((finish-.7f)*.91f):0);
+                part[1].localScale=Vector3.one*1.18f;
+                Place(1,0,1.76f,.67f,0,0,a?-39*Ease((finish-.7f)*.91f):0);
                 Place(2,0,1.42f,.64f,p==7?92*(1-Ease(age*.81f)):0,show:open);
                 var man=g.Civic124Cast[1];
                 var turn=Quaternion.Inverse(root.rotation)*man.turn;
@@ -305,6 +306,8 @@ namespace Amherst
                     float x=(i-1)*2.7f;
                     float z=a?.16f*Ease((finish-1.4f-i*.29f)*1.3f):0;
                     bool calling=i==0&&p is 0 or 2 or 6 or 13||i==2&&p is 0 or 2 or 5 or 13;
+                    // Rock the calling back in time with its croak, alternating across the lawn.
+                    float call=calling&&(p is 5 or 6||i==((chorus+1)%2)*2)?Ease((next-1.15f)*.84f):0;
                     float shake=calling||b?Mathf.Sin(31*t+i)*(.55f+.45f*Mathf.Sin(4*t+i)):0;
                     float fold=b?Ease((finish-i*.46f)*1.5f):i==1&&!open?1:i==1&&p==7?1-Ease(age):0;
                     float y=ground[i];
@@ -312,9 +315,10 @@ namespace Amherst
                     float hinge=z+.22f*(1-.69f*fold);
                     Place(j,x,y,z);
                     Place(j+1,x,y+.481f,hinge,fold*83);
-                    Place(j+2,x,y+.476f,hinge,5*shake,0,7*shake);
-                    float hop=b?.065f*Mathf.Abs(Mathf.Sin(6*t+i)):a?.026f*Mathf.Sin(15*t):0;
+                    Place(j+2,x,y+.476f,hinge,5*shake+24*call,0,7*shake);
+                    float hop=b?.065f*Mathf.Abs(Mathf.Sin(6*t+i)):i==1&&open?.16f*Mathf.Abs(Mathf.Sin(5*t)):0;
                     float perch=b?fold:0;
+                    part[j+3].localScale=Vector3.one*1.24f;
                     Place(j+3,x,y+.519f+hop+.49f*perch,z+.13f*perch,0,0,shake*5,b||i==1&&open&&fold<.45f);
                 }
             }

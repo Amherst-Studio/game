@@ -114,9 +114,21 @@ namespace Amherst
                             yield return new WaitForSecondsRealtime(.6f);
                             found=story.ProbeSite(g,out at,out yaw);
                         }
+                    }else if(k==44){
+                        var trail=Routes124Local.trail;
+                        for(int s=0;s<trail.Length-1&&!found;s++){
+                            if(s is 1 or 5)continue;
+                            var length=Vector2.Distance(trail[s],trail[s+1]);
+                            for(float m=92;m<length&&!found;m+=165){
+                                yield return g.VisitPond84(Vector2.Lerp(trail[s],trail[s+1],m/length));
+                                for(int i=0;i<24&&!found;i++){
+                                    found=story.ProbeSite(g,out at,out yaw);
+                                    yield return null;
+                                }
+                            }
+                        }
                     }else{
-                        var seed=new Vector2(-1138.1f,2670.3f);
-                        if(k==45&&!g.Routes124Stop(out seed,out _)){Routes124Check(false,"Campus South");continue;}
+                        if(!g.Routes124Stop(out var seed,out _)){Routes124Check(false,"Campus South");continue;}
                         g.Teleport(seed,0);
                         for(int i=0;i<120&&!found;i++){
                             yield return null;
@@ -146,6 +158,7 @@ namespace Amherst
                             while(!story.ProbeReady&&Time.realtimeSinceStartup<end)yield return null;
                             Routes124Check(story.ProbeReady,id+" ready");
                             yield return Routes124Picture(g,id+"-hook",at+along*(k==45?3.5f:1),side,k==45?9:6);
+                            yield return Events128Approach(g,story.Id,k==44?side*6-along*39:side);
                         }
                         Routes124Press(g);
                         Routes124Check(events16Joined&&events16Phase==1&&events16Limit==120,id+" join");
@@ -210,11 +223,11 @@ namespace Amherst
                         Routes124Wait(g,second?26:25,4.7f);
                         yield return Routes124Picture(g,id+"-end",at+along*(k==43?1.5f:k==44?15:6),side,k==45?9:6);
                         Routes124Check(story.ProbeEnding(second)&&events16SayLeft>0,id+" reply and tableau");
-                        float elapsed=events16Play;
                         for(int i=0;i<210&&events16LiveOn;i++)Events16LiveTick(g,.05f);
                         Events16Help(g);
                         int pay=k==43?(second?18:22):k==44?(second?24:27):(second?20:16);
-                        Routes124Check(!events16LiveOn&&story.ProbeHidden&&g.StreetCash-before==pay&&elapsed+5>=30,
+                        Routes124Check(!events16LiveOn&&story.ProbeHidden&&events16Near==""&&
+                            g.StreetCash-before==pay&&events16Play>=30&&events16Play<120,
                             id+" one payment "+pay);
                         if(second){
                             Forget84();Load84();

@@ -47,7 +47,7 @@ namespace Amherst
                         if(Mathf.Abs(data.Height(at)+town.WalkLift(at)-height-dx*x-dz*z)>.145f)return false;
                     }
                 }
-                return true;
+                return g.Events128Room(kind==54?p-forward:p,forward,kind==54?3:2,3.35f);
             }
 
             // Cap the search at the audited boundary, including when the nearest road changes.
@@ -205,8 +205,8 @@ namespace Amherst
             protected override string Outcome(bool second)=>second?"[Paper unrolls] Overdue":"[A page thunders] Encore";
             protected override void Cast(){
                 host.Events20CarAdd(Cars18.Van,4,Station(0,-2.13f),host.events16Prop[0].face+Mathf.PI*.5f,true);
-                Actor(2.03f,-.2f,1,new Color(.12f,.43f,.39f));
-                Actor(-1.92f,-.21f,-1,new Color(.28f,.19f,.15f));
+                Actor(2.32f,.38f,1,new Color(.12f,.43f,.39f));
+                Actor(-2.18f,.35f,-1,new Color(.28f,.19f,.15f));
             }
         }
 
@@ -239,10 +239,11 @@ namespace Amherst
             protected override string Choice=>"{Use} Lower bench   Hold {Use} Flip ledger";
             protected override string Outcome(bool second)=>second?"[Wheels roll] Tea service":"[Clunk] A shorter address";
             protected override void Cast(){
-                Actor(0,-1.38f,0,new Color(.21f,.21f,.32f));
-                Actor(.9f,-1.39f,.81f,new Color(.58f,.33f,.15f));
+                Actor(-1.45f,-1.23f,-.5f,new Color(.21f,.21f,.32f));
+                Actor(1.47f,-1.25f,.55f,new Color(.58f,.33f,.15f));
             }
             protected override void Finale(Homecoming g,bool second){
+                if(!second&&Phase==First)Walk(0,Station(0,-1.22f),.95f);
                 if(second&&Phase==Second&&Elapsed>1.25f)Walk(1,Station(3.32f,-1.26f),.55f);
                 if(second&&Phase==ReplyB)host.events16Folk[1].pace=0;
             }

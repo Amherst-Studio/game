@@ -6,10 +6,50 @@ namespace Amherst
     {
         internal bool Civic124View(Vector2 road,Vector2 stage)=>
             Guns27Sight(Guns27Chest(road,1.3f),Guns27Chest(stage,1.2f));
+
+        // Meter samples miss thin rails, poles and trunks between the performers.
+        internal bool Events128Room(Vector2 center,Vector2 forward,float depth,float width){
+            if(ParkedHitsCar(center,forward,2*depth,2*width))return false;
+            float floor=data.Height(center)+town.WalkLift(center);
+            int count=solid8?.Query(center,depth+width,solid8Found,floor+.16f)??0;
+            if(count==solid8Found.Length)return false;
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(s.y0<floor+2.8f&&Solid8RectHit(s,center,forward,depth,width))return false;
+            }
+            // A distant offer can precede the collision ring. The grove streams with the block.
+            var side=new Vector2(-forward.y,forward.x);
+            if(width>depth){(depth,width)=(width,depth);(forward,side)=(side,forward);}
+            var end=forward*depth;
+            int rows=Mathf.CeilToInt(width);
+            for(int i=0;i<rows;i++){
+                var p=center+side*((2*i+1-rows)*width/rows);
+                var a=WorldData.Cell(p-end);
+                var b=WorldData.Cell(p+end);
+                if(town.WildTrunks22(a,p-end,p+end,width/rows)||
+                    a!=b&&town.WildTrunks22(b,p-end,p+end,width/rows))return false;
+            }
+            return true;
+        }
     }
 
     public sealed partial class Events16Host
     {
+        // The operator watches the moving part even when a helper steps behind the display.
+        Vector2 Events128Focus(int folk,Vector2 player){
+            if(!events16Joined)return player;
+            switch(events16Kind){
+                case 42 when folk==0:return events16Mark;
+                case 44:return events16Prop[0].at;
+                case 50 or 51 or 54 or 55 or 56 or 59 or 60 or 63:return events16At;
+                case 46 or 47 or 48: // The act already sets each performer's heading.
+                case 57 when folk==1:
+                case 61 when folk==1:return events16Folk[folk].at;
+                case 62 when events16Phase<20:return events16Mark;
+                default:return player;
+            }
+        }
+
         static partial void Civic124(Quest84[] q){
             q[40-Quest84First]=new Civic124Wool();
             q[41-Quest84First]=new Civic124Cake();
@@ -79,7 +119,7 @@ namespace Amherst
                         if(Mathf.Abs(g.TownData.Height(p)+g.TownView.WalkLift(p)-y)>.24f)return false;
                     }
                 }
-                return true;
+                return g.Events128Room(at,d,kind==40?3:2,width+.32f);
             }
 
             internal bool Survey(Homecoming g,int budget,bool spawning){
@@ -359,9 +399,10 @@ namespace Amherst
                 switch(Phase){
                     case 1 when Elapsed>=4:Say(1);Step(Listening,At,"[Croaking] Watch the chair backs");break;
                     case Listening when Elapsed>=4:Step(2,At,"[Croaking] Answer either shaking chair");break;
-                    case 3 when Elapsed>=4.6f:Step(5,Station(2.7f),"Answer the right chair");break;
-                    case 4 when Elapsed>=4.6f:Step(6,Station(-2.7f),"Answer the left chair");break;
-                    case 7 when Elapsed>=5:Decide(At,"Give the floor to the middle chair");break;
+                    case 3 when Elapsed>=5.6f:Step(5,Station(2.7f),"Answer the right chair");break;
+                    case 4 when Elapsed>=5.6f:Step(6,Station(-2.7f),"Answer the left chair");break;
+                    // Two players can answer in place. Give the frog its own beat before the vote.
+                    case 7 when Elapsed>=7.6f:Decide(At,"Give the floor to the middle chair");break;
                 }
             }
         }
