@@ -107,6 +107,12 @@ namespace Amherst {
                 }
                 Tri(i,i+1,i+3);Tri(i+3,i+1,i+2);
             }
+            // Road paint uses a single palette texel per pigment. The
+            // metre-based UVs of concrete would sample every swatch.
+            internal void Pigment(int kind){
+                var sample=PaintUV(kind);
+                for(int i=0;i<uv.Count;i++)uv[i]=sample;
+            }
             internal Mesh Build(string name){
                 var m=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 m.SetVertices(vertices);m.SetUVs(0,uv);m.SetTriangles(faces,0);
@@ -119,6 +125,7 @@ namespace Amherst {
             var root=block.root.transform;
             var asphalt=new TunnelPanels();var concrete=new TunnelPanels();
             var white=new TunnelPanels();var dark=new TunnelPanels();
+            var yellow=new TunnelPanels();var fixtures=new TunnelPanels();
             void Panel(ServiceTunnels.Bore b){
                 const float half=ServiceTunnels.Half,h=ServiceTunnels.Clear;
                 float y=b.floor,u=b.lip,last=b.end;
@@ -156,28 +163,36 @@ namespace Amherst {
                     }
                     for(int k=0;k<5;k++){
                         float w=wall+side*.04f;
-                        var paint=k%2==0?white:dark;
+                        var paint=k%2==0?yellow:dark;
                         paint.Quad(At(u-.025f,w,.3f+k*.5f),At(u-.025f,w+side*.4f,.5f+k*.5f),
                             At(u-.025f,w+side*.4f,1+k*.5f),At(u-.025f,w,.8f+k*.5f),-forward);
                     }
                 }
+                // A narrow cap and recessed joints break up the cast headwall.
+                for(int i=0;i<2;i++){
+                    float z=h+.08f+i*.26f;
+                    dark.Quad(At(u-.012f,-half-.54f,z),At(u-.012f,half+.54f,z),
+                        At(u-.012f,half+.54f,z+.04f),At(u-.012f,-half-.54f,z+.04f),-forward);
+                }
+                fixtures.Quad(At(u-.025f,-.72f,h+.15f),At(u-.025f,.72f,h+.15f),
+                    At(u-.025f,.72f,h+.27f),At(u-.025f,-.72f,h+.27f),-forward);
                 // Backing out is intentional. The end wall is lit and striped.
                 for(int k=-4;k<=3;k++){
                     float w=k*.55f;
-                    var paint=(k&1)==0?white:dark;
+                    var paint=(k&1)==0?yellow:dark;
                     paint.Quad(At(last-.02f,w-.25f,.65f),At(last-.02f,w+.30f,.65f),
                         At(last-.02f,w+.8f,1.55f),At(last-.02f,w+.25f,1.55f),-forward);
                 }
                 int count=Mathf.CeilToInt((last-u)/8);
                 for(int k=0;k<count;k++){
                     float s=Mathf.Lerp(u,last,(k+.5f)/count);
-                    white.Quad(At(s-.14f,-.75f,h-.03f),At(s+.14f,-.75f,h-.03f),
+                    fixtures.Quad(At(s-.14f,-.75f,h-.03f),At(s+.14f,-.75f,h-.03f),
                         At(s+.14f,.75f,h-.03f),At(s-.14f,.75f,h-.03f),Vector3.down);
                     var light=new GameObject("Service light").AddComponent<Light>();
                     light.transform.SetParent(root,false);light.transform.position=At(s,0,h-.24f);
                     light.type=LightType.Spot;light.transform.rotation=Quaternion.LookRotation(Vector3.down,forward);
-                    light.range=6;light.spotAngle=136;light.innerSpotAngle=92;
-                    light.color=new Color(1,.87f,.67f);light.intensity=5;light.shadows=LightShadows.None;
+                    light.range=7;light.spotAngle=144;light.innerSpotAngle=110;
+                    light.color=new Color(1,.87f,.67f);light.intensity=9;light.shadows=LightShadows.None;
                 }
             }
             Panel(Data.tunnels.east);Panel(Data.tunnels.south);
@@ -192,6 +207,12 @@ namespace Amherst {
             }
             Finish(asphalt,"Service pavement",groundLooks[1],true);
             Finish(concrete,"Service lining",groundLooks[2],true);
+            white.Pigment(0);yellow.Pigment(1);
+            Finish(yellow,"Service hazard stripes",stripeFinish,false);
+            block.tunnelLamp=Solid(new Color(.98f,.96f,.85f));
+            block.tunnelLamp.EnableKeyword("_EMISSION");
+            block.tunnelLamp.SetColor("_EmissionColor",new Color(2.4f,2.1f,1.7f));
+            Finish(fixtures,"Service fixtures",block.tunnelLamp,false);
             Finish(white,"Service markings",stripeFinish,false);
             Finish(dark,"Service joints",black,false);
         }
