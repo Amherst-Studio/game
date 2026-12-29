@@ -255,7 +255,7 @@ namespace Amherst
             (roadNodes[c.holding].point-c.lane).sqrMagnitude<5.5f*5.5f;
         static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
             c.duty22==Duty22.None&&c.manners22.move==Move22.Lane&&c.crash8Past==0&&
-            c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0;
+            c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0&&c.stops128Wait<=0;
         bool RearBlocked99(Neighbor c){
             var f=c.forward;
             float reach=c.holding>=0&&c.holding==c.returnNode99?12:5;
@@ -425,6 +425,9 @@ namespace Amherst
 
         // Test the wheel path before committing either the route or the body.
         bool Reverse86(Neighbor c,ref float left,float dt,float offset,float rate){
+#if AMHERST_TESTS
+            c.stops129Reverse="route";c.stops129Rear=0;
+#endif
             float step=Mathf.Min(left,dt*rate);
             var p=c.position;int to=c.to;
             Vector2 point,dir;
@@ -448,8 +451,13 @@ namespace Amherst
             point+=new Vector2(-dir.y,dir.x)*offset;
             steer.Lane79(ref next,ref body,point,dir,-step,c.type,dt,this,c.duty22==Duty22.Bus,c.Service79);
             float length=BodyLength(c),width=BodyWidth(c);
-            if(Obstacle22(c,next,body)||ParkedHitsCar(next,body,length,width)||
-               !Collide16NotInto(c,c.at18,next)||town.Blocked(next-body*(length*.5f),width*.5f))return false;
+            string blocked=Obstacle22(c,next,body,backing88:true)?"occupied":
+                ParkedHitsCar(next,body,length,width)?"parked":
+                !Collide16NotInto(c,c.at18,next)?"vehicle":town.Blocked(next-body*(length*.5f),width*.5f)?"ground":null;
+#if AMHERST_TESTS
+            c.stops129Reverse=blocked??"clear";
+#endif
+            if(blocked!=null)return false;
             if(c.curving)c.along-=step;
             else{c.position=p;c.to=to;}
             c.traveled+=steer.travel79-c.steer79.travel79;

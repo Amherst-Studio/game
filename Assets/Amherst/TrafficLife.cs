@@ -796,6 +796,8 @@ namespace Amherst
                 var car=traffic[i];
                 car.startSpeed=car.speed;
                 car.meeting.blocker=0;
+                // Everyone follows the same snapshot, even the first driver in the list.
+                car.stops128Room=PassRoom88(car);
                 car.waitReason62="driver";car.waitUid62=0;
                 if(!car.planned&&!car.curving&&!car.gone)PlanWay(car);
                 car.exitBlock99=ExitBlocker99(car);
@@ -890,7 +892,8 @@ namespace Amherst
                     }
                     else{
                         if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
-                        float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
+                        // Room to steer out round the wreck, and behind that car room to back up for a second try.
+                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+other.stops128Room;
                         queue=QueueSpeed(gap-space,lead);
                     }
                     if(queue<following&&queue<.2f){
@@ -1023,6 +1026,7 @@ namespace Amherst
             }
             // Just struck: stand a moment before driving on.
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
+            if(car.stops128Wait>0){car.stops128Wait-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}   // Walk12Hit.cs
             if(car.duty22!=Duty22.None)try{RoutinePace22(car,ref pace);}catch(System.Exception e){RoutineFault22(e);}
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
@@ -1052,7 +1056,8 @@ namespace Amherst
                     if(!soon&&car.speed>1.5f&&(other.lane-lane).sqrMagnitude<400&&other.speed*Vector2.Dot(dir,other.forward)<car.speed*.5f&&
                        Overlap(reach,reachDir,BodyLength(car),BodyWidth(car),other.lane,other.Facing,BodyLength(other),BodyWidth(other)))soon=true;
                     // Leave a metre of daylight behind a car going our way.
-                    float margin=Vector2.Dot(dir,other.forward)>.8f&&Vector2.Dot(other.lane-lane,dir)>2?2:.2f;
+                    // Round a wreck Crash8Limit keeps the distance, and only while the car is still behind it.
+                    float margin=car.crash8Past!=other.uid&&Vector2.Dot(dir,other.forward)>.8f&&Vector2.Dot(other.lane-lane,dir)>2?2:.2f;
                     if(Overlap(next,dir,BodyLength(car)+margin,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){
                         // Only the daylight is gone, not the last hand's width: brake for it.
                         if(margin>1&&car.speed>.3f&&!Overlap(next,dir,BodyLength(car)+.2f,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){soon=true;continue;}
@@ -1076,19 +1081,21 @@ namespace Amherst
                 // Nor into a police car or an opponent: unless too fast to stop, when it is a crash.
                 if(meters>0&&Collide16Blocks(car,next,dir)){car.waitReason62="police or opponent";meters=car.speed=0;car.braking=true;}
             }
-            if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
+            if(signal<1||car.holdFor>0||car.stops128Wait>0||car.walk12Hit>0)car.meeting.blocker=0;
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)car.waitReason62="wreck or ramp";}
             if(meters>0){meters=Street13Limit(car,meters);if(meters<=0)car.waitReason62="police";}
             // A hard stop can cancel every attempt to start. Count that time toward backing up.
             car.stuck=car.speed<.1f?car.stuck+dt:0;
+            if(meters>0)car.stops128Refused=0;
             if(meters<=0&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
-                !car.curving&&Mathf.Abs(car.crash8Want-(car.crash8Past==RampPast?car.offset86:car.crash8Swerve))>.1f&&car.steer79.Try86(car.lane)){
-                if(car.crash8Past==RampPast)car.crash8Swerve=car.offset86;
+                !car.curving&&Mathf.Abs(car.crash8Want-car.offset86)>.3f&&car.steer79.Try86(car.lane)){
+                // From where the axles are: the line can be all the way over while the car still stands behind the wreck.
+                car.crash8Swerve=car.offset86;
                 car.crash8Back=Mathf.Clamp(Mathf.Abs(car.crash8Want-car.crash8Swerve)*1.5f+2,3,7);
                 if(car.hornIn<=0){Sound(car,1,.75f);car.hornIn=8;}
                 car.stuck=0;
             }
-            try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
+            try{AdvanceManners22(car,ref meters,dt);}catch(System.Exception e){MannersFault22(e);}
             if(data.boltwood!=null&&meters>0){
                 var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
                 if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){
@@ -1126,6 +1133,9 @@ namespace Amherst
             Collide16Aside(car,meters,dt,signal>=1&&!car.gone&&!car.playerAhead);
             FinishManners22(car,dt);
         }
+        // Behind a car that is about to go round something: room for it to back up and try again.
+        static float PassRoom88(Neighbor other)=>
+            other.speed<1&&(other.crash8Past>0||other.waitReason62=="passing gap"||other.waitReason62=="wreck")?3:0;
         void PoseCar(Neighbor car){
             if(car.curving)car.lane=OnCurve(car,car.along,out car.forward);
             else car.lane=TrafficLane(car,car.position,car.to,out car.forward);
