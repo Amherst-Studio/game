@@ -66,6 +66,12 @@ namespace Amherst
         double folkMark105;
         string FolkParts105(){
             var text=new System.Text.StringBuilder();
+            int off=0,still=0;
+            foreach(var f in folks){
+                if(!f.alive||f.state!=FolkState.Walking||f.park100!=null||folkWalks.Kind(f.map)!=FolkWalks.None)continue;
+                off++;if(f.vel.sqrMagnitude<.01f)still++;
+            }
+            text.Append("off=").Append(off).Append(" offstill=").Append(still).Append(' ');
             for(int i=0;i<folkPart105.Length;i++)
                 text.Append(folkPartNames105[i]).Append('=').Append((folkPart105[i]/Mathf.Max(1,folkCostFrames)).ToString("F3",System.Globalization.CultureInfo.InvariantCulture)).Append(' ');
             return text.ToString();
@@ -715,7 +721,8 @@ namespace Amherst
                 else if(f.state==FolkState.Walking&&folkWalks.Kind(f.map)==FolkWalks.None){
                     // The normal step rejects every point until we reach the mask.
                     if(Vector2.Dot(forward,Direction(f.want))>.7f&&Life21ClearStep(f,next))f.map=next;
-                    else f.think=0;
+                    // Blocked: look again soon, not in every frame.
+                    else f.think=Mathf.Min(f.think,.1f);
                 }
                 else if(folkWalks.Kind(next)!=FolkWalks.None&&!FolkBumps(f.map,next))f.map=next;
                 else if(folkWalks.Kind(f.map+forward*speed*dt)!=FolkWalks.None&&!FolkBumps(f.map,f.map+forward*speed*dt))f.map+=forward*speed*dt;
@@ -762,10 +769,14 @@ namespace Amherst
             Vector2 p=f.map;
             if(folkWalks.Kind(p)==FolkWalks.None){
                 // Pushed or rebuilt off the walk: head for the nearest piece of it.
+                // The first step is the same at every distance: look at each direction once.
+                int looked=0,open=0;
                 for(float r=.5f;r<=12;r+=.5f)for(int i=0;i<12;i++){
                     var d=Direction(i*Mathf.PI/6);
                     var goal=p+d*r;
-                    if(folkWalks.Kind(goal)!=FolkWalks.Walk||!Life21ClearStep(f,p+d*.1f))continue;
+                    if(folkWalks.Kind(goal)!=FolkWalks.Walk)continue;
+                    if((looked&1<<i)==0){looked|=1<<i;if(Life21ClearStep(f,p+d*.1f))open|=1<<i;}
+                    if((open&1<<i)==0)continue;
                     if(!FolkOnRoad(p)&&FolkOnRoad(p+d*(r*.5f)))continue;
                     // Stay in the walking state while returning across unmapped ground.
                     f.want=Heading(d);return;
