@@ -137,10 +137,10 @@ namespace Amherst
                     Vector3 goal,hinge,pole,guard;
                     float curl=i==0?1:aim;
                     if(i==0){
-                        // On the flat side of the grip, a thumb's thickness below the receiver lip.
-                        goal=centerWorld+(up*(carbine?.002f:-.003f)-forward*.003f-right*(carbine?.015f:.018f))*scale-right*skin;
-                        guard=forward;
-                        hinge=goal-forward*(size*.19f);
+                        // The flat side is beyond full extension. Wrap the pad over the rear corner.
+                        goal=centerWorld-(right*.022f+up*.008f+forward*(carbine?.018f:.023f))*scale-forward*skin;
+                        guard=(forward*.6f-right*.8f).normalized;
+                        hinge=goal-guard*(size*.19f);
                         pole=-forward-right;
                     }else{
                         pole=-palm;
@@ -195,7 +195,7 @@ namespace Amherst
         // The gameplay mixer has already evaluated. Reach solves the two bones without
         // resampling the clip or moving the elbow past extension.
         static void Grip77(BodySide hand,Vector3 center,Vector3 elbow,Vector3 along,Vector3 axis,float radius,
-            float weight=1,Vector3 forward=default,Vector3 trigger=default,float aim=0,float flare=0,int row79=0,Vector3 shaft79=default,Transform view79=null,float short79=0,Vector3 aimSide119=default,float stockAim119=0,float thumbClearance=0){
+            float weight=1,Vector3 forward=default,Vector3 trigger=default,float aim=0,float flare=0,int row79=0,Vector3 shaft79=default,Transform view79=null,float short79=0,Vector3 aimSide119=default,float stockAim119=0,float thumbClearance=0,CastRig tracker=null){
             if(weight<=0)return;
             var wrist=hand.wrist;
             var a=hand.upper.localRotation;var b=hand.lower.localRotation;var c=wrist.localRotation;
@@ -216,7 +216,7 @@ namespace Amherst
                     new Vector3(-.22f,-.195f,-.805f);
                 var back=view79.rotation*fromWrist;
                 // Let the sleeve follow the hand as the barrel crosses the screen.
-                float arc=row79==1||row79==3?35:row79==8&&hand.sign>0?41:46;
+                float arc=row79==1||row79==3?31:row79==8&&hand.sign>0?37:46;
                 back=Vector3.RotateTowards(-knuckles.normalized,back.normalized,arc*Mathf.Deg2Rad,0)*back.magnitude;
                 root=Vector3.Lerp(root,goal+back*length,weight);
                 hand.upper.position=root;
@@ -275,8 +275,12 @@ namespace Amherst
             var twist=rotation*Quaternion.Inverse(wrist.rotation);
             var v=Vector3.Project(new Vector3(twist.x,twist.y,twist.z),fore);
             var roll=new Quaternion(v.x,v.y,v.z,twist.w).normalized;
-            hand.lower.rotation=Quaternion.Slerp(Quaternion.identity,roll,.55f)*hand.lower.rotation;
+            bool share=hand.sign>0?row79==1||row79==3||row79==4||row79==8:row79==7;
+            float twistShare=share?Mathf.Lerp(.55f,.72f,Mathf.InverseLerp(45,60,Vector3.Angle(fore,knuckles))):.55f;
+            hand.lower.rotation=Quaternion.Slerp(Quaternion.identity,roll,twistShare)*hand.lower.rotation;
             wrist.rotation=rotation;
+            if(tracker!=null&&weight>=1)
+                TrackElbow79(tracker,hand,view79,view79,hand.sign>0?radius:0,share?radius:0);
             // A short arm can stop before the requested center. The trigger moves with the grip.
             var actual=Center77(hand,radius);
             Close77(hand,actual,axis,radius,weight,forward,actual+(trigger-center),aim,flare,row79,shaft79,short79,thumbClearance);
@@ -284,6 +288,7 @@ namespace Amherst
             hand.upper.localRotation=Quaternion.Slerp(a,hand.upper.localRotation,weight);
             hand.lower.localRotation=Quaternion.Slerp(b,hand.lower.localRotation,weight);
             wrist.localRotation=Quaternion.Slerp(c,wrist.localRotation,weight);
+            if(tracker!=null)TrackElbow79(tracker,hand,view79,view79&&hand.sign>0,hand.sign>0?radius:0);
         }
         static Matrix4x4 Attach77(CastRig rig,int row){
             ref readonly var g=ref WeaponGrip81(row);
@@ -312,7 +317,7 @@ namespace Amherst
             return Vector3.RotateTowards(from.normalized,to.normalized,Mathf.Acos(Mathf.Clamp(cosine,-1,1)),0)*length;
         }
         // Stay on the upper arm's sphere. The forearm still points at the grip during a fast change.
-        static void TrackElbow79(CastRig rig,BodySide hand,Transform view,bool free,float radius=0){
+        static void TrackElbow79(CastRig rig,BodySide hand,Transform view,bool free,float radius=0,float contactRadius=0){
             // In first person the arm belongs to the camera, so a quick look around costs no travel.
             var space=view?view:rig.body;
             var root=hand.upper.position;
@@ -375,6 +380,29 @@ namespace Amherst
                 var toward=free?wrist-elbow:Arc116(last-elbow,(wrist-elbow).normalized*fore.magnitude,travel);
                 hand.lower.rotation=Quaternion.FromToRotation(fore,toward)*hand.lower.rotation;
                 hand.wrist.rotation=rotation;
+            }
+            if(contactRadius>0){
+                // Tracking can leave the elbow behind during a swing. Ease the remaining bend before closing the fingers.
+                var elbow=hand.lower.position;
+                var fore=hand.wrist.position-elbow;
+                var fingers=hand.digits[2,0].position-hand.wrist.position;
+                float excess=Vector3.Angle(fore,fingers)-58;
+                if(excess>0){
+                    var center=Center77(hand,contactRadius);
+                    var next=Vector3.RotateTowards(fingers,fore,Mathf.Min(excess,16)*Mathf.Deg2Rad,0);
+                    hand.wrist.rotation=Quaternion.FromToRotation(fingers,next)*hand.wrist.rotation;
+                    // Swing the pair together so the grip stays on its ray from the elbow.
+                    var offset=Center77(hand,contactRadius)-hand.wrist.position;
+                    var swing=Quaternion.FromToRotation(fore+offset,center-elbow);
+                    var toward=swing*fore;
+                    if(hand.frame79==Time.frameCount-1&&step>0){
+                        var last=radius>0?space.TransformPoint(rig.grip116)-swing*offset:space.TransformPoint(hand.wrist116);
+                        toward=Arc116(last-elbow,toward,GripTravel119*Time.deltaTime);
+                    }
+                    var rotation=swing*hand.wrist.rotation;
+                    hand.lower.rotation=Quaternion.FromToRotation(fore,toward)*hand.lower.rotation;
+                    hand.wrist.rotation=rotation;
+                }
             }
             hand.wrist116=space.InverseTransformPoint(hand.wrist.position);
             hand.elbow79=space.InverseTransformPoint(hand.lower.position);
@@ -513,15 +541,15 @@ namespace Amherst
             float stockAim=!view&&(row==9||row==10)?aimed:0;
             var outside=gun?turn*Vector3.right:right;
             Grip77(arm,center,outside*spread-up,along,axis,radius,ready,gun?forward:default,
-                center+turn*(g.trigger77-g.right77)*scale,aimed,g.flare77*scale,row,turn*g.axis77,view,short79,right,stockAim);
-            TrackElbow79(rig,arm,view,view,radius);
+                center+turn*(g.trigger77-g.right77)*scale,aimed,g.flare77*scale,row,turn*g.axis77,view,short79,right,stockAim,tracker:rig);
+            if(ready<=0)TrackElbow79(rig,arm,view,view,radius);
             var actual=Center77(arm,radius);
             rig.grip116=space.InverseTransformPoint(actual);
             var origin=actual-turn*g.right77*scale;
             if(g.leftRadius77>0&&release<1)
                 Grip77(support,origin+turn*local*scale,-outside*(longGun?.18f:spread)-up,direction,supportAxis,second*scale,1-release,row79:row,view79:view,short79:short79,
-                    aimSide119:-right,stockAim119:stockAim);
-            TrackElbow79(rig,support,view,view&&g.leftRadius77>0&&release<=0);
+                    aimSide119:-right,stockAim119:stockAim,tracker:rig);
+            else TrackElbow79(rig,support,view,false);
             return Matrix4x4.TRS(origin,turn,Vector3.one*scale);
         }
         Matrix4x4 Arms29HoldLong(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick)=>
