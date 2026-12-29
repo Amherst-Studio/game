@@ -121,7 +121,9 @@ namespace Amherst
             protected virtual string CallerName=>castExhibits124[(kind-49)*2].name;
             protected virtual void Say(int i){
                 var row=linesExhibits124[(kind-49)*8+i];
-                host.Events16Say(castExhibits124[row.actor].name,row.text,4);
+                // Wait for the bellhop's full call before the historian answers.
+                var clip=Voice76.Find76(row.text)?.clip;
+                host.Events16Say(castExhibits124[row.actor].name,row.text,clip?Mathf.Max(4,clip.length+.12f):4);
             }
             protected void Step(int phase,Vector2 mark,string goal,byte first=0,byte second=0){
                 host.events16Phase=phase;Stage.speed=0;

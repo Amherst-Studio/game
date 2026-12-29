@@ -37,10 +37,34 @@ namespace Amherst
             PhoneNote78("First $10,000 earned! See the cars at Zbylut Motor Works, 398 Northampton Rd. Open 9 AM to 6 PM.");
         }
 
+        Vector3 DealerVoice127Head(int index)=>index==0?new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f):
+            data.World(dealers124[index].Desk,1.66f);
         void Speak78(int line){
-            var head=dealer124==0?new Vector3(Desk78.x,town.Floor78+1.66f,-2741.65f):data.World(Shop124.Desk,1.66f);
-            if(DealerUp78)Named76(320+dealer124,Line124(line),4.5f,head);
-            else Talk16Host.Instance?.Talk23(head,Line124(line),320+dealer124);
+            string words=Line124(line);
+            var head=DealerVoice127Head(dealer124);
+            int voice=320+dealer124;
+            if(DealerUp78||Talk16Host.Instance?.Talk23(head,words,voice)!=true)
+                Named76(voice,words,4.5f,head);
+            if(!coop16On)return;
+            var say=new Coop29Say{speaker=3,index=Coop16Me,text=words,tenths=45};
+            if(coop16Client){
+                var w=Coop16Begin16(C29Say);say.Write(w);Coop16Send(w);
+            }else Coop29ShareLine(say,Shop124.Desk);
+        }
+        bool DealerVoice127Hear(in Coop29Say say,Vector2 source){
+            // The server has no audio bank. Only relay a scripted line from its own lot.
+            for(int i=0;i<dealers124.Length;i++){
+                var shop=dealers124[i];
+                if((source-shop.Desk).sqrMagnitude>40*40)continue;
+                for(int j=0;j<Dealers126Lines.Rows.GetLength(1);j++){
+                    if(say.text!=Dealers126Lines.Rows[i,j])continue;
+                    if(!coop16Client)Coop29ShareLine(say,shop.Desk);
+                    if(!coop16ServerOn&&(shop.Desk-player).sqrMagnitude<=40*40)
+                        Named76(320+i,say.text,4.5f,DealerVoice127Head(i));
+                    return true;
+                }
+            }
+            return false;
         }
 
         bool DealerLock78(){
