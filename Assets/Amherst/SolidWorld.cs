@@ -194,6 +194,7 @@ namespace Amherst
         public const float Bucket=4;
         public sealed class CellShapes{
             public object block,fabric;
+            public KerbsideProps.CellData street;
             public int props,parts;
             public readonly List<Solid8Shape> shapes=new List<Solid8Shape>(256);
             public System.Threading.Tasks.Task work;   // the drawn faces, by a worker (solid21)
@@ -502,7 +503,7 @@ namespace Amherst
             }
             // Street furniture and yard things.
             var kerb=host.kerbside;
-            if(kerb!=null&&kerb.cells.TryGetValue(key,out var yard)){
+            if(kerb?.Standing30(key) is {} yard){
                 for(int i=0;i<yard.placed.Count;i++){
                     var p=yard.placed[i];
                     var mesh=kerb.field.Near((int)p.kind);
@@ -608,7 +609,7 @@ namespace Amherst
         }
 
         static void Solid8Unprop(KerbsideProps kerb,Vector2Int key,Vector2 at){
-            if(kerb.cells.TryGetValue(key,out var cell))
+            if(kerb.Standing30(key) is {} cell)
                 for(int i=0;i<cell.placed.Count;i++)if((cell.placed[i].position-at).sqrMagnitude<.01f){cell.placed.RemoveAt(i);break;}
             var items=kerb.field.Cell(key).items;
             for(int i=0;i<items.Count;i++){
@@ -764,12 +765,13 @@ namespace Amherst
         void Solid8Cell(Vector2Int key,bool later=false){
             object block=town.Solid8Block(key);
             if(block==null){solid8.Drop(key);return;}
-            int props=kerbside!=null&&kerbside.cells.TryGetValue(key,out var yard)&&yard.done?yard.placed.Count+1:0;
+            var yard=kerbside?.Standing30(key);
+            int props=yard!=null&&yard.done?yard.placed.Count+1:0;
             object fabricPieces=town.Solid8Fabric(key);
-            if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
+            if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.street==yard&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
             if(solid8.next!=null&&solid8.nextKey==key){
                 var next=solid8.next;
-                if(next.block==block&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
+                if(next.block==block&&next.street==yard&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
                     if(later&&!next.work.IsCompleted)return;
                     long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
                     next.work.GetAwaiter().GetResult();
@@ -786,7 +788,7 @@ namespace Amherst
                 if(solid8.next!=null)return;
                 long t=Load13.Begin();
                 town.Patches21Stop();
-                var next=new Solid8World.CellShapes{block=block,props=props,fabric=fabricPieces};
+                var next=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
                 town.Solid8Gather(new Solid8World(solid8.broken),key,next);
                 next.parts=town.Solid8Parts(key);
                 solid8.next=next;solid8.nextKey=key;
@@ -796,7 +798,7 @@ namespace Amherst
             long began=Stopwatch.GetTimestamp(),t21=Load13.Begin();
             town.Patches21Stop();                    // things broken before are taken out of the block's lists here
             solid8.Drop(key);
-            var cell=new Solid8World.CellShapes{block=block,props=props,fabric=fabricPieces};
+            var cell=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
             solid8.cells[key]=cell;
             town.Solid8Gather(solid8,key,cell);
             cell.parts=town.Solid8Parts(key);

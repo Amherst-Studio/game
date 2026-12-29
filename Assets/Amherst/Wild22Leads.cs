@@ -58,7 +58,8 @@ namespace Amherst
             foreach (var f in folks)
             {
                 if (!f.alive || f.rag != null || (f.wear & Dog22) == 0 || f.dogOwner22 != f.id) continue;
-                var feet = data.World(f.dog22, Lift22(f.dog22));
+                // Use the same sidewalk height as the other dogs.
+                var feet = data.World(f.dog22, folkWalks.Lift(f.dog22) + .004f);
                 if (!Valley.Visible(feet, 2.6f)) continue;
                 float size = Range22(Valley.CamDistance2(feet));
                 if (size <= 0) continue;

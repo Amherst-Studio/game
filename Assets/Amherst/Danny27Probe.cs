@@ -149,8 +149,10 @@ namespace Amherst
             var pose=CarPose14(rideCar14);
             float gap=float.MaxValue,ankle=0;
             gripWorst14=gripTurn14=sillWorst14=0;
+            // Driver14 reads the rack before it poses the hands.
+            float rack=rideCar14.steer79.wheel79;
             foreach(float turn in new[]{-Danny27Turn,0,Danny27Turn}){
-                wheelTurn14=turn;Driver14(0);Grip14();
+                rideCar14.steer79.wheel79=turn*.36f*Mathf.Deg2Rad;Driver14(0);Grip14();
                 Danny27Span(driver14,pose.rotation*Vector3.up,pose.GetPosition(),out _,out float high);
                 gap=Mathf.Min(gap,Danny27Roof-high);
                 for(int s=-1;s<=1;s+=2){
@@ -158,10 +160,10 @@ namespace Amherst
                     ankle=Mathf.Max(ankle,Vector3.Distance(leg.ankle.position,pose.MultiplyPoint3x4(Danny27Foot(s))));
                 }
             }
-            wheelTurn14=0;Driver14(0);
+            rideCar14.steer79.wheel79=rack;Driver14(0);
             Danny27Check(driverId14==Danny14&&driverSeat14.localScale==Vector3.one,"full-size Highlander driver");
             Danny27Check(gap>=0,$"minimum headroom {gap:F4} m");
-            Danny27Check(gripTurn14>=Danny27Turn&&gripWorst14<=Danny27Grip,$"right hand, worst rim gap {gripWorst14:F4} m");
+            Danny27Check(gripTurn14>=Danny27Turn&&gripWorst14<=Danny27Grip,$"right hand at {gripTurn14:F1} degrees, worst rim gap {gripWorst14:F4} m");
             Danny27Check(sillWorst14<=Danny27Grip,$"left wrist on the window sill, off by {sillWorst14:F4} m");
             Danny27Check(ankle<=Danny27Grip,$"worst pedal target error {ankle:F4} m");
         }
