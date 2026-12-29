@@ -130,9 +130,17 @@ namespace Amherst
             if(contact)contact.QueueDoor(this);
         }
 
+#if AMHERST_TESTS
+        internal static int HingeSamples;
+#endif
         internal void PushDoor(){
             if(doorFrame==Time.frameCount&&doorBlend>0)
-                HandTarget(rightDoor,doorPoint,doorNormal,Mathf.SmoothStep(0,1,doorBlend));
+            {
+                if(!HandTarget(rightDoor,doorPoint,doorNormal,Mathf.SmoothStep(0,1,doorBlend)))return;
+#if AMHERST_TESTS
+                HingeSamples++;
+#endif
+            }
         }
 
         // Both the foot plant and the car's seated/standing blend have already been

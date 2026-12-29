@@ -51,6 +51,9 @@ namespace Amherst
         // The floor in the world: the height of the outer building model's z = 0 (the record town's datum where one stands),
         // plus the floor the room was measured at.
         internal float Rooms19FloorY(Rooms19Room r){
+            // The two legacy landmark meshes use world heights for their top treads
+            // (jones.mjs and town-hall.mjs), unlike datum-relative survey buildings.
+            if(r.doorType=="hinge"&&(r.record=="toa-9631"||r.record=="toa-9484"))return r.floor;
             var door=new Vector2(r.x,r.y);
             var into=r.Map(0,1.5f);
             float ground=data.Height(door)+town.WalkLift(r.Map(0,-.6f));

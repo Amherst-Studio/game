@@ -24,8 +24,10 @@ namespace Amherst
             string[] names={"antonios","cvs","homedepot","walmart","cinemark","townhall","library"};
             int success=0,entries=0,exits=0;
             Debug.Log("AMHERST doorway probe starting, sites "+names.Length);
-            yield return null;
+            System.IO.Directory.CreateDirectory(Folder);
+            yield return Seconds(3);
             foreach(string name in names){
+                int contacts=People20Rig.HingeSamples;
                 var trace=new DoorTrace();
                 int i=Index(name);
                 if(i<0)trace.error="absent from packed rooms";
@@ -45,6 +47,7 @@ namespace Amherst
                         game.Rooms19Hold(Key.W,false);
                         game.Rooms19Hold(Key.S,false);
                         game.Rooms19Cast(Key.Digit2,false);
+                        game.Rooms19Cast(Actions.Legacy(Cmd.Interact),false);
                     }
                 }
                 if(trace.entered)entries++;
@@ -54,6 +57,8 @@ namespace Amherst
                 var p=i>=0?book.rooms[i].Local(game.Rooms19Player):default;
                 var site=i>=0?live[i]:null;
                 var leaf=site?.leaf;
+                Debug.Log($"Doorway {name} hinge IK samples={People20Rig.HingeSamples-contacts} floor={site?.floorY}");
+                if(!pass&&!Valley.Headless)yield return Shot(name+"-failed");
                 string state=leaf?$"locked={leaf.Locked} open={leaf.IsOpen}":"no leaf";
                 Debug.Log($"PROBE {(pass?"PASS":"FAIL")} doorway {name} phase={trace.stage} "+
                     $"entered={trace.entered} exited={trace.exited} frames={trace.steps} maxStep={trace.maxStep:F3} "+
@@ -86,7 +91,7 @@ namespace Amherst
                 if(dismiss){game.Rooms19Cast(Key.Digit2,false);dismiss=false;}
                 if(failed||live[i]?.failed==true){t.error="room load failed";yield break;}
                 if(Time.realtimeSinceStartupAsDouble>timeout){t.error="stream, aperture or input readiness timeout";yield break;}
-                // Dismiss an incoming phone call during setup. Never press Interact.
+                // Dismiss an incoming call. Only the cart test ever uses Interact.
                 if(game.Rooms19Offer){game.Rooms19Cast(Key.Digit2,true);dismiss=true;}
                 var loaded=live[i];
                 bool ready=loaded!=null&&loaded.ready&&loaded.seats.Count==0&&loaded.aperture!=null&&loaded.aperture.Ready
@@ -152,8 +157,112 @@ namespace Amherst
                     }
                 }
                 game.Rooms19Hold(key,false);
+                if(inbound&&!Valley.Headless){
+                    yield return Shot(r.name+"-inside");
+                    prev=game.Rooms19Player;
+                }
+                if(inbound&&r.name=="homedepot"){
+                    var visit=CartTrip(site,t);
+                    while(visit.MoveNext())yield return visit.Current;
+                    if(t.error!=null){
+                        Debug.Log($"PROBE FAIL cart phase={t.stage} reason={t.error} prompt={Prompt}");
+                        yield break;
+                    }
+                    prev=game.Rooms19Player;
+                }
             }
             t.stage="complete";
+        }
+
+        // Use the normal player controls throughout. Never set the cart's pose or ownership.
+        IEnumerator CartTrip(Rooms19Live site,DoorTrace t)
+        {
+            t.stage="cart bay";
+            if(!cart||cart.Busy||!cart.TryGetComponent<Rigidbody>(out var body)||body.isKinematic){
+                t.error="missing, occupied or nonphysical cart";yield break;
+            }
+            var r=site.room;
+            Vector2 Basket()=>r.Local(new Vector2(body.position.x,-body.position.z));
+            Vector2 Feet()=>r.Local(game.Rooms19Player);
+            var initial=Basket();
+            var grip=initial-Vector2.up*.98f;
+            var start=Feet();
+            var tap=Actions.Legacy(Cmd.Interact);
+            IEnumerator WalkTo(Vector2 target,bool pushing=false){
+                double stop=Time.realtimeSinceStartupAsDouble+30;
+                game.Rooms19Hold(Key.W,true);
+                while(Vector2.Distance(target,Feet())>.09f){
+                    if(Time.realtimeSinceStartupAsDouble>stop){
+                        t.error=$"blocked en route to {target}, feet={Feet()} basket={Basket()}";yield break;
+                    }
+                    var before=game.Rooms19Player;
+                    game.Rooms19Heading=pushing?r.heading*Mathf.Deg2Rad:WorldData.Heading(r.Map(target.x,target.y)-before);
+                    yield return null;
+                    float step=Vector2.Distance(before,game.Rooms19Player);
+                    t.steps++;
+                    t.maxStep=Mathf.Max(t.maxStep,step);
+                    t.deepest=Mathf.Max(t.deepest,Feet().y);
+                    if(!float.IsFinite(step)||step>.25f||!game.Rooms19Walking||inside!=site||Fading||!cart||cart.Busy!=pushing){
+                        t.error="movement discontinuity, lost room or unexpected cart ownership";yield break;
+                    }
+                }
+                game.Rooms19Hold(Key.W,false);
+                yield return null;
+            }
+            IEnumerator Toggle(bool take){
+                var press=Press(tap);
+                while(press.MoveNext())yield return press.Current;
+                if(!cart||cart.Busy!=take||ShopCart.Pushing!=take)
+                    t.error=$"Interact failed, expected held={take} feet={Feet()} basket={Basket()}";
+            }
+            var stepper=WalkTo(grip);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            t.stage="cart pickup";
+            game.Rooms19Heading=r.heading*Mathf.Deg2Rad;
+            stepper=Toggle(true);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            t.stage="cart push";
+            stepper=WalkTo(Feet()+Vector2.up*2.2f,true);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            t.stage="cart stop";
+            double timeout=Time.realtimeSinceStartupAsDouble+15;
+            float settle=Time.fixedTime+.4f;
+            while(Time.fixedTime<settle||body.linearVelocity.magnitude>.1f){
+                if(Time.realtimeSinceStartupAsDouble>timeout){t.error="cart did not stop";yield break;}
+                yield return null;
+            }
+            var parked=Basket();
+            float pushed=parked.y-initial.y;
+            if(!cart.Busy||!float.IsFinite(pushed)||pushed<1.9f||pushed>2.5f||
+               Vector2.Distance(parked-Vector2.up*.98f,Feet())>.2f){
+                t.error=$"cart failed to follow, travel={pushed:F2} feet={Feet()} basket={parked}";yield break;
+            }
+            t.stage="cart release";
+            stepper=Toggle(false);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            stepper=WalkTo(parked-Vector2.up*1.85f);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            float drift=Vector2.Distance(parked,Basket());
+            if(drift>.12f){t.error=$"released cart moved {drift:F2} m";yield break;}
+            t.stage="cart retrieve";
+            stepper=WalkTo(Basket()-Vector2.up*.98f);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            foreach(bool take in new[]{true,false}){
+                stepper=Toggle(take);
+                while(stepper.MoveNext())yield return stepper.Current;
+                if(t.error!=null)yield break;
+            }
+            t.stage="cart return to entrance";
+            stepper=WalkTo(start);
+            while(stepper.MoveNext())yield return stepper.Current;
+            if(t.error!=null)yield break;
+            Debug.Log($"PROBE PASS cart pickup push_m={pushed:F2} stopped release drift_m={drift:F3} retrieved released returned");
         }
     }
 }
