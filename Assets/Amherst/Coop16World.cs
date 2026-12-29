@@ -54,6 +54,7 @@ namespace Amherst
             Array.Clear(bays85,0,bays85.Length);Array.Clear(saleUntil85,0,saleUntil85.Length);
             privateStock85=Stock85;
             coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
+            sleep124Host=-1;
             coop16ClockStamp=coop16CarsNewest=coop16FolkStamp=coop16PoliceStamp=-1;
         }
         // What was overtaken on the way is old news, and would make things flicker.
@@ -89,10 +90,13 @@ namespace Amherst
         // dividends or new daily limit for it. Held a moment, until the new hour has arrived.
         float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day;
         internal bool Coop28Guest=>coop16Client;
-        void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;}
+        int sleep124Host;
+        void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;Coop28Days();}
         void Coop28Days(){
             if(Time.unscaledTime>coop28HoldUntil)return;
             Homes16Host.Coop28ForgetHour();Shops15Host.Coop28ForgetHour();Side15Host.Coop28ForgetHour();Market15Host.Coop28ForgetHour();
+            event21?.Days124ForgetRally();
+            live23?.Days124ForgetCircuit();
         }
         // ------------------------------------------------------------ where the players are
         // Use the same real seats even in shoes or between server centre changes.
@@ -122,6 +126,8 @@ namespace Amherst
             w.U16(Stock85);w.Byte(Guide85(id));
             season22?.WriteFilm(w);
             if(RoutineOn22)SendClock22(w);
+            // Repeat the sleep count so a lost clock packet cannot lose a night.
+            w.Byte(sleep124Nights&255);
             coop16.Send(id,w.Data,w.Length,false);
         }
         static float Coop16Wrap(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
@@ -214,14 +220,21 @@ namespace Amherst
             if(stamp85<0||Coop16Overtaken(ref coop16ClockStamp,stamp85))return;
             guide85=guide;
             if(stock!=Stock85)ShowStock85(stock);
-            if(Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
-            if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
-            rain=wet;
-            if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
             // Film is tagged 22, whereas a routine-only tail starts with day 0..6.
             if(season22!=null)season22.ReadFilm(r);
             else if(r.Left>=3&&r.Data[r.At]==22)r.At+=3;
             if(RoutineOn22)HearClock22(r);
+            bool slept=false;
+            if(r.Ok&&r.Left==1){
+                int nights=r.Byte();
+                if(sleep124Host<0)Coop28HoldDays();
+                else if(nights!=sleep124Host){Sleep124Night();slept=true;}
+                sleep124Host=nights;
+            }
+            if(slept||Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
+            if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
+            rain=wet;
+            if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
         }
 
         void Coop16HearFolk(int from,Net16Reader r){

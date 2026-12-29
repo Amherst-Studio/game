@@ -220,11 +220,14 @@ namespace Amherst
             if(dt>0){CostSum+=all;CostFrames++;if(Now==State.Run&&all>CostMost)CostMost=all;}
         }
 
+        int sleep124Rally;
+        internal void Days124ForgetRally()=>day=-1;
         void NewDay(){
+            if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
-            // The stage's own hour is not a new day.
-            if(!Rally21.SkyHeld&&day>=0&&Homes16Host.Homes16CrossedMidnight(day,hour))foreach(var r in Records)r.paid=0;
-            if(!Rally21.SkyHeld)day=hour;
+            if(g.Sleep124Passed(ref sleep124Rally)||Homes16Host.Homes16CrossedMidnight(day,hour))
+                foreach(var r in Records)r.paid=0;
+            day=hour;
         }
 
         // ------------------------------------------------------------ before the start
@@ -723,6 +726,7 @@ namespace Amherst
         }
         void Save(){
             if(!Keeps||Rally21.Stages.Length<4)return;
+            g.Street13StageCash();
             Homecoming.U4Save.Set(Rally21.SaveKey,Pack());
             foreach(var s in Rally21.Stages)if(Ghosts[s.index].BestCount>0)Homecoming.U4Save.Set(Rally21.SaveKey+".ghost."+s.key,Ghosts[s.index].Pack());
             Homecoming.U4Save.Flush();

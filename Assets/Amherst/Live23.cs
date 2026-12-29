@@ -237,10 +237,12 @@ namespace Amherst
                 if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest&&black<=0)Longest=all;}   // nobody sees a long frame on a black screen
             }
 
+            int sleep124Circuit;
+            internal void Days124ForgetCircuit()=>lastHour=-1;
             void DayCount(){
                 if(Rally21.SkyHeld)return;
                 float hour=Valley.Hour;
-                if(lastHour>=0&&Homes16Host.Homes16CrossedMidnight(lastHour,hour)){Day++;Save();}
+                if(g.Sleep124Passed(ref sleep124Circuit)||Homes16Host.Homes16CrossedMidnight(lastHour,hour)){Day++;Save();}
                 lastHour=hour;
             }
 
@@ -651,6 +653,7 @@ namespace Amherst
             bool Keeps=>!g.Testing21||Valley.Has("-live23Probe");
             void Save(){
                 if(!Keeps)return;
+                g.Street13StageCash();
                 U4Save.Set(SaveKey,Pack());U4Save.Flush();
             }
             void Load(){if(Keeps&&U4Save.Get(SaveKey)!=null)Unpack(U4Save.Get(SaveKey));}

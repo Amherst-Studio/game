@@ -214,11 +214,12 @@ namespace Amherst
             return prev-now>12f;
         }
 
+        int sleep124Homes;
         void Homes16Income()
         {
             if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
-            if(homes16Hour<=24f&&Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
+            if(homes16Game.Sleep124Passed(ref sleep124Homes)||Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
             homes16Hour=hour;
         }
 
@@ -466,7 +467,6 @@ namespace Amherst
             if(dollars<=0)return false;
             if(homes16Game.StreetCash<dollars){homes16Game.Homes16Tell("Not enough cash");return false;}
             homes16Game.StreetPay(-dollars,why);
-            Homes16Store();
             return true;
         }
 
@@ -561,6 +561,7 @@ namespace Amherst
             var up=Homes16Pack(homes16Up);
             var limp=Homes16Pack(homes16Limp);
             var taken=Homes16Pack(homes16Taken);
+            homes16Game.Street13StageCash();
             Homecoming.U4Save.Set(Homes16Key,homes16Owned+"|"+till+"|"+up+"|"+limp+"|"+taken+"|"+homes16EventPlace+"|"+homes16EventKind);
             Homecoming.U4Save.Flush();
         }
