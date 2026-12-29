@@ -55,7 +55,7 @@ namespace Amherst
             }
             return true;
         }
-        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false,bool close=false){
+        bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir,bool rolling62=false,bool close=false,bool backing88=false){
             // A null driver is the guided player checking its own next step.
             var level=c==null?floor:c.deck;
             float length=(c==null?shellLength:BodyLength(c))+(close?.1f:.32f),width=(c==null?shellWidth:BodyWidth(c))+(close?.1f:.28f);
@@ -75,6 +75,8 @@ namespace Amherst
                 var o=traffic[i];
                 if(o!=c && o.deck==level && (o.lane-p).sqrMagnitude<144 &&
                     Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o))){
+                    // Bumper to bumper after a crash: backing off from the car in front is the way out.
+                    if(backing88&&Vector2.Dot(o.lane-c.lane,c.forward)>0&&(o.lane-p).sqrMagnitude>(o.lane-c.lane).sqrMagnitude)continue;
                     // A follower can enter the safety margin while we pass.
                     // Let the lead car open the gap without cutting back into it.
                     if(rolling62&&Vector2.Dot(c.lane-o.lane,c.forward)>0&&Vector2.Dot(c.forward,o.forward)>.9f){
