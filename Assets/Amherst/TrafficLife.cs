@@ -1158,11 +1158,12 @@ namespace Amherst
             carsFrame72=Time.frameCount;
             town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
-            Crash8SubmitParked();Events16SubmitCars();
+            Crash8SubmitParked();Events16SubmitCars();Summon124Mirrors(dt);
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
                 if(car.duty22!=Duty22.None)try{if(Vehicle22(car,ref pose,dt))continue;}catch(System.Exception e){RoutineFault22(e);}
+                if(car.ride14&&summon124Active&&Summon124Body(car,pose))continue;
                 Pass82(car,pose.GetPosition());
                 if(PoseManners22(car,pose))continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,

@@ -62,7 +62,7 @@ namespace Amherst
             frame23++;
             Drivers23Cars();
             Drivers23Sitters();
-            Drivers23Place(dt);
+            Drivers23Place(dt);Summon124ExitPose(dt);
         }
         // While the game loads: the people, and every car's shape. No driving frame reads a mesh.
         void Drivers23Start(){
@@ -143,6 +143,7 @@ namespace Amherst
                 Drivers23CarPose(car,out var at,out var turn);
                 Drivers23Add(car.uid,car.type,at,turn,car.speed,eye,false,DriverOut23(car));
             }
+            Summon124Drivers(eye);
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
                 if(c==null||!c.on)continue;
@@ -182,6 +183,7 @@ namespace Amherst
             for(int i=0;i<rideCount23;i++){
                 ref var r=ref rides23[i];
                 if(!r.driverOut)Drivers23Seated(i,ref r,Seat23.Driver);
+                if(Summon124DriverKey(r.key))continue;
                 // Officers go in pairs; of the others every fourth car has company, one in ten somebody behind.
                 if(r.police||Drivers23Hash(r.key,3)%4==0)Drivers23Seated(i,ref r,Seat23.Passenger);
                 if(!r.police&&Drivers23Hash(r.key,4)%10==0)Drivers23Seated(i,ref r,Seat23.Back);

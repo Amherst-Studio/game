@@ -379,6 +379,7 @@ namespace Amherst
             gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
         }
         void Recover(){
+            if(summon124Active){Tell("Your car is on the way.");return;}
             if(BoltwoodRecover()||Recover21())return;
             var p=street.distance<32?street.point:data.Snap(player);
             float a=street.distance<32?street.heading:heading;
@@ -481,6 +482,7 @@ namespace Amherst
                 if(Tour46&&chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
                 else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"):
                     Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Switch / hold to choose    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Switch    /    {Board} Get in"),5);
+            }else if(Summon124Moving){Tell("Wait for the driver to step out.");
             }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
                 if(Wreck31Dead(Wreck31Active)){Tell("The engine is dead");return;}
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
@@ -489,6 +491,7 @@ namespace Amherst
         // Block the actual length and width of the parked car. A circle
         // around the cabin lets the walker pass through both bumpers.
         bool InParkedCar(Vector2 p){
+            if(Summon124Moving)return false;
             var v=p-parked;
             var forward=Direction(parkedHeading);
             float along=Vector2.Dot(v,forward)-OwnOffset78;

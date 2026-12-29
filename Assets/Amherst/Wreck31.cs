@@ -152,7 +152,7 @@ namespace Amherst
                 long key=Wreck31Park(DisplayAt78(i));
                 if(all||wreck31.ContainsKey(key))wreck31Moving[key]=DisplayTarget78(i);
             }
-            if(!coop16ServerOn&&car){
+            if(!coop16ServerOn&&car&&!Summon124Moving){
                 long own=Wreck31Own(Coop16Me);
                 if(street13Other){
                     wreck31Moving[own]=new Wreck31Car(own,data.World(street13OwnMap,0),data.Orientation(street13OwnMap,street13OwnHeading));
@@ -166,6 +166,7 @@ namespace Amherst
                 long k=b.size.y<1?Wreck31Own(b.seat):Wreck31Peer(b.seat);
                 wreck31Moving[k]=new Wreck31Car(k,b.at,b.turn,b.size.y<1?coop16Guests[b.seat].shape78:coop16Guests[b.seat].type);
             }
+            Summon124Targets();
             foreach(var n in traffic){
                 long k=Wreck31Traffic(n);
                 if(all||wreck31.ContainsKey(k))wreck31Moving[k]=Wreck31Lane(n);

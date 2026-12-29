@@ -197,12 +197,12 @@ namespace Amherst
         }
         void Enter14(Track14 track){
             Leave14();
-            body14=Body14.Named(friend14.drives.car)??body14;
+            if(!summon124Active)body14=Body14.Named(friend14.drives.car)??body14;
             if(traffic.Count>=PoolCars)for(int i=traffic.Count-1;i>=0;i--)
                 if(!Valley.Visible(data.spans.Position(traffic[i].lane,traffic[i].deck,.9f),5)){traffic.RemoveAt(i);break;}
             var car=own14;
             car.Fresh();car.uid=++carSerial;car.ride14=true;car.stream=false;car.inStream=false;
-            car.type=body14.shape;car.color=FriendPaint14(friend14);car.factor=body14.cruise;
+            car.type=body14.shape;car.color=summon124Active?BodyPaint78(summon124Paint):FriendPaint14(friend14);car.factor=body14.cruise;
             rideCar14=car;
             Anew14();Take14(track,true);
             var leg=track.legs[0];
@@ -492,7 +492,7 @@ namespace Amherst
         // will be turned, and with the air that SolidBlocks asks for: less, and it would stand there for good.
         const float OwnAir14=.4f;
         bool OwnClear14(float s,float side){
-            if(!walking)return true;
+            if(!walking||summon124Active)return true;
             for(float g=0;g<=22;g+=.8f){
                 var p=track14.Sample(s+g,out float yaw,out _,out _);
                 float u=1-Mathf.Clamp01(g/Out14),slope=-side*6*u*(1-u)/Out14;
@@ -506,7 +506,7 @@ namespace Amherst
             for(int x=-1;x<=1;x++)for(int z=-2;z<=2;z++)
                 if(town.InBuilding(at+right*(x*body14.width*.5f)+dir*(z*body14.length*.25f)))return false;
             if(ParkedHitsCar(at,dir,body14.length+longer,body14.width+.2f))return false;
-            if(Overlap(at,dir,body14.length+longer,body14.width+.2f,shellMap,shellForward,shellLength,shellWidth))return false;
+            if(!summon124Active&&Overlap(at,dir,body14.length+longer,body14.width+.2f,shellMap,shellForward,shellLength,shellWidth))return false;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if(c!=rideCar14&&c.speed<.3f&&Overlap(at,dir,body14.length+longer,body14.width+.2f,c.lane,c.forward,BodyLength(c),BodyWidth(c)))return false;
@@ -580,7 +580,7 @@ namespace Amherst
             Vector2 dir=back?-car.forward:car.forward;
             var level=car.deck;
             float left=stop14-s14;
-            if((fitClock14-=dt)<=0&&!roam14&&(left<72+car.speed*car.speed/(2*body14.comfort)||soon14)&&town.Tile(lane+dir*Mathf.Min(left,40))!=null){Fit14(car);left=stop14-s14;}
+            if((fitClock14-=dt)<=0&&!roam14&&(left<72+car.speed*car.speed/(2*body14.comfort)||soon14)&&(summon124Active||town.Tile(lane+dir*Mathf.Min(left,40))!=null)){Fit14(car);left=stop14-s14;}
             if(roam14&&left<150&&!replanning14)StartCoroutine(Way14(new Goal14{roam=true},!ride14.Wanted));
             int at=slot*PathSteps;
             float following=float.PositiveInfinity;bool wait=false,held=false,firm=false,queue=false;
@@ -598,6 +598,7 @@ namespace Amherst
                 if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
                 if(gap<11&&car.speed*car.speed>lead*lead+14*Mathf.Max(0,gap-5.6f))wait=true;
             }
+            if(summon124Active&&coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             // Someone on foot: the player, unless on board, and the people crossing.
             car.playerAhead=false;
             if(!aboard14&&walking&&level==floor){
@@ -607,7 +608,7 @@ namespace Amherst
                 float gap=Ahead14(car,player,at,1.9f);
                 if(gap>=0){following=Mathf.Min(following,QueueSpeed(gap,Mathf.Max(0,speed*Vector2.Dot(Direction(heading),dir))));held=true;}
             }
-            if(walking&&parkFloor==level&&passWant14==0&&yield14==null){
+            if(!summon124Active&&walking&&parkFloor==level&&passWant14==0&&yield14==null){
                 float gap=OwnAhead14(car,at,out float over,out float deep);
                 // Stops with room enough to steer out.
                 if(gap>=0){
@@ -823,6 +824,7 @@ namespace Amherst
         }
         // No way past what is ahead: round, by the three-point turn, once in one place.
         void TurnShort14(Neighbor car,float gap,string what){
+            if(summon124Active)return;
             if(replanning14||(car.lane-turnedAt14).sqrMagnitude<=144||ride14.state==Ride14.OnTheWay&&shutAt14.Count>0)return;
             if(gap<11){retreat14=11-gap;return;}    // room to turn first
             turnedAt14=car.lane;
@@ -950,6 +952,7 @@ namespace Amherst
         }
         // Nothing has moved for a good while, and it is not a red light.
         void Blocked14(Neighbor car){
+            if(summon124Active){summon124Blocked=true;return;}
             float d=Vector2.Distance(car.lane,player);
             bool seen=Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5);
             if(halt14=="car beside"&&locked14=="")locked14=FormattableString.Invariant($"20 s at {car.lane.x:F0},{car.lane.y:F0}, {ride14.state}");

@@ -798,7 +798,7 @@ namespace Amherst
         internal bool Radar15MissionTalk=>
             missions13SaidLeft>0||missions13Offer>=0||missions13DoneUp||missions13SignLeft>0||
             (missions13!=null&&missions13.Question!=null);
-        internal Vector2 Radar15OwnCar=>street13Other?street13OwnMap:parked;
+        internal Vector2 Radar15OwnCar=>Summon124Moving?rideCar14.lane:street13Other?street13OwnMap:parked;
         internal Vector2 Radar15TargetMap{
             get{
                 if(target<0)return player;
@@ -831,7 +831,7 @@ namespace Amherst
         }
         internal bool Radar15FriendRide(out Vector2 map){
             map=default;
-            if(!live14||rideCar14==null||ride14==null||!ride14.Wanted||aboard14)return false;
+            if(!live14||rideCar14==null||ride14==null||!ride14.Wanted&&!summon124Active||aboard14)return false;
             map=rideCar14.lane;return true;
         }
     }
