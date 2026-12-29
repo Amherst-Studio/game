@@ -44,7 +44,7 @@ public static class Props32Town {
 
 // The CornStalks mesh also participates in the merged autumn yards.
 sealed class Props32TownAssets:AssetPostprocessor {
-    public override uint GetVersion()=>1; // Raise it when these settings change, so cached models import again.
+    public override uint GetVersion()=>2; // Raise it when these settings change, so cached models import again.
     public override int GetPostprocessOrder()=>10;
     bool Corn=>assetPath.StartsWith(PropsImport.Home+"CornStalks/",System.StringComparison.Ordinal);
     bool Ours=>Corn||assetPath.StartsWith(Props32Town.Home,System.StringComparison.Ordinal);
@@ -55,7 +55,7 @@ sealed class Props32TownAssets:AssetPostprocessor {
         m.importAnimation=false;
         // Without a rig Unity drops the bone weights. The cyclist's coat hangs on the body's bones.
         m.animationType=assetPath.EndsWith("/Rider88.fbx")?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
-        m.importCameras=m.importLights=false;m.isReadable=Porch||assetPath.EndsWith("/Rider88.fbx")||
+        m.importCameras=m.importLights=false;m.isReadable=Porch||assetPath.EndsWith("/Shepherd81.fbx")||assetPath.EndsWith("/Rider88.fbx")||
             assetPath.EndsWith("/FarmStand.fbx")||assetPath.EndsWith("/Wheelbarrow.fbx")||assetPath.EndsWith("/YardSign.fbx");
         // The export already points every front along +Z. Baking the axes again turns it around.
         m.bakeAxisConversion=false;m.useFileScale=true;

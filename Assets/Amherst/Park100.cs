@@ -37,7 +37,7 @@ namespace Amherst
             var s=f.park100;
             if(s==null)return;
             Park100Hide(s,drop);
-            s.slot=-1;s.grounded100=false;s.hand=default;
+            s.slot=-1;s.grounded100=s.settled=false;s.hand=default;
             f.park100=null;
             if(f.act==Doing.Park)f.act=Doing.None;
             var site=park100[s.site];
@@ -72,9 +72,8 @@ namespace Amherst
 
         // Trade an unseen walker for a lawn place when the local crowd is full.
         bool Park100Room(Vector2 eye,int target){
-            if(CrowdRoom99<=0)return false;
             CrowdRadius99(eye,target,out int count);
-            if(count<target)return true;
+            if(count<target&&CrowdRoom99>0)return true;
             for(int i=folks.Length-1;i>=0;i--){
                 var f=folks[i];
                 if(!f.alive||f.state!=FolkState.Walking||f.act!=Doing.None||f.lead>=0||f.partner>=0||
@@ -89,8 +88,8 @@ namespace Amherst
         bool Park100Danger(int site,Vector2 p,bool car,bool alarm){
             if((p-Park100Center(site)).sqrMagnitude>85*85)return false;
             if(alarm)return true;
-            if(car&&town.Park100Lawn(p))
-                foreach(var spot in park100[site].spots)if((spot-p).sqrMagnitude<27*27)return true;
+            if(car)foreach(var spot in park100[site].spots)
+                if(spot!=default&&(spot-p).sqrMagnitude<27*27)return town.Park100Surface(p);
             return false;
         }
 
@@ -109,7 +108,7 @@ namespace Amherst
             // Spread road checks across frames. A direct impact still goes through Rag10.
             var site=park100[index];
             int cars=Mathf.Min(Valley.CarCount,Valley.Cars.Length);
-            for(int j=0;j<Mathf.Min(5,cars);j++){
+            for(int j=0;j<Mathf.Min(2,cars);j++){
                 site.car=(site.car+1)%cars;
                 ref var car=ref Valley.Cars[site.car];
                 if(car.upper||Mathf.Abs(car.speed)<.5f||!Park100Danger(index,car.map,true,false))continue;
@@ -125,6 +124,7 @@ namespace Amherst
         }
 
         void Park100Tick(float dt,bool fill){
+            long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/5000;
             bool dry=Valley.Weather!=2&&rain<.1f;
             bool open=dry&&Valley.Hour>=10&&SkyVector(Valley.Hour+1-SolarNoon,Declination).y>0;
             for(int i=0;i<park100.Length;i++){
@@ -132,6 +132,8 @@ namespace Amherst
                 var center=Park100Center(i);
                 var eye=coop16On?Coop29Nearest(center):FolkEye;
                 float d=(center-eye).sqrMagnitude;
+                if(d<345*345&&park100Survey[i].done<8)
+                    Park100Layout(i,site.spots,site.headings,until);
                 int occupied=0;
                 foreach(var s in site.seats)if(s.slot>=0)occupied++;
                 if(d>205*205){
@@ -146,15 +148,14 @@ namespace Amherst
                 }
                 site.cooldown-=dt;
                 if(occupied==0&&(!open||site.cooldown>0))continue;
-                Park100Layout(i,site.spots,site.headings);
-                if(occupied==0&&park100Survey[i].group==0)continue;
+                if(occupied==0&&park100Survey[i].places==0)continue;
                 if(Park100Alarm(i,out var cause)){
                     Park100Leave(site,true,cause);continue;
                 }
                 if(!open||site.packing>0&&occupied>0){
                     site.packing+=dt*(dry?.69f:1.8f);
                     if(site.packing>=1){Park100Leave(site,false,center);site.packing=0;continue;}
-                }else if(occupied<site.seats.Length&&d<144*144){
+                }else if(occupied<park100Survey[i].places&&d<180*180){
                     int target=CrowdShare99(eye);
                     foreach(var s in site.seats){
                         if(s.slot>=0||site.spots[s.role]==default)continue;
@@ -166,7 +167,7 @@ namespace Amherst
                         f.wear=0;f.speed=1.35f;f.jogger=false;
                         f.act=Doing.Park;f.state=FolkState.Standing;
                         f.pace=f.lift=0;f.clock=1e6f;
-                        f.park100=s;s.slot=slot;s.blend=fill?1:0;
+                        park100Dirty=true;f.park100=s;s.slot=slot;s.blend=fill?1:0;
                         s.home=p;s.yaw=f.heading;
                         if(occupied++==0){
                             site.elapsed=site.packing=site.wait=0;site.turn=site.intercept=0;
@@ -184,12 +185,17 @@ namespace Amherst
         void Park100Mirror(int slot,Folk f,Coop16Person p){
             if(f.park100!=null&&(f.act!=Doing.Park||f.park100.key!=p.coat)){
                 var site=park100[f.park100.site];
+                bool changing=f.act==Doing.Park;
                 Park100Release(f,p.dead||(p.flags&2)!=0||site.packing==0&&Valley.Weather!=2);
+                if(changing)f.act=Doing.Park;
             }
             if(f.act!=Doing.Park)return;
+            if((uint)p.coat/16>=park100.Length||p.coat%16>=park100[p.coat/16].seats.Length){
+                f.act=Doing.None;f.coat=f.trim=0;return;
+            }
             var s=park100[p.coat/16].seats[p.coat%16];
             if(s.slot>=0&&s.slot!=slot)Park100Release(folks[s.slot],false);
-            if(s.slot<0)s.blend=1;
+            if(s.slot<0){s.blend=1;park100Dirty=true;}
             // A new keeper can inherit a pair while one player is retrieving a miss.
             if(s.role<2){
                 int turn=p.trim%10;
@@ -321,7 +327,7 @@ namespace Amherst
                     continue;
                 }
                 s.bend=1-Mathf.SmoothStep(0,1,(Mathf.Abs(t-3.22f)-.08f)/.38f);
-                if(mirror)continue;
+                if(mirror||dt<=0)continue;
                 var dir=Direction(s.yaw);
                 var home=s.home;
                 float outWay=Ramp(1.9f,2.92f,t)-Ramp(3.55f,4.76f,t);
@@ -342,6 +348,7 @@ namespace Amherst
 
         void Park100Draw(){
             if(!park100Root)return;
+            Park100Flatten();
             foreach(var site in park100){
                 var seats=site.seats;
                 if(seats[0].slot<0||seats[1].slot<0)continue;
