@@ -370,7 +370,7 @@ namespace Amherst
             if(!mannersLive22)return 0;
             if(c.crash8!=0)return c.manners22.Special?(int)c.manners22.job<<4:0;
             ref var m=ref c.manners22;
-            int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell<11.2f?7:(int)m.job;
+            int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell>0 && m.dwell<11.2f?7:(int)m.job;
             return (m.blink<<2) | (role<<4) | (m.flash>0?128:0);
         }
         static void Mirror22(Neighbor c,int flags,float dt){
