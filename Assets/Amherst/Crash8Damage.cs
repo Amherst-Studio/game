@@ -41,6 +41,8 @@ namespace Amherst
             public int hits;
             public bool brokenLeft,brokenRight,screenBroken,gt;
             public Vector3 screenAt;
+            internal readonly Vector3[] pane80=new Vector3[13*5];
+            internal readonly Vector3[] normal80=new Vector3[13*5];
         }
         struct Crash8Blow { public int which;public Vector3 centre,inward,slide;public float dv;public bool scrape; }
         sealed class Crash8Fold {
@@ -98,6 +100,7 @@ namespace Amherst
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
                 part.glass=m!=null&&m==windshield;
+                if(part.glass)SamplePane80(made,part);
                 part.copy.name=stock.name;
                 // Buffers exist before the first hit, so the swap costs nothing then.
                 copy.MarkDynamic();copy.UploadMeshData(false);

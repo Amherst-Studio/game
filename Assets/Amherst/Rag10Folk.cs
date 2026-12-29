@@ -50,6 +50,7 @@ namespace Amherst
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
             Rag10Settle(Step);
+            if(live80&&motoring)GlassContact80();
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
             if(rag10Probing)Rag10Measure();
         }
