@@ -101,7 +101,7 @@ namespace Amherst
                 string stop=service?(c.duty22==Duty22.Bus||c.manners22.job==Job22.Bus?"bus":
                     c.duty22==Duty22.Refuse?"refuse":"delivery"):
                     light=="red"&&c.waitReason62=="signal or stop"?"red":"none";
-                Debug.Log($"PROBE INFO stuck86 chain={seconds}s link={n} uid={c.uid} at={c.lane} road={c.road.id} wait={c.waitReason62} blocker={id} holding={c.holding} want={c.want} held={c.held} planned={c.planned} node={c.planNode} exit={c.exit?.id} light={light} speed={c.speed:F3} duty={c.duty22} job={c.manners22.job} move={c.manners22.move} stop={stop} stuck={c.stuck:F2}");
+                Debug.Log($"PROBE INFO stuck86 chain={seconds}s link={n} uid={c.uid} at={c.lane} forward={c.forward} road={c.road.id} wait={c.waitReason62} blocker={id} holding={c.holding} want={c.want} held={c.held} planned={c.planned} node={c.planNode} exit={c.exit?.id} light={light} reaction={c.driver.green71:F2} speed={c.speed:F3} duty={c.duty22} job={c.manners22.job} move={c.manners22.move} stop={stop} stuck={c.stuck:F2}");
                 if(id<=0)return;
                 c=ById22(id);
                 if(c==null)Debug.Log($"PROBE INFO stuck86 chain={seconds}s missing={id}");
