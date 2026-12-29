@@ -747,8 +747,19 @@ namespace Amherst
             foreach(var step in missions13.Now.Steps)foreach(var c in step.Need)if(c.Is==A13.Is.In&&c.Actor==k)return true;
             return false;
         }
+        double loan128Until;
+        void Loan128Answer(int owner){
+            if(owner==Coop16Me){loan128Until=0;return;}
+            // An older snapshot can cross the first few boarding poses.
+            if(owner<0&&Coop16Now<loan128Until)return;
+            if(!walking&&!street13Other&&!aboard14&&!Coop16Riding)Missions13StepOut();
+            Missions13DropLoan();
+            Tell("That vehicle is unavailable.");
+        }
         // The player's car becomes the borrowed one, where that one stands. Only on foot.
         void Missions13LendAt(int k){
+            if(!coop16Client&&Loan128Reserved(k)&&missions13LoanActor!=k)return;
+            if(coop16Client)loan128Until=Coop16Now+1;
             var a=missions13Actors[k];
             if(!missions13Lent){missions13Own=parked;missions13OwnHeading=parkedHeading;}
             missions13Lent=true;missions13LoanDone=false;
@@ -760,7 +771,7 @@ namespace Amherst
         }
         // Put the player behind its wheel after a retry.
         void Missions13TakeWheel(int k){
-            if(!Missions13Borrowable(k))return;
+            if(!Missions13Borrowable(k)||!coop16Client&&Loan128Reserved(k)&&missions13LoanActor!=k)return;
             var a=missions13Actors[k];
             a.at=player;a.facing=heading;
             Missions13LendAt(k);
@@ -781,7 +792,7 @@ namespace Amherst
         bool Missions13Claims(){
             if(missions13==null||missions13.State!=A13.State.Running||missions13LoanActor>=0||aboard14)return false;
             for(int k=0;k<missions13.CastCount;k++)
-                if(Missions13Borrowable(k)&&!Coop16Loaned(k)&&Vector2.Distance(player,missions13Actors[k].at)<=5)return true;
+                if(Missions13Borrowable(k)&&!Loan128Reserved(k)&&Vector2.Distance(player,missions13Actors[k].at)<=5)return true;
             return false;
         }
         void Missions13Loaning(float dt){
@@ -789,7 +800,7 @@ namespace Amherst
             // F beside a borrowable vehicle gets into it.
             if(!Bike29Claim&&!Bike29Riding&&missions13.State==A13.State.Running&&missions13LoanActor<0&&Tap(missions13CarKey)){
                 for(int k=0;k<missions13.CastCount;k++){
-                    if(!Missions13Borrowable(k)||Coop16Loaned(k))continue;
+                    if(!Missions13Borrowable(k)||Loan128Reserved(k))continue;
                     var at=missions13Actors[k].at;
                     // Measured from where F was pressed, not from the seat the coupe may have put them in.
                     var from=!walking&&missions13WasWalking?missions13Stood:player;

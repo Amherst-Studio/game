@@ -180,12 +180,13 @@ namespace Amherst
             var title=titles124[trade124];
             ClaimModel78(title.id);
             titles124.RemoveAt(trade124);trade124=0;
-            ClearDamage124(Slot124(title.id));
+            ClearDamage124(Slot124(title.id),0,true);
             var parts=Upgrades20Book.cars;
             for(int i=parts.Count-1;i>=0;i--)if(parts[i].own==title.damageKey)parts.RemoveAt(i);
             if(title.id==OwnModel78){SelectOwn78(-1);Pose(1);}
         }
-        void Sell124(){
+        void Sell124()=>Dealer128Sell(false);
+        void Dealer128Sell(bool approved){
             if(!DealerUp78||waiting85||!DealerOpen78||loaned78||street13Other||!walking||Busy21()!=null)return;
             var label=counter78.Root.Q<Label>("said78");
             if(trade124==0){label.text="Choose a trade first. Keep your starter hatch.";return;}
@@ -194,6 +195,10 @@ namespace Amherst
             if(!confirm124){
                 confirm124=true;
                 label.text=$"Sell {NameOf78(ModelAt78(trade124))} for ${credit:N0} with all parts? Press SELL again.";
+                return;
+            }
+            if(coop16Client&&!approved){
+                if(!Dealer128Ask(false,true))label.text="Try again in a moment.";
                 return;
             }
             Release124();StreetPay(credit,"car sale");Street13StageCash();Save();
@@ -256,12 +261,7 @@ namespace Amherst
                 Speak78(1);label.text=Line124(1)+$"   Short ${due-StreetCash:N0}.";return;
             }
             if(coop16On&&slot85<0){
-                if(coop29Pending[Coop29Bay85].open)return;
-                requested85=Coop16Now;model85=choice78;finish85=finish78;buying85=buy;waiting85=true;
-                pendingTrade124=trade124;pendingShop124=dealer124;
-                if(!Coop29Ask(Coop29Bay85,dealer124*10+choice78,finish78,player,buy?1:0,BayReply85)){
-                    waiting85=false;label.text="Try again in a moment.";
-                }
+                if(!Dealer128Ask(buy,false))label.text="Try again in a moment.";
                 return;
             }
             var bay=BayAt85(Mathf.Max(0,slot85),dealer124);

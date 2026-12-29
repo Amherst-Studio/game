@@ -24,7 +24,11 @@ namespace Amherst
             readonly double[] when=new double[Keep];readonly Vector3[] at=new Vector3[Keep];readonly float[] turn=new float[Keep];
             int count,head;double offset;public double Shown;
             int plane79;
-            public void Clear(){count=head=0;Shown=0;plane79=0;}
+            int fire128Stamp=-1,fire128Weapon;
+            public void Clear(){count=head=0;Shown=0;plane79=0;fire128Stamp=-1;}
+            internal void Fire128Pair(int stamp,int weapon){
+                fire128Stamp=stamp;fire128Weapon=weapon;
+            }
             public void Add(int stamp,double now,Vector3 p,float yaw,int id=-1,int weapon=0,int arc79=0){
                 if(count>0&&(ids[head]!=id||plane79!=arc79))Clear();
                 double t=stamp*.001;
@@ -35,7 +39,9 @@ namespace Amherst
                 double sample=now-t;
                 if(count==0||Math.Abs(sample-offset)>.5)offset=sample;else offset+=(sample-offset)*.08;
                 head=count==0?0:(head+1)%Keep;ids[head]=id;when[head]=t;at[head]=p;turn[head]=yaw;if(count<Keep)count++;
-                armed34[head]=(byte)weapon;
+                // Keep a fall or the act of holstering distinct from an empty hand.
+                armed34[head]=weapon<0||weapon==0&&count>1&&Coop29GunRange(armed34[(head+Keep-1)%Keep])>0?
+                    byte.MaxValue:(byte)weapon;
             }
             // What the shooter was at the moment of firing: the pose before it, at most four ticks old. Never search past a down or disarmed pose.
             public bool Shooter34(int stamp,int weapon,double now,Vector3 muzzle){
@@ -44,7 +50,8 @@ namespace Amherst
                 for(int k=0;k<count;k++){
                     int i=(head-k+Keep)%Keep;
                     if(when[i]>t)continue;
-                    return t-when[i]<=.2&&armed34[i]==weapon&&(muzzle-at[i]).sqrMagnitude<=9;
+                    bool drew=armed34[i]==0&&when[i]<t&&stamp==fire128Stamp&&weapon==fire128Weapon&&Coop29GunRange(weapon)>0;
+                    return t-when[i]<=.2&&(armed34[i]==weapon||drew)&&(muzzle-at[i]).sqrMagnitude<=9;
                 }
                 return false;
             }
@@ -139,6 +146,8 @@ namespace Amherst
             internal int shape78=-1;
             internal bool faded124;
             internal long dealer126Loan;
+            internal Dealer128Grant dealer128Grant;
+            internal int dealer128Titles;
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
@@ -347,23 +356,32 @@ namespace Amherst
             var g=coop16Guests[id];
             // An unreliable pose can cross a reliable roster change in either direction.
             if(coop16Client&&p.generation124!=g.gen)return;
-            int weapon=(flags&(F16Walking|F16Riding|F16Down|F16Indoors))==F16Walking?p.pose.held:0;
+            int weapon=(flags&(F16Walking|F16Riding|F16Down|F16Indoors))==F16Walking?p.pose.held:-1;
             if(!coop16Client&&coop16.ReliableId>=0){
                 // The firing pose dates the next reliable shot. It cannot rewrite movement history.
                 g.shotId34=(ushort)(coop16.ReliableId+1);
                 g.shotStamp34=stamp;
                 g.shotWeapon34=weapon;
+                g.track.Fire128Pair(stamp,person==g.person&&p.pose.Gun?weapon:0);
                 return;
             }
             // The roster resets the slot on rejoin. Late packets cannot start a new clock.
             if(g.heard&&!Coop16Newer(stamp,g.stamp))return;
             // A claimed mission car would move the actor and redirect damage to it.
+            bool denied128=false;
             if(Coop29Host&&loan>=0&&loan!=g.loan){
-                if(missions13?.Now==null||loan>=missions13.CastCount||Coop16LoanHolder(loan)>=0)return;
-                var actor=missions13Actors[loan];
-                if(actor.model=="bicycle"){
-                    if((flags&F16Triumph)==0||type!=Bike29Type)return;
-                }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
+                bool valid=missions13?.Now!=null&&loan<missions13.CastCount&&!Loan128Reserved(loan);
+                if(valid){
+                    var actor=missions13Actors[loan];
+                    valid=actor.model=="bicycle"?(flags&F16Triumph)!=0&&type==Bike29Type:
+                        (flags&(F16Other|F16Walking|F16Riding|F16Triumph))==F16Other&&type==actor.shape&&
+                        Missions13Borrowable(loan)&&(map-actor.at).sqrMagnitude<=8*8;
+                }
+                if(!valid){
+                    // Keep movement live without granting a rally or street car instead.
+                    denied128=true;loan=-1;p.loan=0;
+                    if((flags&F16Other)!=0)p.stride=0;
+                }
             }
             // Only accepted packets can start a transition. Keep movement history intact for hit tests.
             bool forced94=stops94[id].gripped&&!stops94[id].high&&(flags&(F16Walking|F16Riding))==F16Walking&&
@@ -416,13 +434,15 @@ namespace Amherst
             int rallyLoan=(flags&F16Other)!=0&&loan<0?p.stride:0;
             if(Coop29Host&&g.rallyLoan31!=0&&g.rallyLoan31!=rallyLoan)Wreck31Forget(Wreck31Rally(id));
             g.rallyLoan31=rallyLoan;
-            long demo=paint==11&&(flags&(F16Other|F16Riding|F16Triumph))==0?
-                Dealer126LoanKey(id,shape78>=0?100+shape78:(flags&F16Coupe)!=0?0:1):0;
+            int demoModel=shape78==Cars18.Muscle?2:shape78>=0?100+shape78:(flags&F16Coupe)!=0?0:1;
+            long demo=paint==11&&(flags&(F16Other|F16Riding|F16Triumph))==0?Dealer126LoanKey(id,demoModel):0;
+            if(Coop29Host&&demo!=0&&(flags&(F16Walking|F16Down|F16Indoors))==0&&(shape78<0||type==shape78))
+                Dealer128Demo(g,demo,demoModel,finishNow,faded);
             if(demo!=g.dealer126Loan){
                 if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
                 g.dealer126Loan=demo;g.shellFinish=-1;
             }
-            if(rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
+            if(!denied128&&rallyLoan==0&&!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint,p.pose.pose==Bus30DriverPose)+1;
             int coast70=(flags&(F16Walking|F16Riding|F16Indoors|F16Triumph))==F16Walking&&
                 ((flags&F16Parked)!=0||loan>=0)?p.ride&48:0;
