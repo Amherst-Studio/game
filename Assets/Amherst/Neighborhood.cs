@@ -366,7 +366,7 @@ namespace Amherst
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
             InitRoads();InitPavement();InitGround();
-            LoadHiker();LoadPlaces();MakeLoop();InitSkyline();LoadCollege();LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();LoadRiver();ReadRiverAtlas();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();
+            LoadHiker();LoadPlaces();MakeLoop();InitSkyline();LoadCollege();LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();LoadRiver();ReadRiverAtlas();ReadFort();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
             LoadWayside();
@@ -1095,6 +1095,7 @@ namespace Amherst
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
+            FortReflection(eye);
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();

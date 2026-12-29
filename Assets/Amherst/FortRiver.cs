@@ -59,30 +59,18 @@ namespace Amherst
             3493,3500,3507,3516,3526,3537,3547,3555,3562,3564,3566,3572,3578,3579
         };
         static float FortLevel(int i)=>-48.27f+(630+9*i-828)*.003f-Mathf.Max(0,5-i)*.48f;
-        static bool FortWater(Vector2 p,out float level){
-            level=0;
-            if(p.x<630||p.x>864||p.y<3369||p.y>3600)return false;
-            float k=(p.x-630)/9;
-            int i=Mathf.Min((int)k,FortCourse.Length-2);
-            if(Mathf.Abs(p.y-Mathf.Lerp(FortCourse[i],FortCourse[i+1],k-i))>21)return false;
-            level=Mathf.Lerp(FortLevel(i),FortLevel(i+1),k-i);return true;
-        }
         bool FortCleared(Vector2 p){
             if(FortLocal(p,out _,out float w)&&w<4.2f)return true;
             return FortWater(p,out float level)&&Data.Height(p)<level+.55f;
         }
         void FortCrossing(Block block){
             var cell=block.tile.cell;
+            FortTile(block);
             if(cell.x<4||cell.x>6||cell.y<23||cell.y>25)return;
             block.grove.RemoveAll(tree=>FortCleared(new Vector2(tree.pose.m03,-tree.pose.m23)));
             if(Valley.Headless)return;
             if(cell!=WorldData.Cell(FortCentre))return;
             FortBanks(block);
-            var water=new FortBatch();
-            Vector3 Edge(int i,int sign)=>new Vector3(630+9*i,FortLevel(i),-FortCourse[i]-21*sign);
-            for(int i=1;i<FortCourse.Length;i++)
-                water.Face(Edge(i-1,-1),Edge(i,-1),Edge(i,1),Edge(i-1,1));
-            water.Attach(block,"Fort River",stream18,true);
             FortSpan(block);
         }
 
@@ -172,28 +160,13 @@ namespace Amherst
             public void MapTrail(){
                 for(int i=0;i<points.Count;i++)uv[i]=new Vector2(points[i].x,points[i].z)*.29f;
             }
-            public void Attach(Block block,string name,Material finish,bool water=false){
+            public void Attach(Block block,string name,Material finish){
                 var mesh=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(points);mesh.SetTriangles(indices,0);
-                if(water)WaterFrame(mesh,points);
-                else {mesh.SetUVs(0,uv);mesh.RecalculateNormals();mesh.RecalculateTangents();}
+                mesh.SetUVs(0,uv);mesh.RecalculateNormals();mesh.RecalculateTangents();
                 mesh.RecalculateBounds();mesh.UploadMeshData(true);
                 (block.bridgeMeshes??=new List<Mesh>()).Add(mesh);
-                var go=Make(block.root.transform,name,mesh,finish);
-                if(water){
-                    var view=go.GetComponent<MeshRenderer>();
-                    view.Unbounced();view.shadowCastingMode=ShadowCastingMode.Off;
-                    // The sheltered reach reflects the canopy, with slower
-                    // surface ripples than the open tailwater at the mill.
-                    var reach=new MaterialPropertyBlock();
-                    reach.SetColor("_Shallow",new Color(.25f,.27f,.125f,.65f));
-                    reach.SetColor("_Deep",new Color(.185f,.212f,.082f,.95f));
-                    reach.SetFloat("_BumpScale",.075f);
-                    reach.SetFloat("_Smoothness",.89f);
-                    reach.SetVector("_TilingA",new Vector4(1.4f,2.6f,0,0));
-                    reach.SetVector("_TilingB",new Vector4(2,3.3f,0,0));
-                    view.SetPropertyBlock(reach);
-                }
+                Make(block.root.transform,name,mesh,finish);
             }
         }
 
@@ -292,8 +265,7 @@ namespace Amherst
                     Vector3 Cap(Vector3 p)=>new Vector3(p.x,-45.1f,p.z);
                     concrete.Face(b,a,Cap(a),Cap(b));
                     concrete.Face(b,Arch(i+1,859),Arch(i,859),a);
-                    var c=Arch(i,856);var d=Arch(i+1,856);
-                    dark.Face(c,d,new Vector3(856,-49,d.z),new Vector3(856,-49,c.z));
+
                 }
                 concrete.Beam(P(sign*12.2f,-49,857),P(sign*12.2f,-45.1f,857),6,1.7f,Vector3.forward);
             }
