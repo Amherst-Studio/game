@@ -796,6 +796,8 @@ namespace Amherst
                 var car=traffic[i];
                 car.startSpeed=car.speed;
                 car.meeting.blocker=0;
+                // Everyone follows the same snapshot, even the first driver in the list.
+                car.stops128Room=PassRoom88(car);
                 car.waitReason62="driver";car.waitUid62=0;
                 if(!car.planned&&!car.curving&&!car.gone)PlanWay(car);
                 car.exitBlock99=ExitBlocker99(car);
@@ -891,7 +893,7 @@ namespace Amherst
                     else{
                         if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
                         // Room to steer out round the wreck, and behind that car room to back up for a second try.
-                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+PassRoom88(other);
+                        float space=other.life21!=0&&other.crash8!=0?5:Gap22(car,lead)+other.stops128Room;
                         queue=QueueSpeed(gap-space,lead);
                     }
                     if(queue<following&&queue<.2f){
@@ -1024,6 +1026,7 @@ namespace Amherst
             }
             // Just struck: stand a moment before driving on.
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
+            if(car.stops128Wait>0){car.stops128Wait-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}   // Walk12Hit.cs
             if(car.duty22!=Duty22.None)try{RoutinePace22(car,ref pace);}catch(System.Exception e){RoutineFault22(e);}
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
@@ -1078,11 +1081,12 @@ namespace Amherst
                 // Nor into a police car or an opponent: unless too fast to stop, when it is a crash.
                 if(meters>0&&Collide16Blocks(car,next,dir)){car.waitReason62="police or opponent";meters=car.speed=0;car.braking=true;}
             }
-            if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
+            if(signal<1||car.holdFor>0||car.stops128Wait>0||car.walk12Hit>0)car.meeting.blocker=0;
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)car.waitReason62="wreck or ramp";}
             if(meters>0){meters=Street13Limit(car,meters);if(meters<=0)car.waitReason62="police";}
             // A hard stop can cancel every attempt to start. Count that time toward backing up.
             car.stuck=car.speed<.1f?car.stuck+dt:0;
+            if(meters>0)car.stops128Refused=0;
             if(meters<=0&&car.stuck>2&&signal>=1&&!car.held&&!wait&&car.crash8Past!=0&&
                 !car.curving&&Mathf.Abs(car.crash8Want-car.offset86)>.3f&&car.steer79.Try86(car.lane)){
                 // From where the axles are: the line can be all the way over while the car still stands behind the wreck.

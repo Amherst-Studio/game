@@ -54,7 +54,7 @@ namespace Amherst
         // must come from the same instant, regardless of the order of the traffic list.
         bool Life21Route(Neighbor c)=>c.road?.points!=null&&(uint)c.to<c.road.points.Length&&(c.step==1||c.step==-1);
         bool Life21Candidate(Neighbor c)=>Life21Route(c)&&c.duty22==Duty22.None&&c.manners22.job==Job22.Car&&c.manners22.move==Move22.Lane&&!c.ride14&&!c.gone&&!c.curving&&!c.held&&c.holdFor<=0&&
-            c.holding<0&&c.crash8==0&&c.crash8Past==0&&c.crash8Swerve==0&&c.crash8Want==0&&
+            c.stops128Wait<=0&&c.holding<0&&c.crash8==0&&c.crash8Past==0&&c.crash8Swerve==0&&c.crash8Want==0&&
             c.crash8Blend==default&&c.deck==null&&c.type!=8&&c.type!=10&&c.type!=11&&c.walk12Hit<=0;
         // A straight map segment can still have a bend around kerbside parking.
         bool Life21Aligned(Neighbor a,Neighbor b)=>Vector2.Dot(a.forward,b.forward)>.995f&&
@@ -312,7 +312,7 @@ namespace Amherst
                     var rear=life21Pair[1].car??life21Pair[0].car;
                     if(rear!=null&&Standing14(rear)){
                         float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
-                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
+                        if(gap>0&&gap<=12.5f+c.speed*c.speed/(c.ride14?28:20))c.stops128Wait=Mathf.Max(.15f,c.stops128Wait);
                         if(gap>0&&gap<=15&&c.stuck>=Life21Wait35)waiting=true;
                     }
                 }
@@ -325,10 +325,11 @@ namespace Amherst
             // At 18 m a passer met the first of them nose to nose, still 2 m out of its lane.
             if(passing||waiting)foreach(var c in traffic){
                 if(c.deck!=null||Vector2.Dot(c.forward,life21Dir)>-.6f)continue;
+                if(!passing&&(Stops128Turn(c,life21Pair[0].uid)||Stops128Turn(c,life21Pair[1].uid)))continue;
                 var delta=c.lane-life21At;
                 float along=Vector2.Dot(delta,life21Dir);
                 if(along>=26+c.speed*c.speed/20&&along<=63&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
-                    c.holdFor=Mathf.Max(.3f,c.holdFor);
+                    c.stops128Wait=Mathf.Max(.3f,c.stops128Wait);
             }
             return passing||beside;
         }
@@ -401,8 +402,9 @@ namespace Amherst
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
-                // Still on the door's side of the car: straight to the door. Round by the pavement would be through the car.
-                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f){
+                // A parked car can cut across the diagonal from the sidewalk.
+                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f+.25f&&
+                   Wreck124WalkClear(f,d.door)){
                     d.way=3;Life21Go(d.actor,d.door,1.55f,true);return false;
                 }
                 d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
@@ -572,6 +574,12 @@ namespace Amherst
             }
         }
         void Life21Finish(string why){
+#if AMHERST_TESTS
+            if(why=="cap"&&life21Audit!=null){
+                life21Audit.stops128Caps++;
+                life21Audit.Check(false,$"crash cap in {life21Stage} after {life21Since:F1}s");
+            }
+#endif
             if(life21Stage==Life21Stage.Quarrel)Life21DisputeDrop();
             life21Ticket=-1;
             if(life21ProbeMode)Debug.Log($"LIFE21 crash scene over: {why}, stage {life21Stage} at {life21Time:F1} s, {life21Since:F0} s after the hit");

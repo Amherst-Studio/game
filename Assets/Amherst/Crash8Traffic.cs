@@ -18,7 +18,11 @@ namespace Amherst
             internal float stops127Back;
             internal bool stops127Lead;
             internal Vector2 stops127Exit,stops127Way;
+            internal float stops128Wait,stops128Refused,stops128Room;
+            internal int stops128Site,stops128Passes;
             public void Crash8Fresh(){
+                stops128Wait=stops128Refused=stops128Room=0;
+                stops128Site=stops128Passes=0;waitReason62=null;
                 stops127Back=0;stops127Lead=false;stops127Exit=stops127Way=default;
                 crash8=crash8Past=0;offset86=crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;
                 steer79=default;odo79=recover79=0;backing79=false;
@@ -326,6 +330,8 @@ namespace Amherst
                 float length=Valley.CarLength[s.type%Valley.CarLength.Length],width=Valley.CarWidth[s.type%Valley.CarWidth.Length];
                 if(Mathf.Abs(Vector2.Dot(rel,right))>.5f*(length*across+width*along+BodyWidth(car))+.2f)continue;
                 float room=Mathf.Max(0,ahead-.5f*(length*along+width*across+BodyLength(car))-.9f);
+                // A step below position precision would keep the reverse retry from starting.
+                if(room<.01f)room=0;
                 if(room>=meters+car.speed*car.speed/12)continue;
                 if(car.curving&&CurveClears18(car,new Vector2(p.x,-p.z),flat,length,width))continue;
                 meters=Mathf.Min(meters,room);
@@ -407,10 +413,14 @@ namespace Amherst
             if(c.stops127Back>0){
                 // The queue asks again next tick only if it still needs room.
                 float left=c.stops127Back;c.stops127Back=0;
-                if(Stops127CanBack(c)&&c.holdFor<=0&&Reverse86(c,ref left,dt,0,1.2f)){
-                    c.meeting=default;
-                    if(c.stops127Lead){c.stops127Lead=false;Crash8Round(c);}
-                    return true;
+                if(Stops127CanBack(c)&&c.holdFor<=0){
+                    if(Reverse86(c,ref left,dt,0,1.2f)){
+                        c.stops128Refused=0;c.meeting=default;
+                        if(c.stops127Lead){c.stops127Lead=false;Crash8Round(c);}
+                        return true;
+                    }
+                    // A brief obstruction is no reason to give up the run-up.
+                    if(c.stops127Lead)c.stops128Refused+=dt;
                 }
                 c.stops127Lead=false;
             }
@@ -424,6 +434,7 @@ namespace Amherst
             if(!Reverse86(c,ref c.crash8Back,dt,offset,1.2f)){c.crash8Back=0;return false;}
             c.offset86=Vector2.Dot(c.at18-lane,right);
             c.stuck+=dt;
+            Stops127Protect(c);
             return true;
         }
         // Going round one wreck, it goes round whatever else stands on that side of it too.
@@ -526,6 +537,8 @@ namespace Amherst
                 need-=Mathf.Max(0,gap-1);c=behind;
             }
         }
+        // Keep the turn with this driver even after it starts moving.
+        static bool Stops128Turn(Neighbor c,int site)=>c.stops128Site==site&&c.stops128Passes>=2;
         // A driver can still be in the opposing lane after the scene ends.
         bool Stops127Gap(Neighbor car,Vector2 exit,Vector2 way,Neighbor wreck=null,float want=0){
             bool passing=wreck==null;
@@ -549,6 +562,7 @@ namespace Amherst
                 }
                 float room=Vector2.Dot(d,way)-BodyLength(o)*.5f;
                 if(room>75)continue;
+                if(!passing&&Stops128Turn(o,wreck.uid))return false;
                 // Let moving cars past the braking point clear before we pull out.
                 if(room<18+o.speed*o.speed/6.8f){
                     clear=false;
@@ -557,7 +571,13 @@ namespace Amherst
             }
             // Finish the reverse requests before holding the approaching queue.
             if(blocked!=null&&(passing||car.stuck>1.5f))Stops127Room(blocked,23-inside);
-            if(stop!=null&&stop.stops127Back<=0)stop.holdFor=Mathf.Max(.3f,stop.holdFor);
+            if(stop!=null){
+                stop.stops128Wait=Mathf.Max(.3f,stop.stops128Wait);
+                if(clear&&!passing){
+                    if(stop.stops128Site!=wreck.uid){stop.stops128Site=wreck.uid;stop.stops128Passes=0;}
+                    stop.stops128Passes++;
+                }
+            }
             return clear;
         }
         bool Stops127Enter(Neighbor car,Neighbor wreck,float ahead,float want){
@@ -568,7 +588,7 @@ namespace Amherst
                 end+=way*Mathf.Max(0,Vector2.Dot(mate.lane-end,way)+BodyLength(mate)*.5f);
             }
             float gap=ahead-.5f*(BodyLength(car)+BodyLength(wreck));
-            if(gap<6&&!car.ride14){
+            if(gap<6&&Stops127CanBack(car)&&car.stops128Refused<2){
                 if(car.stuck>1.5f){
                     car.stops127Lead=true;
                     Stops127Room(car,11-gap);
@@ -577,17 +597,17 @@ namespace Amherst
             }
             car.stops127Lead=false;
             if(!Stops127Gap(car,end,way,wreck,want)){
-                car.holdFor=Mathf.Max(.15f,car.holdFor);
+                car.stops128Wait=Mathf.Max(.15f,car.stops128Wait);
                 return false;
             }
-            car.stops127Way=way;car.stops127Exit=end;
+            car.stops128Refused=0;car.stops127Way=way;car.stops127Exit=end;
             car.crash8Past=wreck.uid;car.crash8Want=want;
             return true;
         }
         void Stops127Protect(Neighbor car){
             if(car.stops127Way==default)return;
-            if(car.curving||car.gone||car.crash8Past==0&&Mathf.Abs(car.crash8Swerve)<.1f||
-               Vector2.Dot(car.lane-car.stops127Exit,car.stops127Way)>20)car.stops127Way=default;
+            if(car.crash8!=0||car.curving||car.gone||car.crash8Past==0&&Mathf.Abs(car.crash8Swerve)<.1f)
+                car.stops127Way=default;
             else Stops127Gap(car,car.stops127Exit,car.stops127Way);
         }
         // Held up behind a wreck: go round on the left when that side is free.
@@ -641,6 +661,8 @@ namespace Amherst
             if(car.curving||car.held||car.gone||car.crash8Swerve!=0||car.speed>.1f||m.retry>0||
                 car.stuck<Life21Wait35&&!m.Priority)return;
             var right=new Vector2(-car.forward.y,car.forward.x);
+            Neighbor nearest=null;
+            float distance=0,shift=0;
             for(int j=0;j<traffic.Count;j++){
                 var wreck=traffic[j];
                 if(wreck==car||wreck.deck!=car.deck||!Parked86(wreck)||Life21Leaving(wreck))continue;
@@ -669,10 +691,11 @@ namespace Amherst
                 if(want< -4.6f||want>0)continue;
                 if(wreck.life21!=0){
                     if(Vector2.Dot(car.forward,wreck.forward)<.8f)continue;
-                    if(!Stops127Enter(car,wreck,ahead,want)){
-                        car.waitReason62="passing gap";car.waitUid62=wreck.uid;
+                    // Measure the run-up to the rear car in either list order.
+                    if(nearest==null||ahead<distance||ahead==distance&&wreck.uid<nearest.uid){
+                        nearest=wreck;distance=ahead;shift=want;
                     }
-                    return;
+                    continue;
                 }
                 // Nobody coming the other way.
                 bool clear=true;
@@ -688,6 +711,9 @@ namespace Amherst
                 }
                 car.crash8Past=wreck.uid;car.crash8Want=want;
                 return;
+            }
+            if(nearest!=null&&!Stops127Enter(car,nearest,distance,shift)){
+                car.waitReason62="passing gap";car.waitUid62=nearest.uid;
             }
         }
         // After the lane pose is set: the swerve round a wreck and the rejoin offset.

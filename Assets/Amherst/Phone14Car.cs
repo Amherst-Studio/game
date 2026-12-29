@@ -592,7 +592,7 @@ namespace Amherst
                 float gap=Ahead14(car,other.lane,at,Mathf.Abs(facing)>.8f?1.9f:2.3f);
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
                 float lead=Mathf.Max(0,other.speed*facing);
-                following=Mathf.Min(following,QueueSpeed(gap-PassRoom88(other),lead));
+                following=Mathf.Min(following,QueueSpeed(gap-other.stops128Room,lead));
                 // One that has stood longer than any light lasts is stuck itself: no queue worth waiting three times as long for.
                 if(facing>.7f&&gap<12&&other.speed<1&&other.stuck<45)queue=true;
                 if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
@@ -653,6 +653,7 @@ namespace Amherst
             float stop=roam14?float.PositiveInfinity:Mathf.Sqrt(2*body14.comfort*Mathf.Max(0,left-.05f));
             if(!roam14&&left<1.2f)stop=Mathf.Max(stop,.45f);
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
+            if(car.stops128Wait>0){car.stops128Wait-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}
             // Backed up for another car: stand until it has driven past, or they meet in the same place again.
             bool yields=yield14!=null&&(pass14>-.5f||retreat14>0)&&passWant14==0&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<yieldReach14*yieldReach14&&Vector2.Dot(yield14.lane-lane,dir)>-2;

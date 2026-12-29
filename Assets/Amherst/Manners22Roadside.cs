@@ -350,7 +350,7 @@ namespace Amherst
             m.retry-=dt;m.relief-=dt;
             int at=slot*PathSteps;
             bool available=!c.curving && c.deck==null && (c.holding<0 || c.holding==c.planNode && junction>15) && c.crash8Past==0 &&
-                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
+                c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.stops128Wait<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
                 if(!available || Mathf.Abs(c.shift71)>.5f || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
                 if(c.bus30Leg>=0 && m.job==Job22.Bus){
