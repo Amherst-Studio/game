@@ -30,7 +30,7 @@ namespace Amherst {
         }
         sealed class BodySide {
             internal int frame79=-2;
-            internal Vector3 elbow79;
+            internal Vector3 elbow79,wrist116;
             public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,lid,bottom,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
@@ -85,6 +85,10 @@ namespace Amherst {
             internal int frame79=-2;
             internal Vector3 last79;
             internal float plant79;
+            internal int holdFrame116=-2;
+            internal bool gun116;
+            internal Vector3 grip116;
+            internal Quaternion turn116,hand116;
             public readonly Transform body,pelvis,head,spine;
             public int glance,blink;
             public float lookTime,blinkTime,posture;

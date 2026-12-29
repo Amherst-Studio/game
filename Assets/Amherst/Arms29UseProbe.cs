@@ -128,6 +128,7 @@ namespace Amherst
         void BarrelCheck70(int row,string view,bool carried){
             float end=0;
             if(row==7)end=guns27Mesh.bounds.max.z;
+            else if(row==Arms29.SpecialTown84&&steelTown84)end=steelTown84.bounds.max.z;
             else{
                 var levels=Wheels32Load(Arms29.Rows[row].art);
                 if(levels!=null)foreach(var p in levels[0]){
@@ -287,14 +288,20 @@ namespace Amherst
             Debug.Log($"PROBE {(ok?"PASS":"FAIL")} grip77 {label} {numbers}");
         }
 
+        // The special rifle is assembled in memory and has no imported asset.
+        Wheels32Piece[] Parts116(int row)=>row==Arms29.SpecialTown84?ProfileTown84():Wheels32Load(Arms29.Rows[row].art)?[0];
+
         // Observe the actual renderer after LateUpdate, including a friend's copy of the prop.
         MeshFilter Prop77(CastRig rig,int row,out Matrix4x4 local){
             local=Matrix4x4.identity;
             Mesh mesh=row==1?knife20Mesh:row==7?guns27Mesh:null;
             if(!mesh){
-                var levels=Wheels32Load(Arms29.Rows[row].art);
-                if(levels==null)return null;
-                foreach(var part in levels[0])if(part.part=="Body"){mesh=part.mesh;local=part.local;}
+                var parts=Parts116(row);
+                if(parts==null)return null;
+                foreach(var part in parts){
+                    if(row==Arms29.SpecialTown84?part.mesh!=steelTown84:part.part!="Body")continue;
+                    mesh=part.mesh;local=part.local;break;
+                }
             }
             MeshFilter found=null;float best=.5f;
             foreach(var filter in FindObjectsByType<MeshFilter>()){
@@ -313,8 +320,8 @@ namespace Amherst
         // Read the rendered triangles once. The fitted radius alone can't detect an oval handle.
         Vector3[][] surfaces77;
         Vector3[] Surface77(int row,Matrix4x4 pose,GameObject extra){
-            surfaces77??=new Vector3[grips77.Length][];
-            int slot81=!extra&&row==Arms29.Carbine81?20:row;
+            surfaces77??=new Vector3[Arms29.Count+8][];
+            int slot81=extra?Arms29.Count+row-12:row;
             if(surfaces77[slot81]!=null)return surfaces77[slot81];
             var points=new System.Collections.Generic.List<Vector3>();
             bool read=true;
@@ -326,7 +333,7 @@ namespace Amherst
                 foreach(var part in extra.GetComponentsInChildren<MeshFilter>())
                     Part77(part.sharedMesh,pose.inverse*part.transform.localToWorldMatrix);
             }else if(row==1||row==7)Part77(row==1?knife20Mesh:guns27Mesh,Matrix4x4.identity);
-            else foreach(var piece in Wheels32Load(Arms29.Rows[row].art)[0])Part77(piece.mesh,piece.local);
+            else foreach(var piece in Parts116(row))Part77(piece.mesh,piece.local);
             Check77(read&&points.Count>0,"triangle readback",$"row={row} triangles={points.Count/3}");
             return surfaces77[slot81]=points.ToArray();
         }
@@ -355,7 +362,7 @@ namespace Amherst
             var inverse=pose.inverse;
             var right=pose.MultiplyPoint3x4(grip.right77);
             var supportPoint=grip.left77;
-            if(aimed&&!eyes&&row>=9&&row<=11)supportPoint.z-=Slide79(row,Short79(rig));
+            if(aimed&&!eyes&&!extra&&row>=9)supportPoint.z-=Slide79(row,Short79(rig));
             var left=pose.MultiplyPoint3x4(supportPoint);
             var forward=pose.MultiplyVector(Vector3.forward).normalized;
             float scale=pose.lossyScale.x;
@@ -364,7 +371,7 @@ namespace Amherst
             void Hand77(BodySide side,bool other){
                 float radius=(other?grip.leftRadius77:grip.radius77)*scale;
                 var center=other?left:right;
-                var axis=other&&row!=7&&row!=8&&!extra?forward:pose.MultiplyVector(HandAxis79(row)).normalized;
+                var axis=other&&row!=7&&row!=8&&!extra?forward:pose.MultiplyVector(extra?grip.axis77:HandAxis79(row)).normalized;
                 var palm=Center77(side,radius);
                 float gap=Vector3.Distance(palm,center);
                 float offset=Vector3.ProjectOnPlane(Arms29Palm(side)-center,axis).magnitude;
@@ -474,7 +481,7 @@ namespace Amherst
             var center=pose.MultiplyPoint3x4(row==0?Vector3.zero:extra?grips77[row].right77:WeaponGrip81(row).right77);
             var layers=new System.Collections.Generic.Dictionary<GameObject,int>();
             var props=new System.Collections.Generic.List<Renderer>();
-            var masks=new System.Collections.Generic.List<uint>();
+            var skins=new System.Collections.Generic.List<(SkinnedMeshRenderer skin,bool recalc)>();
             var forced=new System.Collections.Generic.List<bool>();
             void Isolate77(GameObject go){
                 if(!layers.ContainsKey(go))layers.Add(go,go.layer);
@@ -484,11 +491,17 @@ namespace Amherst
             var rt=RenderTexture.GetTemporary(1280,720,24);
             var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
             try{
-                foreach(var skin in rig.body.GetComponentsInChildren<Renderer>())Isolate77(skin.gameObject);
+                foreach(var part in rig.body.GetComponentsInChildren<Renderer>()){
+                    Isolate77(part.gameObject);
+                    // Tool poses can be applied after this frame's main camera has rendered.
+                    if(part is SkinnedMeshRenderer skin){
+                        skins.Add((skin,skin.forceMatrixRecalculationPerRender));
+                        skin.forceMatrixRecalculationPerRender=true;
+                    }
+                }
                 void Show79(Renderer part){
                     Isolate77(part.gameObject);
-                    props.Add(part);masks.Add(part.renderingLayerMask);forced.Add(part.forceRenderingOff);
-                    part.renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask;
+                    props.Add(part);forced.Add(part.forceRenderingOff);
                 }
                 if(extra){
                     foreach(var part in extra.GetComponentsInChildren<Renderer>())Show79(part);
@@ -496,7 +509,7 @@ namespace Amherst
                     var primary=Prop77(rig,row,out _);
                     if(primary)Show79(primary.GetComponent<MeshRenderer>());
                     if(row!=1&&row!=7){
-                        var parts=Wheels32Load(Arms29.Rows[row].art)[0];
+                        var parts=Parts116(row);
                         foreach(var filter in FindObjectsByType<MeshFilter>()){
                             if(filter==primary||!filter.TryGetComponent<MeshRenderer>(out var part)||!part.enabled)continue;
                             foreach(var piece in parts){
@@ -522,7 +535,7 @@ namespace Amherst
                     RenderTexture.active=rt;
                     image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                     image.GetRawTextureData<byte>().CopyTo(empty);
-                    foreach(var part in props)part.forceRenderingOff=false;
+                    for(int i=0;i<props.Count;i++)props[i].forceRenderingOff=forced[i];
                     camera.Render();
                     RenderTexture.active=rt;
                     image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
@@ -549,16 +562,14 @@ namespace Amherst
                     var dir=(rig.body.right+.64f*rig.body.forward).normalized;
                     var chest=rig.spine.position+Vector3.up*.18f+rig.body.forward*.32f;
                     Save77("overview",chest+dir*2.6f,Quaternion.LookRotation(-dir),40);
-                    if(row>=7&&row<=11){
+                    if(!extra&&row>=Arms29.FirstGun){
                         Save77("front",chest+rig.body.forward*2.3f,Quaternion.LookRotation(-rig.body.forward),31);
                         if(rig==activePerson)Save77("shoulder",lens.transform.position,lens.transform.rotation,lens.fieldOfView);
                     }
                 }
             }finally{
-                for(int i=0;i<props.Count;i++){
-                    props[i].renderingLayerMask=masks[i];
-                    props[i].forceRenderingOff=forced[i];
-                }
+                for(int i=0;i<props.Count;i++)props[i].forceRenderingOff=forced[i];
+                foreach(var entry in skins)entry.skin.forceMatrixRecalculationPerRender=entry.recalc;
                 foreach(var pair in layers)pair.Key.layer=pair.Value;
                 camera.targetTexture=null;RenderTexture.active=was;
                 RenderTexture.ReleaseTemporary(rt);Destroy(image);
@@ -688,16 +699,17 @@ namespace Amherst
                 float jump=0,leftJump=0,elbowJump=0;
                 var prevR=walker.InverseTransformPoint(activePerson.right.lower.position);
                 var prevL=walker.InverseTransformPoint(activePerson.left.lower.position);
+                int sampledRow=row;
                 void Sample77(){
-                    if(!renderer.enabled||!renderer.gameObject.activeInHierarchy)missing++;
-                    var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(WeaponGrip81(row).right77));
+                    if(!renderer.enabled||renderer.forceRenderingOff||!renderer.gameObject.activeInHierarchy)missing++;
+                    var current=walker.InverseTransformPoint(Pose77().MultiplyPoint3x4(WeaponGrip81(sampledRow).right77));
                     var nowLeft=walker.InverseTransformPoint(activePerson.left.wrist.position);
                     jump=Mathf.Max(jump,Vector3.Distance(previous,current));
                     leftJump=Mathf.Max(leftJump,Vector3.Distance(beforeLeft,nowLeft));
                     var er=walker.InverseTransformPoint(activePerson.right.lower.position);
                     var el=walker.InverseTransformPoint(activePerson.left.lower.position);
                     elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevR,er));
-                    if(WeaponGrip81(row).leftRadius77>0)elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevL,el));
+                    if(WeaponGrip81(sampledRow).leftRadius77>0)elbowJump=Mathf.Max(elbowJump,Vector3.Distance(prevL,el));
                     prevR=er;prevL=el;
                     previous=current;beforeLeft=nowLeft;
                 }
@@ -735,6 +747,22 @@ namespace Amherst
                 }
                 Check77(elbowJump<=.04f&&jump<.06f&&(WeaponGrip81(row).leftRadius77<=0||leftJump<.06f)&&missing==0,name+" transitions",
                     $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60");
+                if(row==10){
+                    // Follow the actual pooled renderer across both changes, including the first frame.
+                    jump=leftJump=elbowJump=0;missing=0;
+                    for(int swap=0;swap<2;swap++){
+                        sampledRow=swap==0?7:10;
+                        Arms29Draw(sampledRow);
+                        yield return end;
+                        filter=Prop77(activePerson,sampledRow,out local);
+                        if(!filter){missing++;break;}
+                        renderer=filter.GetComponent<MeshRenderer>();
+                        Sample77();
+                        for(int n=1;n<24;n++){yield return end;Sample77();}
+                    }
+                    Check77(elbowJump<=.04f&&jump<.06f&&leftJump<.06f&&missing==0,name+" swap",
+                        $"maxMm={1000*jump:F1} leftMm={1000*leftJump:F1} elbowMm={1000*elbowJump:F1} hiddenFrames={missing} hz=60");
+                }
                 Arms29Draw(0);
             }
             onFootView=false;arms30NoScope=false;
