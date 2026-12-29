@@ -255,14 +255,15 @@ namespace Amherst
                     o.on=true;o.cop=i;street13Spawn=100;
                     yield return Police28Shot(id+"holster",hip+right*1.1f+forward*.5f+up*.1f,hip,34);
                     Police28Check(!o.guns27Drawn&&o.draw77==0,id+"pistol on the belt",$"draw={o.draw77:F2}");
-                    for(float t=0;t<.6f;t+=Time.deltaTime){o.guns27Drawn=true;yield return null;}
+                    for(float t=0;t<.6f;t+=Time.deltaTime){o.guns27Drawn=true;Street13Stand(o,0);yield return null;}
                     HoldCamera(aim+(right+forward).normalized*2.4f+up*.2f,aim,38);
-                    for(int k=0;k<12;k++){o.guns27Drawn=true;yield return null;}
+                    for(int k=0;k<12;k++){o.guns27Drawn=true;Street13Stand(o,0);yield return null;}
                     float drawn=o.draw77;o.guns27Drawn=true;
                     yield return new WaitForEndOfFrame();
                     var view=CaptureView();
-                    File.WriteAllBytes(Path.Combine(police28Folder,"police28-"+id+"drawn.png"),view.EncodeToPNG());Destroy(view);ReleaseCamera();
+                    File.WriteAllBytes(Path.Combine(police28Folder,"police28-"+id+"drawn.png"),view.EncodeToPNG());Destroy(view);
                     for(float t=0;t<.8f;t+=Time.deltaTime){o.guns27Drawn=false;yield return null;}
+                    ReleaseCamera();
                     Police28Check(drawn>.95f&&o.draw77==0,id+"draws and puts it back",$"drawn={drawn:F2} after={o.draw77:F2}");
                     o.on=false;Street13Stand(o,0);
                     police28Shots=counted;
@@ -331,8 +332,8 @@ namespace Amherst
                     if(!Police28Check(Police28Stage(new Vector2(lamp.ground.x,-lamp.ground.z),out var mark),"open ground beside the lamp")){Application.Quit(3);yield break;}
                     yield return Police28Gallery(mark,false);
                     yield return Police28Gallery(mark,true);
-                    if(Valley.Has("-police28Views"))yield return Police28Traffic(road);
                     Police28Check(lamp.lit>0&&police28Shots==74,$"lamp {lamp.lit:F2}, pictures {police28Shots}/74");
+                    if(Valley.Has("-police28Views"))yield return Police28Traffic(road);
                 }
             }
             Debug.Log($"AMHERST police28 finished, {police28Fails} failed");
