@@ -29,10 +29,10 @@ namespace Amherst {
     // A lit name standing in a loaded cell (world space).
     internal struct Shops12Mark { internal Vector3 at,along,ahead; internal float width,height; internal byte cls; internal Color colour; }
     internal static class Shops12Book {
-        internal const int Early=0,Late=1,Night=2,Lamp=3,Glass=4,Fronts128Glass=5,Slots=6;
+        internal const int Early=0,Late=1,Night=2,Lamp=3,Glass=4,Fronts128Glass=5,Fronts129Paint=6,Slots=7;
         internal const string Fronts128Slot="fronts128_pane";
         internal const int WallPack=4;               // a mark's class only: the lamp on a service wall
-        internal static readonly string[] SlotNames={"sign_early","sign_late","sign_night","sign_lamp","shopfront",Fronts128Slot};
+        internal static readonly string[] SlotNames={"sign_early","sign_late","sign_night","sign_lamp","shopfront",Fronts128Slot,"paint"};
         internal static Dictionary<long,Shops12Building> buildings;
         internal static int First=-1;                 // fabric slot number of sign_early once the materials exist
         internal static bool rooms;                   // the shop glass shader is in this player
@@ -319,7 +319,11 @@ namespace Amherst {
                 if(slot>=0){slots.Add(slot);all.Add(add);}
             }
             Extra(paint,"paint");Extra(metal,"metal");
-            if(fronts128Glass.Count!=0)moved[Shops12Book.Fronts128Glass]=fronts128Glass;
+            if(fronts128Glass.Count!=0){
+                // Swap the page's paint in place so the displays share its draw.
+                for(int k=0;k<slots.Count;k++)if(set.slots[slots[k]]=="paint")slots[k]=Shops12Book.First+Shops12Book.Fronts129Paint;
+                moved[Shops12Book.Fronts128Glass]=fronts128Glass;
+            }
             for(int k=0;k<Shops12Book.Slots;k++)if(moved[k]!=null){slots.Add(Shops12Book.First+k);all.Add(moved[k]);}
             int total=0;
             foreach(var list in all)total+=list.Count;
