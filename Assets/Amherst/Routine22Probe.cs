@@ -80,6 +80,110 @@ namespace Amherst
             foreach (var f in folks) if (f.alive && f.jogger && (f.wear&Worker22)==0) n++;
             return n;
         }
+
+        struct Lunch125Sample
+        {
+            internal int arrivals, students, dogs, assigned, returning, busy, seen;
+            internal int closed, blocked, taken, missed, targets, approaches, carriers;
+        }
+        Lunch125Sample lunch125Sample;
+        bool lunch125Watching;
+        sealed partial class Folk
+        {
+            internal float lunch125Start;
+        }
+        partial void Lunch125Note(Lunch125Event what, Folk f)
+        {
+            if (!lunch125Watching) return;
+            ref var s = ref lunch125Sample;
+            switch (what)
+            {
+                case Lunch125Event.Arrival: s.arrivals++; break;
+                case Lunch125Event.Student: s.students++; break;
+                case Lunch125Event.Dog: s.dogs++; break;
+                case Lunch125Event.Assigned: s.assigned++; break;
+                case Lunch125Event.Returning: s.returning++; break;
+                case Lunch125Event.Busy: s.busy++; break;
+                case Lunch125Event.Seen: s.seen++; break;
+                case Lunch125Event.Closed: s.closed++; break;
+                case Lunch125Event.Blocked: s.blocked++; break;
+                case Lunch125Event.Taken: s.taken++; break;
+                case Lunch125Event.Missed: s.missed++; break;
+                case Lunch125Event.Target:
+                    s.targets++;
+                    f.lunch125Start = (f.map-f.face).magnitude;
+                    break;
+                case Lunch125Event.Step:
+                    // A timer expiring at a wall is not an approach.
+                    float left = (f.map-f.face).magnitude;
+                    if (left > 1.4f || f.lunch125Start-left < 1.5f) break;
+                    f.lunch125Start = 0;
+                    s.approaches++;
+                    if ((f.wear&Lunch22)!=0 && (f.wear&Lunch125Bags)!=0) s.carriers++;
+                    break;
+            }
+        }
+        void Lunch125Report()
+        {
+            var s = lunch125Sample;
+            Debug.Log($"PROBE INFO lunch125 {Valley.Hour:F2} eligible arrivals={s.arrivals} students={s.students} dogs={s.dogs} " +
+                $"new lunch={s.assigned} existing walkers={s.returning} flags={Count22(Lunch22)} moving={Count22(Lunch22,true)} " +
+                $"targets={s.targets} approaches={s.approaches} lunch approaches={s.carriers} " +
+                $"rejections busy={s.busy} seen={s.seen} closed={s.closed} blocked={s.blocked} taken={s.taken} no target={s.missed}");
+            lunch125Sample = default;
+        }
+
+        // Prefer a visit in the original view. Only move the camera after
+        // both stationary samples, without placing or steering the walker.
+        IEnumerator Lunch125Pictures(Vector2 centre)
+        {
+            int remaining=480;
+            while (lunch125Watching || remaining-->0)
+            {
+                yield return null;
+                foreach (var f in folks)
+                {
+                    if (!f.alive || f.visit71<=0 || (f.wear&Lunch22)==0 || (f.wear&Lunch125Bags)==0 ||
+                        (f.face-centre).sqrMagnitude>70*70 || (f.map-f.face).sqrMagnitude<3.5f*3.5f) continue;
+                    int shop=f.lunch125Shop-1;
+                    if (shop<0 || !ShopOpen71(shop)) continue;
+                    int id=f.id;
+                    var door=fronts[shop].door;
+                    var aim=f.face;
+                    if (pictures22!=null)
+                    {
+                        if (lunch125Watching)
+                        {
+                            if (!Valley.Visible(data.World(f.map,1),0) || !Valley.Visible(data.World(door,1),0) ||
+                                !Street13Line(FolkEye,f.map) || !Street13Line(FolkEye,door)) continue;
+                        }
+                        else
+                        {
+                            var mid=(door+f.map)*.5f;
+                            var eye=mid+(fronts[shop].lane-door).normalized*7;
+                            if (town.InBuilding(eye) || !Street13Line(eye,f.map)) continue;
+                            yield return RoutineWatch22(eye,mid,2);
+                        }
+                        yield return Picture22("lunch125-walk");
+                    }
+                    float start=(f.map-door).magnitude;
+                    for (int i=0;i<165 && f.alive && f.id==id && f.visit71>0 && f.face==aim;i++)
+                    {
+                        float left=(f.map-door).magnitude;
+                        if ((f.map-aim).sqrMagnitude<=1.4f*1.4f && start-left>=1.5f && (f.wear&Lunch22)!=0 && ShopOpen71(shop) &&
+                            (pictures22==null || Valley.Visible(data.World(f.map,1),0) && Street13Line(FolkEye,f.map)))
+                        {
+                            Check22(true,"lunch125 open shop",$"id={id} front={shop} distance={start:F2} to {left:F2} m");
+                            yield return Picture22("lunch125-door");
+                            yield break;
+                        }
+                        yield return null;
+                    }
+                    break;
+                }
+            }
+            Check22(false,"lunch125 open shop","no completed approach on the block");
+        }
         // A camera cut greater than 45 m clears the walk simulation. Come
         // round to the subject in small steps so its actual identity survives.
         IEnumerator RoutineWatch22(Vector2 eye,Vector2 target,float height=2.5f)
@@ -127,6 +231,8 @@ namespace Amherst
             // The old fixed place is inside a wall since the streets have their real widths.
             if (ProbePavement22(centre,out var walk22,out _)) { centre=walk22; yield return Visit22(centre,1,11); }
             // Keep the camera and residents in place through the lunch rush.
+            lunch125Watching = true;
+            var lunch125Pictures = StartCoroutine(Lunch125Pictures(centre));
             const int samples62=100;
             int before62=0,lunch62=0;
             for(int period62=0;period62<2;period62++)
@@ -145,10 +251,15 @@ namespace Amherst
                     else lunch62+=folkAlive;
                 }
                 Debug.Log($"PROBE INFO downtown {Valley.Hour:F2} mean={(period62==0?before62:lunch62)/(float)samples62:F2} target={folkTarget} moving lunch={Count22(Lunch22,true)}");
+                Lunch125Report();
+                if (period62==0 && pictures22!=null) yield return Shot(Path.Combine(pictures22,"routine22-lunch125-before"));
             }
             int lunch=folkAlive;
             Check22(lunch62>before62 && Count22(Lunch22,true)>2,"downtown lunch",$"{before62/(float)samples62:F2} to {lunch62/(float)samples62:F2}");
             yield return Picture22("lunch");
+            lunch125Watching = false;
+            yield return lunch125Pictures;
+            yield return SampleCost22("downtown lunch");
             yield return Visit22(centre,1,1.25f);
             Check22(folkAlive<lunch/3 && folkTarget<=2,"after midnight",$"alive={folkAlive} target={folkTarget}");
             yield return Visit22(campus,1,7.5f);
