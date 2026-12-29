@@ -132,7 +132,7 @@ namespace Amherst
 
         void FootTick76(){
             if(coop16Client||street13Stars<=0||street13Outcome!=0)return;
-            bool engage=Feet13&&!Inside73()&&!Heat21Unknown&&heat21Give!=2;
+            bool engage=PoliceFoot86&&!Inside73()&&!Heat21Unknown&&heat21Give!=2;
             for(int i=0;i<street13Officers.Length;i++){
                 var o=street13Officers[i];
                 if(!FootUp76(o)||o.clock<o.check76||street13Cops[o.cop].who!=Coop29Quarry)continue;
