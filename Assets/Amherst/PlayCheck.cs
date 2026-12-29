@@ -182,6 +182,7 @@ namespace Amherst
             "-gore80Probe",
             "-ground96Probe",
             "-odd84Probe",
+            "-lord124Probe",
             "-pond84Probe","-park100Probe",
             "-road84Probe",
             "-town84Probe",

@@ -33,7 +33,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Quest84First=20,Quest84Count=20;
+        internal const int Quest84First=20,Quest84Count=21;
         const string Quest84Key="amherst.quests84.v1";
 
         // One object per quest, made once. Its fields are the state of the quest that runs, and Begin resets them.
@@ -97,6 +97,7 @@ namespace Amherst
         internal bool Done84(string id)=>done84.Contains(id);
         // A robbery is no quest: Events20Mugger.cs keeps its own rules.
         void Mark84(int kind){
+            if(kind==Lord124Kind&&Lord124Mask!=31)return;
             if(kind==Events20Mugger||forced84||Id84(kind) is not string id||!done84.Add(id))return;
             Events16Save();
         }
