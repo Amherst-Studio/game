@@ -13,7 +13,8 @@ namespace Amherst
             foreach(var o in street13Officers){
                 if(o==null||!o.on||o.guns27Dead)continue;
                 var rel=o.map-player;
-                if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
+                if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f||
+                    !Fix126Reach(walker.position,data.World(o.map,town.WalkLift(o.map)),reach,o.rag!=null||o.coop29Down>0))continue;
                 if(!Fight30ReportOfficer(o,kind,dir))Coop29StrikeOfficer(o,row,kind,dir);
                 return true;
             }

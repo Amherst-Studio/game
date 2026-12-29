@@ -188,7 +188,7 @@ namespace Amherst
             CrossRay70(muzzle,out var from,out var dir,out float least);
             float spread=CrossSpread70();
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
-            int struck=0,puffs=0;
+            int struck=0,puffs=0,yards=0;
             Guns27Hit air73=default,net124Surface=default;
             var obstruction=CrossBarrel70(muzzle);
             float central=r.range;bool switched=false;
@@ -198,6 +198,10 @@ namespace Amherst
                 if(pellet==0){
                     central=hit.kind==0?r.range:hit.distance;
                     switched=Switch30Hit(from,dir,least,central);
+                }
+                if(!coop16Client&&!switched){
+                    var path=hit.kind==0?way*r.range:hit.point-muzzle;
+                    yards=Factions28Shot(muzzle,path.normalized,path.magnitude,hit.kind!=0,yards);
                 }
                 if(hit.kind==Net124QuestHit){
                     if(!switched)Events16Host.Live?.TownImpact84(this,hit.index,row,hit.head);
@@ -234,7 +238,6 @@ namespace Amherst
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
             if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}
-            Factions28Shot(from,dir,central);
             if(coop16Client)Coop29FlushShots();
             if(coop16On&&Coop29Host)coop29Sequence=(coop29Sequence+1)&255;
             var fired=new Coop29Fired{index=Coop16Me,weapon=r.wire,seq=coop29Sequence,x=muzzle.x,y=muzzle.y,z=muzzle.z,

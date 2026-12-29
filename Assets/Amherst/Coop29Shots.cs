@@ -137,9 +137,9 @@ namespace Amherst
             float best=other<0?reach*reach:(folks[other].map-player).sqrMagnitude;
             for(int i=0;i<coop16Guests.Length;i++){
                 if(i==Coop16Me||!Coop29Exposed(i))continue;
-                var rel=coop16Guests[i].map-player;
-                if(rel.sqrMagnitude>=best||Vector2.Dot(rel.normalized,dir)<.2f)continue;
-                if(!Guns27Sight(Guns27Chest(player,1),Guns27Chest(player+rel,1)))continue;
+                if(!coop16Guests[i].track.Sample(Coop16Now,out var foot,out _))continue;
+                var rel=Move10Map(foot)-player;
+                if(rel.sqrMagnitude>=best||Vector2.Dot(rel.normalized,dir)<.2f||!Fix126Reach(walker.position,foot,reach))continue;
                 best=rel.sqrMagnitude;seat=i;
             }
             if(seat<0)return false;
@@ -182,8 +182,14 @@ namespace Amherst
             if(!Coop29Where(blow.target,blow.index,blow.seen,out var at,out _))return;
             var rel=Move10Map(at)-(rolling70?g.bailMap70:g.map);
             var dir=Direction(blow.yaw);
-            if(rel.sqrMagnitude>(carHit?36:3.2f*3.2f)||!carHit&&!kick&&Vector2.Dot(rel,dir)<-.25f)return;
-            if(!carHit&&!Guns27Sight(Guns27Chest(g.map,1),at+Vector3.up*1.25f))return;
+            if(carHit?rel.sqrMagnitude>36:!kick&&Vector2.Dot(rel,dir)<-.25f)return;
+            int slot=blow.target==1?Coop29Victim(blow.index):-1;
+            if(!carHit){
+                var officer=blow.target==2?street13Officers[blow.index]:null;
+                bool down=kick||slot>=0&&(folks[slot].rag!=null||folks[slot].coop29Down>0)||
+                    officer!=null&&(officer.rag!=null||officer.coop29Down>0);
+                if(!Fix126Reach(Fix126GuestFeet(seat),at,kick?3.2f:Arms29.Rows[row].range,down))return;
+            }
             double next=carHit?0:Coop16Now+(kick?.65:Arms29.Rows[row].swing*.7);
             if(blow.target==5){
                 if(carHit||seat==blow.index||(kick?!Coop29Prone(blow.index):!Coop29Exposed(blow.index)))return;
@@ -201,7 +207,6 @@ namespace Amherst
                     Coop29StrikeOfficer(o,row,kind,dir);
                     return;
                 }
-                int slot=Coop29Victim(blow.index);
                 if(slot<0)return;
                 var f=folks[slot];
                 if(Guns27Dead(f))return;
@@ -234,6 +239,8 @@ namespace Amherst
         // Each trigger sends one muzzle. Only simultaneous pellets share it.
         static float Coop29Azimuth(Vector3 v)=>Mathf.Atan2(v.x,v.z);
         static float Coop29Elevation(Vector3 v)=>Mathf.Atan2(v.y,Mathf.Sqrt(v.x*v.x+v.z*v.z));
+        // The spare ray bit keeps a yard index separate from crowd IDs and keeper routing.
+        const int Fix126Gang=16;
         void Coop29RayAt(int row,Vector3 muzzle,Vector3 dir,Guns27Hit hit){
             ref var s=ref coop29BatchShot;
             int weapon=Arms29.Rows[row].wire;
@@ -243,8 +250,11 @@ namespace Amherst
             }
             int what=hit.kind,index=hit.index,seen=0;
             if(what==1){
-                if(Factions28Member(folks[index])){what=0;index=0;} // message 12 owns this hit
-                else{
+                if(Factions28Member(folks[index])){
+                    what=Fix126Gang;index=folks[index].faction28-1;
+                    seen=Coop29Shown(factions28NetTracks[index]);
+                    if(seen==0)seen=factions28NetStamp[index/6];
+                }else{
                     seen=Coop29OwnCrowd?Coop16Stamp:Coop29Shown(coop16FolkTracks[index]);
                     index=folks[index].id&65535;
                 }
@@ -279,12 +289,18 @@ namespace Amherst
         }
         bool Coop29Rewind(in Coop29Ray ray,Vector3 muzzle,Vector3 dir,float range,bool local,out Guns27Hit hit){
             hit=default;
-            int kind=ray.what&7,index=ray.index;
-            if(kind!=1&&kind!=2&&kind!=5||ray.distance>range*100||kind==5&&!Coop29Exposed(index))return false;
+            int kind=ray.what&~8,index=ray.index;
+            if(kind!=1&&kind!=2&&kind!=5&&kind!=Fix126Gang||ray.distance>range*100||kind==5&&!Coop29Exposed(index))return false;
             float scale=1,wide=1;
             int slot=index;
             Vector3 foot;
-            if(local&&kind==1){
+            bool down=false;
+            if(kind==Fix126Gang){
+                if((uint)index>=12||Factions28FightOff||Factions28NetOff)return false;
+                var m=factions28Members[index];
+                if(!m.present||m.dead||!factions28NetTracks[index].Coop29At(index,ray.seen,Coop16Now,out foot,out _))return false;
+                scale=wide=factions28Scale[index];down=m.down;
+            }else if(local&&kind==1){
                 slot=Coop29Victim(index);
                 if(slot<0)return false;
                 foot=data.World(folks[slot].map,folks[slot].lift);
@@ -294,7 +310,6 @@ namespace Amherst
 #endif
                 return false;
             }
-            bool down=false;
             if(kind==1){
                 if(!local)slot=Coop29Victim(index);
                 if(slot<0)return false;
@@ -337,13 +352,17 @@ namespace Amherst
             }
             var fired=new Coop29Fired{index=seat,weapon=s.weapon,seq=s.seq,x=s.x,y=s.y,z=s.z,yaw=s.yaw,pitch=s.pitch,
                 distance=Math.Min(s.rays[0].distance,(int)(gun.range*100))};
-            int count=0;
+            int count=0,yards=0;
             bool crowd=false;
             for(int i=0;i<s.n;i++){
-                var ray=s.rays[i];int kind=ray.what&7;
+                var ray=s.rays[i];int kind=ray.what&~8;
                 if(kind==1)crowd=true;
-                if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
+                if(Coop29Host){
+                    bool impact=kind!=0&&ray.distance<=gun.range*100;
+                    yards=Factions28Shot(muzzle,dir,Mathf.Min(gun.range,ray.distance*.01f),impact,yards,seat);
+                }
+                if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 if(kind==7&&Coop29Host){RemoteHit81(ray.index,seat,muzzle,dir,gun.range);continue;}
                 if(kind==6&&Coop29Host){
                     if(RewindHeli73(ray,muzzle,dir,gun.range,out var air73)&&Hit73(air73,row,seat))
@@ -368,17 +387,20 @@ namespace Amherst
             try{
                 if(!kept.active)return;
                 Coop29Noise(seat,row);
-                if(Coop29Host)Factions28Shot(muzzle,Quaternion.Euler(-s.pitch*Mathf.Rad2Deg,s.yaw*Mathf.Rad2Deg,0)*Vector3.forward,
-                    Mathf.Min(gun.range,fired.distance*.01f));
                 for(int i=0;i<count;i++){
                     var hit=coop29Hits[i];
-                    if(hit.kind==5)continue;
+                    if(hit.kind==5||hit.kind==Fix126Gang)continue;
                     Guns27Land(hit,(hit.point-muzzle).normalized,Mathf.Min(Arms29.ShotLimit,coop29Damage[i]),row);
                     Coop29Confirm(ref fired,hit);
                 }
             }finally{Coop29Back(kept);}
             for(int i=0;i<count;i++){
                 var hit=coop29Hits[i];
+                if(hit.kind==Fix126Gang){
+                    var how=hit.head?Faction28Hit.Head:Faction28Hit.Bullet;
+                    int harm=Mathf.RoundToInt(Mathf.Min(Arms29.ShotLimit,coop29Damage[i]));
+                    if(harm>0)Factions28Struck(hit.index,how,seat,Move10Map(hit.point-muzzle).normalized,0,true,harm);
+                }
                 if(hit.kind==5&&Coop29HurtPlayer(hit.index,Mathf.Min(Arms29.ShotLimit,coop29Damage[i]),gun.how,seat,
                     Heading(Move10Map(hit.point-muzzle)),hit.head))Coop29Confirm(ref fired,hit);
             }

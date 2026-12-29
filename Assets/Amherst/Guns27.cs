@@ -87,6 +87,7 @@ namespace Amherst
             o.guns27Hurt+=damage;
             FootHit76(o,o.guns27Hurt>=Guns27Health);
             if(o.guns27Hurt<Guns27Health)return false;
+            int row81=o.carbine81?Arms29.Carbine81:7;
             if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             o.guns27Dead=true;o.guns27DiedAt=Valley.Time;o.arrest=0;o.guns27Drawn=false;guns27Kills++;
             if(o.rag==null){
@@ -94,7 +95,6 @@ namespace Amherst
                 if(o.rag==null){Guns27FreeRag();Street13Floor(o,push);}
                 if(o.rag==null)o.rig.body.rotation=o.rig.body.rotation*Quaternion.Euler(-90,0,0);
             }
-            int row81=o.carbine81?Arms29.Carbine81:7;
             Guns27DropAt(o.map,Arms29.Rows[row81].officerDrop,row81);
             return true;
         }
@@ -104,7 +104,7 @@ namespace Amherst
             for(int i=0;i<folks.Length;i++)
                 if(folks[i].alive&&Guns27Dead(folks[i])&&folks[i].rag!=null&&folks[i].guns27DiedAt<at){at=folks[i].guns27DiedAt;oldest=i;}
             if(oldest>=0){FolkRemove(oldest);return;}
-            foreach(var o in street13Officers)if(o!=null&&o.on&&o.guns27Dead){Guns27Bury(o);return;}
+            foreach(var o in street13Officers)if(o!=null&&o.on&&o.guns27Dead&&o.rag is {used:true}){Guns27Bury(o);return;}
         }
         // A car ran into somebody (Rag10Folk.cs).
         void Guns27RunDown(int slot,Rigidbody body,float speedIn){
