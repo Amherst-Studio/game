@@ -27,6 +27,7 @@ namespace Amherst
             public bool driveway, asked, seeking;
             public bool reckless71, forget71, pickup71, late71;
             public int laneSignal71;
+            public float yield89,stop89;
             public float headway71, throttle71, brake71, acceleration71, impatient71, coast71;
             public bool Priority => job>=Job22.Police && job<=Job22.Fire;
             public bool Special => job==Job22.Bus || job==Job22.Fire || job==Job22.Tractor;
@@ -276,7 +277,7 @@ namespace Amherst
                 if((side==0 || c.curving) && c.planned && c.exit!=null && c.turnKind!=0 && (c.curving || junction<=TurnEntry(c)+Mathf.Max(9,c.speed*lead) ||
                     m.blink==c.turnKind))side=c.turnKind;
                 if(side==0)side=LaneSignal22(c,at);
-                if(side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
+                if(c.crash8Past==0&&c.crash8Swerve==0&&side!=3&&(m.forget71||m.reckless71&&m.laneSignal71!=0))side=0;
                 Indicate22(ref m,side,dt);
             }
             EndCost22(mark);
@@ -295,6 +296,10 @@ namespace Amherst
             // walker or queue limit, or overrides a pre-existing hard stop.
             float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
             desired=Mathf.Min(desired,Mathf.Max(m.cap,c.speed-dt*rate));
+            if(m.yield89>0){
+                m.yield89-=dt;
+                desired=Mathf.Min(desired,YieldSpeed89(c));
+            }
             // Honk at a sleeping leader only after its light has turned green.
             var leader=c.speed<.2f&&c.waitReason62=="following"&&c.hornIn<=0?ById22(c.waitUid62):null;
             m.impatient71=leader!=null&&leader.driver.green71>0?m.impatient71+dt:0;

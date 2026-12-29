@@ -807,7 +807,9 @@ namespace Amherst
                     if(along<(k==0?.05f:0)||along>size)continue;
                     float facing=Vector2.Dot(tangent,other.forward);
                     float side=Mathf.Abs(rel.x*tangent.y-rel.y*tangent.x);
-                    if(side>(Mathf.Abs(facing)>.8f?1.9f:2.3f))continue;
+                    bool stoppedService=facing>.8f&&other.speed<.2f&&(other.gone||Unloading22(other));
+                    float clearance=stoppedService?.5f*(BodyWidth(car)+BodyWidth(other))+.7f:Mathf.Abs(facing)>.8f?1.9f:2.3f;
+                    if(side>clearance)continue;
                     float gap=k*PathStep+along;
                     // Nose to flank, both standing: after 20 s one of the two goes, always the same one.
                     if(facing<.5f&&(gap>14||car.stuck>20&&car.uid<other.uid))break;
@@ -815,6 +817,12 @@ namespace Amherst
                     if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
                     // Keep steering room even after a driver abandons the wreck and Life21Queue ends.
                     float space=other.life21!=0&&other.crash8!=0?3.25f:Gap22(car,lead);
+                    // Leave a steering arc before the rear bumper, even for a long bus.
+                    if(stoppedService){
+                        float stop=RunUp89(BodyLength(car),BodyLength(other));
+                        space=Mathf.Max(space,stop-7.25f);
+                        if(car.speed>3&&car.speed*car.speed>12*Mathf.Max(0,gap-stop))wait=true;
+                    }
                     float queue=QueueSpeed(gap-space,lead);
                     if(queue<following&&queue<.2f){
                         car.meeting.blocker=car.waitUid62=other.uid;
@@ -882,6 +890,7 @@ namespace Amherst
             float free=StreamPace(car,Cruise71(car,mph));
             Guns27Rush(car,dt,ref free);    // shots nearby (Guns27Aim.cs)
             float desired=Mathf.Min(signal,free);
+            if(car.crash8Past>0)desired=Mathf.Min(desired,PassSpeed89);
             float pace=Mathf.Min(following,car.curving?float.PositiveInfinity:BendLimit(car));
             pace=Mathf.Min(pace,Junction(car,slot,signal,dt));
             if(car.planned&&car.exit==null&&data.controls.direction[car.road.id]==0)
@@ -959,7 +968,7 @@ namespace Amherst
                     car.gone=car.braking=true;car.speed=0;return;
                 }
             }
-            LaneStep71(car,meters,dt);
+            if(car.crash8Past==0&&car.crash8Swerve==0)LaneStep71(car,meters,dt);
             MoveCar(car,meters);
             if(car.recover79>0){
                 car.lane=car.at18;car.traveled=car.odo79;

@@ -18,11 +18,13 @@ namespace Amherst
         void RequestRoom22(Neighbor c){
             ref var m=ref c.manners22;
             if(c.ride14 || c.crash8!=0 || c.gone || c.life21!=0)return;
-            if(m.Priority || m.job==Job22.Delivery || m.move==Move22.Merge || m.move==Move22.GiveWay || Courier22(c))
+            if(m.Priority || m.job==Job22.Delivery && m.move==Move22.Approach || m.move==Move22.Merge || m.move==Move22.GiveWay)
                 requests22[requestCount22++]=c;
         }
         bool Unloading22(Neighbor c){
-            if(!Courier22(c))return c.manners22.job==Job22.Delivery && c.manners22.move==Move22.Dwell;
+            if(c.duty22==Duty22.None)return c.manners22.move==Move22.Dwell &&
+                (c.manners22.job==Job22.Delivery || c.manners22.job==Job22.Bus);
+            if(c.duty22==Duty22.Bus)return false; // The school stop protects crossing children.
             var r=rounds22[(int)c.duty22-1];
             return r.car==c && r.HasCar && r.parked;
         }
@@ -191,6 +193,8 @@ namespace Amherst
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
                 if(o==c || o.deck!=c.deck)continue;
+                // Finish the pass before the bus or van pulls away from its stop.
+                if(o.crash8Past==c.uid)return false;
                 var v=o.lane-at;
                 if(v.sqrMagnitude>48*48)continue;
                 float a=Vector2.Dot(v,f);
@@ -269,8 +273,7 @@ namespace Amherst
                 var o=requests22[i];
                 if(o==c || o.deck!=c.deck || o.crash8!=0 || o.ride14 || o.life21!=0)continue;
                 ref var b=ref o.manners22;
-                bool stoppedVan=Unloading22(o);
-                bool unloading=stoppedVan || b.job==Job22.Delivery && b.move==Move22.Approach;
+                bool unloading=b.job==Job22.Delivery && b.move==Move22.Approach;
                 if(!b.Priority && b.move!=Move22.Merge && b.move!=Move22.GiveWay && !unloading)continue;
                 v=o.lane-c.lane;
                 if(v.sqrMagnitude>62*62)continue;
@@ -297,10 +300,10 @@ namespace Amherst
                     // Hold enough space for the signalling interval and steering
                     // arc, even if oncoming traffic makes us wait for a gap.
                     float room=ahead+(b.move==Move22.Approach?Mathf.Max(0,b.left):0);
-                    m.offer=.32f;m.offerCap=Mathf.Sqrt(5.4f*Mathf.Max(0,room-13.5f));
+                    m.offer=.32f;m.offerCap=Mathf.Sqrt(5.4f*Mathf.Max(0,room-(unloading?RunUp89(BodyLength(c),BodyLength(o)):13.5f)));
                     m.cap=Mathf.Min(m.cap,m.offerCap);
                 }
-                if((stoppedVan || m.Priority && b.move==Move22.GiveWay) &&
+                if(m.Priority && b.move==Move22.GiveWay &&
                     ahead<24 && side<2){
                     float want=Mathf.Min(-1.35f,side-(BodyWidth(c)+BodyWidth(o))*.5f-.61f);
                     Pass22(c,at,o.uid,o.lane,ahead,want,junction);
@@ -355,7 +358,7 @@ namespace Amherst
                     }
                     break;
                 case Move22.Merge:
-                    if(m.delay>0 || m.shift!=0 && !MergeRoom22(c)){m.cap=0;break;}
+                    if(m.delay>0 || (m.shift!=0 || m.job==Job22.Bus || m.job==Job22.Delivery) && !MergeRoom22(c)){m.cap=0;break;}
                     m.next=c.traveled+(m.job==Job22.Bus?65:170);m.seeking=false;
                     Back22(ref m);m.delay=0;
                     break;
@@ -368,7 +371,7 @@ namespace Amherst
                     m.cap=Mathf.Min(m.cap,m.delay>0 && c.speed<.5f?0:m.Priority?8.2f:4.8f);
                     bool gone=m.passing!=PlayerPass22 && (other==null || other.gone || other.crash8!=0 || other.ride14);
                     bool moving=m.passing==PlayerPass22?walking || Mathf.Abs(speed)>1:
-                        other!=null && !m.Priority && (other.speed>1 || !Unloading22(other));
+                        other!=null && !m.Priority && other.speed>1;
                     // Abandon an uncommitted pass if the obstruction moves.
                     // Alongside it, wait for room instead of cutting across it.
                     if(ahead< -7 || ahead>30 || gone || (m.obstacle-c.lane).sqrMagnitude>36*36 ||
