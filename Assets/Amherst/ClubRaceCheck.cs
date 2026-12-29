@@ -70,7 +70,7 @@ namespace Amherst
         // RouteBetween follows the right lane. For a pass, aim relative to the
         // local road center so the offset survives changes to the lane width.
         internal float ClubCruise,ClubCornerLimit,ClubBrakeRate;
-        float clubLine,clubMerge,clubExit;
+        float clubLine,clubMerge,clubExit,clubBend;
         int clubTrace;
         // Score a set of possible lines against the same obstacle shapes and
         // vehicle list used by the game. Only the pilot reads these scores.
@@ -79,14 +79,18 @@ namespace Amherst
             // Hold the chosen side during a pass. An intersection can match
             // the crossing street instead, so carry the lane through it.
             float pass=Mathf.InverseLerp(clubMerge+23,clubMerge,along);
+            // On the long sweeping section set up outside the traffic stream
+            // before turning in. Finish the pass well before the hairpin.
+            float sweep=clubBend==0?0:Mathf.InverseLerp(274,310,along)*Mathf.InverseLerp(459,421,along);
             float lane=Mathf.Lerp(clubExit,clubLine,pass)*Mathf.InverseLerp(34,10,bendAhead);
+            lane=Mathf.Lerp(lane,clubBend,sweep);
             if(!RoadNear(target,out var road)||road.distance>6||
                Mathf.Abs(Vector2.Dot(forward,WorldData.Direction(road.heading)))<.8f)
                 return target+right*(lane-1.8f);
             float current=Vector2.Dot(player-road.point,right);
             // Once between the streams, switching shoulders is too abrupt
             // at speed. Stay near the centre until there is room to turn.
-            float reach=Mathf.Lerp(1.35f,4.5f,pass);
+            float reach=Mathf.Lerp(1.35f,4.5f,Mathf.Max(pass,sweep));
             float Offset(int j)=>(j-10)*.45f;
             for(int j=0;j<clubCosts.Length;j++){
                 float x=Offset(j);
@@ -223,25 +227,40 @@ namespace Amherst
                 foreach(int id in new[]{2,5}){
                     // Vary the point at which the driver tucks back in after
                     // passing the three rivals. The mission still owns the road.
-                    foreach(var plan in new[]{
-                        (cruise:42.5f,line:-4.5f,merge:42f,exit:0f,corner:132f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,corner:136f,brake:16f),
-                        (cruise:41.5f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:17f),
-                        (cruise:43.5f,line:4.5f,merge:48f,exit:0f,corner:132f,brake:16f),
-                        (cruise:42f,line:-4.5f,merge:44f,exit:-.45f,corner:136f,brake:16f),
-                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,corner:135f,brake:17f),
-                        (cruise:44f,line:-4.5f,merge:40f,exit:0f,corner:130f,brake:16f),
-                        (cruise:42f,line:4.5f,merge:50f,exit:-.45f,corner:140f,brake:16f),
-                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,corner:135f,brake:16f),
-                        (cruise:43f,line:4.5f,merge:63f,exit:0f,corner:135f,brake:17f),
-                        (cruise:42.5f,line:-4.5f,merge:47f,exit:.45f,corner:132f,brake:16f),
-                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,corner:130f,brake:16f)
-                    }){
+                    var plans=id==2?new[]{
+                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:-4.5f,corner:135f,brake:16f),
+                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:4.5f,corner:135f,brake:17f),
+                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:4.5f,corner:135f,brake:16f),
+                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:-4.5f,corner:135f,brake:17f),
+                        (cruise:42f,line:4.5f,merge:56f,exit:.45f,bend:-1.35f,corner:140f,brake:16f),
+                        (cruise:43.5f,line:4.5f,merge:53f,exit:0f,bend:4.5f,corner:134f,brake:16f),
+                        (cruise:42.5f,line:4.5f,merge:56f,exit:.45f,bend:-4.05f,corner:126f,brake:17f),
+                        (cruise:42f,line:4.5f,merge:56f,exit:.45f,bend:4.05f,corner:136f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:54f,exit:.45f,bend:-4.5f,corner:128f,brake:15f),
+                        (cruise:44f,line:4.5f,merge:56f,exit:-.45f,bend:4.5f,corner:125f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:58f,exit:.45f,bend:-1.35f,corner:130f,brake:16f),
+                        (cruise:42f,line:4.5f,merge:53f,exit:.45f,bend:1.35f,corner:135f,brake:17f)
+                    }:new[]{
+                        (cruise:42.5f,line:-4.5f,merge:42f,exit:0f,bend:0f,corner:132f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:56f,exit:.45f,bend:0f,corner:136f,brake:16f),
+                        (cruise:41.5f,line:-4.5f,merge:49f,exit:.45f,bend:0f,corner:135f,brake:17f),
+                        (cruise:43.5f,line:4.5f,merge:48f,exit:0f,bend:0f,corner:132f,brake:16f),
+                        (cruise:42f,line:-4.5f,merge:44f,exit:-.45f,bend:0f,corner:136f,brake:16f),
+                        (cruise:41.5f,line:4.5f,merge:54f,exit:.45f,bend:0f,corner:135f,brake:17f),
+                        (cruise:44f,line:-4.5f,merge:40f,exit:0f,bend:0f,corner:130f,brake:16f),
+                        (cruise:42f,line:4.5f,merge:50f,exit:-.45f,bend:0f,corner:140f,brake:16f),
+                        (cruise:40f,line:-4.5f,merge:49f,exit:.45f,bend:0f,corner:135f,brake:16f),
+                        (cruise:43f,line:4.5f,merge:63f,exit:0f,bend:0f,corner:135f,brake:17f),
+                        (cruise:42.5f,line:-4.5f,merge:47f,exit:.45f,bend:0f,corner:132f,brake:16f),
+                        (cruise:44f,line:4.5f,merge:50f,exit:.45f,bend:0f,corner:130f,brake:16f)
+                    };
+                    foreach(var plan in plans){
                         while(street13Outcome!=0)yield return null;
                         street13Health=Street13MaxHealth;
                         clubLine=plan.line;
                         clubMerge=plan.merge;
                         clubExit=plan.exit;
+                        clubBend=plan.bend;
                         ClubCruise=plan.cruise;
                         ClubCornerLimit=plan.corner;
                         ClubBrakeRate=plan.brake;
@@ -306,7 +325,7 @@ namespace Amherst
             clubRace=host;
             float begin=Time.fixedTime;
             int lastGate=0;
-            Debug.Log($"CLUBRACE start {host.ClubName(id)} {host.ClubLength:F0} m gates {gates} {tune18.Power/1000:F1} kW traffic {!trafficNone} cars {traffic.Count} line {clubLine} cruise {ClubCruise}");
+            Debug.Log($"CLUBRACE start {host.ClubName(id)} {host.ClubLength:F0} m gates {gates} {tune18.Power/1000:F1} kW traffic {!trafficNone} cars {traffic.Count} line {clubLine} cruise {ClubCruise} merge {clubMerge} sweep {clubBend}");
             while(host.ClubRacing&&Time.fixedTime-begin<90){
                 if(lastHit!=Side15Impacts){
                     lastHit=Side15Impacts;
