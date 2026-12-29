@@ -33,7 +33,7 @@ namespace Amherst
                 case "shotgun":parts.Add("Barrels");break;
                 case "revolver":parts.Add("Cylinder");parts.Add("Hammer");parts.Add("Trigger");break;
                 case "rifle":parts.Add("Bolt");parts.Add("Trigger");break;
-                case "smg":parts.Add("Bolt");parts.Add("Magazine");parts.Add("Trigger");break;
+                case "carbine":case "smg":parts.Add("Bolt");parts.Add("Magazine");parts.Add("Trigger");break;
             }
             return parts;
         }

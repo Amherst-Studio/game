@@ -25,7 +25,7 @@ namespace Amherst
             internal float draw77;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
-        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }
+        struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;internal int row81;public float age,yaw; }
         readonly Guns27Drop[] guns27Drops=new Guns27Drop[Guns27Drops];
         bool guns27Bury,guns27Raw;                  // raw: the test reads devices itself
         Vector2 guns27WasAt;float guns27Speed;
@@ -91,7 +91,8 @@ namespace Amherst
                 if(o.rag==null){Guns27FreeRag();Street13Floor(o,push);}
                 if(o.rag==null)o.rig.body.rotation=o.rig.body.rotation*Quaternion.Euler(-90,0,0);
             }
-            Guns27DropAt(o.map,Guns27OfficerRounds);
+            int row81=o.carbine81?Arms29.Carbine81:7;
+            Guns27DropAt(o.map,Arms29.Rows[row81].officerDrop,row81);
             return true;
         }
         // All the rag dolls are lying somewhere: the oldest body goes.
@@ -130,14 +131,14 @@ namespace Amherst
 
         // ------------------------------------------------------------ on the ground
         bool Guns27Dry(Vector2 p)=>!town.InBuilding(p)&&!Swim21Holds(p);
-        void Guns27DropAt(Vector2 at,int rounds){
+        void Guns27DropAt(Vector2 at,int rounds,int row81=7){
             var spot=at;float turn=Valley.Hash01(++guns27Serial,2711)*Mathf.PI*2;
             for(int k=0;k<12;k++){
                 var q=at+Direction(turn+k*Mathf.PI/6)*(k<6?.85f:.5f);
                 if(Guns27Dry(q)&&Guns27Dry((q+at)*.5f)){spot=q;break;}
             }
             if(coop16On){
-                Coop29Drop(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,7));
+                Coop29Drop(5,spot,town.WalkLift(spot)+.025f,turn,Coop29Item.Gun(rounds,row81));
                 return;
             }
             int slot=0;
@@ -145,7 +146,7 @@ namespace Amherst
                 if(!guns27Drops[i].on){slot=i;break;}
                 if(guns27Drops[i].age>guns27Drops[slot].age)slot=i;
             }
-            guns27Drops[slot]=new Guns27Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.025f),rounds=rounds,yaw=turn*Mathf.Rad2Deg};
+            guns27Drops[slot]=new Guns27Drop{on=true,map=spot,at=data.World(spot,town.WalkLift(spot)+.025f),rounds=rounds,row81=row81,yaw=turn*Mathf.Rad2Deg};
         }
         void Guns27DropTick(float dt){
             for(int i=0;i<guns27Drops.Length;i++){
@@ -153,9 +154,10 @@ namespace Amherst
                 guns27Drops[i].age+=dt;
                 if(guns27Drops[i].age>Guns27DropStays){guns27Drops[i].on=false;continue;}
                 if(!Guns27Live||!Feet13||Move10Limp||(guns27Drops[i].map-player).sqrMagnitude>Guns27DropReach*Guns27DropReach)continue;
-                if(guns27Owned&&arms29Rounds[7]>=Guns27Most)continue;
+                int row81=guns27Drops[i].row81;
+                if(Arms29Owns(row81)&&arms29Rounds[row81]>=Arms29.Rows[row81].most)continue;
                 guns27Drops[i].on=false;
-                Guns27Give(guns27Drops[i].rounds);
+                Guns27Give(guns27Drops[i].rounds,row81);
             }
         }
 

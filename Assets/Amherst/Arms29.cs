@@ -6,7 +6,7 @@ namespace Amherst
     // Row indices are save bits. Only wire and how go over the network.
     internal static class Arms29
     {
-        internal const int Count=12, FirstGun=7;
+        internal const int Count=13, Carbine81=12, FirstGun=7;
         internal const float ShotLimit=100, SpreadDelay=.15f, SpreadRecovery=3, HeardInterval=.5f;
         internal const int BoxMinutes=48, PlaceCount=25, BoxCount=14;
         internal const float BreakWeight=.3f, AlarmSeconds=8;
@@ -90,7 +90,12 @@ namespace Amherst
                 harm=22,near=20,middle=50,midHarm=13,farHarm=9,headScale=2,pellets=1,range=100,
                 drawDelay=.25f,rate=9,magazine=30,most=120,reload=1.9f,spread=.35f,spreadMore=.28f,spreadMax=1.6f,hip=3,
                 kick=1.2f,kickCm=1,heard=130,fov=48,eyeFov=50,hipBurst=3,wallPuffs=1,
-                pickup=60,box=30,ownBox=60,breaks=100,tire=true,window=true}
+                pickup=60,box=30,ownBox=60,breaks=100,tire=true,window=true},
+            new Row {name="Police carbine",hud="CARBINE",art="carbine",kind=3,wire=40,how=40,hands=Grip.Apart,
+                harm=32,near=30,middle=75,midHarm=24,farHarm=15,headScale=2,pellets=1,range=125,
+                drawDelay=.25f,rate=10,magazine=30,most=120,reload=2,spread=.16f,spreadMore=.16f,spreadMax=1,hip=2.4f,
+                kick=1.5f,kickCm=1.2f,heard=170,fov=45,eyeFov=42,hipBurst=3,wallPuffs=1,
+                pickup=30,box=15,officerDrop=30,breaks=100,tire=true,window=true,carry=Carrier.Police,policeStars=5}
         };
 
 #if AMHERST_TESTS

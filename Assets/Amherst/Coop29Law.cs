@@ -184,6 +184,7 @@ namespace Amherst
                 var seenAt=driver==0?street13LastSeen:coop29Records[driver].street13LastSeen;
                 if(i==Coop29Quarry)street13LastSeen=seenAt;else coop29Records[i].street13LastSeen=seenAt;
             }
+            SendDogs81();
         }
         int coop29LifeSeat;
         partial void Coop29LawTick(float dt){

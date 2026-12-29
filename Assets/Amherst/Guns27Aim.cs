@@ -28,13 +28,13 @@ namespace Amherst
             guns27Out=guns27Aiming=guns27Clicking=false;guns27Reload=0;
             TalkFirearm22=false;
         }
-        // A pistol taken from the dead: it is not drawn by itself.
-        void Guns27Give(int rounds){
+        // Never draw a dropped weapon automatically.
+        void Guns27Give(int rounds,int row81=7){
             int held=arms29Held;
-            if(!Arms29Give(7,rounds))return;
+            if(!Arms29Give(row81,rounds))return;
             if(held==0)arms29Held=0;
             Fx76("slide",data.World(player,1),.7f);
-            Tell(Pad16.Text($"Pistol, {rounds} rounds   /   H to draw"),3);
+            Tell(Pad16.Text($"{Arms29.Rows[row81].name}, {rounds} rounds   /   {{Knife}} to draw"),3);
             if(!Valley.Testing)Save();
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
@@ -44,7 +44,7 @@ namespace Amherst
         }
         // ------------------------------------------------------------ the shot
         struct Guns27Hit {
-            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter
+            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter, 7 dog
             public int part73;
             public int index;public bool head,flatable,built76;
             public Wreck31Car wreck31Car;
@@ -57,7 +57,7 @@ namespace Amherst
                 if(poseRow70==row&&guns27Aiming&&arms29Aimed>=.99f)return arms29Pose;
                 var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
-                var grip=shoulder+turn*(row>8?-grips77[row].butt77:Vector3.forward*.48f-grips77[row].right77)*PlayerSize;
+                var grip=shoulder+turn*(row>8?-WeaponGrip81(row).butt77:Vector3.forward*.48f-WeaponGrip81(row).right77)*PlayerSize;
                 return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
             }
         }
@@ -161,6 +161,7 @@ namespace Amherst
             if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
             TraceHeli73(from,dir,least,ref best,ref hit);
+            TraceDogs81(from,dir,least,ref best,ref hit);
             if(hit.kind==0)return hit;
             if(best<range)hit.distance=best;
             hit.point=from+dir*hit.distance;

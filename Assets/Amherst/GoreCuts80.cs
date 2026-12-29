@@ -252,7 +252,7 @@ namespace Amherst
             for(int i=0;i<n;i++)materials80.Add(mats[Mathf.Min(i,mats.Length-1)]);
             materials80.Add(wet80);materials80.Add(bone80);draw.SetSharedMaterials(materials80);
         }
-        void Layer80(Body80 b,SkinnedMeshRenderer skin,Model80 model){
+        void GoreLayer80(Body80 b,SkinnedMeshRenderer skin,Model80 model){
             int all=0;var mats=b.saved80[b.next80]=skin.sharedMaterials;if(mats.Length==0)return;
             for(int i=0;i<b.count80;i++){
                 var p=b.loose80[i];if(p.owner80!=b)continue;
@@ -302,7 +302,7 @@ namespace Amherst
                     var model=skin&&skin.enabled?Prepare80(skin,r.doll):null;
                     if(model==null||model.ready80.IsFaulted||Ready80(b,model)){
                         b.saved80.Add(null);b.original80.Add(skin?skin.sharedMesh:null);b.cut80.Add(null);
-                        if(model!=null&&model.ready80.IsCompletedSuccessfully){Layer80(b,skin,model);sliced=true;}
+                        if(model!=null&&model.ready80.IsCompletedSuccessfully){GoreLayer80(b,skin,model);sliced=true;}
                         b.next80++;
                     }
                 }

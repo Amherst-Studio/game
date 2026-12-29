@@ -166,7 +166,7 @@ namespace Amherst
                 if(o==null||!o.on||(o.map-map).sqrMagnitude>=150*150)continue;
                 m.men|=1<<i;
                 m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=o.impact80>0&& (o.rag!=null||o.coop29Down>0)?o.impact80*.02f:Coop16Wrap(o.heading),
-                    cop=o.cop|(o.impact80>0?64:0)|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)};
+                    cop=o.cop|(o.impact80>0?64:0)|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)|(o.carbine81?128:0)};
             }
             PackAir73(ref m,map);
             var w=Coop16Begin16(C16Police);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
@@ -322,6 +322,7 @@ namespace Amherst
                 if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
                 var q=m.officers[i];
                 if(o.cop!=(q.cop&7)||o.coop29Down>0||(q.cop&48)!=0)o.rig.steps48.Clear48();
+                if(!o.on||o.cop!=(q.cop&7)||o.carbine81!=((q.cop&128)!=0))o.Equip81((q.cop&128)!=0?5:0);
                 o.cop=q.cop&7;
                 o.impact80=(q.cop&64)!=0?Mathf.Clamp(Mathf.RoundToInt(q.yaw*50),0,111):0;
                 t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,o.cop);
