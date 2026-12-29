@@ -211,7 +211,7 @@ namespace Amherst
             public int Count;
             public int TriangleCount{get{int c=0;foreach(var s in triangles)c+=s.Length;return c/3;}}
             // cell: cluster edge in metres per submesh, 0 keeps that submesh whole.
-            public Reduction(Vector3[] pose,Vector2[] uvs,int[][] subs,float[] cell){
+            public Reduction(Vector3[] pose,Vector2[] uvs,int[][] subs,float[] cell,int tiles=10){
                 map=new int[pose.Length];for(int i=0;i<map.Length;i++)map[i]=-1;
                 var keys=new Dictionary<(int,int,int,int,int,int),int>(8192);
                 var reps=new List<int>(8192);
@@ -231,7 +231,7 @@ namespace Amherst
                     if(map[v]>=0)return map[v];
                     var q=pose[v];var w=uvs[v];float size=cell[s];
                     var key=size>0?(s,Mathf.FloorToInt(q.x/size),Mathf.FloorToInt(q.y/size),Mathf.FloorToInt(q.z/size),
-                        Mathf.FloorToInt(w.x*10),Mathf.FloorToInt(w.y*10)):(s,v,-1,-1,-1,-1);
+                        Mathf.FloorToInt(w.x*tiles),Mathf.FloorToInt(w.y*tiles)):(s,v,-1,-1,-1,-1);
                     if(!keys.TryGetValue(key,out int id)){id=reps.Count;keys.Add(key,id);reps.Add(v);}
                     return map[v]=id;
                 }
@@ -239,6 +239,22 @@ namespace Amherst
                 weight=new int[Count];for(int i=0;i<map.Length;i++)if(map[i]>=0)weight[map[i]]++;
                 uv=new Vector2[Count];for(int i=0;i<Count;i++)uv[i]=uvs[rep[i]];
                 p=new Vector3[Count];n=new Vector3[Count];t=new Vector4[Count];
+            }
+            // Bake the reduced skin directly so the other poses never need full-size copies.
+            internal Mesh Skin105(Mesh source){
+                var mesh=new Mesh{name="Fall pose source"};
+                var vertices=source.vertices;var normals=source.normals;var tangents=source.tangents;
+                var weights=source.boneWeights;var reduced=new BoneWeight[Count];
+                for(int i=0;i<Count;i++){
+                    int j=rep[i];
+                    p[i]=vertices[j];n[i]=normals[j];t[i]=tangents[j];reduced[i]=weights[j];
+                }
+                mesh.vertices=p;mesh.normals=n;mesh.tangents=t;mesh.uv=uv;
+                mesh.bindposes=source.bindposes;mesh.boneWeights=reduced;
+                mesh.subMeshCount=triangles.Length;
+                for(int s=0;s<triangles.Length;s++)mesh.SetTriangles(triangles[s],s,false);
+                mesh.RecalculateBounds();
+                return mesh;
             }
             public Mesh Apply(Vector3[] vertices,Vector3[] normals,Vector4[] tangents){
                 System.Array.Clear(p,0,Count);System.Array.Clear(n,0,Count);
