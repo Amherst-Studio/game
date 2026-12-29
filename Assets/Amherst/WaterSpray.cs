@@ -74,7 +74,7 @@ namespace Amherst
             var main = waterFan.main;
             main.gravityModifier = 1;
             main.startLifetime = .68f;
-            main.startSize = new ParticleSystem.MinMaxCurve(.006f,.021f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.005f,.017f);
             var shape = waterFan.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Cone;
@@ -88,12 +88,12 @@ namespace Amherst
             look.trailMaterial = waterInk;
             var trail = waterFan.trails;
             trail.enabled = true;
-            trail.ratio = .36f;
-            trail.lifetime = .115f;
+            trail.ratio = .26f;
+            trail.lifetime = .054f;
             trail.minVertexDistance = .009f;
             trail.worldSpace = true;
             trail.dieWithParticles = true;
-            trail.widthOverTrail = new ParticleSystem.MinMaxCurve(1.07f,AnimationCurve.Linear(0,.37f,1,1));
+            trail.widthOverTrail = new ParticleSystem.MinMaxCurve(.82f,AnimationCurve.Linear(0,1,1,.05f));
             var size = waterFan.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1.4f, AnimationCurve.EaseInOut(0,1,.54f,.35f));
@@ -139,14 +139,14 @@ namespace Amherst
             var across = Vector3.Cross(Vector3.up, along);
             var main = waterFan.main;
             float speed = Mathf.Lerp(.35f,2.34f,force);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(speed*.52f,speed*1.21f);
-            main.startColor = WaterLight(.55f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed*.39f,speed*1.21f);
+            main.startColor = WaterLight(.47f);
             for (int side = -1; side <= 1; side += 2)
             {
                 var axis = Vector3.up + across*(side*.65f) + along*(.32f+.32f*FoamRand());
                 waterFan.transform.SetPositionAndRotation(point+Vector3.up*.022f+across*(side*.068f),
                     Quaternion.LookRotation(axis, across*side));
-                waterFan.Emit(Mathf.RoundToInt(6+force*22));
+                waterFan.Emit(Mathf.RoundToInt(7+force*28));
             }
         }
     }
