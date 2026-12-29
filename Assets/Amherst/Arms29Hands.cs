@@ -137,8 +137,8 @@ namespace Amherst
                     Vector3 goal,hinge,pole,guard;
                     float curl=i==0?1:aim;
                     if(i==0){
-                        // Stay on the flat side below the receiver lip, clear of the rear corner.
-                        goal=centerWorld+(up*.011f-forward*.003f-right*(carbine?.015f:.018f))*scale-right*skin;
+                        // On the flat side of the grip, a thumb's thickness below the receiver lip.
+                        goal=centerWorld+(up*(carbine?.002f:-.003f)-forward*.003f-right*(carbine?.015f:.018f))*scale-right*skin;
                         guard=forward;
                         hinge=goal-forward*(size*.19f);
                         pole=-forward-right;
