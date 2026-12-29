@@ -26,7 +26,7 @@ namespace Amherst {
             if(!Shelter28Blow())return;
             if(break61On){if(own!=null)own.quit=true;return;}
             break61On=true;
-            if(own!=null){own.time=0;own.frame=-9;}
+            if(own!=null){own.time=own.age=0;own.struck=own.quit=false;}
             Tell("Smoke break. You earned it.",4);
         }
 
@@ -205,24 +205,32 @@ namespace Amherst {
             else s.breath=0;
         }
 
+        // The smoker's clock goes along in the pose's aim, which nobody needs while sitting: 0 to 180 for the whole break.
+        int Break61Clock{get{var own=break61Sets[break61Sets.Length-1];return own==null?0:Mathf.Clamp(Mathf.RoundToInt(own.time/Break61End*180),0,180);}}
         // One smoker's frame: the clock, then the pose. 'slot' is a guest's number, or the last one for the player.
-        void Break61Frame(int slot,CastRig rig,float dt){
+        void Break61Frame(int slot,CastRig rig,float dt,int told=-1){
             if((uint)slot>=(uint)break61Sets.Length||rig==null||!shelter28Root)return;
             var s=break61Sets[slot];
             if(s==null||!s.root)break61Sets[slot]=s=Break61Make();
             if(s.frame==Time.frameCount)return;
             bool fresh=s.frame<Time.frameCount-2;
-            if(fresh){s.time=s.age=s.wisp=s.breath=0;s.struck=s.quit=false;s.root.gameObject.SetActive(true);}
+            if(fresh){s.wisp=s.breath=0;s.root.gameObject.SetActive(true);}
             s.frame=Time.frameCount;
             s.time+=dt;s.age+=dt;
             // Put out early: first the hand comes down from the mouth.
             if(s.quit&&s.time>=Break61First&&s.time<Break61Length&&Break61Lift(s.time,out _,out _)<.01f)s.time=Break61Length;
-            if(slot<break61Sets.Length-1&&s.time>Break61Length-Break61Round)s.time-=Break61Round;     // a friend's own clock ends it
+            if(told>=0){
+                // Someone who comes along later sees the break where it is.
+                float theirs=told*Break61End/180;
+                if(fresh||Mathf.Abs(theirs-s.time)>1){s.time=s.age=theirs;s.struck=theirs>Break61Lit;}
+            }
             Break61Pose(s,rig,dt);
         }
+        void Break61Hide(int slot){var s=break61Sets[slot];if(s!=null&&s.root&&s.root.gameObject.activeSelf)s.root.gameObject.SetActive(false);}
         // Whoever stopped smoking has nothing left in the hand.
         void Break61Clear(){
             if(shelter28Doing!=Shelter28Job.Sit)break61On=false;
+            if(!break61On)Break61Hide(break61Sets.Length-1);
             foreach(var s in break61Sets)if(s!=null&&s.root&&s.frame<Time.frameCount-1&&s.root.gameObject.activeSelf)s.root.gameObject.SetActive(false);
         }
     }
