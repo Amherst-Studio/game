@@ -298,6 +298,9 @@ namespace Amherst
         const float Life21Wait35=1;
         bool Life21Queue(out bool stuck){
             bool passing=false,beside=false,waiting=false;stuck=false;
+            // Drivers ready to leave wait for whoever is going round them, but not for a car that is stuck there itself:
+            // it waits for them, and both stood until the scene ran out of time.
+            bool leaving=life21Stage==Life21Stage.Leave&&life21Time>=12;
             foreach(var c in traffic){
                 if(c.life21!=0||c.deck!=null)continue;
                 var delta=c.lane-life21At;
@@ -313,8 +316,9 @@ namespace Amherst
                         if(gap>0&&gap<=13&&c.stuck>=Life21Wait35)waiting=true;
                     }
                 }
-                if(c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
-                if(side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
+                bool stands=leaving&&c.speed<.4f&&(c.stuck>6||life21Time>=30);
+                if(!stands&&c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
+                if(!stands&&side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
                 if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
             }
             // Make a gap before the first pass. Let cars already too close to stop go through.
