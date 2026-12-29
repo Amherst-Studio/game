@@ -339,7 +339,7 @@ namespace Amherst
         }
         static int Events16WalletCash(int number)=>12+Valley.HashInt(number==0?Valley.Frame:number,19);
         internal static int Events16Reward(int kind,Prize result,int number,Events16Host host){
-            if(Quest84Of(kind) is Quest84 quest)return Mathf.Clamp(quest.Reward(result,number),0,5000);
+            if(Quest84Of(kind) is Quest84 quest)return Settles84(kind,result)?Mathf.Clamp(quest.Reward(result,number),0,5000):0;     // paid is completed, for friends too
             int Tip(int amount)=>host==null?amount:host.Events16Tip(amount);
             return (kind,result) switch {
                 (Events16Bag,Prize.Complete)=>Tip(24),

@@ -1217,7 +1217,7 @@ namespace Amherst
                 Scene31?.Invoke(events16Kind,origin42,2);
             }
             // The wait counts from the end, whatever ended it.
-            if(announced42&&!forced84&&coop29Mirror<0&&events16Kind>=0&&events16Kind!=Events20Mugger)events20LastAt[events16Kind]=Valley.Time;
+            if(announced42&&!forced84&&(coop29Mirror<0||events16Joined)&&events16Kind>=0&&events16Kind!=Events20Mugger)events20LastAt[events16Kind]=Valley.Time;
             announced42=joined42=near42=false;attempt42=0;idle42=0;
             int number=coop29Number;
             coop29Number=0;coop29Mirror=-1;coop29Line=null;

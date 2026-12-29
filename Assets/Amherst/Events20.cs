@@ -206,6 +206,7 @@ namespace Amherst
         void Events20Clear(string why){
             Mugger20Clear(why);
             Now84?.Cleared();
+            Array.Clear(fights84,0,fights84.Length);
             for(int i=0;i<Events20CarMax;i++)events20Cars[i]=default;
             for(int i=0;i<Events20BubbleMax;i++)events20Bubbles[i]=default;
             events20PlayerSign=false;events20Asking=false;events20Fought=false;events20Honked=false;
