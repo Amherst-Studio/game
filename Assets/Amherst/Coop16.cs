@@ -300,6 +300,7 @@ namespace Amherst
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
                     case C16Dogs81:HearDogs81(from,r);break;
+                    case C16Lord124:Lord124Hear(from,r);break;
                     case C16Summon124:Summon124Hear(from,r);break;
                     case C16Broke30:Coop16HearBroke30(from,r);break;
 #if AMHERST_TESTS

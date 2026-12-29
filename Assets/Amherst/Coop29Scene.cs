@@ -727,7 +727,7 @@ namespace Amherst
         void Coop29Input(Homecoming game,float dt){
             for(int i=0;i<events20Cars.Length;i++)game.SampleEvent79(i,ref events20Cars[i]);
             // The helper can reach the cow or key while the leader is farther away.
-            if(events16Kind==32||events16Kind==33&&events16Phase<5)
+            if(events16Kind==32||events16Kind==33&&events16Phase<5||events16Kind==Lord124Kind&&!events20Asking)
                 events16Near=Events16Reach(game)?Events20NearText(game):"";
             if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
                 events16HoldArmed=false;return;

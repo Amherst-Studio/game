@@ -99,6 +99,7 @@ namespace Amherst
 
         internal void Harm84(Homecoming g,int folk,float harm){
             if((uint)folk>=Events16FolkMax||!events16Folk[folk].on||health84[folk]<=0||!(harm>0))return;
+            if(folk==0&&Now84 is Lord124 lord){lord.Hit(g,folk,harm);return;}
             HurtTown84(folk,harm);
             if(health84[folk]<=0&&events16Kind!=38)g.Events20CallPolice(3);     // nobody calls about a title fight
             Now84?.Hit(g,folk,harm);

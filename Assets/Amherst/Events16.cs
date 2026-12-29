@@ -192,6 +192,7 @@ namespace Amherst
         }
 
         internal void Events16CastDispose(){
+            Lord124Dispose();
             Events16CastHide();
             if(events16Cast!=null){
                 for(int i=0;i<events16Cast.Length;i++)Events16CastDrop(events16Cast[i]);
@@ -366,6 +367,7 @@ namespace Amherst
             events16Live.events16Probe=probe;
 #if AMHERST_TESTS
             if(Valley.Has("-odd84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunOdd84());
+            if(Valley.Has("-lord124Probe"))events16Live.StartCoroutine(events16Live.RunLord124());
             if(Valley.Has("-town84Probe")&&!Valley.Has("-coop16Probe"))events16Live.StartCoroutine(events16Live.RunTown84());
             if(Valley.Has("-scene31Probe")){
                 events16Live.probing42=true;
@@ -394,6 +396,7 @@ namespace Amherst
             if(events16Fault||!events16Ready)return;
             try{
                 Events16DrawWorld();
+                events16Game?.Lord124Wardrobe();
 #if AMHERST_TESTS
                 if(probing42)World42();
 #endif
@@ -1344,6 +1347,7 @@ namespace Amherst
             for(int n=0;n<got;n++){
                 int i=events16CastFolk[n];
                 var f=events16Folk[i];
+                if(events16Kind==Lord124Kind&&i==0&&f.act84==5)continue;
                 int hash=i*17+f.role*31+events16Kind*13;
                 int body84=Now84?.Body(events16Game,i,f.role)??-1;
                 bool woman=f.role==0||f.role==3||f.role==10||f.role==11||f.role==13?(hash&1)==0:f.role==5||f.role==16;
