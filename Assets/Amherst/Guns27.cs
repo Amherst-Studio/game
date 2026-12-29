@@ -37,6 +37,9 @@ namespace Amherst
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
         // The first punch breaks up a conversation without taking health. Rag10Free ends the talk.
+        // A car does not wait for the end of a talk: only children and people with a part to play survive it,
+        // and they do not break apart either.
+        bool Guns27Kept(Folk f)=>(f.wear&Child22)!=0||f.life21!=0||f.seasonJump22>0||Heat21OnPhone(f);
         bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||
             (fight30Bare?Fight30Held(slot,f)||Fight30Pair35(f):Protected22(slot,f));
         static float Guns27CarHarm(float speed)=>Mathf.Abs(speed)<Guns27CarFrom?0:
@@ -49,7 +52,7 @@ namespace Amherst
             var f=folks[slot];
             if(!f.alive)return false;
             if(Guns27Dead(f))return true;
-            if(Guns27Spared(slot,f)||damage<=0)return false;
+            if((cause76=="runover"?Guns27Kept(f):Guns27Spared(slot,f))||damage<=0)return false;
             if(f.guns27HurtId!=f.id){f.guns27HurtId=f.id;f.guns27Hurt=0;}
             f.guns27Hurt+=damage;
             if((cause76==null||cause76=="stabbed")&&push.sqrMagnitude<30)
