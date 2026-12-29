@@ -279,9 +279,8 @@ namespace Amherst
                     Vector3 point=f.near<0?data.World(f.map,f.lift):
                         (foot==1?folkPool[f.near].left:folkPool[f.near].right).ankle.position;
                     if(f.near>=0&&distance23[i]<64&&(f.wear&Child22)==0){
-                        string shoe=Style104(f) switch{
-                            Cut104.Safety=>"fx.boot82",Cut104.Office=>"fx.dress82",_=>"fx.sneaker82"
-                        };
+                        // One person in five wears hard soles, always the same ones.
+                        string shoe=(f.wear&Worker22)!=0?"fx.boot82":!f.jogger&&Valley.Hash01(f.id,122)<.2f?"fx.dress82":"fx.sneaker82";
                         LifeFx82(shoe,point,run?.21f:.15f);
                     }else if(!Surface80(road?Valley.Ground.Asphalt:Valley.Ground.Concrete,point,run,.42f))townAudio.Landing23(point,road,run,foot);
                 }

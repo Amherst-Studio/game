@@ -216,8 +216,6 @@ namespace Amherst
             Debug.Log($"PROBE gore80 road={town.Street(roadPoint90).id} at={roadPoint90} repairedSamplesInTile={page90?.mended90}");
             var victim=Rag10Person(31,0,Heading(-crash8Along),0,false);
             victim.wear&=~Child22;
-            // In a jacket: the cut has to go through the fall clothes too.
-            victim.preview105=1+(int)Cut104.Denim;
             yield return Move10Frames(4);
             glassVictim98=victim;touched98=false;
             closest98=new Approach98{gap2=float.PositiveInfinity,bone=-1};
@@ -234,13 +232,6 @@ namespace Amherst
                 foreach(var p in parts80)if(p.used80>0)observed++;
             }
             Check(observed>0&&Guns27Dead(victim),$"sweep speed=36 parts={observed} dead={Guns27Dead(victim)}");
-            int cut107=0,worn107=0;
-            foreach(var b in bodies80)if(b.rag80!=null&&b.rag80==victim.rag)
-                for(int k=0;k<b.skins80.Count&&k<b.cut80.Count;k++){
-                    if(!b.skins80[k]||!b.skins80[k].enabled)continue;
-                    worn107++;if(b.cut80[k]&&b.skins80[k].sharedMesh==b.cut80[k])cut107++;
-                }
-            Check(Dressed105(victim.worn105)&&worn107>1&&cut107==worn107,$"dressed body cut={cut107}/{worn107} cloth={victim.worn105}");
             glassVictim98=null;
             int sweepDrops=GlassDrops80();
             Check(closest98.samples>0&&closest98.body&&(closest98.gap2>.0009f||touched98)&&touched98==(sweepDrops>0),

@@ -155,7 +155,7 @@ namespace Amherst
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
                     x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=f.rag!=null||f.coop29Down>0?f.impact80:(int)(Mathf.Clamp01(f.pace)*255),
                     phase=f.park100?.stamp??(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
-                    wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.park100?.key??Coat104(f),trim=f.park100?.signal??f.trim
+                    wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.park100?.key??f.coat,trim=f.park100?.signal??f.trim
                 };
             }
             var w=Coop16Begin16(C16Folk);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
