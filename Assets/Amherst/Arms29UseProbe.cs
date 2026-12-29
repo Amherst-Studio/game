@@ -692,8 +692,9 @@ namespace Amherst
                 Guns27Stand();Guns27NoCars();onFootView=eyes;
                 for(int tick=0;tick<18;tick++)yield return end;
                 Arms29Give(row,spec.most);Arms29Draw(row);
-                for(int tick=0;tick<39;tick++)yield return end;
-                yield return end;
+                // The long handle can still be rising after the draw finishes.
+                int settle=eyes&&!gun&&WeaponGrip81(row).leftRadius77>0?60:40;
+                for(int tick=0;tick<settle;tick++)yield return end;
                 var filter=Prop77(activePerson,row,out var local);
                 Check77(filter&&arms29Held==row,name+" drawn",$"row={arms29Held} mesh={(filter?1:0)}");
                 if(!filter)continue;
