@@ -43,6 +43,7 @@ namespace Amherst
             double ready=clock.Elapsed.TotalMilliseconds;
             // Something that moves is also drawn into the motion picture, so everything shifts a little each frame.
             for(int frame=0;frame<4;frame++){
+                Deform129Prime(frame);
                 var step=Vector3.up*(.01f*frame);
                 car.position=carAt+step*.5f;
                 foreach(var t in loose)t.position=at+step;

@@ -4,16 +4,141 @@ using System.IO;
 using Unity.Jobs;
 using UnityEngine;
 using S=Amherst.Deform124Solver;
+using Watch=System.Diagnostics.Stopwatch;
 
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        int deform127ImpactFrame=-1;
-        double deform127ImpactMs,deform127PeakMs;
-        void Deform127Measure(int frame,double milliseconds){
-            if(frame==deform127ImpactFrame)milliseconds+=deform127ImpactMs;
-            deform127PeakMs=System.Math.Max(deform127PeakMs,milliseconds);
+        // Keep formatting and log I/O outside the timed frames.
+        const int Deform129Rows=2048;
+        double[,] deform129Times;
+        int deform129Start,deform129Row;
+        long deform129Last;
+        Deform129Step deform129Step;
+        bool deform129Tracing;
+        string deform129WorstStep;
+        double deform129WorstQueue;
+
+        void Deform129Trace(){
+            deform129Times??=new double[Deform129Rows,(int)Deform129Step.Count+1];
+            System.Array.Clear(deform129Times,0,deform129Times.Length);
+            deform129Start=Time.frameCount;
+            deform129Tracing=true;
+        }
+        void Deform129BeginFrame(){
+            if(!deform129Tracing)return;
+            deform129Row=Mathf.Min(Deform129Rows-1,Time.frameCount-deform129Start);
+            deform129Step=Deform129Step.Queue;
+            deform129Last=Watch.GetTimestamp();
+        }
+        partial void Deform129Mark(Deform129Step step){
+            if(deform129Last==0)return;
+            long now=Watch.GetTimestamp();
+            deform129Times[deform129Row,(int)deform129Step]+=(now-deform129Last)*1000.0/Watch.Frequency;
+            deform129Last=now;deform129Step=step;
+        }
+        void Deform129EndFrame(double ms){
+            if(!deform129Tracing)return;
+            Deform129Mark(Deform129Step.Queue);
+            deform129Last=0;
+            deform129Times[deform129Row,(int)Deform129Step.Count]=ms;
+        }
+        internal void Deform129FleetTime(long start){
+            if(!deform129Tracing)return;
+            int row=Mathf.Min(Deform129Rows-1,Time.frameCount-deform129Start);
+            deform129Times[row,(int)Deform129Step.Fleet]+=(Watch.GetTimestamp()-start)*1000.0/Watch.Frequency;
+        }
+        void Deform129Impact(Wreck31Car target,Deform124Patch patch,float dv){
+            int row=Mathf.Min(Deform129Rows-1,Time.frameCount-deform129Start);
+            if(wreck31.TryGetValue(target.key,out var old)&&old.deform124!=null)old.deform124.deform129First=-1;
+            long start=Watch.GetTimestamp();
+            Deform124Impact(target,patch,Wreck31Damage.Energy(dv),-1);
+            deform129Times[row,(int)Deform129Step.Impact]+=(Watch.GetTimestamp()-start)*1000.0/Watch.Frequency;
+        }
+        void Deform129Report(string name,int delay,System.Action<bool,string> check){
+            deform129Tracing=false;
+            double peak=0;
+            string culprit="none";
+            int count=Time.frameCount-deform129Start+1;
+            var line=new System.Text.StringBuilder(384);
+            for(int i=0;i<Mathf.Min(count,Deform129Rows);i++){
+                double queue=deform129Times[i,(int)Deform129Step.Count];
+                double total=queue+deform129Times[i,(int)Deform129Step.Impact]+deform129Times[i,(int)Deform129Step.Fleet];
+                if(total==0)continue;
+                line.Clear();line.Append($"DEFORM129 {name} frame={deform129Start+i} total={total:F4} ms queue={queue:F4}");
+                double worst=0;string step="queue";
+                for(int j=0;j<(int)Deform129Step.Count;j++){
+                    double ms=deform129Times[i,j];
+                    if(ms==0)continue;
+                    string label=((Deform129Step)j).ToString();
+                    line.Append($" {label}={ms:F4}");
+                    if(j<(int)Deform129Step.Fleet&&ms>worst){worst=ms;step=label;}
+                }
+                if(queue>deform129WorstQueue){
+                    deform129WorstQueue=queue;
+                    deform129WorstStep=$"{name} frame={deform129Start+i} step={step} {worst:F4} ms";
+                }
+                if(total>peak){
+                    peak=total;
+                    if(deform129Times[i,(int)Deform129Step.Fleet]>worst){
+                        worst=deform129Times[i,(int)Deform129Step.Fleet];step="Fleet";
+                    }
+                    if(deform129Times[i,(int)Deform129Step.Impact]>worst)step="Impact";
+                    culprit=$"frame={deform129Start+i} step={step}";
+                }
+                Debug.Log(line.ToString());
+            }
+            check(count<=Deform129Rows&&peak>0&&peak<=1.5,
+                $"{name} impact and queue peak={peak:F3} ms frames={count-1} {culprit}");
+            if(name!="garage")check(delay>=0&&delay<=2,$"{name} latest first dent={delay} frames");
+        }
+
+        static void Deform129Verify(Deform124State state,string name,System.Action<bool,string> check){
+            int count=0;
+            foreach(var p in state.shape.parts){
+                int mismatch=p.skin.Deform129Mismatch(p.copy);
+                if(mismatch>=0){check(false,$"{name} {p.copy.name} upload mismatch at {mismatch}");return;}
+                count+=p.rest.Length;
+            }
+            check(count>0,$"{name} uploaded positions, normals, UVs, tangents and indices match ({count} vertices)");
+        }
+        IEnumerator Deform129Three(Wreck31Car target,System.Action<bool,string> check){
+            var cars=new[]{target,default,default};
+            var feed=town.car10Feed;
+            town.car10Feed=new System.Collections.Generic.List<Neighborhood.PassingCar>(2);
+            try{
+                for(int i=1;i<3;i++){
+                    var pos=target.at+target.turn*new Vector3(i==1?-3.3f:3.3f,0,0);
+                    int id=i==1?Cars18.Sedan:Cars18.Van;
+                    var pose=Matrix4x4.TRS(pos,target.turn,Vector3.one);
+                    cars[i]=Wreck31Standing(pose,id);
+                    town.car10Feed.Add(new Neighborhood.PassingCar{type=id,paint=i,parked=true,pose=pose});
+                }
+                HoldCamera(target.at+target.turn*new Vector3(0,4,10),target.at+Vector3.up*.7f,50);
+                yield return Settle(8);
+                var hits=new Deform124Patch[3];
+                for(int i=0;i<3;i++)hits[i]=S.Case(i,Deform124Bounds(cars[i]));
+                Deform129Trace();
+                for(int i=0;i<3;i++)Deform129Impact(cars[i],hits[i],i==2?25:50/3.6f);
+                yield return Deform124Wait();
+                int delay=0;
+                for(int i=0;i<3;i++){
+                    wreck31.TryGetValue(cars[i].key,out var record);
+                    var state=record?.deform124;
+                    int elapsed=(state?.deform129First??-1)-deform129Start;
+                    check(!Deform124Busy&&state?.ready==true&&state.result.peak>0&&state.cars128Bend!=null&&
+                        elapsed>=0&&elapsed<=2,$"three car {i} first dent={elapsed} frames");
+                    if(!Deform124Busy&&state?.ready==true)Deform129Verify(state,"three "+i,check);
+                    delay=Mathf.Max(delay,elapsed);
+                }
+                Deform129Report("three",delay,check);
+            }finally{
+                town.car10Feed=feed;
+                for(int i=1;i<3;i++)Wreck31Forget(cars[i].key);
+                Wreck31Repair();
+                ReleaseCamera();
+            }
         }
 
         IEnumerator Deform124Pictures(Wreck31Car target,string name){
@@ -53,7 +178,6 @@ namespace Amherst
                     using var glass=new Deform124Skin(pane,Matrix4x4.identity,box);
                     for(int test=1;test<=3;test++){
                         w.cut126.Clear();w.job.bounds=box;
-                        for(int i=0;i<S.Count;i++)w.job.offsets[i]=default;
                         var patch=S.Case(test,box);
                         if(test==1){
                             patch.a.point.z=b.pieces[0].Pivot.z-.54f;
@@ -65,9 +189,10 @@ namespace Amherst
                         w.handle.Complete();
                         state.result=w.job.result[0];record.damage.deform124Parts=state.result.parts;
                         var form=Deform126Form(record);
-                        skin.Schedule(w.job.offsets,form);glass.Schedule(w.job.offsets,form);
-                        w.handle=skin.Cut126(shell,form,w.cut126,false,false,true,true,default);
-                        w.handle=glass.Cut126(pane,form,w.cut126,true,false,false,false,w.handle);
+                        form.Deform129Finish(state.result);
+                        skin.Schedule(w.job,form);glass.Schedule(w.job,form);
+                        w.handle=skin.Cut126(form,w.cut126,false,false,true,true,default);
+                        w.handle=glass.Cut126(form,w.cut126,true,false,false,false,w.handle);
                         yield return null;
                         w.handle.Complete();
                         int removed=0;
@@ -119,8 +244,8 @@ namespace Amherst
             string[] names={"pole","side","head","roll","small","rear"};
             for(int test=0;test<names.Length;test++){
                 string name=names[test];
-                deform127PeakMs=0;
-                int firstFrame=Time.frameCount;
+                Deform129Trace();
+                int delay=0;
                 var patch=Deform124Solver.Case(test,box);
                 float dv=0;
                 for(int k=0;k<patch.count;k++)dv+=patch[k].dv;
@@ -129,29 +254,29 @@ namespace Amherst
                 bool dissipated=true;
                 Deform124Solver.Result r=default;
                 for(int h=0;h<hits;h++){
-                    deform127ImpactFrame=Time.frameCount;
-                    long start=System.Diagnostics.Stopwatch.GetTimestamp();
-                    Deform124Impact(target,patch,Wreck31Damage.Energy(dv),-1);
-                    deform127ImpactMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-                    Deform127Measure(deform127ImpactFrame,0);
+                    int frame=Time.frameCount;
+                    Deform129Impact(target,patch,dv);
                     yield return Deform124Wait();
                     if(Deform124Busy||!wreck31.TryGetValue(target.key,out var record)||record.deform124==null){
+                        Deform129Report(name,-1,Check);
                         Check(false,$"{name} could not finish hit {h+1}");
                         ReleaseCamera();Application.Quit(3);yield break;
                     }
+                    int elapsed=record.deform124.deform129First-frame;
+                    delay=elapsed<0?-1:delay<0?-1:Mathf.Max(delay,elapsed);
                     r=record.deform124.result;
                     if(h==0)first=r.peak;
                     ratio=Mathf.Max(ratio,r.ratio);cage=Mathf.Max(cage,r.cage);
                     dissipated&=r.remaining>=0&&r.remaining<r.initial&&r.peak>0;
                 }
                 float bend=test==1?r.left:test==3?r.top:test==5?r.rear:r.front;
-                Check(deform127PeakMs>0&&deform127PeakMs<=1.5,
-                    $"{name} impact and queue peak={deform127PeakMs:F3} ms frames={Time.frameCount-firstFrame}");
+                Deform129Report(name,delay,Check);
                 Check(dissipated&&ratio<=1.00001f&&cage<=.02801f&&bend>0,
                     $"{name} hits={hits} last J={r.initial:F1} to {r.remaining:F1} limit={ratio:P1} cage={cage:F3} m bend={bend:F3} m");
                 if(test==4)Check(first<.05f&&r.peak>first&&Wreck31Current.Power>0,
                     $"small hits first={first:F3} m final={r.peak:F3} m power={Wreck31Current.Power:F2}");
                 var state=wreck31[target.key].deform124;
+                Deform129Verify(state,name,Check);
                 if(test==1)Check((r.parts&S.LeftDoor)!=0&&bend>=.15f&&bend<=.25f,"side load reaches door latch");
                 if(test==3)Check((r.parts&S.Roof126)!=0&&bend>.12f,"roof yields and glazing breaks");
                 if(test==5)Check((r.parts&S.Lid126)!=0,"rear latch releases");
@@ -164,8 +289,10 @@ namespace Amherst
                     Wreck31Save(store);
                     string saved=Wreck31Current.Save();
                     float dent=Crash8Deepest;
+                    Deform129Trace();
                     Wreck31Load(store);
                     yield return Deform124Wait();
+                    Deform129Report("garage",0,Check);
                     Check(!Deform124Busy&&Wreck31Current?.deform124?.Length==Deform124Bytes&&Wreck31Current.Save()==saved&&
                         Mathf.Abs(Crash8Deepest-dent)<.002f,"garage restores node offsets and visible depth");
                 }
@@ -177,7 +304,8 @@ namespace Amherst
                 // Let this car's last steam particles expire before the next impact.
                 if(steam)yield return new WaitForSeconds(1.7f);
             }
-            Check(crash8DentWorst>0&&crash8DentWorst<=.6,$"main thread peak={crash8DentWorst:F3} ms");
+            yield return Deform129Three(target,Check);
+            Check(crash8DentWorst>0&&crash8DentWorst<=.6,$"main thread peak={crash8DentWorst:F3} ms {deform129WorstStep}");
             ReleaseCamera();
             Debug.Log($"DEFORM124 done failures={failures}");
             Application.Quit(failures==0?0:3);

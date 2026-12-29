@@ -20,10 +20,19 @@ namespace Amherst
         internal NativeList<Deform126Vertex> black,steel,hood,left,right,bulbL,bulbR;
         internal NativeList<Deform126Vertex> deform127Glass,deform127Lens;
         internal NativeList<int> order;
+        internal NativeArray<Vector3> deform129Limits;
+        static int Deform129Index(int bit)=>bit==S.LeftMirror?0:bit==S.RightMirror?2:bit==S.DropL126?4:6;
+        internal Bounds Deform129Bounds(int bit){
+            int i=Deform129Index(bit);
+            var box=new Bounds();
+            box.SetMinMax(deform129Limits[i],deform129Limits[i+1]);
+            return box;
+        }
         internal Cars128Surface cars128Surface;
         internal void Clear(){
             if(!black.IsCreated){
                 cars128Surface.pins=new NativeArray<Cars128Pin>(50,Allocator.Persistent);
+                deform129Limits=new NativeArray<Vector3>(8,Allocator.Persistent);
                 black=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
                 steel=new NativeList<Deform126Vertex>(1536,Allocator.Persistent);
                 hood=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
@@ -42,7 +51,7 @@ namespace Amherst
         }
         internal void Dispose(){
             if(!black.IsCreated)return;
-            cars128Surface.pins.Dispose();
+            cars128Surface.pins.Dispose();deform129Limits.Dispose();
             black.Dispose();steel.Dispose();hood.Dispose();left.Dispose();right.Dispose();
             bulbL.Dispose();bulbR.Dispose();order.Dispose();
             deform127Glass.Dispose();deform127Lens.Dispose();
@@ -72,7 +81,13 @@ namespace Amherst
             var mid=(a+b+c)/3;
             int torn=form.Tear(mid,lens);
             if(torn!=0){
-                Face(Loose(torn),x.At(a),y.At(b),z.At(c));
+                // The same extrema locate the loose box and its render mesh.
+                var vertices=Loose(torn);
+                int index=Deform129Index(torn);
+                var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
+                deform129Limits[index]=vertices.Length==0?lo:Vector3.Min(deform129Limits[index],lo);
+                deform129Limits[index+1]=vertices.Length==0?hi:Vector3.Max(deform129Limits[index+1],hi);
+                Face(vertices,x.At(a),y.At(b),z.At(c));
                 if(torn==S.DropL126||torn==S.DropR126)Face(black,x,y,z);
                 return true;
             }

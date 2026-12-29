@@ -48,6 +48,8 @@ namespace Amherst
             internal Vector3 doorL126,doorR126,nose126,tail126;
         }
         internal NativeArray<Vector3> offsets;
+        internal NativeArray<byte> deform129Mm;
+        internal bool deform129Load;
         internal NativeArray<Node> nodes;
         internal NativeArray<Link> links;
         internal NativeArray<Result> result;
@@ -88,7 +90,8 @@ namespace Amherst
                 // The wheel well is backed by the suspension tower. Keep the arch off the tire.
                 if(end&&(x==0||x==4)&&(y==0||y==1&&pitch.y<.71f))
                     limit=Math.Min(limit,z==0||z==8?.21f:.069f);
-                var start=Limit(offsets[i],limit);
+                var previous=deform129Load?new Vector3(Deform129Read(6*i),Deform129Read(6*i+2),Deform129Read(6*i+4)):default;
+                var start=Limit(previous,limit);
                 offsets[i]=start;
                 nodes[i]=new Node{start=start,limit=limit,mass=cage?14:end?5:7,
                     hardness=cage?3.8f:end?1:roof?1.15f:1.4f,yield=cage?.025f:end? .012f:roof?.009f:.013f};
@@ -284,6 +287,11 @@ namespace Amherst
                 if(i<160)Space(i,i+20,2,pitch.z*.78f);
             }
         }
+        float Deform129Read(int i)=>(short)(deform129Mm[i]|deform129Mm[i+1]<<8)*.001f;
+        void Deform129Write(int i,float v){
+            int mm=Mathf.RoundToInt(v*1000);
+            deform129Mm[i]=(byte)mm;deform129Mm[i+1]=(byte)(mm>>8);
+        }
         void Measure(ref Result r){
             float frame=0,wl=0,wr=0,wf=0,wb=0;
             for(int i=0;i<Count;i++){
@@ -293,6 +301,7 @@ namespace Amherst
                 if(rounded.sqrMagnitude>nodes[i].limit*nodes[i].limit)
                     rounded=new Vector3((int)(p.x*1000)*.001f,(int)(p.y*1000)*.001f,(int)(p.z*1000)*.001f);
                 offsets[i]=rounded;
+                Deform129Write(6*i,rounded.x);Deform129Write(6*i+2,rounded.y);Deform129Write(6*i+4,rounded.z);
                 float m=Length(rounded);
                 p=rounded;
                 var pos=Position(bounds,i);

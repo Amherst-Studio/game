@@ -12,9 +12,22 @@ namespace Amherst
     internal sealed class Deform124Skin : IDisposable
     {
         const int Batch=512;
-        const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds;
+        const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+        const int Deform129Batch=8192;
+        // Only positions have a deadline. Keep the static UVs out of every dent upload.
+        static readonly VertexAttributeDescriptor[] deform129Street={
+            new VertexAttributeDescriptor(VertexAttribute.Position),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:2)
+        };
+        static readonly VertexAttributeDescriptor[] deform129Sport={
+            new VertexAttributeDescriptor(VertexAttribute.Position),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
+            new VertexAttributeDescriptor(VertexAttribute.Tangent,dimension:4,stream:2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:3)
+        };
         struct Weight { public int cell; public float3 t; }
-        struct Box { public float3 lo,hi; }
+        struct Box { public float3 lo,hi; public float moved; }
 
         NativeArray<Vector3> rest,flat,work,normals;
         NativeArray<Vector4> stockTangents,tangents;
@@ -30,6 +43,31 @@ namespace Amherst
         readonly float3 scale;
         readonly Bounds original;
         JobHandle pending;
+        bool deform129Cut;
+        internal bool Deform129Tangents=>tangents.Length!=0;
+#if AMHERST_TESTS
+        internal bool Deform129Moved=>boxes.Length!=0&&boxes[0].moved>0;
+        internal int Deform129Mismatch(Mesh mesh){
+            using var snapshot=Mesh.AcquireReadOnlyMeshData(mesh);
+            var data=snapshot[0];
+            var points=data.GetVertexData<Vector3>(0);
+            var n=data.GetVertexData<Vector3>(1);
+            var uv=data.GetVertexData<Vector2>(Deform129Tangents?3:2);
+            var indices=data.GetIndexData<int>();
+            var expected=Shown126;
+            if(points.Length!=work.Length||n.Length!=normals.Length||uv.Length!=uv126.Length||
+                indices.Length!=expected.Length)return 0;
+            for(int i=0;i<points.Length;i++)if(!points[i].Equals(work[i])||!n[i].Equals(normals[i])||
+                !uv[i].Equals(uv126[i]))return i;
+            if(Deform129Tangents){
+                var t=data.GetVertexData<Vector4>(2);
+                if(t.Length!=tangents.Length)return 0;
+                for(int i=0;i<t.Length;i++)if(!t[i].Equals(tangents[i]))return i;
+            }
+            for(int i=0;i<indices.Length;i++)if(indices[i]!=expected[i])return i;
+            return -1;
+        }
+#endif
 
         internal NativeArray<Vector3> Rest=>rest;
         internal NativeArray<Vector3> Flat=>flat;
@@ -37,7 +75,7 @@ namespace Amherst
         internal NativeArray<Vector3> Normals=>normals;
         internal NativeArray<int> Triangles=>triangles;
         internal int MeshBytes { get; private set; }
-        internal NativeArray<int> Shown126=>visible126.IsCreated?visible126:triangles;
+        internal NativeArray<int> Shown126=>deform129Cut?visible126:triangles;
 
         static NativeArray<T> Buffer<T>(int n) where T:unmanaged =>
             new NativeArray<T>(n,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
@@ -70,11 +108,16 @@ namespace Amherst
                         if(length>0)data.GetIndices(triangles.GetSubArray(at,length),s,true);
                         at+=length;
                     }
+                    visible126=Buffer<int>(count);
+                    deform127Split=Buffer<int>(1);deform127Split[0]=count;
+                    uv126=Buffer<Vector2>(n);
+                    if(data.HasVertexAttribute(VertexAttribute.TexCoord0))data.GetUVs(0,uv126);
+                    else for(int i=0;i<n;i++)uv126[i]=default;
                     // Include CPU and GPU payloads of the readable copy. Shared stock is paid for once.
                     int stride=0;
                     for(int s=0;s<data.vertexBufferCount;s++)stride+=data.GetVertexBufferStride(s);
-                    int copy=n*stride+count*(data.indexFormat==IndexFormat.UInt16?2:4);
-                    MeshBytes=64*n+32*nt+4*count+24*boxes.Length+2*copy;
+                    int copy=n*stride+count*4;
+                    MeshBytes=72*n+32*nt+8*count+28*boxes.Length+2*copy+4;
                 }
                 pending=new Bind {
                     rest=rest,weights=weights,frame=this.toBody,offset=(float3)(Vector3)toBody.GetColumn(3)-(float3)cage.min,scale=scale
@@ -120,10 +163,14 @@ namespace Amherst
             public float3x3 toBody,fromBody;
             public float3 scale,origin126;
             public Deform126Steel steel126;
+            [ReadOnly] public NativeArray<Deform124Solver.Result> deform129Result;
 
             public void Execute(int batch){
                 int start=batch*Batch,end=math.min(start+Batch,rest.Length);
                 float3 lo=new float3(float.MaxValue),hi=-lo;
+                var form=steel126;
+                form.Deform129Finish(deform129Result[0]);
+                float moved=0;
                 for(int i=start;i<end;i++){
                     var w=weights[i]; int k=w.cell&255; var t=w.t;
                     float3 a=nodes[k],b=nodes[k+5],c=nodes[k+20],d=nodes[k+25];
@@ -137,8 +184,11 @@ namespace Amherst
                     float3 gx=math.lerp(math.lerp(ax,bx,t.y),math.lerp(cx,dx,t.y),t.z)*rate.x;
                     float3 gy=math.lerp(b-a,d-c,t.z)*rate.y,gz=(front-rear)*rate.z;
                     Vector3 shift=math.lerp(rear,front,t.z),sx=gx,sy=gy,sz=gz;
-                    steel126.Fold(math.mul(toBody,(float3)rest[i])+origin126,ref shift,ref sx,ref sy,ref sz);
+                    form.Fold(math.mul(toBody,(float3)rest[i])+origin126,ref shift,ref sx,ref sy,ref sz);
                     float3 p=(float3)rest[i]+math.mul(fromBody,(float3)shift);
+#if AMHERST_TESTS
+                    moved=math.max(moved,math.lengthsq(p-(float3)rest[i]));
+#endif
                     work[i]=p; lo=math.min(lo,p); hi=math.max(hi,p);
                     var j=float3x3.identity+math.mul(fromBody,math.mul(new float3x3(sx,sy,sz),toBody));
                     float3 source=flat[i];
@@ -150,85 +200,114 @@ namespace Amherst
                     var along=math.mul(j,original.xyz);
                     tangents[i]=new float4(math.normalizesafe(along-normal*math.dot(normal,along),original.xyz),original.w);
                 }
-                boxes[batch]=new Box{lo=lo,hi=hi};
+                boxes[batch]=new Box{lo=lo,hi=hi,moved=moved};
             }
         }
 
-        internal JobHandle Schedule(NativeArray<Vector3> displacement,Deform126Steel steel){
+        [BurstCompile]
+        struct Deform129Bounds : IJob {
+            internal NativeArray<Box> boxes;
+            public void Execute(){
+                if(boxes.Length==0)return;
+                var b=boxes[0];
+                for(int i=1;i<boxes.Length;i++){
+                    var other=boxes[i];
+                    b.lo=math.min(b.lo,other.lo);b.hi=math.max(b.hi,other.hi);
+                    b.moved=math.max(b.moved,other.moved);
+                }
+                boxes[0]=b;
+            }
+        }
+
+        internal JobHandle Schedule(in Deform124Solver solver,Deform126Steel steel,JobHandle after=default){
+            deform129Cut=false;
             var job=new Bend {
-                weights=weights,rest=rest,flat=flat,stockTangents=stockTangents,nodes=displacement,
+                weights=weights,rest=rest,flat=flat,stockTangents=stockTangents,nodes=solver.offsets,deform129Result=solver.result,
                 work=work,normals=normals,tangents=tangents,boxes=boxes,toBody=toBody,fromBody=fromBody,scale=scale,
                 origin126=(Vector3)frame126.GetColumn(3),steel126=steel
             };
-            pending=job.ScheduleParallel(boxes.Length,1,pending);
+            var bent=job.ScheduleParallel(boxes.Length,1,JobHandle.CombineDependencies(after,pending));
+            pending=new Deform129Bounds{boxes=boxes}.Schedule(bent);
             return pending;
         }
 
-        internal JobHandle Cut126(Mesh mesh,Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool paint,bool flap,JobHandle after,Bounds lensBox=default){
-            if(!visible126.IsCreated){
-                visible126=Buffer<int>(triangles.Length);
-                deform127Split=Buffer<int>(1);
-                using var snapshot=Mesh.AcquireReadOnlyMeshData(mesh);
-                var data=snapshot[0];
-                uv126=Buffer<Vector2>(flap&&data.HasVertexAttribute(VertexAttribute.TexCoord0)?rest.Length:0);
-                if(uv126.Length!=0)data.GetUVs(0,uv126);
-                MeshBytes+=4*visible126.Length+8*uv126.Length+4;
-            }
-            pending=new Deform126Cut{rest=rest,work=work,normals=normals,uv=uv126,triangles=triangles,visible=visible126,
+        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool paint,bool flap,JobHandle after,Bounds lensBox=default){
+            deform129Cut=true;
+            pending=new Deform126Cut{rest=rest,work=work,normals=normals,uv=flap?uv126:uv126.GetSubArray(0,0),triangles=triangles,visible=visible126,
                 deform127Split=deform127Split,deform127Bounds=lensBox,
                 form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap,coat=paint?coat126:0}
                 .Schedule(JobHandle.CombineDependencies(pending,after));
             return pending;
         }
 
-        internal void Indices126(Mesh target,bool stock){
-            if(!visible126.IsCreated)return;
-            var src=stock?triangles:visible126;
-            int split=!stock&&Deform127Broken?deform127Split[0]:coat126;
-            if(split<src.Length)target.subMeshCount=2;
-            target.SetIndices(src,0,split,MeshTopology.Triangles,0,false);
-            if(split<src.Length)target.SetIndices(src,split,src.Length-split,MeshTopology.Triangles,1,false);
+        internal void Deform129Prepare(Mesh target){
+            target.MarkDynamic();
+            target.SetVertexBufferParams(rest.Length,tangents.Length>0?deform129Sport:deform129Street);
+            target.SetIndexBufferParams(triangles.Length,IndexFormat.UInt32);
+            target.SetVertexBufferData(uv126,0,0,uv126.Length,tangents.Length>0?3:2,Flags);
+            Deform129Stock(target);
         }
-
-        internal bool Deform127Upload(Mesh target,ref int channel){
-            pending.Complete();
-            // Let the queue check its clock between large attribute copies.
-            if(channel==0){target.SetVertices(work,0,work.Length,Flags);channel=1;return false;}
-            if(channel==1){target.SetNormals(normals,0,normals.Length,Flags);channel=2;return false;}
-            if(channel==2&&tangents.Length>0){target.SetTangents(tangents,0,tangents.Length,Flags);channel=3;return false;}
-            channel=0;
-            var bounds=original;
-            if(boxes.Length>0){
-                var box=boxes[0];
-                for(int i=1;i<boxes.Length;i++){
-                    var other=boxes[i];
-                    box.lo=math.min(box.lo,other.lo); box.hi=math.max(box.hi,other.hi);
-                }
-                bounds.SetMinMax(box.lo,box.hi);
+        void Deform129Stock(Mesh target){
+            target.SetVertexBufferData(rest,0,0,rest.Length,0,Flags);
+            target.SetVertexBufferData(flat,0,0,flat.Length,1,Flags);
+            if(stockTangents.Length>0)target.SetVertexBufferData(stockTangents,0,0,stockTangents.Length,2,Flags);
+            // Dropping a broken lens submesh can truncate the underlying index buffer.
+            if(target.subMeshCount>1&&coat126==triangles.Length){
+                target.subMeshCount=1;
+                target.SetIndexBufferParams(triangles.Length,IndexFormat.UInt32);
             }
+            target.SetIndexBufferData(triangles,0,0,triangles.Length,Flags);
+            Deform129Ranges(target,coat126,original);
+        }
+        void Deform129Ranges(Mesh target,int split,Bounds bounds){
+            int count=triangles.Length;
+            target.subMeshCount=split<count?2:1;
+            target.SetSubMesh(0,new SubMeshDescriptor(0,split){vertexCount=rest.Length,bounds=bounds},Flags);
+            if(split<count)target.SetSubMesh(1,new SubMeshDescriptor(split,count-split){vertexCount=rest.Length,bounds=bounds},Flags);
             target.bounds=bounds;
-            Indices126(target,false);
+        }
+        Bounds Deform129Box(){
+            var b=original;
+            if(boxes.Length!=0)b.SetMinMax(boxes[0].lo,boxes[0].hi);
+            return b;
+        }
+        internal bool Deform129Reveal(Mesh target,ref int at){
+            pending.Complete();
+            int n=math.min(Deform129Batch*2,work.Length-at);
+            target.SetVertexBufferData(work,at,at,n,0,Flags);
+            at+=n;
+            if(at<work.Length)return false;
+            at=0;target.bounds=Deform129Box();
             return true;
         }
 
-        void Write(Mesh target,Bounds bounds){
-            target.SetVertices(work,0,work.Length,Flags);
-            target.SetNormals(normals,0,normals.Length,Flags);
-            if(tangents.Length>0)target.SetTangents(tangents,0,tangents.Length,Flags);
-            target.bounds=bounds;
-        }
-
-        internal void RestoreTangents(Mesh target){
-            if(stockTangents.Length>0)target.SetTangents(stockTangents,0,stockTangents.Length,Flags);
+        internal bool Deform129Upload(Mesh target,ref int channel,ref int at){
+            pending.Complete();
+            if(channel<3){
+                int n=math.min(Deform129Batch,work.Length-at);
+                if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Flags);
+                else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Flags);
+                at+=n;
+                if(at==work.Length){at=0;channel++;}
+                return false;
+            }
+            var box=Deform129Box();
+            if(deform129Cut){
+                int n=math.min(Deform129Batch*3,visible126.Length-at);
+                target.SetIndexBufferData(visible126,at,at,n,Flags);
+                at+=n;
+                if(at<visible126.Length)return false;
+                Deform129Ranges(target,Deform127Broken?deform127Split[0]:coat126,box);
+            }else target.bounds=box;
+            channel=at=0;
+            return true;
         }
 
         internal void Reset(Mesh copy){
             pending.Complete();
-            work.CopyFrom(rest); normals.CopyFrom(flat);
-            if(visible126.IsCreated){visible126.CopyFrom(triangles);deform127Split[0]=triangles.Length;}
-            if(tangents.Length>0)tangents.CopyFrom(stockTangents);
-            Write(copy,original);
-            Indices126(copy,true);
+            work.CopyFrom(rest);normals.CopyFrom(flat);
+            deform129Cut=false;deform127Split[0]=triangles.Length;
+            Deform129Stock(copy);
         }
 
         public void Dispose(){
