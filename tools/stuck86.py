@@ -49,7 +49,7 @@ class Math86 {
  public static float MoveTowards(float a,float b,float d)=>a+Clamp(b-a,-d,d);
 }
 class Cars18 {public static (float front,float back,float length,float tread) Body(int i)=>(1.35f,-1.25f,2.25f,1.5f);}
-class Valley {public const float Wet=0;}
+class Valley {public const float Wet=0,Time=0;}
 enum Drive10Surface {Asphalt}
 class Drive10Pacejka {public static float Curve79(float shape,float ratio)=>1;}
 class Wreck31Damage { public float Power=1,steeringOffset=0;public int Flats=0;public float[] wheel=new float[4]; }

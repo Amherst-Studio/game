@@ -11,7 +11,7 @@ namespace Amherst
             protected override string Speaker=>"Fourth-floor walk-up";
             protected override int Hello=>11;
             protected override int Loss=>15;
-            protected override Vector2 Center=>new(-471.2f,471.4f);
+            protected override Vector2 Center=>new(-470,430);
             readonly Vector2[] route=new Vector2[211];
             int last;
             float speed,distance;
@@ -20,19 +20,20 @@ namespace Amherst
             protected override bool Survey(Homecoming g,out Vector2 at,out float face){
                 at=Center;face=0;
                 // Follow the pavement at one-meter intervals, rejecting dead ends and uphill runs.
-                for(int n=0;n<25;n++){
-                    var seed=Center+new Vector2(n%5-2,n/5-2)*35;
+                for(int n=0;n<7;n++){
+                    var seed=Center+Vector2.up*((n+1)/2*(n%2==0?3:-3));
                     if(!g.RoadNear(seed,out var road)||road.type>2||road.width<2.2f)continue;
                     for(int sign=-1;sign<=1;sign+=2){
                         var f=WorldData.Direction(road.heading)*sign;
                         var r=Right(f);
                         var start=road.point+r*(road.width+1.6f);
-                        if(g.TownView.Paving(start)!=2&&!g.SidewalkNear(start,out _))continue;
+                        // The grass shoulder is safe here if all three people clear the asphalt.
+                        if(g.TownView.Paving(start)==1||g.TownView.Paving(start-f*2)==1||g.TownView.Paving(start+f*2)==1)continue;
                         if(!host.Foot42(g,start)||!host.Foot42(g,start-f*2)||!host.Foot42(g,start+f*2))continue;
                         route[0]=road.point+r*1.1f;
                         var dir=f;
                         last=0;
-                        float y=g.TownData.Height(route[0]);
+                        float y=g.TownData.Height(route[0]),length=0;
                         while(last<210){
                             var next=route[last]+dir;
                             if(!g.RoadNear(next,out var m)||m.type>2||m.distance>m.width||!Dry(g,next))break;
@@ -41,11 +42,11 @@ namespace Amherst
                             if(Vector2.Dot(along,dir)<.8f)break;
                             var pt=m.point+Right(along)*1.1f;
                             if(!Dry(g,pt)||!Dry(g,pt+Right(along))||!Dry(g,pt-Right(along)))break;
-                            dir=(pt-route[last]).normalized;
-                            if(Vector2.Dot(dir,along)<.6f||g.TownData.Height(pt)-g.TownData.Height(route[last])>.13f)break;
-                            route[++last]=pt;dir=along;
+                            var step=pt-route[last];
+                            if(Vector2.Dot(step.normalized,along)<.6f||step.sqrMagnitude<.25f||g.TownData.Height(pt)-g.TownData.Height(route[last])>.13f)break;
+                            length+=step.magnitude;route[++last]=pt;dir=along;
                         }
-                        if(last<95||y-g.TownData.Height(route[last])<1.5f)continue;
+                        if(length<95||y-g.TownData.Height(route[last])<1.5f)continue;
                         side=r;at=start;face=WorldData.Heading(f);return true;
                     }
                 }
@@ -230,7 +231,7 @@ namespace Amherst
             protected override string Speaker=>"Newlywed";
             protected override int Hello=>23;
             protected override int Loss=>28;
-            protected override Vector2 Center=>new(-970.3f,91.8f);
+            protected override Vector2 Center=>new(-916,60);
             Vector2 box;
             protected override bool Survey(Homecoming g,out Vector2 at,out float face){
                 at=Center;face=0;
@@ -242,7 +243,7 @@ namespace Amherst
                         int d=0;
                         while(d<76&&Wet(g,a+Vector2.left*d))d++;
                         if(d<28)break;
-                        for(int k=3;k<14;k++){
+                        for(int k=6;k<14;k++){
                             var bank=a+Vector2.right*k;
                             if(!host.Foot42(g,bank)||!Dry(g,bank))continue;
                             bool clear=true;

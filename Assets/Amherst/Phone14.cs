@@ -184,7 +184,7 @@ namespace Amherst
             }
             if(Showing14==Screen14.Journal){
                 int dir=I1Phone(Cmd.Next)?1:I1Phone(Cmd.Previous)?-1:0;
-                if(dir!=0){Tab74((tab74+3+dir)%3);PhoneCue76("move");return;}
+                if(dir!=0){int tabs=JournalTabs88;Tab74((tab74+tabs+dir)%tabs);PhoneCue76("move");return;}
                 if(I1Phone(Cmd.Activities)){PressJob47(-4);return;}
                 if(I1Phone(Cmd.Answer4)){PressJob47(-5);return;}
             }

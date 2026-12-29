@@ -364,6 +364,8 @@ namespace Amherst
                                 step = 0; break;
                             }
                         }
+                        // A try that never moved the car was no try.
+                        if (step == 0 && p.back86 == 4) p.attempts86--;
                         p.back86 -= step;
                         p.speed = -step / Tick;
                         if (step == 0 || p.back86 < .001f) { p.back86 = 0; p.wait = 0; }

@@ -6,12 +6,27 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        int gore80,markNext80,partNext80,bodyNext80,playerHit80;
+        int gore80,markNext80,bodyNext80,playerHit80;
         internal static float fearUntil80;
         bool live80;
         GameObject root80;
         Material wet80,dry80,bone80,stain80,faded80;
         ParticleSystem spray80;
+        Texture2D drop80,puddle80;
+        Material sprayInk80;
+
+        static Texture2D MaskTexture80(bool pool){
+            int n=pool?128:32;
+            var map=new Texture2D(n,n,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                float u=(2*x+1f)/n-1,v=(2*y+1f)/n-1;
+                float r=Mathf.Sqrt(u*u+v*v),a=Mathf.Atan2(v,u);
+                float edge=pool?.78f+.075f*Mathf.Sin(5*a)+.055f*Mathf.Sin(9*a)+.03f*Mathf.Sin(23*a)+.025f*Valley.Hash01(x,y):.88f;
+                float alpha=Mathf.SmoothStep(0,1,(edge-r)*(pool?23:3));
+                map.SetPixel(x,y,new Color(1,1,1,alpha));
+            }
+            map.Apply(true,pool);return map;
+        }
         float until80,track80;
         Vector3 tire80;
         sealed partial class Street13Officer { internal int impact80; }
@@ -81,7 +96,7 @@ namespace Amherst
             internal DecalProjector decal80;
             internal bool projected80,dried80;
             internal float life80,size80,growth80;
-            internal bool car80,ground80,track80;
+            internal bool car80,ground80,track80,pool80;
         }
         readonly Mark80[] marks80=new Mark80[96];
         Mesh blot80;
@@ -108,6 +123,8 @@ namespace Amherst
             blot80=Blot80();
             var ink=Resources.Load<Material>("Marks18/Marks18Look");
             stain80=new Material(ink){enableInstancing=true};faded80=new Material(ink){enableInstancing=true};
+            puddle80=MaskTexture80(true);
+            stain80.SetTexture("_BaseMap",puddle80);faded80.SetTexture("_BaseMap",puddle80);
             stain80.SetFloat("_DrawOrder",5);faded80.SetFloat("_DrawOrder",4);
             stain80.SetFloat("_Smoothness",.88f);faded80.SetFloat("_Smoothness",.12f);
             stain80.SetColor("_BaseColor",new Color(.48f,.027f,.025f));faded80.SetColor("_BaseColor",new Color(.21f,.04f,.022f));
@@ -123,14 +140,23 @@ namespace Amherst
             main.gravityModifier=1;main.maxParticles=384;main.loop=false;main.playOnAwake=false;
             var emission=spray80.emission;emission.enabled=false;
             var shape=spray80.shape;shape.enabled=false;
-            root80.GetComponent<ParticleSystemRenderer>().sharedMaterial=wet80;
+            drop80=MaskTexture80(false);
+            sprayInk80=Lit80(new Color(.48f,.015f,.026f),.68f);
+            sprayInk80.SetTexture("_BaseMap",drop80);
+            sprayInk80.SetFloat("_Surface",1);sprayInk80.SetFloat("_ZWrite",0);
+            sprayInk80.SetFloat("_SrcBlend",5);sprayInk80.SetFloat("_DstBlend",10);
+            sprayInk80.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            sprayInk80.SetOverrideTag("RenderType","Transparent");sprayInk80.renderQueue=3000;
+            var draw80=root80.GetComponent<ParticleSystemRenderer>();
+            draw80.sharedMaterial=sprayInk80;draw80.renderMode=ParticleSystemRenderMode.Stretch;
+            draw80.freeformStretching=true;draw80.lengthScale=1;draw80.velocityScale=.0035f;
             InitCuts80();
         }
         void Dispose80(){
             if(!root80)return;
             foreach(var b in bodies80)Clear80(b);
             foreach(var m in marks80)Hide80(m);
-            DisposeCuts80();Destroy(root80);Destroy(blot80);Destroy(stain80);Destroy(faded80);Destroy(wet80);Destroy(dry80);Destroy(bone80);
+            DisposeCuts80();Destroy(drop80);Destroy(puddle80);Destroy(sprayInk80);Destroy(root80);Destroy(blot80);Destroy(stain80);Destroy(faded80);Destroy(wet80);Destroy(dry80);Destroy(bone80);
             live80=false;
         }
         void Hide80(Mark80 m){
@@ -138,26 +164,29 @@ namespace Amherst
             if(!m.node80)return;
             m.node80.gameObject.SetActive(false);m.node80.SetParent(root80.transform,false);
         }
-        void MarkAt80(Vector3 pos,Vector3 normal,float size,float stretch=1,Transform follow=null,bool car=false,bool pool=false,bool track=false){
+        void MarkAt80(Vector3 pos,Vector3 normal,float size,float stretch=1,Transform follow=null,bool car=false,bool pool=false,bool track=false,Vector3 slide=default){
             // Road droplets must not evict a persistent stain on a car.
             int slot=markNext80;
             for(int k=0;k<marks80.Length;k++){
                 int pick=(slot+k)%marks80.Length;
-                if(marks80[pick].life80<=0||!marks80[pick].car80){slot=pick;break;}
+                if(marks80[pick].life80<=0||!marks80[pick].car80&&(!marks80[pick].pool80||marks80[pick].life80<170)){slot=pick;break;}
             }
             var m=marks80[slot];markNext80=(slot+1)%marks80.Length;
             if(!m.node80)return;
-            var t=m.node80;t.gameObject.SetActive(false);t.SetParent(null,false);
+            var t=m.node80;t.gameObject.SetActive(false);t.SetParent(root80.transform,false);
             t.SetPositionAndRotation(pos+normal*.009f,Quaternion.FromToRotation(Vector3.up,normal)*Quaternion.Euler(0,track?chassis.rotation.eulerAngles.y:markNext80*137,0));
-            m.size80=size;m.growth80=pool?.12f:1;m.car80=car;m.ground80=!follow&&normal.y>.7f;m.track80=track;
+            if(slide.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(slide,normal);
+            m.size80=size;m.growth80=pool?.12f:1;m.car80=car;m.ground80=!follow&&normal.y>.7f;m.track80=track;m.pool80=pool;
             t.localScale=new Vector3(size,1,size*stretch)*m.growth80;
             m.projected80=!car&&Marks18.Live;m.dried80=false;
             m.draw80.enabled=!m.projected80;m.decal80.enabled=m.projected80;
             if(m.projected80){
                 var decal=m.decal80;
-                Marks18.Stain80(decal,markNext80,track);
-                float depth=follow?.21f:.28f;
-                t.SetPositionAndRotation(pos+normal*(follow?.09f:.06f),Quaternion.LookRotation(-normal,t.forward));
+                decal.uvScale=Vector2.one;decal.uvBias=Vector2.zero;
+                // The projector compares squared half-cosines at 40 and 65 degrees.
+                decal.startAngleFade=2.46f;decal.endAngleFade=15;
+                float depth=follow?.21f:.09f;
+                t.SetPositionAndRotation(pos+normal*(follow?.09f:.038f),Quaternion.LookRotation(-normal,t.forward));
                 t.localScale=Vector3.one;
                 decal.size=new Vector3(size*m.growth80,size*stretch*m.growth80,depth);
                 decal.pivot=new Vector3(0,0,depth*.5f);decal.drawDistance=75;
@@ -166,20 +195,35 @@ namespace Amherst
             if(follow)t.SetParent(follow,true);
             m.life80=180;m.draw80.sharedMaterial=wet80;t.gameObject.SetActive(true);live80=true;
         }
-        void Road80(Vector3 pos,float size,bool pool=false,bool track=false){
+        void Road80(Vector3 pos,float size,bool pool=false,bool track=false,Vector3 slide=default){
             var kind=GroundKind(Move10Map(pos));
             if(kind==Valley.Ground.Water)return;
             pos.y=Rag10Ground(pos);
             bool grass=kind==Valley.Ground.Grass||kind==Valley.Ground.Forest;
+            if(pool){
+                // A painted curb may have no collider. Limit spread at the first step.
+                float limit=size*.64f;
+                for(int i=0;i<12;i++){
+                    var ray=Quaternion.Euler(0,i*30,0)*Vector3.forward;
+                    for(float d=.1f;d<limit;d+=.1f){
+                        if(Mathf.Abs(Rag10Ground(pos+ray*d)-pos.y)<.065f)continue;
+                        limit=d;break;
+                    }
+                }
+                size=limit/.64f;
+            }
             if(grass)pos.y+=.022f;
-            MarkAt80(pos,Vector3.up,grass?size*.58f:size,track?3:1.28f,null,false,pool,track);
+            MarkAt80(pos,Vector3.up,grass?size*.58f:size,track?3:slide!=default?4:1.28f,null,false,pool,track,slide);
         }
-        void Burst80(Vector3 at,Vector3 direction,int count){
+        void Burst80(Vector3 at,Vector3 direction,int count,Vector3 carried=default){
             live80=true;until80=Valley.Time+1;
             for(int j=0;j<count;j++){
                 float u=Valley.Hash01(j,81),v=Valley.Hash01(j,82),w=Valley.Hash01(j,83);
-                spray80.Emit(new ParticleSystem.EmitParams{position=at,velocity=direction*(.6f+v*2)+new Vector3(u-.5f,w,v-.5f)*3,
-                    startLifetime=.23f+.23f*u,startSize=.012f+.035f*w},1);
+                bool fine=count>=20&&j%3==0;
+                var scatter=new Vector3(u-.5f,w-.22f,v-.5f)*(fine?4.2f:3.1f);
+                spray80.Emit(new ParticleSystem.EmitParams{
+                    position=at+scatter*.015f,velocity=carried*(fine?.66f:.88f+.23f*w)+direction*(.6f+v*2)+scatter,
+                    startLifetime=fine?.14f+.13f*v:.28f+.4f*u,startSize=fine?.006f+.009f*w:.012f+.033f*w*w},1);
             }
         }
         void Wound80(Vector3 at,Vector3 dir,bool shot){
@@ -207,7 +251,7 @@ namespace Amherst
                 foreach(var part in body.parts){
                     if(!part.glass&&!part.paint)continue;
                     var tri=part.triangles;
-                    for(int k=0;k<tri.Length&&k<3000;k+=9){
+                    for(int k=0;k<tri.Length&&k<3000&&(glass<8||paint<10);k+=9){
                         if(part.glass?glass>=8:paint>=10)break;
                         var a=part.rest[tri[k]];var b=part.rest[tri[k+1]];var c=part.rest[tri[k+2]];
                         var p=part.toBody.MultiplyPoint3x4((a+b+c)/3);
@@ -247,8 +291,8 @@ namespace Amherst
                     if(m.projected80)m.decal80.material=faded80;else m.draw80.sharedMaterial=dry80;
                 }
                 if(m.growth80<1){
-                    float next=Mathf.Min(1,m.growth80+.052f*dt);
-                    if(m.projected80)m.decal80.size=new Vector3(m.size80*next,m.size80*next*1.28f,.28f);
+                    float next=Mathf.Min(1,m.growth80+.32f*dt);
+                    if(m.projected80)m.decal80.size=new Vector3(m.size80*next,m.size80*next*1.28f,.09f);
                     else m.node80.localScale*=next/m.growth80;
                     m.growth80=next;
                 }
@@ -258,7 +302,7 @@ namespace Amherst
                 }
                 if(tires&&m.ground80&&!m.track80&&m.life80>120&&(m.node80.position-hub).sqrMagnitude<6){
                     var p=chassis.transform.InverseTransformPoint(m.node80.position);
-                    if(Mathf.Abs(Mathf.Abs(p.x)-.81f)<m.size80*.45f+.1f&&Mathf.Abs(p.z)<1.5f){
+                    if(Mathf.Abs(Mathf.Abs(p.x)-.81f)<m.size80*m.growth80*.45f+.1f&&Mathf.Abs(p.z)<1.5f){
                         track80=2;tire80=new Vector3(Mathf.Sign(p.x)*.81f,0,-1.4f);
                     }
                 }

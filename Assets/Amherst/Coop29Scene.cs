@@ -283,7 +283,7 @@ namespace Amherst
                     if(i==a.leader||(a.helpers&(1<<i))!=0)Coop29SendScene(s,i);
                 if(!coop16ServerOn&&(coop16Client||a.leader==0||(a.helpers&1)!=0))
 {
-                    StreetPay(s.reward,a.leader==Coop16Me?"Street encounter":"Helping a friend");
+                    StreetPay(s.reward,Events16Host.RewardLabel88(a.kind));
                     Events16Host.Live?.Won84(this,a.kind,s.reward,a.leader==Coop16Me);
                 }
                 return;

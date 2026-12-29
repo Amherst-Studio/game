@@ -1075,7 +1075,7 @@ namespace Amherst
             if (game.Talk16ToastUp)
                 talk16KeepOut[n++] = new Rect(W * 0.5f - 330f, 0f, 660f, 68f);
             if (game.Talk16BannerUp)
-                talk16KeepOut[n++] = new Rect(W - 356f, 68f, 356f, 76f);
+                talk16KeepOut[n++] = new Rect(W - 356f, Homecoming.BannerTop88 - 6f, 356f, 90f);
             return n;
         }
 

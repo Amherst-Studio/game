@@ -3,13 +3,14 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Amherst
 {
     public sealed partial class Events16Host
     {
         int failuresTown84;
-        void CheckTown84(bool ok,string name,string numbers){
+        internal void CheckTown84(bool ok,string name,string numbers){
             if(!ok)failuresTown84++;
             Debug.Log((ok?"PROBE PASS ":"PROBE FAIL ")+"town84 "+name+" "+numbers);
         }
@@ -59,6 +60,10 @@ namespace Amherst
                 CheckTown84(Foot42(g,at),q.Id+" ground",at.ToString());
                 Events16Begin(g,k,at,face,true);forced84=false;
                 yield return LookTown84(q.Id+"-meeting");
+                if(k==25){
+                    yield return g.RiderView88(false);
+                    yield return g.RiderView88(true);
+                }
                 Events16Clear("failed");
                 Save84();Forget84();Load84();
                 CheckTown84(Events20TooSoon(k)&&Wait84(k)>1190,q.Id+" wait",Wait84(k).ToString("F1"));
@@ -107,6 +112,7 @@ namespace Amherst
                         float span=g.SlipWidthTown84();
                         CheckTown84(span>.16f&&span<1,"paper fills view",span.ToString("F3"));
                         yield return PictureTown84("special-slip"+path);
+                        if(path==0)yield return g.SlipPhoto88();
                     }
                     float stopAt=Time.realtimeSinceStartup+9;
                     while(events16LiveOn&&Time.realtimeSinceStartup<stopAt)yield return null;
@@ -119,6 +125,7 @@ namespace Amherst
             }
             if(Rooms19Host.Live!=null)yield return Rooms19Host.Live.ProbeTown84();
             CheckTown84(g.HasTown84&&Done84(26)&&!SlipTown84,"redemption",$"{g.Store30Rounds(Arms29.SpecialTown84)}/30");
+            yield return g.BannerPhoto88();
             Debug.Log("PROBE town84 failures "+failuresTown84);
             Application.Quit(failuresTown84==0?0:3);
         }
@@ -138,6 +145,30 @@ namespace Amherst
             yield return Calls();yield return Press(Key.E);yield return Seconds(.6f);
             yield return Events16Host.PictureTown84("order-meeting");
             if(!Shops15Host.Store30Up)yield break;
+            var original=new Vector2Int(Screen.width,Screen.height);
+            var mode=Screen.fullScreenMode;
+            var root=Shops15Host.Store30Root;
+            var rows=root.Q("rows");
+            var note=root.Q("note");
+            foreach(int width in new[]{1920,1280}){
+                Screen.SetResolution(width,width*9/16,false);
+                for(int frame=0;frame<12;frame++)yield return null;
+                bool fits=Screen.width==width&&Screen.height==width*9/16&&rows[0].Q("buy-"+Arms29.SpecialTown84)!=null;
+                foreach(var row in rows.Children())
+                    if(row.resolvedStyle.display!=DisplayStyle.None)
+                        fits&=row.worldBound.yMax<note.worldBound.yMin&&row.layout.height>=38;
+                Events16Host.Live.CheckTown84(fits,"counter "+width,$"rows {rows.worldBound} footer {note.worldBound}");
+                yield return Events16Host.PictureTown84("counter-"+Screen.height+"p");
+            }
+            foreach(var label in root.Query<TextElement>().ToList())
+                label.style.fontSize=label.resolvedStyle.fontSize*1.2f;
+            yield return Seconds(.25f);
+            var last=rows[rows.childCount-1];
+            Events16Host.Live.CheckTown84(last.worldBound.yMax<note.worldBound.yMin&&
+                note.worldBound.xMax<root.Q("keys").worldBound.xMin&&root.Q("keys").worldBound.xMax<root.Q("close").worldBound.xMin,
+                "large counter",$"last {last.worldBound} footer {note.worldBound}");
+            yield return Events16Host.PictureTown84("counter-large");
+            Screen.SetResolution(original.x,original.y,mode);
             Shops15Host.Store30Submit("buy-"+Arms29.SpecialTown84);
             yield return Seconds(9);
             yield return Events16Host.PictureTown84("order-turn");
@@ -157,10 +188,38 @@ namespace Amherst
         internal Vector3 BallTown84()=>ballTown84&&ballTown84.gameObject.activeInHierarchy?
             Valley.Cam.WorldToViewportPoint(ballTown84.position):default;
         internal float SlipWidthTown84(){
-            if(!slipTown84||!slipTown84.gameObject.activeInHierarchy)return 0;
-            var a=Valley.Cam.WorldToViewportPoint(slipTown84.TransformPoint(-.5f,0,0));
-            var b=Valley.Cam.WorldToViewportPoint(slipTown84.TransformPoint(.5f,0,0));
-            return a.z>0&&a.x>0&&b.x<1?b.x-a.x:0;
+            return receipt88.xMin>446&&receipt88.xMax<W-344&&receipt88.yMax<H-246?receipt88.width/W:0;
+        }
+        internal IEnumerator RiderView88(bool side){
+            foreach(var slot in events16Cast){
+                if(slot?.folk!=0||slot.held is not CastRig rig)continue;
+                var root=rig.body.parent;
+                Vector3 aim=rig.head.position-Vector3.up*.34f;
+                HoldCamera(aim+(side?root.right:root.forward)*1.8f+Vector3.up*.12f,aim,39);
+                for(int i=0;i<4;i++)yield return null;
+                yield return Events16Host.PictureTown84(side?"rider-side":"rider-front");
+                ReleaseCamera();yield break;
+            }
+        }
+        internal IEnumerator SlipPhoto88(){
+            yield return new WaitForEndOfFrame();
+            var r=receipt88;
+            if(r.width<=0)yield break;
+            var crop=new Texture2D((int)(r.width*scale),(int)(r.height*scale),TextureFormat.RGB24,false);
+            crop.ReadPixels(new Rect(r.x*scale,(H-r.yMax)*scale,crop.width,crop.height),0,0);
+            crop.Apply();
+            var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Application.temporaryCachePath;
+            File.WriteAllBytes(Path.Combine(folder,"town84-slip-close.png"),crop.EncodeToPNG());
+            Destroy(crop);
+        }
+        internal IEnumerator BannerPhoto88(){
+            int stars=StreetStars;
+            var previous=banner14;float age=bannerTime14;
+            StreetSetStars(3);
+            banner14=new Message14{friend=0,text="I heard you picked up the order."};bannerTime14=.4f;
+            yield return null;
+            yield return Events16Host.PictureTown84("message-stars");
+            banner14=previous;bannerTime14=age;StreetSetStars(stars);
         }
         internal void BreakTown84(Vector2 p){
             int n=solid8.Query(p,2,solid8Found);

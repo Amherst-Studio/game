@@ -67,7 +67,7 @@ namespace Amherst
                 if(Phase==0&&!host.events16Joined&&(g.Events16Player-start).sqrMagnitude>24*24)return;
                 clock+=dt;
                 if(Phase==30){
-                    if(kind==25&&result==Prize.Complete)Person(0).act84=(byte)(clock<1.6f?3:clock<4.8f?14:15);
+                    if(kind==25&&result==Prize.Complete)Person(0).act84=(byte)(clock<1.6f?3:clock<5.6f?14:15);
                     if(clock>=limit)host.Events16Finish(g,result,result==Prize.None?0:2,Title);
                     return;
                 }
@@ -113,10 +113,11 @@ namespace Amherst
         sealed class SpecialTown84:StreetTown84
         {
             internal override string Id=>"special";
+            internal override int Body(Homecoming g,int folk,byte role)=>folk==0?g.CyclistTown84():base.Body(g,folk,role);
             internal override string Title=>"Special delivery";
             protected override Vector2 Site=>new(-376,1586);
             internal override int Reward(Prize p,int number)=>5;
-            internal override void Won(Homecoming g,int dollars,bool leader)=>g.TownNotice84("SPECIAL ORDER   /   $5 in coins   /   Gun counter");
+            internal override void Won(Homecoming g,int dollars,bool leader)=>g.TownNotice84("Special order   /   $5 in coins   /   Slip saved in Quests");
             protected override void Setup(Homecoming g,float face){
                 who="Cyclist";Person(0).act84=1;
                 Add(start+way*16,face+Mathf.PI);Add(start+way*19,face+Mathf.PI);

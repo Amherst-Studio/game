@@ -501,7 +501,7 @@ namespace Amherst
             if(market15BannerShown==null||market15BannerLeft>6.2f||up14)return;
             if(banner14!=null&&bannerTime14<=6.2f)return;
             float t=Mathf.Clamp01(market15BannerLeft*4)*Mathf.Clamp01((6.2f-market15BannerLeft)*4);t=t*t*(3-2*t);
-            float w=318,h=62,x=W-w*t-26*t,y=74;
+            float w=318,h=62,x=W-w*t-26*t,y=BannerTop88;
             i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
             i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
             i4Layer.Block(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
