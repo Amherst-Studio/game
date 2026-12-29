@@ -35,7 +35,8 @@ namespace Amherst
             new("Bay Street Motors",-416f,1478f,90,4,Market124.Used,"June"),
             new("Mill Bend Auto",1320.9f,1957.9f,135,4,Market124.Used,"Otis"),
             new("Eastbound Trucks",1268f,2015f,-45,4,Market124.Work,"Fern"),
-            new("North Fork Motors",-1380.1f,-2618.5f,-80,5,Market124.Work,"Bo",true),
+            // Keep the entire row north of the driveway apron, including the counter and delivery bays.
+            new("North Fork Motors",-1378.9f,-2631f,-80,5,Market124.Work,"Bo",true),
             new("Orchard Row",-452f,5326f,90,5,Market124.Used,"Sal"),
             new("Switchback Motors",-3654.7f,4122.2f,-34,6,Market124.Rally,"Pip"),
             new("Riverbank Auto",-7500.5f,5542f,165,6,Market124.New,"Flo"),

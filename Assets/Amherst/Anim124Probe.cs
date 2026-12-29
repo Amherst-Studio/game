@@ -142,6 +142,8 @@ namespace Amherst
             float yaw=Mathf.Abs(Angle(startYaw,bodyAngle)*Mathf.Rad2Deg);
             bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&first<=2;
             ok&=held;
+            const int restart=4*(int)Step20.Stop+(int)Step20.Start;
+            if(reverse)ok&=sample.changes[restart]>0;
             if(name=="stairs")Move10Line(sample.changes[6]>0&&sample.jumps[6]<9.5f&&sample.anim125Drop<=63.75f&&sample.peak<=19.49f,
                 Move10F($"anim125 stairs start to move {sample.jumps[6]:F2} peak {sample.peak:F2} degrees/frame ankle drop {sample.anim125Drop:F2} mm"));
             if(!spot&&!idle&&!reverse)ok&=sample.changes[1]>0&&sample.changes[6]>0&&sample.changes[11]>0&&sample.changes[12]>0;
@@ -155,9 +157,10 @@ namespace Amherst
                     _=>-1
                 };
                 string old=before<0?"n/a":Move10F($"{before:F2}");
-                Move10Line(sample.jumps[i]<=(before<0?15:before+.005f),Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}"));
+                bool smooth=reverse&&i==restart?sample.jumps[i]<12:sample.jumps[i]<=(before<0?15:before+.005f);
+                Move10Line(smooth,Move10F($"anim124 {name} {(Step20)(i/4)} to {(Step20)(i%4)} degrees/frame archived {old} now {sample.jumps[i]:F2}"));
             }
-            Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(terrain?30:20),
+            Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
         }
 

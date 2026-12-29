@@ -307,6 +307,12 @@ namespace Amherst
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         float anim128Yaw,anim128Twist,anim128Lip;
+        Quaternion foot124Rotation;
+        internal Quaternion Foot124Turn(Quaternion target,float dt){
+            // A pivot can unwind in the same direction as the incoming stride.
+            if(anim124Placed&&dt>0)target=Quaternion.RotateTowards(foot124Rotation,target,Mathf.Min(11.5f,690*dt));
+            return foot124Rotation=target;
+        }
         internal float Anim128Lip(float lip,float dt){
             // Load the next tread while the toe is still approaching it.
             return anim128Lip=lip>.045f&&lip<=.22f?Mathf.Min(lip,anim128Lip+4*dt):0;
