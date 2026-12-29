@@ -28,6 +28,9 @@ namespace Amherst
         readonly int[] coop16Reported=new int[FolkCapacity];
         readonly int[] crowdCursor71=new int[Net16Session.MaxPeers];
         readonly double[] crowdHeard71=new double[FolkCapacity];
+        // Since when a person waits, unseen, for the guest to look away.
+        readonly double[] crowdHeld101=new double[FolkCapacity];
+        readonly int[] crowdHeldId101=new int[FolkCapacity];
         readonly bool[] crowdSent71=new bool[FolkCapacity];
         bool coop16FolkHeard,coop16FolkLocal=true;double coop16FolkLast;
 
@@ -232,7 +235,7 @@ namespace Amherst
             int pursuer=-1;
             double now=Coop16Now;
             // At least 24 rotating records per tick, even with 14 close interactions.
-            double expiry=m.keeper==255?.85:1.8;
+            double expiry=m.keeper==255?1.4:2.2;
             for(int i=0;i<FolkCapacity;i++){
                 if(!rotating||now-crowdHeard71[i]>expiry)coop16Folk[i].on=false;
                 else if(coop16Folk[i].on&&coop16Folk[i].id==rage27Mirror)pursuer=rage27Mirror;
@@ -263,7 +266,11 @@ namespace Amherst
                 if(!s.on)continue;
                 if(!f.alive){
                     // Only the receiving camera knows which side of a guest's street is visible.
-                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&CrowdSeen99(s.map))continue;
+                    if(!s.dead&&!s.held&&!s.drawn&&(s.flags&~1)==0&&s.id!=rage27Mirror&&folkAlive>=20&&CrowdSeen99(s.map)){
+                        if(crowdHeldId101[i]!=s.id){crowdHeldId101[i]=s.id;crowdHeld101[i]=Coop16Now;}
+                        // A street the guest keeps watching fills from its far end.
+                        if(Coop16Now-crowdHeld101[i]<4||(s.map-FolkEye).sqrMagnitude<60*60)continue;
+                    }
                     f.alive=true;folkAlive++;f.Rag10Fresh();f.id=s.id;f.speed=1.35f;f.clock=f.think=0;f.hidden=0;f.rig=s.rig;f.look=s.look;f.near=-1;f.partner=-1;
                     f.lead=-1;f.leadId=0;f.group=0;f.beside=0;f.vel=default;coop16Reported[i]=-1;
                 }
