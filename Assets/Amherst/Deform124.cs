@@ -81,9 +81,9 @@ namespace Amherst
             if(model==1)return new Bounds(new Vector3(0,.72f,.17f),new Vector3(1.93f,1.18f,4.32f));
             if(model==0)return new Bounds(new Vector3(0,.69f,.075f),new Vector3(1.98f,1.12f,4.46f));
             int type=Deform124Type(c);
-            if(type>=0&&town!=null){
-                var shell=town.Deform124Stock(type);
-                if(shell&&shell.bounds.size.y>.3f)return shell.bounds;
+            if(type>=0){
+                var b=Cars18.Body(type);
+                return new Bounds(new Vector3(0,(b.height+.14f)*.5f,0),new Vector3(2*b.width,b.height-.14f,2*b.length));
             }
             return new Bounds(new Vector3(0,.8f,0),new Vector3(c.width,1.32f,c.length));
         }
@@ -121,6 +121,10 @@ namespace Amherst
             internal Wreck31Record record;
             internal int cursor,phase;
             internal Crash8Blow mark;
+            internal Deform126Cuts cut126;
+            internal Deform126Steel steel126;
+            internal int broken126;
+            internal bool cutNeeded126;
             internal void Init(){
                 if(job.nodes.IsCreated)return;
                 Burst21.Renew(ref job.nodes,Solver.Count);
@@ -130,6 +134,7 @@ namespace Amherst
             }
             internal void Dispose(){
                 handle.Complete();
+                cut126.Dispose();
                 Burst21.Free(ref job.nodes);Burst21.Free(ref job.links);
                 Burst21.Free(ref job.offsets);Burst21.Free(ref job.result);
             }
@@ -189,9 +194,14 @@ namespace Amherst
             }
             // A later blow can straighten a rail but cannot mend a torn mount.
             int flags=Solver.Count*6;
-            d.deform124Parts|=value.parts|bytes[flags]|((bytes[flags+1]&3)<<8);
+            int previous=d.deform124Parts|bytes[flags]|(bytes[flags+1]<<8);
+            d.deform124Parts=previous|value.parts;
+            w.broken126=w.job.patch.count>0?value.parts&~previous:0;
             bytes[flags]=(byte)d.deform124Parts;bytes[flags+1]=(byte)(d.deform124Parts>>8);
             state.result=value;
+            w.steel126=Deform126Form(r);
+            w.cutNeeded126=d.deform124Parts!=0||value.left>.058f||value.right>.058f||
+                value.front>.058f||value.rear>.058f||state.shape?.metal126;
             var patch=w.job.patch;
             if(patch.count>0){
                 float dv=0;
@@ -223,7 +233,14 @@ namespace Amherst
             if(w.phase==0){
                 Deform124Store(w);w.phase=1;
                 state.sleeping=state.shape==null&&Deform124Model(r.car.key)<0&&(r.car.Map-player).sqrMagnitude>180*180;
-                if(Valley.Headless||state.sleeping)Deform124Stop(w);
+                if(Valley.Headless)w.phase=4;
+                else if(state.sleeping)Deform124Stop(w);
+                return true;
+            }
+            if(w.phase==4){
+                int bit=w.cursor==0?Solver.LeftMirror:w.cursor==1?Solver.RightMirror:w.cursor==2?Solver.DropL126:Solver.DropR126;
+                if((w.broken126&bit)!=0)Deform126Drop(w,bit);
+                if(++w.cursor==4)Deform124Stop(w);
                 return true;
             }
             if(w.phase==1){
@@ -234,12 +251,18 @@ namespace Amherst
                 }
                 var shape=state.shape;
                 if(shape.template!=null){Deform124BindPeer(shape,r);return true;}
+                if(w.cursor==0&&w.cutNeeded126)w.cut126.Clear();
                 // Limit binding and scheduling work on a high-detail body to a few panels per slice.
                 int end=Mathf.Min(shape.parts.Count,w.cursor+6);
                 while(w.cursor<end){
                     var p=shape.parts[w.cursor++];
                     if(p.skin==null)p.skin=new Deform124Skin(p.copy,p.toBody,state.bounds);
-                    w.handle=JobHandle.CombineDependencies(w.handle,p.skin.Schedule(w.job.offsets));
+                    var bent=p.skin.Schedule(w.job.offsets,w.steel126);
+                    if(w.cutNeeded126&&(shape.fleet||p.glass||p.paint||p.lens||p.bounds.max.z>w.steel126.length-.32f||
+                        p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
+                        w.handle=p.skin.Cut126(p.copy,w.steel126,w.cut126,p.glass,p.lens,p.paint||shape.fleet,
+                            !p.glass&&(shape.fleet||p.paint),w.handle);
+                    else w.handle=JobHandle.CombineDependencies(w.handle,bent);
                 }
                 if(w.cursor==shape.parts.Count){w.cursor=0;w.phase=2;}
                 return true;
@@ -251,6 +274,9 @@ namespace Amherst
                     p.skin.Upload(p.copy);
                     if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
                     return true;
+                }
+                if(w.cutNeeded126&&Deform126Upload(w,body,w.cursor-body.parts.Count)){
+                    w.cursor++;return true;
                 }
                 Deform124Details(w,body);
                 state.ready=true;w.phase=3;
@@ -347,6 +373,7 @@ namespace Amherst
         void Deform124Dispose(){
             foreach(var r in wreck31Live)Deform124Release(r);
             foreach(var w in deform124Workers)w?.Dispose();
+            Deform126Dispose();
         }
     }
 }

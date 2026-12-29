@@ -1,7 +1,9 @@
 #if AMHERST_TESTS
 using System.Collections;
 using System.IO;
+using Unity.Jobs;
 using UnityEngine;
+using S=Amherst.Deform124Solver;
 
 namespace Amherst
 {
@@ -20,6 +22,63 @@ namespace Amherst
         IEnumerator Deform124Wait(){
             float end=Time.realtimeSinceStartup+30;
             do { yield return null; } while(Deform124Busy&&Time.realtimeSinceStartup<end);
+        }
+
+        // Measure the outer door, not the more deeply bent grid point behind it.
+        IEnumerator Deform126FleetProbe(System.Action<bool,string> check){
+            var w=new Deform124Worker();
+            try{
+                w.Init();
+                for(int id=0;id<Cars18.Count;id++){
+                    var car=new Wreck31Car(1,default,Quaternion.identity,id);
+                    var b=Cars18.Body(id);
+                    var box=Deform124Bounds(car);
+                    var state=new Deform124State{bounds=box};
+                    var record=new Wreck31Record{car=car,deform124=state};
+                    var shell=town.Deform124Stock(id);var pane=town.Deform124Windows(id);
+                    if(!shell||!pane||!shell.isReadable||!pane.isReadable||Cars18.Have21(id)!=id){
+                        check(false,$"body {id} missing near mesh");continue;
+                    }
+                    using var skin=new Deform124Skin(shell,Matrix4x4.identity,box);
+                    using var glass=new Deform124Skin(pane,Matrix4x4.identity,box);
+                    for(int test=1;test<=3;test++){
+                        w.cut126.Clear();w.job.bounds=box;
+                        for(int i=0;i<S.Count;i++)w.job.offsets[i]=default;
+                        var patch=S.Case(test,box);
+                        if(test==1){
+                            patch.a.point.z=b.pieces[0].Pivot.z-.54f;
+                            patch.a.point.y=Mathf.Min(1,b.height*.53f);
+                        }
+                        w.job.patch=patch;
+                        w.handle=w.job.Schedule();
+                        yield return null;
+                        w.handle.Complete();
+                        state.result=w.job.result[0];record.damage.deform124Parts=state.result.parts;
+                        var form=Deform126Form(record);
+                        skin.Schedule(w.job.offsets,form);glass.Schedule(w.job.offsets,form);
+                        w.handle=skin.Cut126(shell,form,w.cut126,false,false,true,true,default);
+                        w.handle=glass.Cut126(pane,form,w.cut126,true,false,false,false,w.handle);
+                        yield return null;
+                        w.handle.Complete();
+                        int removed=0;
+                        for(int j=0;j<glass.Triangles.Length;j+=3)
+                            if(glass.Shown126[j+1]!=glass.Triangles[j+1]||glass.Shown126[j+2]!=glass.Triangles[j+2])removed++;
+                        if(test==1){
+                            float depth=0;
+                            for(int t=b.bodyIndices;t<b.bodyIndices+b.pieces[0].shell;t++){
+                                int i=skin.Triangles[t];var v=skin.Rest[i];
+                                if(v.y<b.height*.75f&&v.x< -b.width*.68f)depth=Mathf.Max(depth,skin.Work[i].x-v.x);
+                            }
+                            check(depth>=.15f&&depth<=.25f&&removed>0&&w.cut126.left.Length>0,
+                                $"body {id} side {depth:F3} m, glass faces lost {removed}");
+                        }else if(test==2){
+                            check((form.flags&S.Grille126)!=0&&w.cut126.bulbL.Length+w.cut126.bulbR.Length>0,
+                                $"body {id} broken grille, hood faces {w.cut126.hood.Length/3}");
+                        }else check(removed>0&&state.result.top>.12f&&state.result.cage<=.02801f,
+                            $"body {id} roof {state.result.top:F3} m, glass faces lost {removed}");
+                    }
+                }
+            }finally{w.Dispose();}
         }
 
         // Replay the offline contact patches through the live queue, renderer and garage.
@@ -43,9 +102,10 @@ namespace Amherst
                 if(!ok)failures++;
                 Debug.Log((ok?"PROBE PASS ":"PROBE FAIL ")+"deform124 "+message);
             }
+            yield return Deform126FleetProbe(Check);
             yield return Deform124Pictures(target,"before");
             crash8DentWorst=0;
-            string[] names={"pole","side","head","roll","small"};
+            string[] names={"pole","side","head","roll","small","rear"};
             for(int test=0;test<names.Length;test++){
                 string name=names[test];
                 var patch=Deform124Solver.Case(test,box);
@@ -67,12 +127,15 @@ namespace Amherst
                     ratio=Mathf.Max(ratio,r.ratio);cage=Mathf.Max(cage,r.cage);
                     dissipated&=r.remaining>=0&&r.remaining<r.initial&&r.peak>0;
                 }
-                float bend=test==1?r.left:test==3?r.top:r.front;
+                float bend=test==1?r.left:test==3?r.top:test==5?r.rear:r.front;
                 Check(dissipated&&ratio<=1.00001f&&cage<=.02801f&&bend>0,
                     $"{name} hits={hits} last J={r.initial:F1} to {r.remaining:F1} limit={ratio:P1} cage={cage:F3} m bend={bend:F3} m");
                 if(test==4)Check(first<.05f&&r.peak>first&&Wreck31Current.Power>0,
                     $"small hits first={first:F3} m final={r.peak:F3} m power={Wreck31Current.Power:F2}");
                 var state=wreck31[target.key].deform124;
+                if(test==1)Check((r.parts&S.LeftDoor)!=0&&bend>=.15f&&bend<=.25f,"side load reaches door latch");
+                if(test==3)Check((r.parts&S.Roof126)!=0&&bend>.12f,"roof yields and glazing breaks");
+                if(test==5)Check((r.parts&S.Lid126)!=0,"rear latch releases");
                 Check(state.meshBytes>0&&Crash8Deepest>0,$"{name} mesh bytes={state.meshBytes} dent={Crash8Deepest:F3} m parts={r.parts}");
                 yield return Deform124Pictures(target,name);
                 if(test==2){

@@ -44,7 +44,7 @@ namespace Amherst {
                 public bool wanted,deform124Dark;
                 public MeshRenderer view,deform124Window;
             }
-            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark)> dented=new List<(Mesh,Mesh,int,int,Matrix4x4,bool)>(8);
+            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark,bool open126)> dented=new List<(Mesh,Mesh,int,int,Matrix4x4,bool,bool)>(8);
             readonly List<Dented18> dents18=new List<Dented18>(8);
             public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             public Mesh Deform124Glass(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].windows;
@@ -281,18 +281,20 @@ namespace Amherst {
                     return;
                 }
                 if(burnt){
-                    if(dent)dented.Add((dent,pane,finish,-1,body,false));
+                    if(dent)dented.Add((dent,pane,finish,-1,body,false,false));
                     else q.burnt.Add(at);
                 }
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
                     opened18.Add((id,finish,state,body,ready,open52));
+                    // The open model borrows the shell, but its sprung hood still needs a parent.
+                    if(dent)dented.Add((dent,pane,finish,state,body,false,true));
                     if(open52.Wide<=0)Queue64(id,finish,at,open52==Player18);
                 }
                 else{
                     if(pieces)open52.preparing38=true;
                     if(d<196||open52!=null)Queue64(id,finish,at,open52==Player18);
                     const int bulbs=Deform124Solver.LeftLamp|Deform124Solver.RightLamp;
-                    if(dent!=null)dented.Add((dent,pane,finish,state,body,(broken&bulbs)==bulbs));
+                    if(dent!=null)dented.Add((dent,pane,finish,state,body,(broken&bulbs)==bulbs,false));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     if(!dent||!pane)q.panes.Add(at);
                 }
@@ -375,12 +377,14 @@ namespace Amherst {
                         dents18.Add(d=new Dented18{shell=car.shell});
                         d.view=Doors18.Stand(Home18,car.shell,ShadowCastingMode.On);
                         d.view.gameObject.SetActive(false);
-                        Homecoming.Game?.Deform124Pane(car.shell,d.view.transform);
                     }
                     d.wanted=true;
                     var view=d.view;
                     var changed=d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark;
-                    if(changed)Wear18(view,car.shell,d.finish=car.finish,d.state=car.state,d.deform124Dark=car.dark);
+                    if(changed){
+                        Wear18(view,car.shell,d.finish=car.finish,d.state=car.state,d.deform124Dark=car.dark);
+                        Homecoming.Game?.Deform124Pane(car.shell,view.transform,car.state<0?Deform124Char():trims[car.state]);
+                    }
                     if(d.deform124Pane!=car.pane){
                         d.deform124Pane=car.pane;
                         if(d.deform124Window)Object.Destroy(d.deform124Window.gameObject);
@@ -388,9 +392,11 @@ namespace Amherst {
                         changed=true;
                     }
                     bool first=!view.gameObject.activeSelf;
+                    if(view.enabled==car.open126)view.enabled=!car.open126;
                     Doors18.Moves(view,!first);
                     if(car.pane&&d.deform124Window){
                         if(changed)d.deform124Window.sharedMaterial=car.state<0?Deform124Char():glass;
+                        if(d.deform124Window.enabled==car.open126)d.deform124Window.enabled=!car.open126;
                         Doors18.Moves(d.deform124Window,!first);
                         Car10Count(car.pane,1);
                     }

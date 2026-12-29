@@ -277,7 +277,7 @@ namespace Amherst
             foreach(var part in body.parts){
                 if(!part.paint)continue;
                 s.job=new Deform124Coat{
-                    rest=part.rest,flat=part.flat,work=part.work,normals=part.normals,tri=part.triangles,
+                    rest=part.rest,flat=part.flat,work=part.work,normals=part.normals,tri=part.skin.Shown126,
                     toBody=part.toBody,vertices=s.vertices,indices=s.indices,map=s.map,bounds=s.bounds,low=s.low,high=s.high
                 }.Schedule(s.job);
             }

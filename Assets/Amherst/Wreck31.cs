@@ -229,6 +229,14 @@ namespace Amherst
             if(coop16Client)return;
             var r=Wreck31Get(c);
             if(r.damage.Burning||r.damage.exploded)return;
+            if(zone==Damage31.Zone.Roof){
+                if(r.rolled)return;
+                r.rolled=true;
+                var box=Deform124Bounds(c);
+                float side=(c.turn*Vector3.right).y>0?-1:1;
+                var top=box.center+new Vector3(side*.25f,box.extents.y,.12f);
+                Deform124Impact(c,Deform124Patch.Single(top,Vector3.down,10),0,-1);
+            }
             int old=r.damage.Flats;
             r.damage.Impact(zone,corner,amount,shot);
             if(old!=r.damage.Flats)Wreck31Flat(r);

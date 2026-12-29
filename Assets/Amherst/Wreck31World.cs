@@ -46,7 +46,6 @@ namespace Amherst
                 var c=new Wreck31Car(key,s.body.position,s.body.rotation,s.type);
                 if((s.body.rotation*Vector3.up).y<-.25f&&!wreck31.ContainsKey(key)){
                     Wreck31Apply(c,Damage31.Zone.Roof,0,.19f,-1);
-                    wreck31[key].rolled=true;
                 }
                 if((s.wreck31Water-=dt)>0)continue;
                 s.wreck31Water=1;
@@ -126,6 +125,7 @@ namespace Amherst
         }
         void Wreck31Tick(float dt){
             Crash8DamageTick();
+            Deform126Sweep(dt);
             if(!coop16ServerOn){Wreck31Roll();Wreck31PaintOwn();}
             if(!coop16Client)Wreck31LooseTick(dt);
             fireNear46=false;
@@ -147,9 +147,11 @@ namespace Amherst
                 }
                 if(!coop16Client&&r.car.key<=-1000&&!d.Burning&&!d.exploded&&r.missing>3){Wreck31Forget(r.car.key);continue;}
                 var c=r.car;
-                if(!coop16Client&&present&&(c.key<=-21&&!GarageKey78(c.key)||c.key>0)&&!d.Dead){
+                if(!Valley.Headless&&r.deform124?.shape is Crash8Shape_ shape&&(present||shape.sprung126>0))
+                    Deform126Flap(r,dt);
+                if(!coop16Client&&present&&!d.Dead){
                     float up=(c.turn*Vector3.up).y;
-                    if(up<-.25f&&!r.rolled){Wreck31Apply(c,Damage31.Zone.Roof,0,.19f,-1);r.rolled=true;}
+                    if(up<-.25f&&!r.rolled)Wreck31Apply(c,Damage31.Zone.Roof,0,.19f,-1);
                     if(up>.6f)r.rolled=false;
                 }
                 // The other personal body is in storage. Its wreck must not block the selected car.
