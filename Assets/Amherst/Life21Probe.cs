@@ -394,7 +394,7 @@ namespace Amherst
             else{
                 audit.rejoined|=rejoined[0]||rejoined[1];
                 audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle,
-                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");
+                    $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin} stage={life21Stage} after {elapsed:F0}s ways={life21Pair[0].way},{life21Pair[1].way} actors={life21Pair[0].actor},{life21Pair[1].actor}");
                 if(run==0){
                     audit.Check(opposite&&passed>=5&&stuck<=50&&maxNose<=10,$"traffic passed={passed} opposing={opposite} stuck={stuck:F1} nose={maxNose:F1}");
                     string left=Life21Remaining();
