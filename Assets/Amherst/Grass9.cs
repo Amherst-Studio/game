@@ -41,7 +41,7 @@ namespace Amherst {
             // Never within a road's width, whatever the page paints there.
             if(road){var near=Data.Nearest(tile,p);if(near.distance<near.width+Mathf.Max(margin,.14f)+.08f)return false;}
             var at=YardPoint(p,out _);
-            return !YardFloored(p,at.y)&&!YardBed(block,p,local);
+            return !YardFloored(p,at.y)&&!YardBed(block,p,local)&&!Swim21Surface(p,out _);
         }
         bool Grass9Corner(Block block,Vector2Int cell,Vector2 lo,int i,int j,bool road){
             int k=j*9+i;
