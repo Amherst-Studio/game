@@ -280,7 +280,7 @@ namespace Amherst
                 if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
                     Coop29ReturnCar(at,yaw,result&65535);return;
                 }
-                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,Coop29Colour(result&65535));
+                Street13Enter(at,yaw,found.kind==2?Park126Deck(found.slot):data.spans.Enter(at,Direction(yaw)),result&255,Coop29Colour(result&65535));
                 // Only the garage owner uses a saved record. Everyone else fits a session copy.
                 var saved=Coop29LocalCar(garage,result&65535);
                 upgrades20Taken=saved??Coop29Unpack(result>>16,street13Type,street13Paint);

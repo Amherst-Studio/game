@@ -154,6 +154,14 @@ namespace Amherst
             Neighborhood.Motion18Give(in pose,in motion);
             town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose,lift=Upgrades20Body});
         }
+        Overpasses.Deck Park126Deck(ParkedSlot slot){
+            var at=slot.map;
+            var deck=data.spans.At(at);
+            if(deck==null)return null;
+            // The car can face across the span. Its parked height identifies the road.
+            float y=slot.pose.m13-.012f;
+            return Mathf.Abs(y-deck.Height(deck.Along(at)))<Mathf.Abs(y-data.Height(at))?deck:null;
+        }
         bool Street13Take(){
             if(dealerBlockedFrame78==Time.frameCount)return true;
             var found=Street13Nearby();
@@ -171,8 +179,9 @@ namespace Amherst
                 traffic.Remove(c);
             }else if(found.kind==2){
                 var s=found.slot;
-                at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
+                at=s.map;facing=Heading(s.forward);type=s.type;paint=s.paint;
                 if(coop16On)return Coop29Claim(found,at,facing,type,paint);
+                deck=Park126Deck(s);
                 Street13Unlist(s.map);
                 for(int i=street13Left.Count-1;i>=0;i--)if(Coop16CarKey(street13Left[i].map)==Coop16CarKey(s.map))street13Left.RemoveAt(i);
                 Street13Unsolid(s.map);

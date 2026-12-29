@@ -151,6 +151,7 @@ namespace Amherst {
             shelter28Trunks.Add(new Shelter28Falling{stump=stump,go=go,foot=Shelter28Ground(map,.3f),dir=dir,height=8,rest=90,down=true,knocked=true});
         }
         void Shelter28Topple(Shelter28Stump stump,Solid8Shape tree){
+            town.Fix126RememberCut(tree);
             if(!town.Solid8Hide(tree,out var mesh,out var bark,out var crown,out var leaves,out var drawn,out var whole))return;
             var foot=Shelter28Ground(tree.c,.3f);
             var go=new GameObject("Felled tree"){layer=Solid8DebrisLayer};

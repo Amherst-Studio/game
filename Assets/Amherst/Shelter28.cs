@@ -108,6 +108,7 @@ namespace Amherst {
             shelter28View=new Shelter28View(shelter28Kit,shelter28Site,p=>data.Height(p));
             Shelter28Plan();
             Shelter28Props();
+            town.Fix126RestoreGrove();
             int gone=town.Shelter28ClearAll(Shelter28Gone);
             shelter28Version++;
             Debug.Log(FormattableString.Invariant($"AMHERST shelter28 ready: {shelter28Kit.parts.Length} parts, {shelter28Tasks.Count} jobs, {shelter28PerLog} boards a log, floor {shelter28Site.origin.y:F2} (front {shelter28Site.frontGround:F2}, back {shelter28Site.backGround:F2}), {gone} trees cleared"));
@@ -305,8 +306,9 @@ namespace Amherst {
                 return;
             }
             shelter28Pace=1;
-            // Sit.
-            if(next<0){
+            // A missed nail can be on the last part.
+            int bent=s.crooked.Count>0?Shelter28Bent():-1;
+            if(next<0&&bent<0){
                 for(int i=0;i<shelter28Seats.Length;i++)if(Shelter28Close(Shelter28SeatMap(i),1.3f)&&!Shelter28Taken(i)){
                     shelter28Prompt=Pad16.Text("{Use}   Sit a while");
                     if(Shelter28Use()){player=lastPose=Shelter28SeatMap(i);m10Vel=default;shelter28Doing=Shelter28Job.Sit;shelter28Seat=i;shelter28Clock=0;shelter28Stroke=0;Tell("You built this. Mostly straight.",5);}
@@ -315,7 +317,7 @@ namespace Amherst {
                 return;
             }
             // The axe in its stump.
-            if(!s.axe){
+            if(next>=0&&!s.axe){
                 if(Shelter28Close(Shelter28AxeSpot,1.7f)){
                     shelter28Prompt=Pad16.Text("{Use}   Take the axe");
                     if(Shelter28Use()){Shelter28Do(1,0,0,0);Shelter28Play(3,walker.position);Tell("One axe. No instructions.",3);}
@@ -323,12 +325,11 @@ namespace Amherst {
                 return;
             }
             // A log on the ground.
-            var lying=Shelter28LogNear(1.4f);
+            var lying=next>=0?Shelter28LogNear(1.4f):null;
             if(lying!=null&&Shelter28Use()){shelter28Carry=lying.id;shelter28CarryAt=Time.unscaledTime;Shelter28Do(3,lying.id,0,0);Shelter28Sound(3);return;}
             shelter28Busy=lying!=null;
             // Building: a crooked part close by first, then the next one.
-            int bent=lying==null?Shelter28Bent():-1;
-            if(bent>=0){
+            if(lying==null&&bent>=0){
                 shelter28Busy=true;
                 shelter28Prompt=Shelter28BuildHint(shelter28Tasks[bent].kind,true,0,0);
                 if(Shelter28Use())Shelter28Begin(bent,true);
