@@ -576,7 +576,7 @@ namespace Amherst
                     float a=Vector2.Dot(at,car.forward),b=Vector2.Dot(at,right);
                     // Life21Queue has stopped this approach beyond our return to lane.
                     if(wreck.life21==1&&o.deck==car.deck&&o.holdFor>0&&o.speed<.2f&&
-                       Vector2.Dot(o.forward,car.forward)<-.6f&&a>ahead+15)continue;
+                       Vector2.Dot(o.forward,car.forward)<-.6f&&a>ahead+24)continue;
                     if(o.deck==car.deck&&a>-5&&a<38+Life21Extra(wreck)&&Mathf.Abs(b-want)<2.1f)clear=false;
                 }
                 // Nobody holds the other side back once the scene is over: in a steady stream that gap never came.
