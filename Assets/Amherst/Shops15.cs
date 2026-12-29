@@ -465,6 +465,7 @@ namespace Amherst
         {
             if(dollars<=0)return false;
             if(!shops15Wallet.TrySpend(dollars,why)){shops15Game.Shops15Tell("Not enough cash");return false;}
+            Homecoming.LifeFx82("fx.coins",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.19f);
             Shops15Store();
             return true;
         }

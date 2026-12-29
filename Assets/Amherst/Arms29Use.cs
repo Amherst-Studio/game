@@ -54,13 +54,12 @@ namespace Amherst
             ||Pad16.On&&Pad16.Host.PadHeld(Cmd.Knife);
         void Arms29Choose(int row){
             if(row==arms29Held||!Arms29CanHold)return;
-            bool gun=arms29Held>=Arms29.FirstGun||row>=Arms29.FirstGun;
             wheelLast70=arms29Held;
             Arms29Draw(row);
             if(coop16Client)Coop16SendPlayers();
             if(row!=0&&walker!=null)guns27TellScope=Arms29.Rows[row].scope;
             var at=walker?walker.position:data.World(player,1.1f);
-            Fx76(gun&&row!=0?"slide":"clothes",at,row==0?.35f:.55f);
+            Held82(wheelLast70,row,at);
         }
         bool guns27TellScope;
         // The wheel: one back or on through all of them, the empty hands among them.

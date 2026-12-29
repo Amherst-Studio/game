@@ -118,6 +118,7 @@ namespace Amherst
             point/=count;normal=normal.sqrMagnitude>.01f?normal.normalized:at.normal;
             // Bottoming out on the road is not a crash.
             var up=chassis.rotation*Vector3.up;
+            Standing82(other,point,hit.relativeVelocity.magnitude,enter);
             float dv=hit.impulse.magnitude/chassis.mass;
             // Bodies wedged into each other report the force that pries them apart, hundreds of m/s.
             // A hit can never take more speed than the two brought to it.

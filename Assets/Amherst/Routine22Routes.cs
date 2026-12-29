@@ -218,7 +218,7 @@ namespace Amherst
 
         void ServeMail22(in Stop22 stop)
         {
-            if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) mailboxVisits22++;
+            if (MailPresent22(stop) && deliveredMail22.Add(stop.target)) { mailboxVisits22++; LifeFx82("fx.mailtap82", data.World(stop.target,1),.23f); }
         }
 
         bool MailStop22(Vector2 p,Vector2Int key,out Stop22 s,int requiredRoad62=-1)
@@ -888,6 +888,7 @@ namespace Amherst
                     else
                     {
                         drops22[nextDrop22]=new Drop22{map=s.box,lift=Lift22(s.box),until=Valley.Time+150};
+                        LifeFx82("fx.cratetap82",data.World(s.box,Lift22(s.box)),.25f,.88f);
                         nextDrop22=(nextDrop22+1)%drops22.Length;
                         deliveries22++; f.wear &= ~Parcel22;
                         r.leg=3;

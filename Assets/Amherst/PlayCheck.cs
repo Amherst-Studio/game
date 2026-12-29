@@ -199,7 +199,7 @@ namespace Amherst
             "-icons29Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
+            "-life82Probe","-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-phone31Probe",

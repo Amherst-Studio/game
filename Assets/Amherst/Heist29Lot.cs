@@ -14,7 +14,7 @@ namespace Amherst
         readonly Material[] heist29Finish=new Material[4];
         Material heist29Ink,heist29Paint;
         AudioSource heist29Sound,heist29Rain;
-        AudioClip heist29Chime,heist29Ping,heist29Coin,heist29Heave,heist29Shower;
+        AudioClip heist29Chime,heist29Coin,heist29Heave,heist29Shower;
         bool heist29Broken,heist29Knocked,heist29Talking,heist29Muted;
         float heist29Lift,heist29Fall,heist29Rock,heist29Pour,heist29Loss=-1,heist29Clink,heist29Hush=-1;
         int heist29Caught,heist29Calls,heist29Coins;
@@ -54,7 +54,6 @@ namespace Amherst
                 }
                 heist29Sound=Heist29Source();heist29Rain=Heist29Source();heist29Muted=mute;
                 heist29Chime=Resources.Load<AudioClip>("Heist29/Chime");
-                heist29Ping=Resources.Load<AudioClip>("Heist29/Ping");
                 heist29Coin=Resources.Load<AudioClip>("Heist29/Coin");
                 heist29Heave=Resources.Load<AudioClip>("Heist29/Heave");
                 heist29Shower=Resources.Load<AudioClip>("Heist29/Rain");
@@ -184,7 +183,7 @@ namespace Amherst
                 heist29ArmBody=a.body;heist29Broken=false;heist29Fall=0;
             }
             if(a.down&&!heist29Broken){
-                heist29Broken=true;Heist29Play(heist29Ping,data.World(P.Gate,1));
+                heist29Broken=true;LifeFx82("fx.boardhit82",data.World(P.Gate,1));
             }
             float oldLift76=heist29Lift;
             heist29Lift=Mathf.MoveTowards(heist29Lift,!a.down&&Heist29Passes(a)?1:0,dt*(a.down?3:1));
@@ -211,7 +210,7 @@ namespace Amherst
                 heist29BoxBody=a.body;heist29Knocked=false;heist29Rock=0;heist29Caught=missions13.Catches;
             }
             bool caught=missions13.Catches>heist29Caught;
-            if(caught||a.down&&!heist29Knocked)Heist29Play(heist29Heave,box.position);
+            if(caught||a.down&&!heist29Knocked)LifeFx82("fx.newsfall82",box.position,.44f,.82f);
             heist29Knocked=a.down;heist29Caught=missions13.Catches;
             float tilt=0;
             if(!a.down&&!caught&&step?.Looks?.At==a.id&&missions13.Posted!=0){

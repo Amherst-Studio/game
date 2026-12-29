@@ -110,6 +110,7 @@ namespace Amherst
             if(!Arms29Give(row,Store30.Gun(row)?r.pickup:0))return "You cannot carry more";
             StreetWallet.TrySpend(price,ammo?r.name+" ammunition":r.name);
             sold=true;
+            LifeFx82("fx.register",StandingPoint(player,1),.28f);
             return ammo?$"Bought: {r.pickup} {r.hud.ToLowerInvariant()} rounds, ${price}":$"Bought: {r.name}, ${price}";
         }
     }

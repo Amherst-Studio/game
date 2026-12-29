@@ -601,6 +601,7 @@ namespace Amherst
             box.center=new Vector3(0,height*.5f,0);box.size=new Vector3(wide,Mathf.Max(.2f,height-.04f),wide);
             var body=go.AddComponent<Rigidbody>();
             body.mass=Give30Mass[gone.give];
+            Life82.Attach82(body,Post82(gone.give),height);
             body.interpolation=RigidbodyInterpolation.Interpolate;
             body.maxDepenetrationVelocity=2;
             body.angularDamping=.3f;
@@ -694,7 +695,7 @@ namespace Amherst
         }
         void Sound30(Vector3 at,byte give,float speed){
             if(Valley.Headless||mute||!On(Valley.Sys.Audio))return;
-            Fx76(give==Give30Hydrant?"hydrant":give==Give30Lamp?"lamp":"metal",at,Mathf.Clamp(speed/14,.4f,1));
+            Contact82(Post82(give),1,at,speed,give==Give30Lamp?5:1);
         }
         void Fountain30Init(){
             fountains30=new Fountain30[Give30Fountains];
