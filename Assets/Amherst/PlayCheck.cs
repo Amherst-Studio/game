@@ -500,6 +500,7 @@ namespace Amherst
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}
             if(Valley.Has("-trafficProbe")){yield return ShotGuard(LivingTrafficProbe());Application.Quit();yield break;}
+            if(Valley.Has("-looks104Probe")){yield return ShotGuard(Looks104Probe());Application.Quit();yield break;}
             if(Valley.Has("-folkProbe9")){yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
             if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
@@ -535,7 +536,7 @@ namespace Amherst
             if(routeTrace!=null){yield return CaptureRouteStates();Application.Quit();yield break;}
 #endif
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
-                " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
+                " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -looks104Probe -folkProbe9 -folkProbe -solidProbe -driveProbe -steer30Probe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
                 " -streamProbe -measure32 -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD

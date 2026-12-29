@@ -78,6 +78,7 @@ namespace Amherst
             }
             folkLooks=new FolkLooks();
             Folk9Materials();
+            if(StreetLife&&!Valley.Headless)Load104();
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
             yield return null;
             var baked=new Mesh();
@@ -96,6 +97,15 @@ namespace Amherst
             var uvs=new List<Vector2>(20000);
             for(int rig=0;rig<FolkLooks.Rigs;rig++){
                 var person=folkPool[rig*folkRigsPerPerson];
+                if(cloth104!=null){
+                    faceRest104[rig]=Quaternion.Inverse(person.head.rotation)*person.body.rotation;
+                    for(int look=0;look<folk9Looks;look++){
+                        Sheet104(rig*folk9Looks+look);
+                        if(Time.realtimeSinceStartupAsDouble>=until){
+                            yield return null;until=Time.realtimeSinceStartupAsDouble+.006;
+                        }
+                    }
+                }
                 var skin=person.person.mid;
                 var shared=skin.sharedMesh;
                 // Both reductions consume the pose synchronously. Reuse its three arrays for every frame of this rig.
@@ -123,6 +133,7 @@ namespace Amherst
                     }
                     if(f>=0&&Folk9Share(f)!=f){
                         int same=Folk9Share(f);
+                        joints104[rig,f]=joints104[rig,same];
                         folkLooks.meshes[rig,0,f]=folkLooks.meshes[rig,0,same];folkLooks.meshes[rig,1,f]=folkLooks.meshes[rig,1,same];
                         wearChest[rig,f]=wearChest[rig,same];wearHead[rig,f]=wearHead[rig,same];wearHand[rig,f]=wearHand[rig,same];
                         continue;
@@ -130,6 +141,7 @@ namespace Amherst
                     Folk9Frame(person,rig*folkRigsPerPerson,rig,f<0||f>=FolkLooks.FirstPark?FolkLooks.FirstIdle:f);
                     if(f>=FolkLooks.FirstPark)Park100Bake(person,3+f-FolkLooks.FirstPark);
                     if(f>=0)WearAnchor(person,rig,f);
+                    if(f>=0&&cloth104!=null)joints104[rig,f]=new Joints104(person,faceRest104[rig]);
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
                     var pose=skin.transform.localToWorldMatrix;
@@ -140,6 +152,9 @@ namespace Amherst
                         Vector3 along=pose.MultiplyVector(t[i]).normalized;
                         t[i]=new Vector4(along.x,along.y,along.z,t[i].w);
                     }
+#if AMHERST_TESTS
+                    if(cloth104!=null)Check104(rig,f,v,skin);
+#endif
                     if(f<0){
                         var uv=uvs.ToArray();
                         fine=new FolkLooks.Reduction(v,uv,subs,coarse);
@@ -161,6 +176,7 @@ namespace Amherst
             folkWalks?.Release21();
             Rag10Dispose();
             folkLooks?.Dispose();
+            cloth104=null;sheets104=null;hair104=null;strands104=null;originalHair104=null;
             Park100ArtDrop();
             streetKit?.Dispose();
             if(folkRoot)Destroy(folkRoot.gameObject);
@@ -905,6 +921,7 @@ namespace Amherst
             float shadeReach=Mathf.Max(60,Neighborhood.gfx15CarShade);
             float shadeReach2=shadeReach*shadeReach;
             streetKit?.Begin();
+            cloth104?.Begin();
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive)continue;
@@ -912,10 +929,16 @@ namespace Amherst
                 float d2=Valley.CamDistance2(at);
                 if(f.near<0&&((RoutineOn22?d2>=(Crowd71?120*120:95*95):d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,f.park100?.role==2?7:1.3f)))continue;
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
+                var cut=Style104(f);
                 if(f.near>=0){
+                    Fit104(f,f.near,cut);
                     FolkPose(f,at,dt);
                     if(f.park100!=null&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
                     else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near]);
+                    if(Layer104(cut)){
+                        var joints=new Joints104(folkPool[f.near],faceRest104[f.rig]);
+                        cloth104.Wear(f,cut,joints,f.scale,people20.source.people[f.rig],true);
+                    }
                     continue;
                 }
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
@@ -938,8 +961,14 @@ namespace Amherst
                     Park100Pose(f,null,lawn);
                 }else if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
-                var set=f.faction28!=0?Factions28Set(f):folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
-                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)));
+                var set=f.faction28!=0?Factions28Set(f):Layer104(cut)?sheets104[Key104(f)]:folkLooks.materials[Key104(f)];
+                float fade=RoutineOn22?Range22(d2):1;
+                if(Layer104(cut)&&fade>0){
+                    var joints=joints104[f.rig,frame];
+                    joints.Place(at,facing,f.scale*fade);
+                    cloth104.Wear(f,cut,joints,f.scale*fade,people20.source.people[f.rig],tier==0);
+                }
+                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade));
                 for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
                     caster.material=set[s];
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
@@ -949,6 +978,7 @@ namespace Amherst
             folkFrame72=Time.frameCount;
             Rag10Late();
             streetKit?.Draw();
+            cloth104?.End();
             if(RoutineOn22)try{RoutineLate22(dt);}catch(System.Exception e){RoutineFault22(e);}
             double cost=folkWatch.Elapsed.TotalMilliseconds+(dt>0?folkTickCost:0);
             folkCostSum+=cost;folkCostFrames++;if(cost>5)folkHitches++;
@@ -1022,12 +1052,7 @@ namespace Amherst
             var f=folks[index];
             folkPoolUser[s]=index;f.near=s;
             var person=folkPool[s];
-            int look=f.faction28!=0?Factions28LookKey(f):f.rig*FolkLooks.PerRig+f.look;
-            if(folkPoolLook[s]!=look){
-                if(look>=1000||folkPoolLook[s]>=1000)Factions28Fit(f,folkSkins[s]);
-                else folkSkins[s].sharedMaterials=folkLooks.materials[look];
-                folkPoolLook[s]=look;
-            }
+            Fit104(f,s,Style104(f));
             person.left.planted=person.right.planted=false;
             person.body.localScale=new Vector3(f.wide,f.scale,f.wide);
             person.body.gameObject.SetActive(true);
