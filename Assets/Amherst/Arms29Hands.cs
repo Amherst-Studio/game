@@ -7,9 +7,9 @@ namespace Amherst
     {
         // Model space, in meters from the grip. Positive Z runs out the barrel.
         static readonly Vector3[] muzzle70={default,default,default,default,default,default,default,
-            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f)};
+            new(0,.053f,.133f),new(0,.055f,.235f),new(0,.033f,.852f),new(0,.073f,.839f),new(0,.092f,.447f),new(0,.067f,.534f)};
         static readonly Vector3[] chamber70={default,default,default,default,default,default,default,
-            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f)};
+            new(0,.053f,.025f),new(0,.055f,.068f),new(0,.033f,.142f),new(0,.073f,.120f),new(0,.092f,.120f),new(0,.067f,.103f)};
         int poseRow70;
 
         readonly Street20Props arms29Props=new();
@@ -22,7 +22,7 @@ namespace Amherst
             Vector3 origin=at.GetColumn(3);
             float d2=lens?(origin-lens.transform.position).sqrMagnitude:0;
             int level=into==arms29Props||work>0?0:far||d2>144?2:d2>16?1:0;
-            Wheels32Put(into,row,at,work,level);
+            Wheels32Put(into,row,at,work,level,into==arms29Props?arms29Kick:0);
         }
 
         // ------------------------------------------------------------ holding it
@@ -83,9 +83,12 @@ namespace Amherst
             new(default,7,Vector3.forward),
             new(new(0,0,-17),13,Vector3.up),
             new(default,12,Vector3.up),
-            new(new(0,442,0),11,Vector3.right)
+            new(new(0,442,0),11,Vector3.right),
+            new(default,17,new(0,1,.32f),new(0,67,252),22,new(0,42,60),new(0,34,51),new(0,43,-335))
         };
 
+        // Work tools already occupy grip slots 12 through 19.
+        static ref readonly Frame77 WeaponGrip81(int row)=>ref grips77[row==Arms29.Carbine81?20:row];
         static Vector3 Across77(BodySide h)=>(h.digits[1,0].position-h.digits[4,0].position).normalized;
         static Vector3 Along77(BodySide h)=>Vector3.ProjectOnPlane(h.digits[2,0].position-h.wrist.position,Across77(h));
         static Vector3 Center77(BodySide h,float radius){
@@ -180,7 +183,7 @@ namespace Amherst
             wrist.localRotation=Quaternion.Slerp(c,wrist.localRotation,weight);
         }
         static Matrix4x4 Attach77(CastRig rig,int row){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref WeaponGrip81(row);
             var h=rig.right;float scale=rig.WorldSize;
             var axis=Across77(h);
             var center=Center77(h,g.radius77*scale);
@@ -203,7 +206,7 @@ namespace Amherst
         // Solve the main arm first. At full reach the prop stays with the hand.
         Matrix4x4 Hold77(CastRig rig,int row,Vector3 center,Quaternion turn,Vector3 along,float release,
             float aimed=0,float reload=0){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref WeaponGrip81(row);
             bool gun=row>=7,longGun=row>8;
             float scale=rig.WorldSize;
             var right=rig.body.right;var up=Vector3.up;
@@ -230,12 +233,12 @@ namespace Amherst
                         7=>g.right77-g.axis77*.082f,
                         8=>Arms29Moved(row,"Cylinder",open).MultiplyPoint3x4(chamber70[row]),
                         9=>Arms29Moved(row,"Barrels",open).MultiplyPoint3x4(chamber70[row]),
-                        11=>Arms29Moved(row,"Magazine",open).MultiplyPoint3x4(new Vector3(0,-.085f,.12f)),
+                        11 or Arms29.Carbine81=>Arms29Moved(row,"Magazine",open).MultiplyPoint3x4(new Vector3(0,-.085f,.12f)),
                         _=>chamber70[row]
                     };
                     local=Vector3.Lerp(local,target,away);
                     second=Mathf.Lerp(second,.017f,away);
-                    if(row==11){
+                    if(row==11||row==Arms29.Carbine81){
                         supportAxis=Vector3.Slerp(forward,turn*Vector3.up,away);
                         direction=Vector3.Slerp(direction,forward,away);
                     }
@@ -263,7 +266,7 @@ namespace Amherst
         Matrix4x4 Arms29HoldShort(CastRig rig,int row,Vector3 aim,float reload,float aimed,float kick,float run=0)=>
             Gun77(rig,row,aim,aimed,run,reload,kick);
         Matrix4x4 Gun77(CastRig rig,int row,Vector3 aim,float aimed,float run,float reload,float kick){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref WeaponGrip81(row);
             var r=rig.body.right;var f=rig.body.forward;var u=Vector3.up;
             float scale=rig.WorldSize;
             bool stock=row>8;
@@ -296,7 +299,7 @@ namespace Amherst
             return Hold77(rig,row,center,turn,along,run,aimed,reload);
         }
         Matrix4x4 Arms29HoldTool(CastRig rig,int row,float t,float run=0){
-            ref readonly var g=ref grips77[row];
+            ref readonly var g=ref WeaponGrip81(row);
             bool two=g.leftRadius77>0;
             var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;
             float scale=rig.WorldSize;

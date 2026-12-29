@@ -50,6 +50,9 @@ namespace Amherst
             {"rifle_far",new Cue76("fx.rifle_far",2)},
             {"smg",new Cue76("fx.smg",3)},
             {"smg_far",new Cue76("fx.smg_far",2)},
+            {"carbine.single",new Cue76("fx.carbine.single",2)},
+            {"carbine.burst",new Cue76("fx.carbine.burst",2)},
+            {"carbine_far",new Cue76("fx.carbine.far",2)},
             {"open",new Cue76("ui.open",2)},
             {"close",new Cue76("ui.close",2)},
             {"move",new Cue76("ui.move",2)},
@@ -132,6 +135,17 @@ namespace Amherst
             {"run_leaves",new Cue76("fx.run_leaves",8)},
             {"walk_wood",new Cue76("fx.walk_wood",8)},
             {"run_wood",new Cue76("fx.run_wood",8)},
+            {"dog.bark",new Cue76("fx.dog.bark",4)},
+            {"dog.far",new Cue76("fx.dog.far",4)},
+            {"dog.growl",new Cue76("fx.dog.growl",1)},
+            {"dog.pant",new Cue76("fx.dog.pant",1)},
+            {"dog.claws",new Cue76("fx.dog.claws",1)},
+            {"dog.snarl",new Cue76("fx.dog.snarl",1)},
+            {"dog.leap",new Cue76("fx.dog.leap",2)},
+            {"dog.bite",new Cue76("fx.dog.bite",2)},
+            {"dog.yelp",new Cue76("fx.dog.yelp",2)},
+            {"dog.whimper",new Cue76("fx.dog.whimper",2)},
+            {"dog.collar",new Cue76("fx.dog.collar",2)},
         };
 
         internal static void Fx76(string key,Vector3 at,float strength=1)=>Effect76(key,at,strength,false);
@@ -140,7 +154,7 @@ namespace Amherst
 
         static bool Effect76(string key,Vector3 at,float strength,bool ui){
             if(Valley.Headless||strength<=0||!cues76.TryGetValue(key,out var cue))return false;
-            float reach=ui?8:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
+            float reach=ui?8:key=="dog.far"?145:key.EndsWith("_far",System.StringComparison.Ordinal)?240:65;
             if(!ui&&Game&&Game.rooms19Room!=null)reach*=.5f;
             if((at-Valley.CamPos).sqrMagnitude>reach*reach)return false;
             var line=Voice76.Pick76(cue.group,500+cue.next);

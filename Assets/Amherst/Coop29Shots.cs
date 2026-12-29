@@ -339,6 +339,7 @@ namespace Amherst
                 if(kind==1)crowd=true;
                 if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
+                if(kind==7&&Coop29Host){RemoteHit81(ray.index,seat,muzzle,dir,gun.range);continue;}
                 if(kind==6&&Coop29Host){
                     if(RewindHeli73(ray,muzzle,dir,gun.range,out var air73)&&Hit73(air73,row,seat))
                         Coop29Confirm(ref fired,air73);
@@ -438,7 +439,8 @@ namespace Amherst
             if(row<Arms29.FirstGun)return;
             if(fired.shooter==0&&(uint)fired.index<coop16Guests.Length)coop16Guests[fired.index].firedAt77=Valley.Time;
             var at=new Vector3(fired.x,fired.y,fired.z);
-            Guns27Flash(at);Report76(row,at);
+            Guns27Flash(at);
+            if(row==Arms29.Carbine81&&fired.shooter==1)OfficerReport81(fired.index,at);else Report76(row,at);
             var turn=Quaternion.Euler(-fired.pitch*Mathf.Rad2Deg,fired.yaw*Mathf.Rad2Deg,0);
             if(fired.shooter==0&&fired.distance>0){
                 var dir76=turn*Vector3.forward;
@@ -559,16 +561,17 @@ namespace Amherst
                 if(coop16ServerOn||d>120*120)continue;
                 var at=data.World(map,t.lift);
                 if(t.kind==5&&gun<guns27Drops.Length)
-                    guns27Drops[gun++]=new Guns27Drop{on=true,map=map,at=at,rounds=t.Rounds,yaw=t.yaw*Mathf.Rad2Deg,number=t.number};
+                    guns27Drops[gun++]=new Guns27Drop{on=true,map=map,at=at,rounds=t.Rounds,row81=t.Row==Arms29.Carbine81?Arms29.Carbine81:7,yaw=t.yaw*Mathf.Rad2Deg,number=t.number};
                 if(t.kind==7&&cash<street13Drops.Length)
                     street13Drops[cash++]=new Street13Drop{on=true,map=map,at=at,amount=t.data,number=t.number};
                 if(d>1.3f*1.3f||!Feet13||Move10Limp||street13Outcome!=0||coop29Pending[Coop29Pickup].open)continue;
-                if(t.kind==5&&guns27Owned&&arms29Rounds[7]>=Guns27Most)continue;
+                int row81=t.Row==Arms29.Carbine81?Arms29.Carbine81:7;
+                if(t.kind==5&&Arms29Owns(row81)&&arms29Rounds[row81]>=Arms29.Rows[row81].most)continue;
                 Coop29Ask(Coop29Pickup,t.kind,t.number,map,0,t.kind==5?Coop29GunPicked:Coop29Paid);
                 break;
             }
         }
-        void Coop29GunPicked(bool yes,int value){if(yes)Guns27Give(value&255);}
+        void Coop29GunPicked(bool yes,int value){if(yes)Guns27Give(value&255,(value>>8)==Arms29.Carbine81?Arms29.Carbine81:7);}
         void Coop29Paid(bool yes,int value){if(yes)StreetPay(value,"picked up");}
         // A combat fall can be followed by a stomp. A knockout, a protected
         // activity and the post-recovery grace period never advertise this pose.
@@ -643,7 +646,7 @@ namespace Amherst
                 OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
             // Friends render after the local pool has reset its write cursor.
-            Wheels32Put(coop16KnifeProps,row,pose,reload,0);
+            Wheels32Put(coop16KnifeProps,row,pose,reload,0,guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f));
             return true;
         }
     }

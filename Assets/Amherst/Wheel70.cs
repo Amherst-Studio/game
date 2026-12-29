@@ -14,7 +14,7 @@ namespace Amherst
         readonly int[] wheelRows70=new int[8];
         static readonly string[] wheelNames70={"FISTS","MELEE","KNIFE","HANDGUN","SHOTGUN","RIFLE","SMG","SPECIAL"};
         internal bool ActionHeld70=>Actions.Held(Pad16Walking&&!Pad16Riding&&!Pad16Aboard?Cmd.Tune:Cmd.Wheel);
-        static int WheelSlot70(int row)=>row switch {0=>0,1=>2,<7=>1,7 or 8=>3,9=>4,10=>5,11=>6,_=>7};
+        static int WheelSlot70(int row)=>row switch {0=>0,1=>2,<7=>1,7 or 8=>3,9=>4,10 or Arms29.Carbine81=>5,11=>6,_=>7};
 
         int WheelNext70(int slot,int from,int step){
             for(int n=1;n<=Arms29.Count;n++){

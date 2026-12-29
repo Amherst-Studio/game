@@ -119,7 +119,7 @@ namespace Amherst
             else Coop29Confront(slot,p.opinion);
         }
         // Nobody squares up to a gun, a bat or a tool, whoever of the players holds it.
-        bool TalkArmed22=>Coop29Guest!=null?Coop29Guest.pose.held is 2 or 3 or >=32 and <=39:Arms29Tool||TalkFirearm22;
+        bool TalkArmed22=>Coop29Guest!=null?Coop29Guest.pose.held is 2 or 3 or >=32 and <=40:Arms29Tool||TalkFirearm22;
         void Coop29Confront(int slot,int opinion)
         {
             if (!TalkBody22(slot,out var at,out _)) return;

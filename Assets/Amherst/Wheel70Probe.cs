@@ -21,7 +21,7 @@ namespace Amherst
             for(int slot=1;slot<=6;slot++){
                 float a=slot*Mathf.PI/4;
                 var aim=new GamepadState{rightStick=new Vector2(Mathf.Sin(a),Mathf.Cos(a))}.WithButton(GamepadButton.LeftShoulder);
-                int count=slot==1?5:slot==3?2:1;
+                int count=slot==1?5:slot==3||slot==5?2:1;
                 for(int n=0;n<count;n++){
                     InputSystem.QueueStateEvent(guns27Pad,aim);
                     yield return new WaitForSecondsRealtime(.42f);

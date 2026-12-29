@@ -204,7 +204,7 @@ namespace Amherst
             "-parking17Probe",
             "-phone31Probe",
             "-quest74Probe",
-            "-police30Probe","-heli73Probe",
+            "-police30Probe","-heli73Probe","-dogs81Probe",
             "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
@@ -248,6 +248,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(SoundsProbe76());
                 Application.Quit(soundsPassed76?0:3);yield break;
+            }
+            if(Valley.Has("-dogs81Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(RunDogs81());
+                Application.Quit(fails81==0?0:3);yield break;
             }
             if(Valley.Has("-heli73Probe")){
                 Directory.CreateDirectory(TestFolder);

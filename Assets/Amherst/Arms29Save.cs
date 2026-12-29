@@ -13,7 +13,7 @@ namespace Amherst
         const int Arms29OwnMask=(1<<Arms29.Count)-1&~(1|1<<1|1<<7);
 
         partial void Arms29SaveTo(Valley.Store s){
-            var text=new StringBuilder("1;").Append(arms29Own&Arms29OwnMask);
+            var text=new StringBuilder("2;").Append(arms29Own&Arms29OwnMask);
             for(int i=8;i<Arms29.Count;i++)text.Append(';').Append(arms29Rounds[i]).Append(';').Append(arms29Mag[i]);
             var minutes=new int[Arms29.PlaceCount+Arms29.BoxCount];
             Arms29PlacesPack(false,minutes);
@@ -27,9 +27,11 @@ namespace Amherst
             arms29Held=0;arms29Refill=0;
             var parts=(s.GetString(Arms29Key,"")??"").Split(';');
             int Read(int i)=>i<parts.Length&&int.TryParse(parts[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out int v)?v:0;
-            bool known=Read(0)==1;
+            // The original layout had four pairs before the place timers.
+            int rows81=Read(0)==1?12:Arms29.Count;
+            bool known=Read(0) is 1 or 2;
             if(known){
-                arms29Own|=Read(1)&Arms29OwnMask;
+                arms29Own|=Read(1)&Arms29OwnMask&((1<<rows81)-1);
                 for(int i=8;i<Arms29.Count;i++){
                     if(!Arms29Owns(i))continue;
                     ref readonly var r=ref Arms29.Rows[i];
@@ -39,7 +41,7 @@ namespace Amherst
                 }
             }
             var minutes=new int[Arms29.PlaceCount+Arms29.BoxCount];
-            if(known)for(int i=0;i<minutes.Length;i++)minutes[i]=Read(10+i);
+            if(known)for(int i=0;i<minutes.Length;i++)minutes[i]=Read(2+(rows81-8)*2+i);
             Arms29PlacesPack(true,minutes);
         }
     }

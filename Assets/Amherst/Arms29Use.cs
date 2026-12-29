@@ -94,9 +94,11 @@ namespace Amherst
         // ------------------------------------------------------------ the guns
         int arms29Refill;                              // bits: rounds came to an empty magazine
         int arms29Burst;
+        bool fullBurst81;
         float arms29Bloom,arms29ShotAt=-99,arms29AimTime,arms29HeardAt=-99,arms29Heard=Guns27Heard,arms29Kick;
 
         void Guns27Weapon(float dt){
+            if(event81!=null){Guns27Holster();return;}
             for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
             CrossMove70(dt);
             arms29Kick=Mathf.Max(0,arms29Kick-dt/.18f);
@@ -130,7 +132,11 @@ namespace Amherst
             }
             if(Guns27Input(Cmd.Reload,Cmd.PadReload,true)){Guns27Reloading();return;}
             bool pulled=Guns27Trigger();
-            if(pulled&&!guns27Aiming&&r.hipBurst>1&&!Actions.Held(Cmd.PadFire))arms29Burst=r.hipBurst;
+            if(arms29Held==Arms29.Carbine81){
+                if(pulled&&arms29Burst<=0&&guns27Cool<=0){
+                    arms29Burst=Mathf.Min(r.hipBurst,guns27Mag);fullBurst81=arms29Burst==3;
+                }
+            }else if(pulled&&!guns27Aiming&&r.hipBurst>1&&!Actions.Held(Cmd.PadFire))arms29Burst=r.hipBurst;
             if(!pulled&&arms29Burst<=0||guns27Cool>0)return;
             if(guns27Aiming&&arms29AimTime<r.aimDelay)return;
             if(guns27Mag<=0){
@@ -177,6 +183,7 @@ namespace Amherst
             guns27Mag--;guns27Rounds--;guns27Shots++;guns27Clicking=false;arms29Burst--;
             // The rest of a frame is not lost, so the automatic keeps its nine a second.
             guns27Cool=Mathf.Max(guns27Cool,-Mathf.Min(dt,.05f))+1/r.rate;
+            if(row==Arms29.Carbine81&&arms29Burst<=0)guns27Cool+=.19f;
             var muzzle=Guns27Muzzle;
             CrossRay70(muzzle,out var from,out var dir,out float least);
             float spread=CrossSpread70();
@@ -195,6 +202,7 @@ namespace Amherst
                 if(coop16Client)Coop29RayAt(row,muzzle,way,switched?default:hit);
                 else if(!switched&&hit.kind==3)Wreck31Shoot(hit,row,Coop16Me);
                 else if(!switched&&hit.kind==6&&Hit73(hit,row))air73=hit;
+                if(hit.kind==7){if(!switched&&!coop16Client)HurtDog81(dogs81[hit.index],Coop16Me);continue;}
                 if(hit.kind==1||hit.kind==2||hit.kind==5){
                     float harm=Arms29.Harm(row,(hit.point-muzzle).magnitude,hit.head);
                     if(harm<=0)continue;
@@ -214,7 +222,8 @@ namespace Amherst
             }
             arms29Kick=1;
             Guns27Flash(muzzle,true);
-            Report76(row,muzzle);
+            if(row!=Arms29.Carbine81||!fullBurst81||arms29Burst==2)
+                Report76(row,muzzle,row==Arms29.Carbine81&&fullBurst81);
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
             if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}

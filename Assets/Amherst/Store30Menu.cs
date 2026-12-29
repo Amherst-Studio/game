@@ -45,11 +45,11 @@ namespace Amherst
             store30Menu.Bind("close",Shops15Close);
             var rows=root.Q("rows");
             rows.Clear();
-            var buys=new Button[Arms29.Count];
-            var boxes=new Button[Arms29.Count];
-            var prices=new Label[Arms29.Count];
-            var rounds=new Label[Arms29.Count];
-            for(int i=1;i<Arms29.Count;i++){
+            var buys=new Button[Store30.Price.Length];
+            var boxes=new Button[Store30.Price.Length];
+            var prices=new Label[Store30.Price.Length];
+            var rounds=new Label[Store30.Price.Length];
+            for(int i=1;i<Store30.Price.Length;i++){
                 int row=i;
                 var line=new VisualElement();
                 line.AddToClassList("weapon");
@@ -85,14 +85,14 @@ namespace Amherst
                 bool holstered=game.Store30Holstered;
                 if(lastSaid!=store30Said)I3Menu.Text(said,lastSaid=store30Said);
                 int held=0;
-                for(int row=Arms29.FirstGun;row<Arms29.Count;row++)held=held*131+game.Store30Rounds(row);
+                for(int row=Arms29.FirstGun;row<Store30.Price.Length;row++)held=held*131+game.Store30Rounds(row);
                 I3Menu.Text(keys,Pad16.Text(Pad16Hints.Either("{<Keyboard>/enter} BUY     ARROWS  CHOOSE",
                     "{<Gamepad>/buttonSouth} BUY     {<Gamepad>/dpad} CHOOSE")));
                 if(money==lastCash&&owned==lastOwned&&holstered==lastHolstered&&held==lastRounds)return;
                 lastCash=money;lastOwned=owned;lastHolstered=holstered;lastRounds=held;
                 cash.text="Cash $"+money;
                 note.text=holstered?"Guns stay holstered while a friend is in the game.":"Ammunition is sold by the box.";
-                for(int row=1;row<Arms29.Count;row++){
+                for(int row=1;row<Store30.Price.Length;row++){
                     bool has=(owned&1<<row)!=0;
                     prices[row].text="$"+Skills16.ShopPrice(Store30.Price[row]);
                     buys[row].text=has?"OWNED":"BUY";

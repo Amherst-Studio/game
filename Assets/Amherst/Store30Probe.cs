@@ -18,7 +18,7 @@ namespace Amherst
         internal void Store30TestStand(Vector2 at,float way){
             player=lastPose=at;floor=null;heading=bodyAngle=yaw=way;gaze=pitch=speed=0;footDistance=3.12f;ResetSlide();
         }
-        internal void Store30TestEmpty(){arms29Own=0;arms29Held=0;for(int i=0;i<Arms29.Count;i++)arms29Mag[i]=arms29Rounds[i]=0;}
+        internal void Store30TestEmpty(){arms29Own=0;arms29Held=0;for(int i=0;i<Store30.Price.Length;i++)arms29Mag[i]=arms29Rounds[i]=0;}
         internal void Store30TestHold(int row)=>arms29Held=row;
         internal void Store30TestGuide(){
             Where14(data.stops.Length+2);
@@ -117,7 +117,7 @@ namespace Amherst
 
             // Every weapon, then a box for every gun.
             game.Store30TestCash(20000);
-            for(int row=1;row<Arms29.Count;row++){
+            for(int row=1;row<Store30.Price.Length;row++){
                 int before=game.StreetCash,price=Skills16.ShopPrice(Store30.Price[row]);
                 Shops15Host.Store30Submit("buy-"+row);
                 yield return null;

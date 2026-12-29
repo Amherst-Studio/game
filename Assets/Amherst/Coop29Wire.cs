@@ -18,7 +18,7 @@ namespace Amherst
         static bool Coop29Seat(int s)=>s>=0&&s<Net16Session.MaxPeers;
         static bool Coop29Optional(int s)=>s==255||Coop29Seat(s);
         static bool Coop29Target(int kind,int index)=>kind<=6&&(kind!=2||index<Street13OfficerCount)&&(kind<5||Coop29Seat(index));
-        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,_=>0};
+        static int Coop29GunRange(int held)=>held switch {2=>90,36=>110,37=>45,38=>130,39=>100,40=>125,_=>0};
         static bool Coop29Weapon(int w)=>w<=2||w>=32&&w<=63;
         static float Coop29Limit(float value,float min,float max)=>float.IsNaN(value)?0:Math.Clamp(value,min,max);
         static float Coop29Coord(float value)=>Coop29Limit(value,-Coop16Edge,Coop16Edge);
@@ -33,7 +33,7 @@ namespace Amherst
         }
         struct Coop29Pose {
             public int pose,phase,held,aim,lamps,carsClear,menClear;
-            public bool Gun=>held==2||held>=36&&held<=39;
+            public bool Gun=>held==2||held>=36&&held<=40;
             public void Write(Net16Writer w){
                 w.Byte(pose);w.Byte(phase);w.Byte(held);w.Byte(Math.Clamp(aim,0,180));w.Byte(lamps&15);w.Byte(carsClear);w.Byte(menClear);
             }
@@ -201,7 +201,7 @@ namespace Amherst
                 return Coop29Done(r,stamp>=0&&stars<=5&&mask<1<<Street13CopCount&&men<1<<Street13OfficerCount);
             }
         }
-        // 32..39 are assigned to Arms29. Reserve the last extension code for the boot.
+        // 32..40 are assigned to Arms29. Reserve the last extension code for the boot.
         const int Fight30Kick=63;
         partial void Coop29Contact(in Coop29Blow blow,int slot,ref bool fall);
         struct Coop29Blow {
@@ -284,7 +284,7 @@ namespace Amherst
             }
             public void Read(Net16Reader r){
                 what=r.Byte();index=r.U16();distance=r.U16();yaw=r.I16();pitch=r.I16();seen=r.I32();
-                if(what>=32||!Coop29Target(what&7,index)||seen<0)r.Ok=false;
+                if(what>=32||!((what&7)==7?index<2:Coop29Target(what&7,index))||seen<0)r.Ok=false;
             }
         }
         struct Coop29Shot {
@@ -321,7 +321,7 @@ namespace Amherst
                 }
                 // A rejected burst must not lock out the next in-order packet.
                 last=shot.seq;
-                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,_=>3};
+                double rate=shot.weapon switch {36=>2,37=>2.5,38=>.75,39=>9,40=>10,_=>3};
                 double left=started?Math.Min(2+rate*(shot.weapon==39?.34:0),credit+(now-at)*rate):Math.Max(2,bullets);
                 if(left+.000001<bullets)return false;
                 credit=left-bullets;at=now;started=true;
