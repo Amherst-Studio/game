@@ -13,6 +13,7 @@ namespace Amherst
         bool summon124Active,summon124Blocked,summon124Repair,summon124Holding;
         float summon124Held,summon124Elapsed,summon124Ready,summon124Exit;
         int summon124Model,summon124Paint,summon124Traveler,summon124Prior;
+        int summon128Pending=-1;
         Body14 summon124PreviousBody;
         Stop summon124Pin,summon124LastPin;
         int summon124LastTarget;
@@ -63,7 +64,8 @@ namespace Amherst
                 Block14(20,y+10,38,38,10,id==OwnModel78?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(find?Icons14.Pin:Icons14.Car,28,y+18,22,Color.white);
                 Word14(find?"Find my car":NameOf78(id),68,y+9,150,21,14,White14,true,ellipsis:true);
-                string action=find?"Show on map":summon124Active&&id==summon124Model?"Cancel delivery":
+                string action=find?"Show on map":summon124Active&&id==summon124Model?
+                    (summon128Pending>=0?"Confirming delivery":"Cancel delivery"):
                     Summon124Wreck(id)?Summon124Price:"Deliver to me";
                 Word14(action,68,y+29,150,18,11.5f,Dim14);
             }
@@ -87,6 +89,7 @@ namespace Amherst
                 pin=data.Pin(Radar15OwnCar,OwnName78);Navigate(PinId);Lower14();return;
             }
             if((uint)row>=OwnCount78)return;
+            if(summon128Pending>=0){Tell("Waiting for delivery confirmation.");return;}
             int model=ModelAt78(row);
             if(summon124Active&&summon124Model==model){Lower14();Summon124End("Delivery canceled.",false);return;}
             var reason=Summon124Reason();
@@ -203,39 +206,53 @@ namespace Amherst
             return false;
         }
         void Summon124Tick(float dt){
+            // The ordered result or session teardown ends a guest's request.
+            if(summon128Pending>=0)return;
             summon124Elapsed+=dt;
-            string why=Summon124Reason();
-            if(why!=null||traveler!=summon124Traveler||OwnModel78!=summon124Prior||!Owned78(summon124Model)){
-                Summon124End(why??"Delivery canceled.",false);return;
-            }
-            var c=rideCar14;
-            if(c==null){
+            string why=Summon128StopReason();
+            if(why!=null){Summon124End(why,false);return;}
+            if(rideCar14==null){
                 if(summon124Elapsed>20)Summon124End("The driver needs a clear pickup spot. Try again.",false);
                 return;
-            }
-            if(c.crash8!=0||!traffic.Contains(c)||summon124Blocked||block14>8||touch14>3||summon124Elapsed>90||
-               Wreck31At(Wreck31Traffic(c)) is Wreck31Damage hit&&!hit.Empty){
-                Summon124End("The driver was stopped. You can call again.",false);return;
             }
             if(stand14){
                 if(summon124Exit==0)Summon124Send(Summon124Phase.Exiting,true);
                 summon124Exit+=dt;
                 if(summon124Exit>=Summon124Exit){
                     if(summon124Repair&&StreetCash<Summon124Fee){Summon124End(Summon124Short,false);return;}
+                    if(coop16Client){Summon124Send(Summon124Phase.Delivered,true);return;}
                     Summon124End(null,true);return;
                 }
             }
             if(coop16On&&Coop16Now>=summon124Next)Summon124Send(stand14?Summon124Phase.Exiting:Summon124Phase.Driving,false);
         }
+        string Summon128StopReason(){
+            string why=Summon124Reason();
+            if(why!=null)return why;
+            if(traveler!=summon124Traveler||OwnModel78!=summon124Prior||!Owned78(summon124Model))return "Delivery canceled.";
+            var c=rideCar14;
+            if(c!=null&&(c.crash8!=0||!traffic.Contains(c)||summon124Blocked||block14>8||touch14>3||summon124Elapsed>90||
+               Wreck31At(Wreck31Traffic(c)) is Wreck31Damage hit&&!hit.Empty))return "The driver was stopped. You can call again.";
+            return null;
+        }
         void Summon124End(string why,bool arrived){
             if(!summon124Active)return;
-            run14++;
             var c=rideCar14;
+            bool waiting=summon128Pending>=0;
+            // A delayed receipt cannot charge a different traveler or spend missing cash.
+            if(waiting&&arrived){
+                why=c==null||!stand14?"Delivery canceled.":Summon128StopReason();
+                if(why==null&&summon124Repair&&StreetCash<Summon124Fee)why=Summon124Short;
+                arrived=why==null;
+            }
+            run14++;
+            summon128Pending=-1;
             if(c!=null){
-                Summon124Send(arrived?Summon124Phase.Delivered:Summon124Phase.Canceled,true);
+                if(!waiting)Summon124Send(arrived?Summon124Phase.Delivered:Summon124Phase.Canceled,true);
                 if(arrived){
                     if(summon124Repair){
                         StreetPay(-Summon124Fee,"Car insurance");
+                        if(coop16Client)cleared85|=1<<Slot124(summon124Model);
                         Wreck31Forget(Summon124Key(Coop16Me,summon124Model));
                     }
                     SelectOwn78(summon124Model,summon124Paint);
