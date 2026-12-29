@@ -66,7 +66,8 @@ namespace Amherst
                 yield return h.ShotOdd84(this,"wrestle-pair"+run+"-turn",h.Events16FolkAt(1));
                 yield return Coop16Stage(stage+5,14);
                 if(!lead)Coop29Assist(host?1:0,3,0);
-                yield return Coop16Until(()=>h.Done84(38)&&!h.Events16Active,22);
+                // A guest who leads is paid when the host has confirmed the end.
+                yield return Coop16Until(()=>h.Done84(38)&&!h.Events16Active&&StreetCash!=before,22);
                 Coop16Check(coop16Waited&&StreetCash-before==240,"odd84 pair settled",$"run={run} lead={lead} reward={StreetCash-before}");
                 yield return Coop16Stage(stage+6,18);
             }

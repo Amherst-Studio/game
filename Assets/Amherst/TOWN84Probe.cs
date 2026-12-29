@@ -233,9 +233,11 @@ namespace Amherst
             var at=new Vector2(-355,1648);
             for(int i=0;i<2;i++){
                 int cash=StreetCash;
-                if(!coop16ServerOn){Coop16Place(at+Vector2.up*(lead?2:1),0);h.Forget84();}
+                // A meeting may only appear where no other player stands.
+                if(!coop16ServerOn){Coop16Place(at+(lead?Vector2.up*2:Vector2.right*190),0);h.Forget84();}
                 yield return Coop16Wait(3);yield return Coop16Stage(2+i*4,20);
                 if(lead)h.Events16Begin(this,29,at,Mathf.PI,true);
+                else if(!coop16ServerOn){yield return Coop16Wait(2);Coop16Place(at+Vector2.up,0);}
                 yield return Coop16Until(()=>coop16ServerOn?Coop29ProbeLease():h.Events16Active,12);
                 Coop16Check(coop16Waited,"town84 shared meeting",i.ToString());
                 yield return Coop16Stage(3+i*4,20);
@@ -248,6 +250,7 @@ namespace Amherst
                 yield return Coop16Wait(2);
                 if(!coop16ServerOn)yield return Events16Host.PictureTown84("double-pair"+i);
                 yield return Coop16Until(()=>!Coop29ProbeLease()&&(h==null||!h.Events16Active),10);
+                if(!coop16ServerOn)yield return Coop16Until(()=>StreetCash!=cash,3);
                 if(!coop16ServerOn)Coop16Check(StreetCash-cash==(i==0?20:15),"town84 shared reward",(StreetCash-cash).ToString());
                 yield return Coop16Stage(4+i*4,20);
             }

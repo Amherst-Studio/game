@@ -204,6 +204,7 @@ namespace Amherst
             public int blocker,previous,first,yieldTo;
             public float seconds,left,back;
             internal bool tried86;
+            internal int turns88;      // how often the two have swapped who goes first
             public void Tick(float dt,bool stopped){
                 if(left>0){
                     if((left-=dt)<=0)this=default;
@@ -213,7 +214,7 @@ namespace Amherst
                 previous=blocker;
             }
             public void Meet(int uid,bool go){
-                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;tried86=false;
+                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;tried86=false;turns88++;
             }
         }
         TrafficWait guideWait;
@@ -272,6 +273,12 @@ namespace Amherst
                    cruise&&m.first==OwnUid16&&next==0&&(player-guideStart).sqrMagnitude<.01f)){
                     var waiter=m.first==OwnUid16?null:ById22(m.first);
                     if(m.first==OwnUid16)MeetGuide(c,false);
+                    else if(waiter!=null&&m.turns88>2){
+                        // Both had their try with a queue behind them. This one puts the hazards on, the others go round.
+                        c.gone=c.braking=true;c.speed=0;c.backing79=false;
+                        c.manners22.blink=3;c.manners22.signalAge=Valley.Time;
+                        m=default;waiter.meeting=default;
+                    }
                     else if(waiter!=null){waiter.meeting.Meet(c.uid,true);m.Meet(waiter.uid,false);}
                     continue;
                 }
