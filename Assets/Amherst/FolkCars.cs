@@ -22,12 +22,12 @@ namespace Amherst
             return false;
         }
         // Would this step go into a car, or deeper into one?
-        static bool FolkCarStep(Vector2 from,Vector2 to){
+        static bool FolkCarStep(Vector2 from,Vector2 to,float clearance=.25f){
             for(int i=0;i<Valley.CarCount&&i<Valley.Cars.Length;i++){
                 ref readonly var car=ref Valley.Cars[i];
                 if((car.map-to).sqrMagnitude>16)continue;
                 float gap=FolkCarGap(car,to);
-                if(gap<.25f&&gap<FolkCarGap(car,from)-.0001f)return true;
+                if(gap<clearance&&gap<FolkCarGap(car,from)-.0001f)return true;
             }
             return false;
         }

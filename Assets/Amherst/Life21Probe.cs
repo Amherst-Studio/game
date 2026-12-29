@@ -699,6 +699,48 @@ namespace Amherst
             ReleaseCamera();
         }
         // A car shoved while its driver is out, then somebody standing beside it for longer than the wait used to last.
+        string Shove129Direct(Folk f,Vector2 door){
+            int steps=Mathf.CeilToInt(Vector2.Distance(f.map,door)/.1f);
+            var from=f.map;
+            for(int step=1;step<=steps;step++){
+                var p=Vector2.Lerp(f.map,door,(float)step/steps);
+                if(FolkCarStep(from,p))return $"traffic at {p}";
+                if(ParkedAt(p,.24f))return $"parked at {p}";
+                if(Shove129Player(from,p,false))return $"player or vehicle at {p}";
+                if(town.InBuilding(p))return $"building at {p}";
+                if(FolkBumps(from,p,true))return $"prop or barrier at {p}";
+                if(FolkBumps(from,p))return $"crosses curb at {p}";
+                if(!Life21ClearStep(f,from,p,true))return $"person at {p}";
+                from=p;
+            }
+            return "clear";
+        }
+        void Shove129Trace(int i){
+            var d=life21Pair[i];var c=d.car;
+            if(c==null){Debug.Log($"PROBE INFO shoved driver {i} Back {life21Time:F1}s released");return;}
+            var s=Life21Loose(c);
+            bool route=Life21Route(c),has=Life21Has(d.actor,out var f);
+            var a=has?life21Cast[d.actor]:default;
+            var dir=c.forward;
+            var lane=route?TrafficLane(c,c.position,c.to,out dir):c.lane;
+            var delta=s!=null?SolidMap(s.body.position)-lane:default;
+            float across=Vector2.Dot(delta,Life21Right(dir)),along=Vector2.Dot(delta,dir);
+            float up=s!=null?(s.body.rotation*Vector3.up).y:0;
+            var plan=shove129Routes[i];
+            string why=d.broken?"broken":Life21Moving(s)?"moving car":!Life21Lane(c,s)?"lane":
+                d.inside?"inside":!has?"no actor":f.life21!=1?"released":f.rag!=null?"rag":
+                f.flee>0?"flee":f.bump>0?"bump":a.slide>0?"exiting":a.slide<0?Board18Busy?"panel busy":"entering":
+                Shove129Held(c)?"both doors blocked":a.moving?a.blocked>.5f?"stalled":"walking":plan.retry>life21Time?"no clear route":
+                plan.leg==0?"planning":(a.goal-f.map).sqrMagnitude>.0004f?"blocked leg":"arrived";
+            var door=c.lane+Life21Right(c.forward)*((BodyWidth(c)*.5f+.42f)*d.side);
+            string direct=has&&a.slide==0?Shove129Direct(f,door):"n/a";
+            Debug.Log($"PROBE INFO shoved driver {i} Back {life21Time:F1}s why={why} way={d.way} actor={d.actor} state={f?.state} at={f?.map} goal={a.goal} "+
+                $"remaining={(has?Vector2.Distance(f.map,a.goal):-1):F2} door={door} planned={d.door} side={d.side} distance={(has?Vector2.Distance(f.map,door):-1):F2} "+
+                $"direct={direct} slide={a.slide}/{a.slid:F2} stalls={a.stalls} blocked={a.blocked:F2} leg={plan.leg} kerb={d.kerb} gate={d.gate} "+
+                $"car={c.lane} facing={c.forward} player={Coop29Nearest(c.lane)} Life21Moving={Life21Moving(s)} speed2={s?.body.linearVelocity.sqrMagnitude:F4} "+
+                $"Life21Lane={Life21Lane(c,s)} loose={s!=null} route={route} alive={!Wreck31Dead(Wreck31Traffic(c))} damage={s?.damage:F2}<2.5 rests={Life21Rests(c)} "+
+                $"absAcross={Mathf.Abs(across):F2}<2.6 along=-5.5<{along:F2}<12 up={up:F3}>0.9");
+        }
         IEnumerator Life21Shoved(Road road,int to){
             var a=life21Audit;
             Vector2 p=road.points[to-1],q=road.points[to],middle=(p+q)*.5f,dir=(q-p).normalized,right=Life21Right(dir);
@@ -725,15 +767,18 @@ namespace Amherst
             for(int i=0;i<2;i++){life21Pair[i].broken=false;var hurt=Life21Loose(life21Pair[i].car);if(hurt!=null)hurt.damage=1;}
             // Away from the side its driver is on: a car shoved into them is another test.
             var away=Life21Has(front.actor,out var who)&&Vector2.Dot(who.map-car.lane,right)>0?-right:right;
+            Debug.Log($"PROBE INFO shove road={road.id} front={car.lane} door={front.door} driver={who?.map} away={away} rear={other.lane} parking={parkedNear.Count}");
             loose.body.WakeUp();loose.body.position+=new Vector3(away.x,0,-away.y)*1.6f;
             float age=0;
             while(age<60&&life21Stage!=Life21Stage.Back&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
             // In front of the front car before anybody is back at the wheel.
             player=car.lane+car.forward*4.3f;speed=0;          // not a teleport: that would take the drivers away
-            while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
-            for(int i=0;i<2;i++)if(!life21Pair[i].inside){
-                var d=life21Pair[i];bool has=Life21Has(d.actor,out var f);
-                Debug.Log(FormattableString.Invariant($"PROBE INFO shoved driver {i}: way {d.way} actor {d.actor} there {has&&Life21There(d.actor)} state {f?.state} at {f?.map} goal {f?.goal} door {d.door} corner {d.corner} kerb {d.kerb} gate {d.gate} side {d.side} car {d.car?.lane} facing {d.car?.forward} speed {f?.vel.magnitude:F2} life {f?.life21} flee {f?.flee:F1} bump {f?.bump:F1} rag {f?.rag!=null} slide {(has?life21Cast[d.actor].slide:0)}"));
+            int nextTrace=0;
+            while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){
+                if(life21Stage==Life21Stage.Back&&life21Time>=nextTrace){
+                    Shove129Trace(0);Shove129Trace(1);nextTrace++;
+                }
+                yield return null;age+=ride19Dt;
             }
             a.Check(life21Stage==Life21Stage.Leave&&life21Pair[0].inside&&life21Pair[1].inside,
                 $"shoved: both drivers back in, stage {life21Stage} after {age:F0}s");
