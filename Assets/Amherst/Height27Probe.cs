@@ -14,11 +14,14 @@ namespace Amherst
     {
         const float Height27Hero=1.78f,Height27HeroWithin=.01f,Height27Sole=.01f,Height27Rim=.03f;
         const float Height27Men=1.78f,Height27Women=1.65f,Height27Mean=.015f,Height27Least=1.50f,Height27Most=1.98f;
-        const int Height27People=500;
         int height27Fails;
         float[] height27Made;
         string height27Folder;
         readonly List<Vector3> height27Points=new List<Vector3>(60000);
+        readonly List<SkinnedMeshRenderer> height124Skins=new();
+        readonly List<int> height124Indices=new();
+        Transform height124Body;
+        float? height124Angle;
         Mesh height27Mesh;
 
         void Height27Line(bool pass,string what){
@@ -31,8 +34,13 @@ namespace Amherst
         void Height27Span(Transform body,out Vector3 top,out Vector3 bottom){
             if(height27Mesh==null)height27Mesh=new Mesh();
             top=Vector3.down*1e5f;bottom=Vector3.up*1e5f;
-            foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>()){
-                if(!skin.enabled||skin.name.Contains("hair"))continue;
+            if(height124Body!=body){
+                height124Body=body;
+                body.GetComponentsInChildren(false,height124Skins);
+                height124Skins.RemoveAll(s=>s.name.Contains("hair"));
+            }
+            foreach(var skin in height124Skins){
+                if(!skin.enabled)continue;
                 skin.BakeMesh(height27Mesh,true);
                 height27Mesh.GetVertices(height27Points);
                 var pose=skin.transform.localToWorldMatrix;
@@ -75,6 +83,7 @@ namespace Amherst
             Height27Crowd();
             yield return Height27Seated();
             yield return Height27Pictures();
+            Destroy(height27Mesh);
             ReleaseCamera();
             Time.captureDeltaTime=old;
             Debug.Log($"AMHERST height27 probe done, {height27Fails} failed");
@@ -83,17 +92,23 @@ namespace Amherst
             yield return Height27OnFoot();
             var end=new WaitForEndOfFrame();
             float least=1e5f,most=-1e5f,sum=0,low=1e5f,high=-1e5f;int n=0;
+            float bone=0,groundDelta=0;
             for(int i=0;i<90;i++){
                 yield return end;
                 if(i%3!=0)continue;
                 Height27Span(activePerson.body,out var top,out var bottom);
                 float crown=top.y-FootSurface(activePerson.pelvis.position),sole=bottom.y-FootSurface(bottom);
                 least=Mathf.Min(least,crown);most=Mathf.Max(most,crown);sum+=crown;n++;
-                low=Mathf.Min(low,sole);high=Mathf.Max(high,sole);
+                if(sole<low){
+                    low=sole;
+                    bone=Mathf.Min(TravelerSole(true),TravelerSole(false));
+                    groundDelta=FootSurface(bottom)-Move10Base(new Vector2(bottom.x,-bottom.z));
+                }
+                high=Mathf.Max(high,sole);
             }
             float mean=sum/n;
             Height27Line(Mathf.Abs(mean-Height27Hero)<=Height27HeroWithin,Height27F($"hero crown standing {mean:F3} m ({least:F3}..{most:F3}), wanted {Height27Hero:F2}"));
-            Height27Line(low>=-Height27Sole&&high<=Height27Sole,Height27F($"hero soles standing {low:F3}..{high:F3} m from the ground"));
+            Height27Line(low>=-Height27Sole&&high<=Height27Sole,Height27F($"hero soles standing {low:F3}..{high:F3} m from the ground, at lowest mesh point bone estimate {bone:F4} m, ground minus Move10 {groundDelta:F4} m"));
         }
         IEnumerator Height27Walking(){
             var end=new WaitForEndOfFrame();
@@ -123,41 +138,142 @@ namespace Amherst
             }
             FolkClear();folkCentre=FolkEye;
             var at=player+Direction(heading)*20;
-            var sum=new float[2];var count=new int[2];var least=new[]{9f,9f};var most=new float[2];
-            for(int n=0;n<Height27People;){
-                int slot=FolkSlot();
-                if(slot<0){FolkClear();continue;}
-                var f=FolkMake(slot,at+new Vector2(slot%10,slot/10)*1.5f,0);
-                int g=people[f.rig].female?1:0;
-                float tall=made[f.rig]*f.scale;
-                sum[g]+=tall;count[g]++;least[g]=Mathf.Min(least[g],tall);most[g]=Mathf.Max(most[g],tall);
-                n++;
+            var sum=new double[2];var count=new int[2];var least=new[]{9f,9f};var most=new float[2];
+            // Keep one of each look per block. Clearing the whole pool would restart the height seed.
+            int block=people.Length*FolkLooks.PerRig;
+            folkSerial=0;
+            for(int batch=0;batch<200;batch++){
+                for(int slot=0;slot<block;slot++){
+                    var f=FolkMake(slot,at+new Vector2(slot%10,slot/10)*1.5f,0);
+                    int g=people[f.rig].female?1:0;
+                    float tall=made[f.rig]*f.scale;
+                    sum[g]+=tall;count[g]++;least[g]=Mathf.Min(least[g],tall);most[g]=Mathf.Max(most[g],tall);
+                }
+                for(int slot=0;slot<block;slot++)FolkRemove(slot);
             }
             FolkClear();
             for(int g=0;g<2;g++){
-                float mean=sum[g]/Mathf.Max(1,count[g]),wanted=g==0?Height27Men:Height27Women;
+                float mean=(float)(sum[g]/Mathf.Max(1,count[g])),wanted=g==0?Height27Men:Height27Women;
                 Height27Line(Mathf.Abs(mean-wanted)<=Height27Mean&&least[g]>=Height27Least-.005f&&most[g]<=Height27Most,
                     Height27F($"{(g==0?"men":"women")} {count[g]} drawn: mean {mean:F3} m, {least[g]:F3}..{most[g]:F3}, wanted {wanted:F2} within {Height27Least:F2}..{Height27Most:F2}"));
             }
         }
-        // At the wheel of both cars: the wrists where the rim wants them, the head under the roof, the eyes over the wheel.
+        // A vertex alone can miss a sloping face, two crossing edges or a cut through the frame.
+        readonly struct Height124Face {
+            internal readonly Vector3 a,b,c,min,max;
+            internal Height124Face(Vector3 a,Vector3 b,Vector3 c){
+                this.a=a;this.b=b;this.c=c;
+                min=Vector3.Min(a,Vector3.Min(b,c));max=Vector3.Max(a,Vector3.Max(b,c));
+            }
+            static float Edges(Vector3 p,Vector3 q,Vector3 a,Vector3 b){
+                Vector3 u=q-p,v=b-a,w=p-a;
+                float uu=u.sqrMagnitude,vv=v.sqrMagnitude,uv=Vector3.Dot(u,v),uw=Vector3.Dot(u,w),vw=Vector3.Dot(v,w);
+                float det=uu*vv-uv*uv;
+                float s=det>0?Mathf.Clamp01((uv*vw-vv*uw)/det):0;
+                float t=vv>0?Mathf.Clamp01((uv*s+vw)/vv):0;
+                if(uu>0)s=Mathf.Clamp01((uv*t-uw)/uu);
+                return (w+s*u-t*v).sqrMagnitude;
+            }
+            float ToFace(Vector3 p,Vector3 q,Vector3 n){
+                float x=Vector3.Dot(p-a,n),y=Vector3.Dot(q-a,n);
+                if(x*y<0){p+=(q-p)*(x/(x-y));x=0;}
+                if(Vector3.Dot(Vector3.Cross(b-a,p-a),n)<0||Vector3.Dot(Vector3.Cross(c-b,p-b),n)<0||
+                   Vector3.Dot(Vector3.Cross(a-c,p-c),n)<0)return float.PositiveInfinity;
+                return x*x/n.sqrMagnitude;
+            }
+            float Faces(in Height124Face other){
+                var n=Vector3.Cross(b-a,c-a);
+                if(n.sqrMagnitude==0)return float.PositiveInfinity;
+                return Mathf.Min(ToFace(other.a,other.b,n),Mathf.Min(ToFace(other.b,other.c,n),ToFace(other.c,other.a,n)));
+            }
+            float ToEdges(Vector3 p,Vector3 q)=>Mathf.Min(Edges(p,q,a,b),Mathf.Min(Edges(p,q,b,c),Edges(p,q,c,a)));
+            internal float DistanceSquared(in Height124Face other){
+                float d=Mathf.Min(Faces(other),other.Faces(this));
+                d=Mathf.Min(d,ToEdges(other.a,other.b));
+                return Mathf.Min(d,Mathf.Min(ToEdges(other.b,other.c),ToEdges(other.c,other.a)));
+            }
+        }
+        // GarageBody discards the CPU copy after upload. Read the same parts once, in car space.
+        IEnumerator Height124Frame(List<Height124Face> frame){
+            foreach(var part in ImportMesh.Read("Afterhours/Cars/Coupe")){
+                // Only fixed trim above the dash on the driver's side. Part 9 is glass.
+                if(part.id<100&&part.id!=9&&part.mesh.bounds.max.y>.94f){
+                    part.mesh.GetVertices(height27Points);
+                    part.mesh.GetTriangles(height124Indices,0);
+                    for(int i=0;i<height124Indices.Count;i+=3){
+                        var f=Height124Triangle(i);
+                        if(f.max.y>.94f&&f.max.z>.10f&&f.min.z<.85f&&f.min.x<-.06f)frame.Add(f);
+                    }
+                }
+                Destroy(part.mesh);
+                yield return null;
+            }
+            frame.Sort((a,b)=>a.min.z.CompareTo(b.min.z));
+        }
+        Height124Face Height124Triangle(int i)=>new(height27Points[height124Indices[i]],height27Points[height124Indices[i+1]],height27Points[height124Indices[i+2]]);
+        float Height124Gap(List<Height124Face> frame,CastRig rig,float best){
+            float limit=best*best;
+            float neck=car.InverseTransformPoint(rig.named["Bip01 Neck"].position).y;
+            var head=car.InverseTransformPoint(rig.head.position);
+            foreach(var skin in height124Skins){
+                if(!skin.enabled)continue;
+                skin.BakeMesh(height27Mesh,true);
+                height27Mesh.GetVertices(height27Points);
+                var pose=car.worldToLocalMatrix*skin.transform.localToWorldMatrix;
+                for(int i=0;i<height27Points.Count;i++)height27Points[i]=pose.MultiplyPoint3x4(height27Points[i]);
+                for(int sub=0;sub<height27Mesh.subMeshCount;sub++){
+                    height27Mesh.GetTriangles(height124Indices,sub);
+                    for(int i=0;i<height124Indices.Count;i+=3){
+                        var h=Height124Triangle(i);
+                        // A hand on the high side of the rim can also be above the neck.
+                        if(h.max.y<neck||h.min.z>head.z+.20f||h.max.z<head.z-.20f||
+                           h.min.x>head.x+.18f||h.max.x<head.x-.18f)continue;
+                        foreach(var f in frame){
+                            if(f.min.z>h.max.z+best)break;
+                            var delta=Vector3.Max(Vector3.zero,Vector3.Max(f.min-h.max,h.min-f.max));
+                            if(delta.sqrMagnitude>=limit)continue;
+                            float d=h.DistanceSquared(f);
+                            if(d<limit){limit=d;best=Mathf.Sqrt(d);}
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        // At the wheel of the first car, the coupe and the GT.
         IEnumerator Height27Seated(){
             yield return Height27OnFoot();
             walking=false;ChooseTraveler(0);Pose(1);
             var end=new WaitForEndOfFrame();
-            for(int car27=0;car27<2;car27++){
-                if(car27==1){castTaps.Add(Key.B);yield return null;castTaps.Remove(Key.B);}
+            var frame124=new List<Height124Face>();
+            var side124=new Texture2D(auditTarget.width,auditTarget.height,TextureFormat.RGB24,false);
+            Height27Line(travelers.Length>=3,"three drivers available");
+            for(int car27=0;car27<3;car27++){
+                // Set, not switched with the key: that works only for a car the player owns.
+                SelectOwn78(car27-1);
+                if(touring){
+                    yield return Height124Frame(frame124);
+                    HoldCamera(car.TransformPoint(new Vector3(-1.7f,1.12f,.24f)),car.TransformPoint(new Vector3(-.355f,1.01f,.24f)),32);
+                }
                 yield return Settle(30);
                 for(int who=0;who<Mathf.Min(3,travelers.Length);who++){
                     ChooseTraveler(who);
-                    float worst=0,head=1e5f,eyes=1e5f;
-                    for(int turn=-1;turn<=1;turn++){
-                        float held=turn;
-                        for(int i=0;i<20;i++){steering=held;yield return end;}
-                        TravelerCabin(out _,out Vector3 wheel,out float radius,out _);
+                    // The first second still moves the seat. Wait for the next fully posed frame.
+                    do{yield return end;}while(Valley.Time<=reachUntil);
+                    var rig=activePerson;
+                    if(touring){
+                        height124Body=null; // Include the hair at the windshield.
+                        rig.body.GetComponentsInChildren(false,height124Skins);
+                    }
+                    TravelerCabin(out _,out Vector3 wheel,out float radius,out _);
+                    float worst=0,head=float.PositiveInfinity,eyes=1e5f;
+                    int closest=0;
+                    for(int angle=-66;angle<=66;angle++){
+                        height124Angle=angle;steering=-angle/66f;
+                        yield return end;
                         var rim=(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0))*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
                         var frame=car.rotation*rim;
-                        var rig=activePerson;
                         for(int k=0;k<2;k++){
                             var side=k==0?rig.left:rig.right;
                             var outwards=frame*Vector3.right*side.sign;
@@ -165,23 +281,38 @@ namespace Amherst
                             var goal=car.TransformPoint(wheel)+outwards*radius+.026f*outwards-direction*((side.digits[2,0].position-side.wrist.position).magnitude-.01f);
                             worst=Mathf.Max(worst,(side.wrist.position-goal).magnitude);
                         }
-                        Height27Span(rig.body,out var top,out _);
-                        float roof=Taken18?Body18.roofInside:touring?1.14f:1.023f;
-                        head=Mathf.Min(head,roof-car.InverseTransformPoint(top).y);
+                        if(touring){
+                            float gap=Height124Gap(frame124,rig,head);
+                            if(gap<head){
+                                head=gap;closest=angle;
+                                // Keep the measured frame. Replaying the angle would change the driver's idle pose.
+                                var saved=RenderTexture.active;
+                                RenderTexture.active=auditTarget;
+                                side124.ReadPixels(new Rect(0,0,side124.width,side124.height),0,0,false);
+                                RenderTexture.active=saved;
+                            }
+                        }else{
+                            Height27Span(rig.body,out var top,out _);
+                            head=Mathf.Min(head,(Taken18?Body18.roofInside:1.023f)-car.InverseTransformPoint(top).y);
+                        }
                         var eye=rig.left.eye?rig.left.eye.position:rig.head.position;
                         eyes=Mathf.Min(eyes,car.InverseTransformPoint(eye).y-(wheel.y+radius*Mathf.Cos(20*Mathf.Deg2Rad)));
                     }
-                    steering=0;
-                    string line=Height27F($"at the wheel, car {(touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F1} cm under the roof, eyes {eyes*100:F1} cm over the wheel");
-                    if(who==0)Height27Line(worst<=Height27Rim&&head>0&&eyes>0,line);
-                    else Debug.Log("AMHERST height27 "+line);
+                    height124Angle=null;steering=0;
+                    if(touring&&!float.IsInfinity(head))
+                        File.WriteAllBytes(Path.Combine(height27Folder,$"coupe-side-{who}.png"),side124.EncodeToPNG());
+                    string clearance=touring?$"from the frame at {closest} degrees":"under the roof";
+                    string line=Height27F($"at the wheel, car {(FleetOwn78?"hatchback":touring?"coupe":"GT")}, traveler {who}: wrists {worst*100:F1} cm off their place on the rim, {head*100:F2} cm {clearance}, eyes {eyes*100:F1} cm over the wheel, reach made up {reachMissing*100:F1} cm, seat raised {sightMissing*100:F1} cm");
+                    Height27Line(worst<=Height27Rim&&head>0&&!float.IsInfinity(head)&&eyes>0,line);
                 }
                 ChooseTraveler(0);
                 yield return Settle(10);
+                yield return Height27Look("hands-"+car27,car.TransformPoint(new Vector3(.5f,1.12f,.62f)),car.TransformPoint(new Vector3(-.34f,.86f,.3f)),72);
                 yield return Height27Look("wheel-"+car27,car.TransformPoint(new Vector3(-2.3f,1.25f,1.3f)),car.TransformPoint(new Vector3(-.15f,.7f,.3f)),42);
                 ReleaseCamera();
             }
-            castTaps.Add(Key.B);yield return null;castTaps.Remove(Key.B);
+            Destroy(side124);
+            SelectOwn78(-1);
             yield return Settle(10);
         }
         float Height27Tall(int rig)=>Stature27.Of(people20.source.people[rig].name);
