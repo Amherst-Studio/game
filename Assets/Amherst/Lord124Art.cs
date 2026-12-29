@@ -88,7 +88,7 @@ namespace Amherst
                     mesh.RecalculateBounds();
                 }
                 mesh.RecalculateTangents();
-                mesh.UploadMeshData(true);
+                mesh.UploadMeshData(i!=1||level!=0); // The close skin still needs its facial shapes.
             }
             kit.swatch=new Texture2D(16,1,TextureFormat.RGB24,false){filterMode=FilterMode.Point};
             kit.swatch.LoadRawTextureData(input.ReadBytes(48));kit.swatch.Apply(false,true);

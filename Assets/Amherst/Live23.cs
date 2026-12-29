@@ -361,10 +361,16 @@ namespace Amherst
             public void Say(int id,string[] lines,bool big){
                 if(!big&&talkWait>0)return;
                 lineStep++;
-                Who=Race23.Drivers[id].name;Said=lines[(lineStep*7+(int)(Time.unscaledTime*3))%lines.Length];
-                SaidLeft=Named76(Racer76(Who),Said,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;
+                Say(Race23.Drivers[id].name,lines[(lineStep*7+(int)(Time.unscaledTime*3))%lines.Length]);
             }
-            public void Say(string who,string text){Who=who;Said=text;SaidLeft=Named76(Racer76(who),text,4.5f,Valley.CamPos,true);talkWait=8;SubStamp++;}
+            public void Say(string who,string text){
+                Who=who;Said=text;talkWait=8;SubStamp++;
+                Transform face127Head=null;
+                for(int i=0;i<Cars;i++)if(Race23.Drivers[i].name==who){
+                    face127Head=people[FirstDriver+i]?.rig?.head;break;
+                }
+                SaidLeft=Named76(Racer76(who),text,4.5f,Valley.CamPos,true,face127Head:face127Head);
+            }
 
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands

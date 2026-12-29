@@ -284,7 +284,7 @@ namespace Amherst
             rig.head.rotation=Quaternion.AngleAxis(turn,Vector3.up)*rig.head.rotation;
             if(eyes==0)return;
             var glance=Quaternion.AngleAxis(eyes,Vector3.up);
-            rig.left.Blink(0,glance);rig.right.Blink(0,glance);
+            rig.left.Look(glance);rig.right.Look(glance);
         }
         static bool InView48(Vector3 at)=>!Valley.Headless&&(at-Valley.CamPos).sqrMagnitude<=1600&&Valley.Visible(at+Vector3.up*.9f,1.2f);
 

@@ -184,7 +184,7 @@ namespace Amherst
             if(tangents!=null)mesh.SetTangents(tangents);
             mesh.bindposes=bind;mesh.boneWeights=weights.ToArray();mesh.subMeshCount=2;
             mesh.SetTriangles(upper,0);mesh.SetTriangles(lower,1);
-            mesh.UploadMeshData(true); // The finished outfit is only worn, never recut.
+            mesh.UploadMeshData(false); // Keep the head readable until its first close-up.
             return mesh;
         }
         void Factions28Fit(Folk f,SkinnedMeshRenderer skin){

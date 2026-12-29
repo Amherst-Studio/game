@@ -16,6 +16,9 @@ namespace Amherst
         public Material[] looks;       // civilian outfits
         public Material dark;          // the navy sheet, on Jorge alone: the mugger's clothes (Events20Mugger.cs)
         internal Folk9Pose last;
+        internal Homecoming.Face127Actor face127;
+        void OnEnable()=>face127?.Show();
+        void OnDisable()=>face127?.Hide();
         public const int Outfits=3;
         public void Wear(int look){
             if(looks==null||looks.Length==0)return;
@@ -139,7 +142,9 @@ namespace Amherst
                 string S=s==0?" L":" R",e=s==0?"_l":"_r";
                 for(int i=0;i<sides.Length;i+=2)Put(S+" "+sides[i],sides[i+1]+e);
                 for(int f=0;f<5;f++)for(int j=0;j<3;j++)Put(S+" Finger"+f+(j==0?"":j.ToString()),fingers[f]+"_0"+(j+1)+e);
-                Put(S+"Eye","FACIAL"+S.Replace(' ','_')+"_Eye");
+                string face="FACIAL"+S.Replace(' ','_');
+                Put(S+"Eye",face+"_Eye");
+                Put(S+"Lid127",face+"_EyelidUpperA");
             }
         }
     }

@@ -1208,6 +1208,7 @@ namespace Amherst
         static float Events16Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
 
         internal void Events16Clear(string why){
+            Face127EventEnd();
             search49=default;
             if(pending49){
                 pending49=false;
@@ -1314,6 +1315,7 @@ namespace Amherst
             Events16BindCast();
             events16Game.Events16CastEnd();
             Events20DrawWorld(data);
+            Face127EventLine();
             for(int i=0;i<Events16FolkMax;i++){
                 if(!events16Folk[i].on||events16Folk[i].aboard)continue;
                 if(events16Folk[i].role==4)Events16DrawDog(data,events16Folk[i]);
