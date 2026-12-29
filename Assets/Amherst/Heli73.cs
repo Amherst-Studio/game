@@ -58,7 +58,7 @@ namespace Amherst
             var h=fleet73[i];p=Flat73(h.pos73);return h.active73&&!h.wreck73;
         }
         // Easy to shake: a short patrol, a short look round, then a long way back for fuel. Seconds.
-        const float Patrol73=45,Search73=Police30.AirSearch,Refuel73=120;
+        const float Patrol73=30,Search73=Police30.AirSearch,Refuel73=120;
         void ResetHeli73(bool dispose=false){
             foreach(var h in fleet73){
                 heli73=h;
@@ -109,7 +109,7 @@ namespace Amherst
                     Fall73(dt);
                     if(!h.active73){h.fuel73=Refuel73;h.delay73=0;}
                 }else{
-                    if(!chase||(h.age73>=Patrol73&&h.search73<=0))Leave73(h);
+                    if(!chase||h.age73>=Patrol73)Leave73(h);
                     if(!h.leaving73)Scan73(h,dt);
                     MoveAir73(h,dt);
                 }
@@ -184,6 +184,11 @@ namespace Amherst
             return false;
         }
         void Scan73(HeliState73 h,float dt){
+            // Reserve the last orbit for the last known position, even on an open road.
+            if(h.search73<=0&&h.age73>=Patrol73-Search73){
+                h.search73=Patrol73-h.age73+dt;
+                h.seeing73=false;
+            }
             bool inside=Inside73();
             Vector3 target=h.last73;
             if(!inside&&h.search73<=0){

@@ -195,7 +195,7 @@ namespace Amherst
 
         // speaker: any number of its own per person or car, 0 for effects. A person says one thing at a time;
         // a higher rank cuts in (0 chatter, 1 warning, 2 shout, 3 pain). False: nothing is heard.
-        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false){
+        internal static bool Play76(Line76 line,int speaker,int rank,Vector3 at,float reach=45,Transform follow=null,bool radio76=false,bool breaking=false){
             if(!live76||line==null||!line.clip||Valley.Muted||line.world80&&Homecoming.Game&&Homecoming.Game.InterfaceMuted76)return false;
             var ear=Valley.CamPos;
             float gap=(at-ear).sqrMagnitude;
@@ -212,7 +212,8 @@ namespace Amherst
                 }
                 if(full&&!People76(m.line))continue;
                 if(m.line==null){if(free==null||free.line!=null)free=m;}
-                else if((m.rank<rank||rank<0&&m.rank==rank&&(m.source.transform.position-ear).sqrMagnitude>gap)
+                // A break gets the lowest priority source even during a pileup.
+                else if((breaking||m.rank<rank||rank<0&&m.rank==rank&&(m.source.transform.position-ear).sqrMagnitude>gap)
                         &&(free==null||free.line!=null&&(m.rank<free.rank||m.rank==free.rank&&
                             (m.source.transform.position-ear).sqrMagnitude>(free.source.transform.position-ear).sqrMagnitude)))free=m;
             }

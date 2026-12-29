@@ -156,14 +156,19 @@ namespace Amherst
             yield return Picture85("fire",focus,view,true);
             yield return Coop16Stage(237,8);
             if(second){
+                // Closing before the other players finish stage 237 can hide the entire absence.
+                yield return Coop16Until(()=>coop16PeerStage>=coop29Part*256+238,5);
+                Coop16Check(coop16Waited,"friends85 ready to watch departure");
                 Coop16Stop();
                 // A stale local record cannot resurrect damage already cleared by the host.
                 Wreck31Get(new Wreck31Car(DamageKey78(0,1),default,Quaternion.identity)).damage.engine=.5f;coop16PeerStage=-1;
                 yield return Coop16Wait(2);
                 yield return Coop29Connect();
             }else{
+                float watching=Valley.Time;
+                Coop16Reached(238);
                 yield return Coop16Until(()=>!Coop29Connected(),5);
-                Coop16Check(coop16Waited,"friends85 left mid-fire","t="+(Valley.Time-start));
+                Coop16Check(coop16Waited,"friends85 left mid-fire","t="+(Valley.Time-watching));
             }
             yield return Coop16Until(()=>Coop29Connected()&&Wreck31At(car85.key)?.Burning==true&&stockPaint78[0]==1,9);
             float remaining=Wreck31At(car85.key)?.fire??0;
@@ -179,21 +184,21 @@ namespace Amherst
             Coop16Check(coop16Waited&&Mathf.Abs(elapsed-15)<1&&wreck31Blasts==blasts+1,
                 "friends85 one explosion",$"seconds={elapsed:F2} blasts={wreck31Blasts-blasts}");
             yield return Picture85("blast",focus,view);
-            yield return Coop16Stage(238,25);
+            yield return Coop16Stage(239,25);
             for(int i=0;i<2;i++){
                 float before=Valley.Hour;
-                yield return Coop16Stage(239+2*i,25);
+                yield return Coop16Stage(240+2*i,25);
                 if((i==0?first85:second)&&Rooms19Host.Live)yield return Rooms19Host.Live.Read85();
                 yield return Coop16Until(()=>Valley.Hour-before>.8f,16);
                 Coop16Check(coop16Waited&&Valley.Hour-before<1.7f,"friends85 study",$"pass={i} hours={Valley.Hour-before:F2}");
-                yield return Coop16Stage(240+2*i,50);
+                yield return Coop16Stage(241+2*i,50);
             }
             if(!coop16ServerOn){
                 var stop=bus30Calls[2];
                 Teleport(stop.wait+stop.forward*32,Heading(stop.forward));Missions13StepOut();
                 Store30TestStand(stop.wait+stop.forward*.95f,Heading(-Right22(stop.forward)));
             }
-            yield return Coop16Stage(243,25);
+            yield return Coop16Stage(244,25);
             float nearest85=float.PositiveInfinity;
             int seen85=-1,open85=-1;
             bool WatchBus85(bool done){
@@ -223,7 +228,7 @@ namespace Amherst
                 yield return Coop16Until(()=>coop16Guests[id].bus30Ride<0&&(coop16Guests[id].map-bus30Calls[3].wait).sqrMagnitude<16,22);
                 Coop16Check(coop16Waited&&uid>=0&&(!Coop29Host||Bus30Find(uid)!=null),"friends85 rider off, bus stays","uid="+uid);
             }
-            yield return Coop16Stage(244,45);
+            yield return Coop16Stage(245,45);
             if(second){
                 for(int i=0;i<Shops15Places.All.Length;i++){
                     var place=Shops15Places.All[i];
@@ -236,12 +241,12 @@ namespace Amherst
             yield return Coop16Until(()=>Mathf.Abs(Valley.Hour-18)<.3f,10);
             Coop16Check(coop16Waited,"friends85 guest sleep","hour="+Valley.Hour);
 
-            yield return Coop16Stage(245,20);
+            yield return Coop16Stage(246,20);
             if(second){
                 use72=true;Street13Begin(1);
                 yield return Arrival85("respawn");
             }
-            yield return Coop16Stage(246,65);
+            yield return Coop16Stage(247,65);
             if(Coop29Host){
                 yield return Coop16Wait(.3f);
                 missions13HotStars=true;missions13HotGuest=1;coop16Guests[1].stars=3;

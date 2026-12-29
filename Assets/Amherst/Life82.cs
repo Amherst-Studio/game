@@ -30,6 +30,11 @@ namespace Amherst
         {
             if(Time.time<next82||hit.contactCount==0||body82.isKinematic)return;
             var c=hit.GetContact(0);
+            // A box can land on an edge before the solver reports its bottom face.
+            if(!landed82)for(int i=1;i<hit.contactCount&&c.normal.y<=.45f;i++){
+                var other=hit.GetContact(i);
+                if(other.normal.y>c.normal.y)c=other;
+            }
             float spin=body82.angularVelocity.magnitude;
             float speed=Mathf.Max(hit.relativeVelocity.magnitude,body82.GetPointVelocity(c.point).magnitude);
             if(speed<.38f&&spin<1.5f)return;
@@ -37,8 +42,8 @@ namespace Amherst
             bool ground=c.normal.y>.45f;
             float normal=Mathf.Abs(Vector3.Dot(hit.relativeVelocity,c.normal));
             bool scrape=!enter||ground&&landed82||normal<speed*.75f;
-            int action=ground&&!landed82&&enter?3:scrape?spin>1.5f?4:2:speed<3?0:1;
-            if(ground)landed82=true;
+            bool fall=ground&&!landed82&&(enter||normal>=speed*.75f);
+            int action=fall?3:scrape?spin>1.5f?4:2:speed<3?0:1;
 #if AMHERST_TESTS
             if(stamp82>=0)return;
             double time=AudioSettings.dspTime;
@@ -46,6 +51,7 @@ namespace Amherst
 #endif
             if(Homecoming.Contact82(material82,action,c.point,Mathf.Max(speed,spin*.25f),size82))
             {
+                if(ground)landed82=true;
                 next82=Time.time+(action>=2?.42f:.08f);
 #if AMHERST_TESTS
                 if(measure82){
@@ -92,7 +98,7 @@ namespace Amherst
         internal static bool LifeFx82(string key,Vector3 at,float gain=.42f,float pitch=1)
             =>Game&&Game.PlayLife82(key,at,gain,pitch);
 
-        bool PlayLife82(string key,Vector3 at,float gain,float pitch,int bodyVoice82=0)
+        bool PlayLife82(string key,Vector3 at,float gain,float pitch,int bodyVoice82=0,bool breaking=false)
         {
             if(slots82[0]==null||mute||Valley.Muted||coop16ServerOn||gain<=0)return false;
             float distance=(at-Valley.CamPos).sqrMagnitude;
@@ -102,7 +108,8 @@ namespace Amherst
             var sample=bodyVoice82!=0?NextBody76(key,bodyVoice82):Voice76.Pick76(key,first+take);
             if(bodyVoice82!=0&&(sample==null||sample.female!=(bodyVoice82>=404)))return false;
             if(sample==null||!sample.clip)return false;
-            float weight=gain/(9+distance);
+            // A break can displace a scrape, and its own debris cannot cut it off.
+            float weight=breaking?float.PositiveInfinity:gain/(9+distance);
             int best=-1;
             for(int i=0;i<slots82.Length;i++){
                 var s=slots82[i];
@@ -119,10 +126,10 @@ namespace Amherst
             var line=slot.line82;
             line.clip=sample.clip;line.group=key;line.voice=sample.voice;line.female=sample.female;
             line.near=sample.near;line.gain=gain*(wall||ClosedCar76?.36f:1);
-            if(!Voice76.Play76(line,speaker,0,at))return false;
+            if(!Voice76.Play76(line,speaker,breaking?1:0,at,breaking:breaking))return false;
             if(bodyVoice82!=0)sample.last=Time.unscaledTime;
             else nextTake82[key]=1-take;
-            slot.weight82=gain/(9+distance);slot.gain82=gain;
+            slot.weight82=(breaking?1:0)+gain/(9+distance);slot.gain82=gain;
             slot.wall82=wall;
             // Repeated clips at the same point can belong to different speakers.
             slot.source82=Voice76.Source76(speaker,line,out slot.filter82);
@@ -174,11 +181,11 @@ namespace Amherst
             Solid8Source.Prop when (uint)s.element<kerb82.Length&&s.pose.m33!=0=>kerb82[s.element],
             Solid8Source.Mailbox=>3,Solid8Source.Tree=>13,Solid8Source.Rail=>24,Solid8Source.Post=>16,_=>-1};
 
-        internal static bool Contact82(int material,int action,Vector3 at,float speed,float size)
+        internal static bool Contact82(int material,int action,Vector3 at,float speed,float size,bool breaking=false)
         {
             if(material<0||speed<.18f)return false;
-            return LifeFx82(contacts82[material,action],at,Mathf.Clamp(.12f+speed*.045f,.13f,.62f),
-                Mathf.Clamp(1.12f-size*.09f,.82f,1.1f));
+            return Game&&Game.PlayLife82(contacts82[material,action],at,Mathf.Clamp(.12f+speed*.045f,.13f,.62f),
+                Mathf.Clamp(1.12f-size*.09f,.82f,1.1f),breaking:breaking);
         }
 
         void Standing82(Collider other,Vector3 point,float speed,bool enter)
@@ -192,7 +199,7 @@ namespace Amherst
         void Broken82(Solid8Shape shape,Vector3 at,float speed)
         {
             int material=Material82(shape);
-            Contact82(material,speed<3?0:1,at,speed,shape.y1-shape.y0);
+            Contact82(material,1,at,Mathf.Max(3,speed),shape.y1-shape.y0,true);
         }
 
         void Held82(int before,int now,Vector3 at)
@@ -410,7 +417,9 @@ namespace Amherst
                 var body=go.AddComponent<Rigidbody>();
                 body.useGravity=false;body.constraints=RigidbodyConstraints.FreezeRotation;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-                var barrier=new GameObject("Contact plane"){layer=Solid8Layer};
+                // Only the contact plane should compete for the first collision.
+                var barrier=new GameObject("Contact plane"){layer=Solid8ProbeLayer};
+                body.excludeLayers=~(1<<Solid8ProbeLayer);
                 var plane=barrier.AddComponent<BoxCollider>();
                 Life82.Attach82(body,mat,box.size.y,false);
                 var listener=go.GetComponent<Life82>();
@@ -422,7 +431,7 @@ namespace Amherst
                     bool drop=mode==0;
                     plane.size=drop?new Vector3(10,.3f,10):new Vector3(.3f,6,8);
                     plane.transform.position=pos+(drop?Vector3.down*.15f:Vector3.right*(box.size.x*.5f+.15f));
-                    body.position=pos+Vector3.up*box.size.y*.5f-box.center+
+                    go.transform.position=pos+Vector3.up*box.size.y*.5f-box.center+
                         (drop?Vector3.up:Vector3.left)*.06f;
                     Physics.SyncTransforms();
                     listener.Reset82();
@@ -448,9 +457,10 @@ namespace Amherst
                 }
                 Check82(good==9,$"prop={i} contacts={good}/9 touched={met} seen={seen82} sources={lent} loud={loud:F2} speed=1,4,11 dspLatencyMs={worst82:F2} angle={angle82:F2}");
                 if(i<22&&KerbsideKit.Info[i].loose&&breaks<8){
-                    plane.enabled=false;listener.enabled=false;
+                    plane.enabled=false;listener.enabled=false;body.excludeLayers=0;
                     body.constraints=RigidbodyConstraints.None;body.useGravity=true;
-                    body.position=origin+Vector3.up*(.15f+box.size.y*.5f)-box.center;
+                    // Sync the renderer too. Its old bounds are six meters above the street.
+                    go.transform.position=origin+Vector3.up*(.15f+box.size.y*.5f)-box.center;
                     Physics.SyncTransforms();
                     yield return end;
                     var at=view.bounds.center;

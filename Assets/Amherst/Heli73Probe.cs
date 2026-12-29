@@ -150,11 +150,13 @@ namespace Amherst
                     covered|=route==0?rooms19Room!=null:route==2?Police30Wood(player):Mathf.Abs(speed)>10;
                 }
                 castHeld.Clear();
-                float took=broken<0?-1:heli73.age73-broken;
+                // The driver can spend several frames backing up after the helicopter leaves.
+                float left=heli73.age73-heli73.depart73;
+                float took=broken<0?-1:left-broken;
                 bool free=arrived&&covered&&broken>=0&&heli73.leaving73&&!heli73.seeing73&&
-                    Mathf.Abs(took-Search73)<.25f&&heli73.age73<45&&street13Outcome==0&&street13Arrests==arrests;
+                    Mathf.Abs(took-Search73)<.25f&&left<=Patrol73&&street13Outcome==0&&street13Arrests==arrests;
                 if(free)wins++;
-                Debug.Log($"PROBE NOTE heli73 route={route} run={run} saw={tracked} groundSeen={street13Seen} cover={covered} seconds={took:F2} airFree={free}");
+                Debug.Log($"PROBE NOTE heli73 route={route} run={run} saw={tracked} groundSeen={street13Seen} cover={covered} seconds={took:F2} patrol={left:F2} airFree={free}");
                 if(rooms19Room!=null)yield return rooms.CoopLeave();
                 for(float end=police30Clock+8;street13Outcome!=0&&police30Clock<end;)yield return Police30Frame();
             }
