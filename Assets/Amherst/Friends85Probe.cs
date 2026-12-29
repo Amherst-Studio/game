@@ -226,6 +226,20 @@ namespace Amherst
                 yield return Coop16Until(()=>WatchBus85(coop16Guests[id].bus30Ride>=0),55);
                 int uid=coop16Guests[id].bus30Ride;
                 Debug.Log($"PROBE INFO friends85 bus seen={seen85} nearest={Mathf.Sqrt(nearest85):F2} open={open85} rider={uid}");
+                float boarded=Valley.Time;string held="";
+                bool Leaves85(){
+                    // What keeps the bus at its stop, once a second.
+                    var bus=Bus30Find(uid);
+                    if(bus==null||bus.speed>2||held.Length>600)return true;
+                    int second=(int)(Valley.Time-boarded);
+                    if(!held.Contains($"[{second} ")){
+                        int round=0;foreach(var o in traffic)if(o.crash8Past==bus.uid)round=o.uid;
+                        held+=$"[{second} {bus.manners22.move} dwell={bus.manners22.dwell:F1} delay={bus.manners22.delay:F1} speed={bus.speed:F1} {bus.waitReason62} {bus.waitUid62} round={round}]";
+                    }
+                    return false;
+                }
+                yield return Coop16Until(Leaves85,30);
+                Debug.Log($"PROBE INFO friends85 bus left after {Valley.Time-boarded:F1} s {(Valley.Time-boarded>14?held:"")}");
                 yield return Coop16Until(()=>coop16Guests[id].bus30Ride<0&&(coop16Guests[id].map-bus30Calls[3].wait).sqrMagnitude<16,22);
                 Coop16Check(coop16Waited&&uid>=0&&(!Coop29Host||Bus30Find(uid)!=null),"friends85 rider off, bus stays","uid="+uid);
             }
