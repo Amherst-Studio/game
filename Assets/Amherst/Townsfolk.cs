@@ -1086,7 +1086,14 @@ namespace Amherst
                 if(dressed&&!mesh)mesh=wardrobe105.poses[f.rig,0,frame];
                 var set=f.faction28!=0?Factions28Set(f):dressed?wardrobe105.baked[Key104(f),Finish105(cut)]:folkLooks.materials[Key104(f)];
                 float fade=RoutineOn22?Range22(d2):1;
-                bool close=dressed&&d2<=25*25;
+                // Submesh 1 omits the head. Keep the complete pose until the split draw is ready.
+                bool close=dressed&&d2<=25*25&&wardrobe105.face[f.rig]&&
+                    wardrobe105.face[f.rig].vertexCount>0&&set.Length>=3&&set[1]&&set[2]&&
+                    wardrobe105.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]&&
+                    wardrobe105.headPose[f.rig,Folk9Share(frame)].m33==1;
+#if AMHERST_TESTS
+                bool heads160Drawn=false;
+#endif
                 int detail129=tier+(close?4:dressed?2:0)+8*(int)cut;
                 var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade),
                     detail129,frame,out int old129);
@@ -1106,7 +1113,19 @@ namespace Amherst
                     caster.motionVectorMode=folkOne[0].objectToWorld.Equals(folkOne[0].prevObjectToWorld)
                         ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
                     Graphics.RenderMeshInstanced(caster,mesh,sub,folkOne,1);
+#if AMHERST_TESTS
+                    if(heads160Audit&&d2<=625&&s==(close?1:0)&&mesh&&caster.material&&mesh.GetIndexCount(sub)>0){
+                        var center=folkOne[0].objectToWorld.MultiplyPoint3x4(mesh.bounds.center);
+                        heads160Drawn=!close||(center-at).sqrMagnitude<9&&(center.y>at.y+.4f);
+                    }
+#endif
                 }
+#if AMHERST_TESTS
+                if(heads160Audit&&d2<=625){
+                    heads160Baked++;
+                    if(!heads160Drawn)heads160Missing=true;
+                }
+#endif
             }
             FolkMark105(10);
             if(StreetLife)Park100Draw();
