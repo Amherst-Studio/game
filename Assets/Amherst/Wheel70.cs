@@ -66,8 +66,9 @@ namespace Amherst
                 wheelMouse70=Vector2.zero;
                 wheelPick70=WheelSlot70(arms29Held);
                 for(int i=1;i<8;i++){
-                    if(i==wheelPick70)wheelRows70[i]=arms29Held;
-                    if(!Arms29Holdable(wheelRows70[i]))wheelRows70[i]=WheelNext70(i,0,1);
+                    // A new find can share the slot of the weapon still in hand.
+                    if(Arms29Holdable(wheelRows70[i])&&WheelSlot70(wheelRows70[i])==i)continue;
+                    wheelRows70[i]=i==wheelPick70&&Arms29Holdable(arms29Held)?arms29Held:WheelNext70(i,0,1);
                 }
             }
             if(!Coop16Runs&&Time.timeScale==1){wheelScale70=Time.timeScale;Time.timeScale=.25f;}

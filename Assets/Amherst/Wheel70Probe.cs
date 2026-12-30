@@ -68,6 +68,34 @@ namespace Amherst
             System.Array.Clear(wheelRows70,0,wheelRows70.Length);
             Arms29Give(2,0);Arms29Give(5,0);
             WheelCheck70(arms29Held==2&&wheelRows70[1]==5&&WheelMore70(1,5)==1,"newest find first",$"held={arms29Held} shown={wheelRows70[1]} more={WheelMore70(1,5)}");
+            // Opening the wheel can overwrite the pickup before the player sees it.
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState().WithButton(GamepadButton.LeftShoulder));
+            yield return new WaitForSecondsRealtime(.42f);
+            yield return new WaitForEndOfFrame();
+            WheelCheck70(wheelOpen70&&wheelPick70==1&&arms29Held==2&&wheelRows70[1]==5&&WheelMore70(1,5)==1,
+                "newest find on open",$"held={arms29Held} shown={wheelRows70[1]} sector={wheelPick70}");
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
+            yield return null;yield return null;
+            WheelCheck70(!wheelOpen70&&arms29Held==5,"newest find on release",$"held={arms29Held}");
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState().WithButton(GamepadButton.LeftShoulder));
+            yield return new WaitForSecondsRealtime(.42f);
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState().WithButton(GamepadButton.LeftShoulder).WithButton(GamepadButton.DpadRight));
+            yield return null;yield return null;
+            WheelCheck70(wheelOpen70&&wheelRows70[1]==2&&arms29Held==5,"pad cycles to bat",$"shown={wheelRows70[1]} held={arms29Held}");
+            InputSystem.QueueStateEvent(guns27Pad,new GamepadState());
+            yield return null;yield return null;
+            WheelCheck70(!wheelOpen70&&arms29Held==2,"pad equips bat",$"held={arms29Held}");
+            Arms29Take(5,5);Arms29Give(5,0);
+            InputSystem.QueueStateEvent(guns27Keys,new KeyboardState(Key.H));
+            yield return new WaitForSecondsRealtime(.42f);
+            WheelCheck70(wheelOpen70&&wheelPick70==1&&wheelRows70[1]==5&&arms29Held==2,"keyboard shows ax",$"shown={wheelRows70[1]} held={arms29Held}");
+            InputSystem.QueueStateEvent(guns27Mouse,new MouseState{scroll=new Vector2(0,120)});
+            yield return null;yield return null;
+            WheelCheck70(wheelOpen70&&wheelRows70[1]==2,"mouse cycles to bat",$"shown={wheelRows70[1]}");
+            InputSystem.QueueStateEvent(guns27Keys,new KeyboardState());
+            yield return null;yield return null;
+            WheelCheck70(!wheelOpen70&&arms29Held==2,"mouse equips bat",$"held={arms29Held}");
+            Arms30Clear();
             for(int row=1;row<Arms29.Count;row++)Arms29Give(row,Arms29.Rows[row].most);
             WheelCheck70(WheelMore70(1,5)==4,"others in one place",$"melee={WheelMore70(1,5)}");
             System.Array.Clear(wheelRows70,0,wheelRows70.Length);
