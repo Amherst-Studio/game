@@ -14,6 +14,7 @@ namespace Amherst
         };
 
         Material deform126Metal;
+        MaterialPropertyBlock dent214Finish;
         sealed class Deform126Loose {
             internal Rigidbody rigid;
             internal Mesh mesh;
@@ -34,6 +35,7 @@ namespace Amherst
             var f=new Deform126Steel{flags=r.damage.deform124Parts,
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
+                f.dent214Sport=true;
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
                 f.dent152Axle=1.38f;f.dent152Radius=.34f;f.dent156InnerTread=.55f;
                 f.dent152Tail=new Vector3(.64f,.73f,state.bounds.min.z+.12f);
@@ -169,6 +171,7 @@ namespace Amherst
 
         void Deform129Metal(){
             if(deform126Metal)return;
+            dent214Finish=new MaterialPropertyBlock();
             deform126Metal=new Material(crash8DeadLamp){name="Exposed steel"};
             deform126Metal.SetColor("_BaseColor",new Color(.47f,.51f,.54f));
             deform126Metal.SetFloat("_Smoothness",.44f);deform126Metal.SetFloat("_Metallic",.76f);
@@ -187,6 +190,8 @@ namespace Amherst
                 GameObject go;
                 if(Valley.Headless)go=new GameObject("Loose car part"){layer=Solid8DebrisLayer};
                 else{
+                    // An early impact can arrive before the pool warms up.
+                    Deform129Metal();
                     piece.view=Deform126Make("Loose car part",null,Solid8DebrisLayer,out piece.mesh);
                     go=piece.view.gameObject;
                 }
@@ -212,6 +217,28 @@ namespace Amherst
                 }
             }
             return piece;
+        }
+        void Dent214Mirror(MeshRenderer view,Crash8Shape_ body){
+            var source=body.parent126?body.parent126.GetComponent<MeshRenderer>():null;
+            if(!body.fleet)foreach(var panel in body.parts){
+                if(!panel.paint||!panel.view)continue;
+                var material=panel.view.sharedMaterial;
+                if(material&&material.HasProperty(Paint133.Kind)&&material.GetFloat(Paint133.Kind)==2){
+                    source=panel.view;
+                    break;
+                }
+            }
+            if(!source||!source.sharedMaterial||!source.sharedMaterial.HasProperty(Paint133.State))return;
+            var paint=source.sharedMaterial;
+            view.sharedMaterial=paint;
+            Blur129.MaterialPass(paint);
+            if(body.fleet)source.GetPropertyBlock(dent214Finish,0);
+            else source.GetPropertyBlock(dent214Finish);
+            var film=dent214Finish.HasVector(Paint133.State)?dent214Finish.GetVector(Paint133.State):paint.GetVector(Paint133.State);
+            // Positive w marks loose metal. Negative values address the fleet table.
+            film.w=1;
+            dent214Finish.SetVector(Paint133.State,film);
+            view.SetPropertyBlock(dent214Finish);
         }
         void Deform126Drop(Deform124Worker worker,int bit){
             var piece=worker.deform129Piece;
@@ -243,7 +270,11 @@ namespace Amherst
                 new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
             if(!piece.view||worker.deform127Sent==-1){
                 Deform129Mark(Deform129Step.Drop157Box);
-                if(piece.view)piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
+                if(piece.view){
+                    piece.view.SetPropertyBlock(null);
+                    piece.view.sharedMaterial=deform126Metal;
+                    if(mirror)Dent214Mirror(piece.view,worker.record.deform124.shape);
+                }
                 var center=piece.mesh?piece.mesh.bounds.center:mount;
                 Drop157Box(piece,mirror,center);
                 if(piece.view){worker.deform127Sent=-2;return;}

@@ -371,7 +371,7 @@ namespace Amherst
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
                         w.handle=p.skin.Cut126(w.steel126,w.cut126,p.glass,p.lens,
                             p.paint&&!shape.fleet&&p.bounds.min.z>=w.steel126.Hinge-.04f&&
-                            p.bounds.min.y>w.steel126.lamp.y&&p.bounds.size.x>w.steel126.width,w.handle,p.bounds,p.paint);
+                            p.bounds.min.y>w.steel126.lamp.y&&p.bounds.size.x>w.steel126.width,w.handle,p.bounds);
                     else w.handle=JobHandle.CombineDependencies(w.handle,bent);
                 }
                 if(w.cursor==shape.parts.Count){w.cursor=0;w.phase=2;}

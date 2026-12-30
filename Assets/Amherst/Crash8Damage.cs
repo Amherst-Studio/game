@@ -408,6 +408,9 @@ namespace Amherst
                     r.deform124.deform129First=Time.frameCount;
 #endif
                 if(Deform126Trim(r.car.type))shape.trim126=trim;
+                // A distant crash can release a mirror before its fleet renderer is bound.
+                foreach(var piece in deform126Loose)
+                    if(piece?.dent154MirrorOwner==r.deform124&&piece.view)Dent214Mirror(piece.view,shape);
                 if(!shape.screen.go)break;
                 shape.screen.go.transform.SetParent(parent,false);
                 Deform126Parent(shape,parent);

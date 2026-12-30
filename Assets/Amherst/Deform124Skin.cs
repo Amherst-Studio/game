@@ -622,10 +622,11 @@ namespace Amherst
             return true;
         }
 
-        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default,bool paint=false){
+        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default){
             deform129Cut=true;
-            pending=new Deform126Cut{dent152Outboard=dent152Outboard,dent151Island=dent151Island,rest=rest,work=work,normals=normals,uv=flap&&dent208Paint?dent208Next:uv126.GetSubArray(0,0),triangles=triangles,visible=visible126,
-                dent154PaintEnd=paint||coat126<triangles.Length?coat126:0,
+            pending=new Deform126Cut{dent152Outboard=dent152Outboard,dent151Island=dent151Island,rest=rest,work=work,normals=normals,
+                dent214Flat=flat,uv=dent208Paint?dent208Next:uv126,triangles=triangles,visible=visible126,
+                dent154PaintEnd=dent208Paint||coat126<triangles.Length?coat126:0,
                 deform127Split=deform127Split,deform127Bounds=lensBox,
                 form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap}
                 .Schedule(JobHandle.CombineDependencies(pending,after));
