@@ -18,6 +18,17 @@ namespace Amherst
         readonly float[] head = new float[Size];
         float phase;
 
+        // Step rewrites its scratch arrays. Only live state crosses the job boundary.
+        internal void CopyWater140(WaterField source,bool terrain){
+            origin=source.origin;phase=source.phase;
+            System.Array.Copy(source.h,h,Size);
+            System.Array.Copy(source.v,v,Size);
+            if(!terrain)return;
+            System.Array.Copy(source.depth,depth,Size);
+            System.Array.Copy(source.flow,flow,Size);
+            System.Array.Copy(source.solid,solid,Size);
+        }
+
         public void Rest()
         {
             System.Array.Clear(h, 0, Size);
