@@ -398,7 +398,15 @@ namespace Amherst
             int was=g.movePose76,phase=g.movePhase76;
             g.footFrame76=frame;g.footMask76=down;g.movePose76=pose;g.movePhase76=g.pose.phase;g.movePerson76=g.person;
             float y=g.at.y,prior=g.lastHeight76;g.lastHeight76=y;
-            if(fresh){g.peak76=y;g.runSeconds76=0;return;}
+            if(fresh){g.peak76=y;g.runSeconds76=0;rig.move132Fall=0;return;}
+            if(was==9&&(pose==0||pose==28)){
+                rig.move132Fall=Mathf.Max(0,g.peak76-y);
+                rig.move132Landing=0;
+            }
+            if(rig.move132Fall>0){
+                if(pose!=0&&pose!=28||rig.move132Landing>=1)rig.move132Fall=0;
+                else Move132PeerLand(rig,dt);
+            }
             string effort=null;
             if(pose==9){
                 if(was!=9)g.peak76=prior;

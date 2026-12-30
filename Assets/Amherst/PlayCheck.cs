@@ -599,7 +599,10 @@ namespace Amherst
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
-            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-moveProbe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(Valley.Has("-anim124Probe")&&(!move132Finished||move10Fails!=0)?3:0);yield break;
+            }
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-summon124Probe")){yield return ShotGuard(Summon124Probe());Application.Quit(summon124Fails==0?0:3);yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}

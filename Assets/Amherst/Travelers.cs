@@ -77,6 +77,7 @@ namespace Amherst {
             }
         }
         sealed class CastRig {
+            internal float move132Fall,move132Landing;
             internal bool door127Scaled;
             internal int frame79=-2;
             internal Vector3 last79;
@@ -311,7 +312,7 @@ namespace Amherst {
                 ref var other=ref (left?ref soles.right:ref soles.left);
                 var gait=guest==null?game.folk9Gait:state.gait;
                 var mount=guest==null?game.walker:guest.body;
-                bool down=(gait.contact&(left?1:2))!=0;
+                bool down=(gait.contact&(left?1:2))!=0||motion.move132Load.pin==side.sign;
                 float heel=a.y-side.heelHeight-baseY,toe=b.y-side.toeHeight-baseY;
                 b=foot.Turn(a,b,side.ankle.rotation*Quaternion.Inverse(side.restFoot),Mathf.Min(heel,toe),down,dt);
                 var turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
@@ -355,6 +356,7 @@ namespace Amherst {
                     game.FootSurface(b+mount.forward*.14f)-toeFloor:0;
                 lift+=foot.Anim128Lip(lip,dt)*Mathf.SmoothStep(0,1,lift/.03f);
                 bodyRise=lift>0?0:raise;
+                lift+=motion.move132Load.Move132Lift(grip);
                 // The hero's shoe extends 14.79 mm below the bind origin. Correct the foot, leaving the hips alone.
                 bool step131Hero=(guest??game.activePerson).person.hero;
                 float step131Sole=step131Hero?.01479f*Stature27.HeroImport:.003f;
@@ -393,7 +395,11 @@ namespace Amherst {
         void PlantFeet(CastRig rig,float dt,bool guest=false){
             ref var soles=ref (guest?ref rig.steps48.soles:ref anim124Floor);
             var motion=guest?rig.steps48.anim128Guest:anim128Player;
-            var facing=motion.Step131Stance(rig,guest?rig.body:walker);
+            var root=guest?rig.body:walker;
+            ref var load=ref motion.move132Load;
+            load.Move132Step(root,soles,dt);
+            Move132Clearance(root,guest,ref load,dt);
+            var facing=motion.Step131Stance(rig,root);
             var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion);
             var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion);
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
@@ -401,13 +407,15 @@ namespace Amherst {
             float baseY=guest?rig.body.position.y:walker.position.y;
             float rise=soles.Anim124Height(baseY,Mathf.Clamp(.55f*low+.23f*high,-.155f,.155f),dt);
             soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
-            rig.pelvis.position+=Vector3.up*(rise-soles.sink);
+            // Descend on a softer support knee. Leave the sampled ankle goals in place.
+            rig.pelvis.position+=Vector3.up*(rise-soles.sink-.036f*Mathf.Abs(load.turn)-.085f*Mathf.Max(0,-load.grade));
+            load.Move132Torso(rig,root);
             // A planted pivot can reach farther behind the body than a normal stride.
             float drop=Mathf.Max(Folk9Drop(rig.left,left.goal,soles.left.Planted?.17f:.11f),
                 Folk9Drop(rig.right,right.goal,soles.right.Planted?.17f:.11f));
             var hip=rig.pelvis.position;
-            float ceiling=hip.y-drop;
-            hip.y=Mathf.Min(ceiling,motion.Step131Height(hip.y-soles.Anim124Drop(drop,dt,0),soles.anim125HipY));
+            hip.y-=soles.Anim124Drop(drop,dt,0);
+            hip=motion.Move132Hip(hip);
             rig.pelvis.position=hip;
             float hipRise=hip.y-soles.anim125HipY;
             soles.anim125HipY=hip.y;
@@ -416,7 +424,7 @@ namespace Amherst {
 #if AMHERST_TESTS
             if(!guest)anim128Probe?.Anim128Layer(rig,2);
 #endif
-            if(!guest)FootHooks(rig);
+            if(!guest&&walking)FootHooks(rig);
         }
 
         Vector3 leftGrip,rightGrip;

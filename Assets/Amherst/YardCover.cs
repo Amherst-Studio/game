@@ -58,6 +58,8 @@ namespace Amherst {
             try{if(!under18Ready)Under18Init();}
             catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
             if(under18!=null)yield return under18.Hitch130Warm();
+            // Leave the last vegetation upload its own frame before preparing the walker.
+            yield return null;
             // Only a warm-up: a fault in it must not keep the loading screen up.
             var door=host.Hitch131Door();
             while(true){
