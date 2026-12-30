@@ -283,8 +283,16 @@ namespace Amherst
                 // Protect the driver, the pedestrian path, trail junctions,
                 // beach, existing bank plantings and authored signs.
                 if(road.distance-road.width<.5f||road.distance-road.width>72)continue;
+                // Share a center in pairs or threes. Check every root against the same exclusions.
+                int start=items.Count;
+                Vector2 anchor=default;
+                int family=count==6?3:2;
                 for(int k=0;k<count;k++){
-                    var p=seed+new Vector2(R()-.5f,R()-.5f)*3.85f;
+                    var offset=new Vector2(R()-.5f,R()-.5f);
+                    int member=k%family;
+                    if(member==0)anchor=seed+offset*2.2f;
+                    float angle=Valley.Hash01(anchor.x,anchor.y,147)*6.283185f+member*2.4f+offset.x;
+                    var p=member==0?anchor:anchor+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(.68f+.26f*offset.y);
                     var c=tile.At(p);
                     if(c.r!=146||c.g!=155||(c.a!=9&&c.a!=10&&c.a!=13))continue;
                     if((Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)||RiverOpening(p)||(p.x<0&&p.y< -2736&&Data.controls.ShoreNode(3*Mathf.RoundToInt(p.x/3),3*Mathf.RoundToInt(p.y/3))> -14.2f)||
@@ -308,6 +316,9 @@ namespace Amherst
                     if(!Data.rural.TrackRoot(tile,p))
                         items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
                 }
+                // Keep occasional outliers where a path split a group.
+                if(items.Count==start+1&&Valley.Hash01(seed.x,seed.y,1475)<.68f)
+                    items.RemoveAt(start);
             }
             // Home blocks get their authored footprints later. Leave their beds alone.
             if(tile.scratch.planted){

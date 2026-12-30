@@ -492,7 +492,9 @@ namespace Amherst {
         bool YardCellReady(Vector2Int cell,Vector3 eye){
             if(!active.ContainsKey(cell))return false;
             if(fabric==null||!fabric.cells.ContainsKey(cell)||FabricGap(cell,eye)>FabricNearIn*gfx15Near*.7f)return true;
-            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&cellBeds.ContainsKey(cell);
+            // A finished shell with no kit pieces never schedules foundation beds.
+            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&
+                (live.groups==null||cellBeds.ContainsKey(cell));
         }
         YardPatch MakePatch(Vector2Int key,Vector2Int cell){
             var block=active[cell];
