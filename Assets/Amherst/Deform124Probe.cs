@@ -163,6 +163,58 @@ namespace Amherst
             do { yield return null; } while(Deform124Busy&&Time.realtimeSinceStartup<end);
         }
 
+        // Door ranges include the mirror housing. Trace the sheet through its welded paint edges.
+        static int Dent220DoorLoss(Deform124Skin skin,Cars18Body body,out int checkedFaces,Matrix4x4 frame=default){
+            var ids=skin.Triangles;var shown=skin.Shown126;
+            var roots=new int[skin.Rest.Length];
+            var bounds=new Bounds[roots.Length];
+            Vector3 Point(int i)=>body==null?frame.MultiplyPoint3x4(skin.Rest[i]):skin.Rest[i];
+            int Root(int v){
+                while(roots[v]!=v){roots[v]=roots[roots[v]];v=roots[v];}
+                return v;
+            }
+            for(int i=0;i<roots.Length;i++){
+                roots[i]=skin.Dent151Weld(i);
+                bounds[i]=new Bounds(Point(i),Vector3.zero);
+            }
+            int first=body?.bodyIndices??0,end=first;
+            if(body==null)end=ids.Length;
+            else foreach(var piece in body.pieces)end+=piece.shell;
+            for(int t=first;t<end;t+=3){
+                int root=Root(ids[t]);
+                roots[Root(ids[t+1])]=root;roots[Root(ids[t+2])]=root;
+            }
+            for(int t=first;t<end;t++)bounds[Root(ids[t])].Encapsulate(Point(ids[t]));
+            int lost=0;checkedFaces=0;
+            if(body==null){
+                // The personal cars have separate paint meshes and no door index ranges.
+                for(int t=0;t<end;t+=3){
+                    var size=bounds[Root(ids[t])].size;
+                    if(size.x<=.36f&&size.y<=.40f&&size.z<=.32f)continue;
+                    var p=Point(ids[t]);
+                    if(Mathf.Abs(p.x)<.68f||p.z<-.62f||p.z>.97f)continue;
+                    checkedFaces++;
+                    if(shown[t+1]!=ids[t+1]||shown[t+2]!=ids[t+2])lost++;
+                }
+                return lost;
+            }
+            int start=body.bodyIndices;
+            foreach(var piece in body.pieces){
+                if(piece.part.StartsWith("door",System.StringComparison.Ordinal))
+                    for(int t=start;t<start+piece.shell;t+=3){
+                        var size=bounds[Root(ids[t])].size;
+                        if(size.y<=.40f&&size.z<=.32f)continue;
+                        // A welded cap lies wholly outside the sheet.
+                        if(Mathf.Abs(skin.Rest[ids[t]].x)>body.width&&Mathf.Abs(skin.Rest[ids[t+1]].x)>body.width&&
+                            Mathf.Abs(skin.Rest[ids[t+2]].x)>body.width)continue;
+                        checkedFaces++;
+                        if(shown[t+1]!=ids[t+1]||shown[t+2]!=ids[t+2])lost++;
+                    }
+                start+=piece.shell;
+            }
+            return lost;
+        }
+
         // Measure the outer door, not the more deeply bent grid point behind it.
         IEnumerator Deform126FleetProbe(System.Action<bool,string> check){
             var w=new Deform124Worker();
@@ -212,6 +264,14 @@ namespace Amherst
                             }
                             check(depth>=.15f&&depth<=.25f&&removed>0&&w.cut126.left.Length>0,
                                 $"body {id} side {depth:F3} m, glass faces lost {removed}, mirror faces {w.cut126.left.Length/3}");
+                            w.cut126.Clear();
+                            form.flags=S.LeftMirror|S.RightMirror;
+                            w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
+                            yield return null;
+                            w.handle.Complete();
+                            int lost=Dent220DoorLoss(skin,b,out int total);
+                            check(total>0&&lost==0&&w.cut126.left.Length>0&&w.cut126.right.Length>0,
+                                $"body {id} painted door faces on mirrors {lost}/{total}, caps {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
                         }else if(test==2){
                             check((form.flags&S.Grille126)!=0&&w.cut126.bulbL.Length+w.cut126.bulbR.Length>0,
                                 $"body {id} grille damage and loose light");
@@ -440,6 +500,15 @@ namespace Amherst
                 var state=wreck31[target.key].deform124;
                 Deform129Verify(state,name,Check);
                 if(test==1)Check((r.parts&S.LeftDoor)!=0&&bend>=.15f&&bend<=.25f,"side load reaches door latch");
+                if(test==1&&state.shape.personal){
+                    int lost=0,total=0,loose=0;
+                    foreach(var part in state.shape.parts)if(part.paint){
+                        lost+=Dent220DoorLoss(part.skin,null,out int faces,part.toBody);
+                        total+=faces;
+                    }
+                    foreach(var piece in deform126Loose)if(piece?.dent154MirrorOwner==state&&piece.life>0)loose++;
+                    Check(total>0&&lost==0&&loose==1,$"personal painted door faces lost {lost}/{total}, loose mirrors {loose}");
+                }
                 if(test==3)Check((r.parts&S.Roof126)!=0&&bend>.12f,"roof yields and glazing breaks");
                 if(test==5)Check((r.parts&S.Lid126)!=0,"rear latch releases");
                 Check(state.meshBytes>0&&Crash8Deepest>0,$"{name} mesh bytes={state.meshBytes} dent={Crash8Deepest:F3} m parts={r.parts}");

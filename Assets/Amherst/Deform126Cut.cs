@@ -158,7 +158,7 @@ namespace Amherst
                     else{
                         torn=form.Tear((u+v+w)/3,lens);
                         // The largest mirror face can be the stalk inside the window frame.
-                        if(torn==0){
+                        if(torn==0&&dent152Outboard[i]>=0){
                             int tip=form.Tear(frame.MultiplyPoint3x4(rest[dent152Outboard[i]]),lens);
                             if(tip==S.LeftMirror||tip==S.RightMirror)torn=tip;
                         }
@@ -171,11 +171,15 @@ namespace Amherst
                 }
                 if(!pane){
                     bool mirror=torn==S.LeftMirror||torn==S.RightMirror;
-                    if(mirror&&form.dent214Sport){
-                        // The door skin and its molding cross the mount but stay inside the mirror cap.
-                        float reach=face<0?Math.Min(Math.Abs(a.x),Math.Min(Math.Abs(b.x),Math.Abs(c.x))):
-                            Math.Abs(frame.MultiplyPoint3x4(rest[dent152Outboard[i]]).x);
-                        if(reach<form.width+.012f)torn=0;
+                    if(mirror){
+                        int tip=dent152Outboard[i];
+                        if(tip>=0){
+                            if(Math.Abs(frame.MultiplyPoint3x4(rest[tip]).x)<form.width+.012f)torn=0;
+                        }else{
+                            // Only the split paint/trim fleet shells have caps welded to the door.
+                            float inside=Math.Min(Math.Abs(a.x),Math.Min(Math.Abs(b.x),Math.Abs(c.x)));
+                            if(face>=0||form.dent214Sport||dent154PaintEnd==triangles.Length||inside<=form.width+.004f)torn=0;
+                        }
                     }
                     int hoodStart=output.hood.Length;
                     var x=Vertex(i);var y=Vertex(j);var z=Vertex(k);
@@ -187,6 +191,10 @@ namespace Amherst
                     }
                     // A long hood triangle can have its center inside the lamp socket.
                     bool painted=t<dent154PaintEnd;
+                    // Single-range fleet shells store the lamp in the same palette as the paint.
+                    // Keep welded panels and the first three color cells on the car.
+                    if(painted&&!form.dent214Sport&&dent154PaintEnd==triangles.Length&&face>=0)
+                        painted=Math.Abs(uv[triangles[face]].x)<.025f;
                     if(painted&&(torn==S.DropL126||torn==S.DropR126))torn=0;
                     gone=output.Cut(form,a,b,c,x,y,z,torn,flap);
                     if(!gone&&!lens)output.Dent152Wear(form,a,b,c,x,y,z,painted);

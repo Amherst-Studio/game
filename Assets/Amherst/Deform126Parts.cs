@@ -268,16 +268,20 @@ namespace Amherst
             // The authority can place the same solid without loading the render mesh.
             var mount=mirror?new Vector3(side*(form.width+.055f),form.height*.68f,form.jamb-.22f):
                 new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
-            if(!piece.view||worker.deform127Sent==-1){
+            // Copying the finish can touch a cold material. Give the collider its own frame.
+            if(piece.view&&worker.deform127Sent==-1){
+                Deform129Mark(Deform129Step.Dent220Finish);
+                piece.view.SetPropertyBlock(null);
+                piece.view.sharedMaterial=deform126Metal;
+                if(mirror)Dent214Mirror(piece.view,worker.record.deform124.shape);
+                worker.deform127Sent=-2;
+                return;
+            }
+            if(!piece.view||worker.deform127Sent==-2){
                 Deform129Mark(Deform129Step.Drop157Box);
-                if(piece.view){
-                    piece.view.SetPropertyBlock(null);
-                    piece.view.sharedMaterial=deform126Metal;
-                    if(mirror)Dent214Mirror(piece.view,worker.record.deform124.shape);
-                }
-                var center=piece.mesh?piece.mesh.bounds.center:mount;
+                var center=piece.view?worker.cut126.Deform129Bounds(bit).center:mount;
                 Drop157Box(piece,mirror,center);
-                if(piece.view){worker.deform127Sent=-2;return;}
+                if(piece.view){worker.deform127Sent=-3;return;}
             }
             worker.deform127Sent=0;
             piece.deform129Reserved=false;worker.deform129Piece=null;

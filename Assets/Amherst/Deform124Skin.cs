@@ -47,6 +47,7 @@ namespace Amherst
             internal float3 area,sample;
             internal float dent208Edge;
             internal bool dent208Paint;
+            internal byte dent220Rim;
         }
         NativeArray<Dent151Vertex> dent151Vertices;
         NativeArray<float3> dent151Delta;
@@ -216,6 +217,20 @@ namespace Amherst
                     float edge=math.distance(v.sample,vertices[j].sample);
                     Dent208Edge(v.carrier,edge);Dent208Edge(vertices[j].carrier,edge);
                 }
+                // Borrow the link buffer until the exposed paint edges have been marked.
+                for(int i=0;i<dent208Coat;i++)next[i]=0;
+                for(int i=0;i<dent208Coat;i++){
+                    int other=neighbor[i];
+                    if(other>=0)next[i]=next[other]=1;
+                }
+                for(int i=0;i<dent208Coat;i++)if(next[i]==0){
+                    Dent220Rim(indices[i]);Dent220Rim(indices[i%3==2?i-2:i+1]);
+                }
+                for(int i=0;i<dent208Coat;i++){
+                    int a=vertices[indices[i]].carrier,b=vertices[indices[i%3==2?i-2:i+1]].carrier;
+                    if(vertices[a].dent220Rim==255)Dent220Fade(a,b);
+                    if(vertices[b].dent220Rim==255)Dent220Fade(b,a);
+                }
                 // Link both faces to the opposite corners so a correction wakes the whole seam.
                 for(int i=0;i<indices.Length;i++){
                     Attach(indices[i],2*i);
@@ -253,6 +268,11 @@ namespace Amherst
                     lo[root]=math.min(lo[root],vertices[i].sample);
                     hi[root]=math.max(hi[root],vertices[i].sample);
                 }
+                // A door can reach past the nominal body width. Only a compact island is a housing.
+                for(int i=0;i<rest.Length;i++)if(island[i]==i){
+                    var span=hi[i]-lo[i];
+                    if(span.x>.36f||span.y>.40f||span.z>.32f)outboard[i]=-1;
+                }
                 for(int i=0;i<rest.Length;i++){
                     int root=island[i];
                     outboard[i]=outboard[root];
@@ -268,6 +288,16 @@ namespace Amherst
                 }
                 lo.Dispose();hi.Dispose();
                 largest.Dispose();face.Dispose();
+            }
+            void Dent220Rim(int i){
+                int root=vertices[i].carrier;
+                var v=vertices[root];v.dent220Rim=255;vertices[root]=v;
+            }
+            void Dent220Fade(int rim,int i){
+                var v=vertices[i];
+                float distance=math.distance(vertices[rim].sample,v.sample);
+                v.dent220Rim=(byte)math.max((int)v.dent220Rim,254-(int)(distance*3200));
+                vertices[i]=v;
             }
             void Dent208Edge(int i,float edge){
                 var v=vertices[i];v.dent208Edge=math.max(v.dent208Edge,edge);vertices[i]=v;
@@ -427,7 +457,9 @@ namespace Amherst
                     stamp[i]=0;
                     if(vertices[i].carrier!=i)continue;
                     var p=vertices[i].sample;
-                    var d=math.mul(fromBody,(float3)form.Dent152Shift(p,vertices[i].dent208Edge));
+                    var v=vertices[i];
+                    float sheet=v.dent208Edge>0?1-v.dent220Rim/255f:0;
+                    var d=math.mul(fromBody,(float3)form.Dent152Shift(p,v.dent208Edge,sheet));
                     delta[i]=d;
                     moved=math.max(moved,math.lengthsq(d));
                 }
