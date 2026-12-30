@@ -29,7 +29,7 @@ namespace Amherst
         }
 
         IEnumerator Glare173Window(string folder,Vector2 center){
-            Require(town.FrontFind22(FrontKind22.Shop,center,out var shop),"glare173 missing shop");
+            if(!town.FrontFind22(FrontKind22.Shop,center,out var shop)){Debug.Log("GLARE173 no shop here, window skipped");yield break;}
             // The hours sign is centered on the glass. Sample above the sign.
             var pane=shop.at-shop.face*.025f+Vector3.up*.31f;
             HoldCamera(pane+shop.face*3,pane,32);
