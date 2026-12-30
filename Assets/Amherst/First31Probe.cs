@@ -159,15 +159,18 @@ namespace Amherst
                 Missions13Check(delay<=2&&missions13Offer==board46&&missions13Later<0&&calls125Shown==shown,
                     $"calls125 one return after aim seconds={delay:F3}");
                 yield return Shot("calls125-clear");
-                // Hold past the hip click window so the test never shoots into the street.
+                // Dry fire exercises the trigger without starting a police search.
+                int reserve=guns27Rounds;
+                guns27Rounds=guns27Mag=0;
+                guns27Cool=0;
                 Guns27Buttons(false,true);
                 yield return null;
-                Missions13Check(guns27Clicking&&missions13Offer<0&&missions13Later==board46,"call132 fire press reaches the weapon");
+                Missions13Check(guns27Clicking&&guns27Cool>0&&missions13Offer<0&&missions13Later==board46,"call132 fire press reaches the weapon");
                 yield return Guns27Wait(.4f);
                 Guns27Buttons(false,false);
                 yield return Guns27Wait(.2f);
                 Missions13Check(missions13Offer==board46&&missions13Later<0,"call132 release restores the card");
-                guns27Mag=1;
+                guns27Rounds=reserve;guns27Mag=1;
                 yield return Guns27Key(Key.R);
                 Missions13Check(guns27Reload>0&&missions13Offer<0&&missions13Later==board46,"calls125 reload interrupts the open card");
                 yield return Shot("calls125-reload");

@@ -101,7 +101,8 @@ namespace Amherst
         }
         void LateUpdate(){
             var game=Homecoming.Game;
-            float next=Mathf.MoveTowards(GameOpacity36,game&&(game.InTalk36||game.InDefeat36)?0:1,Time.unscaledDeltaTime/.2f);
+            float next=game&&game.Cine132Active?0:
+                Mathf.MoveTowards(GameOpacity36,game&&(game.InTalk36||game.InDefeat36)?0:1,Time.unscaledDeltaTime/.2f);
             if(next!=GameOpacity36){
                 GameOpacity36=next;
                 ApplyOpacity36();

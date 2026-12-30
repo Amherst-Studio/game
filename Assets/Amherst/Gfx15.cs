@@ -329,9 +329,12 @@ namespace Amherst
             // Use the same rigid test poses that the probe projects at the pixel centers.
             if(blur129Vectors&&town.car10Feed?.Count==1)Neighborhood.Motion18Give(town.car10Feed[0].pose,default);
 #endif
-            bool cut=blur129Frame!=frame-1||blur129Traveler!=traveler||blur129Walking!=walking||
+            // The first new skinned pose still has a pre-cut buffer on the following frame.
+            bool sceneCut=frame-cine134CutFrame<=1;
+            bool cut=sceneCut||blur129Frame!=frame-1||blur129Traveler!=traveler||blur129Walking!=walking||
                 blur129Stopped!=stopped||elapsed>.2f||angle>35||Mathf.Abs(blur129Fov-lens.fieldOfView)>8||
                 (eye-blur129Eye).sqrMagnitude>Mathf.Max(16,elapsed*elapsed*14400);
+            // URP passes this camera reset to the temporal upscaler.
             if(cut&&!lensData.resetHistory)CutHistory();
             Blur129.cut=cut||lensData.resetHistory||stopped;
             blur129Frame=frame;blur129Eye=eye;blur129Turn=turn;blur129Fov=lens.fieldOfView;

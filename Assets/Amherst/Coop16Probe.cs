@@ -455,9 +455,16 @@ namespace Amherst
                 yield return PadPress47(GamepadButton.South);
                 yield return PadPress47(GamepadButton.DpadUp);
                 yield return PadPress47(GamepadButton.South);
-                Coop16Check(!I5aKeyboardOpen&&name132Field.value=="AB","name132 finish pad entry");
+                Coop16Check(!I5aKeyboardOpen&&name132Field.value=="AB"&&name132Action==Name132Action.Join,
+                    "name132 finish pad entry",$"open={I5aKeyboardOpen} text={name132Field.value} action={name132Action}");
                 yield return PadPress47(GamepadButton.East);
                 Coop16Check(name132Action==Name132Action.None&&page==Coop16PageId,"name132 pad Back returns to lobby");
+                Name132Ask(Name132Action.Join);yield return Settle(4);
+                yield return PadPress47(GamepadButton.West);
+                Coop16Check(I5aKeyboardOpen,"name132 reopen for Done shortcut");
+                yield return PadPress47(GamepadButton.West);
+                Coop16Check(!I5aKeyboardOpen&&name132Action==Name132Action.Join,"name132 edit and Done shortcut");
+                yield return PadPress47(GamepadButton.East);
                 Coop16Check(Name132Error("O'Neil-7 A")==null&&Name132Error("0123456789abcdef")==null&&Name132Error("Jo")==null,
                     "name132 punctuation and length limits");
                 // Supply a discovery result without opening a socket.
