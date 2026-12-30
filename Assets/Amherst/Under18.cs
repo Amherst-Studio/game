@@ -13,7 +13,7 @@ namespace Amherst {
         static readonly string[] under18Names={"Fern","Nettle","Clover"};
         // Height of each model file in metres, in case an importer setting ever changes its size.
         static readonly float[] under18Tall={.426f,.805f,.089f};
-        static readonly int[] under18Caps={32,24,64,4,4,4};     // the most in a patch of 8 m
+        static readonly int[] under18Caps={44,24,64,4,4,4};     // the most in a patch of 8 m
         bool under18Ready,under18Failed;
         Material under18Material;
         Plants18 under18;
@@ -123,20 +123,45 @@ namespace Amherst {
 
         void WoodPlace40(Vector2Int cell,Block block,Vector2 lo,bool wild){
             float pick=Valley.Hash01(lo.x,lo.y,403);
-            if(pick>=.105f)return;
-            int kind=pick<.058f?Sapling40:pick<.095f?Branch40:Log40;
+            if(pick>=.64f)return;
+            int kind=pick<.22f||pick>=.38f?Sapling40:pick<.37f?Branch40:Log40;
             float size=.68f+.47f*Valley.Hash01(lo.x,lo.y,404);
             float turn=6.283185f*Valley.Hash01(lo.x,lo.y,405);
             var p=lo+Vector2.one*.4f+new Vector2(Valley.Hash01(lo.x,lo.y,406),Valley.Hash01(lo.x,lo.y,407))*3.2f;
             var tile=block.tile;
-            if(!Under18Woods(tile,p)||Verge17(tile,p)<4)return;
+            if(kind==Branch40){
+                // A short broken fork catches in the leaf drift beside a trunk.
+                float best=2.2f*2.2f;
+                Vector2 closest=default;
+                foreach(var trunk in nearTrunks){
+                    float d=(trunk.p-p).sqrMagnitude;
+                    if(d>=best)continue;
+                    best=d;
+                    closest=trunk.p+(p-trunk.p).normalized*(trunk.girth+.54f);
+                }
+                if(best>=2.2f*2.2f)return;
+                p=closest;
+                size*=.38f;
+            }
+            if(!Under18Woods(tile,p))return;
+            float depth=Verge17(tile,p);
+            if(depth<(kind==Log40?4:1.2f))return;
+            if(kind==Sapling40){
+                if(pick>=.38f){
+                    if(Plants147Edge(p,depth)<.32f)return;
+                    size*=.49f;
+                }else{
+                    if(pick>.105f&&depth>7&&!WoodEdge40(tile,p))return;
+                    size*=.76f;
+                }
+            }
             var root=YardPoint(p,out var normal);
             if(normal.y<.87f)return;
             float sx=-normal.x/normal.y,sz=-normal.z/normal.y;
             // Turn18 rotates toward negative world z. Keep the whole footprint inside the gathered square.
             var axis=new Vector2(Mathf.Cos(turn),Mathf.Sin(turn));
             int steps=kind==Sapling40?0:5;
-            float margin=kind==Log40?.46f:.73f;
+            float margin=kind==Log40?.46f:kind==Branch40?.29f:.73f;
             for(int i=-steps;i<=steps;i++){
                 var delta=axis*(i*.23f*size);
                 var q=p+delta;
@@ -165,6 +190,18 @@ namespace Amherst {
                 OpenSide40(tile,p+new Vector2(d,d))||OpenSide40(tile,p-new Vector2(d,d))||
                 OpenSide40(tile,p+new Vector2(d,-d))||OpenSide40(tile,p-new Vector2(d,-d));
         }
+        // The land map often ends the woods a few yards short of the shoulder.
+        static bool Plants150Shoulder(WorldData.Tile tile,Vector2 p,Vector2 outward,bool woods){
+            if(woods)return true;
+            var c=tile.At(p);
+            return c.r==146&&c.g==155&&Under18Woods(tile,p+outward*4);
+        }
+        // Use the same footprint as the ground cover.
+        float Plants147Edge(Vector2 p,float gap){
+            if(gap<.7f||gap>11)return 0;
+            // The open slope needs cover before the first trunk enters the search radius.
+            return GroundCut.Plants147Drift(p)*GroundCut.Plants147Band(gap);
+        }
         // One 4 m square: every half metre a plant may stand, where its kind grows in a group.
         void Under18Place(Vector2Int key,Vector2Int cell){
             var block=active[cell];
@@ -174,6 +211,8 @@ namespace Amherst {
             GatherTrunks(centre);
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<9,wild=Grass9Around(cell,centre),lake=Data.lakes.Nearby(cell);
+            float gap=nearest.distance-nearest.width;
+            var outward=(centre-nearest.point).normalized;
             if(under18.lush)WoodPlace40(cell,block,lo,wild);
             // A quarter of the patch's limit for each of its squares.
             bool lush=under18.lush;
@@ -185,10 +224,15 @@ namespace Amherst {
                 var p=new Vector2(gx+.5f*Valley.Hash01(gx,gy,190),gy+.5f*Valley.Hash01(gx,gy,191));
                 float roll=Valley.Hash01(gx,gy,192);
                 bool woods=Under18Woods(tile,p);
-                bool rim=lush&&woods&&roll<.4f&&(WoodEdge40(tile,p)||road&&Verge17(tile,p)<6);
-                bool fern=ferns>0&&roll<(rim?.21f:.13f)&&Mathf.PerlinNoise(p.x*.13f+211,p.y*.13f+37)>(lush?.38f:.5f);
+                float depth=gap+Vector2.Dot(p-centre,outward);
+                bool strip=lush&&depth>.7f&&depth<11&&Plants150Shoulder(tile,p,outward,woods);
+                float drift=strip&&roll<.76f?Plants147Edge(p,depth):0;
+                bool rim=lush&&woods&&roll<.4f&&depth>=11&&WoodEdge40(tile,p);
+                bool fern=ferns>0&&(strip?roll<.39f*drift:
+                    roll<(rim?.35f:lush&&woods?.20f:.13f)&&Mathf.PerlinNoise(p.x*.13f+211,p.y*.13f+37)>(rim?.32f:lush?.38f:.5f));
                 bool nettle=!fern&&nettles>0&&roll<.4f&&Mathf.PerlinNoise(p.x*.17f+83,p.y*.17f+149)>.62f;
-                bool clover=!fern&&!nettle&&clovers>0&&roll>.25f&&Mathf.PerlinNoise(p.x*.29f+17,p.y*.29f+251)>.57f;
+                bool clover=!fern&&!nettle&&clovers>0&&(strip?roll<.76f*drift:
+                    roll>.25f&&Mathf.PerlinNoise(p.x*.29f+17,p.y*.29f+251)>.57f);
                 if(!fern&&!nettle&&!clover)continue;
                 int look=Grass9Look(tile,p,road,wild);
                 if(look==Grass9Mown)continue;
@@ -199,14 +243,14 @@ namespace Amherst {
                 int kind;float margin,size;
                 float own=Valley.Hash01(gx,gy,193);
                 if(fern){
-                    if(!woods&&!edge)continue;
-                    kind=Under18Fern;margin=.55f;size=.6f+.5f*own;
+                    if(!strip&&!woods&&!edge)continue;
+                    kind=Under18Fern;size=strip?.92f+.48f*own:lush&&woods?.73f+.54f*own:.6f+.5f*own;margin=Mathf.Max(.55f,.5f*size);
                 }else if(nettle){
                     if(!edge&&!bank&&look!=Grass9Verge)continue;
                     kind=Under18Nettle;margin=.4f;size=.7f+.45f*own;
                 }else{
-                    if(look!=Grass9Verge&&!bank&&!(edge&&!woods))continue;
-                    kind=Under18Clover;margin=.25f;size=.85f+.55f*own;
+                    if(!strip&&look!=Grass9Verge&&!bank&&!(edge&&!woods))continue;
+                    kind=Under18Clover;margin=.25f;size=(strip?1.32f:.85f)+.55f*own;
                 }
                 if(lush&&Rally21.Near(p,margin,out _)||!Grass9Clear(block,cell,p,road,margin)||kind!=Under18Clover&&YardHouse(p,1.5f))continue;
                 if(kind==Under18Fern)ferns--;else if(kind==Under18Nettle)nettles--;else clovers--;

@@ -258,12 +258,14 @@ namespace Amherst
                             new Vector3(spread,spread*(.32f+.4f*R()),spread));
                         if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p)){
                             var local=Data.Nearest(tile,p);
-                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low));
+                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low,shrub:Plants150Brush(p)));
                         }
                     }
                 }
             }
         }
+        // One roll keeps gold rare on both low brush and tall canes.
+        static int Plants150Brush(Vector2 p)=>Valley.Hash01(p.x,p.y,1312)<.04f?Bare13:Evergreen13;
         void WoodlandEdge(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             int i0=((int)origin.x-woodOrigin.x)/4,j0=((int)origin.y-woodOrigin.y)/4;
             if(i0<0||j0<0||i0+36>woodWidth||j0+36>woodHeight)return;
@@ -280,8 +282,16 @@ namespace Amherst
                 // Protect the driver, the pedestrian path, trail junctions,
                 // beach, existing bank plantings and authored signs.
                 if(road.distance-road.width<.5f||road.distance-road.width>72)continue;
+                // Share a center in pairs or threes. Check every root against the same exclusions.
+                int start=items.Count;
+                Vector2 anchor=default;
+                int family=count==6?3:2;
                 for(int k=0;k<count;k++){
-                    var p=seed+new Vector2(R()-.5f,R()-.5f)*3.85f;
+                    var offset=new Vector2(R()-.5f,R()-.5f);
+                    int member=k%family;
+                    if(member==0)anchor=seed+offset*2.2f;
+                    float angle=Valley.Hash01(anchor.x,anchor.y,147)*6.283185f+member*2.4f+offset.x;
+                    var p=member==0?anchor:anchor+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(.68f+.26f*offset.y);
                     var c=tile.At(p);
                     if(c.r!=146||c.g!=155||(c.a!=9&&c.a!=10&&c.a!=13))continue;
                     if((Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)||RiverOpening(p)||(p.x<0&&p.y< -2736&&Data.controls.ShoreNode(3*Mathf.RoundToInt(p.x/3),3*Mathf.RoundToInt(p.y/3))> -14.2f)||
@@ -300,11 +310,13 @@ namespace Amherst
                     float turn=R()*360;
                     var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
                     int variant=24+(cane?3:0)+rng.Next(3);
-                    // A share of the canes at the wood's edge stand bare.
                     var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R())));
                     if(!Data.rural.TrackRoot(tile,p))
-                        items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
+                        items.Add(new Tree(variant,pose,shrub:Plants150Brush(p)));
                 }
+                // Keep occasional outliers where a path split a group.
+                if(items.Count==start+1&&Valley.Hash01(seed.x,seed.y,1475)<.68f)
+                    items.RemoveAt(start);
             }
         }
         void StampRoots(Block b,Vector2 origin){

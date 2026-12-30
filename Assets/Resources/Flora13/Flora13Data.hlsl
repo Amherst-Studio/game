@@ -62,7 +62,15 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
     float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w,.0001) * _ScreenParams.xy), 0);
     // As in Unity's SpeedTree shaders: the leaves' own relief and the crown's depth from the vertex colour.
-    // The colour is the picture's own: nothing here tints a leaf.
+    // Shrub materials opt in. The same root seeds every level of a plant.
+    if (lift > .5)
+    {
+        float2 root145 = TransformObjectToWorld(float3(0,0,0)).xz;
+        float seed145 = frac(dot(root145,float2(.75487767,.56984029)));
+        // Vary brightness in linear light. A few crowns lean toward yellow.
+        float warm147 = frac(dot(root145,float2(.317,.823))) - .5;
+        albedo *= lerp(.74,1.26,seed145) * float3(1.+.11*warm147,1.,1.-.13*warm147);
+    }
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
     albedo *= lerp(1., data.r, .6);

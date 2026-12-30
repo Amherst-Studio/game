@@ -34,7 +34,10 @@ namespace Amherst
 
         void LoadTrees18(){
             string[] names={"StreetTreeGreen","WhitePineTree","HemlockTree",
-                "HedgePlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","EvergreenPlant","BareShrubPlant"};   // Hedge13..Bare13
+                "HedgePlant","EvergreenPlant","RhododendronPlant","BurningBushPlant","HydrangeaPlant","BareShrubPlant"};   // Hedge13..Bare13
+            // Servers need the existing tree dimensions for collision, but no extra shrub prefabs.
+            if(Valley.Headless||Homecoming.Plants145Server)
+                names[5]=names[6]=names[7]=names[4];
             kinds18=new Kind18[names.Length];
             for(int i=0;i<names.Length;i++){
                 var k=kinds18[i]=new Kind18{prefab=Resources.Load<GameObject>("Trees18/"+names[i])};
@@ -110,7 +113,7 @@ namespace Amherst
         }
         const int Shrubs18=3;      // the first shrub in kinds18
         // A shrub the size of the generated thicket 'bush' (0..2 brush, 3..8 frond) at that place; m is the thicket's pose.
-        Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall){
+        Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall,bool wild=false){
             float breadth=Mathf.Sqrt(m.m00*m.m00+m.m20*m.m20),high=Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
             var kind=kinds18[model13-Hedge13+Shrubs18];
             Vector3 scale;
@@ -121,13 +124,22 @@ namespace Amherst
                 up=Mathf.Clamp(up,across*.85f,across*1.35f);
                 scale=new Vector3(across,up,across);
             }
+            var turn=m.rotation;
+            if(wild){
+                // Cache the same asymmetry for the standing prefab and its distant mesh.
+                float width=.75f+.6f*Valley.Hash01(m.m03,m.m23,1471);
+                scale.x*=width;
+                scale.z*=1.05f+.45f*(width-1.05f);
+                scale.y*=.75f+.6f*Valley.Hash01(m.m03,m.m23,1472);
+                turn*=Quaternion.Euler(3+13*Valley.Hash01(m.m03,m.m23,1473),360*Valley.Hash01(m.m03,m.m23,1474),0);
+            }
             tall=scale.y*kind.height;
             var at=(Vector3)m.GetColumn(3);
             // Garden shrubs are leafy to the ground: their bare feet stand in the mulch.
             if(model13==Rhodo13||model13==Hydrangea13||model13==Burning13)at.y-=.14f*tall;
-            return Matrix4x4.TRS(at,m.rotation,scale);
+            return Matrix4x4.TRS(at,turn,scale);
         }
-        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0,bool fitted=false){
+        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0,bool fitted=false,bool wild=false){
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
@@ -135,7 +147,7 @@ namespace Amherst
             Matrix4x4 pose;float widest;
             if(kept!=null&&kept.Has(n)){pose=kept.pose[n];widest=kept.widest[n];}
             else{
-                pose=fitted?m:ShrubPose18(model13,bush,m,out _);
+                pose=fitted?m:ShrubPose18(model13,bush,m,out _,wild);
                 widest=Widest18(pose);kept?.Keep(n,0,pose,widest);
             }
             float near=LastLevel18(kind,widest);
