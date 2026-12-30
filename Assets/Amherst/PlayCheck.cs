@@ -186,6 +186,7 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-gifs235",
             "-sit215Probe",
             "-blur129Probe",
             "-cars128Probe",
@@ -637,6 +638,10 @@ namespace Amherst
             if(Valley.Has("-shade145Probe")){yield return ShotGuard(Shade145Probe());Application.Quit();yield break;}
             if(Valley.Has("-day155Probe")){yield return ShotGuard(Day155Probe());Application.Quit(day155Passed?0:3);yield break;}
             if(Valley.Has("-night148Probe")){yield return ShotGuard(Night148Probe());Application.Quit();yield break;}
+            if(Valley.Has("-gifs235")){
+                yield return ShotGuard(Gif235Crashes());
+                Application.Quit(gif235Passed?0:3);yield break;
+            }
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}

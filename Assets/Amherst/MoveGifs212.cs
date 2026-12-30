@@ -8,7 +8,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int Gif212Width=960,Gif212Height=540;
         static readonly string[] Gif212Scenes={"sprint","turn","stop","bump","vault"};
 
         // Start at the sidewalk and leave room for the camera on the street side.
@@ -31,11 +30,7 @@ namespace Amherst
             cleanFrame=showStats=onFootView=false;
             trafficNone=crash8NoParked=true;
             folkCheck=anchorClock=1e9f;folkTarget=0;
-            var prior=auditTarget;
-            var target=TestPicture(Gif212Width,Gif212Height);
-            var frames=new Texture2D[100];
-            auditTarget=lens.targetTexture=target;
-            try{
+            using(var take=new Gif235Take(this,100)){
                 Vector2 at=default,way=default,side=default;
                 bool readyToFilm=false;
                 if(!Valley.Headless&&!coop16On){
@@ -54,21 +49,13 @@ namespace Amherst
                     foreach(string scene in Gif212Scenes)Move10Line(false,$"gif212 {scene} frames=0 needs offline graphics, default traveler and clear downtown lane");
                     yield break;
                 }
-                // Hold one take so compression and file I/O never interrupt the motion.
-                for(int i=0;i<frames.Length;i++){
-                    frames[i]=new Texture2D(Gif212Width,Gif212Height,TextureFormat.RGB24,false);
-                    if(i%5==4)yield return null;
-                }
+                yield return take.Prepare();
                 foreach(string scene in Gif212Scenes){
                     var result=new Gif212Result();
-                    yield return Gif212Take(scene,at,way,side,false,frames,result);
-                    if(scene=="sprint"||scene=="turn")yield return Gif212Take(scene,at,way,side,true,frames,result);
+                    yield return Gif212Take(scene,at,way,side,false,take,result);
+                    if(scene=="sprint"||scene=="turn")yield return Gif212Take(scene,at,way,side,true,take,result);
                     Move10Line(result.failure==null,$"gif212 {scene} frames={result.rear} side={result.side} {result.failure}");
                 }
-            }finally{
-                auditTarget=lens.targetTexture=prior;
-                target.Release();Destroy(target);
-                foreach(var frame in frames)if(frame)Destroy(frame);
             }
         }
 
@@ -113,13 +100,7 @@ namespace Amherst
             return !ClearTalk32(chest,eye);
         }
 
-        static bool Gif212Black(Texture2D frame){
-            var pixels=frame.GetRawTextureData<byte>();
-            for(int i=0;i<pixels.Length;i+=127)if(pixels[i]>8)return false;
-            return true;
-        }
-
-        IEnumerator Gif212Take(string scene,Vector2 at,Vector2 way,Vector2 side,bool profile,Texture2D[] frames,Gif212Result result){
+        IEnumerator Gif212Take(string scene,Vector2 at,Vector2 way,Vector2 side,bool profile,Gif235Take take,Gif212Result result){
             bool sprint=scene=="sprint",turn=scene=="turn",stop=scene=="stop",bump=scene=="bump",vault=scene=="vault";
             string name=profile?scene+"-side":scene;
             string path=Path.Combine(TestFolder,"gif212",name);
@@ -168,9 +149,7 @@ namespace Amherst
                             result.failure??=$"{name} cropped at {n}";
                         hidden=Gif212Hidden()?hidden+1:0;
                         if(hidden>3)result.failure??=$"{name} obscured at {n}";
-                        var frame=frames[count];
-                        ReadPicture(auditTarget,frame);
-                        if(Gif212Black(frame))result.failure??=$"{name} black at {n}";
+                        if(take.CaptureBlack(count))result.failure??=$"{name} black at {n}";
                         if(n%3==2)count++;
                     }
                     yield return null;
@@ -180,10 +159,7 @@ namespace Amherst
                     cleared&&m10Vaults==vaults+1&&m10State==M10.Ground&&Vector2.Dot(player-m10Block.c,way)>0;
                 if(!action||resets!=m10Resets||traveler!=0)result.failure??=$"{name} action incomplete";
                 m10InDir=default;m10InRun=m10InJog=false;
-                for(int i=0;i<count;i++){
-                    File.WriteAllBytes(Path.Combine(path,$"{i+1:0000}.jpg"),frames[i].EncodeToJPG(92));
-                    if(i%5==4)yield return null;
-                }
+                yield return take.Save(path,count);
                 if(profile)result.side=count;else result.rear=count;
             }finally{
                 m10InDir=default;m10InRun=m10InJog=m10HasBlock=false;
