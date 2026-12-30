@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 // The light of the world outside, as the prefab Resources/TownLight/LightRig. Every value is set in the Inspector:
 //   Sun     one directional light, which is the moon after dark
@@ -45,7 +46,9 @@ namespace Amherst
         Material sky;
         float shownStep=-1,shownCloud=-1,blendedAt=-9;
         int ticket=-1;
-        float since;
+        float since,night148DayShadow;
+        Color night148DayTint;
+        static readonly int Night148Tint=Shader.PropertyToID("_Tint");
 
         void Awake(){
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
@@ -54,6 +57,20 @@ namespace Amherst
             int side=grey.width;
             fair=Sheet(side);mixed=Sheet(side);
             sky=new Material(Skybox);
+            night148DayTint=sky.GetColor(Night148Tint);
+            night148DayShadow=Sun.shadowStrength;
+            var profile=Night.profile;
+            if(profile.TryGet<ColorAdjustments>(out var grade)){
+                grade.postExposure.Override(-.2f);
+                grade.saturation.Override(-16);
+            }
+            // Open dark fabric without adding any light to black pixels.
+            if(!profile.TryGet<LiftGammaGain>(out var fabric))fabric=profile.Add<LiftGammaGain>();
+            fabric.gamma.Override(new Vector4(1,1,1,.19f));
+            if(!profile.TryGet<ShadowsMidtonesHighlights>(out var shade))shade=profile.Add<ShadowsMidtonesHighlights>();
+            shade.shadowsStart.Override(.002f);
+            shade.shadowsEnd.Override(.018f);
+            shade.shadows.Override(new Vector4(1,1,1,.85f));
             RenderSettings.sun=Sun;RenderSettings.skybox=sky;
             RenderSettings.ambientMode=AmbientMode.Skybox;RenderSettings.ambientIntensity=1;
             RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;RenderSettings.reflectionIntensity=1;
@@ -66,14 +83,16 @@ namespace Amherst
         void OnDestroy(){Destroy(sky);Destroy(fair);Destroy(mixed);}
 
         // height: of the sun, in degrees. cloud: 0 fair to 1 overcast. rain: 0 to 1. now: the clock has jumped.
-        internal void Set(Vector3 toSun,Vector3 toMoon,float height,float cloud,float rain,bool now,bool bounced){
+        internal void Set(Vector3 toSun,Vector3 toMoon,float height,float cloud,float rain,bool now,bool bounced,float moon){
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
             bool day=height>MoonUp;
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);
-            Sun.intensity=(day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1.5f,3,height)):
-                MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height)))*open;
-            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-1,25,height)):MoonKelvin;
+            float dark=Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-9,height));
+            Sun.intensity=day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1.5f,3,height))*open:
+                MoonIntensity*.12f*moon*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height));
+            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-1,25,height)):MoonKelvin+3500;
+            Sun.shadowStrength=Mathf.Lerp(night148DayShadow,.48f,dark);
             Night.weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(NightFrom,NightFull,height));
 
             // Which two skies, and how far from the first to the second.
@@ -92,11 +111,15 @@ namespace Amherst
             }
             float White(int i)=>i==0?WhiteNight:i==1?WhiteDusk:i==2?WhiteGold:i==3?WhiteLow:WhiteDay;
             float white=Mathf.Lerp(Mathf.Lerp(White(k),White(k+1),t),Mathf.Lerp(WhiteGrey,WhiteRain,rain)*Mathf.Lerp(.03f,1,Mathf.InverseLerp(-6,12,height)),cloud);
+            // Skylight stays available under trees even when the moon is down.
+            white+=dark*Mathf.Lerp(.038f,.052f,cloud);
+            sky.SetColor(Night148Tint,night148DayTint*Color.Lerp(Color.white,new Color(.75f,.87f,1),dark));
             sky.SetFloat(Exposure,white);
             sky.SetFloat(Rotation,Mathf.Repeat(Mathf.Atan2(toSun.z,toSun.x)*Mathf.Rad2Deg-SkyTurn,360));
             Horizon=Color.Lerp(Color.Lerp(stops[k].horizon,stops[k+1].horizon,t),overcast,cloud)
                 // The sky shader reads its exposure as a gamma value, so the haze takes the same. At night the haze keeps its own.
                 *Mathf.Lerp(Mathf.GammaToLinearSpace(white),white,Night.weight);
+            Horizon=Color.Lerp(Horizon,new Color(.004f,.007f,.013f),dark);
             Reflect(now,bounced);
         }
         // A jump of the clock takes the sky at once. While time passes the probe draws one face a frame, every three seconds.
