@@ -19,6 +19,29 @@ namespace Amherst
         internal static string Hint132Car=>Pad16Hints.Either("{EnterExit} Get in a car","{Board} Get in a car");
         internal static string Hint132Stop=>Pad16Hints.Either("{ReverseDrop} Stop here","{Brake} Stop here");
 
+        string hint135Name,hint135Label;
+        int hint135Seat;
+        bool hint135Bike;
+        string Hint135Borrower(int actor,bool bike){
+            int seat=Coop16LoanHolder(actor);
+            if(seat<0&&coop16Client){
+                seat=(coop16ActorFlags[actor]>>5)-1;
+                // A new occupant must not inherit the previous roster's parked loan.
+                if((uint)seat<coop16Guests.Length&&coop16Guests[seat].loan135RetiredAt==coop16MissionStamp)seat=-1;
+            }
+            if((uint)seat>=coop16Guests.Length||seat==Coop16Me||!coop16Guests[seat].here||
+                string.IsNullOrEmpty(coop16Guests[seat].name))return bike?"A friend has the bike":"In use by a friend";
+            string name=coop16Guests[seat].name;
+            if(hint135Seat!=seat||hint135Name!=name||hint135Bike!=bike){
+                hint135Seat=seat;hint135Name=name;hint135Bike=bike;
+                string prefix=bike?"Bike / ":"Car / ";
+                hint135Label=prefix+name;
+                for(int n=name.Length-1;n>0&&Hud.Measure(hint135Label,14,true).x>194;n--)
+                    hint135Label=prefix+name.Substring(0,n-1)+"\u2026"+name[name.Length-1];
+            }
+            return hint135Label;
+        }
+
         // The same unmet requirement travels to the driver's friends in the mission snapshot.
         string Hint132Travel(){
             var e=missions13;
@@ -32,13 +55,13 @@ namespace Amherst
                 if(c.Is!=A13.Is.In)continue;
                 var a=missions13Actors[c.Actor];
                 if(a.model=="bicycle"){
-                    if(Bike29Loan!=c.Actor&&Loan128Reserved(c.Actor))return "A friend has the bike";
+                    if(Bike29Loan!=c.Actor&&Loan128Reserved(c.Actor))return Hint135Borrower(c.Actor,true);
                     if(!walking||TriumphRiding||Coop16Riding||aboard14)return Hint132Walk;
                     if((player-Bike29At).sqrMagnitude>4)return "Walk up to the bike";
                     if(!Bike29Nearby())return "Move beside the bike";
                     return Pad16Hints.Either("{EnterExit} Ride the bike","{Board} Ride the bike");
                 }
-                if(missions13LoanActor!=c.Actor&&Loan128Reserved(c.Actor))return "In use by a friend";
+                if(missions13LoanActor!=c.Actor&&Loan128Reserved(c.Actor))return Hint135Borrower(c.Actor,false);
                 if(!walking||Pad16Riding||Coop16Riding||aboard14)return Hint132Walk;
                 if((player-a.at).sqrMagnitude>25)return "Walk to the marked vehicle";
                 return Pad16Hints.Either("{EnterExit} Use marked ride","{Board} Use marked ride");

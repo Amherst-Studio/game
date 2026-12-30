@@ -40,7 +40,7 @@ namespace Amherst
                 case Shops15Places.Food: Shops15FoodMenu();break;
                 case Shops15Places.Look: Shops15LookMenu();break;
                 case Shops15Places.Garage: Shops15GarageMenu();
-                    try{Upgrades20Menu(place.name==Homecoming.Tuning20Name);}
+                    try{Upgrades20Menu();}
                     catch(System.Exception e){Debug.LogException(e);Valley.Disable(Upgrades20.Fault,e.Message);}
                     break;
                 case Shops15Places.Home: Shops15HomeMenu();break;

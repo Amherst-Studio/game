@@ -162,14 +162,6 @@ namespace Amherst
         bool confirm124;
         string Line124(int line)=>Dealers126Lines.Rows[dealer124,line];
         bool Ready124(int index)=>lots124[index]?.built==dealers124[index].count;
-        internal void TuningCounter124(int index){
-            if(!DealerOpen78||!Ready124(index)){Tell("Sales   /   9 AM to 6 PM");return;}
-            var busy=Busy21();
-            if(busy!=null||!walking||street13Other||missions13Lent||loaned78){
-                Tell(busy??"Walk over after returning the borrowed car.");return;
-            }
-            dealer124=index;OpenDealer78(0);
-        }
         void OpenDealer78(int model){
             Stock124(dealer124);
             if(DealerUp78||!DealerOpen78||!Ready124(dealer124)||!DisplayBody78(model))return;

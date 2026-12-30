@@ -695,8 +695,13 @@ namespace Amherst
                     Coop29Arrest arrest=default;
                     if(!arrest.Read(r))return;
                     if(!coop16Client)break;
+                    if(street13Outcome!=0)return;
+                    // The host decided before our local scene started.
+                    Cine132Stop();
                     heat21Gave=(arrest.bits&1)!=0;heat21HadBat=street13Bat;
-                    Street13Begin(2);return;
+                    Street13Begin(2);
+                    if(street13Outcome!=2)heat21Gave=heat21HadBat=false;
+                    return;
                 case C29Shot:
                     if(!coop29Shot.Read(r))return;
                     if(!coop16Client){
