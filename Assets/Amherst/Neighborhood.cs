@@ -954,6 +954,7 @@ namespace Amherst
             if(tile.surfaces!=null){
 #if AMHERST_TESTS
                 if(hitch131Compare)Hitch131Surface(tile.surfaces);
+                if(ZFight179.Enabled)ZFight179Landmark(tile.cell,tile.surfaces);
 #endif
                 MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
                 block.glassIndex=Array.IndexOf(block.detailSlots,5);

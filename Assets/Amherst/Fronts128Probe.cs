@@ -1,11 +1,67 @@
 #if AMHERST_TESTS
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
 namespace Amherst {
+    sealed class ZFight179 {
+        internal static readonly bool Enabled=Valley.Probe("-fronts128Probe");
+        readonly List<(int pane,int axis,float depth,Rect rect,bool before)> panels=new();
+        internal Vector3Int before,after;
+        // F128 is in millimeters. Count the whole quad once, including opposed jamb faces.
+        internal void Record(int pane,Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool raw){
+            var lo=Vector3.Min(Vector3.Min(a,b),Vector3.Min(c,d));
+            var hi=Vector3.Max(Vector3.Max(a,b),Vector3.Max(c,d));
+            int axis=lo.x==hi.x?0:lo.y==hi.y?1:lo.z==hi.z?2:-1;
+            if(axis<0)return;
+            int x=(axis+1)%3,y=(axis+2)%3;
+            var r=Rect.MinMaxRect(lo[x],lo[y],hi[x],hi[y]);
+            if(r.width*r.height<=200000)return;
+            foreach(var p in panels){
+                if(p.before!=raw||p.pane!=pane||p.axis!=axis||Mathf.Abs(p.depth-lo[axis])>=5)continue;
+                float w=Mathf.Min(r.xMax,p.rect.xMax)-Mathf.Max(r.xMin,p.rect.xMin);
+                float h=Mathf.Min(r.yMax,p.rect.yMax)-Mathf.Max(r.yMin,p.rect.yMin);
+                if(w<=0||w*h<=200000)continue;
+                int kind=axis==2?0:p.depth==lo[axis]?1:2;
+                if(raw)before[kind]++;else after[kind]++;
+            }
+            panels.Add((pane,axis,lo[axis],r,raw));
+        }
+
+        internal struct Front {
+            internal Vector3 center,normal;
+            internal float half,height,key;
+            internal string kind;
+            internal bool glass;
+        }
+        internal readonly List<Front> fronts=new();
+        readonly Dictionary<(Vector3,Vector3,string),Vector3> halves=new();
+        // Landmark triangles have separate vertices. Join the two halves by their diagonal.
+        internal void Triangle(Vector3 a,Vector3 b,Vector3 c,string kind,bool glass,float key){
+            if((a-b).sqrMagnitude>(a-c).sqrMagnitude)(b,c)=(c,b);
+            if((b-c).sqrMagnitude>(a-c).sqrMagnitude)(a,b)=(b,a);
+            if(a.y>c.y)(a,c)=(c,a);
+            float h=c.y-a.y;
+            if(h<.02f||Mathf.Min(Mathf.Abs(b.y-a.y),Mathf.Abs(b.y-c.y))>.001f)return;
+            var u=c-a;u.y=0;
+            float w=u.magnitude;
+            if(w*h<=.2f)return;
+            var end=b.y-a.y<h*.5f?c:a;
+            if(Mathf.Abs(b.x-end.x)+Mathf.Abs(b.z-end.z)>.001f)return;
+            var id=(a,c,kind);
+            if(!halves.TryGetValue(id,out var other)){halves[id]=b;return;}
+            if((b+other-a-c).sqrMagnitude>.000004f)return;
+            halves.Remove(id);
+            fronts.Add(new Front{center=(a+c)*.5f,normal=new Vector3(u.z,0,-u.x)/w,
+                half=w*.5f,height=h*.5f,kind=kind,glass=glass,key=key});
+        }
+        internal void Finish(){halves.Clear();halves.TrimExcess();panels.Clear();}
+    }
+
     sealed partial class FabricBuilt {
+        internal readonly ZFight179 zFight179=ZFight179.Enabled?new ZFight179():null;
         internal int view132Prints,view133Kicks,view139Slots;
         internal Vector3 view139Goods,view139Panel,view139Normal;
     }
@@ -40,6 +96,108 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
+        readonly Dictionary<Vector2Int,ZFight179> zFight179Town=new(),zFight179Fabric=new();
+        void ZFight179Landmark(Vector2Int cell,SurfaceBuffers src){
+            var survey=zFight179Town[cell]=new ZFight179();
+            for(int k=0;k<src.groupCount;k++){
+                var ix=src.groups[k];
+                string kind="landmark-"+k;
+                for(int i=0;i+2<ix.Count;i+=3)
+                    survey.Triangle(src.vertices[ix[i]],src.vertices[ix[i+1]],src.vertices[ix[i+2]],
+                        kind,k==5||k==9||k==10||k==14,src.uv[ix[i]].x);
+            }
+            survey.Finish();
+        }
+        void ZFight179Fabric(FabricBuilt built){
+            var survey=zFight179Fabric[built.cell]=built.zFight179;
+            var shift=built.root36.transform.position;
+            Vector3 At(int i)=>built.vertices[(int)built.indices[i]].position+shift;
+            for(int k=0,i=0;k<built.slots.Length;k++){
+                string kind=fabric.slots[built.slots[k]];
+                bool glass=kind=="glass"||kind=="lit_glass"||kind=="shopfront"||kind==Shops12Book.Fronts128Slot;
+                int end=i+built.counts[k];
+                for(;i<end;i+=3)survey.Triangle(At(i),At(i+1),At(i+2),kind,glass,0);
+            }
+            survey.Finish();
+        }
+        internal bool ZFight179Window(Vector3 eye,Vector3 forward,out Vector3 pane,out Vector3 face){
+            pane=face=default;
+            // In the pool shot the hours sign is 290 pixels right of center at 960 x 540, 56 degrees.
+            var right=Vector3.Cross(Vector3.up,forward);
+            float slope=290f/270f*Mathf.Tan(28*Mathf.Deg2Rad);
+            float best=.10f;
+            foreach(var pair in active){
+                var block=pair.Value;
+                if(block.front22==null||!zFight179Town.TryGetValue(pair.Key,out var survey))continue;
+                foreach(var s in block.front22){
+                    if(s.kind!=FrontKind22.Shop||s.Open(22.5f))continue;
+                    var delta=s.at-eye;
+                    float ahead=Vector3.Dot(delta,forward);
+                    if(ahead<=0||ahead>40||Vector3.Dot(delta,s.face)>=0)continue;
+                    float miss=Mathf.Abs(Vector3.Dot(delta,right)/ahead-slope);
+                    if(miss>=best)continue;
+                    var center=s.at-s.face*.035f;
+                    foreach(var f in survey.fronts){
+                        if(f.kind!="landmark-9"||f.key<1000)continue;
+                        var offset=center-f.center;
+                        if(Mathf.Abs(Vector3.Dot(offset,f.normal))>.01f||Mathf.Abs(offset.y)>f.height||
+                            Mathf.Abs(Vector3.Dot(offset,Vector3.Cross(f.normal,Vector3.up)))>f.half)continue;
+                        best=miss;
+                        face=s.face;
+                        pane=center;
+                        break;
+                    }
+                }
+            }
+            return face!=default;
+        }
+        internal int ZFight179Survey(string stop,Vector3 window){
+            var all=new List<ZFight179.Front>();
+            Vector3Int before=default,after=default;
+            foreach(var pair in active)
+                if(pair.Value.details&&zFight179Town.TryGetValue(pair.Key,out var survey))all.AddRange(survey.fronts);
+            foreach(var pair in fabricLive){
+                if(!pair.Value.nearShown||!zFight179Fabric.TryGetValue(pair.Key,out var page))continue;
+                all.AddRange(page.fronts);
+                before+=page.before;after+=page.after;
+            }
+            all.Sort((a,b)=>a.center.x.CompareTo(b.center.x));
+            float widest=0;
+            foreach(var f in all)widest=Mathf.Max(widest,f.half);
+            int panes=0,own=after.x+after.y+after.z,left=0;
+            var pairs=new Dictionary<string,int>();
+            for(int i=0;i<all.Count;i++){
+                var a=all[i];
+                if(!a.glass)continue;
+                panes++;
+                var axis=Vector3.Cross(a.normal,Vector3.up);
+                var offset=window-a.center;
+                bool target=window!=default&&Mathf.Abs(Vector3.Dot(offset,a.normal))<.01f&&
+                    Mathf.Abs(offset.y)<=a.height&&Mathf.Abs(Vector3.Dot(offset,axis))<=a.half;
+                if(target)Debug.Log($"ZFIGHT179 pane={a.center:F5} normal={a.normal:F6} kind={a.kind} UV={a.key:F5}");
+                float reach=target?1:.005f;
+                while(left<i&&a.center.x-all[left].center.x>2*widest+1)left++;
+                for(int j=left;j<all.Count;j++){
+                    var b=all[j];
+                    if(j==i||b.glass&&j<i)continue;
+                    var d=b.center-a.center;
+                    if(d.x>a.half+widest+reach)break;
+                    if(Mathf.Abs(d.x)>a.half+b.half+reach||Mathf.Abs(Vector3.Dot(b.normal,axis))>.0005f)continue;
+                    float gap=Mathf.Abs(Vector3.Dot(d,a.normal));
+                    if(gap>=.005f&&!target)continue;
+                    float h=Mathf.Min(2*Mathf.Min(a.height,b.height),a.height+b.height-Mathf.Abs(d.y));
+                    float w=Mathf.Min(2*Mathf.Min(a.half,b.half),a.half+b.half-Mathf.Abs(Vector3.Dot(d,axis)));
+                    if(h<=0||w*h<=.2f)continue;
+                    if(target&&gap<1)Debug.Log($"ZFIGHT179 {b.kind} at {b.center:F5} gap={gap*1000:F3}mm area={w*h:F3}");
+                    if(gap>=.005f)continue;
+                    string key=a.kind+"/"+b.kind;
+                    pairs.TryGetValue(key,out int n);pairs[key]=n+1;
+                }
+            }
+            Debug.Log($"ZFIGHT179 {stop} panes={panes} scene pairs (diagnostic)={string.Join(", ",pairs)} cabinet/jamb/sign {before} -> {after} own={own} limit=0");
+            if(window!=default&&panes==0)throw new InvalidOperationException("ZFIGHT179 no downtown glass measured");
+            return own;
+        }
         internal View132Survey view132Total;
         internal Vector2Int view132PaintCell;
         internal static readonly Vector2 View132Campus=new(-175.45f,2184.03f);
@@ -76,6 +234,7 @@ namespace Amherst {
         }
         int view132Main,view132West,view132Brick;
         void View132Publish(FabricBuilt built){
+            if(ZFight179.Enabled)ZFight179Fabric(built);
             if(built.cell==new Vector2Int(0,11)){
                 view133Kicks=built.view133Kicks;
                 view139Goods=built.view139Goods;
@@ -385,6 +544,9 @@ namespace Amherst {
             Directory.CreateDirectory(dir);
             mute=true;
             var stops=new (string name,Vector2 eye,Vector2 aim,int panes)[]{
+                ("window-3m",new(-389.5f,1568),new(-389.5f,1578),0),
+                ("campus",Neighborhood.View132Campus,Neighborhood.View132Campus+Vector2.up*10,0),
+                ("residential",new(-770.08f,3091.7f),new(-773,3074.88f),0),
                 ("pleasant-original",new(-394,1535),new(-387.2f,1532.3f),0),
                 ("main-original",new(-368,1588),new(-374.7f,1580.4f),0),
                 ("main-east",new(139.0f,1602.4f),new(133.65f,1599.24f),5),
@@ -392,15 +554,16 @@ namespace Amherst {
                 ("pottery",new(-341.6f,1024.0f),new(-337.18f,1021.1f),12),
                 ("brick",new(-265.9f,1121.25f),new(-263.3f,1121.45f),7)
             };
+            int zFight179Failures=0;
             foreach(var stop in stops){
                 var direction=(stop.aim-stop.eye).normalized;
-                Teleport(stop.eye-direction*5,Mathf.Atan2(direction.x,-direction.y));
+                Teleport(stop.name=="window-3m"?stop.eye:stop.eye-direction*5,Mathf.Atan2(direction.x,-direction.y));
                 page=0;
                 var eye=data.World(stop.eye,1.65f);
                 var aim=data.World(stop.aim,stop.name=="brick"?1.38f:1.83f);
                 HoldCamera(eye,aim,53);
                 for(int night=0;night<2;night++){
-                    float hour=night==0?13:21;
+                    float hour=night==0?13:stop.name=="window-3m"?22.5f:21;
                     Valley.RequestHour(hour,true);
                     int quiet=0;
                     double limit=Time.realtimeSinceStartupAsDouble+40;
@@ -410,6 +573,20 @@ namespace Amherst {
                         if(stop.panes!=0)ready&=town.Fronts128Panes(stop.aim)==stop.panes;
                         quiet=ready?quiet+1:0;
                     }
+                    Vector3 window=default;
+                    if(stop.name=="window-3m"){
+                        var first=Night148Nearest(stop.eye,0,100);
+                        Require(first!=null,"ZFIGHT179 missing pool lamp");
+                        var second=Night148Nearest(Night148Map(first.ground),16,85);
+                        Require(second!=null,"ZFIGHT179 missing second lamp");
+                        var forward=second.ground-first.ground;forward.y=0;forward.Normalize();
+                        Require(town.ZFight179Window(first.ground-forward*7+Vector3.up*1.75f,forward,out window,out var face),
+                            "ZFIGHT179 missing closed shop");
+                        HoldCamera(window+face*3,window+Vector3.up*.45f,56);
+                        CutHistory();
+                        yield return Course18Draw(32);
+                    }
+                    if(night==0)zFight179Failures+=town.ZFight179Survey(stop.name,window);
                     string name="fronts128-"+stop.name+(night==0?"-day":"-night");
                     yield return new WaitForEndOfFrame();
                     var image=CaptureView();
@@ -422,6 +599,7 @@ namespace Amherst {
                 }
             }
             ReleaseCamera();
+            Require(zFight179Failures==0,"ZFIGHT179 overlapping display faces");
         }
     }
 }
