@@ -451,7 +451,7 @@ namespace Amherst {
                     d??=Deform129Stand(car.shell,car.pane);
                     d.wanted=true;
                     var view=d.view;
-                    if(d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark){
+                    if(!view.gameObject.activeSelf||d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark){
                         Wear18(view,car.shell,d.finish=car.finish,d.state=car.state);
                         d.deform124Dark=car.dark;
                         Homecoming.Game?.Deform124Pane(car.shell,view.transform,car.state<0?Deform124Char():trims[car.state]);
