@@ -6,6 +6,35 @@ namespace Amherst
 {
     sealed partial class Rooms19Host
     {
+        Rooms19Live doors207Previous;
+
+        // Sample after Update so the door has its current lock and peers have their rendered poses.
+        void Awake()=>StartCoroutine(Doors207Passages());
+        System.Collections.IEnumerator Doors207Passages(){
+            while(!failed){
+                yield return null;
+                if(enabled&&!failed&&game&&live!=null)Doors207Frame();
+            }
+        }
+
+        void Doors207Frame(){
+            // A walk out skips Out, but the next arrival still deserves a greeting.
+            if(doors207Previous!=null&&doors207Previous!=inside)Rooms128Leave(doors207Previous);
+            doors207Previous=inside!=null&&Continuous(inside.room)?inside:null;
+            if(Valley.Paused)return;
+            bool plannedOne=false;
+            foreach(var site in live){
+                if(site==null||site.failed||!site.leaf)continue;
+                bool occupied=game.Coop16Runs&&game.Doors207Peers(site);
+                if(site!=inside&&!Valley.Headless)game.Doors207Seat(site);
+                // A shop can open while the player waits outside. Seat still adds one person per frame.
+                if(plannedOne||HasVisitor(site)||!planned.TryGetValue(site,out int shift)||shift==Stamp(site.room))continue;
+                if(shift!=0&&(site==inside||occupied))continue;
+                Plan(site);
+                plannedOne=true;
+            }
+        }
+
         // Give each nearby door its own frame before the walker reaches the porch.
         internal System.Collections.IEnumerator Step162Aprons(){
             while(!failed){
@@ -156,14 +185,17 @@ namespace Amherst
             for(int i=0;i<visitors.Length;i++){
                 var p=visitors[i];
                 if(float.IsInfinity(p.x))continue;
+                if(arrival<0&&(g.Rooms128DoorMask&(1<<i))==0){
+                    // The sill can be outside the outline. Wait for a clear view down the aisle.
+                    bool close=(p-door).sqrMagnitude<1.45f;
+                    if(close&&Counter125Clear(r,g.Counter125At,p,1.58f))arrival=i;
+                    else if(Continuous(r)&&p.y<door.y)continue;
+                }
                 present|=1<<i;
-                if(arrival<0&&(g.Rooms128DoorMask&(1<<i))==0&&(p-door).sqrMagnitude<1.45f)
-                    arrival=i;
             }
             g.Rooms128DoorMask=present;
             if(arrival<0||g.clock-g.Counter125Start<2.5f)return;
             var at=visitors[arrival];
-            if(!Counter125Clear(r,g.Counter125At,at,1.58f))return;
             g.Counter125Yaw=Mathf.Clamp(Vector2.SignedAngle(at-g.Counter125At,g.Counter125Forward),-68,68);
             g.Counter125Start=g.clock+.12f;
             g.Rooms128Last=g.Counter125Start;
@@ -203,7 +235,8 @@ namespace Amherst
             return false;
         }
 
-        static void Rooms128Leave(Rooms19Live live){
+        void Rooms128Leave(Rooms19Live live){
+            if(doors207Previous==live)doors207Previous=null;
             foreach(var g in live.guests){
                 Voice76.Hush76(g.Rooms128Speaker);
                 g.Counter125Reset();
@@ -250,6 +283,42 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        // Seats are visible through the door before the local player starts the room's pose loop.
+        internal void Doors207Seat(Rooms19Live site){
+            foreach(var guest in site.guests){
+                if(!guest.spot.sit||!guest.body||((CastRig)guest.rig).steps48.seat48>=1)continue;
+                Rooms19PoseGuest(guest,.25f);
+                break;
+            }
+        }
+
+        internal bool Doors207Peers(Rooms19Live site){
+            bool occupied=false;
+            var room=site.room;
+            for(int i=0;i<coop16Guests.Length;i++){
+                var peer=coop16Guests[i];
+                if(i==Coop16Me||peer==null||!peer.here||!peer.heard||Coop16Now-peer.last>1.5||
+                    (peer.flags&(F16Walking|F16Riding|F16Down))!=F16Walking)continue;
+                var feet=peer.at;
+                if(Mathf.Abs(feet.y-site.floorY)>.85f)continue;
+                var local=room.Local(new Vector2(feet.x,-feet.z));
+                bool near=local.sqrMagnitude<16;
+                if((peer.flags&F16Indoors)!=0&&(Rooms19Room.InRing(room.outline,local.x,local.y)||
+                    near&&Mathf.Abs(local.x)<room.doorWidth*.5f&&Mathf.Abs(local.y)<1)){
+                    occupied=true;
+                    // An after-hours exit must also open on a bystander's screen.
+                    if(site.aperture.Ready)site.leaf.Locked=false;
+                }
+                if(!near)continue;
+                // The rendered track includes backing out and strafing, unlike facing direction.
+                Vector3 velocity=Vector3.zero;
+                if(peer.track.At(peer.track.Shown-.05,out var before)&&(feet-before).sqrMagnitude<1)
+                    velocity=(feet-before)*20;
+                site.leaf.Sense(feet,velocity,.24f);
+            }
+            return occupied;
+        }
+
         internal float Rooms128Time=>town.RoadTime;
 
         internal void Rooms128Equip(Rooms19Guest g,bool cup){
