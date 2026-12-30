@@ -840,7 +840,13 @@ namespace Amherst
                         Load13.Hitch130End(Load13.Hitch131Posts);
                         Load13.Next(Load13.AttachPages,ref t21);break;
                     case 9:PlaceWayside(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 10:Pages49(block,origin,ref t21);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 10:Pages261Roots(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 11:
+                        if(!YardRules(block,slice,until))phase49=11;
+                        Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 12:Lots10Trees(block);FortCrossing(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 13:RiverAtlasTile(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 14:Pages261Footprints(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
                     default:
                         building49=null;
                         if(!block.root.activeSelf)block.root.SetActive(true);
@@ -856,7 +862,9 @@ namespace Amherst
                     1=>.0014,
                     4 when tile.surfaces!=null=>tile.surfaces.vertexCount>65535?.00235:.00065,
                     8 when tile.posts30!=null=>.0015,
-                    10=>.0011,11=>.00145,_=>.00035
+                    10=>.00075,11 when block.grove.Count>1000=>.0021,
+                    11=>.00065,13 when riverTiles.ContainsKey(cell)=>.0023,
+                    15=>.00145,_=>.00035
                 };
                 if(Time.realtimeSinceStartupAsDouble+reserve>=until)break;
             }while(true);
@@ -1038,17 +1046,17 @@ namespace Amherst
             RestoreTreePits(block,pits);
             Load13.Next(Load13.AttachTrees,ref t21);
         }
-        void Pages49(Block block,Vector2 origin,ref long t21){
+        void Pages261Roots(Block block,Vector2 origin){
             var tile=block.tile;
             var pits=tile.scratch.pits44;
             PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
             StampRoots(block,origin);PitStage(block,pits,"curb margin mask");
             PitReport(block,pits);
-            YardRules(block);
-            Lots10Trees(block);
-            FortCrossing(block);
-            RiverAtlasTile(block);
+            pages261Next=-1;
+        }
+        void Pages261Footprints(Block block,Vector2 origin){
+            var tile=block.tile;
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
