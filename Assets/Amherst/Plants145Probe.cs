@@ -325,15 +325,15 @@ namespace Amherst {
                 // Drive past the same woods: 40 m at 14 m/s, with a picture at both ends and in the middle.
                 lens.targetTexture=auditTarget=woods156Target;
                 town.Plants145Sample(null);
-                float moved=0;int shot=0;
+                float moved=0;int passed=0;
                 while(moved<40){
                     var at=lane.point+along*(moved-20);
                     HoldCamera(data.World(at,1.5f),data.World(at+(along+inward).normalized*20,1.2f),51);
                     yield return null;
-                    if(moved>=shot*19){
+                    if(moved>=passed*19){
                         yield return new WaitForEndOfFrame();
                         var image=CaptureView();
-                        File.WriteAllBytes(Path.Combine(dir,"plants145-passing171-"+shot+++".png"),image.EncodeToPNG());
+                        File.WriteAllBytes(Path.Combine(dir,"plants145-passing171-"+passed+++".png"),image.EncodeToPNG());
                         Destroy(image);
                     }
                     moved+=14*Mathf.Min(Time.deltaTime,.03f);
