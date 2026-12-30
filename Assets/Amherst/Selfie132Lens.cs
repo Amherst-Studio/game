@@ -214,7 +214,7 @@ namespace Amherst
                 int frame=StreetLife?StreetFrame(f):-1;
                 if(frame<0)frame=f.pace<.3f?FolkLooks.FirstIdle:(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
                 var mesh=folkLooks.meshes[f.rig,1,frame];
-                var set=folkLooks.materials[Key104(f)];
+                var set=folkLooks.materials[f.rig*folk9Looks+f.look];
                 if(set==null||set.Length==0)continue;
                 var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0),new Vector3(f.wide,f.scale,f.wide));
                 selfie141Street.Add(mesh,pose,set[0],set:set);
