@@ -3,10 +3,10 @@
 
 // Only selected near renderers set this property. The two graphs share the include.
 float _Face132Near;
-float Face132Fade(float3 world)
+float Face157Fade(float3 world)
 {
     float3 d = GetCameraPositionWS() - world;
-    return 1 - smoothstep(12.25, 20.25, dot(d, d));
+    return 1 - smoothstep(25, 49, dot(d, d));
 }
 
 // The cards run down V. The sheets pack different lengths into separate rows.
@@ -33,16 +33,18 @@ void HairSurface_float(float3 world, float3 normalWS, float3 bitangentWS, float4
     float grain = clamp(Luminance(strand.rgb) / max(tone.a, .0001), .35, 2);
     albedo = tone.rgb * lerp(1, grain, .58) * (1 - .24 * root);
     n = SafeNormalize(normalWS);
-    smoothness = 0;
-    specular = 0;
+    // Keep lamp reflections narrow on dense strands and off the transparent fringe.
+    float fade = Face157Fade(world);
+    float strand157 = saturate((grain - .35) / 1.65);
+    smoothness = fade * (.29 + .15 * strand157 - .09 * root);
+    specular = fade * (.014 - .009 * root) * saturate(2 * strand.a - .6);
     occlusion = 1;
     sheen = 0;
     alpha = strand.a;
     cutoff = .35;
-    if (_Face132Near > 0)
+    if (fade > 0)
     {
         // Let the last fine strands through but keep the dense cards at the scalp.
-        float fade = Face132Fade(world);
         float tips = (1 - root) * fade;
         cutoff -= .095 * tips;
         albedo *= 1 + .12 * tips * (1 - strand.a);
