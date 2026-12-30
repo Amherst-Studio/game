@@ -11,6 +11,99 @@ namespace Amherst
     {
         internal static readonly string Gloss152Without=Popin21Arg("-gloss152Without","").ToLowerInvariant();
         bool gloss151Passed;
+        bool glare173Subtract;
+
+        static float Glare173Y(Texture2D image,int x,int y){
+            var c=image.GetPixel(x,y).linear;
+            return .2126f*c.r+.7152f*c.g+.0722f*c.b;
+        }
+
+        static float Glare173Grain(Texture2D image){
+            double sum=0;
+            int cx=image.width/2,cy=image.height/2;
+            for(int y=cy-24;y<cy+24;y++)for(int x=cx-24;x<cx+24;x++){
+                float a=Glare173Y(image,x,y);
+                sum+=Mathf.Abs(a-Glare173Y(image,x+1,y))+Mathf.Abs(a-Glare173Y(image,x,y+1));
+            }
+            return (float)(sum/(48*48*2));
+        }
+
+        IEnumerator Glare173Window(string folder,Vector2 center){
+            if(!town.FrontFind22(FrontKind22.Shop,center,out var shop)){Debug.Log("GLARE173 no shop here, window skipped");yield break;}
+            // The hours sign is centered on the glass. Sample above the sign.
+            var pane=shop.at-shop.face*.025f+Vector3.up*.31f;
+            HoldCamera(pane+shop.face*3,pane,32);
+            CutHistory();
+            var mode=gfx15Mirror.mode.value;
+            try{
+                yield return Course18Draw(48);
+                var image=CaptureView();
+                float grain;
+                try{
+                    File.WriteAllBytes(Path.Combine(folder,"window-3m.png"),image.EncodeToPNG());
+                    grain=Glare173Grain(image);
+                }finally{Destroy(image);}
+                gfx15Mirror.mode.Override(UnityEngine.Rendering.Universal.ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                CutHistory();
+                yield return Course18Draw(48);
+                image=CaptureView();
+                try{
+                    Debug.Log($"GLARE173 window 3m mean neighbor delta linear Y={grain:F6} SSR={mode} off={Glare173Grain(image):F6} AA={lensData.antialiasing} MSAA={auditTarget.antiAliasing}");
+                }finally{Destroy(image);}
+            }finally{gfx15Mirror.mode.Override(mode);ReleaseCamera();}
+        }
+
+        void Glare173Profile(string name,Vector3 lamp,float radius,Texture2D lit,Texture2D dark){
+            var center=lens.WorldToScreenPoint(lamp);
+            float pixels=Vector3.Distance(center,lens.WorldToScreenPoint(lamp+lens.transform.right*radius));
+            Require(center.z>0&&pixels>8&&center.x>pixels&&center.x<lit.width-pixels&&
+                center.y>pixels&&center.y<lit.height-pixels,"glare173 invalid projection "+name);
+            float core=0,last=0,worst=0;
+            string values="";
+            // Subtract the same scene without cards. Average around each ring to reject body detail.
+            for(int j=0;j<=8;j++){
+                float sum=0;
+                for(int k=0;k<32;k++){
+                    float angle=k*(Mathf.PI/16),r=pixels*j/8;
+                    int x=(int)(center.x+r*Mathf.Cos(angle)),y=(int)(center.y+r*Mathf.Sin(angle));
+                    sum+=Glare173Y(lit,x,y)-Glare173Y(dark,x,y);
+                }
+                float value=Mathf.Max(0,sum/32);
+                if(j==0)core=value;
+                if(j>2)worst=Mathf.Max(worst,Mathf.Abs(value-last));
+                last=value;
+                values+=" "+value.ToString("F5");
+            }
+            Debug.Log($"GLARE173 {name} linear Y core + 8 rings{values} max step after 2={worst/Mathf.Max(core,1e-6f):P2} border={last:F5} within limits={core>0&&worst<=core*.12f&&last<.000005f}");
+        }
+
+        IEnumerator Glare173Headlights(string folder,List<Neighborhood.PassingCar> feed,Vector2 street){
+            Valley.RequestHour(22.5f,true);
+            feed.Clear();
+            var turn=data.Orientation(street,Heading(crash8Along));
+            var pose=Matrix4x4.TRS(data.World(street,.012f),turn,Vector3.one);
+            feed.Add(new Neighborhood.PassingCar{type=Cars18.Sedan,paint=5,parked=true,cars128Id=Cars128Traffic(1510),pose=pose});
+            var lamp=pose.MultiplyPoint3x4(lampFleetHead[Cars18.Sedan]);
+            for(int i=0;i<3;i++){
+                string name=i==0?"head-6m":i==1?"head-25m":"head-60deg";
+                var dir=turn*Quaternion.Euler(0,i==2?60:0,0)*Vector3.forward;
+                HoldCamera(lamp+dir*(i==1?25:6),lamp,i==1?8:32);
+                CutHistory();
+                yield return Course18Draw(48);
+                var lit=CaptureView();
+                try{
+                    File.WriteAllBytes(Path.Combine(folder,name+".png"),lit.EncodeToPNG());
+                    glare173Subtract=true;
+                    CutHistory();
+                    yield return Course18Draw(48);
+                    var dark=CaptureView();
+                    try{
+                        float facing=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.45f,1,Vector3.Dot(dir,turn*Vector3.forward)));
+                        Glare173Profile(name,lamp,Glare173Radius*Mathf.Lerp(.55f,1,facing),lit,dark);
+                    }finally{Destroy(dark);}
+                }finally{glare173Subtract=false;Destroy(lit);ReleaseCamera();}
+            }
+        }
 
         // Sample the sedan in body space so each view measures the same patches.
         void Gloss151Meter(Texture2D image,string shot,Matrix4x4 pose,int radius){
@@ -156,9 +249,11 @@ namespace Amherst
                             Gloss151Meter(image,pair?j==0?"parked":"traffic":names[i],feed[j].pose,pair?1:4);
                     }finally{Destroy(image);}
                     ReleaseCamera();
+                    if(i==5)yield return Glare173Window(folder,center);
                 }
+                yield return Glare173Headlights(folder,feed,street);
                 gloss151Passed=true;
-                Debug.Log("GLOSS151 PASS 9 pictures "+folder);
+                Debug.Log("GLOSS151 PASS 13 pictures "+folder);
             }finally{
                 ReleaseCamera();town.car10Feed=null;paint133Override=-1;
                 lens.targetTexture=auditTarget=previous;

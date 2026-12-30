@@ -48,6 +48,7 @@ namespace Amherst {
             internal bool nearAsked,farAsked,nearShown;
             internal int fabric126Pending;
             internal double fabric126NearRetry,fabric126FarRetry;
+            internal bool roots161Empty;
             internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
             internal FabricCell18Kits small18;    // the small kit pieces as objects (null: it has none)
         }
@@ -746,8 +747,21 @@ namespace Amherst {
                 if(fabricPending==0)break;
             }
         }
+        internal bool Roots161Buildings(Vector2 at){
+            if(fabric==null)return true;
+            var home=WorldData.Cell(at);
+            var eye=new Vector3(at.x,0,-at.y);
+            for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+                var key=home+new Vector2Int(x,y);
+                if(FabricGap(key,eye)>100||!fabric.cells.ContainsKey(key))continue;
+                if(!fabricLive.TryGetValue(key,out var live)||!live.nearShown&&!live.roots161Empty)return false;
+            }
+            return true;
+        }
         double FabricStream(Vector3 eye,double from){
-            if((eye-fabricEye).sqrMagnitude>100*100)fabricHurry=Mathf.Max(fabricHurry,30);
+            // Save the catch-up budget for ground jumps.
+            if(host!=null&&host.Flying44)fabricHurry=0;
+            else if((eye-fabricEye).sqrMagnitude>100*100)fabricHurry=Mathf.Max(fabricHurry,30);
             fabricEye=eye;
             var home=new Vector2Int(Mathf.FloorToInt(eye.x/144),Mathf.FloorToInt(-eye.z/144));
             double until=from+(fabricHurry>0?2:1.2);
@@ -935,7 +949,10 @@ namespace Amherst {
                 Debug.LogWarning($"AMHERST fabric {built.cell} near={built.near}: {built.fabric126Error.Message}");
                 return true;
             }
-            if(built.slots==null||built.slots.Length==0)return true;
+            if(built.slots==null||built.slots.Length==0){
+                if(built.near)live.roots161Empty=true;
+                return true;
+            }
             if(built.near?live.nearMesh!=null:live.farMesh!=null)return true;
             long start=Load13.Begin();
             double before=fabricClock.Elapsed.TotalMilliseconds;
@@ -1586,10 +1603,14 @@ namespace Amherst {
                     Kit68(home,piece,pose,datum);
                     built.houses68.ticks68+=System.Diagnostics.Stopwatch.GetTimestamp()-kitStart68;
                     if(FrontSite22.Reading)try{FrontKit22(built,piece,home,datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
-                    bool glazed=HomeGlazed(piece.name);
-                    if(!glazed&&!piece.name.StartsWith("door_"))continue;
+                    if(piece.name=="sconce"){
+                        // The front pane spans 3 to 21 cm above the mount, 142 mm out.
+                        Porch158Lamp(built,home,pose.MultiplyPoint3x4(new Vector3(0,.12f,-.144f)),pose.MultiplyVector(Vector3.back).normalized);
+                        if(lots68[home]!=null)lots68[home].porch158Sconce=true;
+                    }
+                    if(piece.name.StartsWith("door_")&&pose.m13-datum[home]<2.6f)homeDoors.Add(home);
+                    if(!HomeGlazed(piece.name))continue;
                     byte rank=HomePiece(piece,key,home,datum[home],pose);
-                    if(!glazed)continue;
                     if(!ranks.TryGetValue(code,out var of))ranks[code]=of=new List<byte>();
                     of.Add(rank);
                 }

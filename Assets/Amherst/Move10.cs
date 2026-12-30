@@ -186,22 +186,37 @@ namespace Amherst
         }
         bool Move10House(Vector2 p,float margin){
             if(BoltwoodAt(p,out _))return false;
+            Door149Split("house approach");
             long began=Stopwatch.GetTimestamp();
             bool hit=Move10House1(p,margin);
             m10THouse+=Stopwatch.GetTimestamp()-began;m10NHouse++;
+            Door149Split("house scan");
             return hit;
         }
         bool Move10House1(Vector2 p,float margin){
             var cell=WorldData.Cell(p);
             for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-                var list=town.Houses(cell+new Vector2Int(x,y));
+#if AMHERST_TESTS
+                long read=door149Timing?Stopwatch.GetTimestamp():0;
+#endif
+                var list=town.Step162Houses(cell+new Vector2Int(x,y),p);
+#if AMHERST_TESTS
+                if(door149Timing)step162Reads+=Stopwatch.GetTimestamp()-read;
+#endif
                 if(list==null)continue;
                 for(int i=0;i<list.Count;i++){
                     var f=list[i];
+                    if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
                     // Trunk squares and parked cars share the list with the buildings.
                     if((f.poly==null||f.poly.Length==0)&&(f.half.x<.6f&&f.half.y<.6f||f.half.x<1.4f&&f.half.y>2&&f.half.y<3))continue;
-                    if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
-                    if(f.Contains(p,margin,true))return !Rooms19Apron(p);
+#if AMHERST_TESTS
+                    step162Tests++;
+#endif
+                    if(!f.Contains(p,margin,true))continue;
+                    Door149Split("house scan");
+                    bool blocked=!Rooms19Apron(p);
+                    Door149Split("house apron");
+                    return blocked;
                 }
             }
             return false;
@@ -278,9 +293,11 @@ namespace Amherst
 
         // One horizontal move with the ground under it. Returns the distance covered.
         float Move10Travel(Vector2 move,bool air,out bool hit){
+            Door149Split("travel approach");
             long began=Stopwatch.GetTimestamp();
             float covered=Move10Travel1(move,air,out hit);
             m10TTravel+=Stopwatch.GetTimestamp()-began;
+            Door149Split("travel finish");
             return covered;
         }
         float Move10Travel1(Vector2 move,bool air,out bool hit){
@@ -311,12 +328,18 @@ namespace Amherst
                     var p=!air&&r==0?ahead:Move10Slide(player,way,m10Y,step,out struck);
                     if((a==0||r==0)&&struck)hit=true;
                     if((p-player).sqrMagnitude<part.sqrMagnitude*(a<follows?.25f:.02f))continue;
+                    Door149Split("travel slide");
                     float under=Move10Top(p,m10Y,m10Y+step+.001f,.05f);
                     // A walk, porch floor or deck too high to step onto is a wall to whoever walks.
                     if(Move10Base(p,m10Y)>m10Y+step){hit=true;continue;}
                     if(!air&&under<m10Y-.46f&&Weight134HoldEdge(part)){hit=true;return covered;}
-                    if(!Move10Legal(p,air||under<m10Y-.46f?m10Y:under)){hit=true;continue;}
-                    if(!BoltwoodBelow&&m10Y-data.Height(p)<1.5f&&Move10People(p)){Weight134Person=true;hit=true;continue;}
+                    Door149Split("travel support");
+                    bool legal=Move10Legal(p,air||under<m10Y-.46f?m10Y:under);
+                    Door149Split("travel legal");
+                    if(!legal){hit=true;continue;}
+                    bool person=!BoltwoodBelow&&m10Y-data.Height(p)<1.5f&&Move10People(p);
+                    Door149Split("travel people");
+                    if(person){Weight134Person=true;hit=true;continue;}
                     covered+=(p-player).magnitude;
                     if(!air)Walk12Went(p,(p-player).magnitude,a<follows);
                     if(BoltwoodStep(p,out var site))boltwoodPose=site;
@@ -375,7 +398,6 @@ namespace Amherst
             if(m10State==M10.Ground&&(m10InRun||m10InJog)&&m10InDir!=default)Street20Kick(m10InDir,m10Y);
             Move10Sim(dt);
         }
-        readonly Stopwatch m10Watch=new Stopwatch();
         partial void Door149Split(string part);
         // Where a step's time goes: gather, cars, planning a climb, moving, everything else.
         long m10TGather,m10TCars,m10TPlan,m10TTravel;int m10Gc;
@@ -397,27 +419,34 @@ namespace Amherst
 #if AMHERST_TESTS
             Door149Start(trace);
 #endif
-            m10Watch.Restart();
+            long started=Stopwatch.GetTimestamp();
+#if AMHERST_TESTS
+            if(trace)door149Mark=started;
+#endif
             // Bound the number of contacts extrapolated from a single map sample during a hitch.
             int parts=m10State==M10.Ground?Mathf.Clamp(Mathf.CeilToInt(dt*30-.00001f),1,3):1;
             float chunk=parts==1?dt:Mathf.Min(1f/30,dt/parts);
             for(int i=0;i<parts;i++){
                 if(parts>1)Weight134Plant=-1;
                 Move10Step10(chunk);
-                Door149Split("step finish");
                 m10InJump=false;m10InDrop=false;
+                Door149Split("step finish");
             }
-            double ms=m10Watch.Elapsed.TotalMilliseconds;
 #if AMHERST_TESTS
+            double ms=Move10Ms((trace?door149Mark:Stopwatch.GetTimestamp())-started);
             if(trace)Door149End(ms);
+#else
+            double ms=Move10Ms(Stopwatch.GetTimestamp()-started);
 #endif
             m10CostSum+=ms;m10CostCount++;m10CostWorst=Math.Max(m10CostWorst,ms);
             if(trace&&ms>1.5){
                 int did=GC.CollectionCount(0)-gc;m10Gc+=did;
+                string details="";
 #if AMHERST_TESTS
                 Weight134Spike();
+                details=Step162Details();
 #endif
-                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}"));
+                Debug.Log(FormattableString.Invariant($"AMHERST move10 slow step {ms:F2} ms, step {m10CostCount}, state {m10State}, gather {Move10Ms(m10TGather):F2} cars {Move10Ms(m10TCars):F2} plan {Move10Ms(m10TPlan):F2} travel {Move10Ms(m10TTravel):F2} collections {did} near {m10Count} | walk surface {Move10Ms(m10TBase):F2}/{m10NBase} blocked {Move10Ms(m10TBlocked):F2}/{m10NBlocked} at {m10BlockedAt58} incl apron {Move10Ms(m10Apron58):F2} house {Move10Ms(m10THouse):F2}/{m10NHouse}{details}"));
             }
         }
         float sprintSeconds76;
@@ -513,11 +542,13 @@ namespace Amherst
             }
             Door149Split("movement state");
             Swim21Watch(dt);
+            Door149Split("swim watch");
             // Never inside a house, never under the ground.
             if(float.IsNaN(player.x+player.y+m10Y))Move10Restore("not a number");
             else if(m10State!=M10.Vault&&m10State!=M10.Mantle){
                 float ground=BoltwoodAt(player,out var here)?here.Height:
                     town.FortBelow(player,m10Y,out float bed)?bed:data.Height(player);
+                Door149Split("ground height");
                 if(floor==null&&m10Y<ground-.6f&&m10State!=M10.Hang)Move10Restore("under the ground");
                 else if(m10State==M10.Ground&&Move10House(player,0)&&!Move10House(m10Safe,0))Move10Restore("inside a house");
             }
@@ -559,7 +590,7 @@ namespace Amherst
 #endif
             var move=Weight134Move(dt,input,pushing);
 #if AMHERST_TESTS
-            Weight134MotorCost=Stopwatch.GetTimestamp()-began134;
+            Weight134MotorCost+=Stopwatch.GetTimestamp()-began134;
             Door149Split("ground motor");
 #endif
             if(!Weight134Motion.Falling&&Weight134Leave(dt,input))return 0;
@@ -581,6 +612,7 @@ namespace Amherst
             m10Y=under;
             Weight134Resolve(move,player-from,dt,hit);
             Weight134Fall();
+            Door149Split("ground support and fall");
             if(m10State!=M10.Ground||Weight134Motion.Falling)return covered;
             Weight134ObstacleHit(move,player-from,dt,hit,m10Y-wasY);
             // Boxed in with nowhere to go at all: back to the last good spot.
@@ -588,7 +620,9 @@ namespace Amherst
                 m10Stuck+=dt;
                 if(m10Stuck>1.2f){m10Stuck=0;if(!Move10Open(player,m10Y,.25f))Move10Restore("no way out");}
             }else m10Stuck=0;
+            Door149Split("ground obstacles");
             Weight134Safe(dt);
+            Door149Split("safe position");
             return covered;
         }
         // Is there a direction in which a person here can move 'distance'?
@@ -632,10 +666,13 @@ namespace Amherst
                 if(hit)m10Vel*=.85f;
                 // Caught a ledge on the way: Space held near a climbable edge grabs it.
             }
+            Door149Split("air travel");
             if(Swim21Plunge())return;
+            Door149Split("air plunge check");
             if(m10Peak-from<3&&m10Peak-m10Y>=3&&walker)PlayerBody76("falling",walker.position);
             if(m10Vy<=0){
                 float under=Move10Top(player,from,from+.12f,.1f);
+                Door149Split("air support");
                 if(m10Y<=under){
                     m10Y=under;
                     Move10Touchdown(m10Peak-under);
@@ -644,6 +681,7 @@ namespace Amherst
         }
         void Move10Touchdown(float fall){
             if(Move10Thin(player,m10Y)&&Move10OffThin())return;
+            Door149Split("landing width");
             m10Fall=fall;m10LastLandFall=fall;m10Vy=0;m10Time=0;
             m10ViewY=m10Y;
             // Nowhere a person may stand: the nearest place that is.
@@ -656,6 +694,7 @@ namespace Amherst
                 }
                 if(!found){Move10Restore("landed out of bounds");return;}
             }
+            Door149Split("landing clearance");
             float speed=m10Vel.magnitude;
             if(fall>7){
                 bool handled=false;
@@ -676,8 +715,10 @@ namespace Amherst
             Weight134Touch=fall>1.15f&&(m10State==M10.Land||m10State==M10.Stagger);
             if(m10State==M10.Ground&&fall>1.15f)Weight134Landing(fall);
             m10LastLandKind=m10State==M10.Ground?M10.Land:m10State;   // a run-on counts as a landing
+            Door149Split("landing response");
             if(walker!=null){
                 Footfall(-1,walker.position);
+                Door149Split("landing footfall");
                 if(fall>1.65f&&fall<=Street13FallFree)PlayerBody76("landing",walker.position);
             }
         }
@@ -720,7 +761,9 @@ namespace Amherst
                 m10Vel=Vector2.MoveTowards(m10Vel,default,dt*(m10State==M10.Stagger?3:9));
                 covered=Move10Travel(m10Vel*dt,false,out _);
             }
+            Door149Split("recovery travel");
             float under=Move10Top(player,m10Y,m10Y+M10Step,.05f);
+            Door149Split("recovery support");
             if(under<m10Y-.46f){m10State=M10.Air;m10Time=0;m10Vy=0;m10Peak=m10Y;return covered;}
             m10Y=under;
             // A soft landing may spring straight into the next jump.
@@ -731,6 +774,7 @@ namespace Amherst
                 Weight134Touch=false;
                 m10State=M10.Ground;m10Time=0;
                 if(hard)Weight134Landing(m10Fall);
+                Door149Split("recovery to ground");
             }
             return covered;
         }

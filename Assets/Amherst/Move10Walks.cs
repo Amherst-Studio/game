@@ -11,6 +11,14 @@ namespace Amherst
     // tests, same answers; only the walker's questions come through it (move10Fast).
     public sealed partial class Neighborhood
     {
+        // IndexCollisions encloses every center. A block still attaching needs the full scan.
+        internal List<Footprint> Step162Houses(Vector2Int cell,Vector2 p){
+            if(!active.TryGetValue(cell,out var b))return null;
+            if(b!=building49&&(p.x<b.lower.x-40.01f||p.x>b.upper.x+40.01f||
+                p.y<b.lower.y-40.01f||p.y>b.upper.y+40.01f))return null;
+            return b.tile?.houses;
+        }
+
         sealed class Move10Grid{
             public const int Side=20;
             public readonly Vector3[] a=new Vector3[6000],b=new Vector3[6000],c=new Vector3[6000];
@@ -25,6 +33,16 @@ namespace Amherst
         internal bool move10Fast;
         int m10GridAge;
         Vector2 m10GridAt=new Vector2(1e9f,0);
+
+#if ENABLE_MONO
+        internal void Flight168WarmGrids(Vector2 p){
+            if(m10Walks!=null)return;
+            Move10Around(p);
+            // Streaming can change the floors before the first real step.
+            m10GridAge=120;
+            m10Walks.ok=m10Floors.ok=false;
+        }
+#endif
 
         // Once a step, from the walker. Rebuilt after 3 m, or now and then as cells stream.
         internal void Move10Around(Vector2 p){

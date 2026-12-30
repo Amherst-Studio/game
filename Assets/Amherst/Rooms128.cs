@@ -6,6 +6,30 @@ namespace Amherst
 {
     sealed partial class Rooms19Host
     {
+        // Give each nearby door its own frame before the walker reaches the porch.
+        internal System.Collections.IEnumerator Step162Aprons(){
+            while(!failed){
+                yield return null;
+                if(game==null||doors==null)continue;
+                for(int i=0;i<doors.Length;i++)for(int d=0;d<doors[i].Length;d++){
+                    if(aprons!=null&&aprons[i]!=null&&aprons[i][d]>0)continue;
+                    var at=doors[i][d];
+                    if((game.Flight197DoorFocus-at).sqrMagnitude>LoadAt*LoadAt||!game.Rooms19Resident(at))continue;
+                    // Warm the destination during the climb, between tile uploads.
+                    if(game.Flight197Busy)break;
+#if AMHERST_TESTS
+                    double start=Time.realtimeSinceStartupAsDouble;
+#endif
+                    ApronLength(i,d);
+#if AMHERST_TESTS
+                    game.Flight197Apron((Time.realtimeSinceStartupAsDouble-start)*1000);
+#endif
+                    yield return null;
+                    if(failed||game==null)yield break;
+                }
+            }
+        }
+
         // Prefer a small turn across a nearby table over a straight stare or a twisted neck.
         static bool Rooms128Pair(Rooms19Room room,Rooms19Spot a,Rooms19Spot b,ref float best){
             var p=new Vector2(a.x,a.y);

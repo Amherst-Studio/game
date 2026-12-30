@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.Rendering;
 using Stopwatch=System.Diagnostics.Stopwatch;
 
 namespace Amherst
@@ -65,6 +66,40 @@ namespace Amherst
             return drop>6&&rise>.5f&&spread>0&&blink>0;
         }
 
+        // Read the same URP texture as the shutter, after the camera has settled.
+        IEnumerator Heads160Motion(string label,Action<float> smear189Result=null){
+            float scale=gfx15Asset?gfx15Asset.renderScale:1;
+            int width=(int)(lens.pixelWidth*scale),height=(int)(lens.pixelHeight*scale);
+            var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
+            RTHandle target=null;
+            try{
+                Require(vectors.Create(),"heads160 motion target");
+                target=RTHandles.Alloc(vectors);
+                blur130Pass=new Blur130VectorPass(this,target);
+                blur130Missing=null;
+                blur129Capture=true;
+                RenderPipelineManager.beginCameraRendering+=Blur130Capture;
+                var end=new WaitForEndOfFrame();
+                yield return end;
+                yield return end;
+                Require(blur129Copied==Time.frameCount,blur130Missing??"heads160 missing motion pass");
+                var read=AsyncGPUReadback.Request(vectors,0,width/2-4,9,height/2-4,9,0,1,TextureFormat.RGFloat);
+                read.WaitForCompletion();
+                Require(!read.hasError,"heads160 motion readback failed");
+                float peak=0;
+                var size=new Vector2(width,height);
+                foreach(var velocity in read.GetData<Vector2>())
+                    peak=Mathf.Max(peak,Vector2.Scale(size,velocity).magnitude);
+                Debug.Log($"heads160 {label} peak motion in center 9x9 = {peak:F2} px");
+                if(smear189Result!=null)smear189Result(peak);
+                else Require(peak<4,"heads160 excessive standing face motion "+label);
+            }finally{
+                RenderPipelineManager.beginCameraRendering-=Blur130Capture;
+                blur129Capture=false;blur130Pass=null;
+                target?.Release();vectors.Release();Destroy(vectors);
+            }
+        }
+
         IEnumerator Face127Probe(){
             int errors=0;
             bool Check(bool ok,string what){
@@ -98,15 +133,30 @@ namespace Amherst
             var near=new Vector2(-389.5f,1575);
             Talk16ProbeStand(near,0);
             for(int i=0;i<360&&(i<40||Talk16ProbeQueued);i++)yield return null;
-            if(!Check(ProbePavement22(near,out var spot,out var bearing),"clear sidewalk"))yield break;
-            Talk16ProbeStand(spot,bearing);
-            FolkClear();
+            bool StreetPortrait(out Vector2 mark,out Vector2 facing){
+                for(int r=0;r<=45;r+=2)for(int k=0;k<24;k++){
+                    var p=near+WorldData.Direction(k*Mathf.PI/12)*r;
+                    if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
+                    var aim=data.World(p,1.65f+town.WalkLift(p));
+                    for(int j=0;j<24;j++){
+                        var d=WorldData.Direction(j*Mathf.PI/12);
+                        if(!Still163Street(p,d,1)||!ClearTalk32(aim,aim+new Vector3(d.x,0,-d.y)*6))continue;
+                        mark=p;facing=d;return true;
+                    }
+                }
+                mark=facing=default;return false;
+            }
+            if(!Check(StreetPortrait(out var spot,out var bearing),"clear street portrait"))yield break;
+            Talk16ProbeStand(spot+bearing*8,WorldData.Heading(-bearing));
+            // The long recording pass gives walkers time to return to the portrait.
+            var crowd=(folkPrefill,folkTarget,folkCheck,anchorClock);
+            FolkClear();folkCentre=FolkEye;folkPrefill=folkTarget=0;folkCheck=anchorClock=1e6f;
             Events20ProbeOfferDrop();
             mute=false;
             var stage=new GameObject("Face127 probe");
             var cast=new CastRig[9];
-            var center=data.World(spot+WorldData.Direction(bearing)*4,0);
-            var front=Vector3.ProjectOnPlane(data.World(spot,0)-center,Vector3.up).normalized;
+            var center=data.World(spot,town.WalkLift(spot));
+            var front=new Vector3(bearing.x,0,-bearing.y);
             var right=Vector3.Cross(Vector3.up,front);
             var frame=new WaitForEndOfFrame();
             var old=auditTarget;
@@ -144,6 +194,9 @@ namespace Amherst
                     for(int n=0;(n<10||!Face127Ready(actor))&&Time.realtimeSinceStartupAsDouble<deadline;n++)yield return frame;
                     if(!Check(Face127Ready(actor),"ready "+actor.body.name))yield break;
                     var face=actor.person.face127;
+                    Check(face.skin.sharedMesh.blendShapeCount==face.face132Count&&
+                        (!face.teeth||face.teeth.sharedMesh&&face.teeth.sharedMesh.blendShapeCount>=1)&&
+                        (!face.brows||face.brows.sharedMesh&&face.brows.sharedMesh.blendShapeCount>=3),"complete parts "+face.model);
                     if(i==1)Check(face.skin.sharedMesh.blendShapeCount==6,"Danny retains original shapes");
                     Check(Face127Geometry(actor,i==0?baked:null,points,out int upper,out int lower),"shape motion "+actor.body.name);
                     if(i==0&&!Check(upper>=0&&lower>=0,$"center lip vertices {upper} {lower}"))yield break;
@@ -211,10 +264,10 @@ namespace Amherst
                     if(i==0){
                         HoldCamera(aim+forward,aim,23);CutHistory();
                         for(int k=0;k<10;k++)yield return frame;
-                        var block=new MaterialPropertyBlock();
-                        face.skin.GetPropertyBlock(block);
-                        var tile=block.GetTexture("_Face132Pores");
-                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&block.GetFloat("_Face132Near")==1,
+                        yield return Heads160Motion("face127 near");
+                        var tile=Shader.GetGlobalTexture("_Face132Pores");
+                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&Shader.GetGlobalFloat("_Smear189PoresReady")==1&&
+                            !face.skin.HasPropertyBlock(),
                             "close skin has repeating mipmapped pores");
                         if(!Check(face.skin.sharedMesh.blendShapeCount==10,"crowd close shapes"))yield break;
                         // Both eye islands must actually move on the imported mesh.
@@ -283,12 +336,12 @@ namespace Amherst
                         Check(peaks>=3&&Weight(0)<1,$"silent reply openings {peaks} final jaw {Weight(0):F2}");
                         HoldCamera(aim+forward*4,aim,23);CutHistory();
                         for(int k=0;k<10;k++)yield return frame;
+                        yield return Heads160Motion("face127 four meters");
                         Capture(19);
                         HoldCamera(aim+forward*6,aim,23);CutHistory();
                         for(int k=0;k<8;k++)yield return frame;
-                        face.skin.GetPropertyBlock(block);
-                        Check(block.GetFloat("_Face132Near")==0&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
-                            "close detail released at six meters");
+                        Check(!face.skin.HasPropertyBlock()&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
+                            "close expressions released at six meters");
                     }
                     actor.body.gameObject.SetActive(false);
                 }
@@ -348,6 +401,7 @@ namespace Amherst
                 Check(!Face127Read(cast[8],out float far,out _)&&far<.01f,"outside 14 m");
                 face127Passed=errors==0;
             }finally{
+                (folkPrefill,folkTarget,folkCheck,anchorClock)=crowd;
                 ReleaseCamera();
                 lens.targetTexture=auditTarget=old;
                 photo.Release();Destroy(photo);Destroy(baked);

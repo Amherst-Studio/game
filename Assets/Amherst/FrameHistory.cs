@@ -170,9 +170,9 @@ namespace Amherst {
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         static extern bool GetThreadTimes(IntPtr thread,out long created,out long exited,out long kernel,out long user);
         // The current thread pseudo-handle requires no allocation or close.
-        static long Hitch130Thread()=>GetThreadTimes(new IntPtr(-2),out _,out _,out long k,out long u)?k+u:-1;
+        internal static long Hitch130Thread()=>GetThreadTimes(new IntPtr(-2),out _,out _,out long k,out long u)?k+u:-1;
 #else
-        static long Hitch130Thread()=>-1;
+        internal static long Hitch130Thread()=>-1;
 #endif
         // Group adjacent steps to avoid hundreds of managed callbacks per frame.
         void Hitch130Phase(List<PlayerLoopSystem> timed,PlayerLoopSystem phase){

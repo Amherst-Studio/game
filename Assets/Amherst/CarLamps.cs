@@ -20,6 +20,7 @@ namespace Amherst {
     public sealed partial class Homecoming {
         const int LampAuto=0,LampOn=1,LampOff=2;
         const int LampGlowCap=256,LampPoolCap=512;
+        const float Glare173Radius=.31f;
         static readonly string[] lampModeNames={"Headlights: auto","Headlights: on","Headlights: off"};
 
         // Lamp centres per fleet body, from its model: half spread, height, along.
@@ -104,7 +105,8 @@ namespace Amherst {
             }
             LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,new Material(glow){enableInstancing=true},EffectCards.Shape.Lamp);
             LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,new Material(pool),shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
-            lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
+            lampGlowHead=new LampBatch(LampGlowCap,Glare173Radius,new Material(glow),EffectCards.Shape.Head);
+            lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
             lampGlowReverse=Glow(LampGlowCap,.19f);lampGlowAmber=Glow(24,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(LampPoolCap,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
@@ -313,6 +315,9 @@ namespace Amherst {
             lampPoolReverse.tint=new Color(.9f,.92f,1)*(3.5f*night);
             lampPoolsDrawn=lampPoolAhead.count+lampPoolTail.count+lampPoolBrake.count+lampPoolReverse.count;
 
+#if AMHERST_TESTS
+            if(glare173Subtract)lampGlowHead.count=0;
+#endif
             lampGlowHead.Draw(camera);lampGlowTail.Draw(camera);lampGlowBrake.Draw(camera);
             lampGlowReverse.Draw(camera);lampGlowAmber.Draw(camera);
             if(night>.01f){

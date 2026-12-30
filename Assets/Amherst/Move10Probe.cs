@@ -26,17 +26,32 @@ namespace Amherst
         Door149Sample door149Current,door149Worst;
         long door149Mark,door149Bytes,door149Initial;
         bool door149Timing;
+        readonly Dictionary<string,long> step162Parts=new Dictionary<string,long>(64);
+        long step162Reads;
+        int step162Tests;
+
+        string Step162Details(){
+            var line=new System.Text.StringBuilder(" | parts ms");
+            foreach(var pair in step162Parts)
+                line.Append(' ').Append(pair.Key).Append('=').Append(Move10Ms(pair.Value).ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+            line.Append(Move10F($" | house scan includes cell reads {Move10Ms(step162Reads):F3} ms, {step162Tests} containment tests"));
+            return line.ToString();
+        }
 
         void Door149Start(bool trace){
             door149Timing=trace;
             if(!trace)return;
             door149Current=default;
+            step162Parts.Clear();
+            step162Reads=0;
+            step162Tests=0;
             door149Initial=door149Bytes=GC.GetAllocatedBytesForCurrentThread();
-            door149Mark=System.Diagnostics.Stopwatch.GetTimestamp();
         }
         partial void Door149Split(string part){
             if(!door149Timing)return;
             long now=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=GC.GetAllocatedBytesForCurrentThread();
+            step162Parts.TryGetValue(part,out long prior);
+            step162Parts[part]=prior+(now-door149Mark);
             if(now-door149Mark>door149Current.ticks){
                 door149Current.ticks=now-door149Mark;
                 door149Current.bytes=bytes-door149Bytes;

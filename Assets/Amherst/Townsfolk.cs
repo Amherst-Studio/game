@@ -542,6 +542,7 @@ namespace Amherst
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
 #if AMHERST_TESTS
+            if(smear180Walking)return;
             if(Valley.Testing)Folk127Sample();
 #endif
             folkWatch.Restart();
@@ -1034,12 +1035,14 @@ namespace Amherst
                 float d2=Valley.CamDistance2(at);
                 if(f.near<0&&((RoutineOn22?d2>=(Crowd71?120*120:95*95):d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,f.park100?.role==2?7:1.3f)))continue;
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
-                if(streetKit!=null)streetKit.blur129Wearer=f.id;
+                if(streetKit!=null){streetKit.blur129Wearer=f.id;streetKit.smear180Hat=null;}
                 if(f.near>=0){
                     bool posed=FolkPose(f,at,dt);
                     if(f.park100!=null){
                         if(posed&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
                     }else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near],posed);
+                    if(streetKit!=null&&streetKit.smear180Hat&&folkPool[f.near].body.TryGetComponent<Blur129>(out var history))
+                        history.Smear180Hat(streetKit.smear180Hat,streetKit.smear180HatValid);
                     continue;
                 }
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
@@ -1063,13 +1066,20 @@ namespace Amherst
                 }else if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
                 var set=f.faction28!=0?Factions28Set(f):folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
-                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)),tier,frame,out _);
+                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)),tier,
+                    streetKit==null||!streetKit.smear180Hat||streetKit.smear180HatValid);
                 caster.motionVectorMode=folkOne[0].objectToWorld.Equals(folkOne[0].prevObjectToWorld)
                     ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
+                if(streetKit!=null&&streetKit.smear180Hat)streetKit.smear180Hat.motionVectorGenerationMode=caster.motionVectorMode;
                 for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
                     caster.material=set[s];
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
                 }
+#if AMHERST_TESTS
+                if(heads160Audit&&(!RoutineOn22||Range22(d2)>0))
+                    Still163Baked(f,frame,folkOne[0].objectToWorld.MultiplyPoint3x4(wearHead[f.rig,frame]),
+                        false,false,mesh,mesh,mesh&&set.Length>0);
+#endif
             }
             FolkMark105(10);
             if(StreetLife)Park100Draw();

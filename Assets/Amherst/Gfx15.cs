@@ -232,7 +232,9 @@ namespace Amherst
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Mirror.roughnessScale.Override(-3);        // as Unity has it, trees on a wet road melt into one dark smudge beside the car
+            // Keep the existing half-size trace. Give thin hits more tolerance and filter the gaps.
+            gfx15Mirror.objectThickness.Override(.02f);
+            gfx15Mirror.roughnessScale.Override(-1);
             Ao28Apply(o);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
@@ -352,14 +354,13 @@ namespace Amherst
         // Townsfolk past the rigged ones are drawn one by one: with last frame's pose they leave no trail behind them.
         sealed partial class Folk{
             internal Matrix4x4 gfx15Was;
-            internal int gfx15Frame=-9,blur129Tier,blur129Head,blur129Id;
+            internal int gfx15Frame=-9,blur129Tier,blur129Id;
         }
-        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,int head,out int previousHead){
-            bool same=!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
+        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,bool valid){
+            bool same=valid&&!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
                 (f.gfx15Was.GetPosition()-now.GetPosition()).sqrMagnitude<1;
             var was=same?f.gfx15Was:now;
-            previousHead=same?f.blur129Head:head;
-            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;f.blur129Head=head;
+            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;
             return new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=was};
         }
     }

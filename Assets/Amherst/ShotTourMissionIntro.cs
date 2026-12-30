@@ -118,6 +118,28 @@ namespace Amherst
             return light;
         }
 
+        // Test the live pose, since the player can lean away from the walking pivot.
+        bool Heads160Clear(in ViewTalk32 view,Vector3 face){
+            var ray=face-view.eye;
+            var local=Quaternion.Inverse(view.turn)*ray;
+            float half=local.z*Mathf.Tan(view.fov*Mathf.Deg2Rad*.5f);
+            if(local.z<=lens.nearClipPlane||Mathf.Abs(local.x)>=half*lens.aspect||Mathf.Abs(local.y)>=half)return false;
+            var rig=activePerson;
+            if(!walking||rig?.head==null||!rig.body.gameObject.activeInHierarchy)return true;
+            float size=PlayerSize;
+            var origin=view.eye;
+            float inv=1/Mathf.Max(.0001f,ray.sqrMagnitude);
+            bool Covers(Vector3 point,float radius){
+                var v=point-origin;
+                float t=Mathf.Clamp01(Vector3.Dot(v,ray)*inv);
+                return (v-ray*t).sqrMagnitude<radius*radius*size*size;
+            }
+            var head=rig.head.position+Vector3.up*(.075f*size);
+            var shoulder=(rig.left.upper.position+rig.right.upper.position)*.5f;
+            return !Covers(head,.19f)&&!Covers(shoulder,.25f)&&!Covers(rig.spine.position,.26f)&&
+                !Covers(rig.pelvis.position,.24f)&&!Covers(rig.left.upper.position,.14f)&&!Covers(rig.right.upper.position,.14f);
+        }
+
         // Set the size of the frame at the speaker, then solve the two sight lines.
         // The near head straddles the edge. The eyes on the far side sit on a third.
         ViewTalk32 ShoulderView36(Vector3 face,Vector3 hero,Vector3 side){
@@ -178,13 +200,15 @@ namespace Amherst
             for(int i=0;i<2&&best>0;i++,side=-side){
                 var wide=ShoulderView36(face,hero,side);
                 var close=here+toward*Mathf.Min(span*.65f,1.35f)+side*.82f+Vector3.up*1.54f;
+                var portrait=new ViewTalk32(close,Quaternion.LookRotation(face-close)*Quaternion.Euler(5,0,0),32);
+                if(!Heads160Clear(wide,face)||!Heads160Clear(portrait,face))continue;
                 if(!ClearTalk32(face,wide.eye)||!ClearTalk32(hero,wide.eye)||!ClearTalk32(face,close)||
                    !ClearTalk32(startTalk32.eye,wide.eye)||!ClearTalk32(wide.eye,close)||!ClearTalk32(close,startTalk32.eye))continue;
                 int posts=Posts36(wide,face,hero);
                 if(posts>=best)continue;
                 best=posts;
                 wideTalk32=wide;
-                closeTalk32=new ViewTalk32(close,Quaternion.LookRotation(face-close)*Quaternion.Euler(5,0,0),32);
+                closeTalk32=portrait;
                 keyTurn36=Vector3.Dot(Vector3.Cross(Vector3.up,toward),side)>0?38:-38;
             }
             if(best==int.MaxValue)return false;
@@ -393,6 +417,16 @@ namespace Amherst
                 goal.eye+=goal.turn*Vector3.forward*(.045f*Mathf.SmoothStep(0,1,held/duration));
             }
             if(!StepTalk32(goal)){IntroShotEnd();return;}
+            var eyes=EyesTalk32(speakerTalk32);
+            if(!Heads160Clear(lastTalk32,eyes)){
+                // Cut once if the approach crosses the player. Never ease back through them.
+                if(Heads160Clear(wideTalk32,eyes)&&ClearTalk32(eyes,wideTalk32.eye)&&introShotTime<wideSecondsTalk32)
+                    lastTalk32=startTalk32=wideTalk32;
+                else if(Heads160Clear(closeTalk32,eyes)&&ClearTalk32(eyes,closeTalk32.eye))
+                    lastTalk32=startTalk32=wideTalk32=closeTalk32;
+                else{IntroShotEnd();return;}
+                Cine134Cut();
+            }
             HoldCamera(lastTalk32.eye,lastTalk32.eye+lastTalk32.turn*Vector3.forward,lastTalk32.fov);
         }
 
@@ -531,8 +565,10 @@ namespace Amherst
                         for(float elapsed=0;elapsed<12;elapsed+=Time.unscaledDeltaTime){
                             yield return end;
                             var now=new ViewTalk32(lens);
-                            step=Mathf.Max(step,Vector3.Distance(previous.eye,now.eye));
-                            turn=Mathf.Max(turn,Quaternion.Angle(previous.turn,now.turn));
+                            if(cine134CutFrame!=Time.frameCount){
+                                step=Mathf.Max(step,Vector3.Distance(previous.eye,now.eye));
+                                turn=Mathf.Max(turn,Quaternion.Angle(previous.turn,now.turn));
+                            }
                             previous=now;
                             if(skip>=0){
                                 int since=Time.frameCount-skip;
@@ -549,6 +585,7 @@ namespace Amherst
                                 continue;
                             }
                             if(introShotIndex!=i)continue;
+                            if(!Heads160Clear(now,EyesTalk32(giver.body.rig)))Check(false,tag+" covered speaker");
                             bool first=!wide&&introShotTime>=1&&introShotTime<wideSecondsTalk32;
                             if(!first&&introShotTime<2.15f)continue;
                             string shot=tag+(first?"-wide":"-close");

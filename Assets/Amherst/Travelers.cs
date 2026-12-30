@@ -129,7 +129,7 @@ namespace Amherst {
                 var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if(!Valley.Headless)person.face127=new Face127Actor(person,head,face61,named,skins);
                 Cull(skins,pelvis);
-                Blur129.Track(body);
+                Blur129.Track(body,bones:named);
             }
             // Traveler 0 is the hero, the others are townspeople.
             public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans

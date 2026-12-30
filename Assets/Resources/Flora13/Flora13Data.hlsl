@@ -125,9 +125,10 @@ void WoodSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
     out float3 albedo, out float3 n, out float smoothness, out float alpha,
     out float threshold, out float3 through, out float3 specular)
 {
+    float3 up = SafeNormalize(normalWS);
     albedo = (SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint).rgb;
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
-    n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + SafeNormalize(normalWS) * ts.z);
+    n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + up * ts.z);
     if (band.w > 1.5)
     {
         float depth = smoothstep(16.,94.,distance(world,GetCameraPositionWS()));

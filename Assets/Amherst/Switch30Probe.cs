@@ -1,6 +1,10 @@
 #if AMHERST_TESTS
 using System.Collections;
 using System.IO;
+using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
+using UnityEngine.Rendering;
+using Clock168=System.Diagnostics.Stopwatch;
 using UnityEngine;
 using UnityEngine.UIElements;
 using System;
@@ -9,6 +13,14 @@ using Object=UnityEngine.Object;
 using static Amherst.WorldData;
 
 namespace Amherst {
+    sealed partial class Hitch36 {
+        internal void Flight197Phase(ref Neighborhood.Zoom138Part step){
+            for(int i=0;i<stepNames.Count;i++){
+                string label=stepNames[i];
+                if(label!="scripts"&&label!="lateScripts")step.Consider(label,stepMs[i]);
+            }
+        }
+    }
     public sealed partial class Neighborhood {
         internal struct Zoom138Part {
             internal string name;
@@ -302,6 +314,7 @@ namespace Amherst {
                 if(!more){stack.Pop();continue;}
                 if(now is IEnumerator child){stack.Push(child);continue;}
                 yield return now;
+                flight168?.Poll();
             }
             Debug.Log($"PROBE switch30 done, pass {Switch30Passed}, fail {Switch30Failed}");
             Application.Quit(Switch30Failed==0?0:3);
@@ -374,6 +387,9 @@ namespace Amherst {
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             for(int i=0;i<10||town.Queued>0&&Time.realtimeSinceStartup<Switch30Deadline;i++)yield return null;
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            // Discover markers after the pipeline has rendered the town.
+            using var capture=new Flight168Capture();
+            flight168=capture;
             Switch30ReasonsProbe();
             if(walking)Place(parked,parkedHeading);
             p1Gas.Sample(1,false);p1Turn.Sample(1,false);throttle=1;
@@ -438,6 +454,7 @@ namespace Amherst {
             yield return null;castTaps.Remove(key);
             Switch30Check(traveler==near&&Switch30Near&&!Switch30Locked&&Switch30Previous==start,"tap, immediate control, near "+Switch30Clock);
             Load13.Clear();Load13.On=true;
+            flight168.Begin();
             try{yield return Switch30Measure("glide",true);}
             finally{Load13.On=false;}
             var pics=new RenderTexture[21];
@@ -472,14 +489,18 @@ namespace Amherst {
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     town.RecordRoofs44();
+                    var measure=Switch30Measure("flight"+n,false,pics);
                     // One full frame before release, through the end of the landing frame.
                     yield return Switch30Frame;
                     Load13.Clear();Load13.On=true;
+                    flight168.Begin();
                     switch31Release=Time.realtimeSinceStartupAsDouble;
                     switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
                     castHeld.Remove(key);yield return null;
-                    Switch30Check(Switch30Flying&&!Switch30Near&&Switch30Target==id,"release to choose "+Switch30Busy());
-                    yield return Switch30Measure("flight"+n,false,pics);
+                    bool chosen=Switch30Flying&&!Switch30Near&&Switch30Target==id;
+                    var busy=Switch30Busy();
+                    yield return measure;
+                    Switch30Check(chosen,"release to choose "+busy);
                     Switch30Check(traveler==id&&walking&&!Switch30Mask&&!shotCamera,"control returned");
                 }
             }finally{
@@ -713,6 +734,220 @@ namespace Amherst {
             Switch30Check(Mathf.Abs(delta)<=.121f,"water143 "+label+" within wave limit");
             Switch30Check(missing==0&&worst>0&&worst<=2&&worker>0,"water143 "+label+" WaterUpdate within 2 ms");
         }
+        Flight168Capture flight168;
+        int flight197DoorFrame;
+        double flight197DoorMs;
+        internal void Flight197Apron(double ms){
+            flight197DoorFrame=Time.frameCount;
+            flight197DoorMs=ms;
+        }
+        struct Flight197Peak {
+            internal int frame;
+            internal float clock,ms;
+            internal Neighborhood.Zoom138Part step;
+            public override string ToString()=>
+                $"frame={frame} at={clock:F3}s {ms:F2}ms step={step.name??"unmarked"}/{step.ms:F2}ms";
+        }
+        readonly Flight197Peak[] flight197Top=new Flight197Peak[3];
+        void Flight197Rank(float ms,Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach,Hitch36 hitch){
+            int i=flight197Top.Length-1;
+            if(ms<=flight197Top[i].ms)return;
+            while(i>0&&ms>flight197Top[i-1].ms){
+                flight197Top[i]=flight197Top[i-1];
+                i--;
+            }
+            var step=draw;
+            step.Consider(attach.name,attach.ms);
+            hitch?.Flight197Phase(ref step);
+            if(flight197DoorFrame==Time.frameCount)step.Consider("door-apron",flight197DoorMs);
+            for(int k=0;k<Load13.Count;k++){
+                // Skip totals and queue counts. The floor runs inside start on release.
+                if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||
+                    k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early)continue;
+                double part=Load13.Ms[k];
+                if(k==Load13.FlightStart)part-=Load13.Ms[Load13.FlightFloor];
+                step.Consider(Load13.Names[k],part);
+            }
+            flight197Top[i]=new Flight197Peak{frame=Time.frameCount,clock=Switch30Clock,ms=ms,step=step};
+        }
+
+        // Defer all formatting until after landing.
+        sealed class Flight168Row {
+            internal readonly double[] parts=new double[Load13.Count];
+            internal int frame,gcFrame,gc;
+            internal double clock,ms,cpu,before,after,waterMs,context,camera;
+            internal long bytes;
+            internal ulong mips;
+            internal Vector3 eye;
+            internal Neighborhood.Zoom138Part drawPart,attachPart,water;
+            internal FrameTiming timing;
+            internal long[] values,calls;
+            internal void Print(string name,string extra){
+                    Debug.Log($"AMHERST slow30 {name} at {clock:F2} s: {ms:F0} ms threadCpu={cpu:F1} stream={parts[Load13.Stream]:F1} draw={parts[Load13.Draw]:F1} tick={parts[Load13.Tick]:F1} late={parts[Load13.Late]:F1} arrival={parts[Load13.FlightArrive]:F1} "+
+                        $"prepare={parts[Load13.Prepare44]:F2} stand={parts[Load13.Stand44]:F2} vehicle={parts[Load13.Vehicle44]:F2} coat={parts[Load13.Coat44]:F2} "+
+                        $"traveler={parts[Load13.Traveler44]:F2} traffic={parts[Load13.Traffic44]:F2} pose={parts[Load13.Pose44]:F2} reset={parts[Load13.FlightReset]:F2} "+
+                        $"(world={parts[Load13.ResetWorld44]:F2} life={parts[Load13.ResetLife44]:F2} folk={parts[Load13.ResetFolk44]:F2} traffic={parts[Load13.ResetTraffic44]:F2} "+
+                        $"carAudio={parts[Load13.ResetAudio44]:F2} play={parts[Load13.ResetPlay44]:F2} jobs={parts[Load13.ResetJobs44]:F2}) "+
+                        $"repair={parts[Load13.FlightRepair]:F2} finish={parts[Load13.Finish44]:F2} attach={parts[Load13.Attach]:F2} solid={parts[Load13.SolidCell]:F2} "+
+                        $"ground={parts[Load13.AttachGround]:F2} roads={parts[Load13.AttachRoads]:F2} mesh={parts[Load13.AttachMesh]:F2} things={parts[Load13.AttachThings]:F2} "+
+                        $"trees={parts[Load13.AttachTrees]:F2} pages={parts[Load13.AttachPages]:F2} blit={parts[Load13.AttachBlit]:F2} standBlock={parts[Load13.AttachStand]:F2} contactWait={parts[Load13.ContactWait]:F2} "+
+                        $"beforeUpdate={before:F2} updateToEnd={after:F2} GCframe={gcFrame} GC={gc} "+
+                        $"drawPart={drawPart.name} drawMs={drawPart.ms:F2} eye={eye:F1} "+
+                        $"waterMs={waterMs:F3} waterPart={water.name} waterStepMs={water.ms:F3} "+
+                        $"attachPart={attachPart.name??"none"} stepMs={attachPart.ms:F2} cell={attachPart.cell} frame={frame} {extra}");
+            }
+        }
+
+        sealed class Flight168Capture : IDisposable {
+            internal readonly double[] worst=new double[Load13.Count];
+            // More than twelve seconds of consecutive frames over budget.
+            readonly Flight168Row[] rows=new Flight168Row[512];
+            readonly List<(string name,ProfilerRecorder recorder,bool timed)> metrics=new();
+            readonly FrameTiming[] latest=new FrameTiming[1];
+            readonly string unavailable;
+            int count,lastPoll=-1,renderFrame=-1,contextDepth,cameraDepth;
+            long contextStart,cameraStart,contextTicks,cameraTicks,bytes,thread;
+            ulong uploads,stamp;
+            static double Ms(long ticks)=>ticks*(1000.0/Clock168.Frequency);
+
+            internal Flight168Capture(){
+                var handles=new List<ProfilerRecorderHandle>();
+                ProfilerRecorderHandle.GetAvailable(handles);
+                bool cull=false,record=false,gi=false,shader=false,pso=false,upload=false;
+                foreach(var handle in handles){
+                    var d=ProfilerRecorderHandle.GetDescription(handle);
+                    string n=d.Name;
+                    bool timed=d.UnitType==ProfilerMarkerDataUnit.TimeNanoseconds;
+                    bool isCull=timed&&(n is "CullScriptable" or "ScriptableRenderContext.Cull"
+                        or "CullResults.Cull" or "Cull" or "Camera.Cull" or "CullResults.CullScriptable");
+                    bool isRecord=timed&&(n.Contains("RecordRenderGraph")||n.Contains("Record Render Graph")
+                        ||n.Contains("RecordRenderPass")||n.Contains("RenderGraph.Record"));
+                    bool isGI=n.Contains("SurfaceCache")||n.Contains("Surface Cache");
+                    bool isShader=n.Contains("CreateGPUProgram")||n.Contains("Shader Variant")||n.Contains("CreateShader");
+                    bool isPso=n.Contains("CreateGraphicsPipeline")||n.Contains("CreatePipelineState")||n.Contains("CreatePSO");
+                    bool isUpload=n.Contains("Upload In Frame");
+                    if(!(n is "Draw Calls Count" or "Shadow Casters Count" or "SetPass Calls Count"
+                        or "GC Allocated In Frame" or "Used Buffers Count" or "Used Buffers Bytes"
+                        or "Main Thread" or "Render Thread" or "Gfx.WaitForPresentOnGfxThread"
+                        or "GC.Collect" or "GarbageCollector.CollectIncremental"
+                        or "Shader.Parse" or "RenderPipelineManager.DoRenderLoop_Internal"
+                        ||isCull||isRecord||isGI||isShader||isPso||isUpload))continue;
+                    var recorder=new ProfilerRecorder(handle,1,ProfilerRecorderOptions.Default|
+                        ProfilerRecorderOptions.StartImmediately|ProfilerRecorderOptions.SumAllSamplesInFrame);
+                    if(!recorder.Valid)continue;
+                    metrics.Add((n,recorder,timed));
+                    cull|=isCull;record|=isRecord;gi|=isGI;shader|=isShader;pso|=isPso;upload|=isUpload;
+                }
+                unavailable=(cull?"":" cullMs=NA")+(record?"":" urpRecordMs=NA")+(gi?"":" surfaceCacheGI=NA")
+                    +(shader?"":" shaderCreate=NA")+(pso?"":" psoCreate=NA")+(upload?"":" bufferUploads=NA");
+                for(int i=0;i<rows.Length;i++)rows[i]=new Flight168Row{
+                    values=new long[metrics.Count],calls=new long[metrics.Count]};
+                Debug.Log($"AMHERST flight168 timingEnabled={FrameTimingManager.IsFeatureEnabled()} counters={metrics.Count} absent metrics unavailable. Context and camera spans overlap.");
+                RenderPipelineManager.beginContextRendering+=BeginContext;
+                RenderPipelineManager.endContextRendering+=EndContext;
+                RenderPipelineManager.beginCameraRendering+=BeginCamera;
+                RenderPipelineManager.endCameraRendering+=EndCamera;
+            }
+            public void Dispose(){
+                RenderPipelineManager.beginContextRendering-=BeginContext;
+                RenderPipelineManager.endContextRendering-=EndContext;
+                RenderPipelineManager.beginCameraRendering-=BeginCamera;
+                RenderPipelineManager.endCameraRendering-=EndCamera;
+                foreach(var m in metrics)m.recorder.Dispose();
+            }
+            void BeginContext(ScriptableRenderContext c,List<Camera> cameras){
+                if(renderFrame!=Time.frameCount){
+                    renderFrame=Time.frameCount;
+                    contextTicks=cameraTicks=0;
+                    contextDepth=cameraDepth=0;
+                }
+                if(contextDepth++==0)contextStart=Clock168.GetTimestamp();
+            }
+            void EndContext(ScriptableRenderContext c,List<Camera> cameras){
+                if(--contextDepth==0)contextTicks+=Clock168.GetTimestamp()-contextStart;
+            }
+            void BeginCamera(ScriptableRenderContext c,Camera cam){
+                if(cameraDepth++==0)cameraStart=Clock168.GetTimestamp();
+            }
+            void EndCamera(ScriptableRenderContext c,Camera cam){
+                if(--cameraDepth==0)cameraTicks+=Clock168.GetTimestamp()-cameraStart;
+            }
+            internal void Begin(){
+                count=0;
+                Array.Clear(worst,0,worst.Length);
+                uploads=Texture.streamingMipmapUploadCount;
+                bytes=GC.GetAllocatedBytesForCurrentThread();
+                thread=Hitch36.Hitch130Thread();
+            }
+            internal void EndFrame(Homecoming game,float ms,double now,double end,int gcFrame,int gc,
+                Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach){
+                long allocated=GC.GetAllocatedBytesForCurrentThread();
+                ulong sent=Texture.streamingMipmapUploadCount;
+                // Far below the frame time means the thread waited or was not given a core.
+                long ran=Hitch36.Hitch130Thread();
+                if(ms>25){
+                    var row=rows[count++];
+                    row.frame=Time.frameCount;row.timing=default;
+                    row.context=renderFrame==row.frame?Ms(contextTicks):-1;
+                    row.camera=renderFrame==row.frame?Ms(cameraTicks):-1;
+                    row.bytes=allocated-bytes;row.mips=sent>=uploads?sent-uploads:0;
+                    Array.Fill(row.values,-1L);
+                    row.clock=game.Switch30Clock;row.ms=ms;row.cpu=(ran-thread)*.0001;
+                    row.before=1000*(game.updateStart-now);row.after=1000*(end-game.updateStart);
+                    row.gcFrame=gcFrame;row.gc=gc;
+                    row.drawPart=draw;row.attachPart=attach;row.eye=game.lens.transform.position;
+                    row.waterMs=game.town.Water140Ms;row.water=game.town.Water140Part;
+                    Array.Copy(Load13.Ms,row.parts,Load13.Count);
+                }
+                bytes=allocated;uploads=sent;thread=ran;
+            }
+            internal bool Pending=>count>0&&Time.frameCount<rows[count-1].frame+4;
+
+            // Poll once per player frame, including the HUD and landing checks.
+            internal void Poll(){
+                int frame=Time.frameCount;
+                if(frame==lastPoll)return;
+                lastPoll=frame;
+                FrameTimingManager.CaptureFrameTimings();
+                bool fresh=FrameTimingManager.GetLatestTimings(1,latest)>0&&latest[0].frameStartTimestamp>stamp;
+                if(fresh)stamp=latest[0].frameStartTimestamp;
+                for(int k=count-1;k>=0;k--){
+                    var row=rows[k];
+                    int age=frame-row.frame;
+                    if(age>4)break;
+                    // Unity delays timings by four frames. Reject repeated timestamps.
+                    if(age==4&&fresh)row.timing=latest[0];
+                    if(age!=1)continue;
+                    for(int i=0;i<metrics.Count;i++){
+                        var r=metrics[i].recorder;
+                        if(r.Count==0)continue;
+                        var sample=r.GetSample(0);
+                        row.values[i]=sample.Value;
+                        row.calls[i]=sample.Count;
+                    }
+                }
+            }
+            internal void Report(string name){
+                for(int k=0;k<count;k++){
+                    var row=rows[k];
+                    var t=row.timing;
+                    var extra=new System.Text.StringBuilder();
+                    extra.Append(t.frameStartTimestamp==0?"mainMs=NA renderMs=NA gpuMs=NA presentWaitMs=NA":
+                        $"mainMs={t.cpuMainThreadFrameTime:F3} renderMs={t.cpuRenderThreadFrameTime:F3} gpuMs={t.gpuFrameTime:F3} presentWaitMs={t.cpuMainThreadPresentWaitTime:F3} stamp={t.frameStartTimestamp}");
+                    extra.Append($" contextMs={row.context:F3} cameraMs={row.camera:F3} mipUploads={row.mips} mainAllocBytes={row.bytes}");
+                    for(int i=0;i<metrics.Count;i++){
+                        var m=metrics[i];
+                        extra.Append(" [").Append(m.name).Append("]=");
+                        if(row.values[i]<0)extra.Append("NA");
+                        else if(m.timed)extra.Append($"{row.values[i]*.000001:F3}ms/{row.calls[i]}calls");
+                        else extra.Append(row.values[i]);
+                    }
+                    row.Print(name,extra.Append(unavailable).ToString());
+                }
+                count=0;
+            }
+        }
+
         double switch31Release;
         long switch31Bytes;
         RenderTexture Switch30Capture;
@@ -724,7 +959,7 @@ namespace Amherst {
             long bytes41=0;
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
             int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
-            var worst=new double[Load13.Count];
+            var worst=flight168.worst;
             Neighborhood.Zoom138Part zoom138Draw=default,zoom138Attach=default;
             float zoom138Clock=0;
             long maxBytes=0,totalBytes=0;
@@ -735,8 +970,12 @@ namespace Amherst {
             double began=now-Switch30Clock;
             if(!glide)now=switch31Release;
             // A development build also says what Unity itself did in a long frame.
-            using var hitch=!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
+            // -flightPhases splits every slow frame by engine phase, in a release build too. Its setup is part of the first frame.
+            bool phases=!glide&&Valley.Has("-flightPhases");
+            float own181=0;
+            using var hitch=phases?new Hitch36(true,true):!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
             hitch?.Begin(name,player,0);
+            Array.Clear(flight197Top,0,flight197Top.Length);
             while(true){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
@@ -746,32 +985,20 @@ namespace Amherst {
                 water140.Sample(town,lens.transform.position);
                 var drawPart=town.Zoom138Draw();
                 var attachPart=town.Zoom138Attach;
+                if(!glide)Flight197Rank(ms,drawPart,attachPart,hitch);
                 // Keep the winner from the actual peak frame, even below the slow log threshold.
                 if(Load13.Ms[Load13.Draw]>worst[Load13.Draw]){
                     zoom138Draw=drawPart;zoom138Clock=Switch30Clock;
                 }
                 if(attachPart.ms>zoom138Attach.ms)zoom138Attach=attachPart;
-                if(ms>25){
-                    if(ms>40)slow++;
-                    Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} "+
-                        $"prepare={Load13.Ms[Load13.Prepare44]:F2} stand={Load13.Ms[Load13.Stand44]:F2} vehicle={Load13.Ms[Load13.Vehicle44]:F2} coat={Load13.Ms[Load13.Coat44]:F2} "+
-                        $"traveler={Load13.Ms[Load13.Traveler44]:F2} traffic={Load13.Ms[Load13.Traffic44]:F2} pose={Load13.Ms[Load13.Pose44]:F2} reset={Load13.Ms[Load13.FlightReset]:F2} "+
-                        $"(world={Load13.Ms[Load13.ResetWorld44]:F2} life={Load13.Ms[Load13.ResetLife44]:F2} folk={Load13.Ms[Load13.ResetFolk44]:F2} traffic={Load13.Ms[Load13.ResetTraffic44]:F2} "+
-                        $"carAudio={Load13.Ms[Load13.ResetAudio44]:F2} play={Load13.Ms[Load13.ResetPlay44]:F2} jobs={Load13.Ms[Load13.ResetJobs44]:F2}) "+
-                        $"repair={Load13.Ms[Load13.FlightRepair]:F2} finish={Load13.Ms[Load13.Finish44]:F2} attach={Load13.Ms[Load13.Attach]:F2} solid={Load13.Ms[Load13.SolidCell]:F2} "+
-                        $"ground={Load13.Ms[Load13.AttachGround]:F2} roads={Load13.Ms[Load13.AttachRoads]:F2} mesh={Load13.Ms[Load13.AttachMesh]:F2} things={Load13.Ms[Load13.AttachThings]:F2} "+
-                        $"trees={Load13.Ms[Load13.AttachTrees]:F2} pages={Load13.Ms[Load13.AttachPages]:F2} blit={Load13.Ms[Load13.AttachBlit]:F2} standBlock={Load13.Ms[Load13.AttachStand]:F2} contactWait={Load13.Ms[Load13.ContactWait]:F2} "+
-                        $"beforeUpdate={1000*(updateStart-now):F2} updateToEnd={1000*(end-updateStart):F2} GCframe={gc49-lastGC49} GC={gc49-collections} "+
-                        $"drawPart={drawPart.name} drawMs={drawPart.ms:F2} eye={lens.transform.position:F1} "+
-                        $"waterMs={town.Water140Ms:F3} waterPart={town.Water140Part.name} waterStepMs={town.Water140Part.ms:F3} "+
-                        $"attachPart={attachPart.name??"none"} stepMs={attachPart.ms:F2} cell={attachPart.cell}");
-                }
+                if(ms>40)slow++;
+                flight168.EndFrame(this,ms,now,end,gc49-lastGC49,gc49-collections,drawPart,attachPart);
                 if(!glide){
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
                 }
-                Load13.Clear();
+                if(!phases)Load13.Clear();   // the phase history reads and clears it itself
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
                 var eye=lens.transform.position;
@@ -824,11 +1051,21 @@ namespace Amherst {
                 }
                 Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 deadline");
                 switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
+                // The pictures and checks above are the test's own work. They don't belong to the next frame.
+                double worked=Time.realtimeSinceStartupAsDouble;
+                own181=Mathf.Max(own181,(float)(1000*(worked-now)));
+                now=worked;
                 yield return null;
             }
             water140.Report(name);
+            if(phases){
+                hitch.Stop();
+                hitch.Hitch130Report(Path.Combine(TestFolder,"phases-"+name+".txt"),name);
+            }
             if(!glide){
                 Load13.On=false;
+                Debug.Log($"AMHERST flight197 {name} top3 {flight197Top[0]} | {flight197Top[1]} | {flight197Top[2]}");
+                Debug.Log($"AMHERST flight181 {name} test's own work per frame at most {own181:F2} ms, not counted");
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
                     $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+
                     $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
@@ -860,6 +1097,8 @@ namespace Amherst {
             }
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
             double resumed=Time.realtimeSinceStartupAsDouble-landed;
+            while(flight168.Pending)yield return null;
+            flight168.Report(name);
             var restore=RenderTexture.active;
             if(count>0){
                 var tex=new Texture2D(pics[0].width,pics[0].height,TextureFormat.RGB24,false);
