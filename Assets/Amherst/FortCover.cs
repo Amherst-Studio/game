@@ -5,34 +5,56 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        // Use the existing granite kit and its distance-limited renderer. Small
-        // pockets of gravel gather on low shelves, leaving open sand between.
-        void FortGravel(Block block,List<Vector2Int> cells,bool atlas=false){
-            var cell=block.tile.cell;
-            var groups=new List<Matrix4x4>[stones.Length];
-            foreach(var key in cells){
-                var start=(Vector2)key*3;
-                float cluster=Mathf.PerlinNoise(start.x*.091f,start.y*.091f);
-                if(cluster<.29f)continue;
-                var rng=new System.Random(unchecked(key.x*73856093^key.y*19349663));
-                float R()=>(float)rng.NextDouble();
-                for(int k=0;k<(cluster>.5f?21:10);k++){
-                    var p=start+new Vector2(R(),R())*3;
-                    float level,bed;
-                    if(atlas){
-                        if(!RiverAtlasLevel(p,out level))continue;
-                        bed=Data.Height(p);
-                    }else if(!FortSample(p,out level,out bed))continue;
-                    if(bed-level>.47f||level-bed>.51f)continue;
-                    if(Mathf.Abs(Data.Height(p)-bed)>.06f||Data.Nearest(block.tile,p).distance<7)continue;
-                    float w=.065f+.54f*R()*R()*(k==0?2f:1);
-                    float h=w*(.5f+.39f*R());
-                    var turn=Quaternion.Euler(R()*26-13,R()*360,R()*22-11);
-                    var pose=Matrix4x4.TRS(Data.World(p,-h*.085f),turn,new Vector3(w,h,w*(.63f+.5f*R())));
-                    (groups[rng.Next(BankShapes)]??=new List<Matrix4x4>()).Add(pose);
+        // The reader owns the uncut survey and the road index. Sample each corner once.
+        void Zoom138PrepareGravel(WorldData.Tile tile,ReadBuffers packet){
+            if(!riverTiles.TryGetValue(tile.cell,out var batches)||!batches.Exists(static b=>b.kind==0))return;
+            const int side=WorldData.Size/3;
+            var start=tile.cell*side;
+            var groups=packet.zoom138Gravel=new List<Matrix4x4>[BankShapes];
+            System.Span<bool> row=stackalloc bool[side+1];
+            for(int j=0;j<=side;j++){
+                bool left=false,previous=false;
+                for(int i=0;i<=side;i++){
+                    var v=packet.terrain[j*(side+1)+i];
+                    bool low=RiverAtlasLevel(new Vector2(v.x,-v.z),out float h)&&v.y<h;
+                    // Match the four corners of the shelf, in the same order as the terrain faces.
+                    if(j>0&&i>0&&(previous||row[i]||left||low))
+                        Zoom138Scatter(tile,start+new Vector2Int(i-1,j-1),true,groups);
+                    previous=j>0?row[i]:false;
+                    row[i]=left=low;
                 }
             }
-            if(!atlas)WaterOutcrops(block,groups);
+        }
+        void Zoom138Scatter(WorldData.Tile tile,Vector2Int key,bool atlas,List<Matrix4x4>[] groups){
+            var start=(Vector2)key*3;
+            float cluster=Mathf.PerlinNoise(start.x*.091f,start.y*.091f);
+            if(cluster<.29f)return;
+            var rng=new System.Random(unchecked(key.x*73856093^key.y*19349663));
+            float R()=>(float)rng.NextDouble();
+            for(int k=0;k<(cluster>.5f?21:10);k++){
+                var p=start+new Vector2(R(),R())*3;
+                float level,bed;
+                if(atlas){
+                    if(!RiverAtlasLevel(p,out level))continue;
+                    bed=Data.Height(p);
+                }else if(!FortSample(p,out level,out bed))continue;
+                if(bed-level>.47f||level-bed>.51f)continue;
+                float ground=atlas?bed:Data.Height(p);
+                if(Mathf.Abs(ground-bed)>.06f||Data.Nearest(tile,p).distance<7)continue;
+                float w=.065f+.54f*R()*R()*(k==0?2f:1);
+                float h=w*(.5f+.39f*R());
+                var turn=Quaternion.Euler(R()*26-13,R()*360,R()*22-11);
+                var pose=Matrix4x4.TRS(new Vector3(p.x,ground-h*.085f,-p.y),turn,new Vector3(w,h,w*(.63f+.5f*R())));
+                (groups[rng.Next(BankShapes)]??=new List<Matrix4x4>()).Add(pose);
+            }
+        }
+        void FortGravel(Block block,List<Vector2Int> cells,bool atlas=false){
+            var cell=block.tile.cell;
+            var groups=atlas?block.tile.scratch.zoom138Gravel:new List<Matrix4x4>[stones.Length];
+            if(!atlas){
+                foreach(var key in cells)Zoom138Scatter(block.tile,key,false,groups);
+                WaterOutcrops(block,groups);
+            }
             var prior=block.shingle;
             block.shingle=null;
             for(int i=0;i<groups.Length;i++){

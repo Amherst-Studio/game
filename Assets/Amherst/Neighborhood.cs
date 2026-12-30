@@ -824,6 +824,9 @@ namespace Amherst
             // The steps look up walks and neighbors by cell. Between two pictures nobody may find a half block.
             active.Add(cell,block);
             do{
+#if AMHERST_TESTS
+                double zoom138Start=Time.realtimeSinceStartupAsDouble;
+#endif
                 switch(phase49++){
                     case 0:Ground49(block,origin,player,ref t21);break;
                     case 1:AttachRoads(block);Load13.Next(Load13.AttachRoads,ref t21);break;
@@ -847,13 +850,23 @@ namespace Amherst
                         Load13.Hitch130End(Load13.Hitch131Posts);
                         Load13.Next(Load13.AttachPages,ref t21);break;
                     case 9:PlaceWayside(block);Load13.Next(Load13.AttachPages,ref t21);break;
-                    case 10:Pages49(block,origin,ref t21);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 10:Zoom138Roots(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 11:YardRules(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 12:Lots10Trees(block);FortCrossing(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 13:RiverAtlasTile(block);Load13.Next(Load13.AttachPages,ref t21);break;
+                    case 14:Zoom138Footprints(block,origin);Load13.Next(Load13.AttachPages,ref t21);break;
                     default:
                         building49=null;
                         if(!block.root.activeSelf)block.root.SetActive(true);
                         FinishBlock49(block,origin,ref t21);
+#if AMHERST_TESTS
+                        Zoom138Step(cell,phase49-1,zoom138Start);
+#endif
                         return true;
                 }
+#if AMHERST_TESTS
+                Zoom138Step(cell,phase49-1,zoom138Start);
+#endif
                 if(!slice)continue;
 #if AMHERST_TESTS
                 if(hitch131Compare)break;
@@ -863,7 +876,9 @@ namespace Amherst
                     1=>.0014,
                     4 when tile.surfaces!=null=>tile.surfaces.vertexCount>65535?.00235:.00065,
                     8 when tile.posts30!=null=>.0015,
-                    10=>.0011,11=>.00145,_=>.00035
+                    10=>.00075,11 when block.grove.Count>1000=>.0021,
+                    11=>.00065,13 when riverTiles.ContainsKey(cell)=>.0023,
+                    15=>.00145,_=>.00035
                 };
                 if(Time.realtimeSinceStartupAsDouble+reserve>=until)break;
             }while(true);
@@ -1036,17 +1051,16 @@ namespace Amherst
             RestoreTreePits(block,pits);
             Load13.Next(Load13.AttachTrees,ref t21);
         }
-        void Pages49(Block block,Vector2 origin,ref long t21){
+        void Zoom138Roots(Block block,Vector2 origin){
             var tile=block.tile;
             var pits=tile.scratch.pits44;
             PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
             StampRoots(block,origin);PitStage(block,pits,"curb margin mask");
             PitReport(block,pits);
-            YardRules(block);
-            Lots10Trees(block);
-            FortCrossing(block);
-            RiverAtlasTile(block);
+        }
+        void Zoom138Footprints(Block block,Vector2 origin){
+            var tile=block.tile;
             // Wild crowns over a sidewalk can be culled by StampMargins.
             // Keep placement order and geometry unchanged. Reconcile only
             // the orchard footprints appended above, after all filtering.
@@ -1254,23 +1268,33 @@ namespace Amherst
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
+        partial void Zoom138Begin(bool reset=false);
+        partial void Zoom138Mark(string part);
         public void Draw(Camera cam){
             if(Valley.Headless)return;
+            Zoom138Begin(true);
             Patches21Stop();
+            Zoom138Mark("patches-stop");
             long t21=Load13.Begin();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();
             bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
+            Zoom138Mark("grove-start");
             RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
+            Zoom138Mark("roadside-plants");
 #if AMHERST_TESTS
             if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
 #endif
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
+            Zoom138Begin();
             FortReflection(eye);
+            Zoom138Mark("fort-reflection");
             WaterUpdate(cam);
+            Zoom138Mark("water-update");
             StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
+            Zoom138Mark("stand-homes");
             if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset(eye);
             sales124?.SubmitLots124(this,eye,planes);
@@ -1295,17 +1319,25 @@ namespace Amherst
                         foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
                 Load13.Next(Load13.DrawKit,ref t21);
             }
-            FrontDraw22(cam);
+            Zoom138Begin();
+            FrontDraw22(cam);Zoom138Mark("fronts");
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
+            Zoom138Mark("fleet");
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
+            Zoom138Mark("grove-take");
             DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
+            Zoom138Mark("tree-shadows");
             HomesBegin();
+            Zoom138Mark("homes-begin");
             DrawHooks(cam);
             t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
-            HomesDraw(cam);
+            Zoom138Begin();
+            HomesDraw(cam);Zoom138Mark("homes-draw");
             WetDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
+            Zoom138Mark("wet-draw");
             LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
             Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
+            Zoom138Begin();
             foreach(var batch in visible){
                 int start=0;
                 while(start<batch.Value.Count){
@@ -1321,9 +1353,12 @@ namespace Amherst
                     start+=count;
                 }
             }
+            Zoom138Mark("batches");
             Forest21Take();
             Load13.End(Load13.DrawBatches,t21);
+            Zoom138Mark("forest-take");
             Patches21Start(eye);
+            Zoom138Mark("patches-start");
         }
         void OnDestroy(){
             FrontRelease22();

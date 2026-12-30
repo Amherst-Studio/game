@@ -72,29 +72,31 @@ namespace Amherst
                 }
             }
         }
+        static readonly Vector2 Zoom138Shore=new Vector2(-177,-2884);
         void RenderPlants(Camera cam){
             Vector2 eye=new Vector2(cam.transform.position.x,-cam.transform.position.z);
+            // Only seeds within 48 m produce plants. Allow 29 m of draw range and .25 m of jitter.
+            if((eye-Zoom138Shore).sqrMagnitude>78*78){
+                if(grassCell.x!=int.MaxValue){
+                    // Release retired tiles when the camera leaves the shore.
+                    foreach(var patch in patches)patch.tile=null;
+                    grassCell=new Vector2Int(int.MaxValue,0);
+                }
+                return;
+            }
             var at=Vector2Int.FloorToInt(eye/6);
             if(grassCell!=at||pendingGrass){
                 grassCell=at;
                 int index=0;pendingGrass=false;
                 for(int j=at.y-5;j<=at.y+5;j++)for(int i=at.x-5;i<=at.x+5;i++){
                     var center=new Vector2(i+.5f,j+.5f)*6;
-                    var tile=Tile(center);
                     int slot=Slot(j)*11+Slot(i);
                     var patch=ordered[index++]=patches[slot]??(patches[slot]=new Patch());
                     var key=new Vector2Int(i,j);
+                    // A corner of the seed square can be 4.25 m closer than its center.
+                    if((center-Zoom138Shore).sqrMagnitude>53*53){patch.Reset(key,null);continue;}
+                    var tile=Tile(center);
                     if(tile==null){pendingGrass=true;patch.Reset(key,null);continue;}
-                    // 3515's two low rear stairs, south pad and public walk.
-                    // Each is inside the same source tile as its grass patch.
-                    bool grove=(i==22&&j>=-68&&j<=-67)||(i==23&&j==-66)||
-                        (i==24&&j>=-67&&j<=-66);
-                    // Village Park 3528 owns the stair triangles east of
-                    // the tile seam even where the feet land to its west.
-                    bool court=i>=23&&i<=29&&j>=-80&&j<=-73;
-                    if(i==23&&j==-78&&!active.ContainsKey(new Vector2Int(1,-4))){
-                        pendingGrass=true;patch.Reset(key,null);continue;
-                    }
                     if(patch.cell==key&&patch.tile==tile)continue;
                     patch.Reset(key,tile);
                     var road=Data.Nearest(tile,center);
@@ -105,7 +107,7 @@ namespace Amherst
                         var p=new Vector2(i+R(),j+R())*6;
                         var c=tile.At(p);
                         if(c.a==2||c.g<120||c.g<=c.r||c.g<=c.b*1.7f||RiverOpening(p)||MownField(p)||OverSchoolWalk(p))continue;
-                        bool shore=(p-new Vector2(-177,-2884)).sqrMagnitude<2300;
+                        bool shore=(p-Zoom138Shore).sqrMagnitude<2300;
                         bool border=shore||c.a==9||c.a==10||c.a==13;
                         if(!border){
                             var neighbor=tile.At(p+new Vector2(2,-2));
@@ -137,7 +139,7 @@ namespace Amherst
                         // Consume the same random sequence on every visit to a patch.
                         for(int q=0;q<count;q++){
                             var position=p+new Vector2(R()-.5f,R()-.5f)*.34f;
-                            if(!clear)continue;
+                            if(sprig||!clear)continue;
                             if(Groundwork.Paved(tile.ground,position-Origin(tile.cell),.15f))continue;
                             if(field!=null){
                                 int px=1+Mathf.FloorToInt((position.x-tile.cell.x*Size)*2);
@@ -145,30 +147,7 @@ namespace Amherst
                                 int k4=4*(py*290+px);
                                 if((field[k4+1]&1)!=0||field[k4+2]>=65||field[k4+3]>=65)continue;
                             }
-                            // Test only the two low rear steps, shared walk
-                            // and parking. Preserve the draws and grass in
-                            // the gaps, islands and under elevated decks.
-                            if(court){
-                                float x=position.x,z=position.y;
-                                bool foot=x>140&&x<141.3f&&z> -466&&z< -464||
-                                    x>146&&x<147&&z> -474&&z< -473;
-                                bool path=x>153&&x<155&&z> -435&&z< -432||
-                                    x>166&&x<169&&z> -476&&z< -471;
-                                bool bay=x>172&&x<178&&z> -449&&z< -439;
-                                if((foot||path||bay)&&WalkLift(position)>.001f)continue;
-                            }
-                            if(grove){
-                                float x=position.x,z=position.y;
-                                bool pad=x>138&&x<140&&z> -392&&z< -389;
-                                bool link=x>147&&x<150&&z> -401.24f&&z< -391.6f;
-                                bool step=x>135.8f&&x<136.4f&&z> -400.2f&&z< -399.5f;
-                                if((pad||link||step)&&WalkLift(position)>.001f)continue;
-                                // Leave a short mown approach at the right foot
-                                // of 3828. Test the first riser 24 cm inwards.
-                                if(x>132&&x<132.42f&&z> -404.2f&&z< -403.5f&&
-                                   WalkLift(position+new Vector2(.24f,-.04f))>.001f)continue;
-                            }
-                            if(!sprig)patch.Add(type,Matrix4x4.TRS(Data.World(position,-.012f),Quaternion.Euler(0,rot+q*73,0),
+                            patch.Add(type,Matrix4x4.TRS(Data.World(position,-.012f),Quaternion.Euler(0,rot+q*73,0),
                                 new Vector3(scale*1.2f,scale*(border?1.12f:.78f),scale)),wild[type].ext);
                         }
                     }

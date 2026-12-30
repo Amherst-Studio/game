@@ -16,6 +16,18 @@ namespace Amherst
         readonly int[] selfie132Decoded=new int[Selfie132Seats];
         double selfie132FilmMs,selfie132FilmMax,selfie132DecodeMax;
 
+        int selfie138Video=Selfie132All;
+        struct Selfie138Time {
+            int count;
+            double total,peak;
+            internal void Add(long start,long end){
+                double ms=(end-start)*1000d/Stopwatch.Frequency;
+                total+=ms;peak=Math.Max(peak,ms);count++;
+            }
+            public override string ToString()=>$"{total/Math.Max(1,count):F3}/{peak:F3}({count})";
+        }
+        Selfie138Time selfie138Aim,selfie138Render,selfie138Mirror,selfie138Submit,selfie138Encode,selfie138Queue;
+
         static double Selfie132Ms(long start)=>(Stopwatch.GetTimestamp()-start)*1000d/Stopwatch.Frequency;
 
         // Supply consent only in the isolated picture probe. The call UI has its own test.
@@ -122,9 +134,21 @@ namespace Amherst
             Place(start,bearing);
             yield return Selfie132Sample("driver");
             Require(selfie132Mounted&&!Selfie132Arm,"selfie132 driver hand");
+            var eyes=EyesTalk32(activePerson);
+            var ray=selfie132Eye-eyes;
+            Require(ray.magnitude<=.411f,"selfie132 lens outside seat");
+            var panel=new GameObject("Selfie132 cabin panel");
+            panel.transform.SetPositionAndRotation(eyes+ray.normalized*.29f,Quaternion.LookRotation(ray));
+            panel.AddComponent<BoxCollider>().size=new Vector3(.25f,.25f,.02f);
+            yield return new WaitForFixedUpdate();
+            Require(Selfie138Sweep(eyes,ray.normalized,.41f,.41f)<.24f,"selfie132 cabin obstruction");
+            Destroy(panel);
             Valley.RequestHour(23,true);
             Talk16ProbeStand(start,bearing);
             yield return Selfie132Sample("night");
+            yield return Selfie138HangUp();
+            selfie138Video=1;
+            yield return Selfie132Sample("reopened");
         }
 
         bool Selfie132Apart(int expected){
@@ -139,8 +163,67 @@ namespace Amherst
             return true;
         }
 
+        IEnumerator Selfie138HangUp(){
+            var camera=selfie132Camera;
+            var preview=selfie132Preview;
+            var target=selfie132Target;
+            var encoder=selfie132Encoder;
+            var pictures=new Texture2D[Selfie132Seats];
+            for(int i=0;i<Selfie132Seats;i++)pictures[i]=selfie132Streams?[i]?.texture;
+            selfie138Video=0;
+            Selfie138Changed(0,0);
+            double end=Coop16Now+6;
+            do{
+                Selfie132Tick(Time.unscaledDeltaTime);
+                yield return null;
+            }while((selfie138ReleaseAt>0||target||encoder!=null&&encoder.reading)&&Coop16Now<end);
+            Require(!camera&&!preview&&!target&&!selfie132Lens&&selfie132Encoder==null&&
+                selfie132Request==null&&(encoder==null||!encoder.reading),"selfie132 capture retained");
+            foreach(var texture in pictures)Require(!texture,"selfie132 received picture retained");
+            Debug.Log("PROBE PASS selfie132 released camera, targets, encoder and pictures");
+        }
+
+        IEnumerator Selfie138Sync(int stage){
+            yield return Coop16Stage(stage,20);
+            Require(coop16On&&Selfie132TestMask()==3&&coop16PeerStage>=coop29Part*256+stage,
+                "selfie132 missing peer at stage "+stage);
+        }
+
+        IEnumerator Selfie138Reopen(int me){
+            yield return Selfie138HangUp();
+            yield return Selfie138Sync(2);
+            // First reopen as a receive-only guest with no lens to own cleanup.
+            selfie138Video=1;
+            int before=selfie132Decoded[0];
+            double end=Coop16Now+20;
+            while(Coop16Now<end&&coop16On&&(me==0?!Selfie132Picture(0):selfie132Decoded[0]==before))
+                yield return null;
+            Require(Selfie132Picture(0)&&(me==0||!selfie132Camera&&selfie132Decoded[0]>before),
+                "selfie132 viewer reopen");
+            yield return Selfie138Sync(3);
+            yield return Selfie138HangUp();
+            yield return Selfie138Sync(4);
+            before=selfie132Decoded[1-me];
+            selfie138Video=3;
+            end=Coop16Now+20;
+            while(Coop16Now<end&&coop16On&&(!Selfie132Picture(me)||selfie132Decoded[1-me]==before))
+                yield return null;
+            Require(Selfie132Picture(me)&&Selfie132Picture(1-me)&&selfie132Decoded[1-me]>before,
+                "selfie132 two-way reopen");
+            yield return Selfie138Sync(5);
+            // Let the guest see the host's acknowledgment before disconnecting.
+            if(me==0)Coop16Reached(6);
+            else{
+                end=Coop16Now+20;
+                while(coop16On&&coop16PeerStage<coop29Part*256+6&&Coop16Now<end)yield return null;
+                Require(coop16PeerStage>=coop29Part*256+6,"selfie132 missing host acknowledgment");
+            }
+            Debug.Log("PROBE PASS selfie132 viewer and two-way reopen");
+        }
+
         IEnumerator Selfie132Group(){
             selfie132Dedicated=coop16ServerOn||coop16Duo>0;
+            if(!selfie132Dedicated)coop16Probing=true;
             int expected=selfie132Dedicated?6:7;
             double deadline=Coop16Now+210;
             while((!coop16On||Selfie132TestMask()!=expected)&&Coop16Now<deadline)yield return null;
@@ -191,20 +274,27 @@ namespace Amherst
                 while(selfie132Decoded[other]==then&&Coop16Now<deadline){
                     Selfie132Tick(Time.unscaledDeltaTime);yield return null;
                 }
-                Require(selfie132Decoded[other]>then,"selfie132 remaining call stalled");
+                Require(coop16On&&selfie132Decoded[other]>then&&Selfie132Picture(other),"selfie132 remaining call stalled");
+                Debug.Log($"selfie132 post-departure seat={me} peer={other} decoded={then}->{selfie132Decoded[other]}");
+                yield return Selfie138Sync(1);
             }
             Debug.Log("PROBE PASS selfie132 departure");
+            if(!selfie132Dedicated)yield return Selfie138Reopen(me);
             if(!coop16Client)yield return new WaitForSecondsRealtime(3);
         }
 
         IEnumerator Selfie132Probe(bool multi){
             Require(coop16ServerOn||!Valley.Headless,"selfie132 needs graphics on players");
+            bool probing=coop16Probing;
+            selfie138Video=Selfie132All;
             selfie132Testing=true;
             try{
                 if(multi)yield return Selfie132Group();
                 else yield return Selfie132Solo();
+                Debug.Log($"selfie132 mean/max_ms(count) aim={selfie138Aim} URP={selfie138Render} mirror={selfie138Mirror} readback_submit={selfie138Submit} JPEG={selfie138Encode} queue={selfie138Queue}");
                 Debug.Log($"PROBE PASS selfie132 films={selfie132Films} mean_ms={selfie132FilmMs/Math.Max(1,selfie132Films):F3} max_ms={selfie132FilmMax:F3} over_1.2_ms={selfie132Over} decode_max_ms={selfie132DecodeMax:F3}");
             }finally{
+                coop16Probing=probing;
                 selfie132Testing=false;
                 Selfie132Clear();
             }

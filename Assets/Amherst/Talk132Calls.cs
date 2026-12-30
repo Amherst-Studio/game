@@ -95,7 +95,7 @@ namespace Amherst
             if(caller>=0&&ticket!=talk132Ticket)talk132RingAt=0;
             if(caller<0&&talk132Incoming>=0)voice14?.Ringback(false);
             if(to!=talk132Outgoing)voice14?.Ringback(to>=0&&!silent14);
-            if((talk132Video&~video)!=0)Selfie132Clear();
+            if(talk132Video!=video||talk132Call!=group)Selfie138Changed(group,video);
             talk132Call=group;talk132Video=video;talk132Ticket=ticket;
             talk132Incoming=caller;talk132Outgoing=to;talk132RingingVideo=camera;
             if(ended){
