@@ -33,6 +33,7 @@ namespace Amherst
             if(!Valley.Headless){
                 stripes39=new Material(Resources.Load<Shader>("GroundLayers/Stripe39")){name="Stripe39"};
                 stripes39.SetTexture("_BaseMap",swatches);
+                stripes39.SetFloat("_Chips",1.28f);
                 stripes39.SetFloat("_Smoothness",.3f);
             }
             print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
