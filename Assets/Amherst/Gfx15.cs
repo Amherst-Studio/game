@@ -354,14 +354,13 @@ namespace Amherst
         // Townsfolk past the rigged ones are drawn one by one: with last frame's pose they leave no trail behind them.
         sealed partial class Folk{
             internal Matrix4x4 gfx15Was;
-            internal int gfx15Frame=-9,blur129Tier,blur129Head,blur129Id;
+            internal int gfx15Frame=-9,blur129Tier,blur129Id;
         }
-        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,int head,out int previousHead){
-            bool same=!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
+        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,bool valid){
+            bool same=valid&&!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
                 (f.gfx15Was.GetPosition()-now.GetPosition()).sqrMagnitude<1;
             var was=same?f.gfx15Was:now;
-            previousHead=same?f.blur129Head:head;
-            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;f.blur129Head=head;
+            f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;
             return new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=was};
         }
     }

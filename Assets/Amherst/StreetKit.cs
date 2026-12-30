@@ -26,6 +26,8 @@ namespace Amherst
         int frame;                  // the frame Draw last ran
         public int drawn;
         internal int blur129Wearer;
+        internal MeshRenderer smear180Hat;
+        internal bool smear180HatValid;
         readonly Blur129.Slot[][] blur129Slots=new Blur129.Slot[(int)Item.Count*palette.Length][];
         public bool Build(){
             root=new GameObject("Street kit").transform;
@@ -190,6 +192,10 @@ namespace Amherst
             int n=used[k];
             if(n>=Batch)return;
             var view=n<pool.Count?pool[n]:Make(k,pool);
+            if(item is Item.Beanie or Item.Hood){
+                smear180Hat=view;
+                smear180HatValid=view.enabled&&blur129Slots[k][n].Smear180Same(this,blur129Wearer);
+            }
             blur129Slots[k][n].Pose(view,pose,view.enabled,this,blur129Wearer);
             var t=view.transform;
             t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=pose.lossyScale;
