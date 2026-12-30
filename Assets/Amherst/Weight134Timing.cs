@@ -9,7 +9,7 @@ namespace Amherst
 
         long handoff236Build,handoff236Pose;
         void Handoff236Print(long begin){
-            UnityEngine.Debug.Log(Move10F($"handoff236 build={Move10Ms(handoff236Build):F2}ms pose={Move10Ms(handoff236Pose):F2}ms begin={Move10Ms(begin):F2}ms frame={UnityEngine.Time.frameCount}"));
+            UnityEngine.Debug.Log(Move10F($"handoff236 build={Move10Ms(handoff236Build):F2}ms pose={Move10Ms(handoff236Pose):F2}ms begin={Move10Ms(begin):F2}ms frame={UnityEngine.Time.frameCount} traveler={traveler}"));
             handoff236Build=0;
         }
         void Weight134Spike(){
