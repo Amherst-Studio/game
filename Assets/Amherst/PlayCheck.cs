@@ -182,6 +182,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-gore80Probe",
+            "-weight134Probe",
             "-ground96Probe",
             "-day155Probe",
             "-night148Probe",
@@ -206,7 +207,7 @@ namespace Amherst
             "-gloss151Probe",
             "-first31Probe",
             "-manners22Probe",
-            "-coop16Probe","-friends85Probe",
+            "-coop16Probe","-weight134Pair","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",
@@ -569,6 +570,10 @@ namespace Amherst
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-weight134Probe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}

@@ -156,6 +156,9 @@ namespace Amherst
             Shelter28Late(dt);
             if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();arms29Props.Finish();return;}
             Street13HideOwnCar();
+            // Recoil comes before the weapon grip.
+            if(hit132Mine!=null&&Weight134OnFoot&&walker&&walker.gameObject.activeSelf)
+                Hit132Pose(hit132Mine,activePerson,stride/(Mathf.PI*2));
             Street13FightLate(dt);
             Knife20Late(dt);
             knife20Props.Finish();
@@ -164,7 +167,6 @@ namespace Amherst
             Guns27Late(dt);
             if(live81>0)DogsLate81(dt);
             if(!Life21Dedicated){
-                Street13Stagger36(dt);
                 Pose94();
                 Street13Scene32(dt);
                 Life21SlideLate32();
@@ -172,11 +174,6 @@ namespace Amherst
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
-            // Give the stick the step that crosses the deadline, even at low frame rates.
-            if(Street13Hit36&&m10Time+dt>=m10Length-.00001f){
-                // A residual shove would steer the next stride toward the blow.
-                m10State=M10.Ground;m10Time=0;m10Vel=default;
-            }
             Input81();
             if(event81!=null){gas=turn=0;run=false;return;}
             Heat21Input(ref gas,ref turn,ref run);
@@ -186,6 +183,7 @@ namespace Amherst
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
+            Hit132Clear();
             Shelter28Reset();
             StopEvent81();
             exit94=escape94=0;forceSide94=0;
@@ -245,40 +243,7 @@ namespace Amherst
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
-        Vector3 hitLeft36,hitRight36;
-        bool hitPlanted36;
-        bool Street13Hit36=>Move10Active&&m10State==M10.Stagger&&m10Length==.26f;
-
-        Vector3 Street13Plant36(BodySide leg){
-            // Catch a running foot under the hip instead of freezing it mid-stride.
-            var stance=walker.position+walker.right*(leg.sign*.12f);
-            var offset=Vector3.ProjectOnPlane(leg.ankle.position-stance,Vector3.up);
-            var foot=stance+Vector3.ClampMagnitude(offset,.15f);
-            foot.y=FootSurface(foot)+leg.heelHeight+.005f;
-            return foot;
-        }
-        void Street13Stagger36(float dt){
-            // Coop29Felt owns the impulse and recovery. Cars and falls have longer clips.
-            if(street13Outcome!=0||!Street13Hit36||walker==null||!walker.gameObject.activeSelf||activePerson==null){
-                hitPlanted36=false;return;
-            }
-            if(dt<=0)return;
-            var rig=activePerson;
-            if(!hitPlanted36||m10Time<dt){
-                hitLeft36=Street13Plant36(rig.left);
-                hitRight36=Street13Plant36(rig.right);
-                hitPlanted36=true;
-            }
-            rig.pelvis.position-=Vector3.up*Mathf.Max(Folk9Drop(rig.left,hitLeft36),Folk9Drop(rig.right,hitRight36));
-            Move10Foot(rig,rig.left,hitLeft36,0);
-            Move10Foot(rig,rig.right,hitRight36,0);
-            // Tilt with the shove and let the near shoulder turn away from contact.
-            var away=new Vector3(m10Vel.x,0,-m10Vel.y).normalized;
-            float weight=Mathf.SmoothStep(0,1,(m10Time+dt)/.065f)*Mathf.SmoothStep(1,0,(m10Time-.065f)/.195f);
-            float twist=Vector3.Dot(away,walker.right)*18-Vector3.Dot(away,walker.forward)*8;
-            rig.spine.rotation=Quaternion.AngleAxis(16*weight,Vector3.Cross(Vector3.up,away))*
-                Quaternion.AngleAxis(twist*weight,Vector3.up)*rig.spine.rotation;
-        }
+        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Weight134Wound;
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
             if(Crash8On){
