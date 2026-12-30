@@ -202,6 +202,7 @@ namespace Amherst
             yield return Swim21Put(lake+new Vector2(0,30),0);
             town.Swim21Surface(lake,out level);
             var friend=new Coop16Guest{person=traveler==1?2:1,map=lake,flags=F16Walking};
+            friend.pose.pose=14;            // what a swimmer's own game reports
             float stature=1;Vector2 moving=lake;
             Vector3 World(Vector2 p)=>new Vector3(p.x,level-1.35f*stature,-p.y);
             void Draw(float speed){

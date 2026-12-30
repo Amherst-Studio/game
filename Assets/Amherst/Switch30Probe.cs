@@ -510,8 +510,8 @@ namespace Amherst {
                     // Start a few strides inland on the stone-skipping line.
                     float d=-4;
                     while(d<18&&Swim21Depth(beach+axis*d)<.1f)d+=.25f;
-                    move10Scripted=false;
-                    Move10Put(beach+axis*(d-4),Heading(axis));
+                    yield return Swim21Visit(beach+axis*(d-4));
+                    yield return Swim21Put(beach+axis*(d-4),Heading(axis));
                 }
                 var from=player;
                 Water140Peak peak=default;
