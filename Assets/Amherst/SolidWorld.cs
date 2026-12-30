@@ -777,10 +777,16 @@ namespace Amherst
                 if(next.block==block&&next.street==yard&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
                     if(later&&!next.work.IsCompleted)return;
                     long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
+#if AMHERST_TESTS
+                    Load13.Hitch130Begin(Load13.Flight233Publish);
+#endif
                     next.work.GetAwaiter().GetResult();
                     var rest=new Solid8World(solid8.broken);
                     town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);town.Heist29Poles(rest,key,next);
                     solid8.Publish(key,next);
+#if AMHERST_TESTS
+                    Load13.Hitch130End(Load13.Flight233Publish);
+#endif
                     Load13.End(Load13.SolidCell,t);
                     Solid8Built(at,key);
                     return;
@@ -792,7 +798,13 @@ namespace Amherst
                 long t=Load13.Begin();
                 town.Patches21Stop();
                 var next=new Solid8World.CellShapes{block=block,street=yard,props=props,fabric=fabricPieces};
+#if AMHERST_TESTS
+                Load13.Hitch130Begin(Load13.Flight233Gather);
+#endif
                 town.Solid8Gather(new Solid8World(solid8.broken),key,next);
+#if AMHERST_TESTS
+                Load13.Hitch130End(Load13.Flight233Gather);
+#endif
                 next.parts=town.Solid8Parts(key);
                 solid8.next=next;solid8.nextKey=key;
                 Load13.End(Load13.SolidCell,t);

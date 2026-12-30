@@ -16,6 +16,11 @@ namespace Amherst
         readonly List<MeshRenderer> nearby = new();
         readonly List<Facade> parts = new();
         static readonly Dictionary<MeshFilter,Facade> shared = new();
+#if AMHERST_TESTS
+        // The opening keeps the landmark renderer and replaces only its mesh.
+        internal static bool Flight233Landmark(MeshFilter filter,Mesh source)=>
+            shared.TryGetValue(filter,out var facade)&&facade.Flight233Source==source&&!facade.Lost;
+#endif
         float scan;
         bool scanned;
 
@@ -99,6 +104,9 @@ namespace Amherst
         {
             readonly MeshFilter filter;
             readonly Mesh original;
+#if AMHERST_TESTS
+            internal Mesh Flight233Source=>original;
+#endif
             readonly List<PublicHall> doors=new();
             Mesh clipped;
             Geometry job;

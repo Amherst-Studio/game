@@ -155,7 +155,7 @@ namespace Amherst {
             return top;
         }
         // Freeze the denominator before the ring moves. A retired block must still count.
-        readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry)> roofs44=new();
+        readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry,bool flight233Entrance,string flight233Name)> roofs44=new();
         readonly List<(int roof,int picture,string reason)> misses49=new();
         readonly List<string> before49=new();
         readonly List<MeshFilter> meshes44=new();
@@ -217,6 +217,7 @@ namespace Amherst {
                     }
                     MeshRenderer view=record?null:CherryRoof49(pair.Key,f);
                     bool cherry49=view!=null;
+                    bool entrance=false;
                     int home=-1;
                     if(!record&&!view&&homes!=null&&f.poly!=null)for(int i=0;i<homes.sites.Count;i++){
                         var m=homes.sites[i].matrix;
@@ -229,14 +230,19 @@ namespace Amherst {
                         var mesh=filter.sharedMesh;
                         if(!mesh)continue;
                         var p=filter.transform.position;
-                        if(mesh==block.details)view=filter.GetComponent<MeshRenderer>();
+                        if(mesh==block.details||PublicHall.Flight233Landmark(filter,block.details)){
+                            view=filter.GetComponent<MeshRenderer>();
+                            entrance=mesh!=block.details;
+                        }
                         else if(f.poly!=null&&(mesh==models[38]||mesh==models[39]||mesh==models[40]||mesh==models[41]||mesh==models[42]||mesh==models[43])&&
                             (f.Contains(new Vector2(p.x,-p.z),.5f,true)||
                              f.Contains(Flight229Center(filter),.5f,true))){
-                            view=filter.GetComponent<MeshRenderer>();break;
+                            view=filter.GetComponent<MeshRenderer>();entrance=false;break;
                         }
                     }
-                    roofs44.Add((box,owner,view,home,record,cherry49));
+                    // Keep the name even if the source block retires before reporting.
+                    string flight233Name=view?view.name:record?"Fabric":home>=0?"House":"Footprint";
+                    roofs44.Add((box,owner,view,home,record,cherry49,entrance,flight233Name));
                     before49.Add(Missing49(roofs44.Count-1));
                 }
             }
@@ -266,7 +272,10 @@ namespace Amherst {
             }
             if(!active.ContainsKey(roof.key))return "block retired";
             if(!roof.view)return "no matching landmark or kit";
-            if(!Standing44(roof.view))return "block renderer hidden";
+            if(!roof.view.enabled)return "renderer disabled";
+            if(roof.view.forceRenderingOff)return "forceRenderingOff";
+            if(!roof.view.gameObject.activeInHierarchy)return "inactive hierarchy";
+            if(!roof.view.TryGetComponent(out MeshFilter filter)||!filter.sharedMesh)return "missing mesh";
             return roof.view.bounds.Intersects(roof.box)?null:"block bounds miss";
         }
         internal void CountRoofs44(Camera camera,ref int seen,ref int standing,int picture){
@@ -276,14 +285,16 @@ namespace Amherst {
                 seen++;
                 var why=Missing49(i);
                 if(why==null)standing++;
-                if(why!=null||before49[i]!=null||roofs44[i].cherry)misses49.Add((i,picture,why));
+                if(why!=null||before49[i]!=null||roofs44[i].cherry||roofs44[i].flight233Entrance)misses49.Add((i,picture,why));
             }
         }
         internal void ReportRoofs49(string flight){
             foreach(var m in misses49){
                 var r=roofs44[m.roof];
-                string layer=r.cherry?r.view.name:r.fabric?"Fabric":r.home>=0?"street home":"landmark or kit";
-                Debug.Log($"AMHERST roof49 {flight} picture={m.picture} roof={m.roof} layer={layer} block={r.key} center={r.box.center} before={before49[m.roof]??"standing"} now={m.reason??"standing"}");
+                string layer=r.cherry?"Cherry":r.fabric?"Fabric":r.home>=0?"street home":"landmark or kit";
+                string source=r.flight233Entrance?"entrance mesh replaced original":r.home>=0?$"site {r.home}":"original";
+                Debug.Log($"AMHERST roof49 {flight} picture={m.picture} roof={m.roof} name='{r.flight233Name}' layer={layer} "+
+                    $"block={r.key} center={r.box.center} source='{source}' before={before49[m.roof]??"standing"} now={m.reason??"standing"}");
             }
         }
         int drawFrame41=-1,submitted41;
@@ -772,12 +783,6 @@ namespace Amherst {
             Switch30Check(missing==0&&worst>0&&worst<=2&&worker>0,"water143 "+label+" WaterUpdate within 2 ms");
         }
         Flight168Capture flight168;
-        int flight197DoorFrame;
-        double flight197DoorMs;
-        internal void Flight197Apron(double ms){
-            flight197DoorFrame=Time.frameCount;
-            flight197DoorMs=ms;
-        }
         struct Flight197Peak {
             internal int frame;
             internal float clock,ms;
@@ -796,12 +801,12 @@ namespace Amherst {
             var step=draw;
             step.Consider(attach.name,attach.ms);
             hitch?.Flight197Phase(ref step);
-            if(flight197DoorFrame==Time.frameCount)step.Consider("door-apron",flight197DoorMs);
             for(int k=0;k<Load13.Count;k++){
                 // Skip totals and queue counts. The floor runs inside start on release.
                 if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||
                     k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early)continue;
                 double part=Load13.Ms[k];
+                if(k==Load13.Flight233Passage)part-=Load13.Ms[Load13.Flight233Door]+Load13.Ms[Load13.Flight233Facade];
                 if(k==Load13.FlightStart)part-=Load13.Ms[Load13.FlightFloor];
                 step.Consider(Load13.Names[k],part);
             }

@@ -8,12 +8,32 @@ namespace Amherst
     {
         Rooms19Live doors207Previous;
 
+#if ENABLE_MONO
+        // Compile the first occupied storefront without opening a door or spawning guests.
+        internal void Flight233Door(System.Action<System.Delegate> compile){
+            compile((System.Action)PreparePassages);
+            compile((System.Action<Rooms19Live>)Seat);
+            compile((System.Action<Rooms19Live>)Rooms128Plan);
+            compile((System.Action<Rooms19Live>)Counter125Plan);
+            compile((System.Func<Transform,Vector3,Vector3,float,float,bool,Doorway>)Doorway.Create);
+            compile((System.Func<Doorway>)gameObject.AddComponent<Doorway>);
+            compile((System.Func<HingeJoint>)gameObject.AddComponent<HingeJoint>);
+        }
+#endif
+
         // Sample after Update so the door has its current lock and peers have their rendered poses.
         void Awake()=>StartCoroutine(Doors207Passages());
         System.Collections.IEnumerator Doors207Passages(){
             while(!failed){
                 yield return null;
-                if(enabled&&!failed&&game&&live!=null)Doors207Frame();
+                if(!enabled||failed||!game||live==null)continue;
+#if AMHERST_TESTS
+                Load13.Hitch130Begin(Load13.Flight233Guests);
+#endif
+                Doors207Frame();
+#if AMHERST_TESTS
+                Load13.Hitch130End(Load13.Flight233Guests);
+#endif
             }
         }
 
@@ -47,11 +67,11 @@ namespace Amherst
                     // Warm the destination during the climb, between tile uploads.
                     if(game.Flight197Busy)break;
 #if AMHERST_TESTS
-                    double start=Time.realtimeSinceStartupAsDouble;
+                    long flight233Start=Load13.Begin();
 #endif
                     ApronLength(i,d);
 #if AMHERST_TESTS
-                    game.Flight197Apron((Time.realtimeSinceStartupAsDouble-start)*1000);
+                    Load13.End(Load13.Flight233Apron,flight233Start);
 #endif
                     yield return null;
                     if(failed||game==null)yield break;
