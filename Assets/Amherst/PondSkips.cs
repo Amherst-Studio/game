@@ -279,7 +279,7 @@ namespace Amherst {
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
             string caption;
-            if(aim)caption=Pad16Hints.Either("Press {Stones} when the marker hits green","Stones on the {Wheel} wheel when the marker is green");
+            if(aim)caption=Pad16Hints.Either("{Primary} or {Stones} when the marker hits green","Stones on the {Wheel} wheel when the marker is green");
             else if(stone.phase==SkipPhase.Flight){
                 int n=DrawStoneFlight();
                 caption=n==0?"Watch the water":n==1?"1 skip":n+" skips";

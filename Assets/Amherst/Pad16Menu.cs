@@ -63,6 +63,8 @@ namespace Amherst
             I4Slider("look-x",pad.pad16LookX,v=>pad.pad16LookX=v);
             I4Slider("look-y",pad.pad16LookY,v=>pad.pad16LookY=v);
             I4Toggle("invert",pad.pad16Invert,v=>pad.pad16Invert=v);
+            I4Slider("mouse132",pad.mouse132Speed,v=>pad.mouse132Speed=v);
+            I4Toggle("mouse-invert132",pad.mouse132Invert,v=>pad.mouse132Invert=v);
             I4Toggle("rumble",pad.pad16Rumble,v=>pad.pad16Rumble=v);
             I4Toggle("southpaw",pad.pad16Southpaw,v=>pad.pad16Southpaw=v);
             I4Toggle("hold81",pad.hold81,v=>pad.hold81=v);

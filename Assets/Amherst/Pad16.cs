@@ -108,6 +108,8 @@ namespace Amherst
         internal Vector2 pad30Jump;
         internal Gamepad pad16Virtual;
         internal float pad16Dead=.18f,pad16Curve=1.35f,pad16LookX=2.4f,pad16LookY=1.8f;
+        internal float mouse132Speed=1;
+        internal bool mouse132Invert;
         internal bool pad16Invert,pad16Rumble=true,pad16Southpaw;
         float pad16Gas,pad16Turn,pad16LookYaw,pad16LookPitch,pad16OrbitX,pad16OrbitY,pad16Zoom;
         float pad16RumbleLow,pad16RumbleHigh,pad16RumbleLeft,pad16SaveWait,pad16LostWait;
@@ -654,6 +656,8 @@ namespace Amherst
                 if(s==null)return;
                 pad16Dead=Mathf.Clamp(s.dead,.05f,.4f);pad16Curve=Mathf.Clamp(s.curve,.7f,2.2f);
                 pad16LookX=Mathf.Clamp(s.lookX,.6f,5f);pad16LookY=Mathf.Clamp(s.lookY,.6f,5f);
+                mouse132Speed=s.mouse132Speed>0?Mathf.Clamp(s.mouse132Speed,.25f,3):1;
+                mouse132Invert=s.mouse132Invert;
                 pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;hold81=s.hold81;
             }catch(Exception){}
         }
@@ -662,6 +666,7 @@ namespace Amherst
             try{
                 PlayerPrefs.SetString(Pad16.SaveKey,JsonUtility.ToJson(new Pad16Saved{
                     dead=pad16Dead,curve=pad16Curve,lookX=pad16LookX,lookY=pad16LookY,
+                    mouse132Speed=mouse132Speed,mouse132Invert=mouse132Invert,
                     invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe,hold81=hold81}));
                 PlayerPrefs.Save();
             }catch(Exception){}
@@ -669,6 +674,8 @@ namespace Amherst
 
         [Serializable] class Pad16Saved
         {
+            public float mouse132Speed=1;
+            public bool mouse132Invert;
             public bool hold81;
             public bool shiftForMe;             // manual cars shift themselves
             public float dead=.18f,curve=1.35f,lookX=2.4f,lookY=1.8f;
@@ -746,22 +753,22 @@ namespace Amherst
         internal void Pad16Look(float yaw,float up){
             if(inspecting||wheelOpen70)return;
             yaw*=Arms29LookScale;up*=Arms29LookScale;
-            if(ChaseLook32&&speed>=-1&&(yaw!=0||up!=0))look32=1.2f;
-            if(walking)heading+=yaw;else gaze+=yaw;
+            if((!walking||Pad16Riding)&&(yaw!=0||up!=0))look32=1.2f;
+            if(walking&&!Pad16Riding)heading+=yaw;else gaze+=yaw;
             Tilt70(up);
         }
         // From the eyes and over the gun a larger pitch looks up; behind the back it lifts the camera, which looks down.
         // One place turns "up" into either, so the stick and the mouse mean the same in every view.
         bool tiltUp70;
-        bool TiltUp70=>walking?onFootView||guns27Aiming:hood;
+        bool TiltUp70=>walking?onFootView||Gun132Sight:hood;
         void TiltView70(){
-            if(!guns27Aiming&&pitch>4)pitch=4;
+            if(!Gun132Sight&&pitch>4)pitch=4;
             if(TiltUp70==tiltUp70)return;
             tiltUp70=!tiltUp70;pitch=-pitch;
         }
         // Keep the same stick and mouse sensitivity when tracking an aircraft.
         void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,
-            guns27Aiming?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
+            Gun132Sight?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
         internal void Pad16Orbit(float yaw,float tiltAdd,float zoom){
             if(!inspecting)return;
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);

@@ -73,7 +73,7 @@ namespace Amherst
             if(!Coop16Runs&&Time.timeScale==1){wheelScale70=Time.timeScale;Time.timeScale=.25f;}
             if(Coop16Runs&&wheelScale70>0){if(Time.timeScale==.25f)Time.timeScale=wheelScale70;wheelScale70=0;}
             int previous76=wheelPick70,row76=wheelRows70[wheelPick70];
-            Vector2 move=Actions.Vector(Cmd.Motion);
+            Vector2 move=Mouse132Motion;
             Vector2 stick=Pad16.On?Pad16.Host.wheelStick70:Vector2.zero;
             if(stick.sqrMagnitude>.12f)wheelMouse70=stick.normalized;
             else if(move.sqrMagnitude>0)wheelMouse70=Vector2.ClampMagnitude(wheelMouse70+move/80,1);

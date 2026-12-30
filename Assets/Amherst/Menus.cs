@@ -93,6 +93,7 @@ namespace Amherst
                 SetGore80(0);mute=silent14=false;mode31=0;U4Save.Set(Mode31,"0");
                 if(Pad16.On){
                     var p=Pad16.Host;
+                    p.mouse132Speed=1;p.mouse132Invert=false;
                     p.pad16Dead=.18f;p.pad16Curve=1.35f;p.pad16LookX=2.4f;p.pad16LookY=1.8f;
                     p.pad16Invert=p.pad16Southpaw=p.pad20ShiftForMe=false;p.pad16Rumble=true;p.Pad16Save();
                 }
@@ -119,9 +120,9 @@ namespace Amherst
         void PauseMenu(){
             fromOptions74=fromPause74=false;
             i4PauseDevice=-1;
-            i4PauseKeys=new[]{"{Forward} {Left} {ReverseDrop} {Right}   /   {Up} {Previous} {Down} {Next}","{JumpBrake}   /   {Run}","{EnterExit}   /   {Guided}   /   {Knife}","{Primary} drag   /   {LookBack} {Interact}",
+            i4PauseKeys=new[]{"{Forward} {Left} {ReverseDrop} {Right}   /   {Up} {Previous} {Down} {Next}","{JumpBrake}   /   {Run}","{EnterExit}   /   {Guided}   /   {Knife}","Mouse   /   {Fire}   /   {Aim}",
                 "{Map}   /   {Journal}   /   {Activities}","{Postcard}   /   {Camera}","{Recover}   /   {TimeOfDay}   /   {Weather}",live14?"{Phone}   /   {Mute}   /   {Stats}":"{Mute}   /   {Stats}","{Inspect}   /   {Traveler}   /   {SwapCar}   /   {Paint}"};
-            i4KeyDoes=new[]{"Drive or walk","Brake or jump / run","Get in or out / guided ride / knife","Look around / turn on foot / {Interact} horn","Map / sightseeing / quests","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / switch / car / paint"};
+            i4KeyDoes=new[]{"Drive or walk","Brake or jump / run","Get in or out / guided ride / knife","Look around / fire or punch / aim","Map / sightseeing / quests","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / switch / car / paint"};
             var shortcuts=i2Root.Q("shortcuts");
             foreach(string word in i4KeyDoes){
                 var row=new VisualElement();

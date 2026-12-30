@@ -486,18 +486,18 @@ namespace Amherst
         void TriumphCamera(){
             var p=triumphShown;
             float dt=Time.unscaledDeltaTime;
-            triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
+            triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,(p.heading+gaze)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
                 var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
-                HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
+                HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg-pitch*9,(p.heading+gaze)*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }
             var back=Direction(triumphCamYaw);
             var at=TriumphMap(p.at);
             float range=4.3f+Mathf.Min(1.5f,triumphBike.Speed*.04f);
             for(float d=.8f;d<range;d+=.4f)if(town.InBuilding(at-back*d)){range=d-.4f;break;}
-            var cam=p.at+new Vector3(-back.x*range,1.75f,back.y*range);
+            var cam=p.at+new Vector3(-back.x*range,1.75f+pitch,back.y*range);
             cam.y=Mathf.Max(cam.y,data.Height(at-back*range)+.8f);
             HoldCamera(cam,p.at+new Vector3(back.x*1.6f,.95f,-back.y*1.6f),58+Mathf.Min(14,triumphBike.Speed*.3f));
         }

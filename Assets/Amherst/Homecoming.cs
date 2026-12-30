@@ -304,7 +304,7 @@ namespace Amherst
         }
         void OnDestroy(){Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
-        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
+        void OnApplicationFocus(bool active){if(!active)Mouse132Sync(true);Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
         bool preparingPlace31;
         IEnumerator PreparePlace31(Vector2 at,string stage){
             preparingPlace31=true;
@@ -523,8 +523,8 @@ namespace Amherst
             bool running=I1Held(Cmd.Run)||I1Held(Cmd.RunAlt)||runInput;
             bool moving=false;
             if(dir.sqrMagnitude>.01f){
-                dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
-                float amount=dt*FootSpeed(running);
+                dir.Normalize();if(!guns27Aiming)bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
+                float amount=dt*(guns27Aiming&&running?Gun132Pace:FootSpeed(running));
                 var p=Solid8Step(player,player+dir*amount);   // slides along what is solid
                 // Somebody in the way: step round them.
                 if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){
@@ -779,27 +779,21 @@ namespace Amherst
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
+                Mouse132Sync();
                 var mouse=wheelOpen70||testing||coop16Menu||Over14()?null:Mouse.current;
                 // Let the first stick movement cancel recentering in this frame.
                 TiltView70();
                 bool chaseLook=ChaseLook32&&speed>=-1;
-                if(chaseLook)Pad16.Look(this,dt);
-                else look32=0;
+                if(walking&&!Pad16Riding)look32=0;
+                Pad16.Look(this,dt);
                 if(inspecting)OrbitInput(mouse,dt);
-                else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
-                    Vector2 d=Actions.Vector(Cmd.Motion);
-                    if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
-                    if(walking)heading+=d.x*.005f*Arms29LookScale;
-                    else gaze+=d.x*.005f;
-                    Tilt70(d.y*.009f*Arms29LookScale);
-                }else if(!walking&&Mathf.Abs(speed)>1){
+                else if(!Mouse132Look()&&(!walking||Pad16Riding)&&(Mathf.Abs(speed)>1||Pad16Riding)){
                     look32=Mathf.Max(0,look32-dt);
                     if(look32==0){
                         gaze+=Angle(gaze,0)*Mathf.Min(1,dt*(chaseLook?1.6f:3.2f));
                         pitch=Mathf.Lerp(pitch,0,dt*(chaseLook?1.5f:3));
                     }
                 }
-                if(!chaseLook)Pad16.Look(this,dt);
                 bool forward=I1Held(Cmd.Forward)||I1Held(Cmd.Up),back=I1Held(Cmd.ReverseDrop)||I1Held(Cmd.Down);
                 bool right=I1Held(Cmd.Right)||I1Held(Cmd.Next),left=I1Held(Cmd.Left)||I1Held(Cmd.Previous);
                 float gas=Pad16.Gas((forward?1:0)-(back?1:0));
