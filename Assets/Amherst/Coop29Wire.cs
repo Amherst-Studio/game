@@ -76,7 +76,7 @@ namespace Amherst
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
             internal int? generation124;
-            internal bool parkDeck124;
+            internal int seat133Park; // Ground, bridge, east tunnel, south tunnel.
             internal int cars128Id;
             public void Write(Net16Writer w){
                 w.Byte(seat);w.I32(stamp);w.U16(flags);w.Byte(person);w.Byte(finish);w.Byte(type);w.Byte(paint);
@@ -85,8 +85,8 @@ namespace Amherst
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
                 w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
-                if(generation124.HasValue||parkDeck124){
-                    w.Byte(124);w.Byte(generation124??0);w.Bool(parkDeck124);
+                if(generation124.HasValue||seat133Park!=0){
+                    w.Byte(124);w.Byte(generation124??0);w.Byte(seat133Park);
                 }
                 if(cars128Id!=0){w.Byte(128);w.I32(cars128Id);}
                 if(!echo85&&count85==0)return;
@@ -109,11 +109,10 @@ namespace Amherst
                 parkYaw=Coop29Angle(r);lean=r.Byte();race=r.Byte();gate=r.Byte();
                 pose=default;echo85=false;count85=0;
                 if(r.Left>0&&!pose.Read(r,true))return false;
-                generation124=null;parkDeck124=false;
+                generation124=null;seat133Park=0;
                 if(r.Left>0&&r.Data[r.At]==124){
                     r.Byte();generation124=r.Byte();
-                    int deck=r.Byte();if(deck>1)return r.Ok=false;
-                    parkDeck124=deck!=0;
+                    seat133Park=r.Byte();if(seat133Park>3)return r.Ok=false;
                 }
                 cars128Id=0;
                 if(r.Left>0&&r.Data[r.At]==128){r.Byte();cars128Id=r.I32();}

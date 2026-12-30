@@ -23,9 +23,76 @@ namespace Amherst
             try{Guns27Shoot(.016f);}
             finally{camera.SetPositionAndRotation(old,turn);guns27Aiming=false;}
         }
+        void Seat133Probe(){
+            var track=new Coop16Track();
+            bool Shot(int before,int held){
+                track.Clear();
+                track.Add(1000,5,default,0,1,before);
+                track.Add(1050,5.05,default,0,1,held);
+                track.Fire128Pair(1100,2);
+                return track.Shooter34(1100,2,5.1,Vector3.up);
+            }
+            Coop16Check(Shot(3,3)&&!track.Shooter34(1099,2,5.1,Vector3.up)&&
+                !track.Shooter34(1100,2,5.1,Vector3.up*3.1f)&&!Shot(3,-1)&&!Shot(2,0),
+                "paired pistol after bat at 50 ms, rejected after fall or disarm");
+
+            var g=new Coop16Guest();
+            void Park(Vector2 point,int layer,Overpasses.Deck deck,float height){
+                var packet=new Coop29Player{generation124=0,parkX=point.x,parkY=point.y,seat133Park=Seat133Park(layer,deck)};
+                var w=new Net16.Net16Writer(256);
+                packet.Write(w);
+                Coop29Player copy=default;
+                bool read=copy.Read(new Net16.Net16Reader().Set(w.Data,0,w.Length));
+                g.parkedMap=new Vector2(copy.parkX,copy.parkY);
+                Seat133Parked(g,copy.seat133Park);
+                ParkPose124(g,out var at,out var turn);
+                Seat133Surface(g.parkedMap,height,out var road,out var site);
+                Coop16Check(read&&road==deck&&g.parkDeck124==deck&&g.seat133Interior==layer&&
+                    site.Surface==TunnelLevel(layer)&&Mathf.Abs(at.y+.012f-height)<.03f&&
+                    (turn*Vector3.up).y>.8f,"parked body and collision floor "+layer,at.ToString());
+            }
+            var tunnels=data.tunnels;
+            var cross=tunnels.east.Axis(tunnels.south.Center(tunnels.east.Center(tunnels.east.lip)));
+            var bridge=data.spans.spans[0];
+            Park(bridge.Center,0,bridge,data.spans.Position(bridge.Center,bridge).y);
+            Park(cross,0,null,data.Height(cross));
+            var oldPlayer=player;var oldSite=boltwoodPose;var oldFloor=floor;
+            var oldRide=rideCar14;bool oldAboard=aboard14;
+            int id=Coop16Me==0?1:0;
+            var oldGuest=coop16Guests[id];
+            try{
+                floor=null;player=cross;
+                foreach(var bore in new[]{tunnels.east,tunnels.south}){
+                    Park(bore.Axis(bore.lip+5),InteriorLayer(bore.level),null,bore.floor);
+                    Park(cross,InteriorLayer(bore.level),null,bore.floor);
+                    boltwoodPose=bore.At(cross);
+                    Coop16Check(Seat133Reach(cross,bore.floor)&&!Seat133Reach(cross,data.Height(cross))&&
+                        !Seat133Reach(cross,bore.East?tunnels.south.floor:tunnels.east.floor),"only the same bore is reachable");
+                    boltwoodPose=default;
+                    Coop16Check(!Seat133Reach(cross,bore.floor),"no boarding from the hill");
+                }
+                if(coop16ServerOn)return;
+                player=oldPlayer;
+                aboard14=true;
+                rideCar14=new Neighbor{type=Cars18.Hatchback,lane=player,forward=Vector2.up};
+                var pose=CarPose14(rideCar14);
+                bool Hired(int who)=>Door127Car(who,out var at,out _,out int shape,out var model,out bool sports)&&
+                    at==pose.GetPosition()&&shape==rideCar14.type&&!model&&!sports;
+                coop16Guests[id]=g;
+                g.here=g.heard=true;g.flags=F16Riding|F16Coupe|F16Parked;g.ride=64;
+                g.type=rideCar14.type;g.shape78=-1;g.at=pose.GetPosition();g.shell=car;
+                bool near=Hired(id);
+                g.shell=null;
+                Coop16Check(near&&Hired(id)&&Hired(Coop16Me),"phone doors use hired body with or without the coupe");
+            }finally{
+                player=oldPlayer;floor=oldFloor;boltwoodPose=oldSite;
+                rideCar14=oldRide;aboard14=oldAboard;coop16Guests[id]=oldGuest;
+            }
+        }
         // All peers, including a headless authority, use the same barriers. A
         // third player observes from the side and must never receive the harm.
         IEnumerator Coop29ShotsProbe(bool lead){
+            Seat133Probe();
             // A later pose can overtake reliable fire, even when both land in one frame.
             var history=new Coop16Track();
             history.Add(1000,5,default,0,1,39);
