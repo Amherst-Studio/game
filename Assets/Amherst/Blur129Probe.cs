@@ -93,6 +93,15 @@ namespace Amherst
                 scratch.CopyTo(points);
             }
 
+            // Renderer bounds cover a whole stride, even on a single eyelash.
+            internal void Smear189Box(Matrix4x4 clip,ref Vector2 low,ref Vector2 high){
+                foreach(int i in indices){
+                    var v=clip.MultiplyPoint(points[i]);
+                    low=Vector2.Min(low,v);
+                    high=Vector2.Max(high,v);
+                }
+            }
+
             // Prefer the camera side of the limb so rounding lands inside its silhouette.
             internal void Danny167Aim(Matrix4x4 pose,Vector3 target,ref float best,ref Vector3 aim){
                 foreach(int index in indices){

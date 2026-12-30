@@ -374,7 +374,211 @@ namespace Amherst
             return outside;
         }
 
-        IEnumerator Skin157Probe(){
+        bool smear189Passed;
+        int smear189Failures;
+
+        IEnumerator Smear189Walker(Vector2 center){
+            var end=new WaitForEndOfFrame();
+            var timing=Time.captureDeltaTime;
+            try{
+                Time.captureFramerate=60;
+                smear180Walking=true;
+                FolkClear();
+                float floor=data.Height(center)+12;
+                var eye=new Vector3(center.x,floor+1.48f,-center.y);
+                HoldCamera(eye,eye+Vector3.forward,50);CutHistory();
+                var mark=center+Vector2.down*2;
+                var f=Model105(0,mark,Mathf.PI*.72f,Cut104.Original);
+                f.rig=3;f.state=FolkState.Walking;f.act=Doing.None;
+                f.pace=1;f.speed=1.12f;f.vel=Vector2.right*f.speed;
+                f.lift=floor-data.Height(mark);
+                // Keep the same walker in the close expression set while the shapes upload.
+                double until=Time.realtimeSinceStartupAsDouble+12;
+                while((f.near<0||!Face127Ready(folkPool[f.near]))&&Time.realtimeSinceStartupAsDouble<until)
+                    yield return end;
+                Require(f.near>=0&&Face127Ready(folkPool[f.near]),"smear189 missing shaped walker");
+                var rig=folkPool[f.near];
+                void Walk(int step){
+                    f.map=mark+Vector2.right*(step*f.speed/60);
+                    f.lift=floor-data.Height(f.map);
+                    f.phase=Mathf.Repeat(f.phase+f.speed/(60*Folk9Stride(f)),1);
+                }
+                // Restart each take at the same distance, well before the sampled frames.
+                yield return Smear189Measure(rig,"walker",Walk);
+            }finally{smear180Walking=false;Time.captureDeltaTime=timing;FolkClear();}
+        }
+
+        sealed class Smear189Part
+        {
+            internal readonly Renderer view;
+            internal readonly SkinnedMeshRenderer skin;
+            internal readonly bool off,live;
+            internal readonly int layer;
+            internal readonly string name;
+            internal Blur129Surface now,prior;
+            internal Matrix4x4 pose,last;
+            internal Smear189Part(Renderer r,int index){
+                view=r;skin=r as SkinnedMeshRenderer;
+                name=r.name+"#"+index;
+                off=r.forceRenderingOff;layer=r.gameObject.layer;
+                var mesh=skin?skin.sharedMesh:r.TryGetComponent<MeshFilter>(out var filter)?filter.sharedMesh:null;
+                live=mesh&&r.enabled&&!off&&r.gameObject.activeInHierarchy&&r.shadowCastingMode!=ShadowCastingMode.ShadowsOnly;
+                if(live&&!skin)now=prior=new Blur129Surface(mesh);
+                var line=new System.Text.StringBuilder($"SMEAR189 {name} mesh={(mesh?mesh.name:"none")}");
+                if(mesh){
+                    line.Append($" vertices={mesh.vertexCount} shapes={mesh.blendShapeCount}");
+                    for(int i=0;i<mesh.blendShapeCount;i++)line.Append(" "+mesh.GetBlendShapeName(i));
+                    foreach(var a in mesh.GetVertexAttributes())
+                        line.Append($" {a.attribute.ToString().ToUpperInvariant()}:{a.format}x{a.dimension}@stream{a.stream}");
+                }
+                line.Append($" root={(skin&&skin.rootBone?skin.rootBone.name:"none")} mode={r.motionVectorGenerationMode}"+
+                    $" skinnedMV={skin&&skin.skinnedMotionVectors} updateOffscreen={skin&&skin.updateWhenOffscreen}"+
+                    $" visible={r.isVisible} enabled={r.enabled} active={r.gameObject.activeInHierarchy} off={off} block={r.HasPropertyBlock()}");
+                var tag=new ShaderTagId("LightMode");
+                foreach(var m in r.sharedMaterials){
+                    if(!m||!m.shader){line.Append(" shader=none");continue;}
+                    bool pass=false;
+                    for(int p=0;p<m.passCount;p++)pass|=m.shader.FindPassTagValue(p,tag).name=="MotionVectors";
+                    line.Append($" shader={m.shader.name} MotionVectors={pass} enabled={m.GetShaderPassEnabled("MotionVectors")}");
+                }
+                Debug.Log(line.ToString());
+            }
+            internal void Sample(Mesh baked,System.Collections.Generic.List<Vector3> scratch){
+                last=pose;pose=view.transform.localToWorldMatrix;
+                if(!skin)return;
+                (prior,now)=(now,prior);
+                skin.BakeMesh(baked,false);
+                if(now==null||now.danny167Source!=skin.sharedMesh)now=new Blur129Surface(baked,skin.sharedMesh);
+                now.Danny167Pose(baked,scratch);
+            }
+        }
+
+        IEnumerator Smear189Measure(CastRig actor,string label,Action<int> walk){
+            var end=new WaitForEndOfFrame();
+            var eye=shotEye;var rotation=shotRotation;float fov=shotFov;
+            var mask=lens.cullingMask;
+            float scale=gfx15Asset?gfx15Asset.renderScale:1;
+            int width=(int)(lens.pixelWidth*scale),height=(int)(lens.pixelHeight*scale);
+            var size=new Vector2(width,height);
+            var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
+            var baked=new Mesh();
+            var scratch=new System.Collections.Generic.List<Vector3>();
+            RTHandle target=null;
+            var views=actor.body.GetComponentsInChildren<Renderer>(true);
+            var parts=new Smear189Part[views.Length];
+            var face=actor.person.skin;
+            var saved=new MaterialPropertyBlock();
+            face.GetPropertyBlock(saved);
+            bool skinned=face.skinnedMotionVectors;
+            var origin=lens.nonJitteredProjectionMatrix.MultiplyPoint(lens.worldToCameraMatrix.MultiplyPoint3x4(Vector3.zero));
+            Debug.Log($"SMEAR189 {label} camera={eye:F3} at={actor.body.position:F3} screen={width}x{height} originPx={Pixel(origin):F2}");
+            Vector2 Pixel(Vector3 ndc)=>Vector2.Scale(size,new Vector2(ndc.x+1,ndc.y+1)*.5f);
+            for(int i=0;i<views.Length;i++)parts[i]=new Smear189Part(views[i],i);
+            try{
+                Require(vectors.Create(),"smear189 motion target");
+                target=RTHandles.Alloc(vectors);
+                blur130Pass=new Blur130VectorPass(this,target);
+                blur130Missing=null;blur129Capture=true;
+                RenderPipelineManager.beginCameraRendering+=Blur130Capture;
+                // Exclude traffic and other walkers even in holes between strands.
+                foreach(var part in parts)if(part.live)part.view.gameObject.layer=30;
+                lens.cullingMask=1<<30;
+                IEnumerator Take(Smear189Part only,string name,bool control=false){
+                    foreach(var p in parts)if(p.live)p.view.forceRenderingOff=only!=null&&only!=p;
+                    bool Draw(Smear189Part p)=>p.live&&(only==null||only==p);
+                    bool wide=false;
+                    float worst=-1,peak=0,expected=0;
+                    Vector2 actual=default,want=default,where=default;
+                    int samples=0,shaped=0;
+                    for(int frame=-8;frame<6;frame++){
+                        walk?.Invoke(frame);
+                        yield return end;
+                        if(frame< -1)continue;
+                        foreach(var p in parts)if(Draw(p))p.Sample(baked,scratch);
+                        if(frame<0)continue;
+                        Require(blur129Copied==Time.frameCount,blur130Missing??"smear189 missing motion");
+                        if(Face127Ready(actor))shaped++;
+                        var projection=lens.nonJitteredProjectionMatrix;
+                        var view=lens.worldToCameraMatrix;
+                        Vector2 low=Vector2.one,high=-Vector2.one;
+                        foreach(var p in parts)if(Draw(p))p.now.Smear189Box(projection*(view*p.pose),ref low,ref high);
+                        var lo=Pixel(low);var hi=Pixel(high);
+                        if(hi.x<=lo.x||hi.y<=lo.y){
+                            // Shoes and trousers are outside the original portrait.
+                            if(wide||walk!=null)break;
+                            wide=true;
+                            HoldCamera(eye,actor.pelvis.position,75);CutHistory();
+                            frame=-9;continue;
+                        }
+                        int x=Mathf.Max(0,Mathf.FloorToInt(lo.x)-2),y=Mathf.Max(0,Mathf.FloorToInt(lo.y)-2);
+                        int w=Mathf.Min(width,Mathf.CeilToInt(hi.x)+2)-x,h=Mathf.Min(height,Mathf.CeilToInt(hi.y)+2)-y;
+                        var read=AsyncGPUReadback.Request(vectors,0,x,w,y,h,0,1,TextureFormat.RGFloat);
+                        read.WaitForCompletion();
+                        Require(!read.hasError,"smear189 motion readback");
+                        var pixels=read.GetData<Vector2>();
+                        float max=-1;
+                        int index=0;
+                        for(int i=0;i<pixels.Length;i++){
+                            float sq=Vector2.Scale(size,pixels[i]).sqrMagnitude;
+                            if(!float.IsFinite(sq)){max=float.PositiveInfinity;index=i;break;}
+                            if(sq>max){max=sq;index=i;}
+                        }
+                        var measured=Vector2.Scale(size,pixels[index]);
+                        var pixel=new Vector2(x+index%w+.5f,y+index/w+.5f);
+                        // Compare the winning pixel with the same triangle in the preceding pose.
+                        var local=projection.inverse.MultiplyPoint(new Vector3(2*pixel.x/width-1,2*pixel.y/height-1,0));
+                        var ray=new Ray(lens.transform.position,lens.cameraToWorldMatrix.MultiplyVector(local));
+                        var old=Vector3.zero;
+                        float depth=float.PositiveInfinity;
+                        foreach(var p in parts)if(Draw(p)&&p.now.danny167Source==p.prior.danny167Source)
+                            p.now.Hit(ray,p.pose,p.last,ref depth,ref old,p.prior);
+                        var predicted=Vector2.zero;
+                        if(float.IsFinite(depth)){
+                            predicted=pixel-Pixel(projection.MultiplyPoint(view.MultiplyVector(old)));
+                        }else if(walk!=null){
+                            predicted.x=width*.5f*projection.m00*1.12f/120;
+                        }
+                        float error=float.IsFinite(max)?(measured-predicted).magnitude:float.PositiveInfinity;
+                        if(error>worst)worst=error;
+                        if(samples++==0||max>peak*peak){
+                            peak=Mathf.Sqrt(max);expected=predicted.magnitude;
+                            actual=measured;want=predicted;where=pixel;
+                        }
+                    }
+                    bool ok=samples==6&&worst<=2&&(walk==null||shaped==samples&&peak>2);
+                    if(!ok&&!control)smear189Failures++;
+                    Debug.Log($"SMEAR189 {name} peak={peak:F2} expected={expected:F2} scene={label} measured={actual:F2}"+
+                        $" want={want:F2} pixel={where:F1} previous={where-actual:F1} maxError={worst:F2} samples={samples} shaped={shaped} mode={(only?.view??face).motionVectorGenerationMode}"+
+                        $" {(control?"control":ok?"OK":"FAIL")}");
+                    if(wide){HoldCamera(eye,eye+rotation*Vector3.forward,fov);CutHistory();}
+                }
+                foreach(var part in parts)if(part.live)yield return Take(part,part.name);
+                var subject=Array.Find(parts,p=>p.view==face&&p.live);
+                Require(subject!=null,"smear189 missing face renderer");
+                // Change just one input at a time, then restore the shipping path for the verdict.
+                var block=new MaterialPropertyBlock();
+                if(face132Pores)block.SetTexture("_Face132Pores",face132Pores);
+                block.SetFloat("_Smear189PoresReady",face132Pores?1:0);
+                face.SetPropertyBlock(block);
+                yield return Take(subject,subject.name+"-propertyBlock",true);
+                face.SetPropertyBlock(saved.isEmpty?null:saved);
+                face.skinnedMotionVectors=false;
+                yield return Take(subject,subject.name+"-matrixOnly",true);
+                face.skinnedMotionVectors=skinned;
+                yield return Take(null,"all");
+            }finally{
+                face.skinnedMotionVectors=skinned;
+                face.SetPropertyBlock(saved.isEmpty?null:saved);
+                foreach(var p in parts)if(p.live){p.view.forceRenderingOff=p.off;p.view.gameObject.layer=p.layer;}
+                lens.cullingMask=mask;
+                HoldCamera(eye,eye+rotation*Vector3.forward,fov);
+                RenderPipelineManager.beginCameraRendering-=Blur130Capture;
+                blur129Capture=false;blur130Pass=null;
+                target?.Release();vectors.Release();Destroy(vectors);Destroy(baked);
+            }
+        }
+
+        IEnumerator Skin157Probe(bool smear189){
             double limit=Time.realtimeSinceStartupAsDouble+120;
             while((!ready||!folkReady)&&Time.realtimeSinceStartupAsDouble<limit)yield return null;
             Require(ready&&folkReady&&!Valley.Headless,"skin157 needs the rendered cast");
@@ -391,6 +595,7 @@ namespace Amherst
             var stage=new GameObject("Skin157 portraits");
             var end=new WaitForEndOfFrame();
             int shots=0;
+            bool smear189Still=true;
             void Save(string name){
                 File.WriteAllBytes(Path.Combine(dir,"skin157-"+name+".png"),photo.EncodeToPNG());
                 shots++;
@@ -456,6 +661,24 @@ namespace Amherst
                 }
                 var (lit,front)=Site(false);
                 var (shadow,back)=Site(true);
+                if(smear189){
+                    smear189Failures=0;
+                    foreach(bool shaded in new[]{false,true}){
+                        var look=shaded?back:front;
+                        Talk16ProbeStand(shaded?shadow:lit,Heading(look));
+                        yield return Settle();
+                        var aim=Break61Mouth(activePerson,out _)+Vector3.up*.05f;
+                        yield return Frame(aim+Axis(look)*1.6f,aim,19);
+                        yield return Heads160Motion(shaded?"shade":"sun",peak=>{
+                            if(!(peak<=2))smear189Failures++;
+                        });
+                        yield return Smear189Measure(activePerson,shaded?"shade":"sun",null);
+                    }
+                    yield return Smear189Walker(center);
+                    smear189Passed=smear189Failures==0;
+                    Debug.Log($"PROBE {(smear189Passed?"PASS":"FAIL")} smear189 failures={smear189Failures}");
+                    yield break;
+                }
                 foreach(string label in new[]{"sun","shade","lamp"}){
                     var at=label=="shade"?shadow:lit;
                     var look=label=="shade"?back:front;
@@ -493,7 +716,7 @@ namespace Amherst
                         yield return Frame(aim+forward*distance,aim,19);
                         if(pole!=null)Require(pole.lit>0,"skin157 lamp unlit");
                         Save(label+(distance<2?"-near":"-four"));
-                        if(distance<2)yield return Heads160Motion(label);
+                        if(distance<2)yield return Heads160Motion(label,peak=>smear189Still&=peak<4);
                     }
                     if(label!="sun")continue;
                     Skin157Report(activePerson);
@@ -528,6 +751,9 @@ namespace Amherst
                     Save("town");
                     foreach(Transform child in stage.transform)child.gameObject.SetActive(false);
                     var sheet=new Texture2D(1440,1440,TextureFormat.RGBA32,false);
+                    const int tile189=320;
+                    int cuts189=1+(int)Cut104.Skirt;
+                    var rear189=new Texture2D(cuts189*tile189,folk9Prefabs.Length*tile189,TextureFormat.RGBA32,false);
                     var scratch=new Mesh();
                     int failures=0;
                     try{
@@ -557,6 +783,16 @@ namespace Amherst
                                 }
                                 hair.sharedMesh=dress?w.cards[rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]:w.locks[rig];
                                 actor.idle.Apply(.2f);
+                                // Rows follow the cast. Columns follow Cut104, including hats and hoods.
+                                actor.body.rotation=Quaternion.LookRotation(axis);
+                                var scalp189=actor.head.position+Vector3.up*.08f;
+                                yield return Frame(scalp189-axis*1.5f,scalp189,32);
+                                actor.body.rotation=Quaternion.LookRotation(-axis);
+                                var pixels189=photo.GetRawTextureData<Color32>();
+                                var row189=rear189.GetRawTextureData<Color32>();
+                                for(int y=0;y<tile189;y++)
+                                    Unity.Collections.NativeArray<Color32>.Copy(pixels189,(200+y)*1280+480,row189,
+                                        ((folk9Prefabs.Length-1-rig)*tile189+y)*rear189.width+k*tile189,tile189);
                                 var aim=Break61Mouth(actor,out _)-Vector3.up*.015f;
                                 for(int pose=0;pose<2;pose++){
                                     if(pose==1){
@@ -583,13 +819,15 @@ namespace Amherst
                             }
                             actor.body.gameObject.SetActive(false);
                         }
-                    }finally{Destroy(sheet);Destroy(scratch);}
+                        File.WriteAllBytes(Path.Combine(dir,"skin157-rear189.png"),rear189.EncodeToPNG());
+                    }finally{Destroy(rear189);Destroy(sheet);Destroy(scratch);}
                     Require(failures==0,$"collar175 {failures} vertices over 2 mm");
                     stage.SetActive(false);
                 }
                 Require(shots==8,"skin157 missing portrait");
+                Require(smear189Still,"skin157 excessive standing face motion");
                 skin157Passed=true;
-                Debug.Log("PROBE PASS skin157 eight frames and 108 collar175 sheets");
+                Debug.Log("PROBE PASS skin157 eight frames, rear189 and 108 collar175 sheets");
             }finally{
                 ReleaseCamera();
                 lens.targetTexture=previous;auditTarget=old;

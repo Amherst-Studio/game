@@ -99,9 +99,6 @@ namespace Amherst
                 }
                 foreach(var part in parts){
                     var name=part.name;
-                    if(name.EndsWith("_near_hair",StringComparison.Ordinal))face132Hair=part;
-                    if(name.EndsWith("_headeyeL",StringComparison.Ordinal))face132EyeL=part;
-                    if(name.EndsWith("_headeyeR",StringComparison.Ordinal))face132EyeR=part;
                     if(!l||!r)continue;
                     if(name.EndsWith("_headteeth",StringComparison.Ordinal)){teeth=part;heads160TeethKey=name;}
                     if(name.EndsWith("_hairbrows",StringComparison.Ordinal))brows=part;

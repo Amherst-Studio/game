@@ -15,6 +15,7 @@
 
 TEXTURE2D(_Face132Pores);
 SAMPLER(sampler_Face132Pores);
+float _Smear189PoresReady;
 
 // Light from one direction, spread over a sphere: Pettineo's fitted irradiance of a normalised spherical Gaussian.
 float SkinSpread(float facing, float sharpness)
@@ -38,7 +39,7 @@ float SkinInset37(float2 p, float2 center, float2 size)
 }
 
 // Face sheets use the same landmarks as the upper left quarter of a crowd sheet.
-void SkinFace37(float2 p, float3 tone, float scalp, inout float3 color, out float dull)
+void SkinFace37(float2 p, float3 tone, float scalp, bool crowd, inout float3 color, out float dull)
 {
     p.x = abs(p.x - .5);
     float lip = SkinInset37(p, float2(0, .586), float2(.083, .008));
@@ -47,10 +48,16 @@ void SkinFace37(float2 p, float3 tone, float scalp, inout float3 color, out floa
     // The inner mouth is split across the two corners, away from the lip seam.
     float mouth = smoothstep(.378, .392, p.x) * (1 - smoothstep(.072, .081, p.y));
     float inset = max(max(lip, mouth), max(nose, duct));
-    // Stop above the ears and clear of the mouth islands at the top corners.
+    // Sparse cards need roots down to the nape. The ears end at .38 on the folded atlas.
     float edge = .126 + .18 * smoothstep(.16, .36, p.x);
-    float cap = (1 - smoothstep(edge - .035, edge, p.y)) *
-        (1 - smoothstep(.33, .43, p.x) * (1 - smoothstep(.07, .15, p.y))) * scalp;
+    float corner = smoothstep(.33, .43, p.x) * (1 - smoothstep(.07, .15, p.y));
+    if (crowd)
+    {
+        edge += .045 * smoothstep(.14, .27, p.x) + .225 * smoothstep(.383, .463, p.x);
+        // The inner mouth and eyelids occupy two separate islands above the crown.
+        corner = max(mouth, smoothstep(.445, .46, p.x) * (1 - smoothstep(.126, .14, p.y)));
+    }
+    float cap = (1 - smoothstep(edge - .035, edge, p.y)) * (1 - corner) * scalp;
     color = lerp(color, tone, cap) * (1 - .9 * inset);
     dull = max(inset, cap);
 }
@@ -74,10 +81,9 @@ void Face157Skin(float2 p, float3 world, float3x3 frame, float3 ts, float dull,
     float surface = .38 + .16 * brow157 + .20 * max(nose, .68 * bridge157) - .02 * cheek;
     shine = lerp(shine, lerp(.30 * shine + .70 * surface, .59, lip), amount);
     specular = lerp(specular, .039, lip * amount);
-    // Only the selected actors have the pore texture bound.
-    if (_Face132Near <= 0) return;
-    float3 detail = SAMPLE_TEXTURE2D(_Face132Pores, sampler_Face132Pores, poreUV).rgb;
     amount *= 1 - smoothstep(12.25, 20.25, dot(world - GetCameraPositionWS(), world - GetCameraPositionWS()));
+    if (_Smear189PoresReady <= 0 || amount <= 0) return;
+    float3 detail = SAMPLE_TEXTURE2D(_Face132Pores, sampler_Face132Pores, poreUV).rgb;
     shine -= .035 * detail.b * amount * (1 - lip);
     float2 slope = (detail.rg - 128.0 / 255.0) * .33 * (1 - lip);
     float3 pores = normalize(float3(slope, 1));
@@ -161,7 +167,7 @@ void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
         }
         else if (p.x < .5 && p.y < .5)
         {
-            SkinFace37(p * 2, hairTone.rgb, scalp, albedo, dull);
+            SkinFace37(p * 2, hairTone.rgb, scalp, true, albedo, dull);
             float edge = saturate(dot(n, view) * 3);
             smoothness *= (1 - dull) * lerp(.45 * grazing, 1, edge);
             specular = SKIN_F0 * (1 - dull) * lerp(grazing, 1, edge);
@@ -174,7 +180,7 @@ void SkinSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
         }
         return;
     }
-    if (layout == 1) SkinFace37(p, hairTone.rgb, scalp, albedo, dull);
+    if (layout == 1) SkinFace37(p, hairTone.rgb, scalp, false, albedo, dull);
     float4 m = SAMPLE_TEXTURE2D(mask.tex, mask.samplerstate, uv.xy);
     occlusion = m.g;
     float3 fine = UnpackNormalScale(SAMPLE_TEXTURE2D(pores.tex, pores.samplerstate, fineUV), poreScale);

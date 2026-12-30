@@ -67,7 +67,7 @@ namespace Amherst
         }
 
         // Read the same URP texture as the shutter, after the camera has settled.
-        IEnumerator Heads160Motion(string label){
+        IEnumerator Heads160Motion(string label,Action<float> smear189Result=null){
             float scale=gfx15Asset?gfx15Asset.renderScale:1;
             int width=(int)(lens.pixelWidth*scale),height=(int)(lens.pixelHeight*scale);
             var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
@@ -91,7 +91,8 @@ namespace Amherst
                 foreach(var velocity in read.GetData<Vector2>())
                     peak=Mathf.Max(peak,Vector2.Scale(size,velocity).magnitude);
                 Debug.Log($"heads160 {label} peak motion in center 9x9 = {peak:F2} px");
-                Require(peak<4,"heads160 excessive standing face motion "+label);
+                if(smear189Result!=null)smear189Result(peak);
+                else Require(peak<4,"heads160 excessive standing face motion "+label);
             }finally{
                 RenderPipelineManager.beginCameraRendering-=Blur130Capture;
                 blur129Capture=false;blur130Pass=null;
@@ -264,10 +265,9 @@ namespace Amherst
                         HoldCamera(aim+forward,aim,23);CutHistory();
                         for(int k=0;k<10;k++)yield return frame;
                         yield return Heads160Motion("face127 near");
-                        var block=new MaterialPropertyBlock();
-                        face.skin.GetPropertyBlock(block);
-                        var tile=block.GetTexture("_Face132Pores");
-                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&block.GetFloat("_Face132Near")==1,
+                        var tile=Shader.GetGlobalTexture("_Face132Pores");
+                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&Shader.GetGlobalFloat("_Smear189PoresReady")==1&&
+                            !face.skin.HasPropertyBlock(),
                             "close skin has repeating mipmapped pores");
                         if(!Check(face.skin.sharedMesh.blendShapeCount==10,"crowd close shapes"))yield break;
                         // Both eye islands must actually move on the imported mesh.
@@ -340,9 +340,8 @@ namespace Amherst
                         Capture(19);
                         HoldCamera(aim+forward*6,aim,23);CutHistory();
                         for(int k=0;k<8;k++)yield return frame;
-                        face.skin.GetPropertyBlock(block);
-                        Check(block.GetFloat("_Face132Near")==0&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
-                            "close detail released at six meters");
+                        Check(!face.skin.HasPropertyBlock()&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
+                            "close expressions released at six meters");
                     }
                     actor.body.gameObject.SetActive(false);
                 }
