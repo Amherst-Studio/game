@@ -1,0 +1,86 @@
+#pragma kernel Transport
+#pragma kernel Continuity
+// Face velocities, cell-centred elevation and whitewater. One metre, 160 cells.
+Texture2D<float4> State;
+Texture2D<float> Bed,Hits;
+SamplerState sampler_linear_clamp;
+RWTexture2D<float4> Result;
+float4 Sole,PreviousSole,Tune;
+float dt,Clock;
+static const float scale=160.;
+float fill(int2 i,float4 s){
+ float2 p=(i+.5)/scale-.5-s.xz;
+ float dist=length(float2(max(abs(p.x)-.084,0),p.y));
+ return (1-smoothstep(.038,.055,dist))*clamp(.002-s.y-p.x*s.w,0,max(0.,Bed[i]-.001));
+}
+float boundary(float2 p){return smoothstep(.408,.496,max(abs(p.x),abs(p.y)));}
+static const int2 x=int2(1,0),z=int2(0,1);
+float h(int2 i){ return max(0.,Bed[i]+State[i].z-fill(i,PreviousSole)); }
+float4 LocalCurrent; float2 current(){return LocalCurrent.xy*min(1.,.68/max(.001,length(LocalCurrent.xy)));}
+// Curl in cell units. Confinement puts some of the advected spin lost
+// to bilinear transport back into a shear layer. At rest it is zero.
+float omega(int2 i){
+ return .5*(State[i+x].y-State[i-x].y-State[i+z].x+State[i-z].x);
+}
+[numthreads(8,8,1)]
+void Transport(uint3 id:SV_DispatchThreadID){
+ int2 i=id.xy;
+ if(i.x==0||i.y==0||i.x==159||i.y==159){Result[i]=float4(current(),0,0);return;}
+ if(Bed[i]<=0){Result[i]=0;return;}
+ float2 uv=(i+.5)/scale;
+ float4 c=State[i];
+ float2 u=.5*(c.xy+float2(State[i-x].x,State[i-z].y));
+ float4 a=State.SampleLevel(sampler_linear_clamp,uv-u*dt,0);
+ float2 grad=float2(State[i+x].z,State[i+z].z)-c.z;
+ float2 v=a.xy-9.81*dt*scale*grad;
+ // Bed drag, relaxation at open boundaries. No forcing at zero flow.
+ float d=h(i);
+ if(i.x>2&&i.y>2&&i.x<157&&i.y<157){
+   float2 gradient=float2(abs(omega(i+x))-abs(omega(i-x)),abs(omega(i+z))-abs(omega(i-z)));
+   float2 normal=gradient/max(.004,length(gradient));
+   float spin=omega(i);
+   float strength=smoothstep(.12,.58,length(u))*smoothstep(.002,.018,d);
+   v+=dt*scale*.49*Tune.z*strength*spin*float2(normal.y,-normal.x);
+ }
+ v/=1+dt*.014*length(u)/max(.004,d);
+ v=lerp(v,current(),saturate(dt*155*boundary(uv-.5)));
+ v*=min(1.,1.36/max(.0001,length(v)));
+ v.x*=Bed[i+x]>0;v.y*=Bed[i+z]>0;
+ Result[i]=float4(v,c.z,a.w);
+}
+// Each neighbour shares exactly the same signed face flux. Limit the
+// outgoing fraction at the donor to prevent negative water depth.
+float outgoing(int2 i){
+ float2 v=State[i].xy;
+ return max(0.,v.x)+max(0.,v.y)+max(0.,-State[i-x].x)+max(0.,-State[i-z].y);
+}
+float available(int2 i){
+ if(Bed[i]<=0)return 0;
+ return h(i)/max(1.,dt*scale*outgoing(i));
+}
+[numthreads(8,8,1)]
+void Continuity(uint3 id:SV_DispatchThreadID){
+ int2 i=id.xy;
+ if(i.x<=1||i.y<=1||i.x>=158||i.y>=158){Result[i]=float4(current(),0,0);return;}
+ if(Bed[i]<=0){Result[i]=0;return;}
+ float4 c=State[i],l=State[i-x],b=State[i-z],r=State[i+x],t=State[i+z];
+ float2 v=c.xy;
+ float mid=available(i);
+ float fx=v.x*(v.x>=0?mid:available(i+x))-l.x*(l.x>=0?available(i-x):mid);
+ float fz=v.y*(v.y>=0?mid:available(i+z))-b.y*(b.y>=0?available(i-z):mid);
+ float change=fill(i,Sole)-fill(i,PreviousSole);
+ float drop=Hits[i];
+ float impact=.25*(Hits[i-x]+Hits[i+x]+Hits[i-z]+Hits[i+z])-drop;
+ float eta=c.z-dt*scale*(fx+fz)+change+impact;
+ float2 p=(i+.5)/scale-.5;
+ eta*=1-saturate(boundary(p)*dt*95);
+ float div=v.x-l.x+v.y-b.y;
+ float curl=abs(t.x-b.x+l.y-r.y);
+ float speed=length(v);
+ float froude=speed*rsqrt(9.81*max(.006,h(i)));
+ float folds=length(float2(r.z-l.z,t.z-b.z))*80.;
+ float aeration=smoothstep(.45,1.22,froude)*saturate(.82*curl+max(-div,0)*1.8+max(0.,folds-.14)*.56);
+ float colliding=saturate(-div*2.7)*smoothstep(.58,1.18,froude);
+ float white=c.w*exp(-dt*4.7)+dt*Tune.y*(aeration*24+colliding*28)+drop*48+abs(change)*4;
+ Result[i]=float4(v,eta,saturate(white));
+}

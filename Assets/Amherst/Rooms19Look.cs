@@ -14,6 +14,8 @@ namespace Amherst
     sealed class Rooms19Live
     {
         public Rooms19Room room;
+        public Doorway leaf;
+        public PublicHall aperture;
         public string sign36;
         public Transform root,shell,people;
         public Task<Rooms19Part[]> reading;
