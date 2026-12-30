@@ -60,7 +60,7 @@ namespace Amherst
         sealed class Face127Bank
         {
             internal readonly byte[] bytes;
-            internal readonly Dictionary<string,(int offset,int rows)> models=new Dictionary<string,(int,int)>();
+            internal readonly Dictionary<string,(int offset,int rows,int count)> models=new Dictionary<string,(int,int,int)>();
             internal Face127Bank(string path){
                 bytes=File.ReadAllBytes(path);
                 using var input=new BinaryReader(new MemoryStream(bytes));
@@ -68,7 +68,7 @@ namespace Amherst
                 for(int i=0;i<parts;i++){
                     string name=input.ReadString();
                     int count=input.ReadByte(),rows=input.ReadUInt16();
-                    models.Add(name,((int)input.BaseStream.Position,rows));
+                    models.Add(name,((int)input.BaseStream.Position,rows,count));
                     input.BaseStream.Position+=(4+count*3)*rows;
                 }
             }
@@ -85,28 +85,25 @@ namespace Amherst
         int face127Shape;
 
         bool Heads160Ready(Face127Actor face,SkinnedMeshRenderer part,int count,string key){
-            if(!part)return false;
-            var mesh=part.sharedMesh;
-            if(!mesh)return false;
-            if(mesh.blendShapeCount==count||heads160Finished.ContainsKey(mesh))return true;
-            if(!face127Fit.delta.IsCreated)Face127Request(face,mesh,key,count);
-            return false;
-        }
-
-        void Face127Request(Face127Actor face,Mesh mesh,string key,int count){
+            var mesh=part?part.sharedMesh:null;
+            if(!mesh||mesh.blendShapeCount>=count||heads160Finished.ContainsKey(mesh)||!mesh.isReadable)return true;
             if(face127Bank==null){
                 var path=Path.Combine(Application.streamingAssetsPath,"Face127Shapes.bytes");
                 face127Bank=Task.Run(()=>new Face127Bank(path));
-                return;
+                return false;
             }
-            if(!face127Bank.IsCompleted)return;
-            if(face127Bank.IsFaulted)return;
+            if(!face127Bank.IsCompleted)return false;
+            if(face127Bank.IsFaulted||face127Bank.IsCanceled)return true;
             var bank=face127Bank.Result;
-            if(!mesh.isReadable||mesh.blendShapeCount>=count||!bank.models.TryGetValue(key,out var part))return;
+            // Brows use vertex positions. Only skin and teeth need atlas rows.
+            (int offset,int rows,int count) row=default;
+            if(count!=3&&(!bank.models.TryGetValue(key,out row)||row.count!=count||row.rows==0||
+                !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)))return true;
+            if(face127Fit.delta.IsCreated)return false;
             if(!face127Fit.table.IsCreated)face127Fit.table=new NativeArray<byte>(bank.bytes,Allocator.Persistent);
             int n=mesh.vertexCount;
             face127Fit.count=count;
-            face127Fit.offset=part.offset;face127Fit.rows=part.rows;
+            face127Fit.offset=row.offset;face127Fit.rows=row.rows;
             face127Fit.x=face.axes.MultiplyVector(Vector3.right);
             face127Fit.y=face.axes.MultiplyVector(Vector3.forward);
             face127Fit.z=face.axes.MultiplyVector(Vector3.up);
@@ -123,6 +120,7 @@ namespace Amherst
             face127Mesh.name=mesh.name;
             face127Shape=mesh.blendShapeCount;
             face127Frame=new Vector3[n];
+            return false;
         }
 
         // One shared mesh at a time, one native shape upload per frame. Weights belong to the renderer.

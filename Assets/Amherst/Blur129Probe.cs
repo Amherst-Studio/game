@@ -80,27 +80,27 @@ namespace Amherst
                 }
             }
 
-            // Run missed by 0.529 px against a separate CPU skin of the scaled rig.
-            // Compare the two draws in the renderer's own space instead.
-            internal Blur129Surface(SkinnedMeshRenderer skin){
-                var mesh=skin.sharedMesh;
-                using var vertices=skin.GetVertexBuffer();
-                if(vertices==null||mesh.GetVertexAttributeFormat(VertexAttribute.Position)!=VertexAttributeFormat.Float32)
-                    throw new InvalidOperationException("BLUR129 missing skinned positions on "+skin.name);
-                var request=AsyncGPUReadback.Request(vertices);
-                request.WaitForCompletion();
-                if(request.hasError)throw new InvalidOperationException("BLUR129 skin readback failed on "+skin.name);
-                var data=request.GetData<float>();
-                int stride=vertices.stride/4;
-                // A raw buffer may report the word stride instead of the vertex stride.
-                if(stride==1&&data.Length%mesh.vertexCount==0)stride=data.Length/mesh.vertexCount;
-                int offset=mesh.GetVertexAttributeOffset(VertexAttribute.Position)/4;
-                if(stride<offset+3||data.Length<mesh.vertexCount*stride)
-                    throw new InvalidOperationException($"BLUR129 skin {skin.name} stride={vertices.stride} count={vertices.count}");
-                indices=mesh.triangles;
-                points=new Vector3[mesh.vertexCount];
-                for(int i=0;i<points.Length;i++,offset+=stride)
-                    points[i]=new Vector3(data[offset],data[offset+1],data[offset+2]);
+            internal readonly Mesh danny167Source;
+            internal bool danny167ObjectMotion;
+            internal Blur129Surface(Mesh baked,Mesh source){
+                indices=baked.triangles;
+                points=new Vector3[baked.vertexCount];
+                danny167Source=source;
+            }
+
+            internal void Danny167Pose(Mesh baked,List<Vector3> scratch){
+                baked.GetVertices(scratch);
+                scratch.CopyTo(points);
+            }
+
+            // Prefer the camera side of the limb so rounding lands inside its silhouette.
+            internal void Danny167Aim(Matrix4x4 pose,Vector3 target,ref float best,ref Vector3 aim){
+                foreach(int index in indices){
+                    var point=pose.MultiplyPoint3x4(points[index]);
+                    float d=(point-target).sqrMagnitude;
+                    if(d>=best)continue;
+                    best=d;aim=point;
+                }
             }
 
             internal void Hit(Ray ray,Matrix4x4 now,Matrix4x4 before,ref float depth,ref Vector3 oldPoint,
@@ -109,12 +109,14 @@ namespace Amherst
                 var origin=inv.MultiplyVector(ray.origin-now.GetPosition());
                 var direction=inv.MultiplyVector(ray.direction);
                 var previous=oldSkin?.points??points;
+                // A centimeter rig changes the determinant by the cube of its scale.
+                float epsilon=1e-10f*Mathf.Abs(inv.determinant);
                 for(int n=0;n+2<indices.Length;n+=3){
                     int a=indices[n],b=indices[n+1],c=indices[n+2];
                     var e=points[b]-points[a];var f=points[c]-points[a];
                     var p=Vector3.Cross(direction,f);
                     float det=Vector3.Dot(e,p);
-                    if(Mathf.Abs(det)<1e-10f)continue;
+                    if(Mathf.Abs(det)<=epsilon)continue;
                     var s=origin-points[a];
                     float u=Vector3.Dot(s,p)/det;
                     if(u<0||u>1)continue;
@@ -154,10 +156,15 @@ namespace Amherst
             float distance=float.PositiveInfinity;
             Vector3 world=ray.direction*10;
             if(surface!=null)surface.Hit(ray,now,before,ref distance,ref world);
+            Blur129Surface hit=null;
             if(skins!=null)for(int i=0;i<skins.Length;i++){
                 if(skins[i]==null)continue;
-                if(prior[i]==null){Blur129Check(false,label+" missing previous skin");return;}
+                if(prior[i]==null||prior[i].danny167Source!=skins[i].danny167Source){
+                    Blur129Check(false,label+" missing previous skin");return;
+                }
+                float depth=distance;
                 skins[i].Hit(ray,poses[i],last[i],ref distance,ref world,prior[i]);
+                if(distance<depth)hit=skins[i];
             }
             if((surface!=null||skins!=null)&&float.IsInfinity(distance)){
                 Blur129Check(false,label+" missed geometry");return;
@@ -165,6 +172,7 @@ namespace Amherst
             if(wrist&&Vector3.Distance(ray.GetPoint(distance),wrist.position)>.09f){
                 Blur129Check(false,label+" visible surface outside 9 cm of wrist");return;
             }
+            if(hit!=null)Blur129Check(hit.danny167ObjectMotion,label+" skinned object motion on "+hit.danny167Source.name);
             var ndc=oldVP.MultiplyPoint(world);
             var size=new Vector2(tex.width,tex.height);
             var expected=zero?Vector2.zero:pixel-Vector2.Scale(size,new Vector2(ndc.x+1,ndc.y+1)*.5f);
@@ -179,13 +187,22 @@ namespace Amherst
             Blur129Check(correct,$"{label} pixel={x},{y} expected={expected:F3} got={measured:F3} error={error:F3}px");
         }
 
-        static void Fix132Skin(SkinnedMeshRenderer[] actors,Blur129Surface[] surfaces,Matrix4x4[] poses){
+        static void Danny167Bake(SkinnedMeshRenderer[] actors,Blur129Surface[] surfaces,Matrix4x4[] poses,
+            Mesh baked,List<Vector3> scratch){
             for(int i=0;i<actors.Length;i++){
-                surfaces[i]=null;
                 var skin=actors[i];
-                if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
-                surfaces[i]=new Blur129Surface(skin);
-                poses[i]=skin.localToWorldMatrix;
+                if(!skin.enabled||skin.forceRenderingOff||!skin.isVisible||!skin.gameObject.activeInHierarchy||!skin.sharedMesh){
+                    surfaces[i]=null;
+                    continue;
+                }
+                // BakeMesh(false) leaves scale to the transform, including the rig's import scale.
+                skin.BakeMesh(baked,false);
+                if(surfaces[i]==null||surfaces[i].danny167Source!=skin.sharedMesh)
+                    surfaces[i]=new Blur129Surface(baked,skin.sharedMesh);
+                surfaces[i].Danny167Pose(baked,scratch);
+                surfaces[i].danny167ObjectMotion=skin.skinnedMotionVectors&&
+                    skin.motionVectorGenerationMode==MotionVectorGenerationMode.Object;
+                poses[i]=skin.transform.localToWorldMatrix;
             }
         }
 
@@ -218,7 +235,8 @@ namespace Amherst
             var center=new Vector3(axle.y,axle.x,axle.z);
             var runner=new CastRig(1,transform);
             var actors=runner.body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            foreach(var skin in actors)skin.vertexBufferTarget|=GraphicsBuffer.Target.Raw;
+            var baked=new Mesh();
+            var scratch=new List<Vector3>();
             var prior=new Blur129Surface[actors.Length];var skins=new Blur129Surface[actors.Length];
             var last=new Matrix4x4[actors.Length];var poses=new Matrix4x4[actors.Length];
             var heli=new HeliView73(this);
@@ -368,7 +386,7 @@ namespace Amherst
                                 view.SetColumn(3,new Vector4(0,0,0,1));
                                 oldVP=lens.nonJitteredProjectionMatrix*view;
                                 old=pose;oldWheel=tire;
-                                if(person)Fix132Skin(actors,prior,last);
+                                if(person)Danny167Bake(actors,prior,last,baked,scratch);
                                 continue;
                             }
                             bool pan=shot==Blur129Shot.Houses;
@@ -391,12 +409,18 @@ namespace Amherst
                                 else Blur129Pixel(label+" road",origin+right*2,oldVP,true);
                             }else if(pan)Blur129Pixel(label+" camera only",aim,oldVP,false);
                             else if(person){
-                                Fix132Skin(actors,skins,poses);
-                                // The old wrist sample at (1527,801) landed on the trees behind the fist.
+                                Danny167Bake(actors,skins,poses,baked,scratch);
                                 var hand=runner.right;
-                                var point=shot==Blur129Shot.Punch?Vector3.Lerp(hand.wrist.position,hand.digits[2,0].position,.5f):runner.spine.position;
+                                bool punch=shot==Blur129Shot.Punch;
+                                var joint=punch?Vector3.Lerp(hand.wrist.position,hand.digits[2,0].position,.5f):runner.spine.position;
+                                var targetPoint=joint+(lens.transform.position-joint).normalized*(punch?.035f:.13f);
+                                float best=float.PositiveInfinity;
+                                Vector3 point=default;
+                                for(int i=0;i<skins.Length;i++)
+                                    skins[i]?.Danny167Aim(poses[i],targetPoint,ref best,ref point);
+                                if(float.IsInfinity(best)){Blur129Check(false,label+" no drawn skin");continue;}
                                 Blur129Pixel(label,point,oldVP,false,skins:skins,prior:prior,poses:poses,last:last,
-                                    wrist:shot==Blur129Shot.Punch?hand.wrist:null);
+                                    wrist:punch?hand.wrist:null);
                             }else if(shot==Blur129Shot.Rotor)
                                 Blur129Pixel(label,rotor.TransformPoint(0,.085f,2.55f),oldVP,false,vane,pose,old);
                             else Blur129Pixel(label,bin.transform.TransformPoint(binMesh.bounds.center),oldVP,false,can,pose,old);
@@ -414,7 +438,7 @@ namespace Amherst
                 blur129Vectors=null;
                 lensData.taaSettings.jitterScale=jitter;
                 ReleaseCamera();town.car10Feed=null;
-                heli.Dispose73();Destroy(runner.body.gameObject);
+                heli.Dispose73();Destroy(runner.body.gameObject);Destroy(baked);
                 Destroy(bin);Destroy(binMesh);Destroy(atlas);Destroy(paint);
                 Time.captureDeltaTime=timing;gfx15=saved;
             }

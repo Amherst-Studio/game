@@ -52,15 +52,12 @@ namespace Amherst
             struct Heads160Surface
             {
                 Mesh original,variant;
-                bool history;
                 internal void Bind(Homecoming game,SkinnedMeshRenderer part){
                     if(!part)return;
                     var mesh=part.sharedMesh;
                     if(!mesh||!game.heads160Finished.TryGetValue(mesh,out var ready))return;
                     original=mesh;variant=ready;
-                    history=part.skinnedMotionVectors;
-                    // A new blend stream has no matching previous vertices. Keep root and camera motion.
-                    part.skinnedMotionVectors=false;
+                    // Still163 skips the swap frame. Keep deformation history for later motion.
                     var bounds=part.localBounds;
                     part.sharedMesh=ready;
                     part.localBounds=bounds;
@@ -72,13 +69,13 @@ namespace Amherst
                         part.sharedMesh=original;
                         part.localBounds=bounds;
                     }
-                    part.skinnedMotionVectors=history;
                     this=default;
                 }
             }
             Heads160Surface heads160Skin,heads160Teeth,heads160Brows;
             readonly Transform heads160Root;
-            readonly string heads160TeethKey,heads160BrowKey;
+            readonly string heads160TeethKey;
+            int danny167Skin,danny167Teeth,danny167Brows;
             float until,interval;
             Vector3 glance;
             uint state;
@@ -107,7 +104,7 @@ namespace Amherst
                     if(name.EndsWith("_headeyeR",StringComparison.Ordinal))face132EyeR=part;
                     if(!l||!r)continue;
                     if(name.EndsWith("_headteeth",StringComparison.Ordinal)){teeth=part;heads160TeethKey=name;}
-                    if(name.EndsWith("_hairbrows",StringComparison.Ordinal)){brows=part;heads160BrowKey=name;}
+                    if(name.EndsWith("_hairbrows",StringComparison.Ordinal))brows=part;
                 }
                 // Imported points are in eighths of a millimeter, with +X toward the person's left.
                 float unit=(rig.hero?Stature27.HeroImport:1)/8000f;
@@ -146,10 +143,10 @@ namespace Amherst
             }
             internal void Rest(){
                 Face132Leave();
-                if(skin&&skin.sharedMesh==worn)for(int i=0;i<values.Length;i++)
+                if(skin&&skin.sharedMesh==worn)for(int i=0;i<danny167Skin;i++)
                     if(values[i]!=0)skin.SetBlendShapeWeight(i,0);
-                if(teeth&&values[0]!=0)teeth.SetBlendShapeWeight(0,0);
-                if(brows)for(int i=3;i<6;i++)if(values[i]!=0)brows.SetBlendShapeWeight(i-3,0);
+                if(teeth&&danny167Teeth>0&&values[0]!=0)teeth.SetBlendShapeWeight(0,0);
+                if(brows)for(int i=3;i<3+danny167Brows;i++)if(values[i]!=0)brows.SetBlendShapeWeight(i-3,0);
                 left.Apply(0);right.Apply(0);
                 Array.Clear(values,0,values.Length);
                 // The restored skin must seed its own history before the next object pass.
@@ -159,8 +156,9 @@ namespace Amherst
                 heads160Brows.Release(brows);
                 worn=null;speaking=false;sample=0;glance=default;
             }
-            internal bool Ready=>skin&&skin.sharedMesh&&skin.sharedMesh.blendShapeCount==face132Count&&
-                (!teeth||teeth.sharedMesh.blendShapeCount==1)&&(!brows||brows.sharedMesh.blendShapeCount==3);
+            internal bool Ready=>worn&&skin&&skin.sharedMesh==worn&&danny167Skin>=6;
+            static int Danny167Shapes(SkinnedMeshRenderer part,int limit)=>
+                part&&part.sharedMesh?Mathf.Min(limit,part.sharedMesh.blendShapeCount):0;
             internal void Pose(Homecoming game,float dt,float range){
                 var mesh=skin.sharedMesh;
                 if(worn&&mesh!=worn)Rest();
@@ -169,18 +167,21 @@ namespace Amherst
                     // Publish the face, teeth and eyebrows as a single pose.
                     if(!game.Heads160Ready(this,skin,face132Count,model)||
                         teeth&&!game.Heads160Ready(this,teeth,1,heads160TeethKey)||
-                        brows&&!game.Heads160Ready(this,brows,3,heads160BrowKey))return;
+                        brows&&!game.Heads160Ready(this,brows,3,null))return;
                     heads160Skin.Bind(game,skin);
                     heads160Teeth.Bind(game,teeth);
                     heads160Brows.Bind(game,brows);
                     mesh=skin.sharedMesh;
+                    danny167Skin=Danny167Shapes(skin,face132Count);
+                    danny167Teeth=Danny167Shapes(teeth,1);
+                    danny167Brows=Danny167Shapes(brows,3);
                 }
                 worn=mesh;
                 speaking=game.Face127Sample(head,out float open,out float wide,out float angry,
                     out float afraid,out float amused,out sample);
                 // Recorded samples already have an attack and release. Only a cut needs a short tail.
                 float blink=Blink(dt,Forward);
-                if(face132Count>6)Face132Pose(game,dt,range,blink,open,wide,ref angry,ref afraid,ref amused);
+                if(face132Count>6&&danny167Skin==face132Count)Face132Pose(game,dt,range,blink,open,wide,ref angry,ref afraid,ref amused);
                 float release=dt*16,expression=dt*8;
                 for(int i=0;i<6;i++){
                     float was=values[i];
@@ -192,9 +193,9 @@ namespace Amherst
                     };
                     if(!fresh&&was==value)continue;
                     values[i]=value;
-                    skin.SetBlendShapeWeight(i,100*value);
-                    if(i==0&&teeth)teeth.SetBlendShapeWeight(0,100*value);
-                    if(i>=3&&brows)brows.SetBlendShapeWeight(i-3,100*value);
+                    if(i<danny167Skin)skin.SetBlendShapeWeight(i,100*value);
+                    if(i==0&&teeth&&danny167Teeth>0)teeth.SetBlendShapeWeight(0,100*value);
+                    if(i>=3&&i<3+danny167Brows&&brows)brows.SetBlendShapeWeight(i-3,100*value);
                 }
                 // Body animation restores the rest rotations even when the blink weight stays put.
                 left.Apply(blink);right.Apply(blink);
