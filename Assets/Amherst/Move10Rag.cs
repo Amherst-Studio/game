@@ -325,6 +325,7 @@ namespace Amherst
         void Move10HandBack(){
             var r=m10Doll;
             float turn=r.yaw*Mathf.Deg2Rad;
+            (activePerson.steps48.move221Rise??=new Weight134Transfer(activePerson)).Move221Rise(r.skeleton);
             Move10LimpDrop();
             player=m10RiseAt;
             var lost=m10Safe;float lostY=m10SafeY;
@@ -468,6 +469,9 @@ namespace Amherst
         // ---------------------------------------------------------------- the lens
         // After the ordinary camera: while limp it follows the hips, and eases back afterwards.
         void Move10After(float dt){
+            var rise=activePerson?.steps48.move221Rise;
+            if(walking&&m10Doll==null)rise?.Move221Stand(dt);
+            else rise?.Move221Cut();
             if(m10Doll!=null){
                 if(!Move10Active){Move10LimpDrop();return;}
                 if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);

@@ -1215,6 +1215,7 @@ namespace Amherst
             if(f.hit132!=null&&folk9States[f.near].visible48)Hit132Pose(f.hit132,folkPool[f.near],f.phase);
             if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
             if(Life21On)Life21Body(f,folkPool[f.near],dt);
+            folk9States[f.near].move221Rise?.Move221Stand(dt);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }
         // Foot planting: each shoe keeps its spot on the walk surface while it

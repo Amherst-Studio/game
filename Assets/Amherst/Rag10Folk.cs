@@ -387,6 +387,7 @@ namespace Amherst
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
             var s=folk9States[f.near];s.Clear48();s.gait.Reset48(0,0);
+            if(!coop16ServerOn)(s.move221Rise??=new Weight134Transfer(folkPool[f.near])).Move221Rise(r.skeleton);
             Rag10End(r);
             if(coop16ServerOn)FolkRelease(f.near);
             rag10Recovered++;

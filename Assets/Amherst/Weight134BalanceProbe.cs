@@ -61,8 +61,12 @@ namespace Amherst
                 int photos=0,steps=0,planted=0,frame=-1,railFrames=0;
                 float spread=0,reach=0,brace=0,rest=0,hand=0;
                 float force=Weight134Motion.Mass*kick;
-                var trace=new StringBuilder("frame,x,south,speed,capture,step,loaded,spread,brace,fallTime,doll,rising,handChange\n");
+                var trace=new StringBuilder("frame,x,south,speed,capture,step,loaded,spread,brace,fallTime,doll,rising,handChange,leftChange,headChange,leftFootChange,rightFootChange\n");
                 var wrist=activePerson.right.wrist.position;
+                var leftWrist=activePerson.left.wrist.position;
+                var skull=activePerson.head.position;
+                var leftFoot=activePerson.left.ankle.position;
+                var rightFoot=activePerson.right.ankle.position;
                 var root=walker.position;
                 if(door){
                     prop=Weight134Marker();
@@ -80,14 +84,24 @@ namespace Amherst
                     var b=Weight134Motion;
                     bool down=m10Doll!=null,rising=down&&m10Doll.rising;
                     float gap=(b.Capture-b.Center).Length();
-                    float delta=(activePerson.right.wrist.position-wrist-(walker.position-root)).magnitude;
-                    wrist=activePerson.right.wrist.position;
+                    var shift=walker.position-root;
+                    float Change(Transform joint,ref Vector3 last){
+                        var now=joint.position;
+                        float distance=(now-last-shift).magnitude;
+                        last=now;
+                        return distance;
+                    }
+                    float delta=Change(activePerson.right.wrist,ref wrist);
+                    float leftDelta=Change(activePerson.left.wrist,ref leftWrist);
+                    float headDelta=Change(activePerson.head,ref skull);
+                    float leftStep=Change(activePerson.left.ankle,ref leftFoot);
+                    float rightStep=Change(activePerson.right.ankle,ref rightFoot);
                     root=walker.position;
                     if(m10Recovered>rises){
                         if(frame<0)frame=n;
                         hand=Mathf.Max(hand,delta);
                     }
-                    trace.AppendLine(Move10F($"{n},{player.x:F4},{player.y:F4},{b.Speed:F4},{gap:F4},{b.Recoveries},{b.Planted},{b.Spread:F3},{Weight134Brace:F3},{Weight134Lost:F3},{down},{rising},{delta:F4}"));
+                    trace.AppendLine(Move10F($"{n},{player.x:F4},{player.y:F4},{b.Speed:F4},{gap:F4},{b.Recoveries},{b.Planted},{b.Spread:F3},{Weight134Brace:F3},{Weight134Lost:F3},{down},{rising},{delta:F4},{leftDelta:F4},{headDelta:F4},{leftStep:F4},{rightStep:F4}"));
                     steps=Mathf.Max(steps,b.Recoveries);
                     spread=Mathf.Max(spread,b.Spread);
                     reach=Mathf.Max(reach,gap);

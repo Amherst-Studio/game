@@ -18,7 +18,7 @@ namespace Amherst
 
             readonly Joint[] joints;
             readonly Transform[] ends;
-            readonly Vector3[] previous=new Vector3[4];
+            readonly Vector3[] previous;
             readonly Transform root;
             int count;
             Transform carrier;
@@ -28,7 +28,8 @@ namespace Amherst
 
             internal Weight134Transfer(CastRig rig){
                 root=rig.body;
-                ends=new[]{rig.left.wrist,rig.right.wrist,rig.left.toe,rig.right.toe};
+                ends=new[]{rig.left.wrist,rig.right.wrist,rig.left.toe,rig.right.toe,rig.left.ankle,rig.right.ankle,rig.head};
+                previous=new Vector3[ends.Length];
                 int capacity=0;
                 foreach(var bone in rig.named.Values)
                     for(var at=bone;at&&at!=root;at=at.parent)capacity++;
@@ -55,7 +56,47 @@ namespace Amherst
                 return Mathf.Sqrt(distance);
             }
 
-            internal bool Returning=>pending&&moveRoot;
+            readonly Anim128Motion move221Motion=new();
+            Folk9Body move221Body;
+            Vector3 move221At;
+            Quaternion move221Turn;
+            float move221Time,move221Duration;
+            int move221Frame;
+
+            internal void Move221Cut()=>move221Body=null;
+
+            // Save the solved pose before the walker takes back the root.
+            internal void Move221Rise(Folk9Body body){
+                move221Body=body;
+                move221Motion.Reset();
+                move221Motion.Apply(body,100,0,0);
+                Apply(true,false,false,false,0);
+                move221At=origin;move221Turn=facing;
+                move221Time=0;move221Frame=Time.frameCount;
+            }
+
+            internal void Move221Stand(float dt){
+                if(move221Body==null||dt<=0)return;
+                var at=root.position;
+                if(Time.frameCount-move221Frame>1||dt>.25f||(at-origin).sqrMagnitude>16){
+                    Move221Cut();return;
+                }
+                move221Frame=Time.frameCount;
+                if(move221Time==0)move221Duration=Mathf.Clamp(.48f+Vector3.Distance(at,move221At)*.32f,.5f,1.25f);
+                move221Time+=dt;
+                bool blend=move221Time<move221Duration;
+                if(blend){
+                    move221Motion.Apply(move221Body,101,move221Duration,dt);
+                    // The standing clip and the last rise key can have different origins.
+                    float t=move221Time/move221Duration;
+                    float w=t*t*t*(10+t*(6*t-15));
+                    var hip=move221Body.pelvis;
+                    var turn=root.rotation;
+                    var offset=Quaternion.Slerp(move221Turn,turn,w)*Quaternion.Inverse(turn);
+                    hip.SetPositionAndRotation(Vector3.Lerp(move221At,at,w)+offset*(hip.position-at),offset*hip.rotation);
+                }
+                if(!Apply(false,blend,true,false,dt)&&!blend)Move221Cut();
+            }
 
             internal bool Apply(bool cut,bool active,bool whole,bool attached,float dt,Vector3 stride=default){
                 // Never restrain a moving vehicle or the player's normal stride.
@@ -66,7 +107,7 @@ namespace Amherst
                 var turn=root.rotation;
                 var scale=root.localScale;
                 if(sweep){
-                    int n=full?4:2;
+                    int n=full?ends.Length:2;
                     // A moving mount or player carries the entire skeleton between samples.
                     // The first free pose can reset the rig origin by half a meter. Only actual
                     // locomotion or a moving parent may carry a planted hand through that change.
@@ -116,7 +157,7 @@ namespace Amherst
                 carrier=root.parent;
                 localAt=root.localPosition;
                 size=root.localScale;
-                for(int i=0;i<4;i++)previous[i]=ends[i].position;
+                for(int i=0;i<ends.Length;i++)previous[i]=ends[i].position;
                 for(int i=0;i<count;i++){
                     ref var j=ref joints[i];
                     j.bone.GetLocalPositionAndRotation(out j.old,out j.from);

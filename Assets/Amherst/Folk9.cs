@@ -20,6 +20,7 @@ namespace Amherst
         sealed class Folk9State {
             public Folk9Body body;
             internal Weight134View Weight134Copy;
+            internal Weight134Transfer move221Rise;
             public Folk9Gait gait;
             public Folk9Soles soles;
             public Folk9Clip idle;
@@ -175,6 +176,7 @@ namespace Amherst
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
+            s.move221Rise?.Move221Cut();
             s.user=f.id;s.clock=f.look2;
             s.Clear48();
             s.gait.Reset48(f.vel.magnitude,f.phase);
