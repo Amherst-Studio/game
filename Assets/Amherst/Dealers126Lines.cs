@@ -20,14 +20,6 @@ namespace Amherst
                 "Hear that? The clutch stopped praying.",
                 "You left it in first. I raised you right."
             },
-            { // 322 June
-                "The last owner was a little old lady with a very heavy foot.",
-                "My calculator says walk. It can be blunt.",
-                "Take three minutes. See if you can beat her time.",
-                "Check the visor. She used to stash toll money up there.",
-                "She would've taken that corner wider.",
-                "I'll put you down as the quiet owner."
-            },
             { // 323 Otis
                 "The paint has seen better days. So have I.",
                 "I can knock off the pine tree air freshener.",
@@ -36,14 +28,6 @@ namespace Amherst
                 "Well? Did anybody whistle?",
                 "I know a guy who can buff that right out. It's me."
             },
-            { // 324 Fern
-                "Bring a tape measure. Everyone lies about their couch.",
-                "That budget gets you the tailgate.",
-                "Three minutes. No stopping to pick up a sofa.",
-                "Keys are in. Measure the stairwell this time.",
-                "So, are we moving the couch or selling it?",
-                "I'll take it. I know what fits in there."
-            },
             { // 325 Bo
                 "That bed takes a ton of mulch or half a dorm room.",
                 "Even the short bed comes up short.",
@@ -51,14 +35,6 @@ namespace Amherst
                 "Keep a tarp handy. Mulch gets into your soul.",
                 "Smells like pine. You went the long way.",
                 "Just in time. My nephew's moving out. Again."
-            },
-            { // 326 Sal
-                "The dent was there when I met it.",
-                "We take cash. Apples are out of season.",
-                "Take it for three minutes. Mind the windfalls.",
-                "Keys are yours. The apple in the console is lunch.",
-                "Did that rattle roll out from under the seat?",
-                "I'll park it under a shorter tree."
             },
             { // 327 Pip
                 "We wash the mud off. You get to put it back.",
@@ -92,14 +68,6 @@ namespace Amherst
                 "I heard you coming. So did the pines.",
                 "Leave the gravel. It fills the holes out back."
             },
-            { // 331 Bea
-                "The van fits a whole band if the drummer walks.",
-                "At that price I can lend you a wheelbarrow.",
-                "Three minutes. Try the horn. It's in tune.",
-                "There's your key. You'll have to book your own gigs.",
-                "Good timing. Ever played bass?",
-                "I'll tell the drummer he's back in."
-            },
             { // 332 Cal
                 "We include a spare. The tire, not the car.",
                 "My pencil is sharp. It cannot print money.",
@@ -123,22 +91,6 @@ namespace Amherst
                 "You get the keys. I get my travel mug back.",
                 "You found the hill. I can tell by the lid.",
                 "Wait. That is my travel mug."
-            },
-            { // 335 Gus
-                "Go ahead and kick a tire. The tires know the drill.",
-                "A tire kick is free. The second one too.",
-                "Take three minutes. Try the other three tires.",
-                "It's yours. I'll get my footprint off the side.",
-                "How'd it feel with both feet inside?",
-                "I'll take it. You can kick the next one on the house."
-            },
-            { // 336 Nell
-                "The radio works. That covers most of the squeaks.",
-                "That covers the radio and one speaker.",
-                "Three minutes. Turn the radio down for the honest tour.",
-                "Here's the key. I saved the good stations for you.",
-                "Catch that high note? Rear seat spring.",
-                "I'll put it in the front row. Great acoustics."
             },
             { // 337 Vic
                 "That color used to be two shades more confident.",

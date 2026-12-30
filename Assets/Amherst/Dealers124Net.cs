@@ -125,7 +125,7 @@ namespace Amherst
                 var grant=peer.dealer128Grant;
                 if(grant.until<=Coop16Now||grant.seq!=seq||grant.dealer!=index||grant.wear!=wear||
                     !(grant.sell?grant.release==slot:grant.buy&&grant.slot==slot))return;
-                if(wear>0&&(shop.kind!=Market124.Used||slot<4||wear!=UsedWear124(index,slot-4)))return;
+                if(wear>0&&(shop.kind!=Market124.Used||slot<4||wear!=UsedWear124(shop.voice,slot-4)))return;
                 peer.dealer128Grant=default;
                 if(grant.release>=0){
                     peer.dealer128Titles&=~(1<<grant.release);

@@ -13,8 +13,9 @@ namespace Amherst
             internal string name,who;
             internal Market124 kind;
             internal readonly bool dealer127Counter;
-            internal Row124(string name,float x,float y,float degrees,int count,Market124 kind,string who,bool dealer127Counter=false){
-                this.dealer127Counter=dealer127Counter;
+            internal readonly int voice;
+            internal Row124(int voice,string name,float x,float y,float degrees,int count,Market124 kind,string who,bool dealer127Counter=false){
+                this.voice=voice;this.dealer127Counter=dealer127Counter;
                 this.name=name;center=new(x,y);this.kind=kind;this.count=count;
                 this.who=who;yaw=degrees*Mathf.Deg2Rad;
                 front=Direction(yaw);across=new(-front.y,front.x);
@@ -29,26 +30,21 @@ namespace Amherst
                     Mathf.Abs(Vector2.Dot(d,front))<3.2f+pad;
             }
         }
+        // Real dealerships, and three repair shops that sell a few cars. The number is the seller's recorded voice.
         internal static readonly Row124[] dealers124={
-            new(DealerName78,-1615,2745,0,4,Market124.Sport,"Max"),
-            new(Tuning20Name,-417f,1454f,90,4,Market124.Manual,"Kit"),
-            new("Bay Street Motors",-416f,1478f,90,4,Market124.Used,"June"),
-            new("Mill Bend Auto",1320.9f,1957.9f,135,4,Market124.Used,"Otis"),
-            new("Eastbound Trucks",1268f,2015f,-45,4,Market124.Work,"Fern"),
+            new(0,DealerName78,-1615,2745,0,4,Market124.Sport,"Max"),
+            new(1,Tuning20Name,-417f,1454f,90,4,Market124.Manual,"Kit"),
+            new(3,"Mill Bend Auto",1320.9f,1957.9f,135,4,Market124.Used,"Otis"),
             // Keep the entire row north of the driveway apron, including the counter and delivery bays.
-            new("North Fork Motors",-1378.9f,-2631f,-80,5,Market124.Work,"Bo",true),
-            new("Orchard Row",-452f,5326f,90,5,Market124.Used,"Sal"),
-            new("Switchback Motors",-3654.7f,4122.2f,-34,6,Market124.Rally,"Pip"),
-            new("Riverbank Auto",-7500.5f,5542f,165,6,Market124.New,"Flo"),
-            new("East Street Exchange",-5549f,4726f,90,4,Market124.Used,"Lou"),
-            new("Pine Notch Auto",3615f,4313f,45,4,Market124.Rally,"Dex"),
-            new("Granary Trucks",7526f,9856f,0,4,Market124.Work,"Bea"),
-            new("Kingsway Motors",-9960.7f,6017.5f,-20,6,Market124.New,"Cal"),
-            new("High Bank Trucks",-9867.5f,6359.8f,160,5,Market124.Work,"Jo"),
-            new("Summit Auto",-9892.7f,6420.4f,-20,6,Market124.New,"Rae"),
-            new("Millrace Motor Co",-9746f,5751f,0,5,Market124.New,"Gus"),
-            new("Canal Auto",-9460.7f,7536.5f,45,4,Market124.Used,"Nell"),
-            new("Quabbin Exchange",8640f,12950f,145,4,Market124.Used,"Vic"),
+            new(5,"North Fork Motors",-1378.9f,-2631f,-80,5,Market124.Work,"Bo",true),
+            new(7,"Switchback Motors",-3654.7f,4122.2f,-34,6,Market124.Rally,"Pip"),
+            new(8,"Riverbank Auto",-7500.5f,5542f,165,6,Market124.New,"Flo"),
+            new(9,"East Street Exchange",-5549f,4726f,90,4,Market124.Used,"Lou"),
+            new(10,"Pine Notch Auto",3615f,4313f,45,4,Market124.Rally,"Dex"),
+            new(12,"Kingsway Motors",-9960.7f,6017.5f,-20,6,Market124.New,"Cal"),
+            new(13,"High Bank Trucks",-9867.5f,6359.8f,160,5,Market124.Work,"Jo"),
+            new(14,"Summit Auto",-9892.7f,6420.4f,-20,6,Market124.New,"Rae"),
+            new(17,"Quabbin Exchange",8640f,12950f,145,4,Market124.Used,"Vic"),
         };
         static bool Salable124(int id)=>Dealer126Model(id)&&(id<100||Cars18.Have21(id-100)==id-100);
         // A peer may have the optional rally file even when this machine doesn't.
@@ -110,19 +106,19 @@ namespace Amherst
             var lot=lots124[index]=new Lot124{stock=new Offer124[shop.count]};
             int at=0;
             void Add(int shape){
-                int wear=shop.kind==Market124.Used?UsedWear124(index,shape):0;
+                int wear=shop.kind==Market124.Used?UsedWear124(shop.voice,shape):0;
                 int list=List124(100+shape);
                 // Orchard's model price already reflects its used condition.
                 int price=shop.kind==Market124.Manual?Skills16.ShopPrice(420):
                     wear==0||shape==Cars18.Orchard124?list:list*(85-wear)/1000*10;
-                lot.stock[at++]=new Offer124{id=100+shape,paint=(index+shape)%6,wear=wear,price=price};
+                lot.stock[at++]=new Offer124{id=100+shape,paint=(shop.voice+shape)%6,wear=wear,price=price};
             }
             if(shop.kind==Market124.New){
                 Add(Cars18.Juniper124);Add(Cars18.Granite124);
             }else if(shop.kind==Market124.Used)Add(Cars18.Orchard124);
             else if(shop.kind==Market124.Work)Add(Cars18.Granite124);
             for(int pass=0;pass<2;pass++)for(int i=0;i<Cars18.Loaded&&at<shop.count;i++){
-                int s=(i+index*5)%Cars18.Loaded;
+                int s=(i+shop.voice*5)%Cars18.Loaded;
                 if(s>=Cars18.Juniper124||!Salable124(100+s))continue;
                 bool rally=Rally21.Is(s),work=s==Cars18.Van||s==Cars18.BoxTruck||s==Cars18.Pickup;
                 bool special=shop.kind switch {

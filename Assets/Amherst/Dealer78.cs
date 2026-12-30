@@ -43,7 +43,7 @@ namespace Amherst
         void Speak78(int line){
             string words=Line124(line);
             var head=DealerVoice127Head(dealer124);
-            int voice=320+dealer124;
+            int voice=320+dealers124[dealer124].voice;
             if(DealerUp78||Talk16Host.Instance?.Talk23(head,words,voice)!=true)
                 Named76(voice,words,4.5f,head);
             if(!coop16On)return;
@@ -61,7 +61,7 @@ namespace Amherst
                     if(say.text!=Dealers126Lines.Rows[i,j])continue;
                     if(!coop16Client)Coop29ShareLine(say,shop.Desk);
                     if(!coop16ServerOn&&(shop.Desk-player).sqrMagnitude<=40*40)
-                        Named76(320+i,say.text,4.5f,DealerVoice127Head(i));
+                        Named76(320+dealers124[i].voice,say.text,4.5f,DealerVoice127Head(i));
                     return true;
                 }
             }
