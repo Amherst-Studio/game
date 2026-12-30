@@ -1053,9 +1053,10 @@ namespace Amherst
                 if(streetKit!=null)streetKit.blur129Wearer=f.id;
                 if(f.near>=0){
                     Fit104(f,f.near,cut);
-                    FolkPose(f,at,dt);
-                    if(f.park100!=null&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
-                    else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near]);
+                    bool posed=FolkPose(f,at,dt);
+                    if(f.park100!=null){
+                        if(posed&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
+                    }else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near],posed);
                     continue;
                 }
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
@@ -1194,18 +1195,25 @@ namespace Amherst
             person.body.gameObject.SetActive(true);
             Folk9Assign(s,f);
         }
-        void FolkPose(Folk f,Vector3 at,float dt){
-            if(f.rag!=null){Rag10Down(f,dt);return;}
+        partial void Fix132WristStep(CastRig rig,string step);
+        partial void Fix132BeforeGrip(Folk f,CastRig rig);
+        bool FolkPose(Folk f,Vector3 at,float dt){
+            if(f.rag!=null){Rag10Down(f,dt);return false;}
             // An interrupted exit must not leave a pooled pedestrian at seated scale.
             var rig127=folkPool[f.near];
             if(rig127.door127Scaled){
                 rig127.body.localScale=new Vector3(f.wide,f.scale,f.wide);
                 rig127.door127Scaled=false;
             }
-            Folk9Near(f,at,dt);
-            if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
-            if(Life21On)Life21Body(f,folkPool[f.near],dt);
+            bool posed=Folk9Near(f,at,dt);
+            Fix132WristStep(rig127,"Folk9Near");
+            if(!posed)return false;
+            if(f.faction28!=0&&!rig127.steps48.visible48){f.life21Motion=default;return true;}
+            if(Life21On)Life21Body(f,rig127,dt);
+            Fix132WristStep(rig127,"Life21PoseBody");
+            Fix132BeforeGrip(f,rig127);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
+            return true;
         }
         // Foot planting: each shoe keeps its spot on the walk surface while it
         // carries weight, and follows steps up and down the kerb.

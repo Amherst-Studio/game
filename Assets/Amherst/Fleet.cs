@@ -412,6 +412,8 @@ namespace Amherst {
                 var d=new Dented18{shell=shell,deform124Pane=pane};
                 d.view=Doors18.Stand(Home18,shell,ShadowCastingMode.On);
                 d.view.gameObject.SetActive(false);
+                // Bind the stand while it is still a spare. The first live paint still owns its pane.
+                if(dents18.Count==0)Wear18(d.view,shell,0,0);
                 if(pane)d.deform124Window=Doors18.Stand(d.view.transform,pane,ShadowCastingMode.Off,glass);
                 dents18.Add(d);
                 return d;

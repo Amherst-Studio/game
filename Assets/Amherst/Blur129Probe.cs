@@ -80,14 +80,27 @@ namespace Amherst
                 }
             }
 
-            internal void Blur130Hand(Vector3 wrist,in Matrix4x4 pose,ref Vector3 aim,ref float best){
-                for(int i=0;i+2<indices.Length;i+=3){
-                    var a=points[indices[i]];var b=points[indices[i+1]];var c=points[indices[i+2]];
-                    var center=pose.MultiplyPoint3x4((a+b+c)/3);
-                    float d=(center-wrist).sqrMagnitude;
-                    if(d>=best)continue;
-                    best=d;aim=center;
-                }
+            // Run missed by 0.529 px against a separate CPU skin of the scaled rig.
+            // Compare the two draws in the renderer's own space instead.
+            internal Blur129Surface(SkinnedMeshRenderer skin){
+                var mesh=skin.sharedMesh;
+                using var vertices=skin.GetVertexBuffer();
+                if(vertices==null||mesh.GetVertexAttributeFormat(VertexAttribute.Position)!=VertexAttributeFormat.Float32)
+                    throw new InvalidOperationException("BLUR129 missing skinned positions on "+skin.name);
+                var request=AsyncGPUReadback.Request(vertices);
+                request.WaitForCompletion();
+                if(request.hasError)throw new InvalidOperationException("BLUR129 skin readback failed on "+skin.name);
+                var data=request.GetData<float>();
+                int stride=vertices.stride/4;
+                // A raw buffer may report the word stride instead of the vertex stride.
+                if(stride==1&&data.Length%mesh.vertexCount==0)stride=data.Length/mesh.vertexCount;
+                int offset=mesh.GetVertexAttributeOffset(VertexAttribute.Position)/4;
+                if(stride<offset+3||data.Length<mesh.vertexCount*stride)
+                    throw new InvalidOperationException($"BLUR129 skin {skin.name} stride={vertices.stride} count={vertices.count}");
+                indices=mesh.triangles;
+                points=new Vector3[mesh.vertexCount];
+                for(int i=0;i<points.Length;i++,offset+=stride)
+                    points[i]=new Vector3(data[offset],data[offset+1],data[offset+2]);
             }
 
             internal void Hit(Ray ray,Matrix4x4 now,Matrix4x4 before,ref float depth,ref Vector3 oldPoint,
@@ -124,7 +137,7 @@ namespace Amherst
         // Keep both endpoints relative to the eye. Near-plane points lose pixels miles from town.
         void Blur129Pixel(string label,Vector3 aim,Matrix4x4 oldVP,bool zero,
             Blur129Surface surface=null,Matrix4x4 now=default,Matrix4x4 before=default,
-            Blur129Surface[] skins=null,Blur129Surface[] prior=null,Matrix4x4[] poses=null,Matrix4x4[] last=null){
+            Blur129Surface[] skins=null,Blur129Surface[] prior=null,Matrix4x4[] poses=null,Matrix4x4[] last=null,Transform wrist=null){
             var tex=blur129Vectors;
             if(blur129Copied!=Time.frameCount||!tex||tex.width!=lens.pixelWidth||tex.height!=lens.pixelHeight){
                 Blur129Check(false,label+" "+(blur130Missing??"motion pass missing for this frame or lens size changed"));return;
@@ -141,10 +154,16 @@ namespace Amherst
             float distance=float.PositiveInfinity;
             Vector3 world=ray.direction*10;
             if(surface!=null)surface.Hit(ray,now,before,ref distance,ref world);
-            if(skins!=null)for(int i=0;i<skins.Length;i++)
-                skins[i]?.Hit(ray,poses[i],last[i],ref distance,ref world,prior[i]);
+            if(skins!=null)for(int i=0;i<skins.Length;i++){
+                if(skins[i]==null)continue;
+                if(prior[i]==null){Blur129Check(false,label+" missing previous skin");return;}
+                skins[i].Hit(ray,poses[i],last[i],ref distance,ref world,prior[i]);
+            }
             if((surface!=null||skins!=null)&&float.IsInfinity(distance)){
                 Blur129Check(false,label+" missed geometry");return;
+            }
+            if(wrist&&Vector3.Distance(ray.GetPoint(distance),wrist.position)>.09f){
+                Blur129Check(false,label+" visible surface outside 9 cm of wrist");return;
             }
             var ndc=oldVP.MultiplyPoint(world);
             var size=new Vector2(tex.width,tex.height);
@@ -160,25 +179,14 @@ namespace Amherst
             Blur129Check(correct,$"{label} pixel={x},{y} expected={expected:F3} got={measured:F3} error={error:F3}px");
         }
 
-        static void Blur129Bake(SkinnedMeshRenderer[] actors,Mesh scratch,Blur129Surface[] surfaces,Matrix4x4[] poses){
+        static void Fix132Skin(SkinnedMeshRenderer[] actors,Blur129Surface[] surfaces,Matrix4x4[] poses){
             for(int i=0;i<actors.Length;i++){
                 surfaces[i]=null;
                 var skin=actors[i];
                 if(!skin.enabled||!skin.gameObject.activeInHierarchy||!skin.sharedMesh)continue;
-                skin.BakeMesh(scratch,false);
-                surfaces[i]=new Blur129Surface(scratch);
-                // BakeMesh returns vertices relative to the skin transform.
-                poses[i]=skin.transform.localToWorldMatrix;
+                surfaces[i]=new Blur129Surface(skin);
+                poses[i]=skin.localToWorldMatrix;
             }
-        }
-
-        // A wrist pivot can land in empty space. Aim inside a nearby baked triangle.
-        static bool Blur130Punch(CastRig runner,Blur129Surface[] skins,Matrix4x4[] poses,out Vector3 aim){
-            var wrist=runner.right.wrist.position;
-            aim=default;
-            float best=.09f*.09f;
-            for(int i=0;i<skins.Length;i++)skins[i]?.Blur130Hand(wrist,poses[i],ref aim,ref best);
-            return best<.09f*.09f;
         }
 
         IEnumerator Blur129Probe(){
@@ -210,7 +218,7 @@ namespace Amherst
             var center=new Vector3(axle.y,axle.x,axle.z);
             var runner=new CastRig(1,transform);
             var actors=runner.body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            var baked=new Mesh();
+            foreach(var skin in actors)skin.vertexBufferTarget|=GraphicsBuffer.Target.Raw;
             var prior=new Blur129Surface[actors.Length];var skins=new Blur129Surface[actors.Length];
             var last=new Matrix4x4[actors.Length];var poses=new Matrix4x4[actors.Length];
             var heli=new HeliView73(this);
@@ -360,7 +368,7 @@ namespace Amherst
                                 view.SetColumn(3,new Vector4(0,0,0,1));
                                 oldVP=lens.nonJitteredProjectionMatrix*view;
                                 old=pose;oldWheel=tire;
-                                if(person)Blur129Bake(actors,baked,prior,last);
+                                if(person)Fix132Skin(actors,prior,last);
                                 continue;
                             }
                             bool pan=shot==Blur129Shot.Houses;
@@ -383,11 +391,12 @@ namespace Amherst
                                 else Blur129Pixel(label+" road",origin+right*2,oldVP,true);
                             }else if(pan)Blur129Pixel(label+" camera only",aim,oldVP,false);
                             else if(person){
-                                Blur129Bake(actors,baked,skins,poses);
-                                var point=runner.spine.position;
-                                if(shot==Blur129Shot.Punch&&!Blur130Punch(runner,skins,poses,out point))
-                                    Blur129Check(false,label+" no baked hand within 9 cm of wrist");
-                                else Blur129Pixel(label,point,oldVP,false,skins:skins,prior:prior,poses:poses,last:last);
+                                Fix132Skin(actors,skins,poses);
+                                // The old wrist sample at (1527,801) landed on the trees behind the fist.
+                                var hand=runner.right;
+                                var point=shot==Blur129Shot.Punch?Vector3.Lerp(hand.wrist.position,hand.digits[2,0].position,.5f):runner.spine.position;
+                                Blur129Pixel(label,point,oldVP,false,skins:skins,prior:prior,poses:poses,last:last,
+                                    wrist:shot==Blur129Shot.Punch?hand.wrist:null);
                             }else if(shot==Blur129Shot.Rotor)
                                 Blur129Pixel(label,rotor.TransformPoint(0,.085f,2.55f),oldVP,false,vane,pose,old);
                             else Blur129Pixel(label,bin.transform.TransformPoint(binMesh.bounds.center),oldVP,false,can,pose,old);
@@ -405,7 +414,7 @@ namespace Amherst
                 blur129Vectors=null;
                 lensData.taaSettings.jitterScale=jitter;
                 ReleaseCamera();town.car10Feed=null;
-                heli.Dispose73();Destroy(runner.body.gameObject);Destroy(baked);
+                heli.Dispose73();Destroy(runner.body.gameObject);
                 Destroy(bin);Destroy(binMesh);Destroy(atlas);Destroy(paint);
                 Time.captureDeltaTime=timing;gfx15=saved;
             }

@@ -57,6 +57,8 @@ namespace Amherst
             public readonly long[] previous=new long[6];
             public int frames;
             public readonly int[] ids=new int[FolkCapacity];
+            internal readonly int[] fix132PhotoId=new int[FolkCapacity];
+            internal readonly Vector3[] fix132BeforeGrip=new Vector3[FolkCapacity];
             public readonly float[] yaw=new float[FolkCapacity],off=new float[FolkCapacity];
             public readonly bool[] near=new bool[FolkCapacity];
             public string path;
@@ -130,7 +132,9 @@ namespace Amherst
                     if(change>.1f)a.turns++;
                 }
                 a.ids[i]=f.alive?f.id:0;a.near[i]=near;a.yaw[i]=f.life21Yaw;
-                bool stopped=f.alive&&f.vel.sqrMagnitude<.04f&&folkWalks.Kind(f.map)!=FolkWalks.Walk;
+                // A photo stand-in owns this slot only until the crowd recycles it.
+                bool photo=a.fix132PhotoId[i]!=0&&a.fix132PhotoId[i]==f.id;
+                bool stopped=f.alive&&!photo&&f.vel.sqrMagnitude<.04f&&folkWalks.Kind(f.map)!=FolkWalks.Walk;
                 if(stopped)for(int j=0;j<Valley.WalkerCount&&j<Valley.Walkers.Length;j++){
                     ref var published=ref Valley.Walkers[j];
                     if(published.crossing&&(published.map-f.map).sqrMagnitude<.01f){stopped=false;break;}
@@ -1064,16 +1068,41 @@ namespace Amherst
                 $"disputes={complete} falls/runs/surrender/friend={string.Join("/",endings)}");
             audit.Check(protectedFalls>=2,"protected falls "+protectedFalls);
         }
+        CastRig fix132WristRig;
+        Vector3 fix132WristLast;
+        float fix132WristPeak;
+        string fix132WristStep;
+        partial void Fix132BeforeGrip(Folk f,CastRig rig){
+            if(life21Audit==null)return;
+            int slot=folkPoolUser[f.near];
+            if(slot>=0&&life21Audit.fix132PhotoId[slot]==f.id)
+                life21Audit.fix132BeforeGrip[slot]=rig.right.wrist.position;
+        }
+        partial void Fix132WristStep(CastRig rig,string step){
+            if(rig!=fix132WristRig)return;
+            var point=rig.right.wrist.position;
+            float change=Vector3.Distance(point,fix132WristLast);
+            if(change>fix132WristPeak){fix132WristPeak=change;fix132WristStep=step;}
+            fix132WristLast=point;
+        }
         bool Life21PausedWrist(int actor){
             if(!Life21Has(actor,out var f)||f.life21!=4||f.rag!=null||(uint)f.near>=folkPool.Length)return false;
-            var wrist=folkPool[f.near].right.wrist;
+            var rig=folkPool[f.near];
+            var wrist=rig.right.wrist;
             var at=data.World(f.map,f.lift+.004f);
-            var before=wrist.position;
-            FolkPose(f,at,0);
+            var before=fix132WristLast=wrist.position;
+            float grip=Vector3.Distance(before,life21Audit.fix132BeforeGrip[life21Cast[actor].slot]);
+            if(grip>=.05f)Debug.Log($"PROBE INFO Life21 rig={f.rig} pose={f.life21Pose} step=StreetWear before pause {100*grip:F2}cm");
+            fix132WristRig=rig;fix132WristPeak=0;fix132WristStep=null;
+            try{FolkPose(f,at,0);}
+            finally{fix132WristRig=null;}
+            if(fix132WristPeak>0)
+                Debug.Log($"PROBE INFO Life21 paused rig={f.rig} pose={f.life21Pose} step={fix132WristStep} peak={100*fix132WristPeak:F3}cm total={100*Vector3.Distance(before,wrist.position):F3}cm");
             return (wrist.position-before).sqrMagnitude<.0025f;
         }
         IEnumerator Life21PoseRuns(){
             var audit=life21Audit;
+            Debug.Log($"PROBE INFO Life21 stationary off Walk before photo cast={audit.offenders}");
             bool clips=true,frames=true;
             var actor=new Folk{life21=4,near=-1};
             for(int k=0;k<16;k++)for(int id=1;id<=6;id++){
@@ -1118,6 +1147,7 @@ namespace Amherst
                     var p=centre+Life21Right(dir)*((j-1)*1.65f);
                     cast[j]=Life21Make(p,Heading(-dir),4,24);
                     if(!Life21Has(cast[j],out var f)){audit.Check(false,"pose body "+(row+j));continue;}
+                    audit.fix132PhotoId[life21Cast[cast[j]].slot]=f.id;
                     FolkChangeBody(f,row+j);f.wear=1<<(int)(j==0?StreetKit.Item.Tote:j==1?StreetKit.Item.Shoulder:StreetKit.Item.Backpack);
                 }
                 if(row==0){
@@ -1150,9 +1180,29 @@ namespace Amherst
                     foreach(int i in cast)Life21Pose_(i,(Life21Pose)pose);
                     for(int frame=0;frame<12;frame++)yield return null;
                     foreach(int i in cast)if(i>=0&&Life21PausedWrist(i))stable++;
+                    // A menu draws the crowd again, including the tote grip after FolkPose.
+                    if(pose==(int)Life21Pose.Guard&&!Coop16Runs){
+                        var held=new Vector3[cast.Length];
+                        for(int j=0;j<cast.Length;j++)
+                            if(Life21Has(cast[j],out var f)&&f.near>=0)held[j]=folkPool[f.near].right.wrist.position;
+                        int oldPage=page;
+                        try{
+                            page=3;
+                            for(int n=1;n<=2;n++){
+                                yield return null;
+                                for(int j=0;j<cast.Length&&row+j<FolkLooks.Rigs;j++){
+                                    bool present=Life21Has(cast[j],out var f)&&f.near>=0;
+                                    float drift=present?Vector3.Distance(held[j],folkPool[f.near].right.wrist.position):float.PositiveInfinity;
+                                    audit.Check(drift<.05f,$"paused rig={row+j} pose=Guard step=FolkLate frame={n} drift={100*drift:F3}cm");
+                                }
+                            }
+                        }finally{page=oldPage;}
+                        yield return null;
+                    }
                     yield return Life21Photo("bodies-"+row+"-"+(Life21Pose)pose);
                 }
                 foreach(int i in cast)if(Life21Has(i,out var f)&&f.life21==4)Life21Release(i,f,true);
+                Array.Clear(audit.fix132PhotoId,0,FolkCapacity);
             }
             audit.Check(stable==15*FolkLooks.Rigs,$"paused right wrist stable {stable}/{15*FolkLooks.Rigs}");
             ReleaseCamera();
