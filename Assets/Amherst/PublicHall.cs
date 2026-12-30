@@ -11,7 +11,8 @@ namespace Amherst
     internal sealed class PublicHall
     {
         readonly Rooms19Live room;
-        readonly Bounds local, world;
+        readonly Bounds[] openings;
+        readonly Bounds world;
         readonly List<MeshRenderer> nearby = new();
         readonly List<Facade> parts = new();
         static readonly Dictionary<MeshFilter,Facade> shared = new();
@@ -22,14 +23,21 @@ namespace Amherst
         {
             this.room = room;
             var r = room.room;
-            local = new Bounds();
+            var local = new Bounds();
             local.SetMinMax(new Vector3(-r.doorWidth*.5f,.005f,-.75f),
                             new Vector3( r.doorWidth*.5f,r.doorHeight,1f));
+            // The surveyed front wall continues behind the projecting Walmart
+            // vestibule at x=3.95. The room supplies the glazing and two ways
+            // through it. Only clear the strip behind this inner screen.
+            openings = r.name=="walmart"
+                ? new[]{local,new Bounds(new Vector3(3.95f,1.575f,7.7f),new Vector3(.16f,3.15f,15.04f))}
+                : new[]{local};
             var box = new Bounds(room.root.TransformPoint(local.center),Vector3.zero);
+            foreach(var opening in openings)
             for(int i=0;i<8;i++)
                 box.Encapsulate(room.root.TransformPoint(new Vector3(
-                    (i&1)==0?local.min.x:local.max.x,(i&2)==0?local.min.y:local.max.y,
-                    (i&4)==0?local.min.z:local.max.z)));
+                    (i&1)==0?opening.min.x:opening.max.x,(i&2)==0?opening.min.y:opening.max.y,
+                    (i&4)==0?opening.min.z:opening.max.z)));
             world = box;
         }
 
@@ -79,11 +87,11 @@ namespace Amherst
         {
             internal readonly Matrix4x4 map;
             internal readonly Vector3 min,max;
-            internal Opening(PublicHall door, Transform source)
+            internal Opening(PublicHall door, Transform source, Bounds bounds)
             {
                 map=door.room.root.worldToLocalMatrix*source.localToWorldMatrix;
-                min=door.local.min;
-                max=door.local.max;
+                min=bounds.min;
+                max=bounds.max;
             }
         }
 
@@ -113,8 +121,13 @@ namespace Amherst
                 ready=false;
                 job=null;
                 if(Lost)return;
-                var cuts=new Opening[doors.Count];
-                for(int i=0;i<cuts.Length;i++)cuts[i]=new Opening(doors[i],filter.transform);
+                int count=0;
+                foreach(var door in doors)count+=door.openings.Length;
+                var cuts=new Opening[count];
+                int i=0;
+                foreach(var door in doors)
+                    foreach(var bounds in door.openings)
+                        cuts[i++]=new Opening(door,filter.transform,bounds);
                 job=new Geometry(original,cuts);
             }
             internal void Tick()

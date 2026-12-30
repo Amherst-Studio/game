@@ -81,7 +81,10 @@ namespace Amherst
             Valley.RequestHour(12,true);
             game.Teleport(r.Map(9,-3),angle);
             yield return null;
-            game.Rooms19AtDoor(doors[i][0],r.heading);
+            // Town Hall has a center handrail on the steps. Take the right
+            // flight to the center of the right leaf on both legs.
+            float lane=r.name=="townhall"?r.doorWidth*.25f:0;
+            game.Rooms19AtDoor(r.Map(lane,0),r.heading);
             t.stage="load";
             double timeout=Time.realtimeSinceStartupAsDouble+180;
             bool dismiss=false;
@@ -118,7 +121,7 @@ namespace Amherst
                 game.Rooms19Hold(key,true);
                 while(true){
                     var before=r.Local(prev);
-                    var aim=r.Map(0,before.y+sign*.85f);
+                    var aim=r.Map(lane,before.y+sign*.85f);
                     game.Rooms19Heading=WorldData.Heading((aim-prev)*sign);
                     yield return null;
                     var now=game.Rooms19Player;
@@ -151,6 +154,7 @@ namespace Amherst
                     else idle++;
                     if(stamp>timeout||(stamp-progress>12&&idle>=45)){
                         t.error=!game.Rooms19Free?"input occupied":!site.aperture.Ready?"opening pending":
+                            p.y< -1.2f?"exterior approach blocked":
                             site.leaf.Locked?"door locked":!site.leaf.IsOpen?"leaf obstructs path":
                             p.y>0?"indoor path blocked":"exterior approach blocked";
                         yield break;
@@ -160,6 +164,31 @@ namespace Amherst
                 if(inbound&&!Valley.Headless){
                     yield return Shot(r.name+"-inside");
                     prev=game.Rooms19Player;
+                }
+                if(inbound&&r.name=="walmart"){
+                    t.stage="vestibule";
+                    var back=r.Local(prev);
+                    foreach(var target in new[]{new Vector2(0,4),new Vector2(6,4),new Vector2(0,4),back}){
+                        timeout=Time.realtimeSinceStartupAsDouble+45;
+                        game.Rooms19Hold(Key.W,true);
+                        while(Vector2.Distance(r.Local(prev),target)>.09f){
+                            game.Rooms19Heading=WorldData.Heading(r.Map(target.x,target.y)-prev);
+                            yield return null;
+                            float step=Vector2.Distance(prev,game.Rooms19Player);
+                            prev=game.Rooms19Player;
+                            t.steps++;
+                            t.maxStep=Mathf.Max(t.maxStep,step);
+                            t.deepest=Mathf.Max(t.deepest,r.Local(prev).y);
+                            if(!float.IsFinite(step)||step>.25f||!game.Rooms19Walking||inside!=site||Fading||
+                                Time.realtimeSinceStartupAsDouble>timeout){
+                                t.error=$"vestibule walk failed at {r.Local(prev)} toward {target}";yield break;
+                            }
+                        }
+                        game.Rooms19Hold(Key.W,false);
+                        if(target.x>5&&!Valley.Headless)yield return Shot("walmart-sales");
+                        prev=game.Rooms19Player;
+                    }
+                    Debug.Log("PROBE PASS walmart vestibule to sales floor and back");
                 }
                 if(inbound&&r.name=="homedepot"){
                     var visit=CartTrip(site,t);
@@ -192,6 +221,9 @@ namespace Amherst
                 double stop=Time.realtimeSinceStartupAsDouble+30;
                 game.Rooms19Hold(Key.W,true);
                 while(Vector2.Distance(target,Feet())>.09f){
+                    if(pushing&&(Mathf.Abs(Feet().x-target.x)>.15f||Feet().y>target.y+.09f)){
+                        t.error=$"cart left the push line, target={target} feet={Feet()} basket={Basket()}";yield break;
+                    }
                     if(Time.realtimeSinceStartupAsDouble>stop){
                         t.error=$"blocked en route to {target}, feet={Feet()} basket={Basket()}";yield break;
                     }
@@ -241,6 +273,7 @@ namespace Amherst
                 t.error=$"cart failed to follow, travel={pushed:F2} feet={Feet()} basket={parked}";yield break;
             }
             t.stage="cart release";
+            if(!Valley.Headless)yield return Shot("homedepot-handle");
             stepper=Toggle(false);
             while(stepper.MoveNext())yield return stepper.Current;
             if(t.error!=null)yield break;

@@ -150,8 +150,10 @@ namespace Amherst
                 float speed=ThresholdSpeed(running);
                 float amount=dt*speed;
                 running=speed>2.4f;
-                // Straight on, else along whatever is in the way.
-                for(int i=0;i<7;i++){
+                // With hands on the cart, wait for the wheels to advance instead
+                // of repeatedly sliding around the handle to the same side.
+                int attempts=ShopCart.Pushing?1:7;
+                for(int i=0;i<attempts;i++){
                     float turn=i==0?0:(i%2==1?1:-1)*.45f*((i+1)/2),c=Mathf.Cos(turn),s=Mathf.Sin(turn);
                     var next=player+new Vector2(dir.x*c-dir.y*s,dir.x*s+dir.y*c)*(amount*Mathf.Cos(turn));
                     var p=room.Local(next);
