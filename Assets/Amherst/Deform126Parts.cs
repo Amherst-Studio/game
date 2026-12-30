@@ -28,16 +28,12 @@ namespace Amherst
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
-                f.axle=Deform124Model(r.car.key)==1?1.325f:1.486f;
-                f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;f.radius=.37f;f.deck=true;
+                f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;
             }else{
                 var b=Cars18.Body(id);
                 f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
-                f.trim=Deform126Trim(id);
-                f.axle=b.front;f.radius=b.radius;f.jamb=b.pieces[0].Pivot.z;
+                f.jamb=b.pieces[0].Pivot.z;
                 f.latch=b.pieces[0].panel52.box.min.z;
-                f.deck=id==Cars18.Sedan||id==Cars18.Muscle||id==Cars18.Taxi||id==Cars18.Police||
-                    id==Cars18.Sedan2||id==Cars18.WhiteSedan||id==Cars18.Orchard124;
             }
             return f;
         }
@@ -58,7 +54,7 @@ namespace Amherst
                 }
                 v.enabled=true;
             }
-            Attach(body.gap126);Attach(body.metal126);Attach(body.flap126);
+            Attach(body.gap126);Attach(body.flap126);
             if(body.flap126){
                 var paint=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
                 body.flap126.sharedMaterial=paint;
@@ -72,7 +68,7 @@ namespace Amherst
                 if(!release)return;
                 Destroy(v.GetComponent<MeshFilter>().sharedMesh);Destroy(v.gameObject);
             }
-            Clear(body.gap126,release);Clear(body.metal126,release);Clear(body.flap126,release);
+            Clear(body.gap126,release);Clear(body.flap126,release);
             body.sprung126=0;
         }
         static void Deform126Layer(Deform124Worker w,Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
@@ -112,7 +108,7 @@ namespace Amherst
             mesh.bounds=box;
             if(go&&!go.activeSelf)go.SetActive(true);
         }
-        // Budget the cover, exposed edges and each dropped part independently.
+        // Budget each detached part independently.
         bool Deform126Upload(Deform124Worker w,Crash8Shape_ body,int step){
             var cuts=w.cut126;
             switch(step){
@@ -120,10 +116,6 @@ namespace Amherst
                     Deform126Layer(w,body,ref body.gap126,"Crash8 gaps",crash8DeadLamp,cuts.black);
                     break;
                 case 1:
-                    Deform129Metal();
-                    Deform126Layer(w,body,ref body.metal126,"Crash8 metal",deform126Metal,cuts.steel);
-                    break;
-                case 2:
                     Material paint=null;
                     if(body.parent126)paint=body.trim126?body.trim126:body.parent126.GetComponent<MeshRenderer>().sharedMaterial;
                     else if(!body.fleet)foreach(var p in body.parts)if(p.paint&&p.view){paint=p.view.sharedMaterial;break;}
@@ -139,12 +131,12 @@ namespace Amherst
                     if((w.broken126&S.Hood)!=0)body.sprung126=1.4f;
                     Deform126Flap(w.record,0);
                     break;
-                case 3:case 4:case 5:case 6:
-                    int bit=step==3?S.LeftMirror:step==4?S.RightMirror:step==5?S.DropL126:S.DropR126;
+                case 2:case 3:case 4:case 5:
+                    int bit=step==2?S.LeftMirror:step==3?S.RightMirror:step==4?S.DropL126:S.DropR126;
                     if((w.broken126&bit)!=0&&cuts.Loose(bit).Length!=0)Deform126Drop(w,bit);
                     break;
-                case 7:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
-                case 8:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
+                case 6:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
+                case 7:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
                 default:return false;
             }
             return true;

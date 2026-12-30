@@ -257,7 +257,7 @@ namespace Amherst
                 w.steel126.flags=previous;
                 w.steel126.Deform129Finish(value);
                 w.cutNeeded126=r==deform129Primer||d.deform124Parts!=0||value.left>.058f||value.right>.058f||
-                    value.front>.058f||value.rear>.058f||state.shape?.metal126;
+                    value.front>.058f||value.rear>.058f||state.shape?.gap126;
             }
             var patch=w.job.patch;
             if(patch.count>0){
@@ -322,7 +322,7 @@ namespace Amherst
                     // Follow the bend immediately. The ordered cuts refine the pin positions.
                     Deform129Mark(Deform129Step.Plates);
                     state.cars128Bend=shape.deform129Plates;
-                    state.cars128Bend.Publish(w.job,w.steel126,default);
+                    state.cars128Bend.Publish(w.steel126,default);
                     state.ready=true;
 #if AMHERST_TESTS
                     if(p.skin.Deform129Moved&&p.moved&&state.deform129First<0)state.deform129First=Time.frameCount;
@@ -352,8 +352,9 @@ namespace Amherst
                     Deform129Mark(Deform129Step.Cut);
                     if(w.cutNeeded126&&(shape.fleet||p.glass||p.paint||p.lens||p.bounds.max.z>w.steel126.length-.32f||
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
-                        w.handle=p.skin.Cut126(w.steel126,w.cut126,p.glass,p.lens,p.paint||shape.fleet,
-                            !p.glass&&(shape.fleet||p.paint),w.handle,p.bounds);
+                        w.handle=p.skin.Cut126(w.steel126,w.cut126,p.glass,p.lens,
+                            p.paint&&!shape.fleet&&p.bounds.min.z>=w.steel126.Hinge-.04f&&
+                            p.bounds.min.y>w.steel126.lamp.y&&p.bounds.size.x>w.steel126.width,w.handle,p.bounds);
                     else w.handle=JobHandle.CombineDependencies(w.handle,bent);
                 }
                 if(w.cursor==shape.parts.Count){w.cursor=0;w.phase=2;}
@@ -364,7 +365,7 @@ namespace Amherst
                 if(w.cursor==0&&w.deform127Channel==0&&w.deform129At==0&&(w.cutNeeded126||w.deform129Lead==null)){
                     Deform129Mark(Deform129Step.Plates);
                     state.cars128Bend=body.deform129Plates;
-                    state.cars128Bend.Publish(w.job,w.steel126,w.cutNeeded126?w.cut126.cars128Surface.pins:default);
+                    state.cars128Bend.Publish(w.steel126,w.cutNeeded126?w.cut126.cars128Surface.pins:default);
                 }
                 if(w.cursor<body.parts.Count){
                     var p=body.parts[w.cursor];
@@ -384,7 +385,7 @@ namespace Amherst
                     return true;
                 }
                 int step=w.cursor-body.parts.Count;
-                Deform129Mark(step>=3&&step<=6?Deform129Step.Drop:Deform129Step.Layers);
+                Deform129Mark(step>=2&&step<=5?Deform129Step.Drop:Deform129Step.Layers);
                 if(w.cutNeeded126&&Deform126Upload(w,body,step)){
                     if(w.deform127Sent==0)w.cursor++;
                     return true;
