@@ -517,6 +517,7 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
+            if(ThresholdWalk(dt,forward,strafe))return;
             if(rooms19Room!=null){Rooms19Walk(dt,forward,strafe);return;}
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
@@ -589,7 +590,7 @@ namespace Amherst
             LeafCutOff();
             steadyWas=steady;steady=false;
             if(!walking){move10Live=false;Move10Upright();}
-            if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding)PropPush();
+            if(!active72&&walking&&!Move10Active&&!aboard14&&!Bike29Riding&&rooms19Room==null&&!OnThreshold)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
@@ -608,6 +609,7 @@ namespace Amherst
             if(walking)deck+=floorLift-floorRise;
             if(Move10Active)Move10Lift(ref deck,porch);
             else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
+            if(OnThreshold)deck=floorLift=thresholdY-data.spans.Position(player,floor,0).y;
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
 #if AMHERST_TESTS
@@ -628,6 +630,7 @@ namespace Amherst
                 lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f*PlayerSize+deck+.015f*rise),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=62;
+                ThresholdView(dt);
                 Guns27Camera(dt,true);
                 return;
             }
@@ -709,7 +712,7 @@ namespace Amherst
             BoltwoodCamera(ref eye,ref aim);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53+4*run32-(event81!=null?5*Mathf.Clamp01(elapsed81*4):0):hood?63:48.5f+v*.25f;
-            if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
+            if(walking){FinishWalkCamera(dt);ThresholdView(dt);Guns27Camera(dt,false);}
             else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;
