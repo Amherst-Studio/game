@@ -81,7 +81,121 @@ namespace Amherst
                 if(own>0||pose.planted)close+=pose.layers[i].weight/total*own;
             }
             if(Mathf.Abs(close)>.01f)Close(close);
+            if(!armsOnly66&&Application.isPlaying&&isActiveAndEnabled&&animator.isHuman)
+                CheckHinge(pose.planted);
         }
+        HandContactIK contact;
+        Transform[] posed;
+        Vector3[] positions;
+        Quaternion[] rotations;
+        Vector3 doorPoint,doorNormal;
+        bool rightDoor;
+        float doorBlend;
+        int doorFrame=-1;
+
+        // Once per character, before the timed boarding sequence or on first approach.
+        internal void PrepareContact(){
+            if(contact||!animator||!animator.isHuman)return;
+            if(!animator.TryGetComponent(out contact))contact=animator.gameObject.AddComponent<HandContactIK>();
+            // Save only the avatar and its ancestors. Props parented to the head or
+            // hands may be detached or destroyed between two boardings.
+            var bones=new HashSet<Transform>{animator.transform};
+            for(int i=0;i<(int)HumanBodyBones.LastBone;i++){
+                var bone=animator.GetBoneTransform((HumanBodyBones)i);
+                while(bone&&bones.Add(bone))bone=bone.parent;
+            }
+            posed=new Transform[bones.Count];
+            bones.CopyTo(posed);
+            positions=new Vector3[posed.Length];
+            rotations=new Quaternion[posed.Length];
+        }
+
+        void CheckHinge(bool standing){
+            var game=Homecoming.Game;
+            if(!game||!game.FreeForHinge(this)){
+                doorBlend=0;
+                return;
+            }
+            if(Time.frameCount==doorFrame)return;
+            if(Time.frameCount-doorFrame>2)doorBlend=0;
+            Vector3 point=default,normal=default;
+            bool push=standing&&Doorway.TryGrip(transform.position,transform.forward,out point,out normal);
+            if(push){doorPoint=point;doorNormal=normal;}
+            if(!push&&doorBlend<=0)return;
+            if(push&&doorBlend<=0)rightDoor=Vector3.Dot(doorPoint-transform.position,transform.right)>=-.04f;
+            doorFrame=Time.frameCount;
+            doorBlend=Mathf.MoveTowards(doorBlend,push?1:0,Time.deltaTime*(push?10:8));
+            if(doorBlend<=0)return;
+            PrepareContact();
+            if(contact)contact.QueueDoor(this);
+        }
+
+#if AMHERST_TESTS
+        internal static int HingeSamples;
+#endif
+        internal void PushDoor(){
+            if(doorFrame==Time.frameCount&&doorBlend>0)
+            {
+                if(!HandTarget(rightDoor,doorPoint,doorNormal,Mathf.SmoothStep(0,1,doorBlend)))return;
+#if AMHERST_TESTS
+                HingeSamples++;
+#endif
+            }
+        }
+
+        // Both the foot plant and the car's seated/standing blend have already been
+        // staged by this point. Map the target into the clip's shoulder frame and
+        // keep only the solved arm. Resampling at zero time must not move the shoes,
+        // shift a passenger across the bench or overwrite the other hand.
+        internal bool HandTarget(bool right,Vector3 point,Vector3 face,float blend){
+            if(!contact||!graph.IsValid()||!animator.isActiveAndEnabled||blend<=0)return false;
+            var solved=false;
+            var upper=animator.GetBoneTransform(right?HumanBodyBones.RightUpperArm:HumanBodyBones.LeftUpperArm);
+            var fore=animator.GetBoneTransform(right?HumanBodyBones.RightLowerArm:HumanBodyBones.LeftLowerArm);
+            var hand=animator.GetBoneTransform(right?HumanBodyBones.RightHand:HumanBodyBones.LeftHand);
+            var middle=animator.GetBoneTransform(right?HumanBodyBones.RightMiddleProximal:HumanBodyBones.LeftMiddleProximal);
+            var index=animator.GetBoneTransform(right?HumanBodyBones.RightIndexProximal:HumanBodyBones.LeftIndexProximal);
+            var little=animator.GetBoneTransform(right?HumanBodyBones.RightLittleProximal:HumanBodyBones.LeftLittleProximal);
+            if(!upper||!fore||!hand)return false;
+            var shoulder=upper.position;
+            var parent=upper.parent.rotation;
+            var elbowOut=transform.right*(right?.25f:-.25f)-Vector3.up*.35f-transform.forward*.15f;
+            for(int i=0;i<posed.Length;i++)
+                posed[i].GetLocalPositionAndRotation(out positions[i],out rotations[i]);
+            try{
+                graph.Evaluate(0);
+                var toClip=upper.parent.rotation*Quaternion.Inverse(parent);
+                var target=upper.position+toClip*(point-shoulder);
+                // Finger bones are optional on Humanoid avatars.
+                var handAxis=middle?middle.position-hand.position:(hand.position-fore.position).normalized*.085f;
+                var turn=Quaternion.FromToRotation(handAxis,target-upper.position);
+                if(face.sqrMagnitude>.5f&&index&&little){
+                    // Open palm on the push bar. Use the actual hand frame so mirrored
+                    // bones and differently sized avatars share a world-space target.
+                    var palm=Vector3.Cross(handAxis,index.position-little.position)*(right?1:-1);
+                    if(palm.sqrMagnitude>1e-10f)
+                        turn=Quaternion.LookRotation(toClip*(-face),toClip*Vector3.up)
+                            *Quaternion.Inverse(Quaternion.LookRotation(palm,handAxis));
+                }
+                var wrist=target-turn*(handAxis*.75f);
+                contact.Request(animator,right,wrist,turn,upper.position+toClip*elbowOut,blend);
+                for(int i=0;i<ports.Count;i++)
+                    if(ports[i].weight>0)ports[i].play.SetApplyPlayableIK(true);
+                graph.Evaluate(0);
+                solved=contact.Applied;
+            }finally{
+                for(int i=0;i<ports.Count;i++)
+                    if(ports[i].weight>0)ports[i].play.SetApplyPlayableIK(false);
+                contact.Clear();
+                for(int i=0;i<posed.Length;i++){
+                    var t=posed[i];
+                    if(solved&&(t==upper||t==fore||t==hand))t.localPosition=positions[i];
+                    else t.SetLocalPositionAndRotation(positions[i],rotations[i]);
+                }
+            }
+            return solved;
+        }
+
         // Epic's neutral clips were made on a smaller, sturdier body: played on these it stands with its feet 47 cm
         // apart and its arms held off the sides. Legs and arms come in from the hip and the shoulder by the same few
         // degrees all through a clip, so steps keep their timing and planted shoes stay planted.
@@ -142,5 +256,11 @@ namespace Amherst
                 Put(S+"Eye","FACIAL"+S.Replace(' ','_')+"_Eye");
             }
         }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal bool FreeForHinge(People20Rig rig)=>activePerson?.person!=rig||
+            (Rooms19Walking&&!Playing55&&!ShopCart.Pushing&&!guns27Aiming&&!Move10Busy);
     }
 }
