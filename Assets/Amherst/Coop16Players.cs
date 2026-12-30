@@ -154,6 +154,7 @@ namespace Amherst
             public bool here,heard;
             public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             internal Vector3 Vault144Edge,Vault144Forward;
+            internal Vector3 Door149Goal;
             internal float Vault144Ground;
             public string name="";
             internal int shape78=-1;
@@ -334,6 +335,14 @@ namespace Amherst
             p.race=Coop16RaceNow(out p.gate)+1;
             if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
             else Coop29SendPose(ref p.pose);
+            if(foot&&!riding&&!phone&&!bailRoll70&&p.pose.pose==0&&p.pose.held==0&&p.pose.aim==90&&
+                idle133ReachTime>0&&idle133Reach is Idle133Action.Door or Idle133Action.Pickup){
+                // As for vaults, send the contact relative to the walker in the unused car channels.
+                var offset=idle133Goal-at;
+                p.pose.aim=idle133Reach==Idle133Action.Door?Door149Handle:Door149Pickup;
+                p.pose.phase=Coop29Phase(idle133Progress);
+                p.pitch=offset.x;p.roll=offset.y;p.steer=offset.z;
+            }
             if(foot&&!riding&&!phone)Weight134Send(ref p);
             if(bus30Seat!=null){
                 p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
@@ -516,6 +525,11 @@ namespace Amherst
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
+            if(Door149Reach(p.pose)&&(flags&(F16Walking|F16Riding|F16Down|F16Triumph))==F16Walking){
+                if(g.pose.aim!=p.pose.aim||p.pose.phase<g.pose.phase)
+                    g.Door149Goal=at+Vector3.ClampMagnitude(new Vector3(p.pitch,p.roll,p.steer),3);
+                pitchNow=rollNow=steer=0;
+            }
             if(p.pose.pose==10&&p.pose.aim==Vault144Aim&&(flags&(F16Walking|F16Riding|F16Down))==F16Walking){
                 // Latch once so packet rounding and the delayed root cannot drag the hand.
                 if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||p.pose.phase<g.pose.phase){

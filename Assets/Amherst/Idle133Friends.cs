@@ -4,6 +4,9 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        const int Door149Handle=115,Door149Pickup=116;
+        static bool Door149Reach(in Coop29Pose p)=>p.pose==0&&p.held==0&&p.aim is Door149Handle or Door149Pickup;
+
         // Only the unused aim of a resting, empty hand carries a gesture. Keep gun
         // pitch intact and stay below the first running value for a lowered weapon.
         void Idle133Send(ref Coop29Pose p){
@@ -36,7 +39,10 @@ namespace Amherst
                 _ when p.held==11=>Idle133Action.Axe,
                 _=>Idle133Action.Free
             };
-            if(p.pose==0&&p.held==0&&p.aim>100&&p.aim<100+(int)Idle133Gesture.Check){
+            if(Door149Reach(p)&&action==Idle133Action.Free){
+                action=p.aim==Door149Handle?Idle133Action.Door:Idle133Action.Pickup;
+                Idle133Reach(rig,action,guest.Door149Goal,p.phase/255f);
+            }else if(p.pose==0&&p.held==0&&p.aim>100&&p.aim<100+(int)Idle133Gesture.Check){
                 action=Idle133Action.Gesture;
                 Idle133Act(rig,(Idle133Gesture)(p.aim-100),p.phase/255f);
             }
