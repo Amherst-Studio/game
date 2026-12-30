@@ -99,7 +99,7 @@ namespace Amherst {
                         if((center-mid).sqrMagnitude>.0009f)continue;
                         var origin=new Vector3(center.x,pane.low,center.y)-shift;
                         var normal=new Vector3(pane.n.x,0,pane.n.y);
-                        Fronts128Append(r,faces,origin,normal,built.vertexCount,vertices,paint,glass,width,height);
+                        Fronts128Append(r,faces,origin,normal,built,vertices,paint,glass,width,height,i);
                         if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)Fronts129Base(built,origin,pane.t,width,vertices,paint);
                         if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
                         pane.fronts128Fitted=true;
@@ -152,9 +152,49 @@ namespace Amherst {
             }
         }
 
+        // Cut the sky and two ridges from one sheet so the ink can't flicker at a distance.
+        void View132Print(int seed,Vector3 corner,Vector3 across,Vector3 up,Vector3 normal,
+            int first,List<FabricVertex> vertices,List<uint> paint){
+            int ink=set.palette.Length+3*Fronts129.Stock.Length;
+            int variant=seed%4;
+            int sky=variant switch{0=>4,1=>2,2=>3,_=>5};
+            int hills=variant switch{0=>5,1=>7,2=>6,_=>2};
+            int valley=variant==0?0:4;
+            var n=normal*127;
+            void Point(float x,float y,float depth,int swatch){
+                vertices.Add(FabricVertex.Make(corner+across*x+up*y+normal*depth,(sbyte)Mathf.RoundToInt(n.x),
+                    (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),ink+swatch,Vector2.zero));
+            }
+            void Strip(float x,float y,float next,float low,float high,int swatch){
+                uint k=(uint)(first+vertices.Count);
+                Point(x,y,0,swatch);Point(x+.25f,next,0,swatch);
+                Point(x+.25f,high,0,swatch);Point(x,low,0,swatch);
+                paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+                paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+            }
+            float Horizon(int i)=>.38f+.24f*Valley.Hash01(seed,i);
+            float Bank(int i)=>.1f+.22f*Valley.Hash01(seed,i+5);
+            for(int i=0;i<4;i++){
+                float x=i*.25f,y=Bank(i),next=Bank(i+1),h=Horizon(i),end=Horizon(i+1);
+                Strip(x,0,0,y,next,valley);
+                Strip(x,y,next,h,end,hills);
+                Strip(x,h,end,1,1,sky);
+            }
+            // The sun sits in the old inset's depth, clear of the pane.
+            float center=.2f+.6f*Valley.Hash01(seed,10);
+            uint start=(uint)(first+vertices.Count);
+            for(int i=0;i<8;i++){
+                float a=i*(Mathf.PI*.25f);
+                Point(center+.12f*Mathf.Cos(a),.79f+.096f*Mathf.Sin(a),.005f,1);
+                if(i<2)continue;
+                paint.Add(start);paint.Add(start+(uint)i);paint.Add(start+(uint)i-1);
+            }
+        }
+
         // F128 stores flat faces in millimeters from the sill. Black marks clear glass.
-        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,int first,
-            List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height){
+        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,FabricBuilt built,
+            List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height,int pane){
+            int first=built.vertexCount,print=-4,edition=0;
             Vector3 right=Vector3.Cross(normal,Vector3.up);
             Vector3 Point()=>new Vector3(r.ReadInt16(),r.ReadInt16(),r.ReadInt16());
             float edge=width*500-71;
@@ -180,6 +220,18 @@ namespace Amherst {
                 int color=clear?0:Shops12Colour(rgb);
                 var indices=clear?glass:paint;
                 var a=Point();var b=Point();var c=Point();var d=count==4?Point():c;
+                // A framed print has a 197 x 246 mm face, a caption and two raised blocks.
+                if(count==4&&!clear&&a.z==162&&b.z==162&&c.z==162&&d.z==162&&
+                    Mathf.Abs(b.x-a.x-197)<=1&&Mathf.Abs(d.y-a.y-246)<=1){
+                    print=f;
+                    View132Print(pane*17+edition++,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
+                        normal,first,vertices,paint);
+#if AMHERST_TESTS
+                    built.view132Prints++;
+#endif
+                    continue;
+                }
+                if(f==print+2&&a.z==165||f==print+3&&a.z==168)continue;
                 // The outward axis reverses the model's winding.
                 var local=Vector3.Cross(b-a,c-a).normalized;
                 var n=World(local)*127;

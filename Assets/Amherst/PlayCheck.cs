@@ -190,6 +190,7 @@ namespace Amherst
             "-sounds128Probe",
             "-valley127Probe",
             "-verse127Probe",
+            "-view132Probe",
             "-wild127Probe",
             "-woods128Probe",
             "-campus124Probe",
@@ -561,6 +562,7 @@ namespace Amherst
             }
             if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}
             if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
+            if(Valley.Has("-view132Probe")){yield return ShotGuard(View132Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
