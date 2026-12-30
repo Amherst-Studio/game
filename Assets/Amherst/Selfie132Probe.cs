@@ -236,6 +236,8 @@ namespace Amherst
                 Selfie132Tick(Time.unscaledDeltaTime);
                 yield return null;
             }while((selfie138ReleaseAt>0||target||encoder!=null&&encoder.reading)&&Coop16Now<end);
+            // Unity destroys at the end of the frame. A viewer has no lens that takes one longer.
+            yield return null;
             Require(!camera&&!preview&&!target&&!selfie132Lens&&selfie132Encoder==null&&
                 selfie141Street==null&&selfie132Request==null&&(encoder==null||!encoder.reading),"selfie132 capture retained");
             foreach(var texture in pictures)Require(!texture,"selfie132 received picture retained");
