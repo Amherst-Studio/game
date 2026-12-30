@@ -64,6 +64,10 @@ namespace Amherst
                     if(!found){Verse127Check(false,q.Id+" placement");continue;}
                     q.Place(g,out var at,out float yaw);
                     var f=WorldData.Direction(yaw);
+                    var district=poem?Valley.District.College:Valley.District.Campus;
+                    Verse127Check(g.DistrictOf(at)==district&&(at-q.Seed).sqrMagnitude<=1600&&
+                        (poem?g.TownView.Paving(at)==0:g.TownView.Paving(at)==2&&
+                        Vector2.Distance(at,g.TownView.Campus124Library)>182),q.Id+" district and ground");
                     Debug.Log($"verse127 {k} at {at} library distance {Vector2.Distance(at,g.TownView.Campus124Library):F1}");
                     Verse127Check(q.Reward(Prize.None,1)==0&&q.Reward(Prize.Complete,0)==0,q.Id+" unrelated prizes");
                     for(int run=-3;run<=1;run++){

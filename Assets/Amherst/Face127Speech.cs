@@ -47,6 +47,8 @@ namespace Amherst
             internal AudioClip clip;
             internal byte[] live;
             internal float began,duration,secondsPerSample;
+            internal int face132Cursor;
+            internal float face132Beats,face132Start;
         }
         // Allow for the whole Voice76 pool plus nearby text bubbles.
         readonly Face127Line[] face127Lines=new Face127Line[32];
@@ -142,12 +144,42 @@ namespace Amherst
                 speaker=speaker,head=head,follow=follow,at=at,text=text,mood=Face127Tone(group,text),
                 source=source,began=Valley.Time,duration=duration
             };
-            if(!source){line.duration=Mathf.Min(duration,.22f+.082f*text.Length);return;}
+            if(!source){
+                // Event captions stay up for reading. Give the actor a shorter spoken rhythm.
+                if(speaker is 1271000 or 1271001){
+                    for(int i=0;i<text.Length;i++)line.face132Beats+=Face132Beat(text[i]);
+                }
+                line.duration=Mathf.Min(duration,.22f+.082f*(line.face132Beats>0?line.face132Beats:text.Length));
+                return;
+            }
             line.clip=source.clip;
             line.duration=line.clip.length;
             line.secondsPerSample=1f/line.clip.frequency;
             if(echo!=null)Face127EchoTrack(ref line,echo);
             else Face127Track(take,out line.start,out line.end);
+        }
+
+        static float Face132Beat(char c)=>char.ToLowerInvariant(c) switch{
+            '.' or '?' or '!'=>2.45f,
+            ',' or ':' or ';'=>1.85f,
+            ' '=>.58f,
+            '\'' or '\u2019'=>.16f,
+            'a' or 'e' or 'i' or 'o' or 'u' or 'y'=>1.33f,
+            'm' or 'b' or 'p'=>1.12f,
+            _=>.79f
+        };
+        static float Face132Position(ref Face127Line line,float fraction){
+            if(line.face132Beats==0)return fraction*line.text.Length;
+            float at=line.face132Beats*fraction;
+            if(at<line.face132Start){line.face132Cursor=0;line.face132Start=0;}
+            int i=line.face132Cursor;
+            float width=Face132Beat(line.text[i]);
+            while(at>=line.face132Start+width&&i+1<line.text.Length){
+                line.face132Start+=width;
+                width=Face132Beat(line.text[++i]);
+            }
+            line.face132Cursor=i;
+            return i+(at-line.face132Start)/width;
         }
 
         static Vector2 Face127Letter(string text,int i){
@@ -195,7 +227,7 @@ namespace Amherst
                     wide=Mathf.LerpUnclamped(a>>5,b>>5,f)*(1f/7);
                 }else{
                     // Hold the center of each consonant so the lips meet on m, b and p.
-                    float pos=t/line.duration*line.text.Length-.5f;
+                    float pos=Face132Position(ref line,t/line.duration)-.5f;
                     int j=Mathf.FloorToInt(pos);
                     var mouth=Vector2.LerpUnclamped(Face127Letter(line.text,j),Face127Letter(line.text,j+1),
                         Mathf.SmoothStep(0,1,(pos-j-.18f)/.64f));
