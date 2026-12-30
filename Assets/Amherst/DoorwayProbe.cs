@@ -79,7 +79,14 @@ namespace Amherst
             var r=book.rooms[i];
             float angle=r.heading*Mathf.Deg2Rad;
             Valley.RequestHour(12,true);
-            game.Teleport(r.Map(9,-3),angle);
+            // Walmart's side entrance faces along the facade. The usual
+            // staging point on the right would park the test car inside.
+            float parkingX=r.name=="walmart"?-9:9;
+            if(Rooms19Room.InRing(r.outline,parkingX,-3)||
+               Rooms19Room.ToRing(r.outline,parkingX,-3)<2.5f){
+                t.error="test parking overlaps the room";yield break;
+            }
+            game.Teleport(r.Map(parkingX,-3),angle);
             yield return null;
             // Town Hall has a center handrail on the steps. Take the right
             // flight to the center of the right leaf on both legs.

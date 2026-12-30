@@ -68,6 +68,10 @@ namespace Amherst
         float Surface(Rooms19Live site, Vector2 map, float along)
         {
             if (along >= 0) return site.floorY;
+            // The west steps rise 164 mm per 327 mm tread. Match the stone
+            // landing and taper over each riser to keep the camera continuous.
+            if (site.room.name == "townhall")
+                return site.floorY - .164f * Mathf.Max(0,(-along-1.129f)/.327f+.5f);
             return Mathf.Lerp(game.Rooms19Ground(map),site.floorY,Mathf.InverseLerp(-1.2f,0,along));
         }
 
@@ -84,7 +88,8 @@ namespace Amherst
                 var room = site.room;
                 Vector2 a = room.Local(from), b = room.Local(to);
                 float side = room.doorWidth*.5f - BodyRadius;
-                if (Mathf.Min(a.y,b.y) > 1.4f || Mathf.Max(a.y,b.y) < -1.2f ||
+                bool stairs=room.name=="townhall";
+                if (Mathf.Min(a.y,b.y) > 1.4f || Mathf.Max(a.y,b.y) < (stairs?-2.2f:-1.2f) ||
                     Mathf.Min(Mathf.Abs(a.x),Mathf.Abs(b.x)) > side+.01f) continue;
                 var feet = new Vector3(from.x,site.floorY,-from.y);
                 var dir = (to-from)/Mathf.Max(.001f,Time.deltaTime);
@@ -93,6 +98,9 @@ namespace Amherst
                 if (a.y > .4f && b.y > .4f && room.Walkable(a.x,a.y) && room.Walkable(b.x,b.y)) continue;
                 if (a.y <= -.4f && b.y <= -.4f && Mathf.Abs(b.x)>side) continue;
                 surface = Surface(site,from,a.y);
+                // Keep both flights usable without walking through the rail.
+                if(stairs && b.y<-.87f && Mathf.Abs(b.x)<.31f &&
+                   (b.y<a.y || Mathf.Abs(b.x)<Mathf.Abs(a.x)))return true;
                 // A departing shopper can still hold the leaf open after hours.
                 if (inside == null && b.y >= 0 && !room.Open(Valley.Hour)) return true;
                 if (Mathf.Abs(b.x)>side || Mathf.Abs(a.x)>side+.01f)

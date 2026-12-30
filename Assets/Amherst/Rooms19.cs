@@ -280,6 +280,9 @@ namespace Amherst
                     inward=new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
                     along=-Vector2.Dot(from,inward);
                     float side=from.x*Mathf.Cos(a)+from.y*Mathf.Sin(a);
+                    if(book.rooms[i].name=="townhall"&&along>=.87f&&along<2.2f&&
+                       Mathf.Abs(side)<book.rooms[i].doorWidth*.5f-.24f)
+                        return Mathf.Abs(side)>=.31f;
                     if(Mathf.Abs(side)<1.3f&&along>-.2f&&along<ApronLength(i,d))return true;
                 }
             }
