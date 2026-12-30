@@ -149,7 +149,7 @@ namespace Amherst
             internal Deform126Loose deform129Piece;
             internal int deform129At;
             internal Wreck31Record record;
-            internal int cursor,phase;
+            internal int cursor,phase,dent156LayerFrame;
             internal int deform127Channel,deform127Sent;
             internal Crash8Blow mark;
             internal Deform126Cuts cut126;
@@ -197,7 +197,7 @@ namespace Amherst
             var r=e.record;var state=r.deform124;
             Deform129Mark(Deform129Step.Prepare);
             w.Init();w.record=r;state.running=w;deform124Active++;
-            w.cursor=0;w.phase=0;w.mark=e.scrape;
+            w.cursor=0;w.phase=0;w.mark=e.scrape;w.dent156LayerFrame=-1;
             w.deform127Channel=w.deform127Sent=w.deform129At=0;
             w.deform129Lead=null;
             w.deform129Bend=default;
@@ -389,8 +389,12 @@ namespace Amherst
                     return true;
                 }
                 int step=w.cursor-body.parts.Count;
+                // Keep heavy overlay uploads out of each other's frame.
+                if(!flush&&w.dent156LayerFrame==Time.frameCount)return false;
                 Deform129Mark(step>=2&&step<=5?Deform129Step.Drop:Deform129Step.Layers);
                 if(w.cutNeeded126&&Deform126Upload(w,body,step)){
+                    if(step==0&&w.cut126.black.Length>0||step==6&&w.cut126.deform127Glass.Length>0||step==8&&w.cut126.dent152Steel.Length>0)
+                        w.dent156LayerFrame=Time.frameCount;
                     if(w.deform127Sent==0)w.cursor++;
                     return true;
                 }
@@ -424,6 +428,8 @@ namespace Amherst
                     Move10Compile56((System.Func<Wreck31Car,Wreck31Record>)Wreck31Get);
                     break;
                 case 1:
+                    Move10Compile56((System.Func<Deform124Ink,JobHandle,JobHandle>)Unity.Jobs.IJobExtensions.Schedule<Deform124Ink>);
+                    Move10Compile56((System.Func<Deform124Coat,JobHandle,JobHandle>)Unity.Jobs.IJobExtensions.Schedule<Deform124Coat>);
                     Move10Compile56((Fix132DentCall)Deform124Receive);
                     Move10Compile56((Fix132DentCall)Deform124Send);
                     Move10Compile56((System.Action<Wreck31Record,bool,int>)Wreck31Send);

@@ -35,7 +35,7 @@ namespace Amherst
         NativeArray<float3> dent151Delta;
         NativeArray<int> dent152Outboard,dent151Island,dent152Neighbor,dent152Stamp,dent152Next;
         NativeArray<uint> dent152Active;
-        struct Box { public float3 lo,hi; public float moved; }
+        struct Box { public float3 lo,hi; public float moved; internal int dent156Rejected; }
 
         NativeArray<Vector3> rest,flat,work,normals;
         NativeArray<Vector4> stockTangents,tangents;
@@ -52,6 +52,7 @@ namespace Amherst
         bool deform129Cut;
         internal bool Deform129Tangents=>tangents.Length!=0;
 #if AMHERST_TESTS
+        internal int Dent156Rejected=>boxes[0].dent156Rejected;
         internal int Dent151Weld(int i)=>dent151Vertices[i].weld;
         internal bool Deform129Moved=>boxes.Length!=0&&boxes[0].moved>0;
         internal int Deform129Mismatch(Mesh mesh){
@@ -126,9 +127,9 @@ namespace Amherst
                     int stride=0;
                     for(int s=0;s<data.vertexBufferCount;s++)stride+=data.GetVertexBufferStride(s);
                     int copy=n*stride+count*4;
-                    MeshBytes=120*n+32*nt+20*count+4*dent152Active.Length+28*boxes.Length+2*copy+4;
+                    MeshBytes=120*n+32*nt+20*count+4*dent152Active.Length+32*boxes.Length+2*copy+4;
                 }
-                pending=new Dent151Bind{rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126,dent154Trim=coat126}.Schedule();
+                pending=new Dent151Bind{rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126}.Schedule();
             } catch {
                 Dispose();
                 throw;
@@ -142,7 +143,6 @@ namespace Amherst
             internal NativeArray<Dent151Vertex> vertices;
             internal NativeArray<int> island,neighbor,next,outboard;
             internal Matrix4x4 frame;
-            internal int dent154Trim;
             int Root(int i){
                 while(island[i]!=i){island[i]=island[island[i]];i=island[i];}
                 return i;
@@ -244,13 +244,8 @@ namespace Amherst
                         if(dot>=-.17366f)neighbor[slot]=other;
                     }
                 }
-                // Keep the two lips of a narrow bevel together without locking a whole strip.
-                float bevel=slot>=dent154Trim?.009f:.002f;
-                if(math.lengthsq(ab)<bevel*bevel){
-                    int left=Root(u),right=Root(v);
-                    if(math.distancesq(vertices[left].sample,vertices[right].sample)<.012f*.012f)
-                        island[math.max(left,right)]=math.min(left,right);
-                }
+                // Wider welds can collapse an entire trim hinge onto one carrier.
+                if(math.lengthsq(ab)<.002f*.002f)island[Root(v)]=Root(u);
             }
             void Add(int i,float3 area){
                 var v=vertices[i];v.area+=area;vertices[i]=v;
@@ -273,7 +268,7 @@ namespace Amherst
             int pass;
             [WriteOnly] internal NativeArray<Box> boxes;
             internal float3x3 fromBody;
-            internal float3 dent154Across;
+            internal float3 dent154Across,dent156Min,dent156Max;
             internal Deform126Steel form;
 
             int Carrier(int i)=>vertices[i].carrier;
@@ -304,6 +299,7 @@ namespace Amherst
             }
             // Correct only collapsed, reversed or inflated faces. Shortening alone is free.
             bool Face(int a,int b,int c){
+                if(Carrier(a)==Carrier(b)&&Carrier(a)==Carrier(c))return false;
                 float3 ab=rest[b]-rest[a],ac=rest[c]-rest[a];
                 var n=math.cross(ab,ac);
                 float sq=math.lengthsq(n);
@@ -326,18 +322,21 @@ namespace Amherst
                 if(x==u){ga+=gd;gd=0;}else if(x==v){gb+=gd;gd=0;}else if(x==w){gc+=gd;gd=0;}
                 float den=math.lengthsq(ga)+math.lengthsq(gb)+math.lengthsq(gc)+math.lengthsq(gd);
                 if(den<=1e-24f)return;
-                float step=error/den;
+                // Nearly canceling gradients leave no leverage. Limit each correction to 2 mm.
+                float limit=.002f*math.rsqrt(den);
+                float step=math.clamp(error/den,-limit,limit);
                 Move(a,ga*step);Move(b,gb*step);Move(c,gc*step);Move(d,gd*step);
             }
             bool Seam(int slot,int a,int b,int c){
                 int other=neighbor[slot];
                 if(other<0)return false;
                 int d=indices[other-other%3+(other+2)%3];
+                if(Carrier(a)==Carrier(b)&&Carrier(a)==Carrier(c)&&Carrier(a)==Carrier(d))return false;
                 float3 axis=Point(b)-Point(a);
                 float3 n=math.cross(axis,Point(c)-Point(a)),m=math.cross(axis,Point(d)-Point(a));
                 float sign=vertices[indices[other]].weld==vertices[a].weld?1:-1;
                 float an=math.length(n),am=math.length(m);
-                if(math.dot(n,m)*sign>=-.16f*an*am||an==0||am==0)return false;
+                if(an<1e-12f||am<1e-12f||math.lengthsq(axis)<1e-14f||math.dot(n,m)*sign>=-.16f*an*am)return false;
                 n/=an;m*=sign/am;
                 float dir=math.dot(math.cross(axis,n),m)>0?-1:1;
                 float len=math.length(axis);
@@ -391,13 +390,19 @@ namespace Amherst
                 }
                 for(int i=0;i<active.Length;i++)active[i]=(i&1)==0?uint.MaxValue:0;
                 for(pass=1;pass<=192;pass++)if(!Constrain())break;
+                int rejected=0;
                 float3 lo=new float3(float.MaxValue),hi=-lo;
                 for(int i=0;i<rest.Length;i++){
                     var p=(float3)rest[i]+delta[vertices[i].carrier];
+                    // The early reveal and sliced upload share this final stream.
+                    if(!math.all(math.isfinite(p)&(p>=dent156Min)&(p<=dent156Max))){
+                        p=rest[i];
+                        rejected++;
+                    }
                     work[i]=p;lo=math.min(lo,p);hi=math.max(hi,p);
                     normals[i]=default;
                 }
-                boxes[0]=new Box{lo=lo,hi=hi,moved=moved};
+                boxes[0]=new Box{lo=lo,hi=hi,moved=moved,dent156Rejected=rejected};
                 for(int i=0;i<indices.Length;i+=3){
                     int a=indices[i],b=indices[i+1],c=indices[i+2];
                     Vector3 area=math.cross((float3)(work[b]-work[a]),(float3)(work[c]-work[a]));
@@ -445,6 +450,7 @@ namespace Amherst
             pending=new Dent151Bend{
                 vertices=dent151Vertices,delta=dent151Delta,indices=triangles,rest=rest,flat=flat,
                 stockTangents=stockTangents,result=solver.result,work=work,normals=normals,tangents=tangents,
+                dent156Min=(float3)original.min-.6f,dent156Max=(float3)original.max+.6f,
                 dent154Across=new float3(frame126.m00,frame126.m01,frame126.m02),
                 boxes=boxes,fromBody=fromBody,neighbor=dent152Neighbor,stamp=dent152Stamp,next=dent152Next,active=dent152Active,form=steel
             }.Schedule(JobHandle.CombineDependencies(after,pending));

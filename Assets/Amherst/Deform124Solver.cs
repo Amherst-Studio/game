@@ -72,7 +72,7 @@ namespace Amherst
                 across+=contact.dv*contact.inward.x;
                 x+=contact.dv*(contact.point.x-box.center.x);
             }
-            if(speed<=35f/3.6f||Math.Abs(x)<box.extents.x*.55f*speed||Math.Abs(across)<.32f*speed||x*across>=0)return 0;
+            if(speed<=35f/3.6f||Math.Abs(x)<box.extents.x*.55f*speed||Math.Abs(across)<.71f*speed||x*across>=0)return 0;
             return x<0?LeftMirror:RightMirror;
         }
         static float Length(Vector3 v)=>(float)Math.Sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
@@ -351,7 +351,7 @@ namespace Amherst
                     if(bend>frame){frame=bend;r.crack=Position(bounds,i);}
                 }
             }
-            // A bent rail can move both mounts. Only the struck side can lose a mirror.
+            // A bent rail can move both mounts. Only a predominantly lateral blow can shear one off.
             r.parts|=Dent154Mirror(patch,bounds);
             if(wl>0)r.doorL126/=wl;
             if(wr>0)r.doorR126/=wr;

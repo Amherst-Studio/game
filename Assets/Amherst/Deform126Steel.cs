@@ -10,7 +10,7 @@ namespace Amherst
         internal S.Result bend;
         internal float width,length,height,jamb,latch;
         internal Vector3 lamp,dent152Tail;
-        internal float dent152Axle,dent152Radius;
+        internal float dent152Axle,dent152Radius,dent156InnerTread;
         internal int flags;
         // The first panel can start as soon as the solver finishes.
         internal void Deform129Finish(S.Result result){
@@ -55,6 +55,8 @@ namespace Amherst
                 float press=Dent152Ramp((1.34f-run)/1.21f);
                 press*=1-arch*(1-Dent152Ramp((stop-run+.06f)/.55f));
                 float belt=Dent152Ramp((p.y-lamp.y+.18f)/.49f);
+                float shoulder=front?corner*Dent152Ramp(1-across)*Dent152Ramp((p.y-lamp.y+.19f)/.18f):0;
+                press+=shoulder*(Dent152Ramp((.77f-run)/.48f)-press);
                 // A diagonal ridge runs out into a shorter return fold behind the lamps.
                 float seam=run-(front?.59f:.48f)+.12f*x/width+.13f*corner*p.x;
                 float ridge=Unit(1-Abs(seam)/.44f);
@@ -62,12 +64,20 @@ namespace Amherst
                 float crown=(.51f-.15f*Dent152Ramp(x/width))*ridge;
                 d.z=-sign*depth*press*(1-.16f*belt);
                 d.y=depth*(belt*(crown-.115f*returnFold+.11f*corner*press)-.09f*(1-belt)*press);
+                d.y+=depth*shoulder*(.32f*ridge-.22f*returnFold);
+                // Leave room across the tread, including the inner shoulder.
+                if(front&&p.y<dent152Radius*2+.08f&&z>dent152Axle){
+                    float overlap=Dent152Ramp((x-dent156InnerTread+.22f)/.22f)*Dent152Ramp((dent152Radius*2+.08f-p.y)*6);
+                    float travel=Math.Max(0,z-dent152Axle-dent152Radius-.045f);
+                    d.z+=overlap*Math.Max(0,-d.z-travel);
+                }
             }
             float side=p.x<0?-1:1;
             float load=side<0?bend.left:bend.right;
             if(load>0){
                 var center=side<0?bend.doorL126:bend.doorR126;
-                float span=Unit(1-Math.Max(0,Abs(p.z-center.z)-.092f)/.86f);
+                // Spread the load along the sill so its narrow return lip stays upright.
+                float span=Unit(1-Math.Max(0,Abs(p.z-center.z)-.092f)/(.86f+.36f*Dent152Ramp((.64f-p.y)/.29f)));
                 float belt=1-.87f*Dent152Ramp((p.y/height-.56f)/.42f);
                 // Carry the lining through the full stroke before tapering toward the tunnel.
                 d.x=-side*Math.Min(.246f,load*1.12f)*Dent152Ramp(x/(width*.68f))*span*belt;
