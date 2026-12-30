@@ -72,10 +72,11 @@ namespace Amherst
             internal readonly List<(Vector2 b,Vector2 c)> fan=new();
             internal Vector2 before,after;
             internal int incoming,outgoing;
-            internal bool pinned,discard;
+            internal bool pinned,discard,walk142Contact;
+            internal float walk142Height;
         }
 
-        void View139Outline(SurfaceBuffers b,byte[] raw){
+        Dictionary<Vector2,float> View139Outline(SurfaceBuffers b,byte[] raw){
             int count=b.vertexCount;
             var corners=new Dictionary<Vector2,View139Corner>();
             var edges=new HashSet<(Vector2 a,Vector2 b)>();
@@ -100,7 +101,7 @@ namespace Amherst
             int f=0;
             for(int i=0;i<count;i+=3){
                 if(f<faces.Count&&faces[f]==i){f++;continue;}
-                for(int j=0;j<3;j++)if(corners.TryGetValue(Map(i+j),out var contact))contact.pinned=true;
+                for(int j=0;j<3;j++)if(corners.TryGetValue(Map(i+j),out var contact))contact.walk142Contact=contact.pinned=true;
             }
             foreach(var (a,v) in edges){
                 var left=corners[a];var right=corners[v];
@@ -149,25 +150,105 @@ namespace Amherst
                     b.vertices[i+j]=new Vector3(p.x,b.vertices[i+j].y,-p.y);
                 }
             }
-            foreach(var (a,v) in edges){
-                var u=corners[a].point;var w=corners[v].point;
-                if((u-w).sqrMagnitude<.0001f)continue;
-                Data.groundwork?.View139Edge(u,w);
-#if AMHERST_TESTS
-                var target=Campus124Library+new Vector2(34,0);
-                var mid=(u+w)*.5f;
-                if((mid-target).sqrMagnitude<(view139Edge-target).sqrMagnitude){
-                    view139Edge=mid;
-                    view139Out=new Vector2(w.y-u.y,u.x-w.x).normalized;
+            // A straight survey edge can dip over a bank between two level landings.
+            // Only trim a pocket open to one straight stretch of lawn.
+            var cuts=new Dictionary<Vector2,float>();
+            var pocket=new List<Vector2>(16);
+            foreach(var node in corners.Values)node.walk142Height=Data.Height(node.point);
+            foreach(var (p,node) in corners){
+                if(node.incoming!=1||node.outgoing!=1||node.walk142Contact)continue;
+                float bottom=node.walk142Height,top=bottom;
+                if(corners[node.before].walk142Height<=bottom||corners[node.after].walk142Height<=bottom)continue;
+                foreach(var (q,_) in node.fan)top=Mathf.Max(top,corners[q].walk142Height);
+                if(top-bottom<.38f)continue;
+                var along=(node.after-node.before).normalized;
+                if(along==Vector2.zero)continue;
+                float floor=top-.23f;
+                pocket.Clear();
+                pocket.Add(p);
+                int exits=0;
+                bool safe=true;
+                for(int i=0;i<pocket.Count&&safe;i++){
+                    var a=pocket[i];
+                    var n=corners[a];
+                    if(n.walk142Contact||n.discard||n.point!=a||cuts.ContainsKey(a)||(a-p).sqrMagnitude>16){safe=false;break;}
+                    if(n.incoming!=0||n.outgoing!=0){
+                        if(n.incoming!=1||n.outgoing!=1||Mathf.Abs(Cross(along,a-node.before))>.015f){safe=false;break;}
+                        if(corners[n.after].walk142Height>=floor)exits++;
+                    }
+                    foreach(var (u,v) in n.fan){
+                        if(!Visit(u)||!Visit(v)){safe=false;break;}
+                    }
+                    bool Visit(Vector2 q){
+                        var other=corners[q];
+                        if(other.discard||other.point!=q)return false;
+                        if(other.walk142Height<floor){
+                            if(!pocket.Contains(q))pocket.Add(q);
+                            return pocket.Count<=16;
+                        }
+                        // Keep the cut close to the rim, away from the far side.
+                        var hit=Vector2.Lerp(a,q,(floor-n.walk142Height)/(other.walk142Height-n.walk142Height));
+                        return Mathf.Abs(Cross(along,hit-node.before))<.8f;
+                    }
                 }
-#endif
+                if(safe&&exits==1)foreach(var a in pocket)cuts.Add(a,floor);
             }
+            foreach(var (a,end) in edges){
+                var u=corners[a].point;var w=corners[end].point;
+                bool low=cuts.TryGetValue(u,out float floor);
+                bool next=cuts.TryGetValue(w,out float level);
+                if(low&&next)continue;
+                if(low)u=Walk142Hit(u,w,floor);
+                if(next)w=Walk142Hit(w,u,level);
+                Walk142Edge(u,w);
+            }
+            return cuts;
+        }
+
+        void Walk142Edge(Vector2 u,Vector2 w){
+            if((u-w).sqrMagnitude<.0001f)return;
+            Data.groundwork?.View139Edge(u,w);
+#if AMHERST_TESTS
+            var target=Campus124Library+new Vector2(34,0);
+            var mid=(u+w)*.5f;
+            var outward=new Vector2(w.y-u.y,u.x-w.x).normalized;
+            // Look uphill from the lawn, clear of the plaza railing.
+            if(Vector2.Dot(outward,mid-Campus124Library)>0&&(mid-target).sqrMagnitude<(view139Edge-target).sqrMagnitude){
+                view139Edge=mid;
+                view139Out=outward;
+            }
+#endif
+        }
+
+        // Intersect each shared diagonal from its low end so both faces agree.
+        Vector2 Walk142Hit(Vector2 from,Vector2 to,float level){
+            float y=Data.Height(from);
+            return Vector2.Lerp(from,to,(level-y)/(Data.Height(to)-y));
+        }
+
+        int Walk142Clip(ReadOnlySpan<Vector2> face,Span<Vector2> result,Dictionary<Vector2,float> cuts){
+            int count=0;
+            Vector2 enter=default,leave=default;
+            var a=face[2];
+            bool low=cuts.TryGetValue(a,out float floor);
+            foreach(var b in face){
+                bool next=cuts.TryGetValue(b,out float level);
+                if(low!=next){
+                    if(low)result[count++]=enter=Walk142Hit(a,b,floor);
+                    else result[count++]=leave=Walk142Hit(b,a,level);
+                }
+                if(!next)result[count++]=b;
+                a=b;low=next;floor=level;
+            }
+            if(enter!=leave)Walk142Edge(leave,enter);
+            return count;
         }
 
         // A long survey face can bridge a hollow or disappear into a slope.
         // Split at the same three families of edges as WorldData.Height.
         void View137CollegeWalks(SurfaceBuffers b,byte[] raw){
-            View139Outline(b,raw);
+            var cuts=View139Outline(b,raw);
+            Span<Vector2> clipped=stackalloc Vector2[4];
             var concrete=b.groups[6];
             var scored=b.groups[12];
             int keep=0,original=b.vertexCount;
@@ -195,7 +276,9 @@ namespace Amherst
                 if(b.normals[first].y>.95f&&(center-target).sqrMagnitude<(view133Walk-target).sqrMagnitude)view133Walk=center;
                 view133Walks++;
 #endif
-                View137Split(b,face,0,ref first);
+                int size=Walk142Clip(face,clipped,cuts);
+                if(size<3)continue;
+                View137Split(b,clipped.Slice(0,size),0,ref first);
             }
             concrete.RemoveRange(keep,concrete.Count-keep);
             if(scored.Count!=0)b.groupCount=Math.Max(b.groupCount,13);

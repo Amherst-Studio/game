@@ -224,7 +224,7 @@ namespace Amherst {
             }
             IEnumerator Campus(){
                 var lawn=Neighborhood.View132Campus;
-                yield return Frame("campus",lawn+new Vector2(-.2f,6.4f),lawn+new Vector2(-3.2f,2.4f),.12f);
+                yield return Frame("campus",lawn+new Vector2(2.2f,4.6f),lawn+new Vector2(-.8f,.6f),.12f);
                 Check(town.View132LawnBound(),"view132 campus control and grass scales");
             }
             IEnumerator Cabinet(){
@@ -243,7 +243,7 @@ namespace Amherst {
                 yield return Frame("walk",walk+(walk-town.Campus124Library).normalized*4,walk,.02f);
                 var edge=town.view139Edge;
                 Check((edge-walk).sqrMagnitude<400,"view139 walk boundary");
-                yield return Frame("outline",edge+town.view139Out*1.42f,edge,.02f,eyeHeight:1.38f);
+                yield return Frame("outline",edge+town.view139Out*2.6f,edge,.02f,eyeHeight:3.2f);
                 Debug.Log($"VIEW137 walk peak centroid error={town.view137WalkError:F5} m");
                 Check(town.view137WalkError<.005f,"college walk terrain mismatch");
             }
