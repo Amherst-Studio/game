@@ -560,7 +560,19 @@ namespace Amherst
         }
         // Dispatch is timed by the impact probe. Both paths share the same frame limit.
         long deform129Spent,fix132DispatchTicks;
-        long Fix132DentLeft=>Stopwatch.Frequency*3/10000-deform129Spent-fix132DispatchTicks;
+        long dent256Budget;
+        long Fix132DentLeft=>dent256Budget-deform129Spent-fix132DispatchTicks;
+        // A dent appears only once it is complete, so the car in front of the camera gets more time.
+        long Dent256Budget(){
+            float ms=.3f;
+            long mine=Wreck31Active;
+            bool hit=false;
+            foreach(var w in deform124Workers)if(w?.record!=null&&w.record.car.key==mine){hit=true;break;}
+            for(int i=0;!hit&&i<deform124Queue.Count;i++)hit=deform124Queue[i].record.car.key==mine;
+            // A slow frame can carry more of the work.
+            if(hit)ms=Mathf.Clamp(Time.unscaledDeltaTime*40,.6f,2);
+            return (long)(ms*Stopwatch.Frequency/1000);
+        }
         void Fix132DentPeak(){
             double ms=(deform129Spent+fix132DispatchTicks)*1000.0/Stopwatch.Frequency;
             if(ms<=crash8DentWorst)return;
@@ -571,7 +583,7 @@ namespace Amherst
         }
         bool Fix132DentClock(int frame){
             if(deform124Frame==frame)return false;
-            deform124Frame=frame;deform129Spent=fix132DispatchTicks=0;
+            deform124Frame=frame;deform129Spent=fix132DispatchTicks=0;dent256Budget=Dent256Budget();
             return true;
         }
         int deform129Warm;
