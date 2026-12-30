@@ -30,6 +30,7 @@ namespace Amherst
             readonly Folk9Body body;
             internal int frame=-2;
             internal int Axe146TreeFrame=-1;
+            internal bool Door149Contact;
             internal float gunCheck,draw=1,lean;
             float weight;
             internal Idle133Action last;
@@ -88,7 +89,7 @@ namespace Amherst
                     elapsed=0;
                     fromAt=rootAt;fromTurn=rootTurn;
                     entryLeft=left;entryRight=right;
-                    duration=reach?0:action==Idle133Action.Chop?.1f:whole?Mathf.Clamp(.48f+Vector3.Distance(at,rootAt)*.32f,.5f,1.25f):
+                    duration=reach?.08f:action==Idle133Action.Chop?.1f:whole?Mathf.Clamp(.48f+Vector3.Distance(at,rootAt)*.32f,.5f,1.25f):
                         last==Idle133Action.Gesture?.27f:
                         action==Idle133Action.Stone?.13f:
                         action==Idle133Action.Ball?.24f:.32f;
@@ -150,8 +151,8 @@ namespace Amherst
                 bool forward=Weight134Exit&&Weight134Game.walking&&Weight134Game.activePerson==rig&&
                     delta.sqrMagnitude<=dt*dt*81;
                 var stride=forward?new Vector3(delta.x,0,-delta.y):default;
-                // Record timed contacts without delaying the swing or the reach a second time.
-                bool limited=Weight134Shown.Apply(cut||tree||reach,bounded,full,mount,dt,stride);
+                // Bound wrist travel on approach, then leave the solved contact alone.
+                bool limited=Weight134Shown.Apply(cut||tree||reach&&Door149Contact,bounded,full,mount,dt,stride);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;
