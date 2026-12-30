@@ -112,8 +112,9 @@ namespace Amherst
                 Wound80(walker.position+Vector3.up*((h.bits&2)!=0?1.64f:1.18f),new Vector3(d.x,0,-d.y),BlowCause76(h.how)=="shot");
             if(((h.bits&1)!=0||street13Health<=0)&&Rag10On&&
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
-            if(m10State!=M10.Ground&&m10State!=M10.Stagger)return;
-            m10State=M10.Stagger;m10Time=0;m10Length=.26f;m10Impact=1;m10Vel=d*.85f;
+            if(m10State!=M10.Ground||Street13Hit36)return;
+            float impulse=(h.bits&1)!=0?125:81;
+            Weight134Impact(d*impulse,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f,wound:true);
         }
         static int Coop29Shown(Coop16Track track)=>(int)Math.Round(track.Shown*1000);
         void Coop29TracePlayers(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){

@@ -8,6 +8,7 @@ namespace Amherst {
     public sealed partial class Homecoming {
 #if ENABLE_MONO
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
+        delegate void Hitch226Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
         delegate void Hitch226Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
         delegate void Hitch226Shoulder(float dt,float range,float tight,ref Vector3 eye);
         delegate void Hitch226Porch(Vector2 at,float deck,float range,ref Vector3 eye,ref Vector3 aim);
@@ -47,9 +48,10 @@ namespace Amherst {
             Move10Compile56((System.Action<float>)Folk9Turn);
             yield return null;
             // Mono compiles the foot solver's callees separately on the first exit.
-            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),typeof(float)})
+            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),
+                typeof(float),typeof(Anim128Motion),typeof(Weight134View)})
                 ?.MethodHandle.GetFunctionPointer();
-            Move10Compile56((Action<BodySide,FootTarget,Transform>)SetFoot);
+            Move10Compile56((Hitch226Foot)SetFoot);
             Move10Compile56((Action<CastRig>)FootHooks);
             Move10Compile56((Action<CastRig>)SkipGesture);
             Move10Compile56((Action<CastRig,float>)Hold14);

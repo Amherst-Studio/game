@@ -1,49 +1,251 @@
-using System;
 using UnityEngine;
 using static Amherst.WorldData;
 
-// What the player's body does off the ordinary walk. Jumping, falling, landing, being
-// hit and vaulting are Epic's clips. Epic ships no climbing with the MetaHumans, so
-// pulling up onto a ledge, hanging and letting down place the hands and feet on the real
-// edge the mover found, over a clip.
+// Keep the hands and feet on the ledge measured by the mover.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // The pose last shown, and the one a change of clip blends from.
-        readonly Quaternion[] m10Entry=new Quaternion[128],m10Shown=new Quaternion[128];
+        readonly Anim128Motion anim128Player=new Anim128Motion();
         readonly Quaternion[] m10RestTurn=new Quaternion[4];
         readonly bool[] m10RestKnown=new bool[4];
         M10 m10Posed=M10.Ground;
-        float m10HandError,m10HandWorst,m10EaseTime=9,m10EaseLong=.2f,m10LandTime=9,m10LandWeight;
-        Vector3 m10PelvisEntry,m10PelvisShown;
-        bool m10HasShown,m10Leapt;
-        int m10EaseKey=-1;
+        float m10HandError,m10HandWorst,m10LandTime=9,m10LandWeight;
+        bool m10Leapt;
 
         // A small hop or a rolled-out landing taken at speed: the stride carries on through it.
         bool Move10Running=>m10State==M10.Roll||m10State==M10.Land&&m10Impact<.5f&&m10InDir.sqrMagnitude>.01f&&m10Vel.sqrMagnitude>4;
 
-        // Between clips and the moves placed by hand (climbing, hanging: a key of their own), where no clip can be faded:
-        // the body turns from the old pose into the new one. Clips fade into each other in Folk9Fade.
-        void Move10Ease(Folk9Body body,int key,float seconds,float dt){
-            var joints=body.joints;
-            if(key!=m10EaseKey){
-                if(m10HasShown&&m10EaseKey>=0){
-                    Array.Copy(m10Shown,m10Entry,m10Entry.Length);m10PelvisEntry=m10PelvisShown;
-                    m10EaseTime=0;m10EaseLong=seconds;
+        // Keep two samples before foot IK. A planted leg must never feed back into the next stride.
+        sealed partial class Anim128Motion {
+            struct Joint { internal Quaternion previous,shown,entry,step; }
+            Joint[] history;
+            Folk9Body source;
+            Vector3 previousHip,shownHip,entryHip,stepHip;
+            float elapsed,duration,interval,entryInterval;
+            int last;
+            bool stride;
+            byte support,entrySupport;
+            bool step131Entry,step131Handoff;
+            float step131Carry;
+            Vector3 move132Hip,move132HipError;
+            internal Move132Load move132Load;
+            Quaternion step131Facing=Quaternion.identity,step131Turn,step131Offset;
+            struct Step131Shoe {
+                internal Vector3 offset;
+                internal Quaternion turn;
+            }
+            Step131Shoe step131Left,step131Right;
+#if AMHERST_TESTS
+            internal float Step131Weight {get;private set;}
+#endif
+            internal float Step131StanceWeight=>step131Carry;
+
+            internal void Reset(){source=null;move132Load=default;}
+            float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
+            internal byte Apply(Folk9Body body,int key,float seconds,float dt,byte contact=0,bool step131Settle=false){
+                var joints=body.joints;
+                // A clip may already have replaced the bones. Keep both velocity samples intact.
+                if(dt<=0&&source==body){
+                    for(int i=0;i<joints.Length;i++)
+                        if(joints[i]!=body.rig.transform)joints[i].localRotation=history[i].shown;
+                    body.pelvis.localPosition=shownHip;
+                    return support;
                 }
-                m10EaseKey=key;
+                if(history==null||history.Length<joints.Length)history=new Joint[joints.Length];
+                bool cut=source!=body||dt>.25f;
+                bool change=!cut&&last!=key;
+                // Air clips already cross-fade in the mixer. Placed moves have their own keys.
+                bool ground=key>=100;
+                step131Entry=false;
+                if(cut||change&&(key==0&&last>=100||last==0&&ground)){
+                    duration=0;
+                    step131Facing=body.rig.transform.rotation;
+                }else if(change){
+                    stride=ground&&last>=100;
+                    step131Entry=step131Handoff=stride&&step131Settle;
+                    entryHip=shownHip;stepHip=shownHip-previousHip;
+                    entryInterval=interval;entrySupport=support;
+                    duration=seconds;elapsed=0;
+                }
+                elapsed+=dt;
+                bool blend=elapsed<duration;
+                float t=blend?elapsed/duration:1;
+                float w=stride?t*t*t*(10+t*(6*t-15)):Mathf.SmoothStep(0,1,t);
+#if AMHERST_TESTS
+                Step131Weight=w;
+#endif
+                // Keep braking momentum, but never launch from an idle sway or a finished stop.
+                float advance=blend&&stride&&!step131Handoff?Step131Advance(elapsed):0;
+                // Measure the release from the first solved sample, including on a short frame.
+                if(step131Entry)move132EntryTime=Mathf.Min(dt,1f/60);
+                step131Carry=blend&&step131Handoff?1-Move10Ease(0,duration*.55f,elapsed-move132EntryTime):0;
+                var root=body.rig.transform;
+                for(int i=0;i<joints.Length;i++){
+                    var joint=joints[i];
+                    if(joint==root)continue;
+                    ref var h=ref history[i];
+                    var now=joint.localRotation;
+                    if(blend){
+                        if(change){
+                            h.entry=h.shown;
+                            if(advance>0)h.step=Quaternion.Inverse(h.previous)*h.shown;
+                        }
+                        var carry=advance>0?h.entry*Quaternion.SlerpUnclamped(Quaternion.identity,h.step,advance):h.entry;
+                        joint.localRotation=now=Quaternion.Slerp(carry,now,w);
+                    }
+                    h.previous=cut?now:h.shown;h.shown=now;
+                }
+                var hip=body.pelvis.localPosition;
+                if(blend)body.pelvis.localPosition=hip=Vector3.Lerp(entryHip+stepHip*advance,hip,w);
+                previousHip=cut?hip:shownHip;shownHip=hip;
+                last=key;interval=dt;source=body;
+                support=blend&&w<.5f?entrySupport:contact;
+                return support;
             }
-            if(m10EaseTime<m10EaseLong){
-                m10EaseTime+=dt;
-                float w=Move10Ease(0,m10EaseLong,m10EaseTime);
-                for(int i=0;i<joints.Length&&i<m10Entry.Length;i++)
-                    if(joints[i]!=body.rig.transform)joints[i].localRotation=Quaternion.Slerp(m10Entry[i],joints[i].localRotation,w);
-                body.pelvis.localPosition=Vector3.Lerp(m10PelvisEntry,body.pelvis.localPosition,w);
+
+            // Only the player and network guests run this solve. Keep its history out of the clips.
+            internal Quaternion Step131Stance(CastRig rig,Transform mount){
+                var facing=mount.rotation;
+                if(step131Carry>0){
+                    if(step131Entry){
+                        // The root already turned. Continue the last visible pivot with the same drag as the stride.
+                        var turn=Quaternion.SlerpUnclamped(Quaternion.identity,step131Turn,Step131Advance(interval));
+                        step131Offset=turn*step131Facing*Quaternion.Inverse(facing);
+                    }
+                    var offset=Quaternion.Slerp(Quaternion.identity,step131Offset,step131Carry);
+                    var origin=mount.position;
+                    rig.pelvis.SetPositionAndRotation(origin+offset*(rig.pelvis.position-origin),offset*rig.pelvis.rotation);
+                    facing=offset*facing;
+                }
+                step131Turn=facing*Quaternion.Inverse(step131Facing);
+                return step131Facing=facing;
             }
-            for(int i=0;i<joints.Length&&i<m10Shown.Length;i++)m10Shown[i]=joints[i].localRotation;
-            m10PelvisShown=body.pelvis.localPosition;m10HasShown=true;
+            // Fade out just the entry error. Later samples keep their own travel and lift.
+            float move132EntryTime;
+            internal Vector3 Move132Hip(Vector3 hip){
+                // Even a millimeter of travel can straighten a loaded knee. Keep the pelvis
+                // over the old contact while the capsule starts moving underneath it.
+                if(step131Entry)move132HipError=Vector3.ClampMagnitude(move132Hip-hip,.065f);
+                return move132Hip=hip+move132HipError*step131Carry;
+            }
+            internal Quaternion Step131Rotation(bool left,Quaternion target,in Folk9Foot foot){
+                if(step131Carry<=0)return target;
+                ref var shoe=ref (left?ref step131Left:ref step131Right);
+                if(step131Entry)shoe.turn=foot.Step131Rotation*Quaternion.Inverse(target);
+                return Quaternion.Slerp(Quaternion.identity,shoe.turn,step131Carry)*target;
+            }
+            internal Vector3 Step131Goal(bool left,Vector3 goal,in Folk9Foot foot,float floor){
+                if(step131Carry<=0)return goal;
+                ref var shoe=ref (left?ref step131Left:ref step131Right);
+                if(step131Entry)shoe.offset=foot.Step131Ankle-goal;
+                // A rolling toe needs its pin again as soon as it bears weight.
+                if(foot.Planted)shoe.offset.x=shoe.offset.z=0;
+                float low=Mathf.Min(goal.y,floor);
+                goal+=shoe.offset*step131Carry;
+                goal.y=Mathf.Max(goal.y,low);
+                return goal;
+            }
         }
+        // Measured on the visible root so a friend's body needs no extra input message.
+        struct Move132Load {
+            Vector3 at,forward;
+            float speed,leanRate,turnRate,gradeRate,wind,cycle,approach,pinTime;
+            internal float lean,turn,grade,breath,left,right;
+            internal int pin;
+            internal void Move132Step(Transform root,in Folk9Soles soles,float dt,bool grounded=true){
+                var delta=root.position-at;
+                var f=root.forward;
+                if(forward==default||dt<=0||dt>.25f||delta.sqrMagnitude>1){
+                    this=default;at=root.position;forward=f;return;
+                }
+                at=root.position;
+                float yaw=Vector3.SignedAngle(forward,f,Vector3.up)/dt;
+                forward=f;
+                float rise=delta.y;delta.y=0;
+                float distance=delta.magnitude,now=distance/dt;
+                float push=grounded?Mathf.Clamp((now-speed)/dt,-10,9):0;
+                speed=now;
+                lean=Mathf.SmoothDamp(lean,push*.42f,ref leanRate,.11f,75,dt);
+                // Filter over a tread. A flat tread between risers still belongs to the climb.
+                float slope=Mathf.Clamp(rise/Mathf.Max(distance,dt*.85f),-.55f,.55f)*Move10Ease(.05f,.55f,now);
+                grade=Mathf.SmoothDamp(grade,grounded?slope:0,ref gradeRate,.19f,4,dt);
+                approach=!grounded?0:now>2.4f?.52f:Mathf.Max(0,approach-dt);
+                // A sprint reaches the same cornering force at a lower yaw rate.
+                float rate=Mathf.Lerp(195,86,Mathf.InverseLerp(2.4f,M10SprintSpeed,now));
+                float cut=Mathf.Sign(yaw)*Move10Ease(rate*.34f,rate,Mathf.Abs(yaw))*Move10Ease(0,.18f,approach);
+                turn=Mathf.SmoothDamp(turn,cut,ref turnRate,.085f,15,dt);
+                // Keep the loaded shoe through the cut, then release before the knee runs out of reach.
+                pinTime-=dt;
+                if(pin!=0&&(pinTime<=0||!(pin<0?soles.left.Planted:soles.right.Planted)))pin=0;
+                if(pin==0&&pinTime<-.09f&&Mathf.Abs(cut)>.42f){
+                    bool l=soles.left.Planted,r=soles.right.Planted;
+                    if(l||r){
+                        pin=l&&(!r||cut>0)?-1:1;
+                        pinTime=Mathf.Min(.12f,.18f/Mathf.Max(1,now));
+                    }
+                }
+                if(!grounded){
+                    float release=Mathf.Exp(-dt*16);
+                    left*=release;right*=release;
+                }
+                wind=Mathf.Clamp(wind+(grounded&&now>M10JogSpeed+.4f?dt:-dt*.72f),0,9);
+                breath=Move10Ease(2,9,wind);
+                cycle=Mathf.Repeat(cycle+dt*(2.2f+2.4f*breath),Mathf.PI*2);
+            }
+            internal float Move132Lift(float grip){
+                float up=Mathf.Max(grade,0),down=Mathf.Max(-grade,0);
+                return (1-grip)*(.15f*up+.055f*down);
+            }
+            internal void Move132Torso(CastRig rig,Transform root){
+                float inhale=Mathf.Sin(cycle)*breath;
+                float pitch=lean+grade*(grade>0?16:10)+breath*3+2.7f*inhale;
+                var yaw=Quaternion.AngleAxis(9*turn,Vector3.up);
+                rig.pelvis.rotation=yaw*rig.pelvis.rotation;
+                var chest=Quaternion.AngleAxis(pitch,root.right)*Quaternion.AngleAxis(-5*turn,root.forward);
+                rig.spine.rotation=chest*Quaternion.AngleAxis(-6*turn,Vector3.up)*rig.spine.rotation;
+                rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.68f)*rig.head.rotation;
+                Weight134TuckBoth(rig,root);
+            }
+            internal void Weight134TuckBoth(CastRig rig,Transform root){
+                float inhale=Mathf.Sin(cycle)*breath;
+                Move132Tuck(rig.left,root,left,inhale);
+                Move132Tuck(rig.right,root,right,inhale);
+            }
+            static void Move132Tuck(BodySide side,Transform root,float tucked,float inhale){
+                if(tucked<=0&&inhale==0)return;
+                // Close the elbow toward the ribs and bring the wrist ahead of the hip.
+                side.upper.rotation=Quaternion.AngleAxis(side.sign*(1.7f*inhale-7*tucked),root.forward)*side.upper.rotation;
+                side.lower.rotation=Quaternion.AngleAxis(-32*tucked,root.right)*side.lower.rotation;
+                side.wrist.rotation=Quaternion.AngleAxis(12*tucked*side.sign,root.forward)*side.wrist.rotation;
+            }
+        }
+        readonly Solid8Shape[] move132Nearby=new Solid8Shape[128];
+        void Move132Clearance(Transform root,bool guest,ref Move132Load load,float dt){
+            var at=root.position;
+            var p=new Vector2(at.x,-at.z);
+            var side=new Vector2(root.right.x,-root.right.z);
+            float l=0,r=0;
+            if(guest||!Anim125Directed&&!inspecting&&hold14<=0&&guns27AimW<=0){
+                bool gathered=Move10Active&&(p-m10GatherAt).sqrMagnitude<4;
+                var shapes=gathered?m10Near:move132Nearby;
+                int count=gathered?m10Count:solid8?.Query(p,.65f,shapes,at.y+.78f)??0;
+                int total=gathered?count:count+solid8ParkedCount;
+                for(int i=0;i<total;i++){
+                    var s=i<count?shapes[i]:solid8Parked[i-count];
+                    if(s.dead||s.circle||s.y1<at.y+.78f||s.y0>at.y+1.3f)continue;
+                    if(s.source==Solid8Source.Car&&(s.c-p).sqrMagnitude>36)continue;
+                    float gap=s.Distance(p,out var normal);
+                    if(gap<0||gap>=.6f)continue;
+                    float dot=Vector2.Dot(side,normal);
+                    float close=(1-Move10Ease(.3f,.6f,gap))*Move10Ease(.45f,.9f,Mathf.Abs(dot));
+                    if(dot>0)l=Mathf.Max(l,close);else r=Mathf.Max(r,close);
+                }
+            }
+            float w=1-Mathf.Exp(-Mathf.Max(0,dt)*13);
+            load.left=Mathf.Lerp(load.left,l,w);load.right=Mathf.Lerp(load.right,r,w);
+        }
+        void Move10Ease(Folk9Body body,int key,float seconds,float dt)=>anim128Player.Apply(body,key,seconds,dt);
         // A move cut short (R, a map jump) must not leave the body turned.
         void Move10Upright(){
             if(activePerson!=null&&m10RestKnown[traveler])activePerson.body.localRotation=m10RestTurn[traveler];
@@ -55,6 +257,27 @@ namespace Amherst
             var land=set["land"];
             float w=m10LandWeight*(1-Move10Ease(.12f,.6f,m10LandTime));
             pose.Over(land,Mathf.Min(.95f,m10LandTime*1.3f/land.length),w);
+            if(!walk12Roll)pose.Over(set["crouch_idle"],0,Move132Compression(m10LastLandFall,m10LandTime/.6f));
+        }
+        static float Move132Compression(float fall,float phase){
+            float depth=Mathf.Lerp(.04f,.72f,Mathf.InverseLerp(.3f,4.8f,fall));
+            return depth*Move10Ease(0,.23f,phase)*(1-Move10Ease(.23f,.97f,phase));
+        }
+        // The peer sends the jump and heights. Keep both current shoe targets during recovery.
+        static void Move132PeerLand(CastRig rig,float dt){
+            rig.move132Landing+=dt/Mathf.Lerp(.28f,.9f,Mathf.InverseLerp(.4f,5,rig.move132Fall));
+            float load=Move132Compression(rig.move132Fall,rig.move132Landing);
+            if(load<=0)return;
+            var left=new Pose(rig.left.ankle.position,rig.left.ankle.rotation);
+            var right=new Pose(rig.right.ankle.position,rig.right.ankle.rotation);
+            rig.pelvis.position-=Vector3.up*(.23f*load*rig.stature);
+            rig.spine.rotation=Quaternion.AngleAxis(23*load,rig.body.right)*rig.spine.rotation;
+            for(int i=0;i<2;i++){
+                var leg=i==0?rig.left:rig.right;
+                var target=i==0?left:right;
+                Reach(leg.thigh,leg.knee,leg.ankle,target.position,leg.knee.position-leg.thigh.position);
+                leg.ankle.rotation=target.rotation;
+            }
         }
         // ---------------------------------------------------------------- the set pieces
         // True when the whole body is posed here; false leaves it to the stroll.
@@ -72,7 +295,9 @@ namespace Amherst
             var set=folk9Library.sets[body.gender];
             if(m10State!=was){
                 m10Leapt=m10State==M10.Air&&m10Vy>1;
-                folk9Left.Clear();folk9Right.Clear();     // a new plant of the feet
+                // Release ground history without discarding the fade into the landing.
+                anim124Floor.Clear();anim124Weight=default;anim124LookTime=0;
+                folk9Turning=false;folk9TurnWait=anim124TurnRate=0;
             }else if(m10State==M10.Air&&m10Time<=dt&&m10Vy>1)m10Leapt=true;
             m10Posed=m10State;
             m10LandTime=9;
@@ -94,7 +319,7 @@ namespace Amherst
                 case M10.Land:
                     seconds=.08f;
                     pose.Add(set["land"],Mathf.Lerp(.04f,.95f,t),1);
-                    pose.Over(set["crouch_idle"],0,Mathf.Clamp01(m10Impact-.45f)*Mathf.Sin(Mathf.PI*Mathf.Pow(t,.6f)));
+                    pose.Over(set["crouch_idle"],0,Move132Compression(m10LastLandFall,t));
                     break;
                 case M10.Stagger:
                     seconds=.12f;
@@ -106,12 +331,8 @@ namespace Amherst
                         var vault=set["vault"];
                         float at=Mathf.Lerp(M10VaultFrom,M10VaultTo,t);
                         pose.Add(vault,at,1);
-                        // The clip goes over a wall of its own height, then hops higher still on the way
-                        // off. Bring the wall to this one's height and take the extra hop out.
                         float ground=Mathf.Lerp(m10FromY,m10ToY,t);
-                        float wall=Move10Ease(.04f,.16f,at)*(1-Move10Ease(.5f,.74f,at));
-                        float hop=Move10Ease(.36f,.5f,at)*(1-Move10Ease(.6f,.74f,at));
-                        rise=ground-O.y+(m10TopY-ground-M10VaultHeight)*wall-M10VaultHop*hop;
+                        rise=Vault144Rise(at,ground,m10TopY)-O.y;
                         break;
                     }
                     goto default;
@@ -121,6 +342,9 @@ namespace Amherst
             }
             folk9Fade.Blend(pose,key,seconds,dt);
             pose.Apply(body);
+            // Let the last push unwind in the air. A jump cannot count as a hill.
+            anim128Player.move132Load.Move132Step(walker,anim124Floor,dt,false);
+            if(m10State==M10.Air||m10State==M10.Land)anim128Player.move132Load.Move132Torso(rig,walker);
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
             Swim21Carry(rig,dt);
@@ -128,9 +352,17 @@ namespace Amherst
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
             bool placed=m10State==M10.Mantle||m10State==M10.Vault&&m10Over||m10State==M10.Lower||m10State==M10.Hang;
             Move10Ease(body,placed?key:0,seconds,dt);
+            if(Vault144Plant)Vault144Hand(rig,t,Weight134VaultPoint(rig),Hit132World(m10Dir));
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
+        const float Vault144Height=1.2f;
+        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&m10TopY-m10FromY>=.48f&&arms29Held==0;
+        static float Vault144Rise(float at,float ground,float top){
+            float wall=Move10Ease(.04f,.16f,at)*(1-Move10Ease(.5f,.74f,at));
+            float hop=Move10Ease(.36f,.5f,at)*(1-Move10Ease(.6f,.74f,at));
+            return ground+(top-ground-M10VaultHeight)*wall-M10VaultHop*hop;
+        }
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;

@@ -502,6 +502,7 @@ namespace Amherst
         // Simulation
         // ---------------------------------------------------------------
         partial void FolkTick(float dt){
+            Hit132Advance(dt);
             if(!folkReady||dt<=0)return;
             folkWatch.Restart();
             // A guest has no local rounds or door visits for mirrored actors.
@@ -1211,8 +1212,10 @@ namespace Amherst
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
             Folk9Near(f,at,dt);
+            if(f.hit132!=null&&folk9States[f.near].visible48)Hit132Pose(f.hit132,folkPool[f.near],f.phase);
             if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
             if(Life21On)Life21Body(f,folkPool[f.near],dt);
+            folk9States[f.near].move221Rise?.Move221Stand(dt);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }
         // Foot planting: each shoe keeps its spot on the walk surface while it
