@@ -29,14 +29,14 @@ namespace Amherst
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
-                f.dent152Axle=1.38f;f.dent152Radius=.34f;
+                f.dent152Axle=1.38f;f.dent152Radius=.34f;f.dent156InnerTread=.55f;
                 f.dent152Tail=new Vector3(.64f,.73f,state.bounds.min.z+.12f);
                 f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;
             }else{
                 var b=Cars18.Body(id);
                 f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
                 f.dent152Tail=Cars18.V(b.tail);f.dent152Tail.x=Mathf.Abs(f.dent152Tail.x);
-                f.dent152Axle=b.front;f.dent152Radius=b.radius;
+                f.dent152Axle=b.front;f.dent152Radius=b.radius;f.dent156InnerTread=b.track-b.tread*.5f;
                 f.jamb=b.pieces[0].Pivot.z;
                 f.latch=b.pieces[0].panel52.box.min.z;
             }
@@ -88,7 +88,7 @@ namespace Amherst
         void Deform127Overlay(Deform124Worker w,Crash8Layer layer,NativeList<Deform126Vertex> vertices,bool glass){
             if(!layer.mesh)return;
             if(vertices.Length==0){layer.go.SetActive(false);return;}
-            if(glass&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
+            if(glass&&(w.steel126.flags&S.Glass)!=0&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
                 LifeFx82("fx.screen82",w.record.car.at+w.record.car.turn*w.steel126.bend.crack,.36f);
             Deform127Stream(w,layer.mesh,layer.go,vertices);
         }

@@ -118,8 +118,9 @@ namespace Amherst
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             int verts=0;foreach(var part in made.parts)verts+=part.rest.Length;
             UnityEngine.Debug.Log($"AMHERST crash body {(which==1?"coupe":"GT")}: {made.parts.Count} parts, {verts} vertices can dent");
-            // JIT the decal entry points while setting up this car's empty sheet.
-            Car10Mark(made,default);
+            // An empty mark returns before Unity registers either paint job.
+            Unity.Jobs.IJobExtensions.EarlyJobInit<Deform124Ink>();
+            Unity.Jobs.IJobExtensions.EarlyJobInit<Deform124Coat>();
             Car10Upload(made);
             return made;
         }

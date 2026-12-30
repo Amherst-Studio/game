@@ -76,6 +76,11 @@ namespace Amherst
             var r=right.At(right.point+(a.point+offset-right.point)*inset);
             Face(layer,left,right,l);Face(layer,l,right,r);
         }
+        void Dent156Lens(Deform126Vertex v,Vector3 rest,Vector3 lamp){
+            v.uv=new Vector2((Math.Abs(rest.x)-lamp.x)/.34f+.5f,(rest.y-lamp.y)/.2f+.5f);
+            v.point+=v.normal*.005f;
+            deform127Glass.Add(v);
+        }
         internal void Dent152Wear(in Deform126Steel form,Vector3 a,Vector3 b,Vector3 c,
             Deform126Vertex x,Deform126Vertex y,Deform126Vertex z,int index,bool painted){
             var mid=(a+b+c)/3;
@@ -87,6 +92,12 @@ namespace Amherst
                 &&Math.Abs(mid.z-tail.z)<.16f&&Math.Abs(mid.y-tail.y)<.095f&&Math.Abs(Math.Abs(mid.x)-tail.x)<.155f;
             bool headLamp=front&&mid.z>form.lamp.z-.105f&&Math.Abs(mid.y-form.lamp.y)<.096f
                 &&Math.Abs(Math.Abs(mid.x)-form.lamp.x)<.162f&&(form.flags&(side<0?S.LeftLamp:S.RightLamp))!=0;
+            // Fleet lenses share the trim mesh and the window crack material.
+            if(headLamp&&!painted&&form.Dent152Corner(true)>.25f&&mid.x*form.bend.nose126.x>0&&
+                (x.normal.z+y.normal.z+z.normal.z)>1.5f&&Math.Max(a.y,Math.Max(b.y,c.y))<form.lamp.y+.096f){
+                Dent156Lens(x,a,form.lamp);Dent156Lens(y,b,form.lamp);Dent156Lens(z,c,form.lamp);
+                return;
+            }
             // Keep the dark overlay on the lens face, below the top lip.
             if(!painted&&(rearLamp||headLamp&&Math.Max(a.y,Math.Max(b.y,c.y))<form.lamp.y+.096f)){
                 Face(black,x.At(x.point+x.normal*.003f),y.At(y.point+y.normal*.003f),z.At(z.point+z.normal*.003f));

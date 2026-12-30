@@ -96,12 +96,14 @@ namespace Amherst
         }
 
         static void Deform129Verify(Deform124State state,string name,System.Action<bool,string> check){
-            int count=0;
+            int count=0,rejected=0;
             foreach(var p in state.shape.parts){
+                rejected+=p.skin.Dent156Rejected;
                 int mismatch=p.skin.Deform129Mismatch(p.copy);
                 if(mismatch>=0){check(false,$"{name} {p.copy.name} upload mismatch at {mismatch}");return;}
                 count+=p.rest.Length;
             }
+            check(rejected==0,$"{name} invalid upload vertices={rejected} limit=0");
             check(count>0,$"{name} uploaded positions, normals, UVs, tangents and indices match ({count} vertices)");
         }
         IEnumerator Deform129Three(Wreck31Car target,System.Action<bool,string> check){
@@ -196,6 +198,8 @@ namespace Amherst
                         w.handle=glass.Cut126(form,w.cut126,true,false,false,w.handle);
                         yield return null;
                         w.handle.Complete();
+                        int rejected=skin.Dent156Rejected+glass.Dent156Rejected;
+                        check(rejected==0,$"body {id} hit {test} invalid upload vertices={rejected} limit=0");
                         int removed=0;
                         for(int j=0;j<glass.Triangles.Length;j+=3)
                             if(glass.Shown126[j+1]!=glass.Triangles[j+1]||glass.Shown126[j+2]!=glass.Triangles[j+2])removed++;
@@ -316,7 +320,7 @@ namespace Amherst
                             }
                             Deform129Verify(state,label,check);
                             int mounts=record.damage.deform124Parts&(S.LeftMirror|S.RightMirror);
-                            int expected=test==1||side?S.LeftMirror:0;
+                            int expected=side?S.LeftMirror:0;
                             int loose=0;
                             foreach(var piece in deform126Loose)
                                 if(piece?.dent154MirrorOwner==state&&piece.life>0)loose++;
@@ -324,15 +328,22 @@ namespace Amherst
                             float stretch=0;int needles=0;
                             foreach(var part in state.shape.parts)Dent152Measure(label,part,ref stretch,ref needles);
                             var shell=state.shape.parts[0];
-                            float depth=0;
+                            float depth=0,lampDepth=0;
+                            var lamp=Cars18.V(Cars18.Body(id).head);
+                            lamp.x=-Mathf.Abs(lamp.x);
                             for(int i=0;i<shell.rest.Length;i++){
                                 var v=shell.rest[i];
+                                if(test==1&&(v-lamp).sqrMagnitude<.12f*.12f)
+                                    lampDepth=Mathf.Max(lampDepth,v.z-shell.work[i].z);
                                 if(Mathf.Abs(v.y-point.y)>.23f)continue;
                                 if(side?v.x>box.min.x+.14f||Mathf.Abs(v.z)>.3f:
                                     Mathf.Abs(v.x-point.x)>.32f||Mathf.Abs(v.z-point.z)>.32f)continue;
                                 var travel=shell.work[i]-v;
                                 depth=Mathf.Max(depth,side?travel.x:rear?travel.z:-travel.z);
                             }
+                            if(test==1&&id==Cars18.Sedan)
+                                check(Mathf.Abs(lampDepth-.17f)<=.03f&&(record.damage.deform124Parts&S.LeftLamp)!=0,
+                                    $"{label} struck lamp travel={lampDepth*100:F2} cm and cracked");
                             check(depth>=low[test]&&depth<=high[test],$"{label} crush={depth*100:F2} cm");
                             check(needles==0&&stretch<=.151f&&ms<=.6,
                                 $"{label} max stretch={stretch:P3} needles={needles} main peak={ms:F4} ms");
@@ -382,7 +393,7 @@ namespace Amherst
             Check(S.Dent154Mirror(edge,box)==S.LeftMirror,"only the left mirror releases above 35 km/h");
             edge.a.point=new Vector3(box.max.x,box.center.y,box.max.z);
             edge.a.inward=new Vector3(-.48f,0,-.88f).normalized;
-            Check(S.Dent154Mirror(edge,box)==S.RightMirror,"right corner releases only the right mirror");
+            Check(S.Dent154Mirror(edge,box)==0,"right corner keeps both mirrors");
             edge.a.inward=Vector3.back;
             Check(S.Dent154Mirror(edge,box)==0,"straight frontal hit keeps both mirrors");
             edge.a.point.z=box.min.z;
@@ -443,6 +454,9 @@ namespace Amherst
                     Wreck31Load(store);
                     yield return Deform124Wait();
                     Deform129Report("garage",0,Check);
+                    if(!Deform124Busy&&wreck31.TryGetValue(target.key,out var loaded)&&loaded.deform124?.shape!=null)
+                        Deform129Verify(loaded.deform124,"garage",Check);
+                    else Check(false,"garage missing restored mesh");
                     Check(!Deform124Busy&&Wreck31Current?.deform124?.Length==Deform124Bytes&&Wreck31Current.Save()==saved&&
                         Mathf.Abs(Crash8Deepest-dent)<.002f,"garage restores node offsets and visible depth");
                 }
