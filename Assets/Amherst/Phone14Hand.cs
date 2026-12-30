@@ -51,6 +51,7 @@ namespace Amherst
         }
         // After the body has been posed for this frame.
         void Hold14(CastRig rig,float dt){
+            if(Selfie132Hand(rig,dt))return;
             if(!live14||slab14==null)return;
             hold14=Mathf.MoveTowards(hold14,up14&&!aboard14&&!Move10Limp&&!Move10Busy?1:0,dt*3.4f);
             bool show=hold14>.35f;

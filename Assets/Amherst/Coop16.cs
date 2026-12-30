@@ -303,6 +303,7 @@ namespace Amherst
                 if(!fromHost&&(!Server130GuestMessage(kind,coop16.ReliableId>=0,r)||from<=0||
                    from>=Net16Session.MaxPeers||!coop16.Peers[from].Live))r.Ok=false;
                 if(r.Ok)switch(kind){
+                    case Selfie132Kind:Selfie132Hear(from,r);break;
                     case C16Dealer124:HearDealer124(from,r);break;
                     case C31Damage:Wreck31Hear(from,r);break;
                     case C16Deform124:Deform124Hear(from,r);break;
@@ -405,6 +406,7 @@ namespace Amherst
                 Coop16ProbeFrame();
             }
             coop16?.Flush();                     // a full queue can end a guest's session while it sends
+            Selfie132Send();
         }
     }
 }

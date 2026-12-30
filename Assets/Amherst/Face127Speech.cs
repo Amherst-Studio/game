@@ -163,6 +163,7 @@ namespace Amherst
         }
 
         bool Face127Speaking(Transform head){
+            if(Selfie132Face(head))return true;
             for(int i=0;i<face127LineCount;i++)if(ReferenceEquals(face127Lines[i].head,head))return true;
             return false;
         }
@@ -171,6 +172,7 @@ namespace Amherst
             out float afraid,out float amused,out int sample){
             open=wide=angry=afraid=amused=0;
             sample=0;
+            if(Selfie132Face(head)){open=Mathf.Clamp01(Talk132Level(Coop16Me));wide=open*.36f;return true;}
             for(int i=0;i<face127LineCount;i++){
                 ref var line=ref face127Lines[i];
                 if(!ReferenceEquals(line.head,head))continue;

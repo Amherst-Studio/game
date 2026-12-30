@@ -1,0 +1,214 @@
+#if AMHERST_TESTS
+using System;
+using System.Collections;
+using System.IO;
+using Amherst.Net16;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Stopwatch=System.Diagnostics.Stopwatch;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        bool selfie132Testing,selfie132Dedicated,selfie132Loss;
+        int selfie132Films,selfie132PiecesSent,selfie132Lost,selfie132Over;
+        readonly int[] selfie132Decoded=new int[Selfie132Seats];
+        double selfie132FilmMs,selfie132FilmMax,selfie132DecodeMax;
+
+        static double Selfie132Ms(long start)=>(Stopwatch.GetTimestamp()-start)*1000d/Stopwatch.Frequency;
+
+        // Supply consent only in the isolated picture probe. The call UI has its own test.
+        int Selfie132TestMask(){
+            if(!coop16On)return 1;
+            int mask=coop16ServerOn?0:1<<Coop16Me;
+            for(int i=selfie132Dedicated?1:0;i<Selfie132Seats;i++)
+                if(i!=Coop16Me&&(coop16Client?coop16Guests[i].here:coop16.Peers[i].Live))mask|=1<<i;
+            return mask&(selfie132Dedicated?6:7);
+        }
+
+        bool Selfie132Drop(){
+            if(!selfie132Loss||++selfie132PiecesSent%10!=0)return false;
+            selfie132Lost++;
+            return true;
+        }
+
+        void Selfie132BadPieces(){
+            var writer=new Net16Writer(64);
+            var reader=new Net16Reader();
+            int from=coop16Client?0:1;
+            void Reject(int sender,int size,int part){
+                writer.Reset();writer.Byte(sender);writer.Byte(0);writer.U32(1);
+                writer.U16(size);writer.Byte(part);writer.Byte(1);
+                Selfie132Hear(from,reader.Set(writer.Data,0,writer.Length));
+                Require(!reader.Ok,"selfie132 accepted hostile piece");
+            }
+            Reject(255,128,0);Reject(from,65535,0);Reject(from,2000,9);Reject(from,2000,0);
+            var budget=new Selfie132Budget();
+            Require(budget.Take(1,40000)&&!budget.Take(1.99,1)&&budget.Take(2,1),"selfie132 sliding window");
+            var stream=new Selfie132Stream();
+            var junk=new byte[Selfie132Max];
+            Require(!stream.Accept(1,1,2000,0,junk,0,Selfie132Part)&&
+                    !stream.Accept(1.1,2,2000,1,junk,0,2000-Selfie132Part)&&
+                    !stream.Accept(1.2,1,2000,1,junk,0,2000-Selfie132Part)&&
+                    !stream.Accept(1.3,2,2000,0,junk,0,Selfie132Part)&&stream.bytes==0,
+                    "selfie132 partial or corrupt image published");
+            Debug.Log("PROBE PASS selfie132 hostile pieces, late fragments and rate limit");
+        }
+
+        void Selfie132Snapshot(string label){
+            int me=Coop16Me;
+            var preview=Selfie132Picture(me) as RenderTexture;
+            Require(preview&&preview.width==Selfie132Width&&preview.height==Selfie132Height&&!selfie132Dim,
+                "selfie132 stale "+label);
+            var image=new Texture2D(Selfie132Width,Selfie132Height,TextureFormat.RGB24,false);
+            var old=RenderTexture.active;
+            try{
+                RenderTexture.active=preview;
+                image.ReadPixels(new Rect(0,0,Selfie132Width,Selfie132Height),0,0);
+                image.Apply();
+                var pixels=image.GetRawTextureData<byte>();
+                int lo=255,hi=0;
+                for(int i=0;i<pixels.Length;i++){lo=Math.Min(lo,pixels[i]);hi=Math.Max(hi,pixels[i]);}
+                Require(hi-lo>8,"selfie132 blank "+label);
+                File.WriteAllBytes(Path.Combine(TestFolder,"selfie132-"+label+".png"),image.EncodeToPNG());
+                var jpeg=image.EncodeToJPG(20);
+                if(jpeg.Length<=Selfie132Max){
+                    Require(Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 encoder header");
+                    int j=2;
+                    while(j+9<jpeg.Length&&jpeg[j+1]!=192)j+=2+256*jpeg[j+2]+jpeg[j+3];
+                    Require(j+9<jpeg.Length,"selfie132 frame marker");
+                    jpeg[j+7]=255;
+                    Require(!Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 oversize accepted");
+                }
+                Debug.Log($"PROBE PASS selfie132 {label} range={Vector3.Distance(selfie132Eye,EyesTalk32(activePerson)):F2} contrast={hi-lo}");
+            }finally{RenderTexture.active=old;Destroy(image);}
+        }
+
+        IEnumerator Selfie132Sample(string label){
+            int before=selfie132Films;
+            double limit=Coop16Now+10;
+            while(selfie132Films<before+5&&Coop16Now<limit){
+                Selfie132Tick(Time.unscaledDeltaTime);
+                yield return null;
+            }
+            Require(selfie132Films>=before+5,"selfie132 film timeout "+label);
+            Selfie132Snapshot(label);
+        }
+
+        IEnumerator Selfie132Solo(){
+            Directory.CreateDirectory(TestFolder);
+            Talk16ProbeTakeControl();
+            Valley.RequestHour(13,true);
+            FindStraight();
+            yield return OnRoad(0);
+            Vector2 start=player;
+            float bearing=heading;
+            Talk16ProbeStand(start,bearing);
+            yield return Selfie132Sample("standing");
+            Require(selfie132Weight>.7f&&(!slab14||!slab14.gameObject.activeSelf),"selfie132 arm or phone");
+            castHeld.Add(Key.W);
+            yield return Selfie132Sample("walking");
+            castHeld.Remove(Key.W);
+            Require((player-start).sqrMagnitude>.04f,"selfie132 no walking");
+            Talk16ProbeMoveOnFoot(start,bearing);
+            // A known plane checks the near limit independently of the map revision.
+            var wall=new GameObject("Selfie132 test wall");
+            wall.transform.SetPositionAndRotation(EyesTalk32(activePerson)+walker.forward*.72f,walker.rotation);
+            wall.AddComponent<BoxCollider>().size=new Vector3(3,3,.1f);
+            yield return Selfie132Sample("wall");
+            Require(Vector3.Distance(selfie132Eye,EyesTalk32(activePerson))<.7f,"selfie132 wall clipping");
+            Destroy(wall);
+            Place(start,bearing);
+            yield return Selfie132Sample("driver");
+            Require(selfie132Mounted&&!Selfie132Arm,"selfie132 driver hand");
+            Valley.RequestHour(23,true);
+            Talk16ProbeStand(start,bearing);
+            yield return Selfie132Sample("night");
+        }
+
+        bool Selfie132Apart(int expected){
+            if(!coop16On||Selfie132TestMask()!=expected)return false;
+            for(int i=0;i<Selfie132Seats;i++){
+                if(i==Coop16Me||(expected&(1<<i))==0)continue;
+                var g=coop16Guests[i];
+                if(!g.heard||!coop16ServerOn&&(player-g.map).sqrMagnitude<2000*2000)return false;
+                for(int j=i+1;j<Selfie132Seats;j++)
+                    if(j!=Coop16Me&&(expected&(1<<j))!=0&&(g.map-coop16Guests[j].map).sqrMagnitude<2000*2000)return false;
+            }
+            return true;
+        }
+
+        IEnumerator Selfie132Group(){
+            selfie132Dedicated=coop16ServerOn||coop16Duo>0;
+            int expected=selfie132Dedicated?6:7;
+            double deadline=Coop16Now+210;
+            while((!coop16On||Selfie132TestMask()!=expected)&&Coop16Now<deadline)yield return null;
+            Require(coop16On&&Selfie132TestMask()==expected,"selfie132 missing seats");
+            int me=Coop16Me;
+            if(!coop16ServerOn){
+                Talk16ProbeTakeControl();
+                var site=me==0?new Vector2(-399,1590):me==1?new Vector2(0,-1300):new Vector2(2400,900);
+                Coop16OnRoad(site,0);
+            }
+            while(!Selfie132Apart(expected)&&Coop16Now<deadline)yield return null;
+            Require(Selfie132Apart(expected),"selfie132 distance");
+            Selfie132BadPieces();
+            double begin=Coop16Now;
+            int received=0;
+            var beforeLoss=new int[Selfie132Seats];
+            while(Coop16Now-begin<14){
+                if(!selfie132Loss&&Coop16Now-begin>4){
+                    selfie132Loss=true;
+                    selfie132Decoded.CopyTo(beforeLoss,0);
+                }
+                Selfie132Tick(Time.unscaledDeltaTime);
+                if(!coop16ServerOn&&selfie132Loss)for(int i=0;i<Selfie132Seats;i++){
+                    if(i!=me&&Selfie132Picture(i)&&selfie132Decoded[i]-beforeLoss[i]>=3)received|=1<<i;
+                }
+                yield return null;
+            }
+            if(!coop16ServerOn){
+                Require((received&expected)==(expected&~(1<<me))&&Selfie132Picture(me),"selfie132 missing pictures "+received);
+                int peak=selfie132Streams[me].output.peak;
+                Require(peak>0&&peak<=40000,"selfie132 bandwidth");
+                Debug.Log($"PROBE PASS selfie132 seat={me} pictures={received} decoded={string.Join(",",selfie132Decoded)} peak_Bps={peak}");
+            }else{
+                Require(!selfie132Camera&&selfie132Streams?[1]?.bytes>0&&selfie132Streams?[2]?.bytes>0,
+                    "selfie132 headless relay");
+                Debug.Log($"PROBE PASS selfie132 server peak_Bps={selfie132Streams[1].input.peak},{selfie132Streams[2].input.peak}");
+            }
+            Debug.Log($"selfie132 loss={selfie132Lost}/{selfie132PiecesSent}");
+            Require(selfie132Lost>0&&selfie132Lost==selfie132PiecesSent/10,"selfie132 loss injection");
+            if(me==2){yield return new WaitForSecondsRealtime(2);Coop16Stop();yield break;}
+            deadline=Coop16Now+20;
+            while((Selfie132TestMask()&4)!=0&&Coop16Now<deadline){
+                Selfie132Tick(Time.unscaledDeltaTime);yield return null;
+            }
+            Require(coop16On&&(Selfie132TestMask()&4)==0&&!Selfie132Picture(2),"selfie132 departed seat");
+            if(!selfie132Dedicated){
+                int other=1-me,then=selfie132Decoded[other];
+                while(selfie132Decoded[other]==then&&Coop16Now<deadline){
+                    Selfie132Tick(Time.unscaledDeltaTime);yield return null;
+                }
+                Require(selfie132Decoded[other]>then,"selfie132 remaining call stalled");
+            }
+            Debug.Log("PROBE PASS selfie132 departure");
+            if(!coop16Client)yield return new WaitForSecondsRealtime(3);
+        }
+
+        IEnumerator Selfie132Probe(bool multi){
+            Require(coop16ServerOn||!Valley.Headless,"selfie132 needs graphics on players");
+            selfie132Testing=true;
+            try{
+                if(multi)yield return Selfie132Group();
+                else yield return Selfie132Solo();
+                Debug.Log($"PROBE PASS selfie132 films={selfie132Films} mean_ms={selfie132FilmMs/Math.Max(1,selfie132Films):F3} max_ms={selfie132FilmMax:F3} over_1.2_ms={selfie132Over} decode_max_ms={selfie132DecodeMax:F3}");
+            }finally{
+                selfie132Testing=false;
+                Selfie132Clear();
+            }
+        }
+    }
+}
+#endif

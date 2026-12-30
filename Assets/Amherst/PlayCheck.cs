@@ -192,6 +192,8 @@ namespace Amherst
             "-odd84Probe",
             "-lord124Probe",
             "-season127Probe",
+            "-selfie132Coop",
+            "-selfie132Probe",
             "-sounds128Probe",
             "-valley127Probe",
             "-verse127Probe",
@@ -428,6 +430,10 @@ namespace Amherst
         }
 
         IEnumerator DriveTest(){
+            if(Valley.Has("-selfie132Probe")||Valley.Has("-selfie132Coop")){
+                yield return ShotGuard(Selfie132Probe(Valley.Has("-selfie132Coop")));
+                Application.Quit();yield break;
+            }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(RunPark100Probe());
