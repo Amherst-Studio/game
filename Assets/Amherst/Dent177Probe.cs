@@ -36,6 +36,7 @@ namespace Amherst
                     var point=box.center-Vector3.Scale(n,box.extents);
                     if(hit!="roof")point.y=.56f;
                     // A pole loads one point. Keep the car still to isolate visual damage.
+                    System.Array.Clear(dent184Peak,0,dent184Peak.Length);
                     int start=Time.frameCount;
                     Crash8Dent(chassis.position+chassis.rotation*point,chassis.rotation*n,12);
                     int frames=0;
@@ -70,16 +71,19 @@ namespace Amherst
                             if(len>0)stretch=Mathf.Max(stretch,(v[b]-v[a]).magnitude/len);
                         }
                     }
-                    var aim=body.root.TransformPoint(Vector3.Lerp(box.center,point,.55f));
-                    foreach(int sign in new[]{-1,1}){
-                        var offset=(-n+Vector3.up*.45f+(hit=="side"?Vector3.forward:Vector3.right)*sign).normalized;
-                        yield return Crash8Shot(TestFolder,name+(sign<0?"-a":"-b"),aim+body.root.rotation*offset*4,aim);
-                    }
+                    var frame=body.dent177;
+                    var worst=body.parts[frame.dent184Part];
+                    int i184=frame.dent184A,j184=frame.dent184B;
+                    if(frame.dent184Ratio==1)Debug.Log($"{name} pass12 no residuals above 1.221");
+                    else Debug.Log($"{name} pass12 misses={frame.dent184Misses} max={frame.dent184Ratio:F5} mesh={worst.stock.name} edge={i184}/{j184} length={(worst.rest[i184]-worst.rest[j184]).magnitude:F7} at={worst.rest[i184]:F5}");
+                    string[] stages={"atlasCopy","atlasApply","positions4096","normals4096","mask4096","sharedMesh","glass","schedule","workerStart","Car10Upload","scratchMesh","cracks","workerAtlas"};
+                    for(int k=0;k<stages.Length;k++)Debug.Log($"{name} {stages[k]} peak={dent184Peak[k]:F5} ms");
+                    double last=dent177Cost;
                     Crash8Repair();
                     Compare();
                     bool whole=Crash8Deepest==0&&!body.screen.go.activeSelf&&!body.lamp.go.activeSelf&&!body.scratch.go.activeSelf;
                     foreach(var p in body.parts)whole&=p.filter.sharedMesh==p.stock;
-                    double peak=dent177Cost;
+                    double peak=System.Math.Max(last,dent177Cost);
                     for(int f=0;f<frames;f++){
                         peak=System.Math.Max(peak,costs[f]);
                         Debug.Log($"{name} frame={start+f} main={costs[f]:F4} ms");
