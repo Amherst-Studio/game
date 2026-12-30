@@ -146,7 +146,7 @@ namespace Amherst
             if(shade145Grade!=null){
                 shade145Grade.active=shade145Day>0;
                 // The clear sky has 1.47 times as much blue as green. Lift the other channels more.
-                shade145Grade.shadows.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,1,.78f,.13f),shade145Day);
+                shade145Grade.shadows.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,.95f,.78f,.13f),shade145Day);
             }
 
             // Exponential fog; on a fair day hills a few miles off are still seen.
