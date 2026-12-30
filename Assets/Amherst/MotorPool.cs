@@ -60,7 +60,7 @@ namespace Amherst {
                 case 23:color="744734";smooth=.33f;break;
                 case 7:color="35383a";smooth=.38f;hidden=.5f;break;
                 case 8:color="242426";smooth=.19f;hidden=.75f;break;     // tyres
-                case 10:color="c8c7c4";smooth=.885f;metal=.93f;break;
+                case 10:color="c8c7c4";smooth=.975f;metal=1;break;
                 case 11:color="292828";smooth=.08f;hidden=.6f;break;
                 case 12:color="292b30";metal=.33f;smooth=.72f;break;
                 case 13:color="222124";smooth=.36f;hidden=.8f;break;     // arches, fins and underbody
