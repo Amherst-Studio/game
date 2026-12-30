@@ -12,14 +12,6 @@ namespace Amherst
                 "I saw that grin in the side mirror.",
                 "Sold. You did take your lunch out of it, right?"
             },
-            { // 321 Kit
-                "The third pedal is free. Lessons cost a sandwich.",
-                "Let me find you a smaller payment. Try first gear.",
-                "Three minutes. Find second before you go looking for love.",
-                "You bought a stick. Now nobody can borrow your car.",
-                "Hear that? The clutch stopped praying.",
-                "You left it in first. I raised you right."
-            },
             { // 323 Otis
                 "The paint has seen better days. So have I.",
                 "I can knock off the pine tree air freshener.",
@@ -60,13 +52,13 @@ namespace Amherst
                 "You got a second? I need a quote for the ad.",
                 "That makes five owners. We're almost a club."
             },
-            { // 330 Dex
-                "If you hear gravel, you picked the right road.",
-                "The gravel is free. The rest adds up.",
-                "Three minutes. Listen for the little stones clapping.",
-                "It's yours. The county will be sending you a broom.",
-                "I heard you coming. So did the pines.",
-                "Leave the gravel. It fills the holes out back."
+            { // 321 Kit
+                "The third pedal is free. Lessons cost a sandwich.",
+                "Let me find you a smaller payment. Try first gear.",
+                "Three minutes. Find second before you go looking for love.",
+                "You bought a stick. Now nobody can borrow your car.",
+                "Hear that? The clutch stopped praying.",
+                "You left it in first. I raised you right."
             },
             { // 332 Cal
                 "We include a spare. The tire, not the car.",

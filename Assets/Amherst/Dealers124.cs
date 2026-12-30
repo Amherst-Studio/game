@@ -30,17 +30,16 @@ namespace Amherst
                     Mathf.Abs(Vector2.Dot(d,front))<3.2f+pad;
             }
         }
-        // Real dealerships, and three repair shops that sell a few cars. The number is the seller's recorded voice.
+        // Real dealerships, and two repair shops that sell a few cars. None downtown. The number is the seller's recorded voice.
         internal static readonly Row124[] dealers124={
             new(0,DealerName78,-1615,2745,0,4,Market124.Sport,"Max"),
-            new(1,Tuning20Name,-417f,1454f,90,4,Market124.Manual,"Kit"),
             new(3,"Mill Bend Auto",1320.9f,1957.9f,135,4,Market124.Used,"Otis"),
             // Keep the entire row north of the driveway apron, including the counter and delivery bays.
             new(5,"North Fork Motors",-1378.9f,-2631f,-80,5,Market124.Work,"Bo",true),
             new(7,"Switchback Motors",-3654.7f,4122.2f,-34,6,Market124.Rally,"Pip"),
             new(8,"Riverbank Auto",-7500.5f,5542f,165,6,Market124.New,"Flo"),
             new(9,"East Street Exchange",-5549f,4726f,90,4,Market124.Used,"Lou"),
-            new(10,"Pine Notch Auto",3615f,4313f,45,4,Market124.Rally,"Dex"),
+            new(1,"Pine Notch Auto",3615f,4313f,45,4,Market124.Manual,"Kit"),
             new(12,"Kingsway Motors",-9960.7f,6017.5f,-20,6,Market124.New,"Cal"),
             new(13,"High Bank Trucks",-9867.5f,6359.8f,160,5,Market124.Work,"Jo"),
             new(14,"Summit Auto",-9892.7f,6420.4f,-20,6,Market124.New,"Rae"),

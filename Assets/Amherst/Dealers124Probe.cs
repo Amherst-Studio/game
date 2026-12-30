@@ -139,7 +139,7 @@ namespace Amherst
                 for(int i=0;i<3;i++)clear&=(e.map-BayAt85(i,index)).sqrMagnitude>1.44f;
             }
             Check78(clear&&tags==Count124&&stops==shop.count&&lamps>=2&&lot.dealer126Flags&&
-                Props124.Dealer126Entry(lot.dealer126Sign)?.text==shop.name.ToUpperInvariant()&&desks==(shop.Sport||index==5?1:0),
+                Props124.Dealer126Entry(lot.dealer126Sign)?.text==shop.name.ToUpperInvariant()&&desks==(shop.Sport||shop.dealer127Counter?1:0),
                 $"dealer126 {shop.name} tags={tags} stops={stops} lamps={lamps} desks={desks} clear={clear} sign={(bool)lot.dealer126Sign}");
             int seen=0;
             for(int row=0;row<Count124;row++){
@@ -235,7 +235,7 @@ namespace Amherst
                 if(!DealerUp78){Check78(false,"dealers124 reopen "+shop.name);yield break;}
                 counter78.ProbeSubmit("trade124");
                 int offer=Credit124();
-                if(index==1){
+                if(shop.kind==Market124.Manual){
                     Check78(Manual20Car&&Upgrades20Current?.own==Slot124(model),"dealer126 manual purchase");
                     int replacement=Id124(0),net=Price124(0)-offer;
                     int cash=StreetCash;
