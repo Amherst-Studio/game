@@ -14,7 +14,26 @@ using static Amherst.WorldData;
 
 namespace Amherst {
     sealed partial class Hitch36 {
+        internal void Flight229Reset(){
+            if(!drive)Reset();
+            else if(!hitch130Measure)Load13.Clear();
+        }
+        internal void Flight229Times(out double update,out double late,out Neighborhood.Zoom138Part other){
+            update=late=0;other=default;
+            for(int i=0;i<stepNames.Count;i++){
+                string label=stepNames[i];
+                if(label=="scripts"||label=="Update.ScriptRunBehaviourUpdate")update+=stepMs[i];
+                else if(label=="lateScripts"||label=="PreLateUpdate.ScriptRunBehaviourLateUpdate")late+=stepMs[i];
+                // End-of-frame runs inside this step, so its completed sample belongs to the previous frame.
+                else if(label!="render"&&label!="PostLateUpdate.FinishFrameRendering")other.Consider(label,stepMs[i]);
+            }
+        }
         internal void Flight197Phase(ref Neighborhood.Zoom138Part step){
+            if(!drive){
+                Flight229Times(out _,out _,out var other);
+                step.Consider(other.name,other.ms);
+                return;
+            }
             for(int i=0;i<stepNames.Count;i++){
                 string label=stepNames[i];
                 if(label!="scripts"&&label!="lateScripts")step.Consider(label,stepMs[i]);
@@ -185,16 +204,25 @@ namespace Amherst {
                     // Include the wall base above sloping ground.
                     box.Expand(new Vector3(0,2,0));
                     bool record=false;
+                    var owner=pair.Key;
+                    var center229=new Vector2(box.center.x,-box.center.z);
                     if(fabric!=null&&fabric.touch.TryGetValue(pair.Key,out var ids))foreach(int id in ids){
                         var b=fabric.buildings[id];
-                        if(f.poly!=null&&b.ring==f.poly||b.solids!=null&&Array.IndexOf(b.solids,f)>=0){record=true;break;}
+                        if(b.left)continue;
+                        // Map revisions can move the roof across a cell edge while retaining the wall footprint.
+                        if(f.poly!=null&&b.ring==f.poly||b.solids!=null&&Array.IndexOf(b.solids,f)>=0||
+                            b.Holds(center229,0)&&b.Holds(f.center,0)){
+                            record=true;owner=b.cell;break;
+                        }
                     }
                     MeshRenderer view=record?null:CherryRoof49(pair.Key,f);
                     bool cherry49=view!=null;
                     int home=-1;
                     if(!record&&!view&&homes!=null&&f.poly!=null)for(int i=0;i<homes.sites.Count;i++){
                         var m=homes.sites[i].matrix;
-                        if(!f.Contains(new Vector2(m.m03,-m.m23),.5f,true))continue;
+                        var center=homes.sites[i].center;
+                        if(!f.Contains(new Vector2(m.m03,-m.m23),.5f,true)&&
+                            !f.Contains(new Vector2(center.x,-center.z),.5f,true))continue;
                         home=i;break;
                     }
                     if(!record&&!view&&home<0)foreach(var filter in meshes44){
@@ -203,16 +231,21 @@ namespace Amherst {
                         var p=filter.transform.position;
                         if(mesh==block.details)view=filter.GetComponent<MeshRenderer>();
                         else if(f.poly!=null&&(mesh==models[38]||mesh==models[39]||mesh==models[40]||mesh==models[41]||mesh==models[42]||mesh==models[43])&&
-                            f.Contains(new Vector2(p.x,-p.z),.5f,true)){
+                            (f.Contains(new Vector2(p.x,-p.z),.5f,true)||
+                             f.Contains(Flight229Center(filter),.5f,true))){
                             view=filter.GetComponent<MeshRenderer>();break;
                         }
                     }
-                    roofs44.Add((box,pair.Key,view,home,record,cherry49));
+                    roofs44.Add((box,owner,view,home,record,cherry49));
                     before49.Add(Missing49(roofs44.Count-1));
                 }
             }
             meshes44.Clear();
             if(misses49.Capacity<3*roofs44.Count)misses49.Capacity=3*roofs44.Count;
+        }
+        static Vector2 Flight229Center(MeshFilter filter){
+            var p=filter.transform.TransformPoint(filter.sharedMesh.bounds.center);
+            return new Vector2(p.x,-p.z);
         }
         static bool Standing44(MeshRenderer view)=>view&&view.enabled&&!view.forceRenderingOff&&view.gameObject.activeInHierarchy&&
             view.GetComponent<MeshFilter>().sharedMesh;
@@ -489,10 +522,14 @@ namespace Amherst {
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     town.RecordRoofs44();
-                    var measure=Switch30Measure("flight"+n,false,pics);
+                    bool phases=Valley.Has("-flightPhases");
+                    bool marks=Valley.Has("-hitchMarks");
+                    using var hitch=new Hitch36(phases||marks,phases);
+                    var measure=Switch30Measure("flight"+n,false,pics,hitch);
                     // One full frame before release, through the end of the landing frame.
                     yield return Switch30Frame;
-                    Load13.Clear();Load13.On=true;
+                    hitch.Begin("flight"+n,player,0);
+                    Load13.On=true;
                     flight168.Begin();
                     switch31Release=Time.realtimeSinceStartupAsDouble;
                     switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
@@ -776,6 +813,8 @@ namespace Amherst {
             internal readonly double[] parts=new double[Load13.Count];
             internal int frame,gcFrame,gc;
             internal double clock,ms,cpu,before,after,waterMs,context,camera;
+            internal double flight229Update,flight229Late,flight229BeforeRender,flight229AfterRender;
+            internal Neighborhood.Zoom138Part flight229Other;
             internal long bytes;
             internal ulong mips;
             internal Vector3 eye;
@@ -807,6 +846,7 @@ namespace Amherst {
             readonly string unavailable;
             int count,lastPoll=-1,renderFrame=-1,contextDepth,cameraDepth;
             long contextStart,cameraStart,contextTicks,cameraTicks,bytes,thread;
+            double flight229FirstRender,flight229LastRender;
             ulong uploads,stamp;
             static double Ms(long ticks)=>ticks*(1000.0/Clock168.Frequency);
 
@@ -858,13 +898,17 @@ namespace Amherst {
             void BeginContext(ScriptableRenderContext c,List<Camera> cameras){
                 if(renderFrame!=Time.frameCount){
                     renderFrame=Time.frameCount;
+                    flight229FirstRender=Time.realtimeSinceStartupAsDouble;
                     contextTicks=cameraTicks=0;
                     contextDepth=cameraDepth=0;
                 }
                 if(contextDepth++==0)contextStart=Clock168.GetTimestamp();
             }
             void EndContext(ScriptableRenderContext c,List<Camera> cameras){
-                if(--contextDepth==0)contextTicks+=Clock168.GetTimestamp()-contextStart;
+                if(--contextDepth==0){
+                    contextTicks+=Clock168.GetTimestamp()-contextStart;
+                    flight229LastRender=Time.realtimeSinceStartupAsDouble;
+                }
             }
             void BeginCamera(ScriptableRenderContext c,Camera cam){
                 if(cameraDepth++==0)cameraStart=Clock168.GetTimestamp();
@@ -880,7 +924,7 @@ namespace Amherst {
                 thread=Hitch36.Hitch130Thread();
             }
             internal void EndFrame(Homecoming game,float ms,double now,double end,int gcFrame,int gc,
-                Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach){
+                Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach,Hitch36 hitch){
                 long allocated=GC.GetAllocatedBytesForCurrentThread();
                 ulong sent=Texture.streamingMipmapUploadCount;
                 // Far below the frame time means the thread waited or was not given a core.
@@ -888,6 +932,9 @@ namespace Amherst {
                 if(ms>25){
                     var row=rows[count++];
                     row.frame=Time.frameCount;row.timing=default;
+                    hitch?.Flight229Times(out row.flight229Update,out row.flight229Late,out row.flight229Other);
+                    row.flight229BeforeRender=renderFrame==row.frame?1000*(flight229FirstRender-game.updateStart):-1;
+                    row.flight229AfterRender=renderFrame==row.frame?1000*(end-flight229LastRender):-1;
                     row.context=renderFrame==row.frame?Ms(contextTicks):-1;
                     row.camera=renderFrame==row.frame?Ms(cameraTicks):-1;
                     row.bytes=allocated-bytes;row.mips=sent>=uploads?sent-uploads:0;
@@ -935,6 +982,7 @@ namespace Amherst {
                     extra.Append(t.frameStartTimestamp==0?"mainMs=NA renderMs=NA gpuMs=NA presentWaitMs=NA":
                         $"mainMs={t.cpuMainThreadFrameTime:F3} renderMs={t.cpuRenderThreadFrameTime:F3} gpuMs={t.gpuFrameTime:F3} presentWaitMs={t.cpuMainThreadPresentWaitTime:F3} stamp={t.frameStartTimestamp}");
                     extra.Append($" contextMs={row.context:F3} cameraMs={row.camera:F3} mipUploads={row.mips} mainAllocBytes={row.bytes}");
+                    extra.Append($" flight229 updateToRenderMs={row.flight229BeforeRender:F3} afterRenderMs={row.flight229AfterRender:F3} scriptsMs={row.flight229Update:F3} lateScriptsMs={row.flight229Late:F3} otherLoop={row.flight229Other.name}/{row.flight229Other.ms:F3}ms");
                     for(int i=0;i<metrics.Count;i++){
                         var m=metrics[i];
                         extra.Append(" [").Append(m.name).Append("]=");
@@ -951,7 +999,7 @@ namespace Amherst {
         double switch31Release;
         long switch31Bytes;
         RenderTexture Switch30Capture;
-        IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
+        IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null,Hitch36 hitch=null){
             Water140Peak water140=default;
             var material41=town.Ground41;
             int seen44=0,standing44=0,pictures44=0;
@@ -970,11 +1018,9 @@ namespace Amherst {
             double began=now-Switch30Clock;
             if(!glide)now=switch31Release;
             // A development build also says what Unity itself did in a long frame.
-            // -flightPhases splits every slow frame by engine phase, in a release build too. Its setup is part of the first frame.
+            // Install the loop timers before release so setup stays outside the flight.
             bool phases=!glide&&Valley.Has("-flightPhases");
             float own181=0;
-            using var hitch=phases?new Hitch36(true,true):!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
-            hitch?.Begin(name,player,0);
             Array.Clear(flight197Top,0,flight197Top.Length);
             while(true){
                 yield return Switch30Frame;
@@ -992,13 +1038,14 @@ namespace Amherst {
                 }
                 if(attachPart.ms>zoom138Attach.ms)zoom138Attach=attachPart;
                 if(ms>40)slow++;
-                flight168.EndFrame(this,ms,now,end,gc49-lastGC49,gc49-collections,drawPart,attachPart);
+                flight168.EndFrame(this,ms,now,end,gc49-lastGC49,gc49-collections,drawPart,attachPart,hitch);
                 if(!glide){
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
                 }
-                if(!phases)Load13.Clear();   // the phase history reads and clears it itself
+                if(hitch!=null)hitch.Flight229Reset();
+                else Load13.Clear();
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
                 var eye=lens.transform.position;
