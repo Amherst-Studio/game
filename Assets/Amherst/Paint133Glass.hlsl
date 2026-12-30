@@ -13,10 +13,10 @@ float sweep = front * (1-smoothstep(-.012,.012,blade)) * smoothstep(-.05,.02,hei
 float edge = saturate(1-abs(blade-.012)*87) * front * detail;
 float filmMask = saturate(1 - .93*sweep + edge*.58);
 float filmDust = film.x * (.073 + .07*grain.a) * filmMask * (1-.61*wet);
-float filmWet = wet * filmMask;
-OutBaseColor = tint.rgb * float3(.82,1.05,1.09) + filmDust * float3(.35,.28,.19);
-OutAlpha = saturate(tint.a * (1 - .29*front) + filmDust + side*(seed-.5)*.095);
-OutSmoothness = saturate(Smoothness - filmDust*.88 - .055*filmWet);
+// Preserve Specular keeps the sky reflection independent of cabin transmission.
+OutBaseColor = tint.rgb * float3(.49,.68,.74) + filmDust * float3(.35,.28,.19);
+OutAlpha = saturate(tint.a * (1 - .42*front) + filmDust + side*(.08 + (seed-.5)*.06));
+OutSmoothness = saturate(lerp(Smoothness,.99,wet) - filmDust*.88);
 OutNormalWS = TransformObjectToWorldNormal(n + deltaN * (.45 * filmMask));
 OutOcclusion = 1;
 OutMetallic = 0;

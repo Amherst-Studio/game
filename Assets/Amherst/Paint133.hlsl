@@ -24,13 +24,12 @@ float3 normal = n;
 
 if (painted)
 {
-    // Broad differences survive the mip where individual flakes disappear.
-    float batch = frac(seed * 7.1 + width * 5.2 + Paint133Shape.z * 1.9);
     float faded = saturate((.12 - seed) * 17);
     float panel = repair && seed > .87 ? saturate((484-d2)/228) : 0;
     float luma = dot(color,float3(.22,.69,.09));
-    float metal = max(OutMetallic, (.06 + .19 * batch) * saturate(luma*4));
-    float flake = (grain.b - .5) * detail * (.11 + metal);
+    // The finish owns the flakes. A solid enamel has only the dielectric reflection.
+    float metal = OutMetallic;
+    float flake = (grain.b - .5) * detail * metal;
     float3 enamel = lerp(color, luma * .87 + .073, faded * .39);
     enamel = lerp(enamel, color * float3(.78,.86,.95) + .006, panel);
     enamel *= 1 + flake * .66;
@@ -48,10 +47,11 @@ if (painted)
     OutBaseColor = lerp(enamel,soil,grime) * (1 - wet * low * .32);
     OutMetallic = saturate(metal * (1 + flake - faded*.36) * (1-grime));
     OutSmoothness = saturate(OutSmoothness + flake * .24 + wet * .12 - grime * .22);
-    float coverage = personal ? ClearCoatMask : rally ? .78 : coat.x;
-    float gloss = personal ? ClearCoatSmoothness : rally ? .91 : coat.y;
-    OutCoatMask = saturate(coverage * (1 - grime*.85 - faded*.52) * (.86 + .23*batch) + wet*.19);
-    OutCoatSmoothness = saturate(gloss - .09 * batch - faded*.23 - grime*.31 + panel*.05 + wet*.065);
+    float coverage = personal ? ClearCoatMask : rally ? 1 : coat.x;
+    float gloss = personal ? ClearCoatSmoothness : rally ? .94 : coat.y;
+    // URP supplies Fresnel. Keep the lobe sharp until the film actually covers it.
+    OutCoatMask = lerp(coverage,1,wet*.32) * (1 - grime*.88) * (1 - faded*.43);
+    OutCoatSmoothness = saturate(lerp(gloss,.985,wet) - faded*.18 - grime*.42 - panel*.025);
     // The flake scatters the highlight even in paint too dark to show a color change.
     float3 facet = float3(grain.ba-.5,grain.b-grain.a);
     normal += deltaN * .39 + (facet - n*dot(n,facet)) * (.024*metal*detail);
@@ -70,15 +70,20 @@ else if (wheel)
         OutSmoothness = .42 + .17*ring;
         OutEmission = 0;
     }
-    else if (r > .68 && n.x > .12 && max(color.r,max(color.g,color.b)) < .105)
+    else if (r > .68 && max(color.r,max(color.g,color.b)) < .105)
     {
         float ridge = sin(r*202) * saturate(1-abs(r-.85)*8) * detail;
         float rib = saturate(1-abs(r-.86)*17) * detail;
         float groove = rib * sin(atan2(p.y,p.z)*104);
         normal.yz += p.yz * (.42*ridge + .22*groove);
-        OutBaseColor = color*(1+.18*ridge+.11*groove) + .004;
-        OutSmoothness = .29 + wet*.25 + ridge*.06;
+        OutBaseColor = (.02 + .01*saturate(color*12))*(1+.12*ridge+.08*groove);
+        OutSmoothness = .23 + wet*.25 + ridge*.06;
         OutMetallic = 0;
+    }
+    else if (mask.r > .5)
+    {
+        OutMetallic = max(mask.r,.82);
+        OutSmoothness = .74 + .08*wet;
     }
 }
 else if (lamp || (sheet ? max(bulb.r,max(bulb.g,bulb.b))>.008 : cell > BaseMap.texelSize.z-3))
@@ -89,11 +94,20 @@ else if (lamp || (sheet ? max(bulb.r,max(bulb.g,bulb.b))>.008 : cell > BaseMap.t
     float ribs = sin(p.x*241) * detail;
     OutBaseColor = color * (.64 + .51*bowl + .11*ribs);
     OutEmission *= .74 + .45*bowl + .1*ribs;
-    OutSmoothness = .64;
-    OutMetallic = .56;
-    OutCoatMask = .94;
-    OutCoatSmoothness = .965;
-    normal.xy += detail * (.24*dish + float2(.038*ribs,0));
+    OutSmoothness = .72;
+    OutMetallic = .36;
+    OutCoatMask = 1;
+    OutCoatSmoothness = .98;
+    normal.xy += detail * (.035*dish + float2(.008*ribs,0));
+}
+else if (mask.r > .88 && mask.a > .8)
+{
+    OutMetallic = 1;
+    OutSmoothness = .975;
+}
+else if (mask.r < .1 && mask.a < .55)
+{
+    OutSmoothness = clamp(mask.a,.32,.46) + wet*.19;
 }
 OutNormalWS = TransformObjectToWorldNormal(normal);
 

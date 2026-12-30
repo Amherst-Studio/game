@@ -130,9 +130,7 @@ namespace Amherst {
                     // The first three cells are paint (Cars18.Coat): colour without metal under a clear coat, as Unity's Complex Lit
                     // has it. Coat map: red is how much coat, green its smoothness.
                     var coat=new Color32[entries];
-                    // Four fifths of a full coat: what cars mirror is the open sky alone, and in a street its
-                    // bright low band stands behind houses and trees.
-                    for(int i=0;i<3;i++)coat[i]=new Color32(204,242,0,255);
+                    for(int i=0;i<3;i++)coat[i]=new Color32(255,240,0,255);
                     mask18=mask;cells18=baseColors;coat18=Shaded18(coat,Rows18.Coat);
                     // Last three cells: brake lamps, headlamps, tail lamps.
                     lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
