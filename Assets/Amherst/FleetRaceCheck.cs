@@ -235,6 +235,12 @@ namespace Amherst
                         fleetGas=fleetWheelspin=fleetLimited=fleetPowerCap=fleetBend=fleetGround=0;
                         fleetLaunch=fleetHundred=-1;fleetMinTraffic=int.MaxValue;fleetNextSample=0;
                         fleetWrong=fleetStarted=false;
+                        // Night sets its own hour. Start Pleasant Street at noon so a
+                        // long batch cannot inherit overnight traffic density from Night.
+                        if(id==5){
+                            Valley.RequestHour(12,true);
+                            yield return null;
+                        }
                         Debug.Log($"GRID {car} {id} {n+1}");
                         yield return ClubMission(host,id);
                         trials++;
