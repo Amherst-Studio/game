@@ -834,14 +834,14 @@ namespace Amherst {
                 Array.Clear(worst,0,worst.Length);
                 uploads=Texture.streamingMipmapUploadCount;
                 bytes=GC.GetAllocatedBytesForCurrentThread();
-                thread=Hitch130Thread();
+                thread=Hitch36.Hitch130Thread();
             }
             internal void EndFrame(Homecoming game,float ms,double now,double end,int gcFrame,int gc,
                 Neighborhood.Zoom138Part draw,Neighborhood.Zoom138Part attach){
                 long allocated=GC.GetAllocatedBytesForCurrentThread();
                 ulong sent=Texture.streamingMipmapUploadCount;
                 // Far below the frame time means the thread waited or was not given a core.
-                long ran=Hitch130Thread();
+                long ran=Hitch36.Hitch130Thread();
                 if(ms>25){
                     var row=rows[count++];
                     row.frame=Time.frameCount;row.timing=default;
