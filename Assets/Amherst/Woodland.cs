@@ -261,12 +261,14 @@ namespace Amherst
                             new Vector3(spread,spread*(.32f+.4f*R()),spread));
                         if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p)){
                             var local=Data.Nearest(tile,p);
-                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low));
+                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low,shrub:Plants150Brush(p)));
                         }
                     }
                 }
             }
         }
+        // One roll keeps gold rare on both low brush and tall canes.
+        static int Plants150Brush(Vector2 p)=>Valley.Hash01(p.x,p.y,1312)<.04f?Bare13:Evergreen13;
         void WoodlandEdge(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             int i0=((int)origin.x-woodOrigin.x)/4,j0=((int)origin.y-woodOrigin.y)/4;
             if(i0<0||j0<0||i0+36>woodWidth||j0+36>woodHeight)return;
@@ -311,10 +313,9 @@ namespace Amherst
                     float turn=R()*360;
                     var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
                     int variant=24+(cane?3:0)+rng.Next(3);
-                    // A share of the canes at the wood's edge stand bare.
                     var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R())));
                     if(!Data.rural.TrackRoot(tile,p))
-                        items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
+                        items.Add(new Tree(variant,pose,shrub:Plants150Brush(p)));
                 }
                 // Keep occasional outliers where a path split a group.
                 if(items.Count==start+1&&Valley.Hash01(seed.x,seed.y,1475)<.68f)
@@ -334,7 +335,7 @@ namespace Amherst
             var size=shape.pose.lossyScale;
             var at=(Vector3)root.pose.GetColumn(3);
             at.y+=.39f*(root.pose.lossyScale.y-size.y);
-            return new Tree(shape.species+6,Matrix4x4.TRS(at,root.pose.rotation,size));
+            return new Tree(shape.species+6,Matrix4x4.TRS(at,root.pose.rotation,size),shrub:root.model13);
         }
         bool Woods128Room(WorldData.Tile tile,Vector2 origin,Vector2 p){
             var local=p-origin;

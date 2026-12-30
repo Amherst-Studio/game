@@ -6,6 +6,69 @@ using UnityEngine;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
+        // Sample the same bank in both shots, after the timed frames.
+        sealed partial class Plants18 {
+            internal int Plants150Roots(Vector2 start,Vector2 inward,Vector2 along,float[] end,bool[] occupied){
+                int kind=this==town.grass18?Grass9Woods:Under18Fern;
+                var roots=new Tuft18[made[kind].Length];
+                int total=0;
+                foreach(var patch in patches.Values){
+                    int n=patch.count[kind];
+                    if(patch.tufts==null||n==0||Gap(patch.key,start)>13)continue;
+                    patch.tufts.GetData(roots,0,patch.first[kind],n);
+                    for(int i=0;i<n;i++){
+                        var root=roots[i];
+                        // Short woodland fans don't count toward tall cover.
+                        if(this==town.grass18&&root.high<2.8f)continue;
+                        var delta=new Vector2(root.at.x,-root.at.z)-start;
+                        int x=Mathf.FloorToInt(2*Vector2.Dot(delta,along)+12);
+                        float depth=Vector2.Dot(delta,inward);
+                        if((uint)x>=24||depth<0||depth>=end[x/4])continue;
+                        occupied[x+24*Mathf.FloorToInt(depth*2)]=true;
+                        total++;
+                    }
+                }
+                return total;
+            }
+        }
+        internal void Plants150Strip(string view,Vector2 edge){
+            var road=Street(edge);
+            var inward=(edge-road.point).normalized;
+            var along=new Vector2(-inward.y,inward.x);
+            var start=road.point+inward*(road.width+.75f);
+            var end=new float[6];
+            Array.Fill(end,10f);
+            GatherTrunks(start+inward*5);
+            foreach(var trunk in nearTrunks){
+                var delta=trunk.p-start;
+                int bin=Mathf.FloorToInt(.5f*Vector2.Dot(delta,along)+3);
+                float depth=Vector2.Dot(delta,inward);
+                if((uint)bin<6&&depth>0)end[bin]=Mathf.Min(end[bin],depth);
+            }
+            // Check exclusions at cell centers separately from the jittered roots on the card.
+            int cells=0,filled=0,outside=0,mown=0,blocked=0,drift=0;
+            for(int x=0;x<24;x++)for(int y=0;y<Mathf.CeilToInt(end[x/4]*2);y++){
+                cells++;
+                var p=start+along*(x*.5f-5.75f)+inward*Mathf.Min(y*.5f+.25f,end[x/4]);
+                var cell=WorldData.Cell(p);
+                if(!active.TryGetValue(cell,out var block)||!Plants150Shoulder(block.tile,p,inward,Under18Woods(block.tile,p))){
+                    outside++;continue;
+                }
+                var center=Vector2Int.FloorToInt(p/4)*4+new Vector2Int(2,2);
+                if(Grass9Look(block.tile,p,true,Grass9Around(cell,center))==Grass9Mown){mown++;continue;}
+                GatherSolid(cell,p-Vector2.one,p+Vector2.one);
+                GatherTrunks(center);
+                if(Rally21.Near(p,.6f,out _)||!Grass9Clear(block,cell,p,true,.6f)||YardHouse(p,1.5f)){blocked++;continue;}
+                if(Plants147Edge(p,Verge17(block.tile,p))>=.5f)drift++;
+            }
+            Debug.Log($"PLANTS150 {view} centers={cells} outside={outside} mown={mown} clearance={blocked} strongDrift={drift}");
+            var occupied=new bool[24*20];
+            int ferns=under18.Plants150Roots(start,inward,along,end,occupied);
+            int tall=grass18.Plants150Roots(start,inward,along,end,occupied);
+            foreach(bool hit in occupied)if(hit)filled++;
+            Debug.Log($"PLANTS150 {view} bank={start} ferns={ferns} tallTufts={tall} occupiedHalfMeterCells={filled}/{cells} cover={100f*filled/Math.Max(1,cells):F1}%");
+        }
+
         internal bool Plants145Ready=>grass18!=null&&under18!=null&&grass18.late>16&&under18.late>16;
 
         internal string Plants147Status(Vector2 eye){
@@ -81,6 +144,7 @@ namespace Amherst {
                 town.Plants145Sample(null);
                 for(int i=0;i<30;i++)yield return null;
                 town.Plants145Sample(name);
+                if(name=="edge"||name=="verge")town.Plants150Strip(name,town.view133Clump);
                 yield return new WaitForEndOfFrame();
                 var image=CaptureView();
                 try{

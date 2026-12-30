@@ -25,7 +25,7 @@ namespace Amherst {
         }
         // Patches of small plants around the camera: made a few at a time, kept in one buffer each, drawn by kind.
         // The grass uses it, and so does the undergrowth (Under18.cs): one drawing method for both.
-        sealed class Plants18 {
+        sealed partial class Plants18 {
             internal const float Size=8;                  // metres along a patch, placed as 2 x 2 squares of 4 m
             sealed class Patch {
                 internal Vector2Int key,cell;
@@ -509,31 +509,40 @@ namespace Amherst {
                     if(tall)at=tuft+new Vector2(r4-.5f,r5-.5f)*.11f;
                     feet.Add(at);
                     // Leave the original three in the same places across the mesh boundary.
-                    int fans=kind==Grass9Mown&&!far?4:3;
+                    int fans=kind==Grass9Mown&&!far?4+((i&1)==0?1:0):3;
                     for(int fan=0;fan<fans;fan++){
-                        float f1=fan==3?r4:R(),f2=fan==3?r5:R(),f3=fan==3?r2:R(),f4=fan==3?r3:R();
+                        float f1=fan<3?R():fan==3?r4:r5,f2=fan<3?R():fan==3?r5:r1;
+                        float f3=fan<3?R():fan==3?r2:r4,f4=fan<3?R():fan==3?r3:r2;
                         float high,half,lean;
-                        if(kind==Grass9Mown){high=(.046f+.032f*r1*r1+(r2>.94f?.028f:0))*(.7f+.55f*f1);half=.0046f+.0028f*f2;lean=.25f+.9f*f3;}
+                        if(kind==Grass9Mown){high=(.046f+.032f*r1*r1+(r2>.94f?.028f:0))*(.7f+.55f*f1);half=.00276f+.00168f*f2;lean=.25f+.9f*f3;}
                         else if(kind==Grass9Verge){high=(.13f+.17f*r1*r1+(r2>.9f?.12f:0))*(.6f+.65f*f1);half=.004f+.003f*f2;lean=.2f+.9f*f3;}
                         else if(kind==Grass9Woods){high=(.05f+.09f*r1*r1)*(.6f+.6f*f1);half=.0035f+.0025f*f2;lean=.4f+.8f*f3;}
                         else if(tall){high=(.26f+.3f*r1)*(.7f+.45f*f1);half=.0034f+.0026f*f2;lean=.12f+.7f*f3;}
                         else{high=(.07f+.1f*r1)*(.6f+.7f*f1);half=.0036f+.0024f*f2;lean=.4f+.7f*f3;}
                         blades++;
-                        float turn=r2*44+(fan==3?1.04f:fan*2.094f)+f4*1.3f;
+                        float turn=r2*44+(fan==4?3.14f:fan==3?1.04f:fan*2.094f)+f4*1.3f;
                         var toward=new Vector3(Mathf.Cos(turn),0,Mathf.Sin(turn));
                         var sideways=new Vector3(-toward.z,0,toward.x);
                         var face=Vector3.Cross(sideways,new Vector3(toward.x*lean,1,toward.z*lean)).normalized;
                         if(face.y<0)face=-face;
                         var normal=Vector3.Lerp(Vector3.up,face,.65f).normalized;
                         float own=Mathf.Repeat(r3+fan*.29f+f4*.2f,1);
-                        var color=new Color(own,fan==3?1:0,kind==Grass9Mown?.07f:kind==Grass9Verge?.3f:kind==Grass9Field?.18f:.65f,0);
+                        var color=new Color(own,fan>=3?1:0,kind==Grass9Mown?.07f:kind==Grass9Verge?.3f:kind==Grass9Field?.18f:.65f,0);
                         var root=at+new Vector2(toward.x,toward.z)*.006f;
                         var foot=new Vector3(root.x,-.006f,root.y);
                         var flat=new Vector2(sideways.x,sideways.z)*half;
                         Vector3 Spine(float t)=>foot+toward*(high*lean*.75f*t*t)+Vector3.up*(high*t*(1-.18f*lean*t*t));
                         int q=m.v.Count;
                         m.Add(Spine(0),normal,kind,0,root,flat,color);m.Add(Spine(0),normal,kind,0,root,-flat,color);
-                        if(far||kind==Grass9Mown&&(fan!=3||(i&1)!=0)){
+                        if(kind==Grass9Mown&&fan==4){
+                            // One offset shoulder bends the silhouette for one extra triangle.
+                            m.Add(Spine(.54f),normal,kind,.54f,root,flat*.74f,color);
+                            m.Add(Spine(1),normal,kind,1,root,Vector2.zero,color);
+                            m.tri.Add(q);m.tri.Add(q+1);m.tri.Add(q+2);
+                            m.tri.Add(q+2);m.tri.Add(q+1);m.tri.Add(q+3);
+                            continue;
+                        }
+                        if(far||kind==Grass9Mown){
                             m.Add(Spine(1),normal,kind,1,root,Vector2.zero,color);
                             m.tri.Add(q);m.tri.Add(q+1);m.tri.Add(q+2);
                             continue;
@@ -591,10 +600,14 @@ namespace Amherst {
                 // The shear of Grass9Put, back in world axes.
                 float slopeX=m.m10*m.m00+m.m12*m.m02,slopeZ=m.m10*m.m20+m.m12*m.m22,high=m.m11;
                 float density=1;
-                if(grass18.lush&&kind==Grass9Woods){
+                if(grass18.lush&&kind!=Grass9Mown){
+                    float depth=road147.distance-road147.width+(m.m03-center147.x)*outward147.x+(-m.m23-center147.y)*outward147.y;
                     var p=new Vector2(m.m03,-m.m23);
-                    float depth=road147.distance-road147.width+Vector2.Dot(p-center147,outward147);
-                    high*=1+2.9f*Plants147Edge(p,depth);
+                    if(depth>.7f&&depth<11&&Plants150Shoulder(square.tile,p,outward147,kind==Grass9Woods)){
+                        // Keep the open side of the stand on the same mask as its ferns.
+                        kind=Grass9Woods;
+                        high*=1+3.6f*Plants147Edge(p,depth);
+                    }
                 }
                 if(grass18.lush&&(kind==Grass9Verge||kind==Grass9Field)){
                     var p=new Vector2(m.m03,-m.m23);

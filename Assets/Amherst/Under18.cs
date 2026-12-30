@@ -190,14 +190,17 @@ namespace Amherst {
                 OpenSide40(tile,p+new Vector2(d,d))||OpenSide40(tile,p-new Vector2(d,d))||
                 OpenSide40(tile,p+new Vector2(d,-d))||OpenSide40(tile,p-new Vector2(d,-d));
         }
-        // The first trunks shelter the thickest part of each drift.
+        // The land map often ends the woods a few yards short of the shoulder.
+        static bool Plants150Shoulder(WorldData.Tile tile,Vector2 p,Vector2 outward,bool woods){
+            if(woods)return true;
+            var c=tile.At(p);
+            return c.r==146&&c.g==155&&Under18Woods(tile,p+outward*4);
+        }
+        // Use the same footprint as the ground cover.
         float Plants147Edge(Vector2 p,float gap){
             if(gap<.7f||gap>11)return 0;
-            float drift=GroundCut.Plants147Drift(p);
-            if(drift<=0)return 0;
-            float distance=36;
-            foreach(var trunk in nearTrunks)distance=Mathf.Min(distance,(p-trunk.p).sqrMagnitude);
-            return drift*GroundCut.Plants147Band(gap)*(1-.45f*distance/36);
+            // The open slope needs cover before the first trunk enters the search radius.
+            return GroundCut.Plants147Drift(p)*GroundCut.Plants147Band(gap);
         }
         // One 4 m square: every half metre a plant may stand, where its kind grows in a group.
         void Under18Place(Vector2Int key,Vector2Int cell){
@@ -222,10 +225,10 @@ namespace Amherst {
                 float roll=Valley.Hash01(gx,gy,192);
                 bool woods=Under18Woods(tile,p);
                 float depth=gap+Vector2.Dot(p-centre,outward);
-                bool strip=lush&&woods&&depth<11;
+                bool strip=lush&&depth>.7f&&depth<11&&Plants150Shoulder(tile,p,outward,woods);
                 float drift=strip&&roll<.76f?Plants147Edge(p,depth):0;
-                bool rim=lush&&woods&&roll<.4f&&!strip&&WoodEdge40(tile,p);
-                bool fern=ferns>0&&(strip?roll<.46f*drift:
+                bool rim=lush&&woods&&roll<.4f&&depth>=11&&WoodEdge40(tile,p);
+                bool fern=ferns>0&&(strip?roll<.39f*drift:
                     roll<(rim?.35f:lush&&woods?.20f:.13f)&&Mathf.PerlinNoise(p.x*.13f+211,p.y*.13f+37)>(rim?.32f:lush?.38f:.5f));
                 bool nettle=!fern&&nettles>0&&roll<.4f&&Mathf.PerlinNoise(p.x*.17f+83,p.y*.17f+149)>.62f;
                 bool clover=!fern&&!nettle&&clovers>0&&(strip?roll<.76f*drift:
@@ -240,8 +243,8 @@ namespace Amherst {
                 int kind;float margin,size;
                 float own=Valley.Hash01(gx,gy,193);
                 if(fern){
-                    if(!woods&&!edge)continue;
-                    kind=Under18Fern;size=lush&&woods?.73f+.54f*own:.6f+.5f*own;margin=Mathf.Max(.55f,.5f*size);
+                    if(!strip&&!woods&&!edge)continue;
+                    kind=Under18Fern;size=strip?.92f+.48f*own:lush&&woods?.73f+.54f*own:.6f+.5f*own;margin=Mathf.Max(.55f,.5f*size);
                 }else if(nettle){
                     if(!edge&&!bank&&look!=Grass9Verge)continue;
                     kind=Under18Nettle;margin=.4f;size=.7f+.45f*own;
