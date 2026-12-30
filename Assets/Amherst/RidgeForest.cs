@@ -68,6 +68,7 @@ namespace Amherst {
             ridgeLeaves=new Material(LeafMaterial());
             ridgeLeaves.SetTexture("_BaseMap",Resources.Load<Texture2D>("Woodline"));
             ridgeLeaves.SetFloat("_Smoothness",.072f);
+            ridgeLeaves.SetVector("_Flora13Band",new Vector4(0,0,1,1));
             for(int i=0;i<8;i++){
                 profiles[i]=Profile(i);
                 canopyDraw[i]=new List<Matrix4x4>(4096);
@@ -227,7 +228,7 @@ namespace Amherst {
         void StartWoods41(Vector2 from,Vector2 to){
             if(!plants13)return;
             var route=woods41=new FlightForest41();
-            fill41=new int[Shrubs18];
+            fill41=new int[kinds18.Length];
             System.Threading.Interlocked.Increment(ref workers41);
             Task.Run(()=>{
                 try{PlanWoods41(route,from,to);}
@@ -239,7 +240,7 @@ namespace Amherst {
             // The ridge sits above the strip outside its central opening.
             ridgeTint41=new MaterialPropertyBlock();
             ridgeTint41.SetColor("_BaseColor",tint);
-            upload41=new NativeArray<Matrix4x4>(Shrubs18*slice41,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            upload41=new NativeArray<Matrix4x4>(fill41.Length*slice41,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
         }
         internal void Overhead41(float height){
             if(woods41==null)return;
@@ -336,7 +337,7 @@ namespace Amherst {
                         foreach(var house in tile.houses)if(house.Contains(p,3)){built=true;break;}
                         if(built)continue;
                     }
-                    int kind=Which18(tree.model13);
+                    int kind=north?Which18(tree.model13):Woods156Kind(tree);
                     var pose=Pose18(kind,tree.species,false,tree.pose,out float tall);
                     lo=Mathf.Min(lo,pose.m13);hi=Mathf.Max(hi,pose.m13+tall);
                     crowns.Add(new FlightTree41{kind=kind,pose=pose});
@@ -367,7 +368,7 @@ namespace Amherst {
                     if(fill41[k]==slice41)FlushWoods41(k);
                 }
             }
-            for(int k=0;k<Shrubs18;k++)if(fill41[k]!=0)FlushWoods41(k);
+            for(int k=0;k<fill41.Length;k++)if(fill41[k]!=0)FlushWoods41(k);
         }
         // Use the flight's instanced layout and shadow settings behind the opening card.
         internal void WarmFlight44(Camera lens,Vector2 map,bool woods){

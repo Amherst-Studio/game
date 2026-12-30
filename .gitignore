@@ -225,3 +225,11 @@ friends.local.json.meta
 # Restored weapon art (Asset Store packs, never in Git)
 /Assets/Resources/Arms29/
 /Assets/Resources/Arms29.meta
+
+# Installed from the private wardrobe with scripts/private-clothes.
+/Assets/LocalPatrol/
+/Assets/LocalPatrol.meta
+/Assets/WardrobeCloth/
+/Assets/WardrobeCloth.meta
+/Assets/Resources/People20/BoPatrol.prefab
+/Assets/Resources/People20/BoPatrol.prefab.meta

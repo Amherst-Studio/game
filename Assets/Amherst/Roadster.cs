@@ -40,7 +40,7 @@ namespace Amherst
         readonly Dictionary<int,Material> finish=new Dictionary<int,Material>();
         // Unity's Complex Lit with a clear coat. Its two maps are the shade that ImportMesh.Read has put on the body.
         Texture2D coatTone18,coatSky18;
-        Material CoatOfPaint18(){
+        Material CoatOfPaint18(bool coupe165=false){
             if(!coatTone18){
                 const int rows=Cars18.Shades18;
                 var tone=new Color32[rows];var sky=new Color32[rows];
@@ -57,6 +57,7 @@ namespace Amherst
             }
             var m=Paint133.Surface(new Material(Resources.Load<Material>("CarPaint")),2);
             m.SetTexture("_BaseMap",coatTone18);m.SetTexture("_OcclusionMap",coatSky18);
+            if(coupe165)m.SetVector("_Paint133Shape",new Vector4(.94f,2.24f,1.324f,-1.326f));
             return m;
         }
         Material CarFinish(int key){

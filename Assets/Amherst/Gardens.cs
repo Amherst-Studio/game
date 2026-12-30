@@ -66,9 +66,11 @@ namespace Amherst {
             if(page==null)return;
             foreach(var (id,p,a) in page.props){
                 bool car=id>=44;
+                // Reuse the street car state when the player returns to this tile.
+                if(car&&Street13Gone(p))continue;
                 var half=car?new Vector2(1,id==47?2.53f:2.43f):new Vector2(.18f,.4f);
                 block.tile.houses.Add(new WorldData.Footprint{
-                    center=p,half=half,cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=Array.Empty<Vector2>()});
+                    low=car,center=p,half=half,cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=Array.Empty<Vector2>()});
                 var turn=car?Data.Orientation(p,a):Quaternion.Euler(0,a*Mathf.Rad2Deg,0);
                 block.Add(car?id:postKit+id,Matrix4x4.TRS(Data.World(p,car?.012f:0),turn,Vector3.one));
             }

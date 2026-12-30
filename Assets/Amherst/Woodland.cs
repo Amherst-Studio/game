@@ -125,6 +125,10 @@ namespace Amherst
             }
             block.grove.AddRange(list);
         }
+        static bool Woods156Clearing(Vector2 p)=>(p-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude<18*18;
+        static float Woods156Width(float x,float z)=>.7f+.65f*Valley.Hash01(x,z,1561);
+        static float Woods156Height(float x,float z)=>.7f+.65f*Valley.Hash01(x,z,1562);
+
         void PlantStandTrees(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             var cell=tile.cell;
             // The lake's cells have their own list of trees; the old map's last row keeps its own beside it.
@@ -239,6 +243,17 @@ namespace Amherst
                 // Suppress only the generated plant, after its random draws.
                 // Check its offshoot separately so other roots stay put.
                 if(clear&&!Data.rural.TrackRoot(tile,point)&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    // SolidWorld reads these same axes. Keep short brush and trained trees unchanged.
+                    if(woods&&trim==0&&h>=.5f&&meadow&&!Woods156Clearing(point)&&
+                        !Rally21.Near(point,2,out _)&&!WayBlocked(tile,point,1)&&!RuralGround.IsLoose(tile,point-origin,1)){
+                        float width=breadth*Woods156Width(point.x,-point.y);
+                        float height=h*Woods156Height(point.x,-point.y);
+                        // Local roll keeps the forward axis level. Limit drift at head height to 8% of the stem radius.
+                        float limit=Mathf.Min(1.7f,Canopy.Radius[variety]*width*2.29f);
+                        float roll=Valley.Hash01(point.x,-point.y,1563);
+                        float lean=(roll<.5f?-1:1)*limit*(.15f+.85f*Mathf.Abs(2*roll-1));
+                        pose=Matrix4x4.TRS(pose.GetColumn(3),spin*Quaternion.Euler(0,0,lean),new Vector3(width,height,width));
+                    }
                     var tree=new Tree(6+variety,pose,trim:trim);
                     // Conifers in unbuilt C-CAP evergreen stands share their
                     // distant crown's form. Never change seeds, trunk geometry,
@@ -261,12 +276,14 @@ namespace Amherst
                             new Vector3(spread,spread*(.32f+.4f*R()),spread));
                         if(clear&&setback>4.2f&&!Data.rural.TrackRoot(tile,p)&&!PleasantSurvey(p)&&!FittedLots(p)&&!InsideIsland(p)&&!NorthGround(p)&&!RiverOpening(p)){
                             var local=Data.Nearest(tile,p);
-                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low));
+                            if(local.distance-local.width>1.6f)items.Add(new Tree(sapling,low,shrub:Plants150Brush(p)));
                         }
                     }
                 }
             }
         }
+        // One roll keeps gold rare on both low brush and tall canes.
+        static int Plants150Brush(Vector2 p)=>Valley.Hash01(p.x,p.y,1312)<.04f?Bare13:Evergreen13;
         void WoodlandEdge(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             int i0=((int)origin.x-woodOrigin.x)/4,j0=((int)origin.y-woodOrigin.y)/4;
             if(i0<0||j0<0||i0+36>woodWidth||j0+36>woodHeight)return;
@@ -283,8 +300,16 @@ namespace Amherst
                 // Protect the driver, the pedestrian path, trail junctions,
                 // beach, existing bank plantings and authored signs.
                 if(road.distance-road.width<.5f||road.distance-road.width>72)continue;
+                // Share a center in pairs or threes. Check every root against the same exclusions.
+                int start=items.Count;
+                Vector2 anchor=default;
+                int family=count==6?3:2;
                 for(int k=0;k<count;k++){
-                    var p=seed+new Vector2(R()-.5f,R()-.5f)*3.85f;
+                    var offset=new Vector2(R()-.5f,R()-.5f);
+                    int member=k%family;
+                    if(member==0)anchor=seed+offset*2.2f;
+                    float angle=Valley.Hash01(anchor.x,anchor.y,147)*6.283185f+member*2.4f+offset.x;
+                    var p=member==0?anchor:anchor+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(.68f+.26f*offset.y);
                     var c=tile.At(p);
                     if(c.r!=146||c.g!=155||(c.a!=9&&c.a!=10&&c.a!=13))continue;
                     if((Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)||RiverOpening(p)||(p.x<0&&p.y< -2736&&Data.controls.ShoreNode(3*Mathf.RoundToInt(p.x/3),3*Mathf.RoundToInt(p.y/3))> -14.2f)||
@@ -303,11 +328,13 @@ namespace Amherst
                     float turn=R()*360;
                     var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
                     int variant=24+(cane?3:0)+rng.Next(3);
-                    // A share of the canes at the wood's edge stand bare.
                     var pose=Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R())));
                     if(!Data.rural.TrackRoot(tile,p))
-                        items.Add(new Tree(variant,pose,shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
+                        items.Add(new Tree(variant,pose,shrub:Plants150Brush(p)));
                 }
+                // Keep occasional outliers where a path split a group.
+                if(items.Count==start+1&&Valley.Hash01(seed.x,seed.y,1475)<.68f)
+                    items.RemoveAt(start);
             }
             // Home blocks get their authored footprints later. Leave their beds alone.
             if(tile.scratch.planted){
