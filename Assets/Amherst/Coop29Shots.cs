@@ -645,6 +645,8 @@ namespace Amherst
                 if(lens&&guns27Aiming)p.aim=90+Mathf.RoundToInt(Mathf.Asin(lens.transform.forward.y)*Mathf.Rad2Deg);
             }else if(street13Swing>=0){
                 p.pose=Knife20Drawn?4:Arms29Tool?3:street13Combo==3?2:1;
+                // A bat has no aim pitch. Mark a surface contact until the next pose samples arrive.
+                if(row==2&&street13Landed&&bat132Surface&&street13Swing<.42f)p.aim=91;
                 p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(street13Swing/(Knife20Drawn?Knife20SlashTime:Arms29SwingTime)));
             }else if(m10State==M10.Stagger){p.pose=28;p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(m10Time/.26f));}
         }
@@ -682,7 +684,7 @@ namespace Amherst
             Matrix4x4 pose;
             if(row<Arms29.FirstGun){
                 float swing=p.pose==3||p.pose==4?progress:-1;
-                pose=Arms29HoldTool(rig,row,swing,run);
+                pose=Arms29HoldTool(rig,row,swing,row==2?Mathf.Abs(guest77?.speed??0):run);
             }else{
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
                 pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);

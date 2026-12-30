@@ -59,6 +59,7 @@ namespace Amherst
             if(street13Green)Destroy(street13Green);
         }
         void Street13FightClear(bool travelling=false){
+            Bat132Cancel();
             for(int i=0;i<street13People.Length;i++){
                 var p=street13People[i];
                 if(p.mode!=0&&Street13Alive(p,out var f)){
@@ -122,6 +123,7 @@ namespace Amherst
             if(!GameOwnsInput||Hoops21Host.Hoops21Owns){street13Pressed=false;return false;}
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
+            if(arms29Held==2){street13Pressed=false;return Actions.Tap(Cmd.Primary);}
             return Street13Clicked(ref street13Pressed,ref street13PressAt,ref street13PressPoint);
         }
         // A short press of the primary button that did not move: a drag turns the view, a click strikes.
@@ -137,11 +139,14 @@ namespace Amherst
             street13SinceSwing+=dt;
             bool can=event81==null&&Feet13&&!Coop16Riding&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!Shelter28Hands;
             bool punch=Street13PunchPressed(),boot=Fight30StompKey();
+            can=Bat132Allowed(can);
+            if(bat132Active&&street13Landed&&punch)bat132Queued=true;
             if(can&&boot&&Kick81())return;
             // Keep swinging at a standing attacker over a fallen one. An explicit stomp still wins.
             bool free=(punch||boot)&&can&&street13Swing<0&&fight30Stomp<0;
             if(free&&(boot||Knife20Drawn||!Street13Threat34(Street13Target(Direction(bodyAngle))))&&Fight30Begin())punch=false;
             if(punch&&can&&street13Swing<0&&fight30Stomp<0){
+                bat132Active=arms29Held==2;
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 // A chained swing starts at the last one's end, between render frames.
                 street13Swing=swingCarry38;street13Landed=false;
@@ -149,6 +154,7 @@ namespace Amherst
             }
             swingCarry38=0;
             if(street13Swing>=0){
+                if(!street13Landed)bat132Surface=false;
                 street13Swing+=dt;
                 float hitAt=Knife20Drawn?Knife20SlashAt:Arms29LandTime;
                 float swingEnd=Knife20Drawn?Knife20SlashTime:Arms29SwingTime;
@@ -156,6 +162,13 @@ namespace Amherst
                 if(street13Swing>=swingEnd){
                     swingCarry38=Mathf.Min(street13Swing-swingEnd,hitAt);
                     street13Swing=-1;street13SinceSwing=0;
+                    if(bat132Active&&bat132Queued){
+                        street13Swing=swingCarry38;swingCarry38=0;street13Landed=false;
+                        street13Combo=street13Combo%3+1;
+                        Street13FaceTarget();
+                    }
+                    bat132Active=street13Swing>=0&&arms29Held==2;
+                    bat132Queued=false;
                 }
             }
             Fight30Tick(dt);
@@ -222,6 +235,7 @@ namespace Amherst
             if(Coop29Swing(dir,kind,Arms29Reach,i))return;
             if(i<0){
                 if(Factions28Miss(dir))return;
+                if(w==2)bat132Surface=Bat132Surface(walker.position,dir,Coop16Me);
                 bool box=false;
                 Arms29BoxStruck(player,dir,w,ref box);
                 if(!box&&blowRow.tire)Knife20TryFlatTire(dir);
@@ -274,7 +288,7 @@ namespace Amherst
         void Street13Thump(Vector2 at,int how=0){
             if(Valley.Headless||!On(Valley.Sys.Audio))return;
             string key76=how switch{
-                Fight30Kick=>"stomp",Fight30Third=>"face",Fight30Bat=>"bat",3=>"stab",
+                Fight30Kick=>"stomp",Fight30Third or Fight30Bat=>"face",3=>"stab",
                 32 or 35=>"hammer",33=>"crowbar",34=>"ax",_=>"fist"
             };
             Fx76(key76,data.World(at,how==Fight30Kick?.25f:1.25f),how==0?.78f:1);

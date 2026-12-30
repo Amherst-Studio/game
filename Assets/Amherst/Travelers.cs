@@ -77,6 +77,7 @@ namespace Amherst {
             }
         }
         sealed class CastRig {
+            internal Bat132State bat132;
             internal bool door127Scaled;
             internal int frame79=-2;
             internal Vector3 last79;

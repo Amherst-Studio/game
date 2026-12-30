@@ -48,7 +48,7 @@ namespace Amherst
                 harm=50,swing=.24f,lands=.09f,range=1.5f,falls=1,push=3.8f,gangHarm=13,
                 weight=1.5f,stars=2,officerWeight=2,officerStars=3,scare=9.5f,breaks=40,tire=true},
             new Row {name="Bat",hud="BAT",art="bat",kind=1,wire=3,how=2,hands=Grip.Two,
-                harm=34,swing=.46f,lands=.13f,range=2.1f,falls=1,push=4.5f,gangHarm=30,interrupt=.36f,
+                harm=34,swing=.70f,lands=.22f,range=2.1f,falls=1,push=4.5f,gangHarm=30,interrupt=.36f,
                 weight=.5f,stars=1,officerWeight=1,officerStars=2,breaks=250,window=true,heard=20,
                 carry=Carrier.Gravel|Carrier.Overdues},
             new Row {name="Hammer",hud="HAMMER",art="hammer",kind=1,wire=32,how=32,hands=Grip.One,
@@ -168,6 +168,7 @@ namespace Amherst
         // A jump, a landing or a blow: the weapon stays in the hand, it only cannot be used. Climbing and swimming need both hands.
         bool Arms29Brief=>m10State==M10.Air||m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger;
         void Arms29Draw(int row){
+            if(arms29Held==2||bat132Active)Bat132Cancel();
             arms29Burst=0;arms29AimTime=0;
             guns27Reload=0;arms29ReloadRow=0;guns27Clicking=guns27Aiming=false;street13Swing=-1;
             arms29Held=0;
