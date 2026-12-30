@@ -9,7 +9,7 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         // Mesh ids.
         const int DenseId=8,SparseId=14,PileId=20,NeedleId=21,MulchId=24,RootId=25,
-            DriftId=27,CoverMeshes=33;
+            DriftId=RootId+Shrubs18+Woods156Kinds,CoverMeshes=DriftId+6;
         struct Cover { internal Matrix4x4 m; internal int mesh; internal float pick; }
         sealed class YardPatch {
             internal Vector2Int key,cell;
@@ -23,7 +23,7 @@ namespace Amherst {
             internal readonly List<Matrix4x4>[] lists=new List<Matrix4x4>[CoverMeshes];
             internal bool used;
         }
-        struct Trunk { internal Vector2 p; internal float crown,girth; internal int variety; }
+        struct Trunk { internal Vector2 p; internal float crown,girth; internal int variety,roots161Kind; internal float roots161Width; }
         sealed class TrunkGrid { internal WorldData.Tile tile; internal int count; internal readonly List<Trunk>[] bins=new List<Trunk>[144]; }
         struct Planting { internal Vector2 p; internal Matrix4x4 bed,shrub; internal int mesh; }
         sealed class CellBeds { internal Mesh source; internal List<Planting> items; }
@@ -122,10 +122,11 @@ namespace Amherst {
                 for(int i=first;i<v.Count;i++)n[i]=Vector3.Lerp(Vector3.up,sum[i-first].normalized,.8f).normalized;
             }
             internal void Tri(int a,int b,int c){tri.Add(a);tri.Add(b);tri.Add(c);}
-            internal Mesh Make(string name){
+            internal Mesh Make(string name,bool roots161=false){
                 var m=new Mesh{name=name};
                 if(v.Count>65000)m.indexFormat=IndexFormat.UInt32;
                 m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,uv);m.SetTangents(t);m.SetTriangles(tri,0);
+                if(roots161){m.RecalculateNormals();m.RecalculateTangents();}
                 m.RecalculateBounds();m.UploadMeshData(true);
                 return m;
             }
@@ -253,18 +254,22 @@ namespace Amherst {
             var R=Draws(2203+kind);
             var m=new CoverMesh();
             for(int i=0;i<6;i++){
-                float a=i*1.047f+R()*.6f,reach=.75f+.75f*R(),bend=(R()-.5f)*.5f,shade=R();
-                const int steps=4,sides=5;
+                float a=i*1.047f+R()*.6f,reach=.75f+.75f*R(),bend=(R()-.5f)*.5f;
+                const int steps=7,sides=7;
                 int first=-1;
                 for(int j=0;j<=steps;j++){
                     float f=j/(float)steps;
-                    var at=Around(a+bend*f,.16f+reach*f);
-                    float w=Mathf.Lerp(.095f,.012f,f);
-                    at.y=.055f*(1-f)*(1-f)-.012f-.012f*f+.012f*Mathf.Sin(f*7+i);
+                    // Start inside the stem and bury both edges and the tip.
+                    var at=Around(a+bend*f,.035f+reach*f);
+                    float w=Mathf.Lerp(.14f,.018f,f);
+                    at.y=-.042f-.18f*f*f*f*f+.014f*Mathf.Sin(f*7+i);
                     var across=Around(a+bend*f+1.57f,1);
                     for(int k=0;k<sides;k++){
                         float b=Mathf.PI*k/(sides-1);
-                        int id=m.Add(at+across*(Mathf.Cos(b)*w)+Vector3.up*(Mathf.Sin(b)*w*.75f),5,shade*.5f+.5f*Mathf.Sin(b));
+                        float ridge=w*(.94f+1.45f*Mathf.Pow(1-f,6));
+                        var point=at+across*(Mathf.Cos(b)*w)+Vector3.up*(Mathf.Sin(b)*ridge);
+                        // Negative U marks the root in the shared wood graph.
+                        int id=m.Add(point,-2+b*.12f,reach*f);
                         if(first<0)first=id;
                     }
                     if(j==0)continue;
@@ -274,7 +279,7 @@ namespace Amherst {
                     }
                 }
             }
-            return m.Make("Roots "+kind);
+            return m.Make("Roots "+kind,true);
         }
 
         // ------------------------------------------------------------ the ground under a point
@@ -463,7 +468,10 @@ namespace Amherst {
                 // Fallen leaves in the colours of the tree that now stands here.
                 int kind=tree.model13;
                 int leaves=kind>0&&kind<=Trees13?LeafFamily13[kind-1]:tree.species;
-                (grid.bins[y*12+x]??=new List<Trunk>(4)).Add(new Trunk{p=p,crown=Mathf.Min(8.5f,breadth*(tree.species>=15?3.9f:5.2f)),girth=breadth*.25f,variety=leaves});
+                int wood=!plants13||kind==0||kind>Trees13?-1:Woods156Kind(tree);
+                float width=wood<0?0:Pose18(wood,tree.species,tree.treeWell,m,out _).GetColumn(0).magnitude;
+                (grid.bins[y*12+x]??=new List<Trunk>(4)).Add(new Trunk{p=p,crown=Mathf.Min(8.5f,breadth*(tree.species>=15?3.9f:5.2f)),girth=breadth*.25f,variety=leaves,
+                    roots161Kind=wood<Woods156First?wood:wood-Woods156First+Shrubs18,roots161Width=width});
             }
             return grid;
         }
@@ -574,8 +582,9 @@ namespace Amherst {
             // Roots belong to the patch that holds their trunk.
             foreach(var t in nearTrunks){
                 if(t.p.x<lo.x||t.p.x>=hi.x||t.p.y<lo.y||t.p.y>=hi.y||YardPaved(tile,t.p,t.p-origin,.9f,road)||YardHouse(t.p,1))continue;
+                if(t.roots161Kind<0)continue;
                 float roll=Valley.Hash01(t.p.x,t.p.y,19);
-                litterMade.Add(new Cover{m=Lay(t.p,roll*360,Vector3.one*Mathf.Clamp(t.girth*3.6f,.6f,1.5f)),mesh=RootId+(roll<.5f?0:1),pick=0});
+                litterMade.Add(new Cover{m=Lay(t.p,roll*360,Vector3.one*t.roots161Width),mesh=RootId+t.roots161Kind});
             }
             // Leaves lodge among the roots, most on the lee side.
             foreach(var t in nearTrunks){
@@ -640,7 +649,9 @@ namespace Amherst {
             var look=cam.transform.forward;
             var flat=new Vector2(look.x,-look.z);
             var eyeMap=new Vector2(eye.x,-eye.z);
-            if((eyeMap-yardEye).sqrMagnitude>12*12){
+            bool landing=host!=null&&host.Roots161Descending;
+            if(landing)yardHurry=0;
+            else if((eyeMap-yardEye).sqrMagnitude>12*12){
                 yardHurry=45;
                 if(Valley.Testing)yard126Jump=yard126Stats;
             }
@@ -649,7 +660,7 @@ namespace Amherst {
             float litterFar=Mathf.Lerp(18,30,quality);
             // High above the ground there is nothing to see of a few centimetres.
             float height=eye.y-Data.Height(eyeMap);
-            if(height>18){yard126Last?.Clear();YardBedsDraw(eye,cam);return;}
+            if(height>18&&!landing){yard126Last?.Clear();YardBedsDraw(eye,cam);return;}
             var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
             PlantCells(eyeMap);
             // Make the missing patches, nearest first, within a time budget.
@@ -692,7 +703,7 @@ namespace Amherst {
                         continue;
                     }
                 }
-                if(!Valley.Visible(patch.centre,4.6f))continue;
+                if(height>18||!Valley.Visible(patch.centre,4.6f))continue;
                 yard126View?.Add(key);
                 if(!cellCover.TryGetValue(cell,out var cover))cellCover[cell]=cover=new CellCover{props=new MaterialPropertyBlock()};
                 cover.used=true;
@@ -702,10 +713,12 @@ namespace Amherst {
                     if(d>litterFar)continue;
                     // Fewer pieces with distance, each shrinking as it goes.
                     float limit=Mathf.Clamp01((litterFar-d)/(litterFar*.55f))*(quality*.4f+.6f);
-                    float keep=item.mesh==PileId||item.mesh>=RootId&&item.mesh<DriftId?limit*3:(limit-item.pick)*4;
+                    bool root=item.mesh>=RootId&&item.mesh<DriftId;
+                    float keep=item.mesh==PileId||root?limit*3:(limit-item.pick)*4;
                     if(keep<=0)continue;
                     var m=item.m;
-                    if(keep<1){
+                    if(root&&keep<1)m.m13-=(1-keep)*.4f*m.GetColumn(0).magnitude;
+                    else if(keep<1){
                         m.m00*=keep;m.m10*=keep;m.m20*=keep;m.m01*=keep;m.m11*=keep;m.m21*=keep;m.m02*=keep;m.m12*=keep;m.m22*=keep;
                     }
                     Queue(cover,item.mesh,m);
@@ -752,9 +765,12 @@ namespace Amherst {
                 for(int id=0;id<CoverMeshes;id++){
                     var list=cover.lists[id];
                     if(list==null||list.Count==0)continue;
-                    var args=new RenderParams(coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,worldBounds=bounds};
-                    args.matProps=cover.props;
-                    var mesh=coverMeshes[id];
+                    int wood=id-RootId;
+                    bool root=wood>=0&&id<DriftId;
+                    var material=root?kinds18[wood<Shrubs18?wood:wood-Shrubs18+Woods156First].trunk:coverMaterial;
+                    var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,worldBounds=bounds};
+                    if(!root)args.matProps=cover.props;
+                    var mesh=coverMeshes[root?RootId+(wood&1):id];
                     for(int start=0;start<list.Count;start+=buffer.Length){
                         int count=Mathf.Min(buffer.Length,list.Count-start);
                         list.CopyTo(start,buffer,0,count);

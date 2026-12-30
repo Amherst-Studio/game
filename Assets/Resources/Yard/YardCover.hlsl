@@ -52,7 +52,7 @@ void YardSurface_float(float3 world, float4 uv, UnityTexture2D page, float4 cell
         smooth=.14;
     }else if(kind<2.5){
         albedo=lerp(float3(.13,.052,.014),float3(.29,.155,.047),value);
-    }else if(kind<4.5){
+    }else{
         // Bark mulch: ragged chips a few centimetres long, lying every way.
         float2 q=p*30.+float2(YardNoise(p*11.),YardNoise(p*11.+7.))*1.7;
         float2 base=floor(q), f=frac(q);
@@ -67,10 +67,6 @@ void YardSurface_float(float3 world, float4 uv, UnityTexture2D page, float4 cell
         float gap=smoothstep(.02,.22,second-best), grain=YardNoise(p*90.);
         albedo=lerp(float3(.045,.022,.01),float3(.17,.085,.036),chip*chip)*(.7+.6*grain)*lerp(.45,1.,gap);
         occlusion=lerp(.55,1.,gap);
-    }else{
-        float n=YardNoise(p*26.)*.6+YardNoise(p*6.)*.4;
-        albedo=float3(.085,.062,.042)*(.6+.8*n)*(.8+.4*value);
-        albedo=lerp(albedo,float3(.05,.085,.02),.6*smoothstep(.55,.8,YardNoise(p*3.3+5.)));
     }
     baseColor=max(albedo,0.);
     gloss=lerp(smooth,.45,wet);

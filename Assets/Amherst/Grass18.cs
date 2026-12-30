@@ -171,11 +171,14 @@ namespace Amherst {
                 var eye=cam.transform.position;
                 var look=cam.transform.forward;
                 var map=new Vector2(eye.x,-eye.z);
-                if((map-eyeMap).sqrMagnitude>8*8)hurry=40;
+                bool landing=town.host!=null&&town.host.Roots161Descending;
+                if(landing)hurry=0;
+                else if((map-eyeMap).sqrMagnitude>8*8)hurry=40;
                 eyeMap=map;
                 // From high up there is nothing to see of it.
                 float headroom=above-(eye.y-town.Data.Height(eyeMap));
-                if(headroom<0){waiting=0;late=1e9f;return;}
+                // Fill the existing worker queue before the fans become visible.
+                if(headroom<0&&!landing){waiting=0;late=1e9f;return;}
                 // Sink the short fans before the whole pass stops on a flyover.
                 float woodsScale=this==town.grass18&&lush?1-town.woodsGrass43*Mathf.SmoothStep(1,0,headroom/6):1;
                 var flat=new Vector2(look.x,-look.z);
@@ -200,7 +203,7 @@ namespace Amherst {
                         wanted.Add(key);late=Mathf.Min(late,gap);
                         continue;
                     }
-                    if(patch.tufts!=null)Show(patch,gap,cam,woodsScale);
+                    if(headroom>=0&&patch.tufts!=null)Show(patch,gap,cam,woodsScale);
                 }
                 double build;
                 var crew=this==town.grass18?town.grassCrew21:town.underCrew21;

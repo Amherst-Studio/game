@@ -88,6 +88,8 @@ namespace Amherst {
     }
     public sealed partial class Homecoming {
         internal bool Flying44=>Switch30Flying&&!Switch30Near&&!Valley.Headless;
+        internal bool Roots161Descending=>Flying44&&Switch30Clock>=Switch30Up+Switch30Cross||
+            active72&&passed72&&!bus72&&!Valley.Headless;
         internal bool Rising49=>Flying44&&Switch30Clock<=1;
         internal Vector2 Eye44{get;private set;}
         internal float ReachSquared44=>flightPeak41==320?400*400:295*295;
@@ -260,6 +262,12 @@ namespace Amherst {
                 if(!town.Switch30Ground(Switch30Stream)&&Switch30Wait<4){
                     Switch30Wait=Mathf.Min(4,Switch30Wait+dt);t=Switch30Up;
                 }else Switch30Arrive();
+            }
+            // Hold above the roofs while Fabric streams from the camera. Share the ground wait limit.
+            float roofs=Switch30End-1.1f;
+            if(Flying44&&t>roofs&&Switch30Clock<=roofs&&Switch30Wait<4&&!town.Roots161Buildings(player)){
+                Switch30Wait=Mathf.Min(4,Switch30Wait+t-roofs);
+                t=roofs;
             }
             Switch30Clock=Mathf.Min(t,Switch30End);
         }
