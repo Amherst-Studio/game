@@ -12,7 +12,7 @@ namespace Amherst
         sealed class Crash8Part {
             public MeshFilter filter;public MeshRenderer view;
             internal Vector4[] dent184UV;
-            internal int[] dent184Opposite;
+            internal Vector4[] dent201Shown;
             internal int dent177Start;
             internal Mesh dent177Back;
             internal Material[] dent184Broken;
@@ -24,7 +24,7 @@ namespace Amherst
             public Bounds bounds,local;
             public bool paint,lens,glass,moved,dirty,split;
         }
-        // Triangles laid just proud of the body: scrapes and cracks.
+        // Triangles laid just proud of the body: glass cracks.
         sealed class Crash8Layer {
             public readonly List<Vector3> points=new List<Vector3>(),normals=new List<Vector3>();
             public readonly List<Vector2> uv=new List<Vector2>();
@@ -37,7 +37,7 @@ namespace Amherst
         }
         sealed class Crash8Shape_ {
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
-            public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
+            public readonly Crash8Layer screen=new Crash8Layer(),lamp=new Crash8Layer();
             internal Task dent177Weld;
             internal Dent177Frame dent177;
             public Transform root;
@@ -100,12 +100,12 @@ namespace Amherst
                     toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
                 part.fromBody=part.toBody.inverse;
                 part.off=new Vector3[part.rest.Length];part.work=(Vector3[])part.rest.Clone();part.normals=(Vector3[])part.flat.Clone();
-                part.scratch=new Vector3[part.rest.Length];
                 var box=new Bounds(part.toBody.MultiplyPoint3x4(part.rest[0]),Vector3.zero);
                 foreach(var v in part.rest)box.Encapsulate(part.toBody.MultiplyPoint3x4(v));
                 part.bounds=box;part.local=copy.bounds;
                 var m=view.sharedMaterial;
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
+                if(!part.paint)part.scratch=new Vector3[part.rest.Length];
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
                 if(part.lens)part.dent184Broken=new[]{part.materials[0],crash8DeadLamp};
                 part.glass=m!=null&&m==windshield;
@@ -127,7 +127,6 @@ namespace Amherst
             }
             // Whatever was read but not on the body (wheels, steering wheel) is not kept.
             foreach(var rest in source.Values)Destroy(rest);
-            Crash8Cover(made.scratch,root,"Crash8 scrapes",Car10Ink(made));
             Crash8Cover(made.screen,root,"Crash8 windscreen cracks",crash8CrackInk);
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             made.screen.dent187Back=Instantiate(made.screen.mesh);
@@ -197,7 +196,7 @@ namespace Amherst
                 crash8Busy.dent177.steel.bend=crash8Busy.dent177.solver.result[0];
                 crash8Busy.dent177.solver.offsets.CopyTo(crash8Busy.dent177.travel);
                 Dent177Worker(crash8Busy,dent177Hit);
-                Dent184Time(8,dent184Start);
+                Dent184Time(6,dent184Start);
                 return;
             }
             if(crash8Task!=null){
@@ -238,7 +237,7 @@ namespace Amherst
                 dent177Cursor=0;
                 dent177Hit=blow;
                 if(blow.scrape)Dent177Worker(body,blow);
-                else {long start=Stopwatch.GetTimestamp();Dent177Schedule(body,blow);Dent184Time(7,start);}
+                else {long start=Stopwatch.GetTimestamp();Dent177Schedule(body,blow);Dent184Time(5,start);}
             }
         }
         bool Dent187Current(int which)=>!FleetOwn78&&!street13Other&&!missions13Lent&&which==(touring?1:0);
@@ -273,13 +272,8 @@ namespace Amherst
                 part.dent177Back.subMeshCount=1;
                 part.dent177Back.SetTriangles(part.triangles,0,false);
             }
-            body.screen.dirty=body.lamp.dirty=body.scratch.dirty=false;
-            var sheet=car10Sheets[body.gt?0:1];
-            if(sheet!=null&&sheet.fresh){
-                if(body.scratch.go.activeSelf)sheet.picture.GetRawTextureData<Color32>().CopyTo(sheet.pixels);
-                else sheet.Wipe();
-                sheet.fresh=false;
-            }
+            body.screen.dirty=body.lamp.dirty=false;
+            foreach(var part in body.parts)part.dirty=false;
         }
 
         // Returns true when nothing is left to upload.
@@ -301,7 +295,7 @@ namespace Amherst
                     long start=Stopwatch.GetTimestamp();
                     mesh.subMeshCount=2;
                     mesh.SetTriangles(part.whole,0,false);mesh.SetTriangles(part.dead,1,false);
-                    Dent184Time(6,start);
+                    Dent184Time(4,start);
                 }
                 return false;
             }
@@ -310,23 +304,10 @@ namespace Amherst
                 if(!layer.dirty||layer.indices.Count==0)continue;
                 long cracks=Stopwatch.GetTimestamp();
                 Dent187Fill(layer,layer.dent187Back);
-                Dent184Time(11,cracks);
+                Dent184Time(7,cracks);
                 return false;
             }
-            if(crash8Upload==body.parts.Count+2){
-                crash8Upload++;
-                Dent187Publish(body);
-                return false;
-            }
-            if(crash8Upload==body.parts.Count+3){
-                crash8Upload++;
-                long atlas=Stopwatch.GetTimestamp();
-                bool fresh=Car10Upload(body);
-                Dent184Time(9,atlas);
-                if(fresh)return false;
-            }
-            long lay=Stopwatch.GetTimestamp();
-            if(Crash8Lay(body.scratch)){Dent184Time(10,lay);return false;}
+            Dent187Publish(body);
             crash8Busy=null;crash8Task=null;
             return true;
         }
@@ -337,6 +318,7 @@ namespace Amherst
                 if(!part.dirty)continue;
                 part.dirty=false;
                 (part.copy,part.dent177Back)=(part.dent177Back,part.copy);
+                if(part.paint)(part.dent201Shown,part.dent184UV)=(part.dent184UV,part.dent201Shown);
                 part.copy.bounds=part.local;
                 part.moved=true;part.filter.sharedMesh=part.copy;
                 if(!part.split)continue;
@@ -355,18 +337,15 @@ namespace Amherst
                 if(depth>((coop29Dents[which]>>shift)&255))coop29Dents[which]=(coop29Dents[which]&~(255u<<shift))|(depth<<shift);
             }
             Crash8Lay(body.screen);Crash8Lay(body.lamp);
-            Dent184Time(5,swap);
+            Dent184Time(3,swap);
         }
-        static bool Crash8Lay(Crash8Layer layer){
-            if(!layer.dirty)return false;
+        static void Crash8Lay(Crash8Layer layer){
+            if(!layer.dirty)return;
             layer.dirty=false;
-            if(layer.indices.Count==0){layer.go.SetActive(false);return true;}
-            if(layer.dent187Back!=null){
-                (layer.mesh,layer.dent187Back)=(layer.dent187Back,layer.mesh);
-                layer.dent187Filter.sharedMesh=layer.mesh;
-            }else Dent187Fill(layer,layer.mesh);
+            if(layer.indices.Count==0){layer.go.SetActive(false);return;}
+            (layer.mesh,layer.dent187Back)=(layer.dent187Back,layer.mesh);
+            layer.dent187Filter.sharedMesh=layer.mesh;
             layer.go.SetActive(true);
-            return true;
         }
         static void Dent187Fill(Crash8Layer layer,Mesh mesh){
             mesh.Clear();
@@ -438,92 +417,94 @@ namespace Amherst
         static float Crash8Push(float dv)=>Mathf.Clamp((dv-5.2f)*.0125f,0,Crash8MaxDent);
 
         void Crash8Work(Crash8Shape_ body,Crash8Blow blow){
-            Car10Mark(body,blow);
-            if(blow.scrape){
-                if(body.dent187Rebend){
-                    body.dent177.Bend(body);
-                    foreach(var part in body.parts)if(part.dirty){
-                        Crash8Normals(part);part.dirty=false;
-                    }
-                    body.dent187Rebend=false;
-                }
-                Car10Coat(body);return;
-            }
+            bool bend=!blow.scrape||body.dent187Rebend;
             body.dent187Rebend=false;
+            if(bend){
+                body.dent177.Bend(body);
+                Dent201Normals(body);
+                // A canceled hit already has the right visible mesh. Only publish new rubs.
+                if(blow.scrape)foreach(var part in body.parts)part.dirty=false;
+            }
+            Dent201Paint(body,blow);
+            if(blow.scrape)return;
             var n=blow.inward;
             float dv=blow.dv;
             var centre=blow.centre;
             body.hits++;
-            body.dent177.Bend(body);
             // A hard hit on a front corner takes the lamp with it.
             if(dv>11&&centre.z>1.45f&&n.z<-.3f){
                 if(centre.x>-.45f)body.brokenRight=true;
                 if(centre.x<.45f)body.brokenLeft=true;
             }
             if(body.brokenLeft||body.brokenRight)Crash8Lamps(body);
-            foreach(var part in body.parts)if(part.dirty)Crash8Normals(part);
-            Car10Coat(body);
             if(dv>13&&centre.z>.2f&&!body.screenBroken){
                 body.screenBroken=true;
                 body.screenAt=new Vector3(Mathf.Clamp(centre.x*.6f+.12f,-.45f,.45f),.98f,0);
             }
             if(body.screenBroken)Crash8Screen(body);
         }
-        // Area-weighted normals of the folded sheet; the modelled ones where nothing moved.
-        static void Crash8Normals(Crash8Part part){
-            var sum=part.scratch;
-            Array.Clear(sum,0,sum.Length);
-            var tri=part.triangles;var w=part.work;
-            var uv=part.dent184UV;
-            if(part.paint)for(int i=0;i<w.Length;i++){
-                uv[i].z=Mathf.Clamp01((part.toBody.MultiplyVector(part.off[i]).magnitude-.026f)*8);
-                uv[i].w=0;
-            }
-            for(int t=0;t<tri.Length;t+=3){
-                int a=tri[t],b=tri[t+1],c=tri[t+2];
-                var face=Vector3.Cross(w[b]-w[a],w[c]-w[a]);
-                // Compare the two faces of each edge, independent of triangle order.
-                if(part.paint&&face.sqrMagnitude>1e-18f){
-                    for(int k=t;k<t+3;k++){
-                        int opposite=part.dent184Opposite[k];
-                        if(opposite<0)continue;
-                        int i=tri[k],j=tri[k==t+2?t:k+1];
-                        var other=Vector3.Cross(w[opposite]-w[i],w[j]-w[i]);
-                        float dot=Vector3.Dot(face,other);
-                        if(dot<0||dot*dot<.75f*face.sqrMagnitude*other.sqrMagnitude)
-                            uv[i].w=uv[j].w=-1;
-                    }
+        static void Dent201Paint(Crash8Shape_ body,Crash8Blow blow){
+            var frame=body.dent177;
+            float strength=blow.scrape?.58f:Mathf.Clamp((blow.dv-1)/11,0,.99f);
+            float reach=.36f+.15f*strength;
+            var along=blow.slide.normalized;
+            if(along.sqrMagnitude<.5f)along=Mathf.Abs(blow.inward.z)>.7f?Vector3.right:Vector3.forward;
+            foreach(var part in body.parts){
+                if(!part.paint)continue;
+                // Only the mesh swap commits a mark. A canceled upload leaves shown intact.
+                for(int i=0;i<part.work.Length;i++){
+                    var rel=frame.points[part.dent177Start+i]-blow.centre;
+                    float axis=Vector3.Dot(rel,along);
+                    float q=(rel.sqrMagnitude-.62f*axis*axis)/(reach*reach);
+                    float t=Mathf.Clamp01(1-q);
+                    float old=part.dent201Shown[i].w;
+                    float mark=Mathf.Max(old,strength*t*t*(3-2*t));
+                    part.dent184UV[i].w=mark;
+                    part.dent184UV[i].z=Mathf.Clamp01((part.toBody.MultiplyVector(part.off[i]).magnitude-.026f)*8);
+                    if(mark>old)part.dirty=true;
                 }
-                sum[a]+=face;sum[b]+=face;sum[c]+=face;
             }
+        }
+        static void Dent201Normals(Crash8Shape_ body){
+            var frame=body.dent177;
+            Array.Clear(frame.dent201Sums,0,frame.dent201Sums.Length);
+            foreach(var part in body.parts){
+                if(!part.dirty&&!part.paint)continue;
+                var sum=part.paint?frame.dent201Sums:part.scratch;
+                if(!part.paint)Array.Clear(sum,0,sum.Length);
+                var tri=part.triangles;var w=part.work;
+                for(int t=0;t<tri.Length;t+=3){
+                    int a=tri[t],b=tri[t+1],c=tri[t+2];
+                    var ab=w[b]-w[a];var ac=w[c]-w[a];
+                    if(part.paint){
+                        ab=part.toBody.MultiplyVector(ab);ac=part.toBody.MultiplyVector(ac);
+                        a=frame.parent[part.dent177Start+a];b=frame.parent[part.dent177Start+b];c=frame.parent[part.dent177Start+c];
+                    }
+                    var face=Vector3.Cross(ab,ac);
+                    float area=face.magnitude;
+                    if(area<1e-10f)continue;
+                    // Skinny triangles contribute only their corner angle at a weld.
+                    face/=area;
+                    float alpha=Mathf.Atan2(area,Vector3.Dot(ab,ac));
+                    float beta=Mathf.Atan2(area,Vector3.Dot(ab,ab-ac));
+                    sum[a]+=face*alpha;sum[b]+=face*beta;sum[c]+=face*(Mathf.PI-alpha-beta);
+                }
+            }
+            foreach(var part in body.parts)if(part.dirty)Crash8Normals(part,frame);
+        }
+        static void Crash8Normals(Crash8Part part,Dent177Frame frame){
+            var w=part.work;
+            var toLocal=part.toBody.transpose;
             var lo=w[0];var hi=w[0];
             for(int i=0;i<w.Length;i++){
                 lo=Vector3.Min(lo,w[i]);hi=Vector3.Max(hi,w[i]);
                 float m=part.off[i].sqrMagnitude;
                 if(m<4e-6f){part.normals[i]=part.flat[i];continue;}
-                var fresh=sum[i].sqrMagnitude>1e-16f?sum[i]/Mathf.Sqrt(sum[i].sqrMagnitude):part.flat[i];
+                var sum=part.paint?toLocal.MultiplyVector(frame.dent201Sums[frame.parent[part.dent177Start+i]]):part.scratch[i];
+                var fresh=sum.sqrMagnitude>1e-16f?sum/sum.magnitude:part.flat[i];
                 // Keep the outside out on sheets the model winds the other way.
                 if(Vector3.Dot(fresh,part.flat[i])<-.6f)fresh=-fresh;
                 part.normals[i]=Vector3.Lerp(part.flat[i],fresh,Mathf.Sqrt(m)/.008f).normalized;
-            }
-            if(part.paint){
-                // Reuse the face sums so triangle order cannot steer the smoothing.
-                var normals=part.normals;
-                Array.Copy(normals,sum,w.Length);
-                for(int t=0;t<tri.Length;t+=3){
-                    int a=tri[t],b=tri[t+1],c=tri[t+2];
-                    if(uv[a].z+uv[b].z+uv[c].z<=0)continue;
-                    float ab=(w[a]-w[b]).sqrMagnitude,bc=(w[b]-w[c]).sqrMagnitude,ca=(w[c]-w[a]).sqrMagnitude;
-                    if(bc>ab&&bc>=ca)(a,b,c)=(b,c,a);
-                    else if(ca>ab)(a,b,c)=(c,a,b);
-                    var edge=w[b]-w[a];
-                    float length2=edge.sqrMagnitude;
-                    if(length2*length2<=36*Vector3.Cross(edge,w[c]-w[a]).sqrMagnitude)continue;
-                    if(Vector3.Dot(normals[a],normals[b])<.8660254f)continue;
-                    if(uv[a].z>0)sum[a]+=normals[b];
-                    if(uv[b].z>0)sum[b]+=normals[a];
-                }
-                for(int i=0;i<w.Length;i++)if(uv[i].z>0)normals[i]=sum[i].normalized;
             }
             part.local.SetMinMax(lo,hi);
         }
@@ -747,14 +728,13 @@ namespace Amherst
                         part.view.sharedMaterials=part.materials;
                     }
                 }
-                body.scratch.go.SetActive(false);body.screen.go.SetActive(false);body.lamp.go.SetActive(false);
+                body.screen.go.SetActive(false);body.lamp.go.SetActive(false);
             }
             Crash8Cost();
         }
         float Crash8Deepest=>crash8Bodies[touring?1:0]?.dent187Depth??0;
         void Crash8DamageDispose(){
             Crash8Finish();
-            Car10Dispose();
             for(int b=0;b<2;b++){
                 coop29Dents[b]=0;
                 var body=crash8Bodies[b];
@@ -766,7 +746,7 @@ namespace Amherst
                     if(part.copy)Destroy(part.copy);
                     if(part.dent177Back)Destroy(part.dent177Back);
                 }
-                foreach(var layer in new[]{body.scratch,body.screen,body.lamp}){
+                foreach(var layer in new[]{body.screen,body.lamp}){
                     if(layer.mesh)Destroy(layer.mesh);
                     if(layer.dent187Back)Destroy(layer.dent187Back);
                     // A same-frame prepare must not pick up these children as panels.

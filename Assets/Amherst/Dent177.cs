@@ -17,6 +17,8 @@ namespace Amherst
             internal bool reset=true,clear=true;
             internal Vector3[] points,delta;
             internal int[] parent;
+            internal float[] dent201Edge;
+            internal Vector3[] dent201Sums;
             internal int dent184Misses,dent184Part,dent184A,dent184B;
             internal float dent184Ratio;
             // Only revisit the neighborhood of a tight edge after the broad sweeps.
@@ -94,6 +96,7 @@ namespace Amherst
                 steel=new Dent177Steel{width=body.gt?.99f:.94f,length=box.extents.z,height=box.max.y,
                     lampY=.57f,arch=body.gt?1.486f:1.325f,radius=.37f,inner=.61f};
                 points=new Vector3[count];delta=new Vector3[count];parent=new int[count];
+                dent201Edge=new float[count];dent201Sums=new Vector3[count];
             }
             internal void Dispose(){
                 solver.nodes.Dispose();solver.links.Dispose();solver.offsets.Dispose();solver.result.Dispose();
@@ -114,15 +117,6 @@ namespace Amherst
                         parent[at]=id;
                     }
                     var tri=part.triangles;
-                    if(part.paint){
-                        var sides=new Dictionary<(int,int),int>(tri.Length/2);
-                        part.dent184Opposite=new int[tri.Length];
-                        for(int k=0;k<tri.Length;k++){
-                            int a=tri[k],b=tri[k%3==2?k-2:k+1],c=tri[k%3==0?k+2:k-1];
-                            if(sides.TryGetValue((b,a),out int other))part.dent184Opposite[k]=other;
-                            else {sides[(a,b)]=c;part.dent184Opposite[k]=-1;}
-                        }
-                    }
                     for(int t=0;t<tri.Length;t++){
                         int a=part.dent177Start+tri[t],b=part.dent177Start+tri[t%3==2?t-2:t+1];
                         if((points[a]-points[b]).sqrMagnitude<.002f*.002f)parent[Root(b)]=Root(a);
@@ -135,9 +129,13 @@ namespace Amherst
                 dent184Queued=new bool[at];dent184Queue=new int[at];
                 int e=0;
                 foreach(var part in body.parts){
-                    foreach(int index in part.triangles){
-                        dent184Corners[e]=part.dent177Start+index;
+                    for(int t=0;t<part.triangles.Length;t++){
+                        dent184Corners[e]=part.dent177Start+part.triangles[t];
                         int root=parent[dent184Corners[e]];
+                        int next=part.dent177Start+part.triangles[t%3==2?t-2:t+1];
+                        float edge=(points[next]-points[dent184Corners[e]]).magnitude;
+                        dent201Edge[root]=Math.Max(dent201Edge[root],edge);
+                        dent201Edge[parent[next]]=Math.Max(dent201Edge[parent[next]],edge);
                         dent184Next[e]=dent184Head[root];dent184Head[root]=e++;
                     }
                 }
@@ -162,7 +160,7 @@ namespace Amherst
                 for(int i=0;i<points.Length;i++){
                     if(parent[i]!=i)continue;
                     var p=points[i];
-                    var shift=Vector3.Lerp(steel.Dent177Shift(p),Sample(p),.32f);
+                    var shift=Vector3.Lerp(steel.Dent177Shift(p,dent201Edge[i]),Sample(p),.32f);
                     shift=Crash8Hold(p,shift,body.gt);
                     var at=p+Vector3.ClampMagnitude(shift,Crash8MaxDent);
                     delta[i]=Vector3.Min(hi,Vector3.Max(lo,at))-p;
@@ -216,15 +214,15 @@ namespace Amherst
             m.SetVertexBufferData(p.rest,0,0,n,0);m.SetVertexBufferData(p.flat,0,0,n,1);
             if(tangent.Length==n)m.SetVertexBufferData(tangent,0,0,n,2);
             if(p.paint){
-                p.dent184UV=new Vector4[n];
-                for(int i=0;i<uv.Length;i++)p.dent184UV[i]=uv[i];
+                p.dent184UV=new Vector4[n];p.dent201Shown=new Vector4[n];
+                for(int i=0;i<uv.Length;i++)p.dent184UV[i]=p.dent201Shown[i]=uv[i];
                 m.SetVertexBufferData(p.dent184UV,0,0,n,3);
             }else if(uv.Length==n)m.SetVertexBufferData(uv,0,0,n,3);
             m.triangles=p.triangles;m.bounds=p.local;
         }
         int dent177Cursor,dent177Frame=-1;
         double dent177Cost;
-        readonly double[] dent184Peak=new double[13];
+        readonly double[] dent184Peak=new double[8];
         [System.Diagnostics.Conditional("AMHERST_TESTS")]
         void Dent184Time(int stage,long start){
             dent184Peak[stage]=Math.Max(dent184Peak[stage],(Clock.GetTimestamp()-start)*1000.0/Clock.Frequency);
@@ -234,13 +232,13 @@ namespace Amherst
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds;
             long start=Clock.GetTimestamp();
             p.dent177Back.SetVertexBufferData(p.work,dent177Cursor,dent177Cursor,n,0,flags);
-            Dent184Time(2,start);start=Clock.GetTimestamp();
+            Dent184Time(0,start);start=Clock.GetTimestamp();
             p.dent177Back.SetVertexBufferData(p.normals,dent177Cursor,dent177Cursor,n,1,flags);
-            Dent184Time(3,start);
+            Dent184Time(1,start);
             if(p.paint){
                 start=Clock.GetTimestamp();
                 p.dent177Back.SetVertexBufferData(p.dent184UV,dent177Cursor,dent177Cursor,n,3,flags);
-                Dent184Time(4,start);
+                Dent184Time(2,start);
             }
             dent177Cursor+=n;
             if(dent177Cursor<p.work.Length)return false;
@@ -274,9 +272,12 @@ namespace Amherst
                         Array.Clear(p.off,0,p.off.Length);
                         Array.Copy(p.rest,p.work,p.rest.Length);Array.Copy(p.flat,p.normals,p.flat.Length);
                         p.dirty=p.split=false;
+                        if(p.paint)for(int i=0;i<p.rest.Length;i++){
+                            p.dent201Shown[i].z=p.dent201Shown[i].w=0;
+                            p.dent184UV[i].z=p.dent184UV[i].w=0;
+                        }
                     }
-                    body.scratch.Clear();body.screen.Clear();body.lamp.Clear();
-                    Car10Clear(body);
+                    body.screen.Clear();body.lamp.Clear();
                     body.hits=0;body.screenBroken=false;
                 }
                 Crash8Work(body,blow);

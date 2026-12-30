@@ -22,7 +22,7 @@ namespace Amherst
             float corner=front?Dent177Ramp(Abs(bend.nose177.x)/width):0;
             return Math.Min(.46f,end*(1.31f-.68f*Dent177Ramp(end/.25f)+.35f*corner));
         }
-        internal Vector3 Dent177Shift(Vector3 p){
+        internal Vector3 Dent177Shift(Vector3 p,float edge){
             Vector3 d=default;
             float sign=p.z<0?-1:1;
             bool front=sign>0;
@@ -41,11 +41,13 @@ namespace Amherst
                 float belt=Dent177Ramp((p.y-lampY+.22f)/.30f);
                 float shoulder=front?corner*Dent177Ramp(1-across)*Dent177Ramp((p.y-lampY+.19f)/.18f):0;
                 press+=shoulder*(Dent177Ramp((.77f-run)/.48f)-press);
-                // A diagonal ridge runs out into a shorter return fold behind the lamps.
-                float seam=run-(front?.48f:.41f)+.29f*across+.11f*corner*p.x;
-                float ridge=Unit(1-Abs(seam)/.155f);
-                float trough=Unit(1-Abs(seam+.165f)/.12f);
-                float fold=(.54f*ridge-.24f*trough)*Unit(1.28f-.75f*across);
+                // Keep the crests in phase across the hood as triangle sizes change.
+                float seam=run-(front?.43f:.38f)+.085f*corner*p.x;
+                float coarse=Math.Max(.64f,3.04f*edge);
+                float fine=Dent177Ramp((.46f-3.04f*edge)/.19f);
+                float wave=Mathf.Lerp(Mathf.Cos(6.283185f*seam/coarse),Mathf.Cos(6.283185f*seam/.46f),fine);
+                float envelope=Dent177Ramp((1.29f-run)/.64f)*Dent177Ramp((run+.04f)/.32f);
+                float fold=(.16f+.34f*wave)*envelope*Unit(1.28f-.75f*across);
                 d.z=-sign*depth*press;
                 d.y=depth*(belt*(fold+.11f*corner*press)-.07f*(1-belt)*press);
                 // Leave room across the tread, including the inner shoulder.
@@ -64,15 +66,17 @@ namespace Amherst
                 float belt=1-.87f*Dent177Ramp((p.y/height-.56f)/.42f);
                 // Carry the lining through the full stroke before tapering toward the tunnel.
                 float line=p.y-center.y+.31f*Abs(p.z-center.z);
-                float rib=Unit(1-Abs(line-.19f)/.12f);
-                float crease=Unit(1-Abs(line)/.09f);
+                float halfWave=Math.Max(.19f,1.58f*edge);
+                float rib=Dent177Ramp(1-Abs(line-halfWave)/halfWave);
+                float crease=Dent177Ramp(1-Abs(line)/halfWave);
                 d.x=-side*Math.Min(.15f,load)*Dent177Ramp(x/(width*.68f))*span*belt*(.74f+.55f*crease-1.09f*rib);
                 d.y-=.033f*span*Dent177Ramp((p.y/height-.73f)*4)*Unit(load/.21f)*Unit(x/width);
             }
             if(bend.top>0){
                 var q=p-bend.dent184Roof;
                 float line=Abs(q.z+.36f*q.x);
-                float bow=Unit(1-Abs(line-.32f)/.16f);
+                float halfWave=Math.Max(.32f,1.6f*edge);
+                float bow=Dent177Ramp(1-Abs(line-halfWave)/halfWave);
                 float sag=Unit(1-line/.55f)-.42f*bow;
                 d.y-=bend.top*Dent177Ramp((p.y/height-.52f)*2.4f)*Unit(1.35f-Abs(q.x)*1.68f)*sag;
             }

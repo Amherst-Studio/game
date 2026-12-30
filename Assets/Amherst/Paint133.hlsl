@@ -26,40 +26,52 @@ float day152 = saturate((_MainLightPosition.y - .15) * 2) * saturate(_MainLightC
 
 if (painted)
 {
-    // Only dented panels supply UV.z. Negative UV.w marks a sharp bend.
-    UNITY_BRANCH if (personal && Coords.z > 0)
+    // A two-component stock UV can arrive with an implicit w of one.
+    UNITY_BRANCH if (personal && (Coords.z > 0 || (Coords.w > 0 && Coords.w < .9999)))
     {
-        if (Coords.w < 0)
+        float fade201 = smoothstep(.625,1.0,detail);
+        UNITY_BRANCH if (fade201 > 0)
         {
-            float3 plane184 = SafeNormalize(cross(ddx(p),ddy(p)));
-            normal = dot(plane184,n) < 0 ? -plane184 : plane184;
-        }
-        // Differentiate two ridges stretched across the body in local meters.
-        UNITY_BRANCH if (detail > 0)
-        {
-            float3 slope193 = 0;
-            [unroll] for (int octave193=0; octave193<2; ++octave193)
-            {
-                float3 rate = float3(.38,1,1) / (octave193 == 0 ? .14 : .06);
-                float3 q = p * rate + float3(13.7,5.2,9.1);
-                float3 t = frac(q), u = t*t*(3-2*t);
-                uint3 id = (uint3)(int3)floor(q);
-                uint4 h = id.x + 157u*id.y + 11357u*id.z + uint4(0,1,157,158);
-                uint4 j = h + 11357u;
-                h = (h ^ (h >> 16)) * 0x7feb352du;
-                j = (j ^ (j >> 16)) * 0x7feb352du;
-                float4 a = ((h ^ (h >> 15)) * 0x846ca68bu) * 4.656613e-10 - 1;
-                float4 b = ((j ^ (j >> 15)) * 0x846ca68bu) * 4.656613e-10 - 1;
-                float4 v = lerp(a,b,u.z), dz = b-a;
-                float2 rows = lerp(v.xz,v.yw,u.x);
-                float value = lerp(rows.x,rows.y,u.y);
-                float3 grad = float3(lerp(v.y-v.x,v.w-v.z,u.y),rows.y-rows.x,
-                    lerp(lerp(dz.x,dz.y,u.x),lerp(dz.z,dz.w,u.x),u.y));
-                // Round the crest of 1-abs(value) so glints stay continuous.
-                slope193 += grad * (6*t*(1-t)) * rate * (octave193 == 0 ? .009 : .003)
-                    * (value * rsqrt(value*value+.0025));
-            }
-            normal += (slope193-normal*dot(normal,slope193)) * (Coords.z*detail);
+            float3 face201 = abs(n);
+            bool top201 = face201.y > max(face201.x,face201.z);
+            bool end201 = !top201 && face201.z > face201.x;
+            float along201 = end201 ? p.x : p.z;
+            float across201 = top201 ? p.x : p.y;
+            float pixel201 = max(.0001,fwidth(across201));
+            // A slow drift keeps adjacent cuts together as they cross a panel.
+            float lane201 = (across201 + .003*sin(11*along201 + 3*across201) + .018*along201)*125;
+            float row201 = floor(lane201);
+            float4 rand201 = frac((row201+413)*float4(.1031,.11369,.13787,.1099));
+            rand201 += dot(rand201,rand201.wzxy + 33.33);
+            rand201 = frac((rand201.xxyz+rand201.yzzw)*rand201.zywx);
+            float offset201 = abs(frac(lane201)-.25-.5*rand201.x)*.008;
+            float radius201 = .0005 + .001*rand201.y;
+            float aa201 = .5*pixel201;
+            float cut201 = saturate((radius201+aa201-offset201)/pixel201)
+                         - saturate((aa201-radius201-offset201)/pixel201);
+            float run201 = along201*(1.2+2.8*rand201.z)+rand201.w;
+            float taper201 = 1-smoothstep(.08,.46,abs(frac(run201)-.5));
+            // Interpolate noise in meters so the edge never traces a mesh triangle.
+            float2 q201 = float2(along201,across201)*float2(24,57);
+            float2 cell201 = floor(q201);
+            float2 u201 = smoothstep(0,1,frac(q201));
+            float4 hash201 = frac(dot(cell201,float2(.1031,.13787))+float4(0,.1031,.13787,.24097));
+            hash201 = frac(hash201*(hash201+31.7)*19.19);
+            float2 rows201 = lerp(hash201.xz,hash201.yw,u201.x);
+            float noise201 = lerp(rows201.x,rows201.y,u201.y);
+            float rub201 = smoothstep(.045,.58,Coords.w + (noise201-.5)*.32) * saturate(Coords.w*10);
+            float depth201 = taper201*(.35+.65*rand201.y)*rub201;
+            float gouge201 = cut201*smoothstep(.09,.46,depth201);
+            float bare201 = smoothstep(.78,.95,Coords.w)*smoothstep(.55,.85,depth201);
+            // Normal change per meter isolates tight bends from the flat center.
+            float curve201 = length(fwidth(n))/max(.0001,length(fwidth(p)));
+            float fold201 = smoothstep(3,10,curve201)*smoothstep(.18,.76,Coords.z);
+            float chip201 = fold201*smoothstep(.68,.94,noise201)*smoothstep(.52,.86,grain.a);
+            float exposed201 = max(gouge201,chip201)*fade201;
+            float3 primer201 = float3(.26,.27,.28)*(.8+.35*noise201);
+            color = lerp(color,lerp(primer201,float3(.52,.55,.57),bare201),exposed201);
+            OutMetallic = lerp(OutMetallic,bare201,exposed201);
+            OutSmoothness *= 1 - fade201*(.24*rub201+.34*max(gouge201,chip201));
         }
     }
     float faded = saturate((.12 - seed) * 17);

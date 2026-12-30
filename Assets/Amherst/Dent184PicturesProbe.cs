@@ -45,7 +45,7 @@ namespace Amherst
                     var aim=body.root.TransformPoint(point);
                     var across=hit=="side"?Vector3.forward:Vector3.right;
                     for(int view=0;view<3;view++){
-                        float distance=view==2?8:4;
+                        float distance=view==0?2.6f:view==1?1.6f:8;
                         float angle=view==0?-.85f:view==1?.7f:.3f;
                         var axis=-n+across*angle;
                         if(hit=="roof")axis+=Vector3.forward*.64f;

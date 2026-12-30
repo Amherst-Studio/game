@@ -47,6 +47,32 @@ namespace Amherst
                 return Mathf.Sqrt(worst);
             }
         }
+        static bool Dent201Check(Crash8Shape_ body,Vector3 point,bool repaired,bool rub=false){
+            bool near=false,far=false;
+            var coords=new List<Vector4>();
+            foreach(var p in body.parts){
+                if(!p.paint)continue;
+                var mesh=p.filter.sharedMesh;
+                // Stock paint has only xy and may have released its CPU copy.
+                if(mesh.GetVertexAttributeDimension(UnityEngine.Rendering.VertexAttribute.TexCoord0)<4)continue;
+                if(!mesh.isReadable)return false;
+                mesh.GetUVs(0,coords);
+                if(coords.Count!=p.rest.Length)return false;
+                for(int i=0;i<coords.Count;i++){
+                    var uv=coords[i];
+                    if(!(uv.w>=0&&uv.w<=1))return false;
+                    if((repaired||rub)&&uv.z!=0)return false;
+                    if(repaired&&uv.w!=0)return false;
+                    float d2=(body.dent177.points[p.dent177Start+i]-point).sqrMagnitude;
+                    if(d2<.36f&&uv.w>0)near=true;
+                    if(d2>1){
+                        if(uv.w!=0)return false;
+                        far=true;
+                    }
+                }
+            }
+            return repaired||near&&far;
+        }
         IEnumerator Dent177Probe(){
             if(Valley.Headless){Debug.LogError("PROBE FAIL dents177 needs graphics");yield break;}
             while(!ready||!street13On||!folkReady)yield return null;
@@ -119,12 +145,13 @@ namespace Amherst
                     int i184=frame.dent184A,j184=frame.dent184B;
                     if(frame.dent184Ratio==1)Debug.Log($"{name} pass12 no residuals above 1.221");
                     else Debug.Log($"{name} pass12 misses={frame.dent184Misses} max={frame.dent184Ratio:F5} mesh={worst.stock.name} edge={i184}/{j184} length={(worst.rest[i184]-worst.rest[j184]).magnitude:F7} at={worst.rest[i184]:F5}");
-                    string[] stages={"atlasCopy","atlasApply","positions4096","normals4096","mask4096","sharedMesh","glass","schedule","workerStart","Car10Upload","scratchMesh","cracks","workerAtlas"};
+                    bool scrape=Dent201Check(body,point,false);
+                    string[] stages={"positions4096","normals4096","mask4096","sharedMesh","glass","schedule","workerStart","cracks"};
                     for(int k=0;k<stages.Length;k++)Debug.Log($"{name} {stages[k]} peak={dent184Peak[k]:F5} ms");
                     double last=dent177Cost;
                     Crash8Repair();
                     Compare();
-                    bool whole=Crash8Deepest==0&&!body.screen.go.activeSelf&&!body.lamp.go.activeSelf&&!body.scratch.go.activeSelf;
+                    bool whole=Crash8Deepest==0&&!body.screen.go.activeSelf&&!body.lamp.go.activeSelf&&Dent201Check(body,point,true);
                     foreach(var p in body.parts)whole&=p.filter.sharedMesh==p.stock;
                     double peak=System.Math.Max(last,dent177Cost);
                     for(int f=0;f<frames;f++){
@@ -132,11 +159,24 @@ namespace Amherst
                         Debug.Log($"{name} frame={start+f} main={costs[f]:F4} ms");
                     }
                     Debug.Log($"{name} worst drawn weld gap={gap:R} m");
-                    bool ok=gap==0&&whole&&outside==0&&depth>.001f&&stretch<=1.25f&&boundsDiff==0&&massDiff==0&&comDiff==0&&peak<=1&&shells.Length>0;
+                    bool ok=gap==0&&scrape&&whole&&outside==0&&depth>.001f&&stretch<=1.25f&&boundsDiff==0&&massDiff==0&&comDiff==0&&peak<=1&&shells.Length>0;
                     passed&=ok;
-                    Debug.Log($"PROBE {(ok?"PASS":"FAIL")} {name} 12 m/s depth={depth:F4} stretch={stretch:F5} outside={outside} peak={peak:F4} ms repair={dent177Cost:F4} ms whole={whole} bounds={boundsDiff:R} mass={massDiff:R} com={comDiff:R}");
+                    Debug.Log($"PROBE {(ok?"PASS":"FAIL")} {name} 12 m/s depth={depth:F4} stretch={stretch:F5} outside={outside} peak={peak:F4} ms repair={dent177Cost:F4} ms scrape={scrape} whole={whole} bounds={boundsDiff:R} mass={massDiff:R} com={comDiff:R}");
                     yield return null;
                 }
+                var rub201=new Vector3(box.min.x,.56f,box.center.z);
+                Crash8Scar(chassis.position+chassis.rotation*rub201,chassis.rotation*Vector3.forward);
+                int wait201=0;
+                do{
+                    yield return null;
+                    if(++wait201>=costs.Length){Debug.LogError("PROBE FAIL dents201 rub timeout");yield break;}
+                }while(crash8ScrapeQueued||crash8Busy!=null);
+                bool mark201=Crash8Deepest==0&&Dent201Check(body,rub201,false,true);
+                Crash8Repair();
+                mark201&=Dent201Check(body,rub201,true);
+                passed&=mark201;
+                Debug.Log($"PROBE {(mark201?"PASS":"FAIL")} dents201 coupe={useCoupe} rub and repair");
+                yield return null;
                 foreach(bool dispose in new[]{false,true}){
                     int which=touring?1:0;
                     var front=new Vector3(box.center.x,.56f,box.max.z);
