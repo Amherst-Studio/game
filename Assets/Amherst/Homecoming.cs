@@ -610,8 +610,17 @@ namespace Amherst
             else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(0);
+#endif
             Board18Start();
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(1);
+#endif
             PosePerson(dt);
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(2);
+#endif
             if(inspecting){InspectCamera();return;}
             float follow=heading+gaze;
             yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));

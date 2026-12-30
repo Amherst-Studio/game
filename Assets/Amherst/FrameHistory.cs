@@ -135,6 +135,28 @@ namespace Amherst {
         double hitch131AttachPeak;
         int hitch131AttachOver,hitch131Resumes,hitch131Longest;
         int hitch131LastFrame=-1;
+        // Keep both exit frames even when they fall below the slow frame cutoff.
+        internal int perf132Exit=-1;
+        internal struct Perf132Frame {
+            internal int number,collections,marks;
+            internal double wall,door,soles,view,begin,pose,camera;
+        }
+        internal readonly Perf132Frame[] perf132Frames=new Perf132Frame[2];
+        long perf132Stamp;
+        // These three intervals cross the old WalkLift boundary. Report them separately.
+        internal void Perf132Mark(int step){
+            if(perf132Exit<0)return;
+            int i=frame-perf132Exit-1;
+            if((uint)i>=2)return;
+            if(perf132Frames[i].marks!=step)return;
+            perf132Frames[i].marks++;
+            long now=Clock.GetTimestamp();
+            double ms=(now-perf132Stamp)*hitch130Ms;
+            perf132Stamp=now;
+            if(step==1)perf132Frames[i].begin=ms;
+            if(step==2)perf132Frames[i].pose=ms;
+            if(step==3)perf132Frames[i].camera=ms;
+        }
         Vector2Int hitch131LastCell;
         internal void Hitch131Resume(Vector2Int key){
             if(!hitch130Measure||!Load13.Hitch130Active)return;
@@ -210,6 +232,8 @@ namespace Amherst {
             }
         }
         void Hitch130Begin(){
+            perf132Exit=-1;
+            Array.Clear(perf132Frames,0,perf132Frames.Length);
             hitch130Count=hitch130Slow=hitch130Fast=hitch130Used=hitch130Dropped=0;
             hitch130QueuePeak=hitch130QueueEnd=hitch130Backlog=hitch130Covered=hitch130Uncovered=hitch130Kits=hitch130Buffers=0;
             hitch130Stamp=0;hitch130Cost=hitch130Allocated=0;
@@ -229,6 +253,13 @@ namespace Amherst {
                 hitch131AttachPeak=Math.Max(hitch131AttachPeak,attach);
                 if(attach>3)hitch131AttachOver++;
                 double wall=(now-hitch130Start)*hitch130Ms;
+                int exitIndex=frame-perf132Exit-1;
+                if(perf132Exit>=0&&(uint)exitIndex<2){
+                    ref var exit=ref perf132Frames[exitIndex];
+                    exit.number=frame;exit.wall=wall;exit.collections=GC.CollectionCount(0)-gc;
+                    exit.door=Load13.Ms[Load13.Hitch131Walker];exit.soles=Load13.Ms[Load13.Hitch131Soles];
+                    exit.view=Load13.Ms[Load13.Hitch131View];
+                }
                 hitch130Times[hitch130Count++]=wall;
                 var counts=Load13.Calls;
                 hitch130QueueEnd=counts[Load13.Hitch130Queue];

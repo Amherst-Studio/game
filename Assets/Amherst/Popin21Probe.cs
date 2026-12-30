@@ -237,6 +237,46 @@ namespace Amherst {
     }
 
     public sealed partial class Homecoming {
+        int perf132Groups;
+        bool perf132Changed;
+        double perf132WarmMs,perf132PeakMs;
+
+        // Compare each synchronous compile slice before the next simulation tick can run.
+        ulong Perf132State(){
+            ulong hash=14695981039346656037UL;
+            void Mix(int n)=>hash=unchecked((hash^(uint)n)*1099511628211UL);
+            void Point(Vector2 p){Mix(BitConverter.SingleToInt32Bits(p.x));Mix(BitConverter.SingleToInt32Bits(p.y));}
+            void PoseOf(Transform t){
+                var p=t.localPosition;var r=t.localRotation;
+                Point(p);Mix(BitConverter.SingleToInt32Bits(p.z));
+                Point(new Vector2(r.x,r.y));Point(new Vector2(r.z,r.w));
+            }
+            Mix(traveler);Point(player);Mix(walking?1:0);Mix(board18Asked?1:0);Mix(board18Door);
+            PoseOf(activePerson.body);
+            foreach(var bone in activePerson.named.Values)if(bone)PoseOf(bone);
+            if(lens)PoseOf(lens.transform);
+            Mix(folkAlive);
+            if(folks!=null)for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(f==null||!f.alive)continue;
+                Mix(i);Mix(f.id);Mix((int)f.state);Point(f.map);Point(f.goal);
+            }
+            foreach(var w in life21Witnesses){Mix(w.id);Mix(w.role);Point(w.spot);}
+            return hash;
+        }
+        void Perf132Report(Hitch36 hitch,List<string> lines){
+            foreach(var row in hitch.perf132Frames){
+                var line=FormattableString.Invariant($"PERF132 frame={row.number} total={row.wall:F3} overBudget={row.wall>16.7} walker-door-start={row.door:F3} footing-to-aim={row.soles:F3} finish-walk-camera={row.view:F3} begin={row.begin:F3} pose={row.pose:F3} camera={row.camera:F3} gc={row.collections} warmGroups={perf132Groups} warmMs={perf132WarmMs:F3} peakGroupMs={perf132PeakMs:F3} changed={perf132Changed}");
+                lines.Add(line);Debug.Log(line);
+            }
+            Require(hitch.perf132Frames[0].number==hitch.perf132Exit+1&&hitch.perf132Frames[1].number==hitch.perf132Exit+2,
+                "PERF132 missed an exit frame");
+            foreach(var row in hitch.perf132Frames)
+                Require(row.marks==4,"PERF132 incomplete third-person exit");
+#if ENABLE_MONO
+            Require(perf132Groups==3&&!perf132Changed,"PERF132 missing warm-up or changed pose, crowd or decision");
+#endif
+        }
         IEnumerator Popin21Probe(){
             if(coop16ServerOn||Valley.Headless)yield break;
             bool timingOnly=Valley.Has("-measure32");
@@ -296,6 +336,7 @@ namespace Amherst {
                             if(!left130&&pause130>=.5f){
                                 Board18Ask();ToggleCar();
                                 Require(walking,"town130 exit failed");
+                                hitch.perf132Exit=Time.frameCount;
                                 left130=true;
                             }else if(left130&&!back130&&pause130>=3&&!Board18Busy&&!Move10Busy){
                                 Board18Ask();ToggleCar();
@@ -347,6 +388,7 @@ namespace Amherst {
                         }
                         string file=FormattableString.Invariant($"popin_{tag}_{names[leg]}_{speedMs:F1}_hitch130.txt");
                         frameLines.Add(hitch.Hitch130Report(Path.Combine(TestFolder,file),names[leg]));
+                        if(town130)Perf132Report(hitch,frameLines);
                     }
                     float km=distance/1000f;
                     string details=FormattableString.Invariant($"speed={speedMs:F1} metres={distance:F1} over25={gfx15Frame.Count(x=>x>25)}");
