@@ -58,34 +58,45 @@ namespace Amherst
                         game.ReleaseCamera();
                     }
                     if(name=="antonios"){
-                        Check(lead!=null&&reply!=null,tag+" facing seats");
+                        Check(lead!=null&&reply!=null&&reply.Counter125Lead==lead&&
+                            Mathf.Abs(lead.spot.x-reply.spot.x)<.05f&&
+                            Mathf.Abs(Mathf.Abs(lead.spot.y-reply.spot.y)-.71f)<.05f&&
+                            Mathf.Abs(Mathf.DeltaAngle(lead.spot.yaw,reply.spot.yaw))<5&&
+                            lead.Counter125Yaw*reply.Counter125Yaw<0&&
+                            Mathf.Abs(lead.Counter125Yaw)<=55&&Mathf.Abs(reply.Counter125Yaw)<=55,
+                            tag+" neighboring bar stools");
                         if(lead!=null&&reply!=null){
-                            game.HoldCamera(room.World(1.22f,5.92f,1.39f),
-                                (lead.floor+reply.floor)*.5f+Vector3.up*1.03f,67);
+                            game.HoldCamera(room.World(-1.28f,(lead.spot.y+reply.spot.y)*.5f,1.48f),
+                                (lead.floor+reply.floor)*.5f+Vector3.up*1.32f,67);
                             float end=Time.realtimeSinceStartup+11;
-                            bool a=false,b=false;
+                            bool a=false,b=false,turnA=false,turnB=false;
                             long before=counter125Bytes;
-                            while(Time.realtimeSinceStartup<end&&(!a||!b)){
+                            while(Time.realtimeSinceStartup<end&&(!a||!b||!turnA||!turnB)){
+                                turnA|=lead.Counter125Head>10;
+                                turnB|=reply.Counter125Head>10;
                                 if(!a&&game.Rooms128Jaw(lead)>.06f){a=true;yield return Shot(tag+"-ask");}
                                 if(!b&&game.Rooms128Jaw(reply)>.06f){b=true;yield return Shot(tag+"-reply");}
                                 yield return null;
                             }
-                            Check(a&&b&&reply.Rooms128Cup,tag+" talking pair");
+                            Check(a&&b&&turnA&&turnB&&reply.Rooms128Cup,tag+" talking pair");
                             Check(counter125Bytes==before,tag+" warm poses",$"{counter125Bytes-before} bytes");
                             game.ReleaseCamera();
                         }
                         if(hour==13){
                             Check(phone!=null&&props==3&&triangles==280,tag+" held objects");
                             if(phone!=null){
-                                game.HoldCamera(room.World(1.27f,7.8f,1.58f),phone.floor+Vector3.up*1.04f,52);
+                                game.HoldCamera(room.World(-1.27f,phone.spot.y+.45f,1.58f),phone.floor+Vector3.up*1.16f,52);
                                 yield return Seconds(.35f);
                                 yield return Shot(tag+"-phone");
                                 game.ReleaseCamera();
                             }
                         }
                         if(door?.Counter125Desk!=null){
-                            game.Counter125Stand(room.room,new Vector2(1,3.5f),door.Counter125At);
-                            yield return Seconds(.6f);
+                            var desk=door.Counter125Desk;
+                            game.Counter125Stand(room.room,new Vector2(desk.x,desk.y),door.Counter125At);
+                            // The entry hello and counter turn share a cooldown.
+                            float deadline=Time.realtimeSinceStartup+3;
+                            while(door.Counter125Seen==0&&Time.realtimeSinceStartup<deadline)yield return null;
                             float start=door.Counter125Start;
                             int seen=door.Counter125Seen;
                             int shop=ShopOf(room.room,door.Counter125Desk);
@@ -94,8 +105,10 @@ namespace Amherst
                             yield return Shot(tag+"-shop");
                             Shops15Host.Rooms19Close();
                             yield return Seconds(.45f);
-                            Check(open&&seen!=0&&seen==door.Counter125Seen&&start==door.Counter125Start,
-                                tag+" same greeting across preview");
+                            Check(open&&Shops15Host.Rooms19Shown==""&&inside==room&&seen!=0&&
+                                seen==door.Counter125Seen&&start==door.Counter125Start,
+                                tag+" same greeting across preview",
+                                $"open {open}, seen {seen}->{door.Counter125Seen}, start {start:F2}->{door.Counter125Start:F2}");
                             yield return Shot(tag+"-return");
                         }
                     }else if(walker!=null){
@@ -105,6 +118,7 @@ namespace Amherst
                         yield return null;
                         yield return Shot(tag+"-aisle");
                         var from=walker.Counter125At;
+                        float phase=walker.Rooms128Phase;
                         float end=Time.realtimeSinceStartup+12;
                         bool clear=true;
                         while(Time.realtimeSinceStartup<end&&(walker.Counter125At-from).sqrMagnitude<1){
@@ -112,7 +126,9 @@ namespace Amherst
                             clear&=room.room.Walkable(p.x,p.y);
                             yield return null;
                         }
-                        Check(clear&&(walker.Counter125At-from).sqrMagnitude>=1,tag+" clear walk");
+                        var to=walker.Counter125At;
+                        Check(clear&&room.room.Walkable(to.x,to.y)&&(to-from).sqrMagnitude>=1,tag+" clear walk",
+                            $"clear {clear}, {from}->{to}, road time {phase:F2}->{walker.Rooms128Phase:F2}");
                         yield return Shot(tag+"-walk");
                         game.ReleaseCamera();
                     }else Check(false,tag+" walker");
