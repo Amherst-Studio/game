@@ -556,7 +556,10 @@ namespace Amherst {
                     continue;
                 }
                 float d=Intro32On?Intro32Order(entry.Key):Gap2(entry.Key,player);
-                if(d<best){best=d;next=entry.Key;}
+                // A diagonal neighbor can be farther than a tile two rows ahead.
+                bool inner=ground&&Distance(center,entry.Key)<=1;
+                bool bestInner=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+                if(inner!=bestInner?inner:d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
                 var tile=Stream126Take(key);
@@ -573,8 +576,9 @@ namespace Amherst {
             // Retire the furthest block so the nearest edge goes last.
             // Ground beside the player never waits for the steps of a tile farther out.
             bool beside=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+            if(building49!=null&&beside)PublishBlock49(building49.tile.cell,player,false);
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,slice&&!beside);
+                PublishBlock49(building49.tile.cell,player,slice);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -606,7 +610,7 @@ namespace Amherst {
                     Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
                     Load13.End(Load13.Retire,t13);
                     // Start in the vacated slot so each extra slice need not delay the rest of the row.
-                    if(ground&&!flush&&Distance(previous,next)>1)PublishBlock49(next,player,true);
+                    if(ground&&(beside||!flush))PublishBlock49(next,player,!beside);
                 }
             }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
                 PublishBlock49(next,player,slice);
