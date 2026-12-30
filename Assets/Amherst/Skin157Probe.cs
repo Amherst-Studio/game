@@ -332,7 +332,7 @@ namespace Amherst
             void Depth(ScriptableRenderContext context,Camera camera){
                 if(camera==lens)lensData.scriptableRenderer.EnqueuePass(capture);
             }
-            int lastFrame=-1,poseResiduals=0;
+            int lastFrame=-1,poseResiduals=0,covered=0;
             Matrix4x4 lastProjection=default,lastView=default;
             Vector3 lastEye=default;
             var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
@@ -447,6 +447,13 @@ namespace Amherst
                             expected=Pixel(capture.projection.MultiplyPoint(view.MultiplyVector(relative)))-
                                 Pixel(lastProjection.MultiplyPoint(lastView.MultiplyVector(prior+(eyeNow-lastEye))));
                             float residual=(actual-expected).magnitude;
+                            // Something in front that moves only with the camera: the roof's parapet, not a person.
+                            if(float.IsFinite(measuredZ)&&measuredZ<surfaceZ-.01f){
+                                var front=relative*(measuredZ/surfaceZ);
+                                var still=Pixel(capture.projection.MultiplyPoint(view.MultiplyVector(front)))-
+                                    Pixel(lastProjection.MultiplyPoint(lastView.MultiplyVector(front+(eyeNow-lastEye))));
+                                if((actual-still).magnitude<.05f){covered++;return 0;}
+                            }
                             // A depth mismatch leaves the writer unknown. Keep the failure in the totals.
                             if(!float.IsFinite(measuredZ)||Mathf.Abs(measuredZ-surfaceZ)>.01f)return float.PositiveInfinity;
                             if(residual>2&&now.path==3&&part.owner==f.id&&part.changed){
@@ -491,7 +498,7 @@ namespace Amherst
                 Directory.CreateDirectory(dir);
                 File.WriteAllBytes(Path.Combine(dir,$"smear180-aa{aa}-worst.png"),photo.EncodeToPNG());
                 Debug.Log($"smear180 aa={aa} worst={worst:F2}px frame={worstFrame} walker={worstWalker} {names[worstPath]} head={worstHead:F2}/{worstH:F2} chest={worstChest:F2}/{worstC:F2}");
-                Debug.Log($"smear180 aa={aa} missing samples {missing}, whole pose residuals {poseResiduals}, coverage {string.Join(",",coverage)}");
+                Debug.Log($"smear180 aa={aa} missing samples {missing}, covered {covered}, whole pose residuals {poseResiduals}, coverage {string.Join(",",coverage)}");
                 smear180Clean=missing==0;
                 for(int k=0;k<4;k++){
                     Debug.Log($"smear180 aa={aa} {names[k]} wrong frames {wrong[k]}/{frames[k]}");
