@@ -16,7 +16,11 @@ namespace Amherst
         IEnumerator Weight134Trials(Vector2 at,Vector2 way){
             foreach(string trial in new[]{"crouch","jump","fight","aim","fatigue","hard-land","wedge","trip"})
                 yield return Weight134Trial(trial,at,way);
-            yield return Weight134VaultTest(at,way);
+            yield return Weight134VaultTest(at,way,.88f,true,"vault");
+            yield return Weight134VaultTest(at,way,.5f,false,"vault-low-stand");
+            yield return Weight134VaultTest(at,way,1.2f,false,"vault-high-stand");
+            yield return Weight134VaultTest(at,way,.5f,true,"vault-low-run");
+            yield return Weight134VaultTest(at,way,1.2f,true,"vault-high-run");
             yield return Weight134WalkerTest(at,way);
             for(int n=1;n<=6;n++)yield return Weight134CatchTest("push-"+n,at,way,n);
             yield return Weight134CatchTest("rail",at,way,6);
@@ -215,31 +219,35 @@ namespace Amherst
             }
         }
 
-        IEnumerator Weight134VaultTest(Vector2 at,Vector2 way){
+        IEnumerator Weight134VaultTest(Vector2 at,Vector2 way,float height,bool run,string strip){
             Move10Put(at,Heading(way));
-            m10Block=Weight134Box(at+way*4.75f,way,.09f,.88f);
+            m10Block=Weight134Box(at+way*(run?4.75f:.64f),way,.09f,height);
+            if(!run)m10Block.y1=m10Y+height;
             m10HasBlock=true;
             var prop=Move10ShowWall();
             try{
                 yield return Move10Frames(18);
                 var end=new WaitForEndOfFrame();
                 int vaults=m10Vaults,resets=m10Resets,photos=0,began=-1,left=-1,landed=-1;
-                float arrival=100,gripTravel=0,nearest=10;
+                float arrival=100,gripTravel=0,nearest=10,worst=0;
                 int planted=0,continuous=0,previous=-1;
                 Vector3 lastPalm=default;
                 bool saved=false;
                 var across=new Vector2(-way.y,way.x);
                 for(int n=0;n<260;n++){
-                    m10InRun=left<0;
-                    m10InDir=left<0?way:n==left+15?across:default;
+                    m10InRun=run&&left<0;
+                    m10InJump=!run&&n==0;
+                    m10InDir=left<0?(run?way:default):n==left+15?across:default;
                     yield return end;
-                    if(Weight134Order.Vault&&began<0)began=n;
+                    if(Weight134Order.Taking&&began<0)began=n;
                     if(m10State==M10.Vault){
                         if(left<0)left=n;
                         var hand=Weight134Pad(activePerson.right);
                         float miss=(hand-Weight134VaultPoint(activePerson)).magnitude;
                         nearest=Mathf.Min(nearest,miss);
-                        if(miss<=.028f){
+                        float phase=m10Time/m10Length;
+                        if(phase>=.25f&&phase<=.46f)worst=Mathf.Max(worst,miss);
+                        if(miss<=.028f&&Weight134OnRail(activePerson.right)){
                             if(previous==n-1)gripTravel=Mathf.Max(gripTravel,(lastPalm-hand).magnitude);
                             continuous=previous==n-1?continuous+1:1;
                             planted=Mathf.Max(planted,continuous);
@@ -256,10 +264,10 @@ namespace Amherst
                     yield return null;
                     if(landed>=0&&n>landed+42)break;
                 }
-                if(photos==8)Weight134SaveStrip("vault");
+                if(photos==8)Weight134SaveStrip(strip);
                 Move10Line(photos==8&&m10Resets==resets&&m10Vaults==vaults+1&&began>=0&&left-began>=4&&
-                    left-began<=8&&landed>left+40&&arrival<.025f&&saved&&!Weight134Order.Queued&&planted>=4&&gripTravel<.025f,
-                    Move10F($"weight134 vault load={began} launch={left} land={landed} mark={arrival:F4}m tapHeld={saved} planted={planted} palmMiss={nearest*1000:F1}mm palmMotion={gripTravel*1000:F1}mm"));
+                    left-began<=8&&landed>left+40&&arrival<.025f&&saved&&!Weight134Order.Queued&&planted>=4&&gripTravel<.025f&&worst<=.028f,
+                    Move10F($"weight134 {strip} load={began} launch={left} land={landed} mark={arrival:F4}m tapHeld={saved} planted={planted} palmMiss={nearest*1000:F1}mm palmMotion={gripTravel*1000:F1}mm worstHold={worst*1000:F1}mm"));
             }finally{
                 m10InDir=default;m10InRun=m10HasBlock=false;Destroy(prop);
             }

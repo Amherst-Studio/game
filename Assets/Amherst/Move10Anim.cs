@@ -334,12 +334,8 @@ namespace Amherst
                         var vault=set["vault"];
                         float at=Mathf.Lerp(M10VaultFrom,M10VaultTo,t);
                         pose.Add(vault,at,1);
-                        // The clip goes over a wall of its own height, then hops higher still on the way
-                        // off. Bring the wall to this one's height and take the extra hop out.
                         float ground=Mathf.Lerp(m10FromY,m10ToY,t);
-                        float wall=Move10Ease(.04f,.16f,at)*(1-Move10Ease(.5f,.74f,at));
-                        float hop=Move10Ease(.36f,.5f,at)*(1-Move10Ease(.6f,.74f,at));
-                        rise=ground-O.y+(m10TopY-ground-M10VaultHeight)*wall-M10VaultHop*hop;
+                        rise=Vault144Rise(at,ground,m10TopY)-O.y;
                         break;
                     }
                     goto default;
@@ -359,10 +355,17 @@ namespace Amherst
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
             bool placed=m10State==M10.Mantle||m10State==M10.Vault&&m10Over||m10State==M10.Lower||m10State==M10.Hang;
             Move10Ease(body,placed?key:0,seconds,dt);
-            if(m10State==M10.Vault&&!m10Over)Weight134VaultHand(rig,t);
+            if(Vault144Plant)Vault144Hand(rig,t,Weight134VaultPoint(rig),Hit132World(m10Dir));
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
+        const float Vault144Height=1.2f;
+        bool Vault144Plant=>m10State==M10.Vault&&!m10Over&&m10TopY-m10FromY>=.48f&&arms29Held==0;
+        static float Vault144Rise(float at,float ground,float top){
+            float wall=Move10Ease(.04f,.16f,at)*(1-Move10Ease(.5f,.74f,at));
+            float hop=Move10Ease(.36f,.5f,at)*(1-Move10Ease(.6f,.74f,at));
+            return ground+(top-ground-M10VaultHeight)*wall-M10VaultHop*hop;
+        }
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;

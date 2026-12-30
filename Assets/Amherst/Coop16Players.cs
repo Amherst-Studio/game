@@ -121,6 +121,7 @@ namespace Amherst
                 Shown=when[newer];p=at[newer];yaw=turn[newer];return true;
             }
         }
+        const int Vault144Aim=144;
         sealed class Coop16Guest {
             internal Coop29Rate server130Build,server130Sound,server130Mission;
             internal double server130DownUntil;
@@ -152,6 +153,8 @@ namespace Amherst
             }
             public bool here,heard;
             public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
+            internal Vector3 Vault144Edge,Vault144Forward;
+            internal float Vault144Ground;
             public string name="";
             internal int shape78=-1;
             internal bool faded124;
@@ -341,6 +344,13 @@ namespace Amherst
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;
             // Seat bits and steering are unused on foot. Keep the empty car separate from the walker.
             if(foot&&!riding){
+                if(p.pose.pose==10&&Vault144Plant){
+                    // On foot these three car channels are free. Send the ledge relative to this packet.
+                    p.pose.aim=Vault144Aim;
+                    p.pitch=Vector3.Dot(m10Edge-at,Hit132World(m10Dir))+Mathf.Min(.051f,m10Depth*.38f);
+                    p.roll=m10TopY-at.y;
+                    p.steer=m10TopY-Mathf.Lerp(m10FromY,m10ToY,p.pose.phase/255f);
+                }
                 if(Move10Limp&&m10LastKnock=="jump out"){
                     p.speed=bailLaunch70.magnitude;
                     p.yaw=Coop16Wrap(Mathf.Atan2(bailLaunch70.x,bailLaunch70.z));
@@ -506,6 +516,15 @@ namespace Amherst
             g.heard=true;g.flags=flags;g.person=person;g.shape78=shape78;g.faded124=faded;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.bus30Ride=(flags&F16Riding)!=0&&p.pose.pose==Bus30PassengerPose?(p.stride<<8)|p.pose.phase:-1;
             guestY73[id]=at.y;
+            if(p.pose.pose==10&&p.pose.aim==Vault144Aim&&(flags&(F16Walking|F16Riding|F16Down))==F16Walking){
+                // Latch once so packet rounding and the delayed root cannot drag the hand.
+                if(g.pose.pose!=10||g.pose.aim!=Vault144Aim||p.pose.phase<g.pose.phase){
+                    g.Vault144Forward=Hit132World(Direction(yaw));
+                    g.Vault144Edge=at+g.Vault144Forward*Mathf.Clamp(p.pitch,-4,1.2f)+Vector3.up*Mathf.Clamp(p.roll,-.2f,3.3f);
+                }
+                g.Vault144Ground=g.Vault144Edge.y-Mathf.Clamp(p.steer,0,3.3f);
+                pitchNow=rollNow=steer=0;
+            }
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             Seat133Parked(g,p.seat133Park);
@@ -909,9 +928,18 @@ namespace Amherst
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else{
                 rig.steps48.Weight134Copy=g.Weight134Track.Show(this,g,rig,dt);
+                bool vault144=g.pose.pose==10&&g.pose.aim==Vault144Aim&&g.Vault144Forward!=default&&
+                    (g.Vault144Edge-g.at).sqrMagnitude<30;
+                float t=g.pose.phase/255f;
+                float fraction=vault144?Mathf.Lerp(M10VaultFrom,M10VaultTo,t):t;
                 FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
-                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose==28&&g.pose.aim is >=1 and <=64?0:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose==28&&g.pose.aim is >=1 and <=64?0:g.pose.pose,fraction:fraction,guest:true);
                 rig.steps48.Weight134Copy=null;
+                if(vault144){
+                    var edge=g.Vault144Edge;
+                    rig.body.position+=Vector3.up*(Vault144Rise(fraction,g.Vault144Ground,edge.y)-rig.body.position.y);
+                    Vault144Hand(rig,t,Vault144Point(rig,edge,g.Vault144Forward),g.Vault144Forward);
+                }
             }
             Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,g.pose.pose,dt);
         }

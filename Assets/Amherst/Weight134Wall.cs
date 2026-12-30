@@ -122,7 +122,16 @@ namespace Amherst
             var goal=point+(wrist.position-Weight134Pad(arm));
             if(vault){
                 Arms29Collar(rig,arm,goal-arm.upper.position,12*w);
-                Move10Draw(rig,arm,goal,w,.32f);
+                // Lean toward the support before shifting the hips for the last bit of reach.
+                var spine=rig.spine;
+                var shoulder=arm.upper.position-spine.position;
+                var toward=goal-spine.position;
+                float reach=Vector3.Distance(arm.upper.position,arm.lower.position)+Vector3.Distance(arm.lower.position,wrist.position);
+                float excess=Vector3.Distance(goal,arm.upper.position)-reach*.94f;
+                float lean=Mathf.Clamp(excess/Mathf.Max(.1f,shoulder.magnitude),0,.55f)*w;
+                var bent=Vector3.RotateTowards(shoulder,toward,lean,0);
+                spine.rotation=Quaternion.FromToRotation(shoulder,bent)*spine.rotation;
+                Move10Draw(rig,arm,goal,w,float.PositiveInfinity);
             }
             var upper=arm.upper.rotation;
             var forearm=arm.lower.localRotation;
@@ -135,15 +144,21 @@ namespace Amherst
 
         Vector3 Weight134VaultPoint(CastRig rig){
             var forward=Hit132World(m10Dir);
-            var right=Vector3.Cross(Vector3.up,forward);
-            return m10Edge+right*(.286f*rig.WorldSize)+forward*Mathf.Min(.051f,m10Depth*.38f);
+            return Vault144Point(rig,m10Edge+forward*Mathf.Min(.051f,m10Depth*.38f),forward);
         }
+        static Vector3 Vault144Point(CastRig rig,Vector3 edge,Vector3 forward)=>
+            edge+Vector3.Cross(Vector3.up,forward)*(.286f*rig.WorldSize);
 
-        void Weight134VaultHand(CastRig rig,float t){
-            // The clip holds the right palm from a quarter to two fifths of the vault.
-            float w=Move10Ease(.035f,.25f,t)*(1-Move10Ease(.41f,.61f,t));
-            if(w<=0||m10TopY-m10FromY<.48f||arms29Held!=0)return;
-            Weight134Press(rig,rig.right,Weight134VaultPoint(rig),Hit132World(m10Dir),Vector3.down,w,true);
+        static void Vault144Hand(CastRig rig,float t,Vector3 point,Vector3 forward){
+            float w=Move10Ease(.035f,.25f,t)*(1-Move10Ease(.46f,.63f,t));
+            if(w<=0)return;
+            // Carry the hips past the fixed palm even when takeoff was close to the wall.
+            float size=rig.WorldSize;
+            var hip=rig.pelvis.position;
+            float along=Mathf.Lerp(-.32f,.16f,Move10Ease(.18f,.53f,t))*size;
+            float lift=Mathf.Max(0,point.y+.26f*size-hip.y);
+            rig.body.position+=(forward*(along-Vector3.Dot(hip-point,forward))+Vector3.up*lift)*w;
+            Weight134Press(rig,rig.right,point,forward,Vector3.down,w,true);
         }
 
         static void Weight134Palm(BodySide arm,Transform root,Vector3 wall,Vector3 normal,float w,float top){
