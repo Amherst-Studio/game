@@ -259,8 +259,8 @@ namespace Amherst
         bool Life21RoomBehind(Folk f,Vector2 dir)=>FolkRun(f.map,dir,1.4f)>=1.2f&&
             Life21Path(f.map,f.map+dir*.8f)&&Life21ClearStep(f,f.map+dir*.64f);
         void Life21Impact(Folk victim,Vector2 dir,byte kind,bool bump){
-            victim.life21Hurt=.4f;victim.life21Impact=kind;victim.flinch=1;
-            if(bump&&Life21RoomBehind(victim,dir)){victim.bumpWay=dir;victim.bump=.45f;}
+            if((victim.wear&Child22)!=0)return;
+            Hit132Begin(victim,null,Hit132World(dir),bump?2.1f:.82f,kind==2?1.04f:kind==3?1.56f:1.32f);
             if((victim.map-player).sqrMagnitude<=144)Life21Heard("car/bump_soft",victim.map,.38f);
             Life21Noise(victim.map,Life21Sound.Blow);
         }

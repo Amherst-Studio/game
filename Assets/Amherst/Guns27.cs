@@ -64,7 +64,11 @@ namespace Amherst
                 string reaction76=f.guns27Hurt>=Guns27Health?"dying":cause76??(damage>Guns27Fist?"hard":"light");
                 HitBody76(f.id,reaction76,f.rag!=null?f.rag.doll.hips.position:data.World(f.map,f.lift+1.4f*f.scale));
             }
-            if(f.guns27Hurt<Guns27Health){if(mine)Guns27Provoke(slot);return false;}
+            if(f.guns27Hurt<Guns27Health){
+                if(cause76=="shot"&&mine)Hit132Bullet(f,null,push,damage);
+                if(mine)Guns27Provoke(slot);
+                return false;
+            }
             Guns27Die(slot,mine,push);
             return true;
         }
@@ -86,7 +90,11 @@ namespace Amherst
             if(damage<=0)return false;
             o.guns27Hurt+=damage;
             FootHit76(o,o.guns27Hurt>=Guns27Health);
-            if(o.guns27Hurt<Guns27Health)return false;
+            if(o.guns27Hurt<Guns27Health){
+                if(mine&&!fight30Bare&&push.sqrMagnitude>5.9f&&push.sqrMagnitude<6.6f)
+                    Hit132Bullet(null,o,push,damage);
+                return false;
+            }
             int row81=o.carbine81?Arms29.Carbine81:7;
             if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             o.guns27Dead=true;o.guns27DiedAt=Valley.Time;o.arrest=0;o.guns27Drawn=false;guns27Kills++;

@@ -162,8 +162,8 @@ namespace Amherst
                     slot=i,id=f.id&65535,rig=f.rig,look=f.look,state=(int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0)|(Guns27Dead(f)?8:0)|
                         (guns27Shooter.slot==i&&guns27Shooter.id==f.id&&guns27Shooter.state>=2?16:0)|(Coop29Held(i)?32:0),
                     act=(int)f.act,flags=(f.jogger?1:0)|(f.rag!=null||f.coop29Down>0?2:0)|Rage27Pose(f.id,Life21Bits(f)),
-                    x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=f.rag!=null||f.coop29Down>0?f.impact80:(int)(Mathf.Clamp01(f.pace)*255),
-                    phase=f.park100?.stamp??(int)(Mathf.Repeat(f.phase,1)*255),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
+                    x=f.map.x,y=f.map.y,yaw=Coop16Wrap(f.heading),pace=Hit132Pace(f),
+                    phase=Hit132Phase(f),scale=Mathf.Clamp(Mathf.RoundToInt(f.scale*100),0,255),
                     wide=Mathf.Clamp(Mathf.RoundToInt(f.wide*100),0,255),lift=f.lift,wear=f.wear,coat=f.park100?.key??Coat104(f),trim=f.park100?.signal??f.trim
                 };
             }
@@ -188,6 +188,7 @@ namespace Amherst
                 m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=o.impact80>0&& (o.rag!=null||o.coop29Down>0)?o.impact80*.02f:Coop16Wrap(o.heading),
                     cop=o.cop|(o.impact80>0?64:0)|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)|(o.carbine81?128:0)};
                 Pack94(o,ref m.officers[i]);
+                Hit132PackOfficer(o,ref m.officers[i]);
             }
             PackAir73(ref m,map);
             var w=Coop16Begin16(C16Police);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
@@ -334,13 +335,15 @@ namespace Amherst
                     if(f.vel.sqrMagnitude>36)f.vel=default;
                     f.map=map;f.from=f.goal=map;f.lift=p.y;f.heading=f.want=yaw;
                 }
-                f.pace=now-coop16FolkLast>.3?0:s.pace;
-                f.phase=Mathf.Abs(Mathf.DeltaAngle(f.phase*360,s.phase*360))>60?s.phase:Mathf.Repeat(f.phase+f.vel.magnitude*dt/(f.jogger?2.36f:1.5f),1);
+                bool caught=Hit132Mirror(f,s);
+                f.pace=caught||now-coop16FolkLast>.3?0:s.pace;
+                if(!caught&&(s.flags&2)==0)f.phase=Mathf.Abs(Mathf.DeltaAngle(f.phase*360,s.phase*360))>60?s.phase:Mathf.Repeat(f.phase+f.vel.magnitude*dt/(f.jogger?2.36f:1.5f),1);
                 if((s.flags&2)==0&&!s.dead)coop16Reported[i]=-1;
                 else if(coop16Reported[i]!=f.id){
                     int code80=(s.flags&2)!=0?Mathf.RoundToInt(s.pace*255):0;
                     f.pace=0;
-                    if(Rag10Hit(i,Vector3.up,1.5f)){
+                    var push=Hit132Push(Mathf.RoundToInt(s.phase*255));
+                    if(Rag10Hit(i,push,Mathf.Max(3,push.magnitude))){
                         coop16Reported[i]=f.id;
                         if((f.wear&Child22)==0)Hit80(f.rag,f.id,code80,false);
                     }
@@ -380,15 +383,18 @@ namespace Amherst
                 var o=street13Officers[i];var t=coop29MenTrack[i];
                 if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
                 var q=m.officers[i];
+                int hit132=Hit132ReadOfficer(o,ref q);
                 Read94(o,ref q);
                 if(o.cop!=(q.cop&7)||o.coop29Down>0||(q.cop&48)!=0)o.rig.steps48.Clear48();
                 if(!o.on||o.cop!=(q.cop&7)||o.carbine81!=((q.cop&128)!=0))o.Equip81((q.cop&128)!=0?5:0);
                 o.cop=q.cop&7;
                 o.impact80=(q.cop&64)!=0?Mathf.Clamp(Mathf.RoundToInt(q.yaw*50),0,111):0;
-                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,o.cop);
                 bool down=(q.cop&48)!=0;
+                t.Add(m.stamp,now,new Vector3(q.x,0,q.y),down&&(q.cop&64)!=0?o.heading:q.yaw,o.cop);
                 o.guns27Dead=(q.cop&32)!=0;o.guns27Drawn=(q.cop&8)!=0;
                 o.coop29Down=down?1:0;
+                if(hit132>0&&o.hit132Packet!=hit132)Hit132Replay(null,o,hit132-1);
+                o.hit132Packet=hit132;
                 if(o.rag!=null&&!down){Rag10End(o.rag);o.rag=null;}
             }
         }
@@ -436,7 +442,7 @@ namespace Amherst
                 if(o.clock>=Door127Duration||o.coop29Down>0||moved>.12f)o.door127Side=0;
                 if(o.rag==null){
                     Street13Stand(o,moved,dt);
-                    if(o.coop29Down>0){Street13Floor(o,default);Hit80(o.rag,o.cop,o.impact80,false);}
+                    if(o.coop29Down>0){Street13Floor(o,Hit132Push(o.hit132Fall));Hit80(o.rag,o.cop,o.impact80,false);}
                 }
             }
         }

@@ -255,8 +255,7 @@ namespace Amherst
             p.hits++;p.foe=Coop29Actor;
             // The hammer: whoever is hit loses the blow they had begun.
             if(blowRow.interrupt>0){p.swing=0;p.clock=0;}
-            // A passer-by goes down at once. Someone squaring up takes the whole combination.
-            bool down=p.mode!=3||finisher||p.hits>=(w==0?3:blowRow.falls);
+            bool down=finisher||p.hits>=(w==0?3:blowRow.falls);
             street13Counted[i]=f.id;
             Street13Thump(f.map,kind);
             var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
@@ -266,7 +265,12 @@ namespace Amherst
                 f.pinned=false;
                 if((Rag10On||coop16ServerOn)&&Rag10Hit(i,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,i,f);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
-            }else f.flinch=1;
+            }else{
+                if(p.mode!=3)Rag10Free(f);
+                p.swing=0;
+                Hit132Begin(f,null,blow,bat?2.25f:1.24f+.26f*p.hits,bat?1.18f:p.hits%2==0?1.53f:1.31f,
+                    p.hits%2==0?1:-1);
+            }
             street13People[r]=p;
             Street13Crime(blowRow.weight,blowRow.stars,f.id);
         }
@@ -311,7 +315,7 @@ namespace Amherst
             }
         }
         void Coop29FighterStep(ref Street13Person p,Folk f,float dt){
-            if(HeldFolk81(f)){p.swing=0;return;}
+            if(HeldFolk81(f)||f.hit132!=null&&f.hit132.Balancing){p.swing=0;return;}
             p.clock+=dt;p.swing=Mathf.Max(0,p.swing-dt);
             if(p.mode==1&&p.clock>6)p.mode=0;
             else if(p.mode==2&&f.rag==null&&f.coop29Down<=0){

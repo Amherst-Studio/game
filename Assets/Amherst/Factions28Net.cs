@@ -403,7 +403,7 @@ namespace Amherst
                     bits=(m.present?Factions28Wire.Present:0)|(m.outOfFight?Factions28Wire.Out:0)|(m.down?Factions28Wire.Down:0)|
                         (m.seated?Factions28Wire.Seated:0)|(m.onFoot?Factions28Wire.OnFoot:0)|(m.dead?Factions28Wire.Dead:0),
                     pose=(int)m.pose,arm=(int)m.arm,role=(int)m.role,swing=m.swing,blow=m.blow,hurt=m.hurt,
-                    x=m.map.x-centre.x,y=m.map.y-centre.y,heading=Coop16Wrap(m.heading),pace=m.pace};
+                    x=m.map.x-centre.x,y=m.map.y-centre.y,heading=Coop16Wrap(m.heading),pace=Hit132MemberPace(m)};
             }
             var w=Coop16Begin16(C16Faction);Factions28Wire.Write(w,s);
             coop16.Send(id,w.Data,w.Length,false);
@@ -572,7 +572,8 @@ namespace Amherst
                 m.down=down||factions28NetPredicted[i]>now;
                 if(!m.down)m.downFor=0;else if(m.downFor<=0)m.downFor=Factions28Brawl.Fall;
                 m.pose=(Life21Pose)b.pose;m.arm=(Faction28Arm)b.arm;m.role=(Faction28Role)b.role;
-                m.swing=(byte)b.swing;m.blow=(byte)b.blow;m.hurt=(byte)b.hurt;m.pace=b.pace;
+                m.swing=(byte)b.swing;m.blow=(byte)b.blow;m.hurt=(byte)b.hurt;m.pace=b.pace>1?0:b.pace;
+                int hit132=Mathf.RoundToInt(b.pace*127)-128;
                 var at=centre+new Vector2(b.x,b.y);
                 var track=factions28NetTracks[i];
                 if(!m.present){track.Clear();continue;}
@@ -583,11 +584,16 @@ namespace Amherst
                 track.Add(s.stamp,clock,new Vector3(at.x,0,at.y),b.heading);
                 if(!was)continue;
                 if(m.hurt!=hurt&&now-factions28NetMine[i]>.7f)Factions28Thump(m.map);  // somebody else's hit is heard
+                if(!down&&Factions28FightBody(m) is Folk member){
+                    int packet=(uint)hit132<64?hit132+1:0;
+                    if(packet!=0&&(member.hit132Packet!=packet||m.hurt!=hurt))Hit132Replay(member,null,packet-1);
+                    member.hit132Packet=packet;
+                }
                 if(down&&!fell){
                     var f=Factions28FightBody(m);
                     if(f!=null&&f.rag==null&&Rag10On){
-                        var back=Direction(m.heading)*-2.8f;
-                        f.pinned=false;Rag10Hit(m.slot,new Vector3(back.x,.8f,-back.y),3);
+                        var back=hit132>=64?Hit132Way(hit132)*(hit132>=80?4.5f:2.8f):-Hit132World(Direction(m.heading))*2.8f;
+                        f.pinned=false;Rag10Hit(m.slot,back+Vector3.up*.8f,3);
                     }
                 }
             }

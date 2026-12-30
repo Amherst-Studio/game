@@ -110,10 +110,12 @@ namespace Amherst
             var d=Direction(h.yaw);
             if(traveler!=Danny14&&h.how!=4)
                 Wound80(walker.position+Vector3.up*((h.bits&2)!=0?1.64f:1.18f),new Vector3(d.x,0,-d.y),BlowCause76(h.how)=="shot");
-            if(((h.bits&1)!=0||street13Health<=0)&&Rag10On&&
+            if(street13Health<=0&&Rag10On&&
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
             if(m10State!=M10.Ground&&m10State!=M10.Stagger)return;
+            if(Street13Hit36||hit132Mine!=null&&hit132Mine.age<.5f)return;
             m10State=M10.Stagger;m10Time=0;m10Length=.26f;m10Impact=1;m10Vel=d*.85f;
+            Hit132Begin(null,null,Hit132World(d),(h.bits&1)!=0?1.65f:1.05f,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f);
         }
         static int Coop29Shown(Coop16Track track)=>(int)Math.Round(track.Shown*1000);
         void Coop29TracePlayers(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){
@@ -212,11 +214,18 @@ namespace Amherst
                 if(Guns27Dead(f))return;
                 if(carHit){
                     float impact=Mathf.Min(blow.speed*.2f,Mathf.Abs(rolling70?g.bailSpeed70:g.speed)+3);
-                    if(impact<=Rag10HitSpeed||f.rag!=null||f.coop29Down>0)return;
+                    if(impact<=.15f||f.rag!=null||f.coop29Down>0||(f.wear&Child22)!=0)return;
+                    var outward=Hit132World(dir);
+                    if(impact<=Rag10HitSpeed){
+                        if(!Guns27Kept(f)&&!Assigned22(f)&&f.spared<=Valley.Time){
+                            Rag10Bump(f,outward,impact);f.spared=Valley.Time+.22f;
+                        }
+                        return;
+                    }
                     street13Counted[slot]=f.id;
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Kept(f)||Assigned22(f);
-                    if(!Rag10Hit(slot,default,impact))return;
+                    if(!Rag10Hit(slot,outward*Mathf.Min(2.6f,impact*.38f),impact))return;
                     var way80=Direction(g.heading);
                     if(!spared)FolkHit80(f,impact,new Vector3(way80.x,0,-way80.y));
                     PatrolImpact76(seat,true);

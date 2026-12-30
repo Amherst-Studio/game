@@ -66,7 +66,7 @@ namespace Amherst
                     Debug.Log($"PROBE NOTE coop16 action30 swing {swing} id={victim.id&65535} seen={Coop29Shown(track)} guest={player} target={victim.map} "+
                         $"distance={(victim.map-player).magnitude:F2} reach={Arms29Reach:F2} combo={street13Combo} landed={street13Landed} officer={street13Officers[0].on}");
                     yield return Coop16Wait(.6f);
-                    if(swing==0)Coop16Check(victim.rag!=null,"action30 the first punch floors the target");
+                    if(swing==0)Coop16Check(victim.rag==null&&victim.hit132!=null,"action30 the first punch staggers the target");
                 }
                 Coop16Check(victim.rag!=null,"action30 the guest's punch floors them here",
                     $"walking {walking} limp {Move10Limp} busy {Move10Busy} metres {(victim.map-player).magnitude:F1} alive {victim.alive} own crowd {Coop29OwnCrowd}");
