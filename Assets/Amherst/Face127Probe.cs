@@ -120,12 +120,7 @@ namespace Amherst
             var points=new List<Vector3>();
             var photo=TestPicture(768,768);
             lens.targetTexture=auditTarget=photo;
-            void Capture(int index){
-                var restore=RenderTexture.active;
-                RenderTexture.active=photo;
-                try{pictures[index].ReadPixels(new Rect(0,0,photo.width,photo.height),0,0,false);captured[index]=true;}
-                finally{RenderTexture.active=restore;}
-            }
+            void Capture(int index){ReadPicture(photo,pictures[index]);captured[index]=true;}
             try{
                 for(int i=0;i<pictures.Length;i++)pictures[i]=new Texture2D(photo.width,photo.height,TextureFormat.RGB24,false);
                 int shots=0,portraits=0;
