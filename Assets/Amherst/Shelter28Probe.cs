@@ -374,6 +374,7 @@ namespace Amherst
             Shelter28Check(shelter28State.axe,"axe taken","axe="+shelter28State.axe);
             yield return Shelter28Go(shelter28Site.Map(0,4),centre);
             yield return Shelter28Wait(.3f);
+            Shelter28Check(shelter28AxeHeld.activeSelf||!shelter28State.axe,"the axe stays in sight between trees",$"busy={shelter28Busy}");
             Shelter28Check(!Shelter28Hands,"hands free where there is nothing to chop",$"busy={shelter28Busy} prompt='{shelter28Prompt}'");
 
             // Five trees.
@@ -403,10 +404,19 @@ namespace Amherst
                     int own=arms29Own;
                     for(int row=1;row<Arms29.Count;row++){
                         arms29Own|=1<<row;Arms29Draw(row);
+                        if(row==Shelter28Ax){
+                            // Bought, and the one in the stump never touched.
+                            shelter28State.axe=false;shelter28AxAsk=0;
+                            yield return Shelter28Wait(.4f);
+                            Shelter28Check(Arms29.Rows[row].name=="Ax"&&arms29Held==0&&shelter28State.axe&&Shelter28Hands&&shelter28AxeHeld.activeSelf,
+                                "a bought ax starts the job",$"held={arms29Held} axe={shelter28State.axe} hands={Shelter28Hands} shown={shelter28AxeHeld.activeSelf}");
+                            continue;
+                        }
                         yield return Shelter28Press(GamepadButton.West);
                         yield return Shelter28Wait(.25f);
                         Shelter28Check(arms29Held==row&&!Shelter28Hands&&!shelter28AxeHeld.activeSelf&&shelter28State.notches.Count==0&&shelter28Strike==0,
                             "no chopping with "+Arms29.Rows[row].name,$"held={arms29Held} points={shelter28Points}");
+                        Shelter28Check(shelter28Prompt.StartsWith("Empty your hands"),"says why with "+Arms29.Rows[row].name,shelter28Prompt);
                     }
                     Arms29Draw(0);arms29Own=own;yield return Shelter28Wait(.5f);
                 }

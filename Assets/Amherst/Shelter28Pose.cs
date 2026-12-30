@@ -196,8 +196,10 @@ namespace Amherst {
             }
             Foot(rig.left);Foot(rig.right);
         }
+        // It stays in the hand all over the site. Out of sight until the first tree, it looked lost.
         bool Shelter28AxeUp=>arms29Held==0&&shelter28State.axe&&shelter28Carry<0&&shelter28Doing==Shelter28Job.None&&
-            Shelter28NextTask()>=0&&(shelter28Busy||shelter28Chopped<3);
+            Shelter28NextTask()>=0&&(shelter28Busy||shelter28Chopped<3||street13Swing<0&&fight30Stomp<0&&!QuestOn84&&
+            (player-shelter28Site.centre).sqrMagnitude<Shelter28Woods*Shelter28Woods);
         // ------------------------------------------------------------ the player, after the camera
         void Shelter28Late(float dt){
             Break61Clear();

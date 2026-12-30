@@ -186,6 +186,7 @@ namespace Amherst {
             bool near=away<Shelter28Far*Shelter28Far;
             if(!near){
                 if(shelter28Near){shelter28Near=false;Shelter28Leave();}
+                if(shelter28OwnAx){shelter28OwnAx=false;if(arms29Held==0)Arms29Choose(Shelter28Ax);}
                 if(coop16On)Shelter28Net(dt);
                 return;
             }
@@ -204,6 +205,19 @@ namespace Amherst {
             if(!shelter28State.found&&!shelter28Met&&Shelter28Afoot&&away<22*22){
                 shelter28Met=true;Shelter28Do(9,0,0,0);
                 Tell("A gazebo, more or less. Someone left an axe in a stump.",6);
+            }
+            if(arms29Held!=0){
+                shelter28OwnAx=false;
+                if(Shelter28Afoot&&!Move10Limp&&!Move10Busy&&!Guns27HandsFull&&!Switch30Mask&&street13Swing<0&&fight30Stomp<0&&
+                    Shelter28NextTask()>=0&&(Shelter28Lying(1.7f)!=null||Shelter28Trunk())){
+                    if(arms29Held!=Shelter28Ax){
+                        Shelter28Leave();shelter28Prompt=Pad16.Text("Empty your hands to chop   {Draw}");
+                        return;
+                    }
+                    // An ax of one's own is as good as the one in the stump. It becomes the tool of this job.
+                    if(shelter28State.axe){Arms29Choose(0);shelter28OwnAx=arms29Held==0;}
+                    else if(Time.unscaledTime>=shelter28AxAsk){shelter28AxAsk=Time.unscaledTime+1;Shelter28Do(1,0,0,0);}
+                }
             }
             if(!Shelter28Afoot||Move10Limp||Move10Busy||Guns27HandsFull||arms29Held!=0||Switch30Mask||street13Swing>=0||fight30Stomp>=0){
                 Shelter28Leave();return;
@@ -234,6 +248,8 @@ namespace Amherst {
             if(shelter28SawHeld)shelter28SawHeld.SetActive(false);
             if(shelter28Carry>=0)Shelter28Put(player);
         }
+        const int Shelter28Ax=5;     // its row in Arms29
+        bool shelter28OwnAx;float shelter28AxAsk;
         bool Shelter28Use()=>I1Tap(Cmd.Interact);
         // A blow: the pad's punch button, the punch command or a mouse click (not a drag that turns the view).
         // Nothing behind a menu or the phone, and not with a gun or a knife in the hand.
@@ -320,7 +336,7 @@ namespace Amherst {
             if(next>=0&&!s.axe){
                 if(Shelter28Close(Shelter28AxeSpot,1.7f)){
                     shelter28Prompt=Pad16.Text("{Use}   Take the axe");
-                    if(Shelter28Use()){Shelter28Do(1,0,0,0);Shelter28Play(3,walker.position);Tell("One axe. No instructions.",3);}
+                    if(Shelter28Use()){Shelter28Do(1,0,0,0);Shelter28Play(3,walker.position);Tell("One axe. No instructions. Any big tree around here will do.",5);}
                 }
                 return;
             }
