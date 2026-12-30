@@ -167,13 +167,13 @@ namespace Amherst
             internal int dent229Pass,dent229Panel;
             internal bool dent229First;
             internal Wreck31Record record;
-            internal int cursor,phase,dent156LayerFrame;
+            internal int cursor,phase,dent243Parts;
             internal int deform127Channel,deform127Sent;
             internal Crash8Blow mark;
             internal Deform126Cuts cut126;
             internal Deform126Steel steel126;
             internal int broken126;
-            internal bool cutNeeded126;
+            internal bool cutNeeded126,dent243Restore;
             internal void Init(){
                 if(job.nodes.IsCreated)return;
                 Burst21.Renew(ref job.deform129Mm,Deform124Bytes);
@@ -194,6 +194,8 @@ namespace Amherst
             internal Wreck31Record record;
             internal Deform124Patch patch;
             internal Crash8Blow scrape;
+            internal byte[] dent243Snapshot;
+            internal Deform124Patch dent243Marks;
         }
         readonly List<Deform124Event> deform124Queue=new List<Deform124Event>(256);
         readonly Deform124Worker[] deform124Workers=new Deform124Worker[6];
@@ -207,15 +209,20 @@ namespace Amherst
             deform124Queue.Add(new Deform124Event{record=r,patch=patch,scrape=scrape});
         }
         static float Deform124ReadMm(byte[] bytes,int i)=>(short)(bytes[i]|bytes[i+1]<<8)*.001f;
-        enum Deform129Step { Queue,Prepare,Solver,Bend,Store,Refit,First,Bind,Cut,Plates,Positions,Normals,Tangents,
-            Dent208UV,Indices,Layers,Drop,Drop157Mesh,Dent220Finish,Drop157Box,Drop157Wake,Paint,Dispatch,Fleet,Impact,Count }
+        enum Deform129Step { Queue,Prepare,Solver,Bend,Store,Refit,Bind,Cut,Plates,Positions,Normals,Tangents,
+            Dent208UV,Indices,Upload,Layers,Drop,Drop157Mesh,Dent220Finish,Drop157Box,Drop157Wake,Paint,Dispatch,Fleet,Impact,Count }
         partial void Deform129Mark(Deform129Step step);
         void Deform124Start(Deform124Worker w,int index){
             var e=deform124Queue[index];deform124Queue.RemoveAt(index);
             var r=e.record;var state=r.deform124;
             Deform129Mark(Deform129Step.Prepare);
             w.Init();w.record=r;state.running=w;deform124Active++;
-            w.cursor=0;w.phase=0;w.mark=e.scrape;w.dent156LayerFrame=-1;
+            w.cursor=0;w.phase=0;w.mark=e.scrape;w.dent243Parts=r.damage.deform124Parts;
+            w.dent243Restore=e.dent243Snapshot!=null;
+            if(w.dent243Restore){
+                r.damage.deform124=e.dent243Snapshot;
+                state.dent242Marks=e.dent243Marks;
+            }
             w.deform127Channel=w.deform127Sent=w.deform129At=0;
             w.deform129Lead=null;
             w.deform129Bend=default;
@@ -234,11 +241,13 @@ namespace Amherst
             w.handle=w.job.Schedule();
             Deform129Mark(Deform129Step.Bind);
             w.steel126=Deform126Form(r);
+            if(w.dent243Restore)w.steel126.flags=0;
             var saved=r.damage.deform124;
             if(saved!=null)w.steel126.flags|=saved[Deform124Bytes-2]|saved[Deform124Bytes-1]<<8;
             state.sleeping=state.shape==null&&Deform124Model(r.car.key)<0&&(r.car.Map-player).sqrMagnitude>180*180;
             if(Valley.Headless||state.sleeping)return;
             state.shape??=Deform124View(r);
+            if(state.shape!=null)state.shape.dent243Dirty=true;
             Deform129Bend(w,state.shape);
         }
         void Deform129Bend(Deform124Worker w,Crash8Shape_ shape){
@@ -254,6 +263,10 @@ namespace Amherst
         }
         void Deform124Stop(Deform124Worker w){
             if(w.record==deform129Primer){
+                var body=w.record.deform124.shape;
+                body.dent243Revision=0;
+                foreach(var p in body.parts){p.moved=false;p.dent243Revision=0;}
+                body.screen.dent243Revision=body.lamp.dent243Revision=body.dent243Gap.dent243Revision=body.dent243Flap.dent243Revision=0;
                 var spare=deform129Primer.deform124.shape;
                 deform129Spare[spare.deform129Type]=spare;
                 deform129Primer=null;
@@ -261,6 +274,9 @@ namespace Amherst
             if(w.deform129Piece!=null){
                 w.deform129Piece.deform129Reserved=false;
                 w.deform129Piece=null;
+            }
+            foreach(var piece in deform126Loose)if(piece?.dent243Waiting==w){
+                piece.dent243Waiting=null;piece.deform129Reserved=false;
             }
             w.record.deform124.running=null;
             w.record=null;w.handle=default;w.deform129Lead=null;deform124Active--;
@@ -272,16 +288,19 @@ namespace Amherst
             NativeArray<byte>.Copy(w.job.deform129Mm,bytes,Solver.Count*6);
             // A later blow can straighten a rail but cannot mend a torn mount.
             int flags=Solver.Count*6;
-            int previous=d.deform124Parts|bytes[flags]|(bytes[flags+1]<<8);
+            int previous=(w.dent243Restore?0:d.deform124Parts)|bytes[flags]|(bytes[flags+1]<<8);
             d.deform124Parts=previous|value.parts;
             bytes[flags]=(byte)d.deform124Parts;bytes[flags+1]=(byte)(d.deform124Parts>>8);
             if(r!=null){
                 var state=r.deform124;
                 w.broken126=w.job.patch.count>0?value.parts&~previous:0;
+                int shown=w.dent243Parts;
+                w.dent243Parts=d.deform124Parts;
+                if(!Valley.Headless&&state.shape!=null)d.deform124Parts=shown;
                 state.result=value;
                 w.steel126.flags=previous;
                 w.steel126.Deform129Finish(value);
-                w.cutNeeded126=r==deform129Primer||d.deform124Parts!=0||value.left>.058f||value.right>.058f||
+                w.cutNeeded126=r==deform129Primer||w.dent243Parts!=0||value.left>.058f||value.right>.058f||
                     value.front>.058f||value.rear>.058f||state.shape?.gap126;
             }
             var patch=w.job.patch;
@@ -340,20 +359,6 @@ namespace Amherst
                     }
                     return true;
                 }
-                var p=w.deform129Lead;
-                if(p!=null){
-                    Deform129Mark(Deform129Step.First);
-                    p.skin.Deform129Reveal(p.copy);
-                    if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
-                    // Follow the bend immediately. The ordered cuts refine the pin positions.
-                    Deform129Mark(Deform129Step.Plates);
-                    state.cars128Bend=shape.deform129Plates;
-                    state.cars128Bend.Publish(w.steel126,default);
-                    state.ready=true;
-#if AMHERST_TESTS
-                    if(p.skin.Deform129Moved&&p.moved&&state.deform129First<0)state.deform129First=Time.frameCount;
-#endif
-                }
                 w.dent229Pass=0;w.dent229Panel=0;w.dent229First=true;
                 w.phase=1;
                 return true;
@@ -397,7 +402,7 @@ namespace Amherst
                     Deform129Mark(Deform129Step.Bend);
                     if(p!=w.deform129Lead&&!(p.paint&&shape.dent208Welds.IsCreated))p.skin.Schedule(w.job,w.steel126);
                     // Restore paint without applying the impact forces again.
-                    var bent=w.job.patch.count==0?p.skin.Dent242Paint(state.dent242Marks):p.skin.Dent208Paint(w.mark);
+                    var bent=w.job.patch.count==0?p.skin.Dent242Paint(state.dent242Marks,w.dent243Restore):p.skin.Dent208Paint(w.mark);
                     Deform129Mark(Deform129Step.Cut);
                     if(w.cutNeeded126&&(shape.fleet||p.glass||p.paint||p.lens||p.bounds.max.z>w.steel126.length-.32f||
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
@@ -411,61 +416,80 @@ namespace Amherst
             }
             var body=state.shape;
             if(w.phase==2){
-                if(w.cursor==0&&w.deform127Channel==0&&w.deform129At==0&&(w.cutNeeded126||w.deform129Lead==null)){
-                    Deform129Mark(Deform129Step.Plates);
-                    state.cars128Bend=body.deform129Plates;
-                    state.cars128Bend.Publish(w.steel126,w.cutNeeded126?w.cut126.cars128Surface.pins:default);
-                }
                 if(w.cursor<body.parts.Count){
                     var p=body.parts[w.cursor];
-                    if(p==w.deform129Lead&&w.deform127Channel==0)w.deform127Channel=1;
-                    if(w.deform127Channel==2&&!p.skin.Deform129Tangents)w.deform127Channel++;
                     Deform129Mark((Deform129Step)((int)Deform129Step.Positions+w.deform127Channel));
-                    bool hidden=p.filter&&!p.moved;
-                    // Leave room for one whole visible panel before starting its upload.
-                    if(!flush&&!hidden&&w.deform127Channel==0&&
-                        Fix132DentLeft-crash8Watch_.ElapsedTicks<Stopwatch.Frequency/10000)return false;
-                    if(!p.skin.Deform129Upload(p.copy,hidden,ref w.deform127Channel,ref w.deform129At))return true;
-                    w.cursor++;
-                    if(p.lens&&p.skin.Deform127Broken){
-                        int mask=r.damage.deform124Parts&(Solver.RightLamp|Solver.LeftLamp);
-                        if(p.split!=mask){
-                            p.split=mask;p.view.sharedMaterials=p.broken;
-                            if(w.job.patch.count>0)LifeFx82("fx.lens82",p.view.bounds.center,.35f);
-                        }
+                    if(p.skin.Deform129Upload(p.Dent243Target(),p.moved,ref w.deform127Channel,ref w.deform129At)){
+                        p.dent243Prepared=body.dent243Revision+1;
+                        w.cursor++;
                     }
-                    if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
                     return true;
                 }
                 int step=w.cursor-body.parts.Count;
-                // Keep heavy overlay uploads out of each other's frame.
-                if(!flush&&w.dent156LayerFrame==Time.frameCount)return false;
                 Deform129Mark(step>=2&&step<=5?Deform129Step.Drop:Deform129Step.Layers);
                 if(w.cutNeeded126&&Deform126Upload(w,body,step)){
-                    if(step==0&&w.cut126.black.Length>0||step==1&&w.cut126.hood.Length>0||
-                        step==6&&w.cut126.deform127Glass.Length>0||step==7&&w.cut126.deform127Lens.Length>0)
-                        w.dent156LayerFrame=Time.frameCount;
-                    if(w.deform129Piece!=null)w.dent156LayerFrame=Time.frameCount;
                     if(w.deform127Sent==0)w.cursor++;
                     return true;
                 }
-                Deform129Mark(Deform129Step.Paint);
-                Deform124Details(w,body);
-                state.ready=true;Deform124Stop(w);
-                return true;
+            }else{
+                // A scrape reuses the last cut and changes only painted panels.
+                while(w.cursor<body.parts.Count){
+                    var p=body.parts[w.cursor];
+                    if(!p.paint){w.cursor++;continue;}
+                    Deform129Mark(Deform129Step.Dent208UV);
+                    if(p.skin.Deform129Upload(p.Dent243Target(),p.moved,ref w.deform127Channel,ref w.deform129At)){
+                        p.dent243Prepared=body.dent243Revision+1;
+                        w.cursor++;
+                    }
+                    return true;
+                }
             }
-            // A slide changes paint without rerunning the cage or any cuts.
-            while(w.cursor<body.parts.Count){
-                var p=body.parts[w.cursor];
-                if(!p.paint){w.cursor++;continue;}
-                Deform129Mark(Deform129Step.Dent208UV);
-                if(!p.skin.Dent208Upload(p.copy,ref w.deform129At))return true;
-                if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
-                w.cursor++;
-                return true;
-            }
+            // The fleet has already submitted its old meshes by LateUpdate.
+            if(!flush&&(body.fleet&&dent243Late||Fix132DentLeft-crash8Watch_.ElapsedTicks<Stopwatch.Frequency/10000))return false;
+            Dent243Publish(w,body);
             Deform124Stop(w);
             return true;
+        }
+        bool dent243Late;
+        void Dent243Publish(Deform124Worker w,Crash8Shape_ body){
+            var r=w.record;var state=r.deform124;
+            bool scrape=w.phase==3;
+            int revision=body.dent243Revision+1;
+            Deform129Mark(Deform129Step.Paint);
+            foreach(var p in body.parts){
+                if(!scrape||p.paint){
+                    if(p.moved)(p.copy,p.dent243Back)=(p.dent243Back,p.copy);
+                    if(p.filter)p.filter.sharedMesh=p.copy;
+                    p.moved=true;
+                    if(p.lens&&p.view){
+                        int mask=p.skin.Deform127Broken?w.dent243Parts&(Solver.RightLamp|Solver.LeftLamp):0;
+                        if(p.split!=mask){
+                            p.split=mask;p.view.sharedMaterials=mask!=0?p.broken:p.materials;
+                            if(mask!=0&&w.job.patch.count>0)LifeFx82("fx.lens82",p.view.bounds.center,.35f);
+                        }
+                    }
+                }
+                p.dent243Revision=scrape&&!p.paint?revision:p.dent243Prepared;
+            }
+            if(!scrape){
+                r.damage.deform124Parts=w.dent243Parts;
+                Deform129Mark(Deform129Step.Plates);
+                state.cars128Bend=body.deform129Plates;
+                state.cars128Bend.Publish(w.steel126,w.cutNeeded126?w.cut126.cars128Surface.pins:default);
+                if(!w.cutNeeded126)body.dent243Gap.dent243Show=body.dent243Flap.dent243Show=
+                    body.screen.dent243Show=body.lamp.dent243Show=false;
+                Deform129Mark(Deform129Step.Layers);
+                Dent243Layers(w,body,revision);
+                Deform124Details(w,body);
+            }else{
+                body.dent243Gap.dent243Revision=body.dent243Flap.dent243Revision=
+                    body.screen.dent243Revision=body.lamp.dent243Revision=revision;
+            }
+            body.dent243Revision=revision;
+            state.ready=true;
+#if AMHERST_TESTS
+            if(!body.fleet&&state.deform129First<0)state.deform129First=Time.frameCount;
+#endif
         }
         Wreck31Record deform129Primer;
 #if ENABLE_MONO
@@ -498,14 +522,14 @@ namespace Amherst
                     break;
                 case 3:
                     Move10Compile56((System.Func<Deform124Worker,Crash8Shape_,int,bool>)Deform126Upload);
-                    Move10Compile56((System.Action<Deform124Worker,Crash8Layer,NativeList<Deform126Vertex>,bool>)Deform127Overlay);
+                    Move10Compile56((System.Action<Deform124Worker,Crash8Layer,NativeList<Deform126Vertex>>)Deform127Overlay);
                     Move10Compile56((System.Action<Wreck31Record,Deform124Patch,Crash8Blow>)Deform124Queue);
                     Move10Compile56((System.Action<Deform124Worker,int>)Deform124Start);
                     Move10Compile56((System.Func<Wreck31Car,Bounds>)Deform124Bounds);
                     Move10Compile56((System.Func<Solver.Result,float>)deform124BaseBox.Crush);
                     Move10Compile56((System.Action<float>)deform124BaseCabin.Lower);
                     Move10Compile56((System.Action<BoxCollider>)deform124BaseBox.Apply);
-                    Move10Compile56((System.Action<Deform124Worker,Mesh,GameObject,NativeList<Deform126Vertex>,int>)Deform127Stream);
+                    Move10Compile56((System.Action<Deform124Worker,Mesh,NativeList<Deform126Vertex>,int>)Deform127Stream);
                     break;
             }
         }
@@ -555,7 +579,7 @@ namespace Amherst
             var w=deform124Workers[slot];
             if(w?.record!=null){
                 // Fleet changes reach the street on its next draw. Publish those first.
-                int priority=w.phase==0?0:w.phase==5?(w.record.deform124.shape.fleet?0:1):2;
+                int priority=w.phase==0?0:w.record.car.key==Wreck31Active||w.phase==5?1:2;
                 if(pass!=priority)return false;
                 return Deform124Advance(w,false);
             }
@@ -567,7 +591,8 @@ namespace Amherst
             }
             return false;
         }
-        void Crash8DamageTick(){
+        void Crash8DamageTick(bool late=false){
+            dent243Late=late;
             if(Fix132DentClock(Time.frameCount)&&!Deform124Busy){
                 if(deform129Warm<deform124Workers.Length){
                     var w=deform124Workers[deform129Warm++]??=new Deform124Worker();
@@ -633,7 +658,7 @@ namespace Amherst
             if(state.running?.phase==0)Deform124Advance(state.running,true);
             var d=r.damage;
             foreach(var e in deform124Queue){
-                if(e.record!=r||e.patch.count==0)continue;
+                if(e.record!=r||e.patch.count==0&&e.dent243Snapshot==null)continue;
                 // Project queued blows onto a private copy. Live jobs keep their
                 // buffers and still apply each hit, decal and network update once.
                 if(d!=fix127SaveCopy){
@@ -643,6 +668,11 @@ namespace Amherst
                     if(d.deform124==null)System.Array.Clear(bytes,0,bytes.Length);
                     else System.Buffer.BlockCopy(d.deform124,0,bytes,0,bytes.Length);
                     d=fix127SaveCopy;
+                }
+                if(e.dent243Snapshot!=null){
+                    System.Buffer.BlockCopy(e.dent243Snapshot,0,d.deform124,0,Deform124Bytes);
+                    d.deform124Parts=0;
+                    continue;
                 }
                 var w=fix127SaveWorker??=new Deform124Worker();
                 w.Init();
@@ -662,10 +692,10 @@ namespace Amherst
         bool Dent242Restore(Wreck31Record r,byte[] bytes,Deform124Patch marks){
             // Reject a bad network snapshot before replacing the previous shell.
             for(int i=0;i<Solver.Count*6;i+=2)if(Mathf.Abs(Deform124ReadMm(bytes,i))>.921f)return false;
-            Deform124Release(r);
-            r.damage.deform124=bytes;
+            // Snapshots follow in-flight hits without draining uploads on the network thread.
+            if(r.deform124==null)r.damage.deform124=bytes;
             Deform124Queue(r,default);
-            r.deform124.dent242Marks=marks;
+            deform124Queue[deform124Queue.Count-1]=new Deform124Event{record=r,dent243Snapshot=bytes,dent243Marks=marks};
             return true;
         }
         void Deform124Release(Wreck31Record r){
@@ -677,10 +707,10 @@ namespace Amherst
                 state.running.deform129Bend.Complete();
                 Deform124Stop(state.running);
             }
-            // Retire loose mirrors when the car is repaired or replaced.
+            // Repairs retire lamps and mirrors together.
             foreach(var piece in deform126Loose){
-                if(piece?.dent154MirrorOwner!=state)continue;
-                piece.dent154MirrorOwner=null;
+                if(piece?.dent243Owner!=state)continue;
+                piece.dent243Owner=piece.dent154MirrorOwner=null;
                 piece.life=0;
                 if(piece.rigid)piece.rigid.gameObject.SetActive(false);
             }

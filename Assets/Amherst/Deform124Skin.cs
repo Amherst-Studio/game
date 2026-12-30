@@ -131,14 +131,14 @@ namespace Amherst
                 rest=Buffer<Vector3>(n); flat=Buffer<Vector3>(n);
                 work=Buffer<Vector3>(n); normals=Buffer<Vector3>(n);
                 dent151Vertices=Buffer<Dent151Vertex>(n); dent151Delta=Buffer<float3>(n);
-                boxes=Buffer<Box>(1);dent151Island=Buffer<int>(n);dent152Outboard=Buffer<int>(n);
+                boxes=Buffer<Box>(1);boxes[0]=default;dent151Island=Buffer<int>(n);dent152Outboard=Buffer<int>(n);
                 using(var snapshot=Mesh.AcquireReadOnlyMeshData(readable)){
                     var data=snapshot[0];
                     data.GetVertices(rest); data.GetNormals(flat);
                     work.CopyFrom(rest); normals.CopyFrom(flat);
                     int nt=data.HasVertexAttribute(VertexAttribute.Tangent)?n:0;
                     stockTangents=Buffer<Vector4>(nt); tangents=Buffer<Vector4>(nt);
-                    if(nt>0)data.GetTangents(stockTangents);
+                    if(nt>0){data.GetTangents(stockTangents);tangents.CopyFrom(stockTangents);}
                     int count=0;
                     coat126=data.GetSubMesh(0).indexCount;
                     for(int s=0;s<data.subMeshCount;s++)count+=data.GetSubMesh(s).indexCount;
@@ -481,7 +481,7 @@ namespace Amherst
                 float3 lo=new float3(float.MaxValue),hi=-lo;
                 for(int i=0;i<rest.Length;i++){
                     var p=(float3)rest[i]+delta[vertices[i].carrier];
-                    // The early reveal and sliced upload share this final stream.
+                    // Keep invalid vertices out of the upload.
                     if(!math.all(math.isfinite(p)&(p>=dent156Min)&(p<=dent156Max))){
                         p=rest[i];
                         rejected++;
@@ -621,6 +621,7 @@ namespace Amherst
             [WriteOnly] internal NativeArray<int> dirty;
             internal Matrix4x4 frame;
             internal Deform124Patch marks;
+            internal bool dent243Restore;
             public void Execute(){
                 int changed=0;
                 for(int i=0;i<rest.Length;i++){
@@ -628,6 +629,7 @@ namespace Amherst
                     if(vertices[i].dent208Paint){
                         float3 at=frame.MultiplyPoint3x4(rest[i]);
                         float depth=math.length((float3)frame.MultiplyVector(work[i]-rest[i]));
+                        if(dent243Restore)uv.w=0;
                         uv.z=math.saturate((depth-.026f)*8);
                         for(int j=0;j<marks.count;j++){
                             var mark=marks[j];
@@ -651,21 +653,24 @@ namespace Amherst
         };
         internal JobHandle Dent208Paint(Homecoming.Crash8Blow hit)=>
             Dent242Paint(new Deform124Patch{count=1,a=Dent242Mark(hit)});
-        internal JobHandle Dent242Paint(Deform124Patch marks){
+        internal JobHandle Dent242Paint(Deform124Patch marks,bool restore=false){
             if(dent208Paint)pending=new Dent208PaintJob{rest=rest,work=work,vertices=dent151Vertices,
-                shown=dent208Shown,next=dent208Next,dirty=dent208Dirty,frame=frame126,marks=marks}.Schedule(pending);
+                shown=dent208Shown,next=dent208Next,dirty=dent208Dirty,frame=frame126,marks=marks,dent243Restore=restore}.Schedule(pending);
             return pending;
         }
-        internal bool Dent208Upload(Mesh target,ref int at){
+        bool Dent208Upload(Mesh target,ref int at,bool full){
             pending.Complete();
-            if(!dent208Paint||dent208Dirty[0]==0)return true;
+            if(!full&&(!dent208Paint||dent208Dirty[0]==0))return true;
             int n=math.min(Deform129Batch,rest.Length-at);
-            target.SetVertexBufferData(dent208Next,at,at,n,Deform129Tangents?3:2,Fix132Stream);
+            target.SetVertexBufferData(dent208Paint?dent208Next:uv126,at,at,n,Deform129Tangents?3:2,Fix132Stream);
             at+=n;
             if(at<rest.Length)return false;
             // Only a completed upload can contribute to the next scrape.
-            (dent208Shown,dent208Next)=(dent208Next,dent208Shown);
-            dent208Dirty[0]=at=0;
+            if(dent208Paint){
+                (dent208Shown,dent208Next)=(dent208Next,dent208Shown);
+                dent208Dirty[0]=0;
+            }
+            at=0;
             return true;
         }
 
@@ -680,10 +685,14 @@ namespace Amherst
             return pending;
         }
 
-        internal void Deform129Prepare(Mesh target){
+        internal int Dent243Bytes=>2*(rest.Length*(Deform129Tangents?56:40)+4*triangles.Length);
+        internal void Dent243Allocate(Mesh target){
             target.MarkDynamic();
             target.SetVertexBufferParams(rest.Length,tangents.Length>0?deform129Sport:deform129Street);
             target.SetIndexBufferParams(triangles.Length,IndexFormat.UInt32);
+        }
+        internal void Deform129Prepare(Mesh target){
+            Dent243Allocate(target);
             target.SetVertexBufferData(uv126,0,0,uv126.Length,tangents.Length>0?3:2,Flags);
             Deform129Stock(target);
         }
@@ -711,25 +720,19 @@ namespace Amherst
             if(boxes[0].moved>0)b.SetMinMax(boxes[0].lo,boxes[0].hi);
             return b;
         }
-        internal void Deform129Reveal(Mesh target){
+        internal bool Deform129Upload(Mesh target,bool full,ref int channel,ref int at){
             pending.Complete();
-            // A partial lead panel splits seams and dirties the same buffer again next frame.
-            target.SetVertexBufferData(work,0,0,work.Length,0,Fix132Stream);
-            target.bounds=Deform129Box();
-        }
-
-        internal bool Deform129Upload(Mesh target,bool hidden,ref int channel,ref int at){
-            // A visible copy must change shape and bounds together.
-            if(channel==0&&!hidden){
-                Deform129Reveal(target);
-                channel=1;at=0;
-                return false;
+            if(channel==5){
+                // Submit each finished mesh before any renderer points at it.
+                target.UploadMeshData(false);
+                channel=0;
+                return true;
             }
-            pending.Complete();
-            // Hidden copies already contain stock streams. Cuts can still change their indices.
-            if(hidden&&channel==0&&boxes[0].moved==0)channel=3;
+            // Only the first hidden copy is known to contain stock streams.
+            if(!full&&channel==0&&boxes[0].moved==0)channel=3;
+            if(channel==2&&!Deform129Tangents)channel++;
             if(channel<3){
-                int n=math.min(channel==0?Deform129Batch/2:Deform129Batch,work.Length-at);
+                int n=math.min(Deform129Batch,work.Length-at);
                 if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
                 else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
                 at+=n;
@@ -737,24 +740,31 @@ namespace Amherst
                 return false;
             }
             if(channel==3){
-                if(!Dent208Upload(target,ref at))return false;
+                if(!Dent208Upload(target,ref at,full))return false;
                 channel++;
             }
             var box=Deform129Box();
-            if(deform129Cut){
-                int n=math.min(Deform129Batch*3,visible126.Length-at);
-                target.SetIndexBufferData(visible126,at,at,n,Fix132Stream);
+            if(full||deform129Cut){
+                var indices=Shown126;
+                int split=deform129Cut&&Deform127Broken?deform127Split[0]:coat126;
+                if(at==0&&target.subMeshCount>1&&split==triangles.Length){
+                    target.subMeshCount=1;
+                    target.SetIndexBufferParams(indices.Length,IndexFormat.UInt32);
+                }
+                int n=math.min(Deform129Batch*3,indices.Length-at);
+                target.SetIndexBufferData(indices,at,at,n,Fix132Stream);
                 at+=n;
-                if(at<visible126.Length)return false;
-                Deform129Ranges(target,Deform127Broken?deform127Split[0]:coat126,box);
+                if(at<indices.Length)return false;
+                Deform129Ranges(target,split,box);
             }else target.bounds=box;
-            channel=at=0;
-            return true;
+            channel=5;at=0;
+            return false;
         }
 
         internal void Reset(Mesh copy){
             pending.Complete();
-            work.CopyFrom(rest);normals.CopyFrom(flat);
+            boxes[0]=default;work.CopyFrom(rest);normals.CopyFrom(flat);
+            if(tangents.Length>0)tangents.CopyFrom(stockTangents);
             deform129Cut=false;deform127Split[0]=triangles.Length;
             if(dent208Paint){
                 dent208Shown.CopyFrom(uv126);dent208Next.CopyFrom(uv126);dent208Dirty[0]=0;

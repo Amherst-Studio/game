@@ -13,6 +13,16 @@ namespace Amherst
         sealed class Crash8Part {
             public MeshFilter filter;public MeshRenderer view;
             public Mesh stock,copy;
+            internal Mesh dent243Back;
+            internal int dent243Revision,dent243Prepared;
+            internal Mesh Dent243Target(){
+                if(!moved)return copy;
+                if(!dent243Back){
+                    dent243Back=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    skin.Dent243Allocate(dent243Back);
+                }
+                return dent243Back;
+            }
             internal Deform124Skin skin;
             internal NativeArray<Vector3> rest=>skin.Rest;
             internal NativeArray<Vector3> flat=>skin.Flat;
@@ -28,6 +38,29 @@ namespace Amherst
         // Triangles laid just proud of the body: glass and lamp cracks.
         sealed class Crash8Layer {
             public GameObject go;public Mesh mesh;
+            internal Mesh dent243Back;
+            internal MeshFilter dent243Filter;
+            internal Material dent243Material;
+            internal int dent243Revision;
+            internal bool dent243Show,dent243Visible;
+            internal Mesh Dent243Target(){
+                if(!go.activeSelf)return mesh;
+                if(!dent243Back){
+                    dent243Back=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    dent243Back.MarkDynamic();
+                }
+                return dent243Back;
+            }
+            internal void Dent243Publish(int revision){
+                if(go){
+                    if(dent243Show&&go.activeSelf){
+                        (mesh,dent243Back)=(dent243Back,mesh);
+                        dent243Filter.sharedMesh=mesh;
+                    }
+                    if(go.activeSelf!=dent243Show)go.SetActive(dent243Show);
+                }
+                dent243Visible=dent243Show;dent243Revision=revision;
+            }
         }
         sealed class Crash8Shape_ {
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
@@ -35,6 +68,8 @@ namespace Amherst
             public Transform root;
             internal NativeHashMap<Unity.Mathematics.float3,Unity.Mathematics.float3> dent208Welds;
             internal MeshRenderer flap126,gap126;
+            internal readonly Crash8Layer dent243Gap=new(),dent243Flap=new();
+            internal int dent243Revision;
             internal Vector3 pin126,last126;
             internal float sprung126;
             internal Transform parent126;
@@ -42,6 +77,7 @@ namespace Amherst
             public float deepest;
             public int hits;
             public bool gt,personal,fleet;
+            internal bool dent243Dirty;
             internal Crash8Shape_ template;
             internal int next,deform129Type;
             internal Crash8Part deform129Lead;
@@ -127,7 +163,8 @@ namespace Amherst
             layer.mesh.MarkDynamic();
             layer.go=new GameObject(name){layer=8};
             layer.go.transform.SetParent(root,false);
-            layer.go.AddComponent<MeshFilter>().sharedMesh=layer.mesh;
+            layer.dent243Filter=layer.go.AddComponent<MeshFilter>();
+            layer.dent243Filter.sharedMesh=layer.mesh;
             var view=layer.go.AddComponent<MeshRenderer>().Unbounced();
             view.sharedMaterial=ink;
             view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -424,15 +461,16 @@ namespace Amherst
             var r=w.record;var state=r.deform124;
             var value=state.result;
             state.meshBytes=0;body.deepest=value.peak;
-            foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
-            if(w.cutNeeded126)state.meshBytes+=88*(w.cut126.black.Length+w.cut126.hood.Length+
-                w.cut126.deform127Glass.Length+w.cut126.deform127Lens.Length);
+            foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes+(p.dent243Back?p.skin.Dent243Bytes:0);
+            static int Bytes(Crash8Layer layer)=>88*((layer.mesh?layer.mesh.vertexCount:0)+(layer.dent243Back?layer.dent243Back.vertexCount:0));
+            state.meshBytes+=Bytes(body.dent243Gap)+Bytes(body.dent243Flap)+Bytes(body.screen)+Bytes(body.lamp);
             if(body.personal&&w.job.patch.count>0)body.hits++;
         }
         static void Deform124Reset(Crash8Shape_ body){
             foreach(var p in body.parts){
+                p.dent243Revision=0;p.moved=false;
                 if(!p.filter)continue;
-                p.filter.sharedMesh=p.stock;p.moved=false;
+                p.filter.sharedMesh=p.stock;
                 if(p.split!=0){
                     p.split=0;
                     p.view.sharedMaterials=p.materials;
@@ -442,24 +480,34 @@ namespace Amherst
         void Crash8Mend(int which){
             var body=crash8Bodies[which];
             if(body==null)return;
-            if(body.hits==0&&body.deepest==0&&body.deform129Lead?.moved!=true)return;
+            if(!body.dent243Dirty&&body.hits==0&&body.dent243Revision==0)return;
+            body.dent243Dirty=false;body.dent243Revision=0;
             Deform124Reset(body);
-            Deform126Clear(body,false);
+            body.sprung126=0;
             foreach(var p in body.parts)p.skin.Reset(p.copy);
-            static void Clear(Crash8Layer layer){layer.go.SetActive(false);}
+            static void Clear(Crash8Layer layer){
+                layer.dent243Revision=0;layer.dent243Visible=layer.dent243Show=false;
+                if(layer.go)layer.go.SetActive(false);
+            }
+            Clear(body.dent243Gap);Clear(body.dent243Flap);
             Clear(body.screen);Clear(body.lamp);
             body.deepest=0;body.hits=0;
         }
         void Deform124Destroy(Crash8Shape_ body){
             if(body.fleet)crash8Dents--;
-            Deform126Clear(body,true);
             Deform124Reset(body);
             foreach(var p in body.parts){
                 p.skin?.Dispose();
                 if(p.copy)Destroy(p.copy);
+                if(p.dent243Back)Destroy(p.dent243Back);
             }
             if(body.dent208Welds.IsCreated)body.dent208Welds.Dispose();
-            static void Drop(Crash8Layer layer){if(layer.mesh)Destroy(layer.mesh);if(layer.go)Destroy(layer.go);}
+            static void Drop(Crash8Layer layer){
+                if(layer.dent243Back)Destroy(layer.dent243Back);
+                if(layer.mesh)Destroy(layer.mesh);
+                if(layer.go){layer.go.SetActive(false);Destroy(layer.go);}
+            }
+            Drop(body.dent243Gap);Drop(body.dent243Flap);
             Drop(body.screen);Drop(body.lamp);
         }
         void Crash8DamageDispose(){
