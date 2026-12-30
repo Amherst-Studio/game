@@ -305,6 +305,7 @@ namespace Amherst
                 if(r.Ok)switch(kind){
                     case Talk132Voice:Talk132HearVoice(from,r);break;
                     case Talk132State:Talk132HearState(from,r);break;
+                    case Selfie132Kind:Selfie132Hear(from,r);break;
                     case C16Dealer124:HearDealer124(from,r);break;
                     case C31Damage:Wreck31Hear(from,r);break;
                     case C16Deform124:Deform124Hear(from,r);break;
@@ -408,6 +409,7 @@ namespace Amherst
                 Coop16ProbeFrame();
             }
             coop16?.Flush();                     // a full queue can end a guest's session while it sends
+            Selfie132Send();
         }
     }
 }

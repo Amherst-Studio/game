@@ -195,7 +195,7 @@ namespace Amherst
         }
 
         bool Face127Speaking(Transform head){
-            if(Talk132Mouth(head)>.045f)return true;
+            if(Selfie132Face(head)||Talk132Mouth(head)>.045f)return true;
             for(int i=0;i<face127LineCount;i++)if(ReferenceEquals(face127Lines[i].head,head))return true;
             return false;
         }
@@ -204,6 +204,7 @@ namespace Amherst
             out float afraid,out float amused,out int sample){
             open=wide=angry=afraid=amused=0;
             sample=0;
+            if(Selfie132Face(head)){open=Mathf.Clamp01(Talk132Level(Coop16Me));wide=open*.36f;return true;}
             float voice=Talk132Mouth(head);
             if(voice>.045f){open=Mathf.Min(.85f,voice);wide=voice*.35f;return true;}
             for(int i=0;i<face127LineCount;i++){

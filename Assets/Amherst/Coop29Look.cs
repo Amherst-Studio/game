@@ -168,7 +168,8 @@ namespace Amherst
                 return;
             }
             if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
-            else if(up14||Talk132EarPose){p.pose=8;p.held=4;p.phase=(Talk132EarPose?128:0)|Mathf.RoundToInt(hold14*127);}
+            else if(Selfie132Arm){p.pose=8;p.held=0;p.phase=Coop29Phase(selfie132Weight);p.aim=Mathf.RoundToInt(selfie132Extension*180);}
+            else if(up14&&!Selfie132Filming||Talk132EarPose){p.pose=8;p.held=4;p.phase=(Talk132EarPose?128:0)|Mathf.RoundToInt(hold14*127);}
             else if(PondAiming||PondThrowTime>=0&&PondThrowTime<.6f){
                 p.pose=19;p.held=PondThrowTime<StoneRelease?7:0;p.phase=Coop29Phase(PondThrowTime/.6f);
             }else if(Hoops21Host.hoops21Live!=null){
@@ -202,6 +203,7 @@ namespace Amherst
             switch(p.pose){
                 case 1:case 2:Street13Arm(rig,p.pose==1?1:3,t);break;
                 case 8:
+                    if(p.held==0){Selfie132Reach(rig,t,p.aim/180f);break;}
                     if(!slab14)break;
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
                     g.coop29Phone.gameObject.SetActive(true);

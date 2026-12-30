@@ -474,7 +474,7 @@ namespace Amherst
             viewRig79=null;
         }
         float draw77;
-        bool BodyVisible77=>Arms29InHand||draw77>0||Shelter28Hands||up14||Events16Host.Live?.Guns27HandsFull==true;
+        bool BodyVisible77=>Arms29InHand||draw77>0||Shelter28Hands||up14||Selfie132Filming||Events16Host.Live?.Guns27HandsFull==true;
         // Solve the main arm first. At full reach the prop stays with the hand.
         Matrix4x4 Hold77(CastRig rig,int row,Vector3 center,Quaternion turn,Vector3 along,float release,
             float aimed=0,float reload=0,float strike79=0,float short79=0){

@@ -193,6 +193,8 @@ namespace Amherst
             "-lord124Probe",
             "-name132Probe",
             "-season127Probe",
+            "-selfie132Coop",
+            "-selfie132Probe",
             "-sounds128Probe",
             "-valley127Probe",
             "-verse127Probe",
@@ -432,6 +434,10 @@ namespace Amherst
             if(Valley.Has("-cine132Probe")){
                 yield return ShotGuard(Cine132Probe());
                 Application.Quit(cine132Failures==0?0:3);yield break;
+            }
+            if(Valley.Has("-selfie132Probe")||Valley.Has("-selfie132Coop")){
+                yield return ShotGuard(Selfie132Probe(Valley.Has("-selfie132Coop")));
+                Application.Quit();yield break;
             }
             if(Valley.Has("-park100Probe")){
                 Directory.CreateDirectory(TestFolder);
