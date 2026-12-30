@@ -6,18 +6,15 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // Damage you can see. The player's cars get their own readable copies of the
-    // body meshes on the first engagement. A hit flattens the struck zone towards
-    // the plane of the impact and folds it along a few straight creases; one field
-    // moves every part, so panel edges stay together. The arithmetic runs on a
-    // worker thread; the main thread only uploads, a slice per frame.
+    // Player panels share a lattice. Traffic copies have their own queue.
     public sealed partial class Homecoming
     {
         sealed class Crash8Part {
             public MeshFilter filter;public MeshRenderer view;
+            internal int dent177Start;
+            internal Mesh dent177Back;
             public Mesh stock,copy;
             public Vector3[] rest,off,work,normals,flat,scratch;
-            public float[] scar;
             public int[] triangles,whole,dead;
             public Matrix4x4 toBody,fromBody;
             public Material[] materials;
@@ -36,6 +33,8 @@ namespace Amherst
         sealed class Crash8Shape_ {
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
             public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
+            internal Task dent177Weld;
+            internal Dent177Frame dent177;
             public Transform root;
             public float deepest;
             public int hits;
@@ -91,7 +90,7 @@ namespace Amherst
                     toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
                 part.fromBody=part.toBody.inverse;
                 part.off=new Vector3[part.rest.Length];part.work=(Vector3[])part.rest.Clone();part.normals=(Vector3[])part.flat.Clone();
-                part.scratch=new Vector3[part.rest.Length];part.scar=new float[part.rest.Length];
+                part.scratch=new Vector3[part.rest.Length];
                 var box=new Bounds(part.toBody.MultiplyPoint3x4(part.rest[0]),Vector3.zero);
                 foreach(var v in part.rest)box.Encapsulate(part.toBody.MultiplyPoint3x4(v));
                 part.bounds=box;part.local=copy.bounds;
@@ -102,7 +101,9 @@ namespace Amherst
                 if(part.glass)SamplePane80(made.pane80,part.rest,part.triangles,part.toBody);
                 part.copy.name=stock.name;
                 // Buffers exist before the first hit, so the swap costs nothing then.
-                copy.MarkDynamic();copy.UploadMeshData(false);
+                copy.MarkDynamic();Dent177Streams(part);copy.UploadMeshData(false);
+                // Doors18 finds the panel cuts by the stock mesh name.
+                part.dent177Back=Instantiate(copy);part.dent177Back.name=stock.name;part.dent177Back.MarkDynamic();
                 made.parts.Add(part);
             }
             foreach(Transform child in root){
@@ -121,6 +122,8 @@ namespace Amherst
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             int verts=0;foreach(var part in made.parts)verts+=part.rest.Length;
             UnityEngine.Debug.Log($"AMHERST crash body {(which==1?"coupe":"GT")}: {made.parts.Count} parts, {verts} vertices can dent");
+            made.dent177=new Dent177Frame(made,verts);
+            made.dent177Weld=Task.Run(()=>made.dent177.Weld(made));
             return made;
         }
         void Crash8Cover(Crash8Layer layer,Transform root,string name,Material ink){
@@ -162,21 +165,40 @@ namespace Amherst
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;
         }
-        void Crash8Cost(){crash8DentWorst=Math.Max(crash8DentWorst,crash8Watch_.Elapsed.TotalMilliseconds);}
+        void Crash8Cost(){
+            if(dent177Frame!=Time.frameCount){dent177Frame=Time.frameCount;dent177Cost=0;}
+            dent177Cost+=crash8Watch_.Elapsed.TotalMilliseconds;
+            crash8DentWorst=Math.Max(crash8DentWorst,dent177Cost);
+        }
 
-        // ---- per frame: start the worker, upload what it has finished ----
         void Crash8DamageTick(){
+            if(crash8Task==null&&!dent177Scheduled&&crash8Folds.Count==0&&crash8Blows.Count==0&&!crash8ScrapeQueued)return;
             crash8Watch_.Restart();
+            try{Dent177Tick();}finally{Crash8Cost();}
+        }
+        void Dent177Tick(){
+            if(dent177Scheduled){
+                if(!dent177Job.IsCompleted)return;
+                dent177Job.Complete();dent177Scheduled=false;
+                if(dent177Discard){dent177Discard=false;crash8Busy=null;return;}
+                crash8Busy.dent177.steel.bend=crash8Busy.dent177.solver.result[0];
+                crash8Busy.dent177.solver.offsets.CopyTo(crash8Busy.dent177.travel);
+                Dent177Worker(crash8Busy,dent177Hit);
+                return;
+            }
             if(crash8Task!=null){
                 if(!crash8Task.IsCompleted)return;
                 if(crash8Task.IsFaulted){
                     UnityEngine.Debug.LogException(crash8Task.Exception);
-                    crash8Task=null;crash8Busy=null;crash8Folding=null;
+                    crash8Task=null;crash8Busy=null;crash8Folding=null;dent177Discard=false;
                     return;
                 }
-                // At most about 1.5 ms of uploads a frame (one item at least).
-                while(!Crash8UploadNext())if(crash8Watch_.Elapsed.TotalMilliseconds>1.2)break;
-                Crash8Cost();
+                if(dent177Discard){crash8Busy=null;crash8Task=null;dent177Discard=false;return;}
+                double used=dent177Frame==Time.frameCount?dent177Cost:0;
+                while(!Crash8UploadNext()){
+                    if(crash8Busy!=null&&crash8Upload>crash8Busy.parts.Count)break;
+                    if(used+crash8Watch_.Elapsed.TotalMilliseconds>.48)break;
+                }
                 return;
             }
             if(crash8Folds.Count>0){
@@ -184,13 +206,19 @@ namespace Amherst
                 crash8Upload=0;
                 crash8Task=Task.Run(()=>Crash8Crumple(fold));
             }else if(crash8Blows.Count>0||crash8ScrapeQueued){
+                var next=crash8Blows.Count>0?crash8Blows.Peek():crash8Scraping;
+                var weld=crash8Bodies[next.which]?.dent177Weld;
+                if(weld!=null&&!weld.IsCompleted)return;
+                weld?.GetAwaiter().GetResult();
                 Crash8Blow blow;
                 if(crash8Blows.Count>0)blow=crash8Blows.Dequeue();
                 else{blow=crash8Scraping;crash8ScrapeQueued=false;}
                 var body=crash8Busy=crash8Bodies[blow.which];
                 if(body==null)return;
                 crash8Upload=0;
-                crash8Task=Task.Run(()=>Crash8Work(body,blow));
+                dent177Cursor=0;
+                if(blow.scrape)Dent177Worker(body,blow);
+                else Dent177Schedule(body,blow);
             }
         }
         // Returns true when nothing is left to upload.
@@ -206,10 +234,9 @@ namespace Amherst
             while(crash8Upload<body.parts.Count){
                 var part=body.parts[crash8Upload++];
                 if(!part.dirty)continue;
+                if(!Dent177Upload(part)){crash8Upload--;return false;}
                 part.dirty=false;
                 var mesh=part.copy;
-                mesh.SetVertices(part.work);
-                mesh.SetNormals(part.normals);
                 if(part.split){
                     part.split=false;
                     LifeFx82("fx.glass",part.view.bounds.center,.35f,1.16f);
@@ -218,10 +245,18 @@ namespace Amherst
                     part.view.sharedMaterials=new[]{part.materials[0],crash8DeadLamp};
                 }
                 mesh.bounds=part.local;
-                if(!part.moved){part.moved=true;part.filter.sharedMesh=mesh;}
+                part.moved=true;part.filter.sharedMesh=mesh;
                 return false;
             }
-            if(Car10Upload(body))return false;
+            // Give the scratch atlas a frame of its own.
+            if(crash8Upload==body.parts.Count){
+                crash8Upload++;
+                return false;
+            }
+            if(crash8Upload==body.parts.Count+1){
+                crash8Upload++;
+                if(Car10Upload(body))return false;
+            }
             if(Crash8Lay(body.scratch))return false;
             if(Crash8Lay(body.screen))return false;
             if(Crash8Lay(body.lamp))return false;
@@ -241,25 +276,19 @@ namespace Amherst
         }
 
         // ---- worker thread: no Unity objects from here to Crash8Lamps ----
-        // Sides hold their shape: a side hit leaves one shallow crease, repeats do not add to it,
-        // doors stay where they are and nothing comes within WheelKeep of an axle.
-        const float Crash8DragDeep=.022f,Crash8FlankShallow=.045f,Crash8FlankMost=.11f,Crash8WheelKeep=.41f;
+        const float Crash8FlankMost=.11f,Crash8WheelKeep=.41f;
         static float Crash8Axle(Vector3 p,bool gt,out float axle){
             float front=gt?1.486f:1.325f,rear=-1.32f,y=p.y-.37f;
             float a=(p.z-front)*(p.z-front)+y*y,b=(p.z-rear)*(p.z-rear)+y*y;
             axle=a<b?front:rear;
             return Mathf.Sqrt(Mathf.Min(a,b));
         }
-        static float Crash8Wheel(Vector3 p,bool gt){
-            if(Mathf.Abs(p.x)<.5f||p.y>.9f)return 1;
-            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(Crash8WheelKeep-.02f,.55f,Crash8Axle(p,gt,out _)));
-        }
         // The new total offset of one vertex, in body space, held to what a side can take.
-        static Vector3 Crash8Hold(Vector3 rest,Vector3 was,Vector3 now,bool gt,bool side,float cap){
+        static Vector3 Crash8Hold(Vector3 rest,Vector3 now,bool gt){
             if(Mathf.Abs(rest.x)>.5f){
                 // Flank: between the noses. Frontal hits move it along the car, which is left alone.
-                if(Mathf.Abs(rest.z)<1.65f||side){
-                    float most=Mathf.Max(Mathf.Abs(was.x),side?cap:Crash8FlankMost);
+                if(Mathf.Abs(rest.z)<1.65f){
+                    const float most=Crash8FlankMost;
                     now.x=Mathf.Clamp(now.x,-most,most);
                 }
                 if(rest.y<.9f){
@@ -305,93 +334,17 @@ namespace Amherst
                 return Mathf.Clamp(h,-1,1);
             }
         }
-        // How hard: nothing below 5 m/s taken off (paint only), a scuff at 8, the cap from about 26.
+        // Preserve the four approximate guest depths.
         static float Crash8Push(float dv)=>Mathf.Clamp((dv-5.2f)*.0125f,0,Crash8MaxDent);
 
         void Crash8Work(Crash8Shape_ body,Crash8Blow blow){
             Car10Mark(body,blow);
-            if(blow.scrape){Crash8Drag(body,blow);Car10Coat(body);return;}
+            if(blow.scrape){Car10Coat(body);return;}
             var n=blow.inward;
-            bool side=Mathf.Abs(n.x)>.5f;
-            float dv=blow.dv,push=Crash8Push(dv)*(1-.7f*Mathf.Abs(n.x));
-            float sideCap=Mathf.Lerp(Crash8FlankShallow,Crash8FlankMost,Mathf.InverseLerp(10,22,dv));
-            float radius=.36f+Mathf.Min(.66f,dv*.028f);
-            float zone=push*3+.1f;
-            var t1=Vector3.Cross(n,Mathf.Abs(n.y)<.9f?Vector3.up:Vector3.right).normalized;
-            var t2=Vector3.Cross(n,t1);
-            // Where the body itself first meets the obstacle: the collision box is only near it.
-            var c=blow.centre;
-            float first=float.MaxValue;
-            foreach(var part in body.parts){
-                if(part.bounds.SqrDistance(c)>radius*radius)continue;
-                for(int i=0;i<part.work.Length;i+=2){
-                    var rel=part.toBody.MultiplyPoint3x4(part.work[i])-c;
-                    float d=Vector3.Dot(rel,n);
-                    if(d<first&&d>-.45f&&(rel-n*d).sqrMagnitude<radius*radius*.5f)first=d;
-                }
-            }
-            if(first>.45f)return;
-            var centre=c+n*first;
-            var creases=new Crash8Creases(body.hits*3.7f+centre.x+centre.z,radius);
+            float dv=blow.dv;
+            var centre=blow.centre;
             body.hits++;
-            float scuff=Mathf.Clamp01((dv-2)/7);
-            float seed=body.hits*5.3f+centre.x*2+centre.z;
-            float cap=Crash8MaxDent*(1-.7f*Mathf.Abs(n.x));
-            foreach(var part in body.parts){
-                if(part.bounds.SqrDistance(centre)>radius*radius*2.6f)continue;
-                var toMesh=part.fromBody;
-                bool moved=false;
-                for(int i=0;i<part.work.Length;i++){
-                    var p=part.toBody.MultiplyPoint3x4(part.work[i]);
-                    var rel=p-centre;
-                    float d=Vector3.Dot(rel,n);
-                    if(d>zone+push*2||d<-.45f)continue;
-                    float u=Vector3.Dot(rel,t1),v=Vector3.Dot(rel,t2);
-                    // Flat-topped: the whole struck face goes back together.
-                    float r=Mathf.Sqrt(u*u+v*v*1.6f);
-                    if(r>=radius)continue;
-                    float w=Mathf.Clamp01((radius-r)/(radius*.4f));
-                    float h=creases.At(u,v);
-                    float wheel=Crash8Wheel(p,body.gt);
-                    // Scraped bare where it was pressed, in patches along the folds.
-                    float depth=Mathf.Clamp01(1-d/Mathf.Max(.24f,zone*.55f));
-                    // Bare in patches, not all over.
-                    float patch=Mathf.Clamp01(Mathf.PerlinNoise(u*4.5f+seed,v*7+3)*3-.9f);
-                    float mark=w*depth*scuff*patch*(.8f+.5f*Mathf.Abs(h));
-                    if(mark>part.scar[i]){part.scar[i]=Mathf.Min(1,mark);moved=true;}
-                    if(push<.006f&&!side)continue;
-                    float to=d>=zone?d:d<0?push+d*.12f:push+d*(zone-push)/zone;
-                    float fade=Mathf.Clamp01(1-d/(zone+push));
-                    Vector3 shift;
-                    if(side){
-                        // One level crease at the height of the contact, straight in: no lift, no drop.
-                        float band=(p.y-Mathf.Clamp(centre.y,.34f,.62f))/.13f;
-                        float crease=Mathf.Exp(-band*band)*(.82f+.18f*Mathf.PerlinNoise(p.z*3.1f,seed));
-                        shift=new Vector3(Mathf.Sign(n.x)*Mathf.Min(sideCap,.012f+Mathf.Max(0,dv-2.5f)*.006f)*crease*w,0,0);
-                    }else shift=n*((to-d)*w+(h*.4f+Crash8Facet(u,v,seed)*.45f)*push*w*fade);
-                    // Sheet metal behind the crush buckles up into a ridge.
-                    // Bonnet and boot buckle in nose and tail hits; the sills stay put in side hits.
-                    if(!side&&p.y>.55f&&Mathf.Abs(n.y)<.5f&&Mathf.Abs(n.x)<.7f){
-                        float ridge=1-Mathf.Abs(d-zone*.95f)/(zone*.6f);
-                        if(ridge>0)shift.y+=push*.22f*ridge*w;
-                        shift.y+=push*.36f*Crash8Facet(p.x,p.z,seed+9)*w*fade;
-                    }
-                    shift*=wheel;
-                    if(shift.sqrMagnitude<4e-6f)continue;
-                    var was=part.off[i];
-                    var meshShift=toMesh.MultiplyVector(shift);
-                    var off=was+meshShift;
-                    float limit=Mathf.Max(was.magnitude,Mathf.Min(cap,push*1.45f+.012f));
-                    float len=off.magnitude;
-                    if(len>limit){off*=limit/len;len=limit;}
-                    var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
-                    off=toMesh.MultiplyVector(Crash8Hold(rest,part.toBody.MultiplyVector(was),part.toBody.MultiplyVector(off),body.gt,side,sideCap));
-                    len=off.magnitude;
-                    part.off[i]=off;part.work[i]=part.rest[i]+off;moved=true;
-                    if(len>body.deepest)body.deepest=Mathf.Min(len,Crash8MaxDent);
-                }
-                if(moved)part.dirty=true;
-            }
+            body.dent177.Bend(body);
             // A hard hit on a front corner takes the lamp with it.
             if(dv>11&&centre.z>1.45f&&n.z<-.3f){
                 if(centre.x>-.45f)body.brokenRight=true;
@@ -403,36 +356,8 @@ namespace Amherst
             if(dv>13&&centre.z>.2f&&!body.screenBroken){
                 body.screenBroken=true;
                 body.screenAt=new Vector3(Mathf.Clamp(centre.x*.6f+.12f,-.45f,.45f),.98f,0);
-                Crash8Screen(body);
             }
-        }
-        void Crash8Drag(Crash8Shape_ body,Crash8Blow blow){
-            var a=blow.centre;var along=blow.slide;
-            float len=Mathf.Max(.001f,along.sqrMagnitude);
-            var side=new Vector3(Mathf.Abs(a.x)>.6f?Mathf.Sign(a.x):0,0,0);
-            foreach(var part in body.parts){
-                if(part.bounds.SqrDistance(a)>.5f)continue;
-                for(int i=0;i<part.work.Length;i++){
-                    var p=part.toBody.MultiplyPoint3x4(part.work[i])-a;
-                    float t=Mathf.Clamp(Vector3.Dot(p,along)/len,-1,1);
-                    var q=p-along*t;
-                    // A long, narrow band at bumper and door height.
-                    float height=Mathf.Abs(q.y),flat=side.x!=0?Mathf.Abs(q.x):Mathf.Sqrt(q.x*q.x+q.z*q.z)*.6f;
-                    if(height>.11f||flat>.3f||(side.x!=0&&Mathf.Abs(q.z)>.35f))continue;
-                    float mark=(1-height/.11f)*(.25f+.4f*Crash8Noise(Mathf.Floor(p.z*6),Mathf.Floor(p.y*30)));
-                    if(mark>part.scar[i])part.scar[i]=mark;
-                    // A shallow crease along the scrape. Set, never added, so it cannot deepen.
-                    if(side.x==0)continue;
-                    var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
-                    if(Mathf.Abs(rest.x)<.5f)continue;
-                    float depth=Crash8DragDeep*(1-height/.11f)*Crash8Wheel(rest,body.gt);
-                    var off=part.toBody.MultiplyVector(part.off[i]);
-                    if(-off.x*side.x>=depth-.001f)continue;
-                    off.x=-side.x*depth;
-                    part.off[i]=part.fromBody.MultiplyVector(off);part.work[i]=part.rest[i]+part.off[i];part.dirty=true;
-                }
-                if(part.dirty)Crash8Normals(part);
-            }
+            if(body.screenBroken)Crash8Screen(body);
         }
         // Area-weighted normals of the folded sheet; the modelled ones where nothing moved.
         static void Crash8Normals(Crash8Part part){
@@ -509,7 +434,7 @@ namespace Amherst
                 }
             }
         }
-        // Another car's shell, folded the same way.
+        // Traffic keeps its own shell.
         static void Crash8Crumple(Crash8Fold f){
             var n=f.inward;
             float push=f.push,radius=.55f+push*3,zone=push*3+.1f;
@@ -600,7 +525,7 @@ namespace Amherst
         // side +1 right, -1 left. Read by the lamp pass.
         internal bool Crash8LampBroken(int side){
             var body=crash8Bodies[touring?1:0];
-            return body!=null&&(side>0?body.brokenRight:body.brokenLeft);
+            return body!=null&&!body.dent177.reset&&(side>0?body.brokenRight:body.brokenLeft);
         }
         internal float Crash8BeamShare=>1-(Crash8LampBroken(1)?.45f:0)-(Crash8LampBroken(-1)?.45f:0);
 
@@ -638,6 +563,7 @@ namespace Amherst
             }
         }
         void Crash8Finish(){
+            if(dent177Scheduled){dent177Job.Complete();dent177Scheduled=false;}
             if(crash8Task!=null){
                 try{crash8Task.Wait();}catch(Exception e){UnityEngine.Debug.LogException(e);}
                 crash8Task=null;
@@ -646,41 +572,48 @@ namespace Amherst
             crash8Blows.Clear();crash8Folds.Clear();crash8ScrapeQueued=false;
         }
         void Crash8Mend(int which=-1){
-            Crash8Finish();
+            crash8Watch_.Restart();
+            for(int i=crash8Blows.Count;i>0;i--){
+                var hit=crash8Blows.Dequeue();
+                if(which>=0&&hit.which!=which)crash8Blows.Enqueue(hit);
+            }
+            if(which<0||crash8Scraping.which==which)crash8ScrapeQueued=false;
             for(int b=0;b<2;b++){
                 if(which>=0&&which!=b)continue;
                 coop29Dents[b]=0;
                 var body=crash8Bodies[b];
                 if(body==null)continue;
+                if(crash8Busy==body)dent177Discard=true;
+                body.dent177.reset=body.dent177.clear=true;
                 foreach(var part in body.parts){
-                    if(!part.dirty&&!part.moved&&!part.split)continue;
-                    Array.Clear(part.scar,0,part.scar.Length);
-                    part.dirty=part.split=false;
-                    Array.Clear(part.off,0,part.off.Length);
-                    Array.Copy(part.rest,part.work,part.rest.Length);
-                    Array.Copy(part.flat,part.normals,part.flat.Length);
                     if(!part.moved)continue;
                     part.moved=false;
-                    part.copy.subMeshCount=1;
-                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;part.copy.normals=part.flat;
-                    part.copy.RecalculateBounds();part.local=part.copy.bounds;
                     part.filter.sharedMesh=part.stock;
-                    part.view.sharedMaterials=part.materials;
+                    if(part.lens){
+                        static void Restore(Mesh m,int[] indices){
+                            if(m.subMeshCount==1)return;
+                            m.subMeshCount=1;m.SetTriangles(indices,0,false);
+                        }
+                        Restore(part.copy,part.triangles);Restore(part.dent177Back,part.triangles);
+                        part.view.sharedMaterials=part.materials;
+                    }
                 }
-                static void ClearLayer(Crash8Layer layer){layer.Clear();layer.dirty=false;layer.go.SetActive(false);}
-                ClearLayer(body.scratch);ClearLayer(body.screen);ClearLayer(body.lamp);
-                Car10Clear(body);
-                body.deepest=0;body.hits=0;body.brokenLeft=body.brokenRight=body.screenBroken=false;
+                body.scratch.go.SetActive(false);body.screen.go.SetActive(false);body.lamp.go.SetActive(false);
             }
+            Crash8Cost();
         }
-        float Crash8Deepest=>crash8Bodies[touring?1:0]?.deepest??0;
+        float Crash8Deepest=>crash8Bodies[touring?1:0] is Crash8Shape_ b&&!b.dent177.reset?b.deepest:0;
         void Crash8DamageDispose(){
             Crash8Finish();
             Car10Dispose();
             for(int b=0;b<2;b++){
                 var body=crash8Bodies[b];
                 if(body==null)continue;
-                foreach(var part in body.parts)if(part.copy)Destroy(part.copy);
+                body.dent177.Dispose();
+                foreach(var part in body.parts){
+                    if(part.copy)Destroy(part.copy);
+                    if(part.dent177Back)Destroy(part.dent177Back);
+                }
                 foreach(var layer in new[]{body.scratch,body.screen,body.lamp}){if(layer.mesh)Destroy(layer.mesh);if(layer.go)Destroy(layer.go);}
                 crash8Bodies[b]=null;
             }

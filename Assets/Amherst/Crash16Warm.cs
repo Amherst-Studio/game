@@ -20,6 +20,11 @@ namespace Amherst
             // With no window the whole scene is drawn here for the first time: not this step's cost.
             if(Application.isBatchMode){yield return null;lens.Render();}
             var clock=System.Diagnostics.Stopwatch.StartNew();
+            // Give each readable body its own loading frame.
+            for(int i=0;i<2;i++){
+                Crash8Prepare(i);
+                yield return null;
+            }
             var spare=new List<UnityEngine.Object>();
             var loose=new List<Transform>();
             var carAt=car.position;
@@ -54,10 +59,11 @@ namespace Amherst
                     spare.Add(go);loose.Add(go.transform);
                 });
             }catch(Exception e){UnityEngine.Debug.LogWarning("AMHERST crashwarm disabled: "+e.Message);}
-            while(clock.ElapsedMilliseconds<4000&&(crash8Task!=null||crash8Blows.Count>0||crash8Folds.Count>0)){
+            while(clock.ElapsedMilliseconds<4000&&(dent177Scheduled||crash8Task!=null||crash8Blows.Count>0||crash8Folds.Count>0)){
                 Crash8DamageTick();
-                if(crash8Task!=null&&!crash8Task.IsCompleted)yield return null;
+                yield return null;
             }
+            while(!crash8Bodies[0].dent177Weld.IsCompleted||!crash8Bodies[1].dent177Weld.IsCompleted)yield return null;
             double ready=clock.Elapsed.TotalMilliseconds;
             // Something that moves is also drawn into the motion picture, so everything shifts a little each frame.
             for(int frame=0;frame<4;frame++){
