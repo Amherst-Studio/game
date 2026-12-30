@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| #263 fleet-race-rules | Codex | `AGENTS.md`, `scripts/check-rules.py`, `scripts/rules.json`, `scripts/test-driving-rules.py`, `.github/workflows/unity-rules.yml` | In progress |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
