@@ -294,7 +294,7 @@ namespace Amherst
                 bool same=mine>=0&&mine==theirs;
                 if(now>=ear.check&&distance<40){
                     var listener=activePerson?.head;
-                    ear.check=now+.15;
+                    ear.check=now+.3;
                     bool inside=(g.flags&F16Indoors)!=0;
                     var room=rooms19Room?.room;
                     var local=room!=null?room.Local(g.map):default;
