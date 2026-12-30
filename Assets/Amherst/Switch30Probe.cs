@@ -929,6 +929,7 @@ namespace Amherst {
             // A development build also says what Unity itself did in a long frame.
             // -flightPhases splits every slow frame by engine phase, in a release build too. Its setup is part of the first frame.
             bool phases=!glide&&Valley.Has("-flightPhases");
+            float own181=0;
             using var hitch=phases?new Hitch36(true,true):!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
             hitch?.Begin(name,player,0);
             while(true){
@@ -952,7 +953,7 @@ namespace Amherst {
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
                 }
-                Load13.Clear();
+                if(!phases)Load13.Clear();   // the phase history reads and clears it itself
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
                 var eye=lens.transform.position;
@@ -1005,6 +1006,10 @@ namespace Amherst {
                 }
                 Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 deadline");
                 switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
+                // The pictures and checks above are the test's own work. They don't belong to the next frame.
+                double worked=Time.realtimeSinceStartupAsDouble;
+                own181=Mathf.Max(own181,(float)(1000*(worked-now)));
+                now=worked;
                 yield return null;
             }
             water140.Report(name);
@@ -1014,6 +1019,7 @@ namespace Amherst {
             }
             if(!glide){
                 Load13.On=false;
+                Debug.Log($"AMHERST flight181 {name} test's own work per frame at most {own181:F2} ms, not counted");
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
                     $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+
                     $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
