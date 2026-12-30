@@ -63,7 +63,9 @@ namespace Amherst
             if(id==PinId&&Mathf.Abs(speed)<.1f)FaceFront(pin.name);
             if(id==PinId&&pin.name==HallName&&Mathf.Abs(speed)<.1f)FaceTownHall();
             if(id==PinId&&pin.name==Waterfall&&Mathf.Abs(speed)<.1f)FaceWaterfall();
-            if(Calm31)Tell(Tour46&&id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
+            // A pin at the ramp can arrive in the same frame as the height warning.
+            if(id==PinId&&BoltwoodWarningActive)Tell("Map pin reached"+BoltwoodHeight,6);
+            else if(Calm31)Tell(Tour46&&id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
             Discover(id);
         }
         void Track(){

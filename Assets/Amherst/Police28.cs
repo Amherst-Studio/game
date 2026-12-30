@@ -7,12 +7,15 @@ namespace Amherst
         // Extend only the seated pool. Co-op sends the foot slot and car index unchanged.
         int Police28Bodies=>folk9Bodies+Street13OfficerCount;
         static GameObject Police28Prefab(int slot)=>
-            Resources.Load<GameObject>("People20/Officer"+slot)
+            Resources.Load<GameObject>("People20/BoPatrol")
+            ??Resources.Load<GameObject>("People20/Officer"+slot)
             ??throw new System.IO.FileNotFoundException($"Officer{slot} missing. Run Police28Build.Batch.");
 
         void Street13Uniforms(){
             for(int i=0;i<street13Officers.Length;i++){
-                var rig=new CastRig(Police28Prefab(i),street13Root,i);
+                var prefab=Police28Prefab(i);
+                var rig=new CastRig(prefab,street13Root,i);
+                if(prefab.name=="BoPatrol")rig.body.gameObject.AddComponent<PatrolCuffs>();
                 street13Officers[i]=new Street13Officer{rig=rig,holstered=Police28Holstered(rig)};
             }
         }
