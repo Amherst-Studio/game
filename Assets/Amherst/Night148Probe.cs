@@ -216,8 +216,10 @@ namespace Amherst
                     ReleaseCamera();
                 }
                 Debug.Log("NIGHT148 captured eight views");
-                foreach(int budget in new[]{NightRig.MaxLights,0})foreach(bool settled in new[]{true,false})
-                    Debug.Log("PROBE "+NightRig.Night156Handoff(budget,settled)[..4]+" night156 one lamp 80-50-80 m "+NightRig.Night156Handoff(budget,settled)[4..]);
+                foreach(int budget in new[]{NightRig.MaxLights,1,0})foreach(bool settled in new[]{true,false}){
+                    string handoff=NightRig.Night156Handoff(budget,settled);
+                    Debug.Log("PROBE "+handoff[..4]+" night156 one lamp 80-50-80 m"+handoff[4..]);
+                }
             }finally{
                 Destroy(card);Destroy(paint);
                 ReleaseCamera();
