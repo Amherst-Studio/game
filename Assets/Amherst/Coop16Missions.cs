@@ -26,8 +26,23 @@ namespace Amherst
         readonly float[] landing126Air=new float[Net16Session.MaxPeers];
         bool cash126First;
 
+        int[] cine136SoloSeen;
+        int cine136SoloDay;
+        bool cine136Visiting;
+        void Cine136Visit(bool visiting){
+            if(visiting==cine136Visiting)return;
+            cine136Visiting=visiting;
+            if(visiting){
+                cine136SoloSeen=cine132Seen;cine136SoloDay=cine132Day;
+                cine132Seen=null;cine132Day=0;
+            }else{
+                cine132Seen=cine136SoloSeen;cine132Day=cine136SoloDay;
+                cine136SoloSeen=null;
+            }
+        }
         void Coop16MissionBegin(){
             Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
+            Cine136Visit(coop16Client);
             coop29Starter=0;coop29CashDue=-1;
             Array.Clear(landing126Air,0,landing126Air.Length);
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
@@ -45,6 +60,7 @@ namespace Amherst
         }
         void Coop16MissionEnd(bool guest){
             Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
+            Cine136Visit(false);
             coop29Starter=0;
             coop16Subject=0;
             Heist29Reset();
@@ -379,6 +395,7 @@ namespace Amherst
             if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
             remote46=(Start46)phase;leader46=leader;
             coop16MissionHeard=true;coop16MissionStamp=stamp;
+            cine136SnapshotAt=now;
             int loan=missions13LoanActor;
             if(loan>=0&&loan<e.CastCount&&(coop16ActorFlags[loan]&1)!=0)
                 Loan128Answer((coop16ActorFlags[loan]>>5)-1);

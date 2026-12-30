@@ -261,7 +261,7 @@ namespace Amherst
         }
 
         void Cine132Stop(){
-            cine132Row=-1;
+            cine132Row=-1;cine136StartStamp=-1;
             if(cine132Camera){
                 ReleaseCamera();Cine134Cut();FocusTalk32(0,0);
                 cine132Camera=false;

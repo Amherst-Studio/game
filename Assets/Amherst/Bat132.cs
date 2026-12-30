@@ -9,7 +9,7 @@ namespace Amherst
         bool bat132Active,bat132Queued;
 
         bool Bat132Allowed(bool can){
-            if(arms29Held==2)can&=Arms29CanHold&&!Board18Busy&&!Move10Busy;
+            if(arms29Held==2)can&=!Cine132Active&&Arms29CanHold&&!Board18Busy&&!Move10Busy;
             if(bat132Active&&(!can||arms29Held!=2||street13Swing<0))Bat132Cancel();
             return can;
         }
