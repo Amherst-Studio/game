@@ -12,7 +12,7 @@ namespace Amherst
         internal Vector3 lamp,dent152Tail;
         internal float dent152Axle,dent152Radius,dent156InnerTread;
         internal int flags;
-        internal bool dent214Sport;
+        internal bool dent214Sport,dent223Coupe;
         float dent220Front,dent220Rear,dent220Left,dent220Right;
         // The first panel can start as soon as the solver finishes.
         internal void Deform129Finish(S.Result result){
@@ -86,9 +86,10 @@ namespace Amherst
                     float seed=front?dent220Front:dent220Rear;
                     float line=seam+seed*(.052f+.13f*p.x)+.09f*Abs(p.x-at);
                     float fade=Dent152Ramp((.98f-x/width)*4)*Dent152Ramp((z-Hinge)*6)*
-                        Dent152Ramp((run-.04f)*6)*Dent152Ramp((p.y-lamp.y+.06f)*5);
+                        Dent152Ramp((run-.04f)*6)*Dent152Ramp((p.y-lamp.y+(dent223Coupe&&front?.145f:.06f))*5);
                     float lift=Dent220Fold(line,.185f)-.68f*Dent220Fold(line+.16f,.14f)
                         +.77f*Dent220Fold(line+.315f-.09f*p.x,.155f)-.48f*Dent220Fold(line-.19f,.16f);
+                    if(dent223Coupe&&front)lift*=1.28f;
                     d.y+=Math.Min(.047f,.15f*depth)*press*fade*lift*dent220Sheet*(1-arch);
                 }
                 // Leave room across the tread, including the inner shoulder.
@@ -120,7 +121,7 @@ namespace Amherst
                         Dent152Ramp((height*.72f-p.y)*6)*Dent152Ramp((jamb-p.z)*7)*Dent152Ramp((p.z-latch)*7);
                     // Roll the shoulders outward so the deepest point keeps its original stroke.
                     float fold=Dent220Fold(line-.125f,.15f)+.72f*Dent220Fold(line+.16f,.18f);
-                    d.x*=1-.19f*fade*fold*dent220Sheet;
+                    d.x*=1-(dent223Coupe?.26f:.19f)*fade*fold*dent220Sheet;
                 }
                 d.y-=.033f*span*Dent152Ramp((p.y/height-.73f)*4)*Unit(load/.21f)*Unit(x/width);
             }

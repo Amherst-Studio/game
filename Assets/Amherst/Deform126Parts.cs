@@ -15,6 +15,7 @@ namespace Amherst
 
         Material deform126Metal;
         MaterialPropertyBlock dent214Finish;
+        readonly Material[] dent223MirrorFinish=new Material[2],dent223Single=new Material[1];
         sealed class Deform126Loose {
             internal Rigidbody rigid;
             internal Mesh mesh;
@@ -35,7 +36,7 @@ namespace Amherst
             var f=new Deform126Steel{flags=r.damage.deform124Parts,
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
-                f.dent214Sport=true;
+                f.dent214Sport=true;f.dent223Coupe=Deform124Model(r.car.key)==1;
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
                 f.dent152Axle=1.38f;f.dent152Radius=.34f;f.dent156InnerTread=.55f;
                 f.dent152Tail=new Vector3(.64f,.73f,state.bounds.min.z+.12f);
@@ -105,7 +106,7 @@ namespace Amherst
             const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
             if(at==0){
                 if(n>4096&&go)go.SetActive(false);
-                if(loose==0||mesh.vertexCount<n){
+                if(loose==0||mesh.vertexCount<n||mesh.subMeshCount>1){
                     mesh.SetVertexBufferParams(n,deform124Layout);
                     mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
                 }
@@ -118,8 +119,11 @@ namespace Amherst
             var box=w.record.deform124.bounds;
             if(loose!=0)box=w.cut126.Deform129Bounds(loose);
             else box.Expand(2f);
-            mesh.subMeshCount=1;
-            mesh.SetSubMesh(0,new SubMeshDescriptor(0,n){bounds=box,vertexCount=n},quiet);
+            int glass=loose==S.LeftMirror?w.cut126.dent223Glass[0]:loose==S.RightMirror?w.cut126.dent223Glass[1]:0;
+            bool split=glass>0&&glass<n;
+            mesh.subMeshCount=split?2:1;
+            mesh.SetSubMesh(0,new SubMeshDescriptor(0,split?glass:n){bounds=box,vertexCount=n},quiet);
+            if(split)mesh.SetSubMesh(1,new SubMeshDescriptor(glass,n-glass){bounds=box,vertexCount=n},quiet);
             mesh.bounds=box;
             if(go&&!go.activeSelf)go.SetActive(true);
         }
@@ -272,8 +276,16 @@ namespace Amherst
             if(piece.view&&worker.deform127Sent==-1){
                 Deform129Mark(Deform129Step.Dent220Finish);
                 piece.view.SetPropertyBlock(null);
-                piece.view.sharedMaterial=deform126Metal;
-                if(mirror)Dent214Mirror(piece.view,worker.record.deform124.shape);
+                dent223Single[0]=deform126Metal;
+                piece.view.sharedMaterials=dent223Single;
+                if(mirror){
+                    Dent214Mirror(piece.view,worker.record.deform124.shape);
+                    if(piece.mesh.subMeshCount==2){
+                        dent223MirrorFinish[0]=deform126Metal;
+                        dent223MirrorFinish[1]=piece.view.sharedMaterial;
+                        piece.view.sharedMaterials=dent223MirrorFinish;
+                    }
+                }
                 worker.deform127Sent=-2;
                 return;
             }

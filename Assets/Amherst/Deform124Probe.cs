@@ -190,7 +190,7 @@ namespace Amherst
                 // The personal cars have separate paint meshes and no door index ranges.
                 for(int t=0;t<end;t+=3){
                     var size=bounds[Root(ids[t])].size;
-                    if(size.x<=.36f&&size.y<=.40f&&size.z<=.32f)continue;
+                    if(size.x<=.50f&&size.y<=.40f&&size.z<=.50f)continue;
                     var p=Point(ids[t]);
                     if(Mathf.Abs(p.x)<.68f||p.z<-.62f||p.z>.97f)continue;
                     checkedFaces++;
@@ -215,11 +215,58 @@ namespace Amherst
             return lost;
         }
 
+        // Measure the stock protrusion independently of the island and material cuts.
+        static void Dent223MirrorSource(Deform124Skin skin,Matrix4x4 frame,Deform126Steel form,ref Bounds left,ref Bounds right){
+            var points=skin.Rest;
+            for(int i=0;i<points.Length;i++){
+                var p=frame.MultiplyPoint3x4(points[i]);
+                if(Mathf.Abs(p.x)<=form.width+.012f)continue;
+                int bit=form.Tear(p,false);
+                if(bit!=S.LeftMirror&&bit!=S.RightMirror)continue;
+                ref Bounds box=ref (bit==S.LeftMirror?ref left:ref right);
+                if(box.size.x<0)box=new Bounds(p,Vector3.zero);
+                else box.Encapsulate(p);
+            }
+        }
+        static void Dent223MirrorCheck(string label,Deform126Cuts cuts,int bit,Bounds source,System.Action<bool,string> check){
+            var loose=cuts.Deform129Bounds(bit);
+            var cover=loose;
+            cover.Expand(.024f);
+            check(cuts.Loose(bit).Length>0&&source.size.x>=0&&cover.Contains(source.min)&&cover.Contains(source.max)
+                &&loose.size.z>.035f&&loose.size.y>.035f,
+                $"{label} mirror {bit} stock {source.size:F3} loose {loose.size:F3}");
+        }
+
         // Measure the outer door, not the more deeply bent grid point behind it.
         IEnumerator Deform126FleetProbe(System.Action<bool,string> check){
             var w=new Deform124Worker();
             try{
                 w.Init();
+                for(int model=0;model<2;model++){
+                    var car=new Wreck31Car(Wreck31Own(Coop16Me,model==1),default,Quaternion.identity);
+                    var box=Deform124Bounds(car);
+                    var form=Deform126Form(new Wreck31Record{car=car,deform124=new Deform124State{bounds=box}});
+                    form.flags=S.LeftMirror|S.RightMirror;
+                    var left=new Bounds(Vector3.zero,-Vector3.one);var right=left;
+                    int lost=0,paintL=0,paintR=0;
+                    w.cut126.Clear();
+                    foreach(var part in Crash8Prepare(model).parts){
+                        if(part.glass||part.lens)continue;
+                        // Leave the live car's index buffers and pending jobs untouched.
+                        using var skin=new Deform124Skin(part.copy,part.toBody,box,part.paint);
+                        int l=w.cut126.left.Length,r=w.cut126.right.Length;
+                        w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
+                        yield return null;
+                        w.handle.Complete();
+                        Dent223MirrorSource(skin,part.toBody,form,ref left,ref right);
+                        if(!part.paint)continue;
+                        paintL+=w.cut126.left.Length-l;paintR+=w.cut126.right.Length-r;
+                        lost+=Dent220DoorLoss(skin,null,out _,part.toBody);
+                    }
+                    Dent223MirrorCheck($"personal {model}",w.cut126,S.LeftMirror,left,check);
+                    Dent223MirrorCheck($"personal {model}",w.cut126,S.RightMirror,right,check);
+                    check(lost==0&&paintL>0&&paintR>0,$"personal {model} housing paint {paintL/3}/{paintR/3}, door loss {lost}");
+                }
                 for(int id=0;id<Cars18.Count;id++){
                     var car=new Wreck31Car(1,default,Quaternion.identity,id);
                     var b=Cars18.Body(id);
@@ -269,6 +316,10 @@ namespace Amherst
                             w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
                             yield return null;
                             w.handle.Complete();
+                            var left=new Bounds(Vector3.zero,-Vector3.one);var right=left;
+                            Dent223MirrorSource(skin,Matrix4x4.identity,form,ref left,ref right);
+                            Dent223MirrorCheck($"body {id}",w.cut126,S.LeftMirror,left,check);
+                            Dent223MirrorCheck($"body {id}",w.cut126,S.RightMirror,right,check);
                             int lost=Dent220DoorLoss(skin,b,out int total);
                             check(total>0&&lost==0&&w.cut126.left.Length>0&&w.cut126.right.Length>0,
                                 $"body {id} painted door faces on mirrors {lost}/{total}, caps {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
