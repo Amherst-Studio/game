@@ -755,7 +755,6 @@ namespace Amherst
             }
             FieldsWet(wet);
             asphaltWork.SetFloat("_Smoothness",.275f+.412f*wet);
-            asphaltWork.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.58f,.61f,.65f),wet));
             if(boards!=null)boards.SetFloat("_Smoothness",.175f+.345f*wet);
             stripeFinish.SetFloat("_Smoothness",.31f+wet*.32f);
             fronts[29].SetFloat("_Smoothness",.21f+.41f*wet);
@@ -767,9 +766,7 @@ namespace Amherst
             fronts[17].SetFloat("_Smoothness",.22f+.39f*wet);
             fronts[17].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.61f,.65f,.72f),wet));
             fronts[30].SetFloat("_Smoothness",.20f+.43f*wet);
-            fronts[30].SetColor("_BaseColor",new Color(.98f,.99f,1.024f)*(1.08f-.48f*wet));
             fronts[8].SetFloat("_Smoothness",.18f+.43f*wet);
-            fronts[8].SetColor("_BaseColor",new Color(.86f,.98f,1.13f)*(1.12f-.47f*wet));
             for(int k=12;k<=13;k++){
                 fronts[k].SetFloat("_Smoothness",(k==12?.13f:.27f)+wet*.32f);
                 fronts[k].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.58f,.62f,.67f),wet));

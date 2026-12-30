@@ -18,6 +18,15 @@ namespace Amherst {
             (b==BoltwoodSupport.Level.Upper&&a==BoltwoodSupport.Level.Ramp);
 
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        // Project actual travel to the mouth, including a car backing in.
+        // Once between the walls, use the car's current position instead.
+        internal static bool TooTall(BoltwoodContact edge,float x,float south,float eastSpeed,float southSpeed,
+                                      float cabinTop,float clearance){
+            if(!(cabinTop>clearance&&southSpeed>.2f&&south>=edge.North-14&&south<edge.Toe))return false;
+            if(south<edge.North)x+=(edge.North-south)*eastSpeed/southSpeed;
+            return x>edge.Left&&x<edge.Right;
+        }
+
         internal static bool Clear(float x0,float s0,float x1,float s1,bool outside,
                                    float left,float right,float north,float toe){
             if(!Finite(x0)||!Finite(s0)||!Finite(x1)||!Finite(s1))return false;
@@ -357,7 +366,33 @@ namespace Amherst {
             if(BoltwoodFootBlocked(p,.32f))return true;
             return !BoltwoodAt(p,out _)&&town.Blocked(p,.3f);
         }
+        bool boltwoodHeightWarned;
+        const string BoltwoodHeight="    /    7 ft clearance    /    Vehicle too tall";
+        const string BoltwoodWarning="Boltwood parking"+BoltwoodHeight;
+        bool BoltwoodWarningActive=>!walking&&boltwoodHeightWarned&&Time.unscaledTime<toastUntil&&toast==BoltwoodWarning;
+        void BoltwoodHeadroom(){
+            var g=data.boltwood;
+            if(g==null||drive10OnPad||crash8CabinBox==null)return;
+            var edge=g.contact;
+            if(player.y<edge.North-16||player.y>=edge.Toe||player.x<edge.Left-14||player.x>edge.Right+14){
+                boltwoodHeightWarned=false;
+                return;
+            }
+            var velocity=chassis.linearVelocity;
+            float top=crash8CabinBox.center.y+crash8CabinBox.size.y*.5f;
+            if(top<=g.ceiling-g.floor||velocity.z>.5f)boltwoodHeightWarned=false;
+            if(!BoltwoodApproach.TooTall(edge,player.x,player.y,velocity.x,-velocity.z,top,g.ceiling-g.floor))return;
+            // A slow approach can take longer than the initial four seconds.
+            // Extend only our own warning. Let arrival and other messages finish.
+            if(boltwoodHeightWarned&&Time.unscaledTime<toastUntil){
+                if(toast==BoltwoodWarning)toastUntil=Math.Max(toastUntil,Time.unscaledTime+1);
+                return;
+            }
+            boltwoodHeightWarned=true;
+            Tell(BoltwoodWarning,4);
+        }
         void BoltwoodRemember(float y){
+            BoltwoodHeadroom();
             if(!BoltwoodBelow){boltwoodSafe=default;return;}
             if(Mathf.Abs(y-boltwoodPose.Height)>.35f||Vector3.Dot(chassis.rotation*Vector3.up,Vector3.up)<.95f)return;
             foreach(var tire in tires)if(!tire.isGrounded)return;

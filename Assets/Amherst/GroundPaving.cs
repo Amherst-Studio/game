@@ -168,6 +168,10 @@ namespace Amherst
             return t;
         }
         static float Noise(float x,float y)=>Mathf.PerlinNoise(x+913.7f,y+871.3f);
+        // Match the green floor to the clumps above it without another control map.
+        internal static float Plants147Band(float gap)=>Mathf.InverseLerp(.7f,1.9f,gap)*Mathf.InverseLerp(11,9,gap);
+        internal static float Plants147Drift(Vector2 p)=>Plants147Drift(Noise(p.x*.14f,p.y*.14f),Noise(p.x*.5f,p.y*.5f));
+        static float Plants147Drift(float broad,float detail)=>Step(.37f,.63f,.74f*broad+.26f*detail);
         static float Step(float from,float to,float v){v=Mathf.Clamp01((v-from)/(to-from));return v*v*(3-2*v);}
         static float Mean(byte[] page,int q,int row,int step)=>(page[q]+page[q+step]+page[q+row]+page[q+row+step])*.25f;
 
@@ -175,6 +179,8 @@ namespace Amherst
         internal struct Sources{
             internal float forms;
             internal Neighborhood roadside125Town;
+            internal WorldData plants153Data;
+            internal WorldData.Tile plants147Tile;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
             internal Vector2[] view133Approach;
@@ -275,6 +281,9 @@ namespace Amherst
                 if(!any)return;
                 Array.Clear(surface32,0,surface32.Length);
             }
+            Span<Vector3> roads147=stackalloc Vector3[36];
+            int row147=-1;
+            ulong known147=0;
             bool campus139=!physicsOnly&&s.roadside125Town?.Data.groundwork?.View139Wear(origin,ref view139Wear)==true;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
@@ -451,14 +460,14 @@ namespace Amherst
                     soil=Mathf.Max(soil,.5f*bare*leaves);
                 }
                 float hayish=1;
+                bool lawn132=!field&&openCover&&green&&woodland==0&&soil==0&&!sand&&!path&&!rally&&bed==0;
                 if(!field){
                     float dry=Noise(mx*.085f,mz*.085f);
-                    bool lawn132=openCover&&green&&woodland==0&&soil==0&&!sand&&!path&&!rally&&bed==0;
                     float tuft=lawn132?Noise(.48f*mx-.31f*mz,.48f*mz+.31f*mx):Noise(mx*.31f,mz*.31f);
                     hayish=.7f*Step(.42f,.72f,dry*.7f+tuft*.3f)*(1-.5f*kept);
                     // Mix both grass scales even on green lawns. Blades use the same mix.
                     if(lawn132){
-                        hayish=.09f+.49f*hayish+(.41f-.18f*kept)*Step(.34f,.68f,tuft+.45f*(dry-.5f));
+                        hayish=.08f+.13f*hayish+(.44f-.14f*kept)*Step(.57f,.79f,tuft+.45f*(dry-.5f));
 #if AMHERST_TESTS
                         view132Survey.Lawn(hayish);
 #endif
@@ -477,11 +486,30 @@ namespace Amherst
                     float mat=litter*open;
                     // Overlapping, differently oriented stands break up the half-meter survey grid.
                     float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
+                    bool woods156=wood>=.99f&&!water&&!path&&!rally&&bed==0&&kept==0&&yard==0&&verge<.04f&&
+                        (s.loose==null||s.loose[k]==0)&&
+                        (new Vector2(mx,mz)-new Vector2(Shelter28Site.MapX,Shelter28Site.MapY)).sqrMagnitude>324;
                     float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
+                    if(s.plants147Tile!=null&&!water&&!path&&bed==0&&mat>0){
+                        int col=Math.Min(35,x>>3),rowIndex=Math.Min(35,z>>3);
+                        if(row147!=rowIndex){row147=rowIndex;known147=0;}
+                        if((known147&(1UL<<col))==0){
+                            var center=origin+new Vector2(col*4+2,rowIndex*4+2);
+                            var road=s.plants153Data.Nearest(s.plants147Tile,center);
+                            var dir=(center-road.point).normalized;
+                            roads147[col]=new Vector3(dir.x,dir.y,road.distance-road.width);
+                            known147|=1UL<<col;
+                        }
+                        var line=roads147[col];
+                        float depth=line.z+line.x*(x*.5f-col*4-2)+line.y*(z*.5f-rowIndex*4-2);
+                        moss=Mathf.Lerp(moss,.84f,Plants147Band(depth)*Plants147Drift(broad,detail)*.83f);
+                    }
+                    if(woods156)moss=Mathf.Lerp(moss,.87f,Step(.36f,.65f,.68f*damp+.32f*detail));
                     float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
                     float turf=open-mat;
                     // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
                     float shade=1-mat*(.14f*wood+.33f*Step(.32f,.68f,.7f*broad+.3f*damp));
+                    if(woods156)shade*=1-mat*(.13f+.16f*broad);
                     var mix=new Color(turf*(1-hayish)+mat*moss,turf*hayish,mat*(1-moss-humus),plantSoil+mat*humus);
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
@@ -513,7 +541,8 @@ namespace Amherst
                 }
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
-                    var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
+                    var fresh=lawn132?new Vector3(.069f,.118f,.026f):lawn;
+                    var t=fresh*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
                     tint[z*288+x]=!openCover?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
                 }
             }
@@ -916,7 +945,7 @@ namespace Amherst
 
         GroundCut.Sources GroundSources43(WorldData.Tile tile){
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+            return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,plants153Data=Data,plants147Tile=tile,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
                 mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank,
                 view133Approach=cutoff,view133Rails=shoreProps};
@@ -1059,19 +1088,41 @@ namespace Amherst
             }
             b.SetFloat("_NumLayersCount",4);
         }
+        int day155Step;
+        internal void Day155Road(float noon){
+            int step=Mathf.RoundToInt(noon*32);
+            if(step==day155Step||dryGround32==null||damp<0)return;
+            day155Step=step;
+            Day155Tint(damp);
+            day155Paint.SetPixel(2,0,Day155Edge(step/32f));
+            day155Paint.Apply(false);
+        }
+        void Day155Tint(float wet){
+            // Road39 and Lit share the same grain. Wear changes brightness alone.
+            float noon=day155Step/32f;
+            var tint=Color.Lerp(Color.white,new Color(1,1.034f,.969f),noon);
+            var asphalt=dryGround32[1].GetColor("_BaseColor")*tint;
+            groundLooks[1].SetColor("_BaseColor",asphalt*groundWet);
+            paving32[1].SetColor("_BaseColor",asphalt*Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet));
+            asphaltWork.SetColor("_BaseColor",tint*Color.Lerp(Color.white,new Color(.58f,.61f,.65f),wet));
+            fronts[30].SetColor("_BaseColor",Color.Lerp(new Color(.98f,.99f,1.024f),new Color(1,1,.98f),noon)*(1.08f-.48f*wet));
+            fronts[8].SetColor("_BaseColor",Color.Lerp(new Color(.86f,.98f,1.13f),new Color(.96f,.98f,.97f),noon)*(1.12f-.47f*wet));
+        }
         // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
             if(stripes39)stripes39.SetFloat("_Smoothness",.31f+wet*.32f);
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
+            Day155Tint(wet);
             for(int k=1;k<4;k++){
                 var dry=dryGround32[k];
-                Color color=dry.GetColor("_BaseColor");
                 float smooth=dry.GetFloat("_Smoothness");
-                groundLooks[k].SetColor("_BaseColor",color*groundWet);
+                if(k!=1){
+                    var color=dry.GetColor("_BaseColor")*groundWet;
+                    groundLooks[k].SetColor("_BaseColor",color);
+                    if(k==2)paving32[k].SetColor("_BaseColor",color);
+                }
                 groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==3?.3f:.55f,wet));
                 if(k==3)continue;
-                Color shade=k==1?Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet):groundWet;
-                paving32[k].SetColor("_BaseColor",color*shade);
                 paving32[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==1?.86f:.68f,wet));
                 paving32[k].SetFloat("_BumpScale",Mathf.Lerp(dry.GetFloat("_BumpScale"),k==1?.08f:.14f,wet));
             }

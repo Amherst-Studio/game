@@ -12,6 +12,7 @@ namespace Amherst {
         struct Grass9Clump { internal Matrix4x4 m; internal int mesh; }
         sealed class Grass9Patch {
             internal WorldData.Tile tile;
+            internal WorldData.Match plants147Road;
             internal int count;
             internal readonly Grass9Clump[] clumps=new Grass9Clump[256];
         }
@@ -92,7 +93,7 @@ namespace Amherst {
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<9;
             bool wild=Grass9Around(cell,centre);
-            patch.tile=tile;patch.count=0;
+            patch.tile=tile;patch.count=0;patch.plants147Road=nearest;
             Array.Clear(grass9Grid,0,grass9Grid.Length);
             for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                 var middle=lo+new Vector2(i+.5f,j+.5f);

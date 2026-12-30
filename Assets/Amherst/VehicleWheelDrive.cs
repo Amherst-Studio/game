@@ -116,6 +116,12 @@ namespace Amherst
                     chassis.AddForceAtPosition(-w.forward*(rolling*w.load*Mathf.Clamp(w.vx,-1,1)),w.point);
                     if(plough>0)PloughDrive21(plough,in w,wheel.radius,w.forward,w.right,w.point,row.LatHeight);
                 }else groundDrive21[i]=default;
+                if(touching&&damage!=null&&damage.wheel[i]>0){
+                    float bend=damage.wheel[i];
+                    Drive10Grip(surface,drive10Wetness,out _,out _,out _,out float baseRoll);
+                    float extra=bend>=1?baseRoll*5f:.04f*bend*bend;
+                    chassis.AddForceAtPosition(-w.forward*(extra*Mathf.Min(w.load,row.LoadMax)*Mathf.Clamp(w.vx,-1,1)),w.point);
+                }
                 float bump=BumpDrive21(i,wheel,in hit,touching);
                 if(bump>0)chassis.AddForceAtPosition(chassis.rotation*Vector3.up*bump,wheel.transform.position);
                 float motor=braking?0:torque*ShareDrive21(axle);
