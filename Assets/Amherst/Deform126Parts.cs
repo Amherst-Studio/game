@@ -43,6 +43,7 @@ namespace Amherst
                 f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;
             }else{
                 var b=Cars18.Body(id);
+                f.dent227Body=id;
                 f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
                 f.dent152Tail=Cars18.V(b.tail);f.dent152Tail.x=Mathf.Abs(f.dent152Tail.x);
                 f.dent152Axle=b.front;f.dent152Radius=b.radius;f.dent156InnerTread=b.track-b.tread*.5f;
@@ -89,7 +90,11 @@ namespace Amherst
             NativeList<Deform126Vertex> verts){
             if(verts.Length==0){if(view)view.gameObject.SetActive(false);return;}
             var parent=body.fleet?body.parent126:body.root;
-            if(!view)view=Deform126Make(name,parent,body.fleet?0:8,out _);
+            if(!view){
+                view=Deform126Make(name,parent,body.fleet?0:8,out _);
+                w.deform127Sent=-2;
+                return;
+            }
             view.enabled=parent;
             view.sharedMaterial=material;
             Deform127Stream(w,view.GetComponent<MeshFilter>().sharedMesh,view.gameObject,verts);
@@ -97,20 +102,28 @@ namespace Amherst
         void Deform127Overlay(Deform124Worker w,Crash8Layer layer,NativeList<Deform126Vertex> vertices,bool glass){
             if(!layer.mesh)return;
             if(vertices.Length==0){layer.go.SetActive(false);return;}
-            if(glass&&(w.steel126.flags&S.Glass)!=0&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0)
+            if(glass&&(w.steel126.flags&S.Glass)!=0&&w.deform127Sent==0&&!layer.go.activeSelf&&w.job.patch.count>0){
                 LifeFx82("fx.screen82",w.record.car.at+w.record.car.turn*w.steel126.bend.crack,.36f);
+                w.deform127Sent=-2;
+                return;
+            }
             Deform127Stream(w,layer.mesh,layer.go,vertices);
         }
         static void Deform127Stream(Deform124Worker w,Mesh mesh,GameObject go,NativeList<Deform126Vertex> vertices,int loose=0){
             int n=vertices.Length,at=w.deform127Sent;
             const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
-            if(at==0){
+            // Separate first use, buffer setup and data transfer. Loose parts have their own stages.
+            if(at==0||at==-2){
+                // Keep a visible layer on screen when its replacement fits in one upload.
                 if(n>4096&&go)go.SetActive(false);
                 if(loose==0||mesh.vertexCount<n||mesh.subMeshCount>1){
                     mesh.SetVertexBufferParams(n,deform124Layout);
                     mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
                 }
+                if(go&&!go.activeSelf){w.deform127Sent=-1;return;}
+                at=0;
             }
+            if(at==-1)at=0;
             int count=Mathf.Min(n-at,4096);
             mesh.SetVertexBufferData(vertices.AsArray(),at,at,count,0,quiet);
             mesh.SetIndexBufferData(w.cut126.order.AsArray(),at,at,count,quiet);

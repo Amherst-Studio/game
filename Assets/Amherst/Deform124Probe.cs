@@ -217,6 +217,17 @@ namespace Amherst
 
         // Measure the stock protrusion independently of the island and material cuts.
         static void Dent223MirrorSource(Deform124Skin skin,Matrix4x4 frame,Deform126Steel form,ref Bounds left,ref Bounds right){
+            // Stock extremes from the housing, arm and glass. The rally fender vent sits below them.
+            if(form.dent214Sport&&!form.dent223Coupe||form.dent227Body==Cars18.Pickup||form.dent227Body==Cars18.Town){
+                Vector3 min,max;
+                if(form.dent214Sport){min=new Vector3(.9256f,.87336f,.25857f);max=new Vector3(1.16896f,1.01424f,.5971f);}
+                else if(form.dent227Body==Cars18.Pickup){min=new Vector3(.77929f,1.20406f,.89872f);max=new Vector3(1.00169f,1.33448f,.96985f);}
+                else{min=new Vector3(.74682f,.94201f,.3785f);max=new Vector3(.995f,1.141f,.49848f);}
+                right.SetMinMax(min,max);
+                left=right;
+                left.center=new Vector3(-right.center.x+(form.dent227Body==Cars18.Pickup?.00132f:0),right.center.y,right.center.z);
+                return;
+            }
             var points=skin.Rest;
             for(int i=0;i<points.Length;i++){
                 var p=frame.MultiplyPoint3x4(points[i]);
@@ -265,6 +276,8 @@ namespace Amherst
                     }
                     Dent223MirrorCheck($"personal {model}",w.cut126,S.LeftMirror,left,check);
                     Dent223MirrorCheck($"personal {model}",w.cut126,S.RightMirror,right,check);
+                    if(model==0)check(paintL==540*3&&paintR==532*3&&w.cut126.left.Length==2168*3&&w.cut126.right.Length==2160*3,
+                        $"GT complete mirrors {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
                     check(lost==0&&paintL>0&&paintR>0,$"personal {model} housing paint {paintL/3}/{paintR/3}, door loss {lost}");
                 }
                 for(int id=0;id<Cars18.Count;id++){
@@ -320,6 +333,9 @@ namespace Amherst
                             Dent223MirrorSource(skin,Matrix4x4.identity,form,ref left,ref right);
                             Dent223MirrorCheck($"body {id}",w.cut126,S.LeftMirror,left,check);
                             Dent223MirrorCheck($"body {id}",w.cut126,S.RightMirror,right,check);
+                            int expected=id==Cars18.Pickup?206:id==Cars18.Town?232:0;
+                            if(expected!=0)check(w.cut126.left.Length==expected*3&&w.cut126.right.Length==expected*3,
+                                $"body {id} complete mirrors {w.cut126.left.Length/3}/{w.cut126.right.Length/3} expected {expected}");
                             int lost=Dent220DoorLoss(skin,b,out int total);
                             check(total>0&&lost==0&&w.cut126.left.Length>0&&w.cut126.right.Length>0,
                                 $"body {id} painted door faces on mirrors {lost}/{total}, caps {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
