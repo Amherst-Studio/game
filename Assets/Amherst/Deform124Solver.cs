@@ -306,15 +306,18 @@ namespace Amherst
         void Measure(ref Result r){
             float frame=0,wl=0,wr=0,wf=0,wb=0;
             for(int i=0;i<Count;i++){
-                int x=i%5,y=i/5%4,z=i/20;
                 var p=offsets[i];
                 var rounded=new Vector3(Round(p.x),Round(p.y),Round(p.z));
                 if(rounded.sqrMagnitude>nodes[i].limit*nodes[i].limit)
                     rounded=new Vector3((int)(p.x*1000)*.001f,(int)(p.y*1000)*.001f,(int)(p.z*1000)*.001f);
                 offsets[i]=rounded;
                 Deform129Write(6*i,rounded.x);Deform129Write(6*i+2,rounded.y);Deform129Write(6*i+4,rounded.z);
-                float m=Length(rounded);
-                p=rounded;
+            }
+            // Glass stress reads the next row. Use the same millimeters a snapshot restores.
+            for(int i=0;i<Count;i++){
+                int x=i%5,y=i/5%4,z=i/20;
+                var p=offsets[i];
+                float m=Length(p);
                 var pos=Position(bounds,i);
                 if((z==0||z==8)&&y<3){
                     float wt=p.z*p.z;
@@ -347,7 +350,7 @@ namespace Amherst
                 if(z<2||z>6)continue;
                 if(y==3)r.top=Math.Max(r.top,-p.y);
                 if(y>=2&&(z==2||z==6||x==0||x==4||y==3)){
-                    float bend=Math.Max(m,z==6?Length(rounded-offsets[i+20])*.68f:0);
+                    float bend=Math.Max(m,z==6?Length(p-offsets[i+20])*.68f:0);
                     if(bend>frame){frame=bend;r.crack=Position(bounds,i);}
                 }
             }
