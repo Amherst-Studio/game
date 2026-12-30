@@ -58,9 +58,9 @@ namespace Amherst {
 
             readonly Vector2Int[] order;                  // patches around the camera, nearest first
             readonly Dictionary<Vector2Int,Patch> patches=new Dictionary<Vector2Int,Patch>(256);
-            readonly Stack<Patch> spare=new Stack<Patch>(64);
+            readonly Stack<Patch> spare=new Stack<Patch>(288);
             // Oldest first, so a buffer is not written while the graphics card may still be drawing it.
-            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(64);
+            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(288);
             readonly List<Vector2Int> wanted=new List<Vector2Int>(256),gone=new List<Vector2Int>(64);
             readonly Tuft18[][] made;
             readonly int[] count;
@@ -89,6 +89,25 @@ namespace Amherst {
                 order=steps.ToArray();
                 // All that can be in reach, and some that were just passed.
                 keepers=Capacity(far);
+            }
+            Patch Hitch130Patch()=>new Patch{first=new int[kinds],count=new int[kinds]};
+            GraphicsBuffer Hitch130Buffer(){
+                Load13.Hitch130Count(Load13.Hitch130NewBuffer);
+                return new GraphicsBuffer(GraphicsBuffer.Target.Structured,upload.Length,32);
+            }
+            // Reserve the ordinary footprint. A larger view can still grow.
+            internal System.Collections.IEnumerator Hitch130Warm(){
+                int target=keepers+4;
+                int live=0;
+                foreach(var patch in patches.Values)if(patch.tufts!=null)live++;
+                double start=Time.realtimeSinceStartupAsDouble;
+                while(buffers.Count+live<target||spare.Count+patches.Count<target){
+                    if(buffers.Count+live<target)buffers.Enqueue(Hitch130Buffer());
+                    if(spare.Count+patches.Count<target)spare.Push(Hitch130Patch());
+                    if(Time.realtimeSinceStartupAsDouble-start<.002)continue;
+                    yield return null;
+                    start=Time.realtimeSinceStartupAsDouble;
+                }
             }
             internal void Release(){
                 Clear();
@@ -125,7 +144,10 @@ namespace Amherst {
                 // Placement changes with plant quality. Never reuse the other tier's buffers.
                 bool full=gfx15Reach>=1&&town.host!=null&&town.host.FullWoods40;
                 if(lush!=full){Clear();lush=full;}
+                int take130=this==town.grass18?Load13.Hitch130GrassTake:Load13.Hitch130UnderTake;
+                Load13.Hitch130Begin(take130);
                 Take21();planned=false;
+                Load13.Hitch130End(take130);
                 var eye=cam.transform.position;
                 var look=cam.transform.forward;
                 var map=new Vector2(eye.x,-eye.z);
@@ -177,7 +199,7 @@ namespace Amherst {
                 if(hurry>0)hurry--;
                 else{worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
                 if(Valley.Testing&&++frames==240){
-                    Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
+                    if(!Load13.Hitch130Active)Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
                     frames=built=calls=0;sent=weightSum=0;msSum=worst=buildWorst=0;
                 }
             }
@@ -193,7 +215,7 @@ namespace Amherst {
                         var key=wanted[next++];
                         var cell=WorldData.Cell(((Vector2)key+Vector2.one*.5f)*Size);
                         if(patches.ContainsKey(key)||!town.YardCellReady(cell,eye))continue;
-                        now=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                        now=spare.Count>0?spare.Pop():Hitch130Patch();
                         now.key=key;now.cell=cell;now.tile=town.active[cell].tile;now.squares=0;
                         Array.Clear(count,0,kinds);
                     }
@@ -258,7 +280,7 @@ namespace Amherst {
                     var p=ready[i];
                     packets.Push(p);
                     if(patches.ContainsKey(p.key)||!town.active.TryGetValue(p.cell,out var block)||block.tile!=p.tile)continue;
-                    var patch=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                    var patch=spare.Count>0?spare.Pop():Hitch130Patch();
                     patch.key=p.key;patch.cell=p.cell;patch.tile=p.tile;
                     Publish(patch,p.tufts,p.first,p.count,p.total,p.low,p.high);
                 }
@@ -313,7 +335,7 @@ namespace Amherst {
                     // Room for a blade blown sideways, and for the tallest plants.
                     if(this==town.under18&&lush)patch.bounds.SetMinMax(low-new Vector3(1.6f,1,1.6f),high+new Vector3(1.6f,2,1.6f));
                     else patch.bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
-                    patch.tufts=buffers.Count>0?buffers.Dequeue():new GraphicsBuffer(GraphicsBuffer.Target.Structured,most,32);
+                    patch.tufts=buffers.Count>0?buffers.Dequeue():Hitch130Buffer();
                     patch.tufts.SetData(upload,0,0,total);
                     var origin=WorldData.Origin(patch.cell);
                     patch.props.SetBuffer(tuftsId,patch.tufts);

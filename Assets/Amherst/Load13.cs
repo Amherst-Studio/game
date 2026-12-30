@@ -35,7 +35,17 @@ namespace Amherst {
             FabricCopy=105,FabricPaint=106,FabricStand=107,FabricFinish=108,GroundMesh=109,GroundMaps=110,
             Prepare44=111,Stand44=112,Vehicle44=113,Coat44=114,Traveler44=115,Traffic44=116,Pose44=117,
             Finish44=118,ResetWorld44=119,ResetLife44=120,ResetFolk44=121,ResetTraffic44=122,
-            ResetAudio44=123,ResetPlay44=124,ResetJobs44=125,Arrival72=126,Cars75=127,Count=128;
+            ResetAudio44=123,ResetPlay44=124,ResetJobs44=125,Arrival72=126,Cars75=127,
+            Hitch130Glass=128,Hitch130Wait=129,Hitch130Scan=130,Hitch130Retire=131,Hitch130Destroy=132,
+            Hitch130Activate=133,Hitch130Fittings=134,Hitch130Ask=135,Hitch130Shops=136,Hitch130Small=137,
+            Hitch130Pool=138,Hitch130Fill=139,Hitch130Grass=140,Hitch130Under=141,Hitch130Life=142,
+            Hitch130Director=143,Hitch130Cars=144,Hitch130Disputes=145,Hitch130Heads=146,Hitch130Crowd=147,
+            Hitch130Stream=148,Hitch130GrassTake=149,Hitch130UnderTake=150,Hitch130PublishWork=151,
+            Hitch130NewBuffer=152,Hitch130SmallNew=153,Hitch130Queue=154,Hitch130ColdKit=155,Hitch130Pending=156,
+            Hitch130Backlog=157,Hitch130Covered=158,Hitch130Uncovered=159,
+            Hitch131Early=160,Hitch131Control=161,Hitch131Car=162,Hitch131Walker=163,Hitch131View=164,
+            Hitch131After=165,Hitch131Roads=166,Hitch131HudBefore=167,Hitch131HudAfter=168,
+            Hitch131Front=169,Hitch131Upload=170,Hitch131Posts=171,Hitch131Garage=172,Hitch131Soles=173,Count=174;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -51,7 +61,65 @@ namespace Amherst {
             "lake","room-start","room-part","room-seat","resource","intro-fill","intro-ridge","intro-place",
             "fabric-copy","fabric-paint","fabric-stand","fabric-finish","ground-mesh","ground-maps",
             "prepare","stand","vehicle","coat","traveler","traffic","pose","finish",
-            "reset-world","reset-life","reset-folk","reset-traffic","reset-car-audio","reset-play","reset-jobs","arrival72","vehicle-sounds"};
+            "reset-world","reset-life","reset-folk","reset-traffic","reset-car-audio","reset-play","reset-jobs","arrival72","vehicle-sounds",
+            "glass","wait","scan","retireFabric","destroy","activate","fittings68","ask","shops","small","pool","fill",
+            "grass","under","life","director","cars","disputes","heads","crowd","streamWall","grassTake","underTake",
+            "uploadOther","newBuffer","newSmall","queued","coldKit","pending","backlog","farCovered","uncovered",
+            "before-controls","controls-to-tick","vehicle-pose","walker-door-start","finish-walk-camera",
+            "camera-to-late","street-roads","late-to-gear-hud","late-after-gear-hud",
+            "pit-shop-fronts","landmark-upload","stand-posts","garage-ground","footing-to-aim"};
+#if AMHERST_TESTS
+        static long hitch131Bytes,hitch131Reads,hitch131Cursor,hitch131Arrays;
+        static int hitch131Section;
+        internal static void Hitch131Read(long bytes,long arrays){
+            System.Threading.Interlocked.Add(ref hitch131Arrays,arrays);
+            System.Threading.Interlocked.Add(ref hitch131Bytes,bytes);
+            System.Threading.Interlocked.Increment(ref hitch131Reads);
+        }
+        internal static long Hitch131Arrays=>System.Threading.Interlocked.Read(ref hitch131Arrays);
+        internal static long Hitch131Bytes=>System.Threading.Interlocked.Read(ref hitch131Bytes);
+        internal static long Hitch131Reads=>System.Threading.Interlocked.Read(ref hitch131Reads);
+
+        // These boundaries live in different components. Skip a missing boundary on paused frames.
+        internal static void Hitch131Start(int part,long stamp){
+            hitch131Section=part;hitch131Cursor=stamp;
+        }
+        internal static void Hitch131Step(int part,int next,long stamp=0){
+            if(!Hitch130Active||hitch131Section!=part)return;
+            if(stamp==0)stamp=Stopwatch.GetTimestamp();
+            Ms[part]+=(stamp-hitch131Cursor)*Scale;Calls[part]++;
+            Hitch131Start(next,stamp);
+        }
+        internal static bool Hitch130Active;
+        static readonly long[] hitch130Start=new long[Count],hitch130Cycles=new long[Count];
+        internal static readonly double[] Hitch130Cpu=new double[Count];
+        static bool Hitch130Clock(int k)=>k==Hitch130Stream||k==Hitch130Grass||k==Hitch130Under;
+#else
+        internal const bool Hitch130Active=false;
+#endif
+        [Conditional("AMHERST_TESTS")]
+        internal static void Hitch130Begin(int k){
+#if AMHERST_TESTS
+            if(!Hitch130Active)return;
+            hitch130Start[k]=Stopwatch.GetTimestamp();
+            if(Hitch130Clock(k))hitch130Cycles[k]=Cycles();
+#endif
+        }
+        [Conditional("AMHERST_TESTS")]
+        internal static void Hitch130End(int k){
+#if AMHERST_TESTS
+            if(!Hitch130Active)return;
+            if(Hitch130Clock(k))Hitch130Cpu[k]+=(Cycles()-hitch130Cycles[k])*CyclesToMs();
+            Ms[k]+=(Stopwatch.GetTimestamp()-hitch130Start[k])*Scale;
+            Calls[k]++;
+#endif
+        }
+        [Conditional("AMHERST_TESTS")]
+        internal static void Hitch130Count(int k,int n=1){
+#if AMHERST_TESTS
+            if(Hitch130Active)Calls[k]+=n;
+#endif
+        }
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];
@@ -87,6 +155,16 @@ namespace Amherst {
         }
         internal static void End(int k,long from){
             if(from==0)return;
+#if AMHERST_TESTS
+            if(Hitch130Active){
+                if(k==Tick){
+                    Hitch131Step(Hitch131Control,0,from);
+                    Hitch131Start(Hitch131Car,Stopwatch.GetTimestamp());
+                }else if(k==Late){
+                    Hitch131Step(Hitch131After,0,from);
+                }else if(k==Stream)Hitch131Start(Hitch131Roads,Stopwatch.GetTimestamp());
+            }
+#endif
             Ms[k]+=Busy?(Cycles()-from)*CyclesToMs():(Stopwatch.GetTimestamp()-from)*Scale;Calls[k]++;
         }
         internal static void Clear(){Array.Clear(Ms,0,Count);Array.Clear(Calls,0,Count);}
