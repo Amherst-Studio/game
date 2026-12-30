@@ -13,6 +13,7 @@ namespace Amherst
         internal float dent152Axle,dent152Radius,dent156InnerTread;
         internal int flags;
         internal bool dent214Sport,dent223Coupe;
+        internal int dent227Body;
         float dent220Front,dent220Rear,dent220Left,dent220Right;
         // The first panel can start as soon as the solver finishes.
         internal void Deform129Finish(S.Result result){

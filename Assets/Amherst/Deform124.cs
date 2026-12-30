@@ -406,7 +406,8 @@ namespace Amherst
                 if(!flush&&w.dent156LayerFrame==Time.frameCount)return false;
                 Deform129Mark(step>=2&&step<=5?Deform129Step.Drop:Deform129Step.Layers);
                 if(w.cutNeeded126&&Deform126Upload(w,body,step)){
-                    if(step==0&&w.cut126.black.Length>0||step==6&&w.cut126.deform127Glass.Length>0)
+                    if(step==0&&w.cut126.black.Length>0||step==1&&w.cut126.hood.Length>0||
+                        step==6&&w.cut126.deform127Glass.Length>0||step==7&&w.cut126.deform127Lens.Length>0)
                         w.dent156LayerFrame=Time.frameCount;
                     if(w.deform129Piece!=null)w.dent156LayerFrame=Time.frameCount;
                     if(w.deform127Sent==0)w.cursor++;
@@ -460,6 +461,8 @@ namespace Amherst
                     Move10Compile56((System.Action<MeshRenderer,Crash8Shape_>)Dent214Mirror);
                     break;
                 case 3:
+                    Move10Compile56((System.Func<Deform124Worker,Crash8Shape_,int,bool>)Deform126Upload);
+                    Move10Compile56((System.Action<Deform124Worker,Crash8Layer,NativeList<Deform126Vertex>,bool>)Deform127Overlay);
                     Move10Compile56((System.Action<Wreck31Record,Deform124Patch,Crash8Blow>)Deform124Queue);
                     Move10Compile56((System.Action<Deform124Worker,int>)Deform124Start);
                     Move10Compile56((System.Func<Wreck31Car,Bounds>)Deform124Bounds);

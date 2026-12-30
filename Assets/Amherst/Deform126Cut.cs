@@ -152,8 +152,15 @@ namespace Amherst
             v.point+=v.normal*.005f;
             output.deform127Lens.Add(v);
         }
+        // The pickup neck ends at 0.778 m. The mount reaches 0.7762 m.
+        static bool Dent227Pickup(Vector3 p)=>Math.Abs(p.x)>.777f&&p.y>1.20f&&p.y<1.34f&&p.z>.89f&&p.z<.98f;
         public void Execute(){
             int good=0,bad=triangles.Length;
+            bool gt=form.dent214Sport&&!form.dent223Coupe;
+            bool pickup=form.dent227Body==Cars18.Pickup;
+            bool measured=gt||pickup||form.dent227Body==Cars18.Town;
+            var release=form;
+            if(measured)release.flags&=~(S.LeftMirror|S.RightMirror);
             var crack=form.bend.crack;
             for(int t=0;t<triangles.Length;t+=3){
                 int i=triangles[t],j=triangles[t+1],k=triangles[t+2];
@@ -167,9 +174,9 @@ namespace Amherst
                     var w=frame.MultiplyPoint3x4(rest[triangles[face+2]]);
                     if(pane)gone=form.Gone((u+v+w)/3,Vector3.Cross(v-u,w-u).normalized);
                     else{
-                        torn=form.Tear((u+v+w)/3,lens);
+                        torn=release.Tear((u+v+w)/3,lens);
                         // The largest mirror face can be the stalk inside the window frame.
-                        if(torn==0&&dent152Outboard[i]>=0){
+                        if(!measured&&torn==0&&dent152Outboard[i]>=0){
                             int tip=form.Tear(frame.MultiplyPoint3x4(rest[dent152Outboard[i]]),lens);
                             if(tip==S.LeftMirror||tip==S.RightMirror)torn=tip;
                         }
@@ -177,12 +184,25 @@ namespace Amherst
                 }
                 // Some cars weld the lamp and mirror to the shell. Only release the outboard cap.
                 if(!pane&&dent151Island[i]<0){
-                    int cap=form.Tear(a,lens);
-                    if(cap!=0&&cap==form.Tear(b,lens)&&cap==form.Tear(c,lens))torn=cap;
+                    int cap=release.Tear(a,lens);
+                    if(cap!=0&&cap==release.Tear(b,lens)&&cap==release.Tear(c,lens))torn=cap;
                 }
                 if(!pane){
+                    if(measured&&(form.flags&(S.LeftMirror|S.RightMirror))!=0){
+                        int bit=a.x<0?S.LeftMirror:S.RightMirror;
+                        if((form.flags&bit)!=0){
+                            if(pickup){
+                                if(Dent227Pickup(a)&&Dent227Pickup(b)&&Dent227Pickup(c))torn=bit;
+                            }else if(dent152Outboard[i]>=0){
+                                // All three GT tips clear the door's 1.110 m edge. The arms curve back in.
+                                var tip=frame.MultiplyPoint3x4(rest[dent152Outboard[i]]);
+                                if(gt?Math.Abs(tip.x)>1.13f&&tip.y>.96f&&tip.z>.25f&&tip.z<.30f:
+                                    Math.Abs(tip.x)>.844f&&tip.y>.9f&&tip.z>.37f&&tip.z<.5f)torn=bit;
+                            }
+                        }
+                    }
                     bool mirror=torn==S.LeftMirror||torn==S.RightMirror;
-                    if(mirror){
+                    if(mirror&&!measured){
                         int tip=dent152Outboard[i];
                         if(tip>=0){
                             if(Math.Abs(frame.MultiplyPoint3x4(rest[tip]).x)<form.width+.012f)torn=0;
