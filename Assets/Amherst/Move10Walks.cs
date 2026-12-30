@@ -34,6 +34,16 @@ namespace Amherst
         int m10GridAge;
         Vector2 m10GridAt=new Vector2(1e9f,0);
 
+#if ENABLE_MONO
+        internal void Flight168WarmGrids(Vector2 p){
+            if(m10Walks!=null)return;
+            Move10Around(p);
+            // Streaming can change the floors before the first real step.
+            m10GridAge=120;
+            m10Walks.ok=m10Floors.ok=false;
+        }
+#endif
+
         // Once a step, from the walker. Rebuilt after 3 m, or now and then as cells stream.
         internal void Move10Around(Vector2 p){
             if(++m10GridAge<120&&Mathf.Abs(p.x-m10GridAt.x)<3&&Mathf.Abs(p.y-m10GridAt.y)<3)return;

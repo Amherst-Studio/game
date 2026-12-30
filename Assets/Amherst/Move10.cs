@@ -666,10 +666,13 @@ namespace Amherst
                 if(hit)m10Vel*=.85f;
                 // Caught a ledge on the way: Space held near a climbable edge grabs it.
             }
+            Door149Split("air travel");
             if(Swim21Plunge())return;
+            Door149Split("air plunge check");
             if(m10Peak-from<3&&m10Peak-m10Y>=3&&walker)PlayerBody76("falling",walker.position);
             if(m10Vy<=0){
                 float under=Move10Top(player,from,from+.12f,.1f);
+                Door149Split("air support");
                 if(m10Y<=under){
                     m10Y=under;
                     Move10Touchdown(m10Peak-under);
@@ -678,6 +681,7 @@ namespace Amherst
         }
         void Move10Touchdown(float fall){
             if(Move10Thin(player,m10Y)&&Move10OffThin())return;
+            Door149Split("landing width");
             m10Fall=fall;m10LastLandFall=fall;m10Vy=0;m10Time=0;
             m10ViewY=m10Y;
             // Nowhere a person may stand: the nearest place that is.
@@ -690,6 +694,7 @@ namespace Amherst
                 }
                 if(!found){Move10Restore("landed out of bounds");return;}
             }
+            Door149Split("landing clearance");
             float speed=m10Vel.magnitude;
             if(fall>7){
                 bool handled=false;
@@ -710,8 +715,10 @@ namespace Amherst
             Weight134Touch=fall>1.15f&&(m10State==M10.Land||m10State==M10.Stagger);
             if(m10State==M10.Ground&&fall>1.15f)Weight134Landing(fall);
             m10LastLandKind=m10State==M10.Ground?M10.Land:m10State;   // a run-on counts as a landing
+            Door149Split("landing response");
             if(walker!=null){
                 Footfall(-1,walker.position);
+                Door149Split("landing footfall");
                 if(fall>1.65f&&fall<=Street13FallFree)PlayerBody76("landing",walker.position);
             }
         }
@@ -754,7 +761,9 @@ namespace Amherst
                 m10Vel=Vector2.MoveTowards(m10Vel,default,dt*(m10State==M10.Stagger?3:9));
                 covered=Move10Travel(m10Vel*dt,false,out _);
             }
+            Door149Split("recovery travel");
             float under=Move10Top(player,m10Y,m10Y+M10Step,.05f);
+            Door149Split("recovery support");
             if(under<m10Y-.46f){m10State=M10.Air;m10Time=0;m10Vy=0;m10Peak=m10Y;return covered;}
             m10Y=under;
             // A soft landing may spring straight into the next jump.
@@ -765,6 +774,7 @@ namespace Amherst
                 Weight134Touch=false;
                 m10State=M10.Ground;m10Time=0;
                 if(hard)Weight134Landing(m10Fall);
+                Door149Split("recovery to ground");
             }
             return covered;
         }

@@ -71,7 +71,7 @@ namespace Amherst
         delegate Vector2 Step162Slide(Vector2 at,Vector2 move,float y,float step,out bool hit);
         delegate void Step162People(Vector2 from,Vector2 to,ref bool blocked);
         delegate ReadOnlySpan<int> Step162Nearby(Vector2 p,float radius);
-        const int Weight134Slices=9;
+        const int Weight134Slices=13;
         int Weight134Prepared;
 
         System.Collections.IEnumerator Weight134Warm(){
@@ -171,6 +171,45 @@ namespace Amherst
                     }
                     mover.Advance(1f/30,default,new Weight134Ground(Weight134Surface.Asphalt));
                     mover.React(default,default,1f/30);
+                    break;
+                case 9:
+                    // Exercise input transitions on a copy so no command reaches the player.
+                    Weight134Action order=default;
+                    order.Elapse(1f/30);
+                    order.Crouch(true,1f/30);
+                    var bearing=Weight134Body.Forward(0);
+                    order.Plan(bearing,false);
+                    order.Push(bearing,true,1f/30);
+                    order.Cancel();
+                    Weight134Body rested=default;
+                    Weight134EffortNow(ref rested);
+                    Move10Compile56((Func<float>)Swim21Drag);
+                    Move10Compile56((Func<float>)Swim21Immersion);
+                    Move10Compile56((Func<float,float>)Hoops21Host.Hoops21Speed);
+                    break;
+                case 10:
+                    // Allocate the two triangle grids before the first walk.
+                    town.Flight168WarmGrids(player);
+                    town.Weight134Run(player,Direction(bodyAngle),out _);
+                    Weight134Under(player);
+                    break;
+                case 11:
+                    // Prime the shared bins without resolving contacts or pushing anyone.
+                    NearPeople22(player,1.27f);
+                    Move10Compile56((Func<Vector2,bool>)Weight134HoldEdge);
+                    Move10Compile56((Func<Vector2,float,bool>)Move10Thin);
+                    Move10Compile56((Func<Vector2,float,float,bool>)Move10Supported);
+                    Move10Compile56((Func<bool>)Swim21Plunge);
+                    Move10Compile56((Func<float,float,bool>)Walk12Land);
+                    break;
+                case 12:
+                    Move10Compile56((Action<float>)Weight134Landing);
+                    Move10Compile56((Action<Vector2,float,float,float,bool>)Weight134Impact);
+                    Move10Compile56((Action<int,Vector3>)Footfall);
+                    Move10Compile56((Action<Vector3,Valley.Ground,float>)Stride82);
+                    Weight134Body landing=default;
+                    landing.Reset(0,default);
+                    landing.Impulse(default,0,.4f);
                     break;
             }
             Weight134Prepared=slice+1;
