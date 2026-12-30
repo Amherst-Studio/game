@@ -344,6 +344,8 @@ void Glass18Cherry(Glass18Ray i,out float3 paint,out float3 glow){
 
 void Glass18Places(float kind,Glass18Ray i,out float3 paint,out float3 glow){
   bool classroom=Glass18Is(kind,GLASS18_CLASS),houseMode=Glass18Is(kind,GLASS18_HOUSE),market=!classroom&&!houseMode;
+  // Perspective interpolation can put a constant shop ID on either side of a room boundary.
+  if(market && i.pane.x >= 999.5) i.pane.x=round(i.pane.x);
   float s=dot(i.world,i.tangent),h=i.pane.y;
   float2 here=float2(s,h);
   // Two distances behind the glass give the lights and the displays different parallax.
