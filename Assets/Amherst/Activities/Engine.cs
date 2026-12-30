@@ -329,7 +329,7 @@ namespace Amherst.Activities {
                 if(c.Is==Is.Posts)ok=Heist29Posts(c,i,dt);
                 else if(c.OneShot)ok=met[i]=met[i]||Once(c);
                 else if(!(True(c)^c.Not)){needHold[i]=0;ok=false;if(Missing<0&&(c.Is==Is.In||c.Is==Is.Drive||c.Is==Is.Foot))Missing=(int)c.Is;}
-                else{if(needHold[i]<c.Hold)needHold[i]+=dt;ok=needHold[i]>=c.Hold;if(c.Hold>0&&c.Is!=Is.Near)Holding=MathF.Max(Holding,MathF.Min(1,needHold[i]/c.Hold));}
+                else{if(needHold[i]<c.Hold)needHold[i]+=dt;ok=needHold[i]>=c.Hold;if(c.Hold>0)Holding=MathF.Max(Holding,MathF.Min(1,needHold[i]/c.Hold));}
                 all&=ok;
             }
             for(int k=0;k<CastCount;k++)if(In.Actors[k].Here)fresh[k]=false;

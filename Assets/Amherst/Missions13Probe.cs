@@ -35,7 +35,7 @@ namespace Amherst
         bool missions13ProbeReal,missions13ProbeShook;
 
         partial void Missions13ProbeStart(){
-            if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
+            if(testing&&(Valley.Has("-missions13Probe")||Valley.Has("-hint132Probe")))StartCoroutine(Missions13ProbeTake());
         }
         // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
         IEnumerator Missions13Clock(){
@@ -110,7 +110,8 @@ namespace Amherst
             // Test mode keeps the old walk; players have the new one.
             move10Known=true;move10On=true;
             string only=Missions13Value("-missions13Only");
-            if(Valley.Has("-missions13Places"))yield return Missions13Places();
+            if(Valley.Has("-hint132Probe"))yield return Hint132Probe();
+            else if(Valley.Has("-missions13Places"))yield return Missions13Places();
             else if(Valley.Has("-missions13Reach"))yield return Missions13Reach(only);
             else if(Missions13Value("-missions13Why")!=null)yield return Missions13Why(Missions13Value("-missions13Why"));
             else if(only!=null){
@@ -144,6 +145,44 @@ namespace Amherst
             Debug.Log($"AMHERST missions13 probe done: {missions13ProbeFails} failed");
             Application.Quit(missions13ProbeFails==0?0:3);
         }
+        // -amherstTest -detail -hint132Probe uses the first delivery and the normal input robot.
+        IEnumerator Hint132Probe(){
+            var e=missions13;
+            int job=missions13Book.Find("slice");
+            missions13ProbeId="slice";
+            Missions13Unlock(job);e.Times[job]=0;
+            yield return Missions13Open(job);
+            bool started=e.State==A13.State.Running&&e.Now.Index==job&&e.StepIndex==0;
+            Missions13Check(started,"hint132 took the pies on foot");
+            if(!started)yield break;
+            Missions13Check(walking&&e.Missing==(int)A13.Is.Drive&&Hint132Travel()==Hint132Car&&
+                !Pad16.Text(Hint132Car).Contains("{"),"hint132 bound car prompt");
+            Missions13Check(Missions13Listener()<0,"hint132 no dead Talk beside the giver");
+            yield return Missions13Enter();
+            yield return Missions13Wait(1);
+            bool doors=e.State==A13.State.Running&&e.StepIndex==1&&e.Missing<0;
+            Missions13Check(doors,"hint132 car prompt cleared at the wheel");
+            if(!doors)yield break;
+            Collect31();
+            int stops=0;
+            foreach(var m in marks31)if(m.kind==Kind31.Goal&&m.description==ActiveMark74().description&&
+                m.description.Contains("Stay parked"))stops++;
+            Missions13Check(stops==3,"hint132 map and phone agree",stops+" stops");
+            var target=e.Markers[0];
+            bool held=false,cleared=false;
+            var trip=StartCoroutine(Missions13Act13());
+            float end=missions13ProbeClock+90;
+            while(e.State==A13.State.Running&&missions13ProbeClock<end){
+                if(e.Count>0){cleared=Hint132Step()==null;break;}
+                if(e.Holding>0&&Hint132Step()=="Stay stopped until the bar fills"&&
+                   (player-new Vector2(target.X,target.Y)).sqrMagnitude<=target.Radius*target.Radius)held=true;
+                yield return null;
+            }
+            StopCoroutine(trip);
+            Missions13LetGo();
+            Missions13Check(held&&cleared,"hint132 hold shown then cleared after delivery","held="+held+" count="+e.Count);
+        }
+
         // Mark what an activity waits for as done, for a run of one.
         void Missions13Unlock(int at){
             var e=missions13;var a=missions13Book.Activities[at];

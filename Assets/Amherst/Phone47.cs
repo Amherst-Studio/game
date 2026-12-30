@@ -82,12 +82,13 @@ namespace Amherst
             Word14(clear?clearHint47:prompt31,12,452,212,27,13,Green14,true,TextAnchor.MiddleCenter);
         }
 
-        static bool Same47(in Mark31 a,in Mark31 b)=>a.kind==b.kind&&a.id==b.id&&a.name==b.name&&(a.Story||(a.at-b.at).sqrMagnitude<100);
+        static bool Same47(in Mark31 a,in Mark31 b)=>a.kind==b.kind&&a.id==b.id&&a.name==b.name&&(a.Story||a.kind==Kind31.Event&&!a.yard&&!b.yard&&b.objective||(a.at-b.at).sqrMagnitude<100);
         int Index47(in Mark31 m)=>m.Story?missions13Book.Find(m.id):-1;
         Mark31 quest74;
         bool HasQuest74=>quest74.name!=null;
         bool present74;
         int actionFrame74=-1,returnFrame74=-1;
+        bool Hint132Event=>QuestOn84&&(uint)eventRim31<marks31.Count&&marks31[eventRim31].kind==Kind31.Event;
         bool SideRunning74=>!Running74&&Side15Host.Events16SideBusy;
         bool Running74=>missions13?.State==Activities.State.Running;
         int tab74=1,filter74;
@@ -204,11 +205,12 @@ namespace Amherst
             }else if(mark.open)Toggle74(mark);
         }
         int GiverIndex74(){
-            if(SideRunning74)return -1;
+            if(SideRunning74||Hint132Event)return -1;
             int i=Running74?missions13.Now.Index:Index47(quest74);
             return i>=0&&missions13Book.Activities[i].Giver>=0?i:-1;
         }
         Mark31 ActiveMark74(){
+            if(Hint132Event)return marks31[eventRim31];
             if(SideRunning74){
                 var side=Side15Host.Active74(out _,out _,out _);
                 side.d2=(side.at-player).sqrMagnitude;
@@ -217,7 +219,7 @@ namespace Amherst
             if(!Running74)return quest74;
             var e=missions13;var a=e.Now;
             var at=e.MarkerCount>0?new Vector2(e.Markers[0].X,e.Markers[0].Y):player;
-            return new Mark31{at=at,name=a.Texts[a.Title],description=e.GoalText,reward=Reward31(a),open=true,d2=(at-player).sqrMagnitude};
+            return new Mark31{at=at,name=a.Texts[a.Title],description=Hint132Goal(),reward=Reward31(a),open=true,d2=(at-player).sqrMagnitude};
         }
     }
 }

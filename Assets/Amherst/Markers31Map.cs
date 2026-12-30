@@ -123,7 +123,7 @@ namespace Amherst
                     rewardKey31=m.reward;doneKey31=m.done;
                     titleKey31=m.name;detailKey31=m.description;
                     title31.text=(m.Story?m.Category+"   /   ":"")+m.name+(m.giver!=null?"   /   "+m.giver:"")+"   /   "+m.reward+(m.done?"   /   Done":"");
-                    line31.text=m.description;
+                    line31.text=Pad16.Text(m.description);
                 }
                 float w=i5aViewport.contentRect.width,h=i5aViewport.contentRect.height;
                 // Keep the wrapped card between the legend and the bottom controls.
@@ -201,7 +201,7 @@ namespace Amherst
         int JournalCount31(){
             Collect31();
             if(tab74==3)return 0;
-            if(tab74==0)return Running74||SideRunning74||present74?(GiverIndex74()>=0?4:3):1;
+            if(tab74==0)return Hint132Event?2:Running74||SideRunning74||present74?(GiverIndex74()>=0?4:3):1;
             if(journalFrame31==Time.frameCount)return journal31.Count;
             journalFrame31=Time.frameCount;
             ref int focus=ref focus14[(int)Screen14.Journal];
@@ -323,7 +323,7 @@ namespace Amherst
             if(giver>=0)GiverFace47(giver,108);
             else if(m.giver!=null)Word14(m.giver,17,108,202,40,15,White14,true,wrap:true);
             Word14(m.name,17,150,202,36,14,Gold,true,TextAnchor.MiddleLeft,true);
-            Word14(m.description,17,187,202,72,13,White14,false,TextAnchor.UpperLeft,true);
+            Word14(Pad16.Text(m.description),17,187,202,72,13,White14,false,TextAnchor.UpperLeft,true);
             int done=Running74?Mathf.Max(0,missions13.StepIndex):0;
             int total=Running74?missions13.Now.Steps.Length:1;
             string timer=Running74&&missions13.TimeLeft>=0?missions13Clocked:"No timer";
@@ -332,12 +332,12 @@ namespace Amherst
                 timer=sideTime??"No timer";
             }
             if(step74!=done||total74!=total){step74=done;total74=total;steps74=done+" done   /   "+(total-done)+" left";}
-            Word14(steps74,17,260,134,23,12,White14,true);
-            Word14(timer,127,260,92,23,11,Dim14,false,TextAnchor.MiddleRight);
+            Word14(Hint132Event?"In progress":steps74,17,260,134,23,12,White14,true);
+            if(!Hint132Event)Word14(timer,127,260,92,23,11,Dim14,false,TextAnchor.MiddleRight);
             Word14(m.reward,17,284,122,23,13,Green14,true);
             Word14(Running74&&missions13.MarkerCount==0?"Here":Distance74(6,m.d2),139,284,80,23,13,White14,false,TextAnchor.MiddleRight);
             for(int k=0;k<count;k++){
-                int action=k==count-1?3:k;
+                int action=k==count-1&&!Hint132Event?3:k;
                 string label=action!=3?actions74[action]:!Running74&&!SideRunning74?"Untrack":Time.unscaledTime<confirmUntil74?"Confirm give up":actions74[action];
                 Chip74(k,label,12,319+42*k,212,k==f);
             }

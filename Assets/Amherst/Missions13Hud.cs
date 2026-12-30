@@ -199,7 +199,7 @@ namespace Amherst
                 Fill(26,y,330,104,missions13Shade);Fill(26,y,3,104,Mint);
                 Text(missions13Kicker,42,y+4,306,20,12,Mint,bold);
                 Text(e.GoalText,42,y+24,304,54,16,Milk,bold,TextAnchor.UpperLeft,true);
-                if(e.Missing>=0)Text(e.Missing==(int)A13.Is.Foot?"Get out":"Back to the vehicle",42,y+78,200,20,14,Gold,bold);
+                if(e.Missing>=0)Text(Pad16.Text(Hint132Travel()),42,y+78,e.Of>0?194:304,20,14,Gold,bold);
                 if(e.Of>0)Right(missions13Counted,236,y+78,108,20,14,Milk,bold);
                 y+=108;
                 if(missions13Aiming){Missions13Direction(y);y+=38;}
@@ -260,7 +260,7 @@ namespace Amherst
                         missions13Prompt="{Use} Talk to "+missions13Book.People[a.Giver].Name;
                     }
                     prompt=missions13Prompt;
-                }else if(Missions13Listener()>=0)prompt="{Use} Talk";
+                }else if(e.State==A13.State.Running)prompt=Hint132Step();
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0&&e.State==A13.State.Idle){

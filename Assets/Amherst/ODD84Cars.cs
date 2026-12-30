@@ -235,7 +235,8 @@ namespace Amherst
                 };
             }
             internal override string Prompt(Homecoming g)=>!Reach(g)?"":host.events16Phase switch{
-                0=>!Ready(g)?"Leader: park at the curb and step out {EnterExit}":"{Use} Hand over keys   hold {Use} Check his slippers",
+                0=>!Ready(g)?(!g.Events16Afoot?"Leader: park at the curb and step out":
+                    !g.AvailableOdd84?"Leader: bring your own working car":"Park by the curb within 18 m"):"{Use} Hand over keys   hold {Use} Check his slippers",
                 1=>"Kitchen closed   hold {Use} Call his bluff",
                 2=>"{Use} Pound on the window",
                 _=>"{Use} Demand your keys"

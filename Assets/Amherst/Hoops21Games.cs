@@ -195,10 +195,17 @@ namespace Amherst
             bool spent=hoops21UseSpent;
             if(press){hoops21Hold=0;hoops21UseSpent=spent=false;}
             if(down)hoops21Hold+=dt;
-            if(!afoot||game.Hoops21Inspecting||game.Events16Clean||game.Events16PhoneUp||game.Events16PhoneOver||game.Hoops21InMenu||Pad16.Lost||Hoops21OthersWantE()){
+            if(game.Hoops21Inspecting||game.Events16Clean||game.Events16PhoneUp||game.Events16PhoneOver||game.Hoops21InMenu||Pad16.Lost||Hoops21OthersWantE()){
                 hoops21UseSpent=true;return;
             }
-            bool tap=release&&!spent&&hoops21Hold<.45f;
+            if(!afoot){
+                if(press&&hoops21Body!=null&&!game.Events16Afoot){
+                    var b=hoops21Body.position;
+                    if((me-new Vector2(b.x,-b.z)).sqrMagnitude<9)game.Hint132Notice(Homecoming.Hint132Walk);
+                }
+                hoops21UseSpent=true;return;
+            }
+            bool tap=release&&!spent&&hoops21Hold<.5f;
             bool held=down&&!spent&&hoops21Hold>=.5f;
             Hoops21Labels();
             bool mine=false;
@@ -239,7 +246,9 @@ namespace Amherst
                 }
             }else if(hoops21Body!=null&&hoops21State!=Hoops21Ball.Theirs){
                 var at=hoops21Body.position;
-                if((new Vector2(at.x,-at.z)-me).sqrMagnitude<1.4f*1.4f&&at.y<game.Hoops21Ground(me)+1.6f){
+                float gap=(new Vector2(at.x,-at.z)-me).sqrMagnitude;
+                if(press&&gap<9&&gap>=1.4f*1.4f)game.Hint132Notice("Step closer to the ball   {Use}");
+                if(gap<1.4f*1.4f&&at.y<game.Hoops21Ground(me)+1.6f){
                     mine=true;
                     if(game.QuestOn84){
                         if(press)game.RefuseOdd84(Homecoming.LaneOdd84.Hoops);
@@ -265,7 +274,7 @@ namespace Amherst
             var game=hoops21Game;
             if(pick==0){hoops21Mode=Hoops21Mode.None;return;}
             if(pick==3){hoops21Mode=Hoops21Mode.None;Hoops21Drop();return;}
-            if(Hoops21Busy()){Valley.Toast("Not while you're busy");hoops21Mode=Hoops21Mode.None;return;}
+            if(Hoops21Busy()){Valley.Toast(game.StreetStars>0?"Lose the police first":game.QuestOn84?game.Busy84:game.Hoops21Down?"Get back up first":"Finish the current job first");hoops21Mode=Hoops21Mode.None;return;}
             if(pick==1){Hoops21WorldBegin();return;}
             if(!hoops21OppHere){Valley.Toast("Nobody's here. Coach: 7 to 11 AM. Students: 2 to 7 PM.",4);return;}
             if(game.StreetCash<5){Valley.Toast("HORSE costs at least $5");return;}

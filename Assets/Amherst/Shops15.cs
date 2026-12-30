@@ -282,7 +282,21 @@ namespace Amherst
             if(!Shops15CanHint()||Valley.Testing&&!shops15Probe&&!Pad16.Testing){shops15Near=-1;return;}
             bool hadHint=shops15Near>=0;
             shops15Near=Rooms19ShopFilter(Shops15Find());
-            if(shops15Near<0)return;
+            if(shops15Near<0){
+                var g=shops15Game;
+                if(!g.Shops15Walking&&g.I3MenuTap(Cmd.Interact)&&!Rooms19Host.WantsE&&!g.Events16MissionWantsE){
+                    foreach(var p in Shops15Places.All){
+                        if(p.kind==Shops15Places.Garage&&(p.park-g.Shops15Player).sqrMagnitude<Shops15CarReach*Shops15CarReach){
+                            g.Hint132Notice(g.StreetInOtherCar||g.Shops15LoanCar?"Bring your own car for service":Homecoming.Hint132Stop);
+                            break;
+                        }
+                        if((p.door-g.Shops15Player).sqrMagnitude<Shops15Reach*Shops15Reach){
+                            g.Hint132Notice(Homecoming.Hint132Walk);break;
+                        }
+                    }
+                }
+                return;
+            }
             if(shops15Game.QuestOn84){
                 shops15Near=-1;
                 if(shops15Game.I3MenuTap(Cmd.Interact))shops15Game.RefuseOdd84(Homecoming.LaneOdd84.Shop);

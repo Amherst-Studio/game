@@ -203,6 +203,7 @@ namespace Amherst
         }
         void CandidoStep(float dt){
             var man=candidoMan;bool e=walking&&I1Tap(Cmd.Interact);
+            if(!walking&&(player-man.at).sqrMagnitude<25&&I1Tap(Cmd.Interact))Hint132Notice(Hint132Walk);
             if(candidoBeat==CandidoBeat.Waiting){
                 var v=player-man.at;
                 if(v.sqrMagnitude<64)man.facing+=Mathf.Clamp(Angle(man.facing,WorldData.Heading(v)),-3*dt,3*dt);
