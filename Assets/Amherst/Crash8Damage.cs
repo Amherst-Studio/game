@@ -33,7 +33,7 @@ namespace Amherst
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
             public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
             public Transform root;
-            internal MeshRenderer flap126,gap126,metal126;
+            internal MeshRenderer flap126,gap126;
             internal Vector3 pin126,last126;
             internal float sprung126;
             internal Transform parent126;
@@ -417,7 +417,7 @@ namespace Amherst
             var value=state.result;
             state.meshBytes=0;body.deepest=value.peak;
             foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
-            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.black.Length+w.cut126.steel.Length+w.cut126.hood.Length+
+            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.black.Length+w.cut126.hood.Length+
                 w.cut126.deform127Glass.Length+w.cut126.deform127Lens.Length);
             if(body.personal){
                 if(w.job.patch.count>0)body.hits++;

@@ -56,7 +56,7 @@ namespace Amherst
             Deform124Impact(target,patch,Wreck31Damage.Energy(dv),-1);
             deform129Times[row,(int)Deform129Step.Impact]+=(Watch.GetTimestamp()-start)*1000.0/Watch.Frequency;
         }
-        void Deform129Report(string name,int delay,System.Action<bool,string> check){
+        double Deform129Report(string name,int delay,System.Action<bool,string> check){
             deform129Tracing=false;
             double peak=0;
             string culprit="none";
@@ -92,6 +92,7 @@ namespace Amherst
             check(count<=Deform129Rows&&peak>0&&peak<=1.5,
                 $"{name} impact and queue peak={peak:F3} ms frames={count-1} {culprit}");
             if(name!="garage")check(delay>=0&&delay<=2,$"{name} latest first dent={delay} frames");
+            return peak;
         }
 
         static void Deform129Verify(Deform124State state,string name,System.Action<bool,string> check){
@@ -191,8 +192,8 @@ namespace Amherst
                         var form=Deform126Form(record);
                         form.Deform129Finish(state.result);
                         skin.Schedule(w.job,form);glass.Schedule(w.job,form);
-                        w.handle=skin.Cut126(form,w.cut126,false,false,true,true,default);
-                        w.handle=glass.Cut126(form,w.cut126,true,false,false,false,w.handle);
+                        w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
+                        w.handle=glass.Cut126(form,w.cut126,true,false,false,w.handle);
                         yield return null;
                         w.handle.Complete();
                         int removed=0;
@@ -208,12 +209,108 @@ namespace Amherst
                                 $"body {id} side {depth:F3} m, glass faces lost {removed}");
                         }else if(test==2){
                             check((form.flags&S.Grille126)!=0&&w.cut126.bulbL.Length+w.cut126.bulbR.Length>0,
-                                $"body {id} broken grille, hood faces {w.cut126.hood.Length/3}");
+                                $"body {id} grille damage and loose light");
                         }else check(removed>0&&state.result.top>.12f&&state.result.cage<=.02801f,
                             $"body {id} roof {state.result.top:F3} m, glass faces lost {removed}");
                     }
                 }
             }finally{w.Dispose();}
+        }
+
+        static void Dent151Measure(Deform124Skin skin,ref float stretch,ref int needles){
+            var rest=skin.Rest;var work=skin.Work;var index=skin.Triangles;
+            var edges=new System.Collections.Generic.Dictionary<(int,int),int>();
+            var before=new Vector3[index.Length/3];var after=new Vector3[before.Length];
+            var bad=new bool[before.Length];
+            float peak=stretch;
+            void Edge(int i,int j,int face){
+                float sq=(rest[i]-rest[j]).sqrMagnitude;
+                if(sq==0)return;
+                peak=Mathf.Max(peak,Mathf.Sqrt((work[i]-work[j]).sqrMagnitude/sq)-1);
+                int a=skin.Dent151Weld(i),b=skin.Dent151Weld(j);
+                var key=a<b?(a,b):(b,a);
+                if(!edges.TryGetValue(key,out int other)){edges.Add(key,face);return;}
+                // Count new reversals across a seam, excluding authored back-to-back faces.
+                if(Vector3.Angle(after[face],after[other])>100&&Vector3.Angle(before[face],before[other])<=100)
+                    bad[face]=bad[other]=true;
+            }
+            for(int t=0;t<index.Length;t+=3){
+                int a=index[t],b=index[t+1],c=index[t+2],face=t/3;
+                var n=Vector3.Cross(rest[b]-rest[a],rest[c]-rest[a]);
+                var m=Vector3.Cross(work[b]-work[a],work[c]-work[a]);
+                if(n.sqrMagnitude==0)continue;
+                before[face]=n/n.magnitude;
+                after[face]=m.sqrMagnitude>0?m/m.magnitude:default;
+                bad[face]=m.sqrMagnitude>16*n.sqrMagnitude||16*m.sqrMagnitude<n.sqrMagnitude||
+                    Vector3.Angle(before[face],after[face])>100;
+                Edge(a,b,face);Edge(b,c,face);Edge(c,a,face);
+            }
+            foreach(bool hit in bad)if(hit)needles++;
+            stretch=peak;
+        }
+
+        IEnumerator Dent151Probe(System.Action<bool,string> check){
+            if(!ProbeRoad()){check(false,"dent151 test road");yield break;}
+            Crash8Straight();
+            var oldFeed=town.car10Feed;
+            var oldTarget=auditTarget;var oldLens=lens.targetTexture;
+            var picture=TestPicture(1280,720);
+            var names=new[]{"head-on","corner","rear","side-pole","tap"};
+            var speeds=new[]{60,40,40,50,15};
+            try{
+                lens.targetTexture=auditTarget=picture;
+                town.car10Feed=new System.Collections.Generic.List<Neighborhood.PassingCar>(1);
+                var at=Crash8At(78,0);
+                float yaw=WorldData.Heading(crash8Along);
+                Place(Crash8At(63,0),yaw);ParkPhysics();town.Stream(at,true);
+                var pose=Matrix4x4.TRS(data.World(at,.012f),data.Orientation(at,yaw),Vector3.one);
+                foreach(int id in new[]{Cars18.Sedan,Cars18.Hatchback,Cars18.Van}){
+                    town.car10Feed.Clear();
+                    town.car10Feed.Add(new Neighborhood.PassingCar{type=id,paint=2,parked=true,
+                        cars128Id=Cars128Traffic(95),pose=pose});
+                    for(int test=0;test<5;test++){
+                        var car=Wreck31Standing(pose,id);
+                        var box=Deform124Bounds(car);
+                        string label=$"dent151-{id}-{names[test]}-{speeds[test]}";
+                        bool rear=test==2,side=test==3;
+                        var focus=car.at+car.turn*box.center;
+                        var eye=focus+car.turn*new Vector3(side?-1.85f:-1.35f,.78f,rear?-1.9f:side?.94f:1.9f)*box.extents.z;
+                        HoldCamera(eye,focus,38);CutHistory();
+                        yield return Settle(18);
+                        try{
+                            float dv=speeds[test]/3.6f;
+                            var point=new Vector3(test==1?box.min.x*.82f:side?box.min.x:0,
+                                box.min.y+box.size.y*(side?.5f:.34f),rear?box.min.z:side?0:box.max.z);
+                            var direction=side?Vector3.right:rear?Vector3.forward:
+                                test==1?new Vector3(.48f,0,-.88f).normalized:Vector3.back;
+                            var patch=Deform124Patch.Single(point,direction,dv);
+                            Deform129Trace();
+                            Deform129Impact(car,patch,dv);
+                            yield return Deform124Wait();
+                            wreck31.TryGetValue(car.key,out var record);
+                            var state=record?.deform124;
+                            double ms=Deform129Report(label,(state?.deform129First??-1)-deform129Start,check);
+                            if(Deform124Busy||state?.ready!=true||state.shape==null){
+                                check(false,label+" missing mesh");continue;
+                            }
+                            Deform129Verify(state,label,check);
+                            float stretch=0;int needles=0;
+                            foreach(var part in state.shape.parts)Dent151Measure(part.skin,ref stretch,ref needles);
+                            check(needles==0&&stretch<=.151f&&ms<=.6,
+                                $"{label} max stretch={stretch:P3} needles={needles} main peak={ms:F4} ms");
+                            yield return Course18Draw(8);
+                            Course18Save(TestFolder,label+"-three-quarter");
+                            var aim=car.at+car.turn*(point+direction*.19f+Vector3.up*.13f);
+                            HoldCamera(aim+car.turn*new Vector3(side?-2.2f:-1.1f,.81f,rear?-1.82f:side?.69f:1.82f),aim,34);
+                            CutHistory();yield return Course18Draw(8);
+                            Course18Save(TestFolder,label+"-close");
+                        }finally{Wreck31Forget(car.key);}
+                    }
+                }
+            }finally{
+                ReleaseCamera();town.car10Feed=oldFeed;
+                lens.targetTexture=oldLens;auditTarget=oldTarget;picture.Release();Destroy(picture);
+            }
         }
 
         // Replay the offline contact patches through the live queue, renderer and garage.
@@ -307,6 +404,7 @@ namespace Amherst
             yield return Deform129Three(target,Check);
             Check(crash8DentWorst>0&&crash8DentWorst<=.6,$"main thread peak={crash8DentWorst:F3} ms {deform129WorstStep}");
             ReleaseCamera();
+            yield return Dent151Probe(Check);
             Debug.Log($"DEFORM124 done failures={failures}");
             Application.Quit(failures==0?0:3);
         }
