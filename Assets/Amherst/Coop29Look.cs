@@ -163,7 +163,7 @@ namespace Amherst
                 }
             }
             if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
-            else if(up14){p.pose=8;p.held=4;p.phase=Coop29Phase(hold14);}
+            else if(up14||Talk132EarPose){p.pose=8;p.held=4;p.phase=(Talk132EarPose?128:0)|Mathf.RoundToInt(hold14*127);}
             else if(PondAiming||PondThrowTime>=0&&PondThrowTime<.6f){
                 p.pose=19;p.held=PondThrowTime<StoneRelease?7:0;p.phase=Coop29Phase(PondThrowTime/.6f);
             }else if(Hoops21Host.hoops21Live!=null){
@@ -199,7 +199,7 @@ namespace Amherst
                     if(!slab14)break;
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
                     g.coop29Phone.gameObject.SetActive(true);
-                    Coop29HoldPhone(rig,rig.body,g.coop29Phone,t,true);break;
+                    Coop29HoldPhone(rig,rig.body,g.coop29Phone,(p.phase&127)/127f,true,(p.phase&128)!=0);break;
                 case 11:case 12:case 13:case 27:
                     float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
                     var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);

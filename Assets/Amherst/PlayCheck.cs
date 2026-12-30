@@ -220,7 +220,7 @@ namespace Amherst
             "-drivers23Probe",
             "-first31Probe",
             "-manners22Probe",
-            "-coop16Probe","-friends85Probe",
+            "-coop16Probe","-talk132Coop","-friends85Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
             "-echo17Probe",
             "-coop28All",

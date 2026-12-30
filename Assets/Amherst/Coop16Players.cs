@@ -213,6 +213,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            Talk132Forget(id);
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
             if(g.dealer126Loan!=0)Wreck31Forget(g.dealer126Loan);
@@ -1006,6 +1007,7 @@ namespace Amherst
                 if(p.z<=0)continue;
                 float x=p.x/scale,y=H-p.y/scale;
                 Fill(x-66,y-22,132,20,new Color(.018f,.03f,.044f,.8f));Fill(x-66,y-2,132,2,coop16Colors[id]);
+                if(Talk132Speaking(id))Talk132Bars(x+70,y-19,Talk132Level(id));
                 Center(g.name,x-66,y-22,132,20,13,Milk,bold);
             }
         }

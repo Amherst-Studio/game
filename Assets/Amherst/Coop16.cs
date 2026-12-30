@@ -164,7 +164,7 @@ namespace Amherst
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
-            ResetDogs81();Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
+            ResetDogs81();Coop16PlayersBegin();Talk132Begin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
         }
         // A session, and the call back to a lost one, go on while the player is in another window.
         void Coop16Awake(){
@@ -181,6 +181,7 @@ namespace Amherst
             coop16Lost=coop16Returning=false;
             Coop16Asleep();
             if(coop16==null)return;
+            Talk132Clear();
             if(summon124Active)Summon124End("Delivery canceled.",false);
             bool was=coop16On,guest=coop16Client;
             if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
@@ -198,6 +199,7 @@ namespace Amherst
         }
         void Coop16Dispose(){
             if(coop16==null)return;
+            Talk132Clear();
             var s=coop16;coop16=null;coop16On=coop16Client=false;s.Message=null;s.Left=null;s.Close();
         }
         void Coop16Say(string line){coop16Line=line;coop16LineUntil=Time.unscaledTime+4;Debug.Log("AMHERST coop: "+line);}
@@ -303,6 +305,8 @@ namespace Amherst
                 if(!fromHost&&(!Server130GuestMessage(kind,coop16.ReliableId>=0,r)||from<=0||
                    from>=Net16Session.MaxPeers||!coop16.Peers[from].Live))r.Ok=false;
                 if(r.Ok)switch(kind){
+                    case Talk132Voice:Talk132HearVoice(from,r);break;
+                    case Talk132State:Talk132HearState(from,r);break;
                     case C16Dealer124:HearDealer124(from,r);break;
                     case C31Damage:Wreck31Hear(from,r);break;
                     case C16Deform124:Deform124Hear(from,r);break;
@@ -381,6 +385,7 @@ namespace Amherst
             Coop28Days();
             if(coop16==null)return;
             coop16.Update(Coop16Now);
+            if(coop16On)Talk132Tick(Time.unscaledDeltaTime);
             if(coop16==null)return;
             if(coop16.State==Net16State.Searching&&page!=Coop16PageId){Coop16Stop();return;}
             if(coop16.State==Net16State.Failed){

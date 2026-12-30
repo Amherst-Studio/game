@@ -182,6 +182,13 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the screen
+        void Talk132Card(float x,float top,string name,string body,string accept,string decline){
+            Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
+            Text(name,x+22,top+10,556,28,17,Mint,bold);
+            Text(body,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(accept),x+22,top+178,556,30,17,Gold,bold);
+            Text(Pad16.Text(decline),x+22,top+208,556,25,17,Milk,bold);
+        }
         partial void MissionsHud(){
             if(missions13==null)return;
             var e=missions13;
@@ -266,11 +273,7 @@ namespace Amherst
             if(missions13Offer>=0&&e.State==A13.State.Idle){
                 Task46();
                 float x=W*.5f-300,top=low-312;
-                Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
-                Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
-                Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
-                Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
-                Text(Pad16.Text(missions13No),x+22,top+208,556,25,17,Milk,bold);
+                Talk132Card(x,top,missions13OfferWho,missions13OfferBody,missions13Yes,missions13No);
                 if(missions13Book.Activities[missions13Offer].OfferPlace<0)
                     Text("Later? Find this call in Messages or Jobs.",x+22,top+231,556,21,14,Mint,normal);
             }

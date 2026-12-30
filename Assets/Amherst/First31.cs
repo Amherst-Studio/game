@@ -152,7 +152,7 @@ namespace Amherst
             Guns27Input(Cmd.Fire,Cmd.PadFire,false)||guns27Clicking||arms29Burst>0||
             Guns27Input(Cmd.Reload,Cmd.PadReload,true));
 
-        bool Calls125Local()=>call132Driving&&Valley.Time<call132LocalUntil||Call132Hands()||
+        bool Calls125Local()=>Talk132Busy||call132Driving&&Valley.Time<call132LocalUntil||Call132Hands()||
             fireNear46||StreetStars>0||street13Outcome!=0||Move10Busy||Move10Limp||
             Shelter28Hands||shelter28Near&&shelter28Chopped<.5f||guns27Aiming||guns27Reload>0||street13Swing>=0||fight30Stomp>=0||
             (!walking||aboard14||Coop16Riding)&&Wreck31At(aboard14?Wreck31Phone(Coop16Me):Coop16Riding?Wreck31Peer(coop16Seat):Wreck31Active)?.Burning==true||
@@ -164,6 +164,7 @@ namespace Amherst
 
         // Only the scheduler considers other seats. Each screen can put its own call on hold.
         bool BusyCall46(){
+            if(talk132Board!=null)foreach(var line in talk132Board.lines)if(line.group!=0||line.Busy)return true;
             if(call132Drivers!=0&&Valley.Time<call132GuestUntil)return true;
             if(coop16ServerOn?fireNear46:Calls125Local())return true;
             if(coop16On&&!coop16Client)for(int id=1;id<coop16Guests.Length;id++){
