@@ -146,8 +146,10 @@ namespace Amherst
                 mark=facing=default;return false;
             }
             if(!Check(StreetPortrait(out var spot,out var bearing),"clear street portrait"))yield break;
-            Talk16ProbeStand(spot+bearing*4,WorldData.Heading(-bearing));
-            FolkClear();
+            Talk16ProbeStand(spot+bearing*8,WorldData.Heading(-bearing));
+            // The long recording pass gives walkers time to return to the portrait.
+            var crowd=(folkPrefill,folkTarget,folkCheck,anchorClock);
+            FolkClear();folkCentre=FolkEye;folkPrefill=folkTarget=0;folkCheck=anchorClock=1e6f;
             Events20ProbeOfferDrop();
             mute=false;
             var stage=new GameObject("Face127 probe");
@@ -191,6 +193,9 @@ namespace Amherst
                     for(int n=0;(n<10||!Face127Ready(actor))&&Time.realtimeSinceStartupAsDouble<deadline;n++)yield return frame;
                     if(!Check(Face127Ready(actor),"ready "+actor.body.name))yield break;
                     var face=actor.person.face127;
+                    Check(face.skin.sharedMesh.blendShapeCount==face.face132Count&&
+                        (!face.teeth||face.teeth.sharedMesh&&face.teeth.sharedMesh.blendShapeCount>=1)&&
+                        (!face.brows||face.brows.sharedMesh&&face.brows.sharedMesh.blendShapeCount>=3),"complete parts "+face.model);
                     if(i==1)Check(face.skin.sharedMesh.blendShapeCount==6,"Danny retains original shapes");
                     Check(Face127Geometry(actor,i==0?baked:null,points,out int upper,out int lower),"shape motion "+actor.body.name);
                     if(i==0&&!Check(upper>=0&&lower>=0,$"center lip vertices {upper} {lower}"))yield break;
@@ -397,6 +402,7 @@ namespace Amherst
                 Check(!Face127Read(cast[8],out float far,out _)&&far<.01f,"outside 14 m");
                 face127Passed=errors==0;
             }finally{
+                (folkPrefill,folkTarget,folkCheck,anchorClock)=crowd;
                 ReleaseCamera();
                 lens.targetTexture=auditTarget=old;
                 photo.Release();Destroy(photo);Destroy(baked);
