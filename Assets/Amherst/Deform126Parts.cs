@@ -315,6 +315,9 @@ namespace Amherst
             var release=mount-piece.box.center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
             rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
             Drop157Wake(rigid,car.turn,side,mirror);
+#if AMHERST_TESTS
+            worker.record.deform124.dent234Loose|=bit;
+#endif
             piece.dent154MirrorOwner=mirror?worker.record.deform124:null;
             piece.life=14;
         }

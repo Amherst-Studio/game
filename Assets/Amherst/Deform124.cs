@@ -106,6 +106,10 @@ namespace Amherst
         void Deform124Receive(Wreck31Car c,in Deform124Patch hit){
             var r=Wreck31Get(c);
             Deform124Queue(r,hit);
+#if AMHERST_TESTS
+            r.deform124.dent234Accepted++;
+            if(dent234Reports!=null&&c.key!=dent234Target)dent234WrongCar=true;
+#endif
             impactFrame38=Time.frameCount;
             // Start a warm job even when the hit arrives after the last draw.
             if(deform124Queue.Count!=1||r.deform124.running!=null)return;
@@ -140,6 +144,7 @@ namespace Amherst
             internal Cars128Bend cars128Bend;
 #if AMHERST_TESTS
             internal int deform129First=-1;
+            internal int dent234Accepted,dent234Loose;
 #endif
         }
         sealed class Deform124Worker {
