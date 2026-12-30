@@ -301,7 +301,7 @@ namespace Amherst
                     if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
                 if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
-                if(aboard14)missions13Near=-1;
+                if(aboard14||rooms19Room!=null)missions13Near=-1;
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
