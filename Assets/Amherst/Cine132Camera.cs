@@ -86,11 +86,10 @@ namespace Amherst
             if(a!=null&&(line==null||cine132FirstWords!=null)&&missions13SaidLeft<=0){
                 cine132Line=cine132FirstWords??a.Texts[a.Message];
                 cine132LineLeft=A13.Engine.Reading(cine132Line);
-                cine132LineLeft=Named76(Caller76(cine132Who),cine132Line,cine132LineLeft,
-                    Valley.CamPos,true,face127Head:cine132Body.rig.head);
+                cine132LineLeft=Voice133Line(cine132Who,cine132Line,cine132LineLeft,cine132Body.rig.head);
             }else if(missions13SaidLeft>0&&missions13Speaker==cine132Who)face127MissionPending=true;
-            float speech=line!=null?A13.Engine.Reading(a.Texts[line.Text]):cine132LineLeft;
-            cine132Length=Mathf.Clamp(Mathf.Max(speech,missions13SaidLeft)+1.9f,cine132Count==3?7.2f:5.8f,11.8f);
+            float speech=cine132LineLeft>0?cine132LineLeft:line!=null?A13.Engine.Reading(a.Texts[line.Text]):0;
+            cine132Length=Mathf.Clamp(Mathf.Max(speech,missions13SaidLeft)+1.9f,cine132Count==3?7.2f:5.8f,12);
             return true;
         }
 
@@ -197,8 +196,7 @@ namespace Amherst
                 StartCoroutine(Cine132Release(button));
                 if(missions13SaidLeft>0&&missions13Speaker==cine132Who){
                     Face127Stop(missions13Said1);
-                    int voice=Caller76(cine132Who);
-                    if(voice>=0)Voice76.Hush76(200000+voice);
+                    Voice76.Hush76(Voice133Channel);
                     missions13SaidLeft=0;
                 }
                 return false;
@@ -241,9 +239,8 @@ namespace Amherst
             cine132Body=null;
             if(cine132Line!=null){
                 Face127Stop(cine132Line);
-                int voice=Caller76(cine132Who);
-                if(voice>=0&&Voice76.Playing76(200000+voice,Voice76.Find76(cine132Line,voice)))
-                    Voice76.Hush76(200000+voice);
+                Voice76.Hush76(Voice133Channel);
+                cine132LineLeft=0;
                 cine132Line=null;
             }
         }

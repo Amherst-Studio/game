@@ -19,7 +19,63 @@ namespace Amherst
             return seconds;
         }
         static int Racer76(string name)=>name=="Danny"?302:name=="Bah"?303:-1;
-        static int Caller76(string name)=>name=="Hattie Crumhorn"?300:name=="Candido Vega"?301:-1;
+        static int Caller76(string name)=>name switch{
+            "Wendell Ploof"=>1400,
+            "The machine"=>1401,
+            "The driver"=>1402,
+            "Candido Vega"=>301,
+            "Tomas Vega"=>1404,
+            "Sterling Blaine"=>1405,
+            "Hattie Crumhorn"=>300,
+            "Marnie Quillfeather"=>1407,
+            "Osgood Pell"=>1408,
+            "Dob Pennywhistle"=>1409,
+            "Someone in slippers"=>1410,
+            "Someone with a cello"=>1411,
+            "Someone in a cape"=>1412,
+            "Wilhelmina Puddifoot"=>1413,
+            "Ambrose Puddifoot"=>1414,
+            "Rufus Thistledown"=>1415,
+            "Pim Gallowglass"=>1416,
+            "Posy Marrowfat"=>1417,
+            "Basil Butterknuckle"=>1418,
+            "Nell Snickerby"=>1419,
+            "Gil Fiddlestick"=>1420,
+            "Professor Ottoline Brack"=>1421,
+            "Quillon Underbough"=>1422,
+            "Fern Applequist"=>1423,
+            "Mortimer Swoop"=>1424,
+            "Tansy Kettlewhip"=>1425,
+            "Jasper Wobbleton"=>1426,
+            "Lindqvist Oats"=>1427,
+            "Barnaby Sprocket"=>1428,
+            "Clementine Rusk"=>1429,
+            "The goose"=>1430,
+            "Bram Thimblewick"=>1431,
+            "Agnes Tumbledown"=>1432,
+            "Judge Peverell Stoat"=>1433,
+            "Cosmo Dandelion"=>1434,
+            "Danny"=>302,
+            "The car"=>1436,
+            _=>-1
+        };
+
+        // One channel follows the caption, even when an offer continues into a close-up.
+        internal const int Voice133Channel=1271100;
+        float Voice133Line(string who,string words,float seconds,Transform head=null){
+            if(Valley.Headless||coop16ServerOn)return seconds;
+            var take=Voice76.Find76(words,Caller76(who));
+            var source=take==null?null:Voice76.Source76(Voice133Channel,take,out _);
+            if(!source||!source.isPlaying){
+                Voice76.Hush76(Voice133Channel);
+                if(Voice76.Play76(take,Voice133Channel,3,Valley.CamPos,radio76:true))
+                    source=Voice76.Source76(Voice133Channel,take,out _);
+                else source=null;
+            }
+            if(source)seconds=Mathf.Max(seconds,source.clip.length-source.time);
+            if(head)Face127Say(Voice133Channel,head,head.position,words,take?.group,source,seconds,take);
+            return seconds;
+        }
         const string Gun76="people.gun.afraid",Fear76="people.flee.afraid",Run76="people.run.breathless",
             Fight76="people.fight.angry",Call76="people.call.afraid",Hurt76="people.hurt.hurt",
             Bump76="people.bump.annoyed",Horn76="people.honk.annoyed",Miss76="people.near.afraid",

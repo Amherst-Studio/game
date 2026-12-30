@@ -192,7 +192,13 @@ namespace Amherst
         void Missions13Drain(int retryBy=-1,bool cine132Start=false){
             while(missions13.Take(out var happened)){
                 Cine132Tag(ref happened,cine132Start);
-                if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
+                if(happened.Kind==A13.EventKind.Say){
+                    string words=Heist29Words(happened.Text);
+                    if(words!=happened.Text){
+                        happened.Text=words;
+                        happened.Seconds=A13.Engine.Reading(words);
+                    }
+                }
                 // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
                 if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy>=0?retryBy:coop29Starter;
                 // A borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
@@ -336,7 +342,7 @@ namespace Amherst
             // A conversation can temporarily cover a paused call.
             calls125Phone=calls125Release=false;
             missions13Offer=i;missions13OfferLeft=30;
-            Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
+            Missions13OfferText(a.Texts[a.Message],a.Id=="vega_hearing_run"?"Tomas Vega":missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
         bool Missions13Begin(int i,int by=0){
             if(RefuseOdd84(LaneOdd84.Mission))return false;

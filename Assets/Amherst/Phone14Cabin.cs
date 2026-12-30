@@ -257,7 +257,7 @@ namespace Amherst
             if(Bus30Hud())return;
             if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
             if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?Pad16Hints.Either("{EnterExit} Get in, back seat","{Board} Get in, back seat"):Pad16Hints.Either("{EnterExit} Get in, front seat","{Board} Get in, front seat")),H-132,true);
-            if(sayTime14<sayLong14&&fade14<.6f){
+            if(sayTime14<sayLong14&&fade14<.6f&&!InTalk36&&missions13SaidLeft<=0&&missions13Offer<0){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(W-w)*.5f,y=H-(aboard14?118:92);
                 i4Layer.Block(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));
