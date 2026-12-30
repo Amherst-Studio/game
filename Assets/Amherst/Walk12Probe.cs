@@ -8,6 +8,112 @@ using Debug=UnityEngine.Debug;
 // -solidSlides prints the totals for both; -walk12Why also lists the shapes at every place a walk ended.
 namespace Amherst
 {
+    public sealed partial class Neighborhood {
+        // -amherstTest -hitch131Compare runs before the first placement, with no live player or other reads.
+        bool hitch131Compare=Valley.Testing&&Valley.Has("-hitch131Compare");
+        int hitch131Pair;
+        int hitch131Expected;
+        HashCode hitch131Hash;
+        WorldData.Tile hitch131Tile;
+
+        // Upload discards the CPU copy. Include the actual source buffers before returning the loan.
+        void Hitch131Surface(SurfaceBuffers src){
+            hitch131Hash.Add(src.vertexCount);
+            for(int i=0;i<src.vertexCount;i++){
+                hitch131Hash.Add(src.vertices[i]);hitch131Hash.Add(src.normals[i]);hitch131Hash.Add(src.uv[i]);
+            }
+            for(int i=0;i<src.groupCount;i++){
+                hitch131Hash.Add(src.groups[i].Count);
+                foreach(int index in src.groups[i])hitch131Hash.Add(index);
+            }
+        }
+        void Hitch131Ground(GroundCut cut){
+            foreach(var point in cut.points){
+                hitch131Hash.Add(point.p);hitch131Hash.Add(point.normal);hitch131Hash.Add(point.tangent);hitch131Hash.Add(point.uv);
+            }
+            foreach(var list in cut.faces){
+                hitch131Hash.Add(list.Count);
+                foreach(int index in list)hitch131Hash.Add(index);
+            }
+            void Color(Color32 c)=>hitch131Hash.Add(c.r|(c.g<<8)|(c.b<<16)|(c.a<<24));
+            if(cut.wear39!=null)foreach(var c in cut.wear39)Color(c);
+            foreach(var c in cut.cover)Color(c);
+            foreach(var c in cut.tint)Color(c);
+        }
+        int Hitch131Result(Block b){
+            hitch131Hash.Add(b.lower);hitch131Hash.Add(b.upper);hitch131Hash.Add(b.glassIndex);
+            foreach(var h in b.tile.houses){
+                hitch131Hash.Add(h.center);hitch131Hash.Add(h.half);hitch131Hash.Add(h.sin);hitch131Hash.Add(h.cos);
+                hitch131Hash.Add(h.low);hitch131Hash.Add(h.radiusAware);hitch131Hash.Add(h.tall);hitch131Hash.Add(h.rally);
+                if(h.poly!=null)foreach(var v in h.poly)hitch131Hash.Add(v);
+            }
+            foreach(var t in b.grove){
+                hitch131Hash.Add(t.species);hitch131Hash.Add(t.pose);hitch131Hash.Add(t.trim);
+                hitch131Hash.Add(t.model13);hitch131Hash.Add(t.yardRoot);hitch131Hash.Add(t.treeWell);
+            }
+            foreach(var batch in b.elements){
+                hitch131Hash.Add(batch.Key);
+                foreach(var pose in batch.Value)hitch131Hash.Add(pose);
+            }
+            if(b.front22!=null)foreach(var front in b.front22){
+                hitch131Hash.Add(front.kind);hitch131Hash.Add(front.at);hitch131Hash.Add(front.face);
+                hitch131Hash.Add(front.roll);hitch131Hash.Add(front.width);hitch131Hash.Add(front.close);
+            }
+            if(b.fixedCars!=null)foreach(var car in b.fixedCars)hitch131Hash.Add(car);
+            if(b.walks!=null)foreach(var p in b.walks)hitch131Hash.Add(p);
+            if(b.detailSlots!=null)foreach(int slot in b.detailSlots)hitch131Hash.Add(slot);
+            // Only cut beds and the garage still have a ground mesh. Elsewhere the terrain carries the wheels.
+            if(b.ground!=null){
+                foreach(var v in b.ground.vertices)hitch131Hash.Add(v);
+                foreach(var index in b.ground.triangles)hitch131Hash.Add(index);
+            }
+            foreach(var box in b.root.GetComponentsInChildren<BoxCollider>(true)){
+                hitch131Hash.Add(box.center);hitch131Hash.Add(box.size);
+            }
+            foreach(var filter in b.root.GetComponentsInChildren<MeshFilter>(true)){
+                var mesh=filter.sharedMesh;
+                hitch131Hash.Add(filter.transform.localToWorldMatrix);
+                if(!mesh)continue;
+                hitch131Hash.Add(mesh.bounds);hitch131Hash.Add(mesh.vertexCount);hitch131Hash.Add(mesh.subMeshCount);
+                for(int i=0;i<mesh.subMeshCount;i++)hitch131Hash.Add(mesh.GetIndexCount(i));
+            }
+            return hitch131Hash.ToHashCode();
+        }
+        void Hitch131Pair(){
+            if(Valley.Headless||host||active.Count!=0)throw new InvalidOperationException("HITCH131 needs a fresh graphics run");
+            int n=hitch131Pair/2;
+            bool sliced=(hitch131Pair&1)!=0;
+            var key=n<42?new Vector2Int(n%6-6,6+n/6):new Vector2Int(n-38,-8);
+            var at=WorldData.Origin(key)+Vector2.one*72;
+            if(hitch131Tile==null){
+                hitch131Hash=default;
+                if(!sliced)hitch131Tile=Prepare(Data,key,ForCell(key),TakePixels());
+                else{
+                    if(!jobs.TryGetValue(key,out var task)){Request(key);return;}
+                    if(!task.IsCompleted)return;
+                    hitch131Tile=task.GetAwaiter().GetResult();
+                    jobs.Remove(key);
+                }
+            }
+            if(!Attach(hitch131Tile,at,sliced)){
+                if(!sliced||active.ContainsKey(key)||building49.root.activeSelf)throw new InvalidOperationException("HITCH131 partial block visible "+key);
+                return;
+            }
+            if(!active[key].root.activeSelf||active[key].tile.scratch!=null||building49!=null)
+                throw new InvalidOperationException("HITCH131 incomplete publication "+key);
+            Fill18();
+            int result=Hitch131Result(active[key]);
+            Retire(key);
+            hitch131Tile=null;
+            if(!sliced)hitch131Expected=result;
+            else if(hitch131Expected!=result)throw new InvalidOperationException($"HITCH131 mismatch {key} {hitch131Expected:X8} {result:X8}");
+            if(++hitch131Pair<88)return;
+            Debug.Log("HITCH131 matched 44 complete and resumed blocks");
+            hitch131Compare=false;
+            Application.Quit(0);
+        }
+    }
+
     public sealed partial class Homecoming
     {
         static bool Walk12Site(int si){

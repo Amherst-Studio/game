@@ -6,6 +6,7 @@ using Unity.Jobs;
 
 namespace Amherst {
     public sealed partial class Homecoming {
+        internal bool Hitch131Playing=>ready&&!preparingPlace31&&!coop16ServerOn;
         // First the loose bodies, which fall without ground: the answer is how many. Then, if asked, the cars on their lanes.
         internal int U2Cars(List<Vector2> positions,bool lanes){
             if(car!=null)positions.Add(SolidMap(motoring&&chassis!=null?chassis.position:car.position));
@@ -55,6 +56,9 @@ namespace Amherst {
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
             internal List<TreePit> pits44;
+            internal bool hitch131PitsReady,hitch131FrontsReady;
+            internal List<FrontSite22> hitch131Fronts;
+            internal Exception hitch131FrontError;
             internal HomeLight[] shops44;
         }
         readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
@@ -137,6 +141,8 @@ namespace Amherst {
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
             packet.apronPage=packet.walkPage=packet.groundPage=null;
             packet.planted=false;
+            packet.hitch131PitsReady=packet.hitch131FrontsReady=false;
+            packet.hitch131Fronts=null;packet.hitch131FrontError=null;
             packet.pits44=null;packet.shops44=null;
             packet.stand.Clear();
             packet.understory.Clear();
@@ -147,7 +153,9 @@ namespace Amherst {
         public int SpeculativeHits{get;private set;}
         public int SpeculativeReads{get;private set;}
 
+        Homecoming hitch131Game;
         void InitStream(){
+            hitch131Game=GetComponent<Homecoming>();
             var args=System.Environment.GetCommandLineArgs();
             bool test=Valley.Testing;
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
@@ -358,6 +366,22 @@ namespace Amherst {
             tile.roadside=ProjectWayside(cell);
             return tile;
         }
+        WorldData.Tile Hitch131Prepare(WorldData.Tile tile){
+            var cell=tile.cell;
+            var packet=tile.scratch;
+            // Only PlantGreen adds footprints before the pit pass, on two Cherry Lane cells.
+            if(packet.pits44!=null&&(cell.y!=-8||cell.x<4||cell.x>5)){
+                CoverPits44(tile,packet.pits44);
+                packet.hitch131PitsReady=true;
+            }
+            // The timing probe writes shared counters. Ordinary window scans only read the packet.
+            if(!frontTiming22&&packet.shops44!=null&&FrontSite22.Reading&&!Valley.Headless){
+                try{packet.hitch131Fronts=FrontGlass22(tile.surfaces);}
+                catch(Exception e){packet.hitch131FrontError=e;}
+                packet.hitch131FrontsReady=true;
+            }
+            return tile;
+        }
         void ChangeRing(Vector2 player,Vector2Int center,bool jump){
             // Explicit destination changes need tyre contact before the next
             // physics tick. No tile read wait is allowed on an ordinary drive.
@@ -389,7 +413,24 @@ namespace Amherst {
             var data=Data;
             var packet=ForCell(key);
             var pixels=TakePixels();
-            jobs.Add(key,Task.Run(()=>Prepare(data,key,packet,pixels)));
+            jobs.Add(key,Task.Run(()=>{
+#if AMHERST_TESTS
+                long bytes=GC.GetAllocatedBytesForCurrentThread();
+                var packed=packet.mesh.packed;
+#endif
+                var tile=Hitch131Prepare(Prepare(data,key,packet,pixels));
+#if AMHERST_TESTS
+                // A lower bound even on runtimes that return zero for the thread counter.
+                long arrays=68L*(tile.roadside?.Length??0);
+                if(tile.pixels!=pixels)arrays+=tile.pixels?.Length??0;
+                if(tile.ground!=packet.groundPage)arrays+=tile.ground?.Length??0;
+                if(tile.walkField!=packet.walkPage)arrays+=tile.walkField?.Length??0;
+                if(tile.aprons!=packet.apronPage)arrays+=tile.aprons?.Length??0;
+                if(packet.mesh.packed!=packed)arrays+=56L*packet.mesh.positions.Length;
+                Load13.Hitch131Read(GC.GetAllocatedBytesForCurrentThread()-bytes,arrays);
+#endif
+                return tile;
+            }));
         }
         void FillJobs(Vector2 player,Vector2Int target,bool ahead,int radius=NearCells){
             // Each slot owns one decoded packet, even while waiting for upload.
@@ -414,6 +455,13 @@ namespace Amherst {
         // readers and packet pool as a drive. A frame publishes at most one tile.
         internal bool PreparePlace31(Vector2 at){
             Patches21Stop();
+#if AMHERST_TESTS
+            if(hitch131Compare){
+                try{Hitch131Pair();}
+                catch(Exception e){Debug.LogException(e);Application.Quit(3);hitch131Compare=false;}
+                return false;
+            }
+#endif
             double until=Time.realtimeSinceStartupAsDouble+.004;
             if(!StreamRing(at,WorldData.Cell(at),false,true))return false;
             return Fill18(until);
@@ -432,6 +480,8 @@ namespace Amherst {
         }
         void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
             long start=Load13.Begin();
+            // The inner ring must have real ground before the next physics step. A flight touches no ground.
+            slice&=Distance(previous,key)>1||host!=null&&host.Flying44;
             bool done=Attach(jobs[key].GetAwaiter().GetResult(),player,slice);
             Load13.End(Load13.Attach,start);
             if(!done)return;
@@ -445,7 +495,11 @@ namespace Amherst {
             if(jump||covered||Intro32On)velocityHint=Vector2.zero;
             else if(delta.sqrMagnitude>.000001f)velocityHint=delta.normalized;
             bool move=jump||center!=previous;
-            if(move&&building49!=null)PublishBlock49(building49.tile.cell,player,false);
+            bool slice=!jump&&!covered&&!Intro32On&&!Valley.Headless&&hitch131Game&&hitch131Game.Hitch131Playing;
+            bool ground=slice&&!(host!=null&&host.Flying44);
+            // Keep the loan across a crossing if the new ring still wants it.
+            bool flush=move&&building49!=null&&(!slice||Distance(center,building49.tile.cell)>NearCells||ground&&Distance(center,building49.tile.cell)<=1);
+            if(flush)PublishBlock49(building49.tile.cell,player,false);
             if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
             if(covered)delayed=0;
             var look=WorldData.Cell(player+velocityHint*38);
@@ -463,7 +517,10 @@ namespace Amherst {
                     continue;
                 }
                 float d=Intro32On?Intro32Order(entry.Key):Gap2(entry.Key,player);
-                if(d<best){best=d;next=entry.Key;}
+                // A diagonal neighbor can be farther than a tile two rows ahead.
+                bool inner=ground&&Distance(center,entry.Key)<=1;
+                bool bestInner=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+                if(inner!=bestInner?inner:d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
                 // Only completed out-of-range jobs can enter discard.
@@ -478,8 +535,11 @@ namespace Amherst {
             // Keep the old blocks until a completed packet is ready. Lend
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
+            // Ground beside the player never waits for the steps of a tile farther out.
+            bool beside=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+            if(building49!=null&&beside)PublishBlock49(building49.tile.cell,player,false);
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,!covered);
+                PublishBlock49(building49.tile.cell,player,slice);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -506,9 +566,15 @@ namespace Amherst {
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
                 if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
-                if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
-            }else if(!float.IsInfinity(best)){
-                PublishBlock49(next,player,!covered&&host!=null&&host.Flying44);
+                if(nextOut>=0){
+                    long t13=Load13.Begin();
+                    Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
+                    Load13.End(Load13.Retire,t13);
+                    // Start in the vacated slot so each extra slice need not delay the rest of the row.
+                    if(ground&&(beside||!flush))PublishBlock49(next,player,!beside);
+                }
+            }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
+                PublishBlock49(next,player,slice);
             }
             bool contacts=U2Refresh(player,covered);
             if(unfilled>0){
