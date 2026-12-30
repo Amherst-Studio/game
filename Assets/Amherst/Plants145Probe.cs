@@ -95,34 +95,29 @@ namespace Amherst {
             Read(under18,"understory","triangles");
         }
 
-        // Use live roots so the probes follow the stands and lawns on this map.
+        // Search the loaded ground around a point, so the probes follow the woods and lawns of this map.
         internal Vector2 Plants153Site(Vector2 center,bool lawn){
             float best=float.MaxValue;
             Vector2 result=default;
-            foreach(var block in active.Values){
+            for(int z=-90;z<=90;z++)for(int x=-90;x<=90;x++){
+                var p=center+new Vector2(x,z)*2;
+                float distance=(p-center).sqrMagnitude;
+                var cell=WorldData.Cell(p);
+                if(distance>=best||!active.TryGetValue(cell,out var block)||!Resident(cell))continue;
                 var tile=block.tile;
-                if(!Resident(tile.cell))continue;
-                foreach(var tree in block.grove){
-                    if((tree.species<18)!=lawn)continue;
-                    var p=new Vector2(tree.pose.m03,-tree.pose.m23);
-                    if(lawn)p+=new Vector2(2,2);
-                    float distance=(p-center).sqrMagnitude;
-                    if(distance>=best||WorldData.Cell(p)!=tile.cell)continue;
+                bool mown=Grass9Look(tile,p,true,Grass9Around(cell,p))==Grass9Mown;
+                if(lawn){
+                    if(!mown||!Campus10.Lawn(Data,p))continue;
+                }else{
                     var road=Data.Nearest(tile,p);
-                    if(lawn){
-                        if(!Campus10.Lawn(Data,p)||Grass9Look(tile,p,true,Grass9Around(tile.cell,p))!=Grass9Mown)continue;
-                    }else{
-                        float depth=road.distance-road.width;
-                        if(depth<2||depth>7||!Under18Woods(tile,p))continue;
-                        if(!Under18Woods(tile,p+(p-road.point).normalized*12))continue;
-                        if(Grass9Look(tile,p,true,Grass9Around(tile.cell,p))==Grass9Mown)continue;
-                    }
-                    GatherSolid(tile.cell,p-Vector2.one,p+Vector2.one);
-                    GatherTrunks(p);
-                    if(!Grass9Clear(block,tile.cell,p,true,.6f))continue;
-                    result=p;
-                    best=distance;
+                    float depth=road.distance-road.width;
+                    if(mown||depth<2.5f||depth>12||!Under18Woods(tile,p)||!Under18Woods(tile,p+(p-road.point).normalized*12))continue;
                 }
+                GatherSolid(cell,p-Vector2.one,p+Vector2.one);
+                GatherTrunks(p);
+                if(!Grass9Clear(block,cell,p,true,.6f))continue;
+                result=p;
+                best=distance;
             }
             if(result==default)throw new InvalidOperationException(lawn?"Missing campus lawn":"Missing woodland edge");
             return result;
