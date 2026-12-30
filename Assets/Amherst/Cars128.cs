@@ -237,7 +237,7 @@ namespace Amherst
             if(surface.IsCreated)surface.CopyTo(pins);
             else System.Array.Clear(pins,0,pins.Length);
         }
-        internal Vector3 Point(Vector3 p)=>p+steel.Dent151Shift(p);
+        internal Vector3 Point(Vector3 p)=>p+steel.Dent152Shift(p);
     }
 
     // Parked details share one mesh. Moving plates and rims follow their own transforms.

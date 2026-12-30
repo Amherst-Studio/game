@@ -206,7 +206,7 @@ namespace Amherst
                                 if(v.y<b.height*.75f&&v.x< -b.width*.68f)depth=Mathf.Max(depth,skin.Work[i].x-v.x);
                             }
                             check(depth>=.15f&&depth<=.25f&&removed>0&&w.cut126.left.Length>0,
-                                $"body {id} side {depth:F3} m, glass faces lost {removed}");
+                                $"body {id} side {depth:F3} m, glass faces lost {removed}, mirror faces {w.cut126.left.Length/3}");
                         }else if(test==2){
                             check((form.flags&S.Grille126)!=0&&w.cut126.bulbL.Length+w.cut126.bulbR.Length>0,
                                 $"body {id} grille damage and loose light");
@@ -217,7 +217,8 @@ namespace Amherst
             }finally{w.Dispose();}
         }
 
-        static void Dent151Measure(Deform124Skin skin,ref float stretch,ref int needles){
+        static void Dent152Measure(string label,Crash8Part part,ref float stretch,ref int needles){
+            var skin=part.skin;
             var rest=skin.Rest;var work=skin.Work;var index=skin.Triangles;
             var edges=new System.Collections.Generic.Dictionary<(int,int),int>();
             var before=new Vector3[index.Length/3];var after=new Vector3[before.Length];
@@ -226,7 +227,9 @@ namespace Amherst
             void Edge(int i,int j,int face){
                 float sq=(rest[i]-rest[j]).sqrMagnitude;
                 if(sq==0)return;
-                peak=Mathf.Max(peak,Mathf.Sqrt((work[i]-work[j]).sqrMagnitude/sq)-1);
+                float gain=Mathf.Sqrt((work[i]-work[j]).sqrMagnitude/sq)-1;
+                peak=Mathf.Max(peak,gain);
+                if(gain>.151f)Debug.Log($"{label} {part.stock.name} triangle {face} edge {i}-{j} stretch={gain:P3} rest={rest[i]:F5}");
                 int a=skin.Dent151Weld(i),b=skin.Dent151Weld(j);
                 var key=a<b?(a,b):(b,a);
                 if(!edges.TryGetValue(key,out int other)){edges.Add(key,face);return;}
@@ -245,24 +248,42 @@ namespace Amherst
                     Vector3.Angle(before[face],after[face])>100;
                 Edge(a,b,face);Edge(b,c,face);Edge(c,a,face);
             }
-            foreach(bool hit in bad)if(hit)needles++;
+            for(int i=0;i<bad.Length;i++)if(bad[i]){
+                needles++;
+                Debug.Log($"{label} {part.stock.name} needle triangle {i} rest={rest[index[3*i]]:F5}");
+            }
             stretch=peak;
         }
 
-        IEnumerator Dent151Probe(System.Action<bool,string> check){
-            if(!ProbeRoad()){check(false,"dent151 test road");yield break;}
+        IEnumerator Dent152Probe(System.Action<bool,string> check){
+            if(!ProbeRoad()){check(false,"dent152 test road");yield break;}
             Crash8Straight();
             var oldFeed=town.car10Feed;
             var oldTarget=auditTarget;var oldLens=lens.targetTexture;
             var picture=TestPicture(1280,720);
+            Valley.RequestHour(12,true);
+            var low=new[]{.35f,.15f,.15f,.20f,.01f};
+            var high=new[]{.50f,.25f,.25f,.30f,.03f};
             var names=new[]{"head-on","corner","rear","side-pole","tap"};
             var speeds=new[]{60,40,40,50,15};
             try{
                 lens.targetTexture=auditTarget=picture;
                 town.car10Feed=new System.Collections.Generic.List<Neighborhood.PassingCar>(1);
-                var at=Crash8At(78,0);
                 float yaw=WorldData.Heading(crash8Along);
-                Place(Crash8At(63,0),yaw);ParkPhysics();town.Stream(at,true);
+                Place(Crash8At(63,0),yaw);ParkPhysics();town.Stream(Crash8At(78,0),true);
+                yield return Settle(12);
+                var at=Crash8At(78,0);
+                bool open=false;
+                for(int i=0;i<16&&!open;i++){
+                    var candidate=Crash8At(78+i*3,0);
+                    var origin=data.World(candidate,.65f);
+                    var turn=data.Orientation(candidate,yaw);
+                    open=true;
+                    for(int end=-2;end<=2;end+=2)
+                        if(town.Guns27Built(origin+turn*Vector3.forward*end,Valley.SunDir,0,40)<40)open=false;
+                    if(open)at=candidate;
+                }
+                check(open,"dent152 noon sun reaches both ends and the cabin");
                 var pose=Matrix4x4.TRS(data.World(at,.012f),data.Orientation(at,yaw),Vector3.one);
                 foreach(int id in new[]{Cars18.Sedan,Cars18.Hatchback,Cars18.Van}){
                     town.car10Feed.Clear();
@@ -271,11 +292,11 @@ namespace Amherst
                     for(int test=0;test<5;test++){
                         var car=Wreck31Standing(pose,id);
                         var box=Deform124Bounds(car);
-                        string label=$"dent151-{id}-{names[test]}-{speeds[test]}";
+                        string label=$"dent152-{id}-{names[test]}-{speeds[test]}";
                         bool rear=test==2,side=test==3;
                         var focus=car.at+car.turn*box.center;
-                        var eye=focus+car.turn*new Vector3(side?-1.85f:-1.35f,.78f,rear?-1.9f:side?.94f:1.9f)*box.extents.z;
-                        HoldCamera(eye,focus,38);CutHistory();
+                        Vector3 Eye(float x,float z)=>car.at+car.turn*(new Vector3(x,0,z).normalized*5+Vector3.up*1.58f);
+                        HoldCamera(Eye(-1,rear?-1.4f:side?.54f:1.4f),focus,38);CutHistory();
                         yield return Settle(18);
                         try{
                             float dv=speeds[test]/3.6f;
@@ -295,15 +316,29 @@ namespace Amherst
                             }
                             Deform129Verify(state,label,check);
                             float stretch=0;int needles=0;
-                            foreach(var part in state.shape.parts)Dent151Measure(part.skin,ref stretch,ref needles);
+                            foreach(var part in state.shape.parts)Dent152Measure(label,part,ref stretch,ref needles);
+                            var shell=state.shape.parts[0];
+                            float depth=0;
+                            for(int i=0;i<shell.rest.Length;i++){
+                                var v=shell.rest[i];
+                                if(Mathf.Abs(v.y-point.y)>.23f)continue;
+                                if(side?v.x>box.min.x+.14f||Mathf.Abs(v.z)>.3f:
+                                    Mathf.Abs(v.x-point.x)>.32f||Mathf.Abs(v.z-point.z)>.32f)continue;
+                                var travel=shell.work[i]-v;
+                                depth=Mathf.Max(depth,side?travel.x:rear?travel.z:-travel.z);
+                            }
+                            check(depth>=low[test]&&depth<=high[test],$"{label} crush={depth*100:F2} cm");
                             check(needles==0&&stretch<=.151f&&ms<=.6,
                                 $"{label} max stretch={stretch:P3} needles={needles} main peak={ms:F4} ms");
                             yield return Course18Draw(8);
                             Course18Save(TestFolder,label+"-three-quarter");
                             var aim=car.at+car.turn*(point+direction*.19f+Vector3.up*.13f);
-                            HoldCamera(aim+car.turn*new Vector3(side?-2.2f:-1.1f,.81f,rear?-1.82f:side?.69f:1.82f),aim,34);
+                            HoldCamera(Eye(-1,rear?-3:side?-.46f:3),aim,26);
                             CutHistory();yield return Course18Draw(8);
                             Course18Save(TestFolder,label+"-close");
+                            HoldCamera(Eye(-1,0),focus,39);
+                            CutHistory();yield return Course18Draw(8);
+                            Course18Save(TestFolder,label+"-side");
                         }finally{Wreck31Forget(car.key);}
                     }
                 }
@@ -404,7 +439,7 @@ namespace Amherst
             yield return Deform129Three(target,Check);
             Check(crash8DentWorst>0&&crash8DentWorst<=.6,$"main thread peak={crash8DentWorst:F3} ms {deform129WorstStep}");
             ReleaseCamera();
-            yield return Dent151Probe(Check);
+            yield return Dent152Probe(Check);
             Debug.Log($"DEFORM124 done failures={failures}");
             Application.Quit(failures==0?0:3);
         }

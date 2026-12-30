@@ -33,7 +33,7 @@ namespace Amherst
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
             public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
             public Transform root;
-            internal MeshRenderer flap126,gap126;
+            internal MeshRenderer flap126,gap126,dent152Scuff;
             internal Vector3 pin126,last126;
             internal float sprung126;
             internal Transform parent126;
@@ -71,7 +71,7 @@ namespace Amherst
             var made=crash8Bodies[which]=new Crash8Shape_{gt=which==0,personal=true,pane80=new Pane80()};
             var cage=Deform124Bounds(new Wreck31Car(Wreck31Own(Coop16Me,which==1),default,Quaternion.identity));
             var source=new Dictionary<string,Mesh>();
-            void Read(string name){foreach(var item in ImportMesh.Read(name))source[item.mesh.name]=item.mesh;}
+            void Read(string name){foreach(var item in ImportMesh.Read(name,dent152Body:true))source[item.mesh.name]=item.mesh;}
             if(which==1)Read("Afterhours/Cars/Coupe");
             else{Read("Roadster");Read("Afterhours/Cars/GTTrim");}
             var paintA=which==1?(coachwork.TryGetValue(14,out var p14)?p14:null):(finish.TryGetValue(11,out var p11)?p11:null);
@@ -417,7 +417,7 @@ namespace Amherst
             var value=state.result;
             state.meshBytes=0;body.deepest=value.peak;
             foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
-            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.black.Length+w.cut126.hood.Length+
+            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.dent152Steel.Length+w.cut126.black.Length+w.cut126.hood.Length+
                 w.cut126.deform127Glass.Length+w.cut126.deform127Lens.Length);
             if(body.personal){
                 if(w.job.patch.count>0)body.hits++;

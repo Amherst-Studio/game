@@ -27,6 +27,7 @@ namespace Amherst
         public float height,radius,tread,track,front,back,wheelSize,floor,roofInside;
         public bool own;                         // a livery of its own: taxi, police
         public bool sheet;                       // trim and wheels are on the texture sheet; else all colours are in the palette
+        [NonSerialized] internal int[] dent152Ranges;
         public int bodyIndices,trimIndices,glassIndices;
         public Cars18Piece[] pieces;
         public Cars18Lamp[] flash;
@@ -160,6 +161,84 @@ namespace Amherst
             Mathf.Lerp(.5f,1,Rise(.12f,.62f,at.y))*Mathf.Clamp01(1+.8f*Mathf.Min(normal.y,0))*.97f;
 
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
+        // Split each long edge once. The two sides get separate normals for a sharp fold.
+        static void Dent152Divide(Cars18Body body,ref Vector3[] points,ref Vector3[] normals,ref Vector2[] uv,
+            ref int[] indices,ref int coat,ref int trim){
+            int ranges=body.pieces.Length+1;
+            var source=body.dent152Ranges;
+            if(source==null){
+                source=body.dent152Ranges=new int[ranges*2];
+                source[0]=body.bodyIndices;source[ranges]=body.trimIndices;
+                for(int i=1;i<ranges;i++){
+                    source[i]=body.pieces[i-1].shell;
+                    source[i+ranges]=body.pieces[i-1].trim;
+                }
+            }
+            var sizes=(int[])source.Clone();
+            Dent152Divide(sizes,ref points,ref normals,ref uv,ref indices,65535);
+            body.bodyIndices=coat=sizes[0];
+            body.trimIndices=trim=sizes[ranges];
+            for(int i=1;i<ranges;i++){
+                body.pieces[i-1].shell=sizes[i];
+                body.pieces[i-1].trim=sizes[i+ranges];
+                coat+=sizes[i];trim+=sizes[i+ranges];
+            }
+        }
+        internal static void Dent152Divide(int[] sizes,ref Vector3[] points,ref Vector3[] normals,ref Vector2[] uv,
+            ref int[] ids,int capacity){
+            float limit=.29f;
+            var p=points;
+            bool Long(int a,int b)=>(p[a]-p[b]).sqrMagnitude>limit*limit;
+            int extra;
+            // Keep the stock 16-bit index format even on dense models.
+            do{
+                extra=0;
+                for(int i=0;i<ids.Length;i+=3){
+                    int a=ids[i],b=ids[i+1],c=ids[i+2];
+                    if(Long(a,b))extra++;
+                    if(Long(b,c))extra++;
+                    if(Long(c,a))extra++;
+                }
+                if(p.Length+extra<=capacity)break;
+                limit*=1.5f;
+            }while(true);
+            if(extra==0)return;
+            int next=p.Length;
+            Array.Resize(ref p,next+extra);
+            Array.Resize(ref normals,next+extra);
+            Array.Resize(ref uv,next+extra);
+            var n=normals;var tex=uv;
+            var output=new int[ids.Length+3*extra];
+            int at=0,start=0;
+            int Mid(int a,int b){
+                if(!Long(a,b))return -1;
+                p[next]=(p[a]+p[b])*.5f;
+                n[next]=(n[a]+n[b]).normalized;tex[next]=(tex[a]+tex[b])*.5f;
+                return next++;
+            }
+            void Face(int a,int b,int c){
+                output[at++]=a;output[at++]=b;output[at++]=c;
+            }
+            for(int r=0;r<sizes.Length;r++){
+                int first=at,end=start+sizes[r];
+                for(;start<end;start+=3){
+                    int a=ids[start],b=ids[start+1],c=ids[start+2];
+                    int x=Mid(a,b),y=Mid(b,c),z=Mid(c,a);
+                    if(x<0&&y<0&&z<0){Face(a,b,c);continue;}
+                    if(x>=0&&y>=0&&z>=0){
+                        Face(a,x,z);Face(x,b,y);Face(z,y,c);Face(x,y,z);continue;
+                    }
+                    while(x<0||y<0&&z>=0){(a,b,c)=(b,c,a);(x,y,z)=(y,z,x);}
+                    if(y<0){Face(a,x,c);Face(x,b,c);continue;}
+                    Face(x,b,y);
+                    if((p[a]-p[y]).sqrMagnitude<(p[x]-p[c]).sqrMagnitude){
+                        Face(a,x,y);Face(a,y,c);
+                    }else{Face(a,x,c);Face(x,y,c);}
+                }
+                sizes[r]=at-first;
+            }
+            points=p;ids=output;
+        }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
         // The second submesh, where there is one, is the trim: lamps, grilles, cabin, on the texture sheet.
         public static Mesh Import(BinaryReader input,string name,bool keep,Cars18Body doors52=null,float paint133Rotor=0){
@@ -192,12 +271,15 @@ namespace Amherst
                     ids[len+j*3]=(ushort)n;ids[len+j*3+1]=(ushort)v;ids[len+j*3+2]=(ushort)(n+1+(j+1)%rotor133);
                 }
             }
+            int[] dent152Indices=null;
             // Only the first cell clamps all the way to zero. Shared seam vertices keep their sky row.
             if(doors52!=null){
+                dent152Indices=Array.ConvertAll(ids,v=>(int)v);
+                Dent152Divide(doors52,ref p,ref normals,ref uv,ref dent152Indices,ref coat,ref trim);
                 int start=doors52.bodyIndices;
                 foreach(var piece in doors52.pieces){
                     if(piece.part=="door_fl")for(int j=start;j<start+piece.shell;j++){
-                        int v=ids[j];
+                        int v=dent152Indices[j];
                         if(uv[v].x<.005f)uv[v].x=-Mathf.Abs(uv[v].x);
                     }
                     start+=piece.shell;
@@ -206,13 +288,13 @@ namespace Amherst
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
             if(doors52!=null){
                 int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;
-                var indices=Array.ConvertAll(ids,v=>(int)v);
                 foreach(var piece in doors52.pieces){
-                    if(piece.shell>0)piece.panel52=Doors18.Measure52(p,indices,index,piece.shell,dress,piece.trim);
+                    if(piece.shell>0)piece.panel52=Doors18.Measure52(p,dent152Indices,index,piece.shell,dress,piece.trim);
                     index+=piece.shell;dress+=piece.trim;
                 }
             }
-            mesh.SetIndices(ids,MeshTopology.Triangles,0);
+            if(dent152Indices!=null)mesh.SetIndices(dent152Indices,MeshTopology.Triangles,0);
+            else mesh.SetIndices(ids,MeshTopology.Triangles,0);
             if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
             mesh.UploadMeshData(!keep);
             return mesh;

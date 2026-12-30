@@ -314,6 +314,15 @@ namespace Amherst {
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
                     return;
                 }
+                // The extra upholstery is a rigid insert. Keep its outside edges behind both doors.
+                var dent152Cabin=Matrix4x4.identity;
+                if(bend128!=null){
+                    var steel=bend128.steel;
+                    float left=Mathf.Min(.31f,steel.bend.left*1.42f),right=Mathf.Min(.31f,steel.bend.right*1.42f);
+                    dent152Cabin.m00=1-(left+right)/(1.55f*steel.width);
+                    dent152Cabin.m03=(left-right)*.5f;
+                    at.objectToWorld*=dent152Cabin;at.prevObjectToWorld*=dent152Cabin;
+                }
                 Transform[] panels128=null;
                 if(burnt){
                     if(dent)dented.Add((dent,pane,finish,-1,body,false,false,seat124,id,film133));
@@ -322,7 +331,7 @@ namespace Amherst {
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
                     panels128=ready.parts;
                     if(seat124!=null)seat124.shell=ready.root;
-                    opened18.Add((id,finish,state,body,ready,open52,fabric128,film133));
+                    opened18.Add((id,finish,state,body,ready,open52,fabric128,film133,dent152Cabin));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
                     if(dent)dented.Add((dent,pane,finish,state,body,false,true,null,id,film133));
                     if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
