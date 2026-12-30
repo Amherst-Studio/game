@@ -109,6 +109,23 @@ namespace Amherst {
             return Break61Ease(p,4.3f,5.3f)*(1-Break61Ease(p,6.75f,7.75f));
         }
 
+        static Quaternion Axe146Hand(BodySide arm){
+            var along=Along77(arm).normalized;var across=Across77(arm);
+            return Quaternion.LookRotation(Vector3.Cross(along,across)*arm.sign,along);
+        }
+        static void Axe146Cigarette(Break61Set s,BodySide arm,float size){
+            float burnt=Mathf.Clamp01((s.age-Break61Lit)/(Break61Length-Break61Lit));
+            float rest=Mathf.Lerp(Break61Long,Break61Stub,burnt)*size;
+            var axis=Break61Axis(arm,Axe146Hand(arm));
+            s.mouthEnd=Break61Gap(arm)-axis*(.028f*size);
+            var joint=s.mouthEnd+axis*(Break61Filter*size);
+            s.emberEnd=s.mouthEnd+axis*rest;
+            var ash=s.emberEnd-axis*(.005f*size);
+            Break61Rod(s.filter,s.mouthEnd,joint,Break61Thick*1.02f*size);
+            Break61Rod(s.paper,joint,ash,Break61Thick*size);
+            Break61Rod(s.ember,ash,s.emberEnd,Break61Thick*.94f*size);
+        }
+
         // After the sitting pose. The same for the player and for a friend.
         void Break61Pose(Break61Set s,CastRig rig,float dt){
             float t=s.time;
@@ -117,8 +134,6 @@ namespace Amherst {
             var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;
             float weight=Break61Ease(t,0,.55f)*(1-Break61Ease(t,Break61Length+.7f,Break61End));
             float lift=Break61Lift(t,out float draw,out float breath);
-            float burnt=Mathf.Clamp01((s.age-Break61Lit)/(Break61Length-Break61Lit));
-            float rest=Mathf.Lerp(Break61Long,Break61Stub,burnt)*size;
             var mouth=Break61Mouth(rig,out var face);
             var faceUp=Vector3.ProjectOnPlane(u,face).normalized;
             var faceRight=Vector3.Cross(faceUp,face);
@@ -145,15 +160,11 @@ namespace Amherst {
             var a=arm.upper.localRotation;var b=arm.lower.localRotation;var c=arm.wrist.localRotation;
             Vector3 way=turn*Vector3.up,palm=turn*Vector3.forward;
             // Turn the hand first, set the fingers, then bring the gap between them to its mark.
-            Quaternion Hand(){
-                var along=Along77(arm).normalized;var across=Across77(arm);
-                return Quaternion.LookRotation(Vector3.Cross(along,across)*arm.sign,along);
-            }
-            var rotation=turn*Quaternion.Inverse(Hand())*arm.wrist.rotation;
+            var rotation=turn*Quaternion.Inverse(Axe146Hand(arm))*arm.wrist.rotation;
             arm.wrist.rotation=rotation;
             Break61Fingers(arm,way,palm,weight);
             // At the lips it is the end of the filter that has to arrive, whatever the fingers' bend does to it.
-            at+=(mouth-outward*(.004f*size)-lipAt+Break61Axis(arm,Hand())*(.028f*size))*lift;
+            at+=(mouth-outward*(.004f*size)-lipAt+Break61Axis(arm,Axe146Hand(arm))*(.028f*size))*lift;
             var offset=Break61Gap(arm)-arm.wrist.position;
             var root=arm.upper.position;
             var goal=root+Vector3.ClampMagnitude(at-offset-root,ArmLength79(arm)*.985f);
@@ -172,15 +183,7 @@ namespace Amherst {
             // The cigarette, square to the two fingers that hold it.
             bool there=t>.6f&&t<Break61Length+.45f;
             Break61Show(s.paper,there);Break61Show(s.filter,there);Break61Show(s.ember,there);
-            var gap=Break61Gap(arm);
-            var axis=Break61Axis(arm,Hand());
-            s.mouthEnd=gap-axis*(.028f*size);
-            var joint=s.mouthEnd+axis*(Break61Filter*size);
-            s.emberEnd=s.mouthEnd+axis*rest;
-            var ash=s.emberEnd-axis*(.005f*size);
-            Break61Rod(s.filter,s.mouthEnd,joint,Break61Thick*1.02f*size);
-            Break61Rod(s.paper,joint,ash,Break61Thick*size);
-            Break61Rod(s.ember,ash,s.emberEnd,Break61Thick*.94f*size);
+            Axe146Cigarette(s,arm,size);
             bool lit=t>Break61Lit&&t<Break61Length+.2f;
             if(s.glow)LitGlow.Shown(s.glow,lit?new Color(1.3f,.24f,.03f)*(.55f+draw*.95f):Color.black);
 

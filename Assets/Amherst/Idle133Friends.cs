@@ -55,7 +55,7 @@ namespace Amherst
                 rig.body.position=guest.at;
                 Idle133Saddle(rig,rig.body,rig.body.rotation,guest.steer*Mathf.Deg2Rad);
             }
-            Idle133Shown(rig,action,dt,prop);
+            Idle133Shown(rig,action,dt,prop,smoker:guest.coop29Id);
         }
 
         static float Idle133Draw(float previous,bool changed,bool held,float dt)=>

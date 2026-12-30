@@ -397,10 +397,16 @@ namespace Amherst
                 int fired=guns27ArmedShots-shots;
                 Guns27Check(drew&&ran&&fired>=3&&fired<=5,"draws, fires three to five times and runs",$"drew={drew} ran={ran} shots={fired} lowest health={low:F0}");
                 yield return Guns27Wait(1);
-                Rag10Hit(slot,Vector3.up,3);
+                // A slow getaway can leave the drop in automatic pickup range on its first tick.
+                guns27Owned=true;arms29Rounds[7]=Arms29.Rows[7].most;
+                int id=guns27Shooter.id,disarmed=guns27DisarmedAt;
+                bool fell=guns27Shooter.state==4&&guns27Shooter.slot==slot&&f.id==id&&Rag10Hit(slot,Vector3.up,3);
                 yield return Guns27Wait(.5f);
-                int rounds=0;foreach(var d in guns27Drops)if(d.on)rounds=d.rounds;
-                Guns27Check(rounds==6,"down: the gun drops with 6 rounds",$"rounds={rounds}");
+                bool lost=guns27DisarmedAt==disarmed+1&&guns27Disarmed[disarmed%guns27Disarmed.Length]==id;
+                int rounds=0,count=0;
+                foreach(var d in guns27Drops)if(d.on&&d.number==0&&d.row81==7){rounds=d.rounds;count++;}
+                Guns27Check(fell&&lost&&count==1&&rounds==6,"down: the gun drops with 6 rounds",
+                    $"fell={fell} disarmed={lost} pistols={count} rounds={rounds}");
                 guns27Sure=false;
             }
 
