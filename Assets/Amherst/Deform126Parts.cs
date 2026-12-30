@@ -200,6 +200,12 @@ namespace Amherst
                     // Warm the first stream and renderer while the pooled object is inactive.
                     piece.mesh.SetVertexBufferParams(3072,deform124Layout);
                     piece.mesh.SetIndexBufferParams(3072,IndexFormat.UInt32);
+                    // Register the first box before a hit, without taking a physics step.
+                    if(index==0){
+                        Drop157Box(piece,true,Vector3.zero);
+                        Drop157Wake(piece.rigid,Quaternion.identity,1,true);
+                        go.SetActive(false);
+                    }
                 }
             }
             return piece;
@@ -219,6 +225,7 @@ namespace Amherst
             }
             // Check the shared budget between the final mesh upload and waking the body.
             if(piece.view&&worker.deform127Sent>=0){
+                Deform129Mark(Deform129Step.Drop157Mesh);
                 Deform127Stream(worker,piece.mesh,null,worker.cut126.Loose(bit),bit);
                 if(worker.deform127Sent==0)worker.deform127Sent=-1;
                 return;
@@ -232,23 +239,32 @@ namespace Amherst
             var mount=mirror?new Vector3(side*(form.width+.055f),form.height*.68f,form.jamb-.22f):
                 new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
             if(!piece.view||worker.deform127Sent==-1){
-                piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
+                Deform129Mark(Deform129Step.Drop157Box);
                 if(piece.view)piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
                 var center=piece.mesh?piece.mesh.bounds.center:mount;
-                piece.box.center=center;
-                rigid.mass=mirror?.66f:1.45f;
-                var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
-                rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+                Drop157Box(piece,mirror,center);
                 if(piece.view){worker.deform127Sent=-2;return;}
             }
             worker.deform127Sent=0;
             piece.deform129Reserved=false;worker.deform129Piece=null;
-            rigid.gameObject.SetActive(true);
-            rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
-            rigid.linearVelocity=car.turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);
-            rigid.angularVelocity=car.turn*new Vector3(4,side*5,side*3);
+            Deform129Mark(Deform129Step.Drop157Wake);
+            // Use the car pose from the release frame.
+            var release=mount-piece.box.center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
+            rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+            Drop157Wake(rigid,car.turn,side,mirror);
             piece.dent154MirrorOwner=mirror?worker.record.deform124:null;
             piece.life=14;
+        }
+        static void Drop157Box(Deform126Loose piece,bool mirror,Vector3 center){
+            piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
+            piece.box.center=center;
+            piece.rigid.mass=mirror?.66f:1.45f;
+        }
+        static void Drop157Wake(Rigidbody rigid,Quaternion turn,float side,bool mirror){
+            rigid.gameObject.SetActive(true);
+            rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
+            rigid.linearVelocity=turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);
+            rigid.angularVelocity=turn*new Vector3(4,side*5,side*3);
         }
         void Deform126Sweep(float dt){
             foreach(var piece in deform126Loose){
