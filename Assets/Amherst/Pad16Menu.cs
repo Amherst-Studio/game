@@ -199,7 +199,7 @@ namespace Amherst
             if(live14&&meetAt14!=null)Pad30Add(meet14,"Meeting point",People31);
             if(live14&&ride14.Wanted&&rideCar14!=null&&!aboard14)Pad30Add(rideCar14.lane,"Your ride",People31);
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++)
-                if(Coop16Player(i,out var p,out _))Pad30Add(p,"Friend",People31);
+                if(Coop16Player(i,out var p,out _))Pad30Add(p,coop16Guests[i].name,People31);
         }
         void Pad30Hints(){
             pad30Kind=Pad16Hints.Kind();

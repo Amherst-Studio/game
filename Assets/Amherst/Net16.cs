@@ -106,14 +106,17 @@ namespace Amherst.Net16 {
 
         public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};Identity=Random32();}
 
+        internal void Name132Host(string name){
+            if(State==Net16State.Hosting&&!Dedicated)myName=Peers[0].Name=name;
+        }
         public static string CleanName(string name){
             var c=new char[NameLength];int n=0;
             if(name!=null)foreach(char x in name){
                 if(n==NameLength)break;
-                if(x>='a'&&x<='z'||x>='A'&&x<='Z'||x>='0'&&x<='9'||x=='_'||x=='-'||x==' '&&n>0)c[n++]=x;
+                if(x>='a'&&x<='z'||x>='A'&&x<='Z'||x>='0'&&x<='9'||x=='\''||x=='-'||x==' '&&n>0)c[n++]=x;
             }
             while(n>0&&c[n-1]==' ')n--;
-            return n==0?"Player":new string(c,0,n);
+            return n<2?"Player":new string(c,0,n);
         }
         public static bool GoodCode(string code){
             if(code==null||code.Length!=CodeLength)return false;

@@ -4,8 +4,6 @@
             <ui:Label class="title" text="Play together" />
             <ui:Label class="hint" text="2 TO 4 PLAYERS" />
             <ui:VisualElement name="lobby">
-                <ui:Label class="caption" text="YOUR NAME" />
-                <ui:TextField name="user" class="i5a-field" />
                 <ui:Button name="host" class="primary" text="HOST A GAME" />
                 <ui:Button name="search" />
                 <ui:Label name="code-title" class="caption" text="SESSION CODE" />
@@ -28,11 +26,21 @@
             <ui:Label name="joining" />
             <ui:VisualElement name="roster">
                 <ui:Label class="caption" text="PLAYERS" />
+                <ui:Button name="name132-rename" text="RENAME" />
                 <ui:VisualElement name="players" />
             </ui:VisualElement>
             <ui:Button name="coop-back" text="BACK" />
             <ui:Button name="play" class="primary" text="PLAY" />
             <ui:Button name="stop" />
+        </ui:VisualElement>
+        <ui:VisualElement class="card" name="name132">
+            <ui:Label class="title" text="Name your character" />
+            <ui:Label name="name132-caption" text="YOUR FRIENDS WILL SEE THIS NAME" />
+            <ui:TextField name="name132-field" class="i5a-field" placeholder-text="Enter a name" select-all-on-focus="true" />
+            <ui:Label name="name132-rule" />
+            <ui:Button name="name132-back" text="BACK" />
+            <ui:Button name="name132-continue" class="primary" text="CONTINUE" />
+            <ui:Label name="name132-hint" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
