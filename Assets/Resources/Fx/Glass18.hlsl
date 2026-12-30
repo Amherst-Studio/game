@@ -510,7 +510,9 @@ void Glass18Places(float kind,Glass18Ray i,out float3 paint,out float3 glow){
   glow=room*lerp(.08,.75,saturate((room.r-room.b-.03)*7.));
   glow=lerp(glow,shopRoom,shopOpen);
   if(houseMode)glow*=_Glass18Room.y;                       // nobody has the lamps on at noon
-  float vary=.89+.12*Glass18Noise(floor(i.pane.x+(classroom?.5:0.)));
+  // Earlier market panes also carry whole IDs. Town Hall and homes pack a continuous U.
+  float paneId=(market && i.pane.x>=-1900.) ? round(i.pane.x) : floor(i.pane.x+(classroom?.5:0.));
+  float vary=.89+.12*Glass18Noise(paneId);
   paint*=vary;glow*=vary;
 }
 

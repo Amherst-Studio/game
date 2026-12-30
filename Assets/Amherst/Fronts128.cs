@@ -108,7 +108,7 @@ namespace Amherst {
                         if((center-mid).sqrMagnitude>.0009f)continue;
                         var origin=new Vector3(center.x,pane.low,center.y)-shift;
                         var normal=new Vector3(pane.n.x,0,pane.n.y);
-                        Fronts128Append(r,faces,origin,normal,built,vertices,paint,glass,width,height,i);
+                        Fronts128Append(r,faces,bytes,origin,normal,built,vertices,paint,glass,width,height,i);
                         if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)View133Base(built,origin,pane.t,width,i,vertices,paint);
                         if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
                         pane.fronts128Fitted=true;
@@ -271,9 +271,18 @@ namespace Amherst {
             paint.Add(k);paint.Add(k+3);paint.Add(k+2);
         }
 
+        struct ZFight179Panel {
+            internal Vector3 a,b,c,d;
+            internal int color;
+            internal Color32 rgb;
+        }
+
         // F128 stores flat faces in millimeters from the sill. Black marks clear glass.
-        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,FabricBuilt built,
+        void Fronts128Append(BinaryReader r,int faces,int bytes,Vector3 origin,Vector3 normal,FabricBuilt built,
             List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height,int pane){
+#if AMHERST_TESTS
+            int initialIndices=paint.Count+glass.Count,extraIndices=0;
+#endif
             int first=built.vertexCount,print=-4,edition=0;
             int frame=-10,pot=-21;
             bool replace=false;
@@ -296,7 +305,142 @@ namespace Amherst {
             float shelf=height>3?780:128;
             bool Stock(Vector3 v)=>Mathf.Abs(v.x)<=edge&&v.y>=shelf&&v.z>0&&v.z<253;
             Vector3 World(Vector3 v)=>right*v.x+Vector3.up*v.y+normal*v.z;
+            int Finish(Color32 rgb,int color,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 local,bool shaped){
+                if(!Stock(a)||!Stock(b)||!Stock(c)||!Stock(d))return color;
+                int swatch=Array.IndexOf(Fronts129.Stock,rgb);
+                if(swatch<0)return color;
+                // Keep one palette address per face so UVs never cross unrelated inks.
+                var mid=(a+b+c+d)*.25f;
+                float light=.69f*local.z+.42f*local.y-.29f*local.x+.002f*(mid.z-150);
+                if(shaped)light+=.28f*Mathf.Clamp01((mid.y-baseY)/230)-.23f;
+                int step=Mathf.RoundToInt(3*Mathf.Clamp01(light));
+                return set.palette.Length+swatch+step*Fronts129.Stock.Length;
+            }
+            // F128 ends projecting signs with triangular lettering. All earlier records are quads.
+            const int quadBytes=4+4*6,box=6;
+            int letters=(faces*quadBytes-bytes)/6;
+            int signStart=letters>0?faces-letters-2*box:-1;
+            // The first two collections have paired doors after the trim and sill wear.
+            const int framedOpening=22,baseBoards=6,trim=9,wear=7;
+            const int mainBays=5,westBays=10,potteryBays=2;
+            int cabinetStart=pane<mainBays+westBays?framedOpening+baseBoards+trim+wear:-1;
+            const int jamb=3,stoneCourses=2*5;
+            int returns=-1;
+            if(pane>=mainBays+westBays+potteryBays){
+                // The brick surround starts with mortar after two stone courses.
+                long start=r.BaseStream.Position;
+                for(int j=0;j<faces;j++){
+                    r.BaseStream.Position=start+j*quadBytes;
+                    if(r.ReadByte()!=4)throw new InvalidDataException("F128 brick layout");
+                    if(r.ReadByte()==140&&r.ReadByte()==119&&r.ReadByte()==101){
+                        returns=j-stoneCourses-2*jamb;
+                        break;
+                    }
+                }
+                r.BaseStream.Position=start;
+                if(returns<0)throw new InvalidDataException("F128 missing jamb returns");
+            }
+            ZFight179Panel ReadPanel(){
+                if(r.ReadByte()!=4)throw new InvalidDataException("F128 expected a panel");
+                var rgb=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
+                var q=new ZFight179Panel{rgb=rgb,color=Shops12Colour(rgb),a=Point(),b=Point(),c=Point(),d=Point()};
+#if AMHERST_TESTS
+                if(ZFight179.Enabled)built.zFight179.Record(pane,q.a,q.b,q.c,q.d,true);
+#endif
+                q.color=Finish(rgb,q.color,q.a,q.b,q.c,q.d,Vector3.Cross(q.b-q.a,q.c-q.a).normalized,false);
+                return q;
+            }
+            void Panel(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int color){
+                var n=World(Vector3.Cross(b-a,c-a).normalized)*127;
+                uint k=(uint)(first+vertices.Count);
+                void Vertex(Vector3 v)=>vertices.Add(FabricVertex.Make(origin+World(v)*.001f,
+                    (sbyte)Mathf.RoundToInt(n.x),(sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
+                Vertex(a);Vertex(b);Vertex(c);Vertex(d);
+                paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+                paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+#if AMHERST_TESTS
+                if(ZFight179.Enabled)built.zFight179.Record(pane,a,b,c,d,false);
+#endif
+            }
+            void Emit(ZFight179Panel q)=>Panel(q.a,q.b,q.c,q.d,q.color);
+            void Rim(ZFight179Panel outer,ZFight179Panel inset,Vector3 offset){
+                inset.a+=offset;inset.b+=offset;inset.c+=offset;inset.d+=offset;
+                Panel(outer.a,outer.b,inset.b,inset.a,outer.color);
+                Panel(outer.b,outer.c,inset.c,inset.b,outer.color);
+                Panel(outer.c,outer.d,inset.d,inset.c,outer.color);
+                Panel(outer.d,outer.a,inset.a,inset.d,outer.color);
+                Emit(inset);
+            }
+            void Cabinet(ReadOnlySpan<ZFight179Panel> parts){
+                for(int j=0;j<parts.Length;j++){
+                    int sample=j%box==box-1?box-1:0;
+                    if(!parts[j].rgb.Equals(parts[sample].rgb))
+                        throw new InvalidDataException("F128 cabinet layout");
+                }
+                // Both doors share one case. Bevel each opening directly into its recessed panel.
+                var left=parts[0];var rightDoor=parts[box];
+                float stile=(left.b.x+rightDoor.a.x)*.5f;
+                left.b.x=left.c.x=rightDoor.a.x=rightDoor.d.x=stile;
+                void Door(ZFight179Panel door,ZFight179Panel insert){
+                    const float recess=6;
+                    Rim(door,insert,Vector3.forward*(door.a.z-recess-insert.a.z));
+                }
+                Door(left,parts[5]);Door(rightDoor,parts[box+5]);
+                var west=parts[1];var east=parts[box+2];
+                Emit(west);Emit(east);
+                Panel(west.c,east.d,east.c,west.d,left.color);
+                Panel(west.a,east.b,east.a,west.b,left.color);
+            }
+            void Sign(ReadOnlySpan<ZFight179Panel> parts){
+                for(int j=0;j<parts.Length;j++)
+                    if(!parts[j].rgb.Equals(parts[j/box*box].rgb))
+                        throw new InvalidDataException("F128 sign layout");
+                // The lettering stays outside the rim on both sides.
+                Emit(parts[0]);Emit(parts[1]);Emit(parts[4]);Emit(parts[5]);
+                for(int side=2;side<=3;side++){
+                    var rim=parts[side];var face=parts[box+side];
+                    Rim(rim,face,Vector3.right*(rim.a.x-face.a.x));
+                }
+            }
+            void JoinJamb(ZFight179Panel post,ZFight179Panel wing,bool left){
+                // Only the two exposed ends of the joint need paint.
+                float postBack=left?post.a.z:post.b.z;
+                float wingFront=left?wing.a.z:wing.b.z;
+                if(left){
+                    post.a.z=post.d.z=wingFront;
+                    wing.a.z=wing.d.z=postBack;
+                }else{
+                    post.b.z=post.c.z=wingFront;
+                    wing.b.z=wing.c.z=postBack;
+                }
+                Emit(post);Emit(wing);
+            }
+            Span<ZFight179Panel> parts=stackalloc ZFight179Panel[2*box];
+            ZFight179Panel leftPost=default,rightPost=default;
             for(int f=0;f<faces;f++){
+                if(f==cabinetStart||f==signStart){
+                    for(int j=0;j<parts.Length;j++)parts[j]=ReadPanel();
+#if AMHERST_TESTS
+                    int startIndices=paint.Count;
+#endif
+                    if(f==cabinetStart)Cabinet(parts);else Sign(parts);
+#if AMHERST_TESTS
+                    extraIndices+=paint.Count-startIndices-6*parts.Length;
+#endif
+                    f+=parts.Length-1;
+                    continue;
+                }
+                if(returns>=0){
+                    if(f==1){leftPost=ReadPanel();continue;}
+                    if(f==2*jamb+2){rightPost=ReadPanel();continue;}
+                    if(f==returns){
+                        for(int j=0;j<2*jamb;j++)parts[j]=ReadPanel();
+                        Emit(parts[0]);Emit(parts[1]);JoinJamb(leftPost,parts[2],true);
+                        Emit(parts[jamb]);JoinJamb(rightPost,parts[jamb+1],false);Emit(parts[jamb+2]);
+                        f+=2*jamb-1;
+                        continue;
+                    }
+                }
                 int count=r.ReadByte();
                 var rgb=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
                 bool clear=(rgb.r|rgb.g|rgb.b)==0;
@@ -314,6 +458,10 @@ namespace Amherst {
                 int color=clear?0:Shops12Colour(rgb);
                 var indices=clear?glass:paint;
                 var a=Point();var b=Point();var c=Point();var d=count==4?Point():c;
+#if AMHERST_TESTS
+                if(count==4&&ZFight179.Enabled)
+                    built.zFight179.Record(pane,a,b,c,d,true);
+#endif
                 // Move the frame, mat and caption together. Keep the foot on the shelf.
                 if(count==4&&a.z==157&&b.z==157&&Mathf.Abs(b.x-a.x-272)<=1&&d.y-a.y==388){
                     frame=f;
@@ -365,17 +513,7 @@ namespace Amherst {
                 }
                 // The outward axis reverses the model's winding.
                 var local=Vector3.Cross(b-a,c-a).normalized;
-                if(!clear&&Stock(a)&&Stock(b)&&Stock(c)&&Stock(d)){
-                    int swatch=Array.IndexOf(Fronts129.Stock,rgb);
-                    if(swatch>=0){
-                        // Keep one palette address per face so UVs never cross unrelated inks.
-                        var mid=(a+b+c+d)*.25f;
-                        float light=.69f*local.z+.42f*local.y-.29f*local.x+.002f*(mid.z-150);
-                        if(framed||ceramic)light+=.28f*Mathf.Clamp01((mid.y-baseY)/230)-.23f;
-                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(light));
-                        color=set.palette.Length+swatch+step*Fronts129.Stock.Length;
-                    }
-                }
+                if(!clear)color=Finish(rgb,color,a,b,c,d,local,framed||ceramic);
                 uint start=(uint)(first+vertices.Count);
                 void Add(Vector3 v){
                     var facing=local;
@@ -392,8 +530,19 @@ namespace Amherst {
                 if(count==4){
                     Add(d);
                     indices.Add(start);indices.Add(start+3);indices.Add(start+2);
+#if AMHERST_TESTS
+                    if(ZFight179.Enabled)built.zFight179.Record(pane,a,b,c,d,false);
+#endif
                 }
             }
+#if AMHERST_TESTS
+            if(ZFight179.Enabled){
+                int triangles=(paint.Count+glass.Count-initialIndices)/3;
+                int original=triangles-extraIndices/3;
+                Debug.Log($"ZFIGHT179 display={pane} triangles {original} -> {triangles}");
+                if(triangles*100>original*105)throw new InvalidDataException("F128 triangle budget");
+            }
+#endif
         }
     }
 }
