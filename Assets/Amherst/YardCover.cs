@@ -44,17 +44,17 @@ namespace Amherst {
         int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls;
         double yardMs,yardBuildMs;
 
-        // Draw and startup share these resources. Keep the same failure boundary as DrawHooks.
+        // Draw and startup share these resources. Keep the same failure boundary as DrawHooks:
+        // a failure turns the plants off, is logged once, and loading goes on.
         System.Collections.IEnumerator Hitch130WarmNature(){
-            try{if(!yardReady)YardInit();}
-            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
-            yield return null;
-            try{if(!grass18Ready)Grass18Init();}
-            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
-            if(grass18!=null)yield return grass18.Hitch130Warm();
-            try{if(!under18Ready)Under18Init();}
-            catch(System.Exception e){Fault(Valley.Sys.Nature,e);yield break;}
-            if(under18!=null)yield return under18.Hitch130Warm();
+            var plants=Hitch130WarmPlants();
+            while(true){
+                bool more;
+                try{more=plants.MoveNext();}
+                catch(System.Exception e){Fault(Valley.Sys.Nature,e);break;}
+                if(!more)break;
+                yield return plants.Current;
+            }
             // Only a warm-up: a fault in it must not keep the loading screen up.
             var door=host.Hitch131Door();
             while(true){
@@ -64,6 +64,15 @@ namespace Amherst {
                 if(!more)break;
                 yield return door.Current;
             }
+        }
+        // Step the pools here. A nested iterator handed to Unity would run outside the guard above.
+        System.Collections.IEnumerator Hitch130WarmPlants(){
+            if(!yardReady)YardInit();
+            yield return null;
+            if(!grass18Ready)Grass18Init();
+            if(grass18!=null)for(var pool=grass18.Hitch130Warm();pool.MoveNext();)yield return null;
+            if(!under18Ready)Under18Init();
+            if(under18!=null)for(var pool=under18.Hitch130Warm();pool.MoveNext();)yield return null;
         }
         void YardInit(){
             yardReady=true;

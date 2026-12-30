@@ -91,8 +91,16 @@ namespace Amherst {
                 keepers=Capacity(far);
             }
             Patch Hitch130Patch()=>new Patch{first=new int[kinds],count=new int[kinds]};
+#if AMHERST_TESTS
+            int hitch132Made;
+#endif
             GraphicsBuffer Hitch130Buffer(){
                 Load13.Hitch130Count(Load13.Hitch130NewBuffer);
+#if AMHERST_TESTS
+                // -hitch132FailGrass, -hitch132FailUnder: the second buffer of that pool cannot be made.
+                if(Valley.Has(this==town.grass18?"-hitch132FailGrass":"-hitch132FailUnder")&&++hitch132Made==2)
+                    throw new InvalidOperationException("forced buffer failure in "+name);
+#endif
                 return new GraphicsBuffer(GraphicsBuffer.Target.Structured,upload.Length,32);
             }
             // Reserve the ordinary footprint. A larger view can still grow.
