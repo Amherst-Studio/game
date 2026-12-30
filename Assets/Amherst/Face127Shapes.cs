@@ -78,12 +78,22 @@ namespace Amherst
         Task<Face127Bank> face127Bank;
         Face127Fit face127Fit;
         JobHandle face127Handle;
-        Mesh face127Mesh;
+        // A rigid crowd head can still be drawing the source during shape uploads.
+        readonly Dictionary<Mesh,Mesh> heads160Finished=new Dictionary<Mesh,Mesh>(48);
+        Mesh heads160Source,face127Mesh;
         Vector3[] face127Frame;
         int face127Shape;
 
-        void Face127Request(Face127Actor face,Mesh mesh){
-            if(face127Fit.delta.IsCreated||!mesh)return;
+        bool Heads160Ready(Face127Actor face,SkinnedMeshRenderer part,int count,string key){
+            if(!part)return false;
+            var mesh=part.sharedMesh;
+            if(!mesh)return false;
+            if(mesh.blendShapeCount==count||heads160Finished.ContainsKey(mesh))return true;
+            if(!face127Fit.delta.IsCreated)Face127Request(face,mesh,key,count);
+            return false;
+        }
+
+        void Face127Request(Face127Actor face,Mesh mesh,string key,int count){
             if(face127Bank==null){
                 var path=Path.Combine(Application.streamingAssetsPath,"Face127Shapes.bytes");
                 face127Bank=Task.Run(()=>new Face127Bank(path));
@@ -92,15 +102,6 @@ namespace Amherst
             if(!face127Bank.IsCompleted)return;
             if(face127Bank.IsFaulted)return;
             var bank=face127Bank.Result;
-            string key=face.model;
-            int count=face.face132Count;
-            if(mesh.blendShapeCount==count){
-                if(face.teeth&&face.teeth.sharedMesh.blendShapeCount==0){
-                    mesh=face.teeth.sharedMesh;key=face.teeth.name;count=1;
-                }else if(face.brows){
-                    mesh=face.brows.sharedMesh;count=3;
-                }else return;
-            }
             if(!mesh.isReadable||mesh.blendShapeCount>=count||!bank.models.TryGetValue(key,out var part))return;
             if(!face127Fit.table.IsCreated)face127Fit.table=new NativeArray<byte>(bank.bytes,Allocator.Persistent);
             int n=mesh.vertexCount;
@@ -117,7 +118,9 @@ namespace Amherst
                 else data[0].GetUVs(0,face127Fit.uv);
             }
             face127Handle=face127Fit.Schedule();
-            face127Mesh=mesh;
+            heads160Source=mesh;
+            face127Mesh=Instantiate(mesh);
+            face127Mesh.name=mesh.name;
             face127Shape=mesh.blendShapeCount;
             face127Frame=new Vector3[n];
         }
@@ -132,6 +135,9 @@ namespace Amherst
                 int index=face127Fit.count==3?3+face127Shape:face127Shape;
                 face127Mesh.AddBlendShapeFrame(face127Names[index],100,face127Frame,null,null);
                 if(++face127Shape<face127Fit.count)return;
+                if(heads160Source)heads160Finished.Add(heads160Source,face127Mesh);
+                else Destroy(face127Mesh);
+                heads160Source=null;
             }
             Face127Release();
         }
@@ -141,6 +147,9 @@ namespace Amherst
         }
         internal void Face127Dispose(){
             Face132Release();
+            if(face127Mesh)Destroy(face127Mesh);
+            foreach(var mesh in heads160Finished.Values)Destroy(mesh);
+            heads160Finished.Clear();
             if(face127Fit.delta.IsCreated){face127Handle.Complete();Face127Release();}
             if(face127Fit.table.IsCreated)face127Fit.table.Dispose();
         }

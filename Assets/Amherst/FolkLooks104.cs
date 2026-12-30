@@ -217,12 +217,23 @@ namespace Amherst
             int next=f.faction28!=0?Factions28LookKey(f):dress?100+key*12+(int)cut:key;
             if(folkPoolLook[slot]==next)return;
             var skin=folkSkins[slot];
+            // Keep the current outfit intact until its separate head and torso can draw together.
+            if(dress){
+                var w=wardrobe105;
+                var head=w.face[f.rig];
+                if(!head||head.vertexCount==0||!w.close[f.rig,(int)cut]||
+                    !folkLooks.materials[key][0]||w.sets[key,Finish105(cut)]==null)return;
+            }
             if(folkPool[slot].body.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
             if(next>=1000||folkPoolLook[slot]>=1000)Factions28Fit(f,skin);
             if(wardrobe105!=null){
                 var mid=folkPool[slot].person.mid;
                 var w=wardrobe105;
-                if(next<1000)skin.sharedMesh=dress?w.face[f.rig]:w.full[f.rig];
+                if(next<1000){
+                    var bounds=skin.localBounds;
+                    skin.sharedMesh=dress?w.face[f.rig]:w.full[f.rig];
+                    skin.localBounds=bounds;
+                }
                 if(dress)skin.sharedMaterials=folkLooks.materials[key];
                 var hair=w.hair[slot];
                 if(hair)hair.sharedMesh=dress?w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0]:w.locks[f.rig];

@@ -49,6 +49,36 @@ namespace Amherst
             readonly Face127Lid left,right;
             readonly float[] values;
             Mesh worn;
+            struct Heads160Surface
+            {
+                Mesh original,variant;
+                bool history;
+                internal void Bind(Homecoming game,SkinnedMeshRenderer part){
+                    if(!part)return;
+                    var mesh=part.sharedMesh;
+                    if(!mesh||!game.heads160Finished.TryGetValue(mesh,out var ready))return;
+                    original=mesh;variant=ready;
+                    history=part.skinnedMotionVectors;
+                    // A new blend stream has no matching previous vertices. Keep root and camera motion.
+                    part.skinnedMotionVectors=false;
+                    var bounds=part.localBounds;
+                    part.sharedMesh=ready;
+                    part.localBounds=bounds;
+                }
+                internal void Release(SkinnedMeshRenderer part){
+                    if(!part||!variant)return;
+                    if(part.sharedMesh==variant){
+                        var bounds=part.localBounds;
+                        part.sharedMesh=original;
+                        part.localBounds=bounds;
+                    }
+                    part.skinnedMotionVectors=history;
+                    this=default;
+                }
+            }
+            Heads160Surface heads160Skin,heads160Teeth,heads160Brows;
+            readonly Transform heads160Root;
+            readonly string heads160TeethKey,heads160BrowKey;
             float until,interval;
             Vector3 glance;
             uint state;
@@ -57,6 +87,7 @@ namespace Amherst
             internal Face127Actor(People20Rig rig,Transform head,Quaternion facing,
                 Dictionary<string,Transform> named,SkinnedMeshRenderer[] parts){
                 this.head=head;this.facing=facing;
+                heads160Root=rig.transform;
                 skin=rig.skin;model=skin.name;
                 named.TryGetValue("Bip01 LLid127",out var l);
                 named.TryGetValue("Bip01 RLid127",out var r);
@@ -75,8 +106,8 @@ namespace Amherst
                     if(name.EndsWith("_headeyeL",StringComparison.Ordinal))face132EyeL=part;
                     if(name.EndsWith("_headeyeR",StringComparison.Ordinal))face132EyeR=part;
                     if(!l||!r)continue;
-                    if(name.EndsWith("_headteeth",StringComparison.Ordinal))teeth=part;
-                    if(name.EndsWith("_hairbrows",StringComparison.Ordinal))brows=part;
+                    if(name.EndsWith("_headteeth",StringComparison.Ordinal)){teeth=part;heads160TeethKey=name;}
+                    if(name.EndsWith("_hairbrows",StringComparison.Ordinal)){brows=part;heads160BrowKey=name;}
                 }
                 // Imported points are in eighths of a millimeter, with +X toward the person's left.
                 float unit=(rig.hero?Stature27.HeroImport:1)/8000f;
@@ -121,6 +152,11 @@ namespace Amherst
                 if(brows)for(int i=3;i<6;i++)if(values[i]!=0)brows.SetBlendShapeWeight(i-3,0);
                 left.Apply(0);right.Apply(0);
                 Array.Clear(values,0,values.Length);
+                // The restored skin must seed its own history before the next object pass.
+                if(worn&&heads160Root&&heads160Root.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
+                heads160Skin.Release(skin);
+                heads160Teeth.Release(teeth);
+                heads160Brows.Release(brows);
                 worn=null;speaking=false;sample=0;glance=default;
             }
             internal bool Ready=>skin&&skin.sharedMesh&&skin.sharedMesh.blendShapeCount==face132Count&&
@@ -129,7 +165,16 @@ namespace Amherst
                 var mesh=skin.sharedMesh;
                 if(worn&&mesh!=worn)Rest();
                 bool fresh=!worn;
-                if(fresh&&!Ready){game.Face127Request(this,mesh);return;}
+                if(fresh){
+                    // Publish the face, teeth and eyebrows as a single pose.
+                    if(!game.Heads160Ready(this,skin,face132Count,model)||
+                        teeth&&!game.Heads160Ready(this,teeth,1,heads160TeethKey)||
+                        brows&&!game.Heads160Ready(this,brows,3,heads160BrowKey))return;
+                    heads160Skin.Bind(game,skin);
+                    heads160Teeth.Bind(game,teeth);
+                    heads160Brows.Bind(game,brows);
+                    mesh=skin.sharedMesh;
+                }
                 worn=mesh;
                 speaking=game.Face127Sample(head,out float open,out float wide,out float angry,
                     out float afraid,out float amused,out sample);

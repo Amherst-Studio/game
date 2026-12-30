@@ -165,6 +165,7 @@ namespace Amherst
         }
 
         bool Cine132Clear(in ViewTalk32 view,Cine132Angle angle){
+            if(!Heads160Clear(view,EyesTalk32(cine132Body.rig)))return false;
             var eye=view.eye;
             Vector2 from=Move10Map(eye),to=Move10Map(cine132Face);
             if(Cine132Crowded(from,to,.36f))return false;
@@ -242,7 +243,12 @@ namespace Amherst
             bool changed=cut!=cine132Cut;
             if(!Cine132Clear(shot.view,shot.angle)){
                 shot.take++;
-                if(!Cine132Place(ref shot))return false;
+                if(!Cine132Place(ref shot)){
+                    shot.angle=Cine132Angle.Portrait;
+                    shot.take=0;
+                    cine132Face=EyesTalk32(cine132Body.rig);
+                    if(!Cine132Place(ref shot))return false;
+                }
                 changed=true;
             }
             cine132Cut=cut;

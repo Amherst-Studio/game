@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.Rendering;
 using Stopwatch=System.Diagnostics.Stopwatch;
 
 namespace Amherst
@@ -63,6 +64,39 @@ namespace Amherst
             }
             Debug.Log($"face127 {actor.body.name} jaw mm down={drop:F2} up={rise:F2} wide={1000*Mathf.Sqrt(spread):F2} blink={1000*Mathf.Sqrt(blink):F2}");
             return drop>6&&rise>.5f&&spread>0&&blink>0;
+        }
+
+        // Read the same URP texture as the shutter, after the camera has settled.
+        IEnumerator Heads160Motion(string label){
+            float scale=gfx15Asset?gfx15Asset.renderScale:1;
+            int width=(int)(lens.pixelWidth*scale),height=(int)(lens.pixelHeight*scale);
+            var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
+            RTHandle target=null;
+            try{
+                Require(vectors.Create(),"heads160 motion target");
+                target=RTHandles.Alloc(vectors);
+                blur130Pass=new Blur130VectorPass(this,target);
+                blur130Missing=null;
+                blur129Capture=true;
+                RenderPipelineManager.beginCameraRendering+=Blur130Capture;
+                var end=new WaitForEndOfFrame();
+                yield return end;
+                yield return end;
+                Require(blur129Copied==Time.frameCount,blur130Missing??"heads160 missing motion pass");
+                var read=AsyncGPUReadback.Request(vectors,0,width/2-4,9,height/2-4,9,0,1,TextureFormat.RGFloat);
+                read.WaitForCompletion();
+                Require(!read.hasError,"heads160 motion readback failed");
+                float peak=0;
+                var size=new Vector2(width,height);
+                foreach(var velocity in read.GetData<Vector2>())
+                    peak=Mathf.Max(peak,Vector2.Scale(size,velocity).magnitude);
+                Debug.Log($"heads160 {label} peak motion in center 9x9 = {peak:F2} px");
+                Require(peak<4,"heads160 excessive standing face motion "+label);
+            }finally{
+                RenderPipelineManager.beginCameraRendering-=Blur130Capture;
+                blur129Capture=false;blur130Pass=null;
+                target?.Release();vectors.Release();Destroy(vectors);
+            }
         }
 
         IEnumerator Face127Probe(){
@@ -211,6 +245,7 @@ namespace Amherst
                     if(i==0){
                         HoldCamera(aim+forward,aim,23);CutHistory();
                         for(int k=0;k<10;k++)yield return frame;
+                        yield return Heads160Motion("face127 near");
                         var block=new MaterialPropertyBlock();
                         face.skin.GetPropertyBlock(block);
                         var tile=block.GetTexture("_Face132Pores");
@@ -283,6 +318,7 @@ namespace Amherst
                         Check(peaks>=3&&Weight(0)<1,$"silent reply openings {peaks} final jaw {Weight(0):F2}");
                         HoldCamera(aim+forward*4,aim,23);CutHistory();
                         for(int k=0;k<10;k++)yield return frame;
+                        yield return Heads160Motion("face127 four meters");
                         Capture(19);
                         HoldCamera(aim+forward*6,aim,23);CutHistory();
                         for(int k=0;k<8;k++)yield return frame;
