@@ -27,6 +27,7 @@ namespace Amherst
         Vector3 townSun;
 
         LightRig rig;
+        UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights shade145Grade;
         Material starMaterial,moonMaterial;
         Texture townSky;
         Mesh starMesh,moonMesh;
@@ -131,6 +132,22 @@ namespace Amherst
 
             bool byDay=el>-2.5f;
             rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
+
+            // Open brick already measures 1:6. Raising all GI would lift it and the sunlit side too.
+            float shade145Day=rooms19Room!=null?0:fair*(1-rain)*Ramp(13,24,el);
+            if(shade145Day>0&&shade145Grade==null&&!Valley.Headless){
+                var profile=rig.Day.profile;
+                if(!profile.TryGet(out shade145Grade))
+                    shade145Grade=profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>();
+                shade145Grade.shadowsStart.Override(.025f);
+                shade145Grade.shadowsEnd.Override(.085f);
+                shade145Grade.shadows.overrideState=true;
+            }
+            if(shade145Grade!=null){
+                shade145Grade.active=shade145Day>0;
+                // The clear sky has 1.47 times as much blue as green. Lift the other channels more.
+                shade145Grade.shadows.value=Vector4.Lerp(new Vector4(1,1,1,0),new Vector4(1,1,.78f,.13f),shade145Day);
+            }
 
             // Exponential fog; on a fair day hills a few miles off are still seen.
             float density=fair*.00028f+skyMix.y/1600+shower/450+mist/140;
