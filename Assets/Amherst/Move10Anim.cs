@@ -41,8 +41,8 @@ namespace Amherst
             Step131Shoe step131Left,step131Right;
 #if AMHERST_TESTS
             internal float Step131Weight {get;private set;}
-            internal float Step131StanceWeight=>step131Carry;
 #endif
+            internal float Step131StanceWeight=>step131Carry;
 
             internal void Reset(){source=null;move132Load=default;}
             float Step131Advance(float time)=>entryInterval>0?.045f*(1-Mathf.Exp(-time/.045f))/entryInterval:0;
@@ -208,6 +208,10 @@ namespace Amherst
                 var chest=Quaternion.AngleAxis(pitch,root.right)*Quaternion.AngleAxis(-5*turn,root.forward);
                 rig.spine.rotation=chest*Quaternion.AngleAxis(-6*turn,Vector3.up)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),.68f)*rig.head.rotation;
+                Weight134TuckBoth(rig,root);
+            }
+            internal void Weight134TuckBoth(CastRig rig,Transform root){
+                float inhale=Mathf.Sin(cycle)*breath;
                 Move132Tuck(rig.left,root,left,inhale);
                 Move132Tuck(rig.right,root,right,inhale);
             }
@@ -355,6 +359,7 @@ namespace Amherst
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
             bool placed=m10State==M10.Mantle||m10State==M10.Vault&&m10Over||m10State==M10.Lower||m10State==M10.Hang;
             Move10Ease(body,placed?key:0,seconds,dt);
+            if(m10State==M10.Vault&&!m10Over)Weight134VaultHand(rig,t);
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip

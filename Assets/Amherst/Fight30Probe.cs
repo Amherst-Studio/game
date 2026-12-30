@@ -84,16 +84,17 @@ namespace Amherst
             Guns27Empty();Guns27Stand();
             for(int run=0;run<2;run++)for(int side=0;side<4;side++){
                 if(run!=0){castHeld.Add(Key.W);castHeld.Add(Key.LeftShift);}
-                yield return Guns27Wait(run==0?.3f:.65f);
+                yield return Guns27Wait(run==0?.3f:1.12f);
                 castHeld.Clear();
+                var incoming=m10Vel;
                 float speedBefore=m10Vel.magnitude,hp=street13Health;
                 var start=player;
                 var away=Direction(bodyAngle+side*Mathf.PI*.5f);
                 Street13Blow32(Street13FighterPunch,Heading(away));
-                bool hit=m10State==M10.Stagger&&Mathf.Abs(m10Length-.26f)<.001f&&
-                    Vector2.Dot(m10Vel.normalized,away)>.99f;
+                bool hit=Street13Hit36&&Weight134Motion.Recovering&&
+                    Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
                 yield return Guns27Wait(.32f);
-                float push=Vector2.Dot(player-start,away);
+                float push=Vector2.Dot(player-start-incoming*.32f,away);
                 Fight30Check(hit&&push>.03f&&(run==0?speedBefore<.2f:speedBefore>2)&&
                     Mathf.Abs(hp-street13Health-Street13FighterPunch*Street13Tough)<.001f,
                     "one directional stagger",$"run={run} side={side} speed={speedBefore:F2} push={push:F3} cost={hp-street13Health:F2}");

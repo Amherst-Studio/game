@@ -200,6 +200,7 @@ namespace Amherst
             "-valley127Probe",
             "-verse127Probe",
             "-view132Probe",
+            "-weight134Probe",
             "-wild127Probe",
             "-woods128Probe",
             "-campus124Probe",
@@ -506,6 +507,10 @@ namespace Amherst
             if(Valley.Has("-sound75Probe")){
                 yield return ShotGuard(SoundProbe75());
                 Application.Quit(soundPassed75?0:3);yield break;
+            }
+            if(Valley.Has("-weight134Probe")){
+                yield return ShotGuard(Move10Probe());
+                Application.Quit(Weight134Finished&&move10Fails==0?0:3);yield break;
             }
             if(Valley.Has("-ground96Probe")){
                 Directory.CreateDirectory(TestFolder);

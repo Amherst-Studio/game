@@ -29,7 +29,6 @@ namespace Amherst
             // The way they were going, unless they have turned the stick right round.
             var way=speed>1&&Vector2.Dot(m10Vel,m10InDir)>0?m10Vel/speed:m10InDir.normalized;
             bodyAngle=Heading(way);
-            if(m10InRun&&speed>4.5f)m10RunHeld=1;     // still sprinting: no second run-up
             if(fall<=2.5f){
                 m10Vel=way*Mathf.Max(speed*.85f,M10WalkSpeed);
                 m10State=M10.Ground;

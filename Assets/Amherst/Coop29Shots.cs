@@ -112,10 +112,9 @@ namespace Amherst
                 Wound80(walker.position+Vector3.up*((h.bits&2)!=0?1.64f:1.18f),new Vector3(d.x,0,-d.y),BlowCause76(h.how)=="shot");
             if(street13Health<=0&&Rag10On&&
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
-            if(m10State!=M10.Ground&&m10State!=M10.Stagger)return;
-            if(Street13Hit36||hit132Mine!=null&&hit132Mine.age<.5f)return;
-            m10State=M10.Stagger;m10Time=0;m10Length=.26f;m10Impact=1;m10Vel=d*.85f;
-            Hit132Begin(null,null,Hit132World(d),(h.bits&1)!=0?1.65f:1.05f,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f);
+            if(m10State!=M10.Ground||Street13Hit36)return;
+            float impulse=(h.bits&1)!=0?125:81;
+            Weight134Impact(d*impulse,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f,wound:true);
         }
         static int Coop29Shown(Coop16Track track)=>(int)Math.Round(track.Shown*1000);
         void Coop29TracePlayers(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){
@@ -687,7 +686,7 @@ namespace Amherst
             if(p.pose==7)ReloadSound76(seat,Arms29.OfWire(p.held),p.phase/255f,rig.right.wrist.position);
             else reloadPhase76[seat]=0;
             int row=Arms29.OfWire(p.held);
-            if(row==0||p.pose==Fight30StompPose||p.pose==28)return false;
+            if(row==0||p.pose==Fight30StompPose)return false;
             float progress=Progress77(guest77,p,row,dt77);
             float reload=p.pose==7?progress:0;
             Matrix4x4 pose;
@@ -696,7 +695,7 @@ namespace Amherst
                 pose=Arms29HoldTool(rig,row,swing,row==2?Mathf.Abs(guest77?.speed??0):run);
             }else{
                 if(guest77!=null)Idle133Track(rig).gunCheck=p.pose==5&&p.phase<64?p.phase/63f:0;
-                var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
+                var aim=p.pose==28?rig.body.forward:Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
                 pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
             }
             if(guest77!=null)Idle133Weapon(rig,row,dt77,ref pose,p.pose==3||p.pose==4?progress:-1,reload);
