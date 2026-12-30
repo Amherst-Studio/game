@@ -18,18 +18,91 @@ namespace Amherst
             chest=actor!=null?actor.spine.position:default;
             return actor!=null&&actor.body.gameObject.activeInHierarchy;
         }
+        internal void Save133Garage(int count,bool owner=false){
+            titles124.Clear();dealer126Away.Clear();
+            Grant124(-1,3,0);
+            if(owner)Grant124(2,1,0);
+            foreach(int id in new[]{0,1,100,101,103,105,106,109,111,116,117})
+                if(OwnCount78<count)Grant124(id,0,0);
+            StreetWallet.RestoreCash(1000);
+            Save();
+        }
+        static Valley.Store Save133Read(out ProgressFile file){
+            U4Save.Finish();
+            file=new ProgressFile(U4Folder,U4Migrate,U4Validate,Debug.LogError);
+            var store=new Valley.Store();
+            store.FromJson(file.Get(ExtrasKey));
+            file.Close();
+            return store;
+        }
+        internal bool Save133PrizeSaved(int cash,int count,bool car){
+            var store=Save133Read(out var file);
+            var json=file.Get(AppearanceKey);
+            var titles=json==null?null:JsonUtility.FromJson<Appearance>(json)?.titles124;
+            return StreetCash==cash&&store.GetInt(Street13CashKey)==cash&&Events16Host.Save133Done(file)&&
+                titles?.Count==count&&titles.Exists(t=>t.id==2&&t.damageKey==2)==car&&Owned78(2)==car;
+        }
+        IEnumerator Save133Sky(Events16Host h,bool full){
+            bool lead=(coop16Duo>0?coop16Duo==1:coop16Client)!=coop16OnlyIds.EndsWith(",helper");
+            h.Save133Reset();Save();U4Save.Finish();
+            Events16Host.Quest84Of(39).Place(this,out var at,out float face);
+            Teleport(at+Vector2.right*(lead?12:190),0);
+            if(lead){Events16OnFoot();StandOdd84(at+Vector2.up*2,at);}
+            yield return Coop16Wait(2);
+            yield return Coop16Stage(1,25);
+            if(lead){
+                h.Events16Begin(this,39,at,face,true);
+                yield return Coop16Until(()=>h.Events16KindNow==39,12);
+            }
+            yield return Coop16Stage(2,20);
+            if(!lead){Teleport(at-Vector2.right*12,0);Events16OnFoot();}
+            yield return Coop16Until(()=>h.Events16KindNow==39,18);
+            h.TrackOdd84();
+            yield return Coop16Stage(3,25);
+            if(lead)h.Events16Help(this);
+            yield return Coop16Until(()=>h.Events16PhaseNow==1,8);
+            StandOdd84(h.Events16MarkNow+Vector2.up*(lead?2:-2),at);
+            yield return Coop16Wait(1);
+            yield return Coop16Stage(4,15);
+            if(lead)h.Save133Watch(this);
+            yield return Coop16Until(()=>h.Events16Asking,12);
+            if(!lead&&coop16Waited)Coop29Assist(Coop16Other(),2,0);
+            yield return Coop16Until(()=>h.Done84(39),20);
+            Coop16Check(coop16Waited&&Save133PrizeSaved(full?111045:1045,12,!full),
+                "save133 sky write",$"leader={lead} full={full} cash={StreetCash}");
+            yield return Coop16Stage(5,25);
+            if(!coop16Client)Valley.RequestHour(12,true);
+            if(coop16Client){
+                dealer124=0;
+                Teleport(DealerPin78+Vector2.down*12,0);Events16OnFoot();
+                StandOdd84(DealerPin78,DealerPin78+Vector2.up);
+                yield return Coop16Wait(2);
+                // Ask for sale approval without surrendering the prize.
+                Dealer128Send(2,Dealer128Release,unchecked((byte)(coop29Seq[Coop29Bay85]+1)));
+                bool? approved=null;
+                bool sent=Coop29Ask(Coop29Bay85,Dealer128Sale,0,player,0,(ok,_)=>approved=ok);
+                yield return Coop16Until(()=>approved.HasValue,8);
+                Coop16Check(sent&&DealerOpen78&&approved==!full,"save133 immediate sale approval",$"approved={approved}");
+            }
+            yield return Coop16Stage(6,18);
+            yield return Coop16Wait(1);
+        }
         IEnumerator PairOdd84(bool host){
             stage46=Start46.Free;
+            bool sky=coop16OnlyIds?.StartsWith("save133")==true;
+            bool full=sky&&coop16OnlyIds.StartsWith("save133full");
+            if(sky)Save133Garage(full?12:11);
             if(!host)for(int attempt=0;attempt<5&&!coop16On;attempt++){
                 Coop16JoinTyped();
                 yield return Coop16Until(()=>coop16On||coop16==null,10);
                 if(!coop16On)yield return Coop16Wait(2);
             }
-            yield return Coop16Until(()=>coop16On&&coop16Guests[host?1:0].heard&&Events16Host.Live!=null&&
+            yield return Coop16Until(()=>coop16On&&(coop16Duo==0||Coop16Other()>0)&&coop16Guests[Coop16Other()].heard&&Events16Host.Live!=null&&
                 Events16Host.Live.Events16FolkReadyNow,45);
             Coop16Check(coop16Waited,"odd84 connected","players=2");
             if(!coop16Waited){Coop16Done();yield break;}
             var h=Events16Host.Live;
+            if(sky){yield return Save133Sky(h,full);Coop16Done();yield break;}
             for(int run=0;run<2;run++){
                 bool lead=host==(run==0);
                 int stage=1+run*7;
@@ -79,6 +152,30 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
+        internal static bool Save133Done(ProgressFile file)=>
+            Array.IndexOf((file.Get(Quest84Key)??"").Split('|')[0].Split(','),Quest84Of(39).Id)>=0;
+        internal void Save133Reset(){Forget84();Save84();TrackOdd84();}
+        internal void Save133Watch(Homecoming g){
+            Events16Help(g);
+            UntilOdd84(g,()=>events16Phase==4,65);
+            Events16Help(g);
+        }
+        void Save133Prizes(Homecoming g){
+            foreach(bool leader in new[]{true,false})
+            foreach(var (count,owner,choice,cash) in new[]{
+                (12,false,Prize.Keep,111045),(11,false,Prize.Keep,1045),
+                (11,false,Prize.Complete,1120),(12,true,Prize.Keep,1045)}){
+                Save133Reset();
+                g.Save133Garage(count,owner);
+                Homecoming.U4Save.Finish();
+                int dollars=Events16Reward(39,choice,1,this);
+                Events16Pay(g,dollars,RewardLabel88(39));
+                Scene128Award(g,39,dollars,leader,choice);
+                bool car=owner||choice==Prize.Keep&&count<12;
+                CheckOdd84(g.Save133PrizeSaved(cash,car?12:count,car),"save133 first quest write",
+                    $"leader={leader} count={count} owner={owner} choice={choice} cash={g.StreetCash}");
+            }
+        }
         internal void TrackOdd84()=>forced84=false;
         internal int FailuresOdd84=>failuresOdd84;
         int failuresOdd84;
@@ -272,6 +369,7 @@ namespace Amherst
                         q.Id+" once after reload",$"choice={choice} paid={paid} expected={expected}");
                 }
             }
+            Save133Prizes(g);
             Homecoming.U4Save.Set(Quest84Key,original);
             Forget84();Load84();
             Debug.Log($"PROBE {(failuresOdd84==0?"PASS":"FAIL")} odd84 failures={failuresOdd84}");
