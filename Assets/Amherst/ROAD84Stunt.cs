@@ -46,7 +46,7 @@ namespace Amherst
                 fast|=speed>=26.8224f;
                 if(Phase==2){
                     if(Near(p,ramp,65)&&!Street(g,ramp)){H.Events16FailKind(g,"blocked ramp");return;}
-                    Goal(ramp,fast?"Leader: jump the ramp":"South   Reach 60 mph");
+                    Goal(ramp,fast?"Jump south at over 43 mph":"South   Reach 60 mph");
                     if(Near(p,ramp,7)&&fast&&speed>19&&Forward(g.Events16Heading).y>.8f)launch=.9f;
                     launch-=dt;
                     bool airborne=g.Events20Airborne();

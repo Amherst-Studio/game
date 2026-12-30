@@ -36,26 +36,27 @@ namespace Amherst
         IEnumerator HitsBlow36(int side,bool run){
             Guns27Empty();Guns27Stand();Move10Begin();
             if(run){castHeld.Add(Actions.Legacy(Cmd.Forward));castHeld.Add(Actions.Legacy(Cmd.Run));}
-            yield return Guns27Wait(run?.85f:.35f);
+            yield return Guns27Wait(run?1.12f:.35f);
             var rig=activePerson;
             var start=player;
             var before=rig.spine.rotation;
+            var incoming=m10Vel;
             float hp=street13Health,entry=m10Vel.magnitude;
             var away=-Direction(bodyAngle+side*Mathf.PI*.5f);
             // Keep the stick forward throughout the impact.
             Street13Blow32(Street13FighterPunch,Heading(away));
-            bool hit=Street13Hit36&&Vector2.Dot(m10Vel.normalized,away)>.99f;
+            bool hit=Street13Hit36&&Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
             float turn=0,push=0,low=99,high=-99,elapsed=0;
             int first=0;
-            for(int frame=0;frame<40&&Move10Busy;frame++){
+            for(int frame=0;frame<40&&Street13Hit36;frame++){
                 yield return null;
                 elapsed+=ride19Dt;
                 if(!Street13Hit36)break;
-                push=Mathf.Max(push,Vector2.Dot(player-start,away));
+                push=Mathf.Max(push,Vector2.Dot(player-start-incoming*elapsed,away));
                 turn=Mathf.Max(turn,Quaternion.Angle(before,rig.spine.rotation));
                 if(first==0&&turn>1)first=frame+1;
                 float l=HitsHeight36(rig.left,1,false),r=HitsHeight36(rig.right,1,false);
-                low=Mathf.Min(low,Mathf.Min(l,r));high=Mathf.Max(high,Mathf.Max(l,r));
+                low=Mathf.Min(low,Mathf.Min(l,r));high=Mathf.Max(high,Mathf.Min(l,r));
             }
             bool returned=!Move10Busy;
             castHeld.Add(Actions.Legacy(Cmd.Forward));
@@ -64,7 +65,7 @@ namespace Amherst
             castHeld.Clear();
             float cost=hp-street13Health;
             string source=side==0?"front":side==1?"right":side==2?"rear":"left";
-            HitsCheck36(hit&&returned&&elapsed<=.2601f&&first>0&&first<=3&&turn>4&&push>.03f&&low>=-.025f&&high<.035f&&
+            HitsCheck36(hit&&returned&&elapsed<=.26f+ride19Dt&&first>0&&first<=3&&turn>4&&push>.03f&&low>=-.025f&&high<.035f&&
                 (run?entry>2:entry<.2f)&&(player-from).magnitude>.02f&&Mathf.Abs(cost-Street13FighterPunch*Street13Tough)<.001f,
                 $"from={source} running={run} speed={entry:F2} first_frame={first} push_m={push:F3} turn_deg={turn:F1} control_s={elapsed:F3} feet_m=[{low:F3},{high:F3}] damage={cost:F2}");
         }
@@ -170,7 +171,7 @@ namespace Amherst
                 yield return hitsFrame36;
                 if(!Life21Rig(f,out var rig))continue;
                 float l=HitsHeight36(rig.left,f.scale,true),r=HitsHeight36(rig.right,f.scale,true);
-                low=Mathf.Min(low,Mathf.Min(l,r));high=Mathf.Max(high,Mathf.Max(l,r));
+                low=Mathf.Min(low,Mathf.Min(l,r));high=Mathf.Max(high,Mathf.Min(l,r));
                 var panel=Neighborhood.Player18;
                 if(a.slid>=life21Open36&&a.slid<=life21Stand36){
                     samples++;

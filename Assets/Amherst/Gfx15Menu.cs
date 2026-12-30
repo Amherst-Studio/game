@@ -80,6 +80,8 @@ namespace Amherst
             if(s!=0){Gfx15Preset(o,o.preset>3?(s>0?0:3):Turn(o.preset,s,4));changed=true;}
             s=Row("Resolution",Gfx15SizeNames[Gfx15SizeIndex()]);
             if(s!=0){o.size=Turn(Gfx15SizeIndex(),s,4);changed=true;}
+            s=Row("Display",o.window==1?"Window":"Full screen");
+            if(s!=0){o.window=1-o.window;changed=true;}
             int at=Gfx15Index();
             string active=Gfx15Active();
             s=Row("Upscaler",active==Gfx15UpscalerId()?Gfx15UpscalerName():"Auto, "+gfx15Upscalers.Find(u=>u.id==active).name);

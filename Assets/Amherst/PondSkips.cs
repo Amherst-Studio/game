@@ -213,7 +213,14 @@ namespace Amherst {
         void AdvancePondSkips(){
             int beach=SkipBeach();
             if(beach!=shoreSide){stone=default;shoreSide=beach;}
-            if(beach==0)return;
+            if(beach==0){
+                if(I1Tap(Cmd.Stones)){
+                    if(!walking)Hint132Notice(Hint132Walk);
+                    else if(inspecting)Hint132Notice("Leave Inspect to skip stones");
+                    else Hint132Notice("Stand on the sand at North or South Beach");
+                }
+                return;
+            }
             ReadSkips();
             if(stone.phase==SkipPhase.Aim&&((player-throwFrom).sqrMagnitude>.16f||
                Vector2.Dot(WorldData.Direction(heading),stoneDir)<.78f))stone=default;
@@ -224,9 +231,9 @@ namespace Amherst {
                 newSkipBest=old!=skipRecords;
                 if(newSkipBest){U4Save.Set(SkipKey,skipRecords.ToString(System.Globalization.CultureInfo.InvariantCulture));U4Save.Flush();}
             }
-            if(!Tap(Key.U)||stone.phase==SkipPhase.Flight||RefuseOdd84(LaneOdd84.Stones))return;
+            if(!I1Tap(Cmd.Stones)||stone.phase==SkipPhase.Flight||RefuseOdd84(LaneOdd84.Stones))return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
-                Tell("Walk closer to the water, then "+Pad16Hints.Either("press {Stones}","use Stones on the {Wheel} wheel"));return;
+                Hint132Notice(Pad16Hints.Either("Walk closer to the water   {Stones}","Move closer   /   {Wheel} Stones"));return;
             }
             stone.TapStone();
         }
@@ -279,7 +286,7 @@ namespace Amherst {
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
             string caption;
-            if(aim)caption=Pad16Hints.Either("Press {Stones} when the marker hits green","Stones on the {Wheel} wheel when the marker is green");
+            if(aim)caption=Pad16Hints.Either("{Primary} or {Stones} when the marker hits green","Stones on the {Wheel} wheel when the marker is green");
             else if(stone.phase==SkipPhase.Flight){
                 int n=DrawStoneFlight();
                 caption=n==0?"Watch the water":n==1?"1 skip":n+" skips";

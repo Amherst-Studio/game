@@ -77,6 +77,7 @@ namespace Amherst
                 return;
             }
             var here=game.Side15Player;
+            if(pace>=2.4f&&(here-side15JobMark).sqrMagnitude<9*9)game.Hint132Notice(Homecoming.Hint132Stop);
             if(!side15JobCarry){
                 if((here-side15JobPick).sqrMagnitude<9*9&&pace<2.4f){
                     side15JobCarry=true;

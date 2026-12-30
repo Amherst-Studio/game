@@ -6,31 +6,32 @@ namespace Amherst
 {
     internal sealed class WaterPatch
     {
-        readonly MeshFilter filter;
-        readonly Mesh original;
-        readonly Vector3[] positions;
-        readonly Vector2[] uv;
-        readonly int[] triangles;
+        internal readonly List<Vector3> positions=new();
+        internal readonly List<int> triangles=new();
+        readonly List<Vector2> uv=new();
+        readonly List<Vector3> normals140=new(),baseNormals140=new(),waveNormals140=new();
+        readonly List<Vector4> tangents140=new(),baseTangents140=new(),waveTangents140=new();
         readonly List<Vector3> rest=new(), frame=new();
         readonly List<Vector2> tex=new();
         readonly List<int> faces=new(), active=new();
         readonly Dictionary<(Vector3,Vector2),int> roots=new();
         readonly Dictionary<(int,int),int> splits=new();
         Vector2 focus;
-        Mesh mesh;
-        public WaterPatch(MeshFilter filter,Vector3[] positions,Vector2[] uv,int[] triangles)
-        {
-            this.filter=filter;
-            original=filter.sharedMesh;
-            this.positions=positions;this.uv=uv;this.triangles=triangles;
+        Mesh mesh,spare140;
+        internal void Read140(Mesh source){
+            source.GetVertices(positions);
+            source.GetUVs(0,uv);
+            source.GetNormals(normals140);
+            source.GetTangents(tangents140);
+            source.GetTriangles(triangles,0);
         }
         static Vector2 Map(Vector3 p)=>new Vector2(p.x,-p.z);
         static double Cross(Vector2 a,Vector2 b)=>(double)a.x*b.y-(double)a.y*b.x;
-        int Add(Vector3 p,Vector2 t)
+        int Add(Vector3 p,Vector2 t,Vector3 normal,Vector4 tangent)
         {
             int i=rest.Count;
             rest.Add(p);
-            tex.Add(t);
+            tex.Add(t);baseNormals140.Add(normal);baseTangents140.Add(tangent);
             if((Map(p)-focus).sqrMagnitude<=121)active.Add(i);
             return i;
         }
@@ -38,7 +39,7 @@ namespace Amherst
         int Root(int i)
         {
             var key=(positions[i],uv[i]);
-            if(!roots.TryGetValue(key,out int index))roots.Add(key,index=Add(positions[i],uv[i]));
+            if(!roots.TryGetValue(key,out int index))roots.Add(key,index=Add(positions[i],uv[i],normals140[i],tangents140[i]));
             return index;
         }
         // Use distance to the whole segment. Its endpoints can both be kilometres away.
@@ -77,7 +78,9 @@ namespace Amherst
             }
             var p=new Vector3((float)(a.x+t*((double)b.x-a.x)),(float)(a.y+t*((double)b.y-a.y)),
                 (float)(a.z+t*((double)b.z-a.z)));
-            index=Add(p,Vector2.LerpUnclamped(tex[i],tex[j],(float)t));
+            index=Add(p,Vector2.LerpUnclamped(tex[i],tex[j],(float)t),
+                Vector3.LerpUnclamped(baseNormals140[i],baseNormals140[j],(float)t),
+                Vector4.LerpUnclamped(baseTangents140[i],baseTangents140[j],(float)t));
             splits.Add((i,j),index);
             return index;
         }
@@ -123,7 +126,9 @@ namespace Amherst
                     double sum=u+v+w;
                     float height=(float)((rest[a].y*u+rest[b].y*v+rest[c].y*w)/sum);
                     int m=Add(new Vector3(focus.x,height,-focus.y),
-                        tex[a]*(float)(u/sum)+tex[b]*(float)(v/sum)+tex[c]*(float)(w/sum));
+                        tex[a]*(float)(u/sum)+tex[b]*(float)(v/sum)+tex[c]*(float)(w/sum),
+                        baseNormals140[a]*(float)(u/sum)+baseNormals140[b]*(float)(v/sum)+baseNormals140[c]*(float)(w/sum),
+                        baseTangents140[a]*(float)(u/sum)+baseTangents140[b]*(float)(v/sum)+baseTangents140[c]*(float)(w/sum));
                     double am=Score(a,m),bm=Score(b,m),cm=Score(c,m);
                     Refine(a,b,m,0,bm,am);
                     Refine(b,c,m,0,cm,bm);
@@ -136,46 +141,59 @@ namespace Amherst
         }
         public void Focus(Vector2 centre)
         {
-            if(!filter || (mesh && focus.Equals(centre)))return;
+            baseNormals140.Clear();baseTangents140.Clear();
             focus=centre;
             rest.Clear();tex.Clear();faces.Clear();active.Clear();roots.Clear();splits.Clear();
-            for(int i=0;i<triangles.Length;i+=3){
+            for(int i=0;i<triangles.Count;i+=3){
                 int a=Root(triangles[i]),b=Root(triangles[i+1]),c=Root(triangles[i+2]);
                 Refine(a,b,c,Score(a,b),Score(b,c),Score(c,a));
             }
-            if(!mesh){
-                mesh=new Mesh{name="Local water",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-                mesh.MarkDynamic();
-            }
-            mesh.Clear();
-            mesh.indexFormat=rest.Count>=65535?IndexFormat.UInt32:IndexFormat.UInt16;
             frame.Clear();frame.AddRange(rest);
-            mesh.SetVertices(frame);
-            mesh.SetUVs(0,tex);
-            mesh.SetTriangles(faces,0);
-            mesh.RecalculateNormals();mesh.RecalculateTangents();
+            waveNormals140.Clear();waveNormals140.AddRange(baseNormals140);
+            waveTangents140.Clear();waveTangents140.AddRange(baseTangents140);
+        }
+        // Sample the same slope across seams. At rest retain the source shading.
+        internal void Waves140(WaterField field){
+            const float d=WaterField.Dx;
+            var dx=new Vector2(d,0);var dy=new Vector2(0,d);
+            foreach(int i in active){
+                var p=rest[i];var q=Map(p);
+                p.y+=field.Sample(q);
+                frame[i]=p;
+                float x=(field.Sample(q+dx)-field.Sample(q-dx))/(2*d);
+                float z=(field.Sample(q-dy)-field.Sample(q+dy))/(2*d);
+                var n=baseNormals140[i];var t=baseTangents140[i];
+                n.x-=x*n.y;n.z-=z*n.y;t.y+=x*t.x+z*t.z;
+                waveNormals140[i]=n;waveTangents140[i]=t;
+            }
+        }
+        // Only a hidden mesh may be left half uploaded between frames.
+        internal bool Upload140(bool rebuild,int channel){
+            if(rebuild&&channel==0){
+                if(!spare140){
+                    spare140=new Mesh{name="Local water",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    spare140.MarkDynamic();
+                }
+                spare140.Clear();
+                spare140.indexFormat=rest.Count>=65535?IndexFormat.UInt32:IndexFormat.UInt16;
+            }
+            var target=rebuild?spare140:mesh;
+            if(channel==0)target.SetVertices(frame,0,frame.Count,MeshUpdateFlags.DontRecalculateBounds);
+            if(!rebuild||channel==1)target.SetNormals(waveNormals140);
+            if(!rebuild||channel==2)target.SetTangents(waveTangents140);
+            if(channel==3)target.SetUVs(0,tex);
+            if(channel==4)target.SetTriangles(faces,0,false);
+            return !rebuild||channel==4;
+        }
+        internal void Publish140(MeshFilter filter,Bounds bounds){
+            (mesh,spare140)=(spare140,mesh);
+            bounds.Expand(new Vector3(0,.26f,0));
+            mesh.bounds=bounds;
             filter.sharedMesh=mesh;
         }
-        public void Apply(WaterField field)
-        {
-            if(!mesh || active.Count==0)return;
-            bool changed=false;
-            foreach(int i in active){
-                var p=rest[i];
-                p.y+=field.Sample(Map(p));
-                if(p.y==frame[i].y)continue;
-                changed=true;
-                frame[i]=p;
-            }
-            if(!changed)return;
-            mesh.SetVertices(frame);
-            mesh.RecalculateNormals();mesh.RecalculateTangents();
-        }
-        public void Restore()
-        {
-            if(mesh && filter && filter.sharedMesh==mesh)filter.sharedMesh=original;
+        internal void Release140(){
             if(mesh)Object.Destroy(mesh);
-            mesh=null;
+            if(spare140)Object.Destroy(spare140);
         }
     }
 }

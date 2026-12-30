@@ -16,6 +16,13 @@ namespace Amherst
         internal bool ActionHeld70=>Actions.Held(Pad16Walking&&!Pad16Riding&&!Pad16Aboard?Cmd.Tune:Cmd.Wheel);
         static int WheelSlot70(int row)=>row switch {0=>0,1=>2,<7=>1,7 or 8=>3,9=>4,10 or Arms29.Carbine81=>5,11=>6,_=>7};
 
+        static readonly string[] wheelMore70={"","+1","+2","+3","+4","+5","+6","+7","+8","+9"};
+        // How many others share this place in the wheel.
+        int WheelMore70(int slot,int shown){
+            int n=0;
+            if(slot>0&&shown>0)for(int row=1;row<Arms29.Count;row++)if(row!=shown&&WheelSlot70(row)==slot&&Arms29Holdable(row))n++;
+            return Mathf.Min(n,wheelMore70.Length-1);
+        }
         int WheelNext70(int slot,int from,int step){
             for(int n=1;n<=Arms29.Count;n++){
                 int row=(from+n*step+Arms29.Count)%Arms29.Count;
@@ -59,14 +66,15 @@ namespace Amherst
                 wheelMouse70=Vector2.zero;
                 wheelPick70=WheelSlot70(arms29Held);
                 for(int i=1;i<8;i++){
-                    if(i==wheelPick70)wheelRows70[i]=arms29Held;
-                    if(!Arms29Holdable(wheelRows70[i]))wheelRows70[i]=WheelNext70(i,0,1);
+                    // A new find can share the slot of the weapon still in hand.
+                    if(Arms29Holdable(wheelRows70[i])&&WheelSlot70(wheelRows70[i])==i)continue;
+                    wheelRows70[i]=i==wheelPick70&&Arms29Holdable(arms29Held)?arms29Held:WheelNext70(i,0,1);
                 }
             }
             if(!Coop16Runs&&Time.timeScale==1){wheelScale70=Time.timeScale;Time.timeScale=.25f;}
             if(Coop16Runs&&wheelScale70>0){if(Time.timeScale==.25f)Time.timeScale=wheelScale70;wheelScale70=0;}
             int previous76=wheelPick70,row76=wheelRows70[wheelPick70];
-            Vector2 move=Actions.Vector(Cmd.Motion);
+            Vector2 move=Mouse132Motion;
             Vector2 stick=Pad16.On?Pad16.Host.wheelStick70:Vector2.zero;
             if(stick.sqrMagnitude>.12f)wheelMouse70=stick.normalized;
             else if(move.sqrMagnitude>0)wheelMouse70=Vector2.ClampMagnitude(wheelMouse70+move/80,1);
@@ -149,6 +157,7 @@ namespace Amherst
                 bool gun=row>=Arms29.FirstGun;
                 string caption=gun?"/":wheelNames70[i];
                 layer.Word(caption,cx-60,cy+(row==0&&i!=0?-11:13),120,22,15,color,"heavy",TextAnchor.MiddleCenter);
+                layer.Word(wheelMore70[WheelMore70(i,row)],cx+34,cy-42,34,20,14,chosen?Ink:Gold,"heavy");
                 if(i>=3){
                     int mag=gun?arms29Mag[row]:0,spare=gun?arms29Rounds[row]-mag:0;
                     layer.Word(gun?wheelNumbers70[mag]:"",cx-52,cy+13,42,22,15,color,"heavy",TextAnchor.MiddleRight);

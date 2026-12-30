@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// The "Upgrades" page of every garage and the manual cars the tuning shop sells (Upgrades20Shop.cs has the numbers).
+// The "Upgrades" page of every garage (Upgrades20Shop.cs has the numbers).
 // Mouse, keyboard and controller move over the buttons as on every shop page.
 namespace Amherst
 {
@@ -14,15 +14,10 @@ namespace Amherst
         static readonly string[] upgrades20Figure={"Power","0 to 100 km/h","100 to 0 km/h","Height"};
         VisualElement upgrades20Rows,upgrades20Numbers;
 
-        void Upgrades20Menu(bool tuning){
+        void Upgrades20Menu(){
             var root=i3Shop.Root;
             var open=i3Shop.Bind("upgrades",()=>Upgrades20Page(1));
-            int dealer=tuning?1:shops15Near==11?2:0;
-            var sale=i3Shop.Bind("for-sale",()=>{
-                Shops15Close();
-                shops15Game.TuningCounter124(dealer);
-            });
-            I3Menu.Show(open,Upgrades20.On);I3Menu.Show(sale,dealer!=0);
+            I3Menu.Show(open,Upgrades20.On);
             i3Shop.Bind("tune-prev",()=>Upgrades20Turn(-1));
             i3Shop.Bind("tune-next",()=>Upgrades20Turn(1));
             i3Shop.Bind("tune-back",()=>Upgrades20Page(0));
@@ -106,7 +101,8 @@ namespace Amherst
         }
         internal bool Upgrades20Buy(int part,int value){
             var listed=upgrades20Cars[upgrades20Car];
-            if(value<=0||!shops15Game.Coop29CanFit(listed))return false;
+            if(value<=0)return false;
+            if(!shops15Game.Coop29CanFit(listed)){shops15Game.Shops15Tell("Car changed. Reopen upgrades.");return false;}
             int price=Skills16.ShopPrice(Upgrades20.Price(part,value));
             if(!Shops15Pay(price,"upgrade",store:false))return false;
             var c=shops15Game.Upgrades20Keep(listed,0);
@@ -122,7 +118,8 @@ namespace Amherst
         internal void Upgrades20Sell(int part){
             var listed=upgrades20Cars[upgrades20Car];
             var c=listed.car;
-            if(c==null||!shops15Game.Coop29CanFit(listed))return;
+            if(c==null)return;
+            if(!shops15Game.Coop29CanFit(listed)){shops15Game.Shops15Tell("Car changed. Reopen upgrades.");return;}
             int have=Upgrades20.Get(c,part);
             if(have<=0)return;
             shops15Game.StreetPay(Skills16.ShopPrice(Upgrades20.Price(part,have))/2,"sold part");

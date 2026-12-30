@@ -35,8 +35,9 @@ namespace Amherst
         float Arms29Reach=>Arms29Tool?Arms29.Rows[arms29Held].range:Street13PunchReach;
         float Arms29SwingTime=>Arms29Tool?Arms29.Rows[arms29Held].swing:Street13PunchTime;
         float Arms29LandTime=>Arms29Tool?Arms29.Rows[arms29Held].lands:Street13PunchAt;
-        // Through the scope the hand moves slower (mouse and stick).
-        internal float Arms29LookScale=>guns27Aiming&&Arms29.Rows[Arms29Gun].scope?Arms29.Rows[Arms29Gun].scopeSpeed:1;
+        // The hand rig and network pose use guns27Aiming for raised arms, even without zoom.
+        bool Gun132Sight=>guns27Aiming&&!gun132Hip;
+        internal float Arms29LookScale=>!Gun132Sight?1:Arms29.Rows[Arms29Gun].scope?Arms29.Rows[Arms29Gun].scopeSpeed:.68f;
         bool Arms29Scoped=>Guns27Out&&arms29Held>0&&Arms29.Rows[arms29Held].scope&&guns27AimW>.5f;
         // Arrested: the guns go. The tools go too unless the player gave up (Street13.cs).
         void Arms29Take(int first,int last){
@@ -94,30 +95,58 @@ namespace Amherst
         // ------------------------------------------------------------ the guns
         int arms29Refill;                              // bits: rounds came to an empty magazine
         int arms29Burst;
-        bool fullBurst81;
+        bool gun132Hip,fire134Pending;
+        float gun132Hold,gun132Turn,gun132Rise,gun132Climb;
         float arms29Bloom,arms29ShotAt=-99,arms29AimTime,arms29HeardAt=-99,arms29Heard=Guns27Heard,arms29Kick;
+
+        static void Gun132Settle(ref float bloom,ref float kick,float dt,float age){
+            kick=Mathf.Max(0,kick-dt/.18f);
+            float recovery=Mathf.Clamp(age-Arms29.SpreadDelay,0,dt);
+            bloom=Mathf.Max(0,bloom-Arms29.SpreadRecovery*recovery);
+        }
+        float Gun132Pace=>Gun132Sight&&gun132Hold<=0?M10WalkSpeed:M10JogSpeed;
+
+        void Gun132Lower(){
+            guns27Aiming=gun132Hip=guns27Clicking=fire134Pending=false;
+            arms29Burst=0;
+            gun132Turn=gun132Hold=gun132Rise=gun132Climb=arms29AimTime=0;
+        }
+
+        void Gun132Face(float dt){
+            if(!guns27Aiming){gun132Turn=0;return;}
+            var line=lens.transform.forward;
+            float target=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
+            bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,target,ref gun132Turn,.085f,960,dt)*Mathf.Deg2Rad;
+        }
 
         void Guns27Weapon(float dt){
             if(event81!=null){Guns27Holster();return;}
-            for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
+            // Carry only the fraction of a frame left when the weapon became ready.
+            for(int i=1;i<Arms29.Count;i++)arms29Cool[i]=arms29Cool[i]>0?arms29Cool[i]-dt:0;
             CrossMove70(dt);
-            arms29Kick=Mathf.Max(0,arms29Kick-dt/.18f);
-            if(Time.time-arms29ShotAt>Arms29.SpreadDelay)arms29Bloom=Mathf.Max(0,arms29Bloom-Arms29.SpreadRecovery*dt);
-            if(!GameOwnsInput){guns27Clicking=false;arms29Burst=0;}
+            Gun132Settle(ref arms29Bloom,ref arms29Kick,dt,Time.time-arms29ShotAt);
             if(guns27Out&&!Guns27CanHold){
 #if AMHERST_TESTS
                 if(testing)Debug.Log($"AMHERST gun put away: row {arms29Held} body {m10State} limp {Move10Limp} outcome {street13Outcome} page {Valley.Page} ground {Valley.OnSurface}");
 #endif
                 Guns27Holster();
             }
-            if(!Guns27Out){guns27Aiming=false;TalkFirearm22=false;arms29AimTime=0;arms29Burst=0;return;}
+            if(!Guns27Out){Gun132Lower();TalkFirearm22=false;return;}
             ref readonly var r=ref Arms29.Rows[arms29Held];
             TalkFirearm22=true;
-            if(Move10Busy){guns27Aiming=guns27Clicking=false;arms29AimTime=0;arms29Burst=0;return;}
-            if(wheelOpen70)return;
-            guns27Aiming=Guns27Input(Cmd.Aim,Cmd.PadAim,false);
-            arms29AimTime=guns27Aiming?arms29AimTime+dt:0;
-            if(guns27Aiming)bodyAngle=yaw;
+            if(Move10Busy||!GameOwnsInput||mouse132Blocked){Gun132Lower();return;}
+            bool sight=Guns27Input(Cmd.Aim,Cmd.PadAim,false);
+            bool pulled=Guns27Trigger();
+            gun132Hold=Mathf.Max(0,gun132Hold-dt);
+            gun132Hip=!sight&&gun132Hold>0;
+            guns27Aiming=sight||gun132Hip;
+            arms29AimTime=sight?arms29AimTime+dt:0;
+            Gun132Face(dt);
+            if(!pulled||guns27Reload>0||guns27Mag==0){
+                arms29Burst=0;
+                gun132Rise=0;
+            }
+            gun132Climb=Mathf.MoveTowards(gun132Climb,gun132Rise,dt*(gun132Rise>0?.5f:3));
             if((guns27ScareClock-=dt)<=0){guns27ScareClock=.25f;Knife20ScareFolk();}
             // Rounds picked up for an empty gun go in by themselves.
             if((arms29Refill&(1<<arms29Held))!=0){
@@ -131,14 +160,8 @@ namespace Amherst
                 return;
             }
             if(Guns27Input(Cmd.Reload,Cmd.PadReload,true)){Guns27Reloading();return;}
-            bool pulled=Guns27Trigger();
-            if(arms29Held==Arms29.Carbine81){
-                if(pulled&&arms29Burst<=0&&guns27Cool<=0){
-                    arms29Burst=Mathf.Min(r.hipBurst,guns27Mag);fullBurst81=arms29Burst==3;
-                }
-            }else if(pulled&&!guns27Aiming&&r.hipBurst>1&&!Actions.Held(Cmd.PadFire))arms29Burst=r.hipBurst;
-            if(!pulled&&arms29Burst<=0||guns27Cool>0)return;
-            if(guns27Aiming&&arms29AimTime<r.aimDelay)return;
+            if(!pulled||guns27Cool>0||sight&&arms29AimTime<r.aimDelay)return;
+            fire134Pending=false;
             if(guns27Mag<=0){
                 arms29Burst=0;
                 guns27Cool=1/r.rate;
@@ -151,18 +174,16 @@ namespace Amherst
             if(!Guns27Out)return;
             ref readonly var r=ref Arms29.Rows[arms29Held];
             if(guns27Mag>=r.magazine||guns27Rounds<=guns27Mag)return;
+            fire134Pending=false;
             guns27Reload=r.reload;arms29ReloadRow=arms29Held;arms29Burst=0;
             reloadPhase76[opened70.Length-1]=0;
         }
-        // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
         bool Guns27Trigger(){
-            if(guns27Aiming)return Guns27Input(Cmd.Fire,Cmd.PadFire,false);
-            if(!GameOwnsInput||testing&&!guns27Raw)return false;
-            if(Actions.Held(Cmd.PadFire))return true;
-            if(Actions.Tap(Cmd.Fire)){guns27Clicking=true;guns27ClickAt=Time.unscaledTime;guns27ClickPoint=Actions.Vector(Cmd.Pointer);}
-            if(!guns27Clicking||!Actions.Released(Cmd.Fire))return false;
-            guns27Clicking=false;
-            return Time.unscaledTime-guns27ClickAt<.3f&&(Actions.Vector(Cmd.Pointer)-guns27ClickPoint).sqrMagnitude<14*14;
+            bool pressed=Guns27Input(Cmd.Fire,Cmd.PadFire,true);
+            // Only a gameplay press can start a hold. Keep one quick click through cooldown.
+            guns27Clicking=(pressed||guns27Clicking)&&Guns27Input(Cmd.Fire,Cmd.PadFire,false);
+            if(pressed&&guns27Reload<=0)fire134Pending=true;
+            return fire134Pending||guns27Clicking;
         }
 
         // ------------------------------------------------------------ one shot
@@ -180,12 +201,18 @@ namespace Amherst
         void Guns27Shoot(float dt){
             int row=arms29Held;
             ref readonly var r=ref Arms29.Rows[row];
-            guns27Mag--;guns27Rounds--;guns27Shots++;guns27Clicking=false;arms29Burst--;
-            // The rest of a frame is not lost, so the automatic keeps its nine a second.
-            guns27Cool=Mathf.Max(guns27Cool,-Mathf.Min(dt,.05f))+1/r.rate;
-            if(row==Arms29.Carbine81&&arms29Burst<=0)guns27Cool+=.19f;
+            guns27Mag--;guns27Rounds--;guns27Shots++;
+            if(!guns27Aiming){
+                gun132Hip=guns27Aiming=true;
+                Gun132Face(dt);
+            }
+            gun132Hold=1;
+            // Only sustained fire moves the view. The offset never changes the player's pitch.
+            if(r.automatic132&&++arms29Burst>1)
+                gun132Rise=Mathf.Min(.9f,gun132Rise+.9f/(r.magazine-1));
+            guns27Cool+=1/r.rate;
             var muzzle=Guns27Muzzle;
-            CrossRay70(muzzle,out var from,out var dir,out float least);
+            CrossRay70(out var from,out var dir,out float least);
             float spread=CrossSpread70();
             arms29Bloom=Mathf.Min(r.spreadMax,arms29Bloom+r.spreadMore);arms29ShotAt=Time.time;
             int struck=0,puffs=0,yards=0;
@@ -229,12 +256,10 @@ namespace Amherst
                     Guns27Land(hit,way,0);
                 }
             }
-            if(row==Arms29.SpecialTown84&&guns27Aiming)pitch=Mathf.Min(pitch+.17f,Guns27PitchMost/Guns27PitchDeg);
             if(dir.y>.65f)Events16Host.Live?.TownAir84(this);
             arms29Kick=1;
             Guns27Flash(muzzle,true);
-            if(row!=Arms29.Carbine81||!fullBurst81||arms29Burst==2)
-                Report76(row,muzzle,row==Arms29.Carbine81&&fullBurst81);
+            Report76(row,muzzle);
             // First: new stars drop phone calls, and a killing is phoned in. Not more than twice a second.
             guns27FiredAt=Valley.Time;
             if(!coop16Client&&Time.time-arms29HeardAt>=Arms29.HeardInterval){arms29HeardAt=Time.time;arms29Heard=r.heard;Guns27ShotHeard();}

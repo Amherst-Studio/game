@@ -374,6 +374,7 @@ namespace Amherst
             Shelter28Check(shelter28State.axe,"axe taken","axe="+shelter28State.axe);
             yield return Shelter28Go(shelter28Site.Map(0,4),centre);
             yield return Shelter28Wait(.3f);
+            Shelter28Check(shelter28AxeHeld.activeSelf||!shelter28State.axe,"the axe stays in sight between trees",$"busy={shelter28Busy}");
             Shelter28Check(!Shelter28Hands,"hands free where there is nothing to chop",$"busy={shelter28Busy} prompt='{shelter28Prompt}'");
 
             // Five trees.
@@ -386,11 +387,13 @@ namespace Amherst
                 int wantKind=felled==0?1:felled==1?0:-1;
                 foreach(var p in near){
                     if(shelter28Site.Inside(p,4)||gone.Contains(p)||!town.Shelter28Nearest(p,.3f,out var candidate))continue;
+                    if(felled==0&&(p-Shelter28AxeSpot).magnitude<9)continue;
                     if(wantKind>=0){
                         town.Shelter28Wood(candidate,out _,out int kind);
                         if(kind!=wantKind)continue;
                     }
                     var approach=p+(centre-p).normalized*(candidate.r+(felled==0?.32f:felled==1?1.28f:.75f));
+                    if(felled==0&&town.Shelter28Nearest(p+(centre-p).normalized*(candidate.r+3),1.3f,out _))continue;
                     if(!town.Shelter28Nearest(approach,1.3f,out var selected)||selected.c!=p)continue;
                     stem=p;have=true;break;
                 }
@@ -402,13 +405,17 @@ namespace Amherst
                 if(felled==0){
                     int own=arms29Own;
                     for(int row=1;row<Arms29.Count;row++){
+                        if(row==Shelter28Ax)continue;
                         arms29Own|=1<<row;Arms29Draw(row);
                         yield return Shelter28Press(GamepadButton.West);
                         yield return Shelter28Wait(.25f);
                         Shelter28Check(arms29Held==row&&!Shelter28Hands&&!shelter28AxeHeld.activeSelf&&shelter28State.notches.Count==0&&shelter28Strike==0,
                             "no chopping with "+Arms29.Rows[row].name,$"held={arms29Held} points={shelter28Points}");
+                        Shelter28Check(shelter28Prompt.StartsWith("Empty your hands"),"says why with "+Arms29.Rows[row].name,shelter28Prompt);
                     }
                     Arms29Draw(0);arms29Own=own;yield return Shelter28Wait(.5f);
+                    shelter28State.axe=false;shelter28Version++;
+                    yield return Shed133BuyAndWalk(tree);
                 }
                 int had=shelter28State.stumps.Count;
                 float points=0;
@@ -602,6 +609,8 @@ namespace Amherst
             string saved=U4Save.Get(Shelter28Key);
             int stumps=shelter28State.stumps.Count,placed=shelter28State.placed.Count,cash=StreetCash;
             yield return Shelter28Go(shelter28Site.centre+new Vector2(1500,900),centre);
+            Shelter28Check(arms29Held==Shelter28Ax&&Arms29Owns(Shelter28Ax),"own ax returned after building",$"held={arms29Held}");
+            Arms29Choose(0);
             Shelter28Dispose();shelter28State=new Shelter28State();
             Shelter28Start();Shelter28Load();
             yield return Shelter28Go(shelter28Site.Map(0,14),shelter28Site.centre);
@@ -755,16 +764,54 @@ namespace Amherst
             yield return Shelter28Press(GamepadButton.DpadRight);
             yield return Shelter28Wait(1.5f);
         }
-        IEnumerator Shelter28FellOne(){
+        IEnumerator Shed133BuyAndWalk(Solid8Shape tree){
+            var side=(shelter28Site.centre-tree.c).normalized;
+            var start=tree.c+side*(tree.r+3);
+            if(coop16Client){
+                yield return Shelter28Go(tree.c+side*(tree.r+.75f),tree.c);
+                Arms29Draw(0);yield return Shelter28Wait(.5f);
+                Shelter28Ask(1,0,0,0);yield return Shelter28Wait(2);
+                Shelter28Check(!shelter28State.axe,"no free ax at the tree",$"held={arms29Held}");
+            }
+            yield return Shelter28Go(start,tree.c);
+            Arms29Draw(0);Arms29Take(Shelter28Ax,Shelter28Ax);
+            int cost=Skills16.ShopPrice(Store30.Price[Shelter28Ax]);
+            if(StreetCash<cost)Store30TestCash(cost+100);
+            int before=StreetCash;
+            string reply=Store30Buy(Shelter28Ax,false,out bool sold);
+            Shelter28Check(!shelter28State.axe&&sold&&StreetCash==before-cost&&arms29Held==Shelter28Ax,
+                "purchased ax before the stump",$"{reply} held={arms29Held} spent={before-StreetCash}");
+            yield return Shelter28Walk(tree.c+side*(tree.r+.75f),.18f,6);
+            yield return Coop16Until(()=>shelter28State.axe&&arms29Held==0&&Shelter28Hands&&shelter28AxeHeld.activeSelf,6);
+            Shelter28Check(coop16Waited&&shelter28OwnAx&&Arms29Owns(Shelter28Ax)&&(player-Shelter28AxeSpot).magnitude>5&&
+                (player-start).magnitude>1&&town.Shelter28Nearest(player,1.3f,out var target)&&target.c==tree.c,
+                "a bought ax starts the job",$"held={arms29Held} axe={shelter28State.axe} stump={(player-Shelter28AxeSpot).magnitude:F2} m");
+        }
+        IEnumerator Shelter28FellOne(bool buy=false,bool distant=false){
             var near=new List<Vector2>();town.Shelter28List(shelter28Site.centre,70,near);
             Solid8Shape tree=null;
-            foreach(var p in near)if(!shelter28Site.Cleared(p)&&town.Shelter28Nearest(p,.3f,out tree)){shelter28Stem=p;break;}
-            if(tree==null)yield break;
-            yield return Shelter28Go(shelter28Stem+(shelter28Site.centre-shelter28Stem).normalized*(tree.r+.75f),shelter28Stem);
+            foreach(var p in near){
+                if(shelter28Site.Cleared(p)||buy&&(p-Shelter28AxeSpot).magnitude<9||!town.Shelter28Nearest(p,.3f,out var candidate))continue;
+                var side=(shelter28Site.centre-p).normalized;
+                if(candidate.c!=p||!town.Shelter28Nearest(p+side*(candidate.r+.75f),1.3f,out var hit)||hit.c!=p)continue;
+                if(buy&&(shelter28Site.Inside(p,5)||town.Shelter28Nearest(p+side*(candidate.r+3),1.3f,out _)))continue;
+                shelter28Stem=p;tree=candidate;break;
+            }
+            if(tree==null){Shelter28Check(false,"eligible tree","none in reach");yield break;}
+            if(buy)yield return Shed133BuyAndWalk(tree);
+            else yield return Shelter28Go(shelter28Stem+(shelter28Site.centre-shelter28Stem).normalized*(tree.r+.75f),shelter28Stem);
             yield return Shelter28Wait(.5f);
+            if(distant){
+                // An invented root next to the real one passes the range and work area tests.
+                var fake=tree.c+(player-tree.c).normalized*.25f;
+                Shelter28Ask(2,2,fake.x,-fake.y);
+                yield return Shelter28Wait(2);
+                Shelter28Check(shelter28State.notches.Count==0,"reject nearby false stem",$"at={fake}");
+            }
             int had=shelter28State.stumps.Count;
             for(int i=0;i<10&&shelter28State.stumps.Count==had;i++){yield return Shelter28Press(GamepadButton.West);yield return Shelter28Wait(.6f);}
             yield return Coop16Until(()=>shelter28Trunks.Exists(t=>t.down&&!t.stump.cut&&(new Vector2(t.stump.x,-t.stump.z)-shelter28Stem).sqrMagnitude<.01f),10);
+            Shelter28Check(coop16Waited&&shelter28State.stumps.Count==had+1,"one stump per tree",$"before={had} now={shelter28State.stumps.Count}");
         }
         // Cuts up the trunk of the stem felled last.
         IEnumerator Shelter28CutOne(Vector2 stem){
@@ -828,8 +875,9 @@ namespace Amherst
             yield return Coop16Until(()=>Shelter28PartMatches(task,!good),6);
             Shelter28Check(coop16Waited&&shelter28Struck==3,"guest three blows",$"job={task} hits={shelter28Struck} crooked={shelter28State.crooked.Count}");
         }
-        IEnumerator Shelter28WatchTool(int slot,string name){
+        IEnumerator Shelter28WatchTool(int slot,string name,bool contact=false){
             yield return Coop16Until(()=>shelter28Tools[1,slot]&&shelter28Tools[1,slot].activeInHierarchy&&
+                (!contact||coop16Guests[1].pose.pose==26&&coop16Guests[1].pose.phase is >=140 and <=205)&&
                 (slot!=0||shelter28Marks.Exists(m=>m.go.activeInHierarchy)),30);
             Shelter28Check(coop16Waited,"host sees guest "+name,"held="+coop16Guests[1].pose.held);
             if(!coop16Waited)yield break;
@@ -842,20 +890,27 @@ namespace Amherst
             Shelter28CoopSetup();
             if(host){Shelter28Dispose();shelter28State=new Shelter28State();U4Save.Set(Shelter28Key,null);Shelter28Setup();}
             var site=shelter28Site;
+            // Let the guest reach the grove before the host has ever streamed it.
+            if(host){
+                yield return Coop16Until(()=>town.Shed133Ready,60);
+                Shelter28Check(coop16Waited&&!shelter28Near&&town.Shed133Stems.Count>0,
+                    "cold grove without the host",$"stems={town.Shed133Stems.Count}");
+            }
             yield return Shelter28Go(site.Map(host?-1:1,6),site.centre);
             yield return Shelter28Wait(3);
-            yield return Shelter28Both();
-            if(!host)Shelter28Check(shelter28Heard,"coop: the guest has the host's state","heard="+shelter28Heard);
-            if(!host){
-                yield return Shelter28TakeAxe();
-                Shelter28Check(shelter28State.axe&&toast.StartsWith("One axe"),"coop: the guest takes the axe","toast='"+toast+"'");
+            if(host){
+                var live=new List<Vector2>();town.Shelter28List(site.centre,Shelter28Woods,live);
+                var cached=new HashSet<Vector2>();
+                foreach(var stem in town.Shed133Stems)
+                    if(!Shelter28Gone(stem.at)&&(stem.at-site.centre).sqrMagnitude<Shelter28Woods*Shelter28Woods)cached.Add(stem.at);
+                Shelter28Check(cached.SetEquals(live),"cold grove matches streamed trees",$"cached={cached.Count} live={live.Count}");
             }
             yield return Shelter28Both();
-            if(host){yield return Shelter28Wait(1);Shelter28Check(shelter28State.axe,"coop: host sees the axe gone","");}
-            // Both fell a tree, one after the other so that they are two trees.
-            if(host)yield return Shelter28FellOne();
+            if(!host)Shelter28Check(shelter28Heard,"coop: the guest has the host's state","heard="+shelter28Heard);
+            if(!host)yield return Shelter28FellOne(true);else yield return Shelter28WatchTool(0,"axe-notch");
             yield return Shelter28Both();
-            if(!host)yield return Shelter28FellOne();else yield return Shelter28WatchTool(0,"axe-notch");
+            if(host){yield return Shelter28Wait(1);Shelter28Check(shelter28State.axe,"coop: host sees the axe gone","");}
+            if(host)yield return Shelter28FellOne();
             yield return Shelter28Both();
             yield return Shelter28Wait(2);
             Shelter28Check(shelter28State.stumps.Count==2&&shelter28Trunks.Count==2,"coop: two trees down for both",$"stumps={shelter28State.stumps.Count} trunks={shelter28Trunks.Count}");
@@ -924,6 +979,30 @@ namespace Amherst
                 shelter28State.placed.Count==shelter28Tasks[0].parts.Count,"coop: straight on both, paid once",
                 $"boards={shelter28State.boards} parts={shelter28State.placed.Count}");
             yield return Shelter28Both();
+            // Isolate the shared tool from the purchased one before retiring the site.
+            if(host){shelter28State.axe=false;shelter28Version++;}
+            else{
+                yield return Coop16Until(()=>!shelter28State.axe,6);
+                yield return Shelter28TakeAxe();
+                Shelter28Check(shelter28State.axe&&toast.StartsWith("One axe"),"coop: the guest takes the axe","toast='"+toast+"'");
+            }
+            yield return Shelter28Both();
+            if(host){
+                yield return Shelter28Go(site.centre+Vector2.right*2000,site.centre);
+                Shelter28Check(!shelter28Near&&town.Shelter28Count(p=>(p-site.centre).sqrMagnitude<80*80)==0,
+                    "distant host unloaded the grove",$"distance={(player-site.centre).magnitude:F0}");
+            }
+            yield return Shelter28Both();
+            if(!host){
+                yield return Shelter28FellOne(distant:true);
+                Shelter28Ask(2,2,shelter28Stem.x,-shelter28Stem.y);
+                yield return Shelter28Wait(2);
+            }
+            yield return Shelter28Both();
+            Shelter28Check(shelter28State.stumps.Count==3&&shelter28State.notches.Count==0&&shelter28State.logs.Count==3,
+                "distant cut rejects false and repeated stems",Shelter28Json());
+            if(host)yield return Shelter28Go(site.Map(0,8),site.centre);
+            yield return Shelter28Both();
             // The guest leaves with a log on the shoulder.
             var spot=site.Map(3,9);
             if(!host){
@@ -947,9 +1026,6 @@ namespace Amherst
                 var log=Shelter28FindLog(left);
                 Shelter28Check(log!=null&&log.by<0&&(new Vector2(log.x,log.z)-spot).magnitude<2,"coop: a leaver's log lies where they stood",
                     log==null?"gone":FormattableString.Invariant($"by={log.by} metres={(new Vector2(log.x,log.z)-spot).magnitude:F1}"));
-                // A trunk left lying for the one who joins late.
-                yield return Shelter28FellOne();
-                yield return Shelter28Go(site.Map(0,8),site.centre);
             }else{
                 // 'found' may be set again by standing there.
                 shelter28Own.found=true;
@@ -972,6 +1048,7 @@ namespace Amherst
                     yield return Shelter28Go(stem+new Vector2(0,6),stem);
                     yield return Shelter28Shot("coop-lying-for-the-late-one");
                     yield return Shelter28CutOne(stem);
+                    Shelter28Ask(4,0,stump.x,stump.z);
                 }
                 yield return Shelter28Wait(1);
                 Shelter28Check(shelter28State.logs.Count==logs+2,"coop: and cuts it up",$"logs={shelter28State.logs.Count} before={logs}");
@@ -986,8 +1063,21 @@ namespace Amherst
             yield return Shelter28Wait(3);
             int money=StreetCash;
             yield return Shelter28Both();
-            if(!host)yield return Shelter28ButtonJob(shelter28Tasks.Count-1,false,true);
+            if(!host)yield return Shelter28ButtonJob(shelter28Tasks.Count-1,false,false);
             yield return Shelter28Both();
+            int last=shelter28Tasks.Count-1;
+            Shelter28Check(Shelter28Built&&Shelter28PartMatches(last,true),"last repair needed",$"job={last}");
+            if(!host)yield return Shelter28ButtonJob(last,true,true);
+            else{
+                yield return Shelter28WatchTool(2,"last-redo",true);
+                var g=coop16Guests[1];
+                var hammer=shelter28Tools[1,2];
+                float gap=hammer&&g.rig!=null?Vector3.Distance(hammer.transform.TransformPoint(Shelter28HammerGrip),Shelter28Palm(g.rig.right)):999;
+                Shelter28Check(hammer&&hammer.activeInHierarchy&&g.pose.pose==26&&Shed133HammerTask(g.map)==last&&gap<.03f,
+                    "last redo hammer in guest palm",$"gap={gap:F3}");
+            }
+            yield return Shelter28Both();
+            Shelter28Check(Shelter28PartMatches(last,false),"last part straight on both",$"job={last}");
             yield return Shelter28Wait(4);
             Shelter28Check(Shelter28Built&&StreetCash==money+Shelter28Pay,"coop: paid once when it is finished",$"before={money} after={StreetCash} built={Shelter28Built}");
             yield return Shelter28Shot(host?"coop-host-finished":"coop-guest-finished");
@@ -1047,10 +1137,8 @@ namespace Amherst
                 Shelter28Check(StreetCash==shelter28JoinCash,"server: no second pay after restart",$"before={shelter28JoinCash} now={StreetCash}");
                 yield break;
             }
-            yield return Shelter28TakeAxe();
-            Shelter28Check(shelter28State.axe,"server: the axe is taken","");
             for(int i=0;i<trees;i++){
-                yield return Shelter28FellOne();
+                yield return Shelter28FellOne(buy:i==0);
                 bool felled=shelter28State.stumps.Count==i+1;
                 Shelter28Check(felled,"server: tree falls","stumps="+shelter28State.stumps.Count);
                 if(!felled)yield break;

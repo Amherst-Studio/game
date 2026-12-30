@@ -120,6 +120,10 @@ namespace Amherst
                 Move10Begin();
                 if(s.raft){swim21Surf=ground;m10Y=ground-1;Swim21Enter(0);}
                 Arms29PlacesTick(0);
+                if(!s.raft&&Move10Active){
+                    Arms29Expect(!Arms29Owns(s.row),s.id+" wind-up");
+                    for(int frame=0;frame<45&&!Arms29Owns(s.row);frame++)yield return null;
+                }
                 Arms29PlacesPack(false,saved);
                 Arms29Expect(Arms29Owns(s.row)&&!Arms29Available(i,22)&&saved[i]==s.Minutes&&(!s.raft||arms29Held==0),s.id+" take");
                 if(Arms29Owns(s.row))taken++;

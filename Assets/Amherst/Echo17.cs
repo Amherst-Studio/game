@@ -403,7 +403,8 @@ namespace Amherst
         Vector2 shyLens;
         bool drifting,hasHome;
         Vector2 driftTo,driftHome;
-        float hiddenFor;
+        float hiddenFor,echo132Check;
+        bool echo132Covered;
         internal int Drifts;
         internal float DriftFar;
         Light keyLight,rimLight;
@@ -432,7 +433,7 @@ namespace Amherst
                 string reason=probeNoShy?"probe":game.Echo17Pace>0?"walking":drifting?"stepping":
                     aside!=null?"initial step":TurningAside?"turning":shy!=0?"searching":
                     hiddenFor<0?"no clear ground":!Seen(figureAt,1)?"outside view":
-                    Echo17Beside(figureAt)>=.7f?"clear":"checking shoulder";
+                    echo132Covered?"checking scenery":Echo17Beside(figureAt)>=.7f?"clear":"checking shoulder";
                 return $"wait={reason} turn={turnClock:F2} hidden={hiddenFor:F2} candidate={shy} steps={Drifts} remaining={(drifting?Vector2.Distance(figureAt,driftTo):0):F2}";
             }
         }
@@ -517,6 +518,9 @@ namespace Amherst
             Save();
         }
 
+        internal void Talk132ChangeDevice(){
+            if(!Valley.Testing&&listening)Release();
+        }
         void Release(){
             // Whatever the reason: the sentence it was in the middle of does not stay behind.
             if(listening){mic?.Stop();ears?.Drop();}
@@ -768,6 +772,7 @@ namespace Amherst
         }
         void Stop_(){
             work?.Dispose();work=null;job=Job.None;jobDone=false;aside=null;
+            echo132Covered=false;echo132Check=0;
             shy=0;drifting=hasHome=false;hiddenFor=0;
         }
         // For the probe: what every step cost, by kind.
@@ -1167,12 +1172,11 @@ namespace Amherst
                 if(stage==Echo17Stage.Facing)Rebase(me);
             }
         }
-        // Looked at straight, with the player's own back in the way: it does not want to be looked at, and
-        // steps quietly aside, once, only far enough to show beside that back. Never while the player walks,
-        // and it is done early in the five seconds of standing still, not creeping on through them.
+        // Check shoulders right away. Trees need the slower scenery test.
         bool TurningAside=>stage==Echo17Stage.Facing&&turnClock<Lag+.2f&&(figureAt-figureAnchor).sqrMagnitude>.0001f;
         void Shy(Vector2 me,float dt){
             if(game.Echo17Pace>0||probeNoShy){
+                echo132Covered=false;echo132Check=0;
                 if(drifting){drifting=false;Rebase(me);}
                 shy=0;hasHome=false;hiddenFor=0;
                 return;
@@ -1184,8 +1188,22 @@ namespace Amherst
             // A turn can uncover a place we just ruled out.
             if((lens-shyLens).sqrMagnitude>.25f){
                 shy=0;hiddenFor=Mathf.Max(0,hiddenFor);shyLens=lens;
+                echo132Covered=false;echo132Check=0;
             }
-            if((lens-me).sqrMagnitude<=2.25f||!Seen(figureAt,1)||Echo17Beside(figureAt)>=.7f){
+            if(!Seen(figureAt,1)){
+                echo132Covered=false;echo132Check=0;
+                shy=0;hiddenFor=0;return;
+            }
+            bool shoulder=(lens-me).sqrMagnitude>2.25f&&Echo17Beside(figureAt)<.7f;
+            // Never spend a scenery sample on a candidate-search frame.
+            echo132Check-=dt;
+            if(!shoulder&&aroundReady&&aside==null&&!TurningAside&&shy==0&&echo132Check<=0){
+                echo132Check=.4f;
+                echo132Covered=Echo17Share(figureAt)<.7f;
+                if(!echo132Covered)hiddenFor=0;
+                return;
+            }
+            if(!shoulder&&!echo132Covered){
                 shy=0;hiddenFor=0;return;
             }
             hiddenFor+=dt;
@@ -1216,6 +1234,7 @@ namespace Amherst
                 rays++;
                 if(Echo17Share(q)<(strict?Enough:.62f)||Echo17Share((from+q)*.5f)<.5f&&Echo17Beside((from+q)*.5f)>.3f)continue;
                 driftTo=q;drifting=true;Drifts++;shy=0;hiddenFor=0;
+                echo132Covered=false;echo132Check=.4f;
                 return;
             }
             if(shy>4*pairs){shy=0;hiddenFor=-.35f;}

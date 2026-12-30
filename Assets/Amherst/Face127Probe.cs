@@ -110,11 +110,12 @@ namespace Amherst
             var right=Vector3.Cross(Vector3.up,front);
             var frame=new WaitForEndOfFrame();
             var old=auditTarget;
-            var pictures=new Texture2D[16];
+            var pictures=new Texture2D[20];
             var stamps=new int[12];
             var weights=new float[12];
             var gaps=new float[12];
-            var captured=new bool[16];
+            var captured=new bool[pictures.Length];
+            var face132Shots=new[]{"near","blink","caption","four-meters"};
             var baked=new Mesh();
             var points=new List<Vector3>();
             var photo=TestPicture(768,768);
@@ -147,6 +148,8 @@ namespace Amherst
                     deadline=Time.realtimeSinceStartupAsDouble+8;
                     for(int n=0;(n<10||!Face127Ready(actor))&&Time.realtimeSinceStartupAsDouble<deadline;n++)yield return frame;
                     if(!Check(Face127Ready(actor),"ready "+actor.body.name))yield break;
+                    var face=actor.person.face127;
+                    if(i==1)Check(face.skin.sharedMesh.blendShapeCount==6,"Danny retains original shapes");
                     Check(Face127Geometry(actor,i==0?baked:null,points,out int upper,out int lower),"shape motion "+actor.body.name);
                     if(i==0&&!Check(upper>=0&&lower>=0,$"center lip vertices {upper} {lower}"))yield break;
                     for(int t=0;i<lines.Length&&t<(i==0?takes.Length:1);t++){
@@ -210,6 +213,88 @@ namespace Amherst
                         bool speaking=Face127Read(actor,out float jaw,out _);
                         Check(!speaking&&jaw<.01f&&!Voice76.Playing76(key,line),$"closed after {(cut?"cut":"end")} {jaw:F3}");
                     }
+                    if(i==0){
+                        HoldCamera(aim+forward,aim,23);CutHistory();
+                        for(int k=0;k<10;k++)yield return frame;
+                        var block=new MaterialPropertyBlock();
+                        face.skin.GetPropertyBlock(block);
+                        var tile=block.GetTexture("_Face132Pores");
+                        Check(tile&&tile.width==64&&tile.mipmapCount==7&&block.GetFloat("_Face132Near")==1,
+                            "close skin has repeating mipmapped pores");
+                        if(!Check(face.skin.sharedMesh.blendShapeCount==10,"crowd close shapes"))yield break;
+                        // Both eye islands must actually move on the imported mesh.
+                        var mesh=face.skin.sharedMesh;
+                        var uv=mesh.uv;
+                        var delta=new Vector3[mesh.vertexCount];
+                        mesh.GetBlendShapeFrameVertices(8,0,delta,null,null);
+                        int eyeA=-1,eyeB=-1;
+                        for(int j=0;j<uv.Length;j++){
+                            if(uv[j].y<.125f||uv[j].y>.25f||uv[j].x<.5f||uv[j].x>.75f)continue;
+                            if(uv[j].x<.625f){
+                                if(eyeA<0||delta[j].sqrMagnitude>delta[eyeA].sqrMagnitude)eyeA=j;
+                            }else if(eyeB<0||delta[j].sqrMagnitude>delta[eyeB].sqrMagnitude)eyeB=j;
+                        }
+                        if(!Check(eyeA>=0&&eyeB>=0&&delta[eyeA].sqrMagnitude>0&&delta[eyeB].sqrMagnitude>0,
+                            "both eye islands have gaze deltas"))yield break;
+                        float Weight(int index)=>face.skin.GetBlendShapeWeight(index);
+                        void Eyes(out Vector3 a,out Vector3 b){
+                            face.skin.BakeMesh(baked,false);baked.GetVertices(points);
+                            a=points[eyeA];b=points[eyeB];
+                        }
+                        float low=100,high=0,left=100,rightmost=-100,brow=0;
+                        Vector3 a0=default,b0=default;
+                        float firstGaze=0,travel=0;
+                        float start=Valley.Time;
+                        deadline=Time.realtimeSinceStartupAsDouble+15;
+                        while(Valley.Time-start<5.6f&&Time.realtimeSinceStartupAsDouble<deadline){
+                            yield return frame;
+                            low=Mathf.Min(low,Weight(7));high=Mathf.Max(high,Weight(7));
+                            left=Mathf.Min(left,Weight(8));rightmost=Mathf.Max(rightmost,Weight(8));
+                            if(Weight(2)==0&&!captured[16]){
+                                Eyes(out a0,out b0);firstGaze=Weight(8);Capture(16);
+                            }else if(travel<.06f&&Weight(2)==0&&Mathf.Abs(Weight(8)-firstGaze)>10){
+                                Eyes(out var a1,out var b1);
+                                travel=1000*Mathf.Min(face.skin.transform.TransformVector(a1-a0).magnitude,
+                                    face.skin.transform.TransformVector(b1-b0).magnitude);
+                            }
+                            if(Weight(2)>65){
+                                brow=Mathf.Max(brow,Weight(3));
+                                if(!captured[17])Capture(17);
+                            }
+                        }
+                        Check(high-low>55&&rightmost-left>5&&brow>5&&Mathf.Abs(Weight(6))>10,
+                            $"idle breath span {high-low:F1} gaze span {rightmost-left:F1} blink brow {brow:F1}");
+                        Check(travel>=.06f,$"baked movement on both eyes {travel:F3} mm");
+                        const string silent="I said one name. They formed a committee.";
+                        int folk=Events16Host.Face132Role(63,silent,out string tone);
+                        Check(folk==1&&tone=="dry"&&
+                            Events16Host.Face132Role(62,"I've had this foot up since breakfast.",out _)==1&&
+                            Events16Host.Face132Role(56,"That bell used to get me out of chemistry.",out _)==1&&
+                            Events16Host.Face132Role(53,"The pageant wanted a sleigh. I wanted a bag.",out _)==1&&
+                            Events16Host.Face132Role(59,"His left knee needs oil.",out _)==1,
+                            "unrecorded replies use the partner");
+                        Face127Say(1271000+folk,actor.head,actor.head.position,silent,tone,duration:4);
+                        int peaks=0;bool shut=true;
+                        start=Valley.Time;deadline=Time.realtimeSinceStartupAsDouble+9;
+                        while(Valley.Time-start<4.2f&&Time.realtimeSinceStartupAsDouble<deadline){
+                            yield return frame;
+                            if(!Face127Read(actor,out float jaw,out int time)||time!=0)continue;
+                            if(jaw<.13f)shut=true;
+                            if(jaw>.4f&&shut){
+                                peaks++;shut=false;
+                                if(!captured[18])Capture(18);
+                            }
+                        }
+                        Check(peaks>=3&&Weight(0)<1,$"silent reply openings {peaks} final jaw {Weight(0):F2}");
+                        HoldCamera(aim+forward*4,aim,23);CutHistory();
+                        for(int k=0;k<10;k++)yield return frame;
+                        Capture(19);
+                        HoldCamera(aim+forward*6,aim,23);CutHistory();
+                        for(int k=0;k<8;k++)yield return frame;
+                        face.skin.GetPropertyBlock(block);
+                        Check(block.GetFloat("_Face132Near")==0&&Weight(6)==0&&Weight(7)==0&&Weight(8)==0&&Weight(9)==0,
+                            "close detail released at six meters");
+                    }
                     actor.body.gameObject.SetActive(false);
                 }
                 Check(shots==12&&portraits==4,$"sequence {shots}/12 portraits {portraits}/4");
@@ -222,6 +307,16 @@ namespace Amherst
                     actor.idle.Apply(.2f);
                 }
                 yield return frame;
+                var originalCast=events16Cast;
+                try{
+                    events16Cast=new[]{
+                        new Events16Rig{folk=0,held=cast[0],root=cast[0].body.gameObject},
+                        new Events16Rig{folk=1,held=cast[1],root=cast[1].body.gameObject}
+                    };
+                    foreach(int kind in new[]{56,57,58,62,63})
+                        Check(Events16Host.Live&&Events16Host.Live.Shed133Speakers(kind),
+                            $"leader and observer heads, moods and unknown caption in {kind}");
+                }finally{events16Cast=originalCast;}
                 const string passage="Maybe we can come back before the morning. Please bring the big map. "+
                     "By the time we get to the bridge it might be too late to make out the path between the pines.";
                 for(int i=0;i<cast.Length;i++){
@@ -230,18 +325,21 @@ namespace Amherst
                 }
                 for(int i=0;i<20;i++)yield return frame;
                 long ticks=0,bytes=0;
-                int full=0,over=0,ninth=0,moved=0;
+                int full=0,over=0,ninth=0,moved=0,selected=0;
                 const int frames=96;
                 for(int n=0;n<frames;n++){
                     yield return frame;
                     ticks+=face127Ticks;bytes+=face127Bytes;
                     if(face127Count==8)full++;
                     if(face127Count>8)over++;
-                    for(int i=0;i<8;i++)if(Face127Read(cast[i],out float open,out _)&&open>.1f)moved|=1<<i;
+                    for(int i=0;i<8;i++){
+                        if(cast[i].person.face127.selected)selected|=1<<i;
+                        if(Face127Read(cast[i],out float open,out _)&&open>.1f)moved|=1<<i;
+                    }
                     if(Face127Read(cast[8],out _,out _))ninth++;
                 }
                 double ms=ticks*1000.0/Stopwatch.Frequency/frames;
-                Check(full==frames&&over==0&&ninth==0&&moved==255,$"eight nearby silent lines {full}/{frames} over={over} ninth={ninth} moved={moved:X}");
+                Check(full==frames&&over==0&&ninth==0&&moved==255,$"eight nearby silent lines {full}/{frames} over={over} ninth={ninth} moved={moved:X} selected={selected:X}");
                 Check(ms>0&&ms<.15&&bytes==0,$"mean {ms:F4} ms allocations {bytes} bytes");
                 // Swapping the first and last rules out simply keeping the first eight.
                 var close=cast[0].body.position;
@@ -261,11 +359,51 @@ namespace Amherst
                 Destroy(stage);
                 for(int i=0;i<pictures.Length;i++){
                     if(!captured[i]){if(pictures[i])Destroy(pictures[i]);continue;}
-                    string name=i<12?$"line-{i+1:D2}":$"speaker-{i-11}-{lines[i-12].voice}";
+                    string name=i<12?$"line-{i+1:D2}":i<16?$"speaker-{i-11}-{lines[i-12].voice}":face132Shots[i-16];
                     try{File.WriteAllBytes(Path.Combine(TestFolder,"face127-"+name+".png"),pictures[i].EncodeToPNG());}
                     finally{Destroy(pictures[i]);}
                     if(i<12)Debug.Log($"face127 {name} sample={stamps[i]} open={weights[i]:F3} gap={gaps[i]:F2}mm");
                 }
+            }
+        }
+    }
+    public sealed partial class Events16Host
+    {
+        // Exercise both caption paths with the same two visible rigs before the next frame.
+        internal bool Shed133Speakers(int kind){
+            if(events16Game==null)return false;
+            var prior=(events16LiveOn,face127Text,face127Mood,face127Actor,face127Started);
+            var state=(events16Kind,events16Folk[0],events16Folk[1],events16Who,events16Say,events16SayLeft,coop29Line);
+            var hints=(events16Near,events16GoalLine,events16AskQ,events16Ask0,events16Ask1,events16Ask2);
+            try{
+                events16Kind=kind;events16LiveOn=true;
+                face127Text=face127Started=null;
+                events16Folk[0]=events16Folk[1]=new Events16Folk{on=true};
+                bool Cue(string text,int actor,string mood){
+                    if(Face132Role(kind,text,out var tone)!=actor||tone!=mood)return false;
+                    var expected=actor<0?null:events16Game.Face127EventRig(actor);
+                    if(actor>=0&&!expected)return false;
+                    Events16Say("",text,4);
+                    if(Face127EventHead()!=expected)return false;
+                    Face127EventEnd();events16Say="";events16SayLeft=0;
+                    Coop29Words("!||"+text+"||||||");
+                    return Face127EventHead()==expected;
+                }
+                if(kind<=58){
+                    foreach(var row in linesValley127[kind-56])
+                        if(!Cue(row.text,row.who-2*(kind-56),row.mood))return false;
+                }else{
+                    int first=(kind-62)*8;
+                    for(int i=first;i<first+8;i++){
+                        var row=linesVerse127[i];
+                        if(!Cue(row.text,row.folk,row.mood))return false;
+                    }
+                }
+                return Cue("Unknown caption",-1,null)&&Cue("All four words. In one go.",kind==62?1:-1,kind==62?"solemn":null);
+            }finally{
+                (events16LiveOn,face127Text,face127Mood,face127Actor,face127Started)=prior;
+                (events16Kind,events16Folk[0],events16Folk[1],events16Who,events16Say,events16SayLeft,coop29Line)=state;
+                (events16Near,events16GoalLine,events16AskQ,events16Ask0,events16Ask1,events16Ask2)=hints;
             }
         }
     }

@@ -103,6 +103,25 @@ namespace Amherst
             var r=Wreck31Get(c);
             Deform124Queue(r,hit);
             impactFrame38=Time.frameCount;
+            // Start a warm job even when the hit arrives after the last draw.
+            if(deform124Queue.Count!=1||r.deform124.running!=null)return;
+            if(!Valley.Headless&&r.deform124.shape==null){
+                int model=Deform124Model(c.key),type=r.car.type;
+                if(model>=0){
+                    if(c.key!=Wreck31Own(Coop16Me,model==1)||crash8Bodies[model]==null)return;
+                }else if((uint)type>=deform129Spare.Length||deform129Spare[type]==null)return;
+            }
+            foreach(var worker in deform124Workers){
+                if(worker==null||worker.record!=null||!worker.job.nodes.IsCreated)continue;
+                Fix132DentClock(impactFrame38);
+                if(Fix132DentLeft<=0)return;
+                long start=Stopwatch.GetTimestamp();
+                Deform124Start(worker,0);
+                JobHandle.ScheduleBatchedJobs();
+                fix132DispatchTicks+=Stopwatch.GetTimestamp()-start;
+                Fix132DentPeak();
+                break;
+            }
         }
 
         // Jobs borrow a slot only until their uploads have landed. Waiting bodies keep
@@ -298,7 +317,7 @@ namespace Amherst
                 var p=w.deform129Lead;
                 if(p!=null){
                     Deform129Mark(Deform129Step.First);
-                    if(!p.skin.Deform129Reveal(p.copy,ref w.deform129At))return true;
+                    p.skin.Deform129Reveal(p.copy);
                     if(p.filter&&!p.moved){p.filter.sharedMesh=p.copy;p.moved=true;}
                     // Follow the bend immediately. The ordered cuts refine the pin positions.
                     Deform129Mark(Deform129Step.Plates);
@@ -384,9 +403,43 @@ namespace Amherst
             return true;
         }
         Wreck31Record deform129Primer;
+#if ENABLE_MONO
+        delegate void Fix132DentCall(Wreck31Car car,in Deform124Patch patch);
+        // Compile the cold paths without putting a fake hit in the world or on the wire.
+        void Fix132WarmDent(int frame){
+            switch(frame){
+                case 0:
+                    Move10Compile56((System.Action<Wreck31Damage.Zone,int,float,bool>)fix127SaveCopy.Impact);
+                    Move10Compile56((System.Action<Wreck31Car,Deform124Patch,float,int>)Deform124Impact);
+                    Move10Compile56((System.Action<Wreck31Car,Vector3,float,int,bool>)Wreck31Hit);
+                    Move10Compile56((System.Action<Wreck31Car,Wreck31Damage.Zone,int,float,int,bool>)Wreck31Apply);
+                    Move10Compile56((System.Func<Wreck31Car,Wreck31Record>)Wreck31Get);
+                    break;
+                case 1:
+                    Move10Compile56((Fix132DentCall)Deform124Receive);
+                    Move10Compile56((Fix132DentCall)Deform124Send);
+                    Move10Compile56((System.Action<Wreck31Record,bool,int>)Wreck31Send);
+                    Move10Compile56((System.Action<long,Solver.Result>)Deform124Refit);
+                    break;
+                case 2:
+                    Move10Compile56((System.Func<Wreck31Record,Crash8Shape_>)Deform124View);
+                    Move10Compile56((System.Action<Mesh,Transform,Material>)Deform124Pane);
+                    Move10Compile56((System.Action<Crash8Shape_,Transform>)Deform126Parent);
+                    Move10Compile56((System.Action<Deform124Worker,int>)Deform126Drop);
+                    break;
+                case 3:
+                    Move10Compile56((System.Action<Deform124Worker,Mesh,GameObject,NativeList<Deform126Vertex>,int>)Deform127Stream);
+                    Move10Compile56((System.Action<Crash8Shape_,Crash8Blow>)Car10Mark);
+                    break;
+            }
+        }
+#endif
         // Run an unloaded cage through the real queue behind the existing opening card.
         // Key zero has no gameplay owner, collider, save or network entry.
         void Deform129Prime(int frame){
+#if ENABLE_MONO
+            Fix132WarmDent(frame);
+#endif
             if(frame==0){
                 int id=Cars18.Sedan;
                 var bounds=Deform129Cage(id);
@@ -405,15 +458,26 @@ namespace Amherst
             }
             Crash8DamageTick();
         }
-        long deform129Spent;
+        // Dispatch is timed by the impact probe. Both paths share the same frame limit.
+        long deform129Spent,fix132DispatchTicks;
+        long Fix132DentLeft=>Stopwatch.Frequency*3/10000-deform129Spent-fix132DispatchTicks;
+        void Fix132DentPeak()=>crash8DentWorst=System.Math.Max(crash8DentWorst,
+            (deform129Spent+fix132DispatchTicks)*1000.0/Stopwatch.Frequency);
+        bool Fix132DentClock(int frame){
+            if(deform124Frame==frame)return false;
+            deform124Frame=frame;deform129Spent=fix132DispatchTicks=0;
+            return true;
+        }
         int deform129Warm;
-        bool Deform129Next(int slot,bool urgent){
+        bool Deform129Next(int slot,int pass){
             var w=deform124Workers[slot];
             if(w?.record!=null){
-                if(urgent!=(w.phase==0||w.phase==5))return false;
+                // Fleet changes reach the street on its next draw. Publish those first.
+                int priority=w.phase==0?0:w.phase==5?(w.record.deform124.shape.fleet?0:1):2;
+                if(pass!=priority)return false;
                 return Deform124Advance(w,false);
             }
-            if(!urgent)return false;
+            if(pass!=0)return false;
             for(int i=0;i<deform124Queue.Count;i++){
                 if(deform124Queue[i].record.deform124.running!=null)continue;
                 Deform124Start(deform124Workers[slot]??=new Deform124Worker(),i);
@@ -422,34 +486,31 @@ namespace Amherst
             return false;
         }
         void Crash8DamageTick(){
-            int frame=Time.frameCount;
-            if(deform124Frame!=frame){
-                deform124Frame=frame;deform129Spent=0;
-                if(!Deform124Busy){
-                    if(deform129Warm<deform124Workers.Length){
-                        var w=deform124Workers[deform129Warm++]??=new Deform124Worker();
-                        w.Init();
-                        if(!Valley.Headless)w.cut126.Clear();
-                    }else if(!Deform129Loose())Deform129Nearby();
-                    return;
-                }
+            if(Fix132DentClock(Time.frameCount)&&!Deform124Busy){
+                if(deform129Warm<deform124Workers.Length){
+                    var w=deform124Workers[deform129Warm++]??=new Deform124Worker();
+                    w.Init();
+                    if(!Valley.Headless)w.cut126.Clear();
+                }else if(!Deform129Loose())Deform129Nearby();
+                return;
             }
             // Update and LateUpdate share one clock. Give new shells the first pass.
-            long left=Stopwatch.Frequency*3/10000-deform129Spent;
+            long left=Fix132DentLeft;
             if(!Deform124Busy||left<=0)return;
 #if AMHERST_TESTS
             Deform129BeginFrame();
 #endif
             crash8Watch_.Restart();
             int idle=0,slots=deform124Workers.Length;
-            bool urgent=true,worked=false;
+            int pass=0;
+            bool worked=false;
             do{
                 int slot=deform124Next;deform124Next=(slot+1)%slots;
                 Deform129Mark(Deform129Step.Queue);
-                if(Deform129Next(slot,urgent)){idle=0;worked=true;}
+                if(Deform129Next(slot,pass)){idle=0;worked=true;}
                 else if(++idle==slots){
-                    if(!urgent)break;
-                    urgent=false;idle=0;
+                    if(++pass>2)break;
+                    idle=0;
                 }
             }while(Deform124Busy&&crash8Watch_.ElapsedTicks<left);
             if(worked&&Deform124Busy){
@@ -457,10 +518,9 @@ namespace Amherst
                 JobHandle.ScheduleBatchedJobs();
             }
             deform129Spent+=crash8Watch_.ElapsedTicks;
-            double ms=deform129Spent*1000.0/Stopwatch.Frequency;
-            crash8DentWorst=System.Math.Max(crash8DentWorst,ms);
+            Fix132DentPeak();
 #if AMHERST_TESTS
-            Deform129EndFrame(ms);
+            Deform129EndFrame(deform129Spent*1000.0/Stopwatch.Frequency);
 #endif
         }
         void Deform124Drain(Wreck31Record r,bool visuals=false){

@@ -12,7 +12,7 @@ namespace Amherst
         internal bool Score17Mute=>mute;
         internal bool Score17Page=>page!=0;
         internal bool Score17Cabin=>!walking||aboard14;
-        internal bool Score17Talk=>missions13SaidLeft>0||up14||sayTime14<sayLong14;
+        internal bool Score17Talk=>Radio15MissionSaid>0||up14||sayTime14<sayLong14;
         internal bool Score17Job=>missions13!=null&&missions13.State!=Activities.State.Idle&&missions13.Now!=null;
         internal bool Score17Story=>Score17Job&&missions13.Now.Id.StartsWith("vega_",StringComparison.Ordinal);
         internal bool Score17Clock=>Score17Job&&missions13.TimeLeft>=0;

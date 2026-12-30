@@ -44,10 +44,10 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         int introShotIndex=-1;
-        internal bool InTalk36=>introShotIndex>=0;
+        internal bool InTalk36=>introShotIndex>=0||Cine132Active;
         bool HoldNotices36=>InTalk36||Hud.GameOpacity36<1;
         // A first-person player needs a body once the camera has cleared the head.
-        bool ShoulderVisible36=>(InTalk36||returningTalk32)&&Move10Map(lastTalk32.eye-walker.position).sqrMagnitude>.25f;
+        bool ShoulderVisible36=>Cine132Active||(InTalk36||returningTalk32)&&Move10Map(lastTalk32.eye-walker.position).sqrMagnitude>.25f;
         bool introShotVisited;
         Vector2 introShotSite;
         float introShotTime,introShotLength;
@@ -143,13 +143,14 @@ namespace Amherst
         }
 
         // A post behind the pair can split the picture even when both rays are clear.
-        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero){
+        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero,bool foreground=false){
             var local=Quaternion.Inverse(view.turn);
             Vector3 a=local*(face-view.eye),b=local*(hero-view.eye);
             float left=Mathf.Min(a.x/a.z,b.x/b.z),right=Mathf.Max(a.x/a.z,b.x/b.z);
             int count=0;
             foreach(var p in slidePosts){
                 var v=local*(new Vector3(p.x,face.y,-p.y)-view.eye);
+                if(foreground&&v.z>Mathf.Max(a.z,b.z)+p.z)continue;
                 if(v.z>0&&v.x+p.z>left*v.z&&v.x-p.z<right*v.z)count++;
             }
             return count;
@@ -339,6 +340,7 @@ namespace Amherst
         }
 
         internal void IntroShotTick(){
+            if(Cine132Active)return;
             if(introShotVisited&&(player-introShotSite).sqrMagnitude>64)introShotVisited=false;
             if((InTalk36||returningTalk32)&&(!ready||!valleyOn||!On(Valley.Sys.Play)||page!=0||typing)){
                 StopTalk32();
@@ -349,7 +351,7 @@ namespace Amherst
             if(!AllowedTalk32||Switch30Flying||!On(Valley.Sys.Play)){StopTalk32();return;}
             if(introShotIndex<0){
                 int i=missions13Near;
-                if(i<0||introShotVisited||shotCamera||missions13SaidLeft>0||missions13Givers==null||
+                if(i<0||Cine132Viewed(i)||introShotVisited||shotCamera||missions13SaidLeft>0||missions13Givers==null||
                    Missions13Turned(i)||!Missions13Waiting(i)||!missions13.CanStart(i))return;
                 var giver=missions13Givers[i];
                 if(giver?.body?.root==null||!giver.body.root.activeInHierarchy||

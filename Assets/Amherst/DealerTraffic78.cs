@@ -74,6 +74,7 @@ namespace Amherst
             internal readonly Transform[] wheels78=new Transform[4];
             internal readonly System.Collections.Generic.List<MeshRenderer> views78=new();
             internal int model78,blur129Key;
+            internal Material paint133Coat;
             internal bool used78,burnt78;
         }
         readonly System.Collections.Generic.List<StreetBody78> bodies78=new();
@@ -83,12 +84,13 @@ namespace Amherst
         internal void EndBodies78(){
             foreach(var item in bodies78)if(!item.used78&&item.root78.gameObject.activeSelf)item.root78.gameObject.SetActive(false);
         }
-        internal Transform[] StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned,int key129,out Transform root){
+        internal Transform[] StreetModel78(int model,in Matrix4x4 pose,in Motion18 motion,float travel,bool burned,int key129,Vector4 film133,out Transform root){
             StreetBody78 item=null;
             foreach(var entry in bodies78)if(!entry.used78&&entry.model78==model){item=entry;break;}
             if(item==null){
                 item=new StreetBody78{model78=model};
-                var coat=new Material(model==0?coachwork[14]:finish[11]);
+                var coat=item.paint133Coat=new Material(model==0?coachwork[14]:finish[11]);
+                coat.SetVector(Paint133.Shape,Paint133.Sport(model));
                 ownedSite78.Add(coat);
                 coat.SetColor("_BaseColor",GarageColor78(model==0?0:2));
                 Flaked18(coat,model==0?0:2);
@@ -97,6 +99,8 @@ namespace Amherst
                 bodies78.Add(item);
             }
             if(item.blur129Key!=key129&&item.root78.TryGetComponent<Blur129>(out var history))history.Blur129Restart();
+            film133.z=model==0?.93f:.86f;
+            item.paint133Coat.SetVector(Paint133.State,film133);
             item.blur129Key=key129;
             item.used78=true;
             if(burned!=item.burnt78)Wreck31Char(item.views78,item.burnt78=burned);

@@ -43,7 +43,7 @@ namespace Amherst
         void Speak78(int line){
             string words=Line124(line);
             var head=DealerVoice127Head(dealer124);
-            int voice=320+dealer124;
+            int voice=320+dealers124[dealer124].voice;
             if(DealerUp78||Talk16Host.Instance?.Talk23(head,words,voice)!=true)
                 Named76(voice,words,4.5f,head);
             if(!coop16On)return;
@@ -61,7 +61,7 @@ namespace Amherst
                     if(say.text!=Dealers126Lines.Rows[i,j])continue;
                     if(!coop16Client)Coop29ShareLine(say,shop.Desk);
                     if(!coop16ServerOn&&(shop.Desk-player).sqrMagnitude<=40*40)
-                        Named76(320+i,say.text,4.5f,DealerVoice127Head(i));
+                        Named76(320+dealers124[i].voice,say.text,4.5f,DealerVoice127Head(i));
                     return true;
                 }
             }
@@ -122,6 +122,12 @@ namespace Amherst
                     }
                 }
             }
+            if(!desk&&near78<0&&!loaned78&&!CandidoBusy&&!CandidoTalkable&&I1Tap(Cmd.Interact)){
+                foreach(var shop in dealers124)if((player-shop.Desk).sqrMagnitude<25){
+                    Hint132Notice(!walking||Bike29Riding||Coop16Riding?Hint132Walk:"Step closer to the desk   {Use}");
+                    break;
+                }
+            }
             if(!desk)greeted78=false;
             if(desk&&near78<0)near78=-2;
             if(QuestOn84&&(desk||near78>=0)){
@@ -156,14 +162,6 @@ namespace Amherst
         bool confirm124;
         string Line124(int line)=>Dealers126Lines.Rows[dealer124,line];
         bool Ready124(int index)=>lots124[index]?.built==dealers124[index].count;
-        internal void TuningCounter124(int index){
-            if(!DealerOpen78||!Ready124(index)){Tell("Sales   /   9 AM to 6 PM");return;}
-            var busy=Busy21();
-            if(busy!=null||!walking||street13Other||missions13Lent||loaned78){
-                Tell(busy??"Walk over after returning the borrowed car.");return;
-            }
-            dealer124=index;OpenDealer78(0);
-        }
         void OpenDealer78(int model){
             Stock124(dealer124);
             if(DealerUp78||!DealerOpen78||!Ready124(dealer124)||!DisplayBody78(model))return;

@@ -10,6 +10,119 @@ using static Amherst.WorldData;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
+        internal struct Zoom138Part {
+            internal string name;
+            internal double ms;
+            internal Vector2Int cell;
+            internal void Consider(string part,double elapsed,Vector2Int key=default){
+                if(elapsed<=ms)return;
+                name=part;ms=elapsed;cell=key;
+            }
+        }
+        double water140Began;
+        internal double Water140Ms {get;private set;}
+        internal Zoom138Part Water140Part {get;private set;}
+        internal Zoom138Part Water140Worker {get;private set;}
+        internal bool Water140Live=>waterRunning;
+        // The contact cases read the same clock as the flights.
+        internal double Water143Ms=>Water140Ms;
+        internal double Water143PartMs=>Water140Part.ms;
+        internal double Water143WorkerMs=>Water140Worker.ms;
+        internal string Water143Part=>Water140Part.name;
+        internal bool Water143Cold=>!waterRunning&&!water140Pending&&!water140Preparing;
+        internal bool Water143Current=>waterFrame==Time.frameCount;
+        partial void Water140Begin(){
+            water140Began=zoom138Start=Time.realtimeSinceStartupAsDouble;
+            Water140Part=Water140Worker=default;
+        }
+        partial void Water140Mark(string part){
+            var peak=Water140Part;
+            double start=zoom138Start;
+            Zoom138Mark(part);
+            peak.Consider(part,(zoom138Start-start)*1000);
+            Water140Part=peak;
+        }
+        partial void Water140End(){
+            Water140Mark("water-end");
+            Water140Ms=(zoom138Start-water140Began)*1000;
+        }
+        partial void Water140Clock(ref double stamp,ref double elapsed){
+            double now=System.Diagnostics.Stopwatch.GetTimestamp()*(1000.0/System.Diagnostics.Stopwatch.Frequency);
+            elapsed=now-stamp;stamp=now;
+        }
+        partial void Water140Record(double raster,double refine,double solve,double waves){
+            Zoom138Part peak=default;
+            peak.Consider("raster",raster);peak.Consider("refine",refine);
+            peak.Consider("solver",solve);peak.Consider("waves",waves);
+            Water140Worker=peak;
+        }
+        Zoom138Part zoom138Draw,zoom138Attach;
+        double zoom138Start;
+        partial void Zoom138Begin(bool reset){
+            if(reset)zoom138Draw=default;
+            zoom138Start=Time.realtimeSinceStartupAsDouble;
+        }
+        partial void Zoom138Mark(string part){
+            double now=Time.realtimeSinceStartupAsDouble;
+            zoom138Draw.Consider(part,(now-zoom138Start)*1000);
+            zoom138Start=now;
+        }
+        int zoom138Frame=-1;
+        static readonly string[] Zoom138Steps={
+            "ground","roads","pavement","fronts","landmark","things","trees","trim-signals",
+            "posts","wayside","roots","yard","lots-crossing","river-atlas","footprints","finish"
+        };
+        void Zoom138Step(Vector2Int cell,int phase,double start){
+            if(zoom138Frame!=Time.frameCount){zoom138Frame=Time.frameCount;zoom138Attach=default;}
+            zoom138Attach.Consider(Zoom138Steps[phase],(Time.realtimeSinceStartupAsDouble-start)*1000,cell);
+        }
+        internal Zoom138Part Zoom138Attach=>zoom138Frame==Time.frameCount?zoom138Attach:default;
+        internal Zoom138Part Zoom138Draw(){
+            var peak=zoom138Draw;
+            for(int i=Load13.DrawPlants;i<=Load13.DrawBatches;i++){
+                // Compare each group only once, using its separate calls when available.
+                if(i is Load13.DrawPlants or Load13.DrawHomes or Load13.DrawFleet or Load13.DrawShadows
+                    or Load13.DrawHomeLight or Load13.DrawBatches)continue;
+                peak.Consider(Load13.Names[i],Load13.Ms[i]);
+            }
+            return peak;
+        }
+        internal bool Water143Live(Vector2 p){
+            if(!waterRunning||(p-waterCentre).sqrMagnitude>64)return false;
+            // A dry raster can publish a running field with only the original sheets.
+            foreach(var s in waterSheets)
+                if(s.live&&Water140Near(s,p,Swim21PondLevel(false))&&s.filter.sharedMesh!=s.original)return true;
+            return false;
+        }
+        readonly List<Vector3> water143Vertices=new();
+        readonly List<int> water143Indices=new();
+        // Read the displayed triangles once. The worker may already be refining the next grid.
+        internal float Water143Shown(Vector2 p,out bool fine){
+            float top=float.NegativeInfinity;
+            fine=false;
+            foreach(var s in waterSheets){
+                var box=s.bounds;
+                if(Mathf.Abs(p.x-box.center.x)>box.extents.x||Mathf.Abs(p.y+box.center.z)>box.extents.z||
+                    !s.filter||!s.filter.gameObject.activeInHierarchy)continue;
+                var mesh=s.filter.sharedMesh;
+                if(!mesh)continue;
+                mesh.GetVertices(water143Vertices);
+                mesh.GetTriangles(water143Indices,0);
+                for(int i=0;i<water143Indices.Count;i+=3){
+                    var a=water143Vertices[water143Indices[i]];
+                    var b=water143Vertices[water143Indices[i+1]]-a;
+                    var c=water143Vertices[water143Indices[i+2]]-a;
+                    float x=p.x-a.x,z=-p.y-a.z,det=b.x*c.z-c.x*b.z;
+                    if(det==0)continue;
+                    float u=(x*c.z-z*c.x)/det,v=(z*b.x-x*b.z)/det;
+                    if(u<-.0001f||v<-.0001f||u+v>1.0001f)continue;
+                    float y=a.y+u*b.y+v*c.y;
+                    if(y<=top)continue;
+                    top=y;fine=s.live&&mesh!=s.original;
+                }
+            }
+            return top;
+        }
         // Freeze the denominator before the ring moves. A retired block must still count.
         readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry)> roofs44=new();
         readonly List<(int roof,int picture,string reason)> misses49=new();
@@ -257,6 +370,7 @@ namespace Amherst {
             Switch30Deadline=Time.realtimeSinceStartup+330;
             Directory.CreateDirectory(TestFolder);
             testThrottle=false;page=0;
+            if(Valley.Has("-water143")){yield return Water143Pond();yield break;}
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             for(int i=0;i<10||town.Queued>0&&Time.realtimeSinceStartup<Switch30Deadline;i++)yield return null;
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
@@ -310,10 +424,22 @@ namespace Amherst {
                 if(!town.Blocked(s.map,.35f)&&Guns27Sight(data.spans.Position(player,floor,1.35f),Guns27Chest(s.map,1)))break;
             }
             var key=Actions.Legacy(Cmd.Traveler);
+            page=Coop16PageId;
+            castHeld.Add(key);castTaps.Add(key);Switch30Input();
+            Switch30Check(!Switch30Pressed&&!Switch30Open,"name page ignores the traveler action");
+            page=0;Switch30Input();
+            Switch30Check(Switch30Pressed,"gameplay starts a hold");
+            Switch30Down-=Switch30Hold;
+            page=Coop16PageId;Switch30Input();
+            Switch30Check(!Switch30Pressed&&!Switch30Open&&traveler==start,"name page cancels a pending hold");
+            page=0;castHeld.Remove(key);castTaps.Remove(key);
+            yield return null;
             castTaps.Add(key);
             yield return null;castTaps.Remove(key);
             Switch30Check(traveler==near&&Switch30Near&&!Switch30Locked&&Switch30Previous==start,"tap, immediate control, near "+Switch30Clock);
-            yield return Switch30Measure("glide",true);
+            Load13.Clear();Load13.On=true;
+            try{yield return Switch30Measure("glide",true);}
+            finally{Load13.On=false;}
             var pics=new RenderTexture[21];
             int w=auditTarget?auditTarget.width:Screen.width,h=auditTarget?auditTarget.height:Screen.height;
             Switch30Capture=new RenderTexture(w,h,0,RenderTextureFormat.ARGB32);
@@ -395,12 +521,203 @@ namespace Amherst {
             Switch30Check(Switch30ResumeLeft>0&&Switch30Lives[traveler].scene!=prior,"resume after load, different scene");
             castHeld.Add(Actions.Legacy(Cmd.Forward));yield return null;castHeld.Clear();
             Switch30Check(!Switch30Locked&&Switch30Weight>0,"early input blends back");
+            yield return Water140Drive();
+            Events16OnFoot();
+            yield return Water143Pond();
             Debug.Log("AMHERST switch30 seconds "+(330+Time.realtimeSinceStartup-Switch30Deadline));
+        }
+        struct Water140Peak {
+            double total;
+            Neighborhood.Zoom138Part part,worker;
+            Vector3 eye;
+            int live,frames;
+            internal void Sample(Neighborhood town,Vector3 position){
+                frames++;
+                if(town.Water140Live)live++;
+                if(town.Water140Ms>total){total=town.Water140Ms;eye=position;}
+                if(town.Water140Part.ms>part.ms)part=town.Water140Part;
+                if(town.Water140Worker.ms>worker.ms)worker=town.Water140Worker;
+            }
+            internal bool Report(string route){
+                Debug.Log($"AMHERST water140 {route} frames={frames} live={live} worstMs={total:F3} eye={eye:F1} step={part.name} stepMs={part.ms:F3} worker={worker.name??"none"} workerMs={worker.ms:F3}");
+                return frames>0&&total>0&&total<=2;
+            }
+        }
+        IEnumerator Water140Drive(){
+            var forward=Actions.Legacy(Cmd.Forward);
+            var stop=Destination(1);
+            Place(stop.position-Direction(stop.heading)*12,stop.heading);
+            var from=player;
+            Water140Peak peak=default;
+            float end=Time.realtimeSinceStartup+2.5f;
+            castHeld.Add(forward);
+            try{
+                do{
+                    yield return Switch30Frame;
+                    peak.Sample(town,lens.transform.position);
+                    yield return null;
+                }while(Time.realtimeSinceStartup<end);
+            }finally{castHeld.Remove(forward);}
+            bool cost=peak.Report("drive");
+            float travel=Vector2.Distance(player,from);
+            Switch30Check(cost&&travel>1,$"water140 drive travel={travel:F1} within 2 ms");
+        }
+
+        IEnumerator Water143Pond(){
+            // The switch suite normally opts out of swimming.
+            swim21Known=swim21Live=true;
+            Navigate(-1);
+            while(!ready||Switch30Locked){
+                Require(Time.realtimeSinceStartup<Switch30Deadline,"water143 waiting for control");
+                yield return null;
+            }
+            var pond=new Vector2(-260,-3040);
+            yield return Swim21Visit(pond);
+            float depth=Swim21Deepest(pond,240,out var deep,Neighborhood.Swim21PondLevel(false));
+            Switch30Check(depth>=Swim21Float,"water143 deep landing");
+            if(depth<Swim21Float)yield break;
+            yield return Swim21Open("Puffer's Pond",Swim21Depth(pond)>=Swim21Float?pond:deep);
+            Switch30Check(swim21Found,"water143 open beach");
+            if(!swim21Found)yield break;
+            yield return Swim21Visit(swim21Dry);
+            var edge=swim21Dry;
+            for(int i=0;i<100&&Swim21Depth(edge+swim21Way*.1f)<=0;i++)edge+=swim21Way*.1f;
+            // Favor the swimmer's line, then fan out for a clear approach.
+            var way=swim21Way;
+            float best=0;
+            for(int k=0;k<25;k++){
+                var dir=Direction(Heading(swim21Way)+(k%2==0?1:-1)*((k+1)/2)*.09f);
+                float clear=0;
+                for(float d=.5f;d<=20;d+=.5f){
+                    var p=edge-dir*d;
+                    float margin=d<4?.35f:1.2f;
+                    if(Swim21Depth(p)>0||Move10Blocked(p,margin)||Move10House(p,margin))break;
+                    clear=d;
+                }
+                if(clear>best){best=clear;way=dir;}
+                if(best>=20)break;
+            }
+            try{
+                yield return Water143Route("open",deep,swim21Way,true,true);
+                yield return Water143Route("beach",swim21Dry,swim21Way,true,false);
+                yield return Water143Route("run",edge-way*20,way,false,false);
+            }finally{castHeld.Clear();castTaps.Clear();ReleaseCamera();}
+        }
+
+        bool Water143Contact(out Vector2 point,out float level){
+            point=player;level=0;
+            if(!Move10Active||floor!=null)return false;
+            if(Swim21Level(player,out level)&&m10Y<=level)return true;
+            if(activePerson==null)return false;
+            for(int i=0;i<2;i++){
+                var leg=i==0?activePerson.left:activePerson.right;
+                if(!leg.ankle||!leg.toe)continue;
+                var shoe=Vector3.Lerp(leg.ankle.position,leg.toe.position,.55f);
+                var p=new Vector2(shoe.x,-shoe.z);
+                if(Mathf.Abs(shoe.y-m10Y)<.52f&&(p-player).sqrMagnitude<1&&Swim21Level(p,out level)&&shoe.y<=level&&data.spans.At(p)==null){
+                    point=p;return true;
+                }
+            }
+            return false;
+        }
+
+        IEnumerator Water143Route(string label,Vector2 start,Vector2 way,bool glide,bool open){
+            float bearing=Heading(way);
+            var forward=Actions.Legacy(Cmd.Forward);
+            var run=Actions.Legacy(Cmd.Run);
+            castHeld.Clear();castTaps.Clear();
+            // Drain the last job through the normal camera path before staging this approach.
+            var target143=new Vector3(start.x,open?Neighborhood.Swim21PondLevel(false):data.Height(start),-start.y);
+            HoldCamera(target143+Vector3.up*110,target143,60);
+            yield return Swim21Visit(open?swim21Dry:start);
+            yield return Swim21Put(open?swim21Dry:start,bearing);
+            for(int i=0;i<60&&!town.Water143Cold;i++)yield return null;
+            Switch30Check(town.Water143Cold,"water143 "+label+" cold start");
+            if(glide)Move10Put(start,bearing);
+            else ReleaseCamera();
+            var facing=Quaternion.LookRotation(new Vector3(way.x,0,-way.y));
+            var shoulder=target143+Vector3.up*1.65f-facing*Vector3.forward*3.12f;
+            float step=1.04f,travel=0,liveAt=0,wetAt=0,fastest=0;
+            double liveTime=-1,wetTime=-1,worst=0,part=0,worker=0;
+            string expensive=null;
+            int late=0,gaps=0,frames=0,wetFrames=0,missing=0,swimFrame=0;
+            bool descending=glide,missedPlunge=false,fine=false,landed=false;
+            float delta=float.NaN,peakHeight=0,physics=float.NaN;
+            Vector2 first=default;
+            Vector3 previous=target143+Vector3.up*(glide?90:0);
+            double deadline=Time.realtimeSinceStartupAsDouble+16;
+            do{
+                if(descending){
+                    FlightPose72(step,target143+Vector3.up*1.35f,facing.eulerAngles.y,shoulder,facing,60,
+                        out var eye,out var look,out var view);
+                    HoldCamera(eye,eye+look*Vector3.forward*10,view);
+                    // Guide the glide only. The mover owns the last meter, plunge and swim.
+                    float h=Switch30Altitude(step);
+                    m10State=M10.Air;m10Y=m10Peak=m10ViewY=m10CamY=target143.y+Mathf.Max(1,h);
+                    m10Vy=h>1?0:-6;
+                    descending=h>1;
+                }else if(!open&&(!glide||landed)){
+                    castHeld.Add(forward);
+                    if(!glide)castHeld.Add(run);
+                }
+                yield return null;
+                yield return Switch30Frame;
+                if(glide&&!descending)ReleaseCamera();
+                step=Mathf.Max(0,step-Time.unscaledDeltaTime*Switch30Up/Switch30DownTime);
+                peakHeight=Mathf.Max(peakHeight,lens.transform.position.y-target143.y);
+                frames++;
+                if(!town.Water143Current)missing++;
+                else{
+                    worst=Math.Max(worst,town.Water143Ms);
+                    worker=Math.Max(worker,town.Water143WorkerMs);
+                    if(town.Water143PartMs>part){part=town.Water143PartMs;expensive=town.Water143Part;}
+                }
+                double now=Time.realtimeSinceStartupAsDouble;
+                var pos=new Vector3(player.x,walking?m10Y:data.Height(player),-player.y);
+                travel+=Vector3.Distance(previous,pos);previous=pos;
+                if(walking)fastest=Mathf.Max(fastest,m10Vel.magnitude);
+                bool wet=Water143Contact(out var contact,out float level);
+                bool live=town.Water143Live(wet?contact:player);
+                if(!wet&&wetTime<0&&!descending&&m10State==M10.Ground)landed=true;
+                if(wet&&wetTime<0){
+                    wetTime=now;wetAt=travel;first=contact;physics=level;
+                    delta=town.Water143Shown(contact,out fine)-level;
+                    live&=fine;
+                    if(!live)liveTime=-1;
+                }else if(wetTime>=0&&liveTime<0&&live){
+                    // A neighboring sheet cannot end a miss at the original contact.
+                    town.Water143Shown(first,out live);
+                }
+                // A gap before contact cancels the earlier lead. Keep sampling a late publication.
+                if(!live&&wetTime<0)liveTime=-1;
+                if(live&&liveTime<0){liveTime=now;liveAt=travel;}
+                if(wet){
+                    if(liveTime<0)late++;
+                    else if(!live)gaps++;
+                    wetFrames++;
+                    // Plunge starts at 90 cm of immersion, after the feet touch.
+                    if(swimFrame==0&&Swim21Swimming)swimFrame=wetFrames;
+                    if(open&&swimFrame==0&&(m10Y<=level-.9f||m10State!=M10.Air))missedPlunge=true;
+                }
+            }while(Time.realtimeSinceStartupAsDouble<deadline&&(wetFrames<30||liveTime<0));
+            castHeld.Clear();castTaps.Clear();ReleaseCamera();
+            bool measured=wetTime>=0&&liveTime>=0;
+            float lead=measured?wetAt-liveAt:float.NaN;
+            double seconds=measured?wetTime-liveTime:double.NaN;
+            string shown=wetTime<0?"no-contact":float.IsNegativeInfinity(delta)?"missing":fine?"fine":"coarse";
+            Debug.Log(FormattableString.Invariant($"AMHERST water143 {label} frames={frames} missingUpdates={missing} peakHeight={peakHeight:F2} travel={travel:F2} runSpeed={fastest:F2} swimWetFrame={swimFrame} first={first:F2} leadM={lead:F3} leadS={seconds:F4} wetFrames={wetFrames} wetBeforeLive={late} laterGaps={gaps} shown={shown} physicsM={physics:F4} shownMinusPhysicsM={delta:F4} worstMs={worst:F3} part={expensive} partMs={part:F3} workerMs={worker:F3}"));
+            bool route=glide?peakHeight>=90&&(open?swimFrame>0&&!missedPlunge:landed):
+                fastest>M10WalkSpeed&&wetAt>=19;
+            Switch30Check(route&&wetFrames>0,"water143 "+label+" reached water");
+            Switch30Check(seconds>0&&lead>0&&late==0&&gaps==0&&fine,"water143 "+label+" live before contact");
+            Switch30Check(Mathf.Abs(delta)<=.121f,"water143 "+label+" within wave limit");
+            Switch30Check(missing==0&&worst>0&&worst<=2&&worker>0,"water143 "+label+" WaterUpdate within 2 ms");
         }
         double switch31Release;
         long switch31Bytes;
         RenderTexture Switch30Capture;
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
+            Water140Peak water140=default;
             var material41=town.Ground41;
             int seen44=0,standing44=0,pictures44=0;
             int wooded41=0,missing41=0,most41=0;
@@ -408,6 +725,8 @@ namespace Amherst {
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
             int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
             var worst=new double[Load13.Count];
+            Neighborhood.Zoom138Part zoom138Draw=default,zoom138Attach=default;
+            float zoom138Clock=0;
             long maxBytes=0,totalBytes=0;
             int collections=GC.CollectionCount(0),lastGC49=collections;
             var was=Switch30Eye;
@@ -424,6 +743,14 @@ namespace Amherst {
                 float ms=frames++==0&&glide?0:(float)(1000*(end-now));
                 peak=Mathf.Max(peak,ms);
                 int gc49=GC.CollectionCount(0);
+                water140.Sample(town,lens.transform.position);
+                var drawPart=town.Zoom138Draw();
+                var attachPart=town.Zoom138Attach;
+                // Keep the winner from the actual peak frame, even below the slow log threshold.
+                if(Load13.Ms[Load13.Draw]>worst[Load13.Draw]){
+                    zoom138Draw=drawPart;zoom138Clock=Switch30Clock;
+                }
+                if(attachPart.ms>zoom138Attach.ms)zoom138Attach=attachPart;
                 if(ms>25){
                     if(ms>40)slow++;
                     Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms stream={Load13.Ms[Load13.Stream]:F1} draw={Load13.Ms[Load13.Draw]:F1} tick={Load13.Ms[Load13.Tick]:F1} late={Load13.Ms[Load13.Late]:F1} arrival={Load13.Ms[Load13.FlightArrive]:F1} "+
@@ -434,14 +761,17 @@ namespace Amherst {
                         $"repair={Load13.Ms[Load13.FlightRepair]:F2} finish={Load13.Ms[Load13.Finish44]:F2} attach={Load13.Ms[Load13.Attach]:F2} solid={Load13.Ms[Load13.SolidCell]:F2} "+
                         $"ground={Load13.Ms[Load13.AttachGround]:F2} roads={Load13.Ms[Load13.AttachRoads]:F2} mesh={Load13.Ms[Load13.AttachMesh]:F2} things={Load13.Ms[Load13.AttachThings]:F2} "+
                         $"trees={Load13.Ms[Load13.AttachTrees]:F2} pages={Load13.Ms[Load13.AttachPages]:F2} blit={Load13.Ms[Load13.AttachBlit]:F2} standBlock={Load13.Ms[Load13.AttachStand]:F2} contactWait={Load13.Ms[Load13.ContactWait]:F2} "+
-                        $"beforeUpdate={1000*(updateStart-now):F2} updateToEnd={1000*(end-updateStart):F2} GCframe={gc49-lastGC49} GC={gc49-collections}");
+                        $"beforeUpdate={1000*(updateStart-now):F2} updateToEnd={1000*(end-updateStart):F2} GCframe={gc49-lastGC49} GC={gc49-collections} "+
+                        $"drawPart={drawPart.name} drawMs={drawPart.ms:F2} eye={lens.transform.position:F1} "+
+                        $"waterMs={town.Water140Ms:F3} waterPart={town.Water140Part.name} waterStepMs={town.Water140Part.ms:F3} "+
+                        $"attachPart={attachPart.name??"none"} stepMs={attachPart.ms:F2} cell={attachPart.cell}");
                 }
                 if(!glide){
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
-                    Load13.Clear();
                 }
+                Load13.Clear();
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
                 var eye=lens.transform.position;
@@ -496,6 +826,7 @@ namespace Amherst {
                 switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
                 yield return null;
             }
+            water140.Report(name);
             if(!glide){
                 Load13.On=false;
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
@@ -503,7 +834,9 @@ namespace Amherst {
                     $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
                     $"wait={worst[Load13.ContactWait]:F2} horizon={worst[Load13.Horizon]:F2} fabric={worst[Load13.FabricPublish]:F2} "+
                     $"solid={worst[Load13.SolidCell]:F2} patches={worst[Load13.PatchWait]:F2} tick={worst[Load13.Tick]:F2} draw={worst[Load13.Draw]:F2} "+
-                    $"bytes/frame={totalBytes/Math.Max(1,frames)} maxBytes={maxBytes} GC={GC.CollectionCount(0)-collections}");
+                    $"bytes/frame={totalBytes/Math.Max(1,frames)} maxBytes={maxBytes} GC={GC.CollectionCount(0)-collections} "+
+                    $"drawPart={zoom138Draw.name} drawMs={zoom138Draw.ms:F2} drawAt={zoom138Clock:F3} "+
+                    $"attachPart={zoom138Attach.name} stepMs={zoom138Attach.ms:F2} cell={zoom138Attach.cell}");
             }
             float duration=(float)(now-began)-Switch30Wait,wait=Switch30Wait,slop=Mathf.Max(.08f,peak*.001f+.02f);
             string stats=$"{name} wall={now-began:F3} steps={up25:F1}/{up90:F1}/{top:F1}/{down90:F1}/{down25:F1} range={range:F1}m t={duration:F3} wait={wait:F3} cross={Switch30Cross:F3} peak={peak:F1}ms over40={slow}/{frames} jump={jump:F2}m clearance={clearance:F2}m maxHeight={highest:F1}m inside={inside} shots={count}";

@@ -21,14 +21,14 @@ namespace Amherst
         Matrix4x4 cars128Local;
         internal bool Cars128Crowd(){
             Begin(Vector3.zero);
-            // Two plates, dirty sills, six rack boxes and four wheel faces.
+            // Two plates, sill trim, six rack boxes and four wheel faces.
             for(int i=105;i>0;i--){
                 var pose=Matrix4x4.Translate(Vector3.forward*(i*.4f));
                 int slot=Body(Cars18.Suv,pose,280,1);
                 for(int k=0;k<4;k++)Wheel(slot,k,pose);
             }
             Cars128Emit();
-            bool ok=count==39*104*4&&vertices[0].point.z<0;
+            bool ok=count==51*80*4&&vertices[0].point.z<0;
             Begin(Vector3.zero);
             return ok;
         }
@@ -118,7 +118,7 @@ namespace Amherst
         }
         IEnumerator Cars128Crashes(string folder){
             var kit=town.Cars128ProbeKit;
-            Cars128Check(kit!=null&&kit.Cars128Crowd(),"nearest 39 complete cars in a full lot");
+            Cars128Check(kit!=null&&kit.Cars128Crowd(),"nearest 51 complete cars in a full lot");
             if(kit==null)yield break;
             var at=Crash8At(78,0);
             var pose=Matrix4x4.TRS(data.World(at,.012f),data.Orientation(at,Heading(crash8Along)),Vector3.one);

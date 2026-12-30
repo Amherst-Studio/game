@@ -138,6 +138,8 @@ namespace Amherst
             Wreck31Mobile();
             long submitted127=!coop16ServerOn&&(street13Other?!bus30Taken:FleetOwn78&&!missions13Lent)?Wreck31Active:0;
             int fx=0;
+            blast126Cars.Clear();
+            blast133Count=0;
             for(int i=wreck31Live.Count-1;i>=0;i--){
                 var r=wreck31Live[i];var d=r.damage;
                 bool present=wreck31Moving.TryGetValue(r.car.key,out var pose);
@@ -192,6 +194,14 @@ namespace Amherst
                 if(!Valley.Headless&&r.deform124!=null)Deform124Distance(r,(c.Map-player).sqrMagnitude);
                 if(!coop16ServerOn&&c.key!=submitted127&&(d.Dead||d.Flats!=0||r.deform124!=null))wreck31Look[Coop16CarKey(c.Map)]=r;
                 if(!Valley.Headless&&(c.Map-player).sqrMagnitude<160*160)Wreck31Fx(r,dt,ref fx);
+            }
+            // Waking a car can retire a parked record from wreck31Live.
+            foreach(var (n,uid,first) in blast126Cars){
+                if(n.uid!=uid||n.crash8!=0||!traffic.Contains(n)||!Crash8Wake(n))continue;
+                // The overlap queries ran before this body existed.
+                var body=crash8Cars[n.crash8-1].body;
+                for(int j=first;j<blast133Count;j++)
+                    body.AddExplosionForce(6,blast133Origins[j],12,1.5f,ForceMode.VelocityChange);
             }
             if(!coop16ServerOn)Summon127Index();
             Wreck31Quiet(fx);
@@ -280,19 +290,20 @@ namespace Amherst
             }
             return victim;
         }
-        readonly System.Collections.Generic.List<(Neighbor car,int uid)> blast126Cars=new(PoolCars);
+        readonly System.Collections.Generic.List<(Neighbor car,int uid,int first)> blast126Cars=new(PoolCars);
+        readonly Vector3[] blast133Origins=new Vector3[128];
+        int blast133Count;
         void Wreck31Explosion(Wreck31Record source){
             var c=source.car;var at=c.at+Vector3.up*.65f;int seat=source.cause;
             Wreck31Collect(c.Map,15);
-            // A full crash pool can retire a traffic car during Wake.
-            blast126Cars.Clear();
             foreach(var n in traffic){
                 long key=Wreck31Traffic(n);
-                if(n.crash8==0&&key!=c.key&&wreck31Moving.TryGetValue(key,out var pose)&&(pose.at-c.at).sqrMagnitude<100)
-                    blast126Cars.Add((n,n.uid));
+                if(n.crash8!=0||key==c.key||!wreck31Moving.TryGetValue(key,out var pose)||(pose.at-c.at).sqrMagnitude>=100)continue;
+                int i=0;
+                while(i<blast126Cars.Count&&blast126Cars[i].car!=n)i++;
+                if(i==blast126Cars.Count&&i<PoolCars)blast126Cars.Add((n,n.uid,blast133Count));
             }
-            foreach(var (n,uid) in blast126Cars)
-                if(n.uid==uid&&n.crash8==0&&traffic.Contains(n))Crash8Wake(n);
+            if(blast126Cars.Count>0&&blast133Count<blast133Origins.Length)blast133Origins[blast133Count++]=at;
             foreach(var other in wreck31Targets){
                 float distance=(other.at-c.at).magnitude;
                 if(other.key==c.key||distance>=12||distance<.25f)continue;

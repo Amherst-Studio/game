@@ -108,6 +108,8 @@ namespace Amherst
         internal Vector2 pad30Jump;
         internal Gamepad pad16Virtual;
         internal float pad16Dead=.18f,pad16Curve=1.35f,pad16LookX=2.4f,pad16LookY=1.8f;
+        internal float mouse132Speed=1;
+        internal bool mouse132Invert;
         internal bool pad16Invert,pad16Rumble=true,pad16Southpaw;
         float pad16Gas,pad16Turn,pad16LookYaw,pad16LookPitch,pad16OrbitX,pad16OrbitY,pad16Zoom;
         float pad16RumbleLow,pad16RumbleHigh,pad16RumbleLeft,pad16SaveWait,pad16LostWait;
@@ -269,6 +271,7 @@ namespace Amherst
             bool east=Actions.Held(phone?Cmd.Return:menuPage?Cmd.Close:inspect?Cmd.LeaveInspect:foot?Cmd.Cancel:riding?Cmd.BikeView:Cmd.View);
             bool west=Actions.Held(menuPage?Cmd.Pin:inspect?Cmd.InspectZoom:foot?Cmd.Punch:Cmd.Headlights);
             bool north=Actions.Held(riding?Cmd.Dismount:Cmd.Board);
+            if(game!=null&&game.Talk132OwnButtons)south=east=false;
             bool southTap=south&&!pad16SouthWas,eastTap=east&&!pad16EastWas;
             bool westTap=west&&!pad16WestWas,northTap=north&&!pad16NorthWas;
             bool menuHeld=Actions.Held(Cmd.Menu),viewHeld=Actions.Held(Cmd.OpenMap);
@@ -280,6 +283,8 @@ namespace Amherst
             bool dL=Actions.Held(steps?Cmd.LeftStep:Cmd.IndicateLeft);
             bool dR=Actions.Held(steps?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
             bool dU=Actions.Held(steps?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(steps?Cmd.DownStep:Cmd.PadInsult);
+            bool talk132Held=game!=null&&game.Talk132Pad;
+            if(talk132Held)rs=dD=false;
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
@@ -289,6 +294,11 @@ namespace Amherst
             pad16DpadUWas=dU;
 
             if(phone){
+                if(game.Talk132OnPhone){
+                    if(foot)Pad16WalkAxes(left);
+                    else{pad16Gas=rt-lt;pad16Turn=left.x;}
+                    pad16LookYaw=right.x;pad16LookPitch=right.y;left=default;
+                }
                 Pad16PhoneMove(dU||left.y>.55f?1:dD||left.y<-.55f?3:dR||left.x>.55f?2:dL||left.x<-.55f?4:0);
                 if(southTap)Pad16Press(Cmd.Select);
                 if(lb&&!pad16LbWas)Pad16Press(Cmd.Previous);
@@ -399,7 +409,7 @@ namespace Amherst
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Pause);
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
-                if(game.GameOwnsInput&&game.TalkOffered22&&Actions.Tap(Cmd.PadInsult))Pad16Press(Cmd.Insult);
+                if(game.GameOwnsInput&&game.TalkOffered22&&!talk132Held&&Actions.Tap(Cmd.PadInsult))Pad16Press(Cmd.Insult);
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
                 if(southTap)Pad16Press(Cmd.JumpBrake);
@@ -654,6 +664,8 @@ namespace Amherst
                 if(s==null)return;
                 pad16Dead=Mathf.Clamp(s.dead,.05f,.4f);pad16Curve=Mathf.Clamp(s.curve,.7f,2.2f);
                 pad16LookX=Mathf.Clamp(s.lookX,.6f,5f);pad16LookY=Mathf.Clamp(s.lookY,.6f,5f);
+                mouse132Speed=s.mouse132Speed>0?Mathf.Clamp(s.mouse132Speed,.25f,3):1;
+                mouse132Invert=s.mouse132Invert;
                 pad16Invert=s.invert;pad16Rumble=s.rumble;pad16Southpaw=s.southpaw;pad20ShiftForMe=s.shiftForMe;hold81=s.hold81;
             }catch(Exception){}
         }
@@ -662,6 +674,7 @@ namespace Amherst
             try{
                 PlayerPrefs.SetString(Pad16.SaveKey,JsonUtility.ToJson(new Pad16Saved{
                     dead=pad16Dead,curve=pad16Curve,lookX=pad16LookX,lookY=pad16LookY,
+                    mouse132Speed=mouse132Speed,mouse132Invert=mouse132Invert,
                     invert=pad16Invert,rumble=pad16Rumble,southpaw=pad16Southpaw,shiftForMe=pad20ShiftForMe,hold81=hold81}));
                 PlayerPrefs.Save();
             }catch(Exception){}
@@ -669,6 +682,8 @@ namespace Amherst
 
         [Serializable] class Pad16Saved
         {
+            public float mouse132Speed=1;
+            public bool mouse132Invert;
             public bool hold81;
             public bool shiftForMe;             // manual cars shift themselves
             public float dead=.18f,curve=1.35f,lookX=2.4f,lookY=1.8f;
@@ -746,22 +761,22 @@ namespace Amherst
         internal void Pad16Look(float yaw,float up){
             if(inspecting||wheelOpen70)return;
             yaw*=Arms29LookScale;up*=Arms29LookScale;
-            if(ChaseLook32&&speed>=-1&&(yaw!=0||up!=0))look32=1.2f;
-            if(walking)heading+=yaw;else gaze+=yaw;
+            if((!walking||Pad16Riding)&&(yaw!=0||up!=0))look32=1.2f;
+            if(walking&&!Pad16Riding)heading+=yaw;else gaze+=yaw;
             Tilt70(up);
         }
         // From the eyes and over the gun a larger pitch looks up; behind the back it lifts the camera, which looks down.
         // One place turns "up" into either, so the stick and the mouse mean the same in every view.
         bool tiltUp70;
-        bool TiltUp70=>walking?onFootView||guns27Aiming:hood;
+        bool TiltUp70=>walking?onFootView||Gun132Sight:hood;
         void TiltView70(){
-            if(!guns27Aiming&&pitch>4)pitch=4;
+            if(!Gun132Sight&&pitch>4)pitch=4;
             if(TiltUp70==tiltUp70)return;
             tiltUp70=!tiltUp70;pitch=-pitch;
         }
         // Keep the same stick and mouse sensitivity when tracking an aircraft.
         void Tilt70(float up)=>pitch=Mathf.Clamp(pitch+(TiltUp70?up:-up),hood?-.86f:-4f,
-            guns27Aiming?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
+            Gun132Sight?(Guns27PitchMost-Guns27LevelDeg)/Guns27PitchDeg:4);
         internal void Pad16Orbit(float yaw,float tiltAdd,float zoom){
             if(!inspecting)return;
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);

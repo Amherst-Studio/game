@@ -75,16 +75,16 @@ namespace Amherst
                     activePerson.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
                     Bike29Local.Bike29Seat(activePerson, b.Foot, Bike29Effort);
                 }
-                var forward = Quaternion.Euler(0,b.Heading*Mathf.Rad2Deg,0)*Vector3.forward;
+                var forward = Quaternion.Euler(0,(b.Heading+gaze)*Mathf.Rad2Deg,0)*Vector3.forward;
                 if (onFootView) {
                     var eye = t.TransformPoint(0,1.61f,-.11f);
-                    HoldCamera(eye, eye + forward*8 + Vector3.up*(b.Pitch*8-.65f), 72);
+                    HoldCamera(eye, eye + forward*8 + Vector3.up*(b.Pitch*8-.65f+pitch*1.25f), 72);
                 } else {
-                    var back = WorldData.Direction(b.Heading);
+                    var back = WorldData.Direction(b.Heading+gaze);
                     float range = 3.55f;
                     for (float d=.8f; d<range; d+=.35f)
                         if (town.InBuilding(player-back*d)) { range = d-.3f; break; }
-                    var eye = t.position - forward*range + Vector3.up*1.72f;
+                    var eye = t.position - forward*range + Vector3.up*(1.72f+pitch);
                     eye.y = Mathf.Max(eye.y, data.Height(player-back*range)+.65f);
                     HoldCamera(eye,t.position+forward*1.4f+Vector3.up*.93f,60);
                 }

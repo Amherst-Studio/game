@@ -38,6 +38,7 @@ namespace Amherst
         }
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
+            [Talk132Page]=new I5aScreen("I5aActivities",Talk132Options,Talk132OptionsUpdate),
             [Options74]=new I5aScreen("I5aActivities",OptionsOpen74,OptionsUpdate74),
             [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [1]=new I5aScreen("I5aMap",I5aMapOpen,I5aMapUpdate),
@@ -145,8 +146,8 @@ namespace Amherst
                 i5aKeyboard.AddToClassList("i5a-keys");
                 const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:- ";
                 for(int i=0;i<letters.Length+2;i++){
-                    string key=i<letters.Length?letters[i].ToString():i==letters.Length?"DEL":"OK";
-                    var button=new UiButton(()=>I5aKey(key)){text=key};
+                    var button=new UiButton{text=i<letters.Length?letters[i].ToString():i==letters.Length?"DEL":"OK"};
+                    button.clicked+=()=>I5aKey(button.text);
                     button.style.left=16+i%10*62;
                     button.style.top=16+i/10*48;
                     i5aKeyboard.Add(button);
@@ -162,14 +163,18 @@ namespace Amherst
                         case NavigationMoveEvent.Direction.Right:col=(col+1)%10;break;
                         default:return;
                     }
+                    // The grid wraps. Don't let spatial navigation move focus a second time.
+                    i2Root.focusController.IgnoreEvent(ev);
+                    ev.StopImmediatePropagation();
                     i5aKeyboard[Mathf.Min(row*10+col,i5aKeyboard.childCount-1)].Focus();
-                    ev.StopPropagation();
-                });
+                },TrickleDown.TrickleDown);
                 var overlay=new VisualElement();
                 overlay.AddToClassList("i5a-key-overlay");
                 overlay.Add(i5aKeyboard);
-                i2Root.Add(overlay);
             }
+            if(field==name132Field)Name132Keys(true);
+            var parent=field==name132Field?name132Card:i2Root;
+            if(i5aKeyboard.parent.parent!=parent)parent.Add(i5aKeyboard.parent);
             I5aShow(i5aKeyboard.parent,true);
             i5aKeyboard[0].Focus();
         }
@@ -179,9 +184,11 @@ namespace Amherst
             if(key=="OK"){
                 I5aShow(i5aKeyboard.parent,false);
                 i5aEditing=null;
+                if(field==name132Field)Name132Keys(false);
                 field.Focus();
                 return;
             }
+            if(field==name132Field){Name132Key(key);return;}
             string value=field.value;
             field.value=key=="DEL"?value.Substring(0,Mathf.Max(0,value.Length-1)):value+key;
         }

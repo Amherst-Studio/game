@@ -70,6 +70,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
+            Cine132Remember(who,text);
             bool near=who=="The machine";                  // a voice without a body, and never on the phone
 #if AMHERST_TESTS
             // Host and guest each write what their own screen got, so a two-game run shows the finished words.
@@ -80,8 +81,14 @@ namespace Amherst
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
             if(missions13SaidLeft>0)Face127Stop(missions13Said1);
-            missions13Speaker=who;missions13Said1=text;missions13SaidLeft=Named76(Caller76(who),text,seconds,Valley.CamPos,true);
-            face127MissionPending=!Valley.Headless;
+            if(cine132Line!=null){
+                Face127Stop(cine132Line);
+                cine132Line=null;cine132LineLeft=0;
+            }
+            missions13Speaker=who;missions13Said1=text;
+            missions13SaidLeft=Voice133Line(who,text,Mathf.Max(seconds,A13.Engine.Reading(text)));
+            voice133Duration=missions13SaidLeft;
+            face127MissionPending=!Valley.Headless&&!coop16ServerOn;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -90,7 +97,7 @@ namespace Amherst
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
         void Missions13OfferText(string body,string who,string yes,string no){
-            Named76(Caller76(who),body,0,Valley.CamPos,true);
+            Voice133Line(who,body,0);
             missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look}: Answer 1      ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look}: Answer 2      ")+no;
         }
         void Missions13GoalChanged(){
@@ -130,8 +137,9 @@ namespace Amherst
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(face127MissionPending)Face127MissionLine();
-            if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
+            if(missions13DoneUp&&!Cine132Active){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
             CandidoLate(dt);
+            if(Cine132Active)Cine132Pose(dt);
             if(page!=0||cleanFrame)return;
 
             // The one place to make for.
@@ -182,8 +190,16 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the screen
+        void Talk132Card(float x,float top,string name,string body,string accept,string decline){
+            Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
+            Text(name,x+22,top+10,556,28,17,Mint,bold);
+            Text(body,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(accept),x+22,top+178,556,30,17,Gold,bold);
+            Text(Pad16.Text(decline),x+22,top+208,556,25,17,Milk,bold);
+        }
         partial void MissionsHud(){
             if(missions13==null)return;
+            if(Cine132Active){Cine132Hud();return;}
             var e=missions13;
             Missions13SignHud();
             if(!QuestOn84&&!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
@@ -199,7 +215,7 @@ namespace Amherst
                 Fill(26,y,330,104,missions13Shade);Fill(26,y,3,104,Mint);
                 Text(missions13Kicker,42,y+4,306,20,12,Mint,bold);
                 Text(e.GoalText,42,y+24,304,54,16,Milk,bold,TextAnchor.UpperLeft,true);
-                if(e.Missing>=0)Text(e.Missing==(int)A13.Is.Foot?"Get out":"Back to the vehicle",42,y+78,200,20,14,Gold,bold);
+                if(e.Missing>=0)Text(Pad16.Text(Hint132Travel()),42,y+78,e.Of>0?194:304,20,14,Gold,bold);
                 if(e.Of>0)Right(missions13Counted,236,y+78,108,20,14,Milk,bold);
                 y+=108;
                 if(missions13Aiming){Missions13Direction(y);y+=38;}
@@ -260,17 +276,13 @@ namespace Amherst
                         missions13Prompt="{Use} Talk to "+missions13Book.People[a.Giver].Name;
                     }
                     prompt=missions13Prompt;
-                }else if(Missions13Listener()>=0)prompt="{Use} Talk";
+                }else if(e.State==A13.State.Running)prompt=Hint132Step();
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0&&e.State==A13.State.Idle){
                 Task46();
                 float x=W*.5f-300,top=low-312;
-                Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
-                Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
-                Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
-                Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
-                Text(Pad16.Text(missions13No),x+22,top+208,556,25,17,Milk,bold);
+                Talk132Card(x,top,missions13OfferWho,missions13OfferBody,missions13Yes,missions13No);
                 if(missions13Book.Activities[missions13Offer].OfferPlace<0)
                     Text("Later? Find this call in Messages or Jobs.",x+22,top+231,556,21,14,Mint,normal);
             }

@@ -138,7 +138,7 @@ namespace Amherst
             // These bodies bring their own collars and hair: add-ons would cut through them.
             f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
         }
-        void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig){
+        void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig,bool posed=true){
             var size=new Vector3(f.wide,f.scale,f.wide);
             Vector3 chest,head,hand;
             if(rig!=null){chest=rig.spine.position;head=rig.head.position;hand=rig.right.wrist.position;}
@@ -167,7 +167,8 @@ namespace Amherst
                 float radius=grip.radius77*f.wide;
                 var goal=hand+(umbrella?facing*Vector3.forward*.07f:Vector3.down*.07f+facing*Vector3.right*.055f)*f.scale;
                 var along=umbrella?facing*Vector3.forward:Vector3.down;
-                Grip77(rig.right,goal,facing*Vector3.right-Vector3.up,along,facing*grip.axis77,radius);
+                // The grip target is relative to the unladen wrist. Never offset it twice.
+                if(posed)Grip77(rig.right,goal,facing*Vector3.right-Vector3.up,along,facing*grip.axis77,radius);
                 hand=Center77(rig.right,radius)-facing*Vector3.Scale(grip.right77,size);
             }
             if(tote)Put(StreetKit.Item.Tote,hand,f.coat+3);
@@ -176,7 +177,7 @@ namespace Amherst
                 var forward=facing*Vector3.forward;
                 var right=facing*Vector3.right;
                 var cup=rig.right.upper.position+(right*.13f-Vector3.up*.31f+forward*.32f)*f.scale;
-                Grip77(rig.right,cup,right-Vector3.up,forward,Vector3.up,.042f*f.scale);
+                if(posed)Grip77(rig.right,cup,right-Vector3.up,forward,Vector3.up,.042f*f.scale);
                 Put(StreetKit.Item.Coffee,cup,7);
                 Put(StreetKit.Item.Lid,cup,0);
             }

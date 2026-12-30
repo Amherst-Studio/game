@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,6 +10,28 @@ namespace Amherst
         sealed class Boarding52
         {
             internal CastRig rig;
+#if ENABLE_MONO
+            delegate Vector3 Perf132Stand(int side,Bounds box,Vector3 pivot,float degrees,out Vector3 tangent);
+            delegate Quaternion Perf132Ground(Homecoming game,ref Vector3 mark,BodySide leg,float size,Vector3 forward);
+            delegate void Perf132Grip(BodySide arm,Vector3 point,float weight,float progress,float dt,ref Arm55 state);
+
+            // Pose returns at time zero. The next frame first needs the grip and footwell solves.
+            internal void Perf132Door(){
+                Move10Compile56((Func<Transform,int,Doors18.Panel52>)Doors18.PanelFor52);
+                Move10Compile56((Perf132Stand)Door127Stand);
+                Move10Compile56((Func<Folk9Library.Set,float,float>)Folk9Gait.Cycle);
+                Move10Compile56((Action<Doors18.Swing>)ReadPanel);
+                Move10Compile56((Action<Neighborhood.Open18>)ReadPanel);
+                Move10Compile56((Func<bool,float,Vector3>)Handle);
+                Move10Compile56((Func<bool,Vector3>)GripPoint);
+                Move10Compile56((Perf132Ground)Door127Ground);
+                Move10Compile56((Func<Vector3,Vector3,float,BodySide,float,Vector3>)Foot);
+                Move10Compile56((Func<Vector3,Vector3,float,float,float,float,float>)Plant124Drop);
+                Move10Compile56((Action<BodySide,Vector3,float,float,float>)Leg);
+                Move10Compile56((Action<CastRig,BodySide,Vector3,float,bool>)Lean94);
+                Move10Compile56((Perf132Grip)Grip55);
+            }
+#endif
             internal bool entering,forced94,bike94;
             internal void Forced94(bool bike){
                 forced94=true;bike94=bike;

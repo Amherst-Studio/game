@@ -164,7 +164,7 @@ namespace Amherst
 #endif
             PrepareUI();
             SetLighting();
-            use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe"));
+            use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe")||Valley.Has("-zoom132Probe"));
             if(use72)Cover72();
 #if AMHERST_TESTS
             if(testing&&Valley.Has("-start72Probe"))StartCoroutine(ShotGuard(Probe72()));
@@ -304,7 +304,7 @@ namespace Amherst
         }
         void OnDestroy(){Props124.Dispose();DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
-        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
+        void OnApplicationFocus(bool active){if(!active)Mouse132Sync(true);Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
         bool preparingPlace31;
         IEnumerator PreparePlace31(Vector2 at,string stage){
             preparingPlace31=true;
@@ -523,8 +523,8 @@ namespace Amherst
             bool running=I1Held(Cmd.Run)||I1Held(Cmd.RunAlt)||runInput;
             bool moving=false;
             if(dir.sqrMagnitude>.01f){
-                dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
-                float amount=dt*FootSpeed(running);
+                dir.Normalize();if(!guns27Aiming)bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
+                float amount=dt*(guns27Aiming&&running?Gun132Pace:FootSpeed(running));
                 var p=Solid8Step(player,player+dir*amount);   // slides along what is solid
                 // Somebody in the way: step round them.
                 if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){
@@ -610,8 +610,17 @@ namespace Amherst
             else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(0);
+#endif
             Board18Start();
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(1);
+#endif
             PosePerson(dt);
+#if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(2);
+#endif
             if(inspecting){InspectCamera();return;}
             float follow=heading+gaze;
             yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));
@@ -760,7 +769,7 @@ namespace Amherst
             if(page!=0||cleanFrame)inspecting=false;
             coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
             bool play=(page==0||Coop16Runs)&&!World16Frozen;
-            if(play&&!Switch30Mask){
+            if(play&&!Switch30Mask&&!Cine132Active){
                 InspectControls();
                 GarageControls();BoltwoodLift();
                 Local94(dt);Board18Tick(dt);BailTick70(dt);
@@ -779,27 +788,21 @@ namespace Amherst
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
                 if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
+                Mouse132Sync();
                 var mouse=wheelOpen70||testing||coop16Menu||Over14()?null:Mouse.current;
                 // Let the first stick movement cancel recentering in this frame.
                 TiltView70();
                 bool chaseLook=ChaseLook32&&speed>=-1;
-                if(chaseLook)Pad16.Look(this,dt);
-                else look32=0;
+                if(walking&&!Pad16Riding)look32=0;
+                Pad16.Look(this,dt);
                 if(inspecting)OrbitInput(mouse,dt);
-                else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
-                    Vector2 d=Actions.Vector(Cmd.Motion);
-                    if(chaseLook&&d.sqrMagnitude>0)look32=1.2f;
-                    if(walking)heading+=d.x*.005f*Arms29LookScale;
-                    else gaze+=d.x*.005f;
-                    Tilt70(d.y*.009f*Arms29LookScale);
-                }else if(!walking&&Mathf.Abs(speed)>1){
+                else if(!Mouse132Look()&&(!walking||Pad16Riding)&&(Mathf.Abs(speed)>1||Pad16Riding)){
                     look32=Mathf.Max(0,look32-dt);
                     if(look32==0){
                         gaze+=Angle(gaze,0)*Mathf.Min(1,dt*(chaseLook?1.6f:3.2f));
                         pitch=Mathf.Lerp(pitch,0,dt*(chaseLook?1.5f:3));
                     }
                 }
-                if(!chaseLook)Pad16.Look(this,dt);
                 bool forward=I1Held(Cmd.Forward)||I1Held(Cmd.Up),back=I1Held(Cmd.ReverseDrop)||I1Held(Cmd.Down);
                 bool right=I1Held(Cmd.Right)||I1Held(Cmd.Next),left=I1Held(Cmd.Left)||I1Held(Cmd.Previous);
                 float gas=Pad16.Gas((forward?1:0)-(back?1:0));
@@ -837,11 +840,13 @@ namespace Amherst
             if(event81!=null&&(!play||!GameOwnsInput))StopEvent81();
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
+            if(Cine132Active&&!walking)p1MenuBrake=1;
             if(play){
                 Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);SubmitOwn78(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
             Switch30Neighbors(dt);
+            if(cine132Row>=0)Cine132Tick(dt);
             Switch30Camera();
             DealerCamera78();
             if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}

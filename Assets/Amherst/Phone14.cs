@@ -20,12 +20,12 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Giver,Journal}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Giver,Journal,Friends132,Talk132}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
-        readonly int[] focus14=new int[(int)Screen14.Journal+1];
-        readonly float[] scroll14=new float[(int)Screen14.Journal+1];
+        readonly int[] focus14=new int[(int)Screen14.Talk132+1];
+        readonly float[] scroll14=new float[(int)Screen14.Talk132+1];
         int chosen14;                       // friend on the Friend, Call and Thread screens
         bool asking14;                      // the call is about a ride from the start
         Goal14 wish14;bool wished14;        // where to, chosen before he picked up
@@ -73,6 +73,7 @@ namespace Amherst
         bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Actions.Held(Actions.Command(k)))||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
+            if(talk132AnswerFrame==Time.frameCount&&(k==Actions.Legacy(Cmd.Answer1)||k==Actions.Legacy(Cmd.Answer2)))return true;
             if(up14&&Showing14==Screen14.Journal&&(k==Actions.Legacy(Cmd.Activities)||k==Actions.Legacy(Cmd.Answer4)))return true;
             if(Mask23(k))return true;         // the circuit card's keys (Live23.cs)
             if(Mask21(k))return true;         // the rally card's own keys (Rally21Event.cs)
@@ -130,7 +131,8 @@ namespace Amherst
             if(up14)return;
             if(!CanHold14){PhoneCue76("error");Tell(walking?"Not now":"Slow down to use the phone");return;}
             up14=true;PhoneCue76("open");
-            if(ride14.OnCall)Go14(Screen14.Call,true);
+            if(talk132Call!=0||talk132Outgoing>=0)Go14(Screen14.Talk132,true);
+            else if(ride14.OnCall)Go14(Screen14.Call,true);
             else if(HasQuest74)Go14(Screen14.Home,true);
             else if(banner14!=null&&bannerTime14<9){Pick14(banner14.friend);Go14(Screen14.Thread,true);banner14=null;}
             else Go14(Screen14.Home,true);
@@ -141,7 +143,7 @@ namespace Amherst
             if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
             if(fresh){stack14[0]=Screen14.Home;}
             if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
-            if(to==Screen14.Journal)Tab74(HasQuest74||Running74||SideRunning74?0:1);
+            if(to==Screen14.Journal)Tab74(HasQuest74||Running74||SideRunning74||QuestOn84?0:1);
             else if(to!=Screen14.Contacts&&to!=Screen14.Messages&&to!=Screen14.Settings&&to!=Screen14.Vehicles){
                 focus14[(int)to]=0;scroll14[(int)to]=0;
             }
@@ -150,6 +152,7 @@ namespace Amherst
         }
         void Back14(){
             if(depth14>0)PhoneCue76("back");
+            if(Showing14==Screen14.Talk132){Lower14();return;}
             if(Showing14==Screen14.Call&&ride14.OnCall){HangUp14();return;}
             if(Showing14==Screen14.Market&&Market15Back())return;
             if(Showing14==Screen14.Feed&&FeedBack21())return;
@@ -161,7 +164,7 @@ namespace Amherst
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
             if(aboard14){gas=turn=0;handbrake=run=false;if(bus30Seat==null)SeatKeys14(dt);}
-            if(returnFrame74==Time.frameCount||Summon124Shortcut(dt))return;
+            if(talk132AnswerFrame==Time.frameCount||returnFrame74==Time.frameCount||Summon124Shortcut(dt))return;
             if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
@@ -174,7 +177,7 @@ namespace Amherst
             if(I1Phone(Cmd.Down))f+=home?4:1;
             if(I1Phone(Cmd.Up))f-=home?4:1;
             if(home&&I1Phone(Cmd.Next))f++;
-            if(home&&I1Phone(Cmd.Previous))f=f==0?Apps14-1:f-1;
+            if(home&&I1Phone(Cmd.Previous))f=f==0?n-1:f-1;
             bool market=Showing14==Screen14.Market&&market15Page==0;
             bool feed=Showing14==Screen14.Feed&&feedPage21==0;
             if(market||feed){
@@ -221,8 +224,10 @@ namespace Amherst
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
             switch(Showing14){
-                case Screen14.Home:return Apps14;
-                case Screen14.Contacts:return Friends14.All.Count;
+                case Screen14.Home:return Apps14+(coop16On?1:0);
+                case Screen14.Contacts:return Friends14.All.Count+(coop16On?1:0);
+                case Screen14.Friends132:return Talk132Friends()*2;
+                case Screen14.Talk132:return talk132Call!=0?6:1;
                 case Screen14.Messages:return Calls47()+Friends14.All.Count;
                 case Screen14.Giver:return GiverCall74||Available47(giver47)?1:0;
                 case Screen14.Friend:return Friends14.All[chosen14].rides?3:2;
@@ -259,9 +264,14 @@ namespace Amherst
                         case 7:Lower14();Switch30Show(true);break;
                         case 8:Go14(Screen14.Feed);break;
                         case 9:Go14(Screen14.Journal);break;
+                        case 10:Go14(Screen14.Friends132);break;
                     }
                     break;
-                case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
+                case Screen14.Friends132:Talk132Dial(row);break;
+                case Screen14.Talk132:Talk132Press(row);break;
+                case Screen14.Contacts:
+                    if(coop16On&&row==0){Go14(Screen14.Friends132);break;}
+                    Pick14(row-(coop16On?1:0));Go14(Screen14.Friend);break;
                 case Screen14.Messages:
                     int calls=Calls47();
                     if(row>=calls+Friends14.All.Count)break;
@@ -325,6 +335,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ the call
         void Dial14(bool ride){
+            if(Talk132Busy){Tell("Finish your call first.");return;}
             if(summon124Active){Tell("Wait for your car first.");return;}
             if(RefuseOdd84(LaneOdd84.Ride))return;
             if(bus30Seat!=null){PhoneCue76("error");Tell("Get off the bus before calling a ride");return;}
@@ -332,7 +343,7 @@ namespace Amherst
                 if(ride14.OnCall)return;
                 if(Mine14&&aboard14){Speak14(L=>L.chat);return;}
                 // Already on the way: a short word is all there is to say.
-                callOver14=true;callLine14=Mine14?Pickline14(friend14.lines.busy,null):"No answer.";callEnd14=2.6f;offer14=0;Go14(Screen14.Call);
+                callOver14=true;Voice133Call(Mine14?Pickline14(friend14.lines.busy,null):"No answer.");callEnd14=Mathf.Max(2.6f,voice133CallTime);offer14=0;Go14(Screen14.Call);
                 return;
             }
             Caller14(chosen14);
@@ -341,16 +352,27 @@ namespace Amherst
             if(ride14.Call()){Go14(Screen14.Call);if(!silent14)voice14?.Ringback(true);}
         }
         void HangUp14(){
+            if(missions13SaidLeft<=0&&!Cine132Active&&friend14!=null&&callLine14.Length>0){
+                var take=Voice76.Find76(callLine14,Caller76(friend14.nickname));
+                if(take!=null&&Voice76.Playing76(Voice133Channel,take))Voice76.Hush76(Voice133Channel);
+            }
             voice14?.Ringback(false);
             ride14.End();callOver14=true;offer14=0;callEnd14=0;wished14=false;
             if(Showing14==Screen14.Call&&depth14>0)depth14--;
         }
-        void Finish14(float after){callOver14=true;offer14=0;callEnd14=after;ride14.End();}
-        void Line14(Func<Friends14.Lines14,string[]> pick)=>callLine14=Pickline14(pick(friend14.lines),null);
+        float voice133CallTime;
+        void Voice133Call(string text){
+            callLine14=text;
+            voice133CallTime=Activities.Engine.Reading(text);
+            if(text!="No answer."&&!silent14&&missions13SaidLeft<=0&&!Cine132Active)
+                voice133CallTime=Voice133Line(friend14.nickname,text,voice133CallTime);
+        }
+        void Finish14(float after){callOver14=true;offer14=0;callEnd14=Mathf.Max(after,voice133CallTime);ride14.End();}
+        void Line14(Func<Friends14.Lines14,string[]> pick)=>Voice133Call(Pickline14(pick(friend14.lines),null));
         void Answer14(){
             voice14?.Ringback(false);
             if(!friend14.Awake(Valley.Hour)){Line14(L=>L.asleep);Finish14(2.8f);wished14=false;return;}
-            if(Heist29NoRide is string no){callLine14=no;Finish14(4);wished14=false;return;}
+            if(Heist29NoRide is string no){Voice133Call(no);Finish14(4);wished14=false;return;}
             if(!walking&&!aboard14){Line14(L=>L.inCar);Finish14(4);wished14=false;return;}
             if(wished14){Agree14();return;}
             bool late=Valley.Hour<5.5f||Valley.Hour>22.5f;
@@ -360,7 +382,7 @@ namespace Amherst
         void Agree14(){
             wished14=false;goalOf14=wish14;
             Line14(L=>wish14.roam?L.cruise:L.onTheWay);
-            callOver14=true;offer14=0;callEnd14=2.6f;
+            callOver14=true;offer14=0;callEnd14=Mathf.Max(2.6f,voice133CallTime);
             if(Showing14!=Screen14.Call)Go14(Screen14.Call);
             ride14.Ask(Ride14Machine.Patience);
         }
@@ -409,7 +431,7 @@ namespace Amherst
             if(friend14==null)return;
             var text=Pickline14(pick(friend14.lines),place);
             if(text.Length==0)return;
-            say14=text;sayWho14=friend14.nickname;sayTime14=0;sayLong14=2.2f+text.Length*.055f;
+            say14=text;sayWho14=friend14.nickname;sayTime14=0;sayLong14=Activities.Engine.Reading(text);
         }
         string clock14="";int clockMinute14=-1;
         string Clock14(){

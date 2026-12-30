@@ -376,7 +376,13 @@ namespace Amherst
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
                 if(coop29Number!=0||Organizer30Look())return;
-                if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
+                if(act!=0)return;
+                if(!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet){
+                    if((g.player-StartSpot).sqrMagnitude<GridReach*GridReach&&g.Card21(Cmd.Interact))
+                        g.Hint132Notice(g.Busy21()??(!InReach()||joinedMeet==meet||g.walking?
+                            "Talk to Marge at the paddock   {Use}":Hint132Stop));
+                    return;
+                }
                 Organizer=false;StagePick=-1;Now=State.Card;CardStamp++;Entry();
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                 Timed=false;

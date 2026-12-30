@@ -242,7 +242,10 @@ namespace Amherst
                 }
                 if(far<ArchReach*ArchReach){
                     here=true;
-                    if(!g.Walking21&&Mathf.Abs(g.Speed21)<1.5f&&act==Act.None&&!blocked)Open(s.index);
+                    if(act!=Act.None)continue;
+                    if(!blocked&&!g.Walking21&&Mathf.Abs(g.Speed21)<1.5f)Open(s.index);
+                    else if(g.Card21(Cmd.Interact))
+                        g.Hint132Notice(blocked?"Pull away from the arch, then return":g.Walking21?Homecoming.Hint132Car:Homecoming.Hint132Stop);
                 }
             }
             if(blocked&&(p-blockedAt).sqrMagnitude>20*20)blocked=false;

@@ -13,8 +13,7 @@ namespace Amherst
 
         bool guns27Aiming,guns27Clicking;
         int guns27Shots;
-        float guns27Reload,guns27AimW,guns27FiredAt=-99,guns27ClickAt,guns27ScareClock;
-        Vector2 guns27ClickPoint;
+        float guns27Reload,guns27AimW,guns27FiredAt=-99,guns27ScareClock;
 
         internal bool Guns27Owned=>guns27Owned&&Guns27Live;
         internal bool Guns27Out=>Coop29Guest!=null?Coop29Guest.pose.Gun:guns27Out&&Arms29Owns(arms29Held)&&Guns27Live;
@@ -25,7 +24,7 @@ namespace Amherst
             &&!Skills16InWater&&Valley.OnSurface!=Valley.Ground.Water&&!Guns27HandsFull;
 
         void Guns27Holster(){
-            guns27Out=guns27Aiming=guns27Clicking=false;guns27Reload=0;
+            Gun132Lower();guns27Out=false;guns27Reload=0;
             TalkFirearm22=false;
         }
         // Never draw a dropped weapon automatically.
@@ -39,6 +38,9 @@ namespace Amherst
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
+#if AMHERST_TESTS
+            if(Weight134Sight&&key==Cmd.Aim&&!tap)return true;
+#endif
             if(!GameOwnsInput||testing&&!guns27Raw)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);
         }
@@ -50,12 +52,12 @@ namespace Amherst
             public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
         }
-        // The scope hides the rig. Hip fire also needs a level bore before LateUpdate lifts the arms.
+        // Before the hands lift, check cover along the same bore as the sight.
         Matrix4x4 ShotPose70{
             get{
                 int row=Arms29Gun;
                 if(poseRow70==row&&guns27Aiming&&arms29Aimed>=.99f)return arms29Pose;
-                var turn=guns27Aiming?lens.transform.rotation:Quaternion.LookRotation(walker.forward);
+                var turn=lens.transform.rotation;
                 var shoulder=walker.position+(Vector3.up*1.38f+walker.right*.12f)*PlayerSize;
                 var grip=shoulder+turn*(row>8?-WeaponGrip81(row).butt77:Vector3.forward*.48f-WeaponGrip81(row).right77)*PlayerSize;
                 return Matrix4x4.TRS(grip,turn,Vector3.one*PlayerSize);
@@ -280,7 +282,8 @@ namespace Amherst
         // After the walking camera has settled (Homecoming.Pose): over the right shoulder, level and still.
         Vector3 eyeShift119;bool eyeSeen119;
         void Guns27Camera(float dt,bool eyes){
-            guns27AimW=Mathf.MoveTowards(guns27AimW,guns27Aiming?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
+            Weight134Eyes(dt,eyes);
+            guns27AimW=Mathf.MoveTowards(guns27AimW,Gun132Sight?1:0,Mathf.Max(0,dt)*Guns27AimBlend);
             // Sight from the stock pocket so the butt stays clear of the chest.
             bool own=eyes&&onFootView&&walking;
             var shift=!own||arms29Held<=0?Vector3.zero:arms29Held>8?new Vector3(.15f,0,.095f):Vector3.forward*.16f;
@@ -288,7 +291,11 @@ namespace Amherst
             eyeShift119=own&&eyeSeen119?Vector3.MoveTowards(eyeShift119,shift,Mathf.Max(0,dt)*.25f):shift;
             eyeSeen119=own;
             if(own)lens.transform.position+=Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*eyeShift119*PlayerSize;
-            if(guns27AimW<=0||!walking)return;
+            if(!walking)return;
+            if(guns27AimW<=0){
+                if(gun132Climb>0)lens.transform.Rotate(-gun132Climb,0,0);
+                return;
+            }
             float elevation=Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost);
             var turn=Quaternion.Euler(-elevation,yaw*Mathf.Rad2Deg,0);
             float w=Mathf.SmoothStep(0,1,guns27AimW);
@@ -314,7 +321,7 @@ namespace Amherst
                 at=Vector3.Lerp(at,goal,w);
                 walker.gameObject.SetActive(true);
             }
-            view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w));
+            view.SetPositionAndRotation(at,Quaternion.Slerp(view.rotation,turn,w)*Quaternion.Euler(-gun132Climb,0,0));
             lens.fieldOfView=Mathf.Lerp(lens.fieldOfView,eyes&&(!gun.scope||scoped)?gun.eyeFov:gun.fov,w);
         }
     }

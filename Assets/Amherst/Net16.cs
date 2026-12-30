@@ -39,7 +39,7 @@ namespace Amherst.Net16 {
             internal In[] receive;internal ushort expect;
             internal byte[] whole;internal int wholeLength;
             internal Net16Writer pack;internal ushort packSeq;internal ushort seenSeq;internal ulong seenMask;internal bool seenAny;
-            internal float packets,bytes,server130Messages;internal double refill;
+            internal float talk132Packets,packets,bytes,server130Messages;internal double refill;
             internal ushort echo;internal double echoAt;internal bool hasEcho,owesAck;
             internal void Clear(){
                 if(send==null){
@@ -49,7 +49,7 @@ namespace Amherst.Net16 {
                 }
                 sendBase=sendNext=expect=packSeq=seenSeq=0;seenMask=0;seenAny=false;wholeLength=0;pack.Reset();
                 foreach(var r in receive)r.Here=false;
-                Ping=0;BytesIn=BytesOut=0;Bad=0;server130Messages=512;packets=300;bytes=400000;hasEcho=owesAck=false;
+                Ping=0;BytesIn=BytesOut=0;Bad=0;talk132Packets=12;server130Messages=512;packets=300;bytes=400000;hasEcho=owesAck=false;
             }
             public int Waiting=>(ushort)(sendNext-sendBase);
         }
@@ -106,14 +106,17 @@ namespace Amherst.Net16 {
 
         public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};Identity=Random32();}
 
+        internal void Name132Host(string name){
+            if(State==Net16State.Hosting&&!Dedicated)myName=Peers[0].Name=name;
+        }
         public static string CleanName(string name){
             var c=new char[NameLength];int n=0;
             if(name!=null)foreach(char x in name){
                 if(n==NameLength)break;
-                if(x>='a'&&x<='z'||x>='A'&&x<='Z'||x>='0'&&x<='9'||x=='_'||x=='-'||x==' '&&n>0)c[n++]=x;
+                if(x>='a'&&x<='z'||x>='A'&&x<='Z'||x>='0'&&x<='9'||x=='\''||x=='-'||x==' '&&n>0)c[n++]=x;
             }
             while(n>0&&c[n-1]==' ')n--;
-            return n==0?"Player":new string(c,0,n);
+            return n<2?"Player":new string(c,0,n);
         }
         public static bool GoodCode(string code){
             if(code==null||code.Length!=CodeLength)return false;
@@ -199,6 +202,15 @@ namespace Amherst.Net16 {
                 o.Length=Math.Min(Part,count-i*Part);o.More=i<parts-1;o.Acked=false;o.Sent=-10;
                 Buffer.BlockCopy(data,i*Part,o.Data,0,o.Length);p.sendNext++;
             }
+            return true;
+        }
+        // Keep voice in its own authenticated, unreliable datagram.
+        internal bool Talk132Send(int to,byte[] data,int count){
+            if(to<0||to>=MaxPeers||!Peers[to].Live||to==MyId)return false;
+            var p=Peers[to];
+            Ship(p);
+            if(!Send(to,data,count,false))return false;
+            Ship(p);
             return true;
         }
         /// <summary>To everybody else this side talks to.</summary>
@@ -397,10 +409,18 @@ namespace Amherst.Net16 {
             }
             // Rate limit, after the token: forged packets use up nothing.
             float since=(float)Math.Max(0,Now-p.refill);p.refill=Now;
+            p.server130Messages=Math.Min(512,p.server130Messages+since*256);
             p.packets=Math.Min(300,p.packets+since*150);p.bytes=Math.Min(400000,p.bytes+since*200000);
+            // Only one exact voice frame may use this allowance. Never admit a second action.
+            p.talk132Packets=Math.Min(12,p.talk132Packets+since*(State==Net16State.Hosting?26:80));
+            int voiceSize=State==Net16State.Hosting?326:328;
+            if(n==27+voiceSize&&inbox[24]==0&&(inbox[25]|inbox[26]<<8)==voiceSize&&inbox[27]==54&&inbox[19]<=1){
+                if(p.talk132Packets<1)return;
+                p.talk132Packets--;
+                Data(p,r,n);return;
+            }
             if(p.packets<1||p.bytes<n)return;
             p.packets--;p.bytes-=n;
-            p.server130Messages=Math.Min(512,p.server130Messages+since*256);
             if(messages<0&&!Server130Frames(r,out messages)){Blame(p);return;}
             if(State==Net16State.Hosting){
                 // Packing many tiny actions must not multiply a guest's dispatch budget.

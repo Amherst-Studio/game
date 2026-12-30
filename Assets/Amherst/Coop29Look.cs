@@ -159,11 +159,17 @@ namespace Amherst
                     M10.Swim=>swim21Dive>.35f?15:14,M10.Stagger=>28,_=>0};
                 if(p.pose!=0){
                     p.held=0;p.phase=Coop29Phase(p.pose==9?m10Time/.85f:m10Time/Mathf.Max(.05f,m10Length));
+                    if(p.pose==28)p.aim=0;
                     return;
                 }
             }
+            if(hit132Mine!=null&&hit132Mine.age<.26f&&m10State==M10.Ground){
+                p.pose=28;p.held=arms29Held>0?Arms29.Rows[arms29Held].wire:0;p.aim=1+(hit132Mine.code&63);p.phase=Coop29Phase(hit132Mine.age/.26f);
+                return;
+            }
             if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
-            else if(up14){p.pose=8;p.held=4;p.phase=Coop29Phase(hold14);}
+            else if(Selfie132Arm){p.pose=8;p.held=0;p.phase=Coop29Phase(selfie132Weight);p.aim=Mathf.RoundToInt(selfie132Extension*180);}
+            else if(up14&&!Selfie132Filming||Talk132EarPose){p.pose=8;p.held=4;p.phase=(Talk132EarPose?128:0)|Mathf.RoundToInt(hold14*127);}
             else if(PondAiming||PondThrowTime>=0&&PondThrowTime<.6f){
                 p.pose=19;p.held=PondThrowTime<StoneRelease?7:0;p.phase=Coop29Phase(PondThrowTime/.6f);
             }else if(Hoops21Host.hoops21Live!=null){
@@ -177,6 +183,7 @@ namespace Amherst
             Coop29WeaponPose(ref p);
             if(p.pose==0&&p.held==0)Shelter28SendPose(ref p);
             if(heat21Gave){p.pose=27;p.held=0;}
+            Idle133Send(ref p);
 #if AMHERST_TESTS
             if(coop29ProbePose.pose!=0)p=coop29ProbePose;
 #endif
@@ -189,6 +196,7 @@ namespace Amherst
             }
             if(g.elapsed52>=0)return;
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
+            if(p.pose==28||p.pose==0||p.pose is >=3 and <=7)Hit132Peer(g,rig);
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
@@ -196,13 +204,15 @@ namespace Amherst
             switch(p.pose){
                 case 1:case 2:Street13Arm(rig,p.pose==1?1:3,t);break;
                 case 8:
+                    if(p.held==0){Selfie132Reach(rig,t,p.aim/180f);break;}
                     if(!slab14)break;
                     if(!g.coop29Phone)g.coop29Phone=Instantiate(slab14,coop16Root);
                     g.coop29Phone.gameObject.SetActive(true);
-                    Coop29HoldPhone(rig,rig.body,g.coop29Phone,t,true);break;
-                case 11:case 12:case 13:case 27:
+                    Coop29HoldPhone(rig,rig.body,g.coop29Phone,(p.phase&127)/127f,true,(p.phase&128)!=0||p.aim==91?1:p.aim==92?2:0);break;
+                case 27:Idle133Surrender(rig);break;
+                case 11:case 12:case 13:
                     float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
-                    var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);
+                    var ledge=rig.pelvis.position+u*h+f*.36f;
                     Hoops21Arm(rig,ledge+r*.32f,1,ledge-r*.32f,1);break;
                 case 14:case 15:break;                    // swimming: already posed (Swim30PeerPose, Swim21Pose.cs)
                 case 16:if(!Shelter28GuestSeat(g,rig,t))rig.seat.Apply(t);break;

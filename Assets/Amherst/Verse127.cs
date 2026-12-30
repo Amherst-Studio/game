@@ -70,7 +70,8 @@ namespace Amherst
             internal override string Id=>"verse127reading";
             internal override string Title=>"A Reading in Both Directions";
             internal override int Reward(Prize prize,int number)=>prize switch{Prize.Answer1=>17,Prize.Answer2=>19,_=>0};
-            internal override Vector2 Seed=>new(-354,2040);
+            // Start at the flat stretch of the Johnson Chapel Road verge.
+            internal override Vector2 Seed=>new(-363,2026);
             protected override string File=>"Reading";
             protected override Vector2 Caller=>At(-3.34f,-.85f);
             protected override Vector2 Partner=>At(-2.45f,-.96f);
@@ -130,7 +131,8 @@ namespace Amherst
             internal override string Id=>"verse127list";
             internal override string Title=>"The Short List";
             internal override int Reward(Prize prize,int number)=>prize switch{Prize.Answer1=>15,Prize.Answer2=>18,_=>0};
-            internal override Vector2 Seed=>new(-1160,260);
+            // The southern Hicks Way walks have room for both the bench and the approach.
+            internal override Vector2 Seed=>new(-1110,380);
             protected override string File=>"List";
             protected override Vector2 Caller=>At(-3.27f,-.89f);
             protected override Vector2 Partner=>At(2.57f,-1.02f);

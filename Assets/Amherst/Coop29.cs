@@ -307,7 +307,7 @@ namespace Amherst
                 return !g.here||!g.heard||(g.flags&(F16Safe|F16Down|F16Indoors))!=0;
             }
             if(coop29Away)return coop29HomeSafe;
-            if(Switch30Protected)return true;
+            if(Cine132Active||Switch30Protected)return true;
             return street13Outcome!=0||page!=0||typing||Shops15Host.Pad16MenuUp||window16||coop16Menu||cleanFrame||rooms19Room!=null||aboard14||Move10Limp||
                 Heist29Fades()||missions13FadeLeft>0||Events16Host.Live!=null&&Events16Host.Live.Events16TakesPart;
         }
@@ -641,6 +641,7 @@ namespace Amherst
         void Server130Down(int seat,Coop16Guest g,double now){
             if(now>=g.server130DownUntil){g.server130Outcome=0;return;}
             if(g.server130Outcome<=0||now-g.last>1||(g.flags&F16Down)==0)return;
+            if(talk132Board!=null&&talk132Board.Leave(seat))Talk132Publish();
             if(g.server130Outcome==1)Coop16Taken(seat);
             else coop29OutUntil[seat]=now+Street13OutcomeTime;
             g.server130Outcome=-1;
@@ -685,7 +686,7 @@ namespace Amherst
                         var w=Coop16Begin16(C16Hurt);h.Write(w);coop16.Send(h.seat,w.Data,w.Length,true);
                         return;
                     }else if(h.seat!=255&&h.seat!=Coop16Me)break;
-                    if(street13Outcome!=0||Switch30Protected)return;
+                    if(street13Outcome!=0||Cine132Active||Switch30Protected)return;
                     float before=street13Health;
                     Street13Hurt(h.amount,BlowCause76(h.how));
                     if(before>0&&street13Health<=0)coop29FriendDown=h.by!=255;
@@ -694,8 +695,13 @@ namespace Amherst
                     Coop29Arrest arrest=default;
                     if(!arrest.Read(r))return;
                     if(!coop16Client)break;
+                    if(street13Outcome!=0)return;
+                    // The host decided before our local scene started.
+                    Cine132Stop();
                     heat21Gave=(arrest.bits&1)!=0;heat21HadBat=street13Bat;
-                    Street13Begin(2);return;
+                    Street13Begin(2);
+                    if(street13Outcome!=2)heat21Gave=heat21HadBat=false;
+                    return;
                 case C29Shot:
                     if(!coop29Shot.Read(r))return;
                     if(!coop16Client){

@@ -205,16 +205,28 @@ namespace Amherst
 
         void Side15ReadKeys(Homecoming game,float dt){
             if(Valley.Testing&&!Pad16.Testing||game.Side15PhoneUp||game.Side15Aboard||game.Side15PhoneOver)return;
-            if(Rally21.Running>=0)return;      // no jobs or street races during a rally stage
             bool driving=!game.Side15Walking;
+            if(Rally21.Running>=0||!driving){
+                if(!game.Side15Mask(Side15TaxiKey)&&game.Side15Tap(Side15TaxiKey)||
+                   !game.Side15Mask(Side15FoodKey)&&game.Side15Tap(Side15FoodKey)||
+                   Rally21.Running>=0&&!game.Side15Mask(Side15RaceKey)&&game.Side15Tap(Side15RaceKey))
+                    game.Hint132Notice(Rally21.Running>=0?"Finish the rally first":Homecoming.Hint132Car);
+                if(Rally21.Running>=0)return;
+            }
             if(driving&&!game.Side15Mask(Side15TaxiKey)&&game.Side15Held(Side15TaxiKey)){
                 side15TaxiHold+=Valley.RealDt;
                 if(side15TaxiHold>=Side15HoldNeed){side15TaxiHold=-9;Side15ToggleJob(game,false);}
-            }else side15TaxiHold=0;
+            }else{
+                if(side15TaxiHold>0)game.Hint132Notice(Pad16Hints.Either("Hold {Taxi} for a fare shift","Hold Taxi on the {Wheel} wheel"));
+                side15TaxiHold=0;
+            }
             if(driving&&!game.Side15Mask(Side15FoodKey)&&game.Side15Held(Side15FoodKey)){
                 side15FoodHold+=Valley.RealDt;
                 if(side15FoodHold>=Side15HoldNeed){side15FoodHold=-9;Side15ToggleJob(game,true);}
-            }else side15FoodHold=0;
+            }else{
+                if(side15FoodHold>0)game.Hint132Notice(Pad16Hints.Either("Hold {Supper} for a supper shift","Hold Supper on the {Wheel} wheel"));
+                side15FoodHold=0;
+            }
             if(!game.Side15Mask(Side15RaceKey)&&game.Side15Tap(Side15RaceKey))Side15RaceTryStart(game);
             if(side15RaceOn&&!game.Side15Mask(Side15QuitKey)&&game.Side15Tap(Side15QuitKey))Side15RaceClear(true);
         }

@@ -1,14 +1,16 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="shade">
         <ui:VisualElement name="controller" class="card">
-            <ui:Label text="Controller" class="title" />
+            <ui:Label text="Controls" class="title" />
             <ui:Button name="keys" text="KEYS AND BUTTONS" />
             <ui:VisualElement name="pad-settings">
                 <ui:Slider name="dead" label="Dead zone" low-value="0.05" high-value="0.4" />
                 <ui:Slider name="curve" label="Response" low-value="0.7" high-value="2.2" />
                 <ui:Slider name="look-x" label="Look left-right" low-value="0.6" high-value="5" />
                 <ui:Slider name="look-y" label="Look up-down" low-value="0.6" high-value="5" />
-                <ui:Toggle name="invert" label="Invert look" />
+                <ui:Toggle name="invert" label="Invert stick Y" />
+                <ui:Slider name="mouse132" label="Mouse sensitivity" low-value="0.25" high-value="3" />
+                <ui:Toggle name="mouse-invert132" label="Invert mouse Y" />
                 <ui:Toggle name="rumble" label="Vibration" />
                 <ui:Toggle name="southpaw" label="Left-handed sticks" />
                 <ui:Toggle name="shift-for-me" label="Manual cars: shift for me" />

@@ -89,6 +89,9 @@ namespace Amherst {
         }
         void Shops12Publish(FabricBuilt built){
             if(!built.near)return;
+#if AMHERST_TESTS
+            View132Publish(built);
+#endif
             if(built.shops12==null||built.shops12.Length==0&&built.shops12Panes==0)shops12Marks.Remove(built.cell);
             else shops12Marks[built.cell]=built.shops12;
             shops12Stats[built.cell]=new Vector4(built.shops12Signs,built.shops12Listed,built.shops12Panes,built.shops12Rooms);

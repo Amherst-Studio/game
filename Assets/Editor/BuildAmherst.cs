@@ -86,7 +86,7 @@ public static class BuildAmherst {
         }
         PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
-        PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
+        PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();
         return EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray();

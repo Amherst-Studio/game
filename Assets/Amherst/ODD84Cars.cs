@@ -67,7 +67,11 @@ namespace Amherst
         internal int NightOdd84=>live23?.Day??0;
         internal void WinCarOdd84(){
             if(Owned78(2))return;
-            if(Dealer126Full){StreetPay(Prices78[2],"Car prize");return;}
+            if(Dealer126Full){
+                StreetPay(Prices78[2],"Car prize");
+                Street13StageCash();
+                return;
+            }
             Grant124(2,1,0);
             Save();
             Tell("Muscle car added to your garage",4);
@@ -235,7 +239,8 @@ namespace Amherst
                 };
             }
             internal override string Prompt(Homecoming g)=>!Reach(g)?"":host.events16Phase switch{
-                0=>!Ready(g)?"Leader: park at the curb and step out {EnterExit}":"{Use} Hand over keys   hold {Use} Check his slippers",
+                0=>!Ready(g)?(!g.Events16Afoot?"Leader: park at the curb and step out":
+                    !g.AvailableOdd84?"Leader: bring your own working car":"Park by the curb within 18 m"):"{Use} Hand over keys   hold {Use} Check his slippers",
                 1=>"Kitchen closed   hold {Use} Call his bluff",
                 2=>"{Use} Pound on the window",
                 _=>"{Use} Demand your keys"

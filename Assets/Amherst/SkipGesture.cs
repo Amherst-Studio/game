@@ -22,6 +22,11 @@ namespace Amherst {
                                *Mathf.SmoothStep(1,0,gaitBlend);
             if(weight<=0)return;
             skipPoseWeight=weight;
+            Idle133Throw(rig,forward,aiming,time,weight);
+            if(time>=.12f)CapturePondRelease(rig.right.wrist.position);
+        }
+
+        static void Idle133Throw(CastRig rig,Vector3 forward,bool aiming,float time,float weight){
             // Keep looking over the water as the right shoulder winds back
             // and rolls forward. Ease past the release before relaxing.
             float sweep=aiming?0:Mathf.SmoothStep(0,1,time/.25f);
@@ -40,7 +45,6 @@ namespace Amherst {
             SkipArm(rig.left,frame,brace,new Vector3(-.85f,-.83f,-.15f),weight,0);
             SkipArm(rig.right,frame,reach,new Vector3(.18f,-.48f,-1),weight,
                 aiming?1:1-Mathf.SmoothStep(0,1,(time-.069f)/.073f));
-            if(time>=.12f)CapturePondRelease(rig.right.wrist.position);
         }
 
         static void SkipArm(BodySide side,Quaternion frame,Vector3 reach,Vector3 pole,

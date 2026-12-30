@@ -114,6 +114,16 @@ namespace Amherst
 
         partial void Arms29PlacesTick(float dt){
             arms29Played+=dt;
+            if(Weight134Item>=0){
+                int reserved=Weight134Item;
+                var stage=arms29Scenes[reserved];
+                if(stage==null||!Feet13||Move10Limp||rooms19Room!=null||idle133Reach!=Idle133Action.Pickup||
+                    idle133ReachTime<=0||!Arms29Available(reserved,Valley.Hour)||
+                    (player-stage.at).sqrMagnitude>(arms29Played-Weight134Pickup<.198f?1.3f*1.3f:1.8f*1.8f)){
+                    if(idle133Reach==Idle133Action.Pickup)idle133ReachTime=0;
+                    Weight134Item=-1;
+                }
+            }
             if(arms29Played>=arms29NextScan||(player-arms29LastScan).sqrMagnitude>400)Arms29Scan();
             for(int j=0;j<arms29Nearby;j++){
                 int i=arms29Near[j];
@@ -123,7 +133,18 @@ namespace Amherst
                 if(d>144){scene.hinted=false;continue;}
                 if(!Arms29Available(i,Valley.Hour)||rooms19Room!=null||Valley.Page!=0)continue;
                 if(!scene.hinted){Tell(s.hint,3);scene.hinted=true;}
-                if(!Feet13||Move10Limp||aboard14||Coop16Riding||!s.Reach(d,Swim21Swimming)||(!s.raft&&Skills16InWater))continue;
+                if(!Feet13||Move10Limp||aboard14||Coop16Riding||i!=Weight134Item&&!s.Reach(d,Swim21Swimming)||(!s.raft&&Skills16InWater))continue;
+                if(!s.raft&&Move10Active){
+                    if(Weight134Item<0){
+                        if(m10State!=M10.Ground||Weight134Motion.Recovering||idle133ReachTime>0)continue;
+                        Weight134Item=i;
+                        Weight134Pickup=arms29Played;
+                        Idle133Start(Idle133Action.Pickup,Idle133Table(scene,s.row).MultiplyPoint3x4(WeaponGrip81(s.row).right77),.86f);
+                    }
+                    // Add the item when the hand closes. Walking away during the reach leaves it in place.
+                    if(i!=Weight134Item||arms29Played-Weight134Pickup<.86f*.41f)continue;
+                    Weight134Item=-1;
+                }
                 if(!Arms29Give(s.row,Arms29.Rows[s.row].pickup))continue;
                 if(s.raft&&arms29Held==s.row)Arms29Draw(0);
                 arms29Until[i]=arms29Played+s.Minutes*60;

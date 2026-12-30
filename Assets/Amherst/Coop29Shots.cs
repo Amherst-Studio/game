@@ -110,10 +110,11 @@ namespace Amherst
             var d=Direction(h.yaw);
             if(traveler!=Danny14&&h.how!=4)
                 Wound80(walker.position+Vector3.up*((h.bits&2)!=0?1.64f:1.18f),new Vector3(d.x,0,-d.y),BlowCause76(h.how)=="shot");
-            if(((h.bits&1)!=0||street13Health<=0)&&Rag10On&&
+            if(street13Health<=0&&Rag10On&&
                 Move10Knock(new Vector3(d.x,.55f,-d.y)*2.6f,default,default,"blow"))return;
-            if(m10State!=M10.Ground&&m10State!=M10.Stagger)return;
-            m10State=M10.Stagger;m10Time=0;m10Length=.26f;m10Impact=1;m10Vel=d*.85f;
+            if(m10State!=M10.Ground||Street13Hit36)return;
+            float impulse=(h.bits&1)!=0?125:81;
+            Weight134Impact(d*impulse,(h.bits&2)!=0?1.6f:h.how==3?1.05f:1.3f,wound:true);
         }
         static int Coop29Shown(Coop16Track track)=>(int)Math.Round(track.Shown*1000);
         void Coop29TracePlayers(Vector3 from,Vector3 dir,float least,ref float best,ref Guns27Hit hit){
@@ -212,11 +213,18 @@ namespace Amherst
                 if(Guns27Dead(f))return;
                 if(carHit){
                     float impact=Mathf.Min(blow.speed*.2f,Mathf.Abs(rolling70?g.bailSpeed70:g.speed)+3);
-                    if(impact<=Rag10HitSpeed||f.rag!=null||f.coop29Down>0)return;
+                    if(impact<=.15f||f.rag!=null||f.coop29Down>0||(f.wear&Child22)!=0)return;
+                    var outward=Hit132World(dir);
+                    if(impact<=Rag10HitSpeed){
+                        if(!Guns27Kept(f)&&!Assigned22(f)&&f.spared<=Valley.Time){
+                            Rag10Bump(f,outward,impact);f.spared=Valley.Time+.22f;
+                        }
+                        return;
+                    }
                     street13Counted[slot]=f.id;
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Kept(f)||Assigned22(f);
-                    if(!Rag10Hit(slot,default,impact))return;
+                    if(!Rag10Hit(slot,outward*Mathf.Min(2.6f,impact*.38f),impact))return;
                     var way80=Direction(g.heading);
                     if(!spared)FolkHit80(f,impact,new Vector3(way80.x,0,-way80.y));
                     PatrolImpact76(seat,true);
@@ -645,6 +653,8 @@ namespace Amherst
                 if(lens&&guns27Aiming)p.aim=90+Mathf.RoundToInt(Mathf.Asin(lens.transform.forward.y)*Mathf.Rad2Deg);
             }else if(street13Swing>=0){
                 p.pose=Knife20Drawn?4:Arms29Tool?3:street13Combo==3?2:1;
+                // A bat has no aim pitch. Mark a surface contact until the next pose samples arrive.
+                if(row==2&&street13Landed&&bat132Surface&&street13Swing<.42f)p.aim=91;
                 p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(street13Swing/(Knife20Drawn?Knife20SlashTime:Arms29SwingTime)));
             }else if(m10State==M10.Stagger){p.pose=28;p.phase=Mathf.RoundToInt(255*Mathf.Clamp01(m10Time/.26f));}
         }
@@ -676,18 +686,20 @@ namespace Amherst
             if(p.pose==7)ReloadSound76(seat,Arms29.OfWire(p.held),p.phase/255f,rig.right.wrist.position);
             else reloadPhase76[seat]=0;
             int row=Arms29.OfWire(p.held);
-            if(row==0||p.pose==Fight30StompPose||p.pose==28)return false;
+            if(row==0||p.pose==Fight30StompPose)return false;
             float progress=Progress77(guest77,p,row,dt77);
             float reload=p.pose==7?progress:0;
             Matrix4x4 pose;
             if(row<Arms29.FirstGun){
                 float swing=p.pose==3||p.pose==4?progress:-1;
-                pose=Arms29HoldTool(rig,row,swing,run);
+                pose=Arms29HoldTool(rig,row,swing,row==2?Mathf.Abs(guest77?.speed??0):run);
             }else{
-                var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
+                if(guest77!=null)Idle133Track(rig).gunCheck=p.pose==5&&p.phase<64?p.phase/63f:0;
+                var aim=p.pose==28?rig.body.forward:Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
                 pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
-                OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
+            if(guest77!=null)Idle133Weapon(rig,row,dt77,ref pose,p.pose==3||p.pose==4?progress:-1,reload);
+            if(row>=Arms29.FirstGun)OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             // Friends render after the local pool has reset its write cursor.
             Wheels32Put(coop16KnifeProps,row,pose,reload,0,kick);
             return true;

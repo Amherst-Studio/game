@@ -23,8 +23,8 @@ namespace Amherst
                 return null;
             }
             if(speaker==0||speaker is >=2100 and <3000)return null;
-            if(speaker is 200300 or 200301)
-                return Caller76(missions13Speaker)==speaker-200000?Face127MissionHead():null;
+            if(Cine132Active&&follow&&follow==cine132Body.rig.head)return follow;
+            if(speaker==Voice133Channel)return follow;
             if(speaker is 840370 or 124040 or 124043 or 124046 or 124490 or 200360 or
                 >=200340 and <=200349 or >=84700 and <=84706){
                 if(follow&&Face127Known(follow))return follow;
@@ -47,6 +47,7 @@ namespace Amherst
 
         Transform Face127MissionHead(){
             if(missions13==null||string.IsNullOrEmpty(missions13Speaker))return null;
+            if(Cine132Active&&missions13Speaker==cine132Who)return cine132Body.rig.head;
             if(candidoMan!=null&&candidoMan.name==missions13Speaker&&candidoLineLeft>0)
                 return candidoMan.body?.rig?.head;
             if(introShotIndex>=0&&missions13Givers!=null){
@@ -62,12 +63,15 @@ namespace Amherst
 
         // An actor snapshot can arrive after the mission line.
         bool face127MissionPending;
+        float voice133Duration;
         void Face127MissionLine(){
             if(missions13SaidLeft<=0){face127MissionPending=false;return;}
             var head=Face127MissionHead();
             if(!head)return;
             face127MissionPending=false;
-            Face127Say(1271100,head,head.position,missions13Said1,null,duration:missions13SaidLeft);
+            var take=Voice76.Find76(missions13Said1,Caller76(missions13Speaker));
+            var source=take==null?null:Voice76.Source76(Voice133Channel,take,out _);
+            Face127Say(Voice133Channel,head,head.position,missions13Said1,take?.group,source,voice133Duration,take);
         }
 
         internal Transform Face127EventRig(int folk)=>folk>=0?PerformerOdd84(folk,-1)?.head:null;
@@ -86,7 +90,11 @@ namespace Amherst
             var head=Face127EventHead();
             if(!head)return;
             face127Started=face127Text;
-            events16Game.Face127Say(1271000+face127Actor,head,head.position,face127Text,face127Mood,duration:events16SayLeft);
+            // A guest gets five seconds for every caption. Use the original cue length for speech.
+            float duration=events16SayLeft;
+            if(events16Kind is >=53 and <=63)
+                duration=Mathf.Min(duration,events16Kind is >=56 and <=58?3.65f:4);
+            events16Game.Face127Say(1271000+face127Actor,head,head.position,face127Text,face127Mood,duration:duration);
         }
         void Face127EventEnd(){
             if(face127Text==null)return;
@@ -102,10 +110,13 @@ namespace Amherst
                 face127Mood=direction switch{
                     "angry" or "indignant" or "outraged" or "furious" or "stern" or "cross" or
                     "offended" or "exasperated" or "commanding" or "imperious"=>"angry",
+                    "defensive" or "suspicious" or "muttering" or "strained"=>"annoyed",
                     "frightened" or "alarmed" or "panicked" or "worried" or "anxious" or "tense" or
                     "urgent" or "shaken" or "uneasy" or "startled" or "flustered"=>"afraid",
                     "amused" or "delighted" or "pleased" or "cheerful" or "rapturous" or
-                    "proud" or "relieved" or "fond" or "playful"=>"amused",
+                    "proud" or "relieved" or "fond" or "playful" or "satisfied" or "sly" or
+                    "triumphant" or "teasing" or "impressed" or "encouraging"=>"amused",
+                    "tentative" or "hurt" or "wary" or "puzzled" or "breathless" or "awed" or "amazed"=>"tense",
                     _=>null
                 };
             }
@@ -118,16 +129,30 @@ namespace Amherst
             return face127Mood;
         }
 
+        internal static int Face132Role(int kind,string text,out string mood){
+            mood=null;
+            if(Quest84Of(kind) is Civic124Story civic){
+                foreach(var row in civic.Face127Lines)if(row.text==text){mood=row.mood;return row.folk;}
+            }else if(kind is >=56 and <=58){
+                foreach(var row in linesValley127[kind-56])
+                    if(row.text==text){mood=row.mood;return row.who&1;}
+            }else if(kind is 62 or 63){
+                int first=(kind-62)*8;
+                for(int i=first;i<first+8;i++){
+                    var row=linesVerse127[i];
+                    if(row.text==text){mood=row.mood;return row.folk;}
+                }
+            }
+            return -1;
+        }
         int Face127Role(out string mood){
             mood=null;
             if(events16Kind==Lord124Kind){
                 foreach(var row in Lord124Lines)if(row.text==events16Say){mood=row.mood;return row.actor;}
                 return -1;
             }
-            if(Now84 is Civic124Story civic){
-                foreach(var row in civic.Face127Lines)if(row.text==events16Say){mood=row.mood;return row.folk;}
-                return -1;
-            }
+            if(events16Kind is >=40 and <=42 or >=53 and <=63)
+                return Face132Role(events16Kind,events16Say,out mood);
             if(events16Kind is >=43 and <=45){
                 foreach(var row in Routes124Lines)if(row.text==events16Say){mood=row.mood;return row.folk;}
                 return -1;

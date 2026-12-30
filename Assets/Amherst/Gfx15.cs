@@ -17,6 +17,7 @@ namespace Amherst
         public int mode=2;              // 0 off, 1 native AA, 2 quality, 3 balanced, 4 performance, 5 ultra performance
         public int aa=2;
         public int size=-1;             // picture height: index into Gfx15Heights, -1 chosen by computer
+        public int window;              // 0 full screen, 1 a window
         public int gi=1,reflect=1,shadow=2,plants=2;
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
@@ -41,6 +42,7 @@ namespace Amherst
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
             switch(key){
                 case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
+                case "window":return Turn(ref gfx15.window,Mathf.Clamp((int)v,0,1));
                 case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
                 case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
                 case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
@@ -128,6 +130,7 @@ namespace Amherst
         }
         void Gfx15PlayDispose(){
             if(!gfx15On)return;
+            Zoom132Dispose();
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
             Neighborhood.gfx15CarShade=60;
@@ -250,14 +253,22 @@ namespace Amherst
         // The size of the picture, in the shape of the screen. A Mac draws every pixel of a Retina
         // desktop otherwise, up to four times 1080p.
         internal static readonly int[] Gfx15Heights={720,1080,1440,0};
-        internal static readonly string[] Gfx15SizeNames={"720p","1080p","1440p","Full screen"};
+        internal static readonly string[] Gfx15SizeNames={"720p","1080p","1440p","Native"};
         int Gfx15SizeIndex()=>gfx15.size>=0?Mathf.Min(gfx15.size,3):SystemInfo.graphicsDeviceType==GraphicsDeviceType.Metal?1:3;
         void Gfx15Size(){
             if(testing&&!Valley.Has("-gfxScreen")||Application.isBatchMode||Application.isEditor)return;
             int wide=Display.main.systemWidth,high=Display.main.systemHeight,want=Gfx15Heights[Gfx15SizeIndex()];
             if(wide<=0||high<=0)return;
             if(want>0&&want<high){wide=Mathf.RoundToInt(wide*(float)want/high/2)*2;high=want;}
-            if(Screen.width==wide&&Screen.height==high||!Screen.fullScreen)return;
+            if(gfx15.window==1){
+                if(!Screen.fullScreen)return;          // the player drags a window to size
+                high=Mathf.Min(high,Mathf.RoundToInt(Display.main.systemHeight*.75f));
+                wide=Mathf.Min(wide,Mathf.RoundToInt(high*16f/9));
+                Screen.SetResolution(wide,high,FullScreenMode.Windowed);
+                return;
+            }
+            // Unity starts in the window of the last run. The choice in our own menu counts.
+            if(Screen.width==wide&&Screen.height==high&&Screen.fullScreenMode==FullScreenMode.FullScreenWindow)return;
             Screen.SetResolution(wide,high,FullScreenMode.FullScreenWindow);
             Debug.Log($"AMHERST gfx screen {wide}x{high} of {Display.main.systemWidth}x{Display.main.systemHeight}");
         }
@@ -318,14 +329,18 @@ namespace Amherst
             // Use the same rigid test poses that the probe projects at the pixel centers.
             if(blur129Vectors&&town.car10Feed?.Count==1)Neighborhood.Motion18Give(town.car10Feed[0].pose,default);
 #endif
-            bool cut=blur129Frame!=frame-1||blur129Traveler!=traveler||blur129Walking!=walking||
+            // The first new skinned pose still has a pre-cut buffer on the following frame.
+            bool sceneCut=frame-cine134CutFrame<=1;
+            bool cut=sceneCut||blur129Frame!=frame-1||blur129Traveler!=traveler||blur129Walking!=walking||
                 blur129Stopped!=stopped||elapsed>.2f||angle>35||Mathf.Abs(blur129Fov-lens.fieldOfView)>8||
                 (eye-blur129Eye).sqrMagnitude>Mathf.Max(16,elapsed*elapsed*14400);
+            // URP passes this camera reset to the temporal upscaler.
             if(cut&&!lensData.resetHistory)CutHistory();
             Blur129.cut=cut||lensData.resetHistory||stopped;
             blur129Frame=frame;blur129Eye=eye;blur129Turn=turn;blur129Fov=lens.fieldOfView;
             blur129Traveler=traveler;blur129Walking=walking;blur129Stopped=stopped;
-            float exposure=Blur129.cut||elapsed<=0||page!=0||active72?0:Blur129Exposure(gfx15.blur,walking,speed,angle/elapsed);
+            bool zoom132=Zoom132Frame();
+            float exposure=Blur129.cut||elapsed<=0||page!=0||active72||zoom132?0:Blur129Exposure(gfx15.blur,walking,speed,angle/elapsed);
             Blur129.blur130Shutter=exposure;
             gfx15Blur.active=exposure>0;
             gfx15Blur.intensity.value=exposure>0?Mathf.Clamp01(.5f*exposure/elapsed):0;

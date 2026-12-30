@@ -227,6 +227,7 @@ namespace Amherst
             }
         }
         void Wound80(Vector3 at,Vector3 dir,bool shot){
+            if(shot){hit132Shot=at;hit132ShotFrame=Time.frameCount;}
             if(!root80||gore80==2)return;
             Burst80(at,dir,shot?14:4);Fx76("gore_light",at,shot?.8f:.45f);
             if(shot&&Physics.Raycast(at+dir*.38f,dir,out var h,4,~0,QueryTriggerInteraction.Ignore)&&!h.rigidbody&&Mathf.Abs(h.normal.y)<.65f)

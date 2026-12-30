@@ -39,7 +39,7 @@ namespace Amherst
             }
         }
 
-        internal sealed class Face127Actor
+        internal sealed partial class Face127Actor
         {
             internal readonly Transform head;
             internal readonly Quaternion facing;
@@ -47,7 +47,7 @@ namespace Amherst
             internal readonly string model;
             internal readonly Matrix4x4 axes;
             readonly Face127Lid left,right;
-            readonly float[] values=new float[6];
+            readonly float[] values;
             Mesh worn;
             float until,interval;
             Vector3 glance;
@@ -62,8 +62,19 @@ namespace Amherst
                 named.TryGetValue("Bip01 RLid127",out var r);
                 left=new Face127Lid(l,rig.transform.right);
                 right=new Face127Lid(r,rig.transform.right);
-                if(l&&r)foreach(var part in parts){
+                face132Count=model.StartsWith("Danny",StringComparison.Ordinal)?6:model=="Cameron_near"?8:10;
+                values=new float[face132Count];
+                if(face132Count==8){
+                    named.TryGetValue("Bip01 LEye",out var le);
+                    named.TryGetValue("Bip01 REye",out var re);
+                    face132Left.bone=le;face132Right.bone=re;
+                }
+                foreach(var part in parts){
                     var name=part.name;
+                    if(name.EndsWith("_near_hair",StringComparison.Ordinal))face132Hair=part;
+                    if(name.EndsWith("_headeyeL",StringComparison.Ordinal))face132EyeL=part;
+                    if(name.EndsWith("_headeyeR",StringComparison.Ordinal))face132EyeR=part;
+                    if(!l||!r)continue;
                     if(name.EndsWith("_headteeth",StringComparison.Ordinal))teeth=part;
                     if(name.EndsWith("_hairbrows",StringComparison.Ordinal))brows=part;
                 }
@@ -73,6 +84,11 @@ namespace Amherst
                     Matrix4x4.Scale(new Vector3(-unit,unit,-unit));
                 state=unchecked((uint)face127Serial++*2654435761u);
                 until=.45f+RandomGap()*3;
+                if(face132Count>6){
+                    face132Bias=(RandomGap()<.5f?-1:1)*(.48f+.5f*RandomGap());
+                    face132Phase=RandomGap()*6.28f;
+                    face132Rate=1.26f+.48f*RandomGap();
+                }
             }
             static int face127Serial=1;
             float RandomGap(){
@@ -98,7 +114,8 @@ namespace Amherst
                 return until>=0?0:Mathf.SmoothStep(0,1,Mathf.Min(-until/.057f,(until+.19f)/.108f));
             }
             internal void Rest(){
-                if(skin&&skin.sharedMesh==worn)for(int i=0;i<6;i++)
+                Face132Leave();
+                if(skin&&skin.sharedMesh==worn)for(int i=0;i<values.Length;i++)
                     if(values[i]!=0)skin.SetBlendShapeWeight(i,0);
                 if(teeth&&values[0]!=0)teeth.SetBlendShapeWeight(0,0);
                 if(brows)for(int i=3;i<6;i++)if(values[i]!=0)brows.SetBlendShapeWeight(i-3,0);
@@ -106,9 +123,9 @@ namespace Amherst
                 Array.Clear(values,0,values.Length);
                 worn=null;speaking=false;sample=0;glance=default;
             }
-            internal bool Ready=>skin&&skin.sharedMesh&&skin.sharedMesh.blendShapeCount==6&&
+            internal bool Ready=>skin&&skin.sharedMesh&&skin.sharedMesh.blendShapeCount==face132Count&&
                 (!teeth||teeth.sharedMesh.blendShapeCount==1)&&(!brows||brows.sharedMesh.blendShapeCount==3);
-            internal void Pose(Homecoming game,float dt){
+            internal void Pose(Homecoming game,float dt,float range){
                 var mesh=skin.sharedMesh;
                 if(worn&&mesh!=worn)Rest();
                 bool fresh=!worn;
@@ -118,6 +135,7 @@ namespace Amherst
                     out float afraid,out float amused,out sample);
                 // Recorded samples already have an attack and release. Only a cut needs a short tail.
                 float blink=Blink(dt,Forward);
+                if(face132Count>6)Face132Pose(game,dt,range,blink,open,wide,ref angry,ref afraid,ref amused);
                 float release=dt*16,expression=dt*8;
                 for(int i=0;i<6;i++){
                     float was=values[i];
@@ -170,23 +188,29 @@ namespace Amherst
 #if AMHERST_TESTS
             long begin=Stopwatch.GetTimestamp(),bytes=GC.GetAllocatedBytesForCurrentThread();
 #endif
+            Idle133Finish();
             Face127Prepare();
             Face127Refresh();
-            int count=0;
+            int count=0,speakers=0;
             var eye=Valley.CamPos;
             for(int i=0;i<face127Live.Count;i++){
                 var face=face127Live[i];
                 Vector3 at=face.head.position,offset=at-eye;
                 float d=offset.sqrMagnitude;
-                if(d>196||count==Face127Limit&&d>=face127Range[count-1]||!face.skin.enabled)continue;
-                if(!Face127Speaking(face.head)){
-                    if(!Valley.Visible(at,.14f)||Vector3.Dot(offset,face.Forward)>.05f)continue;
+                if(d>196||!face.skin.enabled)continue;
+                // A nearby idle face must not take the last speaking slot.
+                bool line=Face127Speaking(face.head);
+                if(count==Face127Limit){
+                    bool lastSpeaks=speakers==count;
+                    if(line==lastSpeaks?d>=face127Range[count-1]:lastSpeaks)continue;
                 }
+                if(!line&&(!Valley.Visible(at,.14f)||Vector3.Dot(offset,face.Forward)>.05f))continue;
                 int pos=Mathf.Min(count,Face127Limit-1);
-                while(pos>0&&d<face127Range[pos-1]){
+                while(pos>(line?0:speakers)&&(line&&pos>speakers||d<face127Range[pos-1])){
                     face127Range[pos]=face127Range[pos-1];face127Pick[pos]=face127Pick[pos-1];pos--;
                 }
                 face127Range[pos]=d;face127Pick[pos]=face;
+                if(line&&speakers<Face127Limit)speakers++;
                 if(count<Face127Limit)count++;
             }
             for(int i=0;i<face127Count;i++)face127Last[i].selected=false;
@@ -199,7 +223,7 @@ namespace Amherst
             for(int i=0;i<count;i++){
                 var face=face127Last[i]=face127Pick[i];
                 face127Pick[i]=null;
-                face.Pose(this,Valley.Dt);
+                face.Pose(this,Valley.Dt,face127Range[i]);
             }
 #if AMHERST_TESTS
             face127Bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;

@@ -73,7 +73,8 @@ namespace Amherst
                 }
             }
         }
-        static readonly string[] face127Names={"Jaw127","Wide127","Blink127","Angry127","Afraid127","Amused127"};
+        static readonly string[] face127Names={"Jaw127","Wide127","Blink127","Angry127","Afraid127","Amused127",
+            "Bias132","Breath132","Across132","Up132"};
         Task<Face127Bank> face127Bank;
         Face127Fit face127Fit;
         JobHandle face127Handle;
@@ -92,8 +93,8 @@ namespace Amherst
             if(face127Bank.IsFaulted)return;
             var bank=face127Bank.Result;
             string key=face.model;
-            int count=6;
-            if(mesh.blendShapeCount==6){
+            int count=face.face132Count;
+            if(mesh.blendShapeCount==count){
                 if(face.teeth&&face.teeth.sharedMesh.blendShapeCount==0){
                     mesh=face.teeth.sharedMesh;key=face.teeth.name;count=1;
                 }else if(face.brows){
@@ -139,6 +140,7 @@ namespace Amherst
             face127Mesh=null;face127Frame=null;
         }
         internal void Face127Dispose(){
+            Face132Release();
             if(face127Fit.delta.IsCreated){face127Handle.Complete();Face127Release();}
             if(face127Fit.table.IsCreated)face127Fit.table.Dispose();
         }

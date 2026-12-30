@@ -43,8 +43,13 @@ namespace Amherst
 
         // ------------------------------------------------------------ for the missions agent
         internal int StreetCash=>StreetWallet.Cash;
-        // Reload ends the test drive and releases the cash held at the desk.
-        int SavedCash78=>loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
+        // Reload ends the test drive and cancels any unconfirmed repair.
+        int SavedCash78 {
+            get{
+                int cash=loaned78?Mathf.Min(Wallet.CashLimit,StreetCash+Deposit78):StreetCash;
+                return Repair128Pending?Repair128Restored(cash):cash;
+            }
+        }
         internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
 
         // Shop progress and the cash it cost must reach the same ProgressFile flush.
@@ -153,6 +158,8 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
+            // Recoil moves the shoulders. The last solve puts both hands back on the grip.
+            if(street13On&&!aboard14&&!Life21Dedicated)Hit132Late(dt);
             Shelter28Late(dt);
             if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();arms29Props.Finish();return;}
             Street13HideOwnCar();
@@ -164,7 +171,6 @@ namespace Amherst
             Guns27Late(dt);
             if(live81>0)DogsLate81(dt);
             if(!Life21Dedicated){
-                Street13Stagger36(dt);
                 Pose94();
                 Street13Scene32(dt);
                 Exit125Late();
@@ -172,11 +178,6 @@ namespace Amherst
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
-            // Give the stick the step that crosses the deadline, even at low frame rates.
-            if(Street13Hit36&&m10Time+dt>=m10Length-.00001f){
-                // A residual shove would steer the next stride toward the blow.
-                m10State=M10.Ground;m10Time=0;m10Vel=default;
-            }
             Input81();
             if(event81!=null){gas=turn=0;run=false;return;}
             Heat21Input(ref gas,ref turn,ref run);
@@ -186,6 +187,7 @@ namespace Amherst
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
+            Hit132Clear();
             Shelter28Reset();
             StopEvent81();
             exit94=escape94=0;forceSide94=0;
@@ -225,7 +227,7 @@ namespace Amherst
             3=>"stabbed",4=>"runover",5 or >=36 and <=41=>"shot",_=>null
         };
         void Street13Hurt(float amount,string cause76=null){
-            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
+            if(amount<=0||Cine132Safe||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
             float before76=street13Health;
             street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
             if(!Valley.Headless&&before76>street13Health){
@@ -245,40 +247,7 @@ namespace Amherst
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
-        Vector3 hitLeft36,hitRight36;
-        bool hitPlanted36;
-        bool Street13Hit36=>Move10Active&&m10State==M10.Stagger&&m10Length==.26f;
-
-        Vector3 Street13Plant36(BodySide leg){
-            // Catch a running foot under the hip instead of freezing it mid-stride.
-            var stance=walker.position+walker.right*(leg.sign*.12f);
-            var offset=Vector3.ProjectOnPlane(leg.ankle.position-stance,Vector3.up);
-            var foot=stance+Vector3.ClampMagnitude(offset,.15f);
-            foot.y=FootSurface(foot)+leg.heelHeight+.005f;
-            return foot;
-        }
-        void Street13Stagger36(float dt){
-            // Coop29Felt owns the impulse and recovery. Cars and falls have longer clips.
-            if(street13Outcome!=0||!Street13Hit36||walker==null||!walker.gameObject.activeSelf||activePerson==null){
-                hitPlanted36=false;return;
-            }
-            if(dt<=0)return;
-            var rig=activePerson;
-            if(!hitPlanted36||m10Time<dt){
-                hitLeft36=Street13Plant36(rig.left);
-                hitRight36=Street13Plant36(rig.right);
-                hitPlanted36=true;
-            }
-            rig.pelvis.position-=Vector3.up*Mathf.Max(Folk9Drop(rig.left,hitLeft36),Folk9Drop(rig.right,hitRight36));
-            Move10Foot(rig,rig.left,hitLeft36,0);
-            Move10Foot(rig,rig.right,hitRight36,0);
-            // Tilt with the shove and let the near shoulder turn away from contact.
-            var away=new Vector3(m10Vel.x,0,-m10Vel.y).normalized;
-            float weight=Mathf.SmoothStep(0,1,(m10Time+dt)/.065f)*Mathf.SmoothStep(1,0,(m10Time-.065f)/.195f);
-            float twist=Vector3.Dot(away,walker.right)*18-Vector3.Dot(away,walker.forward)*8;
-            rig.spine.rotation=Quaternion.AngleAxis(16*weight,Vector3.Cross(Vector3.up,away))*
-                Quaternion.AngleAxis(twist*weight,Vector3.up)*rig.spine.rotation;
-        }
+        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Weight134Wound;
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
             if(Crash8On){
@@ -291,7 +260,9 @@ namespace Amherst
                 if(m10Knocks>street13SeenKnocks)
                     Street13Hurt(m10LastKnock=="car"?Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60):
                         m10LastKnock=="fall"?Street13FallKnockOut:0,m10LastKnock=="car"?"runover":"landing");
-                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
+                if(m10Staggers>street13SeenStaggers){
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
+                }
                 if(m10LastLandFall!=street13SeenFall&&m10LastLandFall>Street13FallFree)
                     Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre,"landing");
             }
@@ -461,7 +432,7 @@ namespace Amherst
         }
         bool checkpoint72;
         void Street13Begin(int outcome){
-            if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            if(Cine132Safe||Coop16Arrested(outcome)||street13Outcome!=0)return;
             if(active72&&!coop29Away)return;
             checkpoint72=Missions13OnJob;
             Window16Shut();

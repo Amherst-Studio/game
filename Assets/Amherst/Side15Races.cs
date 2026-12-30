@@ -129,11 +129,13 @@ namespace Amherst
         }
 
         void Side15RaceTryStart(Homecoming game){
-            if(side15RaceOn||side15JobOn)return;
-            if(game.Side15Walking){return;}
-            int near=Side15NearestRace(game.Side15Player,22);
+            if(side15RaceOn)return;
+            int near=Side15NearestRace(game.Side15Player,28);
             if(near<0||game.RefuseOdd84(Homecoming.LaneOdd84.Race))return;
-            if(Mathf.Abs(game.Side15Speed)>3.5f){game.Side15Tell("Stop at the gate to start");return;}
+            if(side15JobOn){game.Hint132Notice("End your shift before racing");return;}
+            if(game.Side15Walking){game.Hint132Notice(Homecoming.Hint132Car);return;}
+            if((game.Side15Player-side15RaceStart[near]).sqrMagnitude>=22*22){game.Hint132Notice("Pull up to the start gate");return;}
+            if(Mathf.Abs(game.Side15Speed)>3.5f){game.Hint132Notice(Homecoming.Hint132Stop);return;}
             if(game.Coop29TryRace(near,side15RaceNight[near]))Side15RaceBegin(game,near);
         }
 
@@ -264,7 +266,7 @@ namespace Amherst
 
         void Side15RacesTick(Homecoming game,float dt){
             Side15NoteDay();
-            side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
+            side15NearRace=Side15NearestRace(game.Side15Player,28);
             if(!side15RaceOn||side15Race<0||dt<=0){Side15RaceText();return;}
             if(game.Side15Walking){Side15RaceClear(true);return;}
             // Co-op: the clock stops at the line and the result waits for the others' finish times.
@@ -620,7 +622,8 @@ namespace Amherst
 
         string coop29Running;
         void Side15RaceText(){
-            int stamp=side15RaceOn?(Mathf.FloorToInt(side15RaceClock*10)+side15RaceGate*1000+side15RacePlace*100000+(int)(side15RaceCount*10)*1000000):side15NearRace+7;
+            bool approach=!side15RaceOn&&side15NearRace>=0&&(side15Game.Side15Player-side15RaceStart[side15NearRace]).sqrMagnitude>=22*22;
+            int stamp=side15RaceOn?(Mathf.FloorToInt(side15RaceClock*10)+side15RaceGate*1000+side15RacePlace*100000+(int)(side15RaceCount*10)*1000000):side15NearRace+7+(side15Game.Side15Walking?16:approach?32:0);
             string running=side15RaceOn?null:side15Game?.Coop29RunningLine(side15NearRace);
             if(stamp==side15RaceStamp&&ReferenceEquals(running,coop29Running))return;
             coop29Running=running;
@@ -637,7 +640,7 @@ namespace Amherst
             }else if(side15NearRace>=0){
                 side15RaceLine=Side15RaceName[side15NearRace];
                 float best=side15Best[side15NearRace];
-                side15RaceSub=running??(best>0?Pad16Hints.Either("{Race} starts","{Wheel}: Race")+"    best "+Side15Clock(best):Pad16Hints.Either("{Race} starts the race","Race on the {Wheel} wheel starts it"));
+                side15RaceSub=side15Game.Side15Walking?Homecoming.Hint132Car:approach?"Pull up to the start gate":running??(best>0?Pad16Hints.Either("{Race} starts","{Wheel}: Race")+"    best "+Side15Clock(best):Pad16Hints.Either("{Race} starts the race","Race on the {Wheel} wheel starts it"));
             }else{side15RaceLine="";side15RaceSub="";}
         }
 

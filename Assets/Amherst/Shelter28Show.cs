@@ -217,13 +217,16 @@ namespace Amherst {
             }
         }
         // The trunk on the ground close enough to cut up.
+        static bool Shed133Beside(Vector2 d,Vector2 u,float height,float reach){
+            float along=Mathf.Clamp(Vector2.Dot(d,u),.5f,height*.8f);
+            return (d-u*along).sqrMagnitude<reach*reach;
+        }
         Shelter28Stump Shelter28Lying(float reach){
             foreach(var t in shelter28Trunks){
                 if(!t.down||t.stump.cut)continue;
                 var at=Shelter28Ground(player);
                 var d=new Vector2(at.x-t.foot.x,at.z-t.foot.z);var u=new Vector2(t.dir.x,t.dir.z);
-                float along=Mathf.Clamp(Vector2.Dot(d,u),.5f,t.height*.8f);
-                if((d-u*along).magnitude<reach)return t.stump;
+                if(Shed133Beside(d,u,t.height,reach))return t.stump;
             }
             return null;
         }
@@ -432,6 +435,11 @@ namespace Amherst {
         float shelter28NetClock;int shelter28Sent=-1;bool shelter28WasGuest,shelter28Heard;
         void Shelter28Net(float dt){
             if(coop16Client||shelter28View==null)return;
+            if(!town.Shed133Ready)for(int i=1;i<coop16Guests.Length;i++){
+                if(!Coop16Player(i,out var at,out _)||(at-shelter28Site.centre).sqrMagnitude>Shelter28Far*Shelter28Far)continue;
+                town.Shed133Warm(shelter28Site.centre,Shelter28Woods);
+                break;
+            }
             // Whoever left while carrying a log has dropped it.
             foreach(var log in shelter28State.logs)if(log.by>0&&!Coop16Player(log.by,out _,out _)){log.by=-1;shelter28Version++;}
             shelter28NetClock-=dt;
@@ -512,6 +520,25 @@ namespace Amherst {
                 Shelter28Apply(what,a,b,c,from);
             }
         }
+        internal bool Shed133JobTree(Vector2 p)=>(p-shelter28Site.centre).sqrMagnitude<=Shelter28Woods*Shelter28Woods&&!shelter28Site.Cleared(p);
+        bool Shed133OwnAx(Coop16Guest guest){
+            if(guest.pose.held!=Arms29.Rows[Shelter28Ax].wire||
+               (guest.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=F16Walking||Shelter28NextTask()<0)return false;
+            var stems=town.Shed133Stems;
+            for(int i=0;i<stems.Count;i++){
+                var tree=stems[i];
+                var d=guest.map-tree.at;
+                float reach=1.3f+tree.radius;
+                if(d.sqrMagnitude<reach*reach&&!Shelter28Gone(tree.at))return true;
+                foreach(var stump in shelter28State.stumps){
+                    if(stump.cut||Mathf.Abs(stump.x-tree.at.x)>=.05f||Mathf.Abs(stump.z+tree.at.y)>=.05f)continue;
+                    // Rejoining replaces a fallen tree with an eight-meter trunk.
+                    var u=new Vector2(Mathf.Sin(stump.dir),Mathf.Cos(stump.dir));
+                    if(Shed133Beside(d,u,Mathf.Max(8,tree.height),1.7f))return true;
+                }
+            }
+            return false;
+        }
         // A guest may only do what they are standing near (with room for a late message).
         bool Shelter28May(int what,int id,ref float b,ref float c,int from){
             var g=coop16Guests[from];
@@ -520,13 +547,18 @@ namespace Amherst {
             bool Near(Vector2 p,float reach)=>(p-at).sqrMagnitude<reach*reach;
             var log=Shelter28FindLog(id);
             switch(what){
-                case 1:return Near(Shelter28AxeSpot,5);
+                case 1:return Near(Shelter28AxeSpot,5)||Shed133OwnAx(g);
                 case 2:{
                     var stem=new Vector2(b,-c);
                     // Only canonical tree positions may add lasting cuts to the world.
-                    if(!shelter28State.axe||!Near(stem,6)||shelter28State.stumps.Count>=128||
-                       !town.Shelter28Nearest(stem,.2f,out var tree)||(tree.c-stem).sqrMagnitude>.003f)return false;
-                    b=tree.c.x;c=-tree.c.y;return true;
+                    if(!shelter28State.axe||!Near(stem,6)||shelter28State.stumps.Count>=128)return false;
+                    var stems=town.Shed133Stems;
+                    for(int i=0;i<stems.Count;i++){
+                        var p=stems[i].at;
+                        if((p-stem).sqrMagnitude>.003f||!Near(p,6)||Shelter28Gone(p))continue;
+                        b=p.x;c=-p.y;return true;
+                    }
+                    return false;
                 }
                 case 3:
                     if(log==null||!Near(new Vector2(log.x,log.z),5))return false;

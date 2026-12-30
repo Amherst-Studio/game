@@ -467,37 +467,41 @@ namespace Amherst
             if(onFootView)return;
             if(rig.body.parent!=walker)rig.body.SetParent(walker,false);
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
+            Idle133Saddle(rig,walker,turn,p.steer);
+        }
+        static void Idle133Saddle(CastRig rig,Transform mount,Quaternion turn,float steer){
             rig.seat.Apply(0);
             Vector3 up=turn*Vector3.up,right=turn*Vector3.right,ahead=turn*Vector3.forward;
-            rig.pelvis.position+=walker.TransformPoint(new Vector3(0,.87f,-.38f))-rig.pelvis.position;
+            rig.pelvis.position=mount.TransformPoint(new Vector3(0,.87f,-.38f));
             var chest=rig.head.position-rig.pelvis.position;
             var want=(up+ahead*.3f).normalized*chest.magnitude;
             rig.spine.rotation=Quaternion.FromToRotation(chest,want)*rig.spine.rotation;
-            var fork=Quaternion.AngleAxis(p.steer*Mathf.Rad2Deg,new Vector3(0,.8829f,-.4695f));
+            var fork=Quaternion.AngleAxis(steer*Mathf.Rad2Deg,new Vector3(0,.8829f,-.4695f));
             var head=new Vector3(0,.86f,.3992f);
-            foreach(var side in new[]{rig.left,rig.right}){
+            for(int i=0;i<2;i++){
+                var side=i==0?rig.left:rig.right;
                 float s=side.sign;
                 var grip=head+fork*(new Vector3(s*.3027f,1.0689f,.2125f)-head);
-                TriumphLimb(side.upper,side.lower,side.wrist,walker.TransformPoint(grip+new Vector3(0,.03f,-.06f)),-up+right*s*.6f-ahead*.3f);
-                TriumphLimb(side.thigh,side.knee,side.ankle,walker.TransformPoint(new Vector3(s*.205f,.37f,-.27f)),ahead+up*.4f+right*s*.15f);
+                TriumphLimb(side.upper,side.lower,side.wrist,mount.TransformPoint(grip+new Vector3(0,.03f,-.06f)),-up+right*s*.6f-ahead*.3f);
+                TriumphLimb(side.thigh,side.knee,side.ankle,mount.TransformPoint(new Vector3(s*.205f,.37f,-.27f)),ahead+up*.4f+right*s*.15f);
                 side.ankle.rotation=turn*side.restFoot;
             }
         }
         void TriumphCamera(){
             var p=triumphShown;
             float dt=Time.unscaledDeltaTime;
-            triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
+            triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,(p.heading+gaze)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
                 var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
-                HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
+                HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg-pitch*9,(p.heading+gaze)*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }
             var back=Direction(triumphCamYaw);
             var at=TriumphMap(p.at);
             float range=4.3f+Mathf.Min(1.5f,triumphBike.Speed*.04f);
             for(float d=.8f;d<range;d+=.4f)if(town.InBuilding(at-back*d)){range=d-.4f;break;}
-            var cam=p.at+new Vector3(-back.x*range,1.75f,back.y*range);
+            var cam=p.at+new Vector3(-back.x*range,1.75f+pitch,back.y*range);
             cam.y=Mathf.Max(cam.y,data.Height(at-back*range)+.8f);
             HoldCamera(cam,p.at+new Vector3(back.x*1.6f,.95f,-back.y*1.6f),58+Mathf.Min(14,triumphBike.Speed*.3f));
         }

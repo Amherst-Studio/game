@@ -55,7 +55,7 @@ namespace Amherst
                 }
                 coatTone18=Strip(tone,false);coatSky18=Strip(sky,true);
             }
-            var m=new Material(Resources.Load<Material>("CarPaint"));
+            var m=Paint133.Surface(new Material(Resources.Load<Material>("CarPaint")),2);
             m.SetTexture("_BaseMap",coatTone18);m.SetTexture("_OcclusionMap",coatSky18);
             return m;
         }
@@ -70,7 +70,7 @@ namespace Amherst
             Material m;
             switch(key){
                 case 1:
-                    m=windshield=TownPane.Clear();
+                    m=windshield=Paint133.Surface(TownPane.Clear(),2,true);
                     m.SetColor("_BaseColor",new Color(.04f,.055f,.057f,.4f));break;
                 case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f,.7f);break;
                 case 3:case 7:case 28:m=Paint(.258f,.233f,.205f,.04f,.38f);break;
@@ -90,6 +90,7 @@ namespace Amherst
                 case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f,.75f);break;   // tyres
                 default:m=Paint(.075f,.081f,.089f,.3f,.57f,.6f);break;
             }
+            if(key==13||key==14)Paint133.Surface(m,3);
             if(key==13)LitGlow.Set(m,new Color(1250,5,1));
             if(key==14)LitGlow.Set(m,new Color(1310,1240,1100));
             finish[key]=m;return m;

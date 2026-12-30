@@ -96,7 +96,9 @@ namespace Amherst
         bool Wreck31Dead(long key)=>Wreck31At(key)?.Dead==true;
         Wreck31Record Wreck31Get(Wreck31Car car){
             if(wreck31.TryGetValue(car.key,out var r)){r.car=car;return r;}
-            r=new Wreck31Record{car=car};wreck31.Add(car.key,r);wreck31Live.Add(r);
+            r=new Wreck31Record{car=car};
+            if(coop16Client&&GarageKey78(car.key))Save133SeedDents(r);
+            wreck31.Add(car.key,r);wreck31Live.Add(r);
             return r;
         }
         void Wreck31Forget(long key,int repair128Seat=-1){
@@ -175,8 +177,6 @@ namespace Amherst
             return null;
         }
         void Wreck31Save(Valley.Store store){
-            // Quitting before confirmation cancels the repair.
-            if(Repair128Pending)store.SetInt(Street13CashKey,Repair128Restored(SavedCash78));
             for(int i=0;i<damageKeys78.Length;i++)
                 store.SetString(damageKeys78[i],Dealer126Stored(ModelOfSlot124(i))?.dealer126Damage??Fix127SaveDamage(Fix127GarageRecord(i))??"");
             store.Remove("wreck31.own");

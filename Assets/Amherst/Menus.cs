@@ -80,7 +80,8 @@ namespace Amherst
         void OptionsOpen74(){
             fromOptions74=true;settingsStamp74=-1;
             PlayPause(default);
-            I2Bind("sound74",()=>{mute=!mute;settingsStamp74=-1;});
+            I2Bind("sound74",()=>page=Talk132Page);
+            i2Root.Q("sound74").parent.Query<Label>(className:"explain74").ToList()[1].text="Adjust game audio, voice chat and your microphone.";
             I2Bind("input74",()=>page=Pad16.On?I4PadPage:I4KeysPage);
             I2Bind("friends74",Coop16Open);
             I2Bind("gore80",()=>SetGore80((gore80+1)%3));
@@ -90,9 +91,10 @@ namespace Amherst
             I2Bind("reset74",()=>{
                 if(Time.unscaledTime>resetUntil74){resetUntil74=Time.unscaledTime+4;i2Root.Q<Label>("note74").text="Press again within four seconds to reset all settings and bindings.";return;}
                 resetUntil74=-1;
-                SetGore80(0);mute=silent14=false;mode31=0;U4Save.Set(Mode31,"0");
+                SetGore80(0);Talk132Reset();mute=silent14=false;mode31=0;U4Save.Set(Mode31,"0");
                 if(Pad16.On){
                     var p=Pad16.Host;
+                    p.mouse132Speed=1;p.mouse132Invert=false;
                     p.pad16Dead=.18f;p.pad16Curve=1.35f;p.pad16LookX=2.4f;p.pad16LookY=1.8f;
                     p.pad16Invert=p.pad16Southpaw=p.pad20ShiftForMe=false;p.pad16Rumble=true;p.Pad16Save();
                 }
@@ -112,16 +114,16 @@ namespace Amherst
             if(settingsStamp74==Pad16Hints.Stamp)return;
             settingsStamp74=Pad16Hints.Stamp;
             i2Root.Q<Label>("help74").text=MenuHint74();
-            i2Root.Q<UiButton74>("sound74").text=mute?"Sound   /   Off":"Sound   /   On";
+            i2Root.Q<UiButton74>("sound74").text="Sound and voice";
             i2Root.Q<UiButton74>("gore80").text="Gore   /   "+(gore80==0?"Full":gore80==1?"Blood only":"Off");
             i2Root.Q<UiButton74>("game74").text="Game   /   "+modes31[mode31];
         }
         void PauseMenu(){
             fromOptions74=fromPause74=false;
             i4PauseDevice=-1;
-            i4PauseKeys=new[]{"{Forward} {Left} {ReverseDrop} {Right}   /   {Up} {Previous} {Down} {Next}","{JumpBrake}   /   {Run}","{EnterExit}   /   {Guided}   /   {Knife}","{Primary} drag   /   {LookBack} {Interact}",
+            i4PauseKeys=new[]{"{Forward} {Left} {ReverseDrop} {Right}   /   {Up} {Previous} {Down} {Next}","{JumpBrake}   /   {Run}","{EnterExit}   /   {Guided}   /   {Knife}","Mouse   /   {Fire}   /   {Aim}",
                 "{Map}   /   {Journal}   /   {Activities}","{Postcard}   /   {Camera}","{Recover}   /   {TimeOfDay}   /   {Weather}",live14?"{Phone}   /   {Mute}   /   {Stats}":"{Mute}   /   {Stats}","{Inspect}   /   {Traveler}   /   {SwapCar}   /   {Paint}"};
-            i4KeyDoes=new[]{"Drive or walk","Brake or jump / run","Get in or out / guided ride / knife","Look around / turn on foot / {Interact} horn","Map / sightseeing / quests","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / switch / car / paint"};
+            i4KeyDoes=new[]{"Drive or walk","Brake or jump / run","Get in or out / guided ride / knife","Look around / fire or punch / aim","Map / sightseeing / quests","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / switch / car / paint"};
             var shortcuts=i2Root.Q("shortcuts");
             foreach(string word in i4KeyDoes){
                 var row=new VisualElement();

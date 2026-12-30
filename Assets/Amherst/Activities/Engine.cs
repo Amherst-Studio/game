@@ -329,7 +329,7 @@ namespace Amherst.Activities {
                 if(c.Is==Is.Posts)ok=Heist29Posts(c,i,dt);
                 else if(c.OneShot)ok=met[i]=met[i]||Once(c);
                 else if(!(True(c)^c.Not)){needHold[i]=0;ok=false;if(Missing<0&&(c.Is==Is.In||c.Is==Is.Drive||c.Is==Is.Foot))Missing=(int)c.Is;}
-                else{if(needHold[i]<c.Hold)needHold[i]+=dt;ok=needHold[i]>=c.Hold;if(c.Hold>0&&c.Is!=Is.Near)Holding=MathF.Max(Holding,MathF.Min(1,needHold[i]/c.Hold));}
+                else{if(needHold[i]<c.Hold)needHold[i]+=dt;ok=needHold[i]>=c.Hold;if(c.Hold>0)Holding=MathF.Max(Holding,MathF.Min(1,needHold[i]/c.Hold));}
                 all&=ok;
             }
             for(int k=0;k<CastCount;k++)if(In.Actors[k].Here)fresh[k]=false;
@@ -530,7 +530,18 @@ namespace Amherst.Activities {
             if(State==State.Stopped)return;if(talkLeft>0)talkLeft-=dt;if(talkLeft>0||talkCount==0)return;
             string t=talkText[talkAt];talkLeft=Reading(t);Put(new Event{Kind=EventKind.Say,Text=t,Who=talkWho[talkAt],Seconds=talkLeft});talkText[talkAt]=talkWho[talkAt]=null;talkAt=(talkAt+1)%TalkQueue;talkCount--;
         }
-        public static float Reading(string t)=>MathF.Min(8,1.2f+.05f*t.Length);
+        public static float Reading(string t){
+            // Give short replies a beat and leave time to read long names.
+            int words=0,pauses=0;
+            bool space=true;
+            foreach(char c in t){
+                bool gap=char.IsWhiteSpace(c);
+                if(space&&!gap)words++;
+                space=gap;
+                if(c is ',' or '.' or '?' or '!' or ';' or ':')pauses++;
+            }
+            return MathF.Min(11.5f,MathF.Max(1.65f,.85f+MathF.Max(words*.31f,t.Length/16f)+MathF.Min(5,pauses)*.12f));
+        }
         // ---- markers ----
         void Add(Mark kind,float x,float y,float r,int place,int actor){if(MarkerCount<Markers.Length)Markers[MarkerCount++]=new Marker{Kind=kind,X=x,Y=y,Radius=r,Place=place,Actor=actor};}
         void Mind(int k,Mark kind){var v=In.Actors[k];if(Cast[k].Order!=Order.Gone&&!(v.Here&&v.Aboard))Add(kind,v.Here?v.X:Cast[k].X,v.Here?v.Y:Cast[k].Y,3,-1,k);}

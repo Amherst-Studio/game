@@ -491,6 +491,7 @@ namespace Amherst
                             }
                         }
                         tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging,(v,n)=>Kerb17.Raise(v,n,this,cell));
+                        if(!Valley.Headless)Kerb17.View139Return(tile.surfaces,this);
                     }
                 }
             }

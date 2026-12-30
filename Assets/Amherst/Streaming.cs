@@ -63,6 +63,7 @@ namespace Amherst {
             internal List<FrontSite22> hitch131Fronts;
             internal Exception hitch131FrontError;
             internal HomeLight[] shops44;
+            internal List<Matrix4x4>[] zoom138Gravel;
         }
         readonly Stack<ReadBuffers> packets=new Stack<ReadBuffers>(Intro32Readers+1);
         // Two medium blocks and one large block cover the downtown row.
@@ -153,6 +154,7 @@ namespace Amherst {
             packet.hitch131PitsReady=packet.hitch131FrontsReady=false;
             packet.hitch131Fronts=null;packet.hitch131FrontError=null;
             packet.pits44=null;packet.shops44=null;
+            packet.zoom138Gravel=null;
             packet.stand.Clear();
             packet.understory.Clear();
             if(packets.Count<=(Intro32On?Intro32Readers:MaxReads))packets.Push(packet);
@@ -359,6 +361,7 @@ namespace Amherst {
             }
             data.IndexRoads(tile);
             data.rural.Prepare(data,tile);
+            if(!Valley.Headless)Zoom138PrepareGravel(tile,packet);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
@@ -516,7 +519,8 @@ namespace Amherst {
         void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
             long start=Load13.Begin();
             // The inner ring must have real ground before the next physics step.
-            slice&=Distance(previous,key)>1;
+            // A flight touches no ground.
+            slice&=Distance(previous,key)>1||host!=null&&host.Flying44;
             bool done=Attach(jobs[key].GetAwaiter().GetResult(),player,slice);
             Load13.End(Load13.Attach,start);
             if(!done)return;
@@ -532,7 +536,8 @@ namespace Amherst {
             bool move=jump||center!=previous;
             bool slice=!jump&&!covered&&!Intro32On&&!Valley.Headless&&hitch131Game&&hitch131Game.Hitch131Playing;
             // Keep the loan across a crossing if the new ring still wants it.
-            bool flush=move&&building49!=null&&(!slice||Distance(center,building49.tile.cell)>NearCells||Distance(center,building49.tile.cell)<=1);
+            bool ground=slice&&!(host!=null&&host.Flying44);
+            bool flush=move&&building49!=null&&(!slice||Distance(center,building49.tile.cell)>NearCells||ground&&Distance(center,building49.tile.cell)<=1);
             if(flush)PublishBlock49(building49.tile.cell,player,false);
             if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
             if(covered)delayed=0;
@@ -551,7 +556,10 @@ namespace Amherst {
                     continue;
                 }
                 float d=Intro32On?Intro32Order(entry.Key):Gap2(entry.Key,player);
-                if(d<best){best=d;next=entry.Key;}
+                // A diagonal neighbor can be farther than a tile two rows ahead.
+                bool inner=ground&&Distance(center,entry.Key)<=1;
+                bool bestInner=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+                if(inner!=bestInner?inner:d<best){best=d;next=entry.Key;}
             }
             foreach(var key in discard){
                 var tile=Stream126Take(key);
@@ -567,9 +575,10 @@ namespace Amherst {
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
             // Ground beside the player never waits for the steps of a tile farther out.
-            bool beside=!float.IsInfinity(best)&&Distance(center,next)<=1;
+            bool beside=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
+            if(building49!=null&&beside)PublishBlock49(building49.tile.cell,player,false);
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,slice&&!beside);
+                PublishBlock49(building49.tile.cell,player,slice);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -601,7 +610,7 @@ namespace Amherst {
                     Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
                     Load13.End(Load13.Retire,t13);
                     // Start in the vacated slot so each extra slice need not delay the rest of the row.
-                    if(slice&&!flush&&Distance(previous,next)>1)PublishBlock49(next,player,true);
+                    if(ground&&(beside||!flush))PublishBlock49(next,player,!beside);
                 }
             }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
                 PublishBlock49(next,player,slice);

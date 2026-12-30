@@ -22,9 +22,9 @@ namespace Amherst
             public Grip hands;
             // Metres, seconds, degrees. Flat body harm to near, then two linear segments.
             public float range,harm,thirdHarm,near,middle,midHarm,farHarm,head,headScale;
-            public int pellets,magazine,most,hipBurst,wallPuffs;
+            public int pellets,magazine,most,wallPuffs;
             public float aimDelay,drawDelay,rate,reload,spread,spreadMore,spreadMax,hip,kick,kickCm,heard,fov,eyeFov;
-            public bool scope;
+            public bool scope,automatic132;
             public float scopeSpeed;
             public int scopePixels;
             // Swings use range for reach and heard for metal/glass (including a box).
@@ -48,7 +48,7 @@ namespace Amherst
                 harm=50,swing=.24f,lands=.09f,range=1.5f,falls=1,push=3.8f,gangHarm=13,
                 weight=1.5f,stars=2,officerWeight=2,officerStars=3,scare=9.5f,breaks=40,tire=true},
             new Row {name="Bat",hud="BAT",art="bat",kind=1,wire=3,how=2,hands=Grip.Two,
-                harm=34,swing=.46f,lands=.13f,range=2.1f,falls=1,push=4.5f,gangHarm=30,interrupt=.36f,
+                harm=34,swing=.70f,lands=.22f,range=2.1f,falls=1,push=4.5f,gangHarm=30,interrupt=.36f,
                 weight=.5f,stars=1,officerWeight=1,officerStars=2,breaks=250,window=true,heard=20,
                 carry=Carrier.Gravel|Carrier.Overdues},
             new Row {name="Hammer",hud="HAMMER",art="hammer",kind=1,wire=32,how=32,hands=Grip.One,
@@ -67,39 +67,39 @@ namespace Amherst
                 weight=1.5f,stars=2,officerWeight=2,officerStars=3,breaks=2500,window=true,boxBlows=1,heard=30,
                 later=Carrier.Gravel},
             new Row {name="Pistol",hud="PISTOL",kind=2,wire=2,how=5,hands=Grip.Together,
-                harm=40,head=100,pellets=1,range=90,rate=3,magazine=12,most=60,reload=1.2f,
-                kick=4,kickCm=1.5f,heard=120,fov=45,eyeFov=48,hipBurst=1,wallPuffs=1,
+                harm=40,head=100,pellets=1,range=90,rate=3,magazine=12,most=60,reload=1.2f,hip=1.4f,
+                kick=4,kickCm=1.5f,heard=120,fov=45,eyeFov=48,wallPuffs=1,
                 pickup=12,box=6,officerDrop=12,folkDrop=6,gangDrop=6,breaks=100,tire=true,window=true,
                 carry=Carrier.Police|Carrier.Gravel|Carrier.Overdues|Carrier.Folk,folkPercent=4},
             new Row {name="Revolver",hud="REVOLVER",art="revolver",kind=2,wire=36,how=36,hands=Grip.Together,
                 harm=65,near=20,middle=60,midHarm=45,farHarm=30,head=100,pellets=1,range=110,
                 drawDelay=.25f,rate=2,magazine=6,most=36,reload=2.4f,spread=.15f,spreadMore=.9f,spreadMax=1.8f,hip=1.5f,
-                kick=11,kickCm=3,heard=140,fov=45,eyeFov=48,hipBurst=1,wallPuffs=1,
+                kick=11,kickCm=3,heard=140,fov=45,eyeFov=48,wallPuffs=1,
                 pickup=12,box=6,ownBox=12,gangDrop=6,breaks=100,tire=true,window=true,later=Carrier.Overdues},
             new Row {name="Double-barreled shotgun",hud="SHOTGUN",art="shotgun",kind=3,wire=37,how=37,hands=Grip.Apart,
                 harm=18,near=8,middle=20,midHarm=11,farHarm=4,headScale=1.3f,pellets=8,range=45,
                 drawDelay=.25f,rate=2.5f,magazine=2,most=24,reload=2,spread=2.4f,hip=4,
-                kick=8,kickCm=6,heard=160,fov=45,eyeFov=48,hipBurst=1,wallPuffs=4,
+                kick=8,kickCm=6,heard=160,fov=45,eyeFov=48,wallPuffs=4,
                 pickup=8,box=4,ownBox=8,officerDrop=4,breaks=250,breakRange=10,tire=true,window=true,
                 later=Carrier.Police|Carrier.Gravel,policeStars=5,policeCount=1,policeMinRange=6,gravelGrudge=3,gravelCount=1},
             new Row {name="Hunting rifle",hud="RIFLE",art="rifle",kind=3,wire=38,how=38,hands=Grip.Apart,
                 harm=100,head=100,pellets=1,range=130,aimDelay=.6f,drawDelay=.25f,rate=.75f,magazine=5,most=25,
                 reload=2.6f,spread=.03f,hip=4,kick=6,kickCm=5,heard=220,scope=true,fov=45,eyeFov=14,scopeSpeed=.3f,scopePixels=512,
-                hipBurst=1,wallPuffs=1,pickup=10,box=5,ownBox=10,breaks=250,tire=true,window=true},
+                wallPuffs=1,pickup=10,box=5,ownBox=10,breaks=250,tire=true,window=true},
             new Row {name="Old submachine gun",hud="SUBMACHINE GUN",art="smg",kind=3,wire=39,how=39,hands=Grip.Apart,
                 harm=22,near=20,middle=50,midHarm=13,farHarm=9,headScale=2,pellets=1,range=100,
-                drawDelay=.25f,rate=9,magazine=30,most=120,reload=1.9f,spread=.35f,spreadMore=.28f,spreadMax=1.6f,hip=3,
-                kick=1.2f,kickCm=1,heard=130,fov=48,eyeFov=50,hipBurst=3,wallPuffs=1,
+                drawDelay=.25f,rate=9,magazine=30,most=120,reload=1.9f,spread=.18f,spreadMore=.08f,spreadMax=.6f,hip=1.4f,
+                kick=1.2f,kickCm=1,heard=130,fov=48,eyeFov=50,automatic132=true,wallPuffs=1,
                 pickup=60,box=30,ownBox=60,breaks=100,tire=true,window=true},
             new Row {name="Police carbine",hud="CARBINE",art="carbine",kind=3,wire=40,how=40,hands=Grip.Apart,
                 harm=32,near=30,middle=75,midHarm=24,farHarm=15,headScale=2,pellets=1,range=125,
-                drawDelay=.25f,rate=10,magazine=30,most=120,reload=2,spread=.16f,spreadMore=.16f,spreadMax=1,hip=2.4f,
-                kick=1.5f,kickCm=1.2f,heard=170,fov=45,eyeFov=42,hipBurst=3,wallPuffs=1,
+                drawDelay=.25f,rate=10,magazine=30,most=120,reload=2,spread=.1f,spreadMore=.07f,spreadMax=.45f,hip=1.3f,
+                kick=1.5f,kickCm=1.2f,heard=170,fov=45,eyeFov=42,automatic132=true,wallPuffs=1,
                 pickup=30,box=15,officerDrop=30,breaks=100,tire=true,window=true,carry=Carrier.Police,policeStars=5},
             new Row {name="Special order rifle",hud="SPECIAL",art="special84",kind=3,wire=41,how=41,hands=Grip.Apart,
                 harm=54,near=40,middle=85,midHarm=42,farHarm=32,head=100,pellets=1,range=130,
-                drawDelay=.32f,rate=5,magazine=30,most=150,reload=2.65f,spread=.12f,spreadMore=.4f,spreadMax=2,hip=4,
-                kick=7,kickCm=5,heard=280,fov=44,eyeFov=46,hipBurst=1,wallPuffs=1,
+                drawDelay=.32f,rate=5,magazine=30,most=150,reload=2.65f,spread=.1f,spreadMore=.2f,spreadMax=1.1f,hip=2.2f,
+                kick=7,kickCm=5,heard=280,fov=44,eyeFov=46,automatic132=true,wallPuffs=1,
                 pickup=30,box=0,ownBox=0,breaks=250,tire=true,window=true}
         };
 
@@ -168,8 +168,9 @@ namespace Amherst
         // A jump, a landing or a blow: the weapon stays in the hand, it only cannot be used. Climbing and swimming need both hands.
         bool Arms29Brief=>m10State==M10.Air||m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger;
         void Arms29Draw(int row){
-            arms29Burst=0;arms29AimTime=0;
-            guns27Reload=0;arms29ReloadRow=0;guns27Clicking=guns27Aiming=false;street13Swing=-1;
+            if(arms29Held==2||bat132Active)Bat132Cancel();
+            Gun132Lower();
+            guns27Reload=0;arms29ReloadRow=0;street13Swing=-1;
             arms29Held=0;
             if(!Arms29Owns(row)||!Arms29CanHold||row>=Arms29.FirstGun&&!Guns27Live)return;
             arms29Held=row;
@@ -186,6 +187,7 @@ namespace Amherst
             arms29Rounds[row]+=add;
             if(fresh){
                 arms29Mag[row]=Math.Min(r.magazine,arms29Rounds[row]);
+                wheelRows70[WheelSlot70(row)]=row;     // the wheel shows the newest find first
                 if(arms29Held==0)Arms29Draw(row);
             }
             return true;

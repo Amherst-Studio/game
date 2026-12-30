@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 // The trees around the shelter and their footprints belong to the current world.
@@ -41,6 +42,11 @@ namespace Amherst {
         int Shelter28Clear(Block block,System.Func<Vector2,bool> gone){
             int n=0;
             if(block?.grove==null||block.tile==null)return 0;
+            // Keep the original stems. A guest can return to a different set of stumps at home.
+            if(host!=null&&host.Shelter28On){
+                var origin=WorldData.Origin(block.tile.cell);
+                if(host.Shelter28Touches(origin,origin+Vector2.one*WorldData.Size))Shed133Keep(block);
+            }
             for(int i=block.grove.Count-1;i>=0;i--){
                 var m=block.grove[i].pose;
                 var p=new Vector2(m.m03,-m.m23);
@@ -68,6 +74,14 @@ namespace Amherst {
         // Reuse the current target while the player is in range. A swing can retain
         // the previous shape, so never rewrite an existing shape to describe another stem.
         Solid8Shape shelter28Nearest;
+        static bool Shed133Size(in Tree tree,out float radius,out float height){
+            radius=height=0;
+            if(tree.brushRange>0||tree.species>=18||tree.model13>Trees13)return false;
+            var m=tree.pose;
+            height=Canopy.Heights[tree.species]*m.m11;
+            radius=Canopy.Radius[tree.species]*new Vector2(m.m00,m.m20).magnitude*1.08f;
+            return height>=4.6f&&radius>=.05f;
+        }
         // The nearest tree worth an axe within 'reach' of its bark: not brush, not a sapling.
         internal bool Shelter28Nearest(Vector2 from,float reach,out Solid8Shape found){
             found=null;
@@ -77,13 +91,11 @@ namespace Amherst {
                 var key=cell+new Vector2Int(x,y);
                 if(!active.TryGetValue(key,out var block)||block.grove==null)continue;
                 foreach(var tree in block.grove){
-                    if(tree.brushRange>0||tree.species>=18||tree.model13>Trees13)continue;
                     var m=tree.pose;
                     var p=new Vector2(m.m03,-m.m23);
-                    float far=(p-from).magnitude;
-                    if(far>reach+1.5f)continue;
-                    float r=Canopy.Radius[tree.species]*new Vector2(m.m00,m.m20).magnitude*1.08f,height=Canopy.Heights[tree.species]*m.m11;
-                    if(height<4.6f||r<.05f)continue;
+                    float distance2=(p-from).sqrMagnitude;
+                    if(distance2>(reach+1.5f)*(reach+1.5f)||!Shed133Size(tree,out float r,out float height))continue;
+                    float far=Mathf.Sqrt(distance2);
                     if(far-r>=best)continue;
                     best=far-r;
                     found=shelter28Nearest!=null&&shelter28Nearest.pose==m?shelter28Nearest:
@@ -92,6 +104,81 @@ namespace Amherst {
             }
             if(found!=null)shelter28Nearest=found;
             return found!=null;
+        }
+        // Retiring a block recycles its grove. Only the job's small, immutable records survive.
+        readonly HashSet<Vector2Int> shed133Cells=new();
+        readonly List<(Vector2 at,float radius,float height)> shed133Stems=new();
+        internal IReadOnlyList<(Vector2 at,float radius,float height)> Shed133Stems=>shed133Stems;
+        void Shed133Keep(Block block){
+            if(!shed133Cells.Add(block.tile.cell))return;
+            foreach(var tree in block.grove){
+                var p=new Vector2(tree.pose.m03,-tree.pose.m23);
+                if(Shed133Size(tree,out float r,out float h)&&host.Shed133JobTree(p))shed133Stems.Add((p,r,h));
+            }
+        }
+
+        // A dedicated world may never have visited the site. Read one land-cover page at a time.
+        Task<WorldData.Tile> shed133Read;
+        float shed133Retry;
+        internal bool Shed133Ready{get;private set;}
+        internal void Shed133Warm(Vector2 centre,float radius){
+            if(Shed133Ready||Time.unscaledTime<shed133Retry)return;
+            if(shed133Read!=null){
+                if(!shed133Read.IsCompleted)return;
+                var read=shed133Read;shed133Read=null;
+                if(read.IsFaulted){
+                    Debug.LogWarning("Gazebo grove read failed: "+read.Exception.GetBaseException().Message);
+                    shed133Retry=Time.unscaledTime+5;return;
+                }
+                var tile=read.Result;
+                try{
+                    if(!shed133Cells.Contains(tile.cell))Shed133Finish(tile);
+                }catch(System.Exception e){
+                    // Skip a broken cell. Trying it again would fail every frame.
+                    shed133Cells.Add(tile.cell);Debug.LogException(e);
+                }finally{ReturnPixels(tile);ReturnPacket(tile);}
+            }
+            var lo=WorldData.Cell(centre-Vector2.one*radius);
+            var hi=WorldData.Cell(centre+Vector2.one*radius);
+            for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
+                var key=new Vector2Int(x,y);
+                if(shed133Cells.Contains(key))continue;
+                shed133Read=Shed133Read(key);return;
+            }
+            Shed133Ready=true;
+        }
+        Task<WorldData.Tile> Shed133Read(Vector2Int key){
+            var pixels=TakePixels();
+            var packet=TakePacket();packet.mesh=packet.local;
+            return Task.Run(()=>{
+                var origin=WorldData.Origin(key);
+                var tile=Data.Read(key,pixels,null,flight41:true);
+                tile.scratch=packet;
+                tile.aprons=Data.aprons.Read(key,null);
+                FabricReplace(tile,Data);
+                Data.IndexRoads(tile);
+                Data.rural.Prepare(Data,tile);
+                tile.bank=ShoreProfile(origin);
+                PrepareStand(tile,origin);
+                return tile;
+            });
+        }
+        void Shed133Finish(WorldData.Tile tile){
+            var origin=WorldData.Origin(tile.cell);
+            var block=new Block{tile=tile,grove=tile.scratch.stand};
+            // Run the normal authored tree placement without attaching buildings or signs.
+            tile.signs.Clear();
+            for(int i=tile.instances.Count-1;i>=0;i--)
+                if((int)tile.instances[i][0] is <6 or >=24)tile.instances.RemoveAt(i);
+            long clock=Load13.Begin();
+            Things49(block,origin,ref clock);
+            SetAprons(block,origin);
+            GroundworkTrees(block,origin);
+            TrimRightOfWay(block);
+            StampMargins(block,origin);
+            YardRules(block);
+            Lots10Trees(block);
+            Shed133Keep(block);
         }
         // Use the same prefab, rotation and nonuniform scale as Tree18, including when the cell
         // has loaded but the standing object has not been instantiated yet.
@@ -117,7 +204,7 @@ namespace Amherst {
         internal void Shelter28List(Vector2 round,float radius,List<Vector2> into){
             into.Clear();
             foreach(var block in active.Values)foreach(var tree in block.grove){
-                if(tree.brushRange>0||tree.species>=18||tree.model13>Trees13||Canopy.Heights[tree.species]*tree.pose.m11<4.6f)continue;
+                if(!Shed133Size(tree,out _,out _))continue;
                 var p=new Vector2(tree.pose.m03,-tree.pose.m23);
                 if((p-round).sqrMagnitude<radius*radius)into.Add(p);
             }

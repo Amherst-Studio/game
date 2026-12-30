@@ -10,6 +10,11 @@ namespace Amherst {
             new(119,71,50,255),new(238,216,172,255),new(188,149,95,255),new(169,88,54,255),
             new(53,81,106,255),new(55,102,92,255),new(153,99,46,255),new(145,63,57,255)
         };
+        // Walnut, rag paper, flax, clay, slate, juniper, umber and iron oxide.
+        internal static readonly Color32[] View137Finish={
+            new(91,70,57,255),new(201,191,169,255),new(168,151,124,255),new(145,104,83,255),
+            new(73,88,96,255),new(79,99,91,255),new(118,108,88,255),new(113,76,69,255)
+        };
     }
 
     public sealed partial class Neighborhood {
@@ -36,11 +41,11 @@ namespace Amherst {
             int count=fabric.palette.Length;
             int colors=Fronts129.Stock.Length;
             for(int i=0;i<colors*4;i++){
-                Color tint=Fronts129.Stock[i%colors];
-                pixels[count+i]=(tint.linear*(.25f+.25f*(i/colors))).gamma;
+                Color tint=Fronts129.View137Finish[i%colors];
+                pixels[count+i]=(tint.linear*(.045f+.145f*(i/colors))).gamma;
             }
             fronts129Goods=Map(pixels);
-            for(int i=0;i<4;i++)Array.Copy(Fronts129.Stock,0,pixels,count+i*colors,colors);
+            for(int i=0;i<4;i++)Array.Copy(Fronts129.View137Finish,0,pixels,count+i*colors,colors);
             Array.Copy(fabric.palette,pixels,count);
             fronts129Base=Map(pixels);
             fronts129Paint=Valley.NewMaterial("FabricGlow");
@@ -66,6 +71,10 @@ namespace Amherst {
             pane.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Back);
             fabricMats[slot]=fabricDayMats[slot]=pane;
         }
+    }
+
+    sealed partial class FabricBuilt {
+        internal bool view139Landscape;
     }
 
     sealed partial class FabricReader {
@@ -99,8 +108,8 @@ namespace Amherst {
                         if((center-mid).sqrMagnitude>.0009f)continue;
                         var origin=new Vector3(center.x,pane.low,center.y)-shift;
                         var normal=new Vector3(pane.n.x,0,pane.n.y);
-                        Fronts128Append(r,faces,origin,normal,built.vertexCount,vertices,paint,glass,width,height);
-                        if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)Fronts129Base(built,origin,pane.t,width,vertices,paint);
+                        Fronts128Append(r,faces,origin,normal,built,vertices,paint,glass,width,height,i);
+                        if((key-new Vector2(117.24f,1601.51f)).sqrMagnitude<.001f)View133Base(built,origin,pane.t,width,i,vertices,paint);
                         if((key-new Vector2(-337.63f,1025.66f)).sqrMagnitude<.001f)pottery=true;
                         pane.fronts128Fitted=true;
                         break;
@@ -130,10 +139,10 @@ namespace Amherst {
         }
 
         // The foundation follows the slope. Carry the skirt below the lowest exposed course.
-        void Fronts129Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,List<FabricVertex> vertices,List<uint> paint){
+        void View133Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,int bay,List<FabricVertex> vertices,List<uint> paint){
             var right=new Vector3(along.x,0,along.y);
             var front=new Vector3(along.y,0,-along.x);
-            int rail=Shops12Colour(new Color32(51,89,81,255)),field=Shops12Colour(new Color32(33,62,58,255));
+            int rail=Shops12Colour(new Color32(76,118,103,255)),field=Shops12Colour(new Color32(45,78,69,255));
             int stone=Shops12Colour(new Color32(150,139,120,255));
             float span=width+.15f;
             void Board(float x,float y,float depth,float w,float h,float thick,int color){
@@ -146,15 +155,140 @@ namespace Amherst {
             Board(0,-.846f,.171f,span,.128f,.048f,rail);
             Board(0,-.93f,.182f,span,.04f,.078f,stone);
             int panels=Mathf.RoundToInt(width/.90f);
+            // A replaceable kick below each panel. The return at the end loses paint first.
+            int boot=Shops12Colour(new Color32(66,97,81,255)),rub=Shops12Colour(new Color32(160,137,95,255));
+            float pitch=(span-.1f)/panels;
+            Board(0,-1.267f,.166f,span,.095f,.049f,rail);
             for(int j=0;j<=panels;j++){
                 float x=(span-.10f)*(j/(float)panels-.5f);
                 Board(x,-.492f,.171f,.10f,.58f,.048f,rail);
+                if(j==panels)break;
+                float wear=Valley.Hash01(bay,j,139);
+                float mid=x+pitch*.5f;
+                Board(mid,-1.086f,.158f,pitch-.012f,.25f,.03f,wear<.42f?field:boot);
+                // The raised field and worn stroke share the old scuff box's twelve triangles.
+                int tone=Shops12Colour(Color32.Lerp(new Color32(50,86,77,255),new Color32(80,113,95,255),wear));
+                Vector3 Corner(int i,float inset,float z){
+                    float u=(i==0||i==3?-1:1)*(pitch*.5f-.056f-inset);
+                    return sill+right*(mid+u)+Vector3.up*(-.492f+(i<2?-1:1)*(.284f-inset))+front*z;
+                }
+                void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int color){
+                    var n=Vector3.Cross(c-a,b-a).normalized*127;
+                    uint k=(uint)(built.vertexCount+vertices.Count);
+                    void Point(Vector3 v)=>vertices.Add(FabricVertex.Make(v,(sbyte)Mathf.RoundToInt(n.x),
+                        (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
+                    Point(a);Point(b);Point(c);Point(d);
+                    paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+                    paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+                }
+                Vector3 Inner(int i)=>Corner(i,.031f,.177f);
+                Face(Inner(0),Inner(1),Inner(2),Inner(3),tone);
+                for(int i=0;i<4;i++){
+                    int next=(i+1)%4;
+                    Face(Corner(i,0,.151f),Corner(next,0,.151f),Inner(next),Inner(i),i==2?rail:tone);
+                }
+                var start=sill+right*(x+.035f+(pitch-.32f)*wear)+Vector3.up*(-1.23f+.028f*wear)+front*.192f;
+                var end=start+right*(.065f+.17f*wear)+Vector3.up*.006f;
+                Face(start,end,end+Vector3.up*.004f,start+Vector3.up*.015f,rub);
+            }
+#if AMHERST_TESTS
+            built.view133Kicks+=panels;
+#endif
+        }
+
+        // Cut the sky and two ridges from one sheet so the ink can't flicker at a distance.
+        // Five connected panels keep the old print budget of thirty triangles.
+        void View137Print(int seed,Vector3 corner,Vector3 across,Vector3 up,Vector3 normal,
+            int first,List<FabricVertex> vertices,List<uint> paint){
+            var n=normal*127;
+            int colors=Fronts129.Stock.Length;
+            int sky=seed%3==0?2:1,far=seed%2==0?6:5,near=seed%3==1?0:4;
+            float peak=.15f+.7f*Valley.Hash01(seed,17);
+            float horizon=.33f+.31f*Valley.Hash01(seed,18);
+            void Point(float x,float y,int tone){
+                int exposure=tone==sky?2:tone==far?1:0;
+                vertices.Add(FabricVertex.Make(corner+across*x+up*y,(sbyte)Mathf.RoundToInt(n.x),
+                    (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),
+                    set.palette.Length+exposure*colors+tone,Vector2.zero));
+            }
+            for(int band=0;band<3;band++){
+                int tone=band==0?near:band==1?far:sky;
+                for(int i=0;i<=5;i++){
+                    float x=i*.2f;
+                    float ridge=horizon+.19f-.38f*Mathf.Abs(x-peak)+.055f*Valley.Hash01(seed,i);
+                    float bank=Mathf.Min(ridge-.04f,.07f+horizon*.32f+.13f*Mathf.Abs(x-1+peak)+.035f*Valley.Hash01(seed,i+7));
+                    uint k=(uint)(first+vertices.Count);
+                    Point(x,band==0?0:band==1?bank:ridge,tone);
+                    Point(x,band==0?bank:band==1?ridge:1,tone);
+                    if(i==0)continue;
+                    paint.Add(k-2);paint.Add(k-1);paint.Add(k);
+                    paint.Add(k);paint.Add(k-1);paint.Add(k+1);
+                }
             }
         }
 
+        // At most three kit boxes and one paper ticket (38 triangles).
+        void View139Goods(int pane,int slot,Vector3 foot,Vector3 right,Vector3 normal,int first,
+            List<FabricVertex> vertices,List<uint> paint){
+            float roll=Valley.Hash01(pane,slot,139);
+            var along=new Vector2(right.x,right.z);
+            var at=foot+right*((roll-.5f)*.046f)-normal*.042f;
+            int Ink(int tone)=>set.palette.Length+Fronts129.Stock.Length*2+tone;
+            void Box(float x,float y,float w,float h,float depth,int ink){
+                Shops12AddBox(vertices,paint,first,default,at+right*x+Vector3.up*y,along,
+                    new Vector3(w,h,depth)*.5f,Ink(ink));
+            }
+            int style=(pane+pane/5+slot*3+slot/3)%5;
+            int dye=roll<.33f?7:roll<.66f?5:4;
+            if(style==0){
+                for(int j=0;j<3;j++){
+                    float h=.17f+.14f*Valley.Hash01(pane+j,slot);
+                    Box((j-1)*.057f,h*.5f,.054f,h,.132f,j==1?2:j==2?0:dye);
+                }
+            }else if(style==1){
+                Box(0,.081f,.194f,.162f,.154f,dye);
+                Box(0,.177f,.208f,.03f,.166f,2);
+            }else if(style==2){
+                Box(0,.016f,.114f,.032f,.114f,0);
+                Box(0,.125f,.022f,.186f,.022f,6);
+                Box(0,.26f,.18f,.116f,.146f,1);
+            }else if(style==3){
+                int layers=roll<.45f?2:3;
+                for(int j=0;j<layers;j++)Box(j==1?.012f:0,.028f+j*.056f,.214f-j*.012f,.056f,.166f,j==1?1:dye);
+            }else{
+                Box(0,.098f,.093f,.196f,.093f,dye);
+                Box(0,.233f,.044f,.074f,.044f,dye);
+                Box(0,.28f,.05f,.02f,.05f,2);
+            }
+            if(slot%3!=1)return;
+            uint k=(uint)(first+vertices.Count);
+            for(int i=0;i<4;i++){
+                var p=at+right*(i==0||i==3?.014f:.096f)+normal*(i<2?.109f:.095f)+Vector3.up*(i<2?0:.049f);
+                vertices.Add(FabricVertex.Make(p,(sbyte)Mathf.RoundToInt(normal.x*122),35,
+                    (sbyte)Mathf.RoundToInt(normal.z*122),Ink(1),Vector2.zero));
+            }
+            paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+            paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+        }
+
         // F128 stores flat faces in millimeters from the sill. Black marks clear glass.
-        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,int first,
-            List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height){
+        void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,FabricBuilt built,
+            List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height,int pane){
+            int first=built.vertexCount,print=-4,edition=0;
+            int frame=-10,pot=-21;
+            bool replace=false;
+            float center=0,baseY=0,depth=0,turn=0,lean=0,scale=1,waist=1;
+            Vector3 Fit(Vector3 v,bool framed){
+                if(framed){
+                    v.z+=depth+(v.x-center)*turn-(v.y-baseY)*lean;
+                }else{
+                    float radius=v.y==baseY?1:waist;
+                    v.x=center+(v.x-center)*radius;
+                    v.z=125+depth+(v.z-125)*radius;
+                    v.y=baseY+(v.y-baseY)*scale;
+                }
+                return v;
+            }
             Vector3 right=Vector3.Cross(normal,Vector3.up);
             Vector3 Point()=>new Vector3(r.ReadInt16(),r.ReadInt16(),r.ReadInt16());
             float edge=width*500-71;
@@ -180,19 +314,76 @@ namespace Amherst {
                 int color=clear?0:Shops12Colour(rgb);
                 var indices=clear?glass:paint;
                 var a=Point();var b=Point();var c=Point();var d=count==4?Point():c;
+                // Move the frame, mat and caption together. Keep the foot on the shelf.
+                if(count==4&&a.z==157&&b.z==157&&Mathf.Abs(b.x-a.x-272)<=1&&d.y-a.y==388){
+                    frame=f;
+                    center=(a.x+b.x)*.5f;baseY=a.y;
+                    int slot=edition++;
+                    replace=built.view139Landscape;
+                    built.view139Landscape=true;
+#if AMHERST_TESTS
+                    built.view139Slots++;
+                    if(replace&&slot%3==1&&pane%3!=0&&built.cell==new Vector2Int(0,11)){
+                        var sill=origin+new Vector3(72,0,-1656);
+                        var goods=sill+World(new Vector3(center,baseY,157))*.001f;
+                        var target=new Vector3(133.65f,goods.y,-1599.24f);
+                        if((goods-target).sqrMagnitude<(built.view139Goods-target).sqrMagnitude){
+                            built.view139Goods=goods;
+                            built.view139Panel=sill;
+                            built.view139Normal=normal;
+                        }
+                    }
+#endif
+                    if(replace&&(slot%3!=1||pane%3!=0))
+                        View139Goods(pane,slot,origin+World(new Vector3(center,baseY,157))*.001f,right,normal,first,vertices,paint);
+                    turn=-.00025f*center;
+                    depth=8+34*Valley.Hash01(pane,f);
+                    lean=.04f+.055f*Valley.Hash01(f,pane);
+                }
+                if(replace&&f-frame<9)continue;
+                // Each pot has seven sections with three faces apiece.
+                if(count==4&&a.z==125&&b.z==125&&c.z>125&&b.x>a.x+5&&b.y>a.y+60){
+                    pot=f;
+                    center=a.x-(d.z-a.z)/Mathf.Sin(2*Mathf.PI/7);baseY=a.y;
+                    depth=-14+33*Valley.Hash01(pane,f);
+                    scale=.79f+.21f*Valley.Hash01(f,pane);
+                    waist=.78f+.22f*Valley.Hash01(pane,f+1);
+                }
+                bool framed=f-frame<9,ceramic=f-pot<21;
+                if(f==print+2&&a.z==165||f==print+3&&a.z==168)continue;
+                if(framed||ceramic){
+                    a=Fit(a,framed);b=Fit(b,framed);c=Fit(c,framed);d=Fit(d,framed);
+                }
+                if(f==frame+5){
+                    print=f;
+                    View137Print(pane*17+edition,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
+                        World(Vector3.Cross(b-a,c-a).normalized),first,vertices,paint);
+#if AMHERST_TESTS
+                    built.view132Prints++;
+#endif
+                    continue;
+                }
                 // The outward axis reverses the model's winding.
                 var local=Vector3.Cross(b-a,c-a).normalized;
-                var n=World(local)*127;
                 if(!clear&&Stock(a)&&Stock(b)&&Stock(c)&&Stock(d)){
                     int swatch=Array.IndexOf(Fronts129.Stock,rgb);
                     if(swatch>=0){
-                        // Keep the turn of a vase visible under the awning.
-                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(local.z*.84f+local.y*.54f));
+                        // Keep one palette address per face so UVs never cross unrelated inks.
+                        var mid=(a+b+c+d)*.25f;
+                        float light=.69f*local.z+.42f*local.y-.29f*local.x+.002f*(mid.z-150);
+                        if(framed||ceramic)light+=.28f*Mathf.Clamp01((mid.y-baseY)/230)-.23f;
+                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(light));
                         color=set.palette.Length+swatch+step*Fronts129.Stock.Length;
                     }
                 }
                 uint start=(uint)(first+vertices.Count);
                 void Add(Vector3 v){
+                    var facing=local;
+                    if(ceramic){
+                        var radial=new Vector3(v.x-center,0,v.z-125-depth).normalized;
+                        facing=(radial*Mathf.Sqrt(local.x*local.x+local.z*local.z)+Vector3.up*local.y).normalized;
+                    }
+                    var n=World(facing)*127;
                     vertices.Add(FabricVertex.Make(origin+World(v)*.001f,(sbyte)Mathf.RoundToInt(n.x),
                         (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
                 }

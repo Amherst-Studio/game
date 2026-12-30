@@ -93,12 +93,14 @@ namespace Amherst
 
         // ---------------------------------------------------------------- save
         partial void MissionsSave(Valley.Store store){
-            if(missions13==null||coop16Client)return;
+            if(missions13==null||coop16Client||cine136Visiting)return;
+            Cine132Store(store,true);
             store.SetString("missions13.save",missions13.Save());
             store.SetInt("missions13.day",missions13Day);
         }
         partial void MissionsLoad(Valley.Store store){
             if(missions13==null)return;
+            Cine132Store(store,false);
             if(!store.Has("missions13.save")){CandidoLoaded();return;}
             missions13Day=store.GetInt("missions13.day");
             string trouble=missions13.Load(store.GetString("missions13.save"));
@@ -110,6 +112,7 @@ namespace Amherst
         partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
+            Call132Seat();
             CandidoTick(dt);
             if(coop16Client){Coop16MissionTick(dt);Missions13TricksTick(dt);return;}
             Missions13Riding();
@@ -161,7 +164,7 @@ namespace Amherst
             Missions13Report();
             // Leave the call unoffered until the player has answered the person here.
             Calls46(dt);
-            e.Step(dt);
+            e.Step(Cine136MissionDelta(dt));
             Missions13Drain();
             Missions13ActorsTick(dt);
             Heist29Tick(dt);
@@ -186,9 +189,16 @@ namespace Amherst
             missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
-        void Missions13Drain(int retryBy=-1){
+        void Missions13Drain(int retryBy=-1,bool cine132Start=false){
             while(missions13.Take(out var happened)){
-                if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
+                Cine132Tag(ref happened,cine132Start);
+                if(happened.Kind==A13.EventKind.Say){
+                    string words=Heist29Words(happened.Text);
+                    if(words!=happened.Text){
+                        happened.Text=words;
+                        happened.Seconds=A13.Engine.Reading(words);
+                    }
+                }
                 // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
                 if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy>=0?retryBy:coop29Starter;
                 // A borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
@@ -221,6 +231,7 @@ namespace Amherst
         bool calls125Phone,calls125LaterPhone,calls125Release,calls125Client,calls125Resume;
         float calls125Left;
         int calls125Shown=-1;
+        (string body,string who,string yes,string no) call132Paused;
         bool Calls125Held()=>I1Held(Cmd.Answer1)||I1Held(Cmd.Answer2)||Pad16.On&&Pad16.Host.pad16Wheel;
         bool Calls125Blocked()=>page!=0||typing||inspecting||Hoops21Host.Hoops21Owns||
             QuestOn84||RaceBusy23||Events16First||Switch30Scene||InTalk36||window16||
@@ -230,6 +241,7 @@ namespace Amherst
         void Calls125Park(int i,bool phone,float left,bool resume){
             // Other calls are still in Messages. Keep the first caller in line.
             if(missions13Later>=0)return;
+            if(resume)call132Paused=(missions13OfferBody,missions13OfferWho,missions13Yes,missions13No);
             missions13Later=i;calls125LaterPhone=phone;calls125Left=left;
             calls125Client=coop16Client;calls125Resume=resume;
         }
@@ -241,7 +253,7 @@ namespace Amherst
             if(missions13Later>=0&&calls125Client!=coop16Client)missions13Later=-1;
             if(missions13Offer>=0){
                 if(!calls125Phone&&Switch30Scene)missions13Offer=-1;
-                else if(calls125Phone?Calls125Blocked():Events16First||QuestOn84){
+                else if(calls125Phone?talking||Calls125Blocked():Events16First||QuestOn84){
                     Calls125Park(missions13Offer,calls125Phone,missions13OfferLeft,true);
                     missions13Offer=-1;
                     return;
@@ -258,7 +270,9 @@ namespace Amherst
             if(calls125LaterPhone?talking||Calls125Blocked():Events16First||QuestOn84||RaceBusy23)return;
             missions13Later=-1;
             // A resumed line already has its text and voice. Ring only on first delivery.
-            if(!calls125Resume){
+            if(calls125Resume){
+                (missions13OfferBody,missions13OfferWho,missions13Yes,missions13No)=call132Paused;
+            }else{
                 Missions13Ask(i);
                 if(calls125LaterPhone)QuestCue76("message");
             }
@@ -267,6 +281,7 @@ namespace Amherst
         }
 
         void Missions13Buttons(){
+            if(Cine132Active)return;
             var e=missions13;
             for(int i=missions13Declined.Count-1;i>=0;i--){
                 int turned=missions13Declined[i];
@@ -290,7 +305,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
-            Calls125Update(missions13Later>=0&&talkable&&I1Tap(Cmd.Interact));
+            Calls125Update((missions13Later>=0||missions13Offer>=0)&&I1Tap(Cmd.Interact));
             if(QuestOn84){
                 if(talkable&&I1Tap(Cmd.Interact))RefuseOdd84(LaneOdd84.Mission);
                 missions13Near=-1;
@@ -317,16 +332,17 @@ namespace Amherst
             if(Heist29Press())return;
             if(!Tap(Key.E))return;
             if(missions13Near>=0){if(!window16&&!Events16First&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
-            else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
+            else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;else Hint132Approach();}
         }
         // The offer engine checks prerequisites and cooldowns. Starting sets the scene.
         bool Missions13Waiting(int i)=>missions13.State==A13.State.Idle&&missions13.Open[i];
         void Missions13Ask(int i){
             var a=missions13Book.Activities[i];
             if(missions13Later==i)missions13Later=-1;
-            calls125Resume=calls125Phone=calls125Release=false;
+            // A conversation can temporarily cover a paused call.
+            calls125Phone=calls125Release=false;
             missions13Offer=i;missions13OfferLeft=30;
-            Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
+            Missions13OfferText(a.Texts[a.Message],a.Id=="vega_hearing_run"?"Tomas Vega":missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
         bool Missions13Begin(int i,int by=0){
             if(RefuseOdd84(LaneOdd84.Mission))return false;
@@ -343,7 +359,7 @@ namespace Amherst
             System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             Missions13ClearGivers();
             Missions13ClearCard();
-            Missions13Drain();
+            Missions13Drain(cine132Start:true);
             return true;
         }
         void Missions13Retry(int by=0){
@@ -354,6 +370,7 @@ namespace Amherst
         }
         void Missions13Event(in A13.Event e){
             Coop16MissionEvent(in e);
+            Cine132Event(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
                     if(coop16ServerOn||missions13Later>=0||missions13Offer>=0&&(calls125Phone||missions13Offer==e.A))break;
@@ -436,6 +453,7 @@ namespace Amherst
             Heist29Reset();
         }
         partial void MissionsDispose(){
+            Cine132Stop();
             if(missions13==null)return;
             CandidoDispose();
             Missions13TricksDispose();

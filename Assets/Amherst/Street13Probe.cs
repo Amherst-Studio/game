@@ -82,7 +82,7 @@ namespace Amherst
             Street13Check(walking&&!StreetInOtherCar&&(parked-own).sqrMagnitude<1,"left it, own car where it was",
                 $"walking={walking} other={street13Other} moved={Vector2.Distance(parked,own):F1}");
 
-            // 2. A punch knocks somebody down and, seen, is one star.
+            // 2. A witnessed jab staggers the target and earns one star.
             StreetSetStars(0);
             for(t=0;t<8&&!(folkReady&&Rag10On);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Folk victim=null;
@@ -90,7 +90,7 @@ namespace Amherst
                 var face=Direction(bodyAngle);
                 for(int i=0;i<folks.Length;i++)if(folks[i].alive&&(folks[i].map-player).sqrMagnitude<64)FolkRemove(i);
                 int a=FolkSlot();
-                if(a>=0){victim=FolkMake(a,player+face*1.1f,bodyAngle+Mathf.PI);victim.pinned=true;victim.jogger=false;}
+                if(a>=0){victim=FolkMake(a,player+face*1.1f,bodyAngle+Mathf.PI);victim.pinned=true;victim.jogger=false;victim.wear&=unchecked((ushort)~Child22);}
                 int b=FolkSlot();
                 if(b>=0){var witness=FolkMake(b,player-face*9,bodyAngle);witness.pinned=true;}
             }
@@ -98,8 +98,8 @@ namespace Amherst
             int id=victim!=null?victim.id:-1;
             yield return Street13Tap(Key.Z);
             yield return Street13Wait(.5f);
-            bool down=victim!=null&&victim.alive&&victim.id==id&&victim.rag!=null;
-            Street13Check(down,"a punch knocks a person down",$"folk={folkReady} ragdoll={Rag10On}");
+            bool caught=victim!=null&&victim.alive&&victim.id==id&&victim.rag==null&&victim.hit132!=null;
+            Street13Check(caught,"a punch makes the person stagger",$"folk={folkReady} ragdoll={Rag10On}");
             Street13Check(StreetStars==1,"seen punch is one star",$"stars={StreetStars}");
 
             // 3. Police arrive within 40 s at two stars.

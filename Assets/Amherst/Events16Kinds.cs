@@ -32,13 +32,13 @@ namespace Amherst
                 case Events16Bag:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":events16Joined?"Chase the jerk down":"{Use} Help    bag snatcher";
                 case Events16Stranded:return events16Joined?"":"{Use} Offer a lift to the yard";
                 case Events16Visitor:return events16Joined?Events16AnswerPrompt:"{Use} Help the lost tourist";
-                case Events16Dog:return events16Joined?"{Use} Whistle when close":"{Use} Chase down Biscuit";
+                case Events16Dog:return events16Phase==2?"Walk Biscuit back to his owner":events16Joined?"{Use} Whistle when close":"{Use} Chase down Biscuit";
                 case Events16Wallet:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":"{Use} Grab the wallet";
                 case Events16Music:return events16Joined?"Crowd's digging it":"{Use} Drop a tip   hold {Use} Keep walking";
                 case Events16Sprint:return events16Joined?"Beat 'em to the corner":"{Use} Take the bet   hold {Use} Pass";
-                case Events16Crates:return events16Joined?"Grab the crates":"{Use} Save the apple crates";
+                case Events16Crates:return events16Joined?"Walk right up to each crate":"{Use} Save the apple crates";
                 case Events16Student:return events16Joined?"Get 'em to the exam hall":"{Use} Give 'em a fast ride";
-                default:return events16Joined?"Drive 'em downtown":"{Use} Take the shady fare";
+                default:return events16Phase==2?"Catch the fare on foot or slow beside them":events16Joined?"Drive 'em downtown":"{Use} Take the shady fare";
             }
         }
 
@@ -355,7 +355,8 @@ namespace Amherst
                 Events16Bag or Events16Visitor or Events16Dog or Events16Wallet or Events16Taxi or Events20Proposal=>phase==2,
                 Events16Stranded or Events16Sprint or Events16Crates or Events16Student or
                     Events20Influencer or Events20LostStudent or Events20Cousin or Events20Prophet=>phase==1,
-                Events20Protest or Events20Tow=>phase==0,
+                Events20Protest=>phase==0||phase==1&&result==Prize.Complete,
+                Events20Tow=>phase==0,
                 Events20Dent=>phase==(result==Prize.Brawl?0:1),
                 Events20Turkey=>phase==(result==Prize.HelpThief?0:2),
                 >=20 and <=24=>phase==31,

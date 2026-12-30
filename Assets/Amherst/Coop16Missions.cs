@@ -26,7 +26,23 @@ namespace Amherst
         readonly float[] landing126Air=new float[Net16Session.MaxPeers];
         bool cash126First;
 
+        int[] cine136SoloSeen;
+        int cine136SoloDay;
+        bool cine136Visiting;
+        void Cine136Visit(bool visiting){
+            if(visiting==cine136Visiting)return;
+            cine136Visiting=visiting;
+            if(visiting){
+                cine136SoloSeen=cine132Seen;cine136SoloDay=cine132Day;
+                cine132Seen=null;cine132Day=0;
+            }else{
+                cine132Seen=cine136SoloSeen;cine132Day=cine136SoloDay;
+                cine136SoloSeen=null;
+            }
+        }
         void Coop16MissionBegin(){
+            Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
+            Cine136Visit(coop16Client);
             coop29Starter=0;coop29CashDue=-1;
             Array.Clear(landing126Air,0,landing126Air.Length);
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
@@ -43,6 +59,8 @@ namespace Amherst
             }
         }
         void Coop16MissionEnd(bool guest){
+            Cine132Stop();cine132Crew=0;cine132RemoteUntil=0;
+            Cine136Visit(false);
             coop29Starter=0;
             coop16Subject=0;
             Heist29Reset();
@@ -158,7 +176,7 @@ namespace Amherst
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
                 int by=coop28Answerer;
-                string line=(by>0?coop16Guests[by].name:coop16MyName)+" chose: "+e.Option(w.Answer);
+                string line=(by>0?coop16Guests[by].name:coop16.Peers[0].Name)+" chose: "+e.Option(w.Answer);
                 var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);
                 if(by>0&&!coop16ServerOn)Missions13Sign(line);
             }
@@ -178,6 +196,7 @@ namespace Amherst
             if(coop16Talker>=0)best=coop16Talker;else if(coop16Shooter>=0)best=coop16Shooter;
             if(!Coop16Read(best,out var who))Coop16Read(best=0,out who);
             coop16Subject=best;
+            cine132Crew|=1<<best;
             w.Travel126Driver=best;
             for(int k=0;k<e.CastCount;k++)if(coop16Carrier[k]!=best)w.Travel126OtherCarriers|=1<<k;
             if(best>0){
@@ -376,6 +395,7 @@ namespace Amherst
             if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
             remote46=(Start46)phase;leader46=leader;
             coop16MissionHeard=true;coop16MissionStamp=stamp;
+            cine136SnapshotAt=now;
             int loan=missions13LoanActor;
             if(loan>=0&&loan<e.CastCount&&(coop16ActorFlags[loan]&1)!=0)
                 Loan128Answer((coop16ActorFlags[loan]>>5)-1);
@@ -508,6 +528,7 @@ namespace Amherst
             }
             for(int i=missions13Leaving.Count-1;i>=0;i--){
                 var a=missions13Leaving[i];a.wait+=dt;
+                if(Cine132Active&&a.body==cine132Body)continue;
                 if(a.wait>8){Missions13Destroy(a.body);missions13Leaving.RemoveAt(i);}else Missions13Show(a,dt);
             }
             Missions13GiversTick(dt);
@@ -536,7 +557,7 @@ namespace Amherst
             if(what!=C16Shot&&what!=C16Air&&what!=C16Paid&&!g.server130Mission.Take(Coop16Now))return;
             if((what==C16Retry||what==C16Quit)&&r.Byte()!=0){r.Ok=false;return;}
             if((what==C16Retry||what==C16Quit)&&!Server130JobOwner(from)){
-                Coop28Sign(from,"Only the player who started the job can end or retry it.");return;
+                Coop28Sign(from,"Only "+coop16.Peers[coop29Starter].Name+" can end or retry this job.");return;
             }
             switch(what){
                 case C16Talk:{

@@ -84,16 +84,17 @@ namespace Amherst
             Guns27Empty();Guns27Stand();
             for(int run=0;run<2;run++)for(int side=0;side<4;side++){
                 if(run!=0){castHeld.Add(Key.W);castHeld.Add(Key.LeftShift);}
-                yield return Guns27Wait(run==0?.3f:.65f);
+                yield return Guns27Wait(run==0?.3f:1.12f);
                 castHeld.Clear();
+                var incoming=m10Vel;
                 float speedBefore=m10Vel.magnitude,hp=street13Health;
                 var start=player;
                 var away=Direction(bodyAngle+side*Mathf.PI*.5f);
                 Street13Blow32(Street13FighterPunch,Heading(away));
-                bool hit=m10State==M10.Stagger&&Mathf.Abs(m10Length-.26f)<.001f&&
-                    Vector2.Dot(m10Vel.normalized,away)>.99f;
+                bool hit=Street13Hit36&&Weight134Motion.Recovering&&
+                    Vector2.Dot((m10Vel-incoming).normalized,away)>.99f;
                 yield return Guns27Wait(.32f);
-                float push=Vector2.Dot(player-start,away);
+                float push=Vector2.Dot(player-start-incoming*.32f,away);
                 Fight30Check(hit&&push>.03f&&(run==0?speedBefore<.2f:speedBefore>2)&&
                     Mathf.Abs(hp-street13Health-Street13FighterPunch*Street13Tough)<.001f,
                     "one directional stagger",$"run={run} side={side} speed={speedBefore:F2} push={push:F3} cost={hp-street13Health:F2}");
@@ -140,6 +141,100 @@ namespace Amherst
             }
         }
 
+        bool hit132Measure;
+        long hit132Ticks,hit132Bytes;
+        int hit132Draws;
+        IEnumerator Hit132Probe(){
+            Guns27Empty();Guns27Stand();Hit132Clear();
+            int slot=Guns27Person(player+guns27Along*1.1f,false);
+            var f=folks[slot];
+            Guns27View(f.map,3.3f,-.4f,1.15f,43);
+            yield return Guns27Wait(.4f);
+            var start=f.map;
+            Coop29Strike(slot,0,Fight30Jab,guns27Along);
+            var h=f.hit132;
+            int plants=0;
+            float slip=0,clearance=0,lift=0;
+            var end=new WaitForEndOfFrame();
+            for(int i=0;i<120&&h!=null&&h.active&&h.age<.48f;i++){
+                yield return end;
+                if(h.rig==null||h.age<.085f||h.age>.45f)continue;
+                bool left=(h.step==0?h.lead:-h.lead)>0;
+                var leg=left?h.rig.left:h.rig.right;
+                var swing=left?h.rig.right:h.rig.left;
+                plants|=left?1:2;
+                slip=Mathf.Max(slip,Vector3.Distance(leg.ankle.position,left?h.left:h.right));
+                clearance=Mathf.Max(clearance,Mathf.Abs(leg.ankle.position.y-leg.heelHeight*f.scale-Rag10Ground(leg.ankle.position)));
+                lift=Mathf.Max(lift,swing.ankle.position.y-swing.heelHeight*f.scale-Rag10Ground(swing.ankle.position));
+            }
+            float along=Vector2.Dot(f.map-start,guns27Along);
+            Fight30Check(f.rag==null&&along>.2f&&plants==3&&slip<.045f&&clearance<.055f&&lift>.035f,
+                "hit132 two planted steps",$"travel={along:F3} feet={plants} slip={slip:F3} ground={clearance:F3} lift={lift:F3}");
+            yield return Guns27Wait(.36f);
+            if(h?.rig!=null){
+                var rig=h.rig;
+                var hand=h.side<0?rig.left.wrist:rig.right.wrist;
+                float guard=Vector3.Distance(hand.position,Vector3.Lerp(rig.left.upper.position,rig.right.upper.position,.5f));
+                Fight30Check(guard<.37f,"hit132 guards the struck ribs",$"wrist={guard:F3}");
+                yield return Fight30Picture("hit132-guard");
+                Coop29Strike(slot,0,Fight30Jab,guns27Along);
+                yield return Guns27Wait(.16f);
+                yield return end;
+                var hips=rig.pelvis.position;
+                var before=f.vel;
+                Coop29Strike(slot,0,Fight30Third,guns27Along);
+                var r=f.rag;
+                float snap=r==null?99:Vector3.Distance(hips,r.doll.now[0]);
+                float carry=r==null?0:Vector2.Dot(Move10Map(r.doll.body[0].linearVelocity)-before,guns27Along);
+                Fight30Check(snap<.015f&&carry>1&&Vector3.Dot(Hit132Push(f.hit132Fall).normalized,Hit132World(guns27Along))>.9f,
+                    "hit132 moving handoff",$"jump={snap:F4} added={carry:F2} code={f.hit132Fall}");
+                if(r!=null){
+                    yield return Fight30Settle(()=>f.rag);
+                    if(f.rag==r&&r.frozen){
+                        Rag10Rise(r);
+                        int side=r.hit132Side;
+                        yield return Guns27Wait(3.35f);
+                        Fight30Check(f.rag==null&&f.hurt,"hit132 stands and limps",$"side={side} up={f.rag==null}");
+                    }else Fight30Check(false,"hit132 settled before rise","no resting pose");
+                }
+            }else Fight30Check(false,"hit132 sampled a visible skeleton","missing rig");
+            ReleaseCamera();
+            Guns27Empty();Guns27Stand();Hit132Clear();
+            var sideway=new Vector2(-guns27Along.y,guns27Along.x);
+            var group=new Folk[7];
+            for(int i=0;i<7;i++){
+                var at=player+guns27Along*(3+(i%2)*1.4f)+sideway*((i/2-1.5f)*1.15f);
+                group[i]=folks[Guns27Person(at,false)];
+                group[i].rig=i%FolkLooks.Rigs;
+            }
+            Guns27View(player+guns27Along*3,0,-6,1.6f,51);
+            yield return Guns27Wait(.5f);
+            foreach(var member in group)Life21Impact(member,guns27Along,1,true);
+            int live=0;
+            foreach(var member in group)if(member.hit132!=null)live++;
+            yield return end;
+            hit132Ticks=hit132Bytes=hit132Draws=0;hit132Measure=true;
+            int frames=0;
+            for(;frames<100&&group[0].hit132!=null&&group[0].hit132.age<.43f;frames++)yield return end;
+            hit132Measure=false;
+            float ms=hit132Ticks*Rag10Ms/Mathf.Max(1,frames);
+            Fight30Check(live==6&&frames>1&&hit132Draws>=frames*6&&ms<.3f&&hit132Bytes==0,
+                "hit132 six stagger budget",$"active={live} frames={frames} draws={hit132Draws} mean={ms:F4} ms allocated={hit132Bytes}");
+            Hit132Clear();
+            var bump=group[0];var beforeBump=bump.map;
+            Rag10Bump(bump,Hit132World(guns27Along),1.4f);
+            yield return Guns27Wait(.52f);
+            float shift=Vector2.Dot(bump.map-beforeBump,guns27Along);
+            Fight30Check(shift>.28f&&bump.rag==null,"hit132 slow bumper stays upright",$"distance={shift:F3}");
+            Hit132Clear();ReleaseCamera();Guns27Empty();Guns27Stand();Move10Begin();
+            yield return Guns27Wait(.3f);
+            Street13Blow32(Street13FighterPunch,Heading(guns27Along));
+            bool reacted=hit132Mine!=null&&Street13Hit36;
+            yield return Guns27Wait(.46f);
+            Fight30Check(reacted&&!Street13Hit36&&!Move10Limp,"hit132 player control within half a second",$"reacted={reacted} state={m10State}");
+            Hit132Clear();Guns27Empty();
+        }
+
         IEnumerator Fight30Probe(){
             float t;
             yield return null;
@@ -162,6 +257,12 @@ namespace Amherst
             Guns27Stand();
             for(t=0;t<10&&!(folkReady&&Rag10On&&Move10Active);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Fight30Check(folkReady&&Rag10On&&Move10Active,"ready",$"folk={folkReady} rag={Rag10On} move10={Move10Active}");
+
+            if(Valley.Has("-hit132Probe")){
+                if(fight30Fails==0)yield return Hit132Probe();
+                Debug.Log($"AMHERST hit132 probe done, {fight30Fails} failed");
+                Application.Quit(fight30Fails==0?0:3);yield break;
+            }
 
             // The same press must not get through while a phone, menu or text field owns it.
             castTaps.Add(Key.Z);castTaps.Add(Key.Semicolon);castTaps.Add(Key.E);
@@ -201,10 +302,15 @@ namespace Amherst
                 Guns27Empty();Guns27Stand();
                 int slot=Guns27Person(player+guns27Along*1.1f,false);var f=folks[slot];
                 yield return Guns27Wait(.3f);
-                yield return Fight30Punch();
-                yield return Guns27Wait(.45f);
+                for(int hit=0;hit<3&&f.rag==null;hit++){
+                    Fight30Face(f.map-guns27Along*1.1f,f.map);
+                    yield return null;
+                    yield return Fight30Punch();
+                    yield return Guns27Wait(.48f);
+                }
                 yield return Fight30Settle(()=>f.rag);
-                Fight30Check(f.rag!=null,"one punch floors a passer-by",$"rag={f.rag!=null} hurt={f.guns27Hurt:F0}");
+                Fight30Check(f.rag!=null,"the combination floors a passer-by",$"rag={f.rag!=null} hurt={f.guns27Hurt:F0}");
+                float hurt132=f.guns27Hurt;
                 int afterFall=street13Serial,stomps=0;float worst=0;bool hinted=false,added=true;
                 for(int k=0;k<4&&f.rag!=null&&!Guns27Dead(f);k++){
                     yield return Fight30Settle(()=>f.rag);
@@ -217,7 +323,7 @@ namespace Amherst
                     stomps++;worst=Mathf.Max(worst,fight30Gap<0?9:fight30Gap);
                     added&=Mathf.Abs(f.guns27Hurt-had-Fight30StompHarm)<.1f;
                 }
-                Fight30Check(Guns27Dead(f)&&stomps==3&&added,"three stomps finish them, 34 each",$"stomps={stomps} hurt={f.guns27Hurt:F0} dead={Guns27Dead(f)}");
+                Fight30Check(Guns27Dead(f)&&stomps==Mathf.CeilToInt((Guns27Health-hurt132)/Fight30StompHarm)&&added,"stomps finish them, 34 each",$"stomps={stomps} hurt={f.guns27Hurt:F0} dead={Guns27Dead(f)}");
                 Fight30Check(f.street13LootId==f.id&&street13Serial==afterFall,"one payment for fall and death",$"serial={afterFall}>{street13Serial}");
                 Fight30Check(stomps>0&&worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
                 Fight30Check(hinted&&!string.IsNullOrEmpty(fight30HintText),"the hint",$"'{fight30HintText}'");
