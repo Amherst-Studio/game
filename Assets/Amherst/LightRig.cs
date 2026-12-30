@@ -48,6 +48,9 @@ namespace Amherst
         int ticket=-1;
         float since,night148DayShadow;
         Color night148DayTint;
+        ColorAdjustments night150Grade;
+        LiftGammaGain night150Fabric;
+        ShadowsMidtonesHighlights night150Shade;
         static readonly int Night148Tint=Shader.PropertyToID("_Tint");
 
         void Awake(){
@@ -60,21 +63,25 @@ namespace Amherst
             night148DayTint=sky.GetColor(Night148Tint);
             night148DayShadow=Sun.shadowStrength;
             var profile=Night.profile;
-            if(profile.TryGet<ColorAdjustments>(out var grade)){
-                grade.postExposure.Override(-.2f);
-                grade.saturation.Override(-16);
-            }
-            // Open dark fabric without adding any light to black pixels.
-            if(!profile.TryGet<LiftGammaGain>(out var fabric))fabric=profile.Add<LiftGammaGain>();
-            fabric.gamma.Override(new Vector4(1,1,1,.19f));
-            if(!profile.TryGet<ShadowsMidtonesHighlights>(out var shade))shade=profile.Add<ShadowsMidtonesHighlights>();
-            shade.shadowsStart.Override(.002f);
-            shade.shadowsEnd.Override(.018f);
-            shade.shadows.Override(new Vector4(1,1,1,.85f));
+            if(!profile.TryGet(out night150Grade))night150Grade=profile.Add<ColorAdjustments>();
+            night150Grade.postExposure.Override(-.2f);
+            if(!profile.TryGet(out night150Fabric))night150Fabric=profile.Add<LiftGammaGain>();
+            if(!profile.TryGet(out night150Shade))night150Shade=profile.Add<ShadowsMidtonesHighlights>();
+            night150Shade.shadowsStart.Override(.002f);
+            night150Shade.shadowsEnd.Override(.018f);
+            Night150Grade(0);
             RenderSettings.sun=Sun;RenderSettings.skybox=sky;
             RenderSettings.ambientMode=AmbientMode.Skybox;RenderSettings.ambientIntensity=1;
             RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;RenderSettings.reflectionIntensity=1;
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;
+        }
+        void Night150Grade(float night){
+            // The first green LUT step is already above .018. Use gamma alone after twilight.
+            night150Shade.shadows.Override(new Vector4(1,1,1,.85f*(1-night)));
+            night150Fabric.gamma.Override(new Vector4(1,1,1,Mathf.Lerp(.19f,.30f,night)));
+            night150Grade.saturation.Override(Mathf.Lerp(-16,-41,night));
+            // Fill shaded surfaces from the sky without raising black or brightening the sky itself.
+            RenderSettings.ambientIntensity=Mathf.Lerp(1,5.5f,night);
         }
         static RenderTexture Sheet(int side){
             var t=new RenderTexture(side,side,0,RenderTextureFormat.RGB111110Float){name="Sky",dimension=TextureDimension.Cube,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
@@ -89,9 +96,11 @@ namespace Amherst
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);
             float dark=Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-9,height));
+            float night=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-6,-10,height));
+            Night150Grade(night);
             Sun.intensity=day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1.5f,3,height))*open:
                 MoonIntensity*.12f*moon*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height));
-            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-1,25,height)):MoonKelvin+3500;
+            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-1,25,height)):MoonKelvin+Mathf.Lerp(3500,700,night);
             Sun.shadowStrength=Mathf.Lerp(night148DayShadow,.48f,dark);
             Night.weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(NightFrom,NightFull,height));
 
@@ -113,7 +122,8 @@ namespace Amherst
             float white=Mathf.Lerp(Mathf.Lerp(White(k),White(k+1),t),Mathf.Lerp(WhiteGrey,WhiteRain,rain)*Mathf.Lerp(.03f,1,Mathf.InverseLerp(-6,12,height)),cloud);
             // Skylight stays available under trees even when the moon is down.
             white+=dark*Mathf.Lerp(.038f,.052f,cloud);
-            sky.SetColor(Night148Tint,night148DayTint*Color.Lerp(Color.white,new Color(.75f,.87f,1),dark));
+            var skyTint=Color.Lerp(new Color(.75f,.87f,1),new Color(.94f,.97f,1),night);
+            sky.SetColor(Night148Tint,night148DayTint*Color.Lerp(Color.white,skyTint,dark));
             sky.SetFloat(Exposure,white);
             sky.SetFloat(Rotation,Mathf.Repeat(Mathf.Atan2(toSun.z,toSun.x)*Mathf.Rad2Deg-SkyTurn,360));
             Horizon=Color.Lerp(Color.Lerp(stops[k].horizon,stops[k+1].horizon,t),overcast,cloud)

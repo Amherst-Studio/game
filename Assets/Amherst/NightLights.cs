@@ -18,6 +18,7 @@ namespace Amherst
             public float height=7.6f;  // above the ground
             public float power=1,reach=8.2f,halo=.62f,pull=.45f,range=22,angle=144;
             internal float night148Kelvin;
+            internal Color night150Spectrum;
             public float lit;          // weight of the real light standing in this lamp
             public bool held;
         }
@@ -41,6 +42,7 @@ namespace Amherst
 
         // 0 by day .. 1 when the lamps are fully up. Continuous with the clock, so nothing switches.
         public static float Lamps=>Ramp(.015f,.42f,Valley.Night);
+        internal static float Night150Dark=>Ramp(.7f,1,Valley.Night);
         public static float Ramp(float a,float b,float x){float t=Mathf.Clamp01((x-a)/(b-a));return t*t*(3-2*t);}
 
         public bool Init(){
@@ -138,6 +140,7 @@ namespace Amherst
                 s.light.transform.position=lamp.lens+Vector3.down*(lamp.height<6.5f?.45f:.3f);
                 if(!snap)reassigned++;
             }
+            float intensity=Homecoming.LampLight(Mathf.Lerp(41000,46500,Night150Dark));
             for(int i=0;i<MaxLights;i++){
                 var s=slots[i];
                 float level=0;
@@ -148,8 +151,7 @@ namespace Amherst
                 bool on=level>.002f&&activeLights<MaxLights-Homecoming.ActiveLights73;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
-                // Reduce the source so Surface Cache GI sees the same cut as the pavement.
-                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(41000)*level*s.lamp.power;}
+                if(on){s.shown=level;s.light.intensity=intensity*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;
@@ -331,6 +333,7 @@ namespace Amherst
             if(height<2.5f||height>11){height=kind==0?4.7f:7.6f;lamp.ground.y=lens.y-height;}
             lamp.height=height;
             lamp.night148Kelvin=kind==0||height<6.5f?3200:3900;
+            lamp.night150Spectrum=Mathf.CorrelatedColorTemperatureToRGB(lamp.night148Kelvin);
             float low=Mathf.Clamp(height/7.6f,.55f,1);
             // Match illuminance at the pavement, including the bulb offset.
             float drop=(height-(height<6.5f?.45f:.3f))/7.3f;
@@ -509,18 +512,22 @@ namespace Amherst
             rig.drawnGlows=rig.drawnPools=0;
             float wet=Valley.Rain;
             float glow=head*(1-.2f*wet),pool=up*1.4f*(1+.15f*wet);
+            float night=NightRig.Night150Dark;
             foreach(var pair in rig.lamps){
                 var list=pair.Value;
                 for(int k=0;k<list.Length;k++){
                     var lamp=list[k];
                     if(Valley.Visible(lamp.lens,2.5f)){
-                        rig.halos.Night(lamp.lens+Vector3.down*.04f,lamp.halo,lamp.pull,0,2.6f*glow,1.75f*glow,.92f*glow);
+                        // Keep the core below the white shoulder of the tone curve.
+                        var halo=Color.Lerp(new Color(2.6f,1.75f,.92f),lamp.night150Spectrum*.82f,night)*glow;
+                        rig.halos.Night(lamp.lens+Vector3.down*.04f,lamp.halo,lamp.pull,0,halo.r,halo.g,halo.b);
                         rig.drawnGlows++;
                     }
                     if(Valley.Visible(lamp.ground,Mathf.Max(9,lamp.reach))){
                         // Where a real light stands, the painted pool almost gives way to it.
                         float p=pool*(1-lamp.lit)*Mathf.Min(lamp.power,1);
-                        rig.pools.Night(lamp.ground+Vector3.up*.17f,lamp.reach,lamp.slopeX,lamp.slopeZ,.07f*p,.047f*p,.024f*p,true);
+                        var spill=Color.Lerp(new Color(.07f,.047f,.024f),lamp.night150Spectrum*.079f,night)*p;
+                        rig.pools.Night(lamp.ground+Vector3.up*.17f,lamp.reach,lamp.slopeX,lamp.slopeZ,spill.r,spill.g,spill.b,true);
                         rig.drawnPools++;
                     }
                 }
