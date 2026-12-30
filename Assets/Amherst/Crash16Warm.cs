@@ -20,6 +20,11 @@ namespace Amherst
             // With no window the whole scene is drawn here for the first time: not this step's cost.
             if(Application.isBatchMode){yield return null;lens.Render();}
             var clock=System.Diagnostics.Stopwatch.StartNew();
+            // Give each readable body its own loading frame.
+            for(int i=0;i<2;i++){
+                Crash8Prepare(i);
+                yield return null;
+            }
             var spare=new List<UnityEngine.Object>();
             var loose=new List<Transform>();
             var carAt=car.position;
@@ -33,8 +38,6 @@ namespace Amherst
                 if(asleep)chassis.gameObject.SetActive(false);
                 crash8Touring=!touring;      // the first step sets the live body up again
                 at=lens.transform.position+lens.transform.forward*4;
-                // Everything the player's car can show: folded panels, scrapes, a cracked screen, a dead lamp.
-                crash8Blows.Enqueue(new Crash8Blow{which=touring?1:0,centre=new Vector3(.6f,.55f,2.2f),inward=Vector3.back,dv=16});
                 var shell=town.Crash8FleetShell(0);
                 if(shell!=null){
                     var bent=Instantiate(shell);spare.Add(bent);
@@ -54,9 +57,19 @@ namespace Amherst
                     spare.Add(go);loose.Add(go.transform);
                 });
             }catch(Exception e){UnityEngine.Debug.LogWarning("AMHERST crashwarm disabled: "+e.Message);}
-            while(clock.ElapsedMilliseconds<4000&&(crash8Task!=null||crash8Blows.Count>0||crash8Folds.Count>0)){
+            while(clock.ElapsedMilliseconds<4000&&(dent177Scheduled||crash8Task!=null||crash8Blows.Count>0||crash8Folds.Count>0)){
                 Crash8DamageTick();
-                if(crash8Task!=null&&!crash8Task.IsCompleted)yield return null;
+                yield return null;
+            }
+            while(!crash8Bodies[0].dent177Weld.IsCompleted||!crash8Bodies[1].dent177Weld.IsCompleted)yield return null;
+            // Exercise scheduling and the full mesh swap even when a borrowed car is selected.
+            for(int i=0;i<2;i++){
+                var box=crash8Bodies[i].dent177.solver.bounds;
+                crash8Blows.Enqueue(new Crash8Blow{which=i,dent193Warm=true,centre=new Vector3(0,.56f,box.max.z),inward=Vector3.back,dv=16});
+                do{
+                    Crash8DamageTick();
+                    yield return null;
+                }while(dent177Scheduled||crash8Task!=null||crash8Blows.Count>0);
             }
             double ready=clock.Elapsed.TotalMilliseconds;
             // Something that moves is also drawn into the motion picture, so everything shifts a little each frame.
@@ -81,7 +94,7 @@ namespace Amherst
             // All of it put back.
             car.position=carAt;
             foreach(var thing in spare)Destroy(thing);
-            crash8Seed=0;crash8DentWorst=0;car10PaintWorst=car10LoadWorst=0;
+            crash8Seed=0;crash8DentWorst=0;
             Crash8Mend();
             crash16Warm=clock.Elapsed.TotalMilliseconds;
             UnityEngine.Debug.Log($"AMHERST crash warm: {loose.Count} loose parts, {crash16Warm:F0} ms behind the card, {ready:F0} of them reading and folding");
