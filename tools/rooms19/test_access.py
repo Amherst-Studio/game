@@ -29,6 +29,16 @@ class RoomAccess(unittest.TestCase):
         (self.folder / 'cafe.npz').touch()
         self.assertEqual(pack.read_rooms(self.folder), [fade, enabled, lift])
 
+    def test_public_door_contract(self):
+        for kind in ('hinge', 'sliding'):
+            room = self.write('shop', {'way': 'walk', 'doorType': kind})
+            self.assertEqual(pack.read_rooms(self.folder), [room])
+        for bad in ({'way': 'walk'}, {'way': 'walk', 'doorType': 'lift'},
+                    {'way': 'walk', 'doorType': 'hinge', 'enabled': False}):
+            self.write('shop', bad)
+            with self.assertRaisesRegex(ValueError, 'shop.json'):
+                pack.read_rooms(self.folder)
+
     def test_unknown_or_disabled_is_never_a_fade(self):
         for access in [None, {}, {'way': 'disabled'}, {'way': 'other'},
                        {'way': 'lift', 'enabled': False}, {'way': 'fade', 'enabled': False},

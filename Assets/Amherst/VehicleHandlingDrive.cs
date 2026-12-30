@@ -34,6 +34,8 @@ namespace Amherst
         static readonly Dictionary<int,Profile> models=new Dictionary<int,Profile>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetModels()=>models.Clear();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AuditModels(){Debug.Log("AMHERST native handling registrations "+models.Count+" body IDs "+string.Join(",",models.Keys));}
         public static void Register(int key,Profile initial=Profile.Arcade)=>models.Add(key,initial);
         internal static bool TryGet(int key,out Profile initial)=>models.TryGetValue(key,out initial);
     }

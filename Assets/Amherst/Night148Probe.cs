@@ -7,6 +7,37 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood {
+        // Measure the mounted mesh independently of the light placement.
+        internal bool Porch158Find(Vector2 origin,out FrontSite22 porch,out Vector3 center){
+            porch=default;center=default;
+            float best=85*85;
+            foreach(var live in fabricLive.Values){
+                if(!live.nearShown||live.groups==null||live.front22==null)continue;
+                foreach(var group in live.groups){
+                    var kit=fabric.kits[group.kit];
+                    if(kit.name!="sconce")continue;
+                    foreach(var pose in group.poses){
+                        var mount=(Vector3)pose.GetColumn(3);
+                        float d=(new Vector2(mount.x,-mount.z)-origin).sqrMagnitude;
+                        if(d>=best)continue;
+                        var vertices=kit.lods[0].position;
+                        var bounds=new Bounds(pose.MultiplyPoint3x4(vertices[0]),Vector3.zero);
+                        foreach(var vertex in vertices)bounds.Encapsulate(pose.MultiplyPoint3x4(vertex));
+                        float gap=1;
+                        foreach(var site in live.front22){
+                            if(site.kind!=FrontKind22.Porch||site.rank<110||site.glow>0)continue;
+                            float delta=(site.at-bounds.center).sqrMagnitude;
+                            if(delta>=gap)continue;
+                            gap=delta;best=d;porch=site;center=bounds.center;
+                        }
+                    }
+                }
+            }
+            return best<85*85;
+        }
+    }
+
     public sealed partial class Homecoming
     {
         // Use live poles so a map revision cannot leave the meter over an empty sidewalk.
@@ -150,6 +181,8 @@ namespace Amherst
                     yield return Ready();
                     var forward=Direction(0);
                     var eye=origin;
+                    FrontSite22 porch=default;
+                    Vector3 porch158Center=default;
                     if(i==0||i==1||i==7){
                         var first=Night148Nearest(origin,0,100);
                         Require(first!=null,"night148 no downtown lamp");
@@ -170,7 +203,7 @@ namespace Amherst
                         }
                         Require(best<100*100,"night148 missing crossing");
                     }else if(i==3){
-                        Require(town.FrontFind22(FrontKind22.Porch,origin,out var porch),"night148 no porch");
+                        Require(town.Porch158Find(origin,out porch,out porch158Center),"night148 no mounted sconce");
                         forward=-Night148Map(porch.face).normalized;
                         eye=porch.Map-forward*6;
                     }else if(i==4)forward=across.normalized;
@@ -200,6 +233,18 @@ namespace Amherst
                         Night148Meter(image,names[i],forward);
                         File.WriteAllBytes(Path.Combine(dir,"night148-"+names[i]+".png"),image.EncodeToPNG());
                     }finally{Destroy(image);}
+                    if(i==3){
+                        float distance=Vector3.Distance(porch.at,porch158Center);
+                        Debug.Log($"NIGHT148 porch point={porch.at:F3} bounds center={porch158Center:F3} distance={distance*100:F2} cm limit=12 cm");
+                        var offset=Quaternion.AngleAxis(45,Vector3.up)*porch.face;
+                        HoldCamera(porch158Center+offset*3,porch158Center,56);CutHistory();
+                        yield return Ready();
+                        yield return end;
+                        image=CaptureView();
+                        try{File.WriteAllBytes(Path.Combine(dir,"night148-porches-side.png"),image.EncodeToPNG());}
+                        finally{Destroy(image);}
+                        Require(distance<=.12f,"night148 porch light outside fixture tolerance");
+                    }
                     // Keep the original pavement and clothing measurements unobstructed.
                     if(i==0||i==4||i==5){
                         var point=i==0?eye+forward*7:eye+forward*4.5f-side*.95f;
@@ -215,9 +260,11 @@ namespace Amherst
                     }
                     ReleaseCamera();
                 }
-                Debug.Log("NIGHT148 captured eight views");
-                foreach(int budget in new[]{NightRig.MaxLights,0})foreach(bool settled in new[]{true,false})
-                    Debug.Log("PROBE "+NightRig.Night156Handoff(budget,settled)[..4]+" night156 one lamp 80-50-80 m "+NightRig.Night156Handoff(budget,settled)[4..]);
+                Debug.Log("NIGHT148 captured nine views");
+                foreach(int budget in new[]{NightRig.MaxLights,1,0})foreach(bool settled in new[]{true,false}){
+                    string handoff=NightRig.Night156Handoff(budget,settled);
+                    Debug.Log("PROBE "+handoff[..4]+" night156 one lamp 80-50-80 m"+handoff[4..]);
+                }
             }finally{
                 Destroy(card);Destroy(paint);
                 ReleaseCamera();

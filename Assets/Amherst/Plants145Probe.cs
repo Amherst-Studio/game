@@ -134,6 +134,9 @@ namespace Amherst {
                     int frames=pass.plants145Frames;
                     Debug.Log($"WOODS156 {view} ferns={pass.woods156Ferns/frames} saplings={pass.woods156Saplings/frames} branches={pass.woods156Branches/frames} triangles={pass.woods156Triangles/frames} underCpuMs={pass.plants145Ms/frames:F3}");
                 }
+                if(view!=null&&pass==under18)Debug.Log(FormattableString.Invariant(
+                    $"VIEW171 {view} reach={gfx15Reach:F2} high={pass.lush} {pass.View171Pool} scanned={pass.view171Scanned/(double)pass.plants145Frames:F1} asked={pass.view171Asked/(double)pass.plants145Frames:F1} outerShare={pass.view171Outer:F2}"));
+                pass.view171Scanned=pass.view171Asked=0;pass.view171Outer=0;
                 pass.woods156Ferns=pass.woods156Saplings=pass.woods156Branches=pass.woods156Triangles=0;
                 pass.plants147Lawn=pass.plants145Frames=pass.plants145Calls=0;
                 pass.plants145Instances=pass.plants145Parts=0;

@@ -37,6 +37,9 @@ namespace Amherst
 
         static bool Police28Uniform(CastRig rig){
             var mid=rig.person.mid.sharedMaterials;
+            if(mid.Length==3)
+                return mid[2]&&mid[2].name=="Duty"&&mid[1]&&mid[1].name=="Patrol"&&rig.body.Find("Holster")&&
+                    rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(s=>s.name.EndsWith("_uniform")&&s.sharedMaterial&&s.sharedMaterial.name=="Carry44"&&s.sharedMesh.blendShapeCount>=4);
             return mid.Length==2&&mid[1]&&mid[1].name=="Patrol"&&rig.body.Find("Holster")&&
                 rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(s=>s.name.EndsWith("_uniform")&&s.sharedMaterial==mid[1]);
         }
@@ -77,7 +80,7 @@ namespace Amherst
                 int shell=body.Find("Holster").GetComponent<SkinnedMeshRenderer>().sharedMesh.triangles.Length/3;
                 int Cost(LOD l)=>shell+l.renderers.Sum(s=>((SkinnedMeshRenderer)s).sharedMesh.triangles.Length/3);
                 float height=hi-lo;
-                Police28Check(Police28Uniform(rig)&&rig.person.female==(slot%2==0)&&
+                Police28Check(Police28Uniform(rig)&&rig.person.female==(prefab.name!="BoPatrol"&&slot%2==0)&&
                     prefab.GetComponent<People20Rig>().skin.sharedMesh==rig.person.skin.sharedMesh&&
                     !people20.source.people.Any(p=>p.prefab==prefab||p.name==prefab.name)&&
                     height>1.46f&&height<2.04f&&bare==0&&shell>0&&Cost(lod[0])<=30000&&Cost(lod[1])<=5000,

@@ -20,6 +20,7 @@ namespace Amherst
             public float heading,want,speed,pace,scale,phase,lift,clock,think,look2,hidden,side;
             internal int poseTick71,poseFrame71;
             internal float visit71;
+            internal Rooms19Visit shop71;
             internal Vector2 curb100,guard100,otherGuard100;
             internal int slot100;
             internal float seekAgain107;
@@ -276,6 +277,7 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            if(f.shop71!=null)EndShopVisit71(f);
             Park100Release(f,false);
             Voice76.StopCivilian76(100000+f.id);
             f.poseTick71=-1;f.visit71=0;
@@ -682,9 +684,15 @@ namespace Amherst
             if(memory22!=null)try{if(TalkStand22(index,f,dt))return;}catch(System.Exception e){TalkFault22(e);}
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
             if(f.visit71>0){
-                if(Interrupted22(f)||f.state!=FolkState.Walking||f.act!=Doing.None||f.life21!=0)f.visit71=0;
+                if(Interrupted22(f)||f.state!=FolkState.Walking||f.act!=Doing.None||f.life21!=0)EndShopVisit71(f);
                 else{
                     var to=f.face-f.map;
+                    // ShopAim71 names a frontage. Only divert an existing visit
+                    // when a nearby entrance can actually take this walker.
+                    if(f.shop71==null&&to.sqrMagnitude<16&&!coop16On&&f.lead<0&&f.partner<0&&
+                        !Protected22(index,f)&&Rooms19Host.Live)
+                        f.shop71=Rooms19Host.Live.BeginVisit(f.face,f.map);
+                    if(f.shop71!=null&&StepShopVisit71(index,f,dt))return;
                     f.visit71-=dt;
                     if(to.sqrMagnitude<1.3f*1.3f||f.visit71<=0||FolkRun(f.map,to.normalized,.7f)<.7f){
                         // Browse a window. A customer can disappear inside only out of view.
@@ -826,6 +834,95 @@ namespace Amherst
             if(f.pace>.05f)f.phase=Mathf.Repeat(f.phase+moved/stride,1);
             float lift=f.state==FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None?0:folkWalks.Lift(f.map);
             f.lift=Mathf.MoveTowards(f.lift,lift,dt*.9f);
+        }
+        static void EndShopVisit71(Folk f){
+            if(f.shop71!=null&&Rooms19Host.Live)Rooms19Host.Live.EndVisit(f.shop71);
+            f.shop71=null;
+            f.visit71=0;
+        }
+
+        // Keep the street actor, id, gait and rig. Only the few steps across
+        // the entrance leave the street walk raster.
+        bool StepShopVisit71(int index,Folk f,float dt){
+            var visit=f.shop71;
+            var host=Rooms19Host.Live;
+            if(!host||!host.VisitReady(visit)){
+                EndShopVisit71(f);
+                return false;
+            }
+            var r=visit.room;
+            var here=r.Local(f.map);
+            if((!visit.leaving&&!visit.yielding&&!r.Open(Valley.Hour))||visit.blocked>1.5f){
+                if(here.y<-.4f){
+                    EndShopVisit71(f);
+                    f.want=WorldData.Heading(f.map-r.Map(0,0));
+                    f.think=.4f;
+                    f.vel=default;
+                    f.pace=0;
+                    return true;
+                }
+                // Give way by walking back, never by spawning at the exit.
+                if(!visit.leaving){
+                    visit.leaving=true;
+                    visit.yielding=false;
+                    visit.stop=Mathf.Abs(here.x)>.08f?1:0;
+                    visit.wait=0;
+                }else if(visit.blocked>10&&Hidden22(f.map,2)&&!Protected22(index,f)){
+                    FolkRemove(index);
+                    return true;
+                }else if(visit.stop==0&&visit.blocked>1.5f&&walking&&
+                    (player-f.map).sqrMagnitude<1&&r.Local(player).y<here.y){
+                    // An incoming player has only one lane. Back off to the
+                    // side of the aisle and let them through before retrying.
+                    visit.stop=1;
+                    visit.leaving=false;
+                    visit.yielding=true;
+                    visit.blocked=0;
+                    visit.wait=1;
+                }
+            }
+            var target=visit.stop==0?r.Map(0,-1.45f):r.Map(visit.stop==1?0:visit.side,1.75f);
+            var delta=target-f.map;
+            f.vel=default;
+            f.pace=0;
+            if(delta.sqrMagnitude<.01f*.01f){
+                if(visit.stop==2){
+                    f.heading=FolkTurn(f.heading,(r.heading+90*Mathf.Sign(visit.side))*Mathf.Deg2Rad,dt*4);
+                    visit.wait-=dt;
+                    if(visit.wait>0)return true;
+                    visit.leaving=true;
+                    visit.yielding=false;
+                }
+                if(visit.leaving&&visit.stop==0){
+                    EndShopVisit71(f);
+                    f.want=f.heading;
+                    f.think=.2f;
+                    return true;
+                }
+                visit.stop+=visit.leaving?-1:1;
+                return true;
+            }
+            f.want=WorldData.Heading(delta);
+            f.heading=FolkTurn(f.heading,f.want,5*dt);
+            if(Vector2.Dot(Direction(f.heading),delta.normalized)<.65f)return true;
+            var next=Vector2.MoveTowards(f.map,target,Mathf.Min(.12f,f.speed*dt));
+            bool Closer(Vector2 pos)=>(pos-next).sqrMagnitude<.5f*.5f&&(pos-next).sqrMagnitude<(pos-f.map).sqrMagnitude;
+            bool busy=walking&&Closer(player);
+            foreach(int j in NearPeople22(f.map,2)){
+                if(index!=j&&folks[j].alive&&Closer(folks[j].map)){busy=true;break;}
+            }
+            if(busy||here.y<0&&(FolkCarStep(f.map,next)||FolkBumps(f.map,next))||
+                !host.VisitStep(visit,f.map,next,dt,out float y)){
+                visit.blocked+=dt;
+                return true;
+            }
+            visit.blocked=0;
+            f.vel=(next-f.map)/dt;
+            f.pace=f.vel.magnitude/Mathf.Max(.1f,f.speed);
+            f.phase=Mathf.Repeat(f.phase+(next-f.map).magnitude/Folk9Stride(f),1);
+            f.map=next;
+            f.lift=y-data.Height(next);
+            return true;
         }
         // A step that would take someone further into a post, bin or bench.
         bool FolkBumps(Vector2 from,Vector2 to,bool shove129Crossing=false){
