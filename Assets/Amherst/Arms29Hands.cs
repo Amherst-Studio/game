@@ -285,6 +285,21 @@ namespace Amherst
                         Reach(hand.upper,hand.lower,wrist,goal,next);
                 }
             }
+            if(row79==2){
+                // Keep the grip center fixed while the wrists roll over at contact.
+                for(int pass=0;pass<4;pass++){
+                    var forearm=wrist.position-hand.lower.position;
+                    float excess=Vector3.Angle(forearm,knuckles)-56;
+                    if(excess<=.1f)break;
+                    var roll132=Quaternion.AngleAxis(Mathf.Min(28,excess),Vector3.Cross(knuckles,forearm));
+                    var next=roll132*offset;
+                    if((center-next-root).sqrMagnitude>limit*limit)break;
+                    offset=next;
+                    rotation=roll132*rotation;
+                    knuckles=roll132*knuckles;
+                    Reach(hand.upper,hand.lower,wrist,center-offset,pole);
+                }
+            }
             var fore=(wrist.position-hand.lower.position).normalized;
             var twist=rotation*Quaternion.Inverse(wrist.rotation);
             var v=Vector3.Project(new Vector3(twist.x,twist.y,twist.z),fore);
@@ -680,6 +695,7 @@ namespace Amherst
             return Hold77(rig,row,center,turn,along,eyes?0:run,aimed,reload,short79:small);
         }
         Matrix4x4 Arms29HoldTool(CastRig rig,int row,float t,float run=0){
+            if(row==2)return Bat132Hold(rig,t,run);
             ref readonly var g=ref WeaponGrip81(row);
             bool two=g.leftRadius77>0;
             var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;
@@ -737,7 +753,8 @@ namespace Amherst
                 knife20NoHead.localScale=Vector3.one*.001f;
             }
             bool held=live&&row>0&&Arms29Owns(row);
-            bool stow=live&&row==0&&poseRow70>0&&Arms29Owns(poseRow70)&&!Guns27HandsFull&&!up14&&!Shelter28Hands;
+            bool stow=live&&row==0&&poseRow70>0&&Arms29Owns(poseRow70)&&!Guns27HandsFull&&!up14&&!Shelter28Hands
+                &&(poseRow70!=2||Arms29CanHold&&!Move10Busy);
             if(stow)row=poseRow70;
             if(held&&poseRow70==0)draw77=0;
             draw77=held||stow?Mathf.MoveTowards(draw77,held?1:0,dt*5):0;
@@ -751,7 +768,7 @@ namespace Amherst
                     if(guns27Aiming)aim=shotCamera?Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),yaw*Mathf.Rad2Deg,0)*Vector3.forward:lens.transform.forward;
                     float swing=street13Swing>=0?Mathf.Clamp01(street13Swing/(row==1?Knife20SlashTime:Arms29SwingTime)):-1;
                     arms29Pose=gun?Gun77(activePerson,row,aim,arms29Aimed,arms29Run,reload,arms29Kick):
-                        Arms29HoldTool(activePerson,row,swing,arms29Run);
+                        Arms29HoldTool(activePerson,row,swing,row==2?Mathf.Max(m10Vel.magnitude,guns27Speed):arms29Run);
                     poseRow70=row;
                 }
                 Arms29Put(arms29Props,row,arms29Pose,reload,false);

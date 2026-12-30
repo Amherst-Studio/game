@@ -18,7 +18,7 @@ namespace Amherst
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Arms30ProbeBoot(){
-            if(!Valley.Has("-arms30Probe")&&!Valley.Has("-wheel70Probe")&&!Valley.Has("-grip77Probe"))return;
+            if(!Valley.Has("-arms30Probe")&&!Valley.Has("-wheel70Probe")&&!Valley.Has("-grip77Probe")&&!Valley.Has("-bat132Probe"))return;
             var go=new GameObject("arms30 probe");
             DontDestroyOnLoad(go);
             go.AddComponent<Arms30Boot>();
@@ -373,7 +373,7 @@ namespace Amherst
             var left=pose.MultiplyPoint3x4(supportPoint);
             var forward=pose.MultiplyVector(Vector3.forward).normalized;
             float scale=pose.lossyScale.x;
-            bool support=grip.leftRadius77>0&&!running;
+            bool support=grip.leftRadius77>0&&(row==2?rig.bat132.join>=1:!running);
             bool gun=!extra&&row>=Arms29.FirstGun&&row<Arms29.Count;
             void Hand77(BodySide side,bool other){
                 float radius=(other?grip.leftRadius77:grip.radius77)*scale;
@@ -854,6 +854,12 @@ namespace Amherst
             yield return Arms30Range();
             for(float t=0;t<10&&!(folkReady&&Rag10On&&Move10Active);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Arms30Check(folkReady&&Rag10On&&Move10Active&&Guns27Live,"street, people and walking on",$"folk={folkReady} rag={Rag10On} move={Move10Active}");
+            if(Valley.Has("-bat132Probe")){
+                yield return Bat132Probe();
+                Debug.Log($"AMHERST bat132 probe finished, {arms30Fails} failed");
+                Application.Quit(arms30Fails==0?0:3);
+                yield break;
+            }
             if(Valley.Has("-grip77Probe")){
                 yield return GripProbe77();
                 Debug.Log($"AMHERST grip77 probe finished, {arms30Fails} failed");

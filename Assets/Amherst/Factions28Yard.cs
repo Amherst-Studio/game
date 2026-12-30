@@ -564,11 +564,7 @@ namespace Amherst
                 if(m.arm==Faction28Arm.Bat){
                     var fighter=factions28Fighters[i];
                     float elapsed=fighter==null?float.MaxValue:Valley.Time-fighter.swingAt;
-                    ref readonly var bat=ref Arms29.Rows[2];
-                    float hit=bat.lands/bat.swing;
-                    float phase=elapsed<Factions28Brawl.WindUp?hit*elapsed/Factions28Brawl.WindUp:
-                        hit+(elapsed-Factions28Brawl.WindUp)/bat.swing;
-                    Arms29Put(arms29Props,2,Arms29HoldTool(rig,2,phase<1?phase:-1),0,false);
+                    Arms29Put(arms29Props,2,Bat132Fighter(rig,elapsed,factions28Gait[i]),0,false);
                 }else if(pistol){
                     var aim=steps.aim48>0?steps.target48:ahead;
                     float draw=steps.visible48?Mathf.SmoothStep(0,1,steps.aim48):1;

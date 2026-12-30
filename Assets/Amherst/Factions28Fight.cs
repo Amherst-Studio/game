@@ -44,8 +44,8 @@ namespace Amherst
                 (bat?PlayerBat:PlayerFist)*(armed?(support?ArmedGroup:AgainstArmed):fighting?AgainstFighter:1);
             public static int Breaks(int joined)=>(2*joined+2)/3;         // two thirds, rounded up
             public static int AttackersFor(float health)=>health<HurtUnder?AttackersHurt:Attackers;
-            // A swing started now lands after WindUp. nextLand keeps two hits on one player HitGap apart.
-            public static bool MaySwing(float now,float nextLand)=>now+WindUp>=nextLand;
+            // Reserve the hit, even when a fist and a bat start at different times.
+            public static bool MaySwing(float now,float nextLand,float wind=WindUp)=>now+wind>=nextLand;
             public static float Chance(float metres){
                 float t=(metres-10)/80;t=t<0?0:t>1?1:t;
                 return ChanceNear+(ChanceFar-ChanceNear)*t;
@@ -76,6 +76,7 @@ namespace Amherst
         // ------------------------------------------------------------ state
         sealed class Factions28Fighter{
             public float cool,wind,stagger,floor,draw,shotIn,thump;
+            internal int bat132Door=-1;
             public float hurtAt=-99,frontAt=-99,spokeAt=-99,touchAt=-99,carAt=-99,swingAt=-99,blowAt=-99,placeAt;
             public int place=-1,front=-1,shots,rank;
             public bool support;
@@ -174,7 +175,12 @@ namespace Amherst
             try{
                 for(int i=0;i<12;i++){
                     var m=factions28Members[i];var s=factions28Fighters[i];
-                    if(m.swing!=s.seenSwing){s.seenSwing=m.swing;s.swingAt=Valley.Time;}
+                    if(m.swing!=s.seenSwing){
+                        s.seenSwing=m.swing;s.swingAt=Valley.Time;
+                        // The host may have stepped again between the decision and this frame.
+                        if(!coop16Client&&m.arm==Faction28Arm.Bat&&s.wind>0)
+                            s.swingAt-=Arms29.Rows[2].lands-s.wind;
+                    }
                     if(m.blow!=s.seenBlow){s.seenBlow=m.blow;s.blowAt=Valley.Time;}
                     var f=Factions28FightBody(m);
                     if(f==null||f.near<0||f.rag!=null||m.dead||m.down||!folkPool[f.near].steps48.visible48)continue;
@@ -436,7 +442,11 @@ namespace Amherst
             if(how==Faction28Hit.Bat){
                 float interrupt=bulletHarm==0?Arms29.Rows[2].interrupt:
                     bulletHarm==(int)Arms29.Rows[3].gangHarm?Arms29.Rows[3].interrupt:0;
-                if(interrupt>0){if(s.wind>Factions28Brawl.WindUp*.5f)s.wind=0;s.stagger=Mathf.Max(s.stagger,interrupt);}
+                if(interrupt>0){
+                    float wind=m.arm==Faction28Arm.Bat?Arms29.Rows[2].lands:Factions28Brawl.WindUp;
+                    if(s.wind>wind*.5f){s.wind=0;s.swingAt=-99;s.seenSwing=m.swing;}
+                    s.stagger=Mathf.Max(s.stagger,interrupt);
+                }
             }
             if(m.down){
                 if(how==Faction28Hit.Car||!Guns27Live)return;
@@ -770,7 +780,14 @@ namespace Amherst
             // A swing that was begun is finished.
             if(s.wind>0){
                 s.wind-=dt;
-                if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
+                if(s.wind<=0&&s.bat132Door>=0){
+                    if(s.bat132Door==p&&!afoot&&!w.silent&&
+                        (Factions28Door34(w,s.rank)-m.map).sqrMagnitude<=.36f){
+                        Factions28FightHit(p,Heading(to),Factions28Brawl.PlayerThump/Street13Tough);
+                        Factions28Thump(w.map,Fight30Bat);
+                    }
+                    s.bat132Door=-1;
+                }else if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
                     Factions28FightHit(p,Heading(to),Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor,s.support));
                     Factions28Thump(w.map,Factions28FightBat(i)?Fight30Bat:Fight30Jab);
                 }
@@ -814,11 +831,12 @@ namespace Amherst
                     Factions28FightPull(p);
                 var goal=Factions28FightPlace(i,p);
                 Factions28FightStep(m,goal,d>Factions28Brawl.Close+.15f||(goal-m.map).sqrMagnitude>.09f?Factions28Brawl.Run:0,dt);
+                float wind=m.arm==Faction28Arm.Bat?Arms29.Rows[2].lands:Factions28Brawl.WindUp;
                 if(s.wind<=0&&s.cool<=0&&s.stagger<=0&&d<Factions28Brawl.StartReach&&!w.down&&!w.silent&&!factions28FightKnocked[p]
                     &&(now-s.frontAt<Factions28Brawl.SeenFor||now-s.spokeAt<Factions28Brawl.SeenFor)
-                    &&Factions28Brawl.MaySwing(now,factions28FightNextLand[p])){
-                    s.wind=Factions28Brawl.WindUp;s.cool=w.armed&&s.support?Factions28Brawl.ArmedEvery:Factions28Brawl.Every;
-                    factions28FightNextLand[p]=now+Factions28Brawl.WindUp+Factions28Brawl.HitGap;
+                    &&Factions28Brawl.MaySwing(now,factions28FightNextLand[p],wind)){
+                    s.bat132Door=-1;s.wind=wind;s.cool=w.armed&&s.support?Factions28Brawl.ArmedEvery:Factions28Brawl.Every;
+                    factions28FightNextLand[p]=now+wind+Factions28Brawl.HitGap;
                     m.swing++;
                 }
                 return;
@@ -963,8 +981,9 @@ namespace Amherst
             Factions28FightStep(m,goal,Factions28FightPace(m.map,goal),dt);
             if((door-m.map).sqrMagnitude>.6f*.6f)return;
             if(stood>3&&s.rank==0&&factions28FightPullIn[p]<=0){Factions28FightPull(p);return;}
-            if(w.silent||(s.thump-=dt)>0)return;
+            if(w.silent||(s.thump-=dt)>0||m.arm==Faction28Arm.Bat&&s.wind>0)return;
             s.thump=1.4f;m.swing++;
+            if(m.arm==Faction28Arm.Bat){s.bat132Door=p;s.wind=Arms29.Rows[2].lands;return;}
             Factions28FightHit(p,Heading(w.map-m.map),Factions28Brawl.PlayerThump/Street13Tough);
             Factions28Thump(w.map);
         }
