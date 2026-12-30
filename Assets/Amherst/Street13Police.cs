@@ -673,6 +673,7 @@ namespace Amherst
         }
         void Street13Dismiss(Street13Officer o){
             if(!o.on||o.guns27Dead&&!guns27Bury)return;      // a body stays (Guns27.cs)
+            o.hit132?.Clear();o.hit132Packet=o.hit132Fall=0;
             FootHush76(o);
             if(o.carbine81){o.carbine81=false;CloseCover81(street13Cops[o.cop]);}
             o.draw77=o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
@@ -780,6 +781,7 @@ namespace Amherst
                 else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.impact80=0;o.hits=0;street13Look_=0;}
                 return;
             }
+            if(o.hit132!=null&&o.hit132.Balancing){o.arrest=0;Street13Stand(o,0,dt);return;}
             if(Wreck31Escape(o,dt)){o.door127Side=0;return;}
             if(o.door127Side!=0){
                 if(o.clock<Door127Duration){Street13Stand(o,0,dt);return;}

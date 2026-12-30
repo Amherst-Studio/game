@@ -211,7 +211,6 @@ namespace Amherst
                 int strike76=how==Faction28Hit.ThirdFist?(harm==(int)Fight30StompHarm?Fight30Kick:Fight30Third)
                     :Arms29Tool?Arms29.Rows[arms29Held].how:how==Faction28Hit.Knife?3:0;
                 Street13Thump(folks[slot].map,strike76);
-                folks[slot].flinch=1;
                 if(how==Faction28Hit.Knife)Knife20EmitPuffs(data.World(folks[slot].map,town.WalkLift(folks[slot].map)+1.15f),0,5);
                 if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,dir,0,true,harm);
                 else Factions28Struck(i,how,Factions28Me,dir,0,true,harm);
@@ -372,7 +371,7 @@ namespace Amherst
                     if(coop16Client)Factions28NetHit(m.yard,0,i,Faction28Hit.Bump,out_,speedIn,fault);
                     else Factions28Struck(i,Faction28Hit.Bump,Factions28Me,out_,speedIn,fault);
                 }
-                if(coop16Client)return false;                // the stagger is only seen here
+                if(coop16Client)return true;
                 var next=m.map+out_*(Mathf.Max(.4f,speedIn)*Step);
                 if(!Factions28Bars(next,m.yard)&&!Factions28Road(next,m.yard)){m.map=next;folks[slot].map=next;}
                 return true;
@@ -408,6 +407,7 @@ namespace Amherst
             float now=factions28FightNow;
             if(how==Faction28Hit.Miss){Factions28Provoke(m.yard,who,false,2);return;}
             if(how==Faction28Hit.Bump){
+                Hit132Member(m,dir,how);
                 if(fault){
                     bool again=now-factions28FightBumpAt[who]<60;
                     factions28FightBumpAt[who]=now;
@@ -490,6 +490,7 @@ namespace Amherst
                     Factions28FightSay(member,"beaten");
                 }else Factions28FightSay(member,first?"struck":"hurt");
             }
+            if(!m.down&&!m.dead)Hit132Member(m,dir,how);
             Coop29GangSign(who,member,how);
             if(self)return;
             if(dies)Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);

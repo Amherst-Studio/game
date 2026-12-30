@@ -665,7 +665,10 @@ namespace Amherst
                     return;
                 }
                 f.coop29Down=Mathf.Max(0,f.coop29Down-dt);
-                if(f.coop29Down==0){f.spared=Valley.Time+1.5f;f.hurt=true;rag10Recovered++;}
+                if(f.coop29Down==0){
+                    f.spared=Valley.Time+1.5f;Hit132LimpStart(f);f.hurt=true;f.speed=.78f;f.jogger=false;
+                    rag10Recovered++;
+                }
                 return;
             }
             Vector2 before=f.map;
@@ -1144,6 +1147,7 @@ namespace Amherst
                 Vector3 at=data.World(f.map,f.lift);
                 float distance=Mathf.Sqrt(Valley.CamDistance2(at));
                 float d=Life21RigDistance(f,distance);
+                if(f.hit132!=null&&distance<18&&InView48(at)){wanted=Mathf.Max(wanted,6);d-=24;}
                 if(f.park100 is Park100Seat seat){
                     if(distance>(seat.role<2?22:12)||!InView48(at))continue;
                     if(seat.role<2)d-=18;
@@ -1205,12 +1209,14 @@ namespace Amherst
                 rig127.body.localScale=new Vector3(f.wide,f.scale,f.wide);
                 rig127.door127Scaled=false;
             }
+            if(f.hit132!=null)f.flinch=0;
             bool posed=Folk9Near(f,at,dt);
             Fix132WristStep(rig127,"Folk9Near");
             if(!posed)return false;
             if(f.faction28!=0&&!rig127.steps48.visible48){f.life21Motion=default;return true;}
             if(Life21On)Life21Body(f,rig127,dt);
             Fix132WristStep(rig127,"Life21PoseBody");
+            if(f.hit132!=null&&rig127.steps48.visible48)Hit132Pose(f.hit132,rig127,f.phase);
             Fix132BeforeGrip(f,rig127);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
             return true;

@@ -235,6 +235,7 @@ namespace Amherst
         }
         void FixedUpdate(){
             if(!ready||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            Hit132Fixed(Time.fixedDeltaTime);
             if(!coop16ServerOn)Bike29Fixed();
             p1Driving=!coop16ServerOn&&motoring;
             if(p1Driving&&(bailRoll70||bailOpen70)){

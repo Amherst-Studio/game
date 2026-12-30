@@ -230,7 +230,7 @@ namespace Amherst
             "-events128Coop",
             "-events20Probe",
             "-face127Probe", // Includes close portraits and unvoiced captions for Face132.
-            "-fight30Probe",
+            "-fight30Probe", // Add -hit132Probe for the short balance and recovery run.
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
             "-guns27Probe",

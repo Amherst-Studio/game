@@ -27,6 +27,7 @@ namespace Amherst
         sealed class Rag10Doll{
             public Transform root;                 // the rig's own transform
             public Transform hips;
+            internal Folk9Body hit132Skeleton;
             public int count;
             public readonly Transform[] bone=new Transform[Rag10Parts],end=new Transform[Rag10Parts];
             public readonly Quaternion[] rest=new Quaternion[Rag10Parts];   // bind rotation in body space
@@ -60,6 +61,8 @@ namespace Amherst
             public Folk9Body skeleton;
             public float yaw;
             public bool faceUp;
+            internal int hit132Side,hit132Bone,hit132Launch;
+            internal Vector3 hit132Impulse,hit132Point;
             public Transform head,leftHand,rightHand;
         }
         readonly Rag10Body[] rag10=new Rag10Body[Rag10Live];
@@ -204,7 +207,10 @@ namespace Amherst
         // ---------------------------------------------------------- start
         // Pose the bodies on the rig as it stands. velocity: the whole person's,
         // on top of what each limb was already doing.
-        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity,float size){
+        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity,float size,Hit132Motion hit132=null){
+            r.hit132Impulse=default;r.hit132Launch=Hit132FallCode(velocity);
+            bool sampled=hit132!=null&&hit132.rig?.body==d.root&&hit132.sample>.001f&&hit132.sample<.15f&&
+                Valley.Time-hit132.stamp<.12f;
             Rag10Size(d,female,size);
             var rigTurn=Quaternion.identity;
             for(int i=0;i<d.count;i++){
@@ -230,7 +236,9 @@ namespace Amherst
                 body.position=d.now[i];body.rotation=d.nowTurn[i];
                 body.detectCollisions=true;
                 body.linearDamping=.05f;body.angularDamping=.6f;
-                body.linearVelocity=velocity+(fresh<.2f?Vector3.ClampMagnitude(d.swing[i],3):Vector3.zero);
+                var swing=sampled?((hit132.last[i]-hit132.previous[i])-(hit132.last[0]-hit132.previous[0]))/hit132.sample:
+                    fresh<.2f?d.swing[i]:default;
+                body.linearVelocity=velocity+Vector3.ClampMagnitude(swing,3);
                 body.angularVelocity=Vector3.zero;
                 d.was[i]=d.now[i];d.wasTurn[i]=d.nowTurn[i];
             }
@@ -286,13 +294,18 @@ namespace Amherst
             r.used=r.rising=r.risen=false;r.folk=null;r.doll=null;
         }
         // ---------------------------------------------------------- the player's entry
-        Rag10Body Rag10Start(CastRig rig,int female,Vector3 velocity,Vector3 impulse,Vector3 impulseAt){
+        Rag10Body Rag10Start(CastRig rig,int female,Vector3 velocity,Vector3 impulse,Vector3 impulseAt,Hit132Motion hit132=null){
             if(!Rag10On)return null;
             var r=Rag10Free();if(r==null)return null;
             var d=Rag10DollFor(rig);if(d==null)return null;
             r.folk=null;r.hitSpeed=velocity.magnitude;r.hard=false;
-            r.skeleton=new Folk9Body(folk9Library,female,rig.body,rig.named);
-            Rag10Activate(r,d,female,velocity,rig.WorldSize);
+            r.skeleton=d.hit132Skeleton??=new Folk9Body(folk9Library,female,rig.body,rig.named);
+            if(hit132==null&&rig==activePerson)hit132=hit132Mine;
+            if(hit132?.cop!=null&&hit132.sample>.001f&&hit132.sample<.15f&&Valley.Time-hit132.stamp<.12f){
+                var carried=(hit132.last[0]-hit132.previous[0])/hit132.sample;
+                velocity+=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(carried,Vector3.up),4);
+            }
+            Rag10Activate(r,d,female,velocity,rig.WorldSize,hit132);
             if(impulse!=Vector3.zero){
                 int near=0;float best=1e9f;
                 for(int i=0;i<d.count;i++){float m=(d.body[i].worldCenterOfMass-impulseAt).sqrMagnitude;if(m<best){best=m;near=i;}}
@@ -461,20 +474,23 @@ namespace Amherst
             var d=r.doll;
             r.at[key]=d.hips.position;r.turn[key]=d.hips.rotation;
         }
-        // Face up: sit up, gather the legs, stand. Face down: onto hands and knees first.
+        // Roll off the low elbow, sit up, or push off both palms.
         void Rag10Rise(Rag10Body r){
             if(r==null||!r.used||r.rising)return;
             if(r.loose){r.age=99;Rag10Settle(0);}
             var d=r.doll;
+            Rag10Pose(r);
             Rag10Park(r);                      // the bodies are not needed while they get up
             d.hips.SetPositionAndRotation(d.now[0],d.nowTurn[0]*d.rest[0]);
             Rag10KeepKey(r,0);
             var chest=d.nowTurn[2]*Vector3.forward;
             r.faceUp=chest.y>0;
+            var shoulder=d.nowTurn[2]*Vector3.right;
+            r.hit132Side=Mathf.Abs(shoulder.y)>.58f&&Mathf.Abs(chest.y)<.55f?(shoulder.y<0?1:-1):0;
             var along=r.head.position-d.now[0];along.y=0;
             if(along.sqrMagnitude<.04f)along=d.root.forward;
             along.Normalize();
-            var forward=r.faceUp?-along:along;
+            var forward=r.hit132Side!=0?Vector3.ProjectOnPlane(chest,Vector3.up).normalized:r.faceUp?-along:along;
             var side=Vector3.Cross(Vector3.up,forward);
             r.yaw=Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg;
             var spot=d.now[0];
@@ -486,7 +502,17 @@ namespace Amherst
             d.root.SetPositionAndRotation(new Vector3(spot.x,ground,spot.z),turn);
             pose.Begin();pose.Add(set["idle_neutral_01"],.1f,1);pose.Apply(r.skeleton);
             var up=Vector3.up;
-            if(r.faceUp){
+            if(r.hit132Side!=0){
+                var low=side*r.hit132Side;
+                int hand=r.hit132Side<0?0:1;
+                d.hips.position=new Vector3(spot.x,ground+.22f,spot.z);
+                Rag10Limbs(r,up*.72f+low*.55f+forward*.27f,up,forward*.7f+up*.24f,-up-forward*.31f,
+                    forward*.58f-up*.45f,-up+forward*.35f,side,.24f);
+                Rag10Aim(d.bone[10+hand],d.bone[12+hand],low*.3f-up);
+                Rag10Aim(d.bone[12+hand],d.end[12+hand],-up+forward*.42f);
+                Rag10Aim(d.bone[4+hand],d.bone[6+hand],forward+low*.52f-up*.18f);
+                Rag10Aim(d.bone[6+hand],d.bone[8+hand],-forward*.6f-low*.7f-up*.22f);
+            }else if(r.faceUp){
                 d.hips.position=new Vector3(spot.x,ground+.14f,spot.z);
                 Rag10Limbs(r,(up-forward*.12f),(up+forward*.1f),forward*.72f+up*.7f,forward*.45f-up*.9f,
                     -forward*.45f-up*.9f,-forward*.15f-up,side,.22f);

@@ -316,7 +316,10 @@ namespace Amherst
             };
             p.generation124=coop16Client?0:coop16Gen[Coop16Me];
             p.parkDeck124=(street13Other?street13OwnDeck:parkFloor)!=null;
-            if(foot&&(flags&F16Down)!=0)p.pace=playerHit80;
+            if(foot&&(flags&F16Down)!=0){
+                p.pace=playerHit80;
+                p.stride=m10Doll?.hit132Launch??0;
+            }
             p.race=Coop16RaceNow(out p.gate)+1;
             if(active72&&foot){p.speed=0;p.pace=p.run=0;p.pose=new Coop29Pose{aim=90};}
             else Coop29SendPose(ref p.pose);
@@ -780,7 +783,8 @@ namespace Amherst
             rig.body.SetPositionAndRotation(at,facing);
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
-                g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
+                var launch=Hit132Push(Mathf.RoundToInt(g.stride*255));
+                g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,launch!=default?launch:turn*Vector3.forward*g.speed,default,default);
                 int code80=Mathf.RoundToInt(g.pace*255);
                 if(code80<96)Hit80(g.coop29Fall,g.person,code80,false);
                 if(g.coop29Fall==null){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
@@ -831,7 +835,7 @@ namespace Amherst
             if(water){rig.steps48.Clear48();rig.idle.Apply(g.idle/rig.idle.duration);}
             else if(g.pose.pose==16)rig.steps48.Clear48();
             else FolkSteps48(rig,g.idle,dt,Mathf.Abs(g.speed),stride:g.stride,
-                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
+                grounded:!(g.pose.pose is 11 or 12 or 13 or 27 or Coop29PronePose),action:g.pose.pose==28&&g.pose.aim is >=1 and <=64?0:g.pose.pose,fraction:g.pose.phase/255f,guest:true);
             Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,point,g.at,facing,wet?level:g.at.y,g.pose.pose,dt);
         }
         // ------------------------------------------------------------ riding along
