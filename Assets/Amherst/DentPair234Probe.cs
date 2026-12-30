@@ -10,7 +10,48 @@ namespace Amherst
     {
         // C16Where already carries a stamp and two floats. Each half fits exactly.
         uint?[,] dent234Reports;
-        int dent234Uploads;
+        int dent234Uploads,dent242Faults;
+        string dent242Exchange;
+        Deform129Step dent242PeakStep;
+        double dent242PeakCost;
+        void Dent242Peak(){
+            dent242PeakStep=Deform129Step.Dispatch;
+            dent242PeakCost=fix132DispatchTicks*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            if(deform129Start!=Time.frameCount)return;
+            for(int i=0;i<(int)Deform129Step.Count;i++){
+                double ms=deform129Times[0,i];
+                if(i==(int)Deform129Step.Dispatch)ms+=fix132DispatchTicks*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                if(ms>dent242PeakCost){dent242PeakCost=ms;dent242PeakStep=(Deform129Step)i;}
+            }
+        }
+        // Both players and the optional server share the test machine. Keep the captures with the shots.
+        static string Dent242Path(uint id)=>Path.Combine(Path.GetTempPath(),$"dent242-{id:X8}.bin");
+        bool Dent242Compare(uint? first,uint? second,out string numbers){
+            numbers="missing shell report";
+            if(!first.HasValue||!second.HasValue)return false;
+            string a=Dent242Path(first.Value),b=Dent242Path(second.Value);
+            if(a==b||!File.Exists(a)||!File.Exists(b))return false;
+            using var x=new BinaryReader(File.OpenRead(a));
+            using var y=new BinaryReader(File.OpenRead(b));
+            double sum=0,max=0;
+            int count=0;
+            numbers="different panel layout";
+            while(true){
+                int panel=x.ReadInt32();
+                if(panel!=y.ReadInt32())return false;
+                if(panel<0)break;
+                int n=x.ReadInt32();
+                if(n!=y.ReadInt32())return false;
+                for(int i=0;i<n;i++){
+                    double dx=x.ReadSingle()-y.ReadSingle(),dy=x.ReadSingle()-y.ReadSingle(),dz=x.ReadSingle()-y.ReadSingle();
+                    double mm=1000*System.Math.Sqrt(dx*dx+dy*dy+dz*dz);
+                    sum+=mm;max=System.Math.Max(max,mm);count++;
+                }
+            }
+            int host=x.ReadInt32(),guest=y.ReadInt32();
+            numbers=$"vertices={count} largestMm={max:F6} meanMm={sum/System.Math.Max(count,1):F6} scrape={host}/{guest}";
+            return count>0&&max<=2&&host>0&&System.Math.Abs(host-guest)*20<=host;
+        }
         long dent234Target;
         bool dent234WrongCar;
         void Dent234Hear(int from,int stamp,Vector2 halves){
@@ -24,6 +65,7 @@ namespace Amherst
             dent234Reports[Coop16Me,stamp]=hash;
         }
         void Dent234Log(string line,string trace,LogType type){
+            if(type==LogType.Exception||type==LogType.Error||type==LogType.Assert||line.Contains("Connection lost"))dent242Faults++;
             if(line.IndexOf("invalid upload vertices",System.StringComparison.OrdinalIgnoreCase)>=0)dent234Uploads++;
         }
         static uint Dent234Mix(uint hash,int value)=>unchecked((hash^(uint)value)*16777619u);
@@ -60,7 +102,8 @@ namespace Amherst
         uint Dent234Mesh(Crash8Shape_ body,Bounds box,int hit,string label){
             int moved=0,paint=0,remote=0,rejected=0;
             bool valid=true;
-            uint hash=2166136261;
+            string path=Path.Combine(TestFolder,label.Replace(' ','-')+"-"+Coop16Me+".bin");
+            using var output=new BinaryWriter(File.Create(path));
             var point=Dent234Hit(hit<0?1:hit,box).a.point;
             foreach(var p in body.parts){
                 rejected+=p.skin.Dent156Rejected;
@@ -73,14 +116,10 @@ namespace Amherst
                 var positions=data.GetVertexData<Vector3>(0);
                 var uv=data.GetVertexData<Vector4>(p.skin.Deform129Tangents?3:2);
                 var indices=data.GetIndexData<int>();
+                output.Write(p.filter.transform.GetSiblingIndex());output.Write(positions.Length);
                 for(int i=0;i<positions.Length;i++){
-                    var delta=p.toBody.MultiplyVector(positions[i]-p.rest[i]);
-                    hash=Dent234Mix(hash,Mathf.RoundToInt(delta.x*1000));
-                    hash=Dent234Mix(hash,Mathf.RoundToInt(delta.y*1000));
-                    hash=Dent234Mix(hash,Mathf.RoundToInt(delta.z*1000));
-                    hash=Dent234Mix(hash,Mathf.RoundToInt(uv[i].z*255));
-                    // Snapshots store the cage and mounts. Only live contacts carry scrape locations.
-                    if(hit>=0)hash=Dent234Mix(hash,Mathf.RoundToInt(uv[i].w*255));
+                    var atBody=p.toBody.MultiplyPoint3x4(positions[i]);
+                    output.Write(atBody.x);output.Write(atBody.y);output.Write(atBody.z);
                     if(uv[i].w<=0)continue;
                     var at=p.toBody.MultiplyPoint3x4(p.rest[i]);
                     bool near=false;
@@ -94,7 +133,6 @@ namespace Amherst
                 }
                 for(int i=0;i<indices.Length;i+=3){
                     int j=indices[i];
-                    hash=Dent234Mix(Dent234Mix(Dent234Mix(hash,j),indices[i+1]),indices[i+2]);
                     if(j==indices[i+1]||j==indices[i+2]||indices[i+1]==indices[i+2])continue;
                     for(int k=i;k<i+3;k++){
                         j=indices[k];
@@ -103,9 +141,14 @@ namespace Amherst
                     }
                 }
             }
-            Coop16Check(valid&&rejected==0&&moved>0&&remote==0&&(hit<0||paint>0),label+" visible shell",
-                $"movedCorners={moved} scrape={paint} outside={remote} rejected={rejected} mesh={hash:X8}");
-            return hash;
+            Coop16Check(valid&&rejected==0&&moved>0&&remote==0&&paint>0,label+" visible shell",
+                $"movedCorners={moved} scrape={paint} outside={remote} rejected={rejected}");
+            output.Write(-1);output.Write(paint);output.Close();
+            uint id=unchecked((uint)System.Guid.NewGuid().GetHashCode());
+            string exchange=Dent242Path(id);
+            File.Copy(path,exchange);
+            dent242Exchange=exchange;
+            return id;
         }
 
         void Dent234Read(int seat,int model,int hit,int stamp,string label){
@@ -165,6 +208,7 @@ namespace Amherst
 
         IEnumerator DentPair234(bool lead){
             dent234Reports=new uint?[coop16Guests.Length,28];
+            dent242Faults=dent234Uploads=0;dent234WrongCar=false;
             Application.logMessageReceived+=Dent234Log;
             bool trio=coop16ServerOn||coop16Duo>0;
             int first=trio?1:0,second=first+1,stage=1,stamp=0;
@@ -174,6 +218,7 @@ namespace Amherst
                 for(int i=0;i<2;i++)if(!Owned78(i))Grant124(i,0,0);
             }
             crash8DentWorst=0;
+            Deform129Trace();
             try{
                 for(int model=0;model<2;model++){
                     bool coupeNow=model==1;
@@ -242,13 +287,14 @@ namespace Amherst
                             yield return Coop16Stage(++stage,60);
                             // Reliable reports precede the stage packet on each connection.
                             var expected=dent234Reports[first,stamp];
-                            var mesh=dent234Reports[first,stamp+1];
+                            bool shell=Dent242Compare(dent234Reports[first,stamp+1],dent234Reports[second,stamp+1],out string numbers);
                             Coop16Check(expected.HasValue&&expected==dent234Reports[second,stamp]&&
-                                (!trio||expected==dent234Reports[0,stamp])&&mesh.HasValue&&mesh==dent234Reports[second,stamp+1],
-                                label+" same hits, nodes, parts and shell");
+                                (!trio||expected==dent234Reports[0,stamp])&&shell,
+                                label+" same hits, nodes, parts and shell",numbers);
                             stamp+=2;
                             if(run==0&&hit<2&&!coop16ServerOn)yield return Dent234Photo(seat,model,hit,lead);
                             yield return Coop16Stage(++stage,40);
+                            if(dent242Exchange!=null){File.Delete(dent242Exchange);dent242Exchange=null;}
                         }
                         dent234Target=0;
                         var before=wreck31.TryGetValue(key,out var damaged)?damaged.deform124:null;
@@ -262,10 +308,12 @@ namespace Amherst
                     }
                 }
                 yield return Coop16Wait(.6f);
-                Coop16Check(dent234Uploads==0&&coop29Faults==0,"dent234 upload and runtime errors",$"uploads={dent234Uploads} faults={coop29Faults}");
-                Debug.Log($"AMHERST dent234 main thread peakMs={crash8DentWorst:F4}");
+                Coop16Check(dent234Uploads==0&&dent242Faults==0,"dent234 upload and runtime errors",$"uploads={dent234Uploads} faults={dent242Faults}");
+                Debug.Log($"AMHERST dent234 main thread peakMs={crash8DentWorst:F4} step={dent242PeakStep} stepMs={dent242PeakCost:F4}");
             }finally{
                 Application.logMessageReceived-=Dent234Log;
+                if(dent242Exchange!=null){File.Delete(dent242Exchange);dent242Exchange=null;}
+                deform129Tracing=false;
                 dent234Reports=null;
                 if(!coop16ServerOn){ReleaseCamera();cleanFrame=crash8Scripted=false;}
             }

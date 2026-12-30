@@ -620,21 +620,23 @@ namespace Amherst
             [WriteOnly] internal NativeArray<Vector4> next;
             [WriteOnly] internal NativeArray<int> dirty;
             internal Matrix4x4 frame;
-            internal Homecoming.Crash8Blow hit;
+            internal Deform124Patch marks;
             public void Execute(){
-                float strength=hit.scrape?.58f:math.clamp((hit.dv-1)/11,0,.99f);
-                float reach=.36f+.15f*strength;
-                float3 along=math.normalizesafe((float3)hit.slide,math.abs(hit.inward.z)>.7f?new float3(1,0,0):new float3(0,0,1));
                 int changed=0;
                 for(int i=0;i<rest.Length;i++){
                     var uv=shown[i];
                     if(vertices[i].dent208Paint){
-                        float3 rel=frame.MultiplyPoint3x4(rest[i])-hit.centre;
-                        float axis=math.dot(rel,along);
-                        float t=math.saturate(1-(math.lengthsq(rel)-.62f*axis*axis)/(reach*reach));
+                        float3 at=frame.MultiplyPoint3x4(rest[i]);
                         float depth=math.length((float3)frame.MultiplyVector(work[i]-rest[i]));
                         uv.z=math.saturate((depth-.026f)*8);
-                        uv.w=math.max(uv.w,strength*t*t*(3-2*t));
+                        for(int j=0;j<marks.count;j++){
+                            var mark=marks[j];
+                            float reach=.36f+.15f*mark.dv;
+                            float3 rel=at-(float3)mark.point;
+                            float axis=math.dot(rel,(float3)mark.inward);
+                            float t=math.saturate(1-(math.lengthsq(rel)-.62f*axis*axis)/(reach*reach));
+                            uv.w=math.max(uv.w,mark.dv*t*t*(3-2*t));
+                        }
                         if(uv.z!=shown[i].z||uv.w!=shown[i].w)changed=1;
                     }
                     next[i]=uv;
@@ -642,9 +644,16 @@ namespace Amherst
                 dirty[0]=changed;
             }
         }
-        internal JobHandle Dent208Paint(Homecoming.Crash8Blow hit){
+        // Reuse the four contacts for paint centers, stroke axes and opacity.
+        internal static Deform124Contact Dent242Mark(Homecoming.Crash8Blow hit)=>new Deform124Contact{
+            point=hit.centre,dv=hit.scrape?.58f:math.clamp((hit.dv-1)/11,0,.99f),
+            inward=math.normalizesafe((float3)hit.slide,math.abs(hit.inward.z)>.7f?new float3(1,0,0):new float3(0,0,1))
+        };
+        internal JobHandle Dent208Paint(Homecoming.Crash8Blow hit)=>
+            Dent242Paint(new Deform124Patch{count=1,a=Dent242Mark(hit)});
+        internal JobHandle Dent242Paint(Deform124Patch marks){
             if(dent208Paint)pending=new Dent208PaintJob{rest=rest,work=work,vertices=dent151Vertices,
-                shown=dent208Shown,next=dent208Next,dirty=dent208Dirty,frame=frame126,hit=hit}.Schedule(pending);
+                shown=dent208Shown,next=dent208Next,dirty=dent208Dirty,frame=frame126,marks=marks}.Schedule(pending);
             return pending;
         }
         internal bool Dent208Upload(Mesh target,ref int at){

@@ -80,7 +80,7 @@ namespace Amherst
             Material lens=null;
             if(which==1)coachwork.TryGetValue(4,out lens);else finish.TryGetValue(14,out lens);
             var root=Crash8BodyRoot(which);made.root=root;
-            void Add(Transform body,MeshFilter filter){
+            void Add(MeshFilter filter){
                 var view=filter.GetComponent<MeshRenderer>();
                 if(view==null||filter.sharedMesh==null)return;
                 Mesh copy;
@@ -88,8 +88,10 @@ namespace Amherst
                 if(source.TryGetValue(stock.name,out var fresh)){copy=fresh;source.Remove(stock.name);}
                 else if(stock.isReadable)copy=Instantiate(stock);
                 else return;
+                // World space loses precision across spawns. These panels are direct children.
+                var t=filter.transform;
                 var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,
-                    toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
+                    toBody=Matrix4x4.TRS(t.localPosition,t.localRotation,t.localScale),materials=view.sharedMaterials};
                 var box=Deform124Measure(part);
                 var m=view.sharedMaterial;
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
@@ -104,11 +106,11 @@ namespace Amherst
             }
             foreach(Transform child in root){
                 var filter=child.GetComponent<MeshFilter>();
-                if(filter!=null)Add(root,filter);
+                if(filter!=null)Add(filter);
             }
             if(which==0&&gtLamps!=null)foreach(Transform child in gtLamps){
                 var filter=child.GetComponent<MeshFilter>();
-                if(filter!=null)Add(gtLamps,filter);
+                if(filter!=null)Add(filter);
             }
             // Whatever was read but not on the body (wheels, steering wheel) is not kept.
             foreach(var rest in source.Values)Destroy(rest);

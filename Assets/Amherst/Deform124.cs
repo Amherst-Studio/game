@@ -136,6 +136,17 @@ namespace Amherst
         // their events in order and never share mutable skin buffers with another job.
         sealed class Deform124State {
             internal Solver.Result result;
+            internal Deform124Patch dent242Marks;
+            internal void Dent242Remember(Crash8Blow blow){
+                var mark=Deform124Skin.Dent242Mark(blow);
+                if(!Dent242Valid(mark,bounds))return;
+                if(dent242Marks.count==4){
+                    dent242Marks.a=dent242Marks.b;dent242Marks.b=dent242Marks.c;dent242Marks.c=dent242Marks.d;
+                    dent242Marks.count--;
+                }
+                dent242Marks[dent242Marks.count]=mark;
+                dent242Marks.count++;
+            }
             internal int meshBytes;
             internal Deform124Worker running;
             internal Crash8Shape_ shape;
@@ -212,6 +223,7 @@ namespace Amherst
                 int which=Deform124Model(r.car.key);
                 if(which>=0)state.shape??=crash8Bodies[which];
                 if(state.shape==null||!state.shape.personal){Deform124Stop(w);return;}
+                state.Dent242Remember(e.scrape);
                 state.shape.hits++;w.phase=3;
                 foreach(var p in state.shape.parts)if(p.paint)
                     w.handle=JobHandle.CombineDependencies(w.handle,p.skin.Dent208Paint(e.scrape));
@@ -277,6 +289,7 @@ namespace Amherst
                 float dv=0;
                 for(int k=0;k<patch.count;k++)dv+=patch[k].dv;
                 w.mark=new Crash8Blow{centre=patch.a.point,inward=patch.a.inward,dv=dv};
+                r?.deform124.Dent242Remember(w.mark);
                 if(!coop16Client&&!d.Burning&&!d.exploded){
                     int flats=d.Flats;
                     for(int i=0;i<4;i++){
@@ -383,7 +396,8 @@ namespace Amherst
                     var p=shape.parts[w.cursor++];
                     Deform129Mark(Deform129Step.Bend);
                     if(p!=w.deform129Lead&&!(p.paint&&shape.dent208Welds.IsCreated))p.skin.Schedule(w.job,w.steel126);
-                    var bent=p.skin.Dent208Paint(w.mark);
+                    // Restore paint without applying the impact forces again.
+                    var bent=w.job.patch.count==0?p.skin.Dent242Paint(state.dent242Marks):p.skin.Dent208Paint(w.mark);
                     Deform129Mark(Deform129Step.Cut);
                     if(w.cutNeeded126&&(shape.fleet||p.glass||p.paint||p.lens||p.bounds.max.z>w.steel126.length-.32f||
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
@@ -523,8 +537,14 @@ namespace Amherst
         // Dispatch is timed by the impact probe. Both paths share the same frame limit.
         long deform129Spent,fix132DispatchTicks;
         long Fix132DentLeft=>Stopwatch.Frequency*3/10000-deform129Spent-fix132DispatchTicks;
-        void Fix132DentPeak()=>crash8DentWorst=System.Math.Max(crash8DentWorst,
-            (deform129Spent+fix132DispatchTicks)*1000.0/Stopwatch.Frequency);
+        void Fix132DentPeak(){
+            double ms=(deform129Spent+fix132DispatchTicks)*1000.0/Stopwatch.Frequency;
+            if(ms<=crash8DentWorst)return;
+            crash8DentWorst=ms;
+#if AMHERST_TESTS
+            if(dent234Reports!=null)Dent242Peak();
+#endif
+        }
         bool Fix132DentClock(int frame){
             if(deform124Frame==frame)return false;
             deform124Frame=frame;deform129Spent=fix132DispatchTicks=0;
@@ -580,10 +600,10 @@ namespace Amherst
                 JobHandle.ScheduleBatchedJobs();
             }
             deform129Spent+=crash8Watch_.ElapsedTicks;
-            Fix132DentPeak();
 #if AMHERST_TESTS
             Deform129EndFrame(deform129Spent*1000.0/Stopwatch.Frequency);
 #endif
+            Fix132DentPeak();
         }
         void Deform124Drain(Wreck31Record r,bool visuals=false){
             if(r.deform124==null)return;
@@ -637,13 +657,16 @@ namespace Amherst
             return r.damage.deform124;
         }
         void Deform124Restore(Wreck31Record r,byte[] bytes){
-            if(bytes==null||bytes.Length!=Deform124Bytes)return;
-            for(int i=0;i<Solver.Count*6;i+=2)if(Mathf.Abs(Deform124ReadMm(bytes,i))>.921f){
-                r.damage.deform124=null;return;
-            }
+            if(bytes!=null&&bytes.Length==Deform124Bytes&&!Dent242Restore(r,bytes,default))r.damage.deform124=null;
+        }
+        bool Dent242Restore(Wreck31Record r,byte[] bytes,Deform124Patch marks){
+            // Reject a bad network snapshot before replacing the previous shell.
+            for(int i=0;i<Solver.Count*6;i+=2)if(Mathf.Abs(Deform124ReadMm(bytes,i))>.921f)return false;
             Deform124Release(r);
             r.damage.deform124=bytes;
             Deform124Queue(r,default);
+            r.deform124.dent242Marks=marks;
+            return true;
         }
         void Deform124Release(Wreck31Record r){
             var state=r.deform124;
