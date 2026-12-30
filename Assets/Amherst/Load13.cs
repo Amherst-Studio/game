@@ -45,7 +45,13 @@ namespace Amherst {
             Hitch130Backlog=157,Hitch130Covered=158,Hitch130Uncovered=159,
             Hitch131Early=160,Hitch131Control=161,Hitch131Car=162,Hitch131Walker=163,Hitch131View=164,
             Hitch131After=165,Hitch131Roads=166,Hitch131HudBefore=167,Hitch131HudAfter=168,
-            Hitch131Front=169,Hitch131Upload=170,Hitch131Posts=171,Hitch131Garage=172,Hitch131Soles=173,Count=174;
+            Hitch131Front=169,Hitch131Upload=170,Hitch131Posts=171,Hitch131Garage=172,Hitch131Soles=173,
+#if AMHERST_TESTS
+            Flight259ToStream=174,Flight259Apron=175,Flight259Gather=176,Flight259Publish=177,
+            Flight259Paving=178,Flight259Renderer=179,Flight259Scan=180,Flight259Resume=181,Count=182;
+#else
+            Count=174;
+#endif
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -67,7 +73,12 @@ namespace Amherst {
             "uploadOther","newBuffer","newSmall","queued","coldKit","pending","backlog","farCovered","uncovered",
             "before-controls","controls-to-tick","vehicle-pose","walker-door-start","finish-walk-camera",
             "camera-to-late","street-roads","late-to-gear-hud","late-after-gear-hud",
-            "pit-shop-fronts","landmark-upload","stand-posts","garage-ground","footing-to-aim"};
+            "pit-shop-fronts","landmark-upload","stand-posts","garage-ground","footing-to-aim"
+#if AMHERST_TESTS
+            ,"late-to-stream","door-apron","solid-gather","solid-publish","paving-buffers","paving-renderer",
+            "Step162Aprons-scan","Switch30Run-MoveNext"
+#endif
+        };
 #if AMHERST_TESTS
         static long hitch131Bytes,hitch131Reads,hitch131Cursor,hitch131Arrays;
         static int hitch131Section;
@@ -162,7 +173,11 @@ namespace Amherst {
                     Hitch131Start(Hitch131Car,Stopwatch.GetTimestamp());
                 }else if(k==Late){
                     Hitch131Step(Hitch131After,0,from);
-                }else if(k==Stream)Hitch131Start(Hitch131Roads,Stopwatch.GetTimestamp());
+                    Hitch131Start(Flight259ToStream,Stopwatch.GetTimestamp());
+                }else if(k==Stream){
+                    Hitch131Step(Flight259ToStream,0,from);
+                    Hitch131Start(Hitch131Roads,Stopwatch.GetTimestamp());
+                }
             }
 #endif
             Ms[k]+=Busy?(Cycles()-from)*CyclesToMs():(Stopwatch.GetTimestamp()-from)*Scale;Calls[k]++;

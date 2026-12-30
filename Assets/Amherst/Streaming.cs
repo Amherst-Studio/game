@@ -171,6 +171,7 @@ namespace Amherst {
             }
         }
         void ReleaseStream(){
+            if(flight259Points.IsCreated)flight259Points.Dispose();
             Intro32Release();
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
@@ -478,7 +479,10 @@ namespace Amherst {
             }
             return StreamRingCore(player,center,jump,covered);
         }
+        int flight259Upload=-1;
+        internal bool Flight259Busy=>flight259Upload==Time.frameCount;
         void PublishBlock49(Vector2Int key,Vector2 player,bool slice){
+            if(host!=null&&host.Flying44)flight259Upload=Time.frameCount;
             long start=Load13.Begin();
             // The inner ring must have real ground before the next physics step. A flight touches no ground.
             slice&=Distance(previous,key)>1||host!=null&&host.Flying44;
@@ -538,8 +542,11 @@ namespace Amherst {
             // Ground beside the player never waits for the steps of a tile farther out.
             bool beside=ground&&!float.IsInfinity(best)&&Distance(center,next)<=1;
             if(building49!=null&&beside)PublishBlock49(building49.tile.cell,player,false);
+            // Keep the current loan through the cut. Reads and ground contacts still advance.
+            bool hold259=slice&&host!=null&&host.Flight259Cut;
+            if(hold259)best=float.PositiveInfinity;
             if(building49!=null){
-                PublishBlock49(building49.tile.cell,player,slice);
+                if(!hold259)PublishBlock49(building49.tile.cell,player,slice);
             }else if(covered&&retiring.Count>0){
                 double until=Time.realtimeSinceStartupAsDouble+.003;
                 do{
@@ -567,11 +574,16 @@ namespace Amherst {
                 }
                 if(nextOut<0&&edge44>=0&&gap44>144*144)nextOut=edge44;
                 if(nextOut>=0){
+                    bool rising=host!=null&&host.Flying44&&host.Switch30Landing31&&!landing44&&slice;
+                    double began=rising?Time.realtimeSinceStartupAsDouble:0;
                     long t13=Load13.Begin();
                     Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
                     Load13.End(Load13.Retire,t13);
                     // Start in the vacated slot so each extra slice need not delay the rest of the row.
                     if(ground&&(beside||!flush))PublishBlock49(next,player,!beside);
+                    // Use cheap retirements on the climb to get outer landmarks ahead of the crossing.
+                    else if(rising&&!flush&&Time.realtimeSinceStartupAsDouble-began<.00035)
+                        PublishBlock49(next,player,true);
                 }
             }else if(!float.IsInfinity(best)&&(!flush||!slice||beside)){
                 PublishBlock49(next,player,slice);

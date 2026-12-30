@@ -9,6 +9,17 @@ using Object=UnityEngine.Object;
 using static Amherst.WorldData;
 
 namespace Amherst {
+    sealed partial class Hitch36 {
+        internal void Flight259Phase(ref Homecoming.Flight259Peak peak){
+            for(int i=0;i<stepNames.Count;i++){
+                string label=stepNames[i];
+                // Rendering ends after the end-of-frame sample.
+                if(label=="scripts")peak.update=stepMs[i];
+                else if(label=="lateScripts")peak.late=stepMs[i];
+                else if(label!="render")peak.Consider(label,stepMs[i]);
+            }
+        }
+    }
     public sealed partial class Neighborhood {
         double water143Start,water143Last;
         internal double Water143Ms,Water143PartMs,Water143WorkerMs;
@@ -73,7 +84,7 @@ namespace Amherst {
             return top;
         }
         // Freeze the denominator before the ring moves. A retired block must still count.
-        readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry)> roofs44=new();
+        readonly List<(Bounds box,Vector2Int key,MeshRenderer view,int home,bool fabric,bool cherry,bool flight259Entrance,string flight259Name)> roofs44=new();
         readonly List<(int roof,int picture,string reason)> misses49=new();
         readonly List<string> before49=new();
         readonly List<MeshFilter> meshes44=new();
@@ -122,34 +133,58 @@ namespace Amherst {
                     // Include the wall base above sloping ground.
                     box.Expand(new Vector3(0,2,0));
                     bool record=false;
+                    var owner=pair.Key;
+                    var center259=new Vector2(box.center.x,-box.center.z);
                     if(fabric!=null&&fabric.touch.TryGetValue(pair.Key,out var ids))foreach(int id in ids){
                         var b=fabric.buildings[id];
-                        if(f.poly!=null&&b.ring==f.poly||b.solids!=null&&Array.IndexOf(b.solids,f)>=0){record=true;break;}
+                        if(b.left)continue;
+                        // Map revisions can move the roof across a cell edge while retaining the wall footprint.
+                        if(f.poly!=null&&b.ring==f.poly||b.solids!=null&&Array.IndexOf(b.solids,f)>=0||
+                            b.Holds(center259,0)&&b.Holds(f.center,0)){
+                            record=true;owner=b.cell;break;
+                        }
                     }
                     MeshRenderer view=record?null:CherryRoof49(pair.Key,f);
                     bool cherry49=view!=null;
+                    bool entrance=false;
                     int home=-1;
                     if(!record&&!view&&homes!=null&&f.poly!=null)for(int i=0;i<homes.sites.Count;i++){
                         var m=homes.sites[i].matrix;
-                        if(!f.Contains(new Vector2(m.m03,-m.m23),.5f,true))continue;
+                        var center=homes.sites[i].center;
+                        if(!f.Contains(new Vector2(m.m03,-m.m23),.5f,true)&&
+                            !f.Contains(new Vector2(center.x,-center.z),.5f,true))continue;
                         home=i;break;
                     }
                     if(!record&&!view&&home<0)foreach(var filter in meshes44){
                         var mesh=filter.sharedMesh;
                         if(!mesh)continue;
                         var p=filter.transform.position;
-                        if(mesh==block.details)view=filter.GetComponent<MeshRenderer>();
+                        if(mesh==block.details||Flight259Entrance(filter,block)){
+                            view=filter.GetComponent<MeshRenderer>();
+                            entrance=mesh!=block.details;
+                        }
                         else if(f.poly!=null&&(mesh==models[38]||mesh==models[39]||mesh==models[40]||mesh==models[41]||mesh==models[42]||mesh==models[43])&&
-                            f.Contains(new Vector2(p.x,-p.z),.5f,true)){
-                            view=filter.GetComponent<MeshRenderer>();break;
+                            (f.Contains(new Vector2(p.x,-p.z),.5f,true)||
+                             f.Contains(Flight259Center(filter),.5f,true))){
+                            view=filter.GetComponent<MeshRenderer>();entrance=false;break;
                         }
                     }
-                    roofs44.Add((box,pair.Key,view,home,record,cherry49));
+                    // Keep the name even if the source block retires before reporting.
+                    string flight259Name=view?view.name:record?"Fabric":home>=0?"House":"Footprint";
+                    roofs44.Add((box,owner,view,home,record,cherry49,entrance,flight259Name));
                     before49.Add(Missing49(roofs44.Count-1));
                 }
             }
             meshes44.Clear();
             if(misses49.Capacity<3*roofs44.Count)misses49.Capacity=3*roofs44.Count;
+        }
+        // A doorway keeps the block's landmark renderer and the original bounds.
+        static bool Flight259Entrance(MeshFilter filter,Block block)=>
+            block.details&&filter.transform.parent==block.root.transform&&filter.name=="Landmarks"&&
+            filter.sharedMesh.bounds==block.details.bounds&&filter.sharedMesh.name==block.details.name+" (entrance)";
+        static Vector2 Flight259Center(MeshFilter filter){
+            var p=filter.transform.TransformPoint(filter.sharedMesh.bounds.center);
+            return new Vector2(p.x,-p.z);
         }
         static bool Standing44(MeshRenderer view)=>view&&view.enabled&&!view.forceRenderingOff&&view.gameObject.activeInHierarchy&&
             view.GetComponent<MeshFilter>().sharedMesh;
@@ -170,7 +205,10 @@ namespace Amherst {
             }
             if(!active.ContainsKey(roof.key))return "block retired";
             if(!roof.view)return "no matching landmark or kit";
-            if(!Standing44(roof.view))return "block renderer hidden";
+            if(!roof.view.enabled)return "renderer disabled";
+            if(roof.view.forceRenderingOff)return "forceRenderingOff";
+            if(!roof.view.gameObject.activeInHierarchy)return "inactive hierarchy";
+            if(!roof.view.TryGetComponent(out MeshFilter filter)||!filter.sharedMesh)return "missing mesh";
             return roof.view.bounds.Intersects(roof.box)?null:"block bounds miss";
         }
         internal void CountRoofs44(Camera camera,ref int seen,ref int standing,int picture){
@@ -186,8 +224,10 @@ namespace Amherst {
         internal void ReportRoofs49(string flight){
             foreach(var m in misses49){
                 var r=roofs44[m.roof];
-                string layer=r.cherry?r.view.name:r.fabric?"Fabric":r.home>=0?"street home":"landmark or kit";
-                Debug.Log($"AMHERST roof49 {flight} picture={m.picture} roof={m.roof} layer={layer} block={r.key} center={r.box.center} before={before49[m.roof]??"standing"} now={m.reason??"standing"}");
+                string layer=r.cherry?"Cherry":r.fabric?"Fabric":r.home>=0?"street home":"landmark or kit";
+                string source=r.flight259Entrance?"entrance mesh replaced original":r.home>=0?$"site {r.home}":"original";
+                Debug.Log($"AMHERST roof49 {flight} picture={m.picture} roof={m.roof} name='{r.flight259Name}' layer={layer} "+
+                    $"block={r.key} center={r.box.center} source='{source}' before={before49[m.roof]??"standing"} now={m.reason??"standing"}");
             }
         }
         int drawFrame41=-1,submitted41;
@@ -236,6 +276,7 @@ namespace Amherst {
         IEnumerator Switch30Run(){
             var stack=new Stack<IEnumerator>();
             stack.Push(Switch30Probe());
+            long resume=0;
             while(stack.Count>0){
                 bool more=false;object now=null;
                 try{
@@ -250,7 +291,10 @@ namespace Amherst {
                 }
                 if(!more){stack.Pop();continue;}
                 if(now is IEnumerator child){stack.Push(child);continue;}
+                Load13.End(Load13.Flight259Resume,resume);
                 yield return now;
+                // Only null resumes in Update.
+                resume=now==null?Load13.Begin():0;
             }
             Debug.Log($"PROBE switch30 done, pass {Switch30Passed}, fail {Switch30Failed}");
             Application.Quit(Switch30Failed==0?0:3);
@@ -409,14 +453,17 @@ namespace Amherst {
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     town.RecordRoofs44();
+                    string flight="flight"+n;
+                    using var hitch=new Hitch36(true,true);
+                    var measure=Switch30Measure(flight,false,pics,hitch);
                     // One full frame before release, through the end of the landing frame.
                     yield return Switch30Frame;
-                    Load13.Clear();Load13.On=true;
+                    hitch.Begin(flight,player,0);
                     switch31Release=Time.realtimeSinceStartupAsDouble;
                     switch31Bytes=GC.GetAllocatedBytesForCurrentThread();
                     castHeld.Remove(key);yield return null;
                     Switch30Check(Switch30Flying&&!Switch30Near&&Switch30Target==id,"release to choose "+Switch30Busy());
-                    yield return Switch30Measure("flight"+n,false,pics);
+                    yield return measure;
                     Switch30Check(traveler==id&&walking&&!Switch30Mask&&!shotCamera,"control returned");
                 }
             }finally{
@@ -613,7 +660,50 @@ namespace Amherst {
         double switch31Release;
         long switch31Bytes;
         RenderTexture Switch30Capture;
-        IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
+        internal struct Flight259Peak {
+            internal int frame;
+            internal float clock,ms;
+            internal double update,late;
+            string step;
+            double cost;
+            internal void Consider(string label,double elapsed){
+                if(elapsed<=cost)return;
+                step=label;cost=elapsed;
+            }
+            public override string ToString()=>
+                $"frame={frame} at={clock:F3}s {ms:F2}ms step={step??"unmarked"}/{cost:F2}ms scriptsMs={update:F2} lateScriptsMs={late:F2}";
+        }
+        readonly Flight259Peak[] flight259Top=new Flight259Peak[3];
+        void Flight259Rank(float ms,Hitch36 hitch){
+            int i=flight259Top.Length-1;
+            if(ms<=flight259Top[i].ms)return;
+            while(i>0&&ms>flight259Top[i-1].ms){
+                flight259Top[i]=flight259Top[i-1];
+                i--;
+            }
+            var peak=new Flight259Peak{frame=Time.frameCount,clock=Switch30Clock,ms=ms};
+            hitch.Flight259Phase(ref peak);
+            var parts=Load13.Ms;
+            for(int k=0;k<Load13.Count;k++){
+                // Rank individual steps, excluding totals and queue counts.
+                if(k==Load13.Attach||k>=Load13.Stream&&k<=Load13.Late||k==Load13.Hitch130Stream||
+                    k>=Load13.Hitch130NewBuffer&&k<Load13.Hitch131Early||
+                    k==Load13.FlightArrive||k==Load13.FlightReset)continue;
+                double part=parts[k];
+                if(k==Load13.FlightStart)part-=parts[Load13.FlightFloor];
+                if(k==Load13.AttachMesh)part-=parts[Load13.Hitch131Front]+parts[Load13.Hitch131Upload];
+                if(k==Load13.AttachPages)part-=parts[Load13.Hitch131Posts];
+                if(k==Load13.AttachGround)part-=parts[Load13.Hitch131Garage];
+                if(k==Load13.AttachBlit)part-=parts[Load13.GroundMesh]+parts[Load13.GroundMaps];
+                if(k==Load13.GroundMesh)part-=parts[Load13.Flight259Paving]+parts[Load13.Flight259Renderer];
+                if(k==Load13.Hitch131HudBefore)part-=parts[Load13.SolidFrame];
+                if(k==Load13.SolidFrame)part-=parts[Load13.SolidCell];
+                if(k==Load13.SolidCell)part-=parts[Load13.Flight259Gather]+parts[Load13.Flight259Publish]+parts[Load13.SolidFaces];
+                peak.Consider(Load13.Names[k],part);
+            }
+            flight259Top[i]=peak;
+        }
+        IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null,Hitch36 hitch=null){
             var material41=town.Ground41;
             int seen44=0,standing44=0,pictures44=0;
             int wooded41=0,missing41=0,most41=0;
@@ -628,9 +718,7 @@ namespace Amherst {
             float range=Switch30Distance,up25=0,up90=0,top=0,down90=0,down25=0;
             double began=now-Switch30Clock;
             if(!glide)now=switch31Release;
-            // A development build also says what Unity itself did in a long frame.
-            using var hitch=!glide&&Valley.Has("-hitchMarks")?new Hitch36(true):null;
-            hitch?.Begin(name,player,0);
+            Array.Clear(flight259Top,0,flight259Top.Length);
             while(true){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
@@ -653,7 +741,7 @@ namespace Amherst {
                     long bytes=GC.GetAllocatedBytesForCurrentThread()-switch31Bytes;
                     totalBytes+=bytes;maxBytes=Math.Max(maxBytes,bytes);
                     for(int k=0;k<worst.Length;k++)worst[k]=Math.Max(worst[k],Load13.Ms[k]);
-                    Load13.Clear();
+                    Flight259Rank(ms,hitch);
                 }
                 lastGC49=gc49;now=end;
                 if(!Switch30Flying)break;
@@ -711,6 +799,8 @@ namespace Amherst {
             }
             if(!glide){
                 Load13.On=false;
+                hitch.Stop();
+                Debug.Log($"AMHERST flight197 {name} top3 {flight259Top[0]} | {flight259Top[1]} | {flight259Top[2]}");
                 Debug.Log($"AMHERST flight31 {name} peak ms start={worst[Load13.FlightStart]:F2} floor={worst[Load13.FlightFloor]:F2} "+
                     $"arrive={worst[Load13.FlightArrive]:F2} reset={worst[Load13.FlightReset]:F2} repair={worst[Load13.FlightRepair]:F2} "+
                     $"retire={worst[Load13.Retire]:F2} attach={worst[Load13.Attach]:F2} blit={worst[Load13.AttachBlit]:F2} "+
