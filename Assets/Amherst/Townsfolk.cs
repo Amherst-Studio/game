@@ -558,6 +558,7 @@ namespace Amherst
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
 #if AMHERST_TESTS
+            if(smear180Walking)return;
             if(Valley.Testing)Folk127Sample();
 #endif
             folkWatch.Restart();
@@ -1054,13 +1055,15 @@ namespace Amherst
                 }
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 var cut=Style104(f);
-                if(streetKit!=null)streetKit.blur129Wearer=f.id;
+                if(streetKit!=null){streetKit.blur129Wearer=f.id;streetKit.smear180Hat=null;}
                 if(f.near>=0){
                     Fit104(f,f.near,cut);
                     bool posed=FolkPose(f,at,dt);
                     if(f.park100!=null){
                         if(posed&&f.rag==null)Park100Pose(f,folkPool[f.near],f.park100);
                     }else if(streetKit!=null&&f.rag==null)StreetWear(f,at,StreetFrame(f),facing,folkPool[f.near],posed);
+                    if(streetKit!=null&&streetKit.smear180Hat&&folkPool[f.near].body.TryGetComponent<Blur129>(out var history))
+                        history.Smear180Hat(streetKit.smear180Hat,streetKit.smear180HatValid);
                     continue;
                 }
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
@@ -1094,7 +1097,10 @@ namespace Amherst
                     wardrobe105.headPose[f.rig,Folk9Share(frame)].m33==1;
                 int detail129=tier+(close?4:dressed?2:0)+8*(int)cut;
                 var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade),
-                    detail129,frame,out int old129);
+                    detail129,streetKit==null||!streetKit.smear180Hat||streetKit.smear180HatValid);
+                caster.motionVectorMode=pose.objectToWorld.Equals(pose.prevObjectToWorld)
+                    ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
+                if(streetKit!=null&&streetKit.smear180Hat)streetKit.smear180Hat.motionVectorGenerationMode=caster.motionVectorMode;
 #if AMHERST_TESTS
                 var still163Body=mesh;
                 var still163Head=close?wardrobe105.face[f.rig]:mesh;
@@ -1115,11 +1121,9 @@ namespace Amherst
                         mesh=s==1?w.face[f.rig]:w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0];
                         var bind=w.headPose[f.rig,Folk9Share(frame)]*w.toHead[f.rig,s-1];
                         folkOne[0].objectToWorld=pose.objectToWorld*bind;
-                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*
-                            (frame==old129?bind:w.headPose[f.rig,Folk9Share(old129)]*w.toHead[f.rig,s-1]);
+                        // Baked shirts have only root motion. Match that step on the face and hair.
+                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*bind;
                     }
-                    caster.motionVectorMode=folkOne[0].objectToWorld.Equals(folkOne[0].prevObjectToWorld)
-                        ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
 #if AMHERST_TESTS
                     if(heads160Audit&&(!mesh||!caster.material||!caster.material.enableInstancing||
                         sub>=mesh.subMeshCount||mesh.vertexCount==0||mesh.GetIndexCount(sub)==0))continue;

@@ -19,6 +19,13 @@ namespace Amherst
         Still163Bone[] still163Bones;
         Still163Skin[] still163Skins;
         int still163Frame;
+        MeshRenderer smear180Hat;
+        int smear180HatFrame=-1;
+
+        internal void Smear180Hat(MeshRenderer hat,bool valid){
+            smear180Hat=hat;smear180HatFrame=Time.frameCount;
+            if(!valid)first=true;
+        }
 
         struct Still163Bone
         {
@@ -40,16 +47,12 @@ namespace Amherst
         {
             internal SkinnedMeshRenderer skin;
             Mesh last;
-            bool reporting;
-
-            internal void Sample(bool changed){
+            internal bool Smear180Ready(){
                 // Visibility here is from the last render. A hidden part has no reliable history.
                 var current=skin.enabled&&!skin.forceRenderingOff&&skin.gameObject.activeInHierarchy?skin.sharedMesh:null;
-                bool next=changed&&current is not null&&ReferenceEquals(current,last)&&skin.isVisible;
+                bool ready=current is null||ReferenceEquals(current,last)&&skin.isVisible;
                 last=current;
-                if(next==reporting)return;
-                reporting=next;
-                skin.motionVectorGenerationMode=next?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+                return ready;
             }
         }
 
@@ -101,11 +104,15 @@ namespace Amherst
                 // Sample even on cuts so the next step starts at the new pose.
                 for(int i=0;i<still163Bones.Length;i++)changed|=still163Bones[i].Sample(ref continuous);
                 still163Frame=frame;first=false;
-                for(int i=0;i<still163Skins.Length;i++)still163Skins[i].Sample(continuous&&changed);
-                if(reporting==continuous)return;
-                reporting=continuous;
-                foreach(var part in parts)if(part is MeshRenderer rigid&&rigid)
-                    rigid.motionVectorGenerationMode=continuous?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+                // A new face buffer invalidates the whole pose, including the shirt.
+                for(int i=0;i<still163Skins.Length;i++)continuous&=still163Skins[i].Smear180Ready();
+                bool valid=continuous&&changed;
+                var mode=valid?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+                if(smear180HatFrame==frame&&smear180Hat)smear180Hat.motionVectorGenerationMode=mode;
+                if(reporting==valid)return;
+                reporting=valid;
+                foreach(var part in parts)if(part&&(part is MeshRenderer||part is SkinnedMeshRenderer))
+                    part.motionVectorGenerationMode=mode;
                 return;
             }
             var at=anchor.position;
@@ -127,8 +134,11 @@ namespace Amherst
             object owner;
             bool moving;
 
+            internal bool Smear180Same(object who,int wearer)=>
+                !cut&&frame==Time.frameCount-1&&ReferenceEquals(who,owner)&&index==wearer;
+
             internal void Pose(MeshRenderer view,in Matrix4x4 now,bool same,object who=null,int part=0){
-                bool continuous=same&&!cut&&frame==Time.frameCount-1&&ReferenceEquals(who,owner)&&index==part;
+                bool continuous=same&&Smear180Same(who,part);
                 bool next=continuous&&!now.Equals(last)&&(now.GetPosition()-last.GetPosition()).sqrMagnitude<9;
                 if(next!=moving||frame==0)
                     view.motionVectorGenerationMode=next?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;

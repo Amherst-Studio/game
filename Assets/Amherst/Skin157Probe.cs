@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -93,9 +94,171 @@ namespace Amherst
                 }while(Time.timeAsDouble-start<20);
                 Debug.Log($"heads160 20 s minimum crowd {minimum}, near {near}, baked {baked}, missing frames {missing}/{frames}, plain {baked-still163Dressed-still163Split}, dressed {still163Dressed}, split {still163Split}");
                 Require(minimum>=40&&near>0&&baked>0&&missing==0,"heads160 crowd coverage or missing head");
+                heads160Audit=false;
+                bool clean=true;
+                foreach(int aa in new[]{1,3}){
+                    yield return Smear180Walk(center,aa);
+                    clean&=smear180Clean;
+                }
+                Require(clean,"smear180 missing coverage or motion over 2 px");
                 heads160Passed=true;
                 Debug.Log("PROBE PASS heads160");
             }finally{heads160Audit=false;ReleaseCamera();}
+        }
+
+        bool smear180Walking,smear180Clean;
+        struct Smear180Pose
+        {
+            internal Vector3 head,chest,root;
+            internal Mesh face;
+            internal int slot,path;
+        }
+
+        Smear180Pose Smear180Bones(Folk f){
+            if(f.near>=0){
+                var rig=folkPool[f.near];
+                var face=rig.person.skin.sharedMesh;
+                return new Smear180Pose{slot=f.near,face=face,path=face.blendShapeCount>0?1:0,
+                    head=rig.head.position+Vector3.up*.045f,chest=rig.spine.position+Vector3.up*.12f,
+                    root=rig.body.position};
+            }
+            int frame=f.poseFrame71;
+            var pose=f.gfx15Was;
+            return new Smear180Pose{slot=-1,path=(f.blur129Tier%8)>=4?2:3,root=pose.GetPosition(),
+                head=pose.MultiplyPoint3x4(wearHead[f.rig,frame])+Vector3.up*.045f,
+                chest=pose.MultiplyPoint3x4(wearChest[f.rig,frame])+Vector3.up*.12f};
+        }
+
+        IEnumerator Smear180Walk(Vector2 center,int aa){
+            const int width=960,height=540,hz=60,count=12,extras=7;
+            int savedAA=gfx15.aa,savedMode=gfx15.mode;
+            var timing=Time.captureDeltaTime;
+            var previous=lens.targetTexture;
+            var audit=auditTarget;
+            var end=new WaitForEndOfFrame();
+            var names=new[]{"rig","shape","split","whole"};
+            var frames=new int[4];var wrong=new int[4];var coverage=new int[count];
+            var was=new Smear180Pose[count];
+            var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
+            var photo=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            RenderTexture picture=null;
+            RTHandle target=null;
+            smear180Clean=false;
+            try{
+                gfx15.mode=0;gfx15.aa=aa;Gfx15Upscale();
+                Time.captureFramerate=hz;
+                lens.targetTexture=auditTarget=picture=TestPicture(width,height);
+                Require(vectors.Create(),"smear180 motion target");
+                target=RTHandles.Alloc(vectors);
+                blur130Pass=new Blur130VectorPass(this,target);
+                blur130Missing=null;blur129Capture=true;
+                RenderPipelineManager.beginCameraRendering+=Blur130Capture;
+                // Keep street furniture and the player out of the sampled rays.
+                float floor=data.Height(center)+12;
+                var eye=new Vector3(center.x,floor+1.48f,-center.y);
+                HoldCamera(eye,eye+Vector3.forward,50);
+                smear180Walking=true;
+                FolkClear();
+                for(int i=0;i<count;i++){
+                    var f=Model105(extras+i,center,Mathf.PI*.5f,i%4==3?Cut104.Original:
+                        i%4==2?Cut104.Knit:Cut104.Denim);
+                    f.rig=i%FolkLooks.Rigs;f.state=FolkState.Walking;f.act=Doing.None;
+                    f.life21First=0;
+                    if(i%4==3){f.wear=1<<(int)StreetKit.Item.Beanie;f.coat=0;}
+                    f.pace=1;f.speed=(1.5f+2.5f*i/(count-1))*.56f;
+                    f.vel=Vector2.right*f.speed;
+                }
+                float worst=-1;
+                int worstFrame=0,worstWalker=0,worstPath=0,missing=0;
+                Vector2 worstHead=default,worstChest=default,worstH=default,worstC=default;
+                var size=new Vector2(width,height);
+                Vector2 Pixel(Vector3 at){
+                    var p=lens.nonJitteredProjectionMatrix.MultiplyPoint(lens.worldToCameraMatrix.MultiplyPoint3x4(at));
+                    return Vector2.Scale(size,new Vector2(p.x+1,p.y+1)*.5f);
+                }
+                for(int step=-30;step<hz*10;step++){
+                    // Earlier slots enter and leave, displacing walkers from the seven full rigs.
+                    int live=(step+30)/45%2==0?0:extras;
+                    for(int j=0;j<extras;j++){
+                        if(j>=live){if(folks[j].alive)FolkRemove(j);continue;}
+                        if(folks[j].alive)continue;
+                        var p=center+new Vector2((j-3)*.7f,-6);
+                        var extra=Model105(j,p,Mathf.PI,Cut104.Denim);
+                        extra.rig=j%FolkLooks.Rigs;extra.life21First=20;extra.lift=floor-data.Height(p);
+                        extra.wear=1<<(int)StreetKit.Item.Beanie;extra.coat=0;
+                    }
+                    for(int i=0;i<count;i++){
+                        var f=folks[extras+i];
+                        float z=1.5f+2.5f*i/(count-1);
+                        float t=step/(float)hz-(.6f+.8f*i);
+                        f.map=center+new Vector2(f.speed*t,-z);
+                        f.lift=floor-data.Height(f.map);
+                        f.phase=Mathf.Repeat(f.phase+f.speed/(hz*Folk9Stride(f)),1);
+                    }
+                    yield return end;
+                    if(step<0&&step!=-1)continue;
+                    Require(blur129Copied==Time.frameCount,blur130Missing??"smear180 missing vectors");
+                    var read=AsyncGPUReadback.Request(vectors,0,TextureFormat.RGFloat);
+                    read.WaitForCompletion();
+                    Require(!read.hasError,"smear180 readback");
+                    var pixels=read.GetData<Vector2>();
+                    int seen=0,bad=0;
+                    for(int i=0;i<count;i++){
+                        var f=folks[extras+i];
+                        var old=was[i];
+                        if(f.near<0&&f.gfx15Frame!=Time.frameCount){
+                            if(step>=0&&Still163OnScreen(data.World(f.map,f.lift+1.6f)))missing++;
+                            was[i].path=-1;continue;
+                        }
+                        var now=was[i]=Smear180Bones(f);
+                        if(step<0)continue;
+                        var h=Pixel(now.head);var c=Pixel(now.chest);
+                        if(h.x<1||c.x<1||h.y<1||c.y<1||h.x>=width-1||c.x>=width-1||h.y>=height-1||c.y>=height-1)continue;
+                        int bit=1<<now.path;
+                        seen|=bit;coverage[i]++;
+                        var head=Vector2.Scale(size,pixels[(int)h.y*width+(int)h.x]);
+                        var chest=Vector2.Scale(size,pixels[(int)c.y*width+(int)c.x]);
+                        bool reset=Blur129.cut||old.slot!=now.slot||old.path!=now.path||old.face!=now.face;
+                        if(i%4==3&&(step+30)%45==0)reset=true;
+                        // Baked vertices have no deformation history. Move today's anchors back with the root.
+                        var delta=old.root-now.root;
+                        var eh=reset?Vector2.zero:h-Pixel(now.slot<0?now.head+delta:old.head);
+                        var ec=reset?Vector2.zero:c-Pixel(now.slot<0?now.chest+delta:old.chest);
+                        float error=Mathf.Max((head-chest).magnitude,Mathf.Max((head-eh).magnitude,(chest-ec).magnitude));
+                        if(!float.IsFinite(error))error=float.PositiveInfinity;
+                        if(error>2)bad|=bit;
+                        if(error<=worst)continue;
+                        worst=error;worstFrame=step;worstWalker=i;worstPath=now.path;
+                        worstHead=head;worstChest=chest;worstH=eh;worstC=ec;
+                    }
+                    if(worstFrame==step&&worst>=0)ReadPicture(picture,photo);
+                    if(step>=0&&seen==0)missing++;
+                    for(int k=0;k<4;k++){
+                        if((seen&(1<<k))!=0)frames[k]++;
+                        if((bad&(1<<k))!=0)wrong[k]++;
+                    }
+                }
+                string dir=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+                if(string.IsNullOrWhiteSpace(dir))dir=TestFolder;
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir,$"smear180-aa{aa}-worst.png"),photo.EncodeToPNG());
+                Debug.Log($"smear180 aa={aa} worst={worst:F2}px frame={worstFrame} walker={worstWalker} {names[worstPath]} head={worstHead:F2}/{worstH:F2} chest={worstChest:F2}/{worstC:F2}");
+                Debug.Log($"smear180 aa={aa} missing samples {missing}, coverage {string.Join(",",coverage)}");
+                smear180Clean=missing==0;
+                for(int k=0;k<4;k++){
+                    Debug.Log($"smear180 aa={aa} {names[k]} wrong frames {wrong[k]}/{frames[k]}");
+                    smear180Clean&=frames[k]>0&&wrong[k]==0;
+                }
+                foreach(int samples in coverage)smear180Clean&=samples>0;
+            }finally{
+                RenderPipelineManager.beginCameraRendering-=Blur130Capture;
+                blur129Capture=false;blur130Pass=null;
+                target?.Release();vectors.Release();Destroy(vectors);Destroy(photo);
+                lens.targetTexture=previous;auditTarget=audit;
+                if(picture){picture.Release();Destroy(picture);}
+                smear180Walking=false;Time.captureDeltaTime=timing;
+                gfx15.aa=savedAA;gfx15.mode=savedMode;Gfx15Upscale();
+            }
         }
 
         // Read the imported maps through the GPU. Compression and streaming affect the samples.
