@@ -6,7 +6,8 @@ using UnityEngine;
 
 namespace Amherst {
     sealed partial class FabricBuilt {
-        internal int view132Prints,view133Kicks;
+        internal int view132Prints,view133Kicks,view139Slots;
+        internal Vector3 view139Goods,view139Panel,view139Normal;
     }
 
     // Keep the evidence with the worker's page until that page is actually uploaded.
@@ -43,7 +44,8 @@ namespace Amherst {
         internal Vector2Int view132PaintCell;
         internal static readonly Vector2 View132Campus=new(-175.45f,2184.03f);
         internal static readonly Vector2 View133Woods=new(5470.53f,-6089.31f);
-        internal Vector2 view133Walk,view133Clump;
+        internal Vector2 view133Walk,view133Clump,view139Edge,view139Out;
+        internal Vector3 view139Goods,view139Panel,view139Normal;
         internal float view137WalkError;
         internal int View137Returns(Vector2Int cell){
             var origin=WorldData.Origin(cell);
@@ -76,12 +78,15 @@ namespace Amherst {
         void View132Publish(FabricBuilt built){
             if(built.cell==new Vector2Int(0,11)){
                 view133Kicks=built.view133Kicks;
-                view132Main=built.view132Prints;
+                view139Goods=built.view139Goods;
+                view139Panel=built.view139Panel;
+                view139Normal=built.view139Normal;
+                view132Main=built.view132Prints==1?built.view139Slots:-1;
             }
-            if(built.cell==new Vector2Int(-3,7))view132West=built.view132Prints;
-            if(built.cell==new Vector2Int(-2,7))view132Brick=built.view132Prints;
+            if(built.cell==new Vector2Int(-3,7))view132West=built.view132Prints==1?built.view139Slots:-1;
+            if(built.cell==new Vector2Int(-2,7))view132Brick=built.view132Prints==1?built.view139Slots:-1;
         }
-        internal int View132Prints(Vector2 aim)=>WorldData.Cell(aim).x switch{
+        internal int View139Slots(Vector2 aim)=>WorldData.Cell(aim).x switch{
             0=>view132Main,-3=>view132West,-2=>view132Brick,_=>-1
         };
         void View132Upload(GroundCut cut,Block block){
@@ -197,12 +202,12 @@ namespace Amherst {
                 try{File.WriteAllBytes(Path.Combine(dir,"view132-"+name+".png"),image.EncodeToPNG());}
                 finally{Destroy(image);ReleaseCamera();}
             }
-            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,int panes=0,int prints=0,float? floor=null){
+            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,int panes=0,int slots=0,float? floor=null,float eyeHeight=1.62f){
                 var direction=(aim-eye).normalized;
                 Teleport(eye-direction*5,Mathf.Atan2(direction.x,-direction.y));
                 page=0;
                 Vector3 At(Vector2 p,float up)=>floor.HasValue?new Vector3(p.x,floor.Value+up,-p.y):data.World(p,up);
-                HoldCamera(At(eye,1.62f),At(aim,height),51);
+                HoldCamera(At(eye,eyeHeight),At(aim,height),51);
                 int quiet=0;
                 double limit=Time.realtimeSinceStartupAsDouble+40;
                 while(quiet<28&&Time.realtimeSinceStartupAsDouble<limit){
@@ -213,23 +218,32 @@ namespace Amherst {
                     quiet=ready?quiet+1:0;
                 }
                 Check(quiet==28,"view132 page timeout "+name);
-                if(panes!=0)Check(town.View132Prints(aim)==prints,"view132 "+name+" prints "+town.View132Prints(aim));
+                if(panes!=0)Check(town.View139Slots(aim)==slots,"view132 "+name+" slots "+town.View139Slots(aim));
                 yield return Save(name);
-                Debug.Log($"VIEW132 {name} aim={aim} panes={panes} prints={prints}");
+                Debug.Log($"VIEW132 {name} aim={aim} panes={panes} slots={slots}");
             }
             IEnumerator Campus(){
                 var lawn=Neighborhood.View132Campus;
-                yield return Frame("campus",lawn+new Vector2(3,4),lawn,.12f);
+                yield return Frame("campus",lawn+new Vector2(-.2f,6.4f),lawn+new Vector2(-3.2f,2.4f),.12f);
                 Check(town.View132LawnBound(),"view132 campus control and grass scales");
             }
             IEnumerator Cabinet(){
                 yield return Frame("cabinet",new(136.4f,1600.8f),new(133.65f,1599.24f),.38f,5,9);
+                var normal=new Vector2(town.view139Normal.x,-town.view139Normal.z);
+                Check(normal.sqrMagnitude>.9f,"view139 fitted shelf");
+                var goods=new Vector2(town.view139Goods.x,-town.view139Goods.z);
+                var panel=new Vector2(town.view139Panel.x,-town.view139Panel.z);
+                yield return Frame("goods",goods+normal*1.24f,goods,.13f,5,9,town.view139Goods.y,.32f);
+                yield return Frame("panel",panel+normal*1.56f,panel,-.74f,5,9,town.view139Panel.y,-.53f);
                 Check(town.view133Kicks==14,"view133 cabinet count "+town.view133Kicks);
             }
             IEnumerator Walk(){
                 var walk=town.view133Walk;
                 Check(town.view133Walks>0&&(walk-town.Campus124Library).sqrMagnitude<120*120,"view133 college walk");
                 yield return Frame("walk",walk+(walk-town.Campus124Library).normalized*4,walk,.02f);
+                var edge=town.view139Edge;
+                Check((edge-walk).sqrMagnitude<400,"view139 walk boundary");
+                yield return Frame("outline",edge+town.view139Out*1.42f,edge,.02f,eyeHeight:1.38f);
                 Debug.Log($"VIEW137 walk peak centroid error={town.view137WalkError:F5} m");
                 Check(town.view137WalkError<.005f,"college walk terrain mismatch");
             }
@@ -241,6 +255,21 @@ namespace Amherst {
                 var right=new Vector2(-way.y,way.x);
                 var curb=avenue.point+right*avenue.width;
                 yield return Frame("curb",curb-way*3.8f+right*.72f,curb,.08f);
+                var target=curb+right*1.65f;
+                var slabs=town.WalkTriangles(WorldData.Cell(target));
+                float best=4;
+                var edge=target;
+                if(slabs!=null)for(int i=0;i<slabs.Count;i+=3){
+                    for(int j=0;j<3;j++){
+                        var a=slabs[i+j];var b=slabs[i+(j+1)%3];
+                        var start=new Vector2(a.x,-a.z);var end=new Vector2(b.x,-b.z);
+                        if(Mathf.Abs(Vector2.Dot((end-start).normalized,way))<.98f)continue;
+                        float dist=Kerb17.Away(target,start,end,out float t);
+                        if(dist>=best)continue;
+                        best=dist;edge=Vector2.Lerp(start,end,t);
+                    }
+                }
+                yield return Frame("step",edge-right*.87f-way*.82f,edge,.055f,eyeHeight:.67f);
                 Check(town.View133Curb(curb),"view133 curb stone mesh and finish");
             }
             IEnumerator Verge(){
