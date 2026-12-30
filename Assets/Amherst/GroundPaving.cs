@@ -23,6 +23,7 @@ namespace Amherst
             floor=new Vector3(.085f,.052f,.026f),earth=new Vector3(.11f,.08f,.05f);
 
         readonly float[] a=new float[Side*Side],c=new float[Side*Side],g=new float[Side*Side];
+        byte[] view139Wear;
         readonly byte[] surface32=new byte[Side*Side];
         readonly float[] underLot32=new float[Side*Side];
         const byte Lot32=4,Visiting96=6;
@@ -274,6 +275,7 @@ namespace Amherst
                 if(!any)return;
                 Array.Clear(surface32,0,surface32.Length);
             }
+            bool campus139=!physicsOnly&&s.roadside125Town?.Data.groundwork?.View139Wear(origin,ref view139Wear)==true;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
@@ -484,6 +486,8 @@ namespace Amherst
                     weights=Color.LerpUnclamped(weights,mix*shade,s.forms);
                 }
                 cover[k]=weights;
+                if(campus139&&view139Wear[k]>0&&openCover&&!sand&&!water&&!field)
+                    cover[k]=Roadside125Wear(cover[k],mx,mz,.48f*(1-view139Wear[k]/255f),1);
                 if(view133Beach&&openCover&&!water){
                     float traffic=View133Traffic(s,new Vector2(mx,mz));
                     // A little fine dry cover breaks up the coarse stone. Keep blade placement independent.

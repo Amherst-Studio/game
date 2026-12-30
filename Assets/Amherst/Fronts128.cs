@@ -73,6 +73,10 @@ namespace Amherst {
         }
     }
 
+    sealed partial class FabricBuilt {
+        internal bool view139Landscape;
+    }
+
     sealed partial class FabricReader {
         byte[] fronts128Data;
 
@@ -138,7 +142,7 @@ namespace Amherst {
         void View133Base(FabricBuilt built,Vector3 sill,Vector2 along,float width,int bay,List<FabricVertex> vertices,List<uint> paint){
             var right=new Vector3(along.x,0,along.y);
             var front=new Vector3(along.y,0,-along.x);
-            int rail=Shops12Colour(new Color32(51,89,81,255)),field=Shops12Colour(new Color32(33,62,58,255));
+            int rail=Shops12Colour(new Color32(76,118,103,255)),field=Shops12Colour(new Color32(45,78,69,255));
             int stone=Shops12Colour(new Color32(150,139,120,255));
             float span=width+.15f;
             void Board(float x,float y,float depth,float w,float h,float thick,int color){
@@ -152,18 +156,40 @@ namespace Amherst {
             Board(0,-.93f,.182f,span,.04f,.078f,stone);
             int panels=Mathf.RoundToInt(width/.90f);
             // A replaceable kick below each panel. The return at the end loses paint first.
-            int boot=Shops12Colour(new Color32(47,71,63,255)),rub=Shops12Colour(new Color32(105,104,83,255));
+            int boot=Shops12Colour(new Color32(66,97,81,255)),rub=Shops12Colour(new Color32(160,137,95,255));
             float pitch=(span-.1f)/panels;
             Board(0,-1.267f,.166f,span,.095f,.049f,rail);
             for(int j=0;j<=panels;j++){
                 float x=(span-.10f)*(j/(float)panels-.5f);
                 Board(x,-.492f,.171f,.10f,.58f,.048f,rail);
                 if(j==panels)break;
-                float wear=Valley.Hash01(bay,j,133);
-                Board(x+pitch*.5f,-1.086f,.158f,pitch-.012f,.25f,.03f,wear<.42f?field:boot);
-                float length=.042f+.162f*wear;
-                float end=j==0?x+.012f+length*.5f:x+pitch-.012f-length*.5f;
-                Board(end,-1.226f,.191f,length,.013f,.008f,rub);
+                float wear=Valley.Hash01(bay,j,139);
+                float mid=x+pitch*.5f;
+                Board(mid,-1.086f,.158f,pitch-.012f,.25f,.03f,wear<.42f?field:boot);
+                // The raised field and worn stroke share the old scuff box's twelve triangles.
+                int tone=Shops12Colour(Color32.Lerp(new Color32(50,86,77,255),new Color32(80,113,95,255),wear));
+                Vector3 Corner(int i,float inset,float z){
+                    float u=(i==0||i==3?-1:1)*(pitch*.5f-.056f-inset);
+                    return sill+right*(mid+u)+Vector3.up*(-.492f+(i<2?-1:1)*(.284f-inset))+front*z;
+                }
+                void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int color){
+                    var n=Vector3.Cross(c-a,b-a).normalized*127;
+                    uint k=(uint)(built.vertexCount+vertices.Count);
+                    void Point(Vector3 v)=>vertices.Add(FabricVertex.Make(v,(sbyte)Mathf.RoundToInt(n.x),
+                        (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
+                    Point(a);Point(b);Point(c);Point(d);
+                    paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+                    paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+                }
+                Vector3 Inner(int i)=>Corner(i,.031f,.177f);
+                Face(Inner(0),Inner(1),Inner(2),Inner(3),tone);
+                for(int i=0;i<4;i++){
+                    int next=(i+1)%4;
+                    Face(Corner(i,0,.151f),Corner(next,0,.151f),Inner(next),Inner(i),i==2?rail:tone);
+                }
+                var start=sill+right*(x+.035f+(pitch-.32f)*wear)+Vector3.up*(-1.23f+.028f*wear)+front*.192f;
+                var end=start+right*(.065f+.17f*wear)+Vector3.up*.006f;
+                Face(start,end,end+Vector3.up*.004f,start+Vector3.up*.015f,rub);
             }
 #if AMHERST_TESTS
             built.view133Kicks+=panels;
@@ -201,11 +227,56 @@ namespace Amherst {
             }
         }
 
+        // At most three kit boxes and one paper ticket (38 triangles).
+        void View139Goods(int pane,int slot,Vector3 foot,Vector3 right,Vector3 normal,int first,
+            List<FabricVertex> vertices,List<uint> paint){
+            float roll=Valley.Hash01(pane,slot,139);
+            var along=new Vector2(right.x,right.z);
+            var at=foot+right*((roll-.5f)*.046f)-normal*.042f;
+            int Ink(int tone)=>set.palette.Length+Fronts129.Stock.Length*2+tone;
+            void Box(float x,float y,float w,float h,float depth,int ink){
+                Shops12AddBox(vertices,paint,first,default,at+right*x+Vector3.up*y,along,
+                    new Vector3(w,h,depth)*.5f,Ink(ink));
+            }
+            int style=(pane+pane/5+slot*3+slot/3)%5;
+            int dye=roll<.33f?7:roll<.66f?5:4;
+            if(style==0){
+                for(int j=0;j<3;j++){
+                    float h=.17f+.14f*Valley.Hash01(pane+j,slot);
+                    Box((j-1)*.057f,h*.5f,.054f,h,.132f,j==1?2:j==2?0:dye);
+                }
+            }else if(style==1){
+                Box(0,.081f,.194f,.162f,.154f,dye);
+                Box(0,.177f,.208f,.03f,.166f,2);
+            }else if(style==2){
+                Box(0,.016f,.114f,.032f,.114f,0);
+                Box(0,.125f,.022f,.186f,.022f,6);
+                Box(0,.26f,.18f,.116f,.146f,1);
+            }else if(style==3){
+                int layers=roll<.45f?2:3;
+                for(int j=0;j<layers;j++)Box(j==1?.012f:0,.028f+j*.056f,.214f-j*.012f,.056f,.166f,j==1?1:dye);
+            }else{
+                Box(0,.098f,.093f,.196f,.093f,dye);
+                Box(0,.233f,.044f,.074f,.044f,dye);
+                Box(0,.28f,.05f,.02f,.05f,2);
+            }
+            if(slot%3!=1)return;
+            uint k=(uint)(first+vertices.Count);
+            for(int i=0;i<4;i++){
+                var p=at+right*(i==0||i==3?.014f:.096f)+normal*(i<2?.109f:.095f)+Vector3.up*(i<2?0:.049f);
+                vertices.Add(FabricVertex.Make(p,(sbyte)Mathf.RoundToInt(normal.x*122),35,
+                    (sbyte)Mathf.RoundToInt(normal.z*122),Ink(1),Vector2.zero));
+            }
+            paint.Add(k);paint.Add(k+2);paint.Add(k+1);
+            paint.Add(k);paint.Add(k+3);paint.Add(k+2);
+        }
+
         // F128 stores flat faces in millimeters from the sill. Black marks clear glass.
         void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,FabricBuilt built,
             List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height,int pane){
             int first=built.vertexCount,print=-4,edition=0;
             int frame=-10,pot=-21;
+            bool replace=false;
             float center=0,baseY=0,depth=0,turn=0,lean=0,scale=1,waist=1;
             Vector3 Fit(Vector3 v,bool framed){
                 if(framed){
@@ -247,10 +318,29 @@ namespace Amherst {
                 if(count==4&&a.z==157&&b.z==157&&Mathf.Abs(b.x-a.x-272)<=1&&d.y-a.y==388){
                     frame=f;
                     center=(a.x+b.x)*.5f;baseY=a.y;
+                    int slot=edition++;
+                    replace=built.view139Landscape;
+                    built.view139Landscape=true;
+#if AMHERST_TESTS
+                    built.view139Slots++;
+                    if(replace&&slot%3==1&&pane%3!=0&&built.cell==new Vector2Int(0,11)){
+                        var sill=origin+new Vector3(72,0,-1656);
+                        var goods=sill+World(new Vector3(center,baseY,157))*.001f;
+                        var target=new Vector3(133.65f,goods.y,-1599.24f);
+                        if((goods-target).sqrMagnitude<(built.view139Goods-target).sqrMagnitude){
+                            built.view139Goods=goods;
+                            built.view139Panel=sill;
+                            built.view139Normal=normal;
+                        }
+                    }
+#endif
+                    if(replace&&(slot%3!=1||pane%3!=0))
+                        View139Goods(pane,slot,origin+World(new Vector3(center,baseY,157))*.001f,right,normal,first,vertices,paint);
                     turn=-.00025f*center;
                     depth=8+34*Valley.Hash01(pane,f);
                     lean=.04f+.055f*Valley.Hash01(f,pane);
                 }
+                if(replace&&f-frame<9)continue;
                 // Each pot has seven sections with three faces apiece.
                 if(count==4&&a.z==125&&b.z==125&&c.z>125&&b.x>a.x+5&&b.y>a.y+60){
                     pot=f;
@@ -266,7 +356,7 @@ namespace Amherst {
                 }
                 if(f==frame+5){
                     print=f;
-                    View137Print(pane*17+edition++,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
+                    View137Print(pane*17+edition,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
                         World(Vector3.Cross(b-a,c-a).normalized),first,vertices,paint);
 #if AMHERST_TESTS
                     built.view132Prints++;

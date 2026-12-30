@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amherst
@@ -65,9 +66,108 @@ namespace Amherst
                     Quaternion.Euler(0,t[5],0),new Vector3(t[3],(t[2]+.145f)/Canopy.Heights[id],t[3])));
             }
         }
+        // Survey faces have private vertices. Move all copies of a corner together.
+        sealed class View139Corner {
+            internal Vector2 point;
+            internal readonly List<(Vector2 b,Vector2 c)> fan=new();
+            internal Vector2 before,after;
+            internal int incoming,outgoing;
+            internal bool pinned,discard;
+        }
+
+        void View139Outline(SurfaceBuffers b,byte[] raw){
+            int count=b.vertexCount;
+            var corners=new Dictionary<Vector2,View139Corner>();
+            var edges=new HashSet<(Vector2 a,Vector2 b)>();
+            var faces=new List<int>();
+            Vector2 Map(int i)=>new(b.vertices[i].x,-b.vertices[i].z);
+            void Edge(Vector2 a,Vector2 next,Vector2 third,bool pin){
+                if(!corners.TryGetValue(a,out var node))corners[a]=node=new View139Corner{point=a};
+                node.fan.Add((next,third));
+                node.pinned|=pin;
+                if(!edges.Remove((next,a)))edges.Add((a,next));
+            }
+            static float Cross(Vector2 a,Vector2 b)=>a.x*b.y-a.y*b.x;
+            foreach(int i in b.groups[6]){
+                if(i%3!=0||BitConverter.ToSingle(raw,(count+i)*12)!=-3f||b.normals[i].y<=.01f)continue;
+                var a=Map(i);var v=Map(i+2);var c=Map(i+1);
+                if(AtFootbridge((a+v+c)/3))continue;
+                bool pin=b.normals[i].y<.995f;
+                Edge(a,v,c,pin);Edge(v,c,a,pin);Edge(c,a,v,pin);
+                faces.Add(i);
+            }
+            // Keep contacts with risers, foundations, bridge decks and other material seams.
+            int f=0;
+            for(int i=0;i<count;i+=3){
+                if(f<faces.Count&&faces[f]==i){f++;continue;}
+                for(int j=0;j<3;j++)if(corners.TryGetValue(Map(i+j),out var contact))contact.pinned=true;
+            }
+            foreach(var (a,v) in edges){
+                var left=corners[a];var right=corners[v];
+                left.after=v;left.outgoing++;
+                right.before=a;right.incoming++;
+            }
+            foreach(var entry in corners){
+                var node=entry.Value;
+                if(node.pinned||node.incoming!=1||node.outgoing!=1)continue;
+                var p=entry.Key;var a=node.before;var c=node.after;
+                var chord=c-a;
+                float bend=Vector2.Dot((a-p).normalized,(c-p).normalized);
+                // Peel only a terminal sliver. Its base becomes the new lawn edge.
+                if(node.fan.Count==1&&(bend>.91f&&chord.sqrMagnitude<.16f||Mathf.Abs(Cross(a-p,c-p))<.002f)){
+                    node.discard=true;
+                    corners[a].pinned=corners[c].pinned=true;
+                    edges.Remove((a,p));edges.Remove((p,c));
+                    if(!edges.Remove((c,a)))edges.Add((a,c));
+                    continue;
+                }
+                if(chord.sqrMagnitude<.0001f)continue;
+                // Keep right-angle landings. Allow tighter bends in a short zigzag.
+                bool zigzag=chord.sqrMagnitude<4&&
+                    Cross(p-a,c-p)*Cross(a-corners[a].before,p-a)<0&&
+                    Cross(p-a,c-p)*Cross(c-p,corners[c].after-c)<0;
+                if(bend>(zigzag?-.12f:-.60f))continue;
+                var hit=a+chord*Mathf.Clamp01(Vector2.Dot(p-a,chord)/chord.sqrMagnitude);
+                var move=hit-p;
+                if(move.sqrMagnitude>.1592f)move=move.normalized*.399f;
+                var target=p+move;
+                // A shared diagonal can be closer than the opposite edge of the walk.
+                bool safe=true;
+                foreach(var (u,v) in node.fan){
+                    float area=Cross(corners[u].point-target,corners[v].point-target);
+                    if(area<.00001f){safe=false;break;}
+                }
+                if(safe)node.point=target;
+            }
+            foreach(int i in faces){
+                if(corners[Map(i)].discard||corners[Map(i+1)].discard||corners[Map(i+2)].discard){
+                    b.vertices[i+1]=b.vertices[i+2]=b.vertices[i];
+                    continue;
+                }
+                for(int j=0;j<3;j++){
+                    var p=corners[Map(i+j)].point;
+                    b.vertices[i+j]=new Vector3(p.x,b.vertices[i+j].y,-p.y);
+                }
+            }
+            foreach(var (a,v) in edges){
+                var u=corners[a].point;var w=corners[v].point;
+                if((u-w).sqrMagnitude<.0001f)continue;
+                Data.groundwork?.View139Edge(u,w);
+#if AMHERST_TESTS
+                var target=Campus124Library+new Vector2(34,0);
+                var mid=(u+w)*.5f;
+                if((mid-target).sqrMagnitude<(view139Edge-target).sqrMagnitude){
+                    view139Edge=mid;
+                    view139Out=new Vector2(w.y-u.y,u.x-w.x).normalized;
+                }
+#endif
+            }
+        }
+
         // A long survey face can bridge a hollow or disappear into a slope.
         // Split at the same three families of edges as WorldData.Height.
         void View137CollegeWalks(SurfaceBuffers b,byte[] raw){
+            View139Outline(b,raw);
             var concrete=b.groups[6];
             var scored=b.groups[12];
             int keep=0,original=b.vertexCount;
@@ -83,6 +183,8 @@ namespace Amherst
                     var v=b.vertices[concrete[i+j]];
                     face[j]=new Vector2(v.x,-v.z);
                 }
+                var ab=face[1]-face[0];var ac=face[2]-face[0];
+                if(ab.x*ac.y-ab.y*ac.x<=.00001f)continue;
                 var center=(face[0]+face[1]+face[2])/3;
                 if(AtFootbridge(center)){
                     for(int j=0;j<3;j++)concrete[keep++]=concrete[i+j];
@@ -163,7 +265,6 @@ namespace Amherst
             ReadCrossing(plan["foot"]);
             Resources.UnloadAsset(garden);
             var asset=Resources.Load<TextAsset>("College");
-            Data.groundwork?.ModelledWalks(asset.bytes);
             string[] names={"W. E. B. Du Bois Library","Old Chapel","Pond walks and masonry details","Bromery Center for the Arts"};
             using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
                 for(int i=0;i<names.Length;i++){

@@ -111,6 +111,74 @@ namespace Amherst
             }
             if(Valley.Testing)lock(gate){Lifted+=lifted;Sum+=sum;Before+=before;}
         }
+        // The curb lift exposes a tall, shaded slab edge above the grass.
+        // Return the concrete to grade without changing the walkable triangles.
+        [ThreadStatic] static Dictionary<(Vector3 a,Vector3 b),int> view139Rim;
+        [ThreadStatic] static Dictionary<Vector3,Vector3> view139Feet;
+        [ThreadStatic] static List<(Vector3 a,Vector3 b,int group)> view139Sides;
+        internal static void View139Return(Neighborhood.SurfaceBuffers mesh,WorldData data){
+            if(mesh.groups[12].Count==0&&mesh.groups[22].Count==0)return;
+            var rim=view139Rim??=new();
+            rim.Clear();
+            void Outline(int group){
+                var top=mesh.groups[group];
+                for(int i=0;i<top.Count;i+=3){
+                    if(mesh.normals[top[i]].y<.92f)continue;
+                    for(int j=0;j<3;j++){
+                        var a=mesh.vertices[top[i+j]];var b=mesh.vertices[top[i+(j+1)%3]];
+                        if(!rim.Remove((b,a)))rim[(a,b)]=group;
+                    }
+                }
+            }
+            Outline(12);
+            Outline(22);
+            var sides=view139Sides??=new();
+            sides.Clear();
+            var feet=view139Feet??=new();
+            feet.Clear();
+            static Vector2 Map(Vector3 p)=>new(p.x,-p.z);
+            void Join(Vector3 p,Vector3 outward){
+                feet.TryGetValue(p,out var sum);
+                feet[p]=sum+outward;
+            }
+            foreach(var entry in rim){
+                var (a,b)=entry.Key;
+                float road=Edge(Map((a+b)*.5f));
+                if(road<.25f||road>End)continue;
+                float h=a.y-data.Height(Map(a)),k=b.y-data.Height(Map(b));
+                if(Mathf.Min(h,k)<.018f||Mathf.Max(h,k)>.26f)continue;
+                var outward=Vector3.Cross(b-a,Vector3.up).normalized;
+                Join(a,outward);Join(b,outward);
+                sides.Add((a,b,entry.Value));
+            }
+            if(feet.Count==0)return;
+            Vector3 Toe(Vector3 p,Vector3 direction){
+                var q=p+direction.normalized*Mathf.Min(.14f,p.y-data.Height(Map(p)));
+                q.y=data.Height(Map(q))-.028f;
+                return q;
+            }
+            void Triangle(int group,Vector3 a,Vector3 b,Vector3 c){
+                var normal=Vector3.Cross(b-a,c-a).normalized;
+                int i=mesh.vertexCount;
+                mesh.vertices[i]=a;mesh.vertices[i+1]=b;mesh.vertices[i+2]=c;
+                for(int j=i;j<i+3;j++){
+                    mesh.normals[j]=normal;
+                    mesh.uv[j]=Map(mesh.vertices[j])/3.6f;
+                    mesh.groups[group].Add(j);
+                }
+                mesh.vertexCount+=3;
+            }
+            foreach(var (a,b,group) in sides){
+                if(mesh.vertexCount+6>mesh.vertices.Length){
+                    int size=mesh.vertexCount+Math.Max(384,mesh.vertexCount/4);
+                    Array.Resize(ref mesh.vertices,size);
+                    Array.Resize(ref mesh.normals,size);
+                    Array.Resize(ref mesh.uv,size);
+                }
+                var c=Toe(a,feet[a]);var d=Toe(b,feet[b]);
+                Triangle(group,a,c,b);Triangle(group,b,c,d);
+            }
+        }
         internal static string Line()=>Lifted==0?"AMHERST kerb17 nothing lifted":FormattableString.Invariant(
             $"AMHERST kerb17 {Lifted} curb points, {Before/Lifted*100:F1} cm high before, {(Before+Sum)/Lifted*100:F1} cm now");
     }
