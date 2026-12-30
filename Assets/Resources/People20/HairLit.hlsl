@@ -1,8 +1,6 @@
 #ifndef PEOPLE_HAIR_LIT_INCLUDED
 #define PEOPLE_HAIR_LIT_INCLUDED
 
-// Only selected near renderers set this property. The two graphs share the include.
-float _Face132Near;
 float Face157Fade(float3 world)
 {
     float3 d = GetCameraPositionWS() - world;

@@ -27,15 +27,14 @@ namespace Amherst
         JobHandle face132Job;
         NativeArray<Color32> face132Pixels;
         Texture2D face132Pores;
-        MaterialPropertyBlock face132Block;
-        MaterialPropertyBlock Face132Surface(){
-            if(face132Block!=null)return face132Block;
+        bool Face132Surface(){
+            if(face132Pores)return true;
             if(!face132Pixels.IsCreated){
                 face132Pixels=new NativeArray<Color32>(4096,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
                 face132Job=new Face132Pores{pixels=face132Pixels}.Schedule(4096,256);
-                return null;
+                return false;
             }
-            if(!face132Job.IsCompleted)return null;
+            if(!face132Job.IsCompleted)return false;
             face132Job.Complete();
             face132Pores=new Texture2D(64,64,TextureFormat.RGBA32,true,true){
                 name="Face132 pores",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear
@@ -43,21 +42,23 @@ namespace Amherst
             face132Pores.SetPixelData(face132Pixels,0);
             face132Pores.Apply(true,true);
             face132Pixels.Dispose();
-            face132Block=new MaterialPropertyBlock();
-            face132Block.SetTexture("_Face132Pores",face132Pores);
-            face132Block.SetFloat("_Face132Near",1);
-            return face132Block;
+            // All faces sample the same tile. Keep their motion passes on the SRP Batcher.
+            Shader.SetGlobalTexture("_Face132Pores",face132Pores);
+            Shader.SetGlobalFloat("_Smear189PoresReady",1);
+            return true;
         }
         void Face132Release(){
             if(face132Pixels.IsCreated){face132Job.Complete();face132Pixels.Dispose();}
-            if(face132Pores)Destroy(face132Pores);
-            face132Block=null;
+            if(face132Pores){
+                Shader.SetGlobalFloat("_Smear189PoresReady",0);
+                Shader.SetGlobalTexture("_Face132Pores",null);
+                Destroy(face132Pores);
+            }
         }
 
         internal sealed partial class Face127Actor
         {
             internal readonly int face132Count;
-            readonly SkinnedMeshRenderer face132Hair,face132EyeL,face132EyeR;
             readonly float face132Bias,face132Rate;
             float face132Phase,face132Wait;
             Vector2 face132Gaze,face132Goal;
@@ -81,16 +82,9 @@ namespace Amherst
                 }
             }
 
-            void Face132Surface(MaterialPropertyBlock block){
-                face132Active=block!=null;
-                if(skin)skin.SetPropertyBlock(block);
-                if(face132Hair)face132Hair.SetPropertyBlock(block);
-                if(face132EyeL)face132EyeL.SetPropertyBlock(block);
-                if(face132EyeR)face132EyeR.SetPropertyBlock(block);
-            }
             void Face132Leave(){
                 if(!face132Active)return;
-                Face132Surface(null);
+                face132Active=false;
                 face132Left.Restore();face132Right.Restore();
                 face132Gaze=face132Goal=default;face132Wait=0;
             }
@@ -109,9 +103,8 @@ namespace Amherst
                     return;
                 }
                 if(!face132Active){
-                    var block=game.Face132Surface();
-                    if(block==null)return;
-                    Face132Surface(block);
+                    if(!game.Face132Surface())return;
+                    face132Active=true;
                 }
                 float strength=1-Mathf.SmoothStep(0,1,(range-12.25f)/8);
                 face132Phase+=dt*face132Rate;
