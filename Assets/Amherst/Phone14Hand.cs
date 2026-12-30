@@ -60,19 +60,24 @@ namespace Amherst
                 glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
             if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,700,Valley.Night));
-            Coop29HoldPhone(rig,walker,slab14,hold14,show);
+            Coop29HoldPhone(rig,walker,slab14,hold14,show,Idle133PhoneMode);
         }
-        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show){
+        int Idle133PhoneMode=>up14&&Showing14==Screen14.Call?1:idle133Camera?2:0;
+        static void Coop29HoldPhone(CastRig rig,Transform frame,Transform slab,float weight,bool show,int mode=0){
             float w=weight*weight*(3-2*weight);
             var arm=rig.right;
             Vector3 right=frame.right,up=Vector3.up,ahead=frame.forward;
             Quaternion a=arm.upper.rotation,b=arm.lower.rotation,c=arm.wrist.rotation;
             float size=rig.WorldSize;
             // The face first, so that the phone lies on the line of sight.
-            rig.head.rotation=Quaternion.AngleAxis(20*w,right)*rig.head.rotation;
+            rig.head.rotation=Quaternion.AngleAxis((mode==0?15:3)*w,right)*rig.head.rotation;
             var goal=rig.head.position+(ahead*.30f-up*.36f+right*.055f)*Mathf.Clamp(size,.8f,1.2f);
             // Fingers up and across behind the back of the phone, the palm to the face.
-            var tilt=Quaternion.AngleAxis(32,right);
+            if(mode==1)goal=rig.head.position+(right*.123f+ahead*.039f-up*.04f)*size;
+            if(mode==2)goal=rig.head.position+(ahead*.415f+right*.042f-up*.072f)*size;
+            goal=Vector3.Lerp(Idle133Pocket(rig),goal,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.21f,1,weight)));
+            var tilt=mode==1?Quaternion.AngleAxis(88,up)*Quaternion.AngleAxis(9,right):
+                Quaternion.AngleAxis(mode==2?4:32,right);
             Vector3 fingers=tilt*(up*.88f-right*.47f),index=tilt*(right*.88f+up*.47f);
             var digits=arm.digits;
             var palm=Quaternion.LookRotation(digits[2,0].position-arm.wrist.position,digits[1,0].position-digits[4,0].position);
@@ -80,6 +85,7 @@ namespace Amherst
             Reach(arm.upper,arm.lower,arm.wrist,goal-fingers*.085f,right*.55f-up-ahead*.25f);
             Quaternion a1=arm.upper.rotation,b1=arm.lower.rotation;
             arm.upper.rotation=Quaternion.Slerp(a,a1,w);arm.lower.rotation=Quaternion.Slerp(b,b1,w);arm.wrist.rotation=Quaternion.Slerp(c,flat,w);
+            if(mode==2)Idle133Hand(rig,rig.left,goal-right*.058f-up*.027f,w);
             if(!show)return;
             var pose=PhonePose77(arm,.0042f);
             slab.SetPositionAndRotation(pose.position,pose.rotation);

@@ -20,7 +20,7 @@ namespace Amherst
         bool Move10Running=>m10State==M10.Roll||m10State==M10.Land&&m10Impact<.5f&&m10InDir.sqrMagnitude>.01f&&m10Vel.sqrMagnitude>4;
 
         // Keep two samples before foot IK. A planted leg must never feed back into the next stride.
-        sealed class Anim128Motion {
+        sealed partial class Anim128Motion {
             struct Joint { internal Quaternion previous,shown,entry,step; }
             Joint[] history;
             Folk9Body source;

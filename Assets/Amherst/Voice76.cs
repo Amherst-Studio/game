@@ -239,6 +239,7 @@ namespace Amherst
             if(line.voice<400&&speaker!=0&&speaker is not (>=2100 and <3000)&&(!radio76||follow||speaker is 1 or 200300 or 200301))
                 Homecoming.Game?.Face127Say(face127Actor!=0?face127Actor:speaker,follow,at,line.text,line.group,s,take:line);
             line.last=Time.unscaledTime;
+            if(rank>=2&&!radio76)Homecoming.Game?.Idle133Shout(at);
             Spoken76++;Last76=line.group;
             return true;
         }

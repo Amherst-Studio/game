@@ -119,7 +119,7 @@ namespace Amherst
             bus30Destination=Bus30Next(n);bus30Requested=false;
             aboard14=true;move10Live=onFootView=false;
             speed=pace=runWeight=gaze=pitch=look14=bus30Hold=0;
-            blend14=1;Bus30Follow();CutHistory();
+            Idle133BoardView();Bus30Follow();CutHistory();
             return true;
         }
         void Bus30Follow(){
@@ -176,6 +176,7 @@ namespace Amherst
                 if(!found)player=lastPose=origin+curb*2.3f;
                 floor=bus.deck;heading=bodyAngle=Heading(curb);pitch=gaze=0;
             }
+            if(normal&&!emergency)Idle133BoardView();else blend14=1;
             bus30ExitFrame=Time.frameCount;
             bus30Seat=null;aboard14=bus30Requested=false;bus30Hold=0;
             voice14?.Hum(0,0);footDistance=3.12f;ResetSlide();CutHistory();

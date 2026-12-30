@@ -45,6 +45,7 @@ namespace Amherst
         }
         void Street13CashChanged(int moved,string why){
             Earned78(moved,why);
+            Idle133Payment(moved,why);
             street13CashText="$"+StreetCash;
             if(moved!=0)Street13Ticker(moved,why);
         }

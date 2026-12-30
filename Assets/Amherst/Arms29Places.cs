@@ -125,6 +125,8 @@ namespace Amherst
                 if(!scene.hinted){Tell(s.hint,3);scene.hinted=true;}
                 if(!Feet13||Move10Limp||aboard14||Coop16Riding||!s.Reach(d,Swim21Swimming)||(!s.raft&&Skills16InWater))continue;
                 if(!Arms29Give(s.row,Arms29.Rows[s.row].pickup))continue;
+                if(!s.raft&&(arms29Held==0||arms29Held==s.row))
+                    Idle133Start(Idle133Action.Pickup,Idle133Table(scene,s.row).MultiplyPoint3x4(WeaponGrip81(s.row).right77),.86f);
                 if(s.raft&&arms29Held==s.row)Arms29Draw(0);
                 arms29Until[i]=arms29Played+s.Minutes*60;
                 arms29Leave[i]=s.yard>=0;

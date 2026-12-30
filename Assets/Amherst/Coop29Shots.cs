@@ -695,10 +695,12 @@ namespace Amherst
                 float swing=p.pose==3||p.pose==4?progress:-1;
                 pose=Arms29HoldTool(rig,row,swing,row==2?Mathf.Abs(guest77?.speed??0):run);
             }else{
+                if(guest77!=null)Idle133Track(rig).gunCheck=p.pose==5&&p.phase<64?p.phase/63f:0;
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
                 pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
-                OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
+            if(guest77!=null)Idle133Weapon(rig,row,dt77,ref pose,p.pose==3||p.pose==4?progress:-1,reload);
+            if(row>=Arms29.FirstGun)OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             // Friends render after the local pool has reset its write cursor.
             Wheels32Put(coop16KnifeProps,row,pose,reload,0,kick);
             return true;
