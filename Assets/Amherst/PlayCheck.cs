@@ -49,7 +49,12 @@ namespace Amherst
             float targetMps=Mathf.Lerp(testPace,Mathf.Min(8,testPace),Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
-        partial void StartTests()=>testing=Valley.Testing;
+        partial void StartTests(){
+            testing=Valley.Testing;
+            // The owner may be using the PC. A test's own pad and keys count behind another window as well.
+            if(testing)UnityEngine.InputSystem.InputSystem.settings.backgroundBehavior=
+                UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+        }
         partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
         partial void EndTests()=>crash8Scripted=false;
         IEnumerator P1DriveTests(){
