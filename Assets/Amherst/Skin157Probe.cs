@@ -2,6 +2,10 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Collections.Generic;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.RenderGraphModule.Util;
 using UnityEngine;
 using UnityEngine.Rendering;
 using static Amherst.WorldData;
@@ -96,8 +100,9 @@ namespace Amherst
                 Require(minimum>=40&&near>0&&baked>0&&missing==0,"heads160 crowd coverage or missing head");
                 heads160Audit=false;
                 bool clean=true;
+                var logged=new int[4];
                 foreach(int aa in new[]{1,3}){
-                    yield return Smear180Walk(center,aa);
+                    yield return Smear180Walk(center,aa,logged);
                     clean&=smear180Clean;
                 }
                 Require(clean,"smear180 missing coverage or motion over 2 px");
@@ -107,29 +112,212 @@ namespace Amherst
         }
 
         bool smear180Walking,smear180Clean;
+        // The raster ray includes TAA jitter. Velocity uses the two unjittered cameras.
+        sealed class Smear203Depth : ScriptableRenderPass
+        {
+            internal RTHandle target;
+            internal int stamp=-1;
+            internal Matrix4x4 raster,projection,view;
+            internal Smear203Depth(){
+                renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
+                ConfigureInput(ScriptableRenderPassInput.Depth);
+            }
+            public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame){
+                var source=frame.Get<UniversalResourceData>().motionVectorDepth;
+                if(!source.IsValid())return;
+                var camera=frame.Get<UniversalCameraData>();
+                raster=camera.GetProjectionMatrix();
+                projection=camera.camera.nonJitteredProjectionMatrix;
+                view=camera.GetViewMatrix();
+                graph.AddBlitPass(source,graph.ImportTexture(target),Vector2.one,Vector2.zero,
+                    passName:"SMEAR203 sample depth");
+                stamp=Time.frameCount;
+            }
+        }
+
+        // Baked poses share vertex order. Keep only the submitted submesh's triangles.
+        sealed class Smear203Geometry
+        {
+            internal readonly int[] indices;
+            internal readonly Vector3[] points;
+            internal Smear203Geometry(Mesh mesh,int sub){
+                if(mesh.isReadable){
+                    indices=sub<0?mesh.triangles:mesh.GetTriangles(sub);
+                    points=mesh.vertices;
+                    return;
+                }
+                int stream=mesh.GetVertexAttributeStream(VertexAttribute.Position);
+                if(mesh.GetVertexAttributeFormat(VertexAttribute.Position)!=VertexAttributeFormat.Float32)
+                    throw new InvalidOperationException("SMEAR203 position format "+mesh.name);
+                using var vb=mesh.GetVertexBuffer(stream);
+                using var ib=mesh.GetIndexBuffer();
+                var v=AsyncGPUReadback.Request(vb);
+                var t=AsyncGPUReadback.Request(ib);
+                v.WaitForCompletion();t.WaitForCompletion();
+                if(v.hasError||t.hasError)throw new InvalidOperationException("SMEAR203 mesh readback "+mesh.name);
+                int stride=mesh.GetVertexBufferStride(stream)/4;
+                int offset=mesh.GetVertexAttributeOffset(VertexAttribute.Position)/4;
+                var data=v.GetData<float>();
+                points=new Vector3[mesh.vertexCount];
+                for(int i=0;i<points.Length;i++,offset+=stride)
+                    points[i]=new Vector3(data[offset],data[offset+1],data[offset+2]);
+                int start=(int)mesh.GetIndexStart(sub),baseVertex=(int)mesh.GetBaseVertex(sub);
+                indices=new int[mesh.GetIndexCount(sub)];
+                if(mesh.indexFormat==IndexFormat.UInt32){
+                    var ids=t.GetData<int>();
+                    for(int i=0;i<indices.Length;i++)indices[i]=baseVertex+ids[start+i];
+                }else{
+                    var ids=t.GetData<ushort>();
+                    for(int i=0;i<indices.Length;i++)indices[i]=baseVertex+ids[start+i];
+                }
+            }
+        }
+
+        sealed class Smear203Part
+        {
+            internal Renderer view;
+            internal Mesh mesh;
+            internal int stamp=-2,owner,sub;
+            internal bool first,changed;
+            internal MotionVectorGenerationMode mode;
+            internal Matrix4x4 pose,last,submittedPrevious;
+            internal Smear203Geometry geometry,prior;
+            internal Blur129Surface skin,previous;
+            internal void Hit(Ray ray,ref float depth,ref Vector3 old){
+                if(skin!=null){
+                    skin.Hit(ray,pose,last,ref depth,ref old,first?null:previous);
+                    return;
+                }
+                var inverse=pose.inverse;
+                var origin=inverse.MultiplyVector(ray.origin-pose.GetPosition());
+                var dir=inverse.MultiplyVector(ray.direction);
+                var ids=geometry.indices;
+                var points=geometry.points;
+                var before=first?points:prior.points;
+                float epsilon=1e-10f*Mathf.Abs(inverse.determinant);
+                for(int n=0;n+2<ids.Length;n+=3){
+                    int a=ids[n],b=ids[n+1],c=ids[n+2];
+                    var e=points[b]-points[a];var f=points[c]-points[a];
+                    var p=Vector3.Cross(dir,f);
+                    float det=Vector3.Dot(e,p);
+                    if(Mathf.Abs(det)<=epsilon)continue;
+                    var s=origin-points[a];
+                    float u=Vector3.Dot(s,p)/det;
+                    if(u<0||u>1)continue;
+                    var q=Vector3.Cross(s,e);
+                    float v=Vector3.Dot(dir,q)/det;
+                    if(v<0||u+v>1)continue;
+                    float d=Vector3.Dot(f,q)/det;
+                    if(d<0||d>=depth)continue;
+                    depth=d;
+                    old=last.GetPosition()-ray.origin+last.MultiplyVector(before[a]*(1-u-v)+before[b]*u+before[c]*v);
+                }
+            }
+            internal string Describe(){
+                var s=view as SkinnedMeshRenderer;
+                return $"owner={owner} renderer={(view?view.name:"instanced")} mesh={mesh.name} sub={sub} mode={mode}"+
+                    $" isVisible={(view?view.isVisible.ToString():"n/a")} first={first} poseChange={changed}"+
+                    (s?$" skinnedMV={s.skinnedMotionVectors} offscreen={s.updateWhenOffscreen} recalc={s.forceMatrixRecalculationPerRender}":"");
+            }
+        }
+
+        sealed class Smear203Scene
+        {
+            readonly Dictionary<(Mesh,int),Smear203Geometry> cache=new();
+            readonly Dictionary<(Folk,int),Smear203Part> instances=new();
+            readonly Dictionary<Renderer,Smear203Part> renderers=new();
+            readonly List<Vector3> scratch=new(65536);
+            readonly List<Renderer> views=new(32);
+            readonly List<Smear203Part> parts=new(128);
+            internal readonly Mesh baked=new Mesh();
+            Smear203Geometry Geometry(Mesh mesh,int sub){
+                if(!cache.TryGetValue((mesh,sub),out var g))cache[(mesh,sub)]=g=new Smear203Geometry(mesh,sub);
+                return g;
+            }
+            internal void Draw(Folk f,int index,Mesh mesh,int sub,Neighborhood.Car10Pose pose,MotionVectorGenerationMode mode){
+                if(!instances.TryGetValue((f,index),out var p)){
+                    instances[(f,index)]=p=new Smear203Part();parts.Add(p);
+                }
+                p.first=f.smear203First||p.stamp!=Time.frameCount-1||p.owner!=f.id||p.sub!=sub||
+                    p.mesh.vertexCount!=mesh.vertexCount||Blur129.cut;
+                p.changed=!p.first&&p.mesh!=mesh;
+                p.owner=f.id;p.stamp=Time.frameCount;p.sub=sub;p.mesh=mesh;p.mode=mode;
+                p.last=p.pose;p.pose=pose.objectToWorld;
+                p.submittedPrevious=pose.prevObjectToWorld;
+                p.prior=p.geometry;
+            }
+            internal void Wear(int owner,MeshRenderer view){
+                Track(owner,view,false);
+            }
+            void Track(int owner,Renderer view,bool restart){
+                var skin=view as SkinnedMeshRenderer;
+                Mesh mesh=skin?skin.sharedMesh:view.TryGetComponent<MeshFilter>(out var filter)?filter.sharedMesh:null;
+                if(!mesh||view.forceRenderingOff||view.shadowCastingMode==ShadowCastingMode.ShadowsOnly)return;
+                if(!renderers.TryGetValue(view,out var p)){
+                    renderers[view]=p=new Smear203Part{view=view};parts.Add(p);
+                }
+                p.first=restart||Blur129.cut||p.stamp!=Time.frameCount-1||p.owner!=owner||p.mesh!=mesh;
+                p.stamp=Time.frameCount;p.owner=owner;p.mesh=mesh;
+                p.last=p.pose;p.pose=view.transform.localToWorldMatrix;
+                if(!skin){p.prior=p.geometry;return;}
+                (p.previous,p.skin)=(p.skin,p.previous);
+                skin.BakeMesh(baked,false);
+                if(p.skin==null||p.skin.danny167Source!=mesh)p.skin=new Blur129Surface(baked,mesh);
+                p.skin.Danny167Pose(baked,scratch);
+            }
+            internal void Rig(Folk f,CastRig rig){
+                rig.body.GetComponentsInChildren(false,views);
+                bool restart=rig.body.TryGetComponent<Blur129>(out var history)&&history.smear203First;
+                foreach(var r in views)if(r.enabled&&(r is SkinnedMeshRenderer||r is MeshRenderer))Track(f.id,r,restart);
+            }
+            internal void Finish(){
+                foreach(var p in parts)if(p.stamp==Time.frameCount){
+                    if(p.view)p.mode=p.view.motionVectorGenerationMode;
+                    if(p.skin==null)p.geometry=Geometry(p.mesh,p.sub);
+                }
+            }
+            internal Smear203Part Hit(Ray ray,out float depth,out Vector3 old){
+                Smear203Part hit=null;
+                depth=float.PositiveInfinity;old=default;
+                foreach(var p in parts){
+                    if(p.stamp!=Time.frameCount)continue;
+                    if(p.view){
+                        if(!p.view.bounds.IntersectRay(ray))continue;
+                    }else{
+                        var inv=p.pose.inverse;
+                        var localRay=new Ray(inv.MultiplyVector(ray.origin-p.pose.GetPosition()),inv.MultiplyVector(ray.direction));
+                        if(!p.mesh.bounds.IntersectRay(localRay))continue;
+                    }
+                    float limit=depth;
+                    p.Hit(ray,ref depth,ref old);
+                    if(depth<limit)hit=p;
+                }
+                return hit;
+            }
+        }
+        Smear203Scene smear203Scene;
+
         struct Smear180Pose
         {
-            internal Vector3 head,chest,root;
-            internal Mesh face;
-            internal int slot,path;
+            internal Vector3 head,chest;
+            internal int path;
         }
 
         Smear180Pose Smear180Bones(Folk f){
             if(f.near>=0){
                 var rig=folkPool[f.near];
                 var face=rig.person.skin.sharedMesh;
-                return new Smear180Pose{slot=f.near,face=face,path=face.blendShapeCount>0?1:0,
-                    head=rig.head.position+Vector3.up*.045f,chest=rig.spine.position+Vector3.up*.12f,
-                    root=rig.body.position};
+                return new Smear180Pose{path=face.blendShapeCount>0?1:0,
+                    head=rig.head.position+Vector3.up*.045f,chest=rig.spine.position+Vector3.up*.12f};
             }
             int frame=f.poseFrame71;
             var pose=f.gfx15Was;
-            return new Smear180Pose{slot=-1,path=(f.blur129Tier%8)>=4?2:3,root=pose.GetPosition(),
+            return new Smear180Pose{path=(f.blur129Tier%8)>=4?2:3,
                 head=pose.MultiplyPoint3x4(wearHead[f.rig,frame])+Vector3.up*.045f,
                 chest=pose.MultiplyPoint3x4(wearChest[f.rig,frame])+Vector3.up*.12f};
         }
 
-        IEnumerator Smear180Walk(Vector2 center,int aa){
+        IEnumerator Smear180Walk(Vector2 center,int aa,int[] logged){
             const int width=960,height=540,hz=60,count=12,extras=7;
             int savedAA=gfx15.aa,savedMode=gfx15.mode;
             var timing=Time.captureDeltaTime;
@@ -139,6 +327,14 @@ namespace Amherst
             var names=new[]{"rig","shape","split","whole"};
             var frames=new int[4];var wrong=new int[4];var coverage=new int[count];
             var was=new Smear180Pose[count];
+            var depths=new RenderTexture(width,height,0,RenderTextureFormat.RFloat);
+            var capture=new Smear203Depth();
+            void Depth(ScriptableRenderContext context,Camera camera){
+                if(camera==lens)lensData.scriptableRenderer.EnqueuePass(capture);
+            }
+            int lastFrame=-1,poseResiduals=0;
+            Matrix4x4 lastProjection=default,lastView=default;
+            Vector3 lastEye=default;
             var vectors=new RenderTexture(width,height,0,RenderTextureFormat.RGHalf);
             var photo=new Texture2D(width,height,TextureFormat.RGBA32,false);
             RenderTexture picture=null;
@@ -148,7 +344,11 @@ namespace Amherst
                 gfx15.mode=0;gfx15.aa=aa;Gfx15Upscale();
                 Time.captureFramerate=hz;
                 lens.targetTexture=auditTarget=picture=TestPicture(width,height);
-                Require(vectors.Create(),"smear180 motion target");
+                Require(vectors.Create()&&depths.Create(),"smear180 motion and depth targets");
+                capture.target=RTHandles.Alloc(depths);
+                RenderPipelineManager.beginCameraRendering+=Depth;
+                smear203Scene=new Smear203Scene();
+                if(streetKit!=null)streetKit.smear203Wear=smear203Scene.Wear;
                 target=RTHandles.Alloc(vectors);
                 blur130Pass=new Blur130VectorPass(this,target);
                 blur130Missing=null;blur129Capture=true;
@@ -172,10 +372,7 @@ namespace Amherst
                 int worstFrame=0,worstWalker=0,worstPath=0,missing=0;
                 Vector2 worstHead=default,worstChest=default,worstH=default,worstC=default;
                 var size=new Vector2(width,height);
-                Vector2 Pixel(Vector3 at){
-                    var p=lens.nonJitteredProjectionMatrix.MultiplyPoint(lens.worldToCameraMatrix.MultiplyPoint3x4(at));
-                    return Vector2.Scale(size,new Vector2(p.x+1,p.y+1)*.5f);
-                }
+                Vector2 Pixel(Vector3 p)=>Vector2.Scale(size,new Vector2(p.x+1,p.y+1)*.5f);
                 for(int step=-30;step<hz*10;step++){
                     // Earlier slots enter and leave, displacing walkers from the seven full rigs.
                     int live=(step+30)/45%2==0?0:extras;
@@ -198,9 +395,22 @@ namespace Amherst
                     yield return end;
                     if(step<0&&step!=-1)continue;
                     Require(blur129Copied==Time.frameCount,blur130Missing??"smear180 missing vectors");
+                    Require(capture.stamp==Time.frameCount&&(step<0||Time.frameCount==lastFrame+1),
+                        "smear203 missing depth or nonconsecutive renders");
                     var read=AsyncGPUReadback.Request(vectors,0,TextureFormat.RGFloat);
-                    read.WaitForCompletion();
-                    Require(!read.hasError,"smear180 readback");
+                    var depthRead=AsyncGPUReadback.Request(depths,0,TextureFormat.RFloat);
+                    read.WaitForCompletion();depthRead.WaitForCompletion();
+                    Require(!read.hasError&&!depthRead.hasError,"smear180 readback");
+                    var zBuffer=depthRead.GetData<float>();
+                    var view=capture.view;
+                    var eyeNow=view.inverse.GetPosition();
+                    var inverse=capture.raster.inverse;
+                    var toWorld=view.inverse;
+                    for(int i=0;i<extras+count;i++){
+                        var walker=folks[i];
+                        if(walker.alive&&walker.near>=0)smear203Scene.Rig(walker,folkPool[walker.near]);
+                    }
+                    smear203Scene.Finish();
                     var pixels=read.GetData<Vector2>();
                     int seen=0,bad=0;
                     for(int i=0;i<count;i++){
@@ -212,25 +422,63 @@ namespace Amherst
                         }
                         var now=was[i]=Smear180Bones(f);
                         if(step<0)continue;
-                        var h=Pixel(now.head);var c=Pixel(now.chest);
+                        var h=Pixel(capture.raster.MultiplyPoint(view.MultiplyPoint3x4(now.head)));
+                        var c=Pixel(capture.raster.MultiplyPoint(view.MultiplyPoint3x4(now.chest)));
                         if(h.x<1||c.x<1||h.y<1||c.y<1||h.x>=width-1||c.x>=width-1||h.y>=height-1||c.y>=height-1)continue;
                         int bit=1<<now.path;
                         seen|=bit;coverage[i]++;
-                        var head=Vector2.Scale(size,pixels[(int)h.y*width+(int)h.x]);
-                        var chest=Vector2.Scale(size,pixels[(int)c.y*width+(int)c.x]);
-                        bool reset=Blur129.cut||old.slot!=now.slot||old.path!=now.path||old.face!=now.face;
-                        if(i%4==3&&(step+30)%45==0)reset=true;
-                        // Baked vertices have no deformation history. Move today's anchors back with the root.
-                        var delta=old.root-now.root;
-                        var eh=reset?Vector2.zero:h-Pixel(now.slot<0?now.head+delta:old.head);
-                        var ec=reset?Vector2.zero:c-Pixel(now.slot<0?now.chest+delta:old.chest);
-                        float error=Mathf.Max((head-chest).magnitude,Mathf.Max((head-eh).magnitude,(chest-ec).magnitude));
-                        if(!float.IsFinite(error))error=float.PositiveInfinity;
-                        if(error>2)bad|=bit;
+                        bool poseResidual=false;
+                        float Sample(Vector2 point,out Vector2 actual,out Vector2 expected,out Smear203Part part,
+                            out float measuredZ,out float surfaceZ){
+                            int x=(int)point.x,y=(int)point.y,index=y*width+x;
+                            actual=Vector2.Scale(size,pixels[index]);
+                            float z=zBuffer[index];
+                            if(SystemInfo.usesReversedZBuffer)z=1-z;
+                            measuredZ=1/((1-z)/lens.nearClipPlane+z/lens.farClipPlane);
+                            var local=inverse.MultiplyPoint(new Vector3(2*(x+.5f)/width-1,2*(y+.5f)/height-1,0));
+                            var ray=new Ray(eyeNow,toWorld.MultiplyVector(local));
+                            part=smear203Scene.Hit(ray,out float distance,out var prior);
+                            surfaceZ=-view.MultiplyVector(ray.direction).z*distance;
+                            expected=default;
+                            // A miss is a coverage failure, never a zero-motion pass.
+                            if(part==null)return float.PositiveInfinity;
+                            var relative=ray.direction*distance;
+                            if(part.first)prior=relative;
+                            expected=Pixel(capture.projection.MultiplyPoint(view.MultiplyVector(relative)))-
+                                Pixel(lastProjection.MultiplyPoint(lastView.MultiplyVector(prior+(eyeNow-lastEye))));
+                            float residual=(actual-expected).magnitude;
+                            // A depth mismatch leaves the writer unknown. Keep the failure in the totals.
+                            if(!float.IsFinite(measuredZ)||Mathf.Abs(measuredZ-surfaceZ)>.01f)return float.PositiveInfinity;
+                            if(residual>2&&now.path==3&&part.owner==f.id&&part.changed){
+                                var localHit=part.pose.inverse.MultiplyVector(relative+(eyeNow-part.pose.GetPosition()));
+                                var rigid=part.submittedPrevious.MultiplyVector(localHit)+(part.submittedPrevious.GetPosition()-lastEye);
+                                var rootOnly=Pixel(capture.projection.MultiplyPoint(view.MultiplyVector(relative)))-
+                                    Pixel(lastProjection.MultiplyPoint(lastView.MultiplyVector(rigid)));
+                                poseResidual|=(actual-rootOnly).magnitude<=2;
+                            }
+                            return residual;
+                        }
+                        float he=Sample(h,out var head,out var eh,out var hp,out float hzRead,out float hzWant);
+                        float ce=Sample(c,out var chest,out var ec,out var cp,out float czRead,out float czWant);
+                        // A swinging arm and a turning head can both be correct at different velocities.
+                        float error=Mathf.Max(he,ce);
+                        if(!float.IsFinite(he)||!float.IsFinite(ce))error=float.PositiveInfinity;
+                        if(error>2){
+                            if(poseResidual)poseResiduals++;
+                            if((bad&bit)==0&&logged[now.path]<12){
+                                logged[now.path]++;
+                                Debug.Log($"SMEAR203 aa={aa} frame={step} render={Time.frameCount} walker={i} id={f.id} path={names[now.path]} wholePoseResidual={poseResidual}"+
+                                    $" boneStep={(now.head-old.head):F4}/{(now.chest-old.chest):F4}"+
+                                    $" head={head:F2}/{eh:F2} depth={hzRead:F4}/{hzWant:F4} {hp?.Describe()??"no surface"}"+
+                                    $" chest={chest:F2}/{ec:F2} depth={czRead:F4}/{czWant:F4} {cp?.Describe()??"no surface"}");
+                            }
+                            bad|=bit;
+                        }
                         if(error<=worst)continue;
                         worst=error;worstFrame=step;worstWalker=i;worstPath=now.path;
                         worstHead=head;worstChest=chest;worstH=eh;worstC=ec;
                     }
+                    lastFrame=Time.frameCount;lastEye=eyeNow;lastView=view;lastProjection=capture.projection;
                     if(worstFrame==step&&worst>=0)ReadPicture(picture,photo);
                     if(step>=0&&seen==0)missing++;
                     for(int k=0;k<4;k++){
@@ -243,7 +491,7 @@ namespace Amherst
                 Directory.CreateDirectory(dir);
                 File.WriteAllBytes(Path.Combine(dir,$"smear180-aa{aa}-worst.png"),photo.EncodeToPNG());
                 Debug.Log($"smear180 aa={aa} worst={worst:F2}px frame={worstFrame} walker={worstWalker} {names[worstPath]} head={worstHead:F2}/{worstH:F2} chest={worstChest:F2}/{worstC:F2}");
-                Debug.Log($"smear180 aa={aa} missing samples {missing}, coverage {string.Join(",",coverage)}");
+                Debug.Log($"smear180 aa={aa} missing samples {missing}, whole pose residuals {poseResiduals}, coverage {string.Join(",",coverage)}");
                 smear180Clean=missing==0;
                 for(int k=0;k<4;k++){
                     Debug.Log($"smear180 aa={aa} {names[k]} wrong frames {wrong[k]}/{frames[k]}");
@@ -253,6 +501,11 @@ namespace Amherst
             }finally{
                 RenderPipelineManager.beginCameraRendering-=Blur130Capture;
                 blur129Capture=false;blur130Pass=null;
+                RenderPipelineManager.beginCameraRendering-=Depth;
+                if(streetKit!=null)streetKit.smear203Wear=null;
+                if(smear203Scene!=null)Destroy(smear203Scene.baked);
+                smear203Scene=null;
+                capture.target?.Release();depths.Release();Destroy(depths);
                 target?.Release();vectors.Release();Destroy(vectors);Destroy(photo);
                 lens.targetTexture=previous;auditTarget=audit;
                 if(picture){picture.Release();Destroy(picture);}

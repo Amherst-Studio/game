@@ -1097,8 +1097,8 @@ namespace Amherst
                     wardrobe105.headPose[f.rig,Folk9Share(frame)].m33==1;
                 int detail129=tier+(close?4:dressed?2:0)+8*(int)cut;
                 var pose=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*fade),
-                    detail129,streetKit==null||!streetKit.smear180Hat||streetKit.smear180HatValid);
-                caster.motionVectorMode=pose.objectToWorld.Equals(pose.prevObjectToWorld)
+                    detail129,streetKit==null||!streetKit.smear180Hat||streetKit.smear180HatValid,frame,out int previousPose);
+                caster.motionVectorMode=pose.objectToWorld.Equals(pose.prevObjectToWorld)&&(!close||previousPose==frame)
                     ?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object;
                 if(streetKit!=null&&streetKit.smear180Hat)streetKit.smear180Hat.motionVectorGenerationMode=caster.motionVectorMode;
 #if AMHERST_TESTS
@@ -1121,8 +1121,9 @@ namespace Amherst
                         mesh=s==1?w.face[f.rig]:w.cards[f.rig,cut==Cut104.Knit?1:cut==Cut104.Rain?2:0];
                         var bind=w.headPose[f.rig,Folk9Share(frame)]*w.toHead[f.rig,s-1];
                         folkOne[0].objectToWorld=pose.objectToWorld*bind;
-                        // Baked shirts have only root motion. Match that step on the face and hair.
-                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*bind;
+                        // Face and hair follow the head even when the root stands still.
+                        var lastBind=frame==previousPose?bind:w.headPose[f.rig,Folk9Share(previousPose)]*w.toHead[f.rig,s-1];
+                        folkOne[0].prevObjectToWorld=pose.prevObjectToWorld*lastBind;
                     }
 #if AMHERST_TESTS
                     if(heads160Audit&&(!mesh||!caster.material||!caster.material.enableInstancing||
@@ -1130,6 +1131,7 @@ namespace Amherst
 #endif
                     Graphics.RenderMeshInstanced(caster,mesh,sub,folkOne,1);
 #if AMHERST_TESTS
+                    smear203Scene?.Draw(f,s,mesh,sub,folkOne[0],caster.motionVectorMode);
                     if(heads160Audit&&(!close||s==1)){
                         var local=wearHead[f.rig,frame];
                         if(close)local=folkOne[0].objectToWorld.inverse.MultiplyPoint3x4(pose.objectToWorld.MultiplyPoint3x4(local));

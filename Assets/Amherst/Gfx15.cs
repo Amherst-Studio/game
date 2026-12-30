@@ -355,10 +355,14 @@ namespace Amherst
         sealed partial class Folk{
             internal Matrix4x4 gfx15Was;
             internal int gfx15Frame=-9,blur129Tier,blur129Id;
+            internal int smear203Rig,smear203Pose;
+            internal bool smear203First;
         }
-        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,bool valid){
+        static Neighborhood.Car10Pose Gfx15Step(Folk f,Matrix4x4 now,int tier,bool valid,int frame,out int previousPose){
             bool same=valid&&!Blur129.cut&&f.gfx15Frame==Time.frameCount-1&&f.blur129Tier==tier&&f.blur129Id==f.id&&
-                (f.gfx15Was.GetPosition()-now.GetPosition()).sqrMagnitude<1;
+                f.smear203Rig==f.rig&&(f.gfx15Was.GetPosition()-now.GetPosition()).sqrMagnitude<1;
+            previousPose=same?f.smear203Pose:frame;
+            f.smear203Pose=frame;f.smear203Rig=f.rig;f.smear203First=!same;
             var was=same?f.gfx15Was:now;
             f.gfx15Was=now;f.gfx15Frame=Time.frameCount;f.blur129Id=f.id;f.blur129Tier=tier;
             return new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=was};
