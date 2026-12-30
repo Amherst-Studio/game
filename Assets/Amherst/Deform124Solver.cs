@@ -64,6 +64,17 @@ namespace Amherst
             var s=box.size;
             return box.min+new Vector3(i%5*s.x*.25f,i/5%4*s.y/3,i/20*s.z*.125f);
         }
+        internal static int Dent154Mirror(in Deform124Patch hit,Bounds box){
+            float speed=0,across=0,x=0;
+            for(int i=0;i<hit.count;i++){
+                var contact=hit[i];
+                speed+=contact.dv;
+                across+=contact.dv*contact.inward.x;
+                x+=contact.dv*(contact.point.x-box.center.x);
+            }
+            if(speed<=35f/3.6f||Math.Abs(x)<box.extents.x*.55f*speed||Math.Abs(across)<.32f*speed||x*across>=0)return 0;
+            return x<0?LeftMirror:RightMirror;
+        }
         static float Length(Vector3 v)=>(float)Math.Sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
         static Vector3 Limit(Vector3 v,float length){
             float q=v.sqrMagnitude;
@@ -335,12 +346,13 @@ namespace Amherst
                 }
                 if(z<2||z>6)continue;
                 if(y==3)r.top=Math.Max(r.top,-p.y);
-                if((x==0||x==4)&&z>=4&&y==2&&m>.058f)r.parts|=x==0?LeftMirror:RightMirror;
                 if(y>=2&&(z==2||z==6||x==0||x==4||y==3)){
                     float bend=Math.Max(m,z==6?Length(rounded-offsets[i+20])*.68f:0);
                     if(bend>frame){frame=bend;r.crack=Position(bounds,i);}
                 }
             }
+            // A bent rail can move both mounts. Only the struck side can lose a mirror.
+            r.parts|=Dent154Mirror(patch,bounds);
             if(wl>0)r.doorL126/=wl;
             if(wr>0)r.doorR126/=wr;
             if(wf>0)r.nose126/=wf;

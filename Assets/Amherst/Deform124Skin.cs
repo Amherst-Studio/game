@@ -128,7 +128,7 @@ namespace Amherst
                     int copy=n*stride+count*4;
                     MeshBytes=120*n+32*nt+20*count+4*dent152Active.Length+28*boxes.Length+2*copy+4;
                 }
-                pending=new Dent151Bind{rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126}.Schedule();
+                pending=new Dent151Bind{rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126,dent154Trim=coat126}.Schedule();
             } catch {
                 Dispose();
                 throw;
@@ -142,6 +142,7 @@ namespace Amherst
             internal NativeArray<Dent151Vertex> vertices;
             internal NativeArray<int> island,neighbor,next,outboard;
             internal Matrix4x4 frame;
+            internal int dent154Trim;
             int Root(int i){
                 while(island[i]!=i){island[i]=island[island[i]];i=island[i];}
                 return i;
@@ -243,8 +244,13 @@ namespace Amherst
                         if(dot>=-.17366f)neighbor[slot]=other;
                     }
                 }
-                // Microscopic bevels travel together even if a long adjoining face folds.
-                if(math.lengthsq(ab)<.002f*.002f)island[Root(v)]=Root(u);
+                // Keep the two lips of a narrow bevel together without locking a whole strip.
+                float bevel=slot>=dent154Trim?.009f:.002f;
+                if(math.lengthsq(ab)<bevel*bevel){
+                    int left=Root(u),right=Root(v);
+                    if(math.distancesq(vertices[left].sample,vertices[right].sample)<.012f*.012f)
+                        island[math.max(left,right)]=math.min(left,right);
+                }
             }
             void Add(int i,float3 area){
                 var v=vertices[i];v.area+=area;vertices[i]=v;
@@ -267,13 +273,18 @@ namespace Amherst
             int pass;
             [WriteOnly] internal NativeArray<Box> boxes;
             internal float3x3 fromBody;
+            internal float3 dent154Across;
             internal Deform126Steel form;
 
             int Carrier(int i)=>vertices[i].carrier;
             float3 Point(int i)=>(float3)rest[i]+delta[Carrier(i)];
             void Move(int i,float3 change){
                 int v=Carrier(i);
-                delta[v]+=change;
+                var shift=delta[v]+change;
+                // Seam corrections must respect the same door stop as the initial bend.
+                float across=math.dot(shift,dent154Across);
+                shift+=fromBody.c0*(math.clamp(across,-.248f,.248f)-across);
+                delta[v]=shift;
                 if(stamp[v]==pass)return;
                 stamp[v]=pass;
                 for(int entry=vertices[v].first;entry>=0;entry=next[entry]){
@@ -410,6 +421,17 @@ namespace Amherst
                 float3 n=flat[i];
                 var before=math.normalizesafe(area,n);
                 var after=math.normalizesafe(bent,before);
+                // Keep the stamped finish on the broad walls of the dent.
+                var p=vertices[i].sample;
+                bool left=p.x<0;
+                float load=left?form.bend.left:form.bend.right;
+                if(load>.04f&&math.abs(p.x)>form.width*.68f&&p.y<form.height*.73f){
+                    float center=left?form.bend.doorL126.z:form.bend.doorR126.z;
+                    float distance=math.abs(p.z-center);
+                    float crease=math.abs(distance-.092f);
+                    float fade=math.smoothstep(.02f,.13f,crease)*(1-math.smoothstep(.58f,.95f,distance));
+                    after=math.normalizesafe(math.lerp(after,before,.58f*fade),before);
+                }
                 var q=math.normalizesafe(new quaternion(new float4(math.cross(before,after),1+math.dot(before,after))));
                 normals[i]=math.rotate(q,n);
                 if(tangents.Length==0)return;
@@ -423,14 +445,16 @@ namespace Amherst
             pending=new Dent151Bend{
                 vertices=dent151Vertices,delta=dent151Delta,indices=triangles,rest=rest,flat=flat,
                 stockTangents=stockTangents,result=solver.result,work=work,normals=normals,tangents=tangents,
+                dent154Across=new float3(frame126.m00,frame126.m01,frame126.m02),
                 boxes=boxes,fromBody=fromBody,neighbor=dent152Neighbor,stamp=dent152Stamp,next=dent152Next,active=dent152Active,form=steel
             }.Schedule(JobHandle.CombineDependencies(after,pending));
             return pending;
         }
 
-        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default){
+        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default,bool paint=false){
             deform129Cut=true;
             pending=new Deform126Cut{dent152Outboard=dent152Outboard,dent151Island=dent151Island,rest=rest,work=work,normals=normals,uv=flap?uv126:uv126.GetSubArray(0,0),triangles=triangles,visible=visible126,
+                dent154PaintEnd=paint||coat126<triangles.Length?coat126:0,
                 deform127Split=deform127Split,deform127Bounds=lensBox,
                 form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap}
                 .Schedule(JobHandle.CombineDependencies(pending,after));
@@ -475,11 +499,13 @@ namespace Amherst
             target.bounds=Deform129Box();
         }
 
-        internal bool Deform129Upload(Mesh target,ref int channel,ref int at){
+        internal bool Deform129Upload(Mesh target,bool hidden,ref int channel,ref int at){
             pending.Complete();
+            // Hidden copies already contain stock streams. Cuts can still change their indices.
+            if(hidden&&channel==0&&boxes[0].moved==0)channel=3;
             if(channel<3){
-                // A visible panel must never mix positions from two impacts.
-                int n=channel==0?work.Length:math.min(Deform129Batch,work.Length-at);
+                // Only visible panels need an atomic position update.
+                int n=channel==0&&!hidden?work.Length:math.min(Deform129Batch,work.Length-at);
                 if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
                 else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
                 at+=n;

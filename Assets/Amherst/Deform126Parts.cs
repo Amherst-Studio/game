@@ -14,6 +14,7 @@ namespace Amherst
             internal MeshRenderer view;
             internal BoxCollider box;
             internal float life;
+            internal Deform124State dent154MirrorOwner;
             internal bool deform129Reserved;
         }
         readonly Deform126Loose[] deform126Loose=new Deform126Loose[12];
@@ -213,6 +214,7 @@ namespace Amherst
                 deform126Next=(deform126Next+1)%deform126Loose.Length;
                 piece.deform129Reserved=true;
                 piece.rigid.gameObject.SetActive(false);
+                piece.dent154MirrorOwner=null;
                 piece.life=0;
             }
             // Check the shared budget between the final mesh upload and waking the body.
@@ -245,13 +247,17 @@ namespace Amherst
             rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
             rigid.linearVelocity=car.turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);
             rigid.angularVelocity=car.turn*new Vector3(4,side*5,side*3);
+            piece.dent154MirrorOwner=mirror?worker.record.deform124:null;
             piece.life=14;
         }
         void Deform126Sweep(float dt){
             foreach(var piece in deform126Loose){
                 if(piece==null||piece.life<=0)continue;
                 piece.life-=dt;
-                if(piece.life<=0)piece.rigid.gameObject.SetActive(false);
+                if(piece.life<=0){
+                    piece.dent154MirrorOwner=null;
+                    piece.rigid.gameObject.SetActive(false);
+                }
             }
         }
         void Deform126Dispose(){

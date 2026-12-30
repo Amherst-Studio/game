@@ -95,7 +95,11 @@ namespace Amherst
             if(!(dv>=2.49f)||Wreck31At(c.key)?.exploded==true)return;
             center/=dv;
             if(c.key==Wreck31Active)crash8DentHits++;
-            if(amount>0)Wreck31Hit(c,c.at+c.turn*center,amount,responsible);
+            // Contact centers are already in the local space used by damage zones.
+            if(amount>0&&c.width>0&&c.length>0){
+                var zone=Wreck31Damage.Locate(center.x*2/c.width,center.z*2/c.length,center.y,out int corner);
+                Wreck31Apply(c,zone,corner,amount,responsible);
+            }
             Deform124Receive(c,patch);
             Deform124Send(c,patch);
         }
@@ -354,7 +358,7 @@ namespace Amherst
                         p.bounds.max.x>w.steel126.width*.95f||p.bounds.min.x< -w.steel126.width*.95f))
                         w.handle=p.skin.Cut126(w.steel126,w.cut126,p.glass,p.lens,
                             p.paint&&!shape.fleet&&p.bounds.min.z>=w.steel126.Hinge-.04f&&
-                            p.bounds.min.y>w.steel126.lamp.y&&p.bounds.size.x>w.steel126.width,w.handle,p.bounds);
+                            p.bounds.min.y>w.steel126.lamp.y&&p.bounds.size.x>w.steel126.width,w.handle,p.bounds,p.paint);
                     else w.handle=JobHandle.CombineDependencies(w.handle,bent);
                 }
                 if(w.cursor==shape.parts.Count){w.cursor=0;w.phase=2;}
@@ -372,7 +376,7 @@ namespace Amherst
                     if(p==w.deform129Lead&&w.deform127Channel==0)w.deform127Channel=1;
                     if(w.deform127Channel==2&&!p.skin.Deform129Tangents)w.deform127Channel++;
                     Deform129Mark((Deform129Step)((int)Deform129Step.Positions+w.deform127Channel));
-                    if(!p.skin.Deform129Upload(p.copy,ref w.deform127Channel,ref w.deform129At))return true;
+                    if(!p.skin.Deform129Upload(p.copy,p.filter&&!p.moved,ref w.deform127Channel,ref w.deform129At))return true;
                     w.cursor++;
                     if(p.lens&&p.skin.Deform127Broken){
                         int mask=r.damage.deform124Parts&(Solver.RightLamp|Solver.LeftLamp);
@@ -406,13 +410,16 @@ namespace Amherst
         Wreck31Record deform129Primer;
 #if ENABLE_MONO
         delegate void Fix132DentCall(Wreck31Car car,in Deform124Patch patch);
+        delegate Wreck31Damage.Zone Dent154Locate(float x,float z,float height,out int corner);
         // Compile the cold paths without putting a fake hit in the world or on the wire.
         void Fix132WarmDent(int frame){
             switch(frame){
                 case 0:
                     Move10Compile56((System.Action<Wreck31Damage.Zone,int,float,bool>)fix127SaveCopy.Impact);
                     Move10Compile56((System.Action<Wreck31Car,Deform124Patch,float,int>)Deform124Impact);
-                    Move10Compile56((System.Action<Wreck31Car,Vector3,float,int,bool>)Wreck31Hit);
+                    Move10Compile56((Dent154Locate)Wreck31Damage.Locate);
+                    Move10Compile56((System.Func<float,float>)Wreck31Damage.Energy);
+                    Move10Compile56((System.Func<long,Wreck31Damage>)Wreck31At);
                     Move10Compile56((System.Action<Wreck31Car,Wreck31Damage.Zone,int,float,int,bool>)Wreck31Apply);
                     Move10Compile56((System.Func<Wreck31Car,Wreck31Record>)Wreck31Get);
                     break;
@@ -429,6 +436,12 @@ namespace Amherst
                     Move10Compile56((System.Action<Deform124Worker,int>)Deform126Drop);
                     break;
                 case 3:
+                    Move10Compile56((System.Action<Wreck31Record,Deform124Patch,Crash8Blow>)Deform124Queue);
+                    Move10Compile56((System.Action<Deform124Worker,int>)Deform124Start);
+                    Move10Compile56((System.Func<Wreck31Car,Bounds>)Deform124Bounds);
+                    Move10Compile56((System.Func<Solver.Result,float>)deform124BaseBox.Crush);
+                    Move10Compile56((System.Action<float>)deform124BaseCabin.Lower);
+                    Move10Compile56((System.Action<BoxCollider>)deform124BaseBox.Apply);
                     Move10Compile56((System.Action<Deform124Worker,Mesh,GameObject,NativeList<Deform126Vertex>,int>)Deform127Stream);
                     Move10Compile56((System.Action<Crash8Shape_,Crash8Blow>)Car10Mark);
                     break;
@@ -592,6 +605,13 @@ namespace Amherst
                 state.running.handle.Complete();
                 state.running.deform129Bend.Complete();
                 Deform124Stop(state.running);
+            }
+            // Retire loose mirrors when the car is repaired or replaced.
+            foreach(var piece in deform126Loose){
+                if(piece?.dent154MirrorOwner!=state)continue;
+                piece.dent154MirrorOwner=null;
+                piece.life=0;
+                if(piece.rigid)piece.rigid.gameObject.SetActive(false);
             }
             if(state.shape!=null){
                 if(state.shape.personal)Crash8Mend(state.shape.gt?0:1);
