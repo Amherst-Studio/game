@@ -64,12 +64,20 @@ namespace Amherst
             var p=new Vector2(a.x,a.y);
             var q=new Vector2(b.x,b.y);
             var d=q-p;
-            if(d.sqrMagnitude<1||d.sqrMagnitude>=4)return false;
             float angle=Mathf.Atan2(d.x,-d.y)*Mathf.Rad2Deg;
             float yaw=Mathf.Abs(Mathf.DeltaAngle(a.yaw,angle));
             float other=Mathf.Abs(Mathf.DeltaAngle(b.yaw,angle+180));
-            if(yaw>45||other>45)return false;
-            float score=Mathf.Abs((yaw+other)*.5f-24)+.15f*(p+q).sqrMagnitude;
+            float score;
+            if(room.name=="antonios"){
+                // The bar stools are .71 m apart. Don't talk past another customer.
+                if(d.sqrMagnitude<.62f*.62f||d.sqrMagnitude>=1||
+                    Mathf.Abs(Mathf.DeltaAngle(a.yaw,b.yaw))>10||
+                    Mathf.Abs(yaw-90)>10||Mathf.Abs(other-90)>10)return false;
+                score=d.sqrMagnitude+.15f*(p+q).sqrMagnitude;
+            }else{
+                if(d.sqrMagnitude<1||d.sqrMagnitude>=4||yaw>45||other>45)return false;
+                score=Mathf.Abs((yaw+other)*.5f-24)+.15f*(p+q).sqrMagnitude;
+            }
             if(score>=best||!Counter125Clear(room,p,q,1.24f))return false;
             best=score;
             return true;
@@ -130,7 +138,7 @@ namespace Amherst
                 guests--;
             }
             if(guests<2||r.name is not ("antonios" or "diner" or "lookout" or "franklin"))return;
-            // Reserve a pair across a table before scattered single seats fill the room.
+            // Reserve both seats before scattered singles fill the room.
             int left=-1,right=-1;
             float best=float.MaxValue;
             foreach(int i in others){
@@ -162,6 +170,9 @@ namespace Amherst
                     }
                 }
                 if(!g.spot.sit||g.spot.staff)continue;
+                // A sideways glance keeps the shoulders over the stool.
+                if(g.Counter125Lead!=null&&r.name=="antonios")
+                    g.Counter125Yaw=Mathf.Clamp(g.Counter125Yaw,-55,55);
                 if(!cup&&g.Counter125Lead!=null&&g.Counter125Lead!=g&&
                     r.name is "antonios" or "diner" or "lookout" or "franklin"){
                     game.Rooms128Equip(g,true);
@@ -254,9 +265,10 @@ namespace Amherst
         static void Rooms128Step(Rooms19Live live,Rooms19Guest g,float time,float dt,System.ReadOnlySpan<Vector2> visitors){
             bool diner=live.room.name=="diner";
             float leg=diner?View133DinerLeg:3.19f,side=diner?5.03f:-3f;
-            float t=Mathf.Repeat(time,32);
-            bool back=t>=16;
-            float u=back?30-t:t;
+            // Allow four seconds to browse and two to turn at the door.
+            float half=diner?13:11;
+            float t=Mathf.Repeat(time,2*half);
+            float u=t>=half?2*half-2-t:t;
             float target=Mathf.SmoothStep(0,leg,u/3)+Mathf.SmoothStep(0,Mathf.Abs(side),(u-4)/(diner?6:4));
             var at=g.Counter125At;
             // Recover along the aisle after waiting for a friend, never across a shelf.
@@ -271,7 +283,7 @@ namespace Amherst
             g.Counter125At=next;
             g.floor=live.World(next.x,next.y,.006f);
             float turn=(diner?90:-90)*Mathf.SmoothStep(0,1,u-3);
-            turn+=180*(Mathf.SmoothStep(0,1,t-15)+Mathf.SmoothStep(0,1,t-30.5f));
+            turn+=180*(Mathf.SmoothStep(0,1,t-half+1)+Mathf.SmoothStep(0,1,t-2*half+1.5f));
             if(!entering&&Mathf.Abs(distance-target)>.1f){
                 var travel=next-at;
                 if(travel.sqrMagnitude<1e-8f)return;
