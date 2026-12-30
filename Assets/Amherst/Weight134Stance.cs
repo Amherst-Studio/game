@@ -6,10 +6,12 @@ namespace Amherst
     // Angles are measured from the pelvis to the shoulder midpoint in the body's frame.
     internal struct Weight134Stance
     {
-        internal float Pitch,Roll,Seat,Bend,Dip,Walk,Jog;
+        internal float Pitch,Roll,Seat,Bend,Dip,Walk,Jog,Guard;
+        internal float Push,Still,Shift,Arm,ArmWeight;
         float drive;
         bool ready;
 
+        static float Blend(float a,float b,float t)=>a+(b-a)*t;
         static float Ease(float a,float b,float x){
             float u=Math.Clamp((x-a)/(b-a),0,1);
             return u*u*(3-2*u);
@@ -24,24 +26,43 @@ namespace Amherst
             float slide=b.Recovering?0:b.Spread;
             float braking=b.Braking?Ease(.7f,4.6f,speed)*(1-slide):0;
             float cut=b.Reversing?1:Ease(1.4f,4.6f,Abs(b.YawRate))*Jog;
+            float stand=!b.Active&&!b.Falling?1:0;
             float w=ready?1-Exp(-dt*16):1;
+            Still+=(stand-Still)*(ready?1-Exp(-dt*(stand>0?10:18)):1);
             ready=true;
+            Shift=b.Shift+Still*b.Support*.026f;
+            float reach=b.Active&&!b.Turning&&!b.ShortStep&&!b.Braking?Ease(0,.4f,b.DriveSteps+b.Phase):0;
+            ArmWeight+=(reach*(1-Jog)-ArmWeight)*w;
+            // A new contact changes both the side and the sign of the cosine.
+            float counter=b.Support*Cos(PI*b.Phase)*(14+11*b.Launch)*(1-.21f*b.Effort.Fatigue);
+            Arm+=(counter-Arm)*(1-Exp(-dt*28));
+            // A trip pitches the body past the toes. Reach forward while the next foot comes under it.
+            float guard=Max(b.Trip,Max(b.Land*.56f,b.Recovering?Ease(2,14,b.Lean)*.68f:0));
+            Guard+=(guard-Guard)*(1-Exp(-dt*(guard>Guard?19:9)));
             Seat+=(Max(braking,cut)-Seat)*w;
             float push=b.Reversing?Ease(2.8f,.6f,speed):0;
             float target=1+Walk*2.2f+5*Jog+6*sprint+b.Lean+breath*2.5f;
             target-=braking*12+down*(4+5*Jog);
-            float starting=!b.Braking&&b.DriveSteps<3?Ease(5,13,b.Lean):0;
-            drive+=(starting-drive)*w;
-            target+=starting*7;
+            // Keep the trunk in line with the extending leg. The hip takes the first push.
+            float progress=b.DriveSteps+b.Phase;
+            float effort=b.Launch*Ease(0,.62f,progress);
+            drive+=(effort-drive)*w;
+            float hip=.161f*drive*b.Height/1.78f;
+            Push+=(hip-Push)*w;
+            target=Blend(target,Min(target+3*drive,4+15*drive),b.Launch);
             target+=(2-target)*slide;
+            target+=b.Trip*6;
             target+=push*14;
             if(b.ShortStep)target=6+b.Lean*.38f;
             if(!b.Active)target=1+.38f*Sin(clock*1.8f);
+            target+=b.Effort.Fatigue*3.6f+breath*(1.2f*Sin(clock*4.2f)+(b.Active?0:2.5f));
             Pitch+=(Math.Clamp(target,-14,29)-Pitch)*w;
             Roll+=(Math.Clamp(b.Bank,-24,24)-Roll)*w;
-            Bend=10-2*Walk+Jog*18+6*sprint+15*down+17*Seat+18*drive+(b.ShortStep?20:0);
+            Bend=10-2*Walk+Jog*18+6*sprint+15*down+17*Seat+(b.ShortStep?20:0);
+            Bend=Blend(Bend,9,drive*(1-Jog));
             Bend+=(27-Bend)*slide;
-            Dip=Max(0,b.Drop-.022f*Walk)+Seat*.039f;
+            Bend=Blend(Bend,7,Still);
+            Dip=Max(0,b.Drop-.022f*Walk)*(1-.68f*drive)+Seat*.039f+b.Effort.Fatigue*.012f;
         }
 
         internal float Height(float upper,float lower,float horizontalSquared){

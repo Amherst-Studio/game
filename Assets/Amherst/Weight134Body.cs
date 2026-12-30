@@ -25,18 +25,29 @@ namespace Amherst
         internal const float Walk=1.6f, Jog=3.6f, Sprint=6.9f;
         internal const int Hz=720; // All three capture rates contain whole ticks.
         const float Dt=1f/Hz, Gravity=9.81f, Degree=PI/180;
+        internal Weight134Effort Effort;
         internal float Mass, Height, Yaw, YawRate, Lean, Bank, Shift, Drop, Spread;
         internal Vector2 Velocity, Left, Right, NextFoot;
-        internal int Steps, Support, Recoveries;
+        internal int Steps, Support, Recoveries,Impact;
         internal bool Reversing, Braking, Slipping, Falling;
         internal float Force, Load, Lift, StepSpeed, StepLength, Stride;
         internal double Distance, Time, LastContact;
         double x,y,tickDebt;
-        int tick,period,stance,driveSteps,firstHalf;
+        int tick,period,stance,driveSteps,firstHalf,stepsBefore;
         float inertia, leg, side, captureTime, lastBearing, lastDemand;
         float directionSign,brakeRate;
         double startDistance;
         bool turning, recovering, starting;
+        Vector2 carry;
+        float catching;
+        internal float Trip {get;private set;}
+        internal float Land {get;private set;}
+        internal Vector2 Disturbance=>recovering?Velocity-carry:Velocity;
+        internal float CatchRadius=>1.84f*leg;
+        internal bool CanStand(float impulse,float grip){
+            float change=impulse/Mass;
+            return change*captureTime<CatchRadius&&change<=4*.232f*Min(4.95f,grip*Gravity);
+        }
         int lastBrake;
         internal bool Caught=>Braking&&!turning&&!recovering&&Steps>=lastBrake;
 
@@ -48,6 +59,7 @@ namespace Amherst
         internal bool Starting=>starting;
         internal bool Turning=>turning;
         internal float Cycle=>((Steps+firstHalf)%120+Phase)*.5f;
+        internal float Launch {get;private set;}
         internal float Grade {get;private set;}
         internal float StepYaw {get;private set;}
         internal bool ShortStep {get;private set;}
@@ -61,6 +73,9 @@ namespace Amherst
         internal float SecondsPerStep=>period*Dt;
         internal int DriveSteps=>driveSteps;
         internal bool Recovering=>recovering;
+        int fallTicks;
+        internal float FallSeconds=>fallTicks*Dt;
+        internal bool FallReady=>fallTicks>=83;
         internal static Vector2 Forward(float yaw)=>new(Sin(yaw),-Cos(yaw));
         internal static float Angle(float from,float to){
             float d=(to-from)%(2*PI);
@@ -94,28 +109,73 @@ namespace Amherst
         }
 
         // Only the shell can remove travel. Discard the blocked component without adding sideways energy.
+        static Vector2 ClearWall(Vector2 foot,Vector2 center,Vector2 normal){
+            float over=Vector2.Dot(foot-center,normal)-.15f;
+            return over>0?foot-normal*over:foot;
+        }
+
         internal void React(Vector2 requested,Vector2 actual,float dt){
             Vector2 loss=requested-actual;
             x-=loss.X;
             y-=loss.Y;
             Distance-=requested.Length()-actual.Length();
+            float size=loss.Length();
+            if(size>1e-6f){
+                var normal=loss/size;
+                // A planted sole stays where it was. Only a new touchdown or skid shared the lost travel.
+                if(Steps!=stepsBefore||Slipping){
+                    if(Support<0)Left-=loss;else Right-=loss;
+                }
+                Left=ClearWall(Left,Center,normal);
+                Right=ClearWall(Right,Center,normal);
+                NextFoot=ClearWall(NextFoot-loss,Center,normal);
+            }
             if(dt<=0||requested.LengthSquared()<1e-12f)return;
             float length=actual.Length();
-            if(length<1e-6f){Velocity=default;return;}
+            if(length<1e-6f){Velocity=carry=default;return;}
             Vector2 tangent=actual/length;
             Velocity=tangent*Min(length/dt,Max(0,Vector2.Dot(Velocity,tangent)));
+            if(recovering)carry=tangent*Min(Speed,Max(0,Vector2.Dot(carry,tangent)));
         }
 
         // A shove is an impulse in N s. A catch is checked again at every new support.
-        internal void Impulse(Vector2 impulse){
+        internal void Impulse(Vector2 impulse,float trip=0,float landing=0){
+            // Straight running already has a viable next support. Catch the disturbance relative to it.
+            Impact++;
+            if(!Active){
+                float lateral=Vector2.Dot(impulse,RightOf(Forward(Yaw)));
+                if(Abs(lateral)>.1f*Mass){
+                    Support=lateral>0?-1:1;
+                    firstHalf=(Support>0?1:0)^(Steps&1);
+                }
+            }
+            if(!recovering)carry=Velocity;
             Velocity+=impulse/Mass;
+            Trip=Unit(trip);
+            Land=Unit(landing);
+            if(Trip>0||Land>0)carry*=1-.47f*Max(Trip,Land);
+            catching=0;
             recovering=true;
             Recoveries=0;
-            Reversing=starting=turning=false;
+            Reversing=starting=turning=Braking=false;
             driveSteps=0;
-            float reach=(Capture-Center).Length();
-            if(reach>1.84f*leg){Falling=true;return;}
+            fallTicks=0;
+            Falling=Disturbance.Length()*captureTime>CatchRadius;
+            // Never invent a new plant in midair. Finish the existing swing at the quicker cadence.
+            float phase=Phase;
+            float duty=Duty;
+            bool flight=!Planted;
             Plan(0,false,0);
+            tick=Math.Min(period-1,(int)Round(phase*period));
+            if(flight)stance=Math.Min(tick,(int)Round(duty*period));
+        }
+
+        internal void Brace(Vector2 normal,float amount){
+            // An external reaction at the hand can only remove inward momentum.
+            float inward=Min(0,Vector2.Dot(normal,Velocity));
+            Velocity-=normal*(inward*Unit(amount));
+            carry-=normal*Min(0,Vector2.Dot(normal,carry));
+            if(Disturbance.Length()*captureTime<=CatchRadius)Falling=false;
         }
 
         internal float StopDistance(float speed,in Weight134Ground ground){
@@ -126,8 +186,24 @@ namespace Amherst
         }
 
         // Allow for the last fraction of a running flight before the foot can apply the brake.
+        internal static Vector2 Clip(Vector2 wish,Vector2 first,float space,Vector2 second,float other){
+            float a=-Vector2.Dot(wish,first)-space;
+            float b=-Vector2.Dot(wish,second)-other;
+            if(a<=0&&b<=0)return wish;
+            var one=wish+first*Max(a,0);
+            if(Vector2.Dot(one,second)>=-other)return one;
+            var two=wish+second*Max(b,0);
+            if(Vector2.Dot(two,first)>=-space)return two;
+            // Project onto the corner itself. Alternating the two slides makes the shoulders buzz.
+            float det=first.X*second.Y-first.Y*second.X;
+            if(Abs(det)<.001f)return default;
+            var meeting=new Vector2(first.Y*other-space*second.Y,space*second.X-other*first.X)/det;
+            return meeting.LengthSquared()<=wish.LengthSquared()?meeting:default;
+        }
+
         internal static float WallSpeed(float remaining)=>remaining<.018f?0:Max(0,Sqrt(7.3f*remaining)-.11f);
 
+        static float BrakeDuty(float speed,float rough)=>Blend(Blend(1,.54f,(speed-Jog)/(Sprint-Jog)),1,rough);
         static float Brake(float speed)=>Blend(4.95f,5.78f,(speed-Walk)/(Jog-Walk));
 
         // Cadence belongs to the requested gait. In flight the COM still travels but there is no push.
@@ -135,12 +211,15 @@ namespace Amherst
             float jog=Unit((demand-Walk)/(Jog-Walk)),run=Unit((demand-Jog)/(Sprint-Jog));
             float seconds=Blend(.468f,.335f,jog)-.081f*run;
             float duty=1;
-            if(recovering)seconds=.232f;
+            if(recovering){
+                seconds=.232f;
+                duty=Blend(1,.57f,(carry.Length()-2.7f)/4.2f);
+            }
             else if(Braking&&!turning||Reversing){
                 seconds=.335f;
-                duty=Blend(1,.54f,(Speed-Jog)/(Sprint-Jog));
+                duty=BrakeDuty(Speed,rough);
             }
-            else if(turning)seconds=.35f;
+            else if(turning)seconds=.38f;
             else if(starting)seconds=shortStep?.263f:.355f-.025f*jog;
             else if(shortStep)seconds=.278f;
             else{
@@ -163,26 +242,41 @@ namespace Amherst
             YawRate=0;
         }
 
-        void Contact(in Weight134Request input,float rough){
+        void Contact(in Weight134Request input,float rough,float grip){
             Steps++;
             StepSpeed=Speed;
             StepLength=(float)(Distance-startDistance);
             LastContact=Time;
             Support=-Support;
             if(Support<0)Left=NextFoot;else Right=NextFoot;
+            bool caught=false;
             if(recovering){
                 Recoveries++;
-                float miss=(Capture-NextFoot).Length();
-                if(Speed<.02f&&miss<leg*.36f)recovering=false;
+                float miss=(Capture-carry*captureTime-NextFoot).Length();
+                // A short skid can stay balanced while the center comes back between the shoes.
+                bool stable=grip<.3f&&Recoveries>=4&&Disturbance.LengthSquared()<.85f*.85f&&miss<leg*.55f;
+                if(stable||Disturbance.LengthSquared()<.02f*.02f&&miss<leg*.42f&&catching>=.125f){
+                    recovering=false;
+                    carry=default;
+                    caught=true;
+                    Braking=false;
+                    driveSteps=Speed>Jog?6:Speed>Walk?3:0;
+                }
                 else if(Recoveries>=4||miss>leg*1.15f){recovering=false;Falling=true;}
             }
             starting=false;
             if(Braking||turning||recovering)driveSteps=0;
-            else if(driveSteps<12)driveSteps++;
+            else if(!caught&&driveSteps<12)driveSteps++;
             if(Falling||(!recovering&&input.Demand<=0&&Speed<.001f&&
                (!input.TurnOnly||Abs(Angle(Yaw,input.Goal))<.01f))){
                 Settle();
                 return;
+            }
+            // Set the stop cadence before planning if release coincided with contact.
+            if(!Braking&&input.Demand<=0&&!input.TurnOnly&&!recovering){
+                brakeRate=Brake(Speed)*(1-.18f*Effort.Fatigue);
+                lastBrake=Steps+Math.Max(1,(int)Ceiling(Speed/(.335f*brakeRate)));
+                Braking=true;
             }
             Plan(input.Demand,input.Strafe,rough);
         }
@@ -190,7 +284,8 @@ namespace Amherst
         void AimFoot(Vector2 forward,float speed,float grade,float rough,in Weight134Ground ground){
             // Land ahead to absorb momentum. Shorten the reach before a riser or a drop.
             float reach=Min(leg*(Braking?.51f:.44f),speed*stance*Dt*(Braking?.54f:Blend(.47f,.385f,(speed-Walk)/2)));
-            if(recovering)reach=Min(.52f*leg,speed*captureTime);
+            if(recovering)reach=Min(.38f*leg,speed*stance*Dt*.37f);
+            if(recovering&&ground.Edge)reach=0;
             Vector2 line=speed>.02f?Velocity/speed:forward;
             // The shoe outside a bend takes the load. Keep the inside leg below its own hip.
             float outside=Unit(Support*Bank/18);
@@ -198,38 +293,65 @@ namespace Amherst
             if(LastPlant)reach=Min(.12f,reach+.055f);
             if(ShortStep)reach*=.76f;
             NextFoot=Center+line*(reach*(1-.46f*rough))-RightOf(forward)*(Support*width);
-            Lift=ground.Shoe.Lift+Max(0,ground.Riser)+.13f*Max(0,grade);
+            if(Slipping&&recovering)NextFoot=Center+line*.065f-RightOf(forward)*(Support*width);
+            if(recovering&&!ground.Edge){
+                var need=Capture-carry*captureTime-NextFoot;
+                float miss=need.Length();
+                if(miss>.07f)NextFoot+=need*(Min(.21f*leg,miss-.07f)/miss);
+            }
+            Lift=ground.Shoe.Lift+.11f*Trip+Max(0,ground.Riser)+.13f*Max(0,grade);
         }
 
         // A shared traction budget covers fore-aft and lateral force. Use the remaining grip for yaw.
-        void Turn(float error,float maxRate,float traction){
+        void Turn(float error,float maxRate,float traction,float dt){
             float torque=traction*Height*.13f;
-            float accel=Min(36,torque/inertia);
+            float accel=Min(36,torque/inertia)*(1-.12f*Effort.Carry);
             float rate=Min(maxRate,Sqrt(2*accel*Abs(error)));
             float goal=error<0?-rate:rate;
-            YawRate+=Limit(goal-YawRate,accel*Dt);
-            float move=YawRate*Dt;
-            if(Abs(move)>=Abs(error)&&move*error>0&&Abs(YawRate)<=accel*Dt*3){move=error;YawRate=0;}
+            YawRate+=Limit(goal-YawRate,accel*dt);
+            float move=YawRate*dt;
+            if(Abs(move)>=Abs(error)&&move*error>0&&Abs(YawRate)<=accel*dt*3){move=error;YawRate=0;}
             Yaw+=move;
         }
 
-        void Posture(float pitch,float roll,float load,float spread,float drop){
-            Lean+=(pitch-Lean)*(Dt*13);
-            Bank+=(roll-Bank)*(Dt*12);
-            Shift+=(load-Shift)*(Dt*19);
-            Drop+=(drop-Drop)*(Dt*18);
-            Spread+=(spread-Spread)*(Dt*9);
+        void Posture(float pitch,float roll,float load,float spread,float drop,float dt){
+            Lean+=(pitch-Lean)*(dt*13);
+            Bank+=(roll-Bank)*(dt*12);
+            Shift+=(load-Shift)*(dt*19);
+            Drop+=(drop-Drop)*(dt*18);
+            Spread+=(spread-Spread)*(dt*9);
         }
 
-        void Tick(in Weight134Request input,in Weight134Ground ground){
-            Time+=Dt;
+        void Tick(in Weight134Request input,in Weight134Ground ground,int width){
+            float dt=width*Dt;
+            Time+=dt;
             Force=0;
             Load=Mass*Gravity*ground.Normal;
-            if(Falling){Load=0;return;}
+            if(Falling){
+                // Preserve the approach momentum while the hands open before the ragdoll takes over.
+                Load=0;
+                if(FallReady)return;
+                fallTicks+=width;
+                x+=Velocity.X*dt;
+                y+=Velocity.Y*dt;
+                Distance+=Velocity.Length()*dt;
+                return;
+            }
+            if(recovering)catching+=dt;
+            else{
+                Trip=Max(0,Trip-dt*3);
+                Land=Max(0,Land-dt*3);
+            }
             float demand=input.Demand;
             float speed=Speed;
+            Effort.Exert(speed,Grade,dt);
+            float fatigue=Effort.Fatigue;
+            demand-=Max(0,demand-Jog)*.36f*fatigue;
             if(!Active&&demand==0&&speed==0&&(!input.TurnOnly||Abs(Angle(Yaw,input.Goal))<.01f)){
-                Posture(0,0,0,0,0);
+                Launch=0;
+                ShortStep=false;
+                Grade=0;
+                Posture(0,0,0,0,0,dt);
                 return;
             }
             float goal=input.Goal;
@@ -261,28 +383,30 @@ namespace Amherst
             if(input.Strafe||input.TurnOnly||demand<=0||recovering)Reversing=false;
             else if(!Reversing&&speed>.85f&&along<-.59f)Reversing=true;
             if(Reversing&&speed<.35f&&Abs(error)<38*Degree)Reversing=false;
-            turning=input.TurnOnly||(!input.Strafe&&demand>0&&
-                (Reversing||speed<.85f&&Abs(error)>(turning?36:70)*Degree));
+            turning=!recovering&&(input.TurnOnly||(!input.Strafe&&demand>0&&
+                (Reversing||speed<.85f&&Abs(error)>(turning?36:70)*Degree)));
             bool slow=turning||recovering||demand<=0;
+            // Drive comes from the requested effort and rises over four contacts.
+            Launch=slow||input.Strafe?0:Unit((demand-Walk)/2)*Unit((4-driveSteps-Phase)/2.6f);
             if(!Braking&&slow){
-                brakeRate=recovering?4.95f:input.Strafe?6.8f:Brake(speed);
+                brakeRate=(recovering?4.95f:input.Strafe?6.8f:Brake(speed))*(1-.18f*fatigue);
                 // The last plant can absorb the remaining travel in double support.
                 float hold=Min(brakeRate,ground.Shoe.Grip*Gravity*ground.Normal);
                 lastBrake=Steps+Math.Max(1,(int)Ceiling(speed/(.335f*hold)));
                 // Keep the current support and finish any flight before the first braking contact.
                 if(Planted&&!starting&&!input.TurnOnly&&!recovering){
-                    // Retain the distance already taken out of this leg.
+                    // A loaded foot cannot enter flight because the new cadence has a shorter stance.
                     float phase=Phase;
                     period=(int)Round(Hz*.335f);
-                    tick=(int)Round(period*phase);
-                    stance=(int)Round(period*Blend(1,.54f,(speed-Jog)/(Sprint-Jog)));
+                    stance=(int)Round(period*BrakeDuty(speed,rough));
+                    tick=Math.Min(stance-1,(int)Round(period*phase));
                 }
             }
             if(!slow)brakeRate=0;
             Braking=slow;
 
             Vector2 forward=Forward(Yaw);
-            float fraction=Planted?(tick+.5f)/stance:1;
+            float fraction=Planted?(tick+.5f*width)/stance:1;
             float pressure=Planted?(.72f+1.68f*fraction*(1-fraction))*period/stance:0;
             Load*=pressure;
             float budget=ground.Shoe.Grip*Load;
@@ -297,7 +421,7 @@ namespace Amherst
             float target=Stride/SecondsPerStep;
             float acceleration=Blend(3.18f,1.74f,(speed-2.9f)/2.05f);
             float strength=76/Mass;
-            acceleration*=Sqrt(strength)*(input.Strafe?1.32f:1)*prep;
+            acceleration*=Sqrt(strength)*(input.Strafe?1.32f:1)*prep*(1-.24f*fatigue-.085f*Effort.Carry);
             if(target>speed)acceleration*=1-.75f*Max(0,grade);
             if(!slow&&speed>target)acceleration=Brake(speed);
             if(!slow&&!input.Strafe&&speed>.2f&&along<.97f)
@@ -309,21 +433,21 @@ namespace Amherst
             // A trailing leg near full extension has little useful stroke left.
             float extension=Vector2.Dot(Center-Anchor,forward)/leg;
             if(!slow&&!input.Strafe)acceleration*=Blend(1,.35f,(extension-.58f)*3);
-            Vector2 goalVelocity=way*target;
+            Vector2 goalVelocity=recovering?carry:way*target;
             Vector2 change=goalVelocity-Velocity;
             float difference=change.Length();
             float effort=acceleration*pressure;
-            if(difference>effort*Dt)change*=effort*Dt/difference;
+            if(difference>effort*dt)change*=effort*dt/difference;
 
             // Resolve gravity in the tangent plane. Normal load can only come from the stance leg.
             Vector2 pull=ground.Gradient*(Gravity*ground.Normal*ground.Normal*pressure);
-            Vector2 push=Mass*(change/Dt+pull);
+            Vector2 push=Mass*(change/dt+pull);
             Force=push.Length();
             Slipping=Force>budget+.01f&&speed>.24f;
             if(Force>budget){
                 push*=budget/Force;
                 Force=budget;
-                change=(push/Mass-pull)*Dt;
+                change=(push/Mass-pull)*dt;
             }
             if(Planted){
                 float yawError=error;
@@ -333,12 +457,12 @@ namespace Amherst
                     float travel=Atan2(Velocity.X,-Velocity.Y);
                     yawError=Angle(Yaw,travel)+Limit(Angle(travel,goal),.24f);
                 }
-                Turn(yawError,(turning?321:282)*Degree,Sqrt(Max(0,budget*budget-Force*Force)));
-            }else Yaw+=YawRate*Dt;
+                Turn(yawError,(turning?321:282)*Degree*(1-.085f*Effort.Carry),Sqrt(Max(0,budget*budget-Force*Force)),dt);
+            }else Yaw+=YawRate*dt;
 
             Vector2 before=Velocity;
             Velocity+=change;
-            Vector2 move=(Velocity+before)*(.5f*Dt);
+            Vector2 move=(Velocity+before)*(.5f*dt);
             x+=move.X;
             y+=move.Y;
             Distance+=move.Length();
@@ -348,31 +472,110 @@ namespace Amherst
             }
             StepYaw=Yaw+Limit(turning?error:YawRate*Remaining,Min(1.65f,Remaining*5.5f));
             AimFoot(forward,speed,grade,rough,ground);
-            float pitch=Vector2.Dot(change,forward)/Dt*2.75f;
+            float pitch=Vector2.Dot(change,forward)/dt*2.75f;
             float roll=Vector2.Dot(push,RightOf(forward))/Mass*3.65f;
             if(starting&&!slow)pitch+=Blend(3,13,demand/Sprint)*(1-Phase);
             if(!slow&&demand<=Walk)pitch*=.55f;
             if(Braking)pitch*=Blend(.13f,1,speed/4.3f);
-            if(recovering)pitch=Blend(24,-6,(Recoveries+Phase)*.5f);
+            if(recovering){
+                float fore=Vector2.Dot(Disturbance,forward);
+                float sidePush=Vector2.Dot(Disturbance,RightOf(forward));
+                float catchLean=Blend(18,-4,(Recoveries+Phase)*.5f);
+                pitch=Blend(Limit(fore,1)*catchLean,27,Trip)+Land*9;
+                roll=Limit(sidePush,1)*catchLean;
+            }
             // Let the knee take the load over several frames before lifting the other shoe.
             float transfer=starting?Blend(.1f,1,Phase*6):1;
             float load=Support*pressure*(.026f+.012f*rough)*transfer;
-            float drop=ground.Shoe.Sink+.017f*pressure+.025f*rough+(turning?.054f:0)+(input.Strafe?.036f:0);
+            float drop=ground.Shoe.Sink+.017f*pressure+.025f*rough+(turning?.054f:0)+(input.Strafe?.036f:0)+.043f*Trip+.089f*Land;
             Posture(Limit(pitch,19)+grade*(grade>0?19:13),Limit(roll,27),load,
-                Slipping||recovering?1:0,drop*transfer);
+                Slipping||recovering?1:0,drop*transfer,dt);
             // Once the center is caught, leave both feet down.
             if(Caught&&speed<.001f&&Velocity==default&&demand<=0){
                 if(Support<0)Right=NextFoot;else Left=NextFoot;
                 Settle();
-            }else if(++tick>=period)Contact(input,rough);
+            }else if((tick+=width)>=period)Contact(input,rough,ground.Shoe.Grip);
         }
 
-        internal Vector2 Advance(float dt,in Weight134Request input,in Weight134Ground ground){
+        // Sample an authoritative stride on the same delayed clock as the remote root.
+        // No second position is integrated and packet loss cannot start another step.
+        internal void Follow(float dt,Vector2 velocity,float yaw,float cycle,int hint,float grade,bool slipped){
+            float old=Speed;
+            float speed=velocity.Length();
+            var forward=Forward(yaw);
+            float angular=Angle(Yaw,yaw)/Max(dt,.001f);
+            float change=Limit((speed-old)/Max(dt,.001f),6);
+            YawRate=Blend(YawRate,angular,1-Exp(-dt*18));
+            Yaw=yaw;
+            Velocity=velocity;
+            Grade=grade;
+            Effort.Exert(speed,grade,dt);
+            bool active=hint!=0;
+            bool exchange=(cycle<.5f?-1:1)!=Support;
+            if(exchange){Support=-Support;Steps++;}
+            if(!active){
+                Settle();
+                Launch=0;
+                starting=recovering=ShortStep=false;
+                Lean=Blend(Lean,0,1-Exp(-dt*13));
+                Bank=Blend(Bank,0,1-Exp(-dt*12));
+                Drop=Blend(Drop,0,1-Exp(-dt*18));
+                Shift=Blend(Shift,0,1-Exp(-dt*19));
+                Spread=Blend(Spread,0,1-Exp(-dt*9));
+                return;
+            }
+            if(!Active)driveSteps=speed>2?6:0;
+            else if(exchange)driveSteps=Math.Min(12,driveSteps+1);
+            starting=driveSteps==0;
+            Reversing=hint==6;
+            Braking=hint==4||hint==6||hint==7;
+            turning=hint==5||Reversing;
+            if(!recovering&&hint==7)Impact++;
+            recovering=hint==7;
+            carry=default;
+            ShortStep=hint==8;
+            Slipping=slipped;
+            if(Braking)lastBrake=Steps+(speed<1.4f?1:3);
+            float gait=hint==3?Sprint:hint==2?Jog:Walk;
+            float rough=Unit(Abs(grade)*1.45f);
+            Plan(gait,ShortStep,rough);
+            float u=cycle*2-(Support>0?1:0);
+            tick=(int)(Math.Clamp(u,0,.99999f)*period);
+            Launch=hint==3||hint==2?Unit((4-driveSteps-Phase)/2.6f):0;
+            Stride=(Braking||turning?0:gait)*SecondsPerStep;
+            StepYaw=Yaw+Limit(YawRate*Remaining,1.4f);
+            float pressure=Planted?(.72f+1.68f*Phase/Duty*(1-Phase/Duty))/Duty:0;
+            float pitch=change*2.75f;
+            if(starting&&!Braking&&!turning)pitch+=Blend(3,13,gait/Sprint)*(1-u);
+            if(!Braking&&gait==Walk)pitch*=.55f;
+            if(Braking)pitch*=Blend(.13f,1,speed/4.3f);
+            Lean=Blend(Lean,Limit(pitch,19)+grade*(grade>0?19:13),1-Exp(-dt*13));
+            Bank=Blend(Bank,Limit(speed*YawRate*3.65f,27),1-Exp(-dt*12));
+            float transfer=starting?Blend(.1f,1,Phase*6):1;
+            Shift=Blend(Shift,Support*pressure*(.026f+.012f*rough)*transfer,1-Exp(-dt*19));
+            float drop=.017f*pressure+.025f*rough+(turning?.054f:0)+(ShortStep?.036f:0);
+            Drop=Blend(Drop,drop*transfer,1-Exp(-dt*18));
+            Spread=Blend(Spread,slipped||recovering?1:0,1-Exp(-dt*9));
+            AimFoot(forward,speed,grade,rough,new Weight134Ground(Weight134Surface.Asphalt));
+        }
+
+        internal Vector2 Advance(float dt,in Weight134Request input,in Weight134Ground ground,bool nearby=false){
+            stepsBefore=Steps;
             double fromX=x,fromY=y;
             tickDebt+=(double)dt*Hz;
             int count=(int)(tickDebt+.000001);
             tickDebt-=count;
-            for(int i=0;i<count;i++)Tick(input,ground);
+            // Group at most 1/60 s for a pedestrian. Never group across lift, contact or the first brake.
+            while(count>0){
+                int width=1;
+                if(nearby&&!Falling&&Active&&!input.TurnOnly&&(Braking||input.Demand>0&&
+                    Abs(Angle(Yaw,input.Goal))<35*Degree&&!Reversing)){
+                    width=Math.Min(Math.Min(12,count),(Planted?stance:period)-tick);
+                    if(width<1)width=1;
+                }
+                Tick(input,ground,width);
+                count-=width;
+            }
             return new Vector2((float)(x-fromX),(float)(y-fromY));
         }
     }

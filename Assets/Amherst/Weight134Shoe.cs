@@ -11,7 +11,9 @@ namespace Amherst
         internal bool Planted,Ready,Toe,Slipping;
         Vector3 release,baseAt;
         float rest,frame,fromYaw,siteYaw,fromPitch,sitePitch,flight,clearance,strike,roll,arrival;
-        bool airborne,gather;
+        bool airborne,gather,redirect;
+        float resume;
+        int impact;
 
         static float Unit(float t)=>System.Math.Clamp(t,0,1);
         static float Ease(float t){t=Unit(t);return t*t*(3-2*t);}
@@ -35,13 +37,13 @@ namespace Amherst
                 heading=body.Yaw+sign*.08f;
                 var f=Weight134Body.Forward(body.Yaw);
                 float stop=body.Speed*body.Speed/10;
-                return root+Offset(new Vector2(-f.Y,f.X)*(body.Height*.056f*sign)+f*(stop-.055f));
+                return root+Offset(new Vector2(-f.Y,f.X)*(body.Height*.056f*sign)+f*(stop+sign*.032f));
             }
             bool trailing=sign==body.Support;
             float remaining=body.Remaining+(trailing?body.SecondsPerStep:0);
             float speed=body.Speed;
             float target=body.Stride/Max(.01f,body.SecondsPerStep);
-            float accel=body.Braking?-5.5f:Signed((target-speed)/Max(.01f,remaining),3.1f);
+            float accel=body.Recovering&&speed>.01f?-4.95f*Vector2.Dot(body.Disturbance,body.Velocity)/(Max(.01f,body.Disturbance.Length())*speed):body.Braking?-5.5f:Signed((target-speed)/Max(.01f,remaining),3.1f);
             float terminal=Max(0,speed+remaining*accel);
             float travel=.5f*(speed+terminal)*remaining;
             if(accel<0&&terminal==0)travel=speed*speed/(-2*accel);
@@ -77,7 +79,7 @@ namespace Amherst
                 next=Vector2.Lerp(next,forward*.065f+normal*(sign*.25f),open);
             }
             float skid=Scale(.15f,.65f,body.Spread);
-            if(!body.Recovering&&skid>0){
+            if((!body.Recovering||body.Slipping)&&skid>0){
                 // Keep the feet under the center while both the boot and the body slide.
                 next=Vector2.Lerp(next,normal*(sign*width)+course*.065f,skid);
                 travel=Blend(travel,speed*remaining,skid);
@@ -89,6 +91,15 @@ namespace Amherst
         internal bool Advance(in Weight134Body body,int sign,Vector3 root,Vector3 heel,float dt){
             if(dt<=0)return false;
             frame=dt;
+            redirect=impact!=body.Impact&&!Planted&&Swing<.76f;
+            impact=body.Impact;
+            if(redirect){
+                // The old landing may be a meter past the new capture point. Replan from the actual shoe.
+                resume=Swing;
+                release=heel;
+                fromYaw=Yaw;fromPitch=Pitch;
+                clearance=0;
+            }
             bool stance=body.Support==sign;
             bool moving=body.Active&&!body.Caught;
             bool drive=stance&&body.Planted;
@@ -100,19 +111,22 @@ namespace Amherst
             Slipping=body.Slipping&&drive;
             // The last braking plant bears the load while the trailing foot comes in under the hip.
             rest=body.Active?0:rest+dt;
-            if(!moving&&(!stance||rest>.38f)&&!body.Falling){
-                var gap=root-heel;
-                if(!gather&&Planted&&gap.X*gap.X+gap.Z*gap.Z>(stance?.28f*.28f:.235f*.235f)){
+            if(!moving&&(!stance||rest>.30f)&&!body.Falling){
+                var f=Weight134Body.Forward(body.Yaw);
+                var line=Offset(new Vector2(-f.Y,f.X)*(body.Height*.056f*sign)+f*(sign*.032f));
+                var gap=root+line-heel;
+                // Uncross the turn and bring the trailing foot back under the free hip.
+                if(!gather&&Planted&&gap.X*gap.X+gap.Z*gap.Z>(stance?.173f*.173f:.145f*.145f)){
                     gather=true;
                     Planted=Toe=false;
                     fromYaw=Yaw;fromPitch=Pitch;
                     release=heel;
-                    roll=Swing=flight=0;
+                    roll=Swing=flight=resume=0;
                     strike=0;
                     clearance=.041f;
                 }
                 if(gather){
-                    Swing=Min(1,Swing+dt/.32f);
+                    Swing=Min(1,Swing+dt/.265f);
                     if(Swing<1)return Swing<.78f;
                 }
             }
@@ -145,6 +159,8 @@ namespace Amherst
                     if(body.Reversing&&body.YawRate*sign< -1)peel=Max(peel,Scale(.16f,.61f,Stance));
                     float effort=Scale(.35f,3.65f,body.Speed);
                     float press=Blend(24,58,effort)*Scale(.25f,1.35f,body.Speed);
+                    // On the first push the back knee extends before the heel starts to lift.
+                    press=Max(press,body.Launch*(body.Starting?21:31)*Scale(.13f,.7f,Stance));
                     if(body.ShortStep||body.Turning)press*=.36f;
                     if(body.Reversing&&body.YawRate*sign< -1)press=Max(press,28);
                     if(Slipping)press=0;
@@ -171,6 +187,7 @@ namespace Amherst
             }
 
             if(Planted){
+                resume=0;
                 Planted=Toe=false;
                 release=heel;
                 fromYaw=Yaw;fromPitch=Pitch;
@@ -188,7 +205,7 @@ namespace Amherst
         }
 
         internal void Aim(in Weight134Body body,Vector3 site,float yaw,float pitch){
-            if(Swing<.22f||body.Braking&&Swing<.33f&&Abs(pitch)>1)Site=site;
+            if(redirect||Swing<.22f||body.Braking&&Swing<.33f&&Abs(pitch)>1)Site=site;
             else if(Abs(site.Y-Site.Y)<.085f||Abs(pitch)>1&&Abs(sitePitch-pitch)<5){
                 // Commit to a riser early. Ease a late change of plan into the remaining arc.
                 var delta=site-Site;
@@ -206,13 +223,13 @@ namespace Amherst
             if(body.ShortStep)toe*=.72f;
             if(!body.Recovering)toe*=1-.8f*body.Spread;
             float obstacle=Min(.095f,body.Lift);
-            clearance=Max(clearance,toe+obstacle);
+            clearance=Max(clearance,(toe+obstacle)*(1-resume));
         }
 
         // Use the incoming pose between contacts. A riser needs the knee up before the toe advances.
         internal void Sample(in Weight134Body body){
             if(Planted)return;
-            float t=Swing;
+            float t=Unit((Swing-resume)/(1-resume));
             float rise=Site.Y-release.Y;
             float up=Scale(.045f,.36f,rise),down=Scale(.045f,.36f,-rise);
             float across=Ease((t-.11f*up)/(1-.11f*up-.08f*down));

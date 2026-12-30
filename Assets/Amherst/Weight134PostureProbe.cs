@@ -9,16 +9,25 @@ namespace Amherst
         RenderTexture Weight134Play;
         Texture2D Weight134Rear;
 
-        // Read the actual play view after URP, including its framing and any camera obstruction.
-        void Weight134Behind(int n){
+        // Render the play lens into its own color and depth target before the screen UI is composited.
+        bool Weight134Behind(int n,out Vector3 eye){
+            var cam=Weight134Camera;
+            cam.CopyFrom(lens);
+            cam.enabled=false;
+            cam.targetTexture=Weight134Play;
+            cam.rect=new Rect(0,0,1,1);
+            cam.aspect=(float)Weight134RearW/Weight134RearH;
+            cam.ResetWorldToCameraMatrix();
+            cam.ResetProjectionMatrix();
+            lens.transform.GetPositionAndRotation(out eye,out var rotation);
+            cam.transform.SetPositionAndRotation(eye,rotation);
+            var center=cam.WorldToViewportPoint(activePerson.pelvis.position);
+            cam.Render();
             var before=RenderTexture.active;
-            ScreenCapture.CaptureScreenshotIntoRenderTexture(Weight134Play);
-            var small=RenderTexture.GetTemporary(Weight134RearW,Weight134RearH,0,RenderTextureFormat.ARGB32);
-            Graphics.Blit(Weight134Play,small);
-            RenderTexture.active=small;
+            RenderTexture.active=Weight134Play;
             Weight134Rear.ReadPixels(new Rect(0,0,Weight134RearW,Weight134RearH),n*Weight134RearW,0,false);
             RenderTexture.active=before;
-            RenderTexture.ReleaseTemporary(small);
+            return center.z>.15f&&center.x>.04f&&center.x<.96f&&center.y>.02f&&center.y<.98f&&cam.transform.up.y>.5f;
         }
 
         struct Weight134Gauge
@@ -55,6 +64,8 @@ namespace Amherst
             internal float pitch,knee,head,low,back,arm,stepRise;
             internal float sumTorso,sumKnee,sumHead;
             internal int samples,treads;
+            int straight,driveCount;
+            float axis,armSwing,settled,freeKnee,offset;
             internal float face,palm;
             bool measuring;
             float previousTread,previousHip,hipDrop;
@@ -74,6 +85,22 @@ namespace Amherst
                 right.Read(rig.right,game.folk9Right);
                 knee=Bend(b.Support<0?rig.left:rig.right);
                 var shoe=b.Support<0?game.Weight134Left:game.Weight134Right;
+                if(!b.Active&&n>=drive){
+                    if(++straight==35){
+                        float a=Bend(rig.left),c=Bend(rig.right);
+                        settled=Mathf.Min(a,c);
+                        freeKnee=Mathf.Max(a,c);
+                        offset=Vector3.Dot(hip-game.walker.position,game.walker.right);
+                    }
+                }else straight=0;
+                if(n>=10&&n<=19&&b.Starting){
+                    var stance=b.Support<0?rig.left:rig.right;
+                    var opposite=b.Support<0?rig.right:rig.left;
+                    float line=Weight134Angle(hip-stance.ankle.position,f);
+                    axis+=Mathf.Abs(pitch-line);
+                    armSwing=Mathf.Max(armSwing,Vector3.Dot(stance.wrist.position-opposite.wrist.position,f));
+                    driveCount++;
+                }
                 bool mid=shoe.Planted&&shoe.Stance>.32f&&shoe.Stance<.67f;
                 bool steady=mid&&n<drive&&b.Speed>=demand*.94f&&!b.Braking;
                 if(name=="down"||name=="up")steady=mid&&n>65&&n<drive;
@@ -115,13 +142,16 @@ namespace Amherst
                 bool good=slip<15;
                 if(name=="walk"||name=="jog"||name=="sprint")
                     good&=hipDrop<(name=="walk"?.038f:.065f)&&flex<28;
-                if(name=="walk")good&=samples>=5&&p>=2&&p<=4&&k>=5&&k<=15&&h<.068f;
+                if(name=="walk")good&=samples>=5&&p>=2&&p<=4&&k>=5&&k<=15&&Mathf.Abs(h)<.045f&&armSwing>.05f;
+                if(name=="jog"||name=="sprint")good&=driveCount>=5&&axis/driveCount<13;
+                if(name=="turn"||name=="stop-walk"||name=="down")
+                    good&=straight>=35&&settled>=3&&settled<15&&freeKnee<(name=="down"?38:24)&&Mathf.Abs(offset)>.009f;
                 if(name=="jog")good&=samples>=4&&p>=4&&p<=14&&k>=11&&k<=46;
                 if(name=="down")good&=samples>=4&&p<2&&k>14;
                 if(name=="wall")good&=face>.125f&&palm>=-.01f&&palm<.15f&&arm>.1f;
                 if(name=="stop-sprint")good&=back< -4&&low>.075f;
                 if(name=="stairs"||name=="stairs-down")good&=treads>=5&&stepRise<.25f&&turn<19.5f&&drop<=63.75f;
-                game.Move10Line(good,Move10F($"weight134 pose {name} mid={samples} trunk={p:F2} knee={k:F2} head={h*1000:F1}mm brakePitch={back:F1} sink={low:F3} lock={slip:F2}mm calf={turn:F2}deg bendDelta={flex:F2}deg hipDrop={hipDrop*1000:F1}mm drop={drop:F1}mm treads={treads} maxRise={stepRise:F3}m face={face:F3} wrist={palm:F3} earlyBrace={arm:F2}"));
+                game.Move10Line(good,Move10F($"weight134 pose {name} mid={samples} trunk={p:F2} knee={k:F2} head={h*1000:F1}mm brakePitch={back:F1} sink={low:F3} lock={slip:F2}mm calf={turn:F2}deg bendDelta={flex:F2}deg hipDrop={hipDrop*1000:F1}mm drop={drop:F1}mm treads={treads} maxRise={stepRise:F3}m face={face:F3} wrist={palm:F3} earlyBrace={arm:F2} settled={settled:F1}/{freeKnee:F1} shift={offset*1000:F1}mm driveError={axis/Mathf.Max(1,driveCount):F2} armLead={armSwing:F3}"));
             }
         }
 
@@ -133,7 +163,7 @@ namespace Amherst
             float head=Vector3.Dot(rig.head.position-shoulders,f);
             float left=Vector3.Angle(rig.left.knee.position-rig.left.thigh.position,rig.left.ankle.position-rig.left.knee.position);
             float right=Vector3.Angle(rig.right.knee.position-rig.right.thigh.position,rig.right.ankle.position-rig.right.knee.position);
-            Move10Line(Mathf.Abs(pitch)<3&&Mathf.Min(left,right)>4&&Mathf.Max(left,right)<18&&Mathf.Abs(head)<.062f,
+            Move10Line(Mathf.Abs(pitch)<3&&Mathf.Min(left,right)>4&&Mathf.Max(left,right)<18&&Mathf.Abs(head)<.04f,
                 Move10F($"weight134 rest trunk={pitch:F2} knee={left:F2}/{right:F2} head={head*1000:F1}mm"));
         }
     }

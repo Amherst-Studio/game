@@ -153,6 +153,7 @@ namespace Amherst
                 if(into<.5f)folk9Gait.contact=actual<.05f&&step20==Step20.Stop&&step20Phase>.8f?(byte)3:step20Clip.Contact(step20Phase);
             }
             Move10OverStride(set,pose,folk9Dt);
+            if(physical&&Weight134Lower>0)pose.Over(set["crouch_idle"],0,Weight134Lower*.84f);
             // Only the airborne clips need the mixer to keep playing the old motion.
             folk9Fade.Blend(pose,100,.22f,folk9Dt);
             if(step20!=Step20.Rest)folk9Gait.contact=folk9Fade.Anim124Contact(pose,folk9Gait.contact);

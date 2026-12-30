@@ -158,6 +158,8 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
+            // Recoil moves the shoulders. The last solve puts both hands back on the grip.
+            if(street13On&&!aboard14&&!Life21Dedicated)Hit132Late(dt);
             Shelter28Late(dt);
             if(!street13On||aboard14){Factions28Late(dt);knife20Props.Finish();guns27Props.Finish();arms29Props.Finish();return;}
             Street13HideOwnCar();
@@ -169,7 +171,6 @@ namespace Amherst
             Guns27Late(dt);
             if(live81>0)DogsLate81(dt);
             if(!Life21Dedicated){
-                Hit132Late(dt);
                 Pose94();
                 Street13Scene32(dt);
                 Exit125Late();
@@ -177,11 +178,6 @@ namespace Amherst
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
-            // Give the stick the step that crosses the deadline, even at low frame rates.
-            if(Street13Hit36&&m10Time+dt>=m10Length-.00001f){
-                // A residual shove would steer the next stride toward the blow.
-                m10State=M10.Ground;m10Time=0;m10Vel=default;
-            }
             Input81();
             if(event81!=null){gas=turn=0;run=false;return;}
             Heat21Input(ref gas,ref turn,ref run);
@@ -251,7 +247,7 @@ namespace Amherst
             if(street13Health<before&&!coop16ServerOn)
                 Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
-        bool Street13Hit36=>Move10Active&&m10State==M10.Stagger&&m10Length==.26f;
+        bool Street13Hit36=>Move10Active&&hit132Mine!=null&&hit132Mine.age<.26f&&hit132Mine.Weight134Wound;
         void Street13Damage(float dt){
             // Hard crashes, at the wheel.
             if(Crash8On){
@@ -266,10 +262,6 @@ namespace Amherst
                         m10LastKnock=="fall"?Street13FallKnockOut:0,m10LastKnock=="car"?"runover":"landing");
                 if(m10Staggers>street13SeenStaggers){
                     Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
-                    if(m10State==M10.Stagger){
-                        m10Length=.26f;
-                        Hit132Begin(null,null,Hit132World(m10Vel),1.6f,.65f);
-                    }
                 }
                 if(m10LastLandFall!=street13SeenFall&&m10LastLandFall>Street13FallFree)
                     Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre,"landing");

@@ -300,7 +300,7 @@ namespace Amherst {
             public readonly Quaternion rotation;
             public readonly float bodyRise,settle;
             internal readonly float Weight134Flex;
-            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion){
+            public FootTarget(Homecoming game,BodySide side,CastRig guest,float dt,Anim128Motion motion,Weight134View view=null){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=guest==null?game.walker.position.y:guest.body.position.y;
                 bool left=side.sign<0;
@@ -310,10 +310,10 @@ namespace Amherst {
                 ref var other=ref (left?ref soles.right:ref soles.left);
                 var gait=guest==null?game.folk9Gait:state.gait;
                 var mount=guest==null?game.walker:guest.body;
-                if(guest==null&&game.Weight134OnFoot){
-                    game.Weight134FootTarget(side,ref foot,dt,out goal,out rotation,out bodyRise);
+                if(view!=null){
+                    game.Weight134FootTarget(view,guest??game.activePerson,mount,side,ref foot,dt,out goal,out rotation,out bodyRise);
                     settle=0;
-                    Weight134Flex=game.Weight134Post.Flex(left?game.Weight134Left:game.Weight134Right);
+                    Weight134Flex=view.post.Flex(left?view.left:view.right);
                     return;
                 }
                 Weight134Flex=0;
@@ -398,9 +398,10 @@ namespace Amherst {
             load.Move132Step(root,soles,dt);
             Move132Clearance(root,guest,ref load,dt);
             var facing=motion.Step131Stance(rig,root);
-            var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion);
-            var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion);
-            if(!guest&&Weight134OnFoot)Weight134Pose(rig,root,ref load,left,right,dt);
+            var view=Weight134Scene(rig,guest);
+            var left=new FootTarget(this,rig.left,guest?rig:null,dt,motion,view);
+            var right=new FootTarget(this,rig.right,guest?rig:null,dt,motion,view);
+            if(view!=null)Weight134Pose(view,rig,root,motion,ref load,left,right,dt);
             else{
                 if(!guest)Weight134Release();
                 float low=Mathf.Min(left.bodyRise,right.bodyRise);

@@ -36,6 +36,7 @@ namespace Amherst
 #if AMHERST_TESTS
     public sealed partial class Homecoming
     {
+        bool Weight134Keys;
         long Weight134FootCost,Weight134ActionCost,Weight134MotorCost;
         int Weight134FootSamples,Weight134ActionSamples;
 

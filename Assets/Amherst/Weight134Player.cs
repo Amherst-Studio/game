@@ -6,7 +6,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        Weight134Body Weight134Motion;
         Weight134Ground Weight134Floor;
         Vector2 Weight134Rounding,Weight134Sample,Weight134Ahead;
         float Weight134Stick,Weight134TurnGoal,Weight134Stride;
@@ -24,7 +23,10 @@ namespace Amherst
             Weight134Stride=0;
             Weight134Rounding=default;
             Weight134Look=Weight134Waiting=false;
-            Weight134Brace=0;
+            Weight134Brace=Weight134Lost=Weight134Cooldown=Weight134Rail=Weight134HandTime=Weight134Edge=0;
+            Weight134Person=false;
+            Weight134Panel=null;
+            Weight134NextPass=0;
             Weight134Plant=-1;
         }
 
@@ -37,6 +39,7 @@ namespace Amherst
             Weight134Release();
             int foot=folk9Right.Planted&&!folk9Left.Planted?1:-1;
             Weight134Motion.Reset(bodyAngle,Weight134Map(m10Vel),mass,height,foot);
+            Weight134Breathe(ref Weight134Motion);
             Weight134Plant=-1;
             Weight134Rounding=default;
         }
@@ -51,8 +54,12 @@ namespace Amherst
                 if(Move10Near56(s,p,.08f)&&s.Distance(p,out _)<=.08f&&Mathf.Abs(Move10Height(s,p)-m10Y)<.09f)
                     return Weight134Surface.Metal;
             }
+            return Weight134Material(GroundKind(p));
+        }
+
+        Weight134Surface Weight134Material(Valley.Ground kind){
             bool wet=Valley.Wet>=.45f||season22!=null&&season22.water>=.45f;
-            return GroundKind(p) switch{
+            return kind switch{
                 Valley.Ground.Concrete=>Weight134Surface.Concrete,
                 Valley.Ground.Wood=>Weight134Surface.Wood,
                 Valley.Ground.Grass=>wet?Weight134Surface.WetGrass:Weight134Surface.Grass,
@@ -87,12 +94,18 @@ namespace Amherst
                 lip=step;
                 edge=false;
             }
-            Weight134Floor=new Weight134Ground(Weight134Under(shoe),Weight134Map(way*grade),lip,edge,tread);
+            var surface=Weight134Under(shoe);
+#if AMHERST_TESTS
+            if(Weight134SoleTest.HasValue)surface=Weight134SoleTest.Value;
+#endif
+            Weight134Floor=new Weight134Ground(surface,Weight134Map(way*grade),lip,edge,tread);
         }
 
         Vector2 Weight134Move(float dt,Vector2 input,bool pushing){
             ref var body=ref Weight134Motion;
             if(body.Mass==0||traveler!=Weight134Traveler||Weight134World(body.Velocity)!=m10Vel)Weight134Begin();
+            Weight134EffortNow(ref body);
+            Weight134ReachLoad(dt);
             // Aiming and scripted actions may already have turned the chest toward a target.
             if(Mathf.Abs(Angle(body.Yaw,bodyAngle))>.0001f){body.Yaw=bodyAngle;body.YawRate=0;}
             float radius=move10Scripted?(input.sqrMagnitude<.9999f?input.magnitude:0):Weight134Stick;
@@ -102,12 +115,15 @@ namespace Amherst
             bool strafe=guns27Aiming||fighting;
             if(guns27Aiming)demand=Mathf.Min(demand,Gun132Pace);
             if(fighting)demand=Mathf.Min(demand,M10JogSpeed);
+            demand=Mathf.Lerp(demand,Mathf.Min(1.14f,demand),Weight134Lower);
+            if(Weight134Taking)demand=Mathf.Min(demand,.41f);
             demand=Hoops21Host.Hoops21Speed(demand*shelter28Pace)*Swim21Drag();
             bool turn=Weight134Look&&!pushing&&!strafe&&!Anim125Directed;
             Weight134Look=false;
             float goal=pushing?Heading(input):turn?Weight134TurnGoal:bodyAngle;
             Vector2 way=body.Speed>.65f?m10Vel.normalized:Direction(goal);
             Weight134SampleGround(way);
+            Weight134Balance(dt,way,pushing);
             if(!pushing)demand=0;
             Weight134Approach(dt,ref goal,ref demand,strafe);
             var request=new Weight134Request(goal,demand,strafe,turn);
@@ -116,6 +132,8 @@ namespace Amherst
             Vector2 delta=Weight134Chest(Weight134World(body.Advance(dt,request,Weight134Floor)),dt);
             Weight134Stride=Mathf.Max(0,body.Steps-steps+body.Phase-phase)*.5f;
             m10Vel=Weight134World(body.Velocity);
+            Weight134Reserves[traveler]=body.Effort;
+            Weight134LastEffort[traveler]=Valley.Time;
             bodyAngle=body.Yaw;
             return delta.sqrMagnitude>0?delta+Weight134Rounding:default;
         }
@@ -129,8 +147,44 @@ namespace Amherst
             Weight134Plant=-1;
         }
 
+        Vector2 Weight134Candidate,Weight134Checked;
+        float Weight134CandidateY;
+        int Weight134Escape;
+
+        // A safe return spot can wait. Check one eighth-meter segment per frame.
+        void Weight134Safe(float dt){
+            m10SafeWait+=dt;
+            if(Weight134Escape==0){
+                if(m10SafeWait<=.3f)return;
+                m10SafeWait=0;
+                if(Mathf.Abs(m10Y-Move10Base(player))>=.12f||Move10Blocked(player,M10Radius)||
+                    Move10House(player,.2f)||Swim21Immersion()>=.05f)return;
+                Weight134Candidate=Weight134Checked=player;
+                Weight134CandidateY=m10Y;
+                Weight134Escape=1;
+                return;
+            }
+            int step=Weight134Escape-1;
+            if((player-Weight134Candidate).sqrMagnitude>6.25f){Weight134Escape=0;return;}
+            var move=Direction((step/4)*Mathf.PI/4)*.125f;
+            float y=Weight134CandidateY;
+            var next=Move10Slide(Weight134Checked,move,y,M10Step,out bool hit);
+            if(hit||!Move10Legal(next,Move10Top(next,y,y+M10Step,.05f))){
+                Weight134Checked=Weight134Candidate;
+                Weight134Escape=step>=28?0:(step/4+1)*4+1;
+            }else if(step%4==3){
+                m10Safe=Weight134Candidate;m10SafeY=y;m10HasSafe=true;
+                Weight134Escape=0;
+            }else{
+                Weight134Checked=next;
+                Weight134Escape++;
+            }
+        }
+
         bool Weight134HoldEdge(Vector2 part){
-            if(!Weight134OnFoot||m10Vel.sqrMagnitude>=2.2f*2.2f)return false;
+            if(!Weight134OnFoot)return false;
+            if(Weight134Motion.Recovering||Weight134Motion.Slipping&&!m10InRun)return true;
+            if(m10Vel.sqrMagnitude>=2.2f*2.2f&&m10InRun)return false;
             // Deliberate movement can still lower to a ledge or enter the water.
             return m10InDir.sqrMagnitude<=.01f||Vector2.Dot(m10InDir.normalized,part.normalized)<.65f;
         }

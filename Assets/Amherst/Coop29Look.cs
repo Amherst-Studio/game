@@ -159,12 +159,12 @@ namespace Amherst
                     M10.Swim=>swim21Dive>.35f?15:14,M10.Stagger=>28,_=>0};
                 if(p.pose!=0){
                     p.held=0;p.phase=Coop29Phase(p.pose==9?m10Time/.85f:m10Time/Mathf.Max(.05f,m10Length));
-                    if(p.pose==28&&hit132Mine!=null)p.aim=1+(hit132Mine.code&63);
+                    if(p.pose==28)p.aim=0;
                     return;
                 }
             }
-            if(hit132Mine!=null&&hit132Mine.age<.25f&&m10State==M10.Ground&&hit132Mine.height<.86f){
-                p.pose=28;p.held=0;p.aim=1+(hit132Mine.code&63);p.phase=Coop29Phase(hit132Mine.age/.26f);
+            if(hit132Mine!=null&&hit132Mine.age<.26f&&m10State==M10.Ground){
+                p.pose=28;p.held=arms29Held>0?Arms29.Rows[arms29Held].wire:0;p.aim=1+(hit132Mine.code&63);p.phase=Coop29Phase(hit132Mine.age/.26f);
                 return;
             }
             if(fight30Stomp>=0){p.pose=Fight30StompPose;p.phase=Coop29Phase(fight30Stomp/Fight30StompTime);}
@@ -196,11 +196,11 @@ namespace Amherst
             }
             if(g.elapsed52>=0)return;
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
+            if(p.pose==28||p.pose==0||p.pose is >=3 and <=7)Hit132Peer(g,rig);
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
             if(Coop29WeaponPeer(p,rig,g.coop29Id,g,dt))return;
-            if(p.pose==28||p.pose==0)Hit132Peer(g,rig);
             switch(p.pose){
                 case 1:case 2:Street13Arm(rig,p.pose==1?1:3,t);break;
                 case 8:

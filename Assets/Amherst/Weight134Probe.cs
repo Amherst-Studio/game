@@ -17,7 +17,7 @@ namespace Amherst
         RenderTexture Weight134Frame;
         Texture2D Weight134Strip;
 
-        void Weight134Picture(int column,Vector2 way){
+        void Weight134Picture(int column,Vector2 way,Transform who=null){
             var cam=Weight134Camera;
             cam.CopyFrom(lens);
             cam.enabled=false;
@@ -27,14 +27,14 @@ namespace Amherst
             cam.orthographic=false;
             cam.ResetWorldToCameraMatrix();
             cam.ResetProjectionMatrix();
-            Vector3 at=walker.position+Vector3.up*.93f;
+            Vector3 at=(who?who:walker).position+Vector3.up*.93f;
             Vector3 side=new(-way.y,0,-way.x);
             float gap=3.7f;
             // A tree hid half of the old jog strip. Move in on this side of the obstruction.
             for(int i=0;i<m10Count;i++){
                 var s=m10Near[i];
                 if(s.y1<at.y-.68f||s.y0>at.y+.7f)continue;
-                Vector2 offset=s.c-player;
+                Vector2 offset=s.c-Move10Map(at);
                 float sAlong=Vector2.Dot(offset,way);
                 if(Mathf.Abs(sAlong)>s.Reach+.5f)continue;
                 float d=Vector2.Dot(offset,new Vector2(-way.y,way.x));
@@ -88,6 +88,8 @@ namespace Amherst
             if(name=="tap")Weight134Rest();
             bool rear=name=="walk"||name=="jog"||name=="sprint";
             var posture=new Weight134Posture();
+            Vector3 firstEye=default,lastEye=default;
+            bool framed=true;
             var start=player;
             var hip=activePerson.pelvis.position;
             bool spot=name=="turn",sprint=demand>M10JogSpeed;
@@ -102,6 +104,7 @@ namespace Amherst
             log.AppendLine("frame,x,south,height,speed,yaw,support,phase,steps,lean,bank,loadN,forceN,mu,surface,slip,hipY,pitch,knee,headLead,leftPlant,rightPlant,heelL,heelR");
             int begin=filmStop||cut!=0&&!spot?drive-2:0;
             int span=name=="tap"?tail:filmStop||cut!=0&&!spot?tail:drive;
+            if(spot||name=="down")span=drive+tail;
             if(name=="wall"){begin=42;span=64;}
             if(name=="stairs"||name=="stairs-down"){begin=47;span=drive-48;}
             for(int n=0;n<=drive+tail;n++){
@@ -110,7 +113,7 @@ namespace Amherst
                 m10InDir=spot?default:going?way:cut!=0?next:default;
                 m10InRun=sprint;
                 m10InJog=demand==M10JogSpeed;
-                if(spot){Weight134TurnGoal=Heading(next);Weight134Look=true;}
+                if(spot&&going){Weight134TurnGoal=Heading(next);Weight134Look=true;}
                 yield return end;
                 var b=Weight134Motion;
                 var ground=Weight134Floor;
@@ -139,7 +142,10 @@ namespace Amherst
                 grounded&=m10State==M10.Ground;
                 log.AppendLine(Move10F($"{n},{player.x:F5},{player.y:F5},{m10Y:F4},{speed:F4},{bodyAngle*Mathf.Rad2Deg:F2},{b.Support},{b.Phase:F4},{b.Steps},{b.Lean:F3},{b.Bank:F3},{b.Load:F1},{b.Force:F1},{ground.Shoe.Grip:F3},{ground.Surface},{b.Slipping},{activePerson.pelvis.position.y:F5},{posture.pitch:F3},{posture.knee:F3},{posture.head:F5},{Weight134Left.Planted},{Weight134Right.Planted},{activePerson.left.ankle.position.y:F5},{activePerson.right.ankle.position.y:F5}"));
                 if(taken<8&&n>=begin+Mathf.RoundToInt(taken*(span-1)/7f)){
-                    if(rear)Weight134Behind(taken);
+                    if(rear){
+                        framed&=Weight134Behind(taken,out lastEye);
+                        if(taken==0)firstEye=lastEye;
+                    }
                     Weight134Picture(taken++,way);
                 }
                 yield return null;
@@ -152,6 +158,8 @@ namespace Amherst
             Weight134Strip.Apply(false);
             File.WriteAllBytes(path+".png",Weight134Strip.EncodeToPNG());
             if(rear){
+                float travel=Vector3.Distance(firstEye,lastEye);
+                Move10Line(framed&&travel>.6f,Move10F($"weight134 {name} rear lens travel={travel:F2}m pelvis in frame={framed}"));
                 Weight134Rear.Apply(false);
                 File.WriteAllBytes(path+"-play.png",Weight134Rear.EncodeToPNG());
             }
@@ -196,12 +204,13 @@ namespace Amherst
 
         IEnumerator Weight134Probe(Vector2 lane,Vector2 way){
             if(Valley.Headless||coop16On){Move10Line(false,"weight134 needs an offline graphics player");yield break;}
+            Weight134PacketProbe();
             Time.captureFramerate=60;
             trafficNone=true;
             crash8NoParked=true;
             var cam=Weight134Camera=new GameObject("Weight134 side").AddComponent<Camera>();
             cam.enabled=false;
-            Weight134Play=new RenderTexture(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32);
+            Weight134Play=new RenderTexture(Weight134RearW,Weight134RearH,24,RenderTextureFormat.ARGB32);
             Weight134Rear=new Texture2D(8*Weight134RearW,Weight134RearH,TextureFormat.RGB24,false);
             Weight134Frame=new RenderTexture(Weight134Width,Weight134Height,24,RenderTextureFormat.ARGB32);
             Weight134Strip=new Texture2D(8*Weight134Width,Weight134Height,TextureFormat.RGB24,false);
@@ -222,10 +231,10 @@ namespace Amherst
                 yield return Weight134Pass("walk",lane,way,M10WalkSpeed,90,52);
                 yield return Weight134Pass("jog",lane,way,M10JogSpeed,121,78);
                 yield return Weight134Pass("sprint",lane,way,M10SprintSpeed,208,96);
-                yield return Weight134Pass("stop-walk",lane,way,M10WalkSpeed,96,33,filmStop:true);
-                yield return Weight134Pass("stop-jog",lane,way,M10JogSpeed,126,54,filmStop:true);
-                yield return Weight134Pass("stop-sprint",lane,way,M10SprintSpeed,217,90,filmStop:true);
-                yield return Weight134Pass("turn",lane,way,0,45,18,180);
+                yield return Weight134Pass("stop-walk",lane,way,M10WalkSpeed,96,65,filmStop:true);
+                yield return Weight134Pass("stop-jog",lane,way,M10JogSpeed,126,90,filmStop:true);
+                yield return Weight134Pass("stop-sprint",lane,way,M10SprintSpeed,217,120,filmStop:true);
+                yield return Weight134Pass("turn",lane,way,0,45,42,180);
                 foreach(int angle in new[]{45,90,180})yield return Weight134Pass("cut-"+angle,lane,way,M10SprintSpeed,203,108,angle);
                 double average=(m10CostSum-cost)/Math.Max(1,m10CostCount-count);
                 double feet=Move10Ms(Weight134FootCost)/Mathf.Max(1,Weight134FootSamples);
@@ -236,6 +245,7 @@ namespace Amherst
                 yield return Weight134Obstacle("wall",lane,way,3,.1f,2.3f);
                 yield return Weight134Obstacle("curb",lane,way,3.4f,2,.16f);
                 yield return Weight134Obstacle("ledge",lane,way,0,1.22f,.8f);
+                yield return Weight134Trials(lane,way);
                 foreach(var kind in new[]{Weight134Surface.Grass,Weight134Surface.Concrete,Weight134Surface.Forest,Weight134Surface.Gravel}){
                     bool found=false;
                     foreach(var area in move10Areas){

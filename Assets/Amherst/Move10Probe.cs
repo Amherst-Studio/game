@@ -40,6 +40,8 @@ namespace Amherst
         }
         void Move10Put(Vector2 p,float bearing){
             player=p;heading=bodyAngle=yaw=bearing;gaze=0;
+            // Each independent lane starts with the same rested participant.
+            Weight134Reserves[traveler]=default;
             Move10Begin();
             m10InDir=default;m10InRun=m10InJog=m10InJump=m10InDrop=false;
         }
@@ -113,7 +115,7 @@ namespace Amherst
         // The same keys a player presses, through Update and Walk rather than the probe's stand-ins.
         IEnumerator Move10Keys(Vector2 lane,Vector2 way){
             Move10Put(lane,Heading(way));yield return Move10Frames(10);
-            move10Scripted=false;castHeld.Clear();castTaps.Clear();
+            Weight134Keys=true;move10Scripted=false;castHeld.Clear();castTaps.Clear();
             var from=player;
             castHeld.Add(Key.W);yield return Move10Frames(45);
             float walk=m10Speed;
@@ -125,7 +127,15 @@ namespace Amherst
             castHeld.Clear();yield return Move10Frames(90);
             Move10Line(Mathf.Abs(walk-M10WalkSpeed)<.1f&&Mathf.Abs(sprint-M10SprintSpeed)<.3f&&jumped&&m10State==M10.Ground&&m10Speed<.05f,
                 Move10F($"real keys: W {walk:F2} m/s, W+Shift {sprint:F2} m/s, Space jumped {jumped}, released {m10Speed:F2} m/s, went {(player-from).magnitude:F1} m"));
-            move10Scripted=true;
+            var down=Actions.Legacy(Cmd.Dive);
+            castTaps.Add(down);yield return null;castTaps.Clear();
+            yield return Move10Frames(15);
+            float low=Weight134Lower;
+            castTaps.Add(down);yield return null;castTaps.Clear();
+            yield return Move10Frames(18);
+            Move10Line(down!=Key.None&&low>.96f&&Weight134Lower<.01f,
+                Move10F($"weight134 crouch command {down} depth={low:F2} released={Weight134Lower:F2}"));
+            move10Scripted=true;Weight134Keys=false;
         }
         IEnumerator Move10Speeds(Vector2 lane,Vector2 way){
             float bearing=Heading(way);
@@ -159,7 +169,7 @@ namespace Amherst
                 yield return null;
                 peak=Mathf.Max(peak,m10Y);
                 if(m10State==M10.Air)air++;
-                else if(i>3)break;
+                else if(air>0||i>12)break;
             }
             result[0]=peak-y;result[1]=(player-from).magnitude;result[2]=air/30f;
         }
@@ -296,9 +306,11 @@ namespace Amherst
             yield return null;
             m10InDir=default;
             var camera=lens.transform.position;move10CamHere=0;
-            bool started=m10Vaults+m10Mantles>v;
+            // The load precedes the vault. Count it only when the planner accepts the target.
+            bool started=false;
             for(int i=0;i<150&&(m10State!=M10.Ground||i<10);i++){
                 yield return null;
+                started|=m10Vaults+m10Mantles>v;
                 var now=lens.transform.position;
                 if(walker.gameObject.activeSelf)move10CamHere=Mathf.Max(move10CamHere,(now-camera).magnitude);
                 move10CamMost=Mathf.Max(move10CamMost,move10CamHere);

@@ -23,7 +23,7 @@ namespace Amherst
         sealed class Idle133Motion {
             readonly Anim128Motion motion=new();
             readonly Weight134Transfer Weight134Shown;
-            bool Weight134Direct;
+            bool Weight134Direct,Weight134Exit;
             internal bool Weight134Mounted=>Weight134Direct||whole&&elapsed<duration;
             readonly Folk9Body body;
             internal int frame=-2;
@@ -57,7 +57,7 @@ namespace Amherst
                     s.ankle.localRotation=ankle;s.toe.localRotation=toe;
                 }
             }
-            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;Weight134Direct=whole=false;}
+            internal void Cut(){frame=-2;motion.Reset();duration=weight=lean=0;Weight134Direct=Weight134Exit=whole=false;}
 
             internal bool Apply(CastRig rig,Idle133Action action,float dt,bool sampleOnly=false){
                 if(dt<=0||frame==Time.frameCount)return false;
@@ -65,13 +65,17 @@ namespace Amherst
                 var at=root.position;
                 var turn=root.rotation;
                 bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16;
+                // Leaving a direct sample can keep the Free action key, including the last swimming stroke.
+                bool returning=!sampleOnly&&Weight134Direct;
                 bool placed=sampleOnly||Weight134Direct;
                 bool mount=action==last&&Seated(action)&&elapsed>=duration;
                 Weight134Direct=sampleOnly;
                 frame=Time.frameCount;
-                if(cut){motion.Reset();duration=weight=0;whole=false;}
-                else if(action!=last){
-                    whole=placed||(Weight134Whole(last)||Weight134Whole(action))&&
+                if(cut){motion.Reset();duration=weight=0;whole=Weight134Exit=false;}
+                else if(action!=last||returning){
+                    // A landing keeps its moving frame. Only a change of mount needs world-space transport.
+                    Weight134Exit=returning&&action==last&&action==Idle133Action.Free;
+                    whole=placed&&!Weight134Exit||(Weight134Whole(last)||Weight134Whole(action))&&
                         !(Seated(last)&&Seated(action)&&(last==Idle133Action.Smoke||action==Idle133Action.Smoke));
                     elapsed=0;
                     fromAt=rootAt;fromTurn=rootTurn;
@@ -131,8 +135,8 @@ namespace Amherst
                     Plant(rig.right,entryRight,0,1);
                 }
                 bool bounded=placed||blend||action!=Idle133Action.Free;
-                bool full=placed||whole&&blend||Weight134Whole(action);
-                bool limited=Weight134Shown.Apply(cut,bounded,full,mount,dt);
+                bool full=placed||(whole||Weight134Exit)&&blend||Weight134Whole(action);
+                bool limited=Weight134Shown.Apply(cut,bounded,full,mount||Weight134Exit,dt);
                 if(blend||limited)motion.Idle133Record();
                 rootAt=at;rootTurn=turn;last=action;
                 left=rig.left.ankle.position;right=rig.right.ankle.position;

@@ -78,6 +78,12 @@ namespace Amherst
                 Move10Compile56((Func<Vector2,Weight134Surface>)Weight134Under);
                 Move10Compile56((Action<Vector2,Vector2,float,bool>)Weight134Resolve);
                 Move10Compile56((Action)Weight134Begin);
+                Move10Compile56((Action<float>)Weight134Safe);
+                Move10Compile56((Action)Move10Takeoff);
+                Move10Compile56((Action<float>)Move10Airborne);
+                Move10Compile56((Action<float>)Move10Touchdown);
+                Move10Compile56((Func<float,float>)Move10Recover);
+                Move10Compile56((Func<Vector2,bool,bool>)Move10Plan);
                 Move10Compile56((Move10CarCall58)Move10Car);
                 Move10Compile56((Func<Vector2,float,bool>)Move10Blocked);
                 Move10Compile56((Func<Vector2,float,bool>)town.Blocked);
@@ -285,11 +291,16 @@ namespace Amherst
             if(flank)closing=Mathf.Max(closing,vel.magnitude*.35f);
             if(closing<=0)return false;
             float pen=flank?-overX:-overZ;
-            if(closing<Move10HitSpeed){
-                // Only a shove: out of its way.
-                Move10Travel(n*Mathf.Min(Mathf.Max(0,pen)+.02f,Mathf.Max(closing,1.2f)*dt*1.6f),false,out _);
-                m10Vel=n*Mathf.Max(closing,.8f);
-                if(m10HitWait<=0){m10Shoves++;m10HitWait=.6f;}
+            float impulse=Mathf.Max(62,closing*76);
+            if(m10State==M10.Ground&&(closing<Move10HitSpeed||Weight134OnFoot&&
+                Weight134Motion.CanStand(impulse,Weight134Floor.Shoe.Grip))){
+                if(m10HitWait>0)return false;
+                // Separate the shells once. Subsequent travel belongs to the recovery steps.
+                if(pen>0)Move10Travel(n*Mathf.Min(pen,.14f),false,out _);
+                if(closing<Move10HitSpeed)m10Shoves++;
+                else{m10Staggers++;m10LastHit=closing;knocked=true;}
+                m10HitWait=.6f;
+                Weight134Impact(n*impulse,.72f);
                 return true;
             }
             if(m10HitWait>0)return false;
@@ -306,9 +317,8 @@ namespace Amherst
             if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){PlayerHit80(normal80,carried);Rag10Thump(low,closing);return true;}
             // No doll to be had: knocked back on their feet.
             m10Staggers++;
-            m10State=M10.Stagger;m10Time=0;m10Length=1.6f;m10Impact=1;
-            m10Vel=(n*.7f+vel.normalized*.5f).normalized*Mathf.Clamp(closing*.45f,1.5f,4);
-            bodyAngle=Heading(-n);
+            m10State=M10.Ground;m10Time=0;
+            Weight134Impact((n*.7f+vel.normalized*.5f).normalized*250,.66f,.7f);
             Rag10Thump(low,closing);
             return true;
         }

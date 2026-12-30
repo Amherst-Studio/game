@@ -35,6 +35,7 @@ namespace Amherst
                 joints=new Joint[capacity];
                 foreach(var bone in rig.named.Values)Add(rig,bone);
                 if(count!=capacity)System.Array.Resize(ref joints,count);
+                Apply(true,false,false,false,0);
             }
 
             void Add(CastRig rig,Transform bone){
