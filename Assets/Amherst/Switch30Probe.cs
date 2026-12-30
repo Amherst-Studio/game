@@ -503,15 +503,16 @@ namespace Amherst {
             var stop=Destination(1);
             Place(stop.position-Direction(stop.heading)*12,stop.heading);
             var beach=new Vector2(-179,-2922);
-            var axis=new Vector2(-.43f,-.903f).normalized;
             for(int leg=0;leg<2;leg++){
                 if(leg==1){
                     Events16OnFoot();
-                    // Start a few strides inland on the stone-skipping line.
-                    float d=-4;
-                    while(d<18&&Swim21Depth(beach+axis*d)<.1f)d+=.25f;
-                    yield return Swim21Visit(beach+axis*(d-4));
-                    yield return Swim21Put(beach+axis*(d-4),Heading(axis));
+                    // From a shore that is open to walk in, as the swimming test finds it.
+                    yield return Swim21Visit(beach);
+                    Swim21Deepest(beach,70,out var deep);
+                    yield return Swim21Open("Puffer's Pond",deep);
+                    if(!swim21Found)yield break;
+                    yield return Swim21Visit(swim21Dry);
+                    yield return Swim21Put(swim21Dry,Heading(swim21Way));
                 }
                 var from=player;
                 Water140Peak peak=default;
