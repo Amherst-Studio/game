@@ -21,6 +21,8 @@ OutCoatMask = 0;
 OutCoatSmoothness = .92;
 OutEmission = (lamp ? float3(1,1,1) : bulb) * EmissionColor.rgb;
 float3 normal = n;
+// Derivatives stay outside the branches: neighboring pixels may take different ones.
+float3 step201 = fwidth(p), turn201 = fwidth(n);
 // The moon uses the same directional light at a fraction of the sun's intensity.
 float day152 = saturate((_MainLightPosition.y - .15) * 2) * saturate(_MainLightColor.g - .2) * (1 - wet);
 
@@ -37,7 +39,7 @@ if (painted)
             bool end201 = !top201 && face201.z > face201.x;
             float along201 = end201 ? p.x : p.z;
             float across201 = top201 ? p.x : p.y;
-            float pixel201 = max(.0001,fwidth(across201));
+            float pixel201 = max(.0001,top201 ? step201.x : step201.y);
             // A slow drift keeps adjacent cuts together as they cross a panel.
             float lane201 = (across201 + .003*sin(11*along201 + 3*across201) + .018*along201)*125;
             float row201 = floor(lane201);
@@ -64,7 +66,7 @@ if (painted)
             float gouge201 = cut201*smoothstep(.09,.46,depth201);
             float bare201 = smoothstep(.78,.95,Coords.w)*smoothstep(.55,.85,depth201);
             // Normal change per meter isolates tight bends from the flat center.
-            float curve201 = length(fwidth(n))/max(.0001,length(fwidth(p)));
+            float curve201 = length(turn201)/max(.0001,length(step201));
             float fold201 = smoothstep(3,10,curve201)*smoothstep(.18,.76,Coords.z);
             float chip201 = fold201*smoothstep(.68,.94,noise201)*smoothstep(.52,.86,grain.a);
             float exposed201 = max(gouge201,chip201)*fade201;
