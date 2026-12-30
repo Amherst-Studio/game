@@ -191,6 +191,7 @@ namespace Amherst
             "-ground96Probe",
             "-odd84Probe",
             "-lord124Probe",
+            "-name132Probe",
             "-season127Probe",
             "-sounds128Probe",
             "-valley127Probe",
@@ -554,6 +555,11 @@ namespace Amherst
             if(Valley.Has("-intro32SquareProbe")){yield return ShotGuard(Intro32SquareProbe());yield break;}
             if(Valley.Has("-markers31Probe")){yield return ShotGuard(Markers31Probe());Application.Quit();yield break;}
             if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
+            if(Valley.Has("-name132Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Name132Probe());
+                Application.Quit(name132Finished&&coop16Fails==0?0:3);yield break;
+            }
             if(Valley.Has("-zoom132Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(Zoom132Probe());

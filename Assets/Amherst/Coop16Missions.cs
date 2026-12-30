@@ -158,7 +158,7 @@ namespace Amherst
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
                 int by=coop28Answerer;
-                string line=(by>0?coop16Guests[by].name:coop16MyName)+" chose: "+e.Option(w.Answer);
+                string line=(by>0?coop16Guests[by].name:coop16.Peers[0].Name)+" chose: "+e.Option(w.Answer);
                 var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);
                 if(by>0&&!coop16ServerOn)Missions13Sign(line);
             }
@@ -536,7 +536,7 @@ namespace Amherst
             if(what!=C16Shot&&what!=C16Air&&what!=C16Paid&&!g.server130Mission.Take(Coop16Now))return;
             if((what==C16Retry||what==C16Quit)&&r.Byte()!=0){r.Ok=false;return;}
             if((what==C16Retry||what==C16Quit)&&!Server130JobOwner(from)){
-                Coop28Sign(from,"Only the player who started the job can end or retry it.");return;
+                Coop28Sign(from,"Only "+coop16.Peers[coop29Starter].Name+" can end or retry this job.");return;
             }
             switch(what){
                 case C16Talk:{

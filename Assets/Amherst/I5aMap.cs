@@ -247,7 +247,7 @@ namespace Amherst
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 if(!Coop16Player(i,out var position,out var color))continue;
                 var p=view.Project(position);
-                if(view.Inside(p))I5aDot(p,6,color);
+                if(view.Inside(p))I5aDot(p,6,color,coop16Guests[i].name);
             }
             for(int i=i5aMarkCount;i<i5aMarks.childCount;i++)I5aShow(i5aMarks[i],false);
         }
