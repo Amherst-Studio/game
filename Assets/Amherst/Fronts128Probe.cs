@@ -13,7 +13,7 @@ namespace Amherst {
     struct View132Survey {
         internal int green,dry,edge,invalid,paint,road;
         internal int view133Sand,view133Gutter;
-        internal Vector2 view133Root,view133Mate;
+
         internal Vector2 shoulder,stripe;
         internal void Lawn(float mix){
             if(mix>=.08f&&mix<.20f)green++;
@@ -44,7 +44,17 @@ namespace Amherst {
         internal static readonly Vector2 View132Campus=new(-175.45f,2184.03f);
         internal static readonly Vector2 View133Woods=new(5470.53f,-6089.31f);
         internal Vector2 view133Walk,view133Clump;
-        internal int view133Walks,view133Kicks;
+        internal float view137WalkError;
+        internal int View137Returns(Vector2Int cell){
+            var origin=WorldData.Origin(cell);
+            int x=((int)origin.x-woodOrigin.x)/4,y=((int)origin.y-woodOrigin.y)/4;
+            if(x<0||y<0||x+36>woodWidth||y+36>woodHeight)return -1;
+            int hits=0;
+            for(int j=0;j<36;j++)for(int i=0;i<36;i++)
+                if(lowerReturns[(y+j)*woodWidth+x+i]>=2)hits++;
+            return hits;
+        }
+        internal int view133Walks,view133Kicks,view137Planted,view137Survived;
         internal bool View133Curb(Vector2 at){
             if(!active.TryGetValue(WorldData.Cell(at),out var b)||!b.details)return false;
             int slot=Array.IndexOf(b.detailSlots,19);
@@ -81,14 +91,21 @@ namespace Amherst {
             if(cut.beach&&cut.faces[0].Count>0)
                 view132Total.view133Sand=Math.Max(view132Total.view133Sand,page.view133Sand);
             // Both borrowed plants must survive all of the walk and lot exclusions.
-            if(page.view133Root!=default&&(page.view133Root-View133Woods).sqrMagnitude<(view133Clump-View133Woods).sqrMagnitude){
+            view137Planted+=cut.view137Count;
+            for(int i=0;i<cut.view137Count;i++){
+                var root=cut.view137Roots[2*i];
+                var mate=cut.view137Roots[2*i+1];
                 int pair=0;
                 foreach(var t in block.grove){
                     if(t.model13!=Evergreen13||t.brushRange!=157)continue;
-                    if(Woods128Root(t)==page.view133Root)pair|=1;
-                    if(Woods128Root(t)==page.view133Mate)pair|=2;
+                    if(Woods128Root(t)==root)pair|=1;
+                    if(Woods128Root(t)==mate)pair|=2;
+                    if(pair==3)break;
                 }
-                if(pair==3)view133Clump=page.view133Root;
+                if(pair!=3)continue;
+                view137Survived++;
+                if(view133Clump==default||(root-View133Woods).sqrMagnitude<(view133Clump-View133Woods).sqrMagnitude)
+                    view133Clump=root;
             }
             if(cell==WorldData.Cell(View132Campus)&&cut.faces[0].Count>0){
                 view132Total.green=page.green;
@@ -131,6 +148,7 @@ namespace Amherst {
 
     sealed partial class Rooms19Host {
         internal static int view133Tiles;
+        internal bool View137InRoom=>inside!=null;
         internal bool View133Floor(){
             if(inside?.room.name!="diner"||!inside.ready||Fading||view133Tiles!=466)return false;
             game.HoldCamera(inside.World(5.35f,2.45f,1.53f),inside.World(1.9f,2.75f,.12f),61);
@@ -147,10 +165,35 @@ namespace Amherst {
             var dir=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             if(string.IsNullOrWhiteSpace(dir))dir=TestFolder;
             Directory.CreateDirectory(dir);
+            int failures=0;
+            void Check(bool ok,string reason){
+                if(!ok)throw new InvalidOperationException(reason);
+            }
+            // ShotGuard quits on the first exception, including one in a nested capture.
+            IEnumerator Attempt(string name,IEnumerator shot){
+                var stack=new System.Collections.Generic.Stack<IEnumerator>();
+                stack.Push(shot);
+                while(stack.Count>0){
+                    var step=stack.Peek();
+                    object value;
+                    try{
+                        if(!step.MoveNext()){stack.Pop();continue;}
+                        value=step.Current;
+                    }catch(Exception e){
+                        failures++;
+                        ReleaseCamera();
+                        Debug.LogError($"PROBE FAIL view132 {name} {e.Message}");
+                        yield break;
+                    }
+                    if(value is IEnumerator child)stack.Push(child);
+                    else yield return value;
+                }
+                Debug.Log("PROBE PASS view132 "+name);
+            }
             IEnumerator Save(string name){
                 yield return new WaitForEndOfFrame();
                 var image=CaptureView();
-                Require(image!=null,"view132 capture "+name);
+                Check(image!=null,"view132 capture "+name);
                 try{File.WriteAllBytes(Path.Combine(dir,"view132-"+name+".png"),image.EncodeToPNG());}
                 finally{Destroy(image);ReleaseCamera();}
             }
@@ -169,82 +212,139 @@ namespace Amherst {
                     if(name=="dock")ready&=town.Lake27Ready;
                     quiet=ready?quiet+1:0;
                 }
-                Require(quiet==28,"view132 page timeout "+name);
-                if(panes!=0)Require(town.View132Prints(aim)==prints,"view132 "+name+" prints "+town.View132Prints(aim));
+                Check(quiet==28,"view132 page timeout "+name);
+                if(panes!=0)Check(town.View132Prints(aim)==prints,"view132 "+name+" prints "+town.View132Prints(aim));
                 yield return Save(name);
-                Debug.Log($"PROBE PASS view132 {name} aim={aim} panes={panes} prints={prints}");
+                Debug.Log($"VIEW132 {name} aim={aim} panes={panes} prints={prints}");
             }
-            var lawn=Neighborhood.View132Campus;
-            yield return Frame("campus",lawn+new Vector2(3,4),lawn,.12f);
-            Require(town.View132LawnBound(),"view132 campus control and grass scales");
-            yield return Frame("main",new(137,1600),new(133.65f,1599.24f),1.43f,5,9);
-            yield return Frame("cabinet",new(136.4f,1600.8f),new(133.65f,1599.24f),.38f,5,9);
-            Require(town.view133Kicks==14,"view133 cabinet count "+town.view133Kicks);
-            yield return Frame("west",new(-341.6f,1024),new(-337.18f,1021.1f),1.6f,12,15);
-            yield return Frame("brick",new(-265.9f,1121.25f),new(-263.3f,1121.45f),1.38f,7,6);
-            var walk=town.view133Walk;
-            Require(town.view133Walks>0&&(walk-town.Campus124Library).sqrMagnitude<120*120,"view133 college walk");
-            yield return Frame("walk",walk+(walk-town.Campus124Library).normalized*4,walk,.02f);
-            var median=new Vector2(-783.58f,495.77f);
-            Place(median,0);
-            var avenue=town.Street(median);
-            var way=WorldData.Direction(avenue.heading);
-            var right=new Vector2(-way.y,way.x);
-            var curb=avenue.point+right*avenue.width;
-            yield return Frame("curb",curb-way*3.8f+right*.72f,curb,.08f);
-            Require(town.View133Curb(curb),"view133 curb stone mesh and finish");
-            Place(Neighborhood.View133Woods,0);
-            yield return Stream13Settle(35);
-            var verge=town.view133Clump;
-            Require((verge-Neighborhood.View133Woods).sqrMagnitude<400*400,"view133 no surviving verge pair");
-            var lane=town.Street(verge);
-            yield return Frame("verge",lane.point-WorldData.Direction(lane.heading)*4,verge,.38f);
-            yield return Frame("beach",new(-175.5f,-2915),new(-179,-2921),.04f);
-            Require(town.view132Total.view133Sand>12,"view133 compacted sand");
-            var lake=data.lake27;
-            var dock=lake.DockAt(lake.Berth.at,3);
-            Require(dock!=null,"view133 berth survey");
-            var deck=dock.Nearest(lake.Berth.at);
-            yield return Frame("dock",deck-(dock.b-dock.a).normalized*3,deck,0,floor:dock.top);
-            Require(town.View133Dock(deck),"view133 floating berth, fasteners and cross-fade");
-            var rooms=Rooms19Host.Live;
-            Require(rooms!=null,"view133 rooms host");
-            yield return rooms.CoopEnter();
-            Require(rooms.View133Floor(),"view133 diner upload");
-            yield return null;
-            yield return Save("diner");
-            yield return rooms.CoopLeave();
-            Debug.Log($"PROBE PASS view133 seven surfaces walk={town.view133Walks} kicks={town.view133Kicks} "+
-                $"gutter={town.view132Total.view133Gutter} sand={town.view132Total.view133Sand} tile={Rooms19Host.view133Tiles}");
-            FindStraight();
-            yield return OnRoad(0);
-            // The longest road can lie outside the shoulder survey. Visit real pages before judging coverage.
-            var cells=town.Roadside125Cells(probeFrom);
-            for(int i=1;i<cells.Count&&i<=16&&town.view132Total.edge<=8;i++){
-                if(town.Resident(cells[i]))continue;
-                Place(WorldData.Origin(cells[i])+Vector2.one*72,0);
+            IEnumerator Campus(){
+                var lawn=Neighborhood.View132Campus;
+                yield return Frame("campus",lawn+new Vector2(3,4),lawn,.12f);
+                Check(town.View132LawnBound(),"view132 campus control and grass scales");
+            }
+            IEnumerator Cabinet(){
+                yield return Frame("cabinet",new(136.4f,1600.8f),new(133.65f,1599.24f),.38f,5,9);
+                Check(town.view133Kicks==14,"view133 cabinet count "+town.view133Kicks);
+            }
+            IEnumerator Walk(){
+                var walk=town.view133Walk;
+                Check(town.view133Walks>0&&(walk-town.Campus124Library).sqrMagnitude<120*120,"view133 college walk");
+                yield return Frame("walk",walk+(walk-town.Campus124Library).normalized*4,walk,.02f);
+                Debug.Log($"VIEW137 walk peak centroid error={town.view137WalkError:F5} m");
+                Check(town.view137WalkError<.005f,"college walk terrain mismatch");
+            }
+            IEnumerator Curb(){
+                var median=new Vector2(-783.58f,495.77f);
+                Place(median,0);
+                var avenue=town.Street(median);
+                var way=WorldData.Direction(avenue.heading);
+                var right=new Vector2(-way.y,way.x);
+                var curb=avenue.point+right*avenue.width;
+                yield return Frame("curb",curb-way*3.8f+right*.72f,curb,.08f);
+                Check(town.View133Curb(curb),"view133 curb stone mesh and finish");
+            }
+            IEnumerator Verge(){
+                Place(Neighborhood.View133Woods,0);
                 yield return Stream13Settle(35);
+                var site=Neighborhood.View133Woods;
+                Debug.Log($"VIEW137 woods eligible survey bins={town.View137Returns(WorldData.Cell(site))} (-1 outside) pairs={town.view137Planted} surviving={town.view137Survived}");
+                // Visit surveyed roadside pages if the old camera is outside dense brush.
+                if(town.view133Clump==default){
+                    int visits=0;
+                    foreach(var cell in town.Roadside125Cells(site)){
+                        if(town.Resident(cell)||town.View137Returns(cell)<80)continue;
+                        Place(WorldData.Origin(cell)+Vector2.one*72,0);
+                        yield return Stream13Settle(35);
+                        if(town.view133Clump!=default||++visits==6)break;
+                    }
+                }
+                var verge=town.view133Clump;
+                Debug.Log($"VIEW137 planted={town.view137Planted} survived={town.view137Survived} nearest={verge} distance={Vector2.Distance(verge,Neighborhood.View133Woods):F1}");
+                Check(verge!=default,"view133 no surviving verge pair on surveyed pages");
+                if(!town.Resident(WorldData.Cell(verge))){
+                    Place(verge,0);
+                    yield return Stream13Settle(35);
+                }
+                Check(town.Resident(WorldData.Cell(verge)),"verge page timeout");
+                var lane=town.Street(verge);
+                yield return Frame("verge",lane.point-WorldData.Direction(lane.heading)*4,verge,.38f);
             }
-            var s=town.view132Total;
-            var paintCell=town.view132PaintCell;
-            Debug.Log($"VIEW132 campus green={s.green} dry={s.dry} shoulder={s.edge} invalid={s.invalid} asphalt={s.road} paint={s.paint}");
-            Require(s.green>40&&s.dry>40,"view132 lawn mix");
-            Require(s.edge>8&&s.invalid==0&&s.road>30&&s.paint>12,"view132 insufficient changed road samples");
-            foreach(bool paint in new[]{false,true}){
+            IEnumerator Beach(){
+                yield return Frame("beach",new(-175.5f,-2915),new(-179,-2921),.04f);
+                Check(town.view132Total.view133Sand>12,"view133 compacted sand");
+            }
+            IEnumerator Dock(){
+                var lake=data.lake27;
+                var dock=lake.DockAt(lake.Berth.at,3);
+                Check(dock!=null,"view133 berth survey");
+                var deck=dock.Nearest(lake.Berth.at);
+                yield return Frame("dock",deck-(dock.b-dock.a).normalized*3,deck,0,floor:dock.top);
+                Check(town.View133Dock(deck),"view133 floating berth, fasteners and cross-fade");
+            }
+            IEnumerator Diner(){
+                var rooms=Rooms19Host.Live;
+                Check(rooms!=null,"view133 rooms host");
+                yield return rooms.CoopEnter();
+                Check(rooms.View133Floor(),"view133 diner upload");
+                yield return null;
+                yield return Save("diner");
+            }
+            IEnumerator Survey(){
+                FindStraight();
+                yield return OnRoad(0);
+                // The longest road can lie outside the shoulder survey. Visit real pages before judging coverage.
+                var cells=town.Roadside125Cells(probeFrom);
+                for(int i=1;i<cells.Count&&i<=16&&(town.view132Total.edge<=8||town.view132Total.paint<=12);i++){
+                    if(town.Resident(cells[i]))continue;
+                    Place(WorldData.Origin(cells[i])+Vector2.one*72,0);
+                    yield return Stream13Settle(35);
+                }
+            }
+            IEnumerator LeaveDiner(){
+                var rooms=Rooms19Host.Live;
+                if(rooms!=null&&rooms.View137InRoom)yield return rooms.CoopLeave();
+            }
+            IEnumerator Road(bool paint){
+                var s=town.view132Total;
+                var paintCell=town.view132PaintCell;
+                Check(paint?s.paint>12:s.edge>8,paint?"insufficient paint":"insufficient shoulder");
                 var at=paint?s.stripe:s.shoulder;
                 Place(at,0);
                 double limit=Time.realtimeSinceStartupAsDouble+40;
                 while(!town.Resident(WorldData.Cell(at))&&Time.realtimeSinceStartupAsDouble<limit)yield return null;
-                Require(town.Resident(WorldData.Cell(at)),"view132 road page timeout");
+                Check(town.Resident(WorldData.Cell(at)),"view132 road page timeout");
                 var road=town.Street(at);
                 var along=WorldData.Direction(road.heading);
                 var side=new Vector2(-along.y,along.x);
                 if(Vector2.Dot(side,at-road.point)<0)side=-side;
                 yield return Frame(paint?"paint":"shoulder",at-along*3-side*.85f,at,.03f);
-                if(paint)Require(town.View132RoadBound(paintCell,s.paint),"view132 wear on both road meshes");
+                if(paint)Check(town.View132RoadBound(paintCell,s.paint),"view132 wear on both road meshes");
             }
-            Require(town.view132Total.invalid==0,"view132 lost shoulder weight");
-            Debug.Log("PROBE PASS view132 all five surfaces");
+
+            yield return Attempt("campus",Campus());
+            yield return Attempt("main",Frame("main",new(137,1600),new(133.65f,1599.24f),1.43f,5,9));
+            yield return Attempt("cabinet",Cabinet());
+            yield return Attempt("west",Frame("west",new(-341.6f,1024),new(-337.18f,1021.1f),1.6f,12,15));
+            yield return Attempt("brick",Frame("brick",new(-265.9f,1121.25f),new(-263.3f,1121.45f),1.38f,7,6));
+            yield return Attempt("walk",Walk());
+            yield return Attempt("curb",Curb());
+            yield return Attempt("verge",Verge());
+            yield return Attempt("beach",Beach());
+            yield return Attempt("dock",Dock());
+            yield return Attempt("diner",Diner());
+            yield return Attempt("leave diner",LeaveDiner());
+            if(failures==0)Debug.Log($"PROBE PASS view133 seven surfaces walk={town.view133Walks} kicks={town.view133Kicks} "+
+                $"gutter={town.view132Total.view133Gutter} sand={town.view132Total.view133Sand} tile={Rooms19Host.view133Tiles}");
+            yield return Attempt("road survey",Survey());
+            yield return Attempt("shoulder",Road(false));
+            yield return Attempt("paint",Road(true));
+            var totals=town.view132Total;
+            Debug.Log($"VIEW132 campus green={totals.green} dry={totals.dry} shoulder={totals.edge} invalid={totals.invalid} asphalt={totals.road} paint={totals.paint}");
+            if(totals.green<=40||totals.dry<=40||totals.invalid!=0||totals.road<=30){
+                failures++;
+                Debug.LogError("PROBE FAIL view132 lawn or road samples");
+            }
+            Require(failures==0,$"view132 {failures} failed checks after all captures");
             Debug.Log("PROBE PASS view132 all twelve surfaces");
         }
 

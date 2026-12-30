@@ -84,6 +84,9 @@ namespace Amherst
         // The nine home blocks have authored tree and car footprints added
         // during attachment, so keep those on their original path.
         void PrepareStand(WorldData.Tile tile,Vector2 origin){
+#if AMHERST_TESTS
+            tile.scratch.cut.view137Count=0;
+#endif
             var k=tile.cell;
             if(k.x>=3&&k.x<=5&&k.y>=-9&&k.y<=-7)return;
             int count=tile.houses.Count;
@@ -339,16 +342,17 @@ namespace Amherst
         // Borrow two low shrubs from the back of the stand for a gap between surveyed roots.
         void View133Verge(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             int back=items.Count,groups=0,remaining=32;
-            for(int i=0;i+1<back&&groups<6&&remaining>0;i++){
+            System.Span<int> moved=stackalloc int[12];
+            for(int i=0;i+1<items.Count&&groups<6&&remaining>0;i++){
                 var a=items[i];
-                if(a.model13!=Evergreen13||a.species<18)continue;
+                if(a.model13!=Evergreen13||a.species<18||Moved(moved,i,groups))continue;
                 var p=Woods128Root(a);
                 var road=Data.Nearest(tile,p);
                 float depth=road.distance-road.width;
                 if(depth<3||depth>13)continue;
-                for(int j=i+1;j<back&&j<=i+6;j++){
+                for(int j=i+1;j<items.Count&&j<=i+6;j++){
                     var b=items[j];
-                    if(b.model13!=Evergreen13||b.species<18)continue;
+                    if(b.model13!=Evergreen13||b.species<18||Moved(moved,j,groups))continue;
                     var q=Woods128Root(b);
                     float span=(p-q).sqrMagnitude;
                     if(span<8||span>26)continue;
@@ -358,17 +362,24 @@ namespace Amherst
                     if(!Fits(mid+off)||!Fits(mid-off))continue;
                     int first=Donor(j),second=Donor(j);
                     if(second<0)return;
+                    moved[groups*2]=first;
+                    moved[groups*2+1]=second;
                     Plant(first,mid+off,.68f);
                     Plant(second,mid-off,.46f);
 #if AMHERST_TESTS
-                    ref var survey=ref tile.scratch.cut.view132Survey;
-                    survey.view133Root=mid+off;
-                    survey.view133Mate=mid-off;
+                    var cut=tile.scratch.cut;
+                    cut.view137Roots[groups*2]=mid+off;
+                    cut.view137Roots[groups*2+1]=mid-off;
+                    cut.view137Count=groups+1;
 #endif
                     groups++;
                     i=j;
                     break;
                 }
+            }
+            static bool Moved(System.Span<int> moved,int index,int count){
+                for(int k=0;k<count*2;k++)if(moved[k]==index)return true;
+                return false;
             }
             bool Fits(Vector2 p){
                 if(WorldData.Cell(p)!=tile.cell)return false;
@@ -379,8 +390,10 @@ namespace Amherst
                 if(road.distance-road.width<1.6f||Data.lakes.Nearby(tile.cell)&&Data.lakes.Distance(p)>-.65f)return false;
                 return Woods128Room(tile,origin,p);
             }
-            int Donor(int end){
-                while(--back>end){
+            // Survey order follows map rows. Deep roots can precede the road.
+            int Donor(int neighbor){
+                while(--back>=0){
+                    if(back==neighbor)continue;
                     var t=items[back];
                     if(t.species<18||t.species>=21||t.model13!=Evergreen13)continue;
                     var road=Data.Nearest(tile,Woods128Root(t));

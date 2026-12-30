@@ -48,6 +48,8 @@ namespace Amherst
         List<Streets.Approach> bars39;
 #if AMHERST_TESTS
         internal View132Survey view132Survey;
+        internal readonly Vector2[] view137Roots=new Vector2[12];
+        internal int view137Count;
 #endif
 
         // Interpolate across the whole road. Folding at each lane here would

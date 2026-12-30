@@ -10,6 +10,11 @@ namespace Amherst {
             new(119,71,50,255),new(238,216,172,255),new(188,149,95,255),new(169,88,54,255),
             new(53,81,106,255),new(55,102,92,255),new(153,99,46,255),new(145,63,57,255)
         };
+        // Walnut, rag paper, flax, clay, slate, juniper, umber and iron oxide.
+        internal static readonly Color32[] View137Finish={
+            new(91,70,57,255),new(201,191,169,255),new(168,151,124,255),new(145,104,83,255),
+            new(73,88,96,255),new(79,99,91,255),new(118,108,88,255),new(113,76,69,255)
+        };
     }
 
     public sealed partial class Neighborhood {
@@ -36,11 +41,11 @@ namespace Amherst {
             int count=fabric.palette.Length;
             int colors=Fronts129.Stock.Length;
             for(int i=0;i<colors*4;i++){
-                Color tint=Fronts129.Stock[i%colors];
-                pixels[count+i]=(tint.linear*(.25f+.25f*(i/colors))).gamma;
+                Color tint=Fronts129.View137Finish[i%colors];
+                pixels[count+i]=(tint.linear*(.045f+.145f*(i/colors))).gamma;
             }
             fronts129Goods=Map(pixels);
-            for(int i=0;i<4;i++)Array.Copy(Fronts129.Stock,0,pixels,count+i*colors,colors);
+            for(int i=0;i<4;i++)Array.Copy(Fronts129.View137Finish,0,pixels,count+i*colors,colors);
             Array.Copy(fabric.palette,pixels,count);
             fronts129Base=Map(pixels);
             fronts129Paint=Valley.NewMaterial("FabricGlow");
@@ -166,41 +171,33 @@ namespace Amherst {
         }
 
         // Cut the sky and two ridges from one sheet so the ink can't flicker at a distance.
-        void View132Print(int seed,Vector3 corner,Vector3 across,Vector3 up,Vector3 normal,
+        // Five connected panels keep the old print budget of thirty triangles.
+        void View137Print(int seed,Vector3 corner,Vector3 across,Vector3 up,Vector3 normal,
             int first,List<FabricVertex> vertices,List<uint> paint){
-            int ink=set.palette.Length+3*Fronts129.Stock.Length;
-            int variant=seed%4;
-            int sky=variant switch{0=>4,1=>2,2=>3,_=>5};
-            int hills=variant switch{0=>5,1=>7,2=>6,_=>2};
-            int valley=variant==0?0:4;
             var n=normal*127;
-            void Point(float x,float y,float depth,int swatch){
-                vertices.Add(FabricVertex.Make(corner+across*x+up*y+normal*depth,(sbyte)Mathf.RoundToInt(n.x),
-                    (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),ink+swatch,Vector2.zero));
+            int colors=Fronts129.Stock.Length;
+            int sky=seed%3==0?2:1,far=seed%2==0?6:5,near=seed%3==1?0:4;
+            float peak=.15f+.7f*Valley.Hash01(seed,17);
+            float horizon=.33f+.31f*Valley.Hash01(seed,18);
+            void Point(float x,float y,int tone){
+                int exposure=tone==sky?2:tone==far?1:0;
+                vertices.Add(FabricVertex.Make(corner+across*x+up*y,(sbyte)Mathf.RoundToInt(n.x),
+                    (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),
+                    set.palette.Length+exposure*colors+tone,Vector2.zero));
             }
-            void Strip(float x,float y,float next,float low,float high,int swatch){
-                uint k=(uint)(first+vertices.Count);
-                Point(x,y,0,swatch);Point(x+.25f,next,0,swatch);
-                Point(x+.25f,high,0,swatch);Point(x,low,0,swatch);
-                paint.Add(k);paint.Add(k+2);paint.Add(k+1);
-                paint.Add(k);paint.Add(k+3);paint.Add(k+2);
-            }
-            float Horizon(int i)=>.38f+.24f*Valley.Hash01(seed,i);
-            float Bank(int i)=>.1f+.22f*Valley.Hash01(seed,i+5);
-            for(int i=0;i<4;i++){
-                float x=i*.25f,y=Bank(i),next=Bank(i+1),h=Horizon(i),end=Horizon(i+1);
-                Strip(x,0,0,y,next,valley);
-                Strip(x,y,next,h,end,hills);
-                Strip(x,h,end,1,1,sky);
-            }
-            // The sun sits in the old inset's depth, clear of the pane.
-            float center=.2f+.6f*Valley.Hash01(seed,10);
-            uint start=(uint)(first+vertices.Count);
-            for(int i=0;i<8;i++){
-                float a=i*(Mathf.PI*.25f);
-                Point(center+.12f*Mathf.Cos(a),.79f+.096f*Mathf.Sin(a),.005f,1);
-                if(i<2)continue;
-                paint.Add(start);paint.Add(start+(uint)i);paint.Add(start+(uint)i-1);
+            for(int band=0;band<3;band++){
+                int tone=band==0?near:band==1?far:sky;
+                for(int i=0;i<=5;i++){
+                    float x=i*.2f;
+                    float ridge=horizon+.19f-.38f*Mathf.Abs(x-peak)+.055f*Valley.Hash01(seed,i);
+                    float bank=Mathf.Min(ridge-.04f,.07f+horizon*.32f+.13f*Mathf.Abs(x-1+peak)+.035f*Valley.Hash01(seed,i+7));
+                    uint k=(uint)(first+vertices.Count);
+                    Point(x,band==0?0:band==1?bank:ridge,tone);
+                    Point(x,band==0?bank:band==1?ridge:1,tone);
+                    if(i==0)continue;
+                    paint.Add(k-2);paint.Add(k-1);paint.Add(k);
+                    paint.Add(k);paint.Add(k-1);paint.Add(k+1);
+                }
             }
         }
 
@@ -208,6 +205,19 @@ namespace Amherst {
         void Fronts128Append(BinaryReader r,int faces,Vector3 origin,Vector3 normal,FabricBuilt built,
             List<FabricVertex> vertices,List<uint> paint,List<uint> glass,float width,float height,int pane){
             int first=built.vertexCount,print=-4,edition=0;
+            int frame=-10,pot=-21;
+            float center=0,baseY=0,depth=0,turn=0,lean=0,scale=1,waist=1;
+            Vector3 Fit(Vector3 v,bool framed){
+                if(framed){
+                    v.z+=depth+(v.x-center)*turn-(v.y-baseY)*lean;
+                }else{
+                    float radius=v.y==baseY?1:waist;
+                    v.x=center+(v.x-center)*radius;
+                    v.z=125+depth+(v.z-125)*radius;
+                    v.y=baseY+(v.y-baseY)*scale;
+                }
+                return v;
+            }
             Vector3 right=Vector3.Cross(normal,Vector3.up);
             Vector3 Point()=>new Vector3(r.ReadInt16(),r.ReadInt16(),r.ReadInt16());
             float edge=width*500-71;
@@ -233,31 +243,57 @@ namespace Amherst {
                 int color=clear?0:Shops12Colour(rgb);
                 var indices=clear?glass:paint;
                 var a=Point();var b=Point();var c=Point();var d=count==4?Point():c;
-                // A framed print has a 197 x 246 mm face, a caption and two raised blocks.
-                if(count==4&&!clear&&a.z==162&&b.z==162&&c.z==162&&d.z==162&&
-                    Mathf.Abs(b.x-a.x-197)<=1&&Mathf.Abs(d.y-a.y-246)<=1){
+                // Move the frame, mat and caption together. Keep the foot on the shelf.
+                if(count==4&&a.z==157&&b.z==157&&Mathf.Abs(b.x-a.x-272)<=1&&d.y-a.y==388){
+                    frame=f;
+                    center=(a.x+b.x)*.5f;baseY=a.y;
+                    turn=-.00025f*center;
+                    depth=8+34*Valley.Hash01(pane,f);
+                    lean=.04f+.055f*Valley.Hash01(f,pane);
+                }
+                // Each pot has seven sections with three faces apiece.
+                if(count==4&&a.z==125&&b.z==125&&c.z>125&&b.x>a.x+5&&b.y>a.y+60){
+                    pot=f;
+                    center=a.x-(d.z-a.z)/Mathf.Sin(2*Mathf.PI/7);baseY=a.y;
+                    depth=-14+33*Valley.Hash01(pane,f);
+                    scale=.79f+.21f*Valley.Hash01(f,pane);
+                    waist=.78f+.22f*Valley.Hash01(pane,f+1);
+                }
+                bool framed=f-frame<9,ceramic=f-pot<21;
+                if(f==print+2&&a.z==165||f==print+3&&a.z==168)continue;
+                if(framed||ceramic){
+                    a=Fit(a,framed);b=Fit(b,framed);c=Fit(c,framed);d=Fit(d,framed);
+                }
+                if(f==frame+5){
                     print=f;
-                    View132Print(pane*17+edition++,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
-                        normal,first,vertices,paint);
+                    View137Print(pane*17+edition++,origin+World(a)*.001f,World(b-a)*.001f,World(d-a)*.001f,
+                        World(Vector3.Cross(b-a,c-a).normalized),first,vertices,paint);
 #if AMHERST_TESTS
                     built.view132Prints++;
 #endif
                     continue;
                 }
-                if(f==print+2&&a.z==165||f==print+3&&a.z==168)continue;
                 // The outward axis reverses the model's winding.
                 var local=Vector3.Cross(b-a,c-a).normalized;
-                var n=World(local)*127;
                 if(!clear&&Stock(a)&&Stock(b)&&Stock(c)&&Stock(d)){
                     int swatch=Array.IndexOf(Fronts129.Stock,rgb);
                     if(swatch>=0){
-                        // Keep the turn of a vase visible under the awning.
-                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(local.z*.84f+local.y*.54f));
+                        // Keep one palette address per face so UVs never cross unrelated inks.
+                        var mid=(a+b+c+d)*.25f;
+                        float light=.69f*local.z+.42f*local.y-.29f*local.x+.002f*(mid.z-150);
+                        if(framed||ceramic)light+=.28f*Mathf.Clamp01((mid.y-baseY)/230)-.23f;
+                        int step=Mathf.RoundToInt(3*Mathf.Clamp01(light));
                         color=set.palette.Length+swatch+step*Fronts129.Stock.Length;
                     }
                 }
                 uint start=(uint)(first+vertices.Count);
                 void Add(Vector3 v){
+                    var facing=local;
+                    if(ceramic){
+                        var radial=new Vector3(v.x-center,0,v.z-125-depth).normalized;
+                        facing=(radial*Mathf.Sqrt(local.x*local.x+local.z*local.z)+Vector3.up*local.y).normalized;
+                    }
+                    var n=World(facing)*127;
                     vertices.Add(FabricVertex.Make(origin+World(v)*.001f,(sbyte)Mathf.RoundToInt(n.x),
                         (sbyte)Mathf.RoundToInt(n.y),(sbyte)Mathf.RoundToInt(n.z),color,Vector2.zero));
                 }
