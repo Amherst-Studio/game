@@ -164,7 +164,7 @@ namespace Amherst
 #endif
             PrepareUI();
             SetLighting();
-            use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe"));
+            use72=!coop16ServerOn&&!Valley.Headless&&(!testing||Valley.Has("-start72Probe")||Valley.Has("-zoom132Probe"));
             if(use72)Cover72();
 #if AMHERST_TESTS
             if(testing&&Valley.Has("-start72Probe"))StartCoroutine(ShotGuard(Probe72()));
