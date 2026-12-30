@@ -14,6 +14,7 @@ namespace Amherst
     // vaults and climbs on what is really in the streamed town, refusals, 200
     // random moves and the step cost, with PASS or FAIL lines.
     //   -moveStrips      only the film strips, side on and from behind
+    //   -moveGifs        downtown movement clips for make-gifs.sh
     public sealed partial class Homecoming
     {
         // Save the largest interval from the worst step. Format only after the run.
@@ -117,6 +118,16 @@ namespace Amherst
             float old=Time.captureDeltaTime;Time.captureFramerate=30;
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             page=0;Navigate(-1);
+            if(Valley.Has("-moveGifs")){
+                try{yield return MoveGifs212();}
+                finally{Time.captureDeltaTime=old;}
+                Debug.Log($"AMHERST move10 probe done, fails {move10Fails}");
+                if(move10Fails!=0){
+                    Application.Quit(3);
+                    while(true)yield return null; // Keep PlayCheck from replacing the failure code.
+                }
+                yield break;
+            }
             yield return Move10Visit(move10Areas[0]);
             FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
             Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={folk9Library.sets[0].clips.ContainsKey("crouch_in")}");
