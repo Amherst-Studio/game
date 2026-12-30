@@ -25,7 +25,6 @@
                 <ui:Label name="tint" />
                 <ui:Button name="wheels" />
                 <ui:Button name="upgrades" text="UPGRADES" class="primary" />
-                <ui:Button name="for-sale" text="CARS FOR SALE" />
             </ui:VisualElement>
             <ui:VisualElement name="tune" class="section" picking-mode="Ignore">
                 <ui:Button name="tune-prev" text="&lt;" />

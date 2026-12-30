@@ -140,6 +140,7 @@
 
 .i5a-field { position: absolute; margin: 0; padding: 0; }
 .i5a-field .unity-text-field__input {
+    --unity-selection-color: rgba(39, 176, 165, 0.32);
     margin: 0; padding: 0 12px; background-image: none; background-color: rgb(23,36,43);
     border-radius: 0; border-width: 0; color: var(--milk);
     -unity-font-definition: initial; -unity-font: var(--heavy); font-size: var(--copy);

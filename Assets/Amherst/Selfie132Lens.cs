@@ -167,7 +167,7 @@ namespace Amherst
                 if(e.Idle&&e.jpeg!=null){
                     if(e.mask!=0){
                         int cost=e.jpeg.Length+Selfie132Pieces(e.jpeg.Length)*Selfie132Overhead;
-                        selfie132Quality=Math.Clamp(selfie132Quality+(cost>3800?-5:cost<2900?2:0),15,65);
+                        selfie132Quality=Math.Clamp(selfie132Quality+(cost>3800?-5:cost<2900?2:0),25,65);
                         if(cost>5400)selfie132Slow=now+.65;
                         Selfie132Queue(e.jpeg,e.mask);
                     }
@@ -225,7 +225,8 @@ namespace Amherst
                 if(mask!=0&&now>=selfie132Upload&&selfie132Encoder!=null&&selfie132Encoder.Idle&&selfie132Encoder.jpeg==null){
                     // Pace each copy on the host without slowing down its own preview.
                     selfie132Upload=now+copies*(poor?.12:.082);
-                    int quality=poor?24:copies>1?34:65;
+                    // Below 25 the encoder leaves the plain format friends accept.
+                    int quality=poor?25:copies>1?34:65;
                     selfie132Encoder.Start(selfie132Target,mask,Math.Min(quality,selfie132Quality));
                 }
 #if AMHERST_TESTS

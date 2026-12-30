@@ -343,7 +343,7 @@ namespace Amherst
                 if(ride14.OnCall)return;
                 if(Mine14&&aboard14){Speak14(L=>L.chat);return;}
                 // Already on the way: a short word is all there is to say.
-                callOver14=true;callLine14=Mine14?Pickline14(friend14.lines.busy,null):"No answer.";callEnd14=2.6f;offer14=0;Go14(Screen14.Call);
+                callOver14=true;Voice133Call(Mine14?Pickline14(friend14.lines.busy,null):"No answer.");callEnd14=Mathf.Max(2.6f,voice133CallTime);offer14=0;Go14(Screen14.Call);
                 return;
             }
             Caller14(chosen14);
@@ -352,16 +352,27 @@ namespace Amherst
             if(ride14.Call()){Go14(Screen14.Call);if(!silent14)voice14?.Ringback(true);}
         }
         void HangUp14(){
+            if(missions13SaidLeft<=0&&!Cine132Active&&friend14!=null&&callLine14.Length>0){
+                var take=Voice76.Find76(callLine14,Caller76(friend14.nickname));
+                if(take!=null&&Voice76.Playing76(Voice133Channel,take))Voice76.Hush76(Voice133Channel);
+            }
             voice14?.Ringback(false);
             ride14.End();callOver14=true;offer14=0;callEnd14=0;wished14=false;
             if(Showing14==Screen14.Call&&depth14>0)depth14--;
         }
-        void Finish14(float after){callOver14=true;offer14=0;callEnd14=after;ride14.End();}
-        void Line14(Func<Friends14.Lines14,string[]> pick)=>callLine14=Pickline14(pick(friend14.lines),null);
+        float voice133CallTime;
+        void Voice133Call(string text){
+            callLine14=text;
+            voice133CallTime=Activities.Engine.Reading(text);
+            if(text!="No answer."&&!silent14&&missions13SaidLeft<=0&&!Cine132Active)
+                voice133CallTime=Voice133Line(friend14.nickname,text,voice133CallTime);
+        }
+        void Finish14(float after){callOver14=true;offer14=0;callEnd14=Mathf.Max(after,voice133CallTime);ride14.End();}
+        void Line14(Func<Friends14.Lines14,string[]> pick)=>Voice133Call(Pickline14(pick(friend14.lines),null));
         void Answer14(){
             voice14?.Ringback(false);
             if(!friend14.Awake(Valley.Hour)){Line14(L=>L.asleep);Finish14(2.8f);wished14=false;return;}
-            if(Heist29NoRide is string no){callLine14=no;Finish14(4);wished14=false;return;}
+            if(Heist29NoRide is string no){Voice133Call(no);Finish14(4);wished14=false;return;}
             if(!walking&&!aboard14){Line14(L=>L.inCar);Finish14(4);wished14=false;return;}
             if(wished14){Agree14();return;}
             bool late=Valley.Hour<5.5f||Valley.Hour>22.5f;
@@ -371,7 +382,7 @@ namespace Amherst
         void Agree14(){
             wished14=false;goalOf14=wish14;
             Line14(L=>wish14.roam?L.cruise:L.onTheWay);
-            callOver14=true;offer14=0;callEnd14=2.6f;
+            callOver14=true;offer14=0;callEnd14=Mathf.Max(2.6f,voice133CallTime);
             if(Showing14!=Screen14.Call)Go14(Screen14.Call);
             ride14.Ask(Ride14Machine.Patience);
         }
@@ -420,7 +431,7 @@ namespace Amherst
             if(friend14==null)return;
             var text=Pickline14(pick(friend14.lines),place);
             if(text.Length==0)return;
-            say14=text;sayWho14=friend14.nickname;sayTime14=0;sayLong14=2.2f+text.Length*.055f;
+            say14=text;sayWho14=friend14.nickname;sayTime14=0;sayLong14=Activities.Engine.Reading(text);
         }
         string clock14="";int clockMinute14=-1;
         string Clock14(){

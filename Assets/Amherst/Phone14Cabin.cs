@@ -48,11 +48,15 @@ namespace Amherst
             behind=across<0||along<(body14.frontDoor.z+body14.rearDoor.z)*.5f;
             return true;
         }
+        void Idle133BoardView(){
+            if(!lens){blend14=1;return;}
+            fromEye14=lens.transform.position;fromAim14=lens.transform.forward;fromFov14=lens.fieldOfView;blend14=0;
+        }
         void Board14(bool behind){
             if(!ride14.Board())return;
             rear14=behind;chase14=false;aboard14=true;
             Swing14Start(!behind?0:Vector2.Dot(player-rideCar14.lane,Right14(rideCar14.forward))<0?2:1);
-            fromEye14=lens.transform.position;fromAim14=lens.transform.forward;fromFov14=lens.fieldOfView;blend14=0;
+            Idle133BoardView();
             look14=pitch=gaze=0;skipHeld14=0;told14=0;
             headingWas14=heading;speed=pace=runWeight=0;move10Live=false;onFootView=inspecting=false;
             voice14?.Door(1);
@@ -170,10 +174,11 @@ namespace Amherst
                 var bus=CarPose14(bus30Seat);
                 eye=bus.MultiplyPoint3x4(Bus30Place(Coop16Me)+Vector3.up*.75f);
                 aim=eye+bus.rotation*Quaternion.Euler(-pitch*12,look14*Mathf.Rad2Deg,0)*Vector3.forward*8;
-                fov=73;handled=true;return;
+                fov=73;
+                blend14=Mathf.MoveTowards(blend14,1,dt/.7f);
             }
-            if(!live14||!aboard14&&blend14>=1)return;
-            if(aboard14&&rideCar14!=null){
+            else if(!live14||!aboard14&&blend14>=1)return;
+            else if(aboard14&&rideCar14!=null){
                 var pose=CarPose14(rideCar14);
                 if(chase14)Chase14(pose);
                 else{
@@ -257,7 +262,7 @@ namespace Amherst
             if(Bus30Hud())return;
             if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
             if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?Pad16Hints.Either("{EnterExit} Get in, back seat","{Board} Get in, back seat"):Pad16Hints.Either("{EnterExit} Get in, front seat","{Board} Get in, front seat")),H-132,true);
-            if(sayTime14<sayLong14&&fade14<.6f){
+            if(sayTime14<sayLong14&&fade14<.6f&&!InTalk36&&missions13SaidLeft<=0&&missions13Offer<0){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(W-w)*.5f,y=H-(aboard14?118:92);
                 i4Layer.Block(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));

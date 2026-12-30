@@ -95,7 +95,7 @@ namespace Amherst
         // ------------------------------------------------------------ the guns
         int arms29Refill;                              // bits: rounds came to an empty magazine
         int arms29Burst;
-        bool gun132Hip;
+        bool gun132Hip,fire134Pending;
         float gun132Hold,gun132Turn,gun132Rise,gun132Climb;
         float arms29Bloom,arms29ShotAt=-99,arms29AimTime,arms29HeardAt=-99,arms29Heard=Guns27Heard,arms29Kick;
 
@@ -107,7 +107,7 @@ namespace Amherst
         float Gun132Pace=>Gun132Sight&&gun132Hold<=0?M10WalkSpeed:M10JogSpeed;
 
         void Gun132Lower(){
-            guns27Aiming=gun132Hip=guns27Clicking=false;
+            guns27Aiming=gun132Hip=guns27Clicking=fire134Pending=false;
             arms29Burst=0;
             gun132Turn=gun132Hold=gun132Rise=gun132Climb=arms29AimTime=0;
         }
@@ -121,7 +121,8 @@ namespace Amherst
 
         void Guns27Weapon(float dt){
             if(event81!=null){Guns27Holster();return;}
-            for(int i=1;i<Arms29.Count;i++)arms29Cool[i]-=dt;
+            // Carry only the fraction of a frame left when the weapon became ready.
+            for(int i=1;i<Arms29.Count;i++)arms29Cool[i]=arms29Cool[i]>0?arms29Cool[i]-dt:0;
             CrossMove70(dt);
             Gun132Settle(ref arms29Bloom,ref arms29Kick,dt,Time.time-arms29ShotAt);
             if(guns27Out&&!Guns27CanHold){
@@ -160,28 +161,29 @@ namespace Amherst
             }
             if(Guns27Input(Cmd.Reload,Cmd.PadReload,true)){Guns27Reloading();return;}
             if(!pulled||guns27Cool>0||sight&&arms29AimTime<r.aimDelay)return;
+            fire134Pending=false;
             if(guns27Mag<=0){
                 arms29Burst=0;
-                if(!r.automatic132)guns27Clicking=false;
                 guns27Cool=1/r.rate;
                 if(guns27Rounds>0)Guns27Reloading();else{Fx76("dry",Guns27Muzzle,.65f);Tell("Out of rounds",2);}
                 return;
             }
-            if(!r.automatic132)guns27Clicking=false;
             Guns27Shoot(dt);
         }
         void Guns27Reloading(){
             if(!Guns27Out)return;
             ref readonly var r=ref Arms29.Rows[arms29Held];
             if(guns27Mag>=r.magazine||guns27Rounds<=guns27Mag)return;
+            fire134Pending=false;
             guns27Reload=r.reload;arms29ReloadRow=arms29Held;arms29Burst=0;
             reloadPhase76[opened70.Length-1]=0;
         }
         bool Guns27Trigger(){
             bool pressed=Guns27Input(Cmd.Fire,Cmd.PadFire,true);
-            if(pressed)guns27Clicking=true;
-            if(!Guns27Input(Cmd.Fire,Cmd.PadFire,false))guns27Clicking=false;
-            return pressed||guns27Clicking;
+            // Only a gameplay press can start a hold. Keep one quick click through cooldown.
+            guns27Clicking=(pressed||guns27Clicking)&&Guns27Input(Cmd.Fire,Cmd.PadFire,false);
+            if(pressed&&guns27Reload<=0)fire134Pending=true;
+            return fire134Pending||guns27Clicking;
         }
 
         // ------------------------------------------------------------ one shot
@@ -208,8 +210,7 @@ namespace Amherst
             // Only sustained fire moves the view. The offset never changes the player's pitch.
             if(r.automatic132&&++arms29Burst>1)
                 gun132Rise=Mathf.Min(.9f,gun132Rise+.9f/(r.magazine-1));
-            // The rest of a frame is not lost, so the automatic keeps its nine a second.
-            guns27Cool=Mathf.Max(guns27Cool,-Mathf.Min(dt,.05f))+1/r.rate;
+            guns27Cool+=1/r.rate;
             var muzzle=Guns27Muzzle;
             CrossRay70(out var from,out var dir,out float least);
             float spread=CrossSpread70();

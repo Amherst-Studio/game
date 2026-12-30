@@ -156,9 +156,10 @@ namespace Amherst
         }
         // Match the recording even when the installed body order changes.
         internal static bool DealerVoice127Female(int index)=>index is 1 or 2 or 4 or 7 or 8 or 11 or 13 or 14 or 16;
+        static int Clerk135Body(int index,Row124 shop)=>People20Body(78+index,DealerVoice127Female(shop.voice));
         void Seller124(int index,Row124 shop,Lot124 lot){
             if(!folk9On||folk9Library==null)return;
-            int body=People20Body(78+index,DealerVoice127Female(index));
+            int body=Clerk135Body(index,shop);
             lot.clerk=new CastRig(folk9Prefabs[body],lot.root,body);
             lot.clerk.person.Wear(index%4);
             lot.clips=folk9Library.sets[folk9Female[body]];

@@ -6,12 +6,14 @@ using UnityEngine;
 
 namespace Amherst {
     sealed partial class FabricBuilt {
-        internal int view132Prints;
+        internal int view132Prints,view133Kicks;
     }
 
     // Keep the evidence with the worker's page until that page is actually uploaded.
     struct View132Survey {
         internal int green,dry,edge,invalid,paint,road;
+        internal int view133Sand,view133Gutter;
+        internal Vector2 view133Root,view133Mate;
         internal Vector2 shoulder,stripe;
         internal void Lawn(float mix){
             if(mix>=.08f&&mix<.20f)green++;
@@ -40,17 +42,54 @@ namespace Amherst {
         internal View132Survey view132Total;
         internal Vector2Int view132PaintCell;
         internal static readonly Vector2 View132Campus=new(-175.45f,2184.03f);
+        internal static readonly Vector2 View133Woods=new(5470.53f,-6089.31f);
+        internal Vector2 view133Walk,view133Clump;
+        internal int view133Walks,view133Kicks;
+        internal bool View133Curb(Vector2 at){
+            if(!active.TryGetValue(WorldData.Cell(at),out var b)||!b.details)return false;
+            int slot=Array.IndexOf(b.detailSlots,19);
+            return slot>=0&&b.details.GetIndexCount(slot)>0&&fronts[19].shader==walkShader39&&
+                fronts[19].GetFloat("_View133Curb")==1;
+        }
+        internal bool View133Dock(Vector2 at){
+            if(!Lake27Ready)return false;
+            foreach(var filter in lake27Things.GetComponentsInChildren<MeshFilter>()){
+                var mesh=filter.sharedMesh;
+                if(!mesh||mesh.name!="Lake dock straight 0")continue;
+                var p=filter.transform.position;
+                if((new Vector2(p.x,-p.z)-at).sqrMagnitude<9&&mesh.vertexCount==1608+24*40&&
+                   mesh.GetIndexCount(0)==2796+24*60&&filter.GetComponentInParent<LODGroup>().fadeMode==LODFadeMode.CrossFade)return true;
+            }
+            return false;
+        }
         int view132Main,view132West,view132Brick;
         void View132Publish(FabricBuilt built){
-            if(built.cell==new Vector2Int(0,11))view132Main=built.view132Prints;
+            if(built.cell==new Vector2Int(0,11)){
+                view133Kicks=built.view133Kicks;
+                view132Main=built.view132Prints;
+            }
             if(built.cell==new Vector2Int(-3,7))view132West=built.view132Prints;
             if(built.cell==new Vector2Int(-2,7))view132Brick=built.view132Prints;
         }
         internal int View132Prints(Vector2 aim)=>WorldData.Cell(aim).x switch{
             0=>view132Main,-3=>view132West,-2=>view132Brick,_=>-1
         };
-        void View132Upload(GroundCut cut,Vector2Int cell){
+        void View132Upload(GroundCut cut,Block block){
+            var cell=block.tile.cell;
             var page=cut.view132Survey;
+            view132Total.view133Gutter=Math.Max(view132Total.view133Gutter,page.view133Gutter);
+            if(cut.beach&&cut.faces[0].Count>0)
+                view132Total.view133Sand=Math.Max(view132Total.view133Sand,page.view133Sand);
+            // Both borrowed plants must survive all of the walk and lot exclusions.
+            if(page.view133Root!=default&&(page.view133Root-View133Woods).sqrMagnitude<(view133Clump-View133Woods).sqrMagnitude){
+                int pair=0;
+                foreach(var t in block.grove){
+                    if(t.model13!=Evergreen13||t.brushRange!=157)continue;
+                    if(Woods128Root(t)==page.view133Root)pair|=1;
+                    if(Woods128Root(t)==page.view133Mate)pair|=2;
+                }
+                if(pair==3)view133Clump=page.view133Root;
+            }
             if(cell==WorldData.Cell(View132Campus)&&cut.faces[0].Count>0){
                 view132Total.green=page.green;
                 view132Total.dry=page.dry;
@@ -90,8 +129,17 @@ namespace Amherst {
         }
     }
 
+    sealed partial class Rooms19Host {
+        internal static int view133Tiles;
+        internal bool View133Floor(){
+            if(inside?.room.name!="diner"||!inside.ready||Fading||view133Tiles!=466)return false;
+            game.HoldCamera(inside.World(5.35f,2.45f,1.53f),inside.World(1.9f,2.75f,.12f),61);
+            return true;
+        }
+    }
+
     public sealed partial class Homecoming {
-        // -amherstTest -detail -view132Probe. Use a graphics player for the six views.
+        // -amherstTest -detail -view132Probe. Use a graphics player.
         IEnumerator View132Probe(){
             Require(!Valley.Headless,"view132 needs graphics");
             mute=true;
@@ -99,37 +147,84 @@ namespace Amherst {
             var dir=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             if(string.IsNullOrWhiteSpace(dir))dir=TestFolder;
             Directory.CreateDirectory(dir);
-            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,int panes=0,int prints=0){
+            IEnumerator Save(string name){
+                yield return new WaitForEndOfFrame();
+                var image=CaptureView();
+                Require(image!=null,"view132 capture "+name);
+                try{File.WriteAllBytes(Path.Combine(dir,"view132-"+name+".png"),image.EncodeToPNG());}
+                finally{Destroy(image);ReleaseCamera();}
+            }
+            IEnumerator Frame(string name,Vector2 eye,Vector2 aim,float height,int panes=0,int prints=0,float? floor=null){
                 var direction=(aim-eye).normalized;
                 Teleport(eye-direction*5,Mathf.Atan2(direction.x,-direction.y));
                 page=0;
-                HoldCamera(data.World(eye,1.62f),data.World(aim,height),51);
+                Vector3 At(Vector2 p,float up)=>floor.HasValue?new Vector3(p.x,floor.Value+up,-p.y):data.World(p,up);
+                HoldCamera(At(eye,1.62f),At(aim,height),51);
                 int quiet=0;
                 double limit=Time.realtimeSinceStartupAsDouble+40;
                 while(quiet<28&&Time.realtimeSinceStartupAsDouble<limit){
                     yield return null;
                     bool ready=town.Queued==0&&town.Resident(WorldData.Cell(aim));
                     if(panes!=0)ready&=town.Fronts128Panes(aim)==panes;
+                    if(name=="dock")ready&=town.Lake27Ready;
                     quiet=ready?quiet+1:0;
                 }
                 Require(quiet==28,"view132 page timeout "+name);
                 if(panes!=0)Require(town.View132Prints(aim)==prints,"view132 "+name+" prints "+town.View132Prints(aim));
-                yield return new WaitForEndOfFrame();
-                var image=CaptureView();
-                Require(image!=null,"view132 capture "+name);
-                try{File.WriteAllBytes(Path.Combine(dir,"view132-"+name+".png"),image.EncodeToPNG());}
-                finally{Destroy(image);}
-                ReleaseCamera();
+                yield return Save(name);
                 Debug.Log($"PROBE PASS view132 {name} aim={aim} panes={panes} prints={prints}");
             }
             var lawn=Neighborhood.View132Campus;
             yield return Frame("campus",lawn+new Vector2(3,4),lawn,.12f);
             Require(town.View132LawnBound(),"view132 campus control and grass scales");
             yield return Frame("main",new(137,1600),new(133.65f,1599.24f),1.43f,5,9);
+            yield return Frame("cabinet",new(136.4f,1600.8f),new(133.65f,1599.24f),.38f,5,9);
+            Require(town.view133Kicks==14,"view133 cabinet count "+town.view133Kicks);
             yield return Frame("west",new(-341.6f,1024),new(-337.18f,1021.1f),1.6f,12,15);
             yield return Frame("brick",new(-265.9f,1121.25f),new(-263.3f,1121.45f),1.38f,7,6);
+            var walk=town.view133Walk;
+            Require(town.view133Walks>0&&(walk-town.Campus124Library).sqrMagnitude<120*120,"view133 college walk");
+            yield return Frame("walk",walk+(walk-town.Campus124Library).normalized*4,walk,.02f);
+            var median=new Vector2(-783.58f,495.77f);
+            Place(median,0);
+            var avenue=town.Street(median);
+            var way=WorldData.Direction(avenue.heading);
+            var right=new Vector2(-way.y,way.x);
+            var curb=avenue.point+right*avenue.width;
+            yield return Frame("curb",curb-way*3.8f+right*.72f,curb,.08f);
+            Require(town.View133Curb(curb),"view133 curb stone mesh and finish");
+            Place(Neighborhood.View133Woods,0);
+            yield return Stream13Settle(35);
+            var verge=town.view133Clump;
+            Require((verge-Neighborhood.View133Woods).sqrMagnitude<400*400,"view133 no surviving verge pair");
+            var lane=town.Street(verge);
+            yield return Frame("verge",lane.point-WorldData.Direction(lane.heading)*4,verge,.38f);
+            yield return Frame("beach",new(-175.5f,-2915),new(-179,-2921),.04f);
+            Require(town.view132Total.view133Sand>12,"view133 compacted sand");
+            var lake=data.lake27;
+            var dock=lake.DockAt(lake.Berth.at,3);
+            Require(dock!=null,"view133 berth survey");
+            var deck=dock.Nearest(lake.Berth.at);
+            yield return Frame("dock",deck-(dock.b-dock.a).normalized*3,deck,0,floor:dock.top);
+            Require(town.View133Dock(deck),"view133 floating berth, fasteners and cross-fade");
+            var rooms=Rooms19Host.Live;
+            Require(rooms!=null,"view133 rooms host");
+            yield return rooms.CoopEnter();
+            Require(rooms.View133Floor(),"view133 diner upload");
+            yield return null;
+            yield return Save("diner");
+            yield return rooms.CoopLeave();
+            Debug.Log($"PROBE PASS view133 seven surfaces walk={town.view133Walks} kicks={town.view133Kicks} "+
+                $"gutter={town.view132Total.view133Gutter} sand={town.view132Total.view133Sand} tile={Rooms19Host.view133Tiles}");
             FindStraight();
             yield return OnRoad(0);
+            // The longest road can lie outside the shoulder survey. Visit real pages before judging coverage.
+            var cells=town.Roadside125Cells(probeFrom);
+            for(int i=1;i<cells.Count&&i<=16&&town.view132Total.edge<=8;i++){
+                if(town.Resident(cells[i]))continue;
+                Place(WorldData.Origin(cells[i])+Vector2.one*72,0);
+                yield return Stream13Settle(35);
+            }
             var s=town.view132Total;
             var paintCell=town.view132PaintCell;
             Debug.Log($"VIEW132 campus green={s.green} dry={s.dry} shoulder={s.edge} invalid={s.invalid} asphalt={s.road} paint={s.paint}");
@@ -150,6 +245,7 @@ namespace Amherst {
             }
             Require(town.view132Total.invalid==0,"view132 lost shoulder weight");
             Debug.Log("PROBE PASS view132 all five surfaces");
+            Debug.Log("PROBE PASS view132 all twelve surfaces");
         }
 
         // -amherstTest -detail -fronts128Probe. Repeat each camera after dark.

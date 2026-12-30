@@ -20,9 +20,9 @@ namespace Amherst
             new("slice","pies_walk","pies",true),
             new("leaves","common_walk","common_walk"),
             new("railtrail","trail_flag","trail_end",true),
-            new("gameday","stadium_gate","bay_lane"),
+            new("gameday","stadium_gate","stadium_gate"),
             new("gourd","farm_walk","weigh"),
-            new("hunt","chapel","sight_pond"),
+            new("hunt","chapel","kern"),
             new("longtable","cherry_bend","sight_table"),
             new("nightbus","bus_yard","bus_home"),
             new("professor","chapel","prof_end"),
@@ -62,6 +62,9 @@ namespace Amherst
         Vector2 cine132Site;
         float cine132Wait;
         double cine132RemoteUntil;
+        double cine136SnapshotAt;
+        int cine136StartStamp=-1,cine136RemoteCrew;
+        Vector2 cine136RemoteSite;
         string cine132FirstWords;
         bool Cine132Viewed(int job){
             if(cine132Seen==null)return false;
@@ -79,13 +82,15 @@ namespace Amherst
         internal bool Cine132Active=>cine132Body!=null;
         bool Cine132Safe=>coop29Away?Cine132Remote(Coop29Quarry):Cine132Active;
         bool Cine132Remote(int seat){
-            if(!coop16On||seat==Coop16Me||Coop16Now>=cine132RemoteUntil||(cine132Crew&(1<<seat))==0)return false;
+            if(!coop16On||seat==Coop16Me||Coop16Now>=cine132RemoteUntil||
+                (cine132Crew&cine136RemoteCrew&(1<<seat))==0)return false;
             var g=coop16Guests[seat];
-            return g.here&&g.heard&&(g.flags&F16Safe)!=0&&(g.map-cine132Site).sqrMagnitude<=3600;
+            return g!=null&&g.here&&g.heard&&Coop16Now-g.last<=1.5&&
+                (g.flags&(F16Safe|F16Down|F16Indoors))==F16Safe&&(g.map-cine136RemoteSite).sqrMagnitude<=3600;
         }
         bool Cine132ProtectedCast(Missions13Actor actor){
             if(Cine132Active&&actor.body==cine132Body)return true;
-            if(!coop16On||(actor.at-cine132Site).sqrMagnitude>400)return false;
+            if(!coop16On||(actor.at-cine136RemoteSite).sqrMagnitude>400)return false;
             for(int i=0;i<coop16Guests.Length;i++)if(Cine132Remote(i))return true;
             return false;
         }
@@ -134,7 +139,8 @@ namespace Amherst
                     for(int i=0;i<coop16Guests.Length;i++)
                         if(Coop16Read(i,out var peer)&&(peer.map-lead.map).sqrMagnitude<=3600)cine132Crew|=1<<i;
                 }
-                e.B=job+1;e.X=at.x;e.Y=at.y;
+                // Goal's spare slot uses the same host clock as mission snapshots.
+                e.B=job+1;e.C=Coop16Stamp;e.X=at.x;e.Y=at.y;
             }else if(e.Kind==A13.EventKind.Done){
                 e.X=missions13.In.X;e.Y=missions13.In.Y;
                 cine132Crew|=1<<coop16Subject;
@@ -145,29 +151,51 @@ namespace Amherst
         void Cine132Event(in A13.Event e){
             bool end=e.Kind==A13.EventKind.Done;
             if(!end&&(e.Kind!=A13.EventKind.Goal||e.B<=0)){
+                if(e.Kind==A13.EventKind.Goal){
+                    cine132RemoteUntil=0;
+                    if(cine136StartStamp>=0&&(!Cine132Active||coop16On))Cine132Stop();
+                }
                 if(e.Kind==A13.EventKind.Quit||e.Kind==A13.EventKind.Failed){
                     cine132RemoteUntil=0;Cine132Stop();
                 }
                 return;
             }
             cine132Crew=(int)e.Heading;
-            cine132Site=new Vector2(e.X,e.Y);
-            cine132RemoteUntil=end?Coop16Now+17:double.PositiveInfinity;
+            cine136RemoteSite=new Vector2(e.X,e.Y);
+            // A safe pose can also mean a menu. Allow five seconds to start and twelve to play.
+            cine136RemoteCrew=cine132Crew;
+            cine132RemoteUntil=Coop16Now+17;
             if(coop16ServerOn||Valley.Headless)return;
             Cine132Stop();
             int index=end?e.A:e.B-1;
             if((uint)index>=missions13Book.Activities.Length||(cine132Crew&(1<<Coop16Me))==0)return;
             if(!end)cine132Day=Mathf.Max(1,(int)e.Seconds);
-            Cine132Queue(Cine132Find(missions13Book.Activities[index].Id),end,cine132Site);
+            Cine132Queue(Cine132Find(missions13Book.Activities[index].Id),end,cine136RemoteSite,end?-1:e.C);
         }
-        void Cine132Queue(int row,bool end,Vector2 at){
+        void Cine132Queue(int row,bool end,Vector2 at,int startStamp=-1){
             if(row<0||coop16ServerOn||Valley.Headless)return;
             if(Cine132Active)Cine132Stop();
             cine132Row=row;cine132End=end;cine132Site=at;cine132Online=coop16On;
+            cine136StartStamp=startStamp;
             cine132Wait=0;cine132FirstWords=null;
             if(!coop16Client||cine132Day==0)cine132Day=missions13Day+1;
             if(cine132Seen!=null&&cine132Seen[Cine132Key]==cine132Day)cine132Row=-1;
             if(end&&(player-at).sqrMagnitude>3600)cine132Row=-1;
+        }
+
+        // A solo opening can span an automatic step change. Friends keep playing.
+        float Cine136MissionDelta(float dt)=>!coop16On&&Cine132Active&&cine136StartStamp>=0?0:dt;
+
+        bool Cine136OpeningReady(){
+            if(cine136StartStamp<0)return true;
+            if(coop16Client&&(!coop16MissionHeard||!Coop16Newer(coop16MissionStamp,cine136StartStamp)||
+                Coop16Now-cine136SnapshotAt>1.5)){
+                if(Cine132Active||cine132Wait>5)Cine132Stop();
+                return false;
+            }
+            if(missions13.State==A13.State.Running&&missions13.Now.Id==Cine132Book[cine132Row].id&&
+                (missions13.StepIndex==0||Cine132Active&&!coop16On))return true;
+            Cine132Stop();return false;
         }
 
         // Never take the wheel from someone in motion. A distant call waits for the pickup.
@@ -179,14 +207,16 @@ namespace Amherst
                 window16||cleanFrame||Move10Limp||RaceBusy23||QuestOn84){
                 Cine132Stop();return;
             }
+            if(!Cine132Active)cine132Wait+=dt;
+            if(!Cine136OpeningReady())return;
             if(!Cine132Active){
-                cine132Wait+=dt;
                 if(cine132End&&cine132Wait>5){Cine132Stop();return;}
-                if(coop16Client&&!cine132End&&cine132Wait<1.5f&&missions13.Now?.Id!=Cine132Book[cine132Row].id)return;
                 if(page!=0||typing||inspecting||(player-cine132Site).sqrMagnitude>3600||!walking&&(cruise||Mathf.Abs(speed)>1.5f)||
                     Bike29Riding||TriumphRiding||aboard14||Coop16Riding||Swim21Swimming||up14||
                     returningTalk32||shotCamera||missions13FadeLeft>0||!folk9On||folk9Library==null)return;
                 if(!Cine132Prepare()){Cine132Stop();return;}
+                // The fight tick already ran. Clear the swing before publishing this pose.
+                if(bat132Active)Bat132Cancel();
                 cine132Seen??=new int[Cine132Book.Length*2];
                 cine132Seen[Cine132Key]=cine132Day;
             }

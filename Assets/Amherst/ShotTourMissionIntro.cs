@@ -143,13 +143,14 @@ namespace Amherst
         }
 
         // A post behind the pair can split the picture even when both rays are clear.
-        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero){
+        int Posts36(ViewTalk32 view,Vector3 face,Vector3 hero,bool foreground=false){
             var local=Quaternion.Inverse(view.turn);
             Vector3 a=local*(face-view.eye),b=local*(hero-view.eye);
             float left=Mathf.Min(a.x/a.z,b.x/b.z),right=Mathf.Max(a.x/a.z,b.x/b.z);
             int count=0;
             foreach(var p in slidePosts){
                 var v=local*(new Vector3(p.x,face.y,-p.y)-view.eye);
+                if(foreground&&v.z>Mathf.Max(a.z,b.z)+p.z)continue;
                 if(v.z>0&&v.x+p.z>left*v.z&&v.x-p.z<right*v.z)count++;
             }
             return count;

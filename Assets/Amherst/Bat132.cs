@@ -9,7 +9,7 @@ namespace Amherst
         bool bat132Active,bat132Queued;
 
         bool Bat132Allowed(bool can){
-            if(arms29Held==2)can&=Arms29CanHold&&!Board18Busy&&!Move10Busy;
+            if(arms29Held==2)can&=!Cine132Active&&Arms29CanHold&&!Board18Busy&&!Move10Busy;
             if(bat132Active&&(!can||arms29Held!=2||street13Swing<0))Bat132Cancel();
             return can;
         }
@@ -141,7 +141,10 @@ namespace Amherst
             float poseTime=time;
             if(time>=0&&time<Bat132Step)
                 poseTime+=Bat132Ready*state.startRaise*(1-time/Bat132Step);
-            var key=Bat132Sample(poseTime);
+            // Ease the barrel to rest on the hit, even when two ticks straddle the same pose.
+            float offset=poseTime-bat.lands;
+            float brake=Mathf.Clamp01(1-Mathf.Abs(offset)/.052f);
+            var key=Bat132Sample(poseTime-offset*brake*brake);
             Bat132Body(rig,key,raise,speed,dt);
             state.pose=Bat132Grip(rig,key,raise,mine&&onFootView?lens.transform:null);
             return state.pose;
@@ -263,6 +266,16 @@ namespace Amherst
             rig.spine.rotation=Quaternion.AngleAxis(k.turn.y*raise-yaw,up)*rig.spine.rotation;
             var chest=rig.named["Bip01 Spine2"];
             chest.rotation=Quaternion.AngleAxis((k.turn.z-k.turn.y)*raise,up)*chest.rotation;
+            // Some idle clips put the rear shoulder ahead of the lead hand.
+            // Square the shoulder line to the grip before either arm runs out of reach.
+            float strike=Bat132Ease(.15f,.22f,k.time)*(1-Bat132Ease(.22f,.305f,k.time));
+            if(strike>0){
+                var span=Vector3.ProjectOnPlane(r.upper.position-l.upper.position,up);
+                float yaw134=Vector3.SignedAngle(span,root.right,up);
+                float spacing=WeaponGrip81(2).left77.z-WeaponGrip81(2).right77.z;
+                float lead=Mathf.Asin(Mathf.Clamp(spacing*.75f*size/Mathf.Max(.01f,span.magnitude),0,.4f))*Mathf.Rad2Deg;
+                chest.rotation=Quaternion.AngleAxis(Mathf.Clamp(yaw134+lead,0,36)*strike,up)*chest.rotation;
+            }
             if(rig.named.TryGetValue("Bip01 Neck",out var neck))
                 neck.rotation=Quaternion.AngleAxis(-k.turn.z*.52f*raise,up)*neck.rotation;
             rig.head.rotation=Quaternion.Slerp(head,root.rotation*Quaternion.Inverse(rig.face61),raise);

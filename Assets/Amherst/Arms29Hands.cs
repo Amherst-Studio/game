@@ -483,13 +483,17 @@ namespace Amherst
             float scale=rig.WorldSize;
             var right=rig.body.right;var up=Vector3.up;
             var arm=rig.right;
-            float ready=rig==activePerson?Mathf.SmoothStep(0,1,draw77):1;
+            float ready=Mathf.SmoothStep(0,1,rig==activePerson?draw77:rig.idle133?.draw??1);
             if(ready<1){
                 // Through the player's own eyes the hand comes up from just below the picture.
                 var belt=rig==activePerson&&onFootView?center-lens.transform.up*(.34f*scale):
-                    rig.pelvis.position+(right*.29f+rig.body.forward*.13f)*scale;
+                    Idle133Pocket(rig);
                 center=Vector3.Lerp(belt,center,ready);
                 release=Mathf.Max(release,1-ready);
+            }
+            if(rig==activePerson&&idle133ReachTime>0&&idle133Reach==Idle133Action.Pickup&&!onFootView&&street13Swing<0&&!guns27Aiming){
+                center=Vector3.Lerp(idle133Goal,center,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.83f,idle133Progress)));
+                release=Mathf.Max(release,1-Mathf.SmoothStep(0,1,idle133Progress));
             }
             var view=rig==activePerson&&onFootView?lens.transform:null;
             var space=view?view:rig.body;
@@ -691,6 +695,13 @@ namespace Amherst
             ref readonly var spec=ref Arms29.Rows[row];
             center-=turn*Vector3.forward*(spec.kickCm*.01f*kick*scale);
             turn*=Quaternion.Euler(-spec.kick*kick,0,30*Mathf.Clamp01(Mathf.Min(reload,1-reload)*5));
+            float check=rig==activePerson?(idle133Gesture==Idle133Gesture.Check?idle133Phase:0):rig.idle133?.gunCheck??0;
+            if(check>0&&!eyes&&reload==0&&kick==0&&aimed==0){
+                // Rotate the grip before solving either arm so the supporting palm stays on the stock.
+                float w=Idle133Envelope(check);
+                center+=u*(.14f*w*scale);
+                turn=Quaternion.AngleAxis(-20*w,f)*Quaternion.AngleAxis(-22*w,r)*turn;
+            }
             var along=turn*(Vector3.forward-Vector3.right*(stock?.55f:.16f));
             return Hold77(rig,row,center,turn,along,eyes?0:run,aimed,reload,short79:small);
         }
@@ -756,8 +767,7 @@ namespace Amherst
             bool stow=live&&row==0&&poseRow70>0&&Arms29Owns(poseRow70)&&!Guns27HandsFull&&!up14&&!Shelter28Hands
                 &&(poseRow70!=2||Arms29CanHold&&!Move10Busy);
             if(stow)row=poseRow70;
-            if(held&&poseRow70==0)draw77=0;
-            draw77=held||stow?Mathf.MoveTowards(draw77,held?1:0,dt*5):0;
+            draw77=held||stow?Idle133Draw(draw77,held&&poseRow70!=row,held,dt):0;
             if(held||stow&&draw77>0){
                 bool gun=row>=Arms29.FirstGun;
                 arms29Aimed=Mathf.MoveTowards(arms29Aimed,gun&&(guns27Aiming||arms29Kick>0)?1:0,dt*6);
@@ -769,6 +779,7 @@ namespace Amherst
                     float swing=street13Swing>=0?Mathf.Clamp01(street13Swing/(row==1?Knife20SlashTime:Arms29SwingTime)):-1;
                     arms29Pose=gun?Gun77(activePerson,row,aim,arms29Aimed,arms29Run,reload,arms29Kick):
                         Arms29HoldTool(activePerson,row,swing,row==2?Mathf.Max(m10Vel.magnitude,guns27Speed):arms29Run);
+                    Idle133Weapon(activePerson,row,dt,ref arms29Pose,swing,reload);
                     poseRow70=row;
                 }
                 Arms29Put(arms29Props,row,arms29Pose,reload,false);

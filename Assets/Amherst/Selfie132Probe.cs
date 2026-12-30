@@ -72,9 +72,9 @@ namespace Amherst
                 for(int i=0;i<pixels.Length;i++){lo=Math.Min(lo,pixels[i]);hi=Math.Max(hi,pixels[i]);}
                 Require(hi-lo>8,"selfie132 blank "+label);
                 File.WriteAllBytes(Path.Combine(TestFolder,"selfie132-"+label+".png"),image.EncodeToPNG());
-                var jpeg=image.EncodeToJPG(20);
+                var jpeg=image.EncodeToJPG(25);
                 if(jpeg.Length<=Selfie132Max){
-                    Require(Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 encoder header");
+                    Require(Selfie132Jpeg(jpeg,jpeg.Length),"selfie132 encoder header "+BitConverter.ToString(jpeg,0,Math.Min(jpeg.Length,640)));
                     int j=2;
                     while(j+9<jpeg.Length&&jpeg[j+1]!=192)j+=2+256*jpeg[j+2]+jpeg[j+3];
                     Require(j+9<jpeg.Length,"selfie132 frame marker");

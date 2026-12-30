@@ -39,7 +39,7 @@
 #name132 .title { font-size: 52px; height: 76px; }
 #name132-caption { left: 44px; top: 86px; height: 22px; color: var(--mint); font-size: var(--caption); -unity-font: var(--heavy); }
 #name132-field { left: 44px; top: 116px; width: 632px; height: 54px; }
-#name132-field .unity-text-field__input { font-size: 26px; --unity-selection-color: rgb(31,112,111); }
+#name132-field .unity-text-field__input { font-size: 26px; }
 #name132-rule { left: 44px; top: 176px; height: 36px; color: var(--muted); }
 #name132-rule.invalid { color: var(--gold); -unity-font: var(--heavy); }
 #name132-back { left: 44px; top: 228px; width: 228px; }

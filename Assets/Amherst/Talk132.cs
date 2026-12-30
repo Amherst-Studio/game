@@ -12,7 +12,12 @@ namespace Amherst
             internal double check;
             internal bool wall;
             internal float gain;
+            internal int write;
         }
+        // Friends speak from a two second ring. Unity asks a streamed clip for a quarter second
+        // at a time, more than the network has delivered, so the voice is laid down in 20 ms steps.
+        const int Talk132Ring=32000,Talk132Step=320;
+        readonly float[] talk132Chunk=new float[Talk132Step],talk132Quiet=new float[Talk132Step];
         readonly Talk132Ear[] talk132Ears=new Talk132Ear[Net16Session.MaxPeers];
         readonly float[] talk132Levels=new float[Net16Session.MaxPeers];
         readonly Net16Writer talk132Relay=new(328);
@@ -86,6 +91,7 @@ namespace Amherst
                         Talk132StartEar(ear);started=true;
                     }
                     Talk132Mix(i,ear,now);
+                    Talk132Pump(ear,dt);
                     level=ear.gain>0?ear.stream.Level:0;
                 }
                 talk132Levels[i]=Mathf.Clamp01(Mathf.Max(level,talk132Levels[i]-dt*6));
@@ -226,8 +232,31 @@ namespace Amherst
             // The listener follows the camera. Distance belongs to the player's body.
             source.rolloffMode=AudioRolloffMode.Linear;source.maxDistance=1001;source.minDistance=1000;
             source.priority=48;source.volume=0;
-            source.clip=AudioClip.Create("Friend voice",16000,1,16000,true,ear.stream.Read);
+            source.clip=AudioClip.Create("Friend voice",Talk132Ring,1,Talk132Codec.Rate,false);
             source.Play();
+        }
+
+        void Talk132Pump(Talk132Ear ear,float dt){
+            var source=ear.source;
+            // A changed output device stops every source.
+            if(!source.isPlaying){
+                if(AudioListener.pause)return;
+                source.Play();
+            }
+            int at=source.timeSamples,ahead=(ear.write-at+Talk132Ring)%Talk132Ring;
+            // Start again just past the playhead after a long frame.
+            if(ahead>Talk132Ring/2){
+                ear.write=(at/Talk132Step+2)*Talk132Step%Talk132Ring;
+                ahead=(ear.write-at+Talk132Ring)%Talk132Ring;
+            }
+            int lead=Mathf.Clamp(960+(int)(dt*1.5f*Talk132Codec.Rate),1280,3200);
+            for(;ahead<lead;ahead+=Talk132Step){
+                ear.stream.Read(talk132Chunk);
+                source.clip.SetData(talk132Chunk,ear.write);
+                // Wipe old speech well ahead, so a stall plays silence and never an echo.
+                source.clip.SetData(talk132Quiet,(ear.write+Talk132Ring/2)%Talk132Ring);
+                ear.write=(ear.write+Talk132Step)%Talk132Ring;
+            }
         }
 
         void Talk132Silence(int id){

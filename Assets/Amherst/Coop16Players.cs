@@ -167,6 +167,7 @@ namespace Amherst
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public int coop29Id;
+            internal int? loan135RetiredAt;
             internal int footFrame76=-2,footMask76,movePose76,movePhase76,movePerson76;
             internal float peak76,lastHeight76,runSeconds76;
             public int bus30Ride=-1;
@@ -216,6 +217,7 @@ namespace Amherst
             coop16Root=null;
         }
         void Coop16Forget(int id){
+            cine132Crew&=~(1<<id);
             Talk132Forget(id);
             Summon124Forget(id);
             var g=coop16Guests[id];if(g==null)return;
@@ -233,7 +235,7 @@ namespace Amherst
             if(g.bike)Destroy(g.bike.gameObject);
             if(g.Bike29Cycle?.Bike29Root)Destroy(g.Bike29Cycle.Bike29Root.gameObject);
             if(g.coat)Destroy(g.coat);
-            coop16Guests[id]=new Coop16Guest{coop29Id=id};
+            coop16Guests[id]=new Coop16Guest{coop29Id=id,loan135RetiredAt=coop16MissionStamp};
         }
 
         // ------------------------------------------------------------ sending
@@ -725,6 +727,7 @@ namespace Amherst
             if(g.bike&&g.bike.gameObject.activeSelf!=(motorcycle&&near))g.bike.gameObject.SetActive(motorcycle&&near);
             Coop16Body(g,foot,triumph,riding,turn,near,dt);
             Bike29ShowPeer(g,near,turn,dt);
+            Idle133Peer(g,dt);
         }
         static void Coop16Strip(Transform root){
             foreach(var c in root.GetComponentsInChildren<Collider>(true))Destroy(c);
@@ -997,32 +1000,51 @@ namespace Amherst
             Seat133Surface(p,y,out var deck,out var site);
             return floor==deck&&BoltwoodStep(p,out var step)&&step.Surface==site.Surface;
         }
-        bool Seat133Exit(Vector2 p)=>!BridgeBarrier(p,.3f)&&!BoltwoodDoorBlocked(p)&&
-            (floor==null||floor.Contains(p)&&!floor.Contact(p,.3f,true));
-        void Seat133Stand(Vector2 p){
-            if(BoltwoodStep(p,out var step))boltwoodPose=step;
-            player=lastPose=p;
+        bool Seat133Exit(Vector2 p){
+#if AMHERST_TESTS
+            if(seat135Narrow&&Mathf.Abs(Vector2.Dot(p-player,seat135Wall))>.6f)return false;
+#endif
+            return !BridgeBarrier(p,.3f)&&!BoltwoodDoorBlocked(p)&&
+                (floor==null||floor.Contains(p)&&!floor.Contact(p,.3f,true))&&
+                BoltwoodStep(p,out var step)&&step.Surface==boltwoodPose.Surface;
+        }
+        bool Seat135Landing(Coop16Guest driver,Vector2 side,bool voluntary,out Vector2 stand){
+            int place=Coop29SeatNumber(coop16Seat);
+            for(int i=0;i<2;i++,side=-side){
+                stand=driver.map+side;
+                if(voluntary&&activePerson!=null&&!Move10Limp){
+                    door127Local.rig=activePerson;
+                    var outside=BoltwoodAt(stand,out var site)?new Vector3(stand.x,site.Height,-stand.y):data.spans.Position(stand,floor);
+                    Door127Ride(door127Local,coop16Seat,place,false,outside);
+                    if(door127Local.elapsed52>=0){
+                        var motion=door127Local.boarding52;
+                        var mark=Move10Map(motion.origin+motion.frame*motion.stand);
+                        if((mark-driver.map).sqrMagnitude>1&&Seat133Exit(mark)){stand=mark;return true;}
+                        door127Local.Stop52();
+                    }
+                }
+                if(Seat133Exit(stand)&&(voluntary||Seat133Exit(driver.map+side*.5f)))return true;
+            }
+            stand=driver.map;
+            if(voluntary)return false;
+            // A lost driver cannot wait for more room. Follow clear ground past either bumper.
+            for(int i=0;i<16;i++){
+                var step=Direction(driver.heading+(i%2)*Mathf.PI+(i/2)*Mathf.PI/8)*.4f;
+                for(int j=1;j<=9;j++){
+                    var p=driver.map+step*j;
+                    if(!Seat133Exit(p))break;
+                    if(j==9){stand=p;return true;}
+                    if((p-driver.map).sqrMagnitude>(stand-driver.map).sqrMagnitude)stand=p;
+                }
+            }
+            return true;
         }
         bool Coop16Door(){
             if(!coop16On)return false;
             if(Coop16Riding){
                 var d=coop16Guests[coop16Seat];
                 if(Mathf.Abs(d.speed)>BailSpeed70){BailPassenger70(d);return true;}
-                int id127=coop16Seat,place127=Coop29SeatNumber(id127);
-                bool animate=!coop29OnBoat&&activePerson!=null&&!Move10Limp;
-                Coop16GetOut(true,animate);
-                if(animate){
-                    door127Local.rig=activePerson;
-                    var outside=BoltwoodAt(player,out var site)?new Vector3(player.x,site.Height,-player.y):data.spans.Position(player,floor);
-                    Door127Ride(door127Local,id127,place127,false,outside);
-                    if(door127Local.elapsed52>=0){
-                        var motion=door127Local.boarding52;
-                        var mark=Move10Map(motion.origin+motion.frame*motion.stand);
-                        if(Seat133Exit(mark))Seat133Stand(mark);
-                    }
-                    activePerson.body.localScale=Vector3.one;
-                    board18Asked=false;
-                }
+                Coop16GetOut(true,voluntary:true);
                 return true;
             }
             if(!walking||aboard14||Move10Busy&&!Swim21Swimming||Move10Limp||Lake27Mounted)return false;
@@ -1048,22 +1070,30 @@ namespace Amherst
             return true;
         }
         bool coop29OnBoat;
-        void Coop16GetOut(bool told,bool door127Capture=false){
+        void Coop16GetOut(bool told,bool voluntary=false){
             if(coop16Seat<0)return;
             bool left127=!coop29OnBoat&&Coop29SeatNumber(coop16Seat)==1;
             door127Local.Stop52();
-            if(!door127Capture&&!coop29OnBoat&&activePerson!=null)activePerson.body.localScale=Vector3.one;
-            var d=coop16Guests[coop16Seat];coop16Seat=-1;
+            var d=coop16Guests[coop16Seat];
             var side=Direction(d.heading+Mathf.PI*.5f)*(forceSide94<0||forceSide94==0&&left127?-1.9f:1.9f);
             if(coop29OnBoat){
                 floor=null;boltwoodPose=default;
                 player=lastPose=town.Blocked(d.map+side,.3f)?d.map-side:d.map+side;
             }else{
+                var oldFloor=floor;var oldSite=boltwoodPose;var oldPlayer=player;
                 Seat133Surface(d.map,guestY73[d.coop29Id],out floor,out boltwoodPose);
-                player=lastPose=d.map;
-                if(Seat133Exit(d.map+side))Seat133Stand(d.map+side);
-                else if(Seat133Exit(d.map-side))Seat133Stand(d.map-side);
+                player=d.map;
+                if(!Seat135Landing(d,side,voluntary,out var stand)){
+                    player=oldPlayer;floor=oldFloor;boltwoodPose=oldSite;
+                    Tell("Find a little more room to park");
+                    return;
+                }
+                if(BoltwoodStep(stand,out var step))boltwoodPose=step;
+                player=lastPose=stand;
+                if(activePerson!=null)activePerson.body.localScale=Vector3.one;
+                if(voluntary)board18Asked=false;
             }
+            coop16Seat=-1;
             walker.gameObject.SetActive(true);
             if(coop29OnBoat){
                 coop29OnBoat=false;Lake27Hold(false);

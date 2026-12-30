@@ -293,6 +293,80 @@ namespace Amherst
         }
         static readonly Vector2 coop16Town=new Vector2(-399,1590);
 
+        bool seat135Narrow;
+        Vector2 seat135Wall;
+        IEnumerator Fix135Pair(){
+            if(!coop16On||!coop16Waited)yield break;
+            yield return Coop16Stage(1,20);
+            int other=coop16Client?0:1;
+            yield return Coop16Until(()=>coop16Guests[other].name.Length>0,10);
+            var peer=coop16Guests[other];
+            const int actor=0;
+            peer.loan=actor;
+            string first=Hint135Borrower(actor,true);
+            Coop16Check(first=="Bike / "+peer.name&&ReferenceEquals(first,Hint135Borrower(actor,true)),
+                "135 parked bike names the peer and reuses the label",first);
+            peer.name="WWWWWWWWWWWWWW 2";
+            string wide=Hint135Borrower(actor,true);
+            Coop16Check(Hud.Measure(wide,14,true).x<=194&&wide.EndsWith("2"),"135 long name retains its suffix",wide);
+            peer.name="River";
+            Coop16Check(Hint135Borrower(actor,false)=="Car / River","135 renamed borrower");
+            peer.loan=-1;
+            if(coop16Client){
+                coop16ActorFlags[actor]=1|(1<<5);
+                Coop16Check(Hint135Borrower(actor,false)=="Car / River","135 parked snapshot includes host zero");
+                peer.name="";
+                Coop16Check(Hint135Borrower(actor,false)=="In use by a friend","135 waits for the roster");
+            }
+            int spare=coop16Guests.Length-1;
+            cine132Crew=1|(1<<spare);
+            if(!coop16Client){
+                Coop29SceneGone(spare);
+                Coop16Check(cine132Crew==1,"135 host removes only the departed crew member");
+                cine132Crew|=1<<spare;
+            }
+            if(coop16Client)coop16ActorFlags[actor]=1|((spare+1)<<5);
+            Coop16Forget(spare);
+            Coop16Check(cine132Crew==1,"135 roster retirement clears the crew seat");
+            var next=coop16Guests[spare];
+            next.here=true;next.name="Sky";
+            Coop16Check(Hint135Borrower(actor,false)=="In use by a friend","135 replacement does not inherit a loan");
+            next.here=false;cine132Crew=0;coop16ActorFlags[actor]=0;
+            if(!coop16Client){
+                var at=player;
+                peer.map=at;peer.heading=heading;peer.speed=0;peer.at=data.spans.Position(at,floor);
+                peer.yaw=heading;peer.flags=F16Other;peer.type=Cars18.Sedan;guestY73[other]=peer.at.y;
+                coop16Seat=other;walking=true;
+                seat135Wall=Direction(heading+Mathf.PI*.5f);seat135Narrow=true;
+                Coop16Door();
+                Coop16Check(coop16Seat==other&&player==at&&door127Local.elapsed52<0,"135 blocked doors keep the seat");
+                Coop16GetOut(false);
+                Coop16Check(!Coop16Riding&&(player-at).sqrMagnitude>9&&Seat133Exit(player),
+                    "135 forced exit clears the bumper",player.ToString());
+                seat135Narrow=false;
+                coop16Seat=other;player=lastPose=at;
+                Coop16Door();
+                Coop16Check(!Coop16Riding&&(player-at).sqrMagnitude>1&&Seat133Exit(player),"135 clear door lets the passenger out");
+            }else{
+                void Receive(int bits){
+                    var w=new Net16Writer(8);
+                    new Coop29Arrest{bits=bits}.Write(w);
+                    Coop29Hear(C16Arrest,0,new Net16Reader().Set(w.Data,0,w.Length));
+                }
+                active72=true;cine132Row=0;
+                Receive(1);
+                Coop16Check(cine132Row<0&&street13Outcome==0&&!heat21Gave&&!heat21HadBat,
+                    "135 rejected arrest clears queued scene and surrender");
+                active72=false;
+                int arrests=street13Arrests;
+                cine132Row=0;cine132Own=false;cine132Body=new Missions13Body();
+                Receive(1);Receive(0);
+                Coop16Check(!Cine132Active&&cine132Row<0&&street13Outcome==2&&street13Arrests==arrests+1&&heat21Gave,
+                    "135 arrest stops the scene once and ignores a conflicting duplicate");
+            }
+            yield return Coop16Stage(2,20);
+        }
+
         // Use -coop16Only name132 -coop16Name Sky on both sides of the normal pair.
         IEnumerator Name132Pair(){
             if(!coop16On||!coop16Waited)yield break;
@@ -381,9 +455,16 @@ namespace Amherst
                 yield return PadPress47(GamepadButton.South);
                 yield return PadPress47(GamepadButton.DpadUp);
                 yield return PadPress47(GamepadButton.South);
-                Coop16Check(!I5aKeyboardOpen&&name132Field.value=="AB","name132 finish pad entry");
+                Coop16Check(!I5aKeyboardOpen&&name132Field.value=="AB"&&name132Action==Name132Action.Join,
+                    "name132 finish pad entry",$"open={I5aKeyboardOpen} text={name132Field.value} action={name132Action}");
                 yield return PadPress47(GamepadButton.East);
                 Coop16Check(name132Action==Name132Action.None&&page==Coop16PageId,"name132 pad Back returns to lobby");
+                Name132Ask(Name132Action.Join);yield return Settle(4);
+                yield return PadPress47(GamepadButton.West);
+                Coop16Check(I5aKeyboardOpen,"name132 reopen for Done shortcut");
+                yield return PadPress47(GamepadButton.West);
+                Coop16Check(!I5aKeyboardOpen&&name132Action==Name132Action.Join,"name132 edit and Done shortcut");
+                yield return PadPress47(GamepadButton.East);
                 Coop16Check(Name132Error("O'Neil-7 A")==null&&Name132Error("0123456789abcdef")==null&&Name132Error("Jo")==null,
                     "name132 punctuation and length limits");
                 // Supply a discovery result without opening a socket.
@@ -418,6 +499,7 @@ namespace Amherst
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            if(coop16OnlyIds=="fix135"){yield return Fix135Pair();Coop16Done();yield break;}
             if(coop16OnlyIds=="name132"){yield return Name132Pair();Coop16Done();yield break;}
             if(Valley.Has("-shelter28Coop")){yield return Shelter28CoopRun(true);Coop16Done();yield break;}
             if(Valley.Has("-bike29Coop")){yield return Bike29Coop();Coop16Done();yield break;}
@@ -507,6 +589,7 @@ namespace Amherst
             yield return Coop16Until(()=>coop16On&&(coop16Guests[0].heard||Valley.Has("-shelter28Server")),20);
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
+            if(coop16OnlyIds=="fix135"){yield return Fix135Pair();Coop16Done();yield break;}
             if(coop16OnlyIds=="name132"){yield return Name132Pair();Coop16Done();yield break;}
             if(Valley.Has("-shelter28Coop")){
                 if(Valley.Has("-shelter28Server"))yield return Shelter28ServerRun();else yield return Shelter28CoopRun(false);

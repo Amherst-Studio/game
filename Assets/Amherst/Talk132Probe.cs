@@ -71,7 +71,7 @@ namespace Amherst
             yield return Coop16Stage(2,25);
             yield return Coop16Wait(2);
             if(playing){
-                yield return Talk132Expect(()=>Talk132Speaking(other),"near voice reaches the audio thread");
+                yield return Talk132Expect(()=>Talk132Speaking(other),"near voice is heard");
                 var ear=talk132Ears[other];
                 Coop16Check(Talk132WallProbe(),"a building in the loaded town reduces voice gain");
                 Coop16Check(ear!=null&&ear.source&&ear.gain>0&&ear.source.spatialBlend==1,"3D proximity gain",ear?.gain.ToString("F3"));
