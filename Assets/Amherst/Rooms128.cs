@@ -26,13 +26,12 @@ namespace Amherst
         System.Collections.IEnumerator Doors207Passages(){
             while(!failed){
                 yield return null;
-                if(!enabled||failed||!game||live==null)continue;
 #if AMHERST_TESTS
-                Load13.Hitch130Begin(Load13.Flight233Guests);
+                long flight237Guests=Load13.Begin();
 #endif
-                Doors207Frame();
+                if(enabled&&!failed&&game&&live!=null)Doors207Frame();
 #if AMHERST_TESTS
-                Load13.Hitch130End(Load13.Flight233Guests);
+                Load13.End(Load13.Flight233Guests,flight237Guests);
 #endif
             }
         }
@@ -59,7 +58,11 @@ namespace Amherst
         internal System.Collections.IEnumerator Step162Aprons(){
             while(!failed){
                 yield return null;
-                if(game==null||doors==null)continue;
+#if AMHERST_TESTS
+                // A scan can visit every door without building an apron.
+                long flight237Scan=Load13.Begin();
+#endif
+                if(game!=null&&doors!=null)
                 for(int i=0;i<doors.Length;i++)for(int d=0;d<doors[i].Length;d++){
                     if(aprons!=null&&aprons[i]!=null&&aprons[i][d]>0)continue;
                     var at=doors[i][d];
@@ -67,15 +70,21 @@ namespace Amherst
                     // Warm the destination during the climb, between tile uploads.
                     if(game.Flight197Busy)break;
 #if AMHERST_TESTS
-                    long flight233Start=Load13.Begin();
+                    Load13.Next(Load13.Flight237Scan,ref flight237Scan);
 #endif
                     ApronLength(i,d);
 #if AMHERST_TESTS
-                    Load13.End(Load13.Flight233Apron,flight233Start);
+                    Load13.End(Load13.Flight233Apron,flight237Scan);
 #endif
                     yield return null;
+#if AMHERST_TESTS
+                    flight237Scan=Load13.Begin();
+#endif
                     if(failed||game==null)yield break;
                 }
+#if AMHERST_TESTS
+                Load13.End(Load13.Flight237Scan,flight237Scan);
+#endif
             }
         }
 

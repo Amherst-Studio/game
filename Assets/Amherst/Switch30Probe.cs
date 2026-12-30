@@ -343,6 +343,7 @@ namespace Amherst {
         IEnumerator Switch30Run(){
             var stack=new Stack<IEnumerator>();
             stack.Push(Switch30Probe());
+            long flight237Resume=0;
             while(stack.Count>0){
                 bool more=false;object now=null;
                 try{
@@ -357,8 +358,12 @@ namespace Amherst {
                 }
                 if(!more){stack.Pop();continue;}
                 if(now is IEnumerator child){stack.Push(child);continue;}
+                Load13.End(Load13.Flight237Resume,flight237Resume);
                 yield return now;
+                // Only null resumes in Update. Keep end-of-frame pictures out of this sample.
+                flight237Resume=now==null?Load13.Begin():0;
                 flight168?.Poll();
+                Load13.Next(Load13.Flight237Poll,ref flight237Resume);
             }
             Debug.Log($"PROBE switch30 done, pass {Switch30Passed}, fail {Switch30Failed}");
             Application.Quit(Switch30Failed==0?0:3);
@@ -988,6 +993,9 @@ namespace Amherst {
                         $"mainMs={t.cpuMainThreadFrameTime:F3} renderMs={t.cpuRenderThreadFrameTime:F3} gpuMs={t.gpuFrameTime:F3} presentWaitMs={t.cpuMainThreadPresentWaitTime:F3} stamp={t.frameStartTimestamp}");
                     extra.Append($" contextMs={row.context:F3} cameraMs={row.camera:F3} mipUploads={row.mips} mainAllocBytes={row.bytes}");
                     extra.Append($" flight229 updateToRenderMs={row.flight229BeforeRender:F3} afterRenderMs={row.flight229AfterRender:F3} scriptsMs={row.flight229Update:F3} lateScriptsMs={row.flight229Late:F3} otherLoop={row.flight229Other.name}/{row.flight229Other.ms:F3}ms");
+                    extra.Append($" Doors207Passages={row.parts[Load13.Flight233Guests]:F3}ms Step162Aprons-build={row.parts[Load13.Flight233Apron]:F3}ms");
+                    for(int k237=Load13.Flight237Scan;k237<=Load13.Flight237Resume;k237++)
+                        extra.Append($" {Load13.Names[k237]}={row.parts[k237]:F3}ms");
                     for(int i=0;i<metrics.Count;i++){
                         var m=metrics[i];
                         extra.Append(" [").Append(m.name).Append("]=");

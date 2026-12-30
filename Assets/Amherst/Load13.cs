@@ -49,7 +49,8 @@ namespace Amherst {
 #if AMHERST_TESTS
             Flight233ToStream=174,Flight233Passage=175,Flight233Door=176,Flight233Facade=177,
             Flight233Guests=178,Flight233Apron=179,Flight233Gather=180,Flight233Publish=181,
-            Flight233Paving=182,Flight233Renderer=183,Count=184;
+            Flight233Paving=182,Flight233Renderer=183,
+            Flight237Scan=184,Flight237Poll=185,Flight237Resume=186,Count=187;
 #else
             Count=174;
 #endif
@@ -77,7 +78,8 @@ namespace Amherst {
             "pit-shop-fronts","landmark-upload","stand-posts","garage-ground","footing-to-aim"
 #if AMHERST_TESTS
             ,"late-to-stream","passage-other","door-create","facade-tick","door-guests","door-apron",
-            "solid-gather","solid-publish","paving-buffers","paving-renderer"
+            "solid-gather","solid-publish","paving-buffers","paving-renderer",
+            "Step162Aprons-scan","Switch30Run-Poll","Switch30Run-MoveNext"
 #endif
         };
 #if AMHERST_TESTS
