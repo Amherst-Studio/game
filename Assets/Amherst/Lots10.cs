@@ -681,7 +681,7 @@ namespace Amherst
             foreach(var car in lots10Near)
                 if(!car.gone)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
             Lots10FarInView(eye);
-            var alloy=fleet.Paints[0];
+            var alloy=fleet.paint165Alloy;
             for(int i=0;i<lots10Batches.Length;i++){
                 var batch=lots10Batches[i];
                 if(batch.panes.Count==0)continue;

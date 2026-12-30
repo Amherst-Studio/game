@@ -76,7 +76,7 @@ namespace Amherst
                 }
                 c.paint.sharedMaterials=c.normal;
                 if(pane)Part(c.shell,pane).sharedMaterial=town.Rival18Glass;
-                var alloy=town.Rival18Sheet(c.shown)?town.Rival18Trim(false):town.Rally21Coat(c.shown,0,false);
+                var alloy=town.Rival18Sheet(c.shown)?town.Rival18Trim(false):town.Paint165Original(c.shown);
                 for(int w=0;w<4;w++){
                     var wheel=new GameObject("Wheel").transform;wheel.SetParent(c.root,false);
                     wheel.gameObject.AddComponent<MeshFilter>().sharedMesh=tyre;

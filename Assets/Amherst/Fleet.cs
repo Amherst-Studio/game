@@ -45,6 +45,9 @@ namespace Amherst {
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
+            internal readonly Material paint165Alloy;
+            readonly Vector3[] paint165Bodies=new Vector3[256];
+            int paint165Count;
             Material wreck31Char;
             // Lamps, grilles, wheels and cabins of the ready-made cars: standing, rolling, braking.
             readonly Material[] trims=new Material[3];
@@ -115,9 +118,7 @@ namespace Amherst {
                     // The first three cells are paint (Cars18.Coat): colour without metal under a clear coat, as Unity's Complex Lit
                     // has it. Coat map: red is how much coat, green its smoothness.
                     var coat=new Color32[entries];
-                    // Four fifths of a full coat: what cars mirror is the open sky alone, and in a street its
-                    // bright low band stands behind houses and trees.
-                    for(int i=0;i<3;i++)coat[i]=new Color32(204,242,0,255);
+                    for(int i=0;i<3;i++)coat[i]=new Color32(255,240,0,255);
                     mask18=mask;cells18=baseColors;coat18=Shaded18(coat,Rows18.Coat);
                     // Last three cells: brake lamps, headlamps, tail lamps.
                     lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
@@ -163,10 +164,20 @@ namespace Amherst {
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
                     Load21();
+                    // Wheels share the first palette of each family. Leave their materials intact.
+                    paint165Alloy=colors[0];
+                    colors[0]=Keep(new Material(paint165Alloy));
+                    for(int i=Cars18.Town;i<Cars18.Loaded;i++){
+                        int first=own18[i];
+                        colors[first]=Keep(new Material(colors[first]));
+                    }
+                    for(int i=0;i<colors.Length;i++)
+                        Paint165.Surface(colors[i],i%liveries>=liveries-rally21?4:0);
                     Tailor64(template);
                 }
                 Car10Motion();
-                glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
+                paint165Start=Paint165Prepare();
+                glass=Keep(Paint165.Surface(TownPane.Clear(),0,true));glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
                 // All contacts, including the school buses, use signed local UVs.
@@ -192,21 +203,24 @@ namespace Amherst {
             }
             // A finish of its own colour, for the cars of a race.
             readonly Color32[] cells18,mask18;readonly Texture2D coat18;
-            public Material Coat18(Color32 paint,bool braking){
+            public Material Coat18(Color32 paint,bool braking,bool paint165Body=true){
                 var cells=(Color32[])cells18.Clone();Cars18.Coat(cells,paint,null);
                 var made=Keep(new Material(Resources.Load<Material>("FleetPaint")){enableInstancing=true});
                 var finish=Metal18(0);
                 made.SetTexture("_BaseMap",Shaded18(cells,Rows18.Colour));
                 made.SetTexture("_ClearCoatMap",coat18);made.SetTexture("_MetallicGlossMap",finish);made.SetTexture("_OcclusionMap",finish);
                 made.SetTexture("_EmissionMap",braking?stopped:lamps);LitGlow.Set(made,Color.white*6200);
-                return made;
+                return paint165Body?Paint165.Surface(made,0):made;
             }
+            internal Material Paint165Original(int id)=>parts[Cars18.Have21(id)*Levels].alloy??paint165Alloy;
             public Material[] Paints=>colors;
             public void Sizes(float[] length,float[] width){
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(){
+                paint165Count=0;
+                Paint165Tick();
                 Homecoming.Game?.BeginBodies78();
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
                 requested38=Player18.preparing38=false;
@@ -241,6 +255,7 @@ namespace Amherst {
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
+                if(moving&&paint165Count<paint165Bodies.Length)paint165Bodies[paint165Count++]=body.GetPosition();
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
                 var open52=lod==0?OpenAt52(pos):null;
                 bool pieces=open52!=null;
@@ -337,6 +352,7 @@ namespace Amherst {
             }
             public void Draw(Matrix4x4 playerContact){
                 Homecoming.Game?.EndBodies78();
+                Homecoming.Game?.Paint165Seats(paint165Bodies,paint165Count);
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
@@ -345,7 +361,7 @@ namespace Amherst {
                     bool shadows=i<Shapes*Levels;
                     if(q.burnt.Count!=0){
                         if(!wreck31Char){
-                            wreck31Char=Keep(new Material(colors[0]));
+                            wreck31Char=Keep(new Material(paint165Alloy));
                             wreck31Char.SetColor("_BaseColor",new Color(.045f,.036f,.032f));
                             wreck31Char.SetFloat("_Smoothness",.12f);
                             wreck31Char.SetColor("_EmissionColor",Color.black);
@@ -354,7 +370,7 @@ namespace Amherst {
                     }
                     foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
                     for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
-                    Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
+                    Render(q.tires,q.sheet?trims[0]:q.alloy??paint165Alloy,q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 Dented18Pose();
@@ -388,10 +404,11 @@ namespace Amherst {
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;
         public string FleetStats=>$"near={fleet.near} middle={fleet.middle} far={fleet.far} moving={fleet.rolling} braking={fleet.lit}";
+        internal Material Paint165Original(int id)=>fleet.Paint165Original(id);
         internal Material Rival18Glass=>fleet.WindowMaterial;
         internal Material Rival18Trim(bool braking)=>fleet.Trim18(braking?2:1);
         internal bool Rival18Sheet(int body)=>fleet.Sheet18(body);
-        internal Material Rival18Paint(Color paint,bool braking)=>fleet.Coat18(paint,braking);
+        internal Material Rival18Paint(Color paint,bool braking,bool paint165Body=true)=>fleet.Coat18(paint,braking,paint165Body);
         internal void Rival18(int body,out Mesh pane,out Mesh wheel)=>fleet.Lots10Parts(body,0,out _,out pane,out wheel);
         internal void FleetSizes(float[] length,float[] width)=>fleet.Sizes(length,width);
         void Parked(int id,Matrix4x4 pose,Vector3 eye)=>fleet.Add(Cars18.Stand(pose),pose,Cars18.StandPaint(id,pose),false,false,0,eye,planes);
