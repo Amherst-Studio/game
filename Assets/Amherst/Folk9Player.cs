@@ -4,8 +4,7 @@ using static Amherst.WorldData;
 namespace Amherst
 {
     // The player on foot: Epic's standing, starting, walking, running and stopping clips.
-    // The keys and collision move the player; each clip is played at the moment that
-    // matches the metres covered, so the feet stay with the ground.
+    // The stance clock advances the gait. Distance selects entry and exit poses.
     public sealed partial class Homecoming
     {
         readonly Folk9Body[] folk9Travelers=new Folk9Body[4];
@@ -74,11 +73,13 @@ namespace Amherst
             float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
             bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
             // A reversal uses the same stop and start as lifting and pressing the stick.
-            if(Move10Active&&mover33.Braking)wants=false;
-            bool started=actual>.1f||Move10Active&&freeStep33&&m10Vel.sqrMagnitude>0;
+            if(Weight134OnFoot&&Weight134Motion.Braking)wants=false;
+            bool started=actual>.1f||Weight134OnFoot&&Weight134Motion.Active;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
-            float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move?metres:0,size,folk9Dt),into=0;
+            float whole23=folk9Gait.Step(set,null,actual,step20==Step20.Move&&!Weight134OnFoot?metres:0,size,folk9Dt),into=0;
+            if(step20==Step20.Move&&Weight134OnFoot&&folk9Dt>0)
+                folk9Gait.Anim128Phase(Mathf.Repeat(folk9Gait.phase+Weight134Stride,60));
             var step131From=step20;
             switch(step20){
                 case Step20.Rest:
@@ -184,7 +185,7 @@ namespace Amherst
                 at=root.position;
                 if(forward==default||dt<=0){forward=f;speed=actual;return;}
                 float yaw=Mathf.Atan2(Vector3.Dot(Vector3.Cross(forward,f),Vector3.up),Vector3.Dot(forward,f))*Mathf.Rad2Deg;
-                float push=Mathf.Clamp((actual-speed)/dt,-10,9);
+                float push=Game&&root==Game.walker&&Game.Weight134OnFoot?0:Mathf.Clamp((actual-speed)/dt,-10,9);
                 speed=actual;forward=f;
                 float bend=Mathf.Clamp(yaw/(dt*170),-1,1);
                 // The inside shoe opens first. The other catches up after touchdown.
@@ -230,15 +231,7 @@ namespace Amherst
         }
         // Epic's stops cover less than half a metre: until then the running legs carry the braking.
         const float Step20Room=.5f;
-        // Metres until standing, at the rate the mover brakes (Move10Brake): evenly at a walk and at a run, ever harder in between.
-        float Step20Left(float speed){
-            if(Move10Active&&freeStep33)return speed*speed/(2*Move33.Brake);
-            const float walk=M10WalkSpeed,run=M10JogSpeed,slow=5,hard=9,k=(hard-slow)/(run-walk);
-            float metres=0;
-            if(speed>run){metres=(speed*speed-run*run)/(2*hard);speed=run;}
-            if(speed>walk){metres+=(speed-walk)/k-(slow-k*walk)/(k*k)*Mathf.Log((slow+k*(speed-walk))/slow);speed=walk;}
-            return metres+speed*speed/(2*slow);
-        }
+        float Step20Left(float speed)=>Weight134OnFoot?Weight134Motion.StopDistance(speed,Weight134Floor):0;
         // How far a start or stop may run ahead of its own pace to keep up with the ground.
         const float Walk23Rush=1.6f;
         // These actions set bodyAngle themselves. The planted shoes still step around with the body.
@@ -265,8 +258,13 @@ namespace Amherst
                 if(folk9TurnWait>.6f)folk9Turning=true;
                 if(!folk9Turning){anim124TurnRate=0;return;}
             }
-            float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
-            bodyAngle+=step*Mathf.Deg2Rad;
+            if(Weight134OnFoot){
+                Weight134Look=true;
+                Weight134TurnGoal=target;
+            }else{
+                float step=Mathf.SmoothDampAngle(0,off*Mathf.Rad2Deg,ref anim124TurnRate,.15f,180,dt);
+                bodyAngle+=step*Mathf.Deg2Rad;
+            }
             if(Mathf.Abs(off)<Mathf.Deg2Rad){folk9Turning=false;anim124TurnRate=0;}
         }
 

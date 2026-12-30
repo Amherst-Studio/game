@@ -84,9 +84,9 @@ namespace Amherst
                     Move10Compile56((Action<Vector2,Vector2,Vector2,float,float,float,int>)Walk12Strike);
                 }
                 Move10Travel(default,false,out _);
-                Move33 mover=default;
-                float speed=0,angle=0;
-                mover.Step(0,0,0,ref speed,ref angle,out _,out _);
+                Weight134Body mover=default;
+                mover.Reset(0,default);
+                mover.Advance(1f/60,new Weight134Request(0,M10WalkSpeed),new Weight134Ground(Weight134Surface.Asphalt));
 #endif
                 // Read each shell once before a driver can hit the walker.
                 if(walk12Hits&&Rag10On){

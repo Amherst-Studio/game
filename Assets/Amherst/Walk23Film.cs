@@ -86,22 +86,22 @@ namespace Amherst
         }
         // Sample the capsule after contact and the pelvis after posing. The drive callback runs
         // after Update, so the first row with the new command still shows the previous step.
-        struct Walk23Measure33 {
-            public Vector2 previous;
-            public Vector3 pelvis;
-            public Quaternion rotation;
-            public float facing,back,peak,full,approach,firstTurn,releaseYaw;
-            public int off,first,visible;
-            public bool plant,failed;
+        struct Weight134Measure {
+            internal Vector2 previous;
+            internal Vector3 pelvis;
+            internal Quaternion rotation;
+            internal float facing,back,peak,full,approach,firstTurn,releaseYaw,settledYaw,leftBank,rightBank;
+            internal int off,first,visible;
+            internal bool plant,failed;
 
-            public void Sample(int n,int change,string name,float target,Vector2 at,float yaw,Transform hip,
-                               Vector2 input,bool planting,bool ground){
+            internal void Sample(int n,int change,string name,float target,Vector2 at,float yaw,Transform hip,
+                               Vector2 input,bool planting,bool ground,float bank){
                 Vector2 delta=at-previous;
                 float speed=delta.magnitude*60;
                 float turn=Mathf.Abs(Mathf.DeltaAngle(facing,yaw))*60;
                 previous=at;facing=yaw;
                 if(first==0&&speed>.001f)first=n+1;
-                if(visible==0&&((hip.position-pelvis).sqrMagnitude>=.02f*.02f||Quaternion.Angle(rotation,hip.rotation)>=5))visible=n+1;
+                if(visible==0&&((hip.position-pelvis).sqrMagnitude>=.00025f*.00025f||Quaternion.Angle(rotation,hip.rotation)>=5))visible=n+1;
                 if(turn>.1f&&firstTurn==0)firstTurn=turn;
                 peak=Mathf.Max(peak,turn);
                 var forward=Direction(yaw*Mathf.Deg2Rad);
@@ -111,28 +111,39 @@ namespace Amherst
                 failed|= !ground;
                 if(n==change)approach=speed;
                 if(n<=change)return;
+                if(name=="zigzag"){
+                    leftBank=Mathf.Min(leftBank,bank);rightBank=Mathf.Max(rightBank,bank);
+                    if(n>change+12)failed|=speed<target*.55f||Vector2.Dot(forward,delta)<=0;
+                    return;
+                }
                 if(name=="release-reversal"){
                     if(n==change+18)releaseYaw=yaw;
-                    if(n>change+18)failed|=planting||Mathf.Abs(Mathf.DeltaAngle(releaseYaw,yaw))>1;
-                    if(n>change+26)failed|=speed>.05f;
+                    // The torso can finish the current step but cannot start another turn.
+                    if(n>change+18)failed|=planting||Mathf.Abs(Mathf.DeltaAngle(releaseYaw,yaw))>45;
+                    if(n==change+36)settledYaw=yaw;
+                    if(n>change+36)failed|=Mathf.Abs(Mathf.DeltaAngle(settledYaw,yaw))>1;
+                    if(n>change+50)failed|=speed>.05f;
                     return;
                 }
                 bool circle=name=="small-circle";
-                if(circle&&n>change+12)failed|=Mathf.Abs(speed-target)>.05f||turn>220;
+                if(circle&&n>change+32)failed|=Mathf.Abs(speed-target)>.08f||turn>245;
                 if(full==0&&speed>=target-.03f&&Vector2.Angle(delta,input)<(circle?25:3))full=(n-change)/60f;
             }
         }
 
-        void Walk23Result33(string name,Walk23Measure33 m,float target,int change){
+        void Weight134Result(string name,Weight134Measure m,float target,int change){
             bool release=name=="release-reversal",spot=name=="spot-90"||name=="spot-180";
-            bool pass= !m.failed&&m.off<=6&&m.back<=.05f&&m.first>0&&m.first<=2&&m.visible>0&&m.visible<=6;
+            bool zigzag=name=="zigzag";
+            // Allow a planted turn and cap backward drift independently.
+            bool pass= !m.failed&&m.off<=(zigzag?32:m.plant?23:8)&&m.back<=.14f&&m.first>0&&m.first<=(spot?48:9)&&m.visible>0&&m.visible<=2;
             if(change>0)pass&=Mathf.Abs(m.approach-target)<.05f;
-            if(!release)pass&=m.full>0;
-            if(name=="jog-turn-180")pass&=m.full>=.8f&&m.full<=1;
-            if(spot)pass&=m.peak>=360&&m.peak<=451&&m.firstTurn<m.peak*.6f;
+            if(zigzag)pass&=m.leftBank< -6&&m.rightBank>6;
+            else if(!release)pass&=m.full>0;
+            if(name=="jog-turn-180")pass&=m.full>=1.35f&&m.full<=2.25f;
+            if(spot)pass&=m.peak>=235&&m.peak<=347&&m.firstTurn<m.peak*.6f;
             pass&=m.plant==(release||name=="jog-turn-180"||name=="sprint-turn-180");
-            string full=release?"n/a":m.full>0?Move10F($"{m.full:F3}s"):"missed";
-            Move10Line(pass,Move10F($"walk23 {name} over25={m.off} back={m.back:F3}m full={full} first={m.first} visible={m.visible} peak={m.peak:F1}deg/s plant={m.plant}"));
+            string full=release||zigzag?"n/a":m.full>0?Move10F($"{m.full:F3}s"):"missed";
+            Move10Line(pass,Move10F($"walk23 {name} over25={m.off} back={m.back:F3}m full={full} first={m.first} visible={m.visible} peak={m.peak:F1}deg/s bank={m.leftBank:F1}/{m.rightBank:F1} plant={m.plant}"));
         }
 
         // 'warm' frames first; then sixteen pictures, 'every' frames apart, or with 0 spread over one stride.
@@ -142,13 +153,13 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             for(int i=0;i<40;i++)yield return null;
             var hip=activePerson.named["Bip01 Pelvis"];
-            var measure=new Walk23Measure33{previous=player,facing=bodyAngle*Mathf.Rad2Deg,pelvis=hip.position,rotation=hip.rotation};
+            var measure=new Weight134Measure{previous=player,facing=bodyAngle*Mathf.Rad2Deg,pelvis=hip.position,rotation=hip.rotation};
             var log=Walk23Head();int taken=0;float next=warm,phase0=-1;
             for(int n=0;n<frames;n++){
                 drive(n);
                 if(shotCamera)ReleaseCamera();
                 yield return end;
-                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,mover33.Planted,m10State==M10.Ground);
+                if(change>=0)measure.Sample(n,change,name,target,player,bodyAngle*Mathf.Rad2Deg,hip,m10InDir,Weight134Motion.Reversing,m10State==M10.Ground,Weight134Motion.Bank);
                 Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name+(step20Clip==null?"":"@"+step20Phase.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)),Walk23Held(folk9Gait.contact,folk9Left,folk9Right),m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
                 if(n<warm||taken>=Walk23Across){yield return null;continue;}
                 bool take;
@@ -165,7 +176,7 @@ namespace Amherst
             m10InDir=default;m10InRun=m10InJog=false;
             Walk23Save(name);
             File.WriteAllText(Path.Combine(TestFolder,"walk23-"+name+".csv"),log.ToString());
-            if(change>=0)Walk23Result33(name,measure,target,change);
+            if(change>=0)Weight134Result(name,measure,target,change);
             Debug.Log(Move10F($"AMHERST walk23 {name}: {taken} pictures, {frames} frames, ended at {m10Speed:F2} m/s, {m10State}"));
         }
         // Ground that rises steadily (steps: by treads) along a clear line.
@@ -197,19 +208,19 @@ namespace Amherst
             var side=new Vector2(-way.y,way.x);
             yield return Walk23Case("walk",lane,way,120,420,0,n=>Go(way,0));
             yield return Walk23Case("jog",lane,way,120,330,0,n=>Go(way,1));
-            yield return Walk23Case("sprint",lane,way,120,240,0,n=>Go(way,2));
+            yield return Walk23Case("sprint",lane,way,215,337,0,n=>Go(way,2));
             yield return Walk23Case("walk-start",lane,way,9,150,4,n=>Go(n>=10?way:default,0));
             yield return Walk23Case("jog-start",lane,way,9,120,3,n=>Go(n>=10?way:default,1));
             yield return Walk23Case("walk-stop",lane,way,128,300,4,n=>Go(n<130?way:default,0));
             yield return Walk23Case("jog-stop",lane,way,128,300,4,n=>Go(n<130?way:default,1));
             yield return Walk23Case("turn-90",lane,way,128,260,4,n=>Go(n<130?way:side,0));
             yield return Walk23Case("turn-180",lane,way,128,260,4,n=>Go(n<130?way:-way,0));
-            yield return Walk23Case("jog-turn-90",lane,way,98,220,3,n=>Go(n<100?way:side,1),100);
-            yield return Walk23Case("jog-turn-180",lane,way,98,220,4,n=>Go(n<100?way:-way,1),100);
-            yield return Walk23Case("sprint-turn-180",lane,way,118,235,7,n=>Go(n<120?way:-way,2),120,M10SprintSpeed*Skills16.SprintBoost);
-            yield return Walk23Case("spot-90",lane,side,0,100,3,n=>Go(way,1),0);
-            yield return Walk23Case("spot-180",lane+way,-way,0,100,3,n=>Go(way,1),0);
-            yield return Walk23Case("zigzag",lane,way,58,181,8,n=>Go(n<60?way:(way+((n-60)/24%2==0?side:-side)).normalized,1),60);
+            yield return Walk23Case("jog-turn-90",lane,way,98,260,5,n=>Go(n<100?way:side,1),100);
+            yield return Walk23Case("jog-turn-180",lane,way,98,255,6,n=>Go(n<100?way:-way,1),100);
+            yield return Walk23Case("sprint-turn-180",lane,way,223,520,12,n=>Go(n<225?way:-way,2),225,M10SprintSpeed*Skills16.SprintBoost);
+            yield return Walk23Case("spot-90",lane,side,0,145,4,n=>Go(way,1),0);
+            yield return Walk23Case("spot-180",lane+way,-way,0,165,5,n=>Go(way,1),0);
+            yield return Walk23Case("zigzag",lane,way,98,240,8,n=>Go(n<100?way:(way+((n-100)/24%2==0?side:-side)).normalized,1),100);
             yield return Walk23Case("small-circle",lane,way,0,121,8,n=>Go(Move10Turn(way,n*Mathf.PI/60)*.25f,1),0,M10JogSpeed*.25f);
             yield return Walk23Case("release-reversal",lane,way,98,170,3,n=>Go(n<100?way:n<118?-way:default,1),100);
             foreach(var area in new[]{move10Areas[1],move10Areas[0],new Vector2(-315,1608)}){

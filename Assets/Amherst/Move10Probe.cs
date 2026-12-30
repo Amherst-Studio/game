@@ -81,6 +81,10 @@ namespace Amherst
             }
             yield return Move10Visit(lane);
             Debug.Log(Move10F($"AMHERST move10 clear line {best:F0} m at ({lane.x:F1},{lane.y:F1}) heading {Heading(way):F2}"));
+            if(Valley.Has("-weight134Probe")){
+                yield return Weight134Probe(lane,way);
+                Time.captureDeltaTime=old;yield break;
+            }
             if(Valley.Has("-movePose")){
                 yield return Move10PoseFilms(lane,way);
                 Debug.Log($"AMHERST move10 probe done, fails {move10Fails}");
@@ -113,7 +117,7 @@ namespace Amherst
             var from=player;
             castHeld.Add(Key.W);yield return Move10Frames(45);
             float walk=m10Speed;
-            castHeld.Add(Key.LeftShift);yield return Move10Frames(60);
+            castHeld.Add(Key.LeftShift);yield return Move10Frames(105);
             float sprint=m10Speed;
             castTaps.Add(Key.Space);yield return null;castTaps.Clear();
             yield return Move10Frames(6);
@@ -125,15 +129,15 @@ namespace Amherst
         }
         IEnumerator Move10Speeds(Vector2 lane,Vector2 way){
             float bearing=Heading(way);
-            float[] wantSpeed={M10WalkSpeed,M10SprintSpeed};
+            float[] wantSpeed={M10WalkSpeed,M10SprintSpeed*Skills16.SprintBoost};
             for(int pass=0;pass<2;pass++){
                 Move10Put(lane,bearing);yield return Move10Frames(10);
                 m10InDir=way;m10InRun=pass==1;
                 float jog=0,reached=-1,top=0;var from=player;
-                int frames=pass==0?90:100;
+                int frames=pass==0?90:125;
                 for(int i=0;i<frames;i++){
                     yield return null;
-                    if(i==17)jog=m10Speed;
+                    if(i==35)jog=m10Speed;
                     if(reached<0&&m10Speed>=wantSpeed[pass]*.9f)reached=(i+1)/30f;
                     if(i>=frames-15)top+=m10Speed/15;
                 }
@@ -143,8 +147,8 @@ namespace Amherst
                 float distance=(player-at).magnitude;
                 string name=pass==0?"walk":"sprint";
                 Move10Line(Mathf.Abs(top-wantSpeed[pass])<wantSpeed[pass]*.05f,Move10F($"{name} speed {top:F2} m/s, 90% after {reached:F2} s"));
-                Move10Line(distance<(pass==0?.3f:2.6f)&&stop>0,Move10F($"{name} stopping distance {distance:F2} m in {stop:F2} s"));
-                if(pass==1)Move10Line(Mathf.Abs(jog-M10JogSpeed)<.25f,Move10F($"jog speed 0.6 s into Shift {jog:F2} m/s"));
+                Move10Line((pass==0?distance<.43f:distance>=3.2f&&distance<5.3f*Skills16.SprintBoost*Skills16.SprintBoost)&&stop>0,Move10F($"{name} stopping distance {distance:F2} m in {stop:F2} s"));
+                if(pass==1)Move10Line(Mathf.Abs(jog-M10JogSpeed)<.45f,Move10F($"jog speed 1.2 s into Shift {jog:F2} m/s"));
             }
         }
         // Press jump and follow it to the ground.

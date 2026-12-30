@@ -360,7 +360,7 @@ namespace Amherst {
                     game.FootSurface(b+mount.forward*.14f)-toeFloor:0;
                 lift+=foot.Anim128Lip(lip,dt)*Mathf.SmoothStep(0,1,lift/.03f);
                 bodyRise=lift>0?0:raise;
-                lift+=motion.move132Load.Move132Lift(grip);
+                lift+=guest==null&&game.Weight134OnFoot?game.Weight134Lift(side.sign,grip):motion.move132Load.Move132Lift(grip);
                 // The hero's shoe extends 14.79 mm below the bind origin. Correct the foot, leaving the hips alone.
                 bool step131Hero=(guest??game.activePerson).person.hero;
                 float step131Sole=step131Hero?.01479f*Stature27.HeroImport:.003f;
@@ -413,6 +413,7 @@ namespace Amherst {
             soles.sink=Folk9Foot.Sink(soles.sink,ref soles.sinkSpeed,Mathf.Max(left.settle,right.settle),dt);
             // Descend on a softer support knee. Leave the sampled ankle goals in place.
             rig.pelvis.position+=Vector3.up*(rise-soles.sink-.036f*Mathf.Abs(load.turn)-.085f*Mathf.Max(0,-load.grade));
+            if(!guest&&Weight134OnFoot)Weight134Load(rig,root,ref load);
             load.Move132Torso(rig,root);
             // A planted pivot can reach farther behind the body than a normal stride.
             float drop=Mathf.Max(Folk9Drop(rig.left,left.goal,soles.left.Planted?.17f:.11f),
@@ -420,6 +421,7 @@ namespace Amherst {
             var hip=rig.pelvis.position;
             hip.y-=soles.Anim124Drop(drop,dt,0);
             hip=motion.Move132Hip(hip);
+            if(!guest&&Weight134OnFoot)hip+=Weight134Hip(root);
             rig.pelvis.position=hip;
             float hipRise=hip.y-soles.anim125HipY;
             soles.anim125HipY=hip.y;

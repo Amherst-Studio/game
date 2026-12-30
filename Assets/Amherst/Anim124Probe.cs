@@ -143,12 +143,14 @@ namespace Amherst
             bool spot=turn!=0,idle=name=="idle",reverse=name=="reverse";
             bool freeLook=spot&&turn*Mathf.Deg2Rad<=1.9f,held=true;
             sample.Read(activePerson,step20,folk9Left,folk9Right,anim128Player);
-            // Use the stick radius that requests a walk through Move33.Demand.
-            Vector2 stick=way*(jog||terrain?1:Move33.Walk/Move33.Jog);
+            // A partial stick requests walking speed.
+            Vector2 stick=way*(jog||terrain?1:M10WalkSpeed/M10JogSpeed);
             int gap=spot?Mathf.Max(4,turn/18+1):terrain?18:7;
             bool ground=true;
             float move132Push=0,move132Brake=0,move132Grade=0,move132Turn=0;
             int move132Plants=0,move132First=-1,move132Frame=Time.frameCount;
+            var hip=activePerson.pelvis.position;
+            int transfer=-1;
             for(int n=0;n<(idle?750:spot?155:stop+135);n++){
                 if(spot)heading=startYaw+turn*Mathf.Deg2Rad;
                 else{
@@ -157,6 +159,8 @@ namespace Amherst
                 }
                 yield return end;
                 if(spot&&(freeLook||n<34))held&=Mathf.Abs(Angle(startYaw,bodyAngle))<.01f;
+                if(transfer<0&&Weight134Motion.Active&&(activePerson.pelvis.position-hip).sqrMagnitude>6.25e-8f)
+                    transfer=Time.frameCount-move132Frame;
                 if(first==0&&(player-origin).sqrMagnitude>1e-8f){
                     first=n+1;move132First=Time.frameCount-move132Frame;
                 }
@@ -177,7 +181,7 @@ namespace Amherst
             sample.Anim128Report(name);
             Anim124Sheet(name);
             float yaw=Mathf.Abs(Angle(startYaw,bodyAngle)*Mathf.Rad2Deg);
-            bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&first<=2;
+            bool ok=idle||freeLook?first==0:spot?Mathf.Abs(turn-yaw)<2&&sample.steps>=2&&first==0:first>0&&transfer>=0&&transfer<=1;
             ok&=held;
             const int restart=4*(int)Step20.Stop+(int)Step20.Start;
             if(reverse)ok&=sample.changes[restart]>0;
@@ -200,10 +204,10 @@ namespace Amherst
             Move10Line(ok&&ground&&taken==8&&sample.Plants>=2&&sample.Slip<=(reverse?10:terrain?30:20),
                 Move10F($"anim124 {name} first={first} yaw={yaw:F1} steps={sample.steps} plants={sample.Plants} worst slide={sample.Slip:F2} mm peak={sample.peak:F2} degrees/frame ground={ground}"));
             if(spot||idle)yield break;
-            bool weighted=move132First>=0&&move132First<=1&&move132Push>1&&move132Brake< -1;
+            bool weighted=transfer>=0&&transfer<=1&&move132First>=0&&move132First<=8&&move132Push>1&&move132Brake< -1;
             if(reverse)weighted&=move132Plants>0&&move132Turn>.25f;
             if(terrain)weighted&=name=="downhill"?move132Grade<-.035f:move132Grade>.035f;
-            Move10Line(weighted,Move10F($"move132 {name} command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, grade {move132Grade:F3}"));
+            Move10Line(weighted,Move10F($"move132 {name} load {transfer} frames, command to displacement {move132First} frames ({move132First*1000f/60:F2} ms simulated), lean {move132Push:F2}/{move132Brake:F2} deg, hip turn {9*move132Turn:F2} deg, held frames {move132Plants}, grade {move132Grade:F3}"));
         }
 
         IEnumerator Move132Recovery(Vector2 lane,Vector2 way){
@@ -227,7 +231,7 @@ namespace Amherst
             float peak=anim128Player.move132Load.breath;
             yield return Move10Frames(180);
             float rest=anim128Player.move132Load.breath;
-            Move10Line(first>=0&&first<=1&&run>23&&peak>.12f&&rest<peak*.5f,
+            Move10Line(first>=0&&first<=8&&run>23&&peak>.12f&&rest<peak*.5f,
                 Move10F($"move132 sprint command to travel {first} frames ({first*1000f/60:F2} ms simulated), distance {run:F2} m, breath {peak:F3} to {rest:F3}"));
 
             Move10Put(lane,Heading(way));folk9Traveler=-1;
