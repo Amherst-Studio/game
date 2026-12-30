@@ -286,10 +286,7 @@ namespace Amherst
                             if(gap<head){
                                 head=gap;closest=angle;
                                 // Keep the measured frame. Replaying the angle would change the driver's idle pose.
-                                var saved=RenderTexture.active;
-                                RenderTexture.active=auditTarget;
-                                side124.ReadPixels(new Rect(0,0,side124.width,side124.height),0,0,false);
-                                RenderTexture.active=saved;
+                                ReadPicture(auditTarget,side124);
                             }
                         }else{
                             Height27Span(rig.body,out var top,out _);
