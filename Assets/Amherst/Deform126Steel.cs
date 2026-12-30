@@ -69,7 +69,12 @@ namespace Amherst
                 if(front&&p.y<dent152Radius*2+.08f&&z>dent152Axle){
                     float overlap=Dent152Ramp((x-dent156InnerTread+.22f)/.22f)*Dent152Ramp((dent152Radius*2+.08f-p.y)*6);
                     float travel=Math.Max(0,z-dent152Axle-dent152Radius-.045f);
-                    d.z+=overlap*Math.Max(0,-d.z-travel);
+                    // A hard stop flattens adjacent ribs onto one plane. Compress the rail along its length.
+                    float span157=Math.Max(.01f,stop-.045f);
+                    float crush157=Math.Min(depth,.55f*span157)*Unit(travel/span157);
+                    float load157=Dent152Ramp((depth-.23f)/.17f)*(1-corner);
+                    float limited=Math.Min(-d.z,travel);
+                    d.z+=overlap*(-d.z-limited+(limited-crush157)*load157);
                 }
             }
             float side=p.x<0?-1:1;

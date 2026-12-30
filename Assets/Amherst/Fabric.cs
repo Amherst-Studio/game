@@ -747,7 +747,9 @@ namespace Amherst {
             }
         }
         double FabricStream(Vector3 eye,double from){
-            if((eye-fabricEye).sqrMagnitude>100*100)fabricHurry=Mathf.Max(fabricHurry,30);
+            // Save the catch-up budget for ground jumps.
+            if(host!=null&&host.Flying44)fabricHurry=0;
+            else if((eye-fabricEye).sqrMagnitude>100*100)fabricHurry=Mathf.Max(fabricHurry,30);
             fabricEye=eye;
             var home=new Vector2Int(Mathf.FloorToInt(eye.x/144),Mathf.FloorToInt(-eye.z/144));
             double until=from+(fabricHurry>0?2:1.2);

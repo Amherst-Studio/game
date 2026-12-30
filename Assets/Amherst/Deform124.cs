@@ -190,7 +190,7 @@ namespace Amherst
         }
         static float Deform124ReadMm(byte[] bytes,int i)=>(short)(bytes[i]|bytes[i+1]<<8)*.001f;
         enum Deform129Step { Queue,Prepare,Solver,Bend,Store,Refit,First,Bind,Cut,Plates,Positions,Normals,Tangents,
-            Indices,Layers,Drop,Paint,Tiles,Dispatch,Fleet,Impact,Count }
+            Indices,Layers,Drop,Drop157Mesh,Drop157Box,Drop157Wake,Paint,Tiles,Dispatch,Fleet,Impact,Count }
         partial void Deform129Mark(Deform129Step step);
         void Deform124Start(Deform124Worker w,int index){
             var e=deform124Queue[index];deform124Queue.RemoveAt(index);
@@ -395,6 +395,7 @@ namespace Amherst
                 if(w.cutNeeded126&&Deform126Upload(w,body,step)){
                     if(step==0&&w.cut126.black.Length>0||step==6&&w.cut126.deform127Glass.Length>0||step==8&&w.cut126.dent152Steel.Length>0)
                         w.dent156LayerFrame=Time.frameCount;
+                    if(w.deform129Piece!=null)w.dent156LayerFrame=Time.frameCount;
                     if(w.deform127Sent==0)w.cursor++;
                     return true;
                 }

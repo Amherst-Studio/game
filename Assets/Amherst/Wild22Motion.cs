@@ -108,7 +108,9 @@ namespace Amherst
                 var p = WildMap22(b.feet);
                 var n = WildSense22(p, true);
                 var route = WildMap22(g.reverse ? b.a : b.b) - p;
-                if (g.site.crossing ? g.mind == WildMind22.Stay || n.unsafeRoad || !n.approaching :
+                // A driver who brakes during the freeze can leave the crossing clear.
+                if (g.site.crossing ? g.mind == WildMind22.Stay || n.unsafeRoad ||
+                    (!n.approaching && g.mind != WildMind22.Early) :
                     Vector2.Dot(n.threat, route) < 0)
                 {
                     var tile = town.Tile(p);
