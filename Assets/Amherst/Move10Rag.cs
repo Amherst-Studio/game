@@ -81,6 +81,10 @@ namespace Amherst
         void Weight134Prepare(int slice){
             switch(slice){
                 case 0:
+                    // Mono compiles the timed wrapper separately from the first jump search.
+                    Move10Compile56((Func<Vector2,bool,bool>)Move10Plan1);
+                    Move10Compile56((Func<Vector2,float,bool>)Move10Wall);
+                    Move10Compile56((Func<Vector2,float,float>)Move10Reach);
                     Move10Compile56((Weight134InputCall)Weight134Control);
                     Move10Compile56((Weight134EffortCall)Weight134Breathe);
                     Move10Compile56((Weight134EffortCall)Weight134EffortNow);
@@ -89,6 +93,9 @@ namespace Amherst
                     Move10Compile56((Action)Weight134Fall);
                     break;
                 case 1:
+                    Move10Compile56((Action<string,Vector3>)PlayerBody76);
+                    Move10Compile56((Func<int,int,bool,string,Vector3,bool>)Body76);
+                    Move10Compile56((Func<string,int,Voice76.Line76>)NextBody76);
                     Move10Compile56((Func<Vector2,bool,Valley.Ground>)GroundKind);
                     Move10Compile56((Func<Valley.Ground,Weight134Surface>)Weight134Material);
                     Move10Compile56((Weight134TreadCall)town.Weight134Run);

@@ -96,14 +96,14 @@ namespace Amherst
         void Weight134Hurdle(Solid8Shape shape,Vector2 wish,float speed){
             if(!m10InRun||m10InDir==default||speed<2.4f||Weight134VaultWait>0||Weight134Order.Taking||
                 Weight134Motion.Recovering||Weight134Motion.Falling||BoltwoodBelow||floor!=null||
-                shape.dead||shape.walk<=0||shape.y1<m10Y+M10Step||shape.y0>m10Y+1.15f||
+                shape.dead||shape.walk<=0||shape.y1<m10Y+M10Step||shape.y0>m10Y+Vault144Height||
                 !Move10Climbable(shape)||!Move10Near56(shape,player,1.28f))return;
             float lead=Mathf.Min(1.22f,.29f+.116f*speed);
             var ahead=player+wish*lead;
             float gap=shape.Distance(player,out var normal);
             if(gap<0||gap>lead||Vector2.Dot(normal,wish)>-.66f||shape.Distance(ahead,out _)>.045f)return;
-            float rise=Move10Height(shape,player+wish*(gap+.03f))-m10Y;
-            if(rise>M10Step&&rise<=1.15f)Weight134Order.Plan(Weight134Map(wish),true);
+            float top=Move10Height(shape,player+wish*(gap+.03f));
+            if(top>m10Y+M10Step&&top<=m10Y+Vault144Height)Weight134Order.Plan(Weight134Map(wish),true);
         }
 
         float Weight134Lower=>Weight134Order.Low;

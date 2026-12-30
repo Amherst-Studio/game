@@ -67,7 +67,9 @@ namespace Amherst
                 var root=rig.body;
                 var at=root.position;
                 var turn=root.rotation;
-                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16;
+                // Record the solved vault for landing. A toe speed limit would pull the palm off the wall.
+                bool cut=frame!=Time.frameCount-1||dt>.25f||(at-rootAt).sqrMagnitude>16||
+                    sampleOnly&&rig==Weight134Game.activePerson&&Weight134Game.Vault144Plant;
                 // Leaving a direct sample can keep the Free action key, including the last swimming stroke.
                 bool returning=!sampleOnly&&Weight134Direct;
                 bool placed=sampleOnly||Weight134Direct;

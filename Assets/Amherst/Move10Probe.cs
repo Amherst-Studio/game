@@ -301,7 +301,7 @@ namespace Amherst
         IEnumerator Move10Do(Move10Spot spot,bool[] ok){
             Move10Put(spot.start,Heading(spot.dir));
             Pose(1);yield return Move10Frames(8);
-            int v=m10Vaults+m10Mantles,resets=m10Resets;
+            int v=m10Vaults+m10Mantles,resets=m10Resets,refusals=m10Refusals,jumps=m10Jumps;
             m10InDir=spot.dir;m10InJump=true;
             yield return null;
             m10InDir=default;
@@ -319,6 +319,10 @@ namespace Amherst
             }
             ok[0]=started&&m10State==M10.Ground&&m10Resets==resets&&!Move10House(player,0)
                 &&(player-spot.centre).magnitude<.6f&&Move10Legal(player,m10Y);
+            if(!ok[0]){
+                string reason=m10Refusals>refusals?m10Why:"none";
+                Debug.Log(Move10F($"AMHERST move10 climb detail started={started} jump={m10Jumps>jumps} refusal={reason} state={m10State} resets={m10Resets-resets} targetError={(player-spot.centre).magnitude:F3} house={Move10House(player,0)} legal={Move10Legal(player,m10Y)}"));
+            }
         }
         IEnumerator Move10Climbs(){
             yield return Move10FindSpots();

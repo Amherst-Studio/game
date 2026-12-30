@@ -776,7 +776,7 @@ namespace Amherst
             }
             float depth=far<0?9:far-near;
             var edge=player+f*near;
-            bool low1=rise<=1.15f,thin=depth<=(car>0?2.35f:1.1f);
+            bool low1=peak<=y+Vault144Height,thin=depth<=(car>0?2.35f:1.1f);
             if(far>0&&thin&&(low1||depth<.3f)){
                 for(float beyond=.4f;beyond<=1.05f;beyond+=.2f){
                     var b=player+f*(far+beyond);
