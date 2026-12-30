@@ -125,29 +125,10 @@ void WoodSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
     out float3 albedo, out float3 n, out float smoothness, out float alpha,
     out float threshold, out float3 through, out float3 specular)
 {
-    // Both meshes sample the same grain where they overlap, even on a slope.
-    bool root = uv.x < -1.;
     float3 up = SafeNormalize(normalWS);
-    float3 origin = TransformObjectToWorld(float3(0,0,0));
-    float width = max(.01,length(TransformObjectToWorldDir(float3(1,0,0),false)));
-    float foot = root ? 1. : (band.x > 0. ? 1. - smoothstep(.38,.78,(world.y-origin.y)/width) : 0.);
-    float3 q = float3(world.x-origin.x,world.y,world.z-origin.z) / width;
-    float3 axis = float3(.8,0,.6), rise = float3(-.36,.8,.48);
-    float2 grain = float2(dot(q,axis),dot(q,rise))*band.x;
-    float2 coord = root ? grain : uv.xy;
-    albedo = (SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, coord) * tint).rgb;
-    float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,coord),scale);
+    albedo = (SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint).rgb;
+    float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + up * ts.z);
-    if (foot > 0.)
-    {
-        if (!root)
-        {
-            albedo = lerp(albedo,(SAMPLE_TEXTURE2D(atlas.tex,atlas.samplerstate,grain)*tint).rgb,foot);
-            ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,grain),scale);
-        }
-        float3 relief = axis*ts.x + rise*ts.y;
-        n = SafeNormalize(lerp(n,up*ts.z + relief - up*dot(up,relief),foot));
-    }
     if (band.w > 1.5)
     {
         float depth = smoothstep(16.,94.,distance(world,GetCameraPositionWS()));
@@ -156,13 +137,6 @@ void WoodSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 b
         specular = lerp(.018,.009,depth);
     }
     else specular = .04;
-    if (root)
-    {
-        float2 p = world.xz*19.;
-        float flecks = sin(p.x+sin(p.y*2.3)) + cos(p.y*1.7+sin(p.x*3.1)) + .55*sin(dot(p,float2(4.3,5.6)));
-        float moss = smoothstep(.58,.91,up.y)*smoothstep(.9,1.85,flecks)*smoothstep(.22,.46,uv.y);
-        albedo = lerp(albedo,albedo*float3(.61,1.22,.43),moss);
-    }
     smoothness = gloss;
     alpha = 1;
     threshold = 0;
