@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,10 +8,69 @@ namespace Amherst {
     public sealed partial class Homecoming {
 #if ENABLE_MONO
         delegate void Hitch131Slide(float dt,float range,bool onFoot,ref Vector2 pivot,ref Vector2 offset,out float tight);
-        delegate void Move132Shoulder(float dt,float range,float tight,ref Vector3 eye);
-        delegate void Move132Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
         delegate void Move132Steady(float dt,ref Vector3 eye);
         delegate void Move132Out(Vector2 player,ref Vector3 eye);
+        delegate void Perf132Weight(CastRig rig,Transform root,float speed,float clock,float dt,ref Folk9Foot left,ref Folk9Foot right,float carry);
+        delegate void Perf132Foot(BodySide side,FootTarget target,Quaternion facing,ref Folk9Foot foot,float rise,float dt);
+        delegate Vector3 Perf132Goal(bool left,Vector3 goal,in Folk9Foot foot,float floor);
+        delegate Quaternion Perf132Turn(bool left,Quaternion target,in Folk9Foot foot);
+        delegate void Perf132Aim(Vector3 feet,float range,ref Vector3 eye,ref Vector3 aim);
+        delegate void Perf132Shoulder(float dt,float range,float tight,ref Vector3 eye);
+        delegate void Perf132Porch(Vector2 at,float deck,float range,ref Vector3 eye,ref Vector3 aim);
+
+        // Mono compiles callees separately. Keep the first foot solve off the exit frame.
+        void Perf132Feet(){
+            Move10Compile56((Action<Folk9Library.Set,Folk9Pose,float>)Move10OverStride);
+            Move10Compile56((Perf132Weight)anim124Weight.Apply);
+            Move10Compile56((Func<Folk9Body,int,float,float,byte,bool,byte>)anim128Player.Apply);
+            Move10Compile56((Func<CastRig,Transform,Quaternion>)anim128Player.Step131Stance);
+            Move10Compile56((Perf132Goal)anim128Player.Step131Goal);
+            Move10Compile56((Perf132Turn)anim128Player.Step131Rotation);
+            Move10Compile56((Perf132Foot)SetFoot);
+            Move10Compile56((Action<CastRig>)FootHooks);
+            Move10Compile56((Action<CastRig>)SkipGesture);
+            Move10Compile56((Action<CastRig,float>)Hold14);
+            typeof(FootTarget).GetConstructor(new[]{typeof(Homecoming),typeof(BodySide),typeof(CastRig),
+                typeof(float),typeof(Anim128Motion)})?.MethodHandle.GetFunctionPointer();
+        }
+        void Perf132Board(){
+            Move10Compile56((Action)activePerson.steps48.Clear48);
+            motion52.Perf132Door();
+        }
+        void Perf132Prepare(Action prepare){
+#if AMHERST_TESTS
+            ulong before=Perf132State();
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            prepare();
+#if AMHERST_TESTS
+            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            perf132WarmMs+=ms;
+            perf132PeakMs=Math.Max(perf132PeakMs,ms);
+            if(before!=Perf132State())perf132Changed=true;
+            perf132Groups++;
+#endif
+        }
+        // Prepare the lens queries without seeding the slide or moving the camera.
+        void Perf132View(){
+            Move10Compile56((Action<Vector2,float,List<WorldData.Footprint>,List<Vector3>>)town.NearObstacles);
+            Move10Compile56((Func<WorldData.Footprint,Vector2,Vector2,float,bool,float>)town.CameraHit);
+            Move10Compile56((Func<Vector2,Vector2,float,float>)Room);
+            Move10Compile56((Func<Vector2,Vector2,float,bool>)Screened);
+            Move10Compile56((Func<float,Vector2,Vector2,float,float,float>)ShoulderWish32);
+            Move10Compile56((Func<Vector2,Vector2,float,float,bool>)ShoulderOpen32);
+            Move10Compile56((Func<Vector2,bool>)ShoulderFree);
+            Move10Compile56((Perf132Shoulder)OverShoulder);
+            Move10Compile56((Func<float,Vector3,Vector3>)Shelter28Eye);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)GalleryRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.RidgeRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float,float>)Neighborhood.EastRange);
+            Move10Compile56((Func<Vector2,Vector2,float,float>)Store30.CameraRange);
+            Move10Compile56((Perf132Aim)GalleryAim);
+            Move10Compile56((Perf132Aim)Neighborhood.RidgeAim);
+            Move10Compile56((Perf132Aim)Neighborhood.EastAim);
+            Move10Compile56((Perf132Porch)HawthornAim);
+        }
 #endif
         // Prepare both sides of the door without changing vehicles or generating input.
         internal System.Collections.IEnumerator Hitch131Door(){
@@ -26,6 +87,8 @@ namespace Amherst {
             Move10Compile56((System.Action<float>)Anim124Look);
             Move10Compile56((System.Action<float>)Folk9Turn);
             yield return null;
+            Perf132Prepare(Perf132Feet);
+            yield return null;
             Move10Compile56((System.Action)Board18Start);
             Move10Compile56((System.Action<CastRig,float>)Board18Pose);
             Move10Compile56((System.Action<bool,Cars18Body,bool,Transform,Vector3,Quaternion,Vector3,int>)motion52.Begin);
@@ -35,19 +98,17 @@ namespace Amherst {
             Move10Compile56((System.Action)Board18Camera);
             if(townAudio!=null)Move10Compile56((System.Action<Vector3,string,float,float>)townAudio.CarDoor23);
             yield return null;
+            double perf132Start=Time.realtimeSinceStartupAsDouble;
+            Perf132Prepare(Perf132Board);
+            if(Time.realtimeSinceStartupAsDouble-perf132Start>=.003)yield return null;
+            Perf132Prepare(Perf132View);
+            yield return null;
             Move10Compile56((Hitch131Slide)SlideCamera);
-            Move10Compile56((System.Func<float,Vector2,Vector2,float,float,float>)ShoulderWish32);
             Move10Compile56((System.Func<float,float,float,float>)Passage);
-            Move10Compile56((System.Func<Vector2,Vector2,float,bool>)Screened);
             Move10Compile56((System.Func<Vector2,bool>)Cornered);
             yield return null;
-            Move10Compile56((Move132Shoulder)OverShoulder);
             Move10Compile56((Move132Steady)SteadyCamera);
-            Move10Compile56((System.Func<float,Vector3,Vector3>)Shelter28Eye);
             Move10Compile56((Move132Out)Store30.CameraOut);
-            Move10Compile56((Move132Aim)GalleryAim);
-            Move10Compile56((Move132Aim)Neighborhood.RidgeAim);
-            Move10Compile56((Move132Aim)Neighborhood.EastAim);
             yield return null;
             Move10Compile56((System.Action<float>)FinishWalkCamera);
             Move10Compile56((System.Action<float,bool>)Guns27Camera);
@@ -121,6 +182,7 @@ namespace Amherst {
         }
         static void EastRearAim(Vector2 p,float feet,float range,float pitch,ref Vector3 eye,ref Vector3 aim){
 #if AMHERST_TESTS
+            Hitch36.Current?.Perf132Mark(3);
             Load13.Hitch131Step(Load13.Hitch131Walker,Load13.Hitch131View);
             Load13.Hitch131Step(Load13.Hitch131Soles,Load13.Hitch131View);
 #endif
