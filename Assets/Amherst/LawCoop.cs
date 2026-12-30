@@ -8,6 +8,7 @@ namespace Amherst
     {
         // The common runner supplies the connections, delayed transport, stages,
         // bandwidth check, leave/rejoin and final teardown.
+        static bool heat132Late;     // the crowd arrives before the first word of the police
         int Coop29LawCar(int seat,float reach){
             var at=seat==0?player:coop16Guests[seat].map;
             for(int i=0;i<street13Cops.Length;i++){
