@@ -67,7 +67,9 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     {
         float2 root145 = TransformObjectToWorld(float3(0,0,0)).xz;
         float seed145 = frac(dot(root145,float2(.75487767,.56984029)));
-        albedo *= lerp(float3(.71,.81,.87),float3(1.13,1.08,.88),seed145);
+        // Vary brightness in linear light. A few crowns lean toward yellow.
+        float warm147 = frac(dot(root145,float2(.317,.823))) - .5;
+        albedo *= lerp(.74,1.26,seed145) * float3(1.+.11*warm147,1.,1.-.13*warm147);
     }
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);

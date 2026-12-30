@@ -8,6 +8,11 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         internal bool Plants145Ready=>grass18!=null&&under18!=null&&grass18.late>16&&under18.late>16;
 
+        internal string Plants147Status(Vector2 eye){
+            var cell=WorldData.Cell(eye);
+            return $"queued={Queued} cell={cell} floors={FabricFloorsReady(cell)} beds={cellBeds.ContainsKey(cell)} grass={grass18?.late} under={under18?.late}";
+        }
+
         internal void Plants145Sample(string view){
             void Read(Plants18 pass,string name,string parts){
                 if(view!=null){
@@ -15,7 +20,11 @@ namespace Amherst {
                     if(frames==0)throw new InvalidOperationException("No plant draws for "+view);
                     Debug.Log(FormattableString.Invariant($"PLANTS145 {view} {name} high={pass.lush} frames={frames} instances={pass.plants145Instances/frames} {parts}={pass.plants145Parts/frames} calls={pass.plants145Calls/(double)frames:F1} cpuMs={pass.plants145Ms/frames:F3}"));
                 }
-                pass.plants145Frames=pass.plants145Calls=0;
+                if(view=="quad"&&pass==grass18){
+                    Debug.Log($"PLANTS147 quad mown tufts in nearby patches per frame={pass.plants147Lawn/pass.plants145Frames}");
+                    if(pass.plants147Lawn==0)throw new InvalidOperationException("No nearby mown grass at the quad");
+                }
+                pass.plants147Lawn=pass.plants145Frames=pass.plants145Calls=0;
                 pass.plants145Instances=pass.plants145Parts=0;
                 pass.plants145Ms=0;
             }
@@ -63,9 +72,10 @@ namespace Amherst {
                 int quiet=0;
                 while(quiet<30&&Time.realtimeSinceStartupAsDouble<timeout){
                     yield return null;
-                    quiet=town.Queued==0&&town.Resident(WorldData.Cell(aim))&&town.Plants145Ready?quiet+1:0;
+                    // Distant retirements don't affect the plants in the shot.
+                    quiet=town.Resident(WorldData.Cell(eye))&&town.Resident(WorldData.Cell(aim))&&town.Plants145Ready?quiet+1:0;
                 }
-                Require(quiet==30,"plants145 streaming timeout "+name);
+                if(quiet<30)Require(false,"plants145 streaming timeout "+name+" "+town.Plants147Status(eye));
                 // Let newly uploaded plants finish growing before measuring.
                 yield return new WaitForSeconds(.75f);
                 town.Plants145Sample(null);

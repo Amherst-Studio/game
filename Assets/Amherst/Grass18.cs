@@ -75,7 +75,7 @@ namespace Amherst {
             long sent,weightSum;
             double msSum,worst,buildWorst;
 #if AMHERST_TESTS
-            internal int plants145Frames,plants145Calls;
+            internal int plants145Frames,plants145Calls,plants147Lawn;
             internal long plants145Instances,plants145Parts;
             internal double plants145Ms;
 #endif
@@ -395,7 +395,7 @@ namespace Amherst {
                     bool lawn=this==town.grass18&&kind==Grass9Mown;
                     if(lush){
                         // Spend distant subpixel blades on close fans and woodland edges.
-                        if(lawn)limit=25;
+                        if(lawn)limit=23;
                         if(fern)limit=39;
                         if(this==town.under18&&kind==Branch40)limit=22;
                         if(this==town.under18&&kind==Sapling40)limit=38;
@@ -405,7 +405,7 @@ namespace Amherst {
                     // Sparse wood still needs a low first rank to grow near its outer limit.
                     bool wood=this==town.under18&&kind>=Sapling40;
                     int ranks=wood?8:all;
-                    float fullRange=lawn&&lush?.12f:hold;
+                    float fullRange=lawn&&lush?.18f:hold;
                     int n=Mathf.Min(all,Mathf.CeilToInt(Keep(Mathf.Max(0,gap/limit-fullRange)/(1-fullRange))*gfx15Thin/4f*1.12f*ranks));
                     if(n<=0)continue;
                     float blend=wood?(Valley.Hash01(patch.key.x,patch.key.y,410+kind)<.5f?0:1):gap>farMesh?1:0;
@@ -427,6 +427,7 @@ namespace Amherst {
                         patch.props.SetVector(rangeId,new Vector4(patch.first[kind],ranks,grown*scale,limit));
                         Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
 #if AMHERST_TESTS
+                        if(lawn&&gap<12)plants147Lawn+=n;
                         plants145Calls++;
                         plants145Instances+=n;
                         plants145Parts+=(long)n*weight[id];
@@ -580,6 +581,9 @@ namespace Amherst {
         void Grass18Place(Vector2Int key,Vector2Int cell){
             var square=grass18Square;
             Grass9Make(square,key,cell);
+            var road147=square.plants147Road;
+            var center147=(Vector2)key*4+Vector2.one*2;
+            var outward147=(center147-road147.point).normalized;
             for(int n=0;n<square.count;n++){
                 ref var clump=ref square.clumps[n];
                 var m=clump.m;
@@ -587,6 +591,11 @@ namespace Amherst {
                 // The shear of Grass9Put, back in world axes.
                 float slopeX=m.m10*m.m00+m.m12*m.m02,slopeZ=m.m10*m.m20+m.m12*m.m22,high=m.m11;
                 float density=1;
+                if(grass18.lush&&kind==Grass9Woods){
+                    var p=new Vector2(m.m03,-m.m23);
+                    float depth=road147.distance-road147.width+Vector2.Dot(p-center147,outward147);
+                    high*=1+2.9f*Plants147Edge(p,depth);
+                }
                 if(grass18.lush&&(kind==Grass9Verge||kind==Grass9Field)){
                     var p=new Vector2(m.m03,-m.m23);
                     var tile=square.tile;

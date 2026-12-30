@@ -44,7 +44,9 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     float stand=0.;
     if(group>0.){
         stand=Grass9Noise(tuft.place.xz*.77+23.);
-        alive*=lerp(1.,smoothstep(.43,.62,stand+.24*(seed-.5)),group);
+        // Tall roadside stands already have clearings from the ground mask.
+        float drift=smoothstep(1.15,2.8,tuft.shape.z);
+        alive*=lerp(1.,smoothstep(.43,.62,stand+.24*(seed-.5)+.19*drift),group);
     }
     float3 tint=Page18(p,page,cell,wetTint);
     float green=Green18(tint);
@@ -68,7 +70,11 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         // Clumps about half a metre across, on a slower swell: not one even nap.
         if(group==0.) stand=Grass9Noise(p*.4);
         float tall=.45+1.05*smoothstep(.25,.75,Grass9Noise(p*1.9+3.))+.45*(stand-.5);
-        if(kind==0.) tall=lerp(tall,clamp(.59+.91*tall,.86,1.84),_Plants18.z);
+        if(kind==0.){
+            float closeLawn=_Plants18.z*(1.-smoothstep(8.,12.,d));
+            tall=lerp(tall,clamp(.59+.91*tall,.86,1.84),_Plants18.z)*(1.+.22*closeLawn);
+            wide*=1.+.18*closeLawn;
+        }
         offset*=float3(1,tall*tuft.shape.z,1)*alive;
         float2 push; float squash;
         Bend18(root,offset.y,t,rand,kind==2.?1.5:1.1,push,squash);

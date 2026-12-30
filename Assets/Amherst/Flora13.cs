@@ -70,7 +70,8 @@ namespace Amherst {
                 else if(stand<.48f)k=Burning13;
             }
             Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n,
-                fitted:tree.yardRoot&&tree.species>=18);
+                fitted:tree.yardRoot&&tree.species>=18,
+                wild:!tree.yardRoot&&tree.model13==Evergreen13&&tree.brushRange==157);
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.
         void Flora13Bed(int brush,Vector2 p,in Matrix4x4 m,float d){

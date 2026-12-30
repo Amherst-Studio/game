@@ -168,6 +168,10 @@ namespace Amherst
             return t;
         }
         static float Noise(float x,float y)=>Mathf.PerlinNoise(x+913.7f,y+871.3f);
+        // Match the green floor to the clumps above it without another control map.
+        internal static float Plants147Band(float gap)=>Mathf.InverseLerp(.7f,5.8f,gap)*Mathf.InverseLerp(11,8,gap);
+        internal static float Plants147Drift(Vector2 p)=>Plants147Drift(Noise(p.x*.14f,p.y*.14f),Noise(p.x*.5f,p.y*.5f));
+        static float Plants147Drift(float broad,float detail)=>Step(.35f,.61f,.74f*broad+.26f*detail);
         static float Step(float from,float to,float v){v=Mathf.Clamp01((v-from)/(to-from));return v*v*(3-2*v);}
         static float Mean(byte[] page,int q,int row,int step)=>(page[q]+page[q+step]+page[q+row]+page[q+row+step])*.25f;
 
@@ -175,6 +179,7 @@ namespace Amherst
         internal struct Sources{
             internal float forms;
             internal Neighborhood roadside125Town;
+            internal WorldData.Tile plants147Tile;
             internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
             internal Vector2[] view133Approach;
@@ -275,6 +280,10 @@ namespace Amherst
                 if(!any)return;
                 Array.Clear(surface32,0,surface32.Length);
             }
+            // Reuse the nearest road across each four-meter planting square.
+            Span<Vector3> roads147=stackalloc Vector3[36];
+            int row147=-1;
+            ulong known147=0;
             bool campus139=!physicsOnly&&s.roadside125Town?.Data.groundwork?.View139Wear(origin,ref view139Wear)==true;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
@@ -478,6 +487,20 @@ namespace Amherst
                     // Overlapping, differently oriented stands break up the half-meter survey grid.
                     float damp=Noise(.19f*mx+.13f*mz,.19f*mz-.13f*mx);
                     float moss=.66f*Step(.49f,.71f,damp+.36f*(detail-.5f));
+                    if(s.plants147Tile!=null&&!water&&!path&&bed==0&&mat>0){
+                        int col=Math.Min(35,x>>3),rowIndex=Math.Min(35,z>>3);
+                        if(row147!=rowIndex){row147=rowIndex;known147=0;}
+                        if((known147&(1UL<<col))==0){
+                            var center=origin+new Vector2(col*4+2,rowIndex*4+2);
+                            var road=s.roadside125Town.Data.Nearest(s.plants147Tile,center);
+                            var dir=(center-road.point).normalized;
+                            roads147[col]=new Vector3(dir.x,dir.y,road.distance-road.width);
+                            known147|=1UL<<col;
+                        }
+                        var line=roads147[col];
+                        float depth=line.z+line.x*(x*.5f-col*4-2)+line.y*(z*.5f-rowIndex*4-2);
+                        moss=Mathf.Lerp(moss,.84f,Plants147Band(depth)*Plants147Drift(broad,detail)*.83f);
+                    }
                     float humus=.63f*Step(.44f,.68f,broad+.44f*(detail-.5f))*(1-moss);
                     float turf=open-mat;
                     // Terrain Lit restores the sum of the weights after lighting. Keep the leaf detail in deep shade.
@@ -916,7 +939,7 @@ namespace Amherst
 
         GroundCut.Sources GroundSources43(WorldData.Tile tile){
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+            return new GroundCut.Sources{forms=floorForms43,roadside125Town=this,plants147Tile=tile,pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
                 // The Mill Street square has never shown its garden beds.
                 mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank,
                 view133Approach=cutoff,view133Rails=shoreProps};
