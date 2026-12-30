@@ -28,10 +28,14 @@ namespace Amherst
                 width=size.x*.5f,length=size.z*.5f,height=state.bounds.max.y};
             if(Deform124Model(r.car.key)>=0||id<0){
                 f.lamp=new Vector3(.63f,.64f,state.bounds.max.z-.19f);
+                f.dent152Axle=1.38f;f.dent152Radius=.34f;
+                f.dent152Tail=new Vector3(.64f,.73f,state.bounds.min.z+.12f);
                 f.length=state.bounds.max.z;f.jamb=.87f;f.latch=-.62f;
             }else{
                 var b=Cars18.Body(id);
                 f.lamp=Cars18.V(b.head);f.lamp.x=Mathf.Abs(f.lamp.x);
+                f.dent152Tail=Cars18.V(b.tail);f.dent152Tail.x=Mathf.Abs(f.dent152Tail.x);
+                f.dent152Axle=b.front;f.dent152Radius=b.radius;
                 f.jamb=b.pieces[0].Pivot.z;
                 f.latch=b.pieces[0].panel52.box.min.z;
             }
@@ -54,7 +58,7 @@ namespace Amherst
                 }
                 v.enabled=true;
             }
-            Attach(body.gap126);Attach(body.flap126);
+            Attach(body.dent152Scuff);Attach(body.gap126);Attach(body.flap126);
             if(body.flap126){
                 var paint=body.trim126?body.trim126:parent.GetComponent<MeshRenderer>().sharedMaterial;
                 body.flap126.sharedMaterial=paint;
@@ -68,7 +72,7 @@ namespace Amherst
                 if(!release)return;
                 Destroy(v.GetComponent<MeshFilter>().sharedMesh);Destroy(v.gameObject);
             }
-            Clear(body.gap126,release);Clear(body.flap126,release);
+            Clear(body.dent152Scuff,release);Clear(body.gap126,release);Clear(body.flap126,release);
             body.sprung126=0;
         }
         static void Deform126Layer(Deform124Worker w,Crash8Shape_ body,ref MeshRenderer view,string name,Material material,
@@ -92,8 +96,10 @@ namespace Amherst
             const MeshUpdateFlags quiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
             if(at==0){
                 if(n>4096&&go)go.SetActive(false);
-                mesh.SetVertexBufferParams(n,deform124Layout);
-                mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+                if(loose==0||mesh.vertexCount<n){
+                    mesh.SetVertexBufferParams(n,deform124Layout);
+                    mesh.SetIndexBufferParams(n,IndexFormat.UInt32);
+                }
             }
             int count=Mathf.Min(n-at,4096);
             mesh.SetVertexBufferData(vertices.AsArray(),at,at,count,0,quiet);
@@ -137,6 +143,9 @@ namespace Amherst
                     break;
                 case 6:Deform127Overlay(w,body.screen,cuts.deform127Glass,true);break;
                 case 7:Deform127Overlay(w,body.lamp,cuts.deform127Lens,false);break;
+                case 8:
+                    Deform126Layer(w,body,ref body.dent152Scuff,"Fold scratches",deform126Metal,cuts.dent152Steel);
+                    break;
                 default:return false;
             }
             return true;
@@ -182,7 +191,15 @@ namespace Amherst
                 piece.rigid=go.AddComponent<Rigidbody>();
                 piece.rigid.interpolation=RigidbodyInterpolation.Interpolate;
                 piece.rigid.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-                if(piece.view)Blur129.Track(go.transform,piece.rigid);
+                if(piece.view){
+                    Blur129.Track(go.transform,piece.rigid);
+                    piece.view.sharedMaterial=crash8DeadLamp;
+                    Blur129.MaterialPass(crash8DeadLamp);
+                    Blur129.MaterialPass(deform126Metal);
+                    // Warm the first stream and renderer while the pooled object is inactive.
+                    piece.mesh.SetVertexBufferParams(3072,deform124Layout);
+                    piece.mesh.SetIndexBufferParams(3072,IndexFormat.UInt32);
+                }
             }
             return piece;
         }
@@ -204,8 +221,6 @@ namespace Amherst
                 if(worker.deform127Sent==0)worker.deform127Sent=-1;
                 return;
             }
-            worker.deform127Sent=0;
-            piece.deform129Reserved=false;worker.deform129Piece=null;
             var rigid=piece.rigid;
             var car=worker.record.car;
             bool mirror=bit==S.LeftMirror||bit==S.RightMirror;
@@ -214,16 +229,18 @@ namespace Amherst
             // The authority can place the same solid without loading the render mesh.
             var mount=mirror?new Vector3(side*(form.width+.055f),form.height*.68f,form.jamb-.22f):
                 new Vector3(side*form.lamp.x,form.lamp.y,form.lamp.z);
-            piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
-            if(piece.view){
-                piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
-                Blur129.MaterialPass(piece.view.sharedMaterial);
+            if(!piece.view||worker.deform127Sent==-1){
+                piece.box.size=mirror?new Vector3(.19f,.13f,.13f):new Vector3(.31f,.15f,.17f);
+                if(piece.view)piece.view.sharedMaterial=mirror?crash8DeadLamp:deform126Metal;
+                var center=piece.mesh?piece.mesh.bounds.center:mount;
+                piece.box.center=center;
+                rigid.mass=mirror?.66f:1.45f;
+                var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
+                rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+                if(piece.view){worker.deform127Sent=-2;return;}
             }
-            var center=piece.mesh?piece.mesh.bounds.center:mount;
-            piece.box.center=center;
-            rigid.mass=mirror?.66f:1.45f;
-            var release=mount-center+new Vector3(side*(mirror?.23f:.1f),0,mirror?0:.34f);
-            rigid.transform.SetPositionAndRotation(car.at+car.turn*release,car.turn);
+            worker.deform127Sent=0;
+            piece.deform129Reserved=false;worker.deform129Piece=null;
             rigid.gameObject.SetActive(true);
             rigid.ResetCenterOfMass();rigid.ResetInertiaTensor();
             rigid.linearVelocity=car.turn*new Vector3(side*1.4f,.45f,mirror?-.88f:1.18f);

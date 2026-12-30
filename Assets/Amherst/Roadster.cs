@@ -7,7 +7,7 @@ namespace Amherst
 {
     static class ImportMesh
     {
-        public static IEnumerable<(int id,Mesh mesh)> Read(string name){
+        public static IEnumerable<(int id,Mesh mesh)> Read(string name,bool dent152Body=false){
             var file=Resources.Load<TextAsset>(name);
             // The body colour of the player's cars has no picture of its own; its place in the texture says how much sky a corner sees.
             int coat=name=="Coupe"||name.EndsWith("/Coupe")||name.EndsWith("/Parked")?14:
@@ -25,6 +25,10 @@ namespace Amherst
                         if(id==coat)uv[i]=new Vector2(.5f,Cars18.Sky18(pos[i],norm[i]));
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
+                    if(dent152Body&&(id==coat||coat==14&&(id==1||id==20))){
+                        Doors18.Dent152Panel(name+" "+id,ref pos,ref norm,ref uv,ref indices);
+                        count=pos.Length;
+                    }
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
                     mesh.RecalculateBounds();mesh.RecalculateTangents();
                     yield return (id,mesh);
