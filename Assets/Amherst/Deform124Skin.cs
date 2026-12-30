@@ -15,21 +15,39 @@ namespace Amherst
         // Notify renderers once with the final bounds, not for each partial stream.
         const MeshUpdateFlags Fix132Stream=Flags|MeshUpdateFlags.DontNotifyMeshUsers;
         const int Deform129Batch=4096;
-        // Only positions have a deadline. Keep the static UVs out of every dent upload.
+        // Stock and writable bodies must bind the same streams.
         static readonly VertexAttributeDescriptor[] deform129Street={
             new VertexAttributeDescriptor(VertexAttribute.Position),
             new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:2)
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:4,stream:2)
         };
         static readonly VertexAttributeDescriptor[] deform129Sport={
             new VertexAttributeDescriptor(VertexAttribute.Position),
             new VertexAttributeDescriptor(VertexAttribute.Normal,stream:1),
             new VertexAttributeDescriptor(VertexAttribute.Tangent,dimension:4,stream:2),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:2,stream:3)
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,dimension:4,stream:3)
         };
+        internal static void Dent208Stock(Mesh mesh,Vector3[] points,Vector3[] normals,Vector2[] coords,Vector4[] tangent=null){
+            int n=points.Length;
+            using var storage=new NativeArray<Vector4>(n,Allocator.Temp,NativeArrayOptions.UninitializedMemory);
+            var uv=storage;
+            for(int i=0;i<n;i++)uv[i]=coords[i];
+            Dent208Stock(mesh,points,normals,uv,tangent);
+        }
+        internal static void Dent208Stock(Mesh mesh,Vector3[] points,Vector3[] normals,NativeArray<Vector4> uv,Vector4[] tangent){
+            int n=points.Length;
+            mesh.SetVertexBufferParams(n,tangent!=null?deform129Sport:deform129Street);
+            mesh.SetVertexBufferData(points,0,0,n,0,Flags);
+            mesh.SetVertexBufferData(normals,0,0,n,1,Flags);
+            if(tangent!=null)mesh.SetVertexBufferData(tangent,0,0,n,2,Flags);
+            mesh.SetVertexBufferData(uv,0,0,n,tangent!=null?3:2,Flags);
+        }
         struct Dent151Vertex {
             internal int weld,carrier,twin,first;
             internal float3 area,sample;
+            internal float dent208Edge;
+            internal bool dent208Paint;
+            internal byte dent220Rim;
         }
         NativeArray<Dent151Vertex> dent151Vertices;
         NativeArray<float3> dent151Delta;
@@ -42,7 +60,9 @@ namespace Amherst
         NativeArray<int> triangles,visible126;
         NativeArray<int> deform127Split;
         internal bool Deform127Broken=>deform127Split.IsCreated&&deform127Split[0]<triangles.Length;
-        NativeArray<Vector2> uv126;
+        NativeArray<Vector4> uv126,dent208Shown,dent208Next;
+        NativeArray<int> dent208Dirty;
+        readonly bool dent208Paint;
         readonly Matrix4x4 frame126;
         readonly int coat126;
         NativeArray<Box> boxes;
@@ -52,6 +72,18 @@ namespace Amherst
         bool deform129Cut;
         internal bool Deform129Tangents=>tangents.Length!=0;
 #if AMHERST_TESTS
+        internal bool Dent208Verify(bool clean,out bool dent,out bool scrape){
+            dent=scrape=false;
+            if(!dent208Paint)return true;
+            for(int i=0;i<rest.Length;i++){
+                var uv=dent208Shown[i];
+                var stock=uv126[i];
+                if(uv.x!=stock.x||uv.y!=stock.y||!(uv.z>=0&&uv.z<=1&&uv.w>=0&&uv.w<=.99f))return false;
+                if(clean&&(uv.z!=0||uv.w!=0||dent208Next[i].z!=0||dent208Next[i].w!=0))return false;
+                dent|=uv.z>0;scrape|=uv.w>0;
+            }
+            return true;
+        }
         internal int Dent156Rejected=>boxes[0].dent156Rejected;
         internal int Dent151Weld(int i)=>dent151Vertices[i].weld;
         internal bool Deform129Moved=>boxes.Length!=0&&boxes[0].moved>0;
@@ -60,13 +92,13 @@ namespace Amherst
             var data=snapshot[0];
             var points=data.GetVertexData<Vector3>(0);
             var n=data.GetVertexData<Vector3>(1);
-            var uv=data.GetVertexData<Vector2>(Deform129Tangents?3:2);
+            var uv=data.GetVertexData<Vector4>(Deform129Tangents?3:2);
             var indices=data.GetIndexData<int>();
             var expected=Shown126;
             if(points.Length!=work.Length||n.Length!=normals.Length||uv.Length!=uv126.Length||
                 indices.Length!=expected.Length)return 0;
             for(int i=0;i<points.Length;i++)if(!points[i].Equals(work[i])||!n[i].Equals(normals[i])||
-                !uv[i].Equals(uv126[i]))return i;
+                !uv[i].Equals(dent208Paint?dent208Shown[i]:uv126[i]))return i;
             if(Deform129Tangents){
                 var t=data.GetVertexData<Vector4>(2);
                 if(t.Length!=tangents.Length)return 0;
@@ -88,9 +120,9 @@ namespace Amherst
         static NativeArray<T> Buffer<T>(int n) where T:unmanaged =>
             new NativeArray<T>(n,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
 
-        internal Deform124Skin(Mesh readable,Matrix4x4 toBody,Bounds cage)
+        internal Deform124Skin(Mesh readable,Matrix4x4 toBody,Bounds cage,bool paint=false)
         {
-            original=readable.bounds;
+            original=readable.bounds;dent208Paint=paint;
             frame126=toBody;
             var basis=new float3x3((Vector3)toBody.GetColumn(0),(Vector3)toBody.GetColumn(1),(Vector3)toBody.GetColumn(2));
             fromBody=math.inverse(basis);
@@ -120,16 +152,21 @@ namespace Amherst
                     dent152Neighbor=Buffer<int>(count);dent152Stamp=Buffer<int>(n);
                     dent152Next=Buffer<int>(count*2);dent152Active=Buffer<uint>(2*((count/3+31)/32));
                     deform127Split=Buffer<int>(1);deform127Split[0]=count;
-                    uv126=Buffer<Vector2>(n);
+                    uv126=Buffer<Vector4>(n);
                     if(data.HasVertexAttribute(VertexAttribute.TexCoord0))data.GetUVs(0,uv126);
                     else for(int i=0;i<n;i++)uv126[i]=default;
+                    if(paint){
+                        dent208Shown=Buffer<Vector4>(n);dent208Next=Buffer<Vector4>(n);
+                        dent208Shown.CopyFrom(uv126);dent208Next.CopyFrom(uv126);
+                        dent208Dirty=Buffer<int>(1);dent208Dirty[0]=0;
+                    }
                     // Include CPU and GPU payloads of the readable copy. Shared stock is paid for once.
                     int stride=0;
                     for(int s=0;s<data.vertexBufferCount;s++)stride+=data.GetVertexBufferStride(s);
                     int copy=n*stride+count*4;
-                    MeshBytes=120*n+32*nt+20*count+4*dent152Active.Length+32*boxes.Length+2*copy+4;
+                    MeshBytes=136*n+(paint?32*n+4:0)+32*nt+20*count+4*dent152Active.Length+32*boxes.Length+2*copy+4;
                 }
-                pending=new Dent151Bind{rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126}.Schedule();
+                pending=new Dent151Bind{dent208Coat=paint?coat126:0,rest=rest,flat=flat,indices=triangles,neighbor=dent152Neighbor,next=dent152Next,vertices=dent151Vertices,island=dent151Island,outboard=dent152Outboard,frame=frame126}.Schedule();
             } catch {
                 Dispose();
                 throw;
@@ -143,6 +180,7 @@ namespace Amherst
             internal NativeArray<Dent151Vertex> vertices;
             internal NativeArray<int> island,neighbor,next,outboard;
             internal Matrix4x4 frame;
+            internal int dent208Coat;
             int Root(int i){
                 while(island[i]!=i){island[i]=island[island[i]];i=island[i];}
                 return i;
@@ -171,6 +209,27 @@ namespace Amherst
                         if(w.twin<0){v.twin=v.weld;w.twin=i;vertices[v.weld]=w;}
                     }
                     vertices[i]=v;
+                }
+                // Measure the longest incident edge in meters across all copies of a weld.
+                for(int t=0;t<dent208Coat;t++){
+                    int i=indices[t],j=indices[t%3==2?t-2:t+1];
+                    var v=vertices[i];v.dent208Paint=true;vertices[i]=v;
+                    float edge=math.distance(v.sample,vertices[j].sample);
+                    Dent208Edge(v.carrier,edge);Dent208Edge(vertices[j].carrier,edge);
+                }
+                // Borrow the link buffer until the exposed paint edges have been marked.
+                for(int i=0;i<dent208Coat;i++)next[i]=0;
+                for(int i=0;i<dent208Coat;i++){
+                    int other=neighbor[i];
+                    if(other>=0)next[i]=next[other]=1;
+                }
+                for(int i=0;i<dent208Coat;i++)if(next[i]==0){
+                    Dent220Rim(indices[i]);Dent220Rim(indices[i%3==2?i-2:i+1]);
+                }
+                for(int i=0;i<dent208Coat;i++){
+                    int a=vertices[indices[i]].carrier,b=vertices[indices[i%3==2?i-2:i+1]].carrier;
+                    if(vertices[a].dent220Rim==255)Dent220Fade(a,b);
+                    if(vertices[b].dent220Rim==255)Dent220Fade(b,a);
                 }
                 // Link both faces to the opposite corners so a correction wakes the whole seam.
                 for(int i=0;i<indices.Length;i++){
@@ -209,6 +268,14 @@ namespace Amherst
                     lo[root]=math.min(lo[root],vertices[i].sample);
                     hi[root]=math.max(hi[root],vertices[i].sample);
                 }
+                // A door can reach past the nominal body width. Only a compact island is a housing.
+                for(int i=0;i<rest.Length;i++)if(island[i]==i){
+                    var span=hi[i]-lo[i];
+                    // A long arm can share the housing island along the flank.
+                    bool housing=span.x<=.50f&&span.y<=.40f&&span.z<=.50f&&
+                        math.min(math.abs(lo[i].x),math.abs(hi[i].x))>.62f&&lo[i].x*hi[i].x>0;
+                    if(!housing&&(span.x>.36f||span.y>.40f||span.z>.32f))outboard[i]=-1;
+                }
                 for(int i=0;i<rest.Length;i++){
                     int root=island[i];
                     outboard[i]=outboard[root];
@@ -224,6 +291,19 @@ namespace Amherst
                 }
                 lo.Dispose();hi.Dispose();
                 largest.Dispose();face.Dispose();
+            }
+            void Dent220Rim(int i){
+                int root=vertices[i].carrier;
+                var v=vertices[root];v.dent220Rim=255;vertices[root]=v;
+            }
+            void Dent220Fade(int rim,int i){
+                var v=vertices[i];
+                float distance=math.distance(vertices[rim].sample,v.sample);
+                v.dent220Rim=(byte)math.max((int)v.dent220Rim,254-(int)(distance*3200));
+                vertices[i]=v;
+            }
+            void Dent208Edge(int i,float edge){
+                var v=vertices[i];v.dent208Edge=math.max(v.dent208Edge,edge);vertices[i]=v;
             }
             void Attach(int i,int entry){
                 int root=vertices[i].carrier;
@@ -270,6 +350,8 @@ namespace Amherst
             internal float3x3 fromBody;
             internal float3 dent154Across,dent156Min,dent156Max;
             internal Deform126Steel form;
+            internal float3x3 dent208Body;
+            internal int dent208Coat;
 
             int Carrier(int i)=>vertices[i].carrier;
             float3 Point(int i)=>(float3)rest[i]+delta[Carrier(i)];
@@ -378,18 +460,23 @@ namespace Amherst
                     stamp[i]=0;
                     if(vertices[i].carrier!=i)continue;
                     var p=vertices[i].sample;
-                    var d=math.mul(fromBody,(float3)form.Dent152Shift(p));
+                    var v=vertices[i];
+                    // Shorten the coupe fade while keeping split seams pinned.
+                    float rim=v.dent220Rim/255f;
+                    if(form.dent223Coupe&&p.z>form.latch)rim*=rim;
+                    float sheet=v.dent208Edge>0?1-rim:0;
+                    var d=math.mul(fromBody,(float3)form.Dent152Shift(p,v.dent208Edge,sheet));
                     delta[i]=d;
                     moved=math.max(moved,math.lengthsq(d));
                 }
-                if(moved==0){
+                if(moved==0&&dent208Coat==0){
                     work.CopyFrom(rest);normals.CopyFrom(flat);
                     if(tangents.Length>0)tangents.CopyFrom(stockTangents);
                     boxes[0]=new Box();
                     return;
                 }
-                for(int i=0;i<active.Length;i++)active[i]=(i&1)==0?uint.MaxValue:0;
-                for(pass=1;pass<=192;pass++)if(!Constrain())break;
+                if(moved>0)for(int i=0;i<active.Length;i++)active[i]=(i&1)==0?uint.MaxValue:0;
+                if(moved>0)for(pass=1;pass<=192;pass++)if(!Constrain())break;
                 int rejected=0;
                 float3 lo=new float3(float.MaxValue),hi=-lo;
                 for(int i=0;i<rest.Length;i++){
@@ -402,9 +489,25 @@ namespace Amherst
                     work[i]=p;lo=math.min(lo,p);hi=math.max(hi,p);
                     normals[i]=default;
                 }
+                // Reuse displacement storage once every position has been resolved.
+                if(dent208Coat>0)for(int i=0;i<rest.Length;i++)delta[i]=0;
                 boxes[0]=new Box{lo=lo,hi=hi,moved=moved,dent156Rejected=rejected};
                 for(int i=0;i<indices.Length;i+=3){
                     int a=indices[i],b=indices[i+1],c=indices[i+2];
+                    if(i<dent208Coat){
+                        float3 ab=math.mul(dent208Body,(float3)(work[b]-work[a]));
+                        float3 ac=math.mul(dent208Body,(float3)(work[c]-work[a]));
+                        var face=math.cross(ab,ac);
+                        float size=math.length(face);
+                        if(size<1e-10f)continue;
+                        face/=size;
+                        float alpha=math.atan2(size,math.dot(ab,ac));
+                        float beta=math.atan2(size,math.dot(ab,ab-ac));
+                        delta[Carrier(a)]+=face*alpha;
+                        delta[Carrier(b)]+=face*beta;
+                        delta[Carrier(c)]+=face*(math.PI-alpha-beta);
+                        continue;
+                    }
                     Vector3 area=math.cross((float3)(work[b]-work[a]),(float3)(work[c]-work[a]));
                     normals[a]+=area;normals[b]+=area;normals[c]+=area;
                 }
@@ -424,6 +527,10 @@ namespace Amherst
             }
             void Rotate(int i,float3 area,float3 bent){
                 float3 n=flat[i];
+                if(vertices[i].dent208Paint){
+                    Dent208Normal(i,delta[Carrier(i)],dent208Body,rest,work,flat,normals,stockTangents,tangents);
+                    return;
+                }
                 var before=math.normalizesafe(area,n);
                 var after=math.normalizesafe(bent,before);
                 // Keep the stamped finish on the broad walls of the dent.
@@ -445,9 +552,57 @@ namespace Amherst
             }
         }
 
+        static void Dent208Normal(int i,float3 sum,float3x3 basis,NativeArray<Vector3> rest,NativeArray<Vector3> work,
+            NativeArray<Vector3> flat,NativeArray<Vector3> normals,NativeArray<Vector4> stock,NativeArray<Vector4> tangents){
+            float3 n=flat[i];
+            float m=math.lengthsq((float3)(work[i]-rest[i]));
+            var fresh=math.normalizesafe(math.mul(math.transpose(basis),sum),n);
+            if(math.dot(fresh,n)<-.6f)fresh=-fresh;
+            var value=m<4e-6f?n:math.normalizesafe(math.lerp(n,fresh,math.saturate(math.sqrt(m)/.008f)),n);
+            normals[i]=value;
+            if(tangents.Length==0)return;
+            var q=math.normalizesafe(new quaternion(new float4(math.cross(n,value),1+math.dot(n,value))));
+            float4 t=stock[i];
+            tangents[i]=new float4(math.rotate(q,t.xyz),t.w);
+        }
+
+        // Match carrier positions in car space without smoothing across a panel gap.
+        [BurstCompile]
+        struct Dent208Seams : IJob {
+            [ReadOnly] internal NativeArray<Vector3> rest,work,flat;
+            [ReadOnly] internal NativeArray<Vector4> stock;
+            [ReadOnly] internal NativeArray<Dent151Vertex> vertices;
+            [ReadOnly] internal NativeArray<float3> sums;
+            internal NativeArray<Vector3> normals;
+            internal NativeArray<Vector4> tangents;
+            internal NativeHashMap<float3,float3> welds;
+            internal Matrix4x4 frame;
+            internal float3x3 basis;
+            internal bool first,finish;
+            public void Execute(){
+                if(first)welds.Clear();
+                for(int i=0;i<rest.Length;i++){
+                    int root=vertices[i].carrier;
+                    if(finish?!vertices[i].dent208Paint:root!=i||vertices[i].dent208Edge==0)continue;
+                    float3 p=frame.MultiplyPoint3x4(rest[root]);
+                    p=math.select(p,0f,p==0f);
+                    welds.TryGetValue(p,out var sum);
+                    if(finish)Dent208Normal(i,sum,basis,rest,work,flat,normals,stock,tangents);
+                    else welds[p]=sum+sums[i];
+                }
+            }
+        }
+        internal JobHandle Dent208Join(NativeHashMap<float3,float3> welds,bool first,bool finish,JobHandle after){
+            pending=new Dent208Seams{rest=rest,work=work,flat=flat,stock=stockTangents,vertices=dent151Vertices,
+                sums=dent151Delta,normals=normals,tangents=tangents,welds=welds,frame=frame126,basis=math.inverse(fromBody),
+                first=first,finish=finish}.Schedule(JobHandle.CombineDependencies(pending,after));
+            return pending;
+        }
+
         internal JobHandle Schedule(in Deform124Solver solver,Deform126Steel steel,JobHandle after=default){
             deform129Cut=false;
             pending=new Dent151Bend{
+                dent208Coat=dent208Paint?coat126:0,dent208Body=math.inverse(fromBody),
                 vertices=dent151Vertices,delta=dent151Delta,indices=triangles,rest=rest,flat=flat,
                 stockTangents=stockTangents,result=solver.result,work=work,normals=normals,tangents=tangents,
                 dent156Min=(float3)original.min-.6f,dent156Max=(float3)original.max+.6f,
@@ -457,10 +612,59 @@ namespace Amherst
             return pending;
         }
 
-        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default,bool paint=false){
+        [BurstCompile]
+        struct Dent208PaintJob : IJob {
+            [ReadOnly] internal NativeArray<Vector3> rest,work;
+            [ReadOnly] internal NativeArray<Dent151Vertex> vertices;
+            [ReadOnly] internal NativeArray<Vector4> shown;
+            [WriteOnly] internal NativeArray<Vector4> next;
+            [WriteOnly] internal NativeArray<int> dirty;
+            internal Matrix4x4 frame;
+            internal Homecoming.Crash8Blow hit;
+            public void Execute(){
+                float strength=hit.scrape?.58f:math.clamp((hit.dv-1)/11,0,.99f);
+                float reach=.36f+.15f*strength;
+                float3 along=math.normalizesafe((float3)hit.slide,math.abs(hit.inward.z)>.7f?new float3(1,0,0):new float3(0,0,1));
+                int changed=0;
+                for(int i=0;i<rest.Length;i++){
+                    var uv=shown[i];
+                    if(vertices[i].dent208Paint){
+                        float3 rel=frame.MultiplyPoint3x4(rest[i])-hit.centre;
+                        float axis=math.dot(rel,along);
+                        float t=math.saturate(1-(math.lengthsq(rel)-.62f*axis*axis)/(reach*reach));
+                        float depth=math.length((float3)frame.MultiplyVector(work[i]-rest[i]));
+                        uv.z=math.saturate((depth-.026f)*8);
+                        uv.w=math.max(uv.w,strength*t*t*(3-2*t));
+                        if(uv.z!=shown[i].z||uv.w!=shown[i].w)changed=1;
+                    }
+                    next[i]=uv;
+                }
+                dirty[0]=changed;
+            }
+        }
+        internal JobHandle Dent208Paint(Homecoming.Crash8Blow hit){
+            if(dent208Paint)pending=new Dent208PaintJob{rest=rest,work=work,vertices=dent151Vertices,
+                shown=dent208Shown,next=dent208Next,dirty=dent208Dirty,frame=frame126,hit=hit}.Schedule(pending);
+            return pending;
+        }
+        internal bool Dent208Upload(Mesh target,ref int at){
+            pending.Complete();
+            if(!dent208Paint||dent208Dirty[0]==0)return true;
+            int n=math.min(Deform129Batch,rest.Length-at);
+            target.SetVertexBufferData(dent208Next,at,at,n,Deform129Tangents?3:2,Fix132Stream);
+            at+=n;
+            if(at<rest.Length)return false;
+            // Only a completed upload can contribute to the next scrape.
+            (dent208Shown,dent208Next)=(dent208Next,dent208Shown);
+            dent208Dirty[0]=at=0;
+            return true;
+        }
+
+        internal JobHandle Cut126(Deform126Steel form,Deform126Cuts output,bool pane,bool lens,bool flap,JobHandle after,Bounds lensBox=default){
             deform129Cut=true;
-            pending=new Deform126Cut{dent152Outboard=dent152Outboard,dent151Island=dent151Island,rest=rest,work=work,normals=normals,uv=flap?uv126:uv126.GetSubArray(0,0),triangles=triangles,visible=visible126,
-                dent154PaintEnd=paint||coat126<triangles.Length?coat126:0,
+            pending=new Deform126Cut{dent152Outboard=dent152Outboard,dent151Island=dent151Island,rest=rest,work=work,normals=normals,
+                dent214Flat=flat,uv=dent208Paint?dent208Next:uv126,triangles=triangles,visible=visible126,
+                dent154PaintEnd=dent208Paint||coat126<triangles.Length?coat126:0,
                 deform127Split=deform127Split,deform127Bounds=lensBox,
                 form=form,frame=frame126,output=output,pane=pane,lens=lens,flap=flap}
                 .Schedule(JobHandle.CombineDependencies(pending,after));
@@ -510,13 +714,17 @@ namespace Amherst
             // Hidden copies already contain stock streams. Cuts can still change their indices.
             if(hidden&&channel==0&&boxes[0].moved==0)channel=3;
             if(channel<3){
-                // Only visible panels need an atomic position update.
-                int n=channel==0&&!hidden?work.Length:math.min(Deform129Batch,work.Length-at);
+                // The lead panel is already visible. Limit secondary position writes to 24 KiB.
+                int n=math.min(channel==0?Deform129Batch/2:Deform129Batch,work.Length-at);
                 if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
                 else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
                 at+=n;
                 if(at==work.Length){at=0;channel++;}
                 return false;
+            }
+            if(channel==3){
+                if(!Dent208Upload(target,ref at))return false;
+                channel++;
             }
             var box=Deform129Box();
             if(deform129Cut){
@@ -534,6 +742,10 @@ namespace Amherst
             pending.Complete();
             work.CopyFrom(rest);normals.CopyFrom(flat);
             deform129Cut=false;deform127Split[0]=triangles.Length;
+            if(dent208Paint){
+                dent208Shown.CopyFrom(uv126);dent208Next.CopyFrom(uv126);dent208Dirty[0]=0;
+                copy.SetVertexBufferData(uv126,0,0,rest.Length,Deform129Tangents?3:2,Flags);
+            }
             Deform129Stock(copy);
         }
 
@@ -542,6 +754,7 @@ namespace Amherst
             Burst21.Free(ref rest); Burst21.Free(ref flat); Burst21.Free(ref work); Burst21.Free(ref normals);
             Burst21.Free(ref stockTangents); Burst21.Free(ref tangents); Burst21.Free(ref triangles);
             Burst21.Free(ref visible126);Burst21.Free(ref uv126);
+            Burst21.Free(ref dent208Shown);Burst21.Free(ref dent208Next);Burst21.Free(ref dent208Dirty);
             Burst21.Free(ref deform127Split);
             Burst21.Free(ref boxes); Burst21.Free(ref dent151Vertices);Burst21.Free(ref dent151Delta);Burst21.Free(ref dent151Island);Burst21.Free(ref dent152Outboard);
             Burst21.Free(ref dent152Neighbor);Burst21.Free(ref dent152Stamp);

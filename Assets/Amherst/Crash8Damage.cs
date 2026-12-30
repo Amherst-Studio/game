@@ -25,15 +25,16 @@ namespace Amherst
             internal bool paint,lens,glass,moved;
             internal int split;
         }
-        // Triangles laid just proud of the body: scrapes and cracks.
+        // Triangles laid just proud of the body: glass and lamp cracks.
         sealed class Crash8Layer {
             public GameObject go;public Mesh mesh;
         }
         sealed class Crash8Shape_ {
             public readonly List<Crash8Part> parts=new List<Crash8Part>();
-            public readonly Crash8Layer scratch=new Crash8Layer(),screen=new Crash8Layer(),lamp=new Crash8Layer();
+            public readonly Crash8Layer screen=new Crash8Layer(),lamp=new Crash8Layer();
             public Transform root;
-            internal MeshRenderer flap126,gap126,dent152Scuff;
+            internal NativeHashMap<Unity.Mathematics.float3,Unity.Mathematics.float3> dent208Welds;
+            internal MeshRenderer flap126,gap126;
             internal Vector3 pin126,last126;
             internal float sprung126;
             internal Transform parent126;
@@ -53,7 +54,7 @@ namespace Amherst
             }
             internal Pane80 pane80;
         }
-        struct Crash8Blow { public Vector3 centre,inward,slide;public float dv;public bool scrape; }
+        internal struct Crash8Blow { public Vector3 centre,inward,slide;public float dv;public bool scrape; }
         readonly Crash8Shape_[] crash8Bodies=new Crash8Shape_[2];
         internal static int impactFrame38=-1;
         readonly Dictionary<long,Transform> deform124Friends=new Dictionary<long,Transform>(5);
@@ -89,10 +90,10 @@ namespace Amherst
                 else return;
                 var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,
                     toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
-                part.skin=new Deform124Skin(copy,part.toBody,cage);
                 var box=Deform124Measure(part);
                 var m=view.sharedMaterial;
                 part.paint=m!=null&&(m==paintA||m==paintB||m==paintC);
+                part.skin=new Deform124Skin(copy,part.toBody,cage,part.paint);
                 part.lens=m!=null&&m==lens&&box.max.z>1.5f;
                 part.glass=m!=null&&m==windshield;
                 if(part.glass)SamplePane80(made.pane80,copy.vertices,copy.triangles,part.toBody);
@@ -113,15 +114,10 @@ namespace Amherst
             foreach(var rest in source.Values)Destroy(rest);
             Crash8Inked();
             Deform124Layers(made);
-            Crash8Cover(made.scratch,root,"Crash8 scrapes",Car10Ink(made));
             Crash8Cover(made.screen,root,"Crash8 windscreen cracks",crash8CrackInk);
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             int verts=0;foreach(var part in made.parts)verts+=part.rest.Length;
             UnityEngine.Debug.Log($"AMHERST crash body {(which==1?"coupe":"GT")}: {made.parts.Count} parts, {verts} vertices can dent");
-            // An empty mark returns before Unity registers either paint job.
-            Unity.Jobs.IJobExtensions.EarlyJobInit<Deform124Ink>();
-            Unity.Jobs.IJobExtensions.EarlyJobInit<Deform124Coat>();
-            Car10Upload(made);
             return made;
         }
         void Crash8Cover(Crash8Layer layer,Transform root,string name,Material ink){
@@ -146,7 +142,13 @@ namespace Amherst
             return p.bounds=new Bounds(p.toBody.MultiplyPoint3x4(box.center),2*(Abs(a)+Abs(b)+Abs(c)));
         }
         void Deform124Layers(Crash8Shape_ body){
-            foreach(var p in body.parts)if(p.lens)p.broken=new[]{p.materials[0],crash8DeadLamp};
+            int panels=0,count=0;
+            foreach(var p in body.parts){
+                if(p.lens)p.broken=new[]{p.materials[0],crash8DeadLamp};
+                if(p.paint){panels++;count+=p.rest.Length;}
+            }
+            // Only separately authored paint materials need a second reduction across panels.
+            if(panels>1)body.dent208Welds=new NativeHashMap<Unity.Mathematics.float3,Unity.Mathematics.float3>(count,Allocator.Persistent);
         }
         void Crash8Scar(Vector3 point,Vector3 slide){
             if(Valley.Headless||FleetOwn78||street13Other||missions13Lent||!chassis)return;
@@ -294,7 +296,7 @@ namespace Amherst
         static void Deform129Copy(Crash8Shape_ shape,Mesh source,bool glass,Bounds cage){
             var copy=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=source.name};
             var part=new Crash8Part{stock=source,copy=copy,toBody=Matrix4x4.identity,bounds=source.bounds,glass=glass};
-            part.skin=new Deform124Skin(source,part.toBody,cage);
+            part.skin=new Deform124Skin(source,part.toBody,cage,!glass);
             part.skin.Deform129Prepare(copy);
             shape.Deform129Add(part);
         }
@@ -366,7 +368,7 @@ namespace Amherst
             var view=child.GetComponent<MeshRenderer>();
             var one=new Crash8Part{filter=filter,view=view,copy=copy,stock=p.stock,materials=view.sharedMaterials,
                 toBody=p.toBody,bounds=p.bounds,glass=p.glass,lens=p.lens,paint=p.paint};
-            one.skin=new Deform124Skin(copy,p.toBody,cage);
+            one.skin=new Deform124Skin(copy,p.toBody,cage,p.paint);
             shape.Deform129Add(one);
             return true;
         }
@@ -406,6 +408,9 @@ namespace Amherst
                     r.deform124.deform129First=Time.frameCount;
 #endif
                 if(Deform126Trim(r.car.type))shape.trim126=trim;
+                // A distant crash can release a mirror before its fleet renderer is bound.
+                foreach(var piece in deform126Loose)
+                    if(piece?.dent154MirrorOwner==r.deform124&&piece.view)Dent214Mirror(piece.view,shape);
                 if(!shape.screen.go)break;
                 shape.screen.go.transform.SetParent(parent,false);
                 Deform126Parent(shape,parent);
@@ -418,12 +423,9 @@ namespace Amherst
             var value=state.result;
             state.meshBytes=0;body.deepest=value.peak;
             foreach(var p in body.parts)state.meshBytes+=p.skin.MeshBytes;
-            if(w.cutNeeded126)state.meshBytes+=72*(w.cut126.dent152Steel.Length+w.cut126.black.Length+w.cut126.hood.Length+
+            if(w.cutNeeded126)state.meshBytes+=88*(w.cut126.black.Length+w.cut126.hood.Length+
                 w.cut126.deform127Glass.Length+w.cut126.deform127Lens.Length);
-            if(body.personal){
-                if(w.job.patch.count>0)body.hits++;
-                Car10Mark(body,w.mark);
-            }
+            if(body.personal&&w.job.patch.count>0)body.hits++;
         }
         static void Deform124Reset(Crash8Shape_ body){
             foreach(var p in body.parts){
@@ -438,13 +440,12 @@ namespace Amherst
         void Crash8Mend(int which){
             var body=crash8Bodies[which];
             if(body==null)return;
-            Car10Clear(body);
             if(body.hits==0&&body.deepest==0&&body.deform129Lead?.moved!=true)return;
             Deform124Reset(body);
             Deform126Clear(body,false);
             foreach(var p in body.parts)p.skin.Reset(p.copy);
             static void Clear(Crash8Layer layer){layer.go.SetActive(false);}
-            Clear(body.scratch);Clear(body.screen);Clear(body.lamp);
+            Clear(body.screen);Clear(body.lamp);
             body.deepest=0;body.hits=0;
         }
         void Deform124Destroy(Crash8Shape_ body){
@@ -455,12 +456,12 @@ namespace Amherst
                 p.skin?.Dispose();
                 if(p.copy)Destroy(p.copy);
             }
+            if(body.dent208Welds.IsCreated)body.dent208Welds.Dispose();
             static void Drop(Crash8Layer layer){if(layer.mesh)Destroy(layer.mesh);if(layer.go)Destroy(layer.go);}
-            Drop(body.scratch);Drop(body.screen);Drop(body.lamp);
+            Drop(body.screen);Drop(body.lamp);
         }
         void Crash8DamageDispose(){
             Deform124Dispose();
-            Car10Dispose();
             for(int i=0;i<2;i++){
                 if(crash8Bodies[i]!=null)Deform124Destroy(crash8Bodies[i]);
                 crash8Bodies[i]=null;

@@ -285,7 +285,8 @@ namespace Amherst
                     start+=piece.shell;
                 }
             }
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name};
+            Deform124Skin.Dent208Stock(mesh,p,normals,uv);
             if(doors52!=null){
                 int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;
                 foreach(var piece in doors52.pieces){
@@ -296,6 +297,8 @@ namespace Amherst
             if(dent152Indices!=null)mesh.SetIndices(dent152Indices,MeshTopology.Triangles,0);
             else mesh.SetIndices(ids,MeshTopology.Triangles,0);
             if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
+            // Raw vertex uploads leave single-range glass and shells without a bounds refresh.
+            else mesh.RecalculateBounds();
             mesh.UploadMeshData(!keep);
             return mesh;
         }

@@ -44,7 +44,7 @@ namespace Amherst
             float wave=Mathf.Sin(4*t+folk);
             bool reader=kind==62;
             if(reader&&folk==1)DressVerse127(rig);
-            if(reader&&act==4){
+            if(reader&&act==4&&Events16Host.Sit215Verse){
                 // Both hips must land on the cushion even on a sloping verge.
                 float sit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.2f,2.5f,t));
                 var hip=rig.pelvis.position;

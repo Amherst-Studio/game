@@ -215,7 +215,7 @@ namespace Amherst
                     var ledge=rig.pelvis.position+u*h+f*.36f;
                     Hoops21Arm(rig,ledge+r*.32f,1,ledge-r*.32f,1);break;
                 case 14:case 15:break;                    // swimming: already posed (Swim30PeerPose, Swim21Pose.cs)
-                case 16:if(!Shelter28GuestSeat(g,rig,t))rig.seat.Apply(t);break;
+                case 16:Shelter28GuestSeat(g,rig,t);break;
                 case 17:case 18:
                     var ball=g.at+f*.36f+r*(p.pose==17?.4f:.1f)+u*(p.pose==17?.13f+Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI*2)),.75f):1.2f+t*.83f);
                     Hoops21Arm(rig,ball+u*.09f,1,ball-r*.13f,p.pose==17?0:1);

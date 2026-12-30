@@ -99,6 +99,7 @@ namespace Amherst
             int count=0,rejected=0;
             foreach(var p in state.shape.parts){
                 rejected+=p.skin.Dent156Rejected;
+                check(p.skin.Dent208Verify(false,out _,out _),$"{name} {p.copy.name} paint UV range");
                 int mismatch=p.skin.Deform129Mismatch(p.copy);
                 if(mismatch>=0){check(false,$"{name} {p.copy.name} upload mismatch at {mismatch}");return;}
                 count+=p.rest.Length;
@@ -162,11 +163,123 @@ namespace Amherst
             do { yield return null; } while(Deform124Busy&&Time.realtimeSinceStartup<end);
         }
 
+        // Door ranges include the mirror housing. Trace the sheet through its welded paint edges.
+        static int Dent220DoorLoss(Deform124Skin skin,Cars18Body body,out int checkedFaces,Matrix4x4 frame=default){
+            var ids=skin.Triangles;var shown=skin.Shown126;
+            var roots=new int[skin.Rest.Length];
+            var bounds=new Bounds[roots.Length];
+            Vector3 Point(int i)=>body==null?frame.MultiplyPoint3x4(skin.Rest[i]):skin.Rest[i];
+            int Root(int v){
+                while(roots[v]!=v){roots[v]=roots[roots[v]];v=roots[v];}
+                return v;
+            }
+            for(int i=0;i<roots.Length;i++){
+                roots[i]=skin.Dent151Weld(i);
+                bounds[i]=new Bounds(Point(i),Vector3.zero);
+            }
+            int first=body?.bodyIndices??0,end=first;
+            if(body==null)end=ids.Length;
+            else foreach(var piece in body.pieces)end+=piece.shell;
+            for(int t=first;t<end;t+=3){
+                int root=Root(ids[t]);
+                roots[Root(ids[t+1])]=root;roots[Root(ids[t+2])]=root;
+            }
+            for(int t=first;t<end;t++)bounds[Root(ids[t])].Encapsulate(Point(ids[t]));
+            int lost=0;checkedFaces=0;
+            if(body==null){
+                // The personal cars have separate paint meshes and no door index ranges.
+                for(int t=0;t<end;t+=3){
+                    var size=bounds[Root(ids[t])].size;
+                    if(size.x<=.50f&&size.y<=.40f&&size.z<=.50f)continue;
+                    var p=Point(ids[t]);
+                    if(Mathf.Abs(p.x)<.68f||p.z<-.62f||p.z>.97f)continue;
+                    checkedFaces++;
+                    if(shown[t+1]!=ids[t+1]||shown[t+2]!=ids[t+2])lost++;
+                }
+                return lost;
+            }
+            int start=body.bodyIndices;
+            foreach(var piece in body.pieces){
+                if(piece.part.StartsWith("door",System.StringComparison.Ordinal))
+                    for(int t=start;t<start+piece.shell;t+=3){
+                        var size=bounds[Root(ids[t])].size;
+                        if(size.y<=.40f&&size.z<=.32f)continue;
+                        // A welded cap lies wholly outside the sheet.
+                        if(Mathf.Abs(skin.Rest[ids[t]].x)>body.width&&Mathf.Abs(skin.Rest[ids[t+1]].x)>body.width&&
+                            Mathf.Abs(skin.Rest[ids[t+2]].x)>body.width)continue;
+                        checkedFaces++;
+                        if(shown[t+1]!=ids[t+1]||shown[t+2]!=ids[t+2])lost++;
+                    }
+                start+=piece.shell;
+            }
+            return lost;
+        }
+
+        // Measure the stock protrusion independently of the island and material cuts.
+        static void Dent223MirrorSource(Deform124Skin skin,Matrix4x4 frame,Deform126Steel form,ref Bounds left,ref Bounds right){
+            // Stock extremes from the housing, arm and glass. The rally fender vent sits below them.
+            if(form.dent214Sport&&!form.dent223Coupe||form.dent227Body==Cars18.Pickup||form.dent227Body==Cars18.Town){
+                Vector3 min,max;
+                if(form.dent214Sport){min=new Vector3(.9256f,.87336f,.25857f);max=new Vector3(1.16896f,1.01424f,.5971f);}
+                else if(form.dent227Body==Cars18.Pickup){min=new Vector3(.77929f,1.20406f,.89872f);max=new Vector3(1.00169f,1.33448f,.96985f);}
+                else{min=new Vector3(.74682f,.94201f,.3785f);max=new Vector3(.995f,1.141f,.49848f);}
+                right.SetMinMax(min,max);
+                left=right;
+                left.center=new Vector3(-right.center.x+(form.dent227Body==Cars18.Pickup?.00132f:0),right.center.y,right.center.z);
+                return;
+            }
+            var points=skin.Rest;
+            for(int i=0;i<points.Length;i++){
+                var p=frame.MultiplyPoint3x4(points[i]);
+                if(Mathf.Abs(p.x)<=form.width+.012f)continue;
+                int bit=form.Tear(p,false);
+                if(bit!=S.LeftMirror&&bit!=S.RightMirror)continue;
+                ref Bounds box=ref (bit==S.LeftMirror?ref left:ref right);
+                if(box.size.x<0)box=new Bounds(p,Vector3.zero);
+                else box.Encapsulate(p);
+            }
+        }
+        static void Dent223MirrorCheck(string label,Deform126Cuts cuts,int bit,Bounds source,System.Action<bool,string> check){
+            var loose=cuts.Deform129Bounds(bit);
+            var cover=loose;
+            cover.Expand(.024f);
+            check(cuts.Loose(bit).Length>0&&source.size.x>=0&&cover.Contains(source.min)&&cover.Contains(source.max)
+                &&loose.size.z>.035f&&loose.size.y>.035f,
+                $"{label} mirror {bit} stock {source.size:F3} loose {loose.size:F3}");
+        }
+
         // Measure the outer door, not the more deeply bent grid point behind it.
         IEnumerator Deform126FleetProbe(System.Action<bool,string> check){
             var w=new Deform124Worker();
             try{
                 w.Init();
+                for(int model=0;model<2;model++){
+                    var car=new Wreck31Car(Wreck31Own(Coop16Me,model==1),default,Quaternion.identity);
+                    var box=Deform124Bounds(car);
+                    var form=Deform126Form(new Wreck31Record{car=car,deform124=new Deform124State{bounds=box}});
+                    form.flags=S.LeftMirror|S.RightMirror;
+                    var left=new Bounds(Vector3.zero,-Vector3.one);var right=left;
+                    int lost=0,paintL=0,paintR=0;
+                    w.cut126.Clear();
+                    foreach(var part in Crash8Prepare(model).parts){
+                        if(part.glass||part.lens)continue;
+                        // Leave the live car's index buffers and pending jobs untouched.
+                        using var skin=new Deform124Skin(part.copy,part.toBody,box,part.paint);
+                        int l=w.cut126.left.Length,r=w.cut126.right.Length;
+                        w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
+                        yield return null;
+                        w.handle.Complete();
+                        Dent223MirrorSource(skin,part.toBody,form,ref left,ref right);
+                        if(!part.paint)continue;
+                        paintL+=w.cut126.left.Length-l;paintR+=w.cut126.right.Length-r;
+                        lost+=Dent220DoorLoss(skin,null,out _,part.toBody);
+                    }
+                    Dent223MirrorCheck($"personal {model}",w.cut126,S.LeftMirror,left,check);
+                    Dent223MirrorCheck($"personal {model}",w.cut126,S.RightMirror,right,check);
+                    if(model==0)check(paintL==540*3&&paintR==532*3&&w.cut126.left.Length==2168*3&&w.cut126.right.Length==2160*3,
+                        $"GT complete mirrors {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
+                    check(lost==0&&paintL>0&&paintR>0,$"personal {model} housing paint {paintL/3}/{paintR/3}, door loss {lost}");
+                }
                 for(int id=0;id<Cars18.Count;id++){
                     var car=new Wreck31Car(1,default,Quaternion.identity,id);
                     var b=Cars18.Body(id);
@@ -177,7 +290,7 @@ namespace Amherst
                     if(!shell||!pane||!shell.isReadable||!pane.isReadable||Cars18.Have21(id)!=id){
                         check(false,$"body {id} missing near mesh");continue;
                     }
-                    using var skin=new Deform124Skin(shell,Matrix4x4.identity,box);
+                    using var skin=new Deform124Skin(shell,Matrix4x4.identity,box,true);
                     using var glass=new Deform124Skin(pane,Matrix4x4.identity,box);
                     for(int test=1;test<=3;test++){
                         w.cut126.Clear();w.job.bounds=box;
@@ -211,6 +324,21 @@ namespace Amherst
                             }
                             check(depth>=.15f&&depth<=.25f&&removed>0&&w.cut126.left.Length>0,
                                 $"body {id} side {depth:F3} m, glass faces lost {removed}, mirror faces {w.cut126.left.Length/3}");
+                            w.cut126.Clear();
+                            form.flags=S.LeftMirror|S.RightMirror;
+                            w.handle=skin.Cut126(form,w.cut126,false,false,false,default);
+                            yield return null;
+                            w.handle.Complete();
+                            var left=new Bounds(Vector3.zero,-Vector3.one);var right=left;
+                            Dent223MirrorSource(skin,Matrix4x4.identity,form,ref left,ref right);
+                            Dent223MirrorCheck($"body {id}",w.cut126,S.LeftMirror,left,check);
+                            Dent223MirrorCheck($"body {id}",w.cut126,S.RightMirror,right,check);
+                            int expected=id==Cars18.Pickup?206:id==Cars18.Town?232:0;
+                            if(expected!=0)check(w.cut126.left.Length==expected*3&&w.cut126.right.Length==expected*3,
+                                $"body {id} complete mirrors {w.cut126.left.Length/3}/{w.cut126.right.Length/3} expected {expected}");
+                            int lost=Dent220DoorLoss(skin,b,out int total);
+                            check(total>0&&lost==0&&w.cut126.left.Length>0&&w.cut126.right.Length>0,
+                                $"body {id} painted door faces on mirrors {lost}/{total}, caps {w.cut126.left.Length/3}/{w.cut126.right.Length/3}");
                         }else if(test==2){
                             check((form.flags&S.Grille126)!=0&&w.cut126.bulbL.Length+w.cut126.bulbR.Length>0,
                                 $"body {id} grille damage and loose light");
@@ -439,6 +567,15 @@ namespace Amherst
                 var state=wreck31[target.key].deform124;
                 Deform129Verify(state,name,Check);
                 if(test==1)Check((r.parts&S.LeftDoor)!=0&&bend>=.15f&&bend<=.25f,"side load reaches door latch");
+                if(test==1&&state.shape.personal){
+                    int lost=0,total=0,loose=0;
+                    foreach(var part in state.shape.parts)if(part.paint){
+                        lost+=Dent220DoorLoss(part.skin,null,out int faces,part.toBody);
+                        total+=faces;
+                    }
+                    foreach(var piece in deform126Loose)if(piece?.dent154MirrorOwner==state&&piece.life>0)loose++;
+                    Check(total>0&&lost==0&&loose==1,$"personal painted door faces lost {lost}/{total}, loose mirrors {loose}");
+                }
                 if(test==3)Check((r.parts&S.Roof126)!=0&&bend>.12f,"roof yields and glazing breaks");
                 if(test==5)Check((r.parts&S.Lid126)!=0,"rear latch releases");
                 Check(state.meshBytes>0&&Crash8Deepest>0,$"{name} mesh bytes={state.meshBytes} dent={Crash8Deepest:F3} m parts={r.parts}");

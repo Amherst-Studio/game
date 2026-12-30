@@ -68,6 +68,7 @@ namespace Amherst
         internal float Exhibits124Beat=>events16Prop[0].speed;
         internal Vector3 Exhibits124Target=>events16Game.TownData.World(events16Mark);
 
+        internal static bool Sit215Verse=>Quest84Of(62) is ShowExhibits124 s&&s.Sit215Ready;
         abstract partial class ShowExhibits124
         {
             protected abstract string File{get;}
@@ -82,6 +83,7 @@ namespace Amherst
             protected static readonly Quaternion Straight=Quaternion.identity;
             readonly Dictionary<string,Transform> pivots=new();
             Transform root;
+            internal bool Sit215Ready=>root&&root.gameObject.activeInHierarchy;
             MeshFilter[] meshes;
             Material finish;
             Renderer[] near,far;

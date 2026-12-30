@@ -64,7 +64,7 @@ namespace Amherst
             // All of it put back.
             car.position=carAt;
             foreach(var thing in spare)Destroy(thing);
-            crash8Seed=0;crash8DentWorst=0;car10PaintWorst=car10LoadWorst=0;
+            crash8Seed=0;crash8DentWorst=0;
             crash16Warm=clock.Elapsed.TotalMilliseconds;
             UnityEngine.Debug.Log($"AMHERST crash warm: {loose.Count} loose parts, {crash16Warm:F0} ms behind the card, {ready:F0} of them preparing effects");
         }

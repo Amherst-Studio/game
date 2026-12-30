@@ -306,7 +306,7 @@ namespace Amherst {
                 case Shelter28Job.Hammer:Shelter28Hammer(dt);return;
                 case Shelter28Job.Sit:
                     Break61Tick();
-                    if(Shelter28Use()||shelter28Stroke!=0)Shelter28Stand();
+                    if(next>=0||Shelter28Use()||shelter28Stroke!=0)Shelter28Stand();
                     return;
             }
             // A carried log.
@@ -691,7 +691,8 @@ namespace Amherst {
                 int slot=StreetNewAt(p,Heading(face));
                 if(slot<0)return;
                 var f=folks[slot];
-                f.state=FolkState.Sitting;f.act=Doing.Sit;f.lift=shelter28Site.origin.y-data.Height(p);f.clock=1e6f;f.face=p+face;
+                f.sit215Bench=null;f.sit215Spot=p;f.sit215Shelter=true;
+                f.state=FolkState.Sitting;f.act=Doing.Sit;f.sit215Lift=f.lift=shelter28Site.origin.y-data.Height(p);f.clock=1e6f;f.face=p+face;
                 f.wear&=~((1<<(int)StreetKit.Item.Umbrella)|(1<<(int)StreetKit.Item.Hood));
             }
         }

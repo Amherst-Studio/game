@@ -275,7 +275,7 @@ namespace Amherst
         // Late foot traffic stays by the food counters, away from closed shops.
         static bool ShopOpen71(int i)=>Valley.Hour>=21?i==2||i==3||i==10:i!=5&&i!=6;
         void StreetAnchors(Vector2 eye,bool all){
-            Shelter28Sitters(all);
+            if(!coop16Client)Shelter28Sitters(all);
             float h=Valley.Hour;
             bool downtown=Crowd71&&DistrictOf(eye)==Valley.District.Downtown;
             int ceiling=folkAlive+CrowdRoom99;
@@ -304,21 +304,17 @@ namespace Amherst
                     break;
                 }
             }
-            if(!rain){
+            if(!rain&&!coop16Client){
                 benchScratch.Clear();
                 KerbsideProps.Benches(eye,75,benchScratch);
                 foreach(var bench in benchScratch){
+                    if(!bench.seat215.Ready)continue;
                     var along=new Vector2(-bench.forward.y,bench.forward.x);
                     for(int seat=-1;seat<=1;seat+=2){
                         var p=bench.position+along*(seat*.45f)-bench.forward*.02f;
                         float roll=Valley.Hash01(p.x,p.y,(int)h+11);
                         if(roll>day*(seat<0?1:.55f)||StreetTaken(p,.6f)||!Hidden(p)||ParkedAt(p+bench.forward*.45f,.2f))continue;
-                        int slot=StreetNewAt(p,Heading(bench.forward));
-                        if(slot<0)return;
-                        var f=folks[slot];
-                        f.state=FolkState.Sitting;f.act=Valley.Hash01(f.id,41)<.45f?Doing.SitPhone:Doing.Sit;
-                        f.lift=bench.lift;f.clock=1e6f;f.face=p+bench.forward;
-                        f.wear&=~((1<<(int)StreetKit.Item.Umbrella)|(1<<(int)StreetKit.Item.Hood));
+                        if(Sit215Place(bench,p)<0)return;
                         if(folkAlive>=ceiling)return;
                     }
                 }

@@ -186,6 +186,7 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-sit215Probe",
             "-blur129Probe",
             "-cars128Probe",
             "-fronts128Probe",
@@ -219,7 +220,7 @@ namespace Amherst
             "-town84Probe",
             "-voices76PeopleProbe",
             "-dealer78Probe","-dealers124Probe",
-            "-deform124Probe",
+            "-deform124Probe","-dents184Pictures",
             "-steer79Probe",
             "-start72Probe",
             "-drive83Probe",
@@ -617,10 +618,16 @@ namespace Amherst
             if(Valley.Has("-dealers124Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Dealers124Probe());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-dealer78Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(DealerProbe78());Application.Quit(failed78==0?0:3);yield break;}
             if(Valley.Has("-gore80Probe")){yield return ShotGuard(GoreProbe80());Application.Quit();yield break;}
+            if(Valley.Has("-sit215Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(Sit215Probe());
+                Application.Quit(sit215Passed?0:3);yield break;
+            }
             if(Valley.Has("-blur129Probe")){
                 yield return ShotGuard(Blur129Probe());
                 Application.Quit(blur129Finished&&blur129Failures==0?0:3);yield break;
             }
+            if(Valley.Has("-dents184Pictures")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Dent208Pictures());Application.Quit(dent208PicturesDone?0:3);yield break;}
             if(Valley.Has("-paint133Probe")){yield return ShotGuard(Paint133Probe());Application.Quit(paint133Passed?0:3);yield break;}
             if(Valley.Has("-gloss151Probe")){yield return ShotGuard(Gloss151Probe());Application.Quit(gloss151Passed?0:3);yield break;}
             if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}

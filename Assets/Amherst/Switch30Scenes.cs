@@ -55,6 +55,7 @@ namespace Amherst {
         readonly Transform[] Switch30Phones=new Transform[4];
         readonly Folk9Pose Switch30Pose=new Folk9Pose();
         readonly Vector3[] Switch30Seat=new Vector3[4];
+        readonly float[] sit215Rise=new float[4];
         readonly float[] Switch30Turn=new float[4];
         readonly bool[] Switch30Visible=new bool[4];
         float Switch30ResumeLeft,Switch30Weight;
@@ -84,9 +85,11 @@ namespace Amherst {
             Switch30Seats.Clear();
             KerbsideProps.Benches(s.map,1.65f,Switch30Seats);
             foreach(var b in Switch30Seats){
+                if(!b.seat215.Ready)continue;
                 var p=b.position+new Vector2(-b.forward.y,b.forward.x)*.45f;
                 if(Switch30Occupied(p)||Vector2.Dot(s.map-p,b.forward)<.15f)continue;
-                Switch30Seat[id]=data.World(p,b.lift+.57f);
+                sit215Switch[id]=b.seat215;
+                Switch30Seat[id]=new Vector3(p.x,b.seat215.Base.y+.578f,-p.y);
                 Switch30Turn[id]=Heading(b.forward);
                 return true;
             }
@@ -156,6 +159,7 @@ namespace Amherst {
             if(Switch30Intro||Move10Limp){Switch30ResumeLeft=Switch30Weight=0;return;}
             bool move=Switch30Stick.sqrMagnitude>.08f||Switch30Held(Cmd.Forward)||Switch30Held(Cmd.ReverseDrop)
                 ||Switch30Held(Cmd.Left)||Switch30Held(Cmd.Right)||Switch30Tap(Cmd.Traveler)||Actions.Axis(Cmd.Gas)>.2f;
+            if(Switch30Lives[traveler].scene==8&&sit215Switch[traveler]?.Ready!=true)move=true;
             Switch30ResumeLeft=move?0:Mathf.Max(0,Switch30ResumeLeft-dt);
             Switch30Weight=Mathf.MoveTowards(Switch30Weight,Mathf.Clamp01(Switch30ResumeLeft/.38f),dt*4.5f);
         }
@@ -263,6 +267,10 @@ namespace Amherst {
                     rig.body.gameObject.SetActive(show);
                 }
                 if(!show)continue;
+                if(s.scene==8&&sit215Switch[i]?.Ready!=true){
+                    sit215Rise[i]=Mathf.MoveTowards(sit215Rise[i],1,dt*4);
+                    if(sit215Rise[i]>=1)s.scene=5;
+                }else sit215Rise[i]=0;
                 var before=s.map;
                 if(!walking)Switch30Avoid(s,player,Direction(heading),speed,dt);
                 for(int k=0;k<Valley.CarCount;k++){
@@ -279,8 +287,14 @@ namespace Amherst {
                     rig.walk.Apply(Valley.Time*2/rig.walk.stride);
                     Switch30PhoneProp(i,false);
                 }else{
-                    Switch30Pose.Begin();Switch30Layer(Switch30Pose,i,1);Switch30Pose.Apply(rig.person);
-                    Switch30Act(i,1);
+                    Switch30Pose.Begin();Switch30Layer(Switch30Pose,i,1);
+                    float rise=s.scene==8?sit215Rise[i]:0;
+                    if(rise>0){
+                        var idle=people20.sets[rig.person.female?1:0][Switch30Clips[5]];
+                        Switch30Pose.Over(idle,Valley.Time/idle.length,rise);
+                    }
+                    Switch30Pose.Apply(rig.person);
+                    Switch30Act(i,1-rise);
                 }
             }
         }
