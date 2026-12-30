@@ -145,11 +145,13 @@ namespace Amherst
                 source=source,began=Valley.Time,duration=duration
             };
             if(!source){
-                // Event captions stay up for reading. Give the actor a shorter spoken rhythm.
-                if(speaker is 1271000 or 1271001){
+                // A guest can receive the actor after the caption has started.
+                if(speaker==Voice133Channel&&text==missions13Said1&&missions13SaidLeft>0)
+                    line.began-=Mathf.Max(0,duration-missions13SaidLeft);
+                if(speaker is 1271000 or 1271001 or Voice133Channel){
                     for(int i=0;i<text.Length;i++)line.face132Beats+=Face132Beat(text[i]);
                 }
-                line.duration=Mathf.Min(duration,.22f+.082f*(line.face132Beats>0?line.face132Beats:text.Length));
+                line.duration=speaker==Voice133Channel?duration:Mathf.Min(duration,.22f+.082f*(line.face132Beats>0?line.face132Beats:text.Length));
                 return;
             }
             line.clip=source.clip;

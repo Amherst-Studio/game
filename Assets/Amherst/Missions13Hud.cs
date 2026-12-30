@@ -81,8 +81,14 @@ namespace Amherst
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
             if(missions13SaidLeft>0)Face127Stop(missions13Said1);
-            missions13Speaker=who;missions13Said1=text;missions13SaidLeft=Named76(Caller76(who),text,seconds,Valley.CamPos,true);
-            face127MissionPending=!Valley.Headless;
+            if(cine132Line!=null){
+                Face127Stop(cine132Line);
+                cine132Line=null;cine132LineLeft=0;
+            }
+            missions13Speaker=who;missions13Said1=text;
+            missions13SaidLeft=Voice133Line(who,text,Mathf.Max(seconds,A13.Engine.Reading(text)));
+            voice133Duration=missions13SaidLeft;
+            face127MissionPending=!Valley.Headless&&!coop16ServerOn;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
@@ -91,7 +97,7 @@ namespace Amherst
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
         void Missions13OfferText(string body,string who,string yes,string no){
-            Named76(Caller76(who),body,0,Valley.CamPos,true);
+            Voice133Line(who,body,0);
             missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look}: Answer 1      ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look}: Answer 2      ")+no;
         }
         void Missions13GoalChanged(){

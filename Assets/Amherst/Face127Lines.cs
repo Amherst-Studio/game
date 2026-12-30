@@ -24,8 +24,7 @@ namespace Amherst
             }
             if(speaker==0||speaker is >=2100 and <3000)return null;
             if(Cine132Active&&follow&&follow==cine132Body.rig.head)return follow;
-            if(speaker is 200300 or 200301)
-                return Caller76(missions13Speaker)==speaker-200000?Face127MissionHead():null;
+            if(speaker==Voice133Channel)return follow;
             if(speaker is 840370 or 124040 or 124043 or 124046 or 124490 or 200360 or
                 >=200340 and <=200349 or >=84700 and <=84706){
                 if(follow&&Face127Known(follow))return follow;
@@ -64,12 +63,15 @@ namespace Amherst
 
         // An actor snapshot can arrive after the mission line.
         bool face127MissionPending;
+        float voice133Duration;
         void Face127MissionLine(){
             if(missions13SaidLeft<=0){face127MissionPending=false;return;}
             var head=Face127MissionHead();
             if(!head)return;
             face127MissionPending=false;
-            Face127Say(1271100,head,head.position,missions13Said1,null,duration:missions13SaidLeft);
+            var take=Voice76.Find76(missions13Said1,Caller76(missions13Speaker));
+            var source=take==null?null:Voice76.Source76(Voice133Channel,take,out _);
+            Face127Say(Voice133Channel,head,head.position,missions13Said1,take?.group,source,voice133Duration,take);
         }
 
         internal Transform Face127EventRig(int folk)=>folk>=0?PerformerOdd84(folk,-1)?.head:null;
