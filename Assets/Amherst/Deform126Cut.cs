@@ -21,6 +21,7 @@ namespace Amherst
         internal NativeList<Deform126Vertex> deform127Glass,deform127Lens;
         internal NativeList<int> order;
         internal NativeArray<Vector3> deform129Limits;
+        internal NativeArray<int> dent223Glass;
         static int Deform129Index(int bit)=>bit==S.LeftMirror?0:bit==S.RightMirror?2:bit==S.DropL126?4:6;
         internal Bounds Deform129Bounds(int bit){
             int i=Deform129Index(bit);
@@ -32,6 +33,7 @@ namespace Amherst
         internal void Clear(){
             if(!black.IsCreated){
                 cars128Surface.pins=new NativeArray<Cars128Pin>(50,Allocator.Persistent);
+                dent223Glass=new NativeArray<int>(2,Allocator.Persistent);
                 deform129Limits=new NativeArray<Vector3>(8,Allocator.Persistent);
                 black=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
                 hood=new NativeList<Deform126Vertex>(3072,Allocator.Persistent);
@@ -45,12 +47,13 @@ namespace Amherst
             }
             cars128Surface.rear=cars128Surface.front=default;
             for(int i=0;i<50;i++)cars128Surface.pins[i]=default;
+            dent223Glass[0]=dent223Glass[1]=0;
             black.Clear();hood.Clear();left.Clear();right.Clear();bulbL.Clear();bulbR.Clear();
             deform127Glass.Clear();deform127Lens.Clear();
         }
         internal void Dispose(){
             if(!black.IsCreated)return;
-            cars128Surface.pins.Dispose();deform129Limits.Dispose();
+            cars128Surface.pins.Dispose();deform129Limits.Dispose();dent223Glass.Dispose();
             black.Dispose();hood.Dispose();left.Dispose();right.Dispose();
             bulbL.Dispose();bulbR.Dispose();order.Dispose();
             deform127Glass.Dispose();deform127Lens.Dispose();
@@ -88,7 +91,7 @@ namespace Amherst
             }
         }
         internal bool Cut(in Deform126Steel form,Vector3 a,Vector3 b,Vector3 c,
-            Deform126Vertex x,Deform126Vertex y,Deform126Vertex z,int torn,bool flap){
+            Deform126Vertex x,Deform126Vertex y,Deform126Vertex z,int torn,bool flap,bool reflective){
             // A lamp socket must never take a slice of the surrounding body with it.
             if(torn!=0){
                 // The same extrema locate the loose box and its render mesh.
@@ -97,7 +100,15 @@ namespace Amherst
                 var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
                 deform129Limits[index]=vertices.Length==0?lo:Vector3.Min(deform129Limits[index],lo);
                 deform129Limits[index+1]=vertices.Length==0?hi:Vector3.Max(deform129Limits[index+1],hi);
-                Face(vertices,x.At(a),y.At(b),z.At(c));
+                // Group glass first so both finishes ride on one rigid body.
+                if(reflective){
+                    int slot=index/2,at=dent223Glass[slot];
+                    if(at<vertices.Length){
+                        Face(vertices,vertices[at],vertices[at+1],vertices[at+2]);
+                        vertices[at]=x.At(a);vertices[at+1]=y.At(b);vertices[at+2]=z.At(c);
+                    }else Face(vertices,x.At(a),y.At(b),z.At(c));
+                    dent223Glass[slot]=at+3;
+                }else Face(vertices,x.At(a),y.At(b),z.At(c));
                 if(torn==S.DropL126||torn==S.DropR126)Face(black,x,y,z);
                 return true;
             }
@@ -176,9 +187,9 @@ namespace Amherst
                         if(tip>=0){
                             if(Math.Abs(frame.MultiplyPoint3x4(rest[tip]).x)<form.width+.012f)torn=0;
                         }else{
-                            // Only the split paint/trim fleet shells have caps welded to the door.
+                            // A welded cap must lie entirely beyond the door.
                             float inside=Math.Min(Math.Abs(a.x),Math.Min(Math.Abs(b.x),Math.Abs(c.x)));
-                            if(face>=0||form.dent214Sport||dent154PaintEnd==triangles.Length||inside<=form.width+.004f)torn=0;
+                            if(face>=0||(!form.dent214Sport&&dent154PaintEnd==triangles.Length)||inside<=form.width+.004f)torn=0;
                         }
                     }
                     int hoodStart=output.hood.Length;
@@ -196,7 +207,8 @@ namespace Amherst
                     if(painted&&!form.dent214Sport&&dent154PaintEnd==triangles.Length&&face>=0)
                         painted=Math.Abs(uv[triangles[face]].x)<.025f;
                     if(painted&&(torn==S.DropL126||torn==S.DropR126))torn=0;
-                    gone=output.Cut(form,a,b,c,x,y,z,torn,flap);
+                    bool reflective=mirror&&torn!=0&&!painted&&x.normal.z+y.normal.z+z.normal.z< -2.1f;
+                    gone=output.Cut(form,a,b,c,x,y,z,torn,flap,reflective);
                     if(!gone&&!lens)output.Dent152Wear(form,a,b,c,x,y,z,painted);
                     if(!lens)output.cars128Surface.Bind(a,b,c,x.point,y.point,z.point,gone,output.hood.Length!=hoodStart);
                 }

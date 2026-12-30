@@ -271,7 +271,10 @@ namespace Amherst
                 // A door can reach past the nominal body width. Only a compact island is a housing.
                 for(int i=0;i<rest.Length;i++)if(island[i]==i){
                     var span=hi[i]-lo[i];
-                    if(span.x>.36f||span.y>.40f||span.z>.32f)outboard[i]=-1;
+                    // A long arm can share the housing island along the flank.
+                    bool housing=span.x<=.50f&&span.y<=.40f&&span.z<=.50f&&
+                        math.min(math.abs(lo[i].x),math.abs(hi[i].x))>.62f&&lo[i].x*hi[i].x>0;
+                    if(!housing&&(span.x>.36f||span.y>.40f||span.z>.32f))outboard[i]=-1;
                 }
                 for(int i=0;i<rest.Length;i++){
                     int root=island[i];
@@ -458,7 +461,10 @@ namespace Amherst
                     if(vertices[i].carrier!=i)continue;
                     var p=vertices[i].sample;
                     var v=vertices[i];
-                    float sheet=v.dent208Edge>0?1-v.dent220Rim/255f:0;
+                    // Shorten the coupe fade while keeping split seams pinned.
+                    float rim=v.dent220Rim/255f;
+                    if(form.dent223Coupe&&p.z>form.latch)rim*=rim;
+                    float sheet=v.dent208Edge>0?1-rim:0;
                     var d=math.mul(fromBody,(float3)form.Dent152Shift(p,v.dent208Edge,sheet));
                     delta[i]=d;
                     moved=math.max(moved,math.lengthsq(d));
@@ -708,8 +714,8 @@ namespace Amherst
             // Hidden copies already contain stock streams. Cuts can still change their indices.
             if(hidden&&channel==0&&boxes[0].moved==0)channel=3;
             if(channel<3){
-                // Only visible panels need an atomic position update.
-                int n=channel==0&&!hidden?work.Length:math.min(Deform129Batch,work.Length-at);
+                // The lead panel is already visible. Limit secondary position writes to 24 KiB.
+                int n=math.min(channel==0?Deform129Batch/2:Deform129Batch,work.Length-at);
                 if(channel==2)target.SetVertexBufferData(tangents,at,at,n,2,Fix132Stream);
                 else target.SetVertexBufferData(channel==0?work:normals,at,at,n,channel,Fix132Stream);
                 at+=n;
