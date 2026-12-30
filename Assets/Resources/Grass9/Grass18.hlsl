@@ -38,15 +38,15 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     float d=length(root.xz-cam.xz), x=d/max(_Range18.w,.1);
     // One distance for the whole tuft, the same that Grass18.cs counts with.
     float alive=Alive18(instance,length(tuft.place.xz-cam.xz));
-    // The fourth blade disappears before the cheaper lawn mesh takes over.
+    // Extra fans disappear before the cheaper lawn mesh takes over.
     if(kind==0. && data.g>.5) alive*=1.-smoothstep(7.,12.,d);
     // All fans share one fixed clearing mask, independent of camera and wind.
     float stand=0.;
     if(group>0.){
         stand=Grass9Noise(tuft.place.xz*.77+23.);
         // Tall roadside stands already have clearings from the ground mask.
-        float drift=smoothstep(1.15,2.8,tuft.shape.z);
-        alive*=lerp(1.,smoothstep(.43,.62,stand+.24*(seed-.5)+.19*drift),group);
+        float drift=smoothstep(1.65,3.25,tuft.shape.z);
+        alive*=lerp(1.,max(drift,smoothstep(.43,.62,stand+.24*(seed-.5))),group);
     }
     float3 tint=Page18(p,page,cell,wetTint);
     float green=Green18(tint);
@@ -73,7 +73,7 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         if(kind==0.){
             float closeLawn=_Plants18.z*(1.-smoothstep(8.,12.,d));
             tall=lerp(tall,clamp(.59+.91*tall,.86,1.84),_Plants18.z)*(1.+.22*closeLawn);
-            wide*=1.+.18*closeLawn;
+            wide*=lerp(1.+.18*closeLawn,1.667,smoothstep(3.,11.,d));
         }
         offset*=float3(1,tall*tuft.shape.z,1)*alive;
         float2 push; float squash;
@@ -88,12 +88,14 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         // The blades end in the ground's colour: no ring where the last ones stand.
         float far=smoothstep(.35,.92,x);
         // The page already mixes green and dry grass in the ground material's proportions.
-        if(kind==0.) turf=lerp(turf,tint,far);
+        if(kind==0.) turf=lerp(turf,tint,.72+.28*far);
         float3 blade=turf*lerp(.45,1.55,t);
         blade*=lerp(.8,1.2,rand);
         float3 straw=lum*float3(1.35,1.12,.7)*(.8+.45*rand);
-        float dead=step(1.-dry,frac(rand*7.31));
-        if(kind==2.){
+        float dead=step(1.-dry,kind==0. ? rand : frac(rand*7.31));
+        if(kind==0.){
+            blade=turf*lerp(float3(.51,.58,.49),float3(1.23,1.14,1.03),t)*(.89+.22*rand);
+        }else if(kind==2.){
             float tan_=smoothstep(.34,.62,clump+(rand-.5)*.35);
             blade=lerp(blade,straw*lerp(.6,1.25,t),tan_*.85);
         }else if(kind==3.){
@@ -113,7 +115,7 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         // Light through the blade when the sun is beyond it. It is still the sun's light: none in shadow or at night.
         float3 sun=_ValleySun.xyz, V=normalize(cam-root);
         float back=pow(saturate(dot(-V,sun)),3.)*saturate(t*1.3)*(1.-far)*saturate(sun.y*8.);
-        albedo*=1.+back*float3(.9,.95,.2);
+        albedo*=1.+(kind==0. ? .28 : 1.)*back*float3(.9,.95,.2);
 
         // Mesh normals lean from straight up. By lamp and headlight, which come in low, blades take the ground's
         // normal almost whole; otherwise half of them go black.

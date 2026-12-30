@@ -169,9 +169,9 @@ namespace Amherst
         }
         static float Noise(float x,float y)=>Mathf.PerlinNoise(x+913.7f,y+871.3f);
         // Match the green floor to the clumps above it without another control map.
-        internal static float Plants147Band(float gap)=>Mathf.InverseLerp(.7f,5.8f,gap)*Mathf.InverseLerp(11,8,gap);
+        internal static float Plants147Band(float gap)=>Mathf.InverseLerp(.7f,1.9f,gap)*Mathf.InverseLerp(11,9,gap);
         internal static float Plants147Drift(Vector2 p)=>Plants147Drift(Noise(p.x*.14f,p.y*.14f),Noise(p.x*.5f,p.y*.5f));
-        static float Plants147Drift(float broad,float detail)=>Step(.35f,.61f,.74f*broad+.26f*detail);
+        static float Plants147Drift(float broad,float detail)=>Step(.37f,.63f,.74f*broad+.26f*detail);
         static float Step(float from,float to,float v){v=Mathf.Clamp01((v-from)/(to-from));return v*v*(3-2*v);}
         static float Mean(byte[] page,int q,int row,int step)=>(page[q]+page[q+step]+page[q+row]+page[q+row+step])*.25f;
 
@@ -460,14 +460,14 @@ namespace Amherst
                     soil=Mathf.Max(soil,.5f*bare*leaves);
                 }
                 float hayish=1;
+                bool lawn132=!field&&openCover&&green&&woodland==0&&soil==0&&!sand&&!path&&!rally&&bed==0;
                 if(!field){
                     float dry=Noise(mx*.085f,mz*.085f);
-                    bool lawn132=openCover&&green&&woodland==0&&soil==0&&!sand&&!path&&!rally&&bed==0;
                     float tuft=lawn132?Noise(.48f*mx-.31f*mz,.48f*mz+.31f*mx):Noise(mx*.31f,mz*.31f);
                     hayish=.7f*Step(.42f,.72f,dry*.7f+tuft*.3f)*(1-.5f*kept);
                     // Mix both grass scales even on green lawns. Blades use the same mix.
                     if(lawn132){
-                        hayish=.09f+.49f*hayish+(.41f-.18f*kept)*Step(.34f,.68f,tuft+.45f*(dry-.5f));
+                        hayish=.08f+.13f*hayish+(.44f-.14f*kept)*Step(.57f,.79f,tuft+.45f*(dry-.5f));
 #if AMHERST_TESTS
                         view132Survey.Lawn(hayish);
 #endif
@@ -536,7 +536,8 @@ namespace Amherst
                 }
                 if(x<288&&z<288){
                     float blades=(1-leaves)*(1-plantSoil);
-                    var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
+                    var fresh=lawn132?new Vector3(.069f,.118f,.026f):lawn;
+                    var t=fresh*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
                     tint[z*288+x]=!openCover?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
                 }
             }
