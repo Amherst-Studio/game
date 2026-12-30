@@ -51,7 +51,7 @@ namespace Amherst {
                 public bool wanted,deform124Dark;
                 public MeshRenderer view,deform124Window;
             }
-            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark,bool open126,Seat124View driver)> dented=new(8);
+            readonly List<(Mesh shell,Mesh pane,int finish,int state,Matrix4x4 pose,bool dark,bool open126,Seat124View driver,int model133,Vector4 film133)> dented=new(8);
             readonly List<Dented18> dents18=new List<Dented18>(8);
             public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             public Mesh Deform124Glass(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].windows;
@@ -148,7 +148,7 @@ namespace Amherst {
                         var palette=Shaded18(baseColors,Rows18.Colour);
                         var finish=Metal18(head.flake!=null&&j<head.flake.Length&&j<stock?head.flake[j]:0);
                         for(int k=0;k<3;k++){
-                            var paint=colors[k*liveries+j]=Keep(new Material(painted){enableInstancing=true});
+                            var paint=colors[k*liveries+j]=Keep(Paint133.Surface(new Material(painted),0));
                             paint.SetTexture("_BaseMap",palette);
                             paint.SetTexture("_ClearCoatMap",coat18);paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
                             paint.SetTexture("_EmissionMap",k==2?stopped:lamps);
@@ -159,7 +159,7 @@ namespace Amherst {
                     var page=Cars18.Sheet();
                     foreach(var tex in page)Keep(tex);
                     for(int k=0;k<3;k++){
-                        var trim=trims[k]=Keep(new Material(template){enableInstancing=true});
+                        var trim=trims[k]=Keep(Paint133.Surface(new Material(template),1));
                         trim.SetTexture("_BaseMap",page[0]);
                         trim.SetTexture("_MetallicGlossMap",page[1]);trim.SetTexture("_OcclusionMap",page[1]);
                         trim.SetTexture("_EmissionMap",page[k==2?3:2]);
@@ -171,7 +171,7 @@ namespace Amherst {
                     Load21();
                 }
                 Car10Motion();
-                glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
+                glass=Keep(Paint133.Surface(TownPane.Clear(),0,true));glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
                 // All contacts, including the school buses, use signed local UVs.
@@ -201,7 +201,7 @@ namespace Amherst {
                 var label="Amherst "+car.name+" / "+k;
                 // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
                 var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),sheet=car.sheet,
-                  windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
+                  windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false,paint133Rotor:k==0?car.radius:0))};
                 parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
             }
             // Finish one level per frame before the cabin fitter reads the near shells.
@@ -214,6 +214,7 @@ namespace Amherst {
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Street fleet length");
                 }
                 if(!Valley.Headless){
+                    foreach(var step in Paint133Prepare())yield return step;
                     cars128Kit=new Cars128Kit(Home18,owned);
                     yield return true;
                     cars128Kit.Prepare();
@@ -226,7 +227,7 @@ namespace Amherst {
             readonly Color32[] cells18,mask18;readonly Texture2D coat18;
             public Material Coat18(Color32 paint,bool braking){
                 var cells=(Color32[])cells18.Clone();Cars18.Coat(cells,paint,null);
-                var made=Keep(new Material(Resources.Load<Material>("FleetPaint")){enableInstancing=true});
+                var made=Keep(Paint133.Surface(new Material(Resources.Load<Material>("FleetPaint")),0));
                 var finish=Metal18(0);
                 made.SetTexture("_BaseMap",Shaded18(cells,Rows18.Colour));
                 made.SetTexture("_ClearCoatMap",coat18);made.SetTexture("_MetallicGlossMap",finish);made.SetTexture("_OcclusionMap",finish);
@@ -239,6 +240,7 @@ namespace Amherst {
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(Vector3 eye){
+                Paint133Begin();
                 cars128BayCount=0;
                 cars128Kit?.Begin(eye);
                 Homecoming.Game?.BeginBodies78();
@@ -254,7 +256,13 @@ namespace Amherst {
                 id=Cars18.Have21(id);
                 if(d<45*45)Homecoming.Game?.Deform129Near(id,d);
                 // A friend's car stays active behind the camera just like the driver. Unity culls its renderers.
-                if(d>520*520||seat124==null&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
+                if(d>520*520)return;
+                if(seat124==null&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f)))){
+                    // Keep the driver's trail when looking away from the car.
+                    if(moving&&cars128Id!=0&&Homecoming.Game&&!Homecoming.Game.Coop16Runs)
+                        Homecoming.Game.Paint133Film(cars128Id,Cars128Kit.Style(cars128Id),pos,true,Paint133.Cowl[id]);
+                    return;
+                }
 #if AMHERST_TESTS
                 Hitch36.Current?.Vehicle(id);
 #endif
@@ -297,11 +305,12 @@ namespace Amherst {
                 if(pieces&&dent!=null&&open52.Wide<=0){pieces=false;Prepare38(id,dent,pane)?.root.gameObject.SetActive(false);}
                 if(cars128Id==0)cars128Id=Homecoming.Cars128Park(new Vector2(pos.x,-pos.z));
                 uint style128=Cars128Kit.Style(cars128Id);
+                var film133=at.paint133Film=Homecoming.Game.Paint133Film(cars128Id,style128,pos,moving,Paint133.Cowl[id]);
                 int fabric128=(int)((style128>>12)%3);
                 float show128=burnt||cars128Kit==null?0:Mathf.Clamp01((48-Mathf.Sqrt(d))*.1f);
                 int rare78=Homecoming.RareModel78(id,color);
                 if(rare78>=0&&Homecoming.Game!=null){
-                    var hubs129=Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true,cars128Id,out var rare);
+                    var hubs129=Homecoming.Game.StreetModel78(rare78,body,now,travel,damage?.exploded==true,cars128Id,film133,out var rare);
                     if(seat124!=null)seat124.shell=rare;
                     if(show128>0)Homecoming.Game.Blur129Sport(cars128Kit,body,rare78,style128,show128,null,hubs129);
                     contact.Add(body*Matrix4x4.Scale(new Vector3(1.1f,1,2.3f)));
@@ -309,15 +318,15 @@ namespace Amherst {
                 }
                 Transform[] panels128=null;
                 if(burnt){
-                    if(dent)dented.Add((dent,pane,finish,-1,body,false,false,seat124));
+                    if(dent)dented.Add((dent,pane,finish,-1,body,false,false,seat124,id,film133));
                     else q.burnt.Add(at);
                 }
                 else if(pieces&&Prepare38(id,dent,pane) is Pieces18 ready){
                     panels128=ready.parts;
                     if(seat124!=null)seat124.shell=ready.root;
-                    opened18.Add((id,finish,state,body,ready,open52,fabric128));
+                    opened18.Add((id,finish,state,body,ready,open52,fabric128,film133));
                     // The open model borrows the shell, but its sprung hood still needs a parent.
-                    if(dent)dented.Add((dent,pane,finish,state,body,false,true,null));
+                    if(dent)dented.Add((dent,pane,finish,state,body,false,true,null,id,film133));
                     if(open52.Wide<=0)Queue64(id,fabric128,at,open52==Player18);
                 }
                 else{
@@ -326,7 +335,7 @@ namespace Amherst {
                     const int bulbs=Deform124Solver.LeftLamp|Deform124Solver.RightLamp;
                     if(dent||seat124!=null){
                         // Use the same car and glass mounts for a driver before and after a dent.
-                        dented.Add((dent?dent:q.shell,pane?pane:seat124!=null?q.windows:null,finish,state,body,(broken&bulbs)==bulbs,false,seat124));
+                        dented.Add((dent?dent:q.shell,pane?pane:seat124!=null?q.windows:null,finish,state,body,(broken&bulbs)==bulbs,false,seat124,id,film133));
                     }else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     if(seat124==null&&(!dent||!pane))q.panes.Add(at);
                 }
@@ -357,24 +366,26 @@ namespace Amherst {
                         prevObjectToWorld=old129<0?tire:blur129Old[old129*4+wheel]});
                 }
             }
-            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
+            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0,int paint133Id=-1,bool wheel133=false){
                 var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
                 for(int at=0;at<batch.Count;at+=matrices.Length){
                     int count=Math.Min(matrices.Length,batch.Count-at);
                     batch.CopyTo(at,matrices,0,count);
                     if(cars128BayCount>0)count=Cars128Filter(batch,at,count);
                     if(count==0)continue;
+                    if(paint133Id>=0)rp.matProps=Paint133Batch(paint133Id,count,wheel133,true);
                     Graphics.RenderMeshInstanced(rp,mesh,part,matrices,count);
                 }
             }
             // Cars: each instance carries last frame's pose too. Parked ones repeat their own.
-            void Render(List<Car10Pose> batch,Material material,Mesh mesh,bool shadows,bool moving,int part=0){
+            void Render(List<Car10Pose> batch,Material material,Mesh mesh,bool shadows,bool moving,int part=0,int paint133Id=-1,bool wheel133=false){
                 var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true,
                     motionVectorMode=moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera};
                 for(int at=0;at<batch.Count;at+=poses.Length){
                     int count=Math.Min(poses.Length,batch.Count-at);
                     batch.CopyTo(at,poses,0,count);
                     Car10Count(mesh,count,part);
+                    if(paint133Id>=0)rp.matProps=Paint133Batch(paint133Id,count,wheel133,false);
                     Graphics.RenderMeshInstanced(rp,mesh,part,poses,count);
                 }
             }
@@ -401,12 +412,12 @@ namespace Amherst {
                 block.SetTexture("_EmissionMap",Table(map,true));
                 return block;
             }
-            void Wear18(MeshRenderer view,Mesh shell,int finish,int state,bool dark=false){
+            void Wear18(MeshRenderer view,Mesh shell,int finish,int state){
                 var paint=state<0?Deform124Char():colors[finish];
                 deform124Wear.Clear();deform124Wear.Add(paint);
                 if(shell.subMeshCount>1)deform124Wear.Add(state<0?paint:trims[state]);
                 view.SetSharedMaterials(deform124Wear);
-                view.SetPropertyBlock(dark&&state>0?Deform124Dark(paint,state):null,0);
+                if(state<0)view.SetPropertyBlock(null,0);
             }
             internal Dented18 Deform129Stand(Mesh shell,Mesh pane){
                 var d=new Dented18{shell=shell,deform124Pane=pane};
@@ -429,8 +440,14 @@ namespace Amherst {
                     d.wanted=true;
                     var view=d.view;
                     if(d.finish!=car.finish||d.state!=car.state||d.deform124Dark!=car.dark){
-                        Wear18(view,car.shell,d.finish=car.finish,d.state=car.state,d.deform124Dark=car.dark);
+                        Wear18(view,car.shell,d.finish=car.finish,d.state=car.state);
+                        d.deform124Dark=car.dark;
                         Homecoming.Game?.Deform124Pane(car.shell,view.transform,car.state<0?Deform124Char():trims[car.state]);
+                    }
+                    if(car.state>=0){
+                        var dark=car.dark&&car.state>0?Deform124Dark(colors[car.finish],car.state):null;
+                        Paint133View(view,car.model133,car.film133,dark,0);
+                        if(car.shell.subMeshCount>1)Paint133View(view,car.model133,car.film133,null,1);
                     }
                     bool glazed129=d.deform124Pane!=car.pane;
                     if(glazed129){
@@ -444,6 +461,7 @@ namespace Amherst {
                     Doors18.Moves(view,continuous&&!car.open126);
                     if(car.pane&&d.deform124Window){
                         var window=car.state<0?Deform124Char():car.driver?.glass??glass;
+                        Paint133View(d.deform124Window,car.model133,car.film133);
                         if(d.deform124Window.sharedMaterial!=window)d.deform124Window.sharedMaterial=window;
                         if(d.deform124Window.enabled==car.open126)d.deform124Window.enabled=!car.open126;
                         Doors18.Moves(d.deform124Window,continuous&&!glazed129&&!car.open126);
@@ -472,17 +490,19 @@ namespace Amherst {
                         var ash=Deform124Char();
                         for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,ash,q.shell,shadows,q.blur129Loose,part);
                     }
+                    int model133=i/Levels%Shapes;
                     foreach(var entry in q.paint)if(entry.Value.Count>0)
-                        Render(entry.Value,colors[entry.Key],q.shell,shadows,entry.Key>=liveries||q.blur129Loose);
+                        Render(entry.Value,colors[entry.Key],q.shell,shadows,entry.Key>=liveries||q.blur129Loose,0,model133);
                     for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,k!=0||q.blur129Loose,1);
                     var rubber=q.sheet?trims[0]:q.alloy??colors[0];
-                    if(q.tires.Count>0)Render(q.tires,rubber,q.tire,shadows,true);
-                    if(q.blur129Parked.Count>0)Render(q.blur129Parked,rubber,q.tire,shadows,false);
-                    Render(q.panes,glass,q.windows,false,false);
+                    if(q.tires.Count>0)Render(q.tires,rubber,q.tire,shadows,true,0,model133,true);
+                    if(q.blur129Parked.Count>0)Render(q.blur129Parked,rubber,q.tire,shadows,false,0,model133,true);
+                    Render(q.panes,glass,q.windows,false,false,0,model133);
                 }
 #if AMHERST_TESTS
                 long deform129Start=System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
+                Paint133End();
                 Dented18Pose();
 #if AMHERST_TESTS
                 if(dented.Count>0)Homecoming.Game?.Deform129FleetTime(deform129Start);

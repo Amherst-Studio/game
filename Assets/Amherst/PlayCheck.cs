@@ -190,6 +190,7 @@ namespace Amherst
             "-gore80Probe",
             "-ground96Probe",
             "-odd84Probe",
+            "-paint133Probe",
             "-lord124Probe",
             "-season127Probe",
             "-sounds128Probe",
@@ -570,6 +571,7 @@ namespace Amherst
                 yield return ShotGuard(Blur129Probe());
                 Application.Quit(blur129Finished&&blur129Failures==0?0:3);yield break;
             }
+            if(Valley.Has("-paint133Probe")){yield return ShotGuard(Paint133Probe());Application.Quit(paint133Passed?0:3);yield break;}
             if(Valley.Has("-cars128Probe")){yield return ShotGuard(Cars128Probe());Application.Quit(cars128Passed?0:3);yield break;}
             if(Valley.Has("-fronts128Probe")){yield return ShotGuard(Fronts128Probe());Application.Quit();yield break;}
             if(Valley.Has("-view132Probe")){yield return ShotGuard(View132Probe());Application.Quit();yield break;}

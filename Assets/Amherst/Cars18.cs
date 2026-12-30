@@ -148,11 +148,11 @@ namespace Amherst
         public static void Flake18(Color32[] mask,int percent){
             for(int i=0;i<3;i++){mask[i].r=(byte)(percent*255/100);mask[i].a=(byte)(percent>0?158:56);}
         }
-        // Car glass for the panes of the fleet: near black, and darker behind the driver. The height is what shade.py wrote.
+        // Car glass for the panes of the fleet: cooler and darker behind the driver. The height is what shade.py wrote.
         public static Texture2D Tint18(){
             var tex=new Texture2D(1,16,TextureFormat.RGBA32,false){name="Car glass",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             var row=new Color32[16];
-            for(int i=0;i<16;i++)row[i]=new Color32(9,13,13,(byte)(255*(.55f+.4f*(i+.5f)/16)));
+            for(int i=0;i<16;i++)row[i]=new Color32(19,29,31,(byte)(255*(.47f+.35f*(i+.5f)/16)));
             tex.SetPixels32(row);tex.Apply(false,true);return tex;
         }
         // The same measure for the player's two cars, which are not in that file: from the height above the road and the slope.
@@ -162,13 +162,15 @@ namespace Amherst
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
         // The second submesh, where there is one, is the trim: lamps, grilles, cabin, on the texture sheet.
-        public static Mesh Import(BinaryReader input,string name,bool keep,Cars18Body doors52=null){
+        public static Mesh Import(BinaryReader input,string name,bool keep,Cars18Body doors52=null,float paint133Rotor=0){
             int n=input.ReadInt32(),coat=input.ReadInt32(),trim=input.ReadInt32(),len=coat+trim;
             if(n<1||n>65535||coat<0||coat%3!=0||trim<0||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
             var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             var size=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle())/65535f;
             var data=MemoryMarshal.Cast<byte,Corner>(input.ReadBytes(n*14));
-            var p=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
+            int rotor133=paint133Rotor>0&&n<=65502?32:0;
+            int total133=n+(rotor133>0?rotor133+1:0);
+            var p=new Vector3[total133];var normals=new Vector3[total133];var uv=new Vector2[total133];
             for(int i=0;i<n;i++){
                 var c=data[i];
                 p[i]=new Vector3(lo.x+c.x*size.x,lo.y+c.y*size.y,lo.z+c.z*size.z);
@@ -177,7 +179,30 @@ namespace Amherst
                 normals[i]=new Vector3(x,y,z).normalized;
                 uv[i]=new Vector2(c.u/65535f,c.v/65535f);
             }
-            var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
+            var ids=new ushort[len+rotor133*3];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
+            // Keep the rotor behind the rim, in the wheel's existing index range and material.
+            if(rotor133>0){
+                p[n]=Vector3.right*(paint133Rotor*.042f);
+                normals[n]=Vector3.right;uv[n]=Vector2.left;
+                for(int j=0;j<rotor133;j++){
+                    float angle=j*(Mathf.PI*2/rotor133);
+                    int v=n+1+j;
+                    p[v]=p[n]+new Vector3(0,Mathf.Cos(angle),Mathf.Sin(angle))*(paint133Rotor*.49f);
+                    normals[v]=Vector3.right;uv[v]=Vector2.left;
+                    ids[len+j*3]=(ushort)n;ids[len+j*3+1]=(ushort)v;ids[len+j*3+2]=(ushort)(n+1+(j+1)%rotor133);
+                }
+            }
+            // Only the first cell clamps all the way to zero. Shared seam vertices keep their sky row.
+            if(doors52!=null){
+                int start=doors52.bodyIndices;
+                foreach(var piece in doors52.pieces){
+                    if(piece.part=="door_fl")for(int j=start;j<start+piece.shell;j++){
+                        int v=ids[j];
+                        if(uv[v].x<.005f)uv[v].x=-Mathf.Abs(uv[v].x);
+                    }
+                    start+=piece.shell;
+                }
+            }
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
             if(doors52!=null){
                 int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;

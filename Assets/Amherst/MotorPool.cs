@@ -73,6 +73,7 @@ namespace Amherst {
             var m=k==14?CoatOfPaint18():CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
+            if(k==4||k==5||k==20||k==21)Paint133.Surface(m,3);
             if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));
             if(k==5)LitGlow.Set(m,new Color(680,704,755));
             coachwork.Add(k,m);return m;

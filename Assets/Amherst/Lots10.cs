@@ -329,7 +329,7 @@ namespace Amherst
                 }
                 contact=pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length));
             }
-            public void Lots10Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){if(batch.Count>0)Render(batch,material,mesh,shadows,part);}
+            public void Lots10Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0,int paint133Id=-1,bool wheel133=false){if(batch.Count>0)Render(batch,material,mesh,shadows,part,paint133Id,wheel133);}
         }
 
         internal Lots10 lots10;
@@ -692,10 +692,10 @@ namespace Amherst
                         fleet.Cars128Lot(i/2,pose,batch.wheels,j*4);
                 }
                 fleet.Lots10Parts(i/2,middle?1:2,out var shell,out var windows,out var tire);
-                foreach(var entry in batch.paint)fleet.Lots10Render(entry.Value,fleet.Paints[entry.Key],shell,middle);
+                foreach(var entry in batch.paint)fleet.Lots10Render(entry.Value,fleet.Paints[entry.Key],shell,middle,0,i/2);
                 if(shell.subMeshCount>1)fleet.Lots10Render(batch.panes,fleet.Trim18(0),shell,middle,1);
-                fleet.Lots10Render(batch.wheels,fleet.Sheet18(i/2)?fleet.Trim18(0):alloy,tire,middle);
-                fleet.Lots10Render(batch.panes,fleet.WindowMaterial,windows,false);
+                fleet.Lots10Render(batch.wheels,fleet.Sheet18(i/2)?fleet.Trim18(0):alloy,tire,middle,0,i/2,true);
+                fleet.Lots10Render(batch.panes,fleet.WindowMaterial,windows,false,0,i/2);
             }
             fleet.Lots10Render(lots10Contact,fleet.ShadeMaterial,fleet.Lots10Ground,false);
             // Let go of tiles left far behind.
