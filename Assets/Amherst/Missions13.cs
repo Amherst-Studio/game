@@ -93,8 +93,8 @@ namespace Amherst
 
         // ---------------------------------------------------------------- save
         partial void MissionsSave(Valley.Store store){
+            if(missions13==null||coop16Client||cine136Visiting)return;
             Cine132Store(store,true);
-            if(missions13==null||coop16Client)return;
             store.SetString("missions13.save",missions13.Save());
             store.SetInt("missions13.day",missions13Day);
         }
@@ -164,7 +164,7 @@ namespace Amherst
             Missions13Report();
             // Leave the call unoffered until the player has answered the person here.
             Calls46(dt);
-            e.Step(dt);
+            e.Step(Cine136MissionDelta(dt));
             Missions13Drain();
             Missions13ActorsTick(dt);
             Heist29Tick(dt);

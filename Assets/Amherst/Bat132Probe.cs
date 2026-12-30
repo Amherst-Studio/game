@@ -269,19 +269,33 @@ namespace Amherst
                     if(street13Swing>=time)break;
                 }
                 bool reached=street13Swing>=time;
+                if(time==.18f||time==.62f){
+                    bool queued=time>.22f;
+                    bat132Queued=street13Landed=bat132Surface=queued;
+                    swingCarry38=.01f;
+                    cine132Body=new Missions13Body();
+                    bool blocked=!Bat132Allowed(true);
+                    cine132Body=null;
+                    Bat132Check(blocked&&!bat132Active&&!bat132Queued&&!street13Landed&&!bat132Surface&&
+                        street13Swing<0&&swingCarry38==0&&!activePerson.bat132.live&&Bat132Allowed(true),
+                        "04 scene interrupts bat",$"queued={queued} at={time:F2}");
+                }
                 // Exercise the actual gate, restoring the fixture before the next physics tick.
                 bool canceled=true;
-                for(int reason=0;reason<5;reason++){
+                for(int reason=0;reason<7;reason++){
                     var old=m10State;var doll=m10Doll;float door=door127Local.elapsed52;bool phone=up14;
+                    var outcome=street13Outcome;
                     bat132Active=bat132Queued=true;street13Swing=time;
                     if(reason==0)m10Doll=down;
                     if(reason==1)door127Local.elapsed52=0;
                     if(reason==2)m10State=M10.Swim;
                     if(reason==3)up14=true;
-                    if(reason==4)Arms29Draw(0);
+                    if(reason==4)m10State=M10.Stagger;
+                    if(reason==5)street13Outcome=2;
+                    if(reason==6)Arms29Draw(0);
                     else Bat132Allowed(true);
                     canceled&=!bat132Active&&!bat132Queued&&street13Swing<0;
-                    m10State=old;m10Doll=doll;door127Local.elapsed52=door;up14=phone;
+                    m10State=old;m10Doll=doll;door127Local.elapsed52=door;up14=phone;street13Outcome=outcome;
                 }
                 for(int i=0;i<24;i++)yield return end;
                 Bat132Check(reached&&canceled&&street13Swing<0&&poseRow70==0,

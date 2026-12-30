@@ -17,6 +17,106 @@ namespace Amherst
             Debug.Log("PROBE "+(ok?"PASS ":"FAIL ")+"cine132 "+label);
         }
 
+        void Cine136MissionProbe(){
+            var original=missions13;
+            var seen=cine132Seen;
+            int day=cine132Day,stamp=coop16MissionStamp;
+            bool heard=coop16MissionHeard;
+            var peer=coop16Guests[1];
+            try{
+                var engine=missions13=new A13.Engine(missions13Book,1);
+                int job=missions13Book.Find("gameday"),key=2*Cine132Find("gameday");
+                Missions13Unlock(job);
+                Require(engine.Start(job),"gameday start");
+                int walk=Array.FindIndex(engine.Now.Steps,s=>s.Id=="walk");
+                Require(walk>0,"gameday walk");
+                var start=new A13.Event{Kind=A13.EventKind.Goal,B=job+1,C=100,Heading=3,Seconds=4};
+                var advance=new A13.Event{Kind=A13.EventKind.Goal,A=walk};
+                cine132Seen=null;
+                Cine132Event(start);
+                bool queued=cine132Row>=0;
+                engine.TestEnter(walk);
+                Cine132Event(advance);
+                Cine132Check(queued&&cine132Row<0,"05 first approach on walk has no opening");
+
+                engine.TestEnter(0);
+                Cine132Event(start);
+                cine132Body=new Missions13Body();cine132Own=false;
+                engine.TestEnter(walk);
+                Cine132Event(advance);
+                float left=engine.TimeLeft,bonus=engine.Seconds;
+                engine.Step(Cine136MissionDelta(.2f));
+                Cine132Check(left>0&&engine.TimeLeft==left&&engine.Seconds==bonus,"05 solo walk and bonus held");
+                coop16On=true;
+                engine.Step(Cine136MissionDelta(.2f));
+                Cine132Check(engine.TimeLeft<left&&engine.Seconds>bonus,"05 shared clocks advance");
+                Cine132Stop();
+
+                engine.TestEnter(0);
+                coop16Client=true;
+                coop16MissionHeard=true;coop16MissionStamp=99;cine136SnapshotAt=Coop16Now;
+                Cine132Event(start);cine132Wait=2;
+                Cine132Check(!Cine136OpeningReady()&&cine132Row>=0,"05 same job from older snapshot waits");
+                coop16MissionStamp=101;
+                Cine132Check(Cine136OpeningReady(),"05 fresh matching snapshot admits opening");
+                engine.TestEnter(walk);
+                Cine132Check(!Cine136OpeningReady()&&cine132Row<0,"05 advanced snapshot retires opening");
+                coop16MissionHeard=false;
+                Cine132Event(start);cine132Wait=6;
+                Cine132Check(!Cine136OpeningReady()&&cine132Row<0,"05 missing snapshot expires");
+                Cine132Event(start);
+                Cine132Event(new A13.Event{Kind=A13.EventKind.Quit});
+                Cine132Check(cine132Row<0&&cine132RemoteUntil==0,"05 quit before snapshot");
+                Cine132Event(start);
+                Cine132Event(new A13.Event{Kind=A13.EventKind.Done,A=job,Heading=3,X=player.x,Y=player.y});
+                Cine132Check(cine132Row>=0&&cine132End&&cine136StartStamp<0,"05 finish replaces pending opening");
+                Cine132Stop();
+
+                engine.TestEnter(0);
+                coop16Client=false;
+                var guest=coop16Guests[1]=new Coop16Guest{here=true,heard=true,flags=F16Safe,last=Coop16Now};
+                var actor=new Missions13Actor();
+                Cine132Event(start);
+                bool Protected()=>Cine132Brake(Vector2.down,Vector2.up,5)&&Cine132ProtectedCast(actor);
+                bool Clear()=>!Cine132Brake(Vector2.down,Vector2.up,5)&&!Cine132ProtectedCast(actor);
+                Cine132Check(Protected(),"06 nearby crew during presentation");
+                cine132Crew|=4;
+                Cine132Check((cine136RemoteCrew&4)==0,"06 later drivers stay outside opening crew");
+                guest.last-=2;
+                Cine132Check(Clear(),"06 stale pose releases traffic and cast");
+                guest.last=Coop16Now;guest.map=Vector2.right*61;
+                Cine132Check(!Cine132Remote(1),"06 distant safe pose");
+                guest.map=default;
+                cine132RemoteUntil-=18;
+                Cine132Check(Clear(),"06 map after presentation releases traffic and cast");
+                Cine132Event(start);Cine132Event(advance);
+                Cine132Check(Clear(),"06 objective change clears remote window");
+
+                foreach(int hostDay in new[]{4,9}){
+                    cine132Day=4;cine132Seen=new int[2*Cine132Book.Length];
+                    cine132Seen[key]=4;cine132Seen[key+1]=3;
+                    var store=new Valley.Store();
+                    MissionsSave(store);
+                    coop16Client=true;Cine136Visit(true);
+                    start.Seconds=hostDay;Cine132Event(start);
+                    Cine132Check(cine132Seen==null&&cine132Row>=0&&cine132Day==hostDay,"09 independent guest day "+hostDay);
+                    cine132Seen=new int[2*Cine132Book.Length];
+                    cine132Seen[key]=cine132Seen[key+1]=hostDay;
+                    MissionsSave(store);
+                    Cine132Stop();coop16Client=false;Cine136Visit(false);
+                    Cine132Check(cine132Day==4&&cine132Seen[key]==4&&cine132Seen[key+1]==3,"09 solo stamps restored");
+                    Cine132Store(store,false);
+                    Cine132Check(cine132Seen[key]==4&&cine132Seen[key+1]==3,"09 solo stamps survive reload");
+                }
+            }finally{
+                Cine132Stop();Cine136Visit(false);
+                coop16On=coop16Client=false;coop16Guests[1]=peer;
+                coop16MissionHeard=heard;coop16MissionStamp=stamp;
+                cine132Crew=0;cine132RemoteUntil=0;
+                missions13=original;cine132Seen=seen;cine132Day=day;
+            }
+        }
+
         // Visit both marks without completing jobs, paying the player or changing the clock.
         IEnumerator Cine132Probe(){
             Require(missions13!=null,"cine132 mission book missing");
@@ -26,6 +126,7 @@ namespace Amherst
             string folder=Path.Combine(TestFolder,"cine132");
             Directory.CreateDirectory(folder);
             page=0;
+            Cine136MissionProbe();
             Array.Fill(missions13.Offered,true);
             missions13.Still(3600);
             int pictures=0,scenes=0;
