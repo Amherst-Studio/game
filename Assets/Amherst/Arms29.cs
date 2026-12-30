@@ -186,6 +186,7 @@ namespace Amherst
             arms29Rounds[row]+=add;
             if(fresh){
                 arms29Mag[row]=Math.Min(r.magazine,arms29Rounds[row]);
+                wheelRows70[WheelSlot70(row)]=row;     // the wheel shows the newest find first
                 if(arms29Held==0)Arms29Draw(row);
             }
             return true;

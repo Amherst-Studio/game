@@ -65,7 +65,12 @@ namespace Amherst
 
         IEnumerator WheelProbe70(){
             Arms30Clear();
+            System.Array.Clear(wheelRows70,0,wheelRows70.Length);
+            Arms29Give(2,0);Arms29Give(5,0);
+            WheelCheck70(arms29Held==2&&wheelRows70[1]==5&&WheelMore70(1,5)==1,"newest find first",$"held={arms29Held} shown={wheelRows70[1]} more={WheelMore70(1,5)}");
             for(int row=1;row<Arms29.Count;row++)Arms29Give(row,Arms29.Rows[row].most);
+            WheelCheck70(WheelMore70(1,5)==4,"others in one place",$"melee={WheelMore70(1,5)}");
+            System.Array.Clear(wheelRows70,0,wheelRows70.Length);
             Arms29Draw(0);
             yield return null;
             float facing=heading,up=pitch;
