@@ -179,7 +179,8 @@ namespace Amherst {
             var steps=phase.subSystemList;
             string group=phase.type?.Name??"loop";
             string Label(Type type)=>type?.Name switch {
-                "ScriptRunBehaviourUpdate"=>"scripts","ScriptRunDelayedTasks"=>"coroutines",
+                "ScriptRunBehaviourUpdate"=>"scripts",
+                _ when group=="Update"=>"Update."+(type?.Name??"unnamed"),
                 "PhysicsFixedUpdate"=>"physics","ScriptRunBehaviourFixedUpdate"=>"fixedScripts",
                 "ScriptRunBehaviourLateUpdate"=>"lateScripts","FinishFrameRendering"=>"render",
                 "PresentAfterDraw"=>"present","UpdateAllRenderers"=>"renderers",
@@ -195,7 +196,7 @@ namespace Amherst {
                     stepStart[k]=Clock.GetTimestamp();
                     if(scripts||late)Load13.Hitch131Start(late?Load13.Hitch131HudBefore:Load13.Hitch131Early,stepStart[k]);
                 }});
-                do{timed.Add(steps[i++]);}while(i<steps.Length&&Label(steps[i].type)==label);
+                do{timed.Add(steps[i++]);}while(group!="Update"&&i<steps.Length&&Label(steps[i].type)==label);
                 timed.Add(new PlayerLoopSystem{type=typeof(Hitch36),updateDelegate=()=>{
                     long end=Clock.GetTimestamp();
                     stepMs[k]+=(end-stepStart[k])*hitch130Ms;
@@ -204,6 +205,7 @@ namespace Amherst {
                 }});
             }
         }
+        internal void Flight233Collection(string step)=>events.Add(("groundGC",step,0,0));
         void Hitch130Prepare(){
             hitch130Stride=Load13.Count+stepNames.Count;
             hitch130Rows=new Hitch130Row[Hitch130Limit+Hitch130Top];
@@ -321,7 +323,9 @@ namespace Amherst {
             }
             row.scriptsGap-=parts[Load13.Stream]+parts[Load13.Draw]+parts[Load13.Tick]+parts[Load13.Late];
             for(int k=Load13.Hitch131Early;k<=Load13.Hitch131Roads;k++)row.scriptsGap-=parts[k];
-            row.scriptsGap-=parts[Load13.Hitch131Soles];
+            row.scriptsGap-=parts[Load13.Hitch131Soles]+parts[Load13.Flight233ToStream];
+            row.scriptsGap-=parts[Load13.RoomStart]+parts[Load13.RoomPart]+parts[Load13.RoomSeat]+parts[Load13.Flight233Passage];
+            hitch130Parts[offset+Load13.Flight233Passage]-=parts[Load13.Flight233Door]+parts[Load13.Flight233Facade];
             row.hitch131All=hitch131All<0?-1:sent[hitch131All].value.LastValue;
             for(int i=0;i<events.Count;i++){
                 if(hitch130Used==hitch130Events.Length){hitch130Dropped++;continue;}
@@ -359,7 +363,11 @@ namespace Amherst {
             for(int i=0;i<stepNames.Count;i++)
                 if(stepNames[i]!="scripts"&&(stepNames[i]!="lateScripts"||Part(Load13.Hitch131HudAfter)==0))
                     Consider(stepNames[i],Part(Load13.Count+i));
-            for(int i=Load13.Hitch131Early;i<Load13.Count;i++)Consider(Load13.Names[i],Part(i));
+            for(int i=Load13.Hitch131Early;i<Load13.Count;i++){
+                double ms=Part(i);
+                if(i==Load13.Hitch131HudBefore)ms-=Part(Load13.SolidFrame);
+                Consider(Load13.Names[i],ms);
+            }
             Consider("scripts-other",row.scriptsGap);
             Consider("stream-gap",row.streamGap);
             Consider("tick-other",Part(Load13.Tick)-Sum(Load13.SysTick,Load13.SysLate-1)-Part(Load13.Hitch130Life));
@@ -376,6 +384,10 @@ namespace Amherst {
                    i==Load13.Hitch130Small||i==Load13.Hitch130Life||i==Load13.Hitch130Stream||
                    i>=Load13.FabricStream&&i<=Load13.Late||i==Load13.ContactAll)continue;
                 double ms=Part(i);
+                if(i==Load13.AttachBlit)ms-=Part(Load13.GroundMesh)+Part(Load13.GroundMaps);
+                if(i==Load13.GroundMesh)ms-=Part(Load13.Flight233Paving)+Part(Load13.Flight233Renderer);
+                if(i==Load13.SolidFrame)ms-=Part(Load13.SolidCell);
+                if(i==Load13.SolidCell)ms-=Part(Load13.Flight233Gather)+Part(Load13.Flight233Publish)+Part(Load13.SolidFaces);
                 if(i==Load13.AttachMesh)ms-=Part(Load13.Hitch131Front)+Part(Load13.Hitch131Upload);
                 if(i==Load13.AttachPages)ms-=Part(Load13.Hitch131Posts);
                 if(i==Load13.AttachGround)ms-=Part(Load13.Hitch131Garage);

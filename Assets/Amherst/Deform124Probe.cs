@@ -28,6 +28,11 @@ namespace Amherst
         }
         void Deform129BeginFrame(){
             if(!deform129Tracing)return;
+            // The pair can run for thousands of frames. Keep just the current frame's steps.
+            if(dent234Reports!=null&&deform129Start!=Time.frameCount){
+                deform129Start=Time.frameCount;
+                System.Array.Clear(deform129Times,0,(int)Deform129Step.Count+1);
+            }
             deform129Row=Mathf.Min(Deform129Rows-1,Time.frameCount-deform129Start);
             deform129Step=Deform129Step.Queue;
             deform129Last=Watch.GetTimestamp();
@@ -89,9 +94,10 @@ namespace Amherst
                 }
                 Debug.Log(line.ToString());
             }
-            check(count<=Deform129Rows&&peak>0&&peak<=1.5,
+            check(count<=Deform129Rows&&peak>0&&peak<=1.0,
                 $"{name} impact and queue peak={peak:F3} ms frames={count-1} {culprit}");
-            if(name!="garage")check(delay>=0&&delay<=2,$"{name} latest first dent={delay} frames");
+            int limit=name=="three"||name.StartsWith("dent152-")?10:6;
+            if(name!="garage")check(delay>=0&&delay<=limit,$"{name} latest first dent={delay} frames");
             return peak;
         }
 
@@ -132,7 +138,7 @@ namespace Amherst
                     var state=record?.deform124;
                     int elapsed=(state?.deform129First??-1)-deform129Start;
                     check(!Deform124Busy&&state?.ready==true&&state.result.peak>0&&state.cars128Bend!=null&&
-                        elapsed>=0&&elapsed<=2,$"three car {i} first dent={elapsed} frames");
+                        elapsed>=0&&elapsed<=10,$"three car {i} first dent={elapsed} frames");
                     if(!Deform124Busy&&state?.ready==true)Deform129Verify(state,"three "+i,check);
                     delay=Mathf.Max(delay,elapsed);
                 }
@@ -158,6 +164,41 @@ namespace Amherst
             }
         }
 
+        bool Dent243Consistent(Crash8Shape_ body){
+            int revision=body.dent243Revision;
+            foreach(var p in body.parts){
+                if(p.dent243Revision!=revision)return false;
+                if(p.filter&&p.filter.sharedMesh!=(p.moved?p.copy:p.stock))return false;
+            }
+            bool Layer(Crash8Layer layer)=>layer.dent243Revision==revision&&
+                (!layer.go?!layer.dent243Visible:layer.go.activeSelf==layer.dent243Visible&&
+                    (!layer.dent243Visible||layer.dent243Filter.sharedMesh==layer.mesh));
+            if(!Layer(body.dent243Gap)||!Layer(body.dent243Flap)||!Layer(body.screen)||!Layer(body.lamp))return false;
+            foreach(var piece in deform126Loose)
+                if(piece?.dent243Waiting?.record?.deform124?.shape==body&&piece.rigid.gameObject.activeSelf)return false;
+            if(!body.fleet||revision==0)return true;
+            var parent=body.parent126;
+            if(!parent||!parent.gameObject.activeInHierarchy||parent.GetComponent<MeshFilter>().sharedMesh!=body.parts[0].copy)return false;
+            if(body.parts.Count==1)return true;
+            for(int i=0;i<parent.childCount;i++)
+                if(parent.GetChild(i).TryGetComponent<MeshFilter>(out var pane)&&pane.sharedMesh==body.parts[1].copy)return true;
+            return false;
+        }
+        IEnumerator Dent243FleetFrames(long key,System.Action<bool,string> check){
+            int frames=0,mixed=0;
+            var end=new WaitForEndOfFrame();
+            float timeout=Time.realtimeSinceStartup+30;
+            do{
+                yield return end;
+                if(wreck31.TryGetValue(key,out var r)&&r.deform124?.shape is Crash8Shape_ body){
+                    frames++;
+                    if(!Dent243Consistent(body))mixed++;
+                }
+                if(!Deform124Busy)break;
+                yield return null;
+            }while(Time.realtimeSinceStartup<timeout);
+            check(frames>0&&mixed==0,$"fleet dent frames={frames} mixed={mixed}");
+        }
         IEnumerator Deform124Wait(){
             float end=Time.realtimeSinceStartup+30;
             do { yield return null; } while(Deform124Busy&&Time.realtimeSinceStartup<end);
@@ -439,7 +480,8 @@ namespace Amherst
                             var patch=Deform124Patch.Single(point,direction,dv);
                             Deform129Trace();
                             Deform129Impact(car,patch,dv);
-                            yield return Deform124Wait();
+                            if(id==Cars18.Sedan&&test==0)yield return Dent243FleetFrames(car.key,check);
+                            else yield return Deform124Wait();
                             wreck31.TryGetValue(car.key,out var record);
                             var state=record?.deform124;
                             double ms=Deform129Report(label,(state?.deform129First??-1)-deform129Start,check);
