@@ -60,6 +60,51 @@ namespace Amherst
                 }
                 yield return Coop16Stage(11+pass*2);
             }
+            yield return Summon133Repairs();
+        }
+        bool summon133Hold;
+        Summon124Packet summon133Held;
+        IEnumerator Summon133Repairs(){
+            const int owner=1;
+            long key=Wreck31Own(owner);
+            if(!coop16Client){
+                var r=Wreck31Get(new Wreck31Car(key,data.World(coop16Guests[owner].parkedMap),Quaternion.identity));
+                r.damage.engine=.95f;
+                Wreck31Send(r);
+            }
+            yield return Coop16Until(()=>Wreck31Dead(key),8);
+            Coop16Check(coop16Waited,"repair starts with a disabled car");
+            for(int pass=0;pass<3;pass++){
+                yield return Coop16Stage(14+pass*2);
+                bool success=pass==2;
+                if(Coop16Me==owner){
+                    parked=data.Snap(player+Vector2.right*650);parkFloor=null;
+                    yield return Settle(5);
+                    StreetPay(100,"Repair probe");
+                    summon124Ready=0;summon133Hold=true;summon133Held=default;
+                    Summon124Press(OwnRow78);
+                    yield return Coop16Until(()=>summon133Held.Done||!summon124Active,100);
+                    summon133Hold=false;
+                    yield return Coop16Wait(.35f);
+                    Coop16Check(summon133Held.phase==Summon124Phase.Delivered&&summon133Held.repair&&
+                        summon128Pending==summon133Held.stamp&&Wreck31Dead(key),"provisional receipt keeps damage "+pass);
+                    if(pass==0)StreetSetStars(3);
+                    if(pass==1)StreetPay(-StreetCash,"Repair probe");
+                    int cash=StreetCash;
+                    Summon133Receipt(summon133Held);
+                    Summon133Receipt(summon133Held);
+                    if(pass==0)StreetSetStars(0);
+                    Coop16Check(!summon124Active&&StreetCash==cash-(success?50:0)&&Wreck31Dead(key)!=success,
+                        "duplicate receipt and repair charge "+pass);
+                    if(summon124Active)Summon124End("Test reset",false);
+                }
+                yield return Coop16Stage(15+pass*2);
+                if(Coop16Me!=owner){
+                    yield return Coop16Until(()=>summon124Peers[owner] is Summon124Peer p&&p.summon133Due==0&&
+                        p.packet.Done&&(p.packet.phase==Summon124Phase.Delivered)==success&&Wreck31Dead(key)!=success,8);
+                    Coop16Check(coop16Waited,"shared repair decision "+pass);
+                }
+            }
         }
         IEnumerator Summon124Probe(){
             while(!ready||!street13On||!folkReady)yield return null;
