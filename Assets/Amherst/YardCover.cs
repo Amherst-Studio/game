@@ -560,6 +560,9 @@ namespace Amherst {
                         else if(roll<.5f+.4f*near)Put(SparseId+family,even);
                     }else{
                         float gather=near*near*heaped*(.35f+.9f*patchy);
+                        // Thicken existing drifts without adding another litter pass.
+                        if(under18!=null&&under18.lush&&near>0&&Under18Woods(tile,p))
+                            gather+=.36f*near*patchy;
                         if(roll<gather)Put(DenseId+family,even);
                         else if(roll<gather+.05f+.34f*near)Put(SparseId+family,even);
                     }

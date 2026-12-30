@@ -5,7 +5,7 @@
 // Grass blades of Grass18.cs: Grass9.hlsl's shapes and colours, with each tuft's place read from the patch's buffer.
 // A blade is so small that its colour is worked out at its three to five points and not again in every pixel.
 // Mesh: POSITION the blade's centre line, uv0 (kind, height 0..1), uv1 the root (x,z), uv2 half the width (x,z),
-// colour (random, unused, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.
+// colour (random, close blade, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.
 #include "Assets/Resources/Grass9/Patch18.hlsl"
 
 // Map center, squared radius. Covers the nearest lawn without rebuilding patches.
@@ -38,6 +38,8 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
     float d=length(root.xz-cam.xz), x=d/max(_Range18.w,.1);
     // One distance for the whole tuft, the same that Grass18.cs counts with.
     float alive=Alive18(instance,length(tuft.place.xz-cam.xz));
+    // The fourth blade disappears before the cheaper lawn mesh takes over.
+    if(kind==0. && data.g>.5) alive*=1.-smoothstep(7.,12.,d);
     // All fans share one fixed clearing mask, independent of camera and wind.
     float stand=0.;
     if(group>0.){
@@ -66,6 +68,7 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         // Clumps about half a metre across, on a slower swell: not one even nap.
         if(group==0.) stand=Grass9Noise(p*.4);
         float tall=.45+1.05*smoothstep(.25,.75,Grass9Noise(p*1.9+3.))+.45*(stand-.5);
+        if(kind==0.) tall=lerp(tall,clamp(.59+.91*tall,.86,1.84),_Plants18.z);
         offset*=float3(1,tall*tuft.shape.z,1)*alive;
         float2 push; float squash;
         Bend18(root,offset.y,t,rand,kind==2.?1.5:1.1,push,squash);
@@ -78,6 +81,8 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         float lum=dot(turf,float3(.25,.6,.15));
         // The blades end in the ground's colour: no ring where the last ones stand.
         float far=smoothstep(.35,.92,x);
+        // The page already mixes green and dry grass in the ground material's proportions.
+        if(kind==0.) turf=lerp(turf,tint,far);
         float3 blade=turf*lerp(.45,1.55,t);
         blade*=lerp(.8,1.2,rand);
         float3 straw=lum*float3(1.35,1.12,.7)*(.8+.45*rand);
@@ -111,7 +116,7 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         float lamps=1.-saturate(sun.y*8.);
         n=normalize(lerp(n,ground,max(.35+.6*far,.88*lamps)));
         n=normalize(lerp(n,sun,back*.45));
-        float rootAO=lerp(.42,.73,woods);
+        float rootAO=kind==0. ? .62 : lerp(.42,.73,woods);
         colour=float4(max(albedo,0.),lerp(lerp(rootAO,.75,far),1.,saturate(t*1.3)));
     }
     // The tufts are placed in the world. Going back through the object's own matrix is right whatever Unity puts there.

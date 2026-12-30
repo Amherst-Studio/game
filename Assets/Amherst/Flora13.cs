@@ -63,6 +63,12 @@ namespace Amherst {
             if(tree.species<18)m.m13+=.06f;
             // Planted yard fronds carry the final prefab transform. Wild fronds
             // and existing tree-based shrubs still use thicket substitution.
+            // Keep mapped roots and yard fits intact. Wild brush varies in small colonies.
+            if(k==Evergreen13&&!tree.yardRoot&&tree.species>=18){
+                float stand=Valley.Hash01(Mathf.FloorToInt(m.m03*.25f),Mathf.FloorToInt(m.m23*.25f));
+                if(stand<.29f)k=Rhodo13;
+                else if(stand<.48f)k=Burning13;
+            }
             Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n,
                 fitted:tree.yardRoot&&tree.species>=18);
         }
